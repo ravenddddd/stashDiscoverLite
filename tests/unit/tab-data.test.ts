@@ -14,6 +14,7 @@ vi.mock("../../src/api/stash", () => ({
 const callBoxSceneList = vi.fn();
 const callBoxGQL = vi.fn();
 vi.mock("../../src/api/boxes", () => ({
+  boxRateLimiter: { submit: (run: () => Promise<unknown>) => run() },
   callBoxSceneList: (...args: unknown[]) => callBoxSceneList(...args),
   callBoxGQL: (...args: unknown[]) => callBoxGQL(...args),
 }));

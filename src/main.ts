@@ -133,11 +133,31 @@ import {
   dmmJsonUrls,
 } from "@/features/modal/dmm";
 import {
-  ageFromBirthDate as birthDateToAge,
-
-} from "@/lib/performer-text";
+  openModalSearch,
+  pushSearchNotice,
+  requestModalSearch,
+  updateModalSearchScene,
+} from "@/features/modal/search-state";
 import {
-
+  mountSceneActions,
+  setSceneActionHandlers,
+  unmountSceneActions,
+} from "@/features/modal/ui/actions";
+import {
+  mountSearchPanel,
+  setSearchPanelHandlers,
+  unmountSearchPanel,
+} from "@/features/modal/ui/search-panel";
+import {
+  closePerformerCard,
+  mountPerformerCard,
+  openPerformerCard,
+  setPerformerCardHandlers,
+} from "@/features/modal/ui/performer-card";
+import { fetchPerformerProfile } from "@/features/modal/performer-profile";
+import { pluginErrorMessage, runLocalizedOp } from "@/api/plugin-op";
+import { sdrBanButton } from "@/ui/ban-button";
+import {
   loadMissingScenes,
 } from "./features/tab/controller";
 import {
@@ -242,6 +262,20 @@ import {
   setCarouselHandlers({
     onFindShots: function () { startGalleryProbe(); },
   });
+  setSceneActionHandlers({
+    open: function () { if (_state.modal) handleOpenInBox(_state.modal); },
+    search: function () { requestModalSearch(); },
+    ignore: function () { if (_state.modal) toggleIgnoreScene(_state.modal); },
+  });
+  setPerformerCardHandlers({
+    loadProfile: function (performerId) {
+      if (!_state.modal) return Promise.resolve({ age: "", country: "" });
+      return fetchPerformerProfile(_state.modal.box, performerId);
+    },
+  });
+  setSearchPanelHandlers({
+    toast: function (text) { dpToast(text); },
+  });
 
   // Multi-select owns its state and DOM (src/features/tab/selection.ts); the
   // actions it cannot own are hooked up here.
@@ -300,94 +334,10 @@ import {
     window.open(boxWebBase(box.endpoint) + "/performers/" + sid, "_blank", "noopener,noreferrer");
   }
 
-  // ─── 两处「忽略」按钮共用的外观（用户 2026-10-30）───────────────────────
-  // 场景详情弹窗一直用旧版 .sdr-ban-btn（描边 + 图文字同色），与演员详情弹层
-  // 的实心按钮不是一套；改成一个工厂：
-  //   实心底 + 深红禁止图标 → 二次点击整颗转红、图标与文字转白（.danger）
-  // 视觉定义只此一份（.sdr-dp-btn solid sdr-dp-banbtn），两处都走这里，
-  // 不会再各自漂色。onConfirm 在第二次点击时触发，4 秒无操作自动复位。
-  var BAN_SVG = '<svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true">' +
-    '<path d="M367.2 412.5L99.5 144.8C77.1 176.1 64 214.5 64 256c0 106 86 192 192 192c41.5 0 79.9-13.1 111.2-35.5zm45.3-45.3C434.9 335.9 448 297.5 448 256c0-106-86-192-192-192c-41.5 0-79.9 13.1-111.2 35.5L412.5 367.2zM0 256a256 256 0 1 1 512 0A256 256 0 1 1 0 256z"/>' +
-    "</svg>";
-  function sdrBanButton(o) {
-    var label = o.label || tc("忽略", "Ignore");
-    var btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "sdr-dp-btn solid sdr-dp-banbtn";
-    btn.innerHTML = '<span class="sdr-dp-banico">' + BAN_SVG + "</span><span>" + label + "</span>";
-    if (o.title) btn.title = o.title;
-    if (o.aria) btn.setAttribute("aria-label", o.aria);
-    function disarm() {
-      clearTimeout(btn._armT);
-      btn.removeAttribute("data-armed");
-      btn.classList.remove("danger");
-      var lab = btn.querySelector("span:last-child");
-      if (lab) lab.textContent = label;
-    }
-    btn.addEventListener("click", function () {
-      if (btn.getAttribute("data-armed") !== "1") {
-        btn.setAttribute("data-armed", "1");
-        btn.classList.add("danger");
-        var lab = btn.querySelector("span:last-child");
-        if (lab) lab.textContent = tc("确认忽略？", "Confirm?");
-        clearTimeout(btn._armT);
-        btn._armT = setTimeout(function () { if (btn.isConnected) disarm(); }, 4000);
-        return;
-      }
-      disarm();
-      if (typeof o.onConfirm === "function") o.onConfirm();
-    });
-    return btn;
-  }
-
-  // ─── 场景详情弹窗的动作按钮（用户 2026-10-30）────────────────────────────
-  // 原来这三颗用旧版 .sdr-btn 三件套（4px 圆角 + text-shadow + 写死的 --sdr-*
-  // 色），跟「演员详情弹层」「已忽略管理」不是一套。现在统一走 .sdr-dp-btn：
-  // 描边（在源站打开）/ tonal 淡底（搜索资源），
-  // 忽略仍是 solid 中性实心（见上方 sdrBanButton）——四颗各自可分辨，
-  // 又都是同一套圆角、字号、间距与主题 token。
-  // 文案单独一层 span：状态切换（准备中… / 搜索中…）只改字，不会把图标抹掉。
-  // The external-link mark used by the "open on source" action.
-  var FIND_EXT_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>' +
-    '<polyline points="15 3 21 3 21 9"></polyline>' +
-    '<line x1="10" y1="14" x2="21" y2="3"></line></svg>';
-  var ACT_FIND_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
-    'stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/>' +
-    '<path d="M16.5 16.5L21 21"/></svg>';
-
-  function sdrActButton(o) {
-    var btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "sdr-dp-btn" + (o.tone ? " " + o.tone : "");
-    if (o.icon) btn.innerHTML = '<span class="sdr-dp-bico">' + o.icon + "</span>";
-    var tx = document.createElement("span");
-    tx.className = "sdr-dp-btxt";
-    tx.setAttribute("data-sdr-lbl", "");
-    tx.textContent = o.label;
-    btn.appendChild(tx);
-    // trailing 图标（源站按钮的外链箭头）不随文案变化，单独一层
-    if (o.trail) {
-      var tr = document.createElement("span");
-      tr.className = "sdr-dp-bico sdr-dp-bico-trail";
-      tr.innerHTML = o.trail;
-      btn.appendChild(tr);
-    }
-    if (o.title) btn.title = o.title;
-    if (typeof o.on === "function") btn.onclick = o.on;
-    return btn;
-  }
-
-  // 只改文案层；没有该层（老按钮 / 别处传进来的节点）时退回整颗改字
-  function setActLabel(btn, txt) {
-    if (!btn) return;
-    var t = btn.querySelector("[data-sdr-lbl]");
-    if (t) t.textContent = txt;
-    else btn.textContent = txt;
-  }
+  // ─── Modal action buttons ────────────────────────────────────────────────
+  // The scene modal's action row is React (src/features/modal/ui/actions.tsx).
+  // The DOM ignore factory stays for the lazy discover bundle, which reaches
+  // it through window.SDR.banButton; it now lives in src/ui/ban-button.ts.
 
   // ─── Scene rendering (grid / list) ───────────────────────────────────────
 
@@ -969,15 +919,6 @@ import {
   var _modalListProbed = null;  // Promise<list 中实际可加载的 URL>
   var _modalKeep = [];          // 探测通过的列表图（动图优先）
   var _modalExtra = [];         // 详情图 + DMM 截图
-  var _searchPage = 1;
-  var _searchPerPage = 20;
-  var _searchResults = [];
-  var _searchLow = [];          // 标题匹配度低、默认折叠的结果
-  var _searchAlts = [];         // 当前场景的备选搜索词（0 结果时给一键换词）
-  var _searchCands = [];        // 主词 + 备选，用于判断某次搜索词属于哪种自动判定
-  var _searchBarCtx = null;     // { item, btn }：备选按钮重搜时要用
-  var _searchSection = null;    // 当前结果区，备选按钮往这里加
-  var _searchCurQuery = "";     // 最近一次实际下发的搜索词
 
   // 翻页的目标序列：不从调用方传列表，而是从触发卡片反查同一容器里的兄弟节点 ——
   // .sdr-scene-card 与 .sdr-scene-table 的 tr 都挂了 __sdrItem，所以演员页 / 工作室页 /
@@ -1027,7 +968,7 @@ import {
     var seq = ++_modalSeq;
     _state.modal = item;
     _state.modalDetail = null;
-    hidePerformerCard();
+    closePerformerCard();
     collectModalNav(anchor);
     var list = (item.images || []).map(function (i) { return i && i.url; })
       .filter(function (u) { return typeof u === "string" && u; });
@@ -1035,9 +976,6 @@ import {
     _gallerySeq = seq;
     _modalKeep = [];
     _modalExtra = [];
-    _searchPage = 1;
-    _searchResults = [];
-    _searchLow = [];
     // 外站直链可能被防盗链拒绝或只是很慢：弹层先显示静态后备图，
     // 再逐张后台探测、加载成功才补进轮播（用户 2026-10-26：打开不能先空白）
     var initial = list[0] || "";
@@ -1104,7 +1042,7 @@ import {
   }
 
   function closeModal() {
-    hidePerformerCard();
+    closePerformerCard();
     unmountModalDetails();
     unmountCarousel();
     closeSceneModal();
@@ -1118,6 +1056,8 @@ import {
   function buildModalBody(body, item) {
     unmountModalDetails();
     unmountCarousel();
+    unmountSceneActions();
+    unmountSearchPanel();
     body.replaceChildren();
     var nav = _modalNav;
 
@@ -1130,42 +1070,14 @@ import {
     mountCarousel(carouselHost);
     body.appendChild(carouselSection);
 
-    // Section 2: Action buttons
+    // Section 2: Action buttons (React; open on the source / search / ignore)
     var actionSection = document.createElement("div");
     actionSection.className = "sdr-modal-section";
-    var btnRow = document.createElement("div");
-    btnRow.className = "sdr-modal-acts";
-
-    var openBtn = sdrActButton({
+    var actionHost = document.createElement("div");
+    actionSection.appendChild(actionHost);
+    mountSceneActions(actionHost, {
       label: brandNameForEndpoint(item.endpoint),
-      trail: FIND_EXT_SVG,
-      title: tc("在源站打开这条场景", "Open this scene on the source"),
-      on: function () { handleOpenInBox(item); },
     });
-    openBtn.setAttribute("data-sdr-open-btn", "");
-    btnRow.appendChild(openBtn);
-
-    var searchBtn = sdrActButton({
-      tone: "tonal",
-      icon: ACT_FIND_SVG,
-      label: tc("搜索资源", "Search Resources"),
-      title: tc("用番号/标题在 Jackett 里搜资源", "Search Jackett by code/title"),
-      on: function () { handleSearchResources(item, searchBtn); },
-    });
-    btnRow.appendChild(searchBtn);
-
-    // 忽略（§C8）：主按钮区最右，二次点击确认。图标 + 文字并存 —— 三个大按钮
-    // 旁边一个纯图标认不出来；arm 态把文字换成「确认忽略？」才不至于误按。
-    // 外观与「演员详情弹层」的忽略按钮同源（用户 2026-10-30）。
-    var banBtn = sdrBanButton({
-      label: tc("忽略", "Ignore"),
-      title: tc("从发现页忽略这条（设置 → 已忽略管理 可恢复）", "Ignore this scene (restore under Settings → Ignored)"),
-      aria: tc("忽略这条场景", "Ignore this scene"),
-      onConfirm: function () { toggleIgnoreScene(item); },
-    });
-    btnRow.appendChild(banBtn);
-
-    actionSection.appendChild(btnRow);
     body.appendChild(actionSection);
 
     // Section 3: Details (React; republished when the detail arrives)
@@ -1198,20 +1110,15 @@ import {
       body.appendChild(navHint);
     }
 
-    // Section 4: Search results
+    // Section 4: Search (React; the bar appears with the first request)
+    openModalSearch(item, item.scene || {});
     var searchSection = document.createElement("div");
     searchSection.className = "sdr-modal-section";
     searchSection.setAttribute("data-sdr-search", "");
+    var searchHost = document.createElement("div");
+    searchSection.appendChild(searchHost);
+    mountSearchPanel(searchHost);
     body.appendChild(searchSection);
-
-    updateOpenButtonLabel(item);
-  }
-
-  function updateOpenButtonLabel(item) {
-    var btn = document.querySelector("[data-sdr-open-btn]");
-    if (!btn) return;
-    // 只换文案层：外链图标是单独一层 span，不会被 textContent 抹掉
-    setActLabel(btn, brandNameForEndpoint(item.endpoint));
   }
 
   // 探测图片可加载性：resolve "ok" | "error" | "timeout"。
@@ -1369,143 +1276,25 @@ import {
   function updateModalDetail(detail) {
     if (!_state.modal) return;
     setModalDetails(_state.modal, detail.scene);
+    // A search started before the detail arrived can now use its performers.
+    updateModalSearchScene(detail.scene || {});
     // Carousel (cover + DMM screenshots) is handled by probeModalGallery().
   }
 
-  // 演员名 pill 的性别底色（论坛建议②，用户 2026-11-05 采纳）：
-  // 没拿到 gender（部分 western 源缺）时返回空串，落回 --sdr-info 的蓝。
   // ─── Floating performer avatar card ──────────────────────────────────────
-  // Click a performer pill → avatar card pops above it. Click the card → open
-  // the stash-box performer page; click anywhere else (or scroll) → dismiss.
-
-  var _performerCardEl = null;
-
-  function hidePerformerCard() {
-    if (_performerCardEl) { _performerCardEl.remove(); _performerCardEl = null; }
-    document.removeEventListener("click", hidePerformerCard);
-    var modalEl = document.querySelector(".sdr-modal");
-    if (modalEl) modalEl.removeEventListener("scroll", hidePerformerCard);
-  }
+  // The card is React (src/features/modal/ui/performer-card.tsx). What stays
+  // here is the box-dependent half: the avatar URL and the profile lookup run
+  // through the shared box throttle.
 
   function showPerformerCard(pill, item, performer) {
     if (!pill.isConnected) return;
-    // Toggle: clicking the pill of a mounted card closes it
-    if (_performerCardEl && _performerCardEl._sdrPill === pill) { hidePerformerCard(); return; }
-    hidePerformerCard();
-
-    // Local performer avatar when mapped (fast, internal); box image otherwise
-    var localMap = {};
-    var lp = localMap[String(performer.id).toLowerCase()];
-    var imgSrc = lp ? appUrl("/performer/" + lp.id + "/image")
-      : (((performer.images || [])[0] || {}).url || "");
-
-    // Mount immediately with a fixed-size portrait skeleton (instant feedback);
-    // the avatar loads inside the fixed 80x120 frame, so the card size never
-    // changes and the mount position is always correct.
-    mountPerformerCard(pill, item, performer, lp, imgSrc);
-  }
-
-  function mountPerformerCard(pill, item, performer, lp, imgSrc) {
-    var boxPerformerUrl = boxWebBase(item.endpoint) + "/performers/" + performer.id;
-
-    var card = document.createElement("div");
-    card.className = "sdr-performer-card";
-    card.title = tc("在新标签页打开演员页", "Open performer page in a new tab");
-    card._sdrPill = pill;
-    card.addEventListener("click", function (e) {
-      e.stopPropagation();
-      window.open(boxPerformerUrl, "_blank", "noopener,noreferrer");
-      hidePerformerCard();
+    mountPerformerCard();
+    openPerformerCard({
+      pill: pill,
+      url: boxWebBase(item.endpoint) + "/performers/" + performer.id,
+      image: (((performer.images || [])[0] || {}).url) || "",
+      performerId: String(performer.id),
     });
-
-    // Avatar with corner overlays: age bottom-left, country flag bottom-right
-    var wrap = document.createElement("div");
-    wrap.className = "sdr-perf-avatar-wrap";
-    if (imgSrc) {
-      var img = document.createElement("img");
-      img.className = "sdr-perf-avatar";
-      img.alt = "";
-      wrap.classList.add("is-loading");
-      img.onload = img.onerror = function () { wrap.classList.remove("is-loading"); };
-      img.src = imgSrc;
-      wrap.appendChild(img);
-    }
-    var ageEl = document.createElement("span");
-    ageEl.className = "sdr-perf-badge sdr-perf-age";
-    ageEl.style.display = "none";
-    wrap.appendChild(ageEl);
-    var flagEl = document.createElement("span");
-    flagEl.className = "sdr-perf-badge sdr-perf-flag";
-    flagEl.style.display = "none";
-    wrap.appendChild(flagEl);
-    card.appendChild(wrap);
-
-    document.body.appendChild(card);
-    // Position above the pill, centered; flip below when there is no room
-    var r = pill.getBoundingClientRect();
-    var cw = card.offsetWidth, ch = card.offsetHeight;
-    var left = Math.max(8, Math.min(r.left + r.width / 2 - cw / 2, window.innerWidth - cw - 8));
-    var top = r.top - ch - 8;
-    if (top < 8) top = r.bottom + 8;
-    // Keep the card inside the viewport even when the pill sits near the
-    // bottom edge (flipped-below placement would overflow)
-    if (top + ch > window.innerHeight - 8) top = Math.max(8, window.innerHeight - ch - 8);
-    card.style.left = left + "px";
-    card.style.top = top + "px";
-
-    _performerCardEl = card;
-    // Dismiss on outside click / modal scroll (the card is fixed-positioned
-    // and would drift if the modal scrolls under it)
-    document.addEventListener("click", hidePerformerCard);
-    var modalEl = document.querySelector(".sdr-modal");
-    if (modalEl) modalEl.addEventListener("scroll", hidePerformerCard);
-
-    // Age + country are fetched on demand (async, backfilled when ready)
-    fetchPerformerAgeCountry(item, performer, lp).then(function (info) {
-      if (_performerCardEl !== card || !info) return; // card closed/replaced meanwhile
-      if (info.age) {
-        ageEl.textContent = tc(info.age + " 岁", info.age + "yo");
-        ageEl.style.display = "";
-      }
-      var cc = String(info.country || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2);
-      if (cc) {
-        flagEl.style.display = "";
-        var flagImg = document.createElement("img");
-        flagImg.src = "https://flagcdn.com/w40/" + cc.toLowerCase() + ".png";
-        flagImg.alt = cc;
-        flagImg.onerror = function () {
-          // Network/CSP fallback: show the country code text instead
-          flagEl.textContent = cc;
-          flagImg.remove();
-        };
-        flagEl.appendChild(flagImg);
-      }
-    });
-  }
-
-  function fetchPerformerAgeCountry(item, performer, lp) {
-    var fallback = { age: "", country: "" };
-    if (lp) {
-      // Local performer stores birthdate/country (no direct age field)
-      return callGQL(
-        "query($id:ID!){findPerformer(id:$id){id birthdate country}}",
-        { id: lp.id }
-      ).then(function (d) {
-        var p = (d && d.findPerformer) || {};
-        return { age: birthDateToAge(p.birthdate), country: p.country || "" };
-      }).catch(function () { return fallback; });
-    }
-    // Box performer: derive age from birth_date
-    return _boxRateLimiter.submit(function () {
-      return callBoxGQL(
-        item.endpoint, boxKey(item.box),
-        "query($id:ID!){findPerformer(id:$id){id birth_date country}}",
-        { id: performer.id }
-      );
-    }).then(function (d) {
-      var p = (d && d.findPerformer) || {};
-      return { age: birthDateToAge(p.birth_date), country: p.country || "" };
-    }).catch(function () { return fallback; });
   }
 
   // ─── Action: ignore one scene (§C8 / §5.2) ───────────────────────────────
@@ -1617,627 +1406,13 @@ import {
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
-  // ─── Action: Search Resources (Jackett via Python backend) ────────────────
-
-  // 番号形态判定：只有真的像番号才拿 code 当搜索词。
-  // A stash-box's code is not necessarily a catalogue number — some boxes put
-  // an external id there, shaped like "site.example-6097". Searching Jackett
-  // with it returns unrelated results.
-  function looksLikeCode(v) {
-    var s = String(v || "").trim();
-    if (!s || s.length > 24) return false;
-    if (/[\s.]/.test(s)) return false;                       // 空格或域名点 = 不是番号
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(s)) return false;   // uuid
-    if (/^\d{6}[-_]\d{2,4}$/.test(s)) return true;            // 051424_001 类无码番号
-    if (!/\d/.test(s)) return false;                          // 无数字 = slug / 标题
-    // SSIS-001 / T28-123 / FC2-PPV-1234567 / 1pondo-123456
-    return /^[A-Za-z0-9]{2,12}[-_](?:\d{2,7}|[A-Za-z]{2,4}[-_]\d{1,7})$/.test(s);
-  }
-
-  // 搜索词自动判定（用户 2026-11-05，论坛反馈实测）：三种形态各有胜率 ——
-  //   番号：JAV 唯一稳定的键（日本标题搜不出东西）；
-  //   日期+演员：western 种子文件名是 `Site YY MM DD Performer ...`，标题常常
-  //     根本不在里面。实测 12 条 stashdb western 场景，标题搜命中 3 条，
-  //     日期+演员搜命中 9 条，且结果条数更少（噪音更低）；
-  //   标题：兜底（无日期、无演员可用的场景）。
-  // 不做成设置项：分支由场景字段确定性推导，且同一次浏览里 JAV 与 western
-  // 会混着出现，全局开关必然对其中一类有害。
-  function queryPerformer(sc) {
-    var list = ((sc && sc.performers) || []).map(function (p) {
-      return p && p.performer ? p.performer : p;
-    }).filter(function (p) { return p && p.name; });
-    if (!list.length) return null;
-    // 优先女/跨性别女性：western 种子文件名里基本只写她们。全男场景（gay
-    // 片商）没有女演员时退到第一位 —— 只剩日期会搜出同一天的一堆无关条目。
-    var want = list.filter(function (p) {
-      var g = String(p.gender || "").toUpperCase();
-      return g === "FEMALE" || g === "TRANSGENDER_FEMALE";
-    });
-    return want[0] || list[0];
-  }
-
-  // 两位年份的 YY MM DD：实测种子命名就是这种（`DogHouseDigital 26 11 04 ...`）。
-  function queryDate(sc) {
-    var raw = String((sc && (sc.release_date || sc.production_date)) || "").trim();
-    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
-    if (!m) return null;
-    return m[1].slice(2) + " " + m[2] + " " + m[3];
-  }
-
-  var SEARCH_KIND_LABEL = {
-    code: function () { return tc("番号", "code"); },
-    date: function () { return tc("日期+演员", "date + performer"); },
-    title: function () { return tc("标题", "title"); },
-  };
-
-  // 返回 { q, kind }。kind 只用于告诉用户这词是怎么来的（自动判定是确定性的，
-  // 用户看不到种子文件名，没法判得比这里更准 → 不给选项，只给可见性）。
-  function searchQueryFor(sc) {
-    var code = String((sc && sc.code) || "").trim();
-    var title = String((sc && sc.title) || "").trim();
-    var d = queryDate(sc);
-    var pf = queryPerformer(sc);
-    if (code && looksLikeCode(code)) return { q: code, kind: "code" };
-    // 名字得是拉丁文才拼日期词：JAV 场景的演员名常是汉字/假名，塞进
-    // `26 11 05 北岡果林` 这种词只会白跑一次请求。
-    if (d && pf && /[A-Za-z]/.test(pf.name)) return { q: d + " " + pf.name, kind: "date" };
-    if (title) return { q: title, kind: "title" };
-    return code ? { q: code, kind: "code" } : null;
-  }
-
-  // 0 结果时的备选词：自动判定撞上「种子还没出」时换一次词再试。
-  // Only the title is offered as an alternative: a code-shaped value is already
-  // the first choice, and a non-code code is exactly the word to avoid.
-  // 做成按钮而不自动重试 —— 搜索是同步 op，反代 60s 会切，翻倍请求不可控。
-  function searchQueryAlts(sc) {
-    var primary = searchQueryFor(sc);
-    if (!primary) return [];
-    var title = String((sc && sc.title) || "").trim();
-    if (!title || title === primary.q) return [];
-    return [{ q: title, kind: "title" }];
-  }
-
-  function handleSearchResources(item, btn) {
-    var sc = _state.modalDetail ? _state.modalDetail.scene : item.scene;
-    var pick = searchQueryFor(sc);
-    if (!pick) {
-      showModalNotice(tc("无法构建搜索词（无番号、日期或标题）", "Cannot build search query (no code, date or title)"), "error");
-      return;
-    }
-
-    var section = document.querySelector("[data-sdr-search]");
-    if (!section) return;
-
-    _searchAlts = searchQueryAlts(sc);
-    _searchCands = [pick].concat(_searchAlts);
-    _searchBarCtx = { item: item, btn: btn };
-
-    ensureSearchBar(section, item, btn, pick.q);
-
-    // Second invocation uses the bar's current text (may be user-edited)
-    var input = section.querySelector("[data-sdr-search-input]");
-    var query = (input ? input.value : pick.q).trim() || pick.q;
-    // 用户改过词就不再声称「按番号/日期+演员」，否则提示和实际不符
-    var kind = searchKindOf(query);
-    doSearchResources(section, item, btn, query, kind);
-  }
-
-  // 这次搜索词属于哪种自动判定形态；被用户改过则返回 ""（不贴标签）。
-  function searchKindOf(q) {
-    for (var i = 0; i < (_searchCands || []).length; i++) {
-      if (_searchCands[i].q === q) return _searchCands[i].kind;
-    }
-    return "";
-  }
-
-  function ensureSearchBar(section, item, btn, defaultQuery) {
-    if (section.querySelector("[data-sdr-search-bar]")) return;
-
-    var bar = document.createElement("div");
-    bar.className = "sdr-search-bar";
-    bar.setAttribute("data-sdr-search-bar", "");
-
-    var group = document.createElement("div");
-    group.className = "clearable-input-group search-term-input";
-
-    var input = document.createElement("input");
-    input.type = "text";
-    input.className = "clearable-text-field form-control";
-    input.setAttribute("data-sdr-search-input", "");
-    input.value = defaultQuery;
-    input.placeholder = tc("番号 / 日期+演员 / 标题", "Code / date+performer / title");
-    group.appendChild(input);
-
-    // 这词是怎么来的（番号 / 日期+演员 / 标题）：自动判定不给开关，只给可见性，
-    // 用户看到来源才敢改词。
-    var chip = document.createElement("span");
-    chip.className = "sdr-search-src";
-    chip.setAttribute("data-sdr-search-src", "");
-    group.appendChild(chip);
-
-    var goBtn = document.createElement("button");
-    goBtn.type = "button";
-    goBtn.className = "sdr-dp-btn primary";
-    // 文案单独一层，和弹窗其他动作按钮同一套结构（图标不随状态被抹掉）
-    goBtn.innerHTML = '<span class="sdr-dp-bico">' + ACT_FIND_SVG + "</span>";
-    var goTx = document.createElement("span");
-    goTx.className = "sdr-dp-btxt";
-    goTx.textContent = tc("搜索", "Search");
-    goBtn.appendChild(goTx);
-
-    function submit() {
-      var q = input.value.trim();
-      if (!q) { input.focus(); return; }
-      doSearchResources(section, item, btn, q, searchKindOf(q));
-    }
-
-    goBtn.onclick = submit;
-    input.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") { e.preventDefault(); submit(); }
-    });
-
-    bar.appendChild(group);
-    bar.appendChild(goBtn);
-    section.appendChild(bar);
-  }
-
-  // 滚动容器是 .sdr-modal-body，不是 .sdr-modal（后者 overflow:hidden，
-  // scrollHeight 恒等于 clientHeight，滚它等于没滚）。
-  function modalBody() {
-    return document.querySelector(".sdr-modal .sdr-modal-body");
-  }
-
-  // Smooth-scroll the modal to its bottom so the search status/results are
-  // visible (the search section sits at the end of the modal).
-  function scrollModalToBottom() {
-    var body = modalBody();
-    if (!body) return;
-    try { body.scrollTo({ top: body.scrollHeight, behavior: "smooth" }); }
-    catch (e) { body.scrollTop = body.scrollHeight; }
-  }
-
-  // 结果渲染出来比那行「搜索中…」高一个数量级，滚动位置却还停在旧底部，
-  // 视口会落在列表中间。这里把结果抬头对齐到可视区顶部。
-  function scrollResultsToTop(section) {
-    var body = modalBody();
-    if (!body || !section) return;
-    var anchor = section.querySelector(".sdr-search-header") || section;
-    var delta = anchor.getBoundingClientRect().top - body.getBoundingClientRect().top;
-    var top = body.scrollTop + delta - 8;
-    try { body.scrollTo({ top: top, behavior: "smooth" }); }
-    catch (e) { body.scrollTop = top; }
-  }
-
-  function doSearchResources(section, item, btn, query, kind) {
-    if (!query) return;
-
-    // 搜索来源标签：让用户知道这词是按番号 / 日期+演员 / 标题生成的。
-    // kind 为空（用户自己改过的词）就清空，不假装知道。
-    var chip = section.querySelector("[data-sdr-search-src]");
-    if (chip) {
-      var lbl = kind && SEARCH_KIND_LABEL[kind] ? SEARCH_KIND_LABEL[kind]() : "";
-      chip.textContent = lbl ? tc("按" + lbl, lbl) : "";
-      chip.setAttribute("data-kind", kind || "");
-      chip.title = query;
-    }
-
-    var results = section.querySelector("[data-sdr-search-results]");
-    if (!results) {
-      results = document.createElement("div");
-      results.setAttribute("data-sdr-search-results", "");
-      section.appendChild(results);
-    }
-    results.innerHTML = "";
-
-    btn.disabled = true;
-    setActLabel(btn, tc("搜索中...", "Searching..."));
-    var loading = document.createElement("div");
-    loading.className = "sdr-search-loading";
-    loading.textContent = tc("正在通过 Jackett 搜索: ", "Searching via Jackett: ") + query;
-    results.appendChild(loading);
-    scrollModalToBottom();
-
-    runPluginOp({ mode: "search", query: query }).then(function (result) {
-      btn.disabled = false;
-      setActLabel(btn, tc("搜索资源", "Search Resources"));
-      // 结果渲染完由 renderSearchPage 统一把抬头对齐到可视区（见 scrollResultsToTop）
-      // 排序要用实际下发的搜索词；后端老版本没回 query 时用本次的兜底
-      var payload = result || {};
-      if (!payload.query) payload.query = query;
-      _searchSection = section;
-      renderSearchResults(results, payload);
-    }).catch(function (e) {
-      console.error("[SDR] search error:", e);
-      btn.disabled = false;
-      setActLabel(btn, tc("搜索资源", "Search Resources"));
-      results.innerHTML = "";
-      var err = document.createElement("div");
-      err.className = "sdr-search-error";
-      err.textContent = tc("搜索失败: ", "Search failed: ") + (e.message || String(e));
-      results.appendChild(err);
-    });
-  }
-
-  // ─── 结果通道：runPluginOperation ────────────────────────────────────────
-  // 插件 stdout 输出一条 {"output": ...}，Stash 把它原样当作这个 mutation 的
-  // 返回值。通道要会话，没有 query{logs} 的 30 条窗口，也没有 64KB 单行截断，
-  // 同步返回，不需要轮询 job。
-  // （也试过写文件走 assets 静态路由，但那个目录匿名可列可读，搜索结果会公开。）
-  // 代价是请求会挂住整个 Jackett 搜索时长，最长到后端 jackettTimeout。
-  function runPluginOp(args) {
-    // 后端要按界面语言出文案（isZh 读的是 Stash 的语言设置），统一在这里带上
-    // lang，省得每个调用点各传一次。浅拷贝：不污染调用方传进来的对象。
-    var a = {};
-    var src = args || {};
-    Object.keys(src).forEach(function (k) { a[k] = src[k]; });
-    a.lang = isZh() ? "zh" : "en";
-    return callGQL(
-      "mutation($id:ID!,$a:Map!){runPluginOperation(plugin_id:$id,args:$a)}",
-      { id: PLUGIN_ID, a: a }
-    ).then(function (r) { return r && r.runPluginOperation; })
-      .catch(function (e) { throw new Error(gqlErrorMessage(e)); });
-  }
-
-  // callGQL 把 GraphQL errors 数组整个 JSON.stringify 后抛出，直接显示会是一坨
-  // `[{"message":"..."}]`。插件 operation 的错误本来就是一句话，取出来即用。
-  function gqlErrorMessage(e) {
-    var raw = String((e && e.message) || e || "");
-    var msg = raw;
-    try {
-      var arr = JSON.parse(raw);
-      if (Array.isArray(arr) && arr.length && arr[0] && arr[0].message) msg = arr[0].message;
-    } catch (_) { /* 不是 JSON，原样返回 */ }
-    return humanizePluginError(msg);
-  }
-
-  // 后端跑不起来时 Stash 抛的是 Go 的原始 exec 报错（`error running plugin:
-  // exec: "python": executable file not found in $PATH`）。官方 Docker 镜像不带
-  // python3，用户看到这行只能猜。这里翻成能照做的说法，其余错误原样透出。
-  function humanizePluginError(msg) {
-    var s = String(msg || "");
-    if (/executable file not found|no such file or directory/i.test(s) && /python/i.test(s)) {
-      return tc(
-        "插件后端没启动：系统里找不到 Python 3。官方 Docker 镜像不含 python3，需要在容器里装（apk add python3 / apt-get install python3），见 README「Docker / Linux 部署」",
-        "Plugin backend did not start: no Python 3 found. The official Docker image ships without python3 — install it inside the container (apk add python3 / apt-get install python3)."
-      );
-    }
-    if (/^error running plugin: exit status \d+/.test(s) || /exit status \d+/.test(s)) {
-      return tc(
-        "插件后端执行出错，具体原因在 Stash 日志里（搜索 stashDiscover-ravend 的 stderr）",
-        "Plugin backend exited with an error — see the plugin stderr in the Stash log"
-      ) + "：" + s;
-    }
-    return s;
-  }
-
-  // ── 搜索结果按标题匹配度排序（用户 2026-10-30 / 论坛反馈）──────────────
-  // Jackett's q is free text and indexers OR its words, so a whole English
-  // title brings back anything sharing one word — which reads as "far too many
-  // Asian results". The score is computed locally, as the share of the query's
-  // words the title contains, and low matches fold away.
-  // 低匹配的收进折叠区。纯字符串计算、不发请求，对任何索引器都成立；也想改
-  // BRAND_MAP 顺序来调优是不可能的，那张表只做 host → 显示名的映射。
-  var SEARCH_STOPWORDS = {
-    the: 1, a: 1, an: 1, and: 1, or: 1, of: 1, in: 1, on: 1, at: 1, to: 1,
-    for: 1, with: 1, by: 1, from: 1, is: 1, it: 1, as: 1, be: 1, vol: 1,
-    part: 1, full: 1,
-  };
-
-  // 用显式字符范围而不是 \p{L}：后者要 u 标志，老浏览器在**解析期**就抛
-  // SyntaxError，整个插件脚本连加载都过不去。
-  function normSearchText(s) {
-    return String(s || "").toLowerCase()
-      .replace(/[^a-z0-9\u00c0-\u024f\u0370-\u03ff\u0400-\u04ff\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-  }
-
-  function searchQueryTokens(q) {
-    var parts = normSearchText(q).split(" ");
-    return parts.filter(function (w) { return w.length >= 2 && !SEARCH_STOPWORDS[w]; });
-  }
-
-  // 整串命中直接满分：番号搜索（SSIS-001）走这条，标题里带着编号就算对得上。
-  function titleMatchScore(qNorm, qTokens, title) {
-    var t = normSearchText(title);
-    if (!t) return 0;
-    if (qNorm && t.indexOf(qNorm) !== -1) return 1;
-    if (!qTokens.length) return 0;
-    var hit = 0;
-    for (var i = 0; i < qTokens.length; i++) {
-      if (t.indexOf(qTokens[i]) !== -1) hit++;
-    }
-    return hit / qTokens.length;
-  }
-
-  function rankSearchResults(list, query) {
-    var qNorm = normSearchText(query);
-    var qTokens = searchQueryTokens(query);
-    // 日期三元组单独看：token 命中不看顺序，`26 04 11 Millie Morgan` 与正确的
-    // `26 11 04 Millie Morgan` 会打成同分（实测这两条并列在结果里）。三元组
-    // 相邻出现才算真命中，命中加权、不命中打折 —— 名对日期错的那条就会落到后面。
-    var qDate = /^\d{2} \d{2} \d{2}( |$)/.test(qNorm) ? qNorm.slice(0, 8) : "";
-    var scored = (list || []).map(function (res, i) {
-      var base = titleMatchScore(qNorm, qTokens, res && res.title);
-      var score = base;
-      if (qDate && base > 0) {
-        var tn = " " + normSearchText(res && res.title) + " ";
-        score = tn.indexOf(" " + qDate + " ") !== -1 ? Math.min(1, base + 0.34) : base * 0.85;
-      }
-      return { res: res, i: i, score: score };
-    });
-    // 一条都没命中，说明词表对不上（例如中文整句标题）——排序和折叠都失效，
-    // 原样返回，别假装筛过
-    var anyHit = scored.some(function (s) { return s.score > 0; });
-    if (!anyHit) return { primary: (list || []).slice(), low: [] };
-
-    // 同分保持后端原顺序（Array#sort 稳定），免得每次刷新结果跳来跳去
-    scored.sort(function (a, b) { return (b.score - a.score) || (a.i - b.i); });
-
-    var fold = scored.length >= 8; // 结果本来就少就别藏，藏了像「没搜到」
-    var primary = [];
-    var low = [];
-    scored.forEach(function (s) {
-      if (fold && s.score < 0.5) low.push(s.res); else primary.push(s.res);
-    });
-    // 主列表至少留 3 条（且不少于总数的两成）：只剩 1 条全命中时全折叠，
-    // 用户会以为搜索坏了。补进来的是低匹配里分数最高的那几条。
-    var minPrimary = Math.max(3, Math.ceil(scored.length * 0.2));
-    while (primary.length < minPrimary && low.length) primary.push(low.shift());
-    return { primary: primary, low: low };
-  }
-
-  // 0 结果时给一键换词：自动判定可能恰好撞上「种子还没出」，而换一种形态
-  // （标题 / 日期+演员 / 番号）经常能搜到。只给按钮、不自动重试 —— 搜索是
-  // 同步 op，反代 60s 会切，翻倍请求不可控，而且用户往往想自己看看词。
-  function renderSearchAlts() {
-    var section = _searchSection;
-    var ctx = _searchBarCtx;
-    if (!section || !ctx) return;
-    var rest = (_searchCands || []).filter(function (c) { return c.q && c.q !== _searchCurQuery; });
-    if (!rest.length) return;
-    var row = document.createElement("div");
-    row.className = "sdr-search-alts";
-    row.appendChild(document.createTextNode(tc("换个搜索词再试：", "Try another query: ")));
-    rest.forEach(function (alt) {
-      var b = document.createElement("button");
-      b.type = "button";
-      b.className = "sdr-dp-btn ghost sm";
-      b.textContent = SEARCH_KIND_LABEL[alt.kind] ? SEARCH_KIND_LABEL[alt.kind]() : alt.kind;
-      b.title = alt.q;
-      b.onclick = function () {
-        var input = section.querySelector("[data-sdr-search-input]");
-        if (input) input.value = alt.q;
-        doSearchResources(section, ctx.item, ctx.btn, alt.q, alt.kind);
-      };
-      row.appendChild(b);
-    });
-    section.appendChild(row);
-  }
-
-  function renderSearchResults(section, result) {
-    section.innerHTML = "";
-    var raw = result.results || [];
-    _searchCurQuery = String(result.query || "");
-    var ranked = rankSearchResults(raw, _searchCurQuery);
-    _searchResults = ranked.primary;
-    _searchLow = ranked.low;
-    _searchPage = 1;
-
-    var header = document.createElement("div");
-    header.className = "sdr-search-header";
-    header.textContent = tc("搜索结果 (", "Search Results (") + (result.count || 0) + ")";
-    section.appendChild(header);
-
-    // 后端只下发前 SEARCH_RESULT_LIMIT 条：抬头报总数、列表却更短时说清楚，
-    // 否则就是"日志说 230 条，插件里只有几条"（论坛反馈）
-    if (result.truncated) {
-      var shown = raw.length;
-      var hint = document.createElement("div");
-      hint.className = "sdr-search-truncated";
-      hint.textContent = tc(
-        "共 " + (result.count || 0) + " 条，仅显示前 " + shown + " 条，加番号或关键词可缩小范围",
-        (result.count || 0) + " results — showing the first " + shown +
-          ", refine the query to narrow it down");
-      section.appendChild(hint);
-    }
-
-    if (_searchResults.length === 0) {
-      var empty = document.createElement("div");
-      empty.className = "sdr-search-empty";
-      empty.textContent = tc("未找到资源", "No resources found");
-      section.appendChild(empty);
-      renderSearchAlts();
-      return;
-    }
-
-    // 低匹配结果不删只折叠：用户可能是拿标题里没写的一个词在搜，全藏起来
-    // 就变成「明明日志有 200 条，插件里只有 3 条」
-    if (_searchLow.length) {
-      var lowBar = document.createElement("div");
-      lowBar.className = "sdr-search-truncated sdr-search-lowmatch";
-      lowBar.appendChild(document.createTextNode(
-        tc("另有 " + _searchLow.length + " 条标题匹配度低的结果（已按匹配度排序）",
-          "Plus " + _searchLow.length + " results with a weak title match (sorted by match)")));
-      var lowBtn = document.createElement("button");
-      lowBtn.type = "button";
-      lowBtn.className = "sdr-dp-btn ghost sm";
-      lowBtn.textContent = tc("显示", "Show");
-      lowBtn.onclick = function () {
-        _searchResults = _searchResults.concat(_searchLow);
-        _searchLow = [];
-        _searchPage = 1;
-        lowBar.remove();
-        renderSearchPage(section);
-      };
-      lowBar.appendChild(lowBtn);
-      section.appendChild(lowBar);
-    }
-
-    renderSearchPage(section);
-  }
-
-  function renderSearchPage(section) {
-    // Remove existing list + pager (keep header)
-    var oldList = section.querySelector(".sdr-search-list");
-    if (oldList) oldList.remove();
-    var oldPager = section.querySelector(".sdr-search-pager");
-    if (oldPager) oldPager.remove();
-
-    var start = (_searchPage - 1) * _searchPerPage;
-    var pageItems = _searchResults.slice(start, start + _searchPerPage);
-
-    var list = document.createElement("div");
-    list.className = "sdr-search-list";
-    pageItems.forEach(function (res) { list.appendChild(buildSearchResultItem(res)); });
-    section.appendChild(list);
-
-    // Pagination controls
-    var totalPages = Math.ceil(_searchResults.length / _searchPerPage);
-    if (totalPages > 1) {
-      var pager = document.createElement("div");
-      pager.className = "sdr-search-pager";
-
-      var prevBtn = document.createElement("button");
-      prevBtn.type = "button";
-      prevBtn.className = "sdr-dp-btn ghost sm";
-      prevBtn.textContent = "← " + tc("上一页", "Prev");
-      prevBtn.disabled = _searchPage <= 1;
-      prevBtn.onclick = function () {
-        _searchPage--;
-        renderSearchPage(section);
-      };
-      pager.appendChild(prevBtn);
-
-      var pageInfo = document.createElement("span");
-      pageInfo.className = "sdr-count-info";
-      pageInfo.textContent = tc("第 " + _searchPage + " / " + totalPages + " 页",
-        "Page " + _searchPage + " of " + totalPages);
-      pager.appendChild(pageInfo);
-
-      var nextBtn = document.createElement("button");
-      nextBtn.type = "button";
-      nextBtn.className = "sdr-dp-btn ghost sm";
-      nextBtn.textContent = tc("下一页", "Next") + " →";
-      nextBtn.disabled = _searchPage >= totalPages;
-      nextBtn.onclick = function () {
-        _searchPage++;
-        renderSearchPage(section);
-      };
-      pager.appendChild(nextBtn);
-
-      section.appendChild(pager);
-    }
-
-    scrollResultsToTop(section);
-  }
-
-  function buildSearchResultItem(res) {
-    var row = document.createElement("div");
-    row.className = "sdr-search-item";
-
-    var info = document.createElement("div");
-    info.className = "sdr-search-item-info";
-    var title = document.createElement("div");
-    title.className = "sdr-search-item-title";
-    title.textContent = res.title || tc("无标题", "Untitled");
-    title.title = res.title || "";
-    info.appendChild(title);
-    var meta = document.createElement("div");
-    meta.className = "sdr-search-item-meta";
-    // 来源索引器（Jackett 聚合结果里的出处）。后端老版本没有 indexer，
-    // 退回 tracker 属性；两者都没有就不留空壳节点。
-    var srcName = res.indexer || res.tracker || "";
-    if (srcName) {
-      var src = document.createElement("span");
-      src.className = "sdr-search-item-indexer";
-      src.textContent = srcName;
-      src.title = srcName;
-      meta.appendChild(src);
-    }
-    var metaParts = [];
-    if (res.size_human) metaParts.push(res.size_human);
-    if (res.seeders >= 0) metaParts.push(tc("种子", "S") + ": " + res.seeders);
-    if (res.leechers >= 0) metaParts.push(tc("下载", "L") + ": " + res.leechers);
-    meta.appendChild(document.createTextNode(metaParts.join(" · ")));
-    info.appendChild(meta);
-    row.appendChild(info);
-
-    var actions = document.createElement("div");
-    actions.className = "sdr-search-item-actions";
-
-    if (res.magnet) {
-      var copyBtn = document.createElement("button");
-      copyBtn.type = "button";
-      copyBtn.className = "sdr-dp-btn ghost sm";
-      copyBtn.textContent = tc("复制磁力", "Copy Magnet");
-      copyBtn.onclick = function () {
-        var flashOk = function () {
-          copyBtn.textContent = tc("已复制 ✓", "Copied ✓");
-          copyBtn.classList.add("ok");
-          setTimeout(function () {
-            copyBtn.textContent = tc("复制磁力", "Copy Magnet");
-            copyBtn.classList.remove("ok");
-          }, 2000);
-        };
-        copyText(res.magnet).then(flashOk, function () {
-          dpToast(tc("复制失败：请手动选中磁力链接复制", "Copy failed — select the magnet link and copy it manually"));
-        });
-      };
-      actions.appendChild(copyBtn);
-    } else if (res.link) {
-      var openLinkBtn = document.createElement("a");
-      openLinkBtn.href = res.link;
-      openLinkBtn.target = "_blank";
-      openLinkBtn.rel = "noopener noreferrer";
-      openLinkBtn.className = "sdr-dp-btn ghost sm";
-      openLinkBtn.textContent = tc("打开链接", "Open Link");
-      actions.appendChild(openLinkBtn);
-    }
-
-    if (res.magnet) {
-      var pushBtn = document.createElement("button");
-      pushBtn.type = "button";
-      pushBtn.className = "sdr-dp-btn tonal sm";
-      pushBtn.textContent = tc("推送下载", "Push to DL");
-      pushBtn.onclick = function () {
-        pushBtn.disabled = true;
-        pushBtn.textContent = tc("推送中...", "Pushing...");
-        runPluginOp({ mode: "push_download", magnet: res.magnet }).then(function () {
-          pushBtn.textContent = tc("已推送 ✓", "Pushed ✓");
-          pushBtn.classList.add("ok");
-          setTimeout(function () {
-            pushBtn.disabled = false;
-            pushBtn.textContent = tc("推送下载", "Push to DL");
-            pushBtn.classList.remove("ok");
-          }, 2500);
-        }).catch(function (e) {
-          pushBtn.disabled = false;
-          pushBtn.textContent = tc("推送失败", "Failed");
-          pushBtn.classList.add("err");
-          showModalNotice(tc("推送失败: ", "Push failed: ") + (e.message || String(e)), "error");
-          setTimeout(function () {
-            pushBtn.textContent = tc("推送下载", "Push to DL");
-            pushBtn.classList.remove("err");
-          }, 3000);
-        });
-      };
-      actions.appendChild(pushBtn);
-    }
-
-    row.appendChild(actions);
-    return row;
-  }
+  // ─── Search notices ──────────────────────────────────────────────────────
+  // The search panel, the action row and the ignore flow are React modules now
+  // (src/features/modal/search-*). What remains here is the one notice helper
+  // the rest of this file still calls.
 
   function showModalNotice(text, type) {
-    var host = document.querySelector("[data-sdr-search-results]")
-      || document.querySelector("[data-sdr-search]");
-    if (!host) return;
-    var notice = document.createElement("div");
-    notice.className = "sdr-notice sdr-notice-" + (type || "info");
-    notice.textContent = text;
-    host.insertBefore(notice, host.firstChild);
-    setTimeout(function () { notice.remove(); }, 5000);
+    pushSearchNotice(text, type === "error" ? "error" : "info");
   }
 
   // ─── Observers / init ─────────────────────────────────────────────────────
@@ -2960,13 +2135,13 @@ import {
 
       function run() {
         setState({ loading: true, items: null, error: null });
-        runPluginOp({ mode: "test" }).then(function (r) {
+        runLocalizedOp({ mode: "test" }).then(function (r) {
           var out = r;
           if (typeof out === "string") { try { out = JSON.parse(out); } catch (_) {} }
           if (out && out.error) throw new Error(String(out.error));
           setState({ loading: false, items: (out && out.items) || [], error: null });
         }).catch(function (e) {
-          setState({ loading: false, items: null, error: String((e && e.message) || e) });
+          setState({ loading: false, items: null, error: pluginErrorMessage(e) });
         });
       }
 

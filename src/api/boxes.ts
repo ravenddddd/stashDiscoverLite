@@ -9,10 +9,18 @@ import {
   boxGateTake,
   boxHostOf,
   boxPenalize,
+  createRateLimiter,
   parseRetryAfter,
   retryWaitFor,
   sleepMs,
 } from "@/lib/http";
+
+/**
+ * The standing box limit: three in flight, 300 ms apart. Shared by every
+ * caller — the tab, the modal's profile lookup and the follow poller each
+ * import this same instance.
+ */
+export const boxRateLimiter = createRateLimiter(3, 300);
 
 /**
  * A GraphQL request to a stash-box, with the failure handling a shared public

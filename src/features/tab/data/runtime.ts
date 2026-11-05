@@ -1,11 +1,10 @@
 /**
- * The two things the data layer cannot own by itself.
- *
- * Repainting is the renderer's job, and one rate limiter is shared with the
- * find/import paths that still live in `main.ts`, so both are handed in instead
- * of being imported back (which would be a cycle).
+ * The one thing the data layer cannot own by itself: repainting is the
+ * renderer's job, so it is handed in instead of being imported back (which
+ * would be a cycle). The shared box rate limiter lives in `api/boxes.ts`,
+ * next to the requests it throttles.
  */
-import { createRateLimiter } from "@/lib/http";
+export { boxRateLimiter } from "@/api/boxes";
 
 let repaint: (() => void) | null = null;
 
@@ -18,6 +17,3 @@ export function setTabDataRenderer(render: () => void): void {
 export function requestTabRepaint(): void {
   repaint?.();
 }
-
-/** The standing box limit: three in flight, 300 ms apart. */
-export const boxRateLimiter = createRateLimiter(3, 300);

@@ -64,11 +64,13 @@ Notes for when this is picked up:
   scenes that went `gone`; keep the URL as the fallback until a blob exists.
 - One small size is enough for cards; the modal keeps using the full-size URL.
 
-## Scene modal and filter sidebar
+## Filter sidebar
 
-The scene modal is still the DOM renderer; the filter sidebar was never
-ported (it needs a `ListFilterModel` equivalent). Both are native-parity
-items tracked in `doc/ui-parity.md`.
+The scene modal has fully moved to React (frame, details, carousel, action
+row, search panel, performer card); what remains in `main.ts` is the body
+composition and the DMM probing that feeds the carousel. The filter sidebar
+was never ported — it needs a `ListFilterModel` equivalent — and is the last
+native-parity item tracked in `doc/ui-parity.md`.
 
 ## Find/link flow
 
