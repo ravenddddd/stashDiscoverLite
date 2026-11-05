@@ -85,6 +85,20 @@ describe("the manifest", () => {
   });
 });
 
+describe("the version", () => {
+  it("is the same in the manifest and in the bundle", () => {
+    // Stash reads the manifest; the bundle's banner is what a person sees in
+    // the console, and the two drifting apart has already cost upstream a
+    // release. One version, read from two files.
+    const bundle = fs.readFileSync(
+      path.join(DIST, ui.javascript[0] ?? ""),
+      "utf8"
+    );
+    const declared = /PLUGIN_VERSION = "([^"]+)"/.exec(bundle)?.[1];
+    expect(declared).toBe(manifest.version);
+  });
+});
+
 describe("the bundles", () => {
   it("parses as a script", () => {
     for (const file of ui.javascript) {

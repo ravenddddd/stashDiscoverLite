@@ -1,6 +1,10 @@
 node_modules/
 dist/
 coverage/
+
+# The local package index used to install this build on a development instance.
+# It is generated from dist/ and contains nothing that belongs in a commit.
+_site/
 playwright-report/
 test-results/
 

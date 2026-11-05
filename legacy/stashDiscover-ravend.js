@@ -22,7 +22,7 @@
   window.__sdrLoaded = true;
 
   var PLUGIN_ID = "stashDiscover-ravend";
-  var PLUGIN_VERSION = "2.6.13";
+  var PLUGIN_VERSION = "3.0.0";
   // DOM event fired after a discover-page scene is saved to the library;
   // discover.js listens and drops the card from its results
   var SCENE_SAVED_EVENT = "sdr:scene-saved";
