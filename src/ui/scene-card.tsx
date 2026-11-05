@@ -101,6 +101,7 @@ function CardPopovers({ entry }: { entry: CardEntry }): unknown {
         {view.tags.length ? (
           <HoverPopover
             className="tag-count"
+            placement="bottom"
             content={
               <div>
                 {view.tags.map((name) => (
@@ -118,6 +119,7 @@ function CardPopovers({ entry }: { entry: CardEntry }): unknown {
         {view.performers.length ? (
           <HoverPopover
             className="performer-count"
+            placement="bottom"
             content={
               <div>
                 {view.performers.map((performer) => (
