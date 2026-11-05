@@ -34,6 +34,7 @@ import { appUrl } from "./lib/url";
 import { PLUGIN_ID, PLUGIN_VERSION, SCENE_SAVED_EVENT, SCENE_VIEWED_EVENT } from "./constants";
 import { getStashBoxes } from "./config/boxes";
 import { getPluginSettings } from "./config/settings";
+import { sessionState as _state } from "./state/session";
 import { callGQL } from "./api/stash";
 import { callBoxGQL } from "./api/boxes";
 
@@ -653,79 +654,7 @@ import { callBoxGQL } from "./api/boxes";
 
   // ─── State ────────────────────────────────────────────────────────────────
 
-  var _state = {
-    performerId: null,
-    performerName: "",
-    entityType: "performer",  // "performer" | "studio"（P7 工作室 tab 复用同一条渲染管线）
-    localStashIds: {},
-    localSceneKeys: {},
-    loading: false,
-    loadError: "",
-    // ── fallback state panel ──
-    viewState: "",             // "" | loading | content | empty | net-fail | no-ids | no-box | fatal | no-match
-    errorKind: "",             // fatal | no-box | no-ids (message lives in loadError)
-    loadInitiated: false,      // a load already ran for this performer (no silent re-scan on tab re-entry)
-    allBoxes: [],              // every configured stash-box (incl. ones the performer has no ID for)
-    performerStashIds: [],     // local performer's stash_ids [{endpoint, stash_id}]
-    boxFailed: {},             // endpoint -> failed this round (retried on the next load)
-    boxStatus: {},             // endpoint -> { ok:bool, kind:string }
-    boxFetched: {},            // endpoint -> scenes fetched this round (loading panel rows)
-    boxTruncated: {},          // endpoint -> true when TPDB hit its page cap
-    boxSkipped: {},            // endpoint -> 被源删掉/合并、无法解析整数 id 的条目数
-    boxByName: {},             // endpoint -> true when the ID failed and we matched by name
-    droppedByWindow: 0,        // scenes dropped by the recent/preview window this round
-    windowRelaxed: false,      // "unlimited time range (this session)"
-    preferredFallback: false,  // preferred box had no ID → queried the others instead
-    preferredBoxLabel: "",     // brand/raw name of the preferred box (notice text)
-    cfgRecentDays: 180,        // configured values = restore target
-    cfgPreviewDays: 7,
-    findOpen: false,           // "find on source" block expanded
-    findState: "idle",         // idle | loading | done | empty | fail
-    findResults: [],           // [{box, boxName, candidate}]
-    findTerm: "",
-    findFailures: [],          // [{name, kind}]
-    findMessage: "",           // result/notice line shown inside the block
-    findExpandedKey: "",       // accordion: row key of the one expanded result
-    findImageIdx: 0,           // image index of the expanded result (last viewed = selected)
-    findBusyKey: "",           // row key with an in-flight link/overwrite write
-    findRowMsg: {},            // row key -> {kind, text} (per-row action feedback)
-    editWatching: false,       // waiting for the native edit panel to add a stash_id
-    editWatchMissing: false,   // native edit button not found — guidance only
-    _editTimer: null,
-    modal: null,
-    modalDetail: null,
-    modalLoading: false,
-    // pagination
-    perPage: 40,
-    currentPage: 1,
-    sortDir: "DESC",           // DESC | ASC (pushed to box query as sort:DATE)
-    zoom: 1,                   // card size 0-3 (native SceneCardGrid zoomWidths)
-    displayMode: "grid",       // grid | list — seeded from localStorage below
-    refocusSearch: false,      // restore search-input focus after re-render
-    searchCaret: null,         // caret offset to restore with focus
-    recentDays: 180,
-    previewDays: 7,
-    queryBoxes: [],            // [{name,endpoint,api_key}]
-    boxStashIds: {},           // endpoint -> box performer stash_id
-    boxCursors: {},            // endpoint -> next page to fetch (1-based)
-    boxExhausted: {},          // endpoint -> true
-    boxPageSize: 100,          // dynamic per-page for box queries (adjusted by missing density)
-    boxFetchedTotal: 0,        // scenes fetched from boxes so far (density denominator)
-    boxTotalCount: 0,          // sum of box count fields (approx, includes owned)
-    cachedMissing: [],         // fetched + deduped + window-filtered missing scenes
-    allLoaded: false,          // all box pages exhausted
-    loadingPage: false,        // currently fetching more pages
-    searchQuery: "",           // client-side filter text
-    // 临时查看已忽略（用户 2026-10-30）：只改这一屏看不看，不动忽略记录。
-    // 与「不限时间（本次）」同口径 —— 都是 session 内的观看辅助，换人/刷新即复位
-    showIgnored: false,
-    localPerformerMaps: {},    // endpoint(lower) -> box performer id(lower) -> {id,name,image_path}
-  };
-
-  // Persisted display mode (grid | list) — survives tab re-entry
-  try {
-    if (localStorage.getItem("sdrDisplayMode") === "list") _state.displayMode = "list";
-  } catch (e) { /* localStorage unavailable — stay grid */ }
+  // The session state object lives in src/state/session.ts.
 
   // ─── URL / page detection ─────────────────────────────────────────────────
 
