@@ -32,6 +32,8 @@
   "tab.display.grid": "網格顯示",
   "tab.display.list": "列表顯示",
   "tab.zoom": "卡片大小",
+  "tab.ignored.hidden": "已忽略 {count} 條",
+  "tab.ignored.show": "顯示已忽略",
   "find.entry": "在來源上尋找 TA",
   "find.entry.title": "依名字在各來源搜尋該演員",
   "find.placeholder": "演員名",

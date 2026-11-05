@@ -131,3 +131,17 @@ describe("resetting", () => {
     expect(document.querySelectorAll(".sdr-tab")).toHaveLength(1);
   });
 });
+
+describe("missing DOM", () => {
+  it("does nothing without a nav tab list", () => {
+    document.body.innerHTML = `<div class="performer-page"></div>`;
+    ensureTabInjected();
+    expect(document.querySelector(".sdr-tab")).toBeNull();
+  });
+
+  it("activation and deactivation are no-ops without the tab", () => {
+    activateTab();
+    deactivateTab();
+    expect(document.querySelector(".sdr-tab")).toBeNull();
+  });
+});

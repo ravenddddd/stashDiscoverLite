@@ -59,9 +59,12 @@ component lands it moves into `src/native/` and the hand-written port goes.
 ## Plugin-specific surfaces (keep, not native)
 
 - The catalog sync has no UI entry (console only) since the status bar went.
-- The fallback panels (no-box, no-ids, net-fail, empty, ignored) — Stash has no
-  equivalent; they keep the `.sdr-panel` styling but are not a native component.
-- The catalog data path and the shadow-catalog concepts.
+- The one compact notice strip above the grid (catalog-read failure, and the
+  ignored toggle when rows are hidden). Everything else is the native empty
+  state: an entity the catalog does not cover shows "0-0 of 0", exactly like
+  a native empty result.
+- The catalog data path and the shadow-catalog concepts. The tab makes no
+  stash-box request except the scene-detail fetch when the modal opens.
 
 ## Order
 

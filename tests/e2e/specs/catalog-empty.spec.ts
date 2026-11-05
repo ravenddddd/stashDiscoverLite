@@ -1,0 +1,21 @@
+import { expect, test } from "@playwright/test";
+import { installGraphQLRouter } from "../graphql-router";
+import { openDiscoverTab, openPerformer } from "../helpers";
+
+/**
+ * A performer the catalog does not cover (here: no stash-box link at all) is
+ * just an empty result set — native Stash shows "0-0 of 0", not an explanation.
+ */
+test("shows the native empty result for an unlinked performer", async ({
+  page,
+}) => {
+  await installGraphQLRouter(page);
+  await openPerformer(page, "2");
+  await openDiscoverTab(page);
+
+  await expect(page.locator(".sdr-tab-pane .paginationIndex")).toContainText(
+    "0-0 of 0"
+  );
+  await expect(page.locator(".sdr-tab-pane .sdr-panel")).toHaveCount(0);
+  await expect(page.locator(".sdr-tab-pane .sdr-scene-card")).toHaveCount(0);
+});

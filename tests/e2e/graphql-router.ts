@@ -126,6 +126,7 @@ function localResponse(body: GraphQLBody): unknown {
   }
   // runPluginOperation falls through to the real Stash: the plugin's own
   // store is what the React card path reads, and mocking it would hide that.
+  if (query.includes("runPluginOperation")) return undefined;
   return { data: null };
 }
 

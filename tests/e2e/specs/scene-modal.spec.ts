@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { installGraphQLRouter } from "../graphql-router";
 import { openDiscoverTab, openPerformer } from "../helpers";
+import { STASH_ID, clearCatalog, replaceOwned, seedCatalog } from "../store";
 
 /**
  * The card opens the scene modal, which fills its metadata from the box's own
@@ -9,6 +10,19 @@ import { openDiscoverTab, openPerformer } from "../helpers";
 test("opens the scene modal with box metadata and closes it", async ({
   page,
 }) => {
+  await seedCatalog(page, [
+    {
+      id: "box-2",
+      code: "ABC-002",
+      title: "Unowned Scene",
+      release_date: "2026-10-02",
+      duration: 1800,
+      studio: { id: "studio-1", name: "Test Studio" },
+      performers: [{ id: STASH_ID, name: "Test Performer" }],
+      tags: [{ id: "tag-1", name: "Tag One" }],
+    },
+  ]);
+  await replaceOwned(page, ["code:abc-001"]);
   await installGraphQLRouter(page);
   await openPerformer(page, "1");
   await openDiscoverTab(page);
@@ -22,4 +36,6 @@ test("opens the scene modal with box metadata and closes it", async ({
 
   await page.locator(".sdr-modal-close").click();
   await expect(page.locator(".sdr-modal-overlay")).toHaveCount(0);
+
+  await clearCatalog(page);
 });

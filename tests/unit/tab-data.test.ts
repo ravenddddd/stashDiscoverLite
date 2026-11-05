@@ -55,8 +55,6 @@ import {
 import { setTabDataRenderer } from "@/features/tab/data/runtime";
 import {
   brandNameForEndpoint,
-  computeResultViewState,
-  ensureMissingLoaded,
   fetchBoxSceneDetail,
   getFilteredMissing,
   hiddenIgnoredCount,
@@ -200,19 +198,6 @@ describe("filtering and view state", () => {
     expect(getFilteredMissing()).toHaveLength(0);
   });
 
-  it("reports content, net-fail and empty", () => {
-    sessionState.queryBoxes = [BOX];
-    sessionState.boxStatus = { [BOX.endpoint]: { ok: false, kind: "network" } };
-    expect(computeResultViewState()).toBe("net-fail");
-
-    sessionState.cachedMissing = [item()];
-    expect(computeResultViewState()).toBe("content");
-
-    sessionState.cachedMissing = [];
-    sessionState.boxStatus = { [BOX.endpoint]: { ok: true, kind: "" } };
-    expect(computeResultViewState()).toBe("empty");
-  });
-
   it("sorts by release date, undated last", () => {
     sessionState.cachedMissing = [
       item({ id: "old", release_date: "2026-01-01" }),
@@ -271,44 +256,6 @@ describe("local reads", () => {
     expect(keys).toHaveProperty("code:abc-1");
     expect(callGQL).toHaveBeenCalledTimes(2);
     expect(callGQL.mock.calls[1]?.[1]).toMatchObject({ f: { page: 2 } });
-  });
-});
-
-describe("box pages", () => {
-  it("fetches, filters owned scenes and remembers exhaustion", async () => {
-    sessionState.queryBoxes = [BOX];
-    sessionState.boxStashIds = { [BOX.endpoint]: "box-1" };
-    sessionState.localSceneKeys = { "code:abc-001": true };
-    callBoxSceneList.mockResolvedValue({
-      count: 1,
-      scenes: [scene({ id: "missing", code: "ABC-002" })],
-      hasMore: false,
-    });
-
-    const result = await ensureMissingLoaded(40);
-
-    expect(result.map((entry) => entry.scene.id)).toEqual(["missing"]);
-    expect(sessionState.boxExhausted[BOX.endpoint]).toBe(true);
-    expect(sessionState.boxCursors[BOX.endpoint]).toBe(2);
-    expect(sessionState.allLoaded).toBe(true);
-    expect(sessionState.boxTotalCount).toBe(1);
-  });
-
-  it("marks a failing source instead of throwing", async () => {
-    sessionState.queryBoxes = [BOX];
-    sessionState.boxStashIds = { [BOX.endpoint]: "box-1" };
-    callBoxSceneList.mockRejectedValue(
-      Object.assign(new Error("down"), { sdrKind: "network" })
-    );
-
-    const result = await ensureMissingLoaded(40);
-    expect(result).toEqual([]);
-    expect(sessionState.boxFailed[BOX.endpoint]).toBe(true);
-    expect(sessionState.boxStatus[BOX.endpoint]).toEqual({
-      ok: false,
-      kind: "network",
-    });
-    expect(sessionState.allLoaded).toBe(true);
   });
 });
 
@@ -451,24 +398,20 @@ describe("paging", () => {
     expect(callBoxSceneList).not.toHaveBeenCalled();
   });
 
-  it("falls back to the sources when the catalog is empty", async () => {
+  it("shows an empty catalog as content, never a live query", async () => {
     callGQL.mockImplementation(routeGQL);
     getStashBoxes.mockResolvedValue([BOX]);
     getPluginSettings.mockResolvedValue({});
     catalogQuery.mockResolvedValue({ scenes: [] });
-    callBoxSceneList.mockResolvedValue({
-      count: 1,
-      scenes: [scene({ id: "live-1" })],
-      hasMore: false,
-    });
 
     await loadMissingScenes();
 
-    expect(callBoxSceneList).toHaveBeenCalled();
-    expect(sessionState.cachedMissing[0]?.scene.id).toBe("live-1");
+    expect(callBoxSceneList).not.toHaveBeenCalled();
+    expect(sessionState.cachedMissing).toEqual([]);
+    expect(sessionState.viewState).toBe("content");
   });
 
-  it("reports a performer without a stash-box id", async () => {
+  it("shows an empty catalog for a performer without a stash-box id", async () => {
     callGQL.mockImplementation((query: string) =>
       query.includes("findPerformer(")
         ? Promise.resolve({
@@ -481,18 +424,20 @@ describe("paging", () => {
 
     await loadMissingScenes();
 
-    expect(sessionState.viewState).toBe("no-ids");
-    expect(sessionState.loadError).toContain("stash-box IDs");
+    expect(sessionState.cachedMissing).toEqual([]);
+    expect(sessionState.viewState).toBe("content");
+    expect(sessionState.loadError).toBe("");
   });
 
-  it("reports a missing stash-box configuration", async () => {
+  it("shows an empty catalog when no stash-box is configured", async () => {
     callGQL.mockImplementation(routeGQL);
     getStashBoxes.mockResolvedValue([]);
     getPluginSettings.mockResolvedValue({});
 
     await loadMissingScenes();
 
-    expect(sessionState.viewState).toBe("no-box");
+    expect(sessionState.cachedMissing).toEqual([]);
+    expect(sessionState.viewState).toBe("content");
   });
 
   it("clamps a page request to the last known page", () => {
@@ -544,43 +489,12 @@ describe("detail cache and catalog failures", () => {
     await expect(fetchBoxSceneDetail(BOX, "missing-1")).resolves.toBeNull();
   });
 
-  it("falls back to the sources when the catalog read throws", async () => {
+  it("returns false when the catalog read throws", async () => {
     catalogQuery.mockRejectedValue(new Error("plugin not installed"));
     sessionState.queryBoxes = [BOX];
     sessionState.boxStashIds = { [BOX.endpoint]: "box-1" };
 
     await expect(loadTabFromCatalog()).resolves.toBe(false);
-  });
-
-  it("returns the cache directly once enough is loaded", async () => {
-    sessionState.allLoaded = true;
-    sessionState.cachedMissing = [item()];
-    await expect(ensureMissingLoaded(10)).resolves.toHaveLength(1);
-    expect(callBoxSceneList).not.toHaveBeenCalled();
-  });
-
-  it("stops paging when the page boundary left the window", async () => {
-    sessionState.queryBoxes = [BOX];
-    sessionState.boxStashIds = { [BOX.endpoint]: "box-1" };
-    sessionState.recentDays = 180;
-    callBoxSceneList.mockResolvedValue({
-      count: 100,
-      scenes: [scene({ id: "old", code: "OLD-1", release_date: "2000-01-01" })],
-      hasMore: true,
-    });
-
-    await ensureMissingLoaded(40);
-    expect(sessionState.boxExhausted[BOX.endpoint]).toBe(true);
-    expect(sessionState.droppedByWindow).toBe(1);
-  });
-
-  it("handles an empty box response", async () => {
-    sessionState.queryBoxes = [BOX];
-    sessionState.boxStashIds = { [BOX.endpoint]: "box-1" };
-    callBoxSceneList.mockResolvedValue(null);
-
-    await ensureMissingLoaded(40);
-    expect(sessionState.boxExhausted[BOX.endpoint]).toBe(true);
   });
 });
 
@@ -657,17 +571,90 @@ describe("paging edges", () => {
     expect(sessionState.currentPage).toBe(3);
   });
 
-  it("shows the spinner when the page start is beyond the cache", async () => {
-    sessionState.allLoaded = false;
-    sessionState.queryBoxes = [];
+  it("keeps an empty page at page 1 when the page size changes", () => {
     sessionState.perPage = 10;
+    sessionState.currentPage = 2;
     sessionState.cachedMissing = [];
 
-    changePerPage(10);
-    await Promise.resolve();
-    await Promise.resolve();
+    changePerPage(20);
 
-    expect(sessionState.loading).toBe(false);
-    expect(sessionState.viewState).toBe("empty");
+    expect(sessionState.perPage).toBe(20);
+    expect(sessionState.currentPage).toBe(1);
+    expect(repaint).toHaveBeenCalled();
+  });
+});
+
+describe("preferred source", () => {
+  const OTHER = { name: "Other", endpoint: "https://other.test/graphql" };
+
+  function routeWithTwoSources(query: string): Promise<unknown> {
+    if (query.includes("findPerformer(")) {
+      return Promise.resolve({
+        findPerformer: {
+          id: "1",
+          name: "Test Performer",
+          stash_ids: [
+            { endpoint: BOX.endpoint, stash_id: "box-1" },
+            { endpoint: OTHER.endpoint, stash_id: "box-2" },
+          ],
+        },
+      });
+    }
+    if (query.includes("findPerformers")) {
+      return Promise.resolve({ findPerformers: { performers: [] } });
+    }
+    return Promise.resolve({});
+  }
+
+  it("reads only the preferred box when the performer is linked there", async () => {
+    callGQL.mockImplementation(routeWithTwoSources);
+    getStashBoxes.mockResolvedValue([BOX, OTHER]);
+    getPluginSettings.mockResolvedValue({ preferredBox: "stashdb" });
+    catalogQuery.mockResolvedValue({ scenes: [] });
+
+    await loadMissingScenes();
+
+    expect(sessionState.queryBoxes.map((box) => box.endpoint)).toEqual([
+      BOX.endpoint,
+    ]);
+    expect(catalogQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to every linked box when the preferred one has no id", async () => {
+    callGQL.mockImplementation(routeWithTwoSources);
+    getStashBoxes.mockResolvedValue([BOX, OTHER]);
+    getPluginSettings.mockResolvedValue({ preferredBox: "pmvstash" });
+    catalogQuery.mockResolvedValue({ scenes: [] });
+
+    await loadMissingScenes();
+
+    expect(sessionState.queryBoxes).toHaveLength(2);
+    expect(catalogQuery).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports a fatal read when the performer is gone", async () => {
+    callGQL.mockResolvedValue({ findPerformer: null });
+    getStashBoxes.mockResolvedValue([BOX]);
+    getPluginSettings.mockResolvedValue({});
+
+    await loadMissingScenes();
+
+    expect(sessionState.viewState).toBe("fatal");
+    expect(sessionState.loadError).toContain("Performer not found");
+  });
+});
+
+describe("local paging", () => {
+  it("clamps an empty result to page 1", () => {
+    sessionState.cachedMissing = [];
+    sessionState.currentPage = 5;
+    goToPage(3);
+    expect(sessionState.currentPage).toBe(1);
+  });
+
+  it("ignores a sort request for the current direction", () => {
+    sessionState.sortDir = "DESC";
+    changeSort("DESC");
+    expect(repaint).not.toHaveBeenCalled();
   });
 });

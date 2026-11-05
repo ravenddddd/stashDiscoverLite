@@ -1,9 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-const PLUGIN_ID = "stashDiscover-ravend";
-const BOX = "https://stashdb.org/graphql";
 import { installGraphQLRouter } from "../graphql-router";
 import { openDiscoverTab, openPerformer } from "../helpers";
+import { STASH_ID, clearCatalog, replaceOwned, seedCatalog } from "../store";
 
 /**
  * The tab is injected into Stash's own tab bar and has to survive switching
@@ -14,40 +13,23 @@ test("injects the Discover tab and keeps it working across switches", async ({
   page,
 }) => {
   // Seed one catalog row for the fixture performer so the tab takes the
-  // catalog path (the React card), not the live-source fallback.
-  async function store(op: string, payload: unknown) {
-    await page.request.post("/graphql", {
-      data: {
-        query:
-          "mutation($id:ID!,$a:Map!){runPluginOperation(plugin_id:$id,args:$a)}",
-        variables: {
-          id: PLUGIN_ID,
-          a: { mode: "store", op, payload },
-        },
-      },
-    });
-  }
-  await store("catalog.upsert", {
-    endpoint: BOX,
-    scenes: [
-      {
-        id: "box-2",
-        code: "ABC-002",
-        title: "Unowned Scene",
-        release_date: "2026-10-02",
-        duration: 1800,
-        studio: { id: "studio-1", name: "Test Studio" },
-        details: "",
-        images: [],
-        urls: [],
-        tags: [{ id: "tag-1", name: "Tag One" }],
-        performers: [
-          { id: "box-performer-1", name: "Test Performer", image: "" },
-        ],
-      },
-    ],
-  });
-  await store("catalog.replace_owned", { keys: ["code:abc-001"] });
+  // catalog path (the tab makes no live box request any more).
+  await seedCatalog(page, [
+    {
+      id: "box-2",
+      code: "ABC-002",
+      title: "Unowned Scene",
+      release_date: "2026-10-02",
+      duration: 1800,
+      studio: { id: "studio-1", name: "Test Studio" },
+      details: "",
+      images: [],
+      urls: [],
+      tags: [{ id: "tag-1", name: "Tag One" }],
+      performers: [{ id: STASH_ID, name: "Test Performer" }],
+    },
+  ]);
+  await replaceOwned(page, ["code:abc-001"]);
 
   await installGraphQLRouter(page);
   await openPerformer(page, "1");
@@ -77,11 +59,11 @@ test("injects the Discover tab and keeps it working across switches", async ({
       .first()
   ).toBeVisible();
   await search.fill("zzz-no-such-scene");
-  // Zero matches swaps the grid for the no-match panel; the footer hides with
-  // the rest of the content path.
-  await expect(page.locator(".sdr-tab-pane .sdr-panel")).toContainText(
-    "No matching scenes"
+  // A search miss is the native empty result: no panel, just 0-0 of 0.
+  await expect(page.locator(".sdr-tab-pane .paginationIndex")).toContainText(
+    "0-0 of 0"
   );
+  await expect(page.locator(".sdr-tab-pane .sdr-panel")).toHaveCount(0);
   await search.fill("");
   await expect(page.locator(".sdr-tab-pane .paginationIndex")).toContainText(
     "1-1 of 1"
@@ -121,5 +103,5 @@ test("injects the Discover tab and keeps it working across switches", async ({
   await check.uncheck();
   await expect(page.locator(".sdr-tabsel")).toHaveCount(0);
 
-  await store("catalog.clear", {});
+  await clearCatalog(page);
 });

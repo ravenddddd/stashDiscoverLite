@@ -6,117 +6,25 @@
  * (`tab-pane.tsx`); the only DOM builder left on this path is the list table,
  * which `main.ts` mounts into the slot `tab-pane.tsx` provides.
  */
-import { boxErrText } from "@/lib/errors";
-import { t } from "@/lib/i18n";
 import { selectionKey } from "@/data/scenes";
 import { buildSceneCardView } from "@/features/tab/data/scene-card-view";
 import {
-  failedSources,
   getFilteredMissing,
   hiddenIgnoredCount,
   isItemIgnored,
-  sourceLabel,
 } from "@/features/tab/data/sources";
 import { selectionHas, selectionState } from "@/features/tab/selection";
-import { ignoredPerformerHit, findEntryVisible } from "@/features/tab/find";
-import {
-  currentViewState,
-  sessionState as _state,
-} from "@/features/tab/state/session";
+import { sessionState as _state } from "@/features/tab/state/session";
 import { updateTabCards } from "@/features/tab/state/tab-cards";
 import { updateTabControls } from "@/features/tab/state/tab-controls";
 import { updateTabFooter } from "@/features/tab/state/tab-footer";
-import {
-  type PanelKind,
-  type TabPanelState,
-  updateTabPanel,
-} from "@/features/tab/state/tab-panel";
 import { updateTabView } from "@/features/tab/state/tab-view";
-import { sourceFailure } from "./panel";
 
-let panelRevision = 0;
 let cardsRevision = 0;
 
-function panelDataFor(vs: PanelKind): TabPanelState {
-  const sources: TabPanelState["sources"] = [];
-  const sourceButtons: TabPanelState["sourceButtons"] = [];
-
-  if (vs === "loading" || vs === "idle") {
-    for (const box of _state.queryBoxes || []) {
-      const status = _state.boxStatus[box.endpoint];
-      const fetched = _state.boxFetched[box.endpoint] || 0;
-      sources.push({
-        name: sourceLabel(box),
-        dotKind: status && !status.ok ? "warn" : status?.ok ? "ok" : "pending",
-        status:
-          status && !status.ok
-            ? sourceFailure(status.kind)
-            : status?.ok
-              ? t("panel.source.fetched", { count: fetched })
-              : t("panel.source.querying"),
-        warn: !!(status && !status.ok),
-      });
-    }
-  } else if (vs === "net-fail" || vs === "empty") {
-    for (const failure of failedSources()) {
-      sources.push({
-        name: failure.name,
-        dotKind: "warn",
-        status: boxErrText(failure.kind),
-        warn: true,
-      });
-    }
-  } else if (vs === "no-ids") {
-    for (const box of _state.allBoxes || []) {
-      sources.push({
-        name: sourceLabel(box),
-        dotKind: "warn",
-        status: t("panel.source.notLinked"),
-        warn: true,
-      });
-    }
-  }
-
-  if (vs === "empty") {
-    (_state.queryBoxes || []).forEach((box, index) => {
-      sourceButtons.push({
-        name: sourceLabel(box),
-        endpoint: box.endpoint,
-        primary: _state.droppedByWindow === 0 && index === 0,
-      });
-    });
-  }
-
-  return {
-    visible: true,
-    kind: vs,
-    sources,
-    progress: vs === "loading" || vs === "idle",
-    foundCount: _state.cachedMissing.length,
-    errorText: _state.loadError || "",
-    editWatching: !!_state.editWatching,
-    editWatchMissing: !!_state.editWatchMissing,
-    droppedByWindow: _state.droppedByWindow || 0,
-    ignoredCount: hiddenIgnoredCount(),
-    searching: !!(_state.searchQuery || "").trim(),
-    preferredFallback: !!_state.preferredFallback,
-    preferredLabel: _state.preferredBoxLabel || "",
-    entityType: _state.entityType,
-    sourceButtons,
-    showFindEntry: findEntryVisible(vs),
-    findOpen:
-      !!_state.findOpen &&
-      (vs === "no-ids" ||
-        vs === "empty" ||
-        vs === "no-match" ||
-        vs === "ignored-hidden"),
-    revision: ++panelRevision,
-  };
-}
-
 /**
- * Publishes what the pane should show. Every state is reset first, then the
- * one surface that applies is made visible.
+ * Publishes what the pane should show: the toolbar, the card page and the
+ * index, for a catalog read that may legitimately be empty.
  */
 export function renderTabContent(): void {
   const pane = document.querySelector<HTMLElement>(".sdr-tab-pane");
@@ -125,25 +33,15 @@ export function renderTabContent(): void {
   pane.classList.toggle("is-selecting", !!selectionState.on);
 
   updateTabFooter({ visible: false });
-  updateTabPanel({ visible: false });
   updateTabCards({ visible: false });
   updateTabControls({ visible: false });
 
-  // The performer itself is ignored → the pane shows only the notice.
-  const ignoredHit = ignoredPerformerHit(
-    _state.performerStashIds as Array<{
-      endpoint?: string | null;
-      stash_id?: string | number | null;
-    }>
-  );
-  updateTabView({ ignoredHit });
-  if (ignoredHit) return;
+  updateTabView({
+    errorText: _state.viewState === "fatal" ? _state.loadError || "" : "",
+  });
 
-  // The toolbar only means something when there are cards to filter or lay out.
-  const panelState = currentViewState();
-  const showToolbar = panelState === "content" || panelState === "no-match";
   updateTabControls({
-    visible: showToolbar,
+    visible: true,
     searchQuery: _state.searchQuery || "",
     sortDir: _state.sortDir,
     perPage: _state.perPage,
@@ -151,23 +49,12 @@ export function renderTabContent(): void {
     selecting: !!selectionState.on,
   });
 
-  if (panelState !== "content") {
-    updateTabPanel(panelDataFor(panelState as PanelKind));
-    return;
-  }
-
-  // The search narrowed the cache to nothing → the no-match panel, unless the
-  // real cause is that everything is ignored.
+  // Empty is a legitimate content state: the catalog has nothing for this
+  // entity, and the pane shows the native "0-0 of 0".
   const filtered = getFilteredMissing();
-  if (filtered.length === 0) {
-    const ignoredHidden = _state.showIgnored ? 0 : hiddenIgnoredCount();
-    updateTabPanel(
-      panelDataFor(ignoredHidden > 0 ? "ignored-hidden" : "no-match")
-    );
-    return;
-  }
 
-  // The page slice, after the search filter.
+  // The page slice, after the search filter. An empty result still shows the
+  // toolbar, the "0-0 of 0" index and an empty grid.
   let start = (_state.currentPage - 1) * _state.perPage;
   let pageItems = filtered.slice(start, start + _state.perPage);
   if (pageItems.length === 0 && filtered.length > 0) {

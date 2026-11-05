@@ -105,13 +105,7 @@ import { runCatalogSync } from "./sync/catalog-sync";
 import { loadCatalogTab } from "./features/tab/data/catalog-tab";
 import { setTabFooterHandler } from "./features/tab/state/tab-footer";
 import { setTabControlHandlers, updateTabControls } from "./features/tab/state/tab-controls";
-import { setTabPanelHandlers } from "./features/tab/state/tab-panel";
 import { setTabCardsHandlers } from "./features/tab/state/tab-cards";
-import {
-  retryLoad,
-  setIgnoredShown,
-  setWindowRelaxed,
-} from "./features/tab/actions";
 import {
   brandNameForEndpoint,
   fetchBoxSceneDetail,
@@ -129,11 +123,6 @@ import {
   loadStudioIndex,
   planPerformers,
 } from "./features/tab/data/local";
-import {
-  openPerformerEditor,
-  setFindHandlers,
-  stopEditWatch,
-} from "@/features/tab/find";
 import { boxSceneUrl, boxWebBase } from "@/lib/box-url";
 import {
   ageFromBirthDate as birthDateToAge,
@@ -278,11 +267,6 @@ import {
   // The data layer repaints through here; see features/tab/data/runtime.ts.
   setTabDataRenderer(renderTabContent);
 
-  setFindHandlers({
-    toast: function (text, options) { return dpToast(text, options); },
-    render: function () { renderTabContent(); },
-  });
-
   // Multi-select owns its state and DOM (src/features/tab/selection.ts); the
   // actions it cannot own are hooked up here.
   setSelectionHandlers({
@@ -298,42 +282,6 @@ import {
     toast: function (text, options) { return dpToast(text, options); },
   });
 
-  setTabPanelHandlers({
-    onRetry: function () { retryLoad(); },
-    onOpenSettings: function () {
-      window.open(appUrl("/settings"), "_blank", "noopener,noreferrer");
-    },
-    onClearSearch: function () {
-      _state.searchQuery = "";
-      _state.currentPage = 1;
-      renderTabContent();
-    },
-    onOpenEditor: function () {
-      openPerformerEditor();
-    },
-    onOpenBox: function (endpoint) {
-      var box = (_state.queryBoxes || []).filter(function (b) {
-        return b.endpoint === endpoint;
-      })[0];
-      if (box) openBoxPerformer(box);
-    },
-    onRelaxWindow: function () {
-      setWindowRelaxed(true);
-    },
-    onShowIgnored: function () {
-      if ((_state.searchQuery || "").trim()) _state.searchQuery = "";
-      setIgnoredShown(true);
-    },
-    onToggleFind: function () {
-      _state.findOpen = !_state.findOpen;
-      if (!_state.findOpen) {
-        _state.findState = "idle";
-        _state.findMessage = "";
-        _state.findExpandedKey = "";
-      }
-      renderTabContent();
-    },
-  });
 
   // ─── Box failures and 429 handling ───────────────────────────────────────
   // Moved to src/lib/errors.ts and src/lib/http.ts.
@@ -4152,7 +4100,6 @@ import {
   // Drop everything tied to the previous performer (including the edit-panel poll
   // and the one-off "unlimited time" flag), so a new performer starts clean.
   function resetPerformerState() {
-    stopEditWatch();
     _state.performerId = null;
     _state.entityType = "performer";
     _state.cachedMissing = [];

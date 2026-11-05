@@ -32,6 +32,8 @@
   "tab.display.grid": "グリッド表示",
   "tab.display.list": "リスト表示",
   "tab.zoom": "カードサイズ",
+  "tab.ignored.hidden": "{count} 件を無視中",
+  "tab.ignored.show": "無視済みを表示",
   "find.entry": "ソースで照会",
   "find.entry.title": "このパフォーマーを名前で各ソースから検索します",
   "find.placeholder": "パフォーマー名",

@@ -1,21 +1,18 @@
 /**
  * The whole tab pane, as one React tree.
  *
- * The renderer no longer creates six hosts and clears a DOM strip between
- * them: it publishes to the state stores, and this tree renders them in order —
- * toolbar, fallback panel, result index, content header, grid, pager.
+ * The renderer publishes to the state stores and this tree renders them in
+ * order — toolbar, result index, one compact notice strip, grid, pager. There
+ * are no fallback panels: the tab is a view over the synced catalog, so an
+ * entity with nothing in it looks like native Stash with an empty result set.
  */
 import { t } from "@/lib/i18n";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
-import { failedSources } from "../data/sources";
-import { boxErrText } from "@/lib/errors";
-import { type IgnoredPerformerHit, findEntryVisible } from "../find";
-import { currentViewState, sessionState as _state } from "../state/session";
+import { hiddenIgnoredCount } from "../data/sources";
+import { retryLoad, setIgnoredShown } from "../actions";
+import { sessionState as _state } from "../state/session";
 import { getTabView, subscribeTabView } from "../state/tab-view";
-import { setIgnoredShown, setWindowRelaxed, retryLoad } from "../actions";
-import { FindBlock, FindEntryButton, IgnoredPerformerPane } from "./find-block";
 import { TabFooter } from "./footer";
-import { TabPanel } from "./panel";
 import { SceneGrid } from "./scene-card";
 import { TabToolbar } from "./toolbar";
 
@@ -44,86 +41,27 @@ function SmallButton(props: {
 }
 
 /**
- * The header above the cards: the relaxed-window / ignored / preferred-source
- * chips with their buttons, the inline lookup entry and block, and the
- * partial-failure notice.
+ * The one compact strip above the grid: a catalog-read failure, and the ignore
+ * toggle when rows are being hidden (otherwise they could not be brought
+ * back).
  */
 function ContentHeader(): unknown {
   // Re-render on every publish; the fields come straight from sessionState.
-  React.useSyncExternalStore(
+  const view = React.useSyncExternalStore(
     subscribeTabView,
-    () => getTabView().revision,
-    () => getTabView().revision
+    getTabView,
+    getTabView
   );
 
-  if (currentViewState() !== "content") return null;
-
-  const failures = failedSources();
-  const hasMeta =
-    _state.windowRelaxed || _state.preferredFallback || _state.showIgnored;
+  const hiddenIgnored = _state.showIgnored ? 0 : hiddenIgnoredCount();
+  if (!view.errorText && !_state.showIgnored && hiddenIgnored === 0)
+    return null;
 
   return (
     <>
-      {hasMeta ? (
-        <div className="sdr-window-row">
-          {_state.windowRelaxed || _state.showIgnored ? (
-            <div className="sdr-window-group">
-              {_state.windowRelaxed ? (
-                <>
-                  <Chip text={t("tab.window.unlimited")} />
-                  <SmallButton
-                    kind="secondary"
-                    label={t("tab.window.restore", {
-                      recent: _state.cfgRecentDays,
-                      preview: _state.cfgPreviewDays,
-                    })}
-                    onClick={() => setWindowRelaxed(false)}
-                  />
-                </>
-              ) : null}
-              {_state.showIgnored ? (
-                <>
-                  <Chip text={t("tab.ignored.shown")} />
-                  <SmallButton
-                    kind="secondary"
-                    label={t("tab.ignored.hide")}
-                    onClick={() => setIgnoredShown(false)}
-                  />
-                </>
-              ) : null}
-            </div>
-          ) : null}
-
-          {_state.preferredFallback ? (
-            <div className="sdr-window-group">
-              <Chip
-                text={t("tab.preferred.fallback", {
-                  label: _state.preferredBoxLabel,
-                })}
-                title={t("tab.preferred.fallback.title")}
-              />
-              {findEntryVisible("content") ? (
-                <FindEntryButton size="sm" kind="secondary" />
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {hasMeta && _state.findOpen ? <FindBlock /> : null}
-
-      {failures.length ? (
+      {view.errorText ? (
         <div className="sdr-notice-bar">
-          <span className="sdr-notice-text">
-            {failures
-              .map((failure) =>
-                t("tab.partial.failed", {
-                  name: failure.name,
-                  kind: boxErrText(failure.kind),
-                })
-              )
-              .join(t("tab.partial.separator")) + t("tab.partial.suffix")}
-          </span>
+          <span className="sdr-notice-text">{view.errorText}</span>
           <SmallButton
             kind="secondary"
             label={t("tab.partial.retry")}
@@ -131,27 +69,37 @@ function ContentHeader(): unknown {
           />
         </div>
       ) : null}
+
+      {_state.showIgnored || hiddenIgnored > 0 ? (
+        <div className="sdr-window-row">
+          <div className="sdr-window-group">
+            <Chip
+              text={
+                _state.showIgnored
+                  ? t("tab.ignored.shown")
+                  : t("tab.ignored.hidden", { count: hiddenIgnored })
+              }
+            />
+            <SmallButton
+              kind="secondary"
+              label={
+                _state.showIgnored
+                  ? t("tab.ignored.hide")
+                  : t("tab.ignored.show")
+              }
+              onClick={() => setIgnoredShown(!_state.showIgnored)}
+            />
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }
 
 export function TabPane(): unknown {
-  const view = React.useSyncExternalStore(
-    subscribeTabView,
-    getTabView,
-    getTabView
-  );
-
-  if (view.ignoredHit) {
-    return (
-      <IgnoredPerformerPane hit={view.ignoredHit as IgnoredPerformerHit} />
-    );
-  }
-
   return (
     <>
       <TabToolbar />
-      <TabPanel />
       <div className="sdr-tab-index">
         <TabFooter part="index" />
       </div>

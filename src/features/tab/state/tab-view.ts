@@ -7,13 +7,13 @@
  */
 
 export interface TabViewState {
-  /** Set when the performer itself is ignored; the pane shows only the notice. */
-  ignoredHit: unknown;
+  /** A catalog-read failure, shown as one compact line above the grid. */
+  errorText: string;
   /** Bumped on every renderer publish; the content header reads it. */
   revision: number;
 }
 
-const INITIAL: TabViewState = { ignoredHit: null, revision: 0 };
+const INITIAL: TabViewState = { errorText: "", revision: 0 };
 
 let state: TabViewState = INITIAL;
 const listeners = new Set<() => void>();

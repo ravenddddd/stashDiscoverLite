@@ -7,7 +7,6 @@ import { sessionState } from "@/features/tab/state/session";
 import { getTabCards } from "@/features/tab/state/tab-cards";
 import { getTabControls } from "@/features/tab/state/tab-controls";
 import { getTabFooter } from "@/features/tab/state/tab-footer";
-import { getTabPanel } from "@/features/tab/state/tab-panel";
 import { getTabView } from "@/features/tab/state/tab-view";
 import { renderTabContent } from "@/features/tab/ui/render";
 import { TabPane } from "@/features/tab/ui/tab-pane";
@@ -21,11 +20,9 @@ import { createRoot } from "react-dom/client";
 // @ts-expect-error -- untyped on purpose
 import { act } from "react-dom/test-utils";
 
-const setWindowRelaxed = vi.fn();
 const setIgnoredShown = vi.fn();
 const retryLoad = vi.fn();
 vi.mock("@/features/tab/actions", () => ({
-  setWindowRelaxed: (...args: unknown[]) => setWindowRelaxed(...args),
   setIgnoredShown: (...args: unknown[]) => setIgnoredShown(...args),
   retryLoad: () => retryLoad(),
 }));
@@ -87,20 +84,15 @@ beforeEach(() => {
     performerId: "1",
     performerName: "",
     entityType: "performer",
-    loading: false,
     loadError: "",
-    viewState: "",
+    viewState: "content",
     errorKind: "",
     loadInitiated: true,
     allBoxes: [],
     performerStashIds: [],
-    boxStatus: {},
-    boxFetched: {},
     droppedByWindow: 0,
     preferredFallback: false,
     preferredBoxLabel: "",
-    cfgRecentDays: 180,
-    cfgPreviewDays: 7,
     perPage: 40,
     currentPage: 1,
     sortDir: "DESC",
@@ -110,8 +102,7 @@ beforeEach(() => {
     windowRelaxed: false,
     queryBoxes: [],
     cachedMissing: [],
-    allLoaded: false,
-    loadingPage: false,
+    allLoaded: true,
     findOpen: false,
   });
 
@@ -139,39 +130,8 @@ afterEach(() => {
 });
 
 describe("publishing", () => {
-  it("shows the idle panel before anything is loaded", () => {
-    mountPane();
-    sessionState.loadInitiated = false;
-    sessionState.viewState = "";
-
-    renderTabContent();
-
-    expect(getTabPanel()).toMatchObject({
-      visible: true,
-      kind: "idle",
-      progress: true,
-    });
-    expect(getTabControls().visible).toBe(false);
-  });
-
-  it("lists the sources with their status while loading", () => {
-    mountPane();
-    sessionState.viewState = "loading";
-    sessionState.queryBoxes = [BOX];
-    sessionState.boxStatus = { [BOX.endpoint]: { ok: true, kind: "" } };
-    sessionState.boxFetched = { [BOX.endpoint]: 12 };
-
-    renderTabContent();
-
-    const panel = getTabPanel();
-    expect(panel.kind).toBe("loading");
-    expect(panel.sources[0]).toMatchObject({ name: "StashDB", dotKind: "ok" });
-  });
-
   it("publishes the toolbar, footer and cards for content", () => {
     mountPane();
-    sessionState.viewState = "content";
-    sessionState.allLoaded = true;
     sessionState.cachedMissing = [item({ id: "a" }), item({ id: "b" })];
 
     renderTabContent();
@@ -180,122 +140,72 @@ describe("publishing", () => {
     expect(getTabFooter()).toMatchObject({ visible: true, total: 2, page: 1 });
     expect(getTabCards().visible).toBe(true);
     expect(getTabCards().cards).toHaveLength(2);
-    expect(getTabPanel().visible).toBe(false);
   });
 
-  it("distinguishes a search miss from everything being ignored", () => {
+  it("shows an empty catalog like native: 0-0 of 0, empty grid", () => {
     mountPane();
-    sessionState.viewState = "content";
-    sessionState.searchQuery = "zzz";
-    sessionState.cachedMissing = [item({ id: "a" })];
+    sessionState.cachedMissing = [];
 
     renderTabContent();
-    expect(getTabPanel().kind).toBe("no-match");
 
-    const ignored = item({ id: "ignored" });
-    dpIgnore.ignoreScene(
-      ignored as unknown as Parameters<typeof dpIgnore.ignoreScene>[0]
-    );
-    sessionState.searchQuery = "";
-    sessionState.cachedMissing = [ignored];
-
-    renderTabContent();
-    expect(getTabPanel().kind).toBe("ignored-hidden");
+    expect(getTabControls().visible).toBe(true);
+    expect(getTabFooter()).toMatchObject({ visible: true, total: 0 });
+    expect(getTabCards()).toMatchObject({ visible: true, cards: [] });
+    expect(getTabView().errorText).toBe("");
   });
 
-  it("publishes an ignored performer and hides every surface", () => {
+  it("publishes the catalog-read error as a notice", () => {
     mountPane();
-    sessionState.viewState = "content";
-    sessionState.cachedMissing = [item()];
-    dpIgnore.ignorePerformer({
-      endpoint: BOX.endpoint,
-      stashId: "box-1",
-      name: "Test",
-    });
-    sessionState.performerStashIds = [
-      { endpoint: BOX.endpoint, stash_id: "box-1" },
-    ];
+    sessionState.viewState = "fatal";
+    sessionState.loadError = "backend unavailable";
 
     renderTabContent();
 
-    expect(getTabView().ignoredHit).not.toBeNull();
-    expect(getTabCards().visible).toBe(false);
-    expect(getTabPanel().visible).toBe(false);
-    expect(getTabControls().visible).toBe(false);
+    expect(getTabView().errorText).toBe("backend unavailable");
+    expect(getTabFooter().visible).toBe(true);
   });
 });
 
 describe("the pane", () => {
-  it("renders the window and fallback chips and wires their buttons", () => {
+  it("renders the native empty state", () => {
     mountPane();
-    sessionState.viewState = "content";
-    sessionState.allLoaded = true;
-    sessionState.windowRelaxed = true;
-    sessionState.showIgnored = true;
-    sessionState.preferredFallback = true;
-    sessionState.preferredBoxLabel = "StashDB";
-    sessionState.cachedMissing = [item()];
     renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
-    expect(container.textContent).toContain("Time window: unlimited");
-    expect(container.textContent).toContain("Ignored: shown");
-    expect(container.textContent).toContain("StashDB has no ID");
-
-    const groups = container.querySelectorAll(".sdr-window-group");
-    expect(groups).toHaveLength(2);
-    (groups[0]?.querySelector(".sdr-btn") as HTMLElement).click();
-    expect(setWindowRelaxed).toHaveBeenCalledWith(false);
+    expect(container.querySelector(".filtered-list-toolbar")).not.toBeNull();
+    expect(container.querySelector(".paginationIndex")?.textContent).toContain(
+      "0-0 of 0"
+    );
+    expect(container.querySelectorAll(".scene-card")).toHaveLength(0);
   });
 
-  it("names a partially failing source and retries", () => {
+  it("shows the catalog-read error and retries", () => {
     mountPane();
-    sessionState.viewState = "content";
-    sessionState.allLoaded = true;
-    sessionState.cachedMissing = [item()];
-    sessionState.queryBoxes = [BOX];
-    sessionState.boxStatus = {
-      [BOX.endpoint]: { ok: false, kind: "network" },
-    };
+    sessionState.viewState = "fatal";
+    sessionState.loadError = "backend unavailable";
     renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
     const notice = container.querySelector(".sdr-notice-bar");
-    expect(notice?.textContent).toContain("StashDB failed");
+    expect(notice?.textContent).toContain("backend unavailable");
     (notice?.querySelector(".sdr-btn") as HTMLElement).click();
     expect(retryLoad).toHaveBeenCalled();
   });
 
-  it("renders the ignored-performer notice instead of the tab", () => {
+  it("offers a way back when scenes are hidden by the ignore list", () => {
     mountPane();
-    dpIgnore.ignorePerformer({
-      endpoint: BOX.endpoint,
-      stashId: "box-1",
-      name: "Test",
-    });
-    sessionState.performerStashIds = [
-      { endpoint: BOX.endpoint, stash_id: "box-1" },
-    ];
+    const ignored = item({ id: "ignored" });
+    dpIgnore.ignoreScene(
+      ignored as unknown as Parameters<typeof dpIgnore.ignoreScene>[0]
+    );
+    sessionState.cachedMissing = [ignored];
+    sessionState.showIgnored = false;
     renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
-    const paneNode = container.querySelector(".sdr-panel--warn");
-    expect(paneNode?.textContent).toContain("ignored on Discover");
-    expect(
-      container.querySelector(".sdr-tabsel, .filtered-list-toolbar")
-    ).toBeNull();
-  });
-
-  it("shows the find block when it is open", () => {
-    mountPane();
-    sessionState.viewState = "content";
-    sessionState.allLoaded = true;
-    sessionState.cachedMissing = [item()];
-    sessionState.windowRelaxed = true;
-    sessionState.findOpen = true;
-    renderTabContent();
-    renderUI(React.createElement(TabPane, null));
-
-    expect(container.querySelector(".sdr-find")).not.toBeNull();
+    const strip = container.querySelector(".sdr-window-row");
+    expect(strip?.textContent).toContain("1 ignored");
+    (strip?.querySelector(".sdr-btn") as HTMLElement).click();
+    expect(setIgnoredShown).toHaveBeenCalledWith(true);
   });
 });

@@ -32,6 +32,8 @@
   "tab.display.grid": "Grid view",
   "tab.display.list": "List view",
   "tab.zoom": "Card size",
+  "tab.ignored.hidden": "{count} ignored",
+  "tab.ignored.show": "Show ignored",
   "find.entry": "Look them up on the source",
   "find.entry.title": "Search this performer by name on the sources",
   "find.placeholder": "Performer name",

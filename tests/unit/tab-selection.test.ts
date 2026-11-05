@@ -6,6 +6,7 @@ import {
   selectionAll,
   selectionBarModel,
   selectionEnter,
+  selectionExit,
   selectionIgnore,
   selectionImport,
   selectionState,
@@ -334,5 +335,24 @@ describe("ignored input", () => {
   it("ignores a missing item", () => {
     selectionToggle(undefined);
     expect(selectionState.items).toHaveLength(0);
+  });
+});
+
+describe("no-op guards", () => {
+  it("ignores select-all with no page items", () => {
+    selectionState.items = [item("z")];
+    selectionState.keys = { "https://stashdb.org/graphql:z": 1 };
+    selectionAll();
+    expect(selectionState.items).toHaveLength(1);
+  });
+
+  it("ignores exit when already off and ignore when empty", () => {
+    selectionState.on = false;
+    selectionExit();
+    expect(selectionState.on).toBe(false);
+
+    selectionState.items = [];
+    selectionIgnore();
+    expect(toast).not.toHaveBeenCalled();
   });
 });
