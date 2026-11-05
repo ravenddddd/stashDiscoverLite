@@ -111,9 +111,11 @@ import { loadCatalogTab } from "./data/catalog-tab";
 import { updateTabStatus } from "./state/tab-status";
 import { setTabFooterHandler, updateTabFooter } from "./state/tab-footer";
 import { setTabControlHandlers, updateTabControls } from "./state/tab-controls";
+import { setTabPanelHandlers, updateTabPanel } from "./state/tab-panel";
 import { mountTabStatus, unmountTabStatus } from "./ui/tab-status";
 import { mountTabFooter, unmountTabFooter } from "./ui/tab-footer";
 import { mountTabToolbar, unmountTabToolbar } from "./ui/tab-toolbar";
+import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
 
 /**
  * stashDiscover-ravend
@@ -208,6 +210,19 @@ import { mountTabToolbar, unmountTabToolbar } from "./ui/tab-toolbar";
     renderSelectionBar: function (container) {
       container.innerHTML = "";
       container.appendChild(buildTabSelbar());
+    },
+  });
+
+  // The React fallback panels call back into the same actions.
+  setTabPanelHandlers({
+    onRetry: function () { retryLoad(); },
+    onOpenSettings: function () {
+      window.open(appUrl("/settings"), "_blank", "noopener,noreferrer");
+    },
+    onClearSearch: function () {
+      _state.searchQuery = "";
+      _state.currentPage = 1;
+      renderTabContent();
     },
   });
 
@@ -1013,6 +1028,7 @@ import { mountTabToolbar, unmountTabToolbar } from "./ui/tab-toolbar";
     if (oldPane) {
       unmountTabStatus();
       unmountTabToolbar();
+      unmountTabPanel();
       unmountTabFooter();
       oldPane.remove();
     }
@@ -2708,6 +2724,50 @@ import { mountTabToolbar, unmountTabToolbar } from "./ui/tab-toolbar";
     }, true);
   }
 
+  // Panels whose whole content is presentation are React-owned. The three
+  // that host the inline lookup / editor watch stay with the DOM renderer.
+  function isReactPanel(vs) {
+    return vs === "loading" || vs === "idle" || vs === "net-fail" ||
+      vs === "no-box" || vs === "no-match" || vs === "fatal";
+  }
+
+  function panelDataFor(vs) {
+    var sources = [];
+    if (vs === "loading" || vs === "idle") {
+      (_state.queryBoxes || []).forEach(function (b) {
+        var st = _state.boxStatus[b.endpoint];
+        var fetched = _state.boxFetched[b.endpoint] || 0;
+        sources.push({
+          name: sourceLabel(b),
+          dotKind: st && !st.ok ? "warn" : (st && st.ok ? "ok" : "pending"),
+          status: st && !st.ok
+            ? sourceFailure(st.kind)
+            : (st && st.ok
+              ? t("panel.source.fetched", { count: fetched })
+              : t("panel.source.querying")),
+          warn: !!(st && !st.ok),
+        });
+      });
+    } else if (vs === "net-fail") {
+      failedSources().forEach(function (f) {
+        sources.push({
+          name: f.name,
+          dotKind: "warn",
+          status: boxErrText(f.kind),
+          warn: true,
+        });
+      });
+    }
+    return {
+      visible: true,
+      kind: vs,
+      sources: sources,
+      progress: vs === "loading" || vs === "idle",
+      foundCount: _state.cachedMissing.length,
+      errorText: _state.loadError || "",
+    };
+  }
+
   // The pane has two owners now: React draws the status bar into a stable
   // child, and the DOM renderer clears only its own container below it. The
   // status host is created once per pane; `ensureTabInjected` unmounts the root
@@ -2726,6 +2786,13 @@ import { mountTabToolbar, unmountTabToolbar } from "./ui/tab-toolbar";
       toolbarHost.className = "sdr-tab-toolbar-host";
       pane.appendChild(toolbarHost);
       mountTabToolbar(toolbarHost);
+    }
+    var panelHost = pane.querySelector(".sdr-tab-panel-host");
+    if (!panelHost) {
+      panelHost = document.createElement("div");
+      panelHost.className = "sdr-tab-panel-host";
+      pane.appendChild(panelHost);
+      mountTabPanel(panelHost);
     }
     var host = pane.querySelector(".sdr-tab-dom");
     if (!host) {
@@ -2751,8 +2818,10 @@ import { mountTabToolbar, unmountTabToolbar } from "./ui/tab-toolbar";
     if (!pane) return;
     var host = ensureTabDomHost(pane);
     host.innerHTML = "";
-    // Panels return early; the footer hides until the content path publishes.
+    // Panels return early; the footer and the React panel hide until the
+    // content path (or a React panel state) publishes.
     updateTabFooter({ visible: false });
+    updateTabPanel({ visible: false });
     // 选择态的作用域类：卡片定位、行高亮、分页隐藏都挂在这上面
     pane.classList.toggle("is-selecting", !!_tabSel.on);
 
@@ -2789,6 +2858,10 @@ import { mountTabToolbar, unmountTabToolbar } from "./ui/tab-toolbar";
     // (scanning / unreachable source / performer without an ID / empty run / fatal)
     var vs = panelState;
     if (vs !== "content") {
+      if (isReactPanel(vs)) {
+        updateTabPanel(panelDataFor(vs));
+        return;
+      }
       host.appendChild(buildStatePanel(vs));
       return;
     }
@@ -2802,7 +2875,11 @@ import { mountTabToolbar, unmountTabToolbar } from "./ui/tab-toolbar";
       // 一条都不剩时分清「搜索没命中」和「都忽略了」：后者给一个临时查看入口，
       // 而不是让用户对着「清除搜索」白点（用户 2026-10-30）
       var ignHidden = _state.showIgnored ? 0 : hiddenIgnoredCount();
-      host.appendChild(buildStatePanel(ignHidden > 0 ? "ignored-hidden" : "no-match"));
+      if (ignHidden > 0) {
+        host.appendChild(buildStatePanel("ignored-hidden"));
+        return;
+      }
+      updateTabPanel(panelDataFor("no-match"));
       return;
     }
 

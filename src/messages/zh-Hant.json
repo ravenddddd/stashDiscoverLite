@@ -31,5 +31,20 @@
   "tab.refresh.title": "重新查詢 stash-box",
   "tab.display.grid": "網格顯示",
   "tab.display.list": "列表顯示",
-  "tab.zoom": "卡片大小"
+  "tab.zoom": "卡片大小",
+  "panel.loading.title": "正在掃描來源…",
+  "panel.netFail.title": "無法連線 stash-box",
+  "panel.noBox.title": "未設定 stash-box",
+  "panel.noMatch.title": "沒有符合的場景",
+  "panel.fatal.title": "載入失敗",
+  "panel.netFail.desc": "網路請求失敗，沒有取得任何場景。檢查網路或代理後重試。",
+  "panel.noBox.desc": "本外掛從已設定的 stash-box 讀取場景。請在 設定 → 中繼資料提供者 中至少加入一個執行個體，然後重試。",
+  "panel.noMatch.desc": "清除搜尋可查看已發現的全部場景（共 {count} 個）。",
+  "panel.source.failed": "失敗 · ",
+  "panel.source.fetched": "已取得 {count} 條",
+  "panel.source.querying": "正在查詢…",
+  "panel.unknownError": "未知錯誤",
+  "action.retry": "重試",
+  "action.openSettings": "開啟設定",
+  "action.clearSearch": "清除搜尋"
 }

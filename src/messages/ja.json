@@ -31,5 +31,20 @@
   "tab.refresh.title": "stash-box を再取得",
   "tab.display.grid": "グリッド表示",
   "tab.display.list": "リスト表示",
-  "tab.zoom": "カードサイズ"
+  "tab.zoom": "カードサイズ",
+  "panel.loading.title": "ソースをスキャン中…",
+  "panel.netFail.title": "stash-box に接続できません",
+  "panel.noBox.title": "stash-box が設定されていません",
+  "panel.noMatch.title": "一致するシーンがありません",
+  "panel.fatal.title": "読み込みに失敗しました",
+  "panel.netFail.desc": "リクエストに失敗し、シーンを取得できませんでした。接続またはプロキシを確認して再試行してください。",
+  "panel.noBox.desc": "シーンは設定済みの stash-box から取得します。設定 → メタデータプロバイダー で 1 つ以上追加してから再試行してください。",
+  "panel.noMatch.desc": "検索をクリアすると、見つかった {count} 件をすべて表示します。",
+  "panel.source.failed": "失敗 · ",
+  "panel.source.fetched": "{count} 件取得済み",
+  "panel.source.querying": "問い合わせ中…",
+  "panel.unknownError": "不明なエラー",
+  "action.retry": "再試行",
+  "action.openSettings": "設定を開く",
+  "action.clearSearch": "検索をクリア"
 }

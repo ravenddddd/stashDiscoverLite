@@ -31,5 +31,20 @@
   "tab.refresh.title": "重新查询 stash-box",
   "tab.display.grid": "网格显示",
   "tab.display.list": "列表显示",
-  "tab.zoom": "卡片大小"
+  "tab.zoom": "卡片大小",
+  "panel.loading.title": "正在扫描源…",
+  "panel.netFail.title": "无法访问 stash-box",
+  "panel.noBox.title": "未配置 stash-box",
+  "panel.noMatch.title": "没有匹配的场景",
+  "panel.fatal.title": "加载失败",
+  "panel.netFail.desc": "网络请求失败，没有取到任何场景。检查网络或代理后重试。",
+  "panel.noBox.desc": "本插件从已配置的 stash-box 读取场景。请在 设置 → 元数据提供者 中添加至少一个实例，然后重试。",
+  "panel.noMatch.desc": "清除搜索可查看已发现的全部场景（共 {count} 个）。",
+  "panel.source.failed": "失败 · ",
+  "panel.source.fetched": "已获取 {count} 条",
+  "panel.source.querying": "正在查询…",
+  "panel.unknownError": "未知错误",
+  "action.retry": "重试",
+  "action.openSettings": "打开设置",
+  "action.clearSearch": "清除搜索"
 }

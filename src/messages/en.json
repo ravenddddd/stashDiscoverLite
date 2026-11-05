@@ -31,5 +31,20 @@
   "tab.refresh.title": "Re-query stash-box",
   "tab.display.grid": "Grid view",
   "tab.display.list": "List view",
-  "tab.zoom": "Card size"
+  "tab.zoom": "Card size",
+  "panel.loading.title": "Scanning sources…",
+  "panel.netFail.title": "Can't reach the stash-box",
+  "panel.noBox.title": "No stash-box configured",
+  "panel.noMatch.title": "No matching scenes",
+  "panel.fatal.title": "Loading failed",
+  "panel.netFail.desc": "The request failed and no scenes could be fetched. Check your connection or proxy, then retry.",
+  "panel.noBox.desc": "Scenes are read from configured stash-boxes. Add at least one in Settings → Metadata Providers, then retry.",
+  "panel.noMatch.desc": "Clear the search to see all {count} discovered scene(s).",
+  "panel.source.failed": "Failed · ",
+  "panel.source.fetched": "{count} fetched",
+  "panel.source.querying": "Querying…",
+  "panel.unknownError": "Unknown error",
+  "action.retry": "Retry",
+  "action.openSettings": "Open settings",
+  "action.clearSearch": "Clear search"
 }

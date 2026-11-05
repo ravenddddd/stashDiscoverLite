@@ -44,7 +44,7 @@ test("injects the Discover tab and keeps it working across switches", async ({
   await search.fill("zzz-no-such-scene");
   // Zero matches swaps the grid for the no-match panel; the footer hides with
   // the rest of the content path.
-  await expect(page.locator(".sdr-tab-pane")).toContainText(
+  await expect(page.locator(".sdr-tab-panel-host .sdr-panel")).toContainText(
     "No matching scenes"
   );
   await search.fill("");
