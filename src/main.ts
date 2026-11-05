@@ -200,6 +200,10 @@ import { buildSceneCardView } from "./data/scene-card-view";
     },
     onZoom: function (zoom) {
       _state.zoom = zoom;
+      // The native ZoomSelect is controlled: without echoing the value back to
+      // the React store the thumb snaps to the old position after each input,
+      // while the grid still zooms via data-zoom (user report 2026-11-06).
+      updateTabControls({ zoom: zoom });
       // The grid remembers its own step for resize re-layout; see the note in
       // the old zoom handler.
       var pane = document.querySelector(".sdr-tab-pane");
