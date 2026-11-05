@@ -14,6 +14,9 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
 const DIST = path.join(ROOT, "dist");
+const pkg = JSON.parse(
+  fs.readFileSync(path.join(ROOT, "package.json"), "utf8")
+) as { version: string };
 const ID = "stashDiscover-ravend";
 
 const manifestText = fs.readFileSync(path.join(DIST, `${ID}.yml`), "utf8");
@@ -54,7 +57,7 @@ describe("the manifest", () => {
 
   it("names itself and declares the fork's version", () => {
     expect(manifest.name).toBe(ID);
-    expect(manifest.version).toBe("3.31.29");
+    expect(manifest.version).toBe(pkg.version);
   });
 
   it("points every ui.javascript and ui.css entry at a file that exists", () => {

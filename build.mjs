@@ -2,17 +2,16 @@
 /**
  * Builds dist/, the directory that gets packaged for Stash.
  *
- * Two entries, because Stash loads them differently:
+ * Three entries, because Stash loads them differently:
  *
  *   src/main.ts            → dist/stashDiscover-ravend.js
  *   src/styles/index.css   → dist/stashDiscover-ravend.css
- *   legacy/discover.js     → dist/assets/discover.js
+ *   src/discover/index.ts  → dist/assets/discover.js
  *
- * The main bundle is already esbuild's: src/main.ts is the upstream body with
- * its IIFE removed, and the typed modules that replace it are imported from
- * there as they land. The lazy page bundle is still copied from legacy/ — it is
- * loaded by URL from the plugin's asset directory, so it has to exist as a
- * separate script, and it is the last piece to move.
+ * Both scripts are esbuild's: src/main.ts is the upstream body with its IIFE
+ * removed, and src/discover/index.ts is the upstream page body, moved out of
+ * legacy/ so it can be split module by module. It stays a separate script
+ * because Stash loads it by URL from the plugin's asset directory.
  *
  * The manifest is parsed before anything is written. It is the first file Stash
  * reads and the one whose syntax it refuses outright — a plugin whose manifest
@@ -58,9 +57,8 @@ if (
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(path.join(DIST, "assets"), { recursive: true });
 
-buildSync({
-  entryPoints: [path.join(SRC, "main.ts")],
-  outfile: path.join(DIST, BUNDLE),
+/** The options both scripts share. */
+const common = {
   bundle: true,
   // A plain script, not a module: Stash loads plugin files with a <script> tag,
   // so a module's top-level import/export would not parse there.
@@ -80,6 +78,18 @@ buildSync({
   alias: { "@": SRC },
   // The same tsconfig the type-checker reads, so both agree on the target.
   tsconfig: path.join(ROOT, "tsconfig.json"),
+};
+
+buildSync({
+  ...common,
+  entryPoints: [path.join(SRC, "main.ts")],
+  outfile: path.join(DIST, BUNDLE),
+});
+
+buildSync({
+  ...common,
+  entryPoints: [path.join(SRC, "discover", "index.ts")],
+  outfile: path.join(DIST, "assets", LAZY_PAGE),
 });
 
 const copies = [
@@ -87,10 +97,6 @@ const copies = [
   [BACKEND, BACKEND],
   // Imported by the entry point (mode: "store"); it must sit beside it.
   ["sdr_store.py", "sdr_store.py"],
-  // The lazy page bundle is fetched from /plugin/<id>/assets/discover.js, and
-  // the manifest maps only assets/ — so it has to live there, not beside the
-  // manifest.
-  [LAZY_PAGE, path.join("assets", LAZY_PAGE)],
 ];
 
 for (const [from, to] of copies) {
@@ -105,7 +111,7 @@ if (fs.existsSync(readme)) {
 }
 
 console.log(
-  `built dist/: ${BUNDLE} (esbuild) + ${STYLES} + ${copies
+  `built dist/: ${BUNDLE} + assets/${LAZY_PAGE} (esbuild) + ${STYLES} + ${copies
     .map(([f]) => f)
     .join(", ")}`
 );

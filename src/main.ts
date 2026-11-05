@@ -1635,9 +1635,8 @@ import {
     // 贴顶环境（顶栏高度 / 页面底色）：发现页挂载时再量一次，防止插件脚本
     // 早于 Stash 顶栏就绪时量到 0
     syncStickyEnv: syncStickyEnv,
-    // 搜索结果排序/折叠（纯本地计算，导出只为实测与回归）
-    rankSearchResults: rankSearchResults,
-    renderSearchResults: renderSearchResults,
+    // The search ranking is a module now (features/modal/search-rank.ts); the
+    // render half is React and has no DOM entry point to export.
     // follow polling (force = bypass the 6h throttle; used after favorites import)
     pollFollowed: pollFollowed,
     // 返回键先关弹窗（discover.js 的四个弹窗复用同一套垫片）

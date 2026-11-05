@@ -1,4 +1,12 @@
+import fs from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
+
+// Playwright's loader wants an import attribute for JSON, so read it the plain
+// way: the version is the source of truth and a bump must not need a test edit.
+const { version } = JSON.parse(
+  fs.readFileSync(path.join(process.cwd(), "package.json"), "utf8")
+) as { version: string };
 
 /**
  * Read-only smoke tests. They answer one question the unit tests cannot: does
@@ -12,7 +20,7 @@ test("the main bundle loads and reports its version", async ({ page }) => {
     .poll(async () => page.evaluate(() => window.SDR?.version), {
       timeout: 20_000,
     })
-    .toBe("3.31.29");
+    .toBe(version);
 });
 
 test("the plugin registers its nav entry", async ({ page }) => {

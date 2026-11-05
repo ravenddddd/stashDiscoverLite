@@ -10,7 +10,11 @@ import enCatalog from "../../src/messages/en.json";
  */
 
 const SRC = path.join(process.cwd(), "src");
-const EXCLUDED = new Set([path.join(SRC, "main.ts")]);
+const EXCLUDED = new Set([
+  path.join(SRC, "main.ts"),
+  // The upstream discover page body, still to be split (phase 4).
+  path.join(SRC, "discover", "index.ts"),
+]);
 /** The module that defines the helper is allowed to name it. */
 const TC_DEFINED_IN = "lib/i18n.ts";
 
