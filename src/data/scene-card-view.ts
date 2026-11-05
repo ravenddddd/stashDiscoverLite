@@ -37,6 +37,7 @@ export interface SceneCardView {
   date: string;
   details: string;
   studio: string;
+  studioId: string;
   duration: string;
   performers: SceneCardPerformer[];
   tags: Array<{ id: string; name: string }>;
@@ -76,6 +77,7 @@ export function buildSceneCardView(
     date: scene.release_date ?? "",
     details: scene.details ?? "",
     studio: scene.studio?.name ?? "",
+    studioId: String(scene.studio?.id ?? ""),
     duration: formatDuration(scene.duration),
     performers,
     tags: (scene.tags ?? [])

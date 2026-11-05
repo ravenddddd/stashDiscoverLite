@@ -19,6 +19,7 @@ import { HoverPopover } from "./hover-popover";
 import { performerUrl } from "../native/nav";
 import { PerformerLink, TagLink as NativeTagLink } from "../native/TagLink";
 import { Icon } from "./icons";
+import { StudioOverlay } from "../native/StudioOverlay";
 
 function PerformerRow(props: {
   id: string;
@@ -134,17 +135,9 @@ function SceneCard({ entry }: { entry: CardEntry }): unknown {
           <span className="sdr-overlay-preview">{t("card.preview")}</span>
         ) : null}
         <div className="scene-card-preview" ref={coverRef} />
-        {view.studio ? (
-          <div className="studio-overlay">
-            <a
-              onClick={(event: { preventDefault(): void }) =>
-                event.preventDefault()
-              }
-            >
-              {view.studio}
-            </a>
-          </div>
-        ) : null}
+        <StudioOverlay
+          studio={view.studio ? { id: view.studioId, name: view.studio } : null}
+        />
         {view.duration ? (
           <div className="scene-specs-overlay">
             <span className="overlay-duration">{view.duration}</span>

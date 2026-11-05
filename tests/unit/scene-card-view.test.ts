@@ -48,6 +48,7 @@ describe("buildSceneCardView", () => {
       date: "2024-01-01",
       details: "details",
       studio: "Studio",
+      studioId: "st",
       duration: "1:01:01",
       performers: [
         { id: "p1", name: "A", image: "https://img/a.jpg" },
