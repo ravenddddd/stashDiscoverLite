@@ -1,0 +1,291 @@
+/**
+ * Copied from Stash, ui/v2.5/src/components/List/Pagination.tsx
+ * Revision: 9e9ad972643320e737c711884f10e4285f0f3a88 (2026-10-26)
+ * Licence: AGPL-3.0 (see LICENSE / NOTICE).
+ *
+ * Adaptations: imports from ./stash; the React namespace is used for hooks;
+ * `Dropdown.X` / `Form.Control` / `InputGroup.Append` become the exported
+ * shims; the Placement type is narrowed to the two placements we use.
+ */
+import {
+  Button,
+  ButtonGroup,
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  DropdownToggle,
+  Form,
+  FormControl,
+  FormattedMessage,
+  FormattedNumber,
+  Icon,
+  InputGroup,
+  InputGroupAppend,
+  Overlay,
+  PatchComponent,
+  Popover,
+  React,
+  faCheck,
+  faChevronDown,
+  useFocus,
+  useIntl,
+  useStopWheelScroll,
+} from "./stash";
+
+type Placement = "top" | "bottom";
+
+function PageCount(props: {
+  totalPages: number;
+  currentPage: number;
+  onChangePage: (page: number) => void;
+  pagePopupPlacement?: Placement;
+}): unknown {
+  const { totalPages, currentPage, onChangePage } = props;
+  const pagePopupPlacement = props.pagePopupPlacement ?? "bottom";
+  const intl = useIntl();
+  const currentPageCtrl = React.useRef<HTMLElement | null>(null);
+  const [pageInput, pageFocus] = useFocus();
+  const [showSelectPage, setShowSelectPage] = React.useState(false);
+
+  React.useEffect(() => {
+    if (showSelectPage) {
+      setTimeout(() => {
+        pageFocus();
+      }, 0);
+    }
+  }, [showSelectPage, pageFocus]);
+
+  useStopWheelScroll(pageInput);
+
+  const pageOptions = React.useMemo(() => {
+    const maxPagesToShow = 1000;
+    const min = Math.max(1, currentPage - maxPagesToShow / 2);
+    const max = Math.min(min + maxPagesToShow, totalPages);
+    const pages: number[] = [];
+    for (let i = min; i <= max; i++) {
+      pages.push(i);
+    }
+    return pages;
+  }, [totalPages, currentPage]);
+
+  function onCustomChangePage(): void {
+    const newPage = Number.parseInt(pageInput.current?.value ?? "0", 10);
+    if (newPage) {
+      onChangePage(newPage);
+    }
+    setShowSelectPage(false);
+  }
+
+  return (
+    <div className="page-count-container">
+      <ButtonGroup>
+        <Button
+          variant="secondary"
+          className="page-count"
+          ref={currentPageCtrl}
+          onClick={() => {
+            setShowSelectPage(true);
+            pageFocus();
+          }}
+        >
+          <FormattedMessage
+            id="pagination.current_total"
+            values={{
+              current: intl.formatNumber(currentPage),
+              total: intl.formatNumber(totalPages),
+            }}
+          />
+        </Button>
+        <Dropdown>
+          <DropdownToggle variant="secondary" className="page-count-dropdown">
+            <Icon size="xs" icon={faChevronDown} />
+          </DropdownToggle>
+          <DropdownMenu>
+            {pageOptions.map((page) => (
+              <DropdownItem
+                key={page}
+                active={page === currentPage}
+                onClick={() => onChangePage(page)}
+              >
+                {page}
+              </DropdownItem>
+            ))}
+          </DropdownMenu>
+        </Dropdown>
+      </ButtonGroup>
+      <Overlay
+        target={currentPageCtrl.current}
+        show={showSelectPage}
+        placement={pagePopupPlacement}
+        rootClose
+        onHide={() => setShowSelectPage(false)}
+      >
+        <Popover id="select_page_popover">
+          <Form inline>
+            <InputGroup>
+              <FormControl
+                type="number"
+                min={1}
+                max={totalPages}
+                className="text-input"
+                ref={pageInput}
+                defaultValue={currentPage}
+                onKeyDown={(event: { key: string; preventDefault(): void }) => {
+                  if (event.key === "Enter") {
+                    onCustomChangePage();
+                    event.preventDefault();
+                  }
+                }}
+                onFocus={(event: { target: { select(): void } }) =>
+                  event.target.select()
+                }
+              />
+              <InputGroupAppend>
+                <Button variant="primary" onClick={() => onCustomChangePage()}>
+                  <Icon icon={faCheck} />
+                </Button>
+              </InputGroupAppend>
+            </InputGroup>
+          </Form>
+        </Popover>
+      </Overlay>
+    </div>
+  );
+}
+
+export interface IPaginationProps {
+  itemsPerPage: number;
+  currentPage: number;
+  totalItems: number;
+  metadataByline?: unknown;
+  onChangePage: (page: number) => void;
+  pagePopupPlacement?: Placement;
+}
+
+export interface IPaginationIndexProps {
+  loading?: boolean;
+  itemsPerPage: number;
+  currentPage: number;
+  totalItems: number;
+  metadataByline?: unknown;
+}
+
+const minPagesForCompact = 4;
+
+export const Pagination = PatchComponent(
+  "Pagination",
+  ({
+    itemsPerPage,
+    currentPage,
+    totalItems,
+    onChangePage,
+    pagePopupPlacement,
+  }: IPaginationProps) => {
+    const intl = useIntl();
+    const totalPages = React.useMemo(
+      () => Math.ceil(totalItems / itemsPerPage),
+      [totalItems, itemsPerPage]
+    );
+
+    const pageButtons = React.useMemo(() => {
+      if (totalPages >= minPagesForCompact) {
+        return (
+          <PageCount
+            totalPages={totalPages}
+            currentPage={currentPage}
+            onChangePage={onChangePage}
+            pagePopupPlacement={pagePopupPlacement}
+          />
+        );
+      }
+
+      const pages = [...Array(totalPages).keys()].map((i) => i + 1);
+
+      return pages.map((page: number) => (
+        <Button
+          variant="secondary"
+          key={page}
+          active={currentPage === page}
+          onClick={() => onChangePage(page)}
+        >
+          <FormattedNumber value={page} />
+        </Button>
+      ));
+    }, [totalPages, currentPage, onChangePage, pagePopupPlacement]);
+
+    if (totalPages <= 1) return <div />;
+
+    return (
+      <ButtonGroup className="pagination">
+        <Button
+          variant="secondary"
+          disabled={currentPage === 1}
+          onClick={() => onChangePage(1)}
+          title={intl.formatMessage({ id: "pagination.first" })}
+        >
+          <span>«</span>
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={currentPage === 1}
+          onClick={() => onChangePage(currentPage - 1)}
+          title={intl.formatMessage({ id: "pagination.previous" })}
+        >
+          &lt;
+        </Button>
+        {pageButtons}
+        <Button
+          variant="secondary"
+          disabled={currentPage === totalPages}
+          onClick={() => onChangePage(currentPage + 1)}
+          title={intl.formatMessage({ id: "pagination.next" })}
+        >
+          &gt;
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={currentPage === totalPages}
+          onClick={() => onChangePage(totalPages)}
+          title={intl.formatMessage({ id: "pagination.last" })}
+        >
+          <span>»</span>
+        </Button>
+      </ButtonGroup>
+    );
+  }
+);
+
+export const PaginationIndex = PatchComponent(
+  "PaginationIndex",
+  ({
+    loading,
+    itemsPerPage,
+    currentPage,
+    totalItems,
+    metadataByline,
+  }: IPaginationIndexProps) => {
+    const intl = useIntl();
+
+    if (loading) return null;
+
+    const firstItemCount: number = Math.min(
+      (currentPage - 1) * itemsPerPage + 1,
+      totalItems
+    );
+    const lastItemCount: number = Math.min(
+      firstItemCount + (itemsPerPage - 1),
+      totalItems
+    );
+    const indexText = `${intl.formatNumber(
+      firstItemCount
+    )}-${intl.formatNumber(lastItemCount)} of ${intl.formatNumber(totalItems)}`;
+
+    return (
+      <span className="filter-container text-muted paginationIndex center-text">
+        {indexText}
+        <br />
+        {metadataByline}
+      </span>
+    );
+  }
+);

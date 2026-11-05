@@ -1,14 +1,16 @@
 /**
  * The bridge copied Stash components import instead of Stash's internals.
  *
- * Copied files change only their import lines: React, Bootstrap and the patch
- * helper come from here. Everything is lazy, because the plugin script can run
- * before `PluginApi` is assigned.
+ * Copied files change only their import lines. Everything is lazy, because the
+ * plugin script can run before `PluginApi` is assigned.
  */
+import { t } from "../lib/i18n";
 import { React } from "../ui/react";
 
 interface Libraries {
   Bootstrap?: Record<string, unknown>;
+  FontAwesomeSolid?: Record<string, unknown>;
+  ReactFontAwesome?: { FontAwesomeIcon?: unknown };
 }
 
 function libraries(): Libraries | undefined {
@@ -17,7 +19,6 @@ function libraries(): Libraries | undefined {
     .PluginApi?.libraries;
 }
 
-/** A lazy pass-through to one of Stash's react-bootstrap components. */
 function bootstrapComponent(
   name: string
 ): (props: Record<string, unknown>) => unknown {
@@ -28,18 +29,135 @@ function bootstrapComponent(
   };
 }
 
+function bootstrapChild(
+  parent: string,
+  child: string
+): (props: Record<string, unknown>) => unknown {
+  return function NativeComponent(props: Record<string, unknown>) {
+    const namespace = libraries()?.Bootstrap?.[parent] as
+      | Record<string, unknown>
+      | undefined;
+    const Component = namespace?.[child];
+    if (!Component) return null;
+    return React.createElement(Component, props);
+  };
+}
+
 export const Overlay = bootstrapComponent("Overlay");
 export const Popover = bootstrapComponent("Popover");
 export const Badge = bootstrapComponent("Badge");
-export const Button = bootstrapComponent("Button");
+
+function forwardComponent(
+  name: string
+): (props: Record<string, unknown>) => unknown {
+  const component = React.forwardRef(
+    (props: Record<string, unknown>, ref: unknown) => {
+      const Component = libraries()?.Bootstrap?.[name];
+      if (!Component) return null;
+      return React.createElement(Component, { ...props, ref });
+    }
+  );
+  return component as unknown as (props: Record<string, unknown>) => unknown;
+}
+
+function forwardChild(
+  parent: string,
+  child: string
+): (props: Record<string, unknown>) => unknown {
+  const component = React.forwardRef(
+    (props: Record<string, unknown>, ref: unknown) => {
+      const namespace = libraries()?.Bootstrap?.[parent] as
+        | Record<string, unknown>
+        | undefined;
+      const Component = namespace?.[child];
+      if (!Component) return null;
+      return React.createElement(Component, { ...props, ref });
+    }
+  );
+  return component as unknown as (props: Record<string, unknown>) => unknown;
+}
+
+export const Button = forwardComponent("Button");
 export const ButtonGroup = bootstrapComponent("ButtonGroup");
 export const Dropdown = bootstrapComponent("Dropdown");
+export const DropdownToggle = bootstrapChild("Dropdown", "Toggle");
+export const DropdownMenu = bootstrapChild("Dropdown", "Menu");
+export const DropdownItem = bootstrapChild("Dropdown", "Item");
 export const Form = bootstrapComponent("Form");
+export const FormControl = forwardChild("Form", "Control");
 export const InputGroup = bootstrapComponent("InputGroup");
+export const InputGroupAppend = bootstrapChild("InputGroup", "Append");
 
 /** Native components are wrapped in this; the plugin has nothing to patch. */
 export function PatchComponent<T>(_name: string, component: T): T {
   return component;
+}
+
+function iconDefinition(name: string): unknown {
+  return new Proxy(
+    {},
+    {
+      get(_target, property: string) {
+        const definition = libraries()?.FontAwesomeSolid?.[name] as
+          | Record<string, unknown>
+          | undefined;
+        return definition?.[property];
+      },
+    }
+  );
+}
+
+export const faCheck = iconDefinition("faCheck");
+export const faChevronDown = iconDefinition("faChevronDown");
+
+export function Icon(props: Record<string, unknown>): unknown {
+  const component = libraries()?.ReactFontAwesome?.FontAwesomeIcon;
+  if (!component) return null;
+  return React.createElement(component as never, props);
+}
+
+const MESSAGE_IDS: Record<string, string> = {
+  "pagination.current_total": "pager.currentTotal",
+  "pagination.first": "pager.first",
+  "pagination.previous": "tab.footer.previous",
+  "pagination.next": "tab.footer.next",
+  "pagination.last": "pager.last",
+};
+
+/** react-intl is not in context for plugin roots; map the ids we copy. */
+export function useIntl() {
+  return {
+    formatMessage(
+      descriptor: { id: string },
+      values?: Record<string, string | number>
+    ): string {
+      return t(MESSAGE_IDS[descriptor.id] ?? descriptor.id, values);
+    },
+    formatNumber(value: number): string {
+      return new Intl.NumberFormat().format(value);
+    },
+  };
+}
+
+export function FormattedMessage(props: {
+  id: string;
+  values?: Record<string, string | number>;
+}): unknown {
+  return t(MESSAGE_IDS[props.id] ?? props.id, props.values);
+}
+
+export function FormattedNumber(props: { value: number }): unknown {
+  return new Intl.NumberFormat().format(props.value);
+}
+
+export function useFocus(): [{ current: HTMLInputElement | null }, () => void] {
+  const ref = React.useRef<HTMLInputElement | null>(null);
+  return [ref, () => ref.current?.focus()];
+}
+
+/** The plugin has no wheel-scroll issue to guard; native needs the call. */
+export function useStopWheelScroll(_ref: unknown): void {
+  // no-op
 }
 
 export { React };
