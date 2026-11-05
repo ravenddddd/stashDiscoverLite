@@ -39,7 +39,7 @@ export interface SceneCardView {
   studio: string;
   duration: string;
   performers: SceneCardPerformer[];
-  tags: string[];
+  tags: Array<{ id: string; name: string }>;
   images: string[];
   /** Source pill text; empty when there is only one source. */
   boxBadge: string;
@@ -78,7 +78,9 @@ export function buildSceneCardView(
     studio: scene.studio?.name ?? "",
     duration: formatDuration(scene.duration),
     performers,
-    tags: (scene.tags ?? []).map((tag) => tag?.name ?? "").filter(Boolean),
+    tags: (scene.tags ?? [])
+      .map((tag) => ({ id: String(tag?.id ?? ""), name: tag?.name ?? "" }))
+      .filter((tag) => Boolean(tag.id || tag.name)),
     images,
     boxBadge: context.sourceCount > 1 ? (item.boxName ?? "") : "",
     ignoredBadge: context.showIgnored && context.ignored,

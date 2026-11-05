@@ -474,6 +474,25 @@ def _string_list(value, take):
     return out
 
 
+def _tag_list(value):
+    """stash-box tags as [{\"id\", \"name\"}] (strings accepted for old rows)."""
+    out = []
+    if not isinstance(value, list):
+        return out
+    for item in value[:MAX_TAGS]:
+        if isinstance(item, dict):
+            tag_id = item.get("id")
+            name = item.get("name")
+            if tag_id or name:
+                out.append(
+                    {"id": "" if tag_id is None else str(tag_id),
+                     "name": "" if name is None else str(name)}
+                )
+        elif isinstance(item, str) and item:
+            out.append({"id": "", "name": item})
+    return out
+
+
 def _id_text(value, what="id"):
     if isinstance(value, (int, float)):
         value = str(value)
@@ -522,7 +541,7 @@ def _upsert_scene(conn, endpoint, scene, now):
         duration = 0
     images = _string_list(scene.get("images"), MAX_IMAGES)
     urls = _string_list(scene.get("urls"), MAX_URLS)
-    tags = _string_list(scene.get("tags"), MAX_TAGS)
+    tags = _tag_list(scene.get("tags"))
     performers = scene.get("performers")
     performers = performers if isinstance(performers, list) else []
 
@@ -687,7 +706,10 @@ def _scene_row(conn, row):
         "details": row[9],
         "images": json.loads(row[10] or "[]"),
         "urls": json.loads(row[11] or "[]"),
-        "tags": json.loads(row[12] or "[]"),
+        "tags": [
+            tag if isinstance(tag, dict) else {"id": "", "name": str(tag)}
+            for tag in json.loads(row[12] or "[]")
+        ],
         "first_seen_at": row[13],
         "last_seen_at": row[14],
         "performers": performers,

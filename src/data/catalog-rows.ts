@@ -15,6 +15,11 @@ export interface CatalogPerformerRef {
   image: string;
 }
 
+export interface CatalogTagRef {
+  id: string;
+  name: string;
+}
+
 export interface CatalogSceneRow {
   id: string;
   code: string;
@@ -25,7 +30,7 @@ export interface CatalogSceneRow {
   details: string;
   images: string[];
   urls: string[];
-  tags: string[];
+  tags: CatalogTagRef[];
   performers: CatalogPerformerRef[];
 }
 
@@ -58,7 +63,12 @@ export function toCatalogRows(
         .map((image) => image?.url ?? "")
         .filter(Boolean),
       urls: (scene.urls ?? []).map((url) => url?.url ?? "").filter(Boolean),
-      tags: (scene.tags ?? []).map((tag) => tag?.name ?? "").filter(Boolean),
+      tags: (scene.tags ?? [])
+        .map((tag) => ({
+          id: String(tag?.id ?? ""),
+          name: tag?.name ?? "",
+        }))
+        .filter((tag) => Boolean(tag.id || tag.name)),
       performers,
     };
   });

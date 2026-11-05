@@ -52,7 +52,7 @@ export function catalogRowToScene(row: CatalogSceneRow): BoxScene {
         images: performer.image ? [{ url: performer.image }] : [],
       },
     })),
-    tags: (row.tags ?? []).map((name) => ({ id: "", name })),
+    tags: (row.tags ?? []).map((tag) => ({ id: tag.id, name: tag.name })),
     images: (row.images ?? []).map((url) => ({ url })),
   };
 }

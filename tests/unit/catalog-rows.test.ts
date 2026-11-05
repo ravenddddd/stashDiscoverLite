@@ -52,7 +52,10 @@ describe("toCatalogRows", () => {
         details: "details",
         images: ["https://img/1.jpg", "https://img/2.jpg"],
         urls: ["https://example/1"],
-        tags: ["Tag One", "Tag Two"],
+        tags: [
+          { id: "t1", name: "Tag One" },
+          { id: "t2", name: "Tag Two" },
+        ],
         performers: [
           { id: "p1", name: "A", image: "https://img/a.jpg" },
           { id: "p2", name: "B", image: "" },

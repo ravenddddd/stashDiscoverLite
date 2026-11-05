@@ -53,7 +53,7 @@ describe("buildSceneCardView", () => {
         { id: "p1", name: "A", image: "https://img/a.jpg" },
         { id: "p2", name: "B", image: "" },
       ],
-      tags: ["Tag"],
+      tags: [{ id: "t1", name: "Tag" }],
       images: ["https://img/1.jpg"],
       boxBadge: "",
       ignoredBadge: false,

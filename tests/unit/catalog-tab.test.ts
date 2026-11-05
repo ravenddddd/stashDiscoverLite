@@ -19,7 +19,7 @@ function row(overrides: Partial<CatalogSceneRow> = {}): CatalogSceneRow {
     details: "details",
     images: ["https://img/1.jpg"],
     urls: ["https://example/1"],
-    tags: ["Tag One"],
+    tags: [{ id: "t1", name: "Tag One" }],
     performers: [{ id: "p1", name: "A", image: "https://img/a.jpg" }],
     ...overrides,
   };
@@ -48,7 +48,7 @@ describe("catalogRowToScene", () => {
           },
         },
       ],
-      tags: [{ id: "", name: "Tag One" }],
+      tags: [{ id: "t1", name: "Tag One" }],
       images: [{ url: "https://img/1.jpg" }],
     });
   });

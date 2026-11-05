@@ -40,9 +40,9 @@ function nativeLibraries(): {
 }
 
 /** Stash's TagLink markup: a secondary Badge with .tag-item.tag-link. */
-function TagLink({ name }: { name: string }): unknown {
+function TagLink({ tag }: { tag: { id: string; name: string } }): unknown {
   const { Badge } = nativeLibraries();
-  const children = <span>{name}</span>;
+  const children = <span>{tag.name}</span>;
   if (Badge) {
     return React.createElement(
       Badge,
@@ -104,8 +104,8 @@ function CardPopovers({ entry }: { entry: CardEntry }): unknown {
             placement="bottom"
             content={
               <div>
-                {view.tags.map((name) => (
-                  <TagLink key={name} name={name} />
+                {view.tags.map((tag) => (
+                  <TagLink key={tag.id || tag.name} tag={tag} />
                 ))}
               </div>
             }
