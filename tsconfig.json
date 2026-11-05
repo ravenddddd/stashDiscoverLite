@@ -2,6 +2,9 @@
   "compilerOptions": {
     "target": "es2019",
     "lib": ["dom", "dom.iterable", "es2019"],
+    // Classic transform on purpose: the bundle must not import React, so every
+    // TSX file imports the lazy accessor from src/ui/react.ts instead.
+    "jsx": "react",
     "module": "esnext",
     "moduleResolution": "bundler",
     "strict": true,

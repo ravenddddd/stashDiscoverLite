@@ -65,6 +65,11 @@ buildSync({
   format: "iife",
   platform: "browser",
   target: "es2019",
+  // Classic JSX: components import Stash's React through src/ui/react.ts, so
+  // esbuild must not inject a runtime import of its own.
+  jsx: "transform",
+  jsxFactory: "React.createElement",
+  jsxFragment: "React.Fragment",
   minify: false,
   sourcemap: false,
   logLevel: "warning",

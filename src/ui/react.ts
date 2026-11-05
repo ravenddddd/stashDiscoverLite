@@ -1,0 +1,64 @@
+/**
+ * The React Stash already has, reached through `window.PluginApi`.
+ *
+ * Nothing here imports `react`: the bundle must not carry a second copy, and
+ * Stash's own instance is what the rest of the page renders with. The accessor
+ * is lazy — the plugin script may run before `PluginApi` is assigned — so a
+ * TSX file can import `React` at module scope and still work.
+ */
+
+export interface ReactLike {
+  createElement(
+    type: unknown,
+    props?: Record<string, unknown> | null,
+    ...children: unknown[]
+  ): unknown;
+  Fragment: unknown;
+  useState<T>(initial: T): [T, (next: T | ((previous: T) => T)) => void];
+  useEffect(
+    effect: () => undefined | (() => void),
+    deps?: readonly unknown[]
+  ): void;
+  useSyncExternalStore<T>(
+    subscribe: (onChange: () => void) => () => void,
+    getSnapshot: () => T,
+    getServerSnapshot?: () => T
+  ): T;
+}
+
+export interface ReactDOMClientLike {
+  createRoot(container: Element): {
+    render(node: unknown): void;
+    unmount(): void;
+  };
+}
+
+interface PluginApiLike {
+  React?: ReactLike;
+  ReactDOMClient?: ReactDOMClientLike;
+}
+
+function pluginApi(): PluginApiLike | undefined {
+  if (typeof window === "undefined") return undefined;
+  return (window as Window & { PluginApi?: PluginApiLike }).PluginApi;
+}
+
+export function hasReact(): boolean {
+  return Boolean(pluginApi()?.React);
+}
+
+export function getReactDOMClient(): ReactDOMClientLike | undefined {
+  return pluginApi()?.ReactDOMClient;
+}
+
+/**
+ * A forwarding object so `React.createElement` in compiled TSX resolves at call
+ * time. Hooks are read the same way; they do not depend on `this`.
+ */
+export const React: ReactLike = new Proxy({} as ReactLike, {
+  get(_target, property: string) {
+    const api = pluginApi()?.React;
+    if (!api) return undefined;
+    return (api as unknown as Record<string, unknown>)[property];
+  },
+});

@@ -9,5 +9,9 @@
   "error.unknown": "未知错误",
   "ignore.error.parse": "JSON 解析失败",
   "ignore.error.notList": "不是忽略记录文件",
-  "ignore.error.quota": "浏览器存储写不进去（可能已满）"
+  "ignore.error.quota": "浏览器存储写不进去（可能已满）",
+  "tab.status.summary": "{scenes} 部 · {sources} 个源",
+  "tab.status.sync": "同步目录",
+  "tab.status.syncing": "同步中…（{pages}）",
+  "tab.status.syncFailed": "同步失败"
 }

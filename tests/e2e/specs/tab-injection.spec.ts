@@ -17,6 +17,11 @@ test("injects the Discover tab and keeps it working across switches", async ({
 
   await openDiscoverTab(page);
 
+  // The status bar is the React-owned part of the pane; the grid below it is
+  // still the DOM renderer.
+  await expect(page.locator(".sdr-tab-status")).toBeVisible();
+  await expect(page.locator(".sdr-tab-status")).toContainText("Sync catalog");
+
   // ABC-001 is owned locally, ABC-002 is not: exactly one card must render.
   await expect(page.locator(".sdr-tab-pane .sdr-scene-card")).toHaveCount(1);
   await expect(page.locator(".sdr-tab-pane")).toContainText("Unowned Scene");

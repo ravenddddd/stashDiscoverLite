@@ -9,5 +9,9 @@
   "error.unknown": "不明なエラー",
   "ignore.error.parse": "JSON として読み込めません",
   "ignore.error.notList": "無視リストのファイルではありません",
-  "ignore.error.quota": "ブラウザーの保存領域に書き込めません（容量不足の可能性）"
+  "ignore.error.quota": "ブラウザーの保存領域に書き込めません（容量不足の可能性）",
+  "tab.status.summary": "{scenes} 件 · {sources} ソース",
+  "tab.status.sync": "カタログを同期",
+  "tab.status.syncing": "同期中…（{pages}）",
+  "tab.status.syncFailed": "同期に失敗しました"
 }

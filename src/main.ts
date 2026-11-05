@@ -42,7 +42,13 @@ import {
   urlHost,
 } from "./lib/format";
 import { copyText } from "./lib/dom";
-import { PLUGIN_ID, PLUGIN_VERSION, SCENE_SAVED_EVENT, SCENE_VIEWED_EVENT } from "./constants";
+import {
+  CATALOG_SYNCED_EVENT,
+  PLUGIN_ID,
+  PLUGIN_VERSION,
+  SCENE_SAVED_EVENT,
+  SCENE_VIEWED_EVENT,
+} from "./constants";
 import { boxKey, getStashBoxes } from "./config/boxes";
 import { getPluginSettings } from "./config/settings";
 import { sessionState as _state } from "./state/session";
@@ -102,6 +108,8 @@ import {
 } from "./data/scenes";
 import { runCatalogSync } from "./sync/catalog-sync";
 import { loadCatalogTab } from "./data/catalog-tab";
+import { updateTabStatus } from "./state/tab-status";
+import { mountTabStatus, unmountTabStatus } from "./ui/tab-status";
 
 /**
  * stashDiscover-ravend
@@ -142,6 +150,12 @@ import { loadCatalogTab } from "./data/catalog-tab";
   installStoreSync();
   var _storeHydrated = false;
   whenStoreReady().then(function () { _storeHydrated = true; });
+
+  // A sync pass writes into the catalog; the tab reads it again so the cards
+  // reflect what was just fetched instead of waiting for the next visit.
+  window.addEventListener(CATALOG_SYNCED_EVENT, function () {
+    if (_state.performerId) loadMissingScenes();
+  });
 
   // ─── Box failures and 429 handling ───────────────────────────────────────
   // Moved to src/lib/errors.ts and src/lib/http.ts.
@@ -942,7 +956,10 @@ import { loadCatalogTab } from "./data/catalog-tab";
     var oldTab = document.querySelector(".sdr-tab");
     if (oldTab) oldTab.remove();
     var oldPane = document.querySelector(".sdr-tab-pane");
-    if (oldPane) oldPane.remove();
+    if (oldPane) {
+      unmountTabStatus();
+      oldPane.remove();
+    }
 
     var tabItem = document.createElement("li");
     tabItem.className = "nav-item sdr-tab";
@@ -2635,25 +2652,52 @@ import { loadCatalogTab } from "./data/catalog-tab";
     }, true);
   }
 
+  // The pane has two owners now: React draws the status bar into a stable
+  // child, and the DOM renderer clears only its own container below it. The
+  // status host is created once per pane; `ensureTabInjected` unmounts the root
+  // before the pane is replaced.
+  function ensureTabDomHost(pane) {
+    var statusHost = pane.querySelector(".sdr-tab-status-host");
+    if (!statusHost) {
+      statusHost = document.createElement("div");
+      statusHost.className = "sdr-tab-status-host";
+      pane.insertBefore(statusHost, pane.firstChild);
+      mountTabStatus(statusHost);
+    }
+    var host = pane.querySelector(".sdr-tab-dom");
+    if (!host) {
+      host = document.createElement("div");
+      host.className = "sdr-tab-dom";
+      pane.appendChild(host);
+    }
+    return host;
+  }
+
   function renderTabContent() {
     // Drop any orphaned hover popovers from a previous render
     document.querySelectorAll(".popover.hover-popover-content").forEach(function (p) { p.remove(); });
 
     var pane = document.querySelector(".sdr-tab-pane");
     if (!pane) return;
-    pane.innerHTML = "";
+    var host = ensureTabDomHost(pane);
+    host.innerHTML = "";
     // 选择态的作用域类：卡片定位、行高亮、分页隐藏都挂在这上面
     pane.classList.toggle("is-selecting", !!_tabSel.on);
 
     var ignHit = ignoredPerformerHit(_state.performerStashIds);
     if (ignHit) {
-      pane.appendChild(buildIgnoredPerformerPane(ignHit));
+      host.appendChild(buildIgnoredPerformerPane(ignHit));
       return;
     }
 
     // The filter toolbar only means something when there are cards to filter or
     // lay out; the fallback panels carry their own actions instead
     var panelState = resolveViewState();
+    updateTabStatus({
+      sceneCount: _state.cachedMissing.length,
+      sourceCount: _state.queryBoxes.length,
+      viewState: panelState,
+    });
     var showToolbar = panelState === "content" || panelState === "no-match";
 
     // ── Filter toolbar (1:1 Stash native .filtered-list-toolbar) ──
@@ -2855,7 +2899,7 @@ import { loadCatalogTab } from "./data/catalog-tab";
         // 每个网格把自己的档位记在 data-zoom 上（供窗口 resize 逐网格重排），
         // 而 layoutCardGrid 优先读它而不是 _state.zoom —— 拖动时不同步写回，
         // 重排就永远按渲染时那一档算，滑块看起来毫无反应（用户 2026-10-28 反馈）。
-        pane.querySelectorAll(".sdr-card-grid").forEach(function (g) {
+        host.querySelectorAll(".sdr-card-grid").forEach(function (g) {
           g.setAttribute("data-zoom", String(_state.zoom));
         });
         layoutCardGrid();
@@ -2873,7 +2917,7 @@ import { loadCatalogTab } from "./data/catalog-tab";
       toolbar.insertBefore(buildTabSelbar(), displayGroup);
     }
 
-    if (showToolbar) pane.appendChild(toolbar);
+    if (showToolbar) host.appendChild(toolbar);
 
     if (showToolbar && _state.refocusSearch) {
       _state.refocusSearch = false;
@@ -2889,7 +2933,7 @@ import { loadCatalogTab } from "./data/catalog-tab";
     // (scanning / unreachable source / performer without an ID / empty run / fatal)
     var vs = panelState;
     if (vs !== "content") {
-      pane.appendChild(buildStatePanel(vs));
+      host.appendChild(buildStatePanel(vs));
       return;
     }
 
@@ -2902,7 +2946,7 @@ import { loadCatalogTab } from "./data/catalog-tab";
       // 一条都不剩时分清「搜索没命中」和「都忽略了」：后者给一个临时查看入口，
       // 而不是让用户对着「清除搜索」白点（用户 2026-10-30）
       var ignHidden = _state.showIgnored ? 0 : hiddenIgnoredCount();
-      pane.appendChild(buildStatePanel(ignHidden > 0 ? "ignored-hidden" : "no-match"));
+      host.appendChild(buildStatePanel(ignHidden > 0 ? "ignored-hidden" : "no-match"));
       return;
     }
 
@@ -2948,11 +2992,11 @@ import { loadCatalogTab } from "./data/catalog-tab";
 
       if (winGroup.children.length) metaRow.appendChild(winGroup);
       if (fallbackGroup.children.length) metaRow.appendChild(fallbackGroup);
-      pane.appendChild(metaRow);
+      host.appendChild(metaRow);
 
       // Only the content state renders the block here; the panels (no-ids /
       // empty / no-match) render their own copy inside the panel body.
-      if (_state.findOpen) pane.appendChild(buildFindBlock());
+      if (_state.findOpen) host.appendChild(buildFindBlock());
     }
 
     // Partial failure: cards are shown, but name the source that is missing
@@ -2971,7 +3015,7 @@ import { loadCatalogTab } from "./data/catalog-tab";
       var noticeRetry = makePanelBtn(tc("重试", "Retry"), "secondary", "sm");
       noticeRetry.onclick = retryLoad;
       noticeBar.appendChild(noticeRetry);
-      pane.appendChild(noticeBar);
+      host.appendChild(noticeBar);
     }
 
     // Current page slice (filtered by search query if active)
@@ -3013,7 +3057,7 @@ import { loadCatalogTab } from "./data/catalog-tab";
       countInfo.textContent = tc("第 " + _state.currentPage + " 页 · 已发现 " + filtered.length + " 个（翻页加载更多）",
         "Page " + _state.currentPage + " · " + filtered.length + " found (more load as you page)");
     }
-    pane.appendChild(countInfo);
+    host.appendChild(countInfo);
 
     // 多选操作组已经并进筛选栏（见 toolbar 组装处），这里不再单独插一行
 
@@ -3023,7 +3067,7 @@ import { loadCatalogTab } from "./data/catalog-tab";
       for (var ri = 0; ri < trows.length && ri < pageItems.length; ri++) {
         trows[ri].__sdrItem = pageItems[ri];
       }
-      pane.appendChild(tbl);
+      host.appendChild(tbl);
       bindTabSel(tbl);
       if (_tabSel.on) tabSelPaint();
     } else {
@@ -3035,7 +3079,7 @@ import { loadCatalogTab } from "./data/catalog-tab";
         card.__sdrItem = item;
         grid.appendChild(card);
       });
-      pane.appendChild(grid);
+      host.appendChild(grid);
       layoutCardGrid();
       bindTabSel(grid);
       if (_tabSel.on) tabSelPaint();
@@ -3080,7 +3124,7 @@ import { loadCatalogTab } from "./data/catalog-tab";
     pg.appendChild(nextBtn);
 
     pager.appendChild(pg);
-    pane.appendChild(pager);
+    host.appendChild(pager);
   }
 
   function makePageButton(pageNum, isActive) {
