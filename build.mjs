@@ -2,23 +2,30 @@
 /**
  * Builds dist/, the directory that gets packaged for Stash.
  *
- * Stage 1 of the refactor: the plugin is still the upstream 2.6.13 source with
- * the ID and every prefix renamed, so this script's whole job is to lay those
- * files out the way Stash expects them. Once the TypeScript modules land, the
- * two bundle outputs replace the copies below and this file gains the esbuild
- * calls; the layout it produces stays the same.
+ * Two entries, because Stash loads them differently:
+ *
+ *   src/main.ts            → dist/stashDiscover-ravend.js
+ *   legacy/discover.js     → dist/assets/discover.js
+ *
+ * The main bundle is already esbuild's: src/main.ts is the upstream body with
+ * its IIFE removed, and the typed modules that replace it are imported from
+ * there as they land. The lazy page bundle is still copied from legacy/ — it is
+ * loaded by URL from the plugin's asset directory, so it has to exist as a
+ * separate script, and it is the last piece to move.
  *
  * The manifest is parsed before anything is written. It is the first file Stash
  * reads and the one whose syntax it refuses outright — a plugin whose manifest
  * does not parse does not load at all, and the failure is silent until the page
  * is reloaded.
  */
+import { buildSync } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 import { load } from "js-yaml";
 
 const ROOT = import.meta.dirname;
 const LEGACY = path.join(ROOT, "legacy");
+const SRC = path.join(ROOT, "src");
 const DIST = path.join(ROOT, "dist");
 
 const MANIFEST = "stashDiscover-ravend.yml";
@@ -43,9 +50,24 @@ if (manifest.version !== "3.0.0") {
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(path.join(DIST, "assets"), { recursive: true });
 
+buildSync({
+  entryPoints: [path.join(SRC, "main.ts")],
+  outfile: path.join(DIST, BUNDLE),
+  bundle: true,
+  // A plain script, not a module: Stash loads plugin files with a <script> tag,
+  // so a module's top-level import/export would not parse there.
+  format: "iife",
+  platform: "browser",
+  target: "es2019",
+  minify: false,
+  sourcemap: false,
+  logLevel: "warning",
+  // The same tsconfig the type-checker reads, so both agree on the target.
+  tsconfig: path.join(ROOT, "tsconfig.json"),
+});
+
 const copies = [
   [MANIFEST, MANIFEST],
-  [BUNDLE, BUNDLE],
   [STYLES, STYLES],
   [BACKEND, BACKEND],
   // The lazy page bundle is fetched from /plugin/<id>/assets/discover.js, and
@@ -64,5 +86,5 @@ if (fs.existsSync(readme)) {
 }
 
 console.log(
-  `built dist/ from legacy/: ${copies.map(([from]) => from).join(", ")}`
+  `built dist/: ${BUNDLE} (esbuild) + ${copies.map(([f]) => f).join(", ")}`
 );

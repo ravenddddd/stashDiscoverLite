@@ -14,8 +14,12 @@
       "allowComments": true
     }
   },
+  //
+  // `src/main.ts` is the same upstream code with its IIFE removed, and is still
+  // upstream's to write. It is excluded until the last section has been moved
+  // into a typed module; adding any other exclusion is not part of the plan.
   "files": {
-    "includes": ["**", "!**/legacy", "!**/dist", "!**/assets"]
+    "includes": ["**", "!**/legacy", "!**/dist", "!**/assets", "!src/main.ts"]
   },
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "formatter": {
