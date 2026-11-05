@@ -34,6 +34,10 @@ test("injects the Discover tab and keeps it working across switches", async ({
     ".sdr-tab-toolbar-host input.clearable-text-field"
   );
   await expect(search).toBeVisible();
+  // The toolbar uses Stash's Font Awesome rather than copied SVG paths.
+  await expect(
+    page.locator(".sdr-tab-toolbar-host svg.svg-inline--fa").first()
+  ).toBeVisible();
   await search.fill("zzz-no-such-scene");
   // Zero matches swaps the grid for the no-match panel; the footer hides with
   // the rest of the content path.

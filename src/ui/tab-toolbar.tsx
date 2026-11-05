@@ -1,6 +1,3 @@
-// biome-ignore-all lint/security/noDangerouslySetInnerHtml: every icon is a
-// static SVG string defined in this file; no user content ever reaches it.
-
 /**
  * The filter toolbar, React-owned.
  *
@@ -17,18 +14,7 @@ import {
   subscribeTabControls,
 } from "../state/tab-controls";
 import { React, getReactDOMClient, hasReact } from "./react";
-
-const CARET_ICON =
-  '<svg data-prefix="fas" data-icon="caret-down" class="svg-inline--fa fa-caret-down fa-icon" role="img" viewBox="0 0 320 512" aria-hidden="true"><path fill="currentColor" d="M140.3 376.8c12.6 10.2 31.1 9.5 42.8-2.2l128-128c9.2-9.2 11.9-22.9 6.9-34.9S301.4 192 288.5 192l-256 0c-12.9 0-24.6 7.8-29.6 19.8S.7 237.5 9.9 246.6l128 128 2.4 2.2z"></path></svg>';
-
-const GRID_ICON =
-  '<svg data-prefix="fas" data-icon="table-cells-large" class="svg-inline--fa fa-table-cells-large fa-icon" role="img" viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M384 96l-128 0 0 128 128 0 0-128zm64 128l0 192c0 35.3-28.7 64-64 64L64 480c-35.3 0-64-28.7-64-64L0 96C0 60.7 28.7 32 64 32l320 0c35.3 0 64 28.7 64 64l0 128zM64 288l0 128 128 0 0-128-128 0zm128-64l0-128-128 0 0 128 128 0zm64 64l0 128 128 0 0-128-128 0z"></path></svg>';
-
-const LIST_ICON =
-  '<svg data-prefix="fas" data-icon="list" class="svg-inline--fa fa-list fa-icon" role="img" viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M40 48C26.7 48 16 58.7 16 72l0 48c0 13.3 10.7 24 24 24l48 0c13.3 0 24-10.7 24-24l0-48c0-13.3-10.7-24-24-24L40 48zM192 64c-17.7 0-32 14.3-32 32s14.3 32 32 32l288 0c17.7 0 32-14.3 32-32s-14.3-32-32-32L192 64zm0 160c-17.7 0-32 14.3-32 32s14.3 32 32 32l288 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-288 0zm0 160c-17.7 0-32 14.3-32 32s14.3 32 32 32l288 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-288 0zM16 232l0 48c0 13.3 10.7 24 24 24l48 0c13.3 0 24-10.7 24-24l0-48c0-13.3-10.7-24-24-24l-48 0c-13.3 0-24 10.7-24 24zM40 368c-13.3 0-24 10.7-24 24l0 48c0 13.3 10.7 24 24 24l48 0c13.3 0 24-10.7 24-24l0-48c0-13.3-10.7-24-24-24l-48 0z"></path></svg>';
-
-const EDIT_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 3H5.5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-6.5"/><path d="M17.6 3.6l2.8 2.8L11.6 15l-3.7.9.9-3.7z"/></svg>';
+import { EditIcon, Icon } from "./icons";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -68,9 +54,6 @@ export function TabToolbar(): unknown {
 
   const handlers = getTabControlHandlers();
   const isDesc = state.sortDir !== "ASC";
-  const caret = isDesc
-    ? CARET_ICON
-    : CARET_ICON.replace("<svg ", '<svg style="transform:rotate(180deg)" ');
 
   return (
     <div
@@ -139,8 +122,9 @@ export function TabToolbar(): unknown {
           className="btn btn-secondary"
           title={isDesc ? t("tab.sort.descending") : t("tab.sort.ascending")}
           onClick={() => handlers.onSortDirection?.(isDesc ? "ASC" : "DESC")}
-          dangerouslySetInnerHTML={{ __html: caret }}
-        />
+        >
+          <Icon name={isDesc ? "faCaretDown" : "faCaretUp"} />
+        </button>
       </div>
 
       <div className="page-size-selector">
@@ -168,8 +152,9 @@ export function TabToolbar(): unknown {
         title={t("tab.select")}
         aria-label={t("tab.select")}
         onClick={() => handlers.onToggleSelect?.()}
-        dangerouslySetInnerHTML={{ __html: EDIT_ICON }}
-      />
+      >
+        <EditIcon />
+      </button>
 
       <button
         type="button"
@@ -193,8 +178,9 @@ export function TabToolbar(): unknown {
           }
           title={t("tab.display.grid")}
           onClick={() => handlers.onDisplayMode?.("grid")}
-          dangerouslySetInnerHTML={{ __html: GRID_ICON }}
-        />
+        >
+          <Icon name="faThLarge" />
+        </button>
         <button
           type="button"
           className={
@@ -203,8 +189,9 @@ export function TabToolbar(): unknown {
           }
           title={t("tab.display.list")}
           onClick={() => handlers.onDisplayMode?.("list")}
-          dangerouslySetInnerHTML={{ __html: LIST_ICON }}
-        />
+        >
+          <Icon name="faList" />
+        </button>
       </div>
 
       {state.displayMode !== "list" ? (
