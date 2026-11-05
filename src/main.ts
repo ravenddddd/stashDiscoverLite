@@ -99,6 +99,14 @@ import {
 } from "./features/tab/data/sources";
 import { boxSceneUrl, boxWebBase } from "@/lib/box-url";
 import { probeUrl } from "@/lib/image-probe";
+import { bindOverlayClose, guardScrollChain } from "@/lib/overlay";
+import {
+  closeSceneModal,
+  mountSceneModal,
+  openSceneModal,
+  placeSceneModalNav,
+  setSceneModalHandlers,
+} from "@/features/modal/ui/scene-modal";
 import {
   mountModalDetails,
   setModalDetails,
@@ -210,6 +218,15 @@ import {
       showPerformerCard(pill, item, performer);
     },
     toast: function (text) { dpToast(text); },
+  });
+
+  setSceneModalHandlers({
+    onClose: closeModal,
+    onPrev: function () { return modalNavStep(-1); },
+    onNext: function () { return modalNavStep(1); },
+    mountBody: function (body) {
+      if (_state.modal) buildModalBody(body, _state.modal);
+    },
   });
 
   // Multi-select owns its state and DOM (src/features/tab/selection.ts); the
@@ -930,7 +947,6 @@ import {
 
   // ─── Modal ────────────────────────────────────────────────────────────────
 
-  var _modalEl = null;
   var _modalBackId = 0;   // 返回键垫层 id（modalBack.hold 的返回值）
   var _carouselIdx = 0;
   var _modalImages = []; // current open modal's image URL list (cover + DMM shots)
@@ -1019,7 +1035,20 @@ import {
     if (riskyFirst(list)) initial = list[1];
     _modalImages = initial ? [initial] : [];
     _modalKeep = _modalImages.slice();
-    buildModal(item);
+    mountSceneModal();
+    openSceneModal({
+      index: _modalNav.idx,
+      count: _modalNav.list.length,
+    });
+    // Back button closes the modal. Navigating reuses the same history entry,
+    // otherwise every step would push one and back would walk a stack.
+    if (_modalBackId) {
+      if (!modalBack.rebind(_modalBackId, closeModal)) {
+        _modalBackId = modalBack.hold(closeModal);
+      }
+    } else {
+      _modalBackId = modalBack.hold(closeModal);
+    }
 
     var addKeep = function (u) {
       if (seq !== _modalSeq) return;
@@ -1065,99 +1094,21 @@ import {
     });
   }
 
-  // 只拆 DOM，不动 history 垫层也不清 _state —— 翻到隔壁场景时垫层要复用，
-  // 否则每翻一条就 pushState + back() 一次，返回键会退成一串历史。
-  function destroyModalDom() {
+  function closeModal() {
     hidePerformerCard();
     unmountModalDetails();
-    if (_modalEl) { _modalEl.remove(); _modalEl = null; }
-  }
-
-  function closeModal() {
-    destroyModalDom();
-    // 把自己压的那条 history 记录退掉（返回键关的这次会跳过，见 modalBack）
+    closeSceneModal();
+    // Pop the history entry we pushed (the back-key path skips this).
     if (_modalBackId) { modalBack.release(_modalBackId); _modalBackId = 0; }
     _state.modal = null;
     _state.modalDetail = null;
     _modalNav = { list: [], idx: -1 };
   }
 
-  function buildModal(item) {
-    // 翻到隔壁场景时只拆旧 DOM：history 垫层留着复用（见 destroyModalDom 注释）
-    if (_modalEl) destroyModalDom();
-
-    var overlay = document.createElement("div");
-    overlay.className = "sdr-modal-overlay";
-    bindOverlayClose(overlay, closeModal);
-
-    var modal = document.createElement("div");
-    modal.className = "sdr-modal";
-
-    var closeBtn = document.createElement("button");
-    closeBtn.type = "button";
-    closeBtn.className = "sdr-modal-close";
-    closeBtn.innerHTML = "&times;";
-    closeBtn.onclick = closeModal;
-    modal.appendChild(closeBtn);
-
-    // 上一条 / 下一条（用户 2026-11-01）：序列来自 collectModalNav，只在能翻的时候出现。
-    // 到头禁用而不是循环 —— 循环会让人以为"怎么又回到开头"，也判断不出还剩几条。
-    // 挂到 overlay 上而不是 modal：贴在弹窗外侧时不能被 modal 的 overflow:hidden 裁掉。
+  function buildModalBody(body, item) {
+    unmountModalDetails();
+    body.replaceChildren();
     var nav = _modalNav;
-    var canPrev = nav.idx > 0;
-    var canNext = nav.idx >= 0 && nav.idx < nav.list.length - 1;
-    if (nav.idx >= 0 && nav.list.length > 1) {
-      var navPrev = document.createElement("button");
-      navPrev.type = "button";
-      navPrev.className = "sdr-modal-nav sdr-modal-nav-prev";
-      navPrev.innerHTML = "&#10094;";
-      navPrev.title = tc("上一条场景", "Previous scene");
-      navPrev.setAttribute("aria-label", tc("上一条场景", "Previous scene"));
-      navPrev.disabled = !canPrev;
-      navPrev.onclick = function (e) { e.stopPropagation(); modalNavStep(-1); };
-      overlay.appendChild(navPrev);
-
-      var navNext = document.createElement("button");
-      navNext.type = "button";
-      navNext.className = "sdr-modal-nav sdr-modal-nav-next";
-      navNext.innerHTML = "&#10095;";
-      navNext.title = tc("下一条场景", "Next scene");
-      navNext.setAttribute("aria-label", tc("下一条场景", "Next scene"));
-      navNext.disabled = !canNext;
-      navNext.onclick = function (e) { e.stopPropagation(); modalNavStep(1); };
-      overlay.appendChild(navNext);
-    }
-
-    // 内容装进内层滚动容器：关闭按钮悬浮在弹窗右上角，不随内容滚动
-    // （与演员弹窗 .sdr-dp-modal-body 同构 — 用户 2026-10-27）
-    var body = document.createElement("div");
-    body.className = "sdr-modal-body";
-    modal.appendChild(body);
-
-    // 移动端横滑切场景（用户 2026-11-01）：封面上的横滑归图集轮播，所以起点
-    // 落在 .sdr-carousel-hero 里的手势不接；其余区域横滑才是翻场景。
-    // 阈值 50px 且横向位移要两倍于纵向，避免斜着滚动时误翻。
-    if (nav.idx >= 0 && nav.list.length > 1) {
-      var tsx = 0, tsy = 0, tracking = false;
-      body.addEventListener("touchstart", function (e) {
-        tracking = false;
-        if (e.touches.length !== 1) return;
-        if (e.target.closest && e.target.closest("[data-sdr-carousel-hero]")) return;
-        tsx = e.touches[0].clientX;
-        tsy = e.touches[0].clientY;
-        tracking = true;
-      }, { passive: true });
-      body.addEventListener("touchend", function (e) {
-        if (!tracking) return;
-        tracking = false;
-        var t = e.changedTouches && e.changedTouches[0];
-        if (!t) return;
-        var dx = t.clientX - tsx, dy = t.clientY - tsy;
-        if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 2) return;
-        // 右滑＝上一条，与"往回翻"的方向感一致
-        modalNavStep(dx > 0 ? -1 : 1);
-      }, { passive: true });
-    }
 
     // Section 1: Carousel (cover + screenshots)
     var carouselSection = document.createElement("div");
@@ -1240,130 +1191,7 @@ import {
     searchSection.setAttribute("data-sdr-search", "");
     body.appendChild(searchSection);
 
-    overlay.appendChild(modal);
-    document.body.appendChild(overlay);
-    _modalEl = overlay;
-    // 返回键＝关闭（论坛 p0rnb0x 2026-10-29）：手机上没有 Esc，右上角 × 太小
-    // 翻页时复用同一条垫层，只换 close 回调（否则每翻一条都 pushState + back 一次）
-    if (_modalBackId) {
-      if (!modalBack.rebind(_modalBackId, closeModal)) _modalBackId = modalBack.hold(closeModal);
-    } else {
-      _modalBackId = modalBack.hold(closeModal);
-    }
-
     updateOpenButtonLabel(item);
-    bindModalKeys();
-    bindModalNavLayout();
-    placeModalNav(overlay);
-    guardScrollChain(overlay);
-  }
-
-  // 翻条箭头停位（用户 2026-11-01）：封面里已经有一套圆形图集箭头，翻条再压在
-  // 封面上两种箭头就分不清了。弹窗两侧有余量时把箭头放到弹窗外面 —— 既不压封面，
-  // 也不会像"贴着封面下沿"那样压住「加入库」那一行按钮（手机上实测重叠 13×43px）。
-  // 窄屏弹窗占满宽度、外侧没有位置，那里就不显示箭头：横滑和底部提示已经够用。
-  function placeModalNav(overlay) {
-    if (!overlay) return;
-    var modal = overlay.querySelector(".sdr-modal");
-    var navs = overlay.querySelectorAll(".sdr-modal-nav");
-    if (!modal || navs.length < 2) return;
-    var mr = modal.getBoundingClientRect();
-    var navW = navs[0].offsetWidth || 34;
-    var navH = navs[0].offsetHeight || 56;
-    var gap = 10;
-    if (mr.left < navW + gap * 2 || (window.innerWidth - mr.right) < navW + gap * 2) {
-      navs[0].style.display = "none";
-      navs[1].style.display = "none";
-      return;
-    }
-    var hero = overlay.querySelector("[data-sdr-carousel-hero]");
-    var top = mr.top + (hero ? hero.offsetHeight + 8 : 14);
-    // 弹窗很矮（横屏）时别跑出视口
-    top = Math.min(top, window.innerHeight - navH - 12);
-    top = Math.max(top, mr.top + 8);
-    navs[0].style.display = "";
-    navs[1].style.display = "";
-    navs[0].style.top = Math.round(top) + "px";
-    navs[0].style.left = Math.round(mr.left - navW - gap) + "px";
-    navs[1].style.top = Math.round(top) + "px";
-    navs[1].style.left = Math.round(mr.right + gap) + "px";
-  }
-
-  // 滚轮透传（用户 2026-11-01）：滚动容器滚到头、或内容短到压根不是滚动容器时，
-  // wheel 会继续冒泡给文档，把底下的发现页滚走 —— 关掉弹窗后位置已经变了；手机在
-  // 顶部继续下拉还会触发 Chrome 的下拉刷新（整页重载）。
-  // CSS 的 overscroll-behavior: contain 只挡"可滚容器到边界"这一种，内容短时
-  // 容器不构成滚动容器，得在这里兜。注意不能无脑拦：详情长的时候弹窗自己的
-  // 滚动必须保留，只在"这个方向已经滚不动"时才 preventDefault。
-  // 滚动容器在事件时才查（场景弹窗 .sdr-modal-body / 演员弹层 .sdr-dp-modal-body）：
-  // 有的弹层会整块重画内容，闭包里抓住旧节点就会拿 0 高度误判成"不能滚"。
-  function guardScrollChain(overlay) {
-    if (!overlay) return;
-    overlay.addEventListener("wheel", function (e) {
-      if (e.ctrlKey) return;              // 触控板捏合缩放，不归这里管
-      var d = e.deltaY;
-      if (!d) return;
-      var body = overlay.querySelector(".sdr-modal-body, .sdr-dp-modal-body");
-      var range = body ? body.scrollHeight - body.clientHeight : 0;
-      if (range <= 1) { e.preventDefault(); return; }
-      if (d < 0 ? body.scrollTop <= 0 : body.scrollTop >= range - 1) e.preventDefault();
-    }, { passive: false });
-  }
-
-  // 点遮罩关闭的防误触（论坛建议③）：click 的 target 是 mousedown / mouseup 的
-  // 最近公共祖先，从弹窗内按住拖到遮罩上松手，target 就是遮罩 —— 只判
-  // e.target === overlay 会直接关掉（用户 2026-11-05 反馈的"误触"）。改成按下时
-  // 记起点：起点必须在遮罩本身上、位移 < 8px、且不是长按（>700ms）才关。
-  // 正常点空白完全不受影响；键盘触发（detail === 0）不关。
-  function bindOverlayClose(overlay, close) {
-    if (!overlay || typeof close !== "function") return;
-    var downOn = false, sx = 0, sy = 0, t0 = 0;
-    overlay.addEventListener("pointerdown", function (e) {
-      downOn = e.target === overlay;
-      sx = e.clientX; sy = e.clientY; t0 = Date.now();
-    }, true);
-    overlay.addEventListener("click", function (e) {
-      if (e.detail === 0) return;                  // 键盘 / 脚本触发
-      if (e.target !== overlay || !downOn) return;
-      if (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8) return;
-      if (Date.now() - t0 > 700) return;           // 长按选词后松手
-      close();
-    });
-  }
-
-  // 转屏 / 改窗口才需要重算（地址栏伸缩只改高度，封面靠 aspect-ratio，位置不变，
-  // 重算也无害）。只绑一次，翻页重建弹窗不重复绑。
-  var _navLayoutBound = false;
-  function bindModalNavLayout() {
-    if (_navLayoutBound) return;
-    _navLayoutBound = true;
-    window.addEventListener("resize", function () {
-      if (_modalEl) placeModalNav(_modalEl);
-    });
-    // iOS 转屏不一定派发 resize
-    window.addEventListener("orientationchange", function () {
-      setTimeout(function () { if (_modalEl) placeModalNav(_modalEl); }, 250);
-    });
-  }
-
-  // Esc 关闭 + ←/→ 翻场景。只绑一次：以前每次开弹窗都 add 一个监听，只在按 Esc
-  // 时才移除，翻页一多就积一串（旧实现遗留的泄漏，顺手修掉）。
-  var _modalKeysBound = false;
-  function bindModalKeys() {
-    if (_modalKeysBound) return;
-    _modalKeysBound = true;
-    document.addEventListener("keydown", function (e) {
-      if (!_modalEl || !_state.modal) return;
-      if (_impEl) return;                       // 入库字段弹窗在上层，方向键归它
-      var t = e.target;
-      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
-      if (e.key === "Escape") { closeModal(); return; }
-      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-      // 选中了文字多半是在复制番号，别抢方向键
-      var sel = window.getSelection && window.getSelection();
-      if (sel && String(sel).length) return;
-      if (modalNavStep(e.key === "ArrowLeft" ? -1 : 1)) e.preventDefault();
-    });
   }
 
   function updateOpenButtonLabel(item) {
@@ -1608,7 +1436,7 @@ import {
     var fresh = buildCarousel(_modalImages, _state.modal && _state.modal.scene);
     oldCarousel.parentNode.replaceChild(fresh, oldCarousel);
     // 封面从「无图」变「有图」时高度会变，翻条箭头得跟着挪
-    if (_modalEl) placeModalNav(_modalEl);
+    placeSceneModalNav();
   }
 
   // 探测图片可加载性：resolve "ok" | "error" | "timeout"。
