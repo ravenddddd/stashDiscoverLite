@@ -177,6 +177,22 @@ export function useFocus(): [{ current: HTMLInputElement | null }, () => void] {
   return [ref, () => ref.current?.focus()];
 }
 
+/** Native's src/hooks/debounce: a delayed call with cancel(). */
+export function useDebounce<A extends unknown[]>(
+  fn: (...args: A) => void,
+  delay: number
+): ((...args: A) => void) & { cancel(): void } {
+  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wrapped = ((...args: A) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => fn(...args), delay);
+  }) as ((...args: A) => void) & { cancel(): void };
+  wrapped.cancel = () => {
+    if (timer.current) clearTimeout(timer.current);
+  };
+  return wrapped;
+}
+
 /** The plugin has no wheel-scroll issue to guard; native needs the call. */
 export function useStopWheelScroll(_ref: unknown): void {
   // no-op

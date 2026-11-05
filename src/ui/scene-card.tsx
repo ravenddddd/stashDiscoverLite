@@ -20,6 +20,7 @@ import { performerUrl } from "../native/nav";
 import { PerformerLink, TagLink as NativeTagLink } from "../native/TagLink";
 import { Icon } from "./icons";
 import { StudioOverlay } from "../native/StudioOverlay";
+import { TruncatedText } from "../native/TruncatedText";
 
 function PerformerRow(props: {
   id: string;
@@ -156,9 +157,11 @@ function SceneCard({ entry }: { entry: CardEntry }): unknown {
             <span className="scene-card__date">{view.date}</span>
           ) : null}
           {view.details ? (
-            <div className="TruncatedText scene-card__description">
-              {view.details}
-            </div>
+            <TruncatedText
+              className="scene-card__description"
+              text={view.details}
+              lineCount={3}
+            />
           ) : null}
         </div>
         <CardPopovers entry={entry} />
