@@ -61,13 +61,12 @@ import {
 import { callGQL } from "./api/stash";
 import { callBoxGQL } from "./api/boxes";
 import {
-  filterIds,
-  tpdbBatchPath,
-  tpdbPagePaths,
-  tpdbResult,
-  tpdbScene,
-  tpdbStampStudio,
-} from "./api/tpdb-map";
+  TPDB_MAX_PAGES_BATCH,
+  callBoxPerformerList,
+  callBoxSceneList,
+  isTPDBBox,
+} from "./api/tpdb";
+import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
 
 /**
  * stashDiscover-ravend
@@ -111,437 +110,7 @@ import {
   // Moved to src/api/stash.ts and src/api/boxes.ts.
 
   // ─── ThePornDB REST adapter ──────────────────────────────────────────────
-  // TPDB 的 stash-box 列表接口（queryScenes / queryStudios）服务端故障：
-  // HTTP 200 但 scenes 恒为 null（论坛反馈的 "TPDB API error"）。单条查询
-  // findScene / findPerformer / findStudio 正常。场景列表因此改走它公开的
-  // REST API；返回里的 site.uuid 与 stash-box 的 studio id 一致。
-  var TPDB_RE = /theporndb\.net/i;
-  // 批量取片整体翻页上限（每页最多 100 条 → 500 部）。
-  // 批量后请求数与演员数无关（一次查询覆盖全部），所以上限不是按人算的；
-  // 无限回看窗口也不会全量回溯，UI 需要把这个截断说明白（用户 2026-10-26）。
-  var TPDB_MAX_PAGES_BATCH = 5;
-  // 批量翻页的时间预算：翻满上限页数可能要十几秒，发现页首屏等不了那么久。
-  // 超预算即停，按截断处理（有提示）。
-  var TPDB_BATCH_BUDGET_MS = 8000;
-  // 解析失败的 id 也缓存一段时间，否则每次进发现页都重打一轮 404。
-  var TPDB_BAD_TTL_MS = 7 * 24 * 3600 * 1000;
-  var _tpdbLastPage = {};
-
-  // stash-box 给的是 parent uuid，而 REST 批量过滤只认整数 id（键必须是数字）。
-  // 整数 id 永久稳定，转换结果落 localStorage，之后 0 次请求。
-  // 值形如 { id: 411467, p: 1 }；p=0 表示这条是站点级记录，不能用于查询。
-  var TPDB_ID_CACHE_KEY = "sdr.tpdb.intIds";
-  var _tpdbIdMap = null;
-
-  function tpdbIdMap() {
-    if (_tpdbIdMap) return _tpdbIdMap;
-    try {
-      _tpdbIdMap = JSON.parse(localStorage.getItem(TPDB_ID_CACHE_KEY) || "{}") || {};
-    } catch (e) { _tpdbIdMap = {}; }
-    return _tpdbIdMap;
-  }
-
-  function tpdbIdRemember(uuid, intId, isParent) {
-    var m = tpdbIdMap();
-    m[uuid] = { id: intId, p: isParent ? 1 : 0 };
-    try { localStorage.setItem(TPDB_ID_CACHE_KEY, JSON.stringify(m)); } catch (e) { /* 配额满不影响查询 */ }
-  }
-
-  // 解析失败（源里已删除/合并、站点级记录）也记一笔，7 天内不再重试。
-  function tpdbIdRememberBad(uuid) {
-    var m = tpdbIdMap();
-    m[uuid] = { bad: 1, t: Date.now() };
-    try { localStorage.setItem(TPDB_ID_CACHE_KEY, JSON.stringify(m)); } catch (e) { /* ignore */ }
-  }
-
-  function isTPDBBox(box) {
-    return !!box && TPDB_RE.test(String(box.endpoint || ""));
-  }
-
-  // boxKey lives in src/config/boxes.ts.
-
-  // TPDB 所有 REST 调用共用一个节流键（源只有一个）
-  var TPDB_GATE_KEY = "https://api.theporndb.net";
-
-  function tpdbGet(box, path, timeoutMs, isRetry, _ctx) {
-    var ctx = _ctx || { attempt: 0, deadline: Date.now() + BOX_RETRY_BUDGET };
-
-    function once() {
-      var wait = boxGateTake(TPDB_GATE_KEY);
-      var start = wait > 0 ? sleepMs(wait) : Promise.resolve();
-      return start.then(function () {
-        var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
-        var timedOut = false;
-        var timer = setTimeout(function () {
-          timedOut = true;
-          if (controller) controller.abort();
-        }, timeoutMs || BOX_TIMEOUT_MS);
-        var headers = { "Accept": "application/json" };
-        if (boxKey(box)) headers["Authorization"] = "Bearer " + boxKey(box);
-        return fetch("https://api.theporndb.net" + path, {
-          headers: headers,
-          signal: controller ? controller.signal : undefined,
-        }).catch(function (e) {
-          clearTimeout(timer);
-          if (timedOut || (e && e.name === "AbortError")) throw sdrError("timeout", "timeout");
-          throw sdrError("network", (e && e.message) || "network error");
-        }).then(function (r) {
-          if (!r.ok) {
-            if (r.status === 429) {
-              boxPenalize(TPDB_GATE_KEY);
-              var e429 = sdrError("ratelimit", "HTTP 429");
-              e429.retryAfterMs = parseRetryAfter(
-                (r.headers && r.headers.get) ? r.headers.get("Retry-After") : null);
-              throw e429;
-            }
-            // 401 偶尔是瞬时鉴权失败，重发一次就恢复；连着重试仍 401 基本是 key 配错源
-            // 或没权限（403 直接不重试）。只兜一次，不做退避重试链。
-            if (r.status === 401 && !isRetry) {
-              clearTimeout(timer);
-              return new Promise(function (res) { setTimeout(res, 600); }).then(function () {
-                return tpdbGet(box, path, timeoutMs, true, ctx);
-              });
-            }
-            var httpErr = sdrError((r.status === 401 || r.status === 403) ? "auth" : "blocked", "HTTP " + r.status);
-            // 调用方要区分「记录不存在」(404) 和「网络/鉴权失败」，前者才值得记坏缓存
-            httpErr.status = r.status;
-            throw httpErr;
-          }
-          return r.json().catch(function () { throw sdrError("parse", "non-JSON response"); });
-        }).then(function (data) {
-          clearTimeout(timer);
-          return data;
-        }).catch(function (e) {
-          clearTimeout(timer);
-          if (e && e.sdrKind) throw e;
-          throw sdrError("unknown", (e && e.message) || String(e));
-        });
-      });
-    }
-
-    function loop() {
-      return once().catch(function (e) {
-        var waitMs = retryWaitFor(e, ctx);
-        if (waitMs == null) {
-          if (e && e.sdrKind === "ratelimit" && ctx.attempt > 0) {
-            e.message = (e.message || "HTTP 429") + ", retried " + ctx.attempt + "x";
-          }
-          throw e;
-        }
-        ctx.attempt++;
-        console.warn("[sdr] 429 " + boxHostOf(TPDB_GATE_KEY) + " retry " + ctx.attempt +
-          "/" + BOX_MAX_RETRIES + " in " + waitMs + "ms");
-        return sleepMs(waitMs).then(loop);
-      });
-    }
-
-    return loop();
-  }
-
-  // 单条解析 uuid → 整数 id。
-  // performer 用 `_id`，且必须是 parent 记录：站点级 uuid 打单条直接
-  // 404 `performer not found`，论坛那位的三块总览一起红就是被这种 id 拖死的。
-  // studio 用 `/sites/{uuid}` 返回的整数 `id`（它没有 `_id`）。
-  // 任何失败都只跳过这一个 id，不向上抛。
-  function tpdbResolveId(box, kind, uuid, timeoutMs) {
-    var key = String(uuid || "").trim();
-    if (!key) return Promise.resolve(null);
-    var hit = tpdbIdMap()[key];
-    if (hit) {
-      if (hit.id) return Promise.resolve(hit.p ? hit.id : null);
-      if (hit.bad && Date.now() - hit.t < TPDB_BAD_TTL_MS) return Promise.resolve(null);
-    }
-    var path = (kind === "studio" ? "/sites/" : "/performers/") + encodeURIComponent(key);
-    return tpdbGet(box, path, timeoutMs).then(function (j) {
-      var d = (j && j.data) || j || {};
-      if (kind === "studio") {
-        var sid = d.id != null ? d.id : null;
-        if (sid != null) tpdbIdRemember(key, sid, true); else tpdbIdRememberBad(key);
-        return sid;
-      }
-      var id = d._id != null ? d._id : null;
-      var parent = d.is_parent !== false;
-      if (id != null && parent) { tpdbIdRemember(key, id, true); return id; }
-      tpdbIdRememberBad(key);
-      return null;
-    }).catch(function (e) {
-      // 只有「源里确实没有这条记录」(404) 才记坏、7 天不再试。
-      // 网络抖动/超时/401 记坏会让这个演员连着 7 天查不出东西——本地网络波动
-      // 不该被当成数据缺失（远程办公常见）。
-      if (e && e.status === 404) tpdbIdRememberBad(key);
-      return null;
-    });
-  }
-
-  // 名字回退：stash-box 给的是站点级记录（`is_parent:false`，打 /performers/{uuid}
-  // 直接 404 `performer not found`）或编号已被删/合并时，用本地演员名在源里找同名的
-  // parent 记录。旧实现遇到这种只会进 skipped，整个演员 0 条、且看不出原因。
-  // 只取「名字完全一致」的 parent，不做模糊匹配——同名不同人在 TPDB 很常见
-  //（Emma Reed 有 6 条同名记录，片量 59/1/105/2/71/0）。
-  var _tpdbNameCache = {};
-
-  function tpdbNameLookup(box, name, timeoutMs) {
-    var q = String(name || "").trim();
-    if (!q) return Promise.resolve(null);
-    var ck = box.endpoint + "|" + q.toLowerCase();
-    if (Object.prototype.hasOwnProperty.call(_tpdbNameCache, ck)) {
-      return Promise.resolve(_tpdbNameCache[ck]);
-    }
-    return tpdbGet(box, "/performers?q=" + encodeURIComponent(q) + "&per_page=10", timeoutMs)
-      .then(function (j) {
-        var rows = asArr(j && j.data);
-        var lower = q.toLowerCase();
-        var hit = null;
-        for (var i = 0; i < rows.length; i++) {
-          var r = rows[i];
-          if (!r || r._id == null || r.is_parent === false) continue;
-          if (String(r.name || "").trim().toLowerCase() !== lower) continue;
-          hit = r._id;
-          break;
-        }
-        _tpdbNameCache[ck] = hit;
-        if (hit != null && typeof _state !== "undefined" && _state && _state.boxByName) {
-          _state.boxByName[box.endpoint] = true;
-        }
-        return hit;
-      })
-      .catch(function (e) {
-        if (e && e.status === 404) _tpdbNameCache[ck] = null;
-        return null;
-      });
-  }
-
-  // 演员 uuid → 整数 id，失败再按名字找一次。
-  function tpdbResolvePerformer(box, uuid, nameHint, timeoutMs) {
-    return tpdbResolveId(box, "performer", uuid, timeoutMs).then(function (id) {
-      if (id != null) return id;
-      if (!nameHint) return null;
-      return tpdbNameLookup(box, nameHint, timeoutMs);
-    });
-  }
-
-  // 一批 uuid → { ids: [整数], skipped: [uuid], byId: {整数: uuid} }，并发 4。
-  // byId 用于「按工作室查询」时把召回的场景归回被查的那个工作室（见 tpdbSinceScenes）。
-  function tpdbResolveIds(box, kind, uuids, timeoutMs) {
-    var ids = [], skipped = [], byId = {}, idx = 0;
-    function wave() {
-      if (idx >= uuids.length) return { ids: ids, skipped: skipped, byId: byId };
-      var chunk = uuids.slice(idx, idx + 4);
-      idx += 4;
-      return Promise.all(chunk.map(function (u) {
-        return tpdbResolveId(box, kind, u, timeoutMs);
-      })).then(function (res) {
-        res.forEach(function (id, i) {
-          if (id != null) { ids.push(id); byId[id] = chunk[i]; }
-          else skipped.push(chunk[i]);
-        });
-        return wave();
-      });
-    }
-    return Promise.resolve().then(wave);
-  }
-
-  // TPDB 偶尔会给出非数组字段（错误包体、字段改名），直接 .map 会抛
-  // TypeError → 前端只能显示 "Unknown error"（论坛反馈发现页报未知错误）
-
-  // 按工作室查询时把场景归回被查的工作室（见 tpdbSinceScenes 的同一处理由）。
-  // 单个演员/站点的分页。
-  // 演员 DESC：先用 uuid 打 `/performers/{uuid}/scenes` 子资源 —— parent uuid 实测可用，
-  //   吃 per_page/page/orderBy、字段与 /scenes 一致，省掉一次 uuid→整数的解析请求。
-  //   站点级记录/已删记录这里 404，再回退解析 parent（编号失败则按名字找）。
-  // 站点与 ASC：仍走「解析成整数 + 干净的单键 /scenes」，site_operation 只认整数 site_id，
-  //   ASC 的页号镜像也要先知道 last_page，预打一次子资源等于白花。
-  function tpdbIdPage(box, kind, id, pageNum, perPage, dir, timeoutMs, nameHint) {
-    var asc = String(dir).toUpperCase() === "ASC";
-    var key = box.endpoint + "|" + kind + "|" + id;
-
-    if (kind === "performer" && !asc) {
-      var directPath = "/performers/" + encodeURIComponent(id) +
-        "/scenes?per_page=" + perPage + "&page=" + pageNum + "&orderBy=recently_released";
-      return tpdbGet(box, directPath, timeoutMs).then(function (j) {
-        _tpdbLastPage[key] = (j && j.meta && j.meta.last_page) || 1;
-        return tpdbResult(j, false);
-      }, function (e) {
-        if (!e || e.status !== 404) throw e;   // 网络/鉴权错误照旧上抛
-        return null;                           // 站点级或已合并记录 → 回退
-      }).then(function (direct) {
-        if (direct) return direct;
-        return tpdbResolvePerformer(box, id, nameHint, timeoutMs).then(function (intId) {
-          if (intId == null) {
-            return { count: 0, scenes: [], hasMore: false, skipped: [String(id)] };
-          }
-          return tpdbGet(box, tpdbBatchPath("performer", [intId], perPage, pageNum, ""), timeoutMs)
-            .then(function (j) {
-              _tpdbLastPage[key] = (j && j.meta && j.meta.last_page) || 1;
-              return tpdbResult(j, false);
-            });
-        });
-      });
-    }
-
-    return tpdbResolveId(box, kind, id, timeoutMs).then(function (intId) {
-      if (intId == null) {
-        return { count: 0, scenes: [], hasMore: false, skipped: [String(id)] };
-      }
-      function get(p) {
-        // 单站点走 site_id + site_operation，单演员走 performers[] 单键
-        return tpdbGet(box, tpdbPagePaths(kind, [intId], perPage, p, "")[0], timeoutMs);
-      }
-      var ownerStudio = kind === "studio" ? id : "";
-      if (!asc) {
-        // 接口固定按日期倒序
-        return get(pageNum).then(function (j) {
-          _tpdbLastPage[key] = (j && j.meta && j.meta.last_page) || 1;
-          return tpdbStampStudio(tpdbResult(j, false), ownerStudio);
-        });
-      }
-      // ASC：REST 排序参数被忽略 → 页号镜像 + 页内倒序
-      var cached = _tpdbLastPage[key];
-      var ready = cached ? Promise.resolve(cached) : get(1).then(function (j) {
-        _tpdbLastPage[key] = (j && j.meta && j.meta.last_page) || 1;
-        return _tpdbLastPage[key];
-      });
-      return ready.then(function (last) {
-        var target = Math.max(1, last - pageNum + 1);
-        return get(target).then(function (j) { return tpdbStampStudio(tpdbResult(j, true), ownerStudio); });
-      });
-    });
-  }
-
-  // 一批演员/站点的新片：一次批量请求覆盖所有人（多键 OR），不再逐个发子资源请求。
-  // 15 个演员从「几十个请求」降到 1–2 个；被源删掉/合并的 id 只进 skipped。
-  // 单演员时（发现页只有当前演员）额外允许名字回退，救回站点级编号那种必 404 的情况。
-  function tpdbSinceScenes(box, kind, ids, since, perPage, timeoutMs, nameHint) {
-    var resolving = (kind === "performer" && ids.length === 1 && nameHint)
-      ? tpdbResolvePerformer(box, ids[0], nameHint, timeoutMs).then(function (id) {
-        return id != null
-          ? { ids: [id], skipped: [] }
-          : { ids: [], skipped: [String(ids[0])] };
-      })
-      : tpdbResolveIds(box, kind, ids, timeoutMs);
-    return resolving.then(function (r) {
-      if (!r.ids.length) {
-        return { count: 0, scenes: [], hasMore: false, truncated: false, skipped: r.skipped };
-      }
-      var out = [], seen = {}, truncated = false, startedAt = Date.now();
-      function step(p) {
-        // 结果按日期倒序；碰到早于 since 的场景即可停止翻页。
-        // 站点维度这里是 N 条 URL 并发（演员维度只有 1 条），单个站点失败不影响其他站点。
-        return Promise.all(tpdbPagePaths(kind, r.ids, perPage, p, since).map(function (u) {
-          return tpdbGet(box, u, timeoutMs).then(function (j) {
-            return j;
-          }, function () { return null; });
-        })).then(function (pages) {
-          var reachedOld = false, got = 0, maxLast = 1;
-          pages.forEach(function (j, idx) {
-            if (!j) return;
-            // 工作室查询的第一层返回的是子站点（site_operation=Site/Parent 会带出
-            // 全部子站点的片），场景的 site 字段指向子站点。总览按场景的 studio 分组，
-            // 不归位就会把 500 条片拆成几百个「工作室」——顺手把每工作室上限也一起冲垮。
-            var owner = (kind === "studio" && r.byId) ? r.byId[r.ids[idx]] : "";
-            var rows = asArr(j.data);
-            got += rows.length;
-            rows.forEach(function (raw) {
-              var s = tpdbScene(raw);
-              if (!s) return;
-              if (since && !(s.release_date && s.release_date > since)) { reachedOld = true; return; }
-              if (seen[s.id]) return;
-              seen[s.id] = true;
-              if (owner && s.studio) s.studio = { id: owner, name: s.studio.name };
-              out.push(s);
-            });
-            var last = (j.meta && j.meta.last_page) || 1;
-            if (last > maxLast) maxLast = last;
-          });
-          if (!reachedOld && got && p < maxLast) {
-            // 到页数上限但源还有更早场景 → 记录截断，UI 只在真截断时提示（用户 2026-10-26）
-            if (p >= TPDB_MAX_PAGES_BATCH) { truncated = true; return; }
-            // 时间预算用完也停：首屏不能为了翻页等二十秒
-            if (Date.now() - startedAt > TPDB_BATCH_BUDGET_MS) { truncated = true; return; }
-            return step(p + 1);
-          }
-        });
-      }
-      return step(1).then(function () {
-        out.sort(function (a, b) {
-          return String(b.release_date || "").localeCompare(String(a.release_date || ""));
-        });
-        return { count: out.length, scenes: out, hasMore: false, truncated: truncated, skipped: r.skipped };
-      });
-    });
-  }
-
-  function tpdbGlobalPage(box, pageNum, perPage, timeoutMs) {
-    // TPDB 官方 REST 用 orderBy（小写枚举）；无热度榜，统一按最新入库
-    var q = "/scenes?per_page=" + perPage + "&page=" + pageNum + "&orderBy=recently_created";
-    return tpdbGet(box, q, timeoutMs).then(function (j) { return tpdbResult(j, false); });
-  }
-
-  // stash-box SceneQueryInput 同构入参；TPDB 走 REST，其余源走 GraphQL
-  function callBoxSceneList(box, input, timeoutMs) {
-    if (!isTPDBBox(box)) {
-      return callBoxGQL(
-        box.endpoint, boxKey(box),
-        "query($input:SceneQueryInput!){queryScenes(input:$input){count scenes{" + BOX_SCENE_FIELDS + "}}}",
-        { input: input }, timeoutMs
-      ).then(function (d) { return (d && d.queryScenes) || null; });
-    }
-    var inp = input || {};
-    var pageNum = inp.page || 1;
-    var perPage = Math.min(100, inp.per_page || 100);
-    var dir = String(inp.direction || "DESC").toUpperCase();
-    var since = inp.date && inp.date.value ? String(inp.date.value) : "";
-    var perf = filterIds(inp.performers);
-    var stud = filterIds(inp.studios);
-    // 编号解析不出来时按名字找同名的 parent 记录，名字取当前正在看的演员
-    //（发现页和总览的查询都是围绕它发的）
-    var nameHint = (typeof _state !== "undefined" && _state && _state.performerName) || "";
-    if (since && (perf.length || stud.length)) {
-      return tpdbSinceScenes(box, perf.length ? "performer" : "studio",
-        perf.length ? perf : stud, since, perPage, timeoutMs, nameHint);
-    }
-    if (perf.length === 1) return tpdbIdPage(box, "performer", perf[0], pageNum, perPage, dir, timeoutMs, nameHint);
-    if (stud.length === 1) return tpdbIdPage(box, "studio", stud[0], pageNum, perPage, dir, timeoutMs, nameHint);
-    if (!since && (perf.length || stud.length)) {
-      // 窗口不限（0 天）：按 id 逐个取，避免退化成全站页 + 客户端过滤
-      return tpdbSinceScenes(box, perf.length ? "performer" : "studio",
-        perf.length ? perf : stud, "", perPage, timeoutMs, nameHint);
-    }
-    return tpdbGlobalPage(box, pageNum, perPage, timeoutMs);
-  }
-
-  // TPDB 演员列表（queryPerformers 返回的 gender/images 全空，改走 REST）
-  function callBoxPerformerList(box, input, timeoutMs) {
-    if (!isTPDBBox(box)) {
-      return callBoxGQL(
-        box.endpoint, boxKey(box),
-        "query($input:PerformerQueryInput!){queryPerformers(input:$input){count performers{id name gender birth_date images{url} scene_count}}}",
-        { input: input }, timeoutMs
-      ).then(function (d) { return (d && d.queryPerformers) || null; });
-    }
-    var inp = input || {};
-    var perPage = Math.min(100, inp.per_page || 24);
-    var q = "/performers?per_page=" + perPage + "&page=" + (inp.page || 1);
-    if (inp.q) q += "&q=" + encodeURIComponent(inp.q);
-    return tpdbGet(box, q, timeoutMs).then(function (j) {
-      var rows = ((j && j.data) || []).map(function (p) {
-        var ex = p.extras || p.extra || {};
-        var g = String(ex.gender || "").toUpperCase();
-        var img = p.image || p.thumbnail || p.face || "";
-        return {
-          id: p.id,
-          name: p.name || "",
-          gender: g === "FEMALE" ? "FEMALE" : (g === "MALE" ? "MALE" : null),
-          birth_date: ex.birthday || null,
-          images: img ? [{ url: img }] : [],
-          scene_count: 0,
-        };
-      });
-      return { count: (j && j.meta && j.meta.total) || rows.length, performers: rows };
-    });
-  }
-
-
+  // Moved to src/api/tpdb.ts.
 
   // ─── Config ───────────────────────────────────────────────────────────────
   // Moved to src/config/boxes.ts and src/config/settings.ts.
@@ -659,14 +228,6 @@ import {
   }
 
   // stash-box scene fields — flat images[] array
-  var BOX_SCENE_FIELDS =
-    "id title code details release_date duration " +
-    "urls { url site { name } } " +
-    "studio { id name } " +
-    "performers { as performer { id name images { url } } } " +
-    "tags { id name } " +
-    "images { url }";
-
   // Fetch ONE page from a stash-box (lazy loading — never pulls all 1000+ scenes).
   // Page size is dynamic (_state.boxPageSize, 20–100): starts at the box maximum
   // (stash-box clamps per_page to 100 in getPagination) and adapts to the observed
@@ -688,7 +249,10 @@ import {
     );
     return _boxRateLimiter.submit(function () {
       // TPDB 的 queryScenes 恒返回空（服务端故障），内部自动改走 REST
-      return callBoxSceneList(box, input);
+      return callBoxSceneList(box, input, undefined, {
+        nameHint: _state.performerName || "",
+        onNameMatch: function (ep) { _state.boxByName[ep] = true; },
+      });
     }).then(function (result) {
       if (!result || !result.scenes) return { scenes: [], count: 0, hasMore: false };
       var items = result.scenes.map(function (sc) {
@@ -875,14 +439,6 @@ import {
   }
 
   // Full scene detail for modal (findScene)
-  var BOX_SCENE_DETAIL_FIELDS =
-    "id title details release_date production_date code director duration " +
-    "urls { url site { name } } " +
-    "studio { id name } " +
-    "performers { as performer { id name gender images { url } } } " +
-    "tags { id name } " +
-    "images { url }";
-
   // 弹窗详情缓存（用户 2026-11-01 加翻页后必需）：来回翻同一条不该反复打源站。
   // 场景元数据基本不变，只做会话级 LRU，不落盘；条数小，因为用户翻过就忘。
   var _detailCache = {};
@@ -7828,7 +7384,10 @@ import {
       function step() {
         var q = { page: page, per_page: POLL_PER_PAGE };
         Object.keys(input).forEach(function (k) { q[k] = input[k]; });
-        return callBoxSceneList(box, q).then(function (qs) {
+        return callBoxSceneList(box, q, undefined, {
+          nameHint: _state.performerName || "",
+          onNameMatch: function (ep) { _state.boxByName[ep] = true; },
+        }).then(function (qs) {
           var scenes = (qs && qs.scenes) || [];
           all = all.concat(scenes);
           var usable = 0;

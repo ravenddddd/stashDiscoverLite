@@ -21,6 +21,8 @@ export interface SdrError extends Error {
   sdrKind: BoxErrorKind;
   /** Set on `ratelimit`: how long the source asked us to wait. */
   retryAfterMs?: number;
+  /** Set when the failure was an HTTP status; 404 means "not here", not "broken". */
+  status?: number;
 }
 
 const BOX_ERR_TEXT: Record<BoxErrorKind, [zh: string, en: string]> = {

@@ -87,6 +87,11 @@ export function boxPenalize(endpoint: string): void {
   gateFor(endpoint).penalizeUntil = Date.now() + BOX_PENALTY_MS;
 }
 
+/** Clears the per-source gate state. For tests, and for a full reload. */
+export function resetBoxGates(): void {
+  for (const endpoint of Object.keys(gates)) delete gates[endpoint];
+}
+
 export interface RetryContext {
   attempt: number;
   deadline: number;
