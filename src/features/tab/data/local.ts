@@ -42,6 +42,54 @@ export async function loadLocalPerformer(
   return data.findPerformer ?? null;
 }
 
+/** A local performer with the fields the link/overwrite actions compare. */
+export interface LocalPerformerFull {
+  id: string;
+  name?: string | null;
+  image_path?: string | null;
+  alias_list?: string[] | null;
+  urls?: string[] | null;
+  stash_ids?: StashIdLink[];
+  gender?: unknown;
+  country?: unknown;
+  birthdate?: unknown;
+  death_date?: unknown;
+  height_cm?: unknown;
+  measurements?: unknown;
+  career_length?: unknown;
+  ethnicity?: unknown;
+  hair_color?: unknown;
+  eye_color?: unknown;
+  tattoos?: unknown;
+  piercings?: unknown;
+}
+
+const LOCAL_PERF_FIELDS =
+  "id name stash_ids { endpoint stash_id } alias_list urls image_path gender " +
+  "country birthdate death_date height_cm measurements career_length " +
+  "ethnicity hair_color eye_color tattoos piercings";
+
+export const PERF_UPDATE_MUTATION =
+  "mutation($input:PerformerUpdateInput!){performerUpdate(input:$input){id}}";
+
+export async function loadLocalPerformerFull(
+  id: string
+): Promise<LocalPerformerFull | null> {
+  const data = await callGQL<{ findPerformer?: LocalPerformerFull | null }>(
+    `query($id:ID!){findPerformer(id:$id){${LOCAL_PERF_FIELDS}}}`,
+    { id }
+  );
+  return data.findPerformer ?? null;
+}
+
+/** A local performer keeps its image unless `image_path` says it is a default. */
+export function hasCustomImage(
+  performer: { image_path?: string | null } | null | undefined
+): boolean {
+  const path = performer?.image_path ?? "";
+  return !!path && !path.includes("default=true");
+}
+
 /** The studio tab reuses the performer query shape: name + stash_ids. */
 export async function loadLocalStudio(
   studioId: string
