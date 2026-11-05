@@ -1089,7 +1089,7 @@ import { buildSceneCardView } from "./data/scene-card-view";
     tabItem.className = "nav-item sdr-tab";
     var tabLink = document.createElement("a");
     tabLink.className = "nav-link sdr-nav-link";
-    tabLink.href = "javascript:void(0)";
+    tabLink.href = "?tab=discover";
     tabLink.setAttribute("role", "tab");
     tabLink.textContent = tc("发现", "Discover");
     tabLink.onclick = function (e) {
@@ -1142,6 +1142,15 @@ import { buildSceneCardView } from "./data/scene-card-view";
 
     renderTabContent();
 
+    // A shared/reloaded ?tab=discover URL opens the tab directly.
+    try {
+      if (new URLSearchParams(window.location.search).get("tab") === "discover") {
+        activateTab();
+      }
+    } catch (e) {
+      // Malformed URL: stay on the native tab.
+    }
+
     // 发现页 §8.1「发现 Tab」按钮跳转：sessionStorage 标记 → 自动激活 tab
     try {
       if (sessionStorage.getItem("SDR:dp:openTab") === String(pid)) {
@@ -1153,6 +1162,20 @@ import { buildSceneCardView } from "./data/scene-card-view";
 
   var _sdrPrevLink = null;
   var _sdrPrevPane = null;
+
+  function syncDiscoverUrl(on) {
+    try {
+      var url = new URL(window.location.href);
+      if (on) url.searchParams.set("tab", "discover");
+      else url.searchParams.delete("tab");
+      var next = url.pathname + url.search + url.hash;
+      var current =
+        window.location.pathname + window.location.search + window.location.hash;
+      if (next !== current) history.replaceState(history.state, "", next);
+    } catch (e) {
+      // The URL is a convenience; activation itself already happened.
+    }
+  }
 
   function activateTab() {
     var tabLink = document.querySelector(".sdr-nav-link");
@@ -1180,6 +1203,7 @@ import { buildSceneCardView } from "./data/scene-card-view";
     tabLink.setAttribute("aria-selected", "true");
     pane.classList.add("active", "show");
     pane.style.display = "";
+    syncDiscoverUrl(true);
 
     // Load once per performer. Error/empty states carry their own retry button —
     // silently re-scanning on every tab click would just repeat the same query.
@@ -1189,6 +1213,7 @@ import { buildSceneCardView } from "./data/scene-card-view";
   }
 
   function deactivateTab() {
+    syncDiscoverUrl(false);
     var tabLink = document.querySelector(".sdr-nav-link");
     var pane = document.querySelector(".sdr-tab-pane");
     if (tabLink) {
