@@ -1,0 +1,34 @@
+import { expect, test } from "@playwright/test";
+import { installGraphQLRouter } from "../graphql-router";
+import { openDiscoverTab, openPerformer } from "../helpers";
+
+/**
+ * The tab is injected into Stash's own tab bar and has to survive switching
+ * away and back — the SPA keeps the native pane around, and the plugin restores
+ * it by hand when React does not re-render.
+ */
+test("injects the Discover tab and keeps it working across switches", async ({
+  page,
+}) => {
+  await installGraphQLRouter(page);
+  await openPerformer(page, "1");
+
+  await expect(page.locator(".sdr-nav-link")).toHaveText("Discover");
+
+  await openDiscoverTab(page);
+
+  // ABC-001 is owned locally, ABC-002 is not: exactly one card must render.
+  await expect(page.locator(".sdr-tab-pane .sdr-scene-card")).toHaveCount(1);
+  await expect(page.locator(".sdr-tab-pane")).toContainText("Unowned Scene");
+
+  // Leave for a native tab, then come back.
+  await page
+    .locator(".performer-tabs .nav-link:not(.sdr-nav-link)")
+    .first()
+    .click();
+  await expect(page.locator(".sdr-tab-pane")).toBeHidden();
+
+  await page.locator(".sdr-nav-link").click();
+  await expect(page.locator(".sdr-tab-pane")).toBeVisible();
+  await expect(page.locator(".sdr-tab-pane .sdr-scene-card")).toHaveCount(1);
+});

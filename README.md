@@ -61,6 +61,12 @@ They use the system Edge (`channel: "msedge"`). When the instance has a
 password, its API key is sent as Stash's `ApiKey` header; an instance with no
 password needs nothing. They are read-only.
 
+The behavioural specs mock GraphQL at the network layer, so they exercise the
+real Stash UI against synthetic data and never write to the library. The harness
+and the rules for extending it are described in
+[tests/NOTES.md](tests/NOTES.md). To try a local build on an instance without
+publishing, run `pnpm dev:install` (see `tools/dev-install.config.json`).
+
 Stage 1 builds `dist/` by copying `legacy/` into the layout Stash expects. The
 TypeScript modules under `src/` replace those copies one area at a time; the
 output layout does not change.

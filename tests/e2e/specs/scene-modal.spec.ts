@@ -1,0 +1,25 @@
+import { expect, test } from "@playwright/test";
+import { installGraphQLRouter } from "../graphql-router";
+import { openDiscoverTab, openPerformer } from "../helpers";
+
+/**
+ * The card opens the scene modal, which fills its metadata from the box's own
+ * `findScene` rather than from the list page's projection.
+ */
+test("opens the scene modal with box metadata and closes it", async ({
+  page,
+}) => {
+  await installGraphQLRouter(page);
+  await openPerformer(page, "1");
+  await openDiscoverTab(page);
+
+  await page.locator(".sdr-tab-pane .sdr-scene-card").first().click();
+
+  await expect(page.locator(".sdr-modal-overlay")).toBeVisible();
+  await expect(page.locator(".sdr-modal-title")).toHaveText("Unowned Scene");
+  await expect(page.locator(".sdr-modal")).toContainText("ABC-002");
+  await expect(page.locator(".sdr-modal")).toContainText("Director A");
+
+  await page.locator(".sdr-modal-close").click();
+  await expect(page.locator(".sdr-modal-overlay")).toHaveCount(0);
+});
