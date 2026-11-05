@@ -159,7 +159,6 @@ import {
 } from "./features/tab/route";
 import {
   bindSelection as bindTabSel,
-  buildSelectionBar as buildTabSelbar,
   selectionEnter as tabSelEnter,
   selectionHas as tabSelHas,
   selectionPaint as tabSelPaint,
@@ -246,10 +245,6 @@ import {
         });
       }
       layoutCardGrid();
-    },
-    renderSelectionBar: function (container) {
-      container.innerHTML = "";
-      container.appendChild(buildTabSelbar());
     },
   });
 

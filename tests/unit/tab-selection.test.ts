@@ -2,9 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bindSelection,
-  buildSelectionBar,
+  getSelectionRevision,
   selectionAll,
-  selectionCount,
+  selectionBarModel,
   selectionEnter,
   selectionIgnore,
   selectionImport,
@@ -12,7 +12,10 @@ import {
   selectionState,
   selectionToggle,
   setSelectionHandlers,
+  subscribeSelection,
 } from "@/features/tab/selection";
+import type { CardEntry } from "@/features/tab/state/tab-cards";
+import { getTabCards, updateTabCards } from "@/features/tab/state/tab-cards";
 import { dpIgnore } from "@/stores/ignore";
 
 // The import flow's only network call is the owned-code preflight.
@@ -62,6 +65,7 @@ beforeEach(() => {
   selectionState.items = [];
   selectionState.busy = false;
   selectionState.prog = "";
+  updateTabCards({ visible: false, cards: [], zoom: 1, revision: 0 });
   setSelectionHandlers({
     render,
     loadMissing: vi.fn(),
@@ -143,39 +147,44 @@ describe("selection state", () => {
     expect(selectionState.items.map((entry) => entry.scene.id)).toEqual(["z"]);
   });
 
-  it("counts selections and enables the actions", () => {
-    const pane = mountPane([item("a"), item("b")]);
-    pane.innerHTML +=
-      '<span class="sdr-tabsel-count"></span>' +
-      '<button class="sdr-tabsel-ignore"></button>' +
-      '<button class="sdr-tabsel-import"></button>' +
-      '<button class="sdr-tabsel-all"></button>';
+  it("publishes what the bar renders", () => {
+    updateTabCards({
+      visible: true,
+      cards: [{ key: "a" }, { key: "b" }] as unknown as CardEntry[],
+      zoom: 1,
+      revision: 1,
+    });
+    const page = [item("a"), item("b")];
+    mountPane(page);
+
+    selectionToggle(page[0] as TestItem);
+
+    expect(selectionBarModel()).toMatchObject({
+      count: 1,
+      pageCount: 2,
+      allOn: false,
+      busy: false,
+    });
+
+    selectionAll();
+    expect(selectionBarModel()).toMatchObject({ count: 2, allOn: true });
+    expect(getTabCards().visible).toBe(true);
+  });
+
+  it("notifies subscribers on every pick", () => {
+    updateTabCards({ visible: true, cards: [], zoom: 1, revision: 1 });
+    mountPane([item("a")]);
+    const listener = vi.fn();
+    const unsubscribe = subscribeSelection(listener);
+    const before = getSelectionRevision();
 
     selectionToggle(item("a"));
-    selectionCount();
+    expect(listener).toHaveBeenCalled();
+    expect(getSelectionRevision()).toBeGreaterThan(before);
 
-    const count = pane.querySelector<HTMLElement>(".sdr-tabsel-count");
-    expect(count?.textContent).toBe("1");
-    expect(count?.title).toContain("1 selected");
-    expect(
-      pane.querySelector<HTMLButtonElement>(".sdr-tabsel-ignore")?.disabled
-    ).toBe(false);
-    expect(
-      pane.querySelector<HTMLButtonElement>(".sdr-tabsel-import")?.disabled
-    ).toBe(false);
-    expect(pane.querySelector(".sdr-tabsel-all")?.innerHTML).toContain("<rect");
-  });
-});
-
-describe("the selection bar", () => {
-  it("builds one control group plus ignore and add", () => {
-    const bar = buildSelectionBar();
-    expect(bar.className).toBe("sdr-tabsel");
-    expect(bar.querySelectorAll(".btn-group > *")).toHaveLength(3);
-    expect(bar.querySelector(".sdr-tabsel-x")).not.toBeNull();
-    expect(bar.querySelector(".sdr-tabsel-all")).not.toBeNull();
-    expect(bar.querySelector(".sdr-tabsel-ignore")?.textContent).toBe("Ignore");
-    expect(bar.querySelector(".sdr-tabsel-import")?.textContent).toBe("Add");
+    unsubscribe();
+    selectionToggle(item("a"));
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });
 

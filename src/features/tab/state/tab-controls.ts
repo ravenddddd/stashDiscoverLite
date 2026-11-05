@@ -26,8 +26,6 @@ export interface TabControlHandlers {
   onPerPage(perPage: number): void;
   onDisplayMode(mode: DisplayMode): void;
   onZoom(zoom: number): void;
-  /** Fills a React-owned slot with the existing selection bar DOM. */
-  renderSelectionBar(container: HTMLElement): void;
 }
 
 const INITIAL: TabControlsState = {

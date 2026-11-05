@@ -4,8 +4,7 @@
  * The markup follows Stash's own `.filtered-list-toolbar` (search group, sort
  * select, page size, display-mode group, zoom slider), which is what the old
  * DOM renderer cloned. Interactions are routed back to the renderer through
- * `tab-controls`; the selection bar itself is still DOM and is bridged into a
- * slot, because it is the next piece to move.
+ * `tab-controls`; the selection bar is a React child of the toolbar.
  */
 import { t } from "@/lib/i18n";
 import {
@@ -19,6 +18,7 @@ import { ListViewButtonGroup } from "@/native/ListViewOptions";
 import { ClearableInput } from "@/native/ClearableInput";
 import { PageSizeSelector } from "@/native/PageSizeSelector";
 import { SortBySelect } from "@/native/SortBySelect";
+import { SelectionBar } from "./selection-bar";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -30,7 +30,6 @@ export function TabToolbar(): unknown {
   );
   const [draft, setDraft] = React.useState(state.searchQuery);
   const [composing, setComposing] = React.useState(false);
-  const selectionSlot = React.useRef<HTMLDivElement | null>(null);
 
   useZoomKeybinds({
     zoomIndex: state.zoom,
@@ -51,12 +50,6 @@ export function TabToolbar(): unknown {
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [draft, composing, state.searchQuery]);
-
-  React.useEffect(() => {
-    if (state.selecting && selectionSlot.current) {
-      getTabControlHandlers().renderSelectionBar?.(selectionSlot.current);
-    }
-  }, [state.selecting]);
 
   if (!state.visible) return null;
 
@@ -95,9 +88,7 @@ export function TabToolbar(): unknown {
         setPageSize={(size) => handlers.onPerPage?.(size)}
       />
 
-      {state.selecting ? (
-        <div className="sdr-tabsel-slot" ref={selectionSlot} />
-      ) : null}
+      {state.selecting ? <SelectionBar /> : null}
 
       <ListViewButtonGroup
         displayMode={state.displayMode}

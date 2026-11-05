@@ -109,6 +109,13 @@ test("injects the Discover tab and keeps it working across switches", async ({
     /is-sel/
   );
   await expect(page.locator(".sdr-tabsel")).toBeVisible();
+  // The bar is React-owned: one native control group, the count, and the two
+  // actions, all rendered from the native Button/ButtonGroup.
+  await expect(page.locator(".sdr-tabsel .btn-group > .btn")).toHaveCount(3);
+  await expect(page.locator(".sdr-tabsel .sdr-tabsel-count")).toHaveText("1");
+  await expect(page.locator(".sdr-tabsel .sdr-tabsel-ignore")).toHaveText(
+    "Ignore"
+  );
   await check.uncheck();
   await expect(page.locator(".sdr-tabsel")).toHaveCount(0);
 
