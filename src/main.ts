@@ -126,7 +126,6 @@ import {
 import {
   selectionEnter as tabSelEnter,
   selectionHas as tabSelHas,
-  selectionPaint as tabSelPaint,
   selectionState as _tabSel,
   selectionToggle as tabSelToggle,
   setSelectionHandlers,
@@ -183,7 +182,6 @@ import {
     },
     afterLayout: function () {
       layoutCardGrid();
-      if (_tabSel.on) tabSelPaint();
     },
     onSelectedChanged: function (item, selected, shiftKey) {
       if (!_tabSel.on) tabSelEnter();

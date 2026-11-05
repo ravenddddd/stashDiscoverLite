@@ -15,9 +15,9 @@ import {
   subscribeTabView,
 } from "@/features/tab/state/tab-view";
 import { React } from "@/ui/react";
-import { HoverPopover } from "./hover-popover";
+import { HoverPopover } from "@/native/HoverPopover";
 import { TagLink as NativeTagLink } from "@/native/TagLink";
-import { Icon } from "@/ui/icons";
+import { Icon, faTags } from "@/native/stash";
 import { StudioOverlay } from "@/native/StudioOverlay";
 import { TruncatedText } from "@/native/TruncatedText";
 import { GridCard } from "@/native/GridCard";
@@ -45,7 +45,7 @@ function CardPopovers({ entry }: { entry: CardEntry }): unknown {
             }
           >
             <button type="button" className="minimal btn btn-primary">
-              <Icon name="faTag" />
+              <Icon icon={faTags} />
               <span>{view.tags.length}</span>
             </button>
           </HoverPopover>
@@ -81,7 +81,12 @@ function SceneCard({ entry }: { entry: CardEntry }): unknown {
 
   return (
     <GridCard
-      className={`scene-card zoom-${view.zoom} card sdr-scene-card`}
+      className={
+        "scene-card zoom-" +
+        view.zoom +
+        " card sdr-scene-card" +
+        (entry.selected ? " is-sel" : "")
+      }
       thumbnailSectionClassName="video-section"
       url="#"
       title={view.title || t("card.untitled")}

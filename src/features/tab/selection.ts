@@ -99,37 +99,20 @@ export function resetSelection(): void {
   selectionChanged();
 }
 
-// ─── Icons ────────────────────────────────────────────────────────────────
-// Shared 24-unit viewBox and 15px display size, so × and select-all read as
-// equal weights (the old text `&times;` could not fill the box).
-const ICON_CHECK =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" ' +
-  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
-
 // ─── State ────────────────────────────────────────────────────────────────
 
 export function selectionHas(item: SelectionItem): boolean {
   return !!selectionState.keys[selectionKey(item)];
 }
 
-/** The items on the current page, read back from the DOM (`__sdrItem`). */
-export function selectionPageItems(): SelectionItem[] {
-  const pane = document.querySelector(".sdr-tab-pane");
-  const items: SelectionItem[] = [];
-  if (!pane) return items;
-  pane.querySelectorAll<HTMLElement>(".sdr-scene-card").forEach((node) => {
-    const item = (node as HTMLElement & { __sdrItem?: SelectionItem })
-      .__sdrItem;
-    if (item) items.push(item);
-  });
-  return items;
+/** The items the current page shows. */
+function pageItems(): SelectionItem[] {
+  return getTabView().cards.cards.map((card) => card.item as SelectionItem);
 }
 
-/** The items the current page shows, from the card store or the DOM table. */
 export function selectionPageCount(): number {
   const cards = getTabView().cards;
-  if (cards.visible) return cards.cards.length;
-  return selectionPageItems().length;
+  return cards.visible ? cards.cards.length : 0;
 }
 
 export interface SelectionBarModel {
@@ -158,26 +141,6 @@ export function selectionProgress(text: string): void {
   selectionChanged();
 }
 
-/**
- * Marks classes in place instead of re-rendering: one checkbox click would
- * otherwise rebuild forty cards and jump the scroll position.
- */
-export function selectionPaint(): void {
-  const pane = document.querySelector(".sdr-tab-pane");
-  if (!pane) return;
-  pane.querySelectorAll<HTMLElement>(".sdr-scene-card").forEach((host) => {
-    const item = (host as HTMLElement & { __sdrItem?: SelectionItem })
-      .__sdrItem;
-    if (!item) return;
-    const on = selectionHas(item);
-    host.classList.toggle("is-sel", on);
-    // React cards draw their own native checkbox. The legacy selbox only
-    // exists on the discover page's DOM cards, which paint it themselves.
-    const box = host.querySelector<HTMLElement>(".sdr-dp-selbox");
-    if (box) box.innerHTML = on ? ICON_CHECK : "";
-  });
-}
-
 export function selectionToggle(item: SelectionItem | null | undefined): void {
   if (!item) return;
   const key = selectionKey(item);
@@ -195,13 +158,14 @@ export function selectionToggle(item: SelectionItem | null | undefined): void {
     selectionExit();
     return;
   }
-  selectionPaint();
+  // The card's own `selected` prop repaints with the next view publish; the
+  // bar listens to the revision.
   selectionChanged();
 }
 
 /** Toggles the current page as a unit; selections on other pages survive. */
 export function selectionAll(): void {
-  const page = selectionPageItems();
+  const page = pageItems();
   if (!page.length) return;
   const allOn = page.every(selectionHas);
   const keep = selectionState.items.filter((item) => !page.includes(item));
@@ -214,7 +178,7 @@ export function selectionAll(): void {
       selectionState.items.push(item);
     }
   }
-  selectionPaint();
+  selectionRender();
   selectionChanged();
 }
 
@@ -330,26 +294,3 @@ function isIgnored(item: SelectionItem): boolean {
 }
 
 // ─── DOM ──────────────────────────────────────────────────────────────────
-
-/**
- * Card/row → item. Captured before the card's own click handler runs, so the
- * modal does not also open; `stopPropagation` ends the bubbled open.
- */
-export function bindSelection(host: HTMLElement): void {
-  host.addEventListener(
-    "click",
-    (event) => {
-      if (!selectionState.on) return;
-      const target = event.target as HTMLElement | null;
-      if (!target?.closest) return;
-      const node = target.closest(".sdr-scene-card") as
-        | (HTMLElement & { __sdrItem?: SelectionItem })
-        | null;
-      if (!node?.__sdrItem) return;
-      event.preventDefault();
-      event.stopPropagation();
-      selectionToggle(node.__sdrItem);
-    },
-    true
-  );
-}
