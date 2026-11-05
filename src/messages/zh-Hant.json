@@ -75,5 +75,9 @@
   "card.preview": "預告",
   "card.ignored": "已忽略",
   "tab.footer.matched": "符合 {matched} / {found} 個",
-  "tab.footer.more": "翻頁載入更多"
+  "tab.footer.more": "翻頁載入更多",
+  "pager.first": "首頁",
+  "pager.last": "末頁",
+  "pager.currentTotal": "第 {current} 頁，共 {total} 頁",
+  "pager.selectPage": "選擇頁碼"
 }

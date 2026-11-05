@@ -4485,3 +4485,37 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 .sdr-tab-status-error {
   color: var(--bs-danger, #dc3545);
 }
+
+
+/* Result index above the grid and Stash's sticky pager below it. */
+.sdr-tab-index-host {
+  margin: 4px 0 6px;
+}
+.sdr-tab-footer-host {
+  display: flex;
+  justify-content: center;
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+.sdr-pager {
+  pointer-events: auto;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 8px 0;
+}
+.sdr-pager .pagination.btn-group {
+  box-shadow: 0 8px 10px 2px rgb(0 0 0 / 30%);
+}
+.page-count-container {
+  position: relative;
+  display: inline-block;
+}
+.page-count-container > .dropdown-menu {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  max-height: 240px;
+  overflow-y: auto;
+}

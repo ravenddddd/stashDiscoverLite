@@ -75,5 +75,9 @@
   "card.preview": "预告",
   "card.ignored": "已忽略",
   "tab.footer.matched": "匹配 {matched} / {found} 个",
-  "tab.footer.more": "翻页加载更多"
+  "tab.footer.more": "翻页加载更多",
+  "pager.first": "首页",
+  "pager.last": "末页",
+  "pager.currentTotal": "第 {current} 页，共 {total} 页",
+  "pager.selectPage": "选择页码"
 }

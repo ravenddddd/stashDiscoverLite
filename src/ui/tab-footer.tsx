@@ -12,6 +12,7 @@ import {
   subscribeTabFooter,
 } from "../state/tab-footer";
 import { React, getReactDOMClient, hasReact } from "./react";
+import { Icon } from "./icons";
 
 export function TabFooter({ part }: { part: "index" | "pager" }): unknown {
   const state = React.useSyncExternalStore(
@@ -56,22 +57,49 @@ export function TabFooter({ part }: { part: "index" | "pager" }): unknown {
     );
   }
 
-  const startPage = Math.max(1, state.page - 2);
-  const endPage = Math.min(state.knownPages, startPage + 4);
-  const firstPage =
-    endPage - startPage < 4 ? Math.max(1, endPage - 4) : startPage;
-  const pages: number[] = [];
-  for (let page = firstPage; page <= endPage; page++) pages.push(page);
+  const totalPages = Math.max(1, state.knownPages);
+  if (totalPages <= 1) return null;
 
-  const canNext = state.searching
-    ? state.page < state.knownPages
-    : state.allLoaded
-      ? state.page < state.knownPages
-      : true;
+  const lastPage = totalPages;
+  const canNext =
+    state.searching || state.allLoaded ? state.page < totalPages : true;
+
+  const pageButtons =
+    totalPages >= 4 ? (
+      <PageCount
+        current={state.page}
+        total={totalPages}
+        onChange={(page) => requestTabFooterPage(page)}
+      />
+    ) : (
+      Array.from({ length: totalPages }, (_, index) => index + 1).map(
+        (page) => (
+          <button
+            key={page}
+            type="button"
+            className={
+              "btn btn-secondary" + (page === state.page ? " active" : "")
+            }
+            onClick={() => requestTabFooterPage(page)}
+          >
+            {String(page)}
+          </button>
+        )
+      )
+    );
 
   return (
     <div className="sdr-pager">
       <div role="group" className="pagination btn-group">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          title={t("pager.first")}
+          disabled={state.page <= 1 || state.loadingPage}
+          onClick={() => requestTabFooterPage(1)}
+        >
+          «
+        </button>
         <button
           type="button"
           className="btn btn-secondary"
@@ -81,19 +109,7 @@ export function TabFooter({ part }: { part: "index" | "pager" }): unknown {
         >
           &lt;
         </button>
-        {pages.map((page) => (
-          <button
-            key={page}
-            type="button"
-            className={
-              "page-count btn btn-secondary" +
-              (page === state.page ? " active" : "")
-            }
-            onClick={() => requestTabFooterPage(page)}
-          >
-            {String(page)}
-          </button>
-        ))}
+        {pageButtons}
         <button
           type="button"
           className="btn btn-secondary"
@@ -103,7 +119,69 @@ export function TabFooter({ part }: { part: "index" | "pager" }): unknown {
         >
           &gt;
         </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          title={t("pager.last")}
+          disabled={state.page >= lastPage || state.loadingPage}
+          onClick={() => requestTabFooterPage(lastPage)}
+        >
+          »
+        </button>
       </div>
+    </div>
+  );
+}
+
+function PageCount(props: {
+  current: number;
+  total: number;
+  onChange: (page: number) => void;
+}): unknown {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <div className="page-count-container">
+      <div className="btn-group">
+        <button
+          type="button"
+          className="btn btn-secondary page-count"
+          onClick={() => setOpen(!open)}
+        >
+          {t("pager.currentTotal", {
+            current: props.current,
+            total: props.total,
+          })}
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary page-count-dropdown"
+          title={t("pager.selectPage")}
+          onClick={() => setOpen(!open)}
+        >
+          <Icon name="faChevronDown" size="xs" />
+        </button>
+      </div>
+      {open ? (
+        <div className="dropdown-menu show">
+          {Array.from({ length: props.total }, (_, index) => index + 1).map(
+            (page) => (
+              <button
+                key={page}
+                type="button"
+                className={
+                  "dropdown-item" + (page === props.current ? " active" : "")
+                }
+                onClick={() => {
+                  setOpen(false);
+                  props.onChange(page);
+                }}
+              >
+                {String(page)}
+              </button>
+            )
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

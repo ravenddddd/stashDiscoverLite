@@ -75,5 +75,9 @@
   "card.preview": "予告",
   "card.ignored": "無視済み",
   "tab.footer.matched": "一致 {matched} / {found} 件",
-  "tab.footer.more": "ページ送りで追加読み込み"
+  "tab.footer.more": "ページ送りで追加読み込み",
+  "pager.first": "最初へ",
+  "pager.last": "最後へ",
+  "pager.currentTotal": "{total} ページ中 {current} ページ",
+  "pager.selectPage": "ページを選択"
 }

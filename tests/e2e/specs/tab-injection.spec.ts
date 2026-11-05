@@ -26,7 +26,6 @@ test("injects the Discover tab and keeps it working across switches", async ({
   await expect(
     page.locator(".sdr-tab-index-host .paginationIndex")
   ).toContainText("1-1 of 1");
-  await expect(page.locator(".sdr-tab-footer-host .pagination")).toBeVisible();
 
   // The toolbar is React-owned too; searching narrows the cache and the footer
   // reports the match count.

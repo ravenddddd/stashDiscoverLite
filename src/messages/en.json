@@ -75,5 +75,9 @@
   "card.preview": "Preview",
   "card.ignored": "Ignored",
   "tab.footer.matched": "{matched} matched / {found} found",
-  "tab.footer.more": "more load as you page"
+  "tab.footer.more": "more load as you page",
+  "pager.first": "First",
+  "pager.last": "Last",
+  "pager.currentTotal": "Page {current} of {total}",
+  "pager.selectPage": "Select page"
 }
