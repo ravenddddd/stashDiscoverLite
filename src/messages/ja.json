@@ -19,5 +19,17 @@
   "tab.footer.ignored": "（{count} 件は無視済み）",
   "tab.footer.partial": "{page} ページ · {found} 件（ページ送りで追加読み込み）",
   "tab.footer.previous": "前へ",
-  "tab.footer.next": "次へ"
+  "tab.footer.next": "次へ",
+  "tab.search.placeholder": "検索…",
+  "tab.search.clear": "クリア",
+  "tab.sort.field": "並び替え項目：日付",
+  "tab.sort.date": "日付",
+  "tab.sort.descending": "降順",
+  "tab.sort.ascending": "昇順",
+  "tab.select": "選択",
+  "tab.refresh": "更新",
+  "tab.refresh.title": "stash-box を再取得",
+  "tab.display.grid": "グリッド表示",
+  "tab.display.list": "リスト表示",
+  "tab.zoom": "カードサイズ"
 }

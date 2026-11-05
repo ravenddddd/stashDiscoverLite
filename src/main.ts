@@ -110,8 +110,10 @@ import { runCatalogSync } from "./sync/catalog-sync";
 import { loadCatalogTab } from "./data/catalog-tab";
 import { updateTabStatus } from "./state/tab-status";
 import { setTabFooterHandler, updateTabFooter } from "./state/tab-footer";
+import { setTabControlHandlers, updateTabControls } from "./state/tab-controls";
 import { mountTabStatus, unmountTabStatus } from "./ui/tab-status";
 import { mountTabFooter, unmountTabFooter } from "./ui/tab-footer";
+import { mountTabToolbar, unmountTabToolbar } from "./ui/tab-toolbar";
 
 /**
  * stashDiscover-ravend
@@ -162,6 +164,51 @@ import { mountTabFooter, unmountTabFooter } from "./ui/tab-footer";
   // The React pager asks for a page through here; fetching stays in one place.
   setTabFooterHandler(function (page) {
     goToPage(page);
+  });
+
+  // The React toolbar calls back into the same functions the DOM toolbar used.
+  setTabControlHandlers({
+    onSearch: function (query) {
+      _state.searchQuery = query;
+      _state.currentPage = 1;
+      renderTabContent();
+    },
+    onSortDirection: function (direction) {
+      changeSort(direction);
+    },
+    onPerPage: function (perPage) {
+      changePerPage(perPage);
+    },
+    onToggleSelect: function () {
+      if (_tabSel.on) tabSelExit();
+      else tabSelEnter();
+    },
+    onRefresh: function () {
+      _state.searchQuery = "";
+      loadMissingScenes();
+    },
+    onDisplayMode: function (mode) {
+      if (_state.displayMode === mode) return;
+      _state.displayMode = mode;
+      try { localStorage.setItem("sdrDisplayMode", mode); } catch (e) {}
+      renderTabContent();
+    },
+    onZoom: function (zoom) {
+      _state.zoom = zoom;
+      // The grid remembers its own step for resize re-layout; see the note in
+      // the old zoom handler.
+      var pane = document.querySelector(".sdr-tab-pane");
+      if (pane) {
+        pane.querySelectorAll(".sdr-card-grid").forEach(function (g) {
+          g.setAttribute("data-zoom", String(zoom));
+        });
+      }
+      layoutCardGrid();
+    },
+    renderSelectionBar: function (container) {
+      container.innerHTML = "";
+      container.appendChild(buildTabSelbar());
+    },
   });
 
   // ─── Box failures and 429 handling ───────────────────────────────────────
@@ -965,6 +1012,7 @@ import { mountTabFooter, unmountTabFooter } from "./ui/tab-footer";
     var oldPane = document.querySelector(".sdr-tab-pane");
     if (oldPane) {
       unmountTabStatus();
+      unmountTabToolbar();
       unmountTabFooter();
       oldPane.remove();
     }
@@ -2672,6 +2720,13 @@ import { mountTabFooter, unmountTabFooter } from "./ui/tab-footer";
       pane.insertBefore(statusHost, pane.firstChild);
       mountTabStatus(statusHost);
     }
+    var toolbarHost = pane.querySelector(".sdr-tab-toolbar-host");
+    if (!toolbarHost) {
+      toolbarHost = document.createElement("div");
+      toolbarHost.className = "sdr-tab-toolbar-host";
+      pane.appendChild(toolbarHost);
+      mountTabToolbar(toolbarHost);
+    }
     var host = pane.querySelector(".sdr-tab-dom");
     if (!host) {
       host = document.createElement("div");
@@ -2717,234 +2772,18 @@ import { mountTabFooter, unmountTabFooter } from "./ui/tab-footer";
     });
     var showToolbar = panelState === "content" || panelState === "no-match";
 
-    // ── Filter toolbar (1:1 Stash native .filtered-list-toolbar) ──
-    var toolbar = document.createElement("div");
-    toolbar.setAttribute("role", "toolbar");
-    toolbar.className = "filtered-list-toolbar btn-toolbar";
-
-    // Search — native .clearable-input-group (clear button appears when text present)
-    var searchGroup = document.createElement("div");
-    searchGroup.className = "clearable-input-group search-term-input";
-
-    var searchInput = document.createElement("input");
-    searchInput.type = "text";
-    searchInput.className = "clearable-text-field form-control";
-    searchInput.placeholder = tc("搜索…", "Search…");
-    searchInput.value = _state.searchQuery || "";
-    var _searchTimer = null;
-    // IME safety: skip input events during composition (Chinese/Japanese typing),
-    // commit once on compositionend; selection is restored after re-render below.
-    searchInput.oninput = function (e) {
-      if (e && e.isComposing) return;
-      clearTimeout(_searchTimer);
-      var val = this.value;
-      _state.searchCaret = this.selectionStart;
-      _searchTimer = setTimeout(function () {
-        _state.searchQuery = val;
-        _state.currentPage = 1;
-        _state.refocusSearch = true;
-        renderTabContent();
-      }, 250);
-    };
-    searchInput.addEventListener("compositionend", function () {
-      clearTimeout(_searchTimer);
-      _state.searchCaret = searchInput.selectionStart;
-      _state.searchQuery = searchInput.value;
-      _state.currentPage = 1;
-      _state.refocusSearch = true;
-      renderTabContent();
+    // The filter toolbar is React-owned (src/ui/tab-toolbar.tsx). The handler
+    // bag registered at startup keeps sorting, per-page, selection and zoom in
+    // this file; the component only mirrors the values.
+    updateTabControls({
+      visible: showToolbar,
+      searchQuery: _state.searchQuery || "",
+      sortDir: _state.sortDir,
+      perPage: _state.perPage,
+      displayMode: _state.displayMode,
+      zoom: _state.zoom,
+      selecting: !!_tabSel.on,
     });
-    searchGroup.appendChild(searchInput);
-
-    if ((_state.searchQuery || "").length > 0) {
-      var clearBtn = document.createElement("button");
-      clearBtn.type = "button";
-      clearBtn.className = "clearable-text-field-clear btn btn-secondary";
-      clearBtn.title = tc("清除", "Clear");
-      clearBtn.innerHTML = "&times;";
-      clearBtn.onclick = function () {
-        clearTimeout(_searchTimer);
-        _state.searchQuery = "";
-        _state.currentPage = 1;
-        _state.refocusSearch = true;
-        renderTabContent();
-      };
-      searchGroup.appendChild(clearBtn);
-    }
-    toolbar.appendChild(searchGroup);
-
-    // Sort — date only: toggle opens a dropdown (single item), caret button flips direction
-    var sortGroup = document.createElement("div");
-    sortGroup.setAttribute("role", "group");
-    sortGroup.className = "sort-by-select dropdown btn-group";
-
-    var sortPrep = document.createElement("div");
-    sortPrep.className = "input-group-prepend";
-    var sortToggle = document.createElement("button");
-    sortToggle.type = "button";
-    sortToggle.className = "dropdown-toggle btn btn-secondary";
-    sortToggle.title = tc("排序字段：日期", "Sort field: date");
-    sortToggle.setAttribute("aria-haspopup", "true");
-    sortToggle.setAttribute("aria-expanded", "false");
-    sortToggle.textContent = tc("日期", "Date");
-    sortToggle.onclick = function () {
-      var open = sortGroup.classList.toggle("show");
-      sortMenu.classList.toggle("show", open);
-      sortToggle.setAttribute("aria-expanded", open ? "true" : "false");
-    };
-    sortPrep.appendChild(sortToggle);
-    sortGroup.appendChild(sortPrep);
-
-    var sortMenu = document.createElement("div");
-    sortMenu.className = "dropdown-menu";
-    var dateItem = document.createElement("a");
-    dateItem.href = "javascript:void(0)";
-    dateItem.className = "dropdown-item active";
-    dateItem.setAttribute("role", "button");
-    dateItem.textContent = tc("日期", "Date");
-    dateItem.onclick = function () {
-      sortGroup.classList.remove("show");
-      sortMenu.classList.remove("show");
-      sortToggle.setAttribute("aria-expanded", "false");
-    };
-    sortMenu.appendChild(dateItem);
-    sortGroup.appendChild(sortMenu);
-
-    var isDesc = _state.sortDir !== "ASC";
-    var dirBtn = document.createElement("button");
-    dirBtn.type = "button";
-    dirBtn.className = "btn btn-secondary";
-    dirBtn.title = isDesc ? tc("降序", "Descending") : tc("升序", "Ascending");
-    dirBtn.innerHTML =
-      '<svg data-prefix="fas" data-icon="caret-down" class="svg-inline--fa fa-caret-down fa-icon" role="img" viewBox="0 0 320 512" aria-hidden="true"' +
-      (isDesc ? "" : ' style="transform:rotate(180deg)"') +
-      '><path fill="currentColor" d="M140.3 376.8c12.6 10.2 31.1 9.5 42.8-2.2l128-128c9.2-9.2 11.9-22.9 6.9-34.9S301.4 192 288.5 192l-256 0c-12.9 0-24.6 7.8-29.6 19.8S.7 237.5 9.9 246.6l128 128 2.4 2.2z"></path></svg>';
-    dirBtn.onclick = function () { changeSort(isDesc ? "ASC" : "DESC"); };
-    sortGroup.appendChild(dirBtn);
-    toolbar.appendChild(sortGroup);
-
-    // Per-page — native .page-size-selector
-    var ppWrap = document.createElement("div");
-    ppWrap.className = "page-size-selector";
-    var ppSel = document.createElement("select");
-    ppSel.className = "btn-secondary form-control";
-    [20, 40, 80].forEach(function (n) {
-      var opt = document.createElement("option");
-      opt.value = String(n);
-      opt.textContent = String(n);
-      if (_state.perPage === n) opt.selected = true;
-      ppSel.appendChild(opt);
-    });
-    ppSel.onchange = function () { changePerPage(parseInt(this.value, 10)); };
-    ppWrap.appendChild(ppSel);
-    toolbar.appendChild(ppWrap);
-
-    // 多选入口（§P6）：只在有卡片可选的 content / no-match 态出现。
-    // 位置在「每页 N 个」右侧、刷新左侧（用户 2026-10-30）—— 它和每页数量
-    // 同属「影响这一屏怎么展示」，刷新是会打断浏览的动作，排在最外侧。
-    if (showToolbar) {
-      var selBtn = document.createElement("button");
-      selBtn.type = "button";
-      selBtn.className = "btn btn-secondary sdr-tabsel-btn" + (_tabSel.on ? " active" : "");
-      selBtn.innerHTML = SDR_ICON_EDIT;
-      selBtn.title = tc("多选", "Select");
-      selBtn.setAttribute("aria-label", tc("多选", "Select"));
-      selBtn.onclick = function () {
-        if (_tabSel.on) tabSelExit(); else tabSelEnter();
-      };
-      toolbar.appendChild(selBtn);
-    }
-
-    // Refresh — plugin-specific (re-query stash-box)
-    var refreshBtn = document.createElement("button");
-    refreshBtn.type = "button";
-    refreshBtn.className = "btn btn-secondary sdr-tab-refresh";
-    refreshBtn.textContent = tc("刷新", "Refresh");
-    refreshBtn.title = tc("重新查询 stash-box", "Re-query stash-box");
-    refreshBtn.onclick = function () {
-      _state.searchQuery = "";
-      loadMissingScenes();
-    };
-    toolbar.appendChild(refreshBtn);
-
-    // Display mode — native grid/list toggle (same btn-group + icons as the
-    // scenes page toolbar); persisted in localStorage
-    var displayGroup = document.createElement("div");
-    displayGroup.setAttribute("role", "group");
-    displayGroup.className = "btn-group";
-
-    var switchDisplayMode = function (mode) {
-      if (_state.displayMode === mode) return;
-      _state.displayMode = mode;
-      try { localStorage.setItem("sdrDisplayMode", mode); } catch (e) {}
-      renderTabContent();
-    };
-
-    var gridModeBtn = document.createElement("button");
-    gridModeBtn.type = "button";
-    gridModeBtn.className = "btn btn-secondary" + (_state.displayMode === "grid" ? " active" : "");
-    gridModeBtn.title = tc("网格显示", "Grid view");
-    gridModeBtn.innerHTML =
-      '<svg data-prefix="fas" data-icon="table-cells-large" class="svg-inline--fa fa-table-cells-large fa-icon" role="img" viewBox="0 0 448 512" aria-hidden="true"><path fill="currentColor" d="M384 96l-128 0 0 128 128 0 0-128zm64 128l0 192c0 35.3-28.7 64-64 64L64 480c-35.3 0-64-28.7-64-64L0 96C0 60.7 28.7 32 64 32l320 0c35.3 0 64 28.7 64 64l0 128zM64 288l0 128 128 0 0-128-128 0zm128-64l0-128-128 0 0 128 128 0zm64 64l0 128 128 0 0-128-128 0z"></path></svg>';
-    gridModeBtn.onclick = function () { switchDisplayMode("grid"); };
-
-    var listModeBtn = document.createElement("button");
-    listModeBtn.type = "button";
-    listModeBtn.className = "btn btn-secondary" + (_state.displayMode === "list" ? " active" : "");
-    listModeBtn.title = tc("列表显示", "List view");
-    listModeBtn.innerHTML =
-      '<svg data-prefix="fas" data-icon="list" class="svg-inline--fa fa-list fa-icon" role="img" viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="M40 48C26.7 48 16 58.7 16 72l0 48c0 13.3 10.7 24 24 24l48 0c13.3 0 24-10.7 24-24l0-48c0-13.3-10.7-24-24-24L40 48zM192 64c-17.7 0-32 14.3-32 32s14.3 32 32 32l288 0c17.7 0 32-14.3 32-32s-14.3-32-32-32L192 64zm0 160c-17.7 0-32 14.3-32 32s14.3 32 32 32l288 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-288 0zm0 160c-17.7 0-32 14.3-32 32s14.3 32 32 32l288 0c17.7 0 32-14.3 32-32s-14.3-32-32-32l-288 0zM16 232l0 48c0 13.3 10.7 24 24 24l48 0c13.3 0 24-10.7 24-24l0-48c0-13.3-10.7-24-24-24l-48 0c-13.3 0-24 10.7-24 24zM40 368c-13.3 0-24 10.7-24 24l0 48c0 13.3 10.7 24 24 24l48 0c13.3 0 24-10.7 24-24l0-48c0-13.3-10.7-24-24-24l-48 0z"></path></svg>';
-    listModeBtn.onclick = function () { switchDisplayMode("list"); };
-
-    displayGroup.appendChild(gridModeBtn);
-    displayGroup.appendChild(listModeBtn);
-    toolbar.appendChild(displayGroup);
-
-    // Card size — native zoom slider (0-3); grid only, list rows are fixed
-    if (_state.displayMode !== "list") {
-      var zoomWrap = document.createElement("div");
-      zoomWrap.className = "zoom-slider-container";
-      var zoomInput = document.createElement("input");
-      zoomInput.type = "range";
-      zoomInput.className = "zoom-slider form-control-range";
-      zoomInput.min = "0";
-      zoomInput.max = "3";
-      zoomInput.value = String(_state.zoom);
-      zoomInput.title = tc("卡片大小", "Card size");
-      zoomInput.oninput = function () {
-        _state.zoom = parseInt(this.value, 10) || 0;
-        // 每个网格把自己的档位记在 data-zoom 上（供窗口 resize 逐网格重排），
-        // 而 layoutCardGrid 优先读它而不是 _state.zoom —— 拖动时不同步写回，
-        // 重排就永远按渲染时那一档算，滑块看起来毫无反应（用户 2026-10-28 反馈）。
-        host.querySelectorAll(".sdr-card-grid").forEach(function (g) {
-          g.setAttribute("data-zoom", String(_state.zoom));
-        });
-        layoutCardGrid();
-      };
-      zoomWrap.appendChild(zoomInput);
-      toolbar.appendChild(zoomWrap);
-    }
-
-    // 多选态：工具栏原地变身（用户 2026-10-29）—— 不另起一行操作区，就是把
-    // 搜索框那一段换成按钮组，形态与发现页一致。隐藏哪些控件见 CSS
-    // .filtered-list-toolbar.is-selecting。
-    if (showToolbar && _tabSel.on) {
-      toolbar.classList.add("is-selecting");
-      // 顺序与发现页一致：操作组在前，视图切换垫后
-      toolbar.insertBefore(buildTabSelbar(), displayGroup);
-    }
-
-    if (showToolbar) host.appendChild(toolbar);
-
-    if (showToolbar && _state.refocusSearch) {
-      _state.refocusSearch = false;
-      // Restore caret position (focus() alone jumps the caret to the end)
-      var caret = _state.searchCaret;
-      searchInput.focus();
-      if (typeof caret === "number" && caret >= 0 && caret <= searchInput.value.length) {
-        try { searchInput.setSelectionRange(caret, caret); } catch (err) { /* type=search etc. */ }
-      }
-    }
 
     // ── Non-content states → a single panel instead of bare text ──
     // (scanning / unreachable source / performer without an ID / empty run / fatal)

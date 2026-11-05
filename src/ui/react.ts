@@ -15,6 +15,7 @@ export interface ReactLike {
   ): unknown;
   Fragment: unknown;
   useState<T>(initial: T): [T, (next: T | ((previous: T) => T)) => void];
+  useRef<T>(initial: T): { current: T };
   useEffect(
     effect: () => undefined | (() => void),
     deps?: readonly unknown[]

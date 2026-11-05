@@ -19,5 +19,17 @@
   "tab.footer.ignored": " ({count} ignored)",
   "tab.footer.partial": "Page {page} · {found} found (more load as you page)",
   "tab.footer.previous": "Previous",
-  "tab.footer.next": "Next"
+  "tab.footer.next": "Next",
+  "tab.search.placeholder": "Search…",
+  "tab.search.clear": "Clear",
+  "tab.sort.field": "Sort field: date",
+  "tab.sort.date": "Date",
+  "tab.sort.descending": "Descending",
+  "tab.sort.ascending": "Ascending",
+  "tab.select": "Select",
+  "tab.refresh": "Refresh",
+  "tab.refresh.title": "Re-query stash-box",
+  "tab.display.grid": "Grid view",
+  "tab.display.list": "List view",
+  "tab.zoom": "Card size"
 }

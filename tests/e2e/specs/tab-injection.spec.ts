@@ -28,6 +28,24 @@ test("injects the Discover tab and keeps it working across switches", async ({
   ).toContainText("Page 1 of 1");
   await expect(page.locator(".sdr-tab-footer-host .pagination")).toBeVisible();
 
+  // The toolbar is React-owned too; searching narrows the cache and the footer
+  // reports the match count.
+  const search = page.locator(
+    ".sdr-tab-toolbar-host input.clearable-text-field"
+  );
+  await expect(search).toBeVisible();
+  await search.fill("zzz-no-such-scene");
+  // Zero matches swaps the grid for the no-match panel; the footer hides with
+  // the rest of the content path.
+  await expect(page.locator(".sdr-tab-pane")).toContainText(
+    "No matching scenes"
+  );
+  await search.fill("");
+  await expect(
+    page.locator(".sdr-tab-footer-host .sdr-count-info")
+  ).toContainText("1 total");
+  await expect(page.locator(".sdr-tab-pane .sdr-scene-card")).toHaveCount(1);
+
   // ABC-001 is owned locally, ABC-002 is not: exactly one card must render.
   await expect(page.locator(".sdr-tab-pane .sdr-scene-card")).toHaveCount(1);
   await expect(page.locator(".sdr-tab-pane")).toContainText("Unowned Scene");

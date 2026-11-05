@@ -19,5 +19,17 @@
   "tab.footer.ignored": "（含 {count} 个已忽略）",
   "tab.footer.partial": "第 {page} 页 · 已发现 {found} 个（翻页加载更多）",
   "tab.footer.previous": "上一页",
-  "tab.footer.next": "下一页"
+  "tab.footer.next": "下一页",
+  "tab.search.placeholder": "搜索…",
+  "tab.search.clear": "清除",
+  "tab.sort.field": "排序字段：日期",
+  "tab.sort.date": "日期",
+  "tab.sort.descending": "降序",
+  "tab.sort.ascending": "升序",
+  "tab.select": "多选",
+  "tab.refresh": "刷新",
+  "tab.refresh.title": "重新查询 stash-box",
+  "tab.display.grid": "网格显示",
+  "tab.display.list": "列表显示",
+  "tab.zoom": "卡片大小"
 }
