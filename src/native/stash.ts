@@ -91,6 +91,9 @@ export const Form = bootstrapComponent("Form");
 export const FormControl = forwardChild("Form", "Control");
 export const InputGroup = bootstrapComponent("InputGroup");
 export const InputGroupAppend = bootstrapChild("InputGroup", "Append");
+export const OverlayTrigger = bootstrapComponent("OverlayTrigger");
+export const Tooltip = bootstrapComponent("Tooltip");
+export const PopoverContent = bootstrapChild("Popover", "Content");
 
 export const Mousetrap = {
   bind(keys: string, handler: (event: KeyboardEvent) => void): void {
@@ -122,6 +125,10 @@ function iconDefinition(name: string): unknown {
 
 export const faCheck = iconDefinition("faCheck");
 export const faChevronDown = iconDefinition("faChevronDown");
+export const faList = iconDefinition("faList");
+export const faSquare = iconDefinition("faSquare");
+export const faTags = iconDefinition("faTags");
+export const faThLarge = iconDefinition("faThLarge");
 
 export function Icon(props: Record<string, unknown>): unknown {
   const component = libraries()?.ReactFontAwesome?.FontAwesomeIcon;
@@ -135,6 +142,8 @@ const MESSAGE_IDS: Record<string, string> = {
   "pagination.previous": "tab.footer.previous",
   "pagination.next": "tab.footer.next",
   "pagination.last": "pager.last",
+  "display_mode.grid": "tab.display.grid",
+  "display_mode.list": "tab.display.list",
 };
 
 /** react-intl is not in context for plugin roots; map the ids we copy. */

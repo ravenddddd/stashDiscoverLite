@@ -15,7 +15,8 @@ import {
 } from "../state/tab-controls";
 import { React, getReactDOMClient, hasReact } from "./react";
 import { Icon } from "./icons";
-import { ZoomSelect, useZoomKeybinds } from "../native/ZoomSlider";
+import { useZoomKeybinds } from "../native/ZoomSlider";
+import { ListViewButtonGroup } from "../native/ListViewOptions";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -175,39 +176,15 @@ export function TabToolbar(): unknown {
         <div className="sdr-tabsel-slot" ref={selectionSlot} />
       ) : null}
 
-      <div role="group" className="btn-group">
-        <button
-          type="button"
-          className={
-            "btn btn-secondary" +
-            (state.displayMode === "grid" ? " active" : "")
-          }
-          title={t("tab.display.grid")}
-          onClick={() => handlers.onDisplayMode?.("grid")}
-        >
-          <Icon name="faThLarge" />
-        </button>
-        <button
-          type="button"
-          className={
-            "btn btn-secondary" +
-            (state.displayMode === "list" ? " active" : "")
-          }
-          title={t("tab.display.list")}
-          onClick={() => handlers.onDisplayMode?.("list")}
-        >
-          <Icon name="faList" />
-        </button>
-      </div>
-
-      {state.displayMode !== "list" ? (
-        <div className="zoom-slider-container">
-          <ZoomSelect
-            zoomIndex={state.zoom}
-            onChangeZoom={(zoom) => handlers.onZoom?.(zoom)}
-          />
-        </div>
-      ) : null}
+      <ListViewButtonGroup
+        displayMode={state.displayMode}
+        displayModeOptions={["grid", "list"]}
+        onSetDisplayMode={(mode) =>
+          handlers.onDisplayMode?.(mode as "grid" | "list")
+        }
+        zoomIndex={state.zoom}
+        onSetZoom={(zoom) => handlers.onZoom?.(zoom)}
+      />
     </div>
   );
 }
