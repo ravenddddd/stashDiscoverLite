@@ -2,7 +2,12 @@ import { expect, test } from "@playwright/test";
 
 import { installGraphQLRouter } from "../graphql-router";
 import { openDiscoverTab, openPerformer } from "../helpers";
-import { STASH_ID, clearCatalog, replaceOwned, seedCatalog } from "../store";
+import {
+  STASH_ID,
+  removeCatalogScenes,
+  replaceOwned,
+  seedCatalog,
+} from "../store";
 
 /**
  * The tab is injected into Stash's own tab bar and has to survive switching
@@ -14,6 +19,7 @@ test("injects the Discover tab and keeps it working across switches", async ({
 }) => {
   // Seed one catalog row for the fixture performer so the tab takes the
   // catalog path (the tab makes no live box request any more).
+  await removeCatalogScenes(page, ["box-2"]);
   await seedCatalog(page, [
     {
       id: "box-2",
@@ -103,5 +109,5 @@ test("injects the Discover tab and keeps it working across switches", async ({
   await check.uncheck();
   await expect(page.locator(".sdr-tabsel")).toHaveCount(0);
 
-  await clearCatalog(page);
+  await removeCatalogScenes(page, ["box-2"]);
 });

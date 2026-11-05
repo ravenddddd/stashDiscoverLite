@@ -56,6 +56,13 @@ export async function replaceOwned(page: Page, keys: string[]): Promise<void> {
   await store(page, "catalog.replace_owned", { keys });
 }
 
-export async function clearCatalog(page: Page): Promise<void> {
-  await store(page, "catalog.clear", {});
+/**
+ * Removes only the rows a spec seeded. Never clears the whole catalog: the
+ * database belongs to the instance and holds whatever the user has synced.
+ */
+export async function removeCatalogScenes(
+  page: Page,
+  ids: string[]
+): Promise<void> {
+  await store(page, "catalog.remove", { endpoint: BOX, scenes: ids });
 }

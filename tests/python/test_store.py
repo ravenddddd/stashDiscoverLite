@@ -283,6 +283,19 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(result["upserted"], 2)
         self.assertEqual(len(result["errors"]), 1)
 
+    def test_remove_drops_only_the_named_rows(self):
+        self.upsert(scene("1"), scene("2"))
+        result = self.run_op(
+            "catalog.remove",
+            {"endpoint": self.endpoint, "scenes": ["1"]},
+        )
+        self.assertEqual(result["removed"], 1)
+        self.assertEqual([s["id"] for s in self.query()["scenes"]], ["2"])
+
+    def test_remove_requires_an_endpoint_and_ids(self):
+        with self.assertRaises(ValueError):
+            self.run_op("catalog.remove", {"scenes": ["1"]})
+
     def test_clear_removes_the_catalog_but_not_decisions(self):
         self.upsert(scene("1"))
         self.run_op("patch", {"ops": [{"op": "pref.set", "key": "k", "value": "v"}]})

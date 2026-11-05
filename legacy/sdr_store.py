@@ -748,6 +748,38 @@ def _catalog_query(conn, payload):
     }
 
 
+def _catalog_remove(conn, payload):
+    """Remove specific catalog rows (used by tests and cleanup tools).
+
+    Unlike `catalog.clear`, this leaves every other source and scene alone:
+    `payload = {"endpoint": "...", "scenes": ["id", ...]}`.
+    """
+    endpoint = _part(payload, "endpoint").strip().lower()
+    scenes = payload.get("scenes")
+    if not endpoint or not isinstance(scenes, list):
+        raise ValueError("catalog.remove needs an endpoint and a scenes list")
+    ids = [str(item) for item in scenes if str(item)]
+    if not ids:
+        return {"removed": 0}
+    placeholders = ",".join("?" for _ in ids)
+    removed = 0
+    with conn:
+        for table, column in (
+            ("scene_performers", "box_scene_id"),
+            ("scene_details", "box_scene_id"),
+            ("scenes", "box_scene_id"),
+        ):
+            cur = conn.execute(
+                "DELETE FROM {} WHERE endpoint = ? AND {} IN ({})".format(
+                    table, column, placeholders
+                ),
+                [endpoint] + ids,
+            )
+            if table == "scenes":
+                removed = cur.rowcount
+    return {"removed": removed}
+
+
 def _catalog_clear(conn, _payload):
     """Drop the catalog and its bookkeeping; decisions are untouched."""
     with conn:
@@ -930,6 +962,8 @@ def run(op, payload, plugin_dir):
             return _catalog_query(conn, payload)
         if op == "catalog.replace_owned":
             return _catalog_replace_owned(conn, payload)
+        if op == "catalog.remove":
+            return _catalog_remove(conn, payload)
         if op == "catalog.clear":
             return _catalog_clear(conn, payload)
         if op == "sync.targets":

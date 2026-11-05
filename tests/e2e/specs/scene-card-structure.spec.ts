@@ -1,7 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { installGraphQLRouter } from "../graphql-router";
 import { openDiscoverTab, openPerformer } from "../helpers";
-import { STASH_ID, clearCatalog, replaceOwned, seedCatalog } from "../store";
+import {
+  STASH_ID,
+  removeCatalogScenes,
+  replaceOwned,
+  seedCatalog,
+} from "../store";
 
 /**
  * Pins the card markup before the React rewrite.
@@ -12,6 +17,7 @@ import { STASH_ID, clearCatalog, replaceOwned, seedCatalog } from "../store";
  * re-nests one of these would pass a behavioural test and still lose styling.
  */
 test("keeps Stash's native scene-card structure", async ({ page }) => {
+  await removeCatalogScenes(page, ["box-2"]);
   await seedCatalog(page, [
     {
       id: "box-2",
@@ -75,5 +81,5 @@ test("keeps Stash's native scene-card structure", async ({ page }) => {
   expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
   expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
 
-  await clearCatalog(page);
+  await removeCatalogScenes(page, ["box-2"]);
 });
