@@ -24,6 +24,7 @@ export default defineConfig({
         "src/config/**/*.ts",
         "src/stores/**/*.ts",
         "src/data/**/*.ts",
+        "src/features/**/*.ts",
       ],
       reporter: ["text"],
       // Low enough to leave room for the next migration step, high enough

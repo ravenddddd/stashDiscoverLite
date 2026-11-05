@@ -117,6 +117,26 @@ import { mountTabToolbar, unmountTabToolbar } from "./ui/tab-toolbar";
 import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
 import { mountTabCards, unmountTabCards } from "./ui/scene-card";
 import { buildSceneCardView } from "./data/scene-card-view";
+import {
+  discoverPathBase,
+  discoverUrl,
+  isPerformerPath,
+  isStudioPath,
+  matchDiscoverPath,
+  performerIdFrom,
+  replacePathSilently,
+  studioIdFrom,
+} from "./features/tab/route";
+import {
+  bindSelection as bindTabSel,
+  buildSelectionBar as buildTabSelbar,
+  selectionEnter as tabSelEnter,
+  selectionHas as tabSelHas,
+  selectionPaint as tabSelPaint,
+  selectionState as _tabSel,
+  selectionToggle as tabSelToggle,
+  setSelectionHandlers,
+} from "./features/tab/selection";
 
 /**
  * stashDiscover-ravend
@@ -230,6 +250,21 @@ import { buildSceneCardView } from "./data/scene-card-view";
     },
   });
 
+  // Multi-select owns its state and DOM (src/features/tab/selection.ts); the
+  // actions it cannot own are hooked up here.
+  setSelectionHandlers({
+    render: function () { renderTabContent(); },
+    loadMissing: function () { loadMissingScenes(); },
+    planImport: function (item, scene) { return planSceneImport(item, scene); },
+    submitImport: function (draft, pick) { return submitSceneImport(draft, pick); },
+    pickPrefs: function (draft) { return pickFromPrefs(draft); },
+    importSummary: function (ok, skip, failed) {
+      return importSummaryHtml(ok, skip, failed);
+    },
+    notice: function (text, kind) { showModalNotice(text, kind); },
+    toast: function (text, options) { return dpToast(text, options); },
+  });
+
   setTabPanelHandlers({
     onRetry: function () { retryLoad(); },
     onOpenSettings: function () {
@@ -299,28 +334,7 @@ import { buildSceneCardView } from "./data/scene-card-view";
   // The session state object lives in src/state/session.ts.
 
   // ─── URL / page detection ─────────────────────────────────────────────────
-
-  function getPerformerIdFromUrl() {
-    var m = window.location.pathname.match(/\/performers?\/(\d+)/);
-    if (m) return m[1];
-    m = window.location.hash.match(/\/performers?\/(\d+)/);
-    return m ? m[1] : null;
-  }
-
-  function isPerformerPage() {
-    return /\/performers?\/\d+/.test(window.location.pathname + window.location.hash);
-  }
-
-  function getStudioIdFromUrl() {
-    var m = window.location.pathname.match(/\/studios?\/(\d+)/);
-    if (m) return m[1];
-    m = window.location.hash.match(/\/studios?\/(\d+)/);
-    return m ? m[1] : null;
-  }
-
-  function isStudioPage() {
-    return /\/studios?\/\d+/.test(window.location.pathname + window.location.hash);
-  }
+  // Moved to src/features/tab/route.ts.
 
   // ─── Box web URL (origin from GraphQL endpoint) ──────────────────────────
 
@@ -1066,9 +1080,9 @@ import { buildSceneCardView } from "./data/scene-card-view";
   })();
 
   function ensureTabInjected() {
-    var studioPage = isStudioPage();
-    if (!isPerformerPage() && !studioPage) return;
-    var pid = studioPage ? getStudioIdFromUrl() : getPerformerIdFromUrl();
+    var studioPage = isStudioPath(window.location);
+    if (!isPerformerPath(window.location) && !studioPage) return;
+    var pid = studioPage ? studioIdFrom(window.location) : performerIdFrom(window.location);
     if (!pid) return;
     _state.entityType = studioPage ? "studio" : "performer";
 
@@ -1096,7 +1110,10 @@ import { buildSceneCardView } from "./data/scene-card-view";
     tabItem.className = "nav-item sdr-tab";
     var tabLink = document.createElement("a");
     tabLink.className = "nav-link sdr-nav-link";
-    tabLink.href = discoverPathBase() + "/discover";
+    tabLink.href = discoverUrl(
+      discoverPathBase(_state.entityType, _state.performerId),
+      true
+    );
     tabLink.setAttribute("role", "tab");
     tabLink.textContent = tc("发现", "Discover");
     tabLink.onclick = function (e) {
@@ -1180,35 +1197,11 @@ import { buildSceneCardView } from "./data/scene-card-view";
   var _sdrPrevLink = null;
   var _sdrPrevPane = null;
 
-  function discoverPathBase() {
-    var kind = _state.entityType === "studio" ? "studios" : "performers";
-    return _state.performerId ? "/" + kind + "/" + _state.performerId : "";
-  }
-
-  function matchDiscoverPath(pathname) {
-    var m = /^\/(performers|studios)\/([^/]+)\/discover\/?$/.exec(pathname);
-    return m ? { kind: m[1] === "studios" ? "studio" : "performer", id: m[2] } : null;
-  }
-
+  // The address helpers live in src/features/tab/route.ts; this is the one
+  // caller that also knows which entity the tab is showing.
   function syncDiscoverUrl(on) {
-    try {
-      var base = discoverPathBase();
-      if (!base) return;
-      var next = on ? base + "/discover" : base;
-      if (window.location.pathname === next) return;
-      // Bypass every wrapper (React Router's history, and our own patch below):
-      // the native prototype method changes the address without notifying the
-      // router, so an unknown-tab redirect cannot fire.
-      var nativeReplace =
-        window.History && window.History.prototype.replaceState;
-      if (nativeReplace) {
-        nativeReplace.call(window.history, window.history.state, "", next);
-      } else {
-        history.replaceState(history.state, "", next);
-      }
-    } catch (e) {
-      // The URL is a convenience; activation itself already happened.
-    }
+    var base = discoverPathBase(_state.entityType, _state.performerId);
+    if (base) replacePathSilently(discoverUrl(base, on));
   }
 
   function activateTab() {
@@ -2410,10 +2403,10 @@ import { buildSceneCardView } from "./data/scene-card-view";
     // while it is up; poll the performer instead and re-query once an ID lands.
     _state._editTimer = setInterval(function () {
       ticks++;
-      if (ticks > 90 || !_state.performerId || !isPerformerPage()) {
+      if (ticks > 90 || !_state.performerId || !isPerformerPath(window.location)) {
         stopEditWatch();
         _state.editWatching = false;
-        if (isPerformerPage()) renderTabContent();
+        if (isPerformerPath(window.location)) renderTabContent();
         return;
       }
       var editing = !!document.querySelector(".detail-header.edit")
@@ -2506,341 +2499,8 @@ import { buildSceneCardView } from "./data/scene-card-view";
   }
 
   // ─── 演员页「发现」tab 的多选（§P6）────────────────────────────────────
-  // 交互骨架与发现页一致（勾选圈 / 全选本页 / 忽略 / 入库），但这一页是 Stash
-  // 原生卡片网格，样式作用域不同，所以状态与 DOM 是独立一套；底层共用
-  // dpIgnore 存储与 planSceneImport/submitSceneImport。
-  var _tabSel = { on: false, keys: {}, items: [], busy: false, prog: "" };
-
-  var SDR_ICON_CHECK =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>';
-
-  // 复选框两态（用户 2026-10-30）：全选用 空盒 / 盒+勾 表示开没开。
-  // 多选入口不用勾选框（那会把「进多选」读成「已经全选」），改用「三行带勾」——
-  // 它指的是批量操作这个能力，与全选那套是两种语言，不会混淆。
-  // 图标共用 24 格 viewBox + 15px 显示尺寸，× 与全选视觉等大（之前 ×
-  // 是文字 &times;，字号撑不出 15px，看起来比全选小一圈）。
-  var SDR_ICON_BOX =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<rect x="3" y="3" width="18" height="18" rx="3.5"/></svg>';
-  var SDR_ICON_BOX_ON =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<rect x="3" y="3" width="18" height="18" rx="3.5"/><path d="M7.5 12.3l3.2 3.2 5.8-6.4"/></svg>';
-  // 多选用「框里一支笔」的编辑图标（用户 2026-10-30）：框 = 要操作的这一屏卡片，
-  // 笔 = 在上面做编辑。既不会像勾选框那样把「进多选」读成「已经全选」，也不会像
-  // 「三行带勾」那样跟旁边的列表视图撞脸。发现页 I.selToggle 同款路径。
-  var SDR_ICON_EDIT =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<path d="M12.5 3H5.5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-6.5"/>' +
-    '<path d="M17.6 3.6l2.8 2.8L11.6 15l-3.7.9.9-3.7z"/></svg>';
-  var SDR_ICON_X =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
-    'stroke-linecap="round" aria-hidden="true"><path d="M4.5 4.5l15 15M19.5 4.5l-15 15"/></svg>';
-
-  function tabSelHas(item) { return !!_tabSel.keys[tabSelKey(item)]; }
-
-  // 当前页可选项：从 DOM 反查（同一套 __sdrItem），与用户看到的完全一致
-  function tabSelPageItems() {
-    var pane = document.querySelector(".sdr-tab-pane");
-    var out = [];
-    if (!pane) return out;
-    pane.querySelectorAll(".sdr-scene-card, .sdr-scene-table tbody tr").forEach(function (n) {
-      if (n.__sdrItem) out.push(n.__sdrItem);
-    });
-    return out;
-  }
-
-  function tabSelCount() {
-    var n = _tabSel.items.length;
-    var pageN = tabSelPageItems().length;
-    var pane = document.querySelector(".sdr-tab-pane");
-    var cnt = pane && pane.querySelector(".sdr-tabsel-count");
-    if (cnt) {
-      // Stash 原生多选就只给一个数字，不要「已选 N 部 · 本页 M 部」这类文案
-      if (_tabSel.busy) cnt.textContent = _tabSel.prog || "…";
-      else cnt.textContent = String(n);
-      cnt.title = tc("已选 " + n + " 部 · 本页 " + pageN + " 部", n + " selected · " + pageN + " on page");
-    }
-    var ign = pane && pane.querySelector(".sdr-tabsel-ignore");
-    var imp = pane && pane.querySelector(".sdr-tabsel-import");
-    if (ign) ign.disabled = !n || _tabSel.busy;
-    if (imp) imp.disabled = !n || _tabSel.busy;
-    var all = pane && pane.querySelector(".sdr-tabsel-all");
-    if (all) {
-      var allOn = pageN > 0 && n >= pageN;
-      all.classList.toggle("on", allOn);
-      // 复选框图案自己就是状态显示：本页全选后填成「已勾选」，否则空盒
-      all.innerHTML = allOn ? SDR_ICON_BOX_ON : SDR_ICON_BOX;
-      all.title = allOn ? tc("取消全选", "Deselect this page") : tc("全选本页", "Select this page");
-    }
-  }
-  function tabSelProg(t) {
-    _tabSel.prog = t;
-    tabSelCount();
-  }
-
-  // 就地打标记（不重绘：勾选一下就把 40 张卡重建一遍，滚动位置会跳）
-  function tabSelPaint() {
-    var pane = document.querySelector(".sdr-tab-pane");
-    if (!pane) return;
-    pane.querySelectorAll(".sdr-scene-card, .sdr-scene-table tbody tr").forEach(function (host) {
-      var it = host.__sdrItem;
-      if (!it) return;
-      var on = tabSelHas(it);
-      host.classList.toggle("is-sel", on);
-      // React cards have their own native checkbox; the legacy selbox is for
-      // the DOM table only.
-      var box = host.querySelector(".sdr-dp-selbox");
-      if (!box && host.tagName === "TR") {
-        box = document.createElement("span");
-        box.className = "sdr-dp-selbox";
-        // 列表模式挂在封面格里（整行没有可定位的封面容器）
-        var cell = host.tagName === "TR" ? host.querySelector("td") : host;
-        if (cell) cell.appendChild(box);
-      }
-      if (box) box.innerHTML = on ? SDR_ICON_CHECK : "";
-    });
-    tabSelCount();
-  }
-
-  function tabSelToggle(item) {
-    if (!item) return;
-    var k = tabSelKey(item);
-    if (_tabSel.keys[k]) {
-      delete _tabSel.keys[k];
-      _tabSel.items = _tabSel.items.filter(function (x) { return tabSelKey(x) !== k; });
-    } else {
-      _tabSel.keys[k] = 1;
-      _tabSel.items.push(item);
-    }
-    // Native leaves selection mode when the last item is cleared.
-    if (_tabSel.on && _tabSel.items.length === 0) {
-      tabSelExit();
-      return;
-    }
-    tabSelPaint();
-  }
-
-  function tabSelAll() {
-    var page = tabSelPageItems();
-    if (!page.length) return;
-    var allOn = page.every(tabSelHas);
-    var keep = _tabSel.items.filter(function (it) { return page.indexOf(it) === -1; });
-    _tabSel.items = keep.slice();
-    _tabSel.keys = {};
-    keep.forEach(function (it) { _tabSel.keys[tabSelKey(it)] = 1; });
-    if (!allOn) {
-      page.forEach(function (it) {
-        _tabSel.keys[tabSelKey(it)] = 1;
-        _tabSel.items.push(it);
-      });
-    }
-    tabSelPaint();
-  }
-
-  function tabSelEnter() {
-    if (_tabSel.busy || _tabSel.on) return;
-    _tabSel.on = true;
-    _tabSel.keys = {};
-    _tabSel.items = [];
-    _tabSel.prog = "";
-    bindTabSelEsc();
-    renderTabContent();
-  }
-  // Esc 退出（§8）：弹窗开着时让给弹窗，否则一次 Esc 关两样东西
-  var _tabEscBound = false;
-  function bindTabSelEsc() {
-    if (_tabEscBound) return;
-    _tabEscBound = true;
-    document.addEventListener("keydown", function (e) {
-      if (e.key !== "Escape" || !_tabSel.on || _tabSel.busy) return;
-      if (document.querySelector(".sdr-modal")) return;
-      tabSelExit();
-    });
-  }
-  function tabSelExit() {
-    if (!_tabSel.on || _tabSel.busy) return;
-    _tabSel.on = false;
-    _tabSel.keys = {};
-    _tabSel.items = [];
-    _tabSel.prog = "";
-    renderTabContent();
-  }
-
-  // 批量忽略：只写忽略记录，**不从 cachedMissing 摘掉**（用户 2026-10-30）。
-  // 卡片由 getFilteredMissing 的过滤器隐藏；摘掉的话「临时查看已忽略」就再也
-  // 拿不回来 —— 而这条记录本身还躺在忽略库里，两处状态就对不上。
-  function tabSelIgnore() {
-    if (_tabSel.busy) return;
-    var items = _tabSel.items.slice();
-    if (!items.length) return;
-    var keys = [], dropped = 0, failed = 0, already = 0;
-    items.forEach(function (item) {
-      // 已在忽略列表里的跳过（用户 2026-10-30）：重复忽略本身是幂等的 —— 不写重复键、
-      // 不改原记录的 at。真正的坑在撤销：keys 里若混进早就被忽略的场景，一次撤销会把
-      // 更早那次的决策一起删掉。跳过它，撤销就只回滚本次新增。
-      if (isItemIgnored(item)) { already++; return; }
-      var r = SDR.dpIgnore.ignoreScene(item);
-      if (r && r.ok) {
-        keys.push(r.key);
-        dropped += r.dropped || 0;
-      } else failed++;
-    });
-    _tabSel.on = false;
-    _tabSel.keys = {};
-    _tabSel.items = [];
-    renderTabContent();
-    if (!keys.length) {
-      if (already) {
-        SDR.toast(tc("选中的 " + already + " 部都已在忽略列表里，无需重复忽略",
-                     "Selected " + already + " scenes are already ignored"), { duration: 4000 });
-        return;
-      }
-      showModalNotice(tc("忽略失败：浏览器存储写不进去（可能已满）",
-        "Ignore failed: browser storage rejected the write"), "error");
-      return;
-    }
-    var msg = tc("已忽略 " + keys.length + " 部场景", keys.length + " scenes ignored") +
-      (failed ? tc(" · " + failed + " 部失败", " · " + failed + " failed") : "") +
-      (already ? tc(" · " + already + " 部已在列表，跳过", " · " + already + " already ignored, skipped") : "");
-    if (dropped) msg += tc(" · 超出上限，淘汰最旧 " + dropped + " 条",
-                           " · cap reached, dropped " + dropped + " oldest");
-    SDR.toast(msg, {
-      actionText: tc("撤销", "Undo"),
-      duration: 6000,
-      onAction: function () {
-        keys.forEach(function (k) { SDR.dpIgnore.remove("scenes", k); });
-        // 撤销后原地重扫一次，条数才对得上（记录已不在，重扫会重新捞回来）。
-        // 必须真的调 loadMissingScenes：只清 cachedMissing 再 render 的话，这一屏
-        // 会一直空着等用户手动刷新（2026-10-30 实测）。
-        loadMissingScenes();
-      },
-    });
-  }
-
-  // 批量入库：串行 + 150ms 间隔，吃设置里的字段默认值（与发现页同一套）
-  function tabSelImport() {
-    if (_tabSel.busy) return;
-    var items = _tabSel.items.slice();
-    if (!items.length) return;
-    _tabSel.busy = true;
-    tabSelProg(tc("准备中…", "Preparing…"));
-    var total = items.length, at = 0, ok = 0, skip = 0, lastErr = "";
-    var failed = [], codeSet = {};
-
-    callGQL("query{findScenes(filter:{per_page:-1}){scenes{code}}}").then(function (d) {
-      (((d || {}).findScenes || {}).scenes || []).forEach(function (s) {
-        if (s.code) codeSet[String(s.code).trim().toLowerCase()] = 1;
-      });
-    }).catch(function () {}).then(next);
-
-    function next() {
-      if (at >= total) return finish();
-      var item = items[at++];
-      var sc = item.scene || {};
-      tabSelProg(tc(at + "/" + total + " 入库中…", at + "/" + total + " importing…"));
-      var ck = sc.code ? String(sc.code).trim().toLowerCase() : "";
-      if (ck && codeSet[ck]) { skip++; return tick(); }
-      planSceneImport(item, sc).then(function (draft) {
-        return submitSceneImport(draft, pickFromPrefs(draft));
-      }).then(function () {
-        ok++;
-        var i = _state.cachedMissing.indexOf(item);
-        if (i !== -1) _state.cachedMissing.splice(i, 1);
-        tick();
-      }).catch(function (e) {
-        lastErr = (e && e.message) || String(e);
-        console.warn("[SDR] tab batch import failed:", sc.id, e);
-        failed.push(item);
-        tick();
-      });
-    }
-    function tick() { setTimeout(next, 150); }
-    function finish() {
-      _tabSel.busy = false;
-      _tabSel.prog = "";
-      // 失败项留在选择集里，原地重试
-      _tabSel.on = failed.length > 0;
-      _tabSel.items = failed.slice();
-      _tabSel.keys = {};
-      failed.forEach(function (it) { _tabSel.keys[tabSelKey(it)] = 1; });
-      renderTabContent();
-      SDR.toast("", {
-        html: importSummaryHtml(ok, skip, failed.length),
-        title: failed.length && lastErr ? lastErr : "",
-        duration: 6000,
-      });
-    }
-  }
-
-  // 多选操作组：并进原生筛选栏（.filtered-list-toolbar），不再另起一行。
-  // 按钮一律用原生 .btn 类 —— 颜色/高度/hover/圆角全部跟 Stash 自己的工具栏
-  // 按钮一致，插件不再另造一套深色胶囊（用户 2026-10-29）。
-  function buildTabSelbar() {
-    var bar = document.createElement("div");
-    bar.className = "sdr-tabsel";
-    // 「退出 / 数量 / 全选」是同一个连体控件：包进原生 .btn-group 才有那圈
-    // 大外框（bootstrap 的 `> .btn:not(:first-child){margin-left:-1px}` 把边框
-    // 叠成一条，首尾各留一半圆角）。三个各自带圆角就是三个独立按钮（用户
-    // 2026-10-30）。数量格是 span，挂 .btn 才吃得到同一套边框/底色。
-    var core = document.createElement("div");
-    core.className = "btn-group";
-    core.setAttribute("role", "group");
-    var x = document.createElement("button");
-    x.type = "button";
-    x.className = "btn btn-secondary sdr-tabsel-x";
-    x.innerHTML = SDR_ICON_X;
-    x.title = tc("退出多选（Esc）", "Exit selection (Esc)");
-    x.onclick = tabSelExit;
-    core.appendChild(x);
-
-    var cnt = document.createElement("span");
-    cnt.className = "btn btn-secondary sdr-tabsel-count";
-    cnt.setAttribute("aria-live", "polite");
-    core.appendChild(cnt);
-
-    var all = document.createElement("button");
-    all.type = "button";
-    all.className = "btn btn-secondary sdr-tabsel-all";
-    all.innerHTML = SDR_ICON_BOX;
-    all.title = tc("全选本页", "Select this page");
-    all.onclick = tabSelAll;
-    core.appendChild(all);
-    bar.appendChild(core);
-
-    var ign = document.createElement("button");
-    ign.type = "button";
-    ign.className = "btn btn-secondary sdr-tabsel-ignore";
-    ign.textContent = tc("忽略", "Ignore");
-    ign.onclick = tabSelIgnore;
-    bar.appendChild(ign);
-
-    var imp = document.createElement("button");
-    imp.type = "button";
-    imp.className = "btn btn-primary sdr-tabsel-import";
-    imp.textContent = tc("入库", "Add");
-    imp.onclick = tabSelImport;
-    bar.appendChild(imp);
-    return bar;
-  }
-
-  // 卡片/表格行 → 条目。捕获阶段拦：卡片自身的 card.onclick = openModal
-  // 走冒泡，这里 stopPropagation 之后弹窗不会开
-  function bindTabSel(host) {
-    host.addEventListener("click", function (e) {
-      if (!_tabSel.on) return;
-      var t = e.target;
-      if (!t || !t.closest) return;
-      var node = t.closest(".sdr-scene-card") || t.closest(".sdr-scene-table tbody tr");
-      if (!node || !node.__sdrItem) return;
-      e.preventDefault();
-      e.stopPropagation();
-      tabSelToggle(node.__sdrItem);
-    }, true);
-  }
+  // Moved to src/features/tab/selection.ts; main.ts only registers the
+  // handlers it needs (render, import pipeline, toast).
 
   // Panels whose whole content is presentation are React-owned. The three
   // that host the inline lookup / editor watch stay with the DOM renderer.
@@ -6891,7 +6551,7 @@ import { buildSceneCardView } from "./data/scene-card-view";
   function setupObservers() {
     var target = document.querySelector(".main-content") || document.querySelector("#root") || document.body;
     var observer = new MutationObserver(function () {
-      if (!isPerformerPage() && !isStudioPage()) { _tabInjected = false; _tabPerformerId = null; return; }
+      if (!isPerformerPath(window.location) && !isStudioPath(window.location)) { _tabInjected = false; _tabPerformerId = null; return; }
       clearTimeout(_observerTimer);
       _observerTimer = setTimeout(ensureTabInjected, 200);
     });
@@ -6944,12 +6604,12 @@ import { buildSceneCardView } from "./data/scene-card-view";
   }
 
   function onUrlChange() {
-    if (!isPerformerPage() && !isStudioPage()) {
+    if (!isPerformerPath(window.location) && !isStudioPath(window.location)) {
       _tabInjected = false; _tabPerformerId = null;
       resetPerformerState();
       return;
     }
-    var pid = isStudioPage() ? getStudioIdFromUrl() : getPerformerIdFromUrl();
+    var pid = isStudioPath(window.location) ? studioIdFrom(window.location) : performerIdFrom(window.location);
     if (pid && pid !== _state.performerId) {
       resetPerformerState();
       _state.performerId = pid;
@@ -7745,7 +7405,7 @@ import { buildSceneCardView } from "./data/scene-card-view";
     window.addEventListener("orientationchange", function () {
       setTimeout(syncStickyEnv, 250);
     });
-    if (isPerformerPage()) {
+    if (isPerformerPath(window.location)) {
       setTimeout(ensureTabInjected, 300);
       setTimeout(ensureTabInjected, 1000);
     }
