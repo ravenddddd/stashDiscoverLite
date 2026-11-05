@@ -12,6 +12,18 @@
  * the sections that have not moved yet.
  */
 import { installIntlBridge, isZh, tc } from "./lib/i18n";
+import { boxErrText, sdrError } from "./lib/errors";
+import {
+  BOX_RETRY_BUDGET,
+  BOX_TIMEOUT_MS,
+  boxGateTake,
+  boxHostOf,
+  boxPenalize,
+  createRateLimiter,
+  parseRetryAfter,
+  retryWaitFor,
+  sleepMs,
+} from "./lib/http";
 import {
   localDateStr,
   pad,
@@ -59,100 +71,8 @@ import { appUrl } from "./lib/url";
   // startup as before so the early UI still re-renders on the locale event.
   installIntlBridge();
 
-  // ─── Box request failures (kind → status label) ──────────────────────────
-
-  // A hung box request must never leave the tab spinning (the "looks frozen"
-  // forum report) — every call is aborted after this timeout.
-  var BOX_TIMEOUT_MS = 15000;
-
-  // ─── 429 限流：退避重试 + 按源节流 ───────────────────────────────────────
-  // 源被限流时回 429 + Retry-After。以前这档被归进 blocked（「请求被拒绝」），
-  // 既不重试也不说明原因，整批数据就这么丢了。
-  // 只重试 429：超时已经烧掉 15s 预算，再叠一次就会撞反代的 60s 硬切断
-  //（见 README「注意事项」），而 429 是秒回的，不占超时预算。
-  var BOX_MAX_RETRIES = 2;          // 最多重试 2 次 = 单次调用最多 3 个请求
-  var BOX_BACKOFF_BASE = 2000;      // 源没给 Retry-After 时：2s、4s
-  var RETRY_AFTER_CAP = 15000;      // 源要求的等待再长也不等，直接报错让用户手动重试
-  var BOX_RETRY_BUDGET = 45000;     // 单次调用总预算（含等待），到点即放弃
-  var BOX_PENALTY_MS = 5 * 60 * 1000;  // 被限流后该源降速持续多久
-  var BOX_PENALTY_DELAY = 1000;     // 降速期间的请求间隔
-
-  // Retry-After 有两种格式：秒数，或 HTTP-date。解析不出返回 null。
-  function parseRetryAfter(v) {
-    if (!v) return null;
-    var s = String(v).trim();
-    if (/^\d+$/.test(s)) return parseInt(s, 10) * 1000;
-    var t = Date.parse(s);
-    if (isNaN(t)) return null;
-    return Math.max(0, t - Date.now());
-  }
-
-  function sleepMs(ms) {
-    return new Promise(function (r) { setTimeout(r, ms); });
-  }
-
-  function boxHostOf(endpoint) {
-    try { return new URL(endpoint).host; } catch (e) { return String(endpoint || ""); }
-  }
-
-  // 按源排队：同一 source 的请求串行，且被限流过的那段时间里彼此间隔 1s。
-  // 默认零延迟 —— 没被打过就完全不付代价，首屏耗时不受影响。
-  // 注意与 _boxRateLimiter(3, 300) 的分工：那个是常驻的「3 并发 + 300ms」全局频率，
-  // 这里只在被 429 打过之后额外加间隔，两者叠加取更慢的那个，不重复做事。
-  var _boxGate = {};
-
-  function boxGateTake(endpoint) {
-    var g = _boxGate[endpoint] || (_boxGate[endpoint] = { lastAt: 0, penalizeUntil: 0 });
-    var now = Date.now();
-    // 间隔挂在「上一次发起时间」上：平时 gap=0 → 永远不用等；惩罚期才排队
-    var gap = now < g.penalizeUntil ? BOX_PENALTY_DELAY : 0;
-    var wait = Math.max(0, g.lastAt + gap - now);
-    g.lastAt = now + wait;
-    return wait;
-  }
-
-  function boxPenalize(endpoint) {
-    var g = _boxGate[endpoint] || (_boxGate[endpoint] = { lastAt: 0, penalizeUntil: 0 });
-    g.penalizeUntil = Date.now() + BOX_PENALTY_MS;
-  }
-
-  // 重试判定：返回要等的毫秒数，null = 现在放弃。只认 ratelimit。
-  function retryWaitFor(err, ctx) {
-    if (!err || err.sdrKind !== "ratelimit") return null;
-    if (ctx.attempt >= BOX_MAX_RETRIES) return null;
-    var now = Date.now();
-    if (now >= ctx.deadline) return null;
-    var ra = err.retryAfterMs;
-    // 源要求的等待超过上限：报错让用户自己决定，别把请求挂在这里
-    if (ra != null && ra > RETRY_AFTER_CAP) return null;
-    var want = (ra != null ? ra : BOX_BACKOFF_BASE * Math.pow(2, ctx.attempt));
-    var wait = Math.min(want, RETRY_AFTER_CAP);
-    if (now + wait >= ctx.deadline) return null;
-    return wait;
-  }
-
-  var BOX_ERR_TEXT = {
-    timeout: ["请求超时", "Timed out"],
-    network: ["无法连接", "Unreachable"],
-    auth: ["鉴权失败", "Auth failed"],
-    ratelimit: ["源正在限流", "Rate limited"],
-    blocked: ["请求被拒绝", "Rejected"],
-    graphql: ["接口报错", "API error"],
-    parse: ["响应异常", "Bad response"],
-    unknown: ["未知错误", "Unknown error"],
-  };
-
-  function boxErrText(kind, zh) {
-    var pair = BOX_ERR_TEXT[kind] || BOX_ERR_TEXT.unknown;
-    return zh ? pair[0] : pair[1];
-  }
-
-  // Error carrying a kind so the caller can classify failures (box vs config)
-  function sdrError(kind, message) {
-    var e = new Error(message || "");
-    e.sdrKind = kind;
-    return e;
-  }
+  // ─── Box failures and 429 handling ───────────────────────────────────────
+  // Moved to src/lib/errors.ts and src/lib/http.ts.
 
   // ─── Base URL (sub-path deployments) ─────────────────────────────────────
   // Moved to src/lib/url.ts.
@@ -843,27 +763,8 @@ import { appUrl } from "./lib/url";
 
   // ─── Rate limiter (box queries) ──────────────────────────────────────────
 
-  function createRateLimiter(maxConcurrent, minIntervalMs) {
-    var queue = [], active = 0, lastDispatch = 0;
-    function tryDispatch() {
-      if (queue.length === 0 || active >= maxConcurrent) return;
-      var now = Date.now();
-      var wait = Math.max(0, lastDispatch + minIntervalMs - now);
-      if (wait > 0) { setTimeout(tryDispatch, wait); return; }
-      var task = queue.shift();
-      active++; lastDispatch = Date.now();
-      task.fn().then(function (r) { active--; task.resolve(r); tryDispatch(); })
-        .catch(function (e) { active--; task.reject(e); tryDispatch(); });
-    }
-    return {
-      submit: function (fn) {
-        return new Promise(function (resolve, reject) {
-          queue.push({ fn: fn, resolve: resolve, reject: reject });
-          tryDispatch();
-        });
-      }
-    };
-  }
+  // ─── Rate limiter (box queries) ──────────────────────────────────────────
+  // Moved to src/lib/http.ts.
 
   var _boxRateLimiter = createRateLimiter(3, 300);
 
