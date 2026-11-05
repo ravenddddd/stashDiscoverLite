@@ -1059,7 +1059,6 @@ import {
     unmountSceneActions();
     unmountSearchPanel();
     body.replaceChildren();
-    var nav = _modalNav;
 
     // Section 1: Carousel (cover + screenshots)
     var carouselSection = document.createElement("div");
@@ -1086,29 +1085,6 @@ import {
     body.appendChild(details);
     setModalDetails(item, item.scene);
     mountModalDetails(details);
-
-    // URL 下方的一行提示（用户 2026-11-01）：桌面讲按键、移动端讲手势。两段都渲染，
-    // 用媒体查询切换 —— 比读 UA 稳，也省得在 resize 时重算。
-    // 末尾挂「当前位置 / 总数」：手机端箭头是隐藏的，这是那边唯一的位置参照；
-    // 数字单独一个 span 用等宽数字，翻条时不会左右抖。翻条会整块重建弹窗，
-    // 所以这里取 _modalNav 的当前值就够，不用额外刷新。
-    if (nav.idx >= 0 && nav.list.length > 1) {
-      var navHint = document.createElement("div");
-      navHint.className = "sdr-modal-navhint";
-      var hintKey = document.createElement("span");
-      hintKey.className = "sdr-navhint-desktop";
-      hintKey.textContent = tc("按 ← → 切换", "Press ← → to switch");
-      var hintSwipe = document.createElement("span");
-      hintSwipe.className = "sdr-navhint-mobile";
-      hintSwipe.textContent = tc("左右滑动切换", "Swipe to switch");
-      var hintPos = document.createElement("span");
-      hintPos.className = "sdr-navhint-pos";
-      hintPos.textContent = (nav.idx + 1) + " / " + nav.list.length;
-      navHint.appendChild(hintKey);
-      navHint.appendChild(hintSwipe);
-      navHint.appendChild(hintPos);
-      body.appendChild(navHint);
-    }
 
     // Section 4: Search (React; the bar appears with the first request)
     openModalSearch(item, item.scene || {});

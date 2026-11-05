@@ -477,24 +477,7 @@
 }
 .sdr-modal-nav:hover:not(:disabled) { opacity: 1; background: rgba(0, 0, 0, 0.7); }
 .sdr-modal-nav:disabled { opacity: 0.12; cursor: default; }
-.sdr-modal-navhint {
-  padding: 0 16px 10px;
-  text-align: center;
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--sdr-modal-muted);
-  user-select: none;
-}
-.sdr-navhint-mobile { display: none; }
-.sdr-navhint-pos {
-  font-variant-numeric: tabular-nums;
-  color: var(--sdr-modal-text);
-  opacity: 0.75;
-}
-.sdr-navhint-pos::before { content: "·"; margin: 0 6px; opacity: 0.6; }
-@media (max-width: 480px) {.sdr-navhint-desktop { display: none; }
-.sdr-navhint-mobile { display: inline; }
-.sdr-modal-nav { width: 30px; height: 52px; font-size: 15px; opacity: 0.45; }}
+@media (max-width: 480px) {.sdr-modal-nav { width: 30px; height: 52px; font-size: 15px; opacity: 0.45; }}
 .sdr-carousel {
   position: relative;
   width: 100%;
