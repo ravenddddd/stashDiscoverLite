@@ -18,4 +18,8 @@ test("shows the native empty result for an unlinked performer", async ({
   );
   await expect(page.locator(".sdr-tab-pane .sdr-panel")).toHaveCount(0);
   await expect(page.locator(".sdr-tab-pane .sdr-scene-card")).toHaveCount(0);
+
+  // An empty grid keeps its height instead of collapsing against the pager.
+  const grid = await page.locator(".sdr-tab-pane .sdr-card-grid").boundingBox();
+  expect(grid?.height ?? 0).toBeGreaterThan(300);
 });

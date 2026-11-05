@@ -616,6 +616,10 @@
   justify-content: center;
   margin: 0 auto;
   max-width: 2250px;
+  /* An empty result must not collapse the pane against the pager. Native tabs
+     keep height because the filter sidebar does; the tab has no sidebar, so a
+     floor stands in for it. */
+  min-height: 360px;
 }
 /* Native .scene-card carries 5px margins (→ 10px gap between cards) */
 .sdr-card-grid .scene-card {
