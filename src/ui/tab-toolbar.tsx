@@ -14,7 +14,7 @@ import {
   subscribeTabControls,
 } from "../state/tab-controls";
 import { React, getReactDOMClient, hasReact } from "./react";
-import { EditIcon, Icon } from "./icons";
+import { Icon } from "./icons";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -153,7 +153,7 @@ export function TabToolbar(): unknown {
         aria-label={t("tab.select")}
         onClick={() => handlers.onToggleSelect?.()}
       >
-        <EditIcon />
+        <Icon name="faPenToSquare" />
       </button>
 
       <button
