@@ -266,6 +266,23 @@ export async function ensureMissingLoaded(
   return _state.cachedMissing;
 }
 
+/** The brand label for a configured source ("StashDB", not the endpoint). */
+export function sourceLabel(box: { endpoint: string; name?: string }): string {
+  return brandNameForEndpoint(box.endpoint, box.name || box.endpoint);
+}
+
+/** Sources that failed in the current round (brand name + failure kind). */
+export function failedSources(): Array<{ name: string; kind: string }> {
+  const out: Array<{ name: string; kind: string }> = [];
+  for (const box of _state.queryBoxes ?? []) {
+    const status = _state.boxStatus[box.endpoint];
+    if (status && !status.ok) {
+      out.push({ name: sourceLabel(box), kind: status.kind });
+    }
+  }
+  return out;
+}
+
 // ─── Scene detail (modal) ─────────────────────────────────────────────────
 // A session-level LRU: flipping back to a scene should not re-query the source,
 // and scene metadata barely changes. Small on purpose — users forget what they

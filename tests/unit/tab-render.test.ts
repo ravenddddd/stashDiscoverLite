@@ -1,23 +1,34 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { MissingSceneItem } from "@/features/tab/data/types";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoxScene } from "@/api/box-types";
 import type { StashBox } from "@/config/boxes";
+import type { MissingSceneItem } from "@/features/tab/data/types";
 import { sessionState } from "@/features/tab/state/session";
 import { getTabCards } from "@/features/tab/state/tab-cards";
 import { getTabControls } from "@/features/tab/state/tab-controls";
 import { getTabFooter } from "@/features/tab/state/tab-footer";
 import { getTabPanel } from "@/features/tab/state/tab-panel";
-import { makeChip, makePanelBtn } from "@/features/tab/ui/bits";
-import {
-  renderTabContent,
-  setTabRenderHandlers,
-} from "@/features/tab/ui/render";
+import { getTabTable } from "@/features/tab/state/tab-table";
+import { getTabView } from "@/features/tab/state/tab-view";
+import { renderTabContent } from "@/features/tab/ui/render";
+import { TabPane, setTabPaneHandlers } from "@/features/tab/ui/tab-pane";
 import { dpIgnore } from "@/stores/ignore";
 
-vi.mock("@/stores/server-store", () => ({
-  whenStoreReady: () => Promise.resolve(),
-  storeBridge: {},
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
+// @ts-expect-error -- untyped on purpose
+import { createRoot } from "react-dom/client";
+// @ts-expect-error -- untyped on purpose
+import { act } from "react-dom/test-utils";
+
+const setWindowRelaxed = vi.fn();
+const setIgnoredShown = vi.fn();
+const retryLoad = vi.fn();
+vi.mock("@/features/tab/actions", () => ({
+  setWindowRelaxed: (...args: unknown[]) => setWindowRelaxed(...args),
+  setIgnoredShown: (...args: unknown[]) => setIgnoredShown(...args),
+  retryLoad: () => retryLoad(),
 }));
 
 const BOX: StashBox = {
@@ -52,36 +63,28 @@ function item(overrides: Partial<BoxScene> = {}): MissingSceneItem {
   };
 }
 
-const mountFindBlock = vi.fn();
-const mountIgnoredPerformerPane = vi.fn((container: Element) => {
-  const pane = document.createElement("div");
-  pane.className = "ignored-pane";
-  container.appendChild(pane);
-});
-const mountFindEntry = vi.fn();
-const setWindowRelaxed = vi.fn();
-const setIgnoredShown = vi.fn();
-const retryLoad = vi.fn();
-const buildSceneTable = vi.fn(() => {
+const renderSceneTable = vi.fn((container: Element) => {
   const table = document.createElement("table");
-  table.className = "sdr-scene-table";
   const tbody = document.createElement("tbody");
-  for (let index = 0; index < 2; index++) {
-    const row = document.createElement("tr");
-    row.appendChild(document.createElement("td"));
-    tbody.appendChild(row);
-  }
+  tbody.appendChild(document.createElement("tr"));
   table.appendChild(tbody);
-  return table;
+  container.appendChild(table);
 });
-let ignoredHit: unknown = null;
-let findVisible = false;
 
-function mountPane(): HTMLElement {
+type Root = { render(node: unknown): void; unmount(): void };
+let container: HTMLElement;
+let root: Root;
+
+function renderUI(element: unknown): void {
+  act(() => {
+    root.render(element);
+  });
+}
+
+function mountPane(): void {
   const pane = document.createElement("div");
   pane.className = "sdr-tab-pane";
   document.body.appendChild(pane);
-  return pane;
 }
 
 beforeEach(() => {
@@ -89,8 +92,6 @@ beforeEach(() => {
   document.body.innerHTML = "";
   localStorage.clear();
   dpIgnore.reload();
-  ignoredHit = null;
-  findVisible = false;
   Object.assign(sessionState, {
     performerId: "1",
     performerName: "",
@@ -123,32 +124,32 @@ beforeEach(() => {
     loadingPage: false,
     findOpen: false,
   });
-  setTabRenderHandlers({
-    ignoredPerformerHit: () => ignoredHit,
-    mountIgnoredPerformerPane,
-    mountFindBlock,
-    mountFindEntry,
-    findEntryVisible: () => findVisible,
-    buildSceneTable,
-    setWindowRelaxed,
-    setIgnoredShown,
-    retryLoad,
+  setTabPaneHandlers({ renderSceneTable });
+
+  (
+    globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  const client = (
+    window as unknown as {
+      PluginApi: { ReactDOMClient?: unknown };
+    }
+  ).PluginApi;
+  client.ReactDOMClient = {
+    createRoot: (element: Element) => createRoot(element),
+  };
+
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => {
+    root.unmount();
   });
 });
 
-describe("bits", () => {
-  it("builds chips and panel buttons with the native classes", () => {
-    const chip = makeChip("hello", "warn");
-    expect(chip.className).toBe("sdr-chip sdr-chip--warn");
-    expect(chip.textContent).toBe("hello");
-
-    const button = makePanelBtn("Retry", "primary", "sm");
-    expect(button.type).toBe("button");
-    expect(button.className).toBe("sdr-btn sdr-btn-sm sdr-btn-primary");
-  });
-});
-
-describe("non-content states", () => {
+describe("publishing", () => {
   it("shows the idle panel before anything is loaded", () => {
     mountPane();
     sessionState.loadInitiated = false;
@@ -178,23 +179,7 @@ describe("non-content states", () => {
     expect(panel.sources[0]).toMatchObject({ name: "StashDB", dotKind: "ok" });
   });
 
-  it("shows the ignored performer pane and stops", () => {
-    const pane = mountPane();
-    ignoredHit = { name: "Ignored" };
-
-    renderTabContent();
-
-    expect(mountIgnoredPerformerPane).toHaveBeenCalledWith(
-      expect.any(Element),
-      ignoredHit
-    );
-    expect(pane.querySelector(".ignored-pane")).not.toBeNull();
-    expect(getTabFooter().visible).toBe(false);
-  });
-});
-
-describe("content", () => {
-  it("publishes the toolbar, footer and cards", () => {
+  it("publishes the toolbar, footer and cards for content", () => {
     mountPane();
     sessionState.viewState = "content";
     sessionState.allLoaded = true;
@@ -207,9 +192,10 @@ describe("content", () => {
     expect(getTabCards().visible).toBe(true);
     expect(getTabCards().cards).toHaveLength(2);
     expect(getTabPanel().visible).toBe(false);
+    expect(getTabTable().visible).toBe(false);
   });
 
-  it("renders the legacy table in list mode", () => {
+  it("publishes the list page in list mode", () => {
     mountPane();
     sessionState.viewState = "content";
     sessionState.displayMode = "list";
@@ -218,10 +204,8 @@ describe("content", () => {
 
     renderTabContent();
 
-    expect(buildSceneTable).toHaveBeenCalledTimes(1);
-    expect(document.querySelectorAll(".sdr-scene-table tbody tr")).toHaveLength(
-      2
-    );
+    expect(getTabTable()).toMatchObject({ visible: true });
+    expect(getTabTable().items).toHaveLength(2);
     expect(getTabCards().visible).toBe(false);
   });
 
@@ -245,38 +229,53 @@ describe("content", () => {
     expect(getTabPanel().kind).toBe("ignored-hidden");
   });
 
+  it("publishes an ignored performer and hides every surface", () => {
+    mountPane();
+    sessionState.viewState = "content";
+    sessionState.cachedMissing = [item()];
+    dpIgnore.ignorePerformer({
+      endpoint: BOX.endpoint,
+      stashId: "box-1",
+      name: "Test",
+    });
+    sessionState.performerStashIds = [
+      { endpoint: BOX.endpoint, stash_id: "box-1" },
+    ];
+
+    renderTabContent();
+
+    expect(getTabView().ignoredHit).not.toBeNull();
+    expect(getTabCards().visible).toBe(false);
+    expect(getTabPanel().visible).toBe(false);
+    expect(getTabControls().visible).toBe(false);
+  });
+});
+
+describe("the pane", () => {
   it("renders the window and fallback chips and wires their buttons", () => {
-    const pane = mountPane();
+    mountPane();
     sessionState.viewState = "content";
     sessionState.allLoaded = true;
     sessionState.windowRelaxed = true;
     sessionState.showIgnored = true;
     sessionState.preferredFallback = true;
     sessionState.preferredBoxLabel = "StashDB";
-    sessionState.findOpen = true;
     sessionState.cachedMissing = [item()];
-    findVisible = true;
-
     renderTabContent();
+    renderUI(React.createElement(TabPane, null));
 
-    const row = pane.querySelector(".sdr-window-row");
-    expect(row?.querySelectorAll(".sdr-window-group")).toHaveLength(2);
-    expect(row?.textContent).toContain("Time window: unlimited");
-    expect(row?.textContent).toContain("Ignored: shown");
-    expect(row?.textContent).toContain("StashDB has no ID");
-    expect(mountFindBlock).toHaveBeenCalled();
-    expect(mountFindEntry).toHaveBeenCalledWith(
-      expect.any(Element),
-      "sm",
-      "secondary"
-    );
+    expect(container.textContent).toContain("Time window: unlimited");
+    expect(container.textContent).toContain("Ignored: shown");
+    expect(container.textContent).toContain("StashDB has no ID");
 
-    (row?.querySelector(".sdr-window-group .sdr-btn") as HTMLElement).click();
+    const groups = container.querySelectorAll(".sdr-window-group");
+    expect(groups).toHaveLength(2);
+    (groups[0]?.querySelector(".sdr-btn") as HTMLElement).click();
     expect(setWindowRelaxed).toHaveBeenCalledWith(false);
   });
 
   it("names a partially failing source and retries", () => {
-    const pane = mountPane();
+    mountPane();
     sessionState.viewState = "content";
     sessionState.allLoaded = true;
     sessionState.cachedMissing = [item()];
@@ -284,13 +283,58 @@ describe("content", () => {
     sessionState.boxStatus = {
       [BOX.endpoint]: { ok: false, kind: "network" },
     };
-
     renderTabContent();
+    renderUI(React.createElement(TabPane, null));
 
-    const notice = pane.querySelector(".sdr-notice-bar");
+    const notice = container.querySelector(".sdr-notice-bar");
     expect(notice?.textContent).toContain("StashDB failed");
-    expect(notice?.textContent).toContain("incomplete");
     (notice?.querySelector(".sdr-btn") as HTMLElement).click();
     expect(retryLoad).toHaveBeenCalled();
+  });
+
+  it("renders the ignored-performer notice instead of the tab", () => {
+    mountPane();
+    dpIgnore.ignorePerformer({
+      endpoint: BOX.endpoint,
+      stashId: "box-1",
+      name: "Test",
+    });
+    sessionState.performerStashIds = [
+      { endpoint: BOX.endpoint, stash_id: "box-1" },
+    ];
+    renderTabContent();
+    renderUI(React.createElement(TabPane, null));
+
+    const paneNode = container.querySelector(".sdr-panel--warn");
+    expect(paneNode?.textContent).toContain("ignored on Discover");
+    expect(
+      container.querySelector(".sdr-tabsel, .filtered-list-toolbar")
+    ).toBeNull();
+  });
+
+  it("asks the DOM renderer for the list table", () => {
+    mountPane();
+    sessionState.viewState = "content";
+    sessionState.displayMode = "list";
+    sessionState.allLoaded = true;
+    sessionState.cachedMissing = [item({ id: "a" })];
+    renderTabContent();
+    renderUI(React.createElement(TabPane, null));
+
+    expect(renderSceneTable).toHaveBeenCalledTimes(1);
+    expect(container.querySelector(".sdr-table-host table")).not.toBeNull();
+  });
+
+  it("shows the find block when it is open", () => {
+    mountPane();
+    sessionState.viewState = "content";
+    sessionState.allLoaded = true;
+    sessionState.cachedMissing = [item()];
+    sessionState.windowRelaxed = true;
+    sessionState.findOpen = true;
+    renderTabContent();
+    renderUI(React.createElement(TabPane, null));
+
+    expect(container.querySelector(".sdr-find")).not.toBeNull();
   });
 });

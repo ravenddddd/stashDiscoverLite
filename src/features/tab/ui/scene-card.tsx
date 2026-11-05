@@ -14,7 +14,7 @@ import {
   subscribeTabCards,
   type TabCardsState,
 } from "@/features/tab/state/tab-cards";
-import { React, getReactDOMClient, hasReact } from "@/ui/react";
+import { React } from "@/ui/react";
 import { HoverPopover } from "./hover-popover";
 import { TagLink as NativeTagLink } from "@/native/TagLink";
 import { Icon } from "@/ui/icons";
@@ -169,25 +169,4 @@ export function SceneGrid(): unknown {
       ))}
     </div>
   );
-}
-
-interface Root {
-  render(node: unknown): void;
-  unmount(): void;
-}
-
-let root: Root | null = null;
-
-export function mountTabCards(container: Element): void {
-  unmountTabCards();
-  const client = getReactDOMClient();
-  if (!client || !hasReact()) return;
-  root = client.createRoot(container);
-  root.render(React.createElement(SceneGrid, null));
-}
-
-export function unmountTabCards(): void {
-  if (!root) return;
-  root.unmount();
-  root = null;
 }

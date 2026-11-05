@@ -15,7 +15,7 @@ import {
   type TabPanelState,
 } from "@/features/tab/state/tab-panel";
 import { Icon } from "@/ui/icons";
-import { React, getReactDOMClient, hasReact } from "@/ui/react";
+import { React } from "@/ui/react";
 import { FindBlock } from "./find-block";
 
 const FIND_PANELS = new Set(["no-ids", "empty", "no-match", "ignored-hidden"]);
@@ -338,28 +338,7 @@ export function TabPanel(): unknown {
   );
 }
 
-interface Root {
-  render(node: unknown): void;
-  unmount(): void;
-}
-
-let root: Root | null = null;
-
-export function mountTabPanel(container: Element): void {
-  unmountTabPanel();
-  const client = getReactDOMClient();
-  if (!client || !hasReact()) return;
-  root = client.createRoot(container);
-  root.render(React.createElement(TabPanel, null));
-}
-
-export function unmountTabPanel(): void {
-  if (!root) return;
-  root.unmount();
-  root = null;
-}
-
-/** The failure text for a source row, kept close to the component. */
+/** The label a source failure gets inside a panel row. */
 export function sourceFailure(kind: string): string {
   return t("panel.source.failed") + boxErrText(kind);
 }

@@ -1,31 +1,28 @@
 /**
  * The tab's renderer.
  *
- * It decides which surface owns the current state: the React panel for every
- * non-content state, and the React grid or the DOM table for the page itself.
- * The content-state meta row is the last markup built here; the find entry,
- * the ignored-performer pane and the list table are mounted or handed in
- * through `setTabRenderHandlers` from `main.ts`.
+ * It no longer builds markup: it decides what the current state should show and
+ * publishes it to the state stores. The whole pane is one React tree
+ * (`tab-pane.tsx`); the only DOM builder left on this path is the list table,
+ * which `main.ts` mounts into the slot `tab-pane.tsx` provides.
  */
 import { boxErrText } from "@/lib/errors";
 import { t } from "@/lib/i18n";
-import type { MissingSceneItem } from "@/features/tab/data/types";
+import { selectionKey } from "@/data/scenes";
+import { buildSceneCardView } from "@/features/tab/data/scene-card-view";
 import {
-  brandNameForEndpoint,
+  failedSources,
   getFilteredMissing,
   hiddenIgnoredCount,
   isItemIgnored,
+  sourceLabel,
 } from "@/features/tab/data/sources";
-import { buildSceneCardView } from "@/features/tab/data/scene-card-view";
-import { selectionKey } from "@/data/scenes";
+import { selectionHas, selectionState } from "@/features/tab/selection";
+import { ignoredPerformerHit, findEntryVisible } from "@/features/tab/find";
 import {
-  bindSelection,
-  selectionHas,
-  selectionPaint,
-  selectionState,
-} from "@/features/tab/selection";
-import type { ViewState } from "@/features/tab/state/session";
-import { sessionState as _state } from "@/features/tab/state/session";
+  currentViewState,
+  sessionState as _state,
+} from "@/features/tab/state/session";
 import { updateTabCards } from "@/features/tab/state/tab-cards";
 import { updateTabControls } from "@/features/tab/state/tab-controls";
 import { updateTabFooter } from "@/features/tab/state/tab-footer";
@@ -34,54 +31,9 @@ import {
   type TabPanelState,
   updateTabPanel,
 } from "@/features/tab/state/tab-panel";
-import { makeChip, makePanelBtn } from "./bits";
-import { mountTabFooter } from "./footer";
-import { mountTabPanel, sourceFailure } from "./panel";
-import { mountTabCards } from "./scene-card";
-import { mountTabToolbar } from "./toolbar";
-
-export interface TabRenderHandlers {
-  /** Whether the performer is on the ignore list, and the pane to show if so. */
-  ignoredPerformerHit(stashIds: unknown[]): unknown;
-  mountIgnoredPerformerPane(container: Element, hit: unknown): void;
-  /** The React inline lookup: its block and its content-state entry button. */
-  mountFindBlock(container: Element): void;
-  mountFindEntry(container: Element, size: string, kind: string): void;
-  findEntryVisible(vs: string): boolean;
-  /** List mode still renders the legacy table. */
-  buildSceneTable(items: MissingSceneItem[]): HTMLElement;
-  setWindowRelaxed(on: boolean): void;
-  setIgnoredShown(on: boolean): void;
-  retryLoad(): void;
-}
-
-let handlers: TabRenderHandlers | null = null;
-
-export function setTabRenderHandlers(next: TabRenderHandlers): void {
-  handlers = next;
-}
-
-/** The panel state to show when the load has not produced one yet. */
-export function resolveViewState(): ViewState | "idle" {
-  if (_state.viewState) return _state.viewState;
-  return _state.loadInitiated ? "empty" : "idle";
-}
-
-/** Sources that failed in the current round (brand name + failure kind). */
-export function failedSources(): Array<{ name: string; kind: string }> {
-  const out: Array<{ name: string; kind: string }> = [];
-  for (const box of _state.queryBoxes ?? []) {
-    const status = _state.boxStatus[box.endpoint];
-    if (status && !status.ok) {
-      out.push({ name: sourceLabel(box), kind: status.kind });
-    }
-  }
-  return out;
-}
-
-export function sourceLabel(box: { endpoint: string; name?: string }): string {
-  return brandNameForEndpoint(box.endpoint, box.name || box.endpoint);
-}
+import { updateTabTable } from "@/features/tab/state/tab-table";
+import { updateTabView } from "@/features/tab/state/tab-view";
+import { sourceFailure } from "./panel";
 
 let panelRevision = 0;
 let cardsRevision = 0;
@@ -152,7 +104,7 @@ function panelDataFor(vs: PanelKind): TabPanelState {
     preferredLabel: _state.preferredBoxLabel || "",
     entityType: _state.entityType,
     sourceButtons,
-    showFindEntry: handlers?.findEntryVisible(vs) ?? false,
+    showFindEntry: findEntryVisible(vs),
     findOpen:
       !!_state.findOpen &&
       (vs === "no-ids" ||
@@ -163,94 +115,35 @@ function panelDataFor(vs: PanelKind): TabPanelState {
   };
 }
 
-/** Creates the React hosts once per pane and returns the DOM container. */
-function ensureTabDomHost(pane: HTMLElement): HTMLElement {
-  let toolbarHost = pane.querySelector<HTMLElement>(".sdr-tab-toolbar-host");
-  if (!toolbarHost) {
-    toolbarHost = document.createElement("div");
-    toolbarHost.className = "sdr-tab-toolbar-host";
-    pane.appendChild(toolbarHost);
-    mountTabToolbar(toolbarHost);
-  }
-
-  let panelHost = pane.querySelector<HTMLElement>(".sdr-tab-panel-host");
-  if (!panelHost) {
-    panelHost = document.createElement("div");
-    panelHost.className = "sdr-tab-panel-host";
-    pane.appendChild(panelHost);
-    mountTabPanel(panelHost);
-  }
-
-  let indexHost = pane.querySelector<HTMLElement>(".sdr-tab-index-host");
-  if (!indexHost) {
-    indexHost = document.createElement("div");
-    indexHost.className = "sdr-tab-index-host";
-    pane.appendChild(indexHost);
-    mountTabFooter(indexHost, "index");
-  }
-
-  let host = pane.querySelector<HTMLElement>(".sdr-tab-dom");
-  if (!host) {
-    host = document.createElement("div");
-    host.className = "sdr-tab-dom";
-    pane.appendChild(host);
-  }
-
-  let cardsHost = pane.querySelector<HTMLElement>(".sdr-tab-cards-host");
-  if (!cardsHost) {
-    cardsHost = document.createElement("div");
-    cardsHost.className = "sdr-tab-cards-host";
-    pane.appendChild(cardsHost);
-    mountTabCards(cardsHost);
-  }
-
-  let footerHost = pane.querySelector<HTMLElement>(".sdr-tab-footer-host");
-  if (!footerHost) {
-    footerHost = document.createElement("div");
-    footerHost.className = "sdr-tab-footer-host";
-    pane.appendChild(footerHost);
-    mountTabFooter(footerHost, "pager");
-  }
-
-  return host;
-}
-
-/** The one entry point every action calls after changing state. */
+/**
+ * Publishes what the pane should show. Every state is reset first, then the
+ * one surface that applies is made visible.
+ */
 export function renderTabContent(): void {
-  // Drop hover popovers orphaned by the previous render.
-  document
-    .querySelectorAll(".popover.hover-popover-content")
-    .forEach((popover) => {
-      popover.remove();
-    });
-
   const pane = document.querySelector<HTMLElement>(".sdr-tab-pane");
   if (!pane) return;
-  const host = ensureTabDomHost(pane);
-  host.innerHTML = "";
-  // Panels return early; the footer and the React panel hide until the content
-  // path (or a React panel state) publishes.
-  updateTabFooter({ visible: false });
-  updateTabPanel({ visible: false });
-  updateTabCards({ visible: false });
   // Selection scopes card positioning, row highlighting and pager visibility.
   pane.classList.toggle("is-selecting", !!selectionState.on);
 
-  const hit = handlers?.ignoredPerformerHit(
-    _state.performerStashIds as unknown[]
+  updateTabFooter({ visible: false });
+  updateTabPanel({ visible: false });
+  updateTabCards({ visible: false });
+  updateTabTable({ visible: false });
+  updateTabControls({ visible: false });
+
+  // The performer itself is ignored → the pane shows only the notice.
+  const ignoredHit = ignoredPerformerHit(
+    _state.performerStashIds as Array<{
+      endpoint?: string | null;
+      stash_id?: string | number | null;
+    }>
   );
-  if (hit && handlers) {
-    const ignoredHost = document.createElement("div");
-    host.appendChild(ignoredHost);
-    handlers.mountIgnoredPerformerPane(ignoredHost, hit);
-    return;
-  }
+  updateTabView({ ignoredHit });
+  if (ignoredHit) return;
 
-  // The toolbar only means something when there are cards to filter or lay out;
-  // the fallback panels carry their own actions instead.
-  const panelState = resolveViewState();
+  // The toolbar only means something when there are cards to filter or lay out.
+  const panelState = currentViewState();
   const showToolbar = panelState === "content" || panelState === "no-match";
-
   updateTabControls({
     visible: showToolbar,
     searchQuery: _state.searchQuery || "",
@@ -261,14 +154,13 @@ export function renderTabContent(): void {
     selecting: !!selectionState.on,
   });
 
-  // ── Non-content states → a single panel instead of bare text ──
   if (panelState !== "content") {
     updateTabPanel(panelDataFor(panelState as PanelKind));
     return;
   }
 
-  // The search narrowed the cache to nothing → the no-match panel. Decided
-  // before the meta row, otherwise the lookup block would render twice.
+  // The search narrowed the cache to nothing → the no-match panel, unless the
+  // real cause is that everything is ignored.
   const filtered = getFilteredMissing();
   if (filtered.length === 0) {
     const ignoredHidden = _state.showIgnored ? 0 : hiddenIgnoredCount();
@@ -276,92 +168,6 @@ export function renderTabContent(): void {
       panelDataFor(ignoredHidden > 0 ? "ignored-hidden" : "no-match")
     );
     return;
-  }
-
-  // One meta row above the cards, in a fixed order: window-relaxed chip and its
-  // restore button → ignored chip and its hide button → preferred-source
-  // fallback chip and the lookup entry. Only applicable parts are rendered,
-  // grouped in pairs so a narrow viewport wraps instead of overflowing.
-  if (_state.windowRelaxed || _state.preferredFallback || _state.showIgnored) {
-    const metaRow = document.createElement("div");
-    metaRow.className = "sdr-window-row";
-
-    const windowGroup = document.createElement("div");
-    windowGroup.className = "sdr-window-group";
-    const fallbackGroup = document.createElement("div");
-    fallbackGroup.className = "sdr-window-group";
-
-    if (_state.windowRelaxed) {
-      windowGroup.appendChild(makeChip(t("tab.window.unlimited"), "muted"));
-      const restore = makePanelBtn(
-        t("tab.window.restore", {
-          recent: _state.cfgRecentDays,
-          preview: _state.cfgPreviewDays,
-        }),
-        "secondary",
-        "sm"
-      );
-      restore.onclick = () => handlers?.setWindowRelaxed(false);
-      windowGroup.appendChild(restore);
-    }
-
-    // Ignored scenes are back on screen: say so, or it reads as a bug.
-    if (_state.showIgnored) {
-      windowGroup.appendChild(makeChip(t("tab.ignored.shown"), "muted"));
-      const hideAgain = makePanelBtn(t("tab.ignored.hide"), "secondary", "sm");
-      hideAgain.onclick = () => handlers?.setIgnoredShown(false);
-      windowGroup.appendChild(hideAgain);
-    }
-
-    // The preferred source had no id for this entity, so the others were
-    // queried; a silent fallback reads as "the setting does nothing".
-    if (_state.preferredFallback) {
-      const fallbackChip = makeChip(
-        t("tab.preferred.fallback", { label: _state.preferredBoxLabel }),
-        "muted"
-      );
-      fallbackChip.title = t("tab.preferred.fallback.title");
-      fallbackGroup.appendChild(fallbackChip);
-      if (handlers?.findEntryVisible("content")) {
-        const entryHost = document.createElement("div");
-        fallbackGroup.appendChild(entryHost);
-        handlers.mountFindEntry(entryHost, "sm", "secondary");
-      }
-    }
-
-    if (windowGroup.children.length) metaRow.appendChild(windowGroup);
-    if (fallbackGroup.children.length) metaRow.appendChild(fallbackGroup);
-    host.appendChild(metaRow);
-
-    // Only the content state renders it here; the panels render their own copy.
-    if (_state.findOpen && handlers) {
-      const findHost = document.createElement("div");
-      host.appendChild(findHost);
-      handlers.mountFindBlock(findHost);
-    }
-  }
-
-  // Partial failure: cards are shown, but name the source that is missing.
-  const partialFailures = failedSources();
-  if (partialFailures.length) {
-    const noticeBar = document.createElement("div");
-    noticeBar.className = "sdr-notice-bar";
-    const noticeText = document.createElement("span");
-    noticeText.className = "sdr-notice-text";
-    noticeText.textContent =
-      partialFailures
-        .map((failure) =>
-          t("tab.partial.failed", {
-            name: failure.name,
-            kind: boxErrText(failure.kind),
-          })
-        )
-        .join(t("tab.partial.separator")) + t("tab.partial.suffix");
-    noticeBar.appendChild(noticeText);
-    const retry = makePanelBtn(t("tab.partial.retry"), "secondary", "sm");
-    retry.onclick = () => handlers?.retryLoad();
-    noticeBar.appendChild(retry);
-    host.appendChild(noticeBar);
   }
 
   // The page slice, after the search filter.
@@ -375,17 +181,16 @@ export function renderTabContent(): void {
   }
 
   const searching = (_state.searchQuery || "").trim().length > 0;
-  // Pages the local cache already covers — known even mid-lazy-load.
   const knownPages = Math.max(1, Math.ceil(filtered.length / _state.perPage));
   const totalPages =
     searching || _state.allLoaded
       ? knownPages
       : Math.max(knownPages, _state.currentPage + 1);
-
   const ignoredShown =
     _state.allLoaded && !searching && _state.showIgnored
       ? hiddenIgnoredCount()
       : 0;
+
   updateTabFooter({
     visible: true,
     page: _state.currentPage,
@@ -400,27 +205,8 @@ export function renderTabContent(): void {
     loadingPage: _state.loadingPage,
   });
 
-  // The selection bar lives in the toolbar; no separate row is inserted here.
   if (_state.displayMode === "list") {
-    updateTabCards({ visible: false });
-    if (!handlers) return;
-    const table = handlers.buildSceneTable(pageItems);
-    const rows = table.querySelectorAll<HTMLElement>("tbody tr");
-    for (
-      let index = 0;
-      index < rows.length && index < pageItems.length;
-      index++
-    ) {
-      const row = rows[index];
-      const entry = pageItems[index];
-      if (row && entry) {
-        (row as HTMLElement & { __sdrItem?: MissingSceneItem }).__sdrItem =
-          entry;
-      }
-    }
-    host.appendChild(table);
-    bindSelection(table);
-    if (selectionState.on) selectionPaint();
+    updateTabTable({ visible: true, items: pageItems });
     return;
   }
 

@@ -103,20 +103,20 @@ import {
 } from "./data/scenes";
 import { runCatalogSync } from "./sync/catalog-sync";
 import { loadCatalogTab } from "./features/tab/data/catalog-tab";
-import { setTabFooterHandler, updateTabFooter } from "./features/tab/state/tab-footer";
+import { setTabFooterHandler } from "./features/tab/state/tab-footer";
 import { setTabControlHandlers, updateTabControls } from "./features/tab/state/tab-controls";
-import { setTabPanelHandlers, updateTabPanel } from "./features/tab/state/tab-panel";
-import { setTabCardsHandlers, updateTabCards } from "./features/tab/state/tab-cards";
-import { mountTabFooter, unmountTabFooter } from "./features/tab/ui/footer";
-import { mountTabToolbar, unmountTabToolbar } from "./features/tab/ui/toolbar";
-import { mountTabPanel, sourceFailure, unmountTabPanel } from "./features/tab/ui/panel";
-import { mountTabCards, unmountTabCards } from "./features/tab/ui/scene-card";
-import { buildSceneCardView } from "./features/tab/data/scene-card-view";
+import { setTabPanelHandlers } from "./features/tab/state/tab-panel";
+import { setTabCardsHandlers } from "./features/tab/state/tab-cards";
+import { setTabPaneHandlers } from "./features/tab/ui/tab-pane";
+import {
+  retryLoad,
+  setIgnoredShown,
+  setWindowRelaxed,
+} from "./features/tab/actions";
 import {
   brandNameForEndpoint,
   fetchBoxSceneDetail,
   getFilteredMissing,
-  hiddenIgnoredCount,
   isItemIgnored,
   isSceneOwned,
 } from "./features/tab/data/sources";
@@ -131,17 +131,10 @@ import {
   planPerformers,
 } from "./features/tab/data/local";
 import {
-  findEntryVisible,
-  ignoredPerformerHit,
   openPerformerEditor,
   setFindHandlers,
   stopEditWatch,
 } from "@/features/tab/find";
-import {
-  mountFindBlock,
-  mountFindEntry,
-  mountIgnoredPerformerPane,
-} from "@/features/tab/ui/find-block";
 import { boxSceneUrl, boxWebBase } from "@/lib/box-url";
 import {
   ageFromBirthDate as birthDateToAge,
@@ -168,12 +161,7 @@ import {
   panelNote,
 } from "@/features/tab/ui/bits";
 import { ensureTabInjected, resetTabInjection } from "@/features/tab/ui/inject";
-import {
-  failedSources,
-  renderTabContent,
-  setTabRenderHandlers,
-  sourceLabel,
-} from "@/features/tab/ui/render";
+import { renderTabContent } from "@/features/tab/ui/render";
 import {
   discoverPathBase,
   discoverUrl,
@@ -303,22 +291,16 @@ import {
     render: function () { renderTabContent(); },
   });
 
-  // What the renderer cannot build yet: the find block, the ignored-performer
-  // pane and the list-mode table still live here.
-  setTabRenderHandlers({
-    ignoredPerformerHit: function (ids) { return ignoredPerformerHit(ids); },
-    mountIgnoredPerformerPane: function (container, hit) {
-      mountIgnoredPerformerPane(container, hit);
+  // List mode is the one builder the pane still asks for.
+  setTabPaneHandlers({
+    renderSceneTable: function (container, items) {
+      var table = buildSceneTable(items);
+      var rows = table.querySelectorAll("tbody tr");
+      for (var i = 0; i < rows.length && i < items.length; i++) {
+        rows[i].__sdrItem = items[i];
+      }
+      container.replaceChildren(table);
     },
-    mountFindBlock: function (container) { mountFindBlock(container); },
-    mountFindEntry: function (container, size, kind) {
-      mountFindEntry(container, size, kind);
-    },
-    findEntryVisible: function (vs) { return findEntryVisible(vs); },
-    buildSceneTable: function (items) { return buildSceneTable(items); },
-    setWindowRelaxed: function (on) { setWindowRelaxed(on); },
-    setIgnoredShown: function (on) { setIgnoredShown(on); },
-    retryLoad: function () { retryLoad(); },
   });
 
   // Multi-select owns its state and DOM (src/features/tab/selection.ts); the
@@ -413,24 +395,6 @@ import {
   // linked stash-box ID / nothing left to discover) renders as one panel instead
   // of bare text, so the tab never just looks frozen.  Convention: solid buttons
   // are actions, outlined chips are status.
-
-  function setWindowRelaxed(on) {
-    _state.windowRelaxed = !!on;
-    loadMissingScenes();
-  }
-
-  // 「临时查看已忽略（本次）」：同 setWindowRelaxed，是观看辅助 —— 不写忽略记录、
-  // 不改库，只把这一屏的隐藏效果暂时关掉（用户 2026-10-30）。
-  // 不重扫源站：卡片本来就在 cachedMissing 里，只是被过滤器挡住了。
-  function setIgnoredShown(on) {
-    _state.showIgnored = !!on;
-    _state.currentPage = 1;
-    renderTabContent();
-  }
-
-  function retryLoad() {
-    loadMissingScenes();
-  }
 
   function openBoxPerformer(box) {
     var sid = _state.boxStashIds[box.endpoint];

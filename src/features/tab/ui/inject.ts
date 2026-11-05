@@ -20,11 +20,8 @@ import {
   replacePathSilently,
   studioIdFrom,
 } from "@/features/tab/route";
-import { unmountTabFooter } from "./footer";
-import { unmountTabPanel } from "./panel";
 import { renderTabContent } from "./render";
-import { unmountTabCards } from "./scene-card";
-import { unmountTabToolbar } from "./toolbar";
+import { mountTabPane, unmountTabPane } from "./tab-pane";
 
 type WatchableNav = HTMLElement & { _sdrWatchBound?: boolean };
 
@@ -81,10 +78,7 @@ export function ensureTabInjected(): void {
   document.querySelector(".sdr-tab")?.remove();
   const oldPane = document.querySelector(".sdr-tab-pane");
   if (oldPane) {
-    unmountTabToolbar();
-    unmountTabPanel();
-    unmountTabCards();
-    unmountTabFooter();
+    unmountTabPane();
     oldPane.remove();
   }
 
@@ -117,6 +111,7 @@ export function ensureTabInjected(): void {
   pane.style.display = "none";
   if (tabContent) tabContent.appendChild(pane);
   else nav.parentElement?.appendChild(pane);
+  mountTabPane(pane);
 
   tabInjected = true;
   tabPerformerId = performerId;

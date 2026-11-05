@@ -12,7 +12,7 @@ import {
   getTabControls,
   subscribeTabControls,
 } from "@/features/tab/state/tab-controls";
-import { React, getReactDOMClient, hasReact } from "@/ui/react";
+import { React } from "@/ui/react";
 import { useZoomKeybinds } from "@/native/ZoomSlider";
 import { ListViewButtonGroup } from "@/native/ListViewOptions";
 import { ClearableInput } from "@/native/ClearableInput";
@@ -101,25 +101,4 @@ export function TabToolbar(): unknown {
       />
     </div>
   );
-}
-
-interface Root {
-  render(node: unknown): void;
-  unmount(): void;
-}
-
-let root: Root | null = null;
-
-export function mountTabToolbar(container: Element): void {
-  unmountTabToolbar();
-  const client = getReactDOMClient();
-  if (!client || !hasReact()) return;
-  root = client.createRoot(container);
-  root.render(React.createElement(TabToolbar, null));
-}
-
-export function unmountTabToolbar(): void {
-  if (!root) return;
-  root.unmount();
-  root = null;
 }

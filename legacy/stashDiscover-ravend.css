@@ -4468,10 +4468,10 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 
 
 /* Result index above the grid and Stash's sticky pager below it. */
-.sdr-tab-index-host {
+.sdr-tab-index {
   margin: 4px 0 6px;
 }
-.sdr-tab-footer-host {
+.sdr-tab-footer {
   display: flex;
   justify-content: center;
   position: sticky;

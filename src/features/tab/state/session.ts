@@ -173,3 +173,9 @@ try {
 } catch {
   // No storage (private window, blocked site data) — the grid is the default.
 }
+
+/** The state the renderer should show when nothing was published yet. */
+export function currentViewState(): ViewState | "idle" {
+  if (sessionState.viewState) return sessionState.viewState;
+  return sessionState.loadInitiated ? "empty" : "idle";
+}

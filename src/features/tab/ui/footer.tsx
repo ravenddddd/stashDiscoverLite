@@ -12,7 +12,7 @@ import {
   requestTabFooterPage,
   subscribeTabFooter,
 } from "@/features/tab/state/tab-footer";
-import { React, getReactDOMClient, hasReact } from "@/ui/react";
+import { React } from "@/ui/react";
 
 export function TabFooter({ part }: { part: "index" | "pager" }): unknown {
   const state = React.useSyncExternalStore(
@@ -60,36 +60,4 @@ export function TabFooter({ part }: { part: "index" | "pager" }): unknown {
       />
     </div>
   );
-}
-
-interface Root {
-  render(node: unknown): void;
-  unmount(): void;
-}
-
-let indexRoot: Root | null = null;
-let pagerRoot: Root | null = null;
-
-export function mountTabFooter(
-  container: Element,
-  part: "index" | "pager"
-): void {
-  const client = getReactDOMClient();
-  if (!client || !hasReact()) return;
-  if (part === "index") {
-    indexRoot?.unmount();
-    indexRoot = client.createRoot(container);
-    indexRoot.render(React.createElement(TabFooter, { part }));
-  } else {
-    pagerRoot?.unmount();
-    pagerRoot = client.createRoot(container);
-    pagerRoot.render(React.createElement(TabFooter, { part }));
-  }
-}
-
-export function unmountTabFooter(): void {
-  indexRoot?.unmount();
-  indexRoot = null;
-  pagerRoot?.unmount();
-  pagerRoot = null;
 }

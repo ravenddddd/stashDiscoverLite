@@ -60,30 +60,32 @@ test("injects the Discover tab and keeps it working across switches", async ({
   await expect(page).toHaveURL(/\/performers\/1\/discover$/);
 
   // The count line and pager are the second React surface.
-  await expect(
-    page.locator(".sdr-tab-index-host .paginationIndex")
-  ).toContainText("1-1 of 1");
+  await expect(page.locator(".sdr-tab-pane .paginationIndex")).toContainText(
+    "1-1 of 1"
+  );
 
   // The toolbar is React-owned too; searching narrows the cache and the footer
   // reports the match count.
   const search = page.locator(
-    ".sdr-tab-toolbar-host input.clearable-text-field"
+    ".sdr-tab-pane .filtered-list-toolbar input.clearable-text-field"
   );
   await expect(search).toBeVisible();
   // The toolbar uses Stash's Font Awesome rather than copied SVG paths.
   await expect(
-    page.locator(".sdr-tab-toolbar-host svg.svg-inline--fa").first()
+    page
+      .locator(".sdr-tab-pane .filtered-list-toolbar svg.svg-inline--fa")
+      .first()
   ).toBeVisible();
   await search.fill("zzz-no-such-scene");
   // Zero matches swaps the grid for the no-match panel; the footer hides with
   // the rest of the content path.
-  await expect(page.locator(".sdr-tab-panel-host .sdr-panel")).toContainText(
+  await expect(page.locator(".sdr-tab-pane .sdr-panel")).toContainText(
     "No matching scenes"
   );
   await search.fill("");
-  await expect(
-    page.locator(".sdr-tab-index-host .paginationIndex")
-  ).toContainText("1-1 of 1");
+  await expect(page.locator(".sdr-tab-pane .paginationIndex")).toContainText(
+    "1-1 of 1"
+  );
   await expect(page.locator(".sdr-tab-pane .sdr-scene-card")).toHaveCount(1);
 
   // ABC-001 is owned locally, ABC-002 is not: exactly one card must render.

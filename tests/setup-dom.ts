@@ -29,3 +29,20 @@ const target = typeof window === "undefined" ? null : (window as StubWindow);
 if (target && !target.PluginApi) {
   target.PluginApi = { React };
 }
+
+// jsdom has no matchMedia; several Stash components branch on it at render.
+const mediaTarget = target as unknown as {
+  matchMedia?: (query: string) => unknown;
+};
+if (target && !mediaTarget.matchMedia) {
+  mediaTarget.matchMedia = (query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    dispatchEvent: () => false,
+  });
+}
