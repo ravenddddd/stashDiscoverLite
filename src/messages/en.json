@@ -81,5 +81,6 @@
   "pager.currentTotal": "Page {current} of {total}",
   "pager.selectPage": "Select page",
   "card.tags": "Tags",
-  "card.performers": "Performers"
+  "card.performers": "Performers",
+  "card.rating": "Rating"
 }

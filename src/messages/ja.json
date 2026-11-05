@@ -81,5 +81,6 @@
   "pager.currentTotal": "{total} ページ中 {current} ページ",
   "pager.selectPage": "ページを選択",
   "card.tags": "タグ",
-  "card.performers": "出演者"
+  "card.performers": "出演者",
+  "card.rating": "評価"
 }

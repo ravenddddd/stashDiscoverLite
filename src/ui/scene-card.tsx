@@ -21,6 +21,7 @@ import { Icon } from "./icons";
 import { StudioOverlay } from "../native/StudioOverlay";
 import { TruncatedText } from "../native/TruncatedText";
 import { GridCard } from "../native/GridCard";
+import { SceneCardImage } from "../native/SceneCardImage";
 import { PerformerPopoverButton } from "../native/PerformerPopoverButton";
 
 function CardPopovers({ entry }: { entry: CardEntry }): unknown {
@@ -84,7 +85,16 @@ function SceneCard({ entry }: { entry: CardEntry }): unknown {
       thumbnailSectionClassName="video-section"
       url="#"
       title={view.title || t("card.untitled")}
-      image={<div className="scene-card-preview" ref={coverRef} />}
+      image={
+        <SceneCardImage
+          imageSlot={<div ref={coverRef} />}
+          duration={
+            Number(
+              (entry.item as { scene?: { duration?: number } })?.scene?.duration
+            ) || 0
+          }
+        />
+      }
       overlays={
         <>
           {view.boxBadge ? (
@@ -101,11 +111,6 @@ function SceneCard({ entry }: { entry: CardEntry }): unknown {
               view.studio ? { id: view.studioId, name: view.studio } : null
             }
           />
-          {view.duration ? (
-            <div className="scene-specs-overlay">
-              <span className="overlay-duration">{view.duration}</span>
-            </div>
-          ) : null}
         </>
       }
       details={
