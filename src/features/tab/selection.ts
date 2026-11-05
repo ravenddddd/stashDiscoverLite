@@ -18,7 +18,7 @@ import { type SceneItemLike, selectionKey } from "@/data/scenes";
 import { t } from "@/lib/i18n";
 import { dpIgnore } from "@/stores/ignore";
 import { sessionState } from "./state/session";
-import { getTabCards } from "./state/tab-cards";
+import { getTabView } from "./state/tab-view";
 
 export interface SelectionItem extends SceneItemLike {
   images?: unknown;
@@ -137,7 +137,7 @@ export function selectionPageItems(): SelectionItem[] {
 
 /** The items the current page shows, from the card store or the DOM table. */
 export function selectionPageCount(): number {
-  const cards = getTabCards();
+  const cards = getTabView().cards;
   if (cards.visible) return cards.cards.length;
   return selectionPageItems().length;
 }

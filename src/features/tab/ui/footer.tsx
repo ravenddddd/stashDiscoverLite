@@ -7,19 +7,16 @@
  */
 import { t } from "@/lib/i18n";
 import { Pagination, PaginationIndex } from "@/native/Pagination";
-import {
-  getTabFooter,
-  requestTabFooterPage,
-  subscribeTabFooter,
-} from "@/features/tab/state/tab-footer";
+import { goToPage } from "../data/paging";
+import { getTabView, subscribeTabView } from "../state/tab-view";
 import { React } from "@/ui/react";
 
 export function TabFooter({ part }: { part: "index" | "pager" }): unknown {
   const state = React.useSyncExternalStore(
-    subscribeTabFooter,
-    getTabFooter,
-    getTabFooter
-  );
+    subscribeTabView,
+    getTabView,
+    getTabView
+  ).footer;
   if (!state.visible) return null;
 
   if (part === "index") {
@@ -55,7 +52,7 @@ export function TabFooter({ part }: { part: "index" | "pager" }): unknown {
         itemsPerPage={state.perPage}
         currentPage={state.page}
         totalItems={state.total}
-        onChangePage={requestTabFooterPage}
+        onChangePage={goToPage}
         pagePopupPlacement="top"
       />
     </div>

@@ -25,7 +25,7 @@ import {
   selectionImport,
   subscribeSelection,
 } from "../selection";
-import { getTabCards, subscribeTabCards } from "../state/tab-cards";
+import { getTabView, subscribeTabView } from "../state/tab-view";
 
 export function SelectionBar(): unknown {
   React.useSyncExternalStore(
@@ -33,7 +33,7 @@ export function SelectionBar(): unknown {
     getSelectionRevision,
     getSelectionRevision
   );
-  React.useSyncExternalStore(subscribeTabCards, getTabCards, getTabCards);
+  React.useSyncExternalStore(subscribeTabView, getTabView, getTabView);
 
   const model = selectionBarModel();
   const canAct = model.count > 0 && !model.busy;

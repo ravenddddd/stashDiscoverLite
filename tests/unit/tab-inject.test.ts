@@ -145,3 +145,28 @@ describe("missing DOM", () => {
     expect(document.querySelector(".sdr-tab")).toBeNull();
   });
 });
+
+describe("sort dropdown dismissal", () => {
+  it("closes an open sort dropdown on Escape and outside clicks", () => {
+    performerPage();
+    ensureTabInjected();
+    const group = document.createElement("div");
+    group.className = "sort-by-select show";
+    const menu = document.createElement("div");
+    menu.className = "dropdown-menu show";
+    const toggle = document.createElement("button");
+    toggle.className = "dropdown-toggle";
+    toggle.setAttribute("aria-expanded", "true");
+    group.append(menu, toggle);
+    const pane = document.querySelector(".sdr-tab-pane") as HTMLElement;
+    pane.appendChild(group);
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(group.classList.contains("show")).toBe(false);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+
+    group.classList.add("show");
+    document.body.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(group.classList.contains("show")).toBe(false);
+  });
+});

@@ -4,9 +4,6 @@ import type { BoxScene } from "@/api/box-types";
 import type { StashBox } from "@/config/boxes";
 import type { MissingSceneItem } from "@/features/tab/data/types";
 import { sessionState } from "@/features/tab/state/session";
-import { getTabCards } from "@/features/tab/state/tab-cards";
-import { getTabControls } from "@/features/tab/state/tab-controls";
-import { getTabFooter } from "@/features/tab/state/tab-footer";
 import { getTabView } from "@/features/tab/state/tab-view";
 import { renderTabContent } from "@/features/tab/ui/render";
 import { TabPane } from "@/features/tab/ui/tab-pane";
@@ -22,9 +19,19 @@ import { act } from "react-dom/test-utils";
 
 const setIgnoredShown = vi.fn();
 const retryLoad = vi.fn();
+const setSearchQuery = vi.fn();
+const setZoom = vi.fn();
 vi.mock("@/features/tab/actions", () => ({
   setIgnoredShown: (...args: unknown[]) => setIgnoredShown(...args),
   retryLoad: () => retryLoad(),
+  setSearchQuery: (...args: unknown[]) => setSearchQuery(...args),
+  setZoom: (...args: unknown[]) => setZoom(...args),
+}));
+
+vi.mock("@/features/tab/data/paging", () => ({
+  goToPage: vi.fn(),
+  changeSort: vi.fn(),
+  changePerPage: vi.fn(),
 }));
 
 const BOX: StashBox = {
@@ -136,10 +143,17 @@ describe("publishing", () => {
 
     renderTabContent();
 
-    expect(getTabControls()).toMatchObject({ visible: true, selecting: false });
-    expect(getTabFooter()).toMatchObject({ visible: true, total: 2, page: 1 });
-    expect(getTabCards().visible).toBe(true);
-    expect(getTabCards().cards).toHaveLength(2);
+    expect(getTabView().toolbar).toMatchObject({
+      visible: true,
+      selecting: false,
+    });
+    expect(getTabView().footer).toMatchObject({
+      visible: true,
+      total: 2,
+      page: 1,
+    });
+    expect(getTabView().cards.visible).toBe(true);
+    expect(getTabView().cards.cards).toHaveLength(2);
   });
 
   it("shows an empty catalog like native: 0-0 of 0, empty grid", () => {
@@ -148,9 +162,9 @@ describe("publishing", () => {
 
     renderTabContent();
 
-    expect(getTabControls().visible).toBe(true);
-    expect(getTabFooter()).toMatchObject({ visible: true, total: 0 });
-    expect(getTabCards()).toMatchObject({ visible: true, cards: [] });
+    expect(getTabView().toolbar.visible).toBe(true);
+    expect(getTabView().footer).toMatchObject({ visible: true, total: 0 });
+    expect(getTabView().cards).toMatchObject({ visible: true, cards: [] });
     expect(getTabView().errorText).toBe("");
   });
 
@@ -162,7 +176,7 @@ describe("publishing", () => {
     renderTabContent();
 
     expect(getTabView().errorText).toBe("backend unavailable");
-    expect(getTabFooter().visible).toBe(true);
+    expect(getTabView().footer.visible).toBe(true);
   });
 });
 

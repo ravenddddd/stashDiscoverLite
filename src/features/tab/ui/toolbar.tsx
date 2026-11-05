@@ -7,33 +7,28 @@
  * `tab-controls`; the selection bar is a React child of the toolbar.
  */
 import { t } from "@/lib/i18n";
-import {
-  getTabControlHandlers,
-  getTabControls,
-  subscribeTabControls,
-} from "@/features/tab/state/tab-controls";
+import { getTabView, subscribeTabView } from "@/features/tab/state/tab-view";
 import { React } from "@/ui/react";
 import { useZoomKeybinds, ZoomSelect } from "@/native/ZoomSlider";
 import { ClearableInput } from "@/native/ClearableInput";
 import { PageSizeSelector } from "@/native/PageSizeSelector";
 import { SortBySelect } from "@/native/SortBySelect";
 import { SelectionBar } from "./selection-bar";
+import { setSearchQuery, setZoom } from "../actions";
+import { changePerPage, changeSort } from "../data/paging";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
 export function TabToolbar(): unknown {
   const state = React.useSyncExternalStore(
-    subscribeTabControls,
-    getTabControls,
-    getTabControls
-  );
+    subscribeTabView,
+    getTabView,
+    getTabView
+  ).toolbar;
   const [draft, setDraft] = React.useState(state.searchQuery);
   const [composing, setComposing] = React.useState(false);
 
-  useZoomKeybinds({
-    zoomIndex: state.zoom,
-    onChangeZoom: (zoom) => getTabControlHandlers().onZoom?.(zoom),
-  });
+  useZoomKeybinds({ zoomIndex: state.zoom, onChangeZoom: setZoom });
 
   // An external clear (refresh, source change) must reach the input.
   React.useEffect(() => {
@@ -45,14 +40,13 @@ export function TabToolbar(): unknown {
   React.useEffect(() => {
     if (composing || draft === state.searchQuery) return;
     const timer = setTimeout(() => {
-      getTabControlHandlers().onSearch?.(draft);
+      setSearchQuery(draft);
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [draft, composing, state.searchQuery]);
 
   if (!state.visible) return null;
 
-  const handlers = getTabControlHandlers();
   const isDesc = state.sortDir !== "ASC";
 
   return (
@@ -77,23 +71,18 @@ export function TabToolbar(): unknown {
         sortDirection={isDesc ? "desc" : "asc"}
         options={[{ value: "date", messageID: "date" }]}
         onChangeSortBy={() => undefined}
-        onChangeSortDirection={() =>
-          handlers.onSortDirection?.(isDesc ? "ASC" : "DESC")
-        }
+        onChangeSortDirection={() => changeSort(isDesc ? "ASC" : "DESC")}
       />
 
       <PageSizeSelector
         pageSize={state.perPage}
-        setPageSize={(size) => handlers.onPerPage?.(size)}
+        setPageSize={(size) => changePerPage(size)}
       />
 
       {state.selecting ? <SelectionBar /> : null}
 
       <div className="zoom-slider-container">
-        <ZoomSelect
-          zoomIndex={state.zoom}
-          onChangeZoom={(zoom) => handlers.onZoom?.(zoom)}
-        />
+        <ZoomSelect zoomIndex={state.zoom} onChangeZoom={setZoom} />
       </div>
     </div>
   );

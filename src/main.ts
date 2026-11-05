@@ -103,9 +103,6 @@ import {
 } from "./data/scenes";
 import { runCatalogSync } from "./sync/catalog-sync";
 import { loadCatalogTab } from "./features/tab/data/catalog-tab";
-import { setTabFooterHandler } from "./features/tab/state/tab-footer";
-import { setTabControlHandlers, updateTabControls } from "./features/tab/state/tab-controls";
-import { setTabCardsHandlers } from "./features/tab/state/tab-cards";
 import {
   brandNameForEndpoint,
   fetchBoxSceneDetail,
@@ -129,9 +126,6 @@ import {
   genderLabel as genderText,
 } from "@/lib/performer-text";
 import {
-  changePerPage,
-  changeSort,
-  goToPage,
   loadAndRender,
   loadMissingScenes,
 } from "./features/tab/data/paging";
@@ -150,6 +144,7 @@ import {
 } from "@/features/tab/ui/bits";
 import { ensureTabInjected, resetTabInjection } from "@/features/tab/ui/inject";
 import { renderTabContent } from "@/features/tab/ui/render";
+import { setTabViewHandlers } from "@/features/tab/state/tab-view";
 import {
   discoverPathBase,
   discoverUrl,
@@ -208,44 +203,9 @@ import {
     if (_state.performerId) loadMissingScenes();
   });
 
-  // The React pager asks for a page through here; fetching stays in one place.
-  setTabFooterHandler(function (page) {
-    goToPage(page);
-  });
-
-  // The React toolbar calls back into the same functions the DOM toolbar used.
-  setTabControlHandlers({
-    onSearch: function (query) {
-      _state.searchQuery = query;
-      _state.currentPage = 1;
-      renderTabContent();
-    },
-    onSortDirection: function (direction) {
-      changeSort(direction);
-    },
-    onPerPage: function (perPage) {
-      changePerPage(perPage);
-    },
-    onZoom: function (zoom) {
-      _state.zoom = zoom;
-      // The native ZoomSelect is controlled: without echoing the value back to
-      // the React store the thumb snaps to the old position after each input,
-      // while the grid still zooms via data-zoom (user report 2026-11-06).
-      updateTabControls({ zoom: zoom });
-      // The grid remembers its own step for resize re-layout; see the note in
-      // the old zoom handler.
-      var pane = document.querySelector(".sdr-tab-pane");
-      if (pane) {
-        pane.querySelectorAll(".sdr-card-grid").forEach(function (g) {
-          g.setAttribute("data-zoom", String(zoom));
-        });
-      }
-      layoutCardGrid();
-    },
-  });
-
-  // The React fallback panels call back into the same actions.
-  setTabCardsHandlers({
+  // The React pane calls back for the three things still owned here: opening
+  // the modal, the DOM cover, and the grid layout pass.
+  setTabViewHandlers({
     onCard: function (item, element) {
       if (_tabSel.on) tabSelToggle(item);
       else openModal(item, element);

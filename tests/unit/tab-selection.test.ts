@@ -14,8 +14,11 @@ import {
   setSelectionHandlers,
   subscribeSelection,
 } from "@/features/tab/selection";
-import type { CardEntry } from "@/features/tab/state/tab-cards";
-import { getTabCards, updateTabCards } from "@/features/tab/state/tab-cards";
+import {
+  type CardEntry,
+  getTabView,
+  publishTabView,
+} from "@/features/tab/state/tab-view";
 import { dpIgnore } from "@/stores/ignore";
 
 // The import flow's only network call is the owned-code preflight.
@@ -65,7 +68,9 @@ beforeEach(() => {
   selectionState.items = [];
   selectionState.busy = false;
   selectionState.prog = "";
-  updateTabCards({ visible: false, cards: [], zoom: 1, revision: 0 });
+  publishTabView({
+    cards: { visible: false, cards: [], zoom: 1, revision: 0 },
+  });
   setSelectionHandlers({
     render,
     loadMissing: vi.fn(),
@@ -148,11 +153,13 @@ describe("selection state", () => {
   });
 
   it("publishes what the bar renders", () => {
-    updateTabCards({
-      visible: true,
-      cards: [{ key: "a" }, { key: "b" }] as unknown as CardEntry[],
-      zoom: 1,
-      revision: 1,
+    publishTabView({
+      cards: {
+        visible: true,
+        cards: [{ key: "a" }, { key: "b" }] as unknown as CardEntry[],
+        zoom: 1,
+        revision: 1,
+      },
     });
     const page = [item("a"), item("b")];
     mountPane(page);
@@ -168,11 +175,13 @@ describe("selection state", () => {
 
     selectionAll();
     expect(selectionBarModel()).toMatchObject({ count: 2, allOn: true });
-    expect(getTabCards().visible).toBe(true);
+    expect(getTabView().cards.visible).toBe(true);
   });
 
   it("notifies subscribers on every pick", () => {
-    updateTabCards({ visible: true, cards: [], zoom: 1, revision: 1 });
+    publishTabView({
+      cards: { visible: true, cards: [], zoom: 1, revision: 1 },
+    });
     mountPane([item("a")]);
     const listener = vi.fn();
     const unsubscribe = subscribeSelection(listener);
@@ -354,5 +363,16 @@ describe("no-op guards", () => {
     selectionState.items = [];
     selectionIgnore();
     expect(toast).not.toHaveBeenCalled();
+  });
+});
+
+describe("page count fallbacks", () => {
+  it("falls back to the DOM when the grid is not visible", () => {
+    publishTabView({
+      cards: { visible: false, cards: [], zoom: 1, revision: 2 },
+    });
+    mountPane([item("a"), item("b")]);
+    selectionState.items = [];
+    expect(selectionBarModel()).toMatchObject({ pageCount: 2, allOn: false });
   });
 });

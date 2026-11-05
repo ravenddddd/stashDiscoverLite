@@ -18,3 +18,16 @@ export function setIgnoredShown(on: boolean): void {
 export function retryLoad(): void {
   void loadMissingScenes();
 }
+
+/** Commit a toolbar search and return to the first page. */
+export function setSearchQuery(query: string): void {
+  _state.searchQuery = query;
+  _state.currentPage = 1;
+  requestTabRepaint();
+}
+
+/** Card size is a reading preference; it never re-queries. */
+export function setZoom(zoom: number): void {
+  _state.zoom = zoom;
+  requestTabRepaint();
+}

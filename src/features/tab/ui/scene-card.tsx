@@ -9,11 +9,11 @@
 import { t } from "@/lib/i18n";
 import {
   type CardEntry,
-  getTabCards,
-  getTabCardsHandlers,
-  subscribeTabCards,
-  type TabCardsState,
-} from "@/features/tab/state/tab-cards";
+  type CardsView,
+  getTabView,
+  getTabViewHandlers,
+  subscribeTabView,
+} from "@/features/tab/state/tab-view";
 import { React } from "@/ui/react";
 import { HoverPopover } from "./hover-popover";
 import { TagLink as NativeTagLink } from "@/native/TagLink";
@@ -71,12 +71,12 @@ function SceneCard({ entry }: { entry: CardEntry }): unknown {
 
   React.useEffect(() => {
     if (coverRef.current) {
-      getTabCardsHandlers().renderCover?.(coverRef.current, entry.item);
+      getTabViewHandlers().renderCover?.(coverRef.current, entry.item);
     }
   }, [entry.key]);
 
   function onClick(): void {
-    getTabCardsHandlers().onCard?.(entry.item, cardRef.current);
+    getTabViewHandlers().onCard?.(entry.item, cardRef.current);
   }
 
   return (
@@ -130,11 +130,7 @@ function SceneCard({ entry }: { entry: CardEntry }): unknown {
       popovers={<CardPopovers entry={entry} />}
       selected={entry.selected}
       onSelectedChanged={(selected, shiftKey) =>
-        getTabCardsHandlers().onSelectedChanged?.(
-          entry.item,
-          selected,
-          shiftKey
-        )
+        getTabViewHandlers().onSelectedChanged?.(entry.item, selected, shiftKey)
       }
       onClick={onClick}
       elementRef={(element) => {
@@ -149,15 +145,15 @@ function SceneCard({ entry }: { entry: CardEntry }): unknown {
 }
 
 export function SceneGrid(): unknown {
-  const state: TabCardsState = React.useSyncExternalStore(
-    subscribeTabCards,
-    getTabCards,
-    getTabCards
-  );
+  const state: CardsView = React.useSyncExternalStore(
+    subscribeTabView,
+    getTabView,
+    getTabView
+  ).cards;
   const gridRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
-    if (state.visible) getTabCardsHandlers().afterLayout?.();
+    if (state.visible) getTabViewHandlers().afterLayout?.();
   }, [state.revision, state.visible]);
 
   if (!state.visible) return null;
