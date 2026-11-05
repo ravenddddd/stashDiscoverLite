@@ -1057,6 +1057,20 @@ import { buildSceneCardView } from "./data/scene-card-view";
   var _tabInjected = false;
   var _tabPerformerId = null;
 
+  // A deep link to /performers/<id>/discover is redirected by Stash's router
+  // before the page renders, so read the original navigation URL instead of
+  // the current location.
+  var _discoverPathIntent = (function () {
+    try {
+      var entries =
+        performance.getEntriesByType && performance.getEntriesByType("navigation");
+      var href = entries && entries[0] ? entries[0].name : location.href;
+      return matchDiscoverPath(new URL(href).pathname);
+    } catch (e) {
+      return null;
+    }
+  })();
+
   function ensureTabInjected() {
     var studioPage = isStudioPage();
     if (!isPerformerPage() && !studioPage) return;
@@ -1089,7 +1103,7 @@ import { buildSceneCardView } from "./data/scene-card-view";
     tabItem.className = "nav-item sdr-tab";
     var tabLink = document.createElement("a");
     tabLink.className = "nav-link sdr-nav-link";
-    tabLink.href = "?tab=discover";
+    tabLink.href = discoverPathBase() + "/discover";
     tabLink.setAttribute("role", "tab");
     tabLink.textContent = tc("发现", "Discover");
     tabLink.onclick = function (e) {
@@ -1142,13 +1156,23 @@ import { buildSceneCardView } from "./data/scene-card-view";
 
     renderTabContent();
 
-    // A shared/reloaded ?tab=discover URL opens the tab directly.
-    try {
-      if (new URLSearchParams(window.location.search).get("tab") === "discover") {
-        activateTab();
-      }
-    } catch (e) {
-      // Malformed URL: stay on the native tab.
+    // A /performers/<id>/discover deep link: Stash redirects the route, then
+    // we reopen the tab and put the path back.
+    var intent = _discoverPathIntent;
+    if (
+      intent &&
+      String(intent.id) === String(pid) &&
+      intent.kind === (studioPage ? "studio" : "performer")
+    ) {
+      _discoverPathIntent = null;
+      var reassert = function () {
+        if (_state.performerId !== pid) return;
+        if (!document.querySelector(".sdr-tab-pane.active")) activateTab();
+        else syncDiscoverUrl(true);
+      };
+      setTimeout(reassert, 100);
+      setTimeout(reassert, 500);
+      setTimeout(reassert, 1500);
     }
 
     // 发现页 §8.1「发现 Tab」按钮跳转：sessionStorage 标记 → 自动激活 tab
@@ -1163,15 +1187,32 @@ import { buildSceneCardView } from "./data/scene-card-view";
   var _sdrPrevLink = null;
   var _sdrPrevPane = null;
 
+  function discoverPathBase() {
+    var kind = _state.entityType === "studio" ? "studios" : "performers";
+    return _state.performerId ? "/" + kind + "/" + _state.performerId : "";
+  }
+
+  function matchDiscoverPath(pathname) {
+    var m = /^\/(performers|studios)\/([^/]+)\/discover\/?$/.exec(pathname);
+    return m ? { kind: m[1] === "studios" ? "studio" : "performer", id: m[2] } : null;
+  }
+
   function syncDiscoverUrl(on) {
     try {
-      var url = new URL(window.location.href);
-      if (on) url.searchParams.set("tab", "discover");
-      else url.searchParams.delete("tab");
-      var next = url.pathname + url.search + url.hash;
-      var current =
-        window.location.pathname + window.location.search + window.location.hash;
-      if (next !== current) history.replaceState(history.state, "", next);
+      var base = discoverPathBase();
+      if (!base) return;
+      var next = on ? base + "/discover" : base;
+      if (window.location.pathname === next) return;
+      // Bypass every wrapper (React Router's history, and our own patch below):
+      // the native prototype method changes the address without notifying the
+      // router, so an unknown-tab redirect cannot fire.
+      var nativeReplace =
+        window.History && window.History.prototype.replaceState;
+      if (nativeReplace) {
+        nativeReplace.call(window.history, window.history.state, "", next);
+      } else {
+        history.replaceState(history.state, "", next);
+      }
     } catch (e) {
       // The URL is a convenience; activation itself already happened.
     }

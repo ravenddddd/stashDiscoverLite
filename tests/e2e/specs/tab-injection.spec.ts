@@ -57,7 +57,7 @@ test("injects the Discover tab and keeps it working across switches", async ({
   await openDiscoverTab(page);
 
   // The tab has its own address; reloading that URL reopens it.
-  await expect(page).toHaveURL(/[?&]tab=discover/);
+  await expect(page).toHaveURL(/\/performers\/1\/discover$/);
 
   // The status bar is the React-owned part of the pane; the grid below it is
   // still the DOM renderer.
