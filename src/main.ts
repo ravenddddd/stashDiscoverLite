@@ -36,6 +36,7 @@ import { boxKey, getStashBoxes } from "./config/boxes";
 import { getPluginSettings } from "./config/settings";
 import { sessionState as _state } from "./state/session";
 import { dpIgnore, ignoreScene } from "./stores/ignore";
+import { dpImport } from "./stores/import-prefs";
 import { callGQL } from "./api/stash";
 import { callBoxGQL } from "./api/boxes";
 
@@ -7706,95 +7707,8 @@ import { callBoxGQL } from "./api/boxes";
   // ─── Ignore records ─────────────────────────────────────────────────────
   // Moved to src/stores/ignore.ts.
 
-  // ─── 入库字段开关（§C6）：全局键 SDR:dp:import.v1 ─────────────────────────
-  // 全局键的理由同忽略记录：带 host 前缀的键会被 cacheInvalidate 一刷新清空，
-  // 而这是用户手动配的默认值，不该跟着缓存走。
-  // 只存「默认值」—— 弹窗里临时改的勾选不写回设置（Q15），否则一次勾错就变成
-  // 永久默认，用户找不到原因。
-  var DP_IMPORT_KEY = "SDR:dp:import.v1";
-  // performers 不在这个布尔列表里：它改成三态（全写 / 只关联已有 / 不写），
-  // 与 tags、studio 同一套存储（用户 2026-10-29）。
-  var IMPORT_SCENE_KEYS = ["title", "date", "details", "director", "cover",
-                           "urlsWeb", "urlsSrc"];
-  // 12 个可映射字段 + aliases + urls + image（演员 tags 不做 —— 这几个源本来
-  // 就没有演员标签，写进去必然是空，C1）
-  var IMPORT_PERF_KEYS = ["gender", "birthdate", "death_date", "country", "ethnicity",
-                          "hair_color", "eye_color", "height_cm", "measurements",
-                          "career_length", "tattoos", "piercings", "aliases", "urls", "image"];
-  var _importMemo = null;
-
-  function importDefaults() {
-    var scene = {}, perf = {};
-    IMPORT_SCENE_KEYS.forEach(function (k) { scene[k] = true; });
-    scene.tags = "all";      // 三态：all / existing / none
-    scene.studio = "all";
-    // 演员三态（用户 2026-10-29）：原来只有「写/不写」，想「只关联库里已有的、
-    // 不要新建」时只能整段跳过 —— 而重名误建正是最常被抱怨的那点
-    scene.performers = "all";
-    IMPORT_PERF_KEYS.forEach(function (k) { perf[k] = true; });
-    return { scene: scene, performer: perf };
-  }
-
-  function importStore() {
-    if (_importMemo) return _importMemo;
-    var st = importDefaults();
-    try {
-      var raw = localStorage.getItem(DP_IMPORT_KEY);
-      var o = raw ? JSON.parse(raw) : null;
-      if (o && typeof o === "object") {
-        IMPORT_SCENE_KEYS.forEach(function (k) {
-          if (o.scene && typeof o.scene[k] === "boolean") st.scene[k] = o.scene[k];
-        });
-        ["tags", "studio"].forEach(function (k) {
-          var v = o.scene && o.scene[k];
-          if (v === "all" || v === "existing" || v === "none") st.scene[k] = v;
-        });
-        // 老版本 performers 是布尔：true → 全写，false → 不写（迁移一次即可）
-        var pv = o.scene && o.scene.performers;
-        if (pv === true) st.scene.performers = "all";
-        else if (pv === false) st.scene.performers = "none";
-        else if (pv === "all" || pv === "existing" || pv === "none") st.scene.performers = pv;
-        IMPORT_PERF_KEYS.forEach(function (k) {
-          if (o.performer && typeof o.performer[k] === "boolean") st.performer[k] = o.performer[k];
-        });
-      }
-    } catch (e) {
-      console.warn("[SDR] import prefs unreadable:", (e && e.message) || e);
-    }
-    _importMemo = st;
-    return st;
-  }
-
-  function importWrite() {
-    try {
-      localStorage.setItem(DP_IMPORT_KEY, JSON.stringify(importStore()));
-      return { ok: true };
-    } catch (e) {
-      return { ok: false, error: (e && e.name) || String(e) };
-    }
-  }
-
-  var dpImport = {
-    defaults: importDefaults,
-    scene: function () { return importStore().scene; },
-    performer: function () { return importStore().performer; },
-    sceneKeys: IMPORT_SCENE_KEYS,
-    perfKeys: IMPORT_PERF_KEYS,
-    get: function () { return importStore(); },
-    // kind = "scene" | "performer"；patch 为 {字段: true/false/三态值}
-    set: function (kind, patch) {
-      var bag = importStore()[kind === "performer" ? "performer" : "scene"];
-      Object.keys(patch || {}).forEach(function (k) { bag[k] = patch[k]; });
-      return importWrite();
-    },
-    reset: function (kind) {
-      var d = importDefaults();
-      if (kind === "performer") importStore().performer = d.performer;
-      else importStore().scene = d.scene;
-      return importWrite();
-    },
-    reload: function () { _importMemo = null; return importStore(); },
-  };
+  // ─── Import field defaults ──────────────────────────────────────────────
+  // Moved to src/stores/import-prefs.ts.
 
   // ─── 剪贴板 ────────────────────────────────────────────────────────────
   // navigator.clipboard 只在 secure context（https 或 localhost）存在。用局域网 IP
