@@ -106,5 +106,14 @@ test("injects the Discover tab and keeps it working across switches", async ({
   await expect(page.locator(".sdr-tab-pane")).toBeVisible();
   await expect(page.locator(".sdr-tab-pane .sdr-scene-card")).toHaveCount(1);
 
+  // Native card checkbox enters multi-select directly.
+  const check = page.locator(".sdr-tab-pane .sdr-scene-card .card-check");
+  await expect(check).toHaveCount(1);
+  await check.check();
+  await expect(page.locator(".sdr-tab-pane .sdr-scene-card")).toHaveClass(
+    /is-sel/
+  );
+  await expect(page.locator(".sdr-tabsel")).toBeVisible();
+
   await store("catalog.clear", {});
 });

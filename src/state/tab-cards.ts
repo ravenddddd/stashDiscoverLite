@@ -13,6 +13,7 @@ export interface CardEntry {
   /** The original item; passed back unchanged to the handlers. */
   item: unknown;
   view: SceneCardView;
+  selected?: boolean;
 }
 
 export interface TabCardsState {
@@ -25,6 +26,7 @@ export interface TabCardsState {
 export interface TabCardsHandlers {
   /** Selection mode opens the toggle; otherwise the modal. */
   onCard(item: unknown, element: Element | null): void;
+  onSelectedChanged(item: unknown, selected: boolean, shiftKey: boolean): void;
   renderCover(container: HTMLElement, item: unknown): void;
   afterLayout(): void;
 }

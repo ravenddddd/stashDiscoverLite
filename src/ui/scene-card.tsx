@@ -128,6 +128,14 @@ function SceneCard({ entry }: { entry: CardEntry }): unknown {
         </div>
       }
       popovers={<CardPopovers entry={entry} />}
+      selected={entry.selected}
+      onSelectedChanged={(selected, shiftKey) =>
+        getTabCardsHandlers().onSelectedChanged?.(
+          entry.item,
+          selected,
+          shiftKey
+        )
+      }
       onClick={onClick}
       elementRef={(element) => {
         cardRef.current = element;

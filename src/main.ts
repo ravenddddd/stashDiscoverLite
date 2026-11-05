@@ -233,6 +233,11 @@ import { buildSceneCardView } from "./data/scene-card-view";
       layoutCardGrid();
       if (_tabSel.on) tabSelPaint();
     },
+    onSelectedChanged: function (item, selected, shiftKey) {
+      if (!_tabSel.on) tabSelEnter();
+      if (tabSelHas(item) !== selected) tabSelToggle(item);
+      renderTabContent();
+    },
   });
 
   setTabPanelHandlers({
@@ -2531,15 +2536,17 @@ import { buildSceneCardView } from "./data/scene-card-view";
       if (!it) return;
       var on = tabSelHas(it);
       host.classList.toggle("is-sel", on);
+      // React cards have their own native checkbox; the legacy selbox is for
+      // the DOM table only.
       var box = host.querySelector(".sdr-dp-selbox");
-      if (!box) {
+      if (!box && host.tagName === "TR") {
         box = document.createElement("span");
         box.className = "sdr-dp-selbox";
         // 列表模式挂在封面格里（整行没有可定位的封面容器）
         var cell = host.tagName === "TR" ? host.querySelector("td") : host;
         if (cell) cell.appendChild(box);
       }
-      box.innerHTML = on ? SDR_ICON_CHECK : "";
+      if (box) box.innerHTML = on ? SDR_ICON_CHECK : "";
     });
     tabSelCount();
   }
@@ -3099,6 +3106,7 @@ import { buildSceneCardView } from "./data/scene-card-view";
         return {
           key: tabSelKey(item),
           item: item,
+          selected: tabSelHas(item),
           view: buildSceneCardView(item, {
             zoom: _state.zoom,
             sourceCount: (_state.queryBoxes || []).length,
