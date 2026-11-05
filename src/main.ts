@@ -11,6 +11,8 @@
  * legacy/stashDiscover-ravend.js stays as the untouched upstream reference for
  * the sections that have not moved yet.
  */
+import { installIntlBridge, isZh, tc } from "./lib/i18n";
+
 /**
  * stashDiscover-ravend
  *
@@ -46,46 +48,9 @@
   };
 
   // ─── i18n ────────────────────────────────────────────────────────────────
-
-  var _intlLocale = "";
-
-  (function initIntlBridge() {
-    try {
-      var api = window.PluginApi;
-      if (!api || !api.React || !api.patch || !api.libraries || !api.libraries.Intl) return;
-      var React = api.React;
-      function IntlBridge() {
-        var intl = api.libraries.Intl.useIntl();
-        React.useEffect(function () {
-          var v = intl.locale || "";
-          if (v !== _intlLocale) {
-            _intlLocale = v;
-            // Static/early-rendered UI (e.g. the discover nav item renders
-            // before this effect fills the locale) re-renders on this event.
-            // setTimeout(0): sibling effects attach their listeners in tree
-            // order AFTER this one runs — dispatching synchronously here
-            // would fire before any listener exists.
-            try { setTimeout(function () { window.dispatchEvent(new CustomEvent("sdr:locale-changed")); }, 0); } catch (_) {}
-          }
-        });
-        return null;
-      }
-      api.patch.before("App", function (props) {
-        return [{ children: React.createElement(React.Fragment, null,
-          React.createElement(IntlBridge), props.children) }];
-      });
-    } catch (e) {
-      console.warn("[SDR] i18n bridge unavailable:", e);
-    }
-  })();
-
-  function isZh() {
-    return !!(_intlLocale && /^zh/i.test(_intlLocale));
-  }
-
-  function tc(zh, en) {
-    return isZh() ? zh : en;
-  }
+  // Moved to src/lib/i18n.ts; the bridge is installed at the same point in
+  // startup as before so the early UI still re-renders on the locale event.
+  installIntlBridge();
 
   // ─── Box request failures (kind → status label) ──────────────────────────
 
