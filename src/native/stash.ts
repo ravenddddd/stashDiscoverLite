@@ -48,7 +48,7 @@ function bootstrapChild(
 }
 
 export const Overlay = bootstrapComponent("Overlay");
-export const Popover = bootstrapComponent("Popover");
+export const Popover = forwardComponent("Popover");
 export const Badge = bootstrapComponent("Badge");
 
 function forwardComponent(
@@ -92,7 +92,7 @@ export const FormControl = forwardChild("Form", "Control");
 export const InputGroup = bootstrapComponent("InputGroup");
 export const InputGroupAppend = bootstrapChild("InputGroup", "Append");
 export const OverlayTrigger = bootstrapComponent("OverlayTrigger");
-export const Tooltip = bootstrapComponent("Tooltip");
+export const Tooltip = forwardComponent("Tooltip");
 export const PopoverContent = bootstrapChild("Popover", "Content");
 
 export const Mousetrap = {

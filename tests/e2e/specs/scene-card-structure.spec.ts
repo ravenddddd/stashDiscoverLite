@@ -50,4 +50,10 @@ test("keeps Stash's native scene-card structure", async ({ page }) => {
   await expect(page.locator(".hover-popover-content")).toContainText(
     "Test Performer"
   );
+  // Popper positions the panel; without the forwarded ref it would render at
+  // an unusable spot.
+  const box = await page.locator(".hover-popover-content").boundingBox();
+  expect(box).not.toBeNull();
+  expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+  expect(box?.y ?? -1).toBeGreaterThanOrEqual(0);
 });
