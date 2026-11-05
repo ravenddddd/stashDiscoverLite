@@ -184,10 +184,6 @@ import { buildSceneCardView } from "./data/scene-card-view";
     onPerPage: function (perPage) {
       changePerPage(perPage);
     },
-    onRefresh: function () {
-      _state.searchQuery = "";
-      loadMissingScenes();
-    },
     onDisplayMode: function (mode) {
       if (_state.displayMode === mode) return;
       _state.displayMode = mode;

@@ -123,15 +123,6 @@ export function TabToolbar(): unknown {
         setPageSize={(size) => handlers.onPerPage?.(size)}
       />
 
-      <button
-        type="button"
-        className="btn btn-secondary sdr-tab-refresh"
-        title={t("tab.refresh.title")}
-        onClick={() => handlers.onRefresh?.()}
-      >
-        {t("tab.refresh")}
-      </button>
-
       {state.selecting ? (
         <div className="sdr-tabsel-slot" ref={selectionSlot} />
       ) : null}

@@ -24,7 +24,6 @@ export interface TabControlHandlers {
   onSearch(query: string): void;
   onSortDirection(direction: SortDirection): void;
   onPerPage(perPage: number): void;
-  onRefresh(): void;
   onDisplayMode(mode: DisplayMode): void;
   onZoom(zoom: number): void;
   /** Fills a React-owned slot with the existing selection bar DOM. */
