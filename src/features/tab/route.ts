@@ -1,12 +1,11 @@
 /**
  * Where the Discover tab lives in Stash's URL space.
  *
- * Stash owns `/performers/:id/:tab?`, and an unknown tab is redirected back to
- * `/performers/:id`, so the tab cannot register a route of its own. The plugin
- * therefore treats the last path segment as its own state: it reads the id out
- * of the address, remembers whether the page was opened on the Discover tab,
- * and rewrites the segment by hand. None of that logic needs the tab DOM, so it
- * lives here and is tested with plain strings.
+ * Stash owns `/performers/:id/:tab?`; an unknown tab path is redirected back to
+ * the default tab, so the plugin marks itself with a query parameter instead:
+ * `/performers/12?tab=discover`. The router ignores it, a reload keeps it, and
+ * removing it leaves whatever native tab is showing untouched. These helpers
+ * are pure address logic.
  */
 
 /** The two address fields these helpers read. `window.location` fits. */
@@ -51,24 +50,18 @@ export function discoverPathBase(
   return `/${entityType === "studio" ? "studios" : "performers"}/${entityId}`;
 }
 
-export interface DiscoverPath {
-  kind: "performer" | "studio";
-  id: string;
-}
-
-/** Parses a `/performers/<id>/discover` link (used to intercept clicks). */
-export function matchDiscoverPath(pathname: string): DiscoverPath | null {
-  const match = /^\/(performers|studios)\/([^/]+)\/discover\/?$/.exec(pathname);
-  if (!match?.[1] || !match[2]) return null;
-  return {
-    kind: match[1] === "studios" ? "studio" : "performer",
-    id: match[2],
-  };
-}
-
-/** The address for `base`, with the Discover segment appended when active. */
+/** The address for `base`, marked as the Discover tab when active. */
 export function discoverUrl(base: string, on: boolean): string {
-  return on ? `${base}/discover` : base;
+  return on ? `${base}?tab=discover` : base;
+}
+
+/** True when the address asks for the Discover tab (Stash ignores the param). */
+export function discoverTabRequested(search: string): boolean {
+  try {
+    return new URLSearchParams(search).get("tab") === "discover";
+  } catch {
+    return false;
+  }
 }
 
 type HistoryConstructor = { prototype: Pick<History, "replaceState"> };
@@ -78,23 +71,24 @@ type HistoryConstructor = { prototype: Pick<History, "replaceState"> };
  *
  * React Router reads through `window.history.pushState/replaceState`, which
  * Stash patches as well; calling the prototype method directly changes the
- * address while the router stays on the current route, so the unknown-tab
- * redirect never fires. Nothing else here is a URL concern: activation already
- * happened by the time this is called, so a failure is swallowed.
+ * address while the router stays on the current route. A failure is swallowed:
+ * the tab is already showing by the time this runs.
  */
-export function replacePathSilently(path: string, win?: Window): void {
+export function replaceUrlSilently(url: string, win?: Window): void {
   const target = win ?? (typeof window === "undefined" ? null : window);
-  if (!target || target.location.pathname === path) return;
+  if (!target) return;
+  const current = target.location.pathname + target.location.search;
+  if (current === url) return;
   try {
     const historyType = (target as unknown as { History?: HistoryConstructor })
       .History;
     const replace = historyType?.prototype.replaceState;
     if (replace) {
-      replace.call(target.history, target.history.state, "", path);
+      replace.call(target.history, target.history.state, "", url);
     } else {
-      target.history.replaceState(target.history.state, "", path);
+      target.history.replaceState(target.history.state, "", url);
     }
   } catch {
-    // The address is a convenience; the tab is already showing.
+    // The address is a convenience.
   }
 }

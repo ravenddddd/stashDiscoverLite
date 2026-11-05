@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionState } from "@/features/tab/state/session";
 import {
   activateTab,
+  captureTabIntent,
   deactivateTab,
   ensureTabInjected,
   resetTabInjection,
@@ -49,7 +50,7 @@ describe("injecting the tab", () => {
 
     const link = document.querySelector(".sdr-nav-link");
     expect(link?.textContent).toBe("Discover");
-    expect(link?.getAttribute("href")).toBe("/performers/1/discover");
+    expect(link?.getAttribute("href")).toBe("/performers/1?tab=discover");
     expect(document.querySelector(".sdr-tab-pane")).not.toBeNull();
     expect(sessionState.performerId).toBe("1");
     expect(sessionState.entityType).toBe("performer");
@@ -70,7 +71,7 @@ describe("injecting the tab", () => {
     ensureTabInjected();
 
     expect(document.querySelector(".sdr-nav-link")?.getAttribute("href")).toBe(
-      "/studios/3/discover"
+      "/studios/3?tab=discover"
     );
     expect(sessionState.entityType).toBe("studio");
     expect(sessionState.performerId).toBe("3");
@@ -85,7 +86,7 @@ describe("injecting the tab", () => {
 });
 
 describe("activating the tab", () => {
-  it("mirrors native classes and puts the path back", () => {
+  it("mirrors native classes and marks the address", () => {
     performerPage();
     ensureTabInjected();
 
@@ -97,10 +98,11 @@ describe("activating the tab", () => {
     expect(
       document.querySelector(".sdr-tab-pane")?.classList.contains("show")
     ).toBe(true);
-    expect(window.location.pathname).toBe("/performers/1/discover");
+    expect(window.location.pathname).toBe("/performers/1");
+    expect(window.location.search).toBe("?tab=discover");
 
     deactivateTab();
-    expect(window.location.pathname).toBe("/performers/1");
+    expect(window.location.search).toBe("");
     expect(
       document.querySelector(".sdr-nav-link")?.classList.contains("active")
     ).toBe(false);
@@ -175,5 +177,47 @@ describe("nav fallbacks", () => {
     window.history.replaceState({}, "", "/performers/1");
     ensureTabInjected();
     expect(document.querySelector(".sdr-nav-link")).not.toBeNull();
+  });
+});
+
+describe("deep link", () => {
+  it("opens the tab when the address carries ?tab=discover", () => {
+    performerPage();
+    window.history.replaceState({}, "", "/performers/1?tab=discover");
+    ensureTabInjected();
+
+    expect(
+      document.querySelector(".sdr-nav-link")?.classList.contains("active")
+    ).toBe(true);
+    expect(
+      document.querySelector(".sdr-tab-pane")?.classList.contains("show")
+    ).toBe(true);
+    expect(window.location.search).toBe("?tab=discover");
+  });
+
+  it("keeps a native tab's path when the marker is removed", () => {
+    performerPage();
+    ensureTabInjected();
+    // The native router moved to its own tab while the marker was set.
+    window.history.replaceState({}, "", "/performers/1/scenes?tab=discover");
+    deactivateTab();
+
+    expect(window.location.pathname).toBe("/performers/1/scenes");
+    expect(window.location.search).toBe("");
+  });
+});
+
+describe("deep-link intent", () => {
+  it("reads the marker from the navigation URL", () => {
+    expect(captureTabIntent("http://stash/performers/2?tab=discover")).toEqual({
+      kind: "performer",
+      id: "2",
+    });
+    expect(captureTabIntent("http://stash/studios/3?tab=discover")).toEqual({
+      kind: "studio",
+      id: "3",
+    });
+    expect(captureTabIntent("http://stash/performers/2?tab=scenes")).toBeNull();
+    expect(captureTabIntent("not a url")).toBeNull();
   });
 });

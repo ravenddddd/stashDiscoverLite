@@ -2,17 +2,23 @@ import { expect, test } from "@playwright/test";
 import { installGraphQLRouter } from "../graphql-router";
 
 /**
- * /performers/<id>/discover is not a route Stash knows; its loader redirects
- * to the default tab. The plugin records the intent from the initial
- * navigation URL, reopens its tab, and puts the path back afterwards.
+ * The tab marks itself with `?tab=discover`; Stash ignores the parameter, so a
+ * reload keeps the marker and the tab reopens. Leaving for a native tab drops
+ * it without touching that tab's own path.
  */
-test("a /discover deep link opens the tab and keeps its URL", async ({
+test("a ?tab=discover link opens the tab and keeps the marker", async ({
   page,
 }) => {
   await installGraphQLRouter(page);
-  await page.goto("/performers/2/discover");
+  await page.goto("/performers/2?tab=discover");
 
   await expect(page.locator(".sdr-tab")).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".sdr-tab-pane")).toBeVisible({ timeout: 20_000 });
-  await expect(page).toHaveURL(/\/performers\/2\/discover$/);
+  await expect(page).toHaveURL(/\/performers\/2\?tab=discover$/);
+
+  await page
+    .locator(".performer-tabs .nav-link:not(.sdr-nav-link)")
+    .first()
+    .click();
+  await expect(page).not.toHaveURL(/tab=discover/);
 });

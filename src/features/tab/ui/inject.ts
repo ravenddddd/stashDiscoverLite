@@ -12,12 +12,12 @@ import { loadMissingScenes } from "@/features/tab/controller";
 import { sessionState as _state } from "@/features/tab/state/session";
 import {
   discoverPathBase,
+  discoverTabRequested,
   discoverUrl,
   isPerformerPath,
   isStudioPath,
-  matchDiscoverPath,
   performerIdFrom,
-  replacePathSilently,
+  replaceUrlSilently,
   studioIdFrom,
 } from "@/features/tab/route";
 import { renderTabContent } from "./render";
@@ -31,19 +31,31 @@ let previousLink: Element | null = null;
 let previousPane: Element | null = null;
 
 /**
- * A deep link to `/performers/<id>/discover` is redirected by Stash's router
- * before the page renders, so the original navigation URL has to be read
- * instead of the current location.
+ * A deep link's query does not survive Stash's redirect to its default tab, so
+ * the intent is read from the navigation entry instead of the live location.
  */
-let discoverPathIntent = (() => {
+export interface TabIntent {
+  kind: "performer" | "studio";
+  id: string;
+}
+
+export function captureTabIntent(rawHref?: string): TabIntent | null {
   try {
-    const entries = performance.getEntriesByType?.("navigation") ?? [];
-    const href = entries[0]?.name ?? location.href;
-    return matchDiscoverPath(new URL(href).pathname);
+    const href =
+      rawHref ??
+      (performance.getEntriesByType?.("navigation") ?? [])[0]?.name ??
+      location.href;
+    const url = new URL(href);
+    if (!discoverTabRequested(url.search)) return null;
+    const studio = isStudioPath(url);
+    const id = studio ? studioIdFrom(url) : performerIdFrom(url);
+    return id ? { kind: studio ? "studio" : "performer", id } : null;
   } catch {
     return null;
   }
-})();
+}
+
+let tabIntent: TabIntent | null = captureTabIntent();
 
 /** Called when navigation leaves the performer/studio pages. */
 export function resetTabInjection(): void {
@@ -143,22 +155,17 @@ export function ensureTabInjected(): void {
 
   renderTabContent();
 
-  // Reopen the tab and put the path back once Stash's redirect has settled.
-  const intent = discoverPathIntent;
-  if (
-    intent &&
-    String(intent.id) === String(performerId) &&
-    intent.kind === (studioPage ? "studio" : "performer")
+  // Opening the tab on a `?tab=discover` address: either it is still in the
+  // live address, or it came from the deep link Stash redirected away from.
+  if (discoverTabRequested(window.location.search)) {
+    activateTab();
+  } else if (
+    tabIntent &&
+    tabIntent.id === performerId &&
+    tabIntent.kind === (studioPage ? "studio" : "performer")
   ) {
-    discoverPathIntent = null;
-    const reassert = () => {
-      if (_state.performerId !== performerId) return;
-      if (!document.querySelector(".sdr-tab-pane.active")) activateTab();
-      else syncDiscoverUrl(true);
-    };
-    setTimeout(reassert, 100);
-    setTimeout(reassert, 500);
-    setTimeout(reassert, 1500);
+    tabIntent = null;
+    activateTab();
   }
 
   // The discover page's "open tab" button leaves a marker for this tab.
@@ -172,10 +179,19 @@ export function ensureTabInjected(): void {
   }
 }
 
-/** The address helpers live in route.ts; this is the one entity-aware caller. */
+/**
+ * Marks the current address as the Discover tab, or removes the marker.
+ * Turning it off edits the live URL, so a native tab's own path survives.
+ */
 function syncDiscoverUrl(on: boolean): void {
-  const base = discoverPathBase(_state.entityType, _state.performerId);
-  if (base) replacePathSilently(discoverUrl(base, on));
+  if (on) {
+    const base = discoverPathBase(_state.entityType, _state.performerId);
+    if (base) replaceUrlSilently(discoverUrl(base, true));
+    return;
+  }
+  const url = new URL(window.location.href);
+  url.searchParams.delete("tab");
+  replaceUrlSilently(url.pathname + url.search + url.hash);
 }
 
 export function activateTab(): void {

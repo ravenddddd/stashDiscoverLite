@@ -39,7 +39,7 @@ test("injects the Discover tab and keeps it working across switches", async ({
   await openDiscoverTab(page);
 
   // The tab has its own address; reloading that URL reopens it.
-  await expect(page).toHaveURL(/\/performers\/1\/discover$/);
+  await expect(page).toHaveURL(/\/performers\/1\?tab=discover$/);
 
   // The count line and pager are the second React surface.
   await expect(page.locator(".sdr-tab-pane .paginationIndex")).toContainText(

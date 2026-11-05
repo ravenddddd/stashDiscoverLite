@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   discoverPathBase,
+  discoverTabRequested,
   discoverUrl,
   isPerformerPath,
   isStudioPath,
-  matchDiscoverPath,
   performerIdFrom,
-  replacePathSilently,
+  replaceUrlSilently,
   studioIdFrom,
 } from "@/features/tab/route";
 
@@ -44,31 +44,26 @@ describe("the Discover address", () => {
     expect(discoverPathBase("performer", null)).toBe("");
   });
 
-  it("appends and drops the discover segment", () => {
-    expect(discoverUrl("/performers/12", true)).toBe("/performers/12/discover");
+  it("marks the address with a query parameter", () => {
+    expect(discoverUrl("/performers/12", true)).toBe(
+      "/performers/12?tab=discover"
+    );
     expect(discoverUrl("/performers/12", false)).toBe("/performers/12");
   });
 
-  it("parses only the exact discover link", () => {
-    expect(matchDiscoverPath("/performers/12/discover")).toEqual({
-      kind: "performer",
-      id: "12",
-    });
-    expect(matchDiscoverPath("/studios/3/discover/")).toEqual({
-      kind: "studio",
-      id: "3",
-    });
-    expect(matchDiscoverPath("/performers/12/scenes")).toBeNull();
-    expect(matchDiscoverPath("/performers/12/discover/extra")).toBeNull();
+  it("recognises the marker and nothing else", () => {
+    expect(discoverTabRequested("?tab=discover")).toBe(true);
+    expect(discoverTabRequested("?tab=scenes")).toBe(false);
+    expect(discoverTabRequested("")).toBe(false);
   });
 });
 
-describe("replacePathSilently", () => {
+describe("replaceUrlSilently", () => {
   it("calls the native prototype, not the patched history method", () => {
     const calls: unknown[][] = [];
     const patched = vi.fn();
     const win = {
-      location: { pathname: "/performers/12" },
+      location: { pathname: "/performers/12", search: "" },
       history: { state: { key: "abc" }, replaceState: patched },
       History: {
         prototype: {
@@ -77,16 +72,18 @@ describe("replacePathSilently", () => {
       },
     };
 
-    replacePathSilently("/performers/12/discover", win as unknown as Window);
+    replaceUrlSilently("/performers/12?tab=discover", win as unknown as Window);
 
-    expect(calls).toEqual([[{ key: "abc" }, "", "/performers/12/discover"]]);
+    expect(calls).toEqual([
+      [{ key: "abc" }, "", "/performers/12?tab=discover"],
+    ]);
     expect(patched).not.toHaveBeenCalled();
   });
 
   it("does nothing when the address already matches", () => {
     const replaceState = vi.fn();
-    replacePathSilently("/performers/12", {
-      location: { pathname: "/performers/12" },
+    replaceUrlSilently("/performers/12?tab=discover", {
+      location: { pathname: "/performers/12", search: "?tab=discover" },
       history: { state: null, replaceState },
     } as unknown as Window);
     expect(replaceState).not.toHaveBeenCalled();
@@ -94,14 +91,14 @@ describe("replacePathSilently", () => {
 
   it("falls back to history.replaceState without a History constructor", () => {
     const replaceState = vi.fn();
-    replacePathSilently("/performers/12/discover", {
-      location: { pathname: "/performers/12" },
+    replaceUrlSilently("/performers/12?tab=discover", {
+      location: { pathname: "/performers/12", search: "" },
       history: { state: null, replaceState },
     } as unknown as Window);
     expect(replaceState).toHaveBeenCalledWith(
       null,
       "",
-      "/performers/12/discover"
+      "/performers/12?tab=discover"
     );
   });
 });
