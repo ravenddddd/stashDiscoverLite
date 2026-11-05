@@ -45,8 +45,17 @@ push to work. Everything else runs in the browser.
 ```bash
 pnpm install
 pnpm test        # lint, format check, typecheck, build, unit tests, Python tests
-pnpm test:e2e    # Playwright against a real instance (needs .env)
 ```
+
+The end-to-end tests need a real instance with this plugin installed:
+
+```bash
+cp .env.example .env   # then fill in STASH_API_KEY
+pnpm test:e2e
+```
+
+They use the system Edge (`channel: "msedge"`) and authenticate with the
+instance's API key, sent as Stash's `ApiKey` header. They are read-only.
 
 Stage 1 builds `dist/` by copying `legacy/` into the layout Stash expects. The
 TypeScript modules under `src/` replace those copies one area at a time; the
