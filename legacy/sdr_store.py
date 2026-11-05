@@ -511,6 +511,14 @@ def _upsert_scene(conn, endpoint, scene, now):
     performers = scene.get("performers")
     performers = performers if isinstance(performers, list) else []
 
+    existed = (
+        conn.execute(
+            "SELECT 1 FROM scenes WHERE endpoint=? AND box_scene_id=?",
+            (endpoint, scene_id),
+        ).fetchone()
+        is not None
+    )
+
     conn.execute(
         "INSERT INTO scenes"
         "(endpoint, box_scene_id, code, dedupe_key, title, release_date,"
@@ -572,6 +580,8 @@ def _upsert_scene(conn, endpoint, scene, now):
             (endpoint, studio_id, studio_name, ""),
         )
 
+    return existed
+
 
 def _catalog_upsert(conn, payload):
     endpoint = _part(payload, "endpoint")
@@ -581,17 +591,19 @@ def _catalog_upsert(conn, payload):
 
     now = now_ms()
     upserted = 0
+    known = 0
     errors = []
     with conn:
         for index, scene in enumerate(scenes[:MAX_PAGE_SCENES]):
             try:
-                _upsert_scene(conn, endpoint, scene, now)
+                if _upsert_scene(conn, endpoint, scene, now):
+                    known += 1
                 upserted += 1
             except Exception as exc:  # one bad row must not lose the page
                 errors.append("scene {}: {}".format(index, exc))
     if len(scenes) > MAX_PAGE_SCENES:
         errors.append("page truncated to {} scenes".format(MAX_PAGE_SCENES))
-    return {"upserted": upserted, "errors": errors}
+    return {"upserted": upserted, "known": known, "errors": errors}
 
 
 def _catalog_where(payload):

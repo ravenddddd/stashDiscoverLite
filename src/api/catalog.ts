@@ -46,7 +46,7 @@ export interface SyncReport extends SyncTarget {
 export async function catalogUpsert(
   endpoint: string,
   page: BoxScenePage | null | undefined
-): Promise<{ upserted: number; errors: string[] }> {
+): Promise<{ upserted: number; known: number; errors: string[] }> {
   return runPluginOp({
     mode: "store",
     op: "catalog.upsert",

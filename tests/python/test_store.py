@@ -216,7 +216,7 @@ class CatalogTest(unittest.TestCase):
             scene("1"),
             scene("2", code="XYZ-002", release_date="2024-02-01"),
         )
-        self.assertEqual(result, {"upserted": 2, "errors": []})
+        self.assertEqual(result, {"upserted": 2, "known": 0, "errors": []})
 
         page = self.query()
         self.assertEqual(page["count"], 2)
@@ -226,6 +226,12 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(first["performers"], ["p1", "p2"])
         self.assertEqual(first["images"], ["https://i/1.jpg", "https://i/2.jpg", "https://i/3.jpg"])
         self.assertEqual(len(first["details"]), 400)
+
+    def test_a_second_upsert_reports_the_rows_as_known(self):
+        self.upsert(scene("1"))
+        again = self.upsert(scene("1", title="changed"))
+        self.assertEqual(again, {"upserted": 1, "known": 1, "errors": []})
+        self.assertEqual(self.query()["scenes"][0]["title"], "changed")
 
     def test_relations_are_replaced_not_merged(self):
         self.upsert(scene("1"))

@@ -107,7 +107,7 @@ One `runPluginOperation` call, `mode: "store"`, with `op` and `payload`:
 | `load` | — | every row, shaped for the client |
 | `patch` | `{"ops": [...]}` | `{"applied": n, "errors": [...]}` |
 | `prune_read` | `{"before": ms}` | `{"deleted": n}` |
-| `catalog.upsert` | `{"endpoint", "scenes": [...]}` | `{"upserted", "errors"}` |
+| `catalog.upsert` | `{"endpoint", "scenes": [...]}` | `{"upserted", "known", "errors"}` |
 | `catalog.query` | filters (`endpoint`, `performer`, `studio`, `since`, `missing_only`, `limit`, `offset`) | `{"count", "scenes"}` |
 | `catalog.replace_owned` | `{"keys": [...]}` | `{"count"}` |
 | `catalog.clear` | — | `{"ok": true}` (catalog only; decisions stay) |
@@ -190,6 +190,22 @@ followed performer, plus one `recent` target per box. A run walks pages in
 date-descending order and stops at the first page whose ids are all known,
 unless `last_full_at` is older than 30 days. `cursor_page` makes an overnight
 run resumable; each page is one transaction and upserts are idempotent.
+
+The pass itself lives in `src/sync/`. One invocation:
+
+1. reads the library's performers and studios over Stash GraphQL and builds the
+   target list (`buildSyncTargets`), then `sync.targets`;
+2. replaces `owned_keys` with the library snapshot (codes and `stash_ids`);
+3. loops: `sync.next` → one box page (`callBoxSceneList`) → `catalog.upsert` →
+   `sync.report`. Each page is reported before the next target is picked, so a
+   closed tab loses at most one page. The freshest target goes to the back of
+   the queue, which spreads a long filmography over many passes.
+
+A page ends a target when it is short, when every id on it was already in the
+catalog (`known === sceneCount`), or when a `recent` walk crosses the date
+window. Only a full walk sets `last_full_at`; stopping at a known page is the
+normal incremental case. There is no UI trigger yet: the pass is exposed as
+`window.SDR.catalogSync({maxPages})` for Phase 3 to call.
 
 ## Python requirement
 

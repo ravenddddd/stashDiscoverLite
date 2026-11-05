@@ -100,6 +100,7 @@ import {
   selectionKey as tabSelKey,
   sortMissingScenes,
 } from "./data/scenes";
+import { runCatalogSync } from "./sync/catalog-sync";
 
 /**
  * stashDiscover-ravend
@@ -6991,6 +6992,9 @@ import {
     // The lazy discover bundle reaches the server store through this object;
     // it is a separate script and cannot import these modules.
     store: storeBridge,
+    // Manual entry point for the catalog pass; the UI trigger lands with
+    // Phase 3.
+    catalogSync: runCatalogSync,
     isSceneOwned: isSceneOwned,
     // UI atoms
     makeChip: makeChip,
