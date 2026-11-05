@@ -52,13 +52,13 @@ function item(overrides: Partial<BoxScene> = {}): MissingSceneItem {
   };
 }
 
-const buildFindBlock = vi.fn(() => document.createElement("div"));
-const buildIgnoredPerformerPane = vi.fn(() => {
+const mountFindBlock = vi.fn();
+const mountIgnoredPerformerPane = vi.fn((container: Element) => {
   const pane = document.createElement("div");
   pane.className = "ignored-pane";
-  return pane;
+  container.appendChild(pane);
 });
-const findEntryBtn = vi.fn(() => document.createElement("button"));
+const mountFindEntry = vi.fn();
 const setWindowRelaxed = vi.fn();
 const setIgnoredShown = vi.fn();
 const retryLoad = vi.fn();
@@ -125,10 +125,10 @@ beforeEach(() => {
   });
   setTabRenderHandlers({
     ignoredPerformerHit: () => ignoredHit,
-    buildIgnoredPerformerPane,
-    buildFindBlock,
+    mountIgnoredPerformerPane,
+    mountFindBlock,
+    mountFindEntry,
     findEntryVisible: () => findVisible,
-    findEntryBtn,
     buildSceneTable,
     setWindowRelaxed,
     setIgnoredShown,
@@ -184,7 +184,10 @@ describe("non-content states", () => {
 
     renderTabContent();
 
-    expect(buildIgnoredPerformerPane).toHaveBeenCalledWith(ignoredHit);
+    expect(mountIgnoredPerformerPane).toHaveBeenCalledWith(
+      expect.any(Element),
+      ignoredHit
+    );
     expect(pane.querySelector(".ignored-pane")).not.toBeNull();
     expect(getTabFooter().visible).toBe(false);
   });
@@ -261,8 +264,12 @@ describe("content", () => {
     expect(row?.textContent).toContain("Time window: unlimited");
     expect(row?.textContent).toContain("Ignored: shown");
     expect(row?.textContent).toContain("StashDB has no ID");
-    expect(buildFindBlock).toHaveBeenCalled();
-    expect(findEntryBtn).toHaveBeenCalledWith("sm", "secondary");
+    expect(mountFindBlock).toHaveBeenCalled();
+    expect(mountFindEntry).toHaveBeenCalledWith(
+      expect.any(Element),
+      "sm",
+      "secondary"
+    );
 
     (row?.querySelector(".sdr-window-group .sdr-btn") as HTMLElement).click();
     expect(setWindowRelaxed).toHaveBeenCalledWith(false);

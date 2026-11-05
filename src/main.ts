@@ -131,15 +131,17 @@ import {
   planPerformers,
 } from "./features/tab/data/local";
 import {
-  buildFindBlock,
-  buildIgnoredPerformerPane,
-  findEntryBtn,
   findEntryVisible,
   ignoredPerformerHit,
   openPerformerEditor,
   setFindHandlers,
   stopEditWatch,
 } from "@/features/tab/find";
+import {
+  mountFindBlock,
+  mountFindEntry,
+  mountIgnoredPerformerPane,
+} from "@/features/tab/ui/find-block";
 import { boxSceneUrl, boxWebBase } from "@/lib/box-url";
 import {
   ageFromBirthDate as birthDateToAge,
@@ -298,16 +300,21 @@ import {
 
   setFindHandlers({
     toast: function (text, options) { return dpToast(text, options); },
+    render: function () { renderTabContent(); },
   });
 
   // What the renderer cannot build yet: the find block, the ignored-performer
   // pane and the list-mode table still live here.
   setTabRenderHandlers({
     ignoredPerformerHit: function (ids) { return ignoredPerformerHit(ids); },
-    buildIgnoredPerformerPane: function (hit) { return buildIgnoredPerformerPane(hit); },
-    buildFindBlock: function () { return buildFindBlock(); },
+    mountIgnoredPerformerPane: function (container, hit) {
+      mountIgnoredPerformerPane(container, hit);
+    },
+    mountFindBlock: function (container) { mountFindBlock(container); },
+    mountFindEntry: function (container, size, kind) {
+      mountFindEntry(container, size, kind);
+    },
     findEntryVisible: function (vs) { return findEntryVisible(vs); },
-    findEntryBtn: function (size, kind) { return findEntryBtn(size, kind); },
     buildSceneTable: function (items) { return buildSceneTable(items); },
     setWindowRelaxed: function (on) { setWindowRelaxed(on); },
     setIgnoredShown: function (on) { setIgnoredShown(on); },
@@ -363,10 +370,6 @@ import {
         _state.findExpandedKey = "";
       }
       renderTabContent();
-    },
-    renderFindBlock: function (container) {
-      container.innerHTML = "";
-      container.appendChild(buildFindBlock());
     },
   });
 

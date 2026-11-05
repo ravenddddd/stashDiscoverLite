@@ -3,8 +3,7 @@
  *
  * The markup keeps the `sdr-panel` classes the stylesheet and the existing
  * selectors expect; the strings come from the catalogs. The inline lookup block
- * is still DOM and is rebuilt into a slot inside the panel — the revision in
- * the store makes React re-run that effect whenever the renderer publishes.
+ * is a React component and renders directly inside the panel.
  */
 import { boxErrText } from "@/lib/errors";
 import { t } from "@/lib/i18n";
@@ -17,6 +16,7 @@ import {
 } from "@/features/tab/state/tab-panel";
 import { Icon } from "@/ui/icons";
 import { React, getReactDOMClient, hasReact } from "@/ui/react";
+import { FindBlock } from "./find-block";
 
 const FIND_PANELS = new Set(["no-ids", "empty", "no-match", "ignored-hidden"]);
 
@@ -110,14 +110,6 @@ export function TabPanel(): unknown {
     getTabPanel,
     getTabPanel
   );
-  const findSlot = React.useRef<HTMLDivElement | null>(null);
-
-  React.useEffect(() => {
-    if (state.findOpen && findSlot.current) {
-      getTabPanelHandlers().renderFindBlock?.(findSlot.current);
-    }
-  }, [state.revision, state.findOpen, state.kind]);
-
   if (!state.visible) return null;
 
   const handlers = getTabPanelHandlers();
@@ -341,9 +333,7 @@ export function TabPanel(): unknown {
         </div>
       ) : null}
 
-      {state.findOpen && FIND_PANELS.has(state.kind) ? (
-        <div className="sdr-find-slot" ref={findSlot} />
-      ) : null}
+      {state.findOpen && FIND_PANELS.has(state.kind) ? <FindBlock /> : null}
     </div>
   );
 }

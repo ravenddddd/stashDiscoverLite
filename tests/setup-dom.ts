@@ -6,25 +6,26 @@
  * real page Stash assigns `window.PluginApi`; in a unit test nothing does, so
  * the import would throw before the test body runs.
  *
- * There is deliberately no `ReactDOMClient`: every mount function bails out
- * without it, so nothing renders and the tests only inspect the DOM the plugin
- * builds by hand.
+ * React itself is a dev dependency used only here: the plugin still renders
+ * with Stash's copy at runtime. `ReactDOMClient` is deliberately not set —
+ * mounts bail out without it, so the DOM-building tests stay inert. A test that
+ * renders a component opts in by assigning it.
  */
+// React is a test-only dependency and is deliberately untyped: the plugin's
+// source types against Stash's lazy proxy (`src/ui/react.ts`), not npm's React,
+// and pulling @types/react in would replace the JSX namespace for every file.
+// @ts-expect-error -- no type declarations for this module on purpose
+import * as React from "react";
+
 type StubWindow = Window & {
   PluginApi?: {
-    React?: Record<string, unknown>;
+    React?: unknown;
+    ReactDOMClient?: unknown;
     libraries?: Record<string, unknown>;
   };
 };
 
 const target = typeof window === "undefined" ? null : (window as StubWindow);
 if (target && !target.PluginApi) {
-  target.PluginApi = {
-    React: {
-      createElement: () => null,
-      Fragment: "Fragment",
-      forwardRef: (render: unknown) => render,
-      memo: (component: unknown) => component,
-    },
-  };
+  target.PluginApi = { React };
 }

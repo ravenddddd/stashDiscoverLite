@@ -122,12 +122,6 @@ export function buildSourceRow(
 
 // ─── Glyphs shared by the find block and the scene modal ──────────────────
 
-/** The accordion caret on a find result. */
-export const FIND_CARET_SVG =
-  '<svg viewBox="0 0 320 512" aria-hidden="true"><path fill="currentColor" d="' +
-  "M140.3 376.8c12.6 10.2 31.1 9.5 42.8-2.2l128-128c9.2-9.2 11.9-22.9 6.9-34.9S301.4 192 288.5 192" +
-  'l-256 0c-12.9 0-24.6 7.8-29.6 19.8S.7 237.5 9.9 246.6l128 128 2.4 2.2z"></path></svg>';
-
 /** The classic external-link mark (box + arrow leaving the top-right corner). */
 export const FIND_EXT_SVG =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +

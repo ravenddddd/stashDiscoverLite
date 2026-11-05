@@ -61,7 +61,6 @@ export interface TabPanelHandlers {
   onRelaxWindow(): void;
   onShowIgnored(): void;
   onToggleFind(): void;
-  renderFindBlock(container: HTMLElement): void;
 }
 
 const INITIAL: TabPanelState = {

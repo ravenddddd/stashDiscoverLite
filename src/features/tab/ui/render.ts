@@ -43,11 +43,11 @@ import { mountTabToolbar } from "./toolbar";
 export interface TabRenderHandlers {
   /** Whether the performer is on the ignore list, and the pane to show if so. */
   ignoredPerformerHit(stashIds: unknown[]): unknown;
-  buildIgnoredPerformerPane(hit: unknown): HTMLElement;
-  /** The inline lookup block and its entry-point visibility. */
-  buildFindBlock(): HTMLElement;
+  mountIgnoredPerformerPane(container: Element, hit: unknown): void;
+  /** The React inline lookup: its block and its content-state entry button. */
+  mountFindBlock(container: Element): void;
+  mountFindEntry(container: Element, size: string, kind: string): void;
   findEntryVisible(vs: string): boolean;
-  findEntryBtn(size: string, kind: string): HTMLElement;
   /** List mode still renders the legacy table. */
   buildSceneTable(items: MissingSceneItem[]): HTMLElement;
   setWindowRelaxed(on: boolean): void;
@@ -240,7 +240,9 @@ export function renderTabContent(): void {
     _state.performerStashIds as unknown[]
   );
   if (hit && handlers) {
-    host.appendChild(handlers.buildIgnoredPerformerPane(hit));
+    const ignoredHost = document.createElement("div");
+    host.appendChild(ignoredHost);
+    handlers.mountIgnoredPerformerPane(ignoredHost, hit);
     return;
   }
 
@@ -321,7 +323,9 @@ export function renderTabContent(): void {
       fallbackChip.title = t("tab.preferred.fallback.title");
       fallbackGroup.appendChild(fallbackChip);
       if (handlers?.findEntryVisible("content")) {
-        fallbackGroup.appendChild(handlers.findEntryBtn("sm", "secondary"));
+        const entryHost = document.createElement("div");
+        fallbackGroup.appendChild(entryHost);
+        handlers.mountFindEntry(entryHost, "sm", "secondary");
       }
     }
 
@@ -330,8 +334,11 @@ export function renderTabContent(): void {
     host.appendChild(metaRow);
 
     // Only the content state renders it here; the panels render their own copy.
-    if (_state.findOpen && handlers)
-      host.appendChild(handlers.buildFindBlock());
+    if (_state.findOpen && handlers) {
+      const findHost = document.createElement("div");
+      host.appendChild(findHost);
+      handlers.mountFindBlock(findHost);
+    }
   }
 
   // Partial failure: cards are shown, but name the source that is missing.
