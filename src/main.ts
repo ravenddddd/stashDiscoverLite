@@ -60,6 +60,14 @@ import {
 } from "./stores/image-fail";
 import { callGQL } from "./api/stash";
 import { callBoxGQL } from "./api/boxes";
+import {
+  filterIds,
+  tpdbBatchPath,
+  tpdbPagePaths,
+  tpdbResult,
+  tpdbScene,
+  tpdbStampStudio,
+} from "./api/tpdb-map";
 
 /**
  * stashDiscover-ravend
@@ -333,123 +341,10 @@ import { callBoxGQL } from "./api/boxes";
     return Promise.resolve().then(wave);
   }
 
-  // 站点维度的唯一正确路径：site_id（整型，单值）+ site_operation。
-  // 为什么不能沿用 sites[<id>]：那个键精确匹配「站点自身」这一层。Stash 里的工作室常常是
-  // 父站点（ManyVids / Vixen Media Group / Reality Kings），它自身 0 条，场景全挂在
-  // 子站点上 → 用 sites[] 永远查到空（论坛反馈"工作室场景拉不出来"）。
-  // Site/Parent = 本站点 + 直接子站点：父站点能拿到子站点全部，子站点（如 Tushy 689 条）
-  // 仍只返回自己，不会串到同 network 的兄弟品牌。
-  // 代价：site_operation 不认批量键（同时给 sites[] 会返回 0 条），只能一个站点一个请求。
-  function tpdbSitePath(intId, perPage, page, since) {
-    var q = "/scenes?site_id=" + intId + "&site_operation=Site%2FParent" +
-      "&per_page=" + perPage + "&page=" + page + "&orderBy=recently_released";
-    if (since) q += "&date=" + encodeURIComponent(since) + "&date_operation=%3E";
-    return q;
-  }
-
-  // 批量取场景的唯一路径：performers[整数]=x（deepObject）。
-  // 值只是占位，服务端只认键；多个键按 OR 合并，total 直接相加。
-  // date 与 orderBy 可以同时给，实测都生效。
-  // 站点不走这里（见 tpdbSitePath）：站点按层级查只能单值。
-  function tpdbBatchPath(kind, intIds, perPage, page, since) {
-    var key = kind === "studio" ? "sites" : "performers";
-    var q = "/scenes?" + intIds.map(function (id) {
-      return key + "[" + id + "]=x";
-    }).join("&") + "&per_page=" + perPage + "&page=" + page + "&orderBy=recently_released";
-    if (since) q += "&date=" + encodeURIComponent(since) + "&date_operation=%3E";
-    return q;
-  }
-
-  // 演员：一条批量 URL 覆盖全部；站点：每个站点一条（site_operation 只认单值）
-  function tpdbPagePaths(kind, intIds, perPage, page, since) {
-    if (kind === "studio") {
-      return intIds.map(function (id) { return tpdbSitePath(id, perPage, page, since); });
-    }
-    return [tpdbBatchPath(kind, intIds, perPage, page, since)];
-  }
-
-  // TPDB 的 background / background_back 是对象 {full,large,medium,small}，
-  // 直接塞进 images 会得到 [object Object]（2026-10-26 修正）
-  function tpdbImgUrl(v) {
-    if (!v) return "";
-    if (typeof v === "string") return v;
-    return v.full || v.large || v.medium || v.small || "";
-  }
-
   // TPDB 偶尔会给出非数组字段（错误包体、字段改名），直接 .map 会抛
   // TypeError → 前端只能显示 "Unknown error"（论坛反馈发现页报未知错误）
 
-  function tpdbScene(raw) {
-    if (!raw) return null;
-    var site = raw.site || null;
-    var imgs = [];
-    // 顺序即封面回退顺序。TPDB 自家 CDN 在前，抓来的外站直链在后：
-    // 实测 26 个外站域名里 13 个下载失败（ods.manyvids.com 404、cruel-handjobs 断连），
-    // 而 cdn.theporndb.net 与 thumb.theporndb.net 26/26 可用。横版 background 优先
-    // （Stash 封面是横版位），竖版 poster 次之，外站 image 只作最后兜底。
-    [tpdbImgUrl(raw.background), raw.poster, raw.image,
-      tpdbImgUrl(raw.background_back), raw.back_image, raw.poster_image].forEach(function (u) {
-      if (u && !imgs.some(function (x) { return x.url === u; })) imgs.push({ url: u });
-    });
-    var urls = [];
-    if (raw.url) urls.push({ url: raw.url, site: { name: (site && site.name) || "" } });
-    asArr(raw.links).forEach(function (l) {
-      var u = typeof l === "string" ? l : (l && l.url);
-      if (u && !urls.some(function (x) { return x.url === u; })) {
-        urls.push({ url: u, site: { name: (site && site.name) || "" } });
-      }
-    });
-    return {
-      id: raw.id,
-      title: raw.title || "",
-      code: raw.sku || raw.external_id || "",
-      details: raw.description || "",
-      release_date: raw.date || "",
-      duration: raw.duration || 0,
-      urls: urls,
-      studio: site ? {
-        id: site.uuid || (site.id != null ? String(site.id) : ""),
-        name: site.name || "",
-      } : null,
-      performers: asArr(raw.performers).map(function (p) {
-        // 场景内演员是站点级记录；stash-box 的演员 id 是站点无关的 parent id
-        var par = p.parent || null;
-        var img = p.image || p.thumbnail || p.face ||
-          (par && (par.image || par.thumbnail || par.face)) || "";
-        return {
-          as: p.name || (par && par.name) || "",
-          performer: {
-            id: (par && par.id) || p.id || "",
-            name: p.name || (par && par.name) || "",
-            images: img ? [{ url: img }] : [],
-          },
-        };
-      }),
-      tags: asArr(raw.tags).map(function (t) {
-        return { id: t.uuid || (t.id != null ? String(t.id) : ""), name: t.name || "" };
-      }),
-      images: imgs,
-    };
-  }
-
-  function tpdbResult(j, reverse) {
-    var scenes = asArr(j && j.data).map(tpdbScene).filter(Boolean);
-    if (reverse) scenes.reverse();
-    var meta = (j && j.meta) || {};
-    return {
-      count: meta.total || scenes.length,
-      scenes: scenes,
-      hasMore: (meta.current_page || 1) < (meta.last_page || 1),
-    };
-  }
-
   // 按工作室查询时把场景归回被查的工作室（见 tpdbSinceScenes 的同一处理由）。
-  function tpdbStampStudio(res, uuid) {
-    if (!res || !res.scenes || !uuid) return res;
-    res.scenes.forEach(function (s) { if (s.studio) s.studio.id = uuid; });
-    return res;
-  }
-
   // 单个演员/站点的分页。
   // 演员 DESC：先用 uuid 打 `/performers/{uuid}/scenes` 子资源 —— parent uuid 实测可用，
   //   吃 per_page/page/orderBy、字段与 /scenes 一致，省掉一次 uuid→整数的解析请求。
@@ -580,14 +475,6 @@ import { callBoxGQL } from "./api/boxes";
     // TPDB 官方 REST 用 orderBy（小写枚举）；无热度榜，统一按最新入库
     var q = "/scenes?per_page=" + perPage + "&page=" + pageNum + "&orderBy=recently_created";
     return tpdbGet(box, q, timeoutMs).then(function (j) { return tpdbResult(j, false); });
-  }
-
-  function filterIds(filter) {
-    if (!filter) return [];
-    var v = filter.value;
-    if (Array.isArray(v)) return v.filter(Boolean).map(String);
-    if (typeof v === "string" && v) return [v];
-    return [];
   }
 
   // stash-box SceneQueryInput 同构入参；TPDB 走 REST，其余源走 GraphQL
