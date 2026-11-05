@@ -54,7 +54,7 @@ describe("the manifest", () => {
 
   it("names itself and declares the fork's version", () => {
     expect(manifest.name).toBe(ID);
-    expect(manifest.version).toBe("3.25.0");
+    expect(manifest.version).toBe("3.25.1");
   });
 
   it("points every ui.javascript and ui.css entry at a file that exists", () => {

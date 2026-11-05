@@ -4548,3 +4548,13 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   object-fit: cover;
   border-radius: 4px;
 }
+
+/* The React card puts the popover row where native GridCard does — a sibling
+   of .card-section, not a child. Keep the Refract workaround matching both
+   layouts; the old selector only covered the DOM card. */
+.sdr-card-grid .scene-card.sdr-scene-card > .card-popovers {
+  display: flex !important;
+}
+.sdr-card-grid .scene-card.sdr-scene-card > hr {
+  display: block !important;
+}
