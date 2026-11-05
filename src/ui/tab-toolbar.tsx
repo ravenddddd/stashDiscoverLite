@@ -17,6 +17,7 @@ import { React, getReactDOMClient, hasReact } from "./react";
 import { Icon } from "./icons";
 import { useZoomKeybinds } from "../native/ZoomSlider";
 import { ListViewButtonGroup } from "../native/ListViewOptions";
+import { ClearableInput } from "../native/ClearableInput";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -70,32 +71,14 @@ export function TabToolbar(): unknown {
         (state.selecting ? " is-selecting" : "")
       }
     >
-      <div className="clearable-input-group search-term-input">
-        <input
-          type="text"
-          className="clearable-text-field form-control"
-          placeholder={t("tab.search.placeholder")}
-          value={draft}
-          onChange={(event: { currentTarget: { value: string } }) =>
-            setDraft(event.currentTarget.value)
-          }
-          onCompositionStart={() => setComposing(true)}
-          onCompositionEnd={() => setComposing(false)}
-        />
-        {draft ? (
-          <button
-            type="button"
-            className="clearable-text-field-clear btn btn-secondary"
-            title={t("tab.search.clear")}
-            onClick={() => {
-              setDraft("");
-              handlers.onSearch?.("");
-            }}
-          >
-            &times;
-          </button>
-        ) : null}
-      </div>
+      <ClearableInput
+        className="search-term-input"
+        value={draft}
+        setValue={setDraft}
+        placeholder={t("tab.search.placeholder")}
+        onCompositionStart={() => setComposing(true)}
+        onCompositionEnd={() => setComposing(false)}
+      />
 
       <div
         role="group"

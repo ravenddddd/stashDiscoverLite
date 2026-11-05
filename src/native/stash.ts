@@ -126,6 +126,7 @@ function iconDefinition(name: string): unknown {
 export const faCheck = iconDefinition("faCheck");
 export const faChevronDown = iconDefinition("faChevronDown");
 export const faUser = iconDefinition("faUser");
+export const faTimes = iconDefinition("faTimes");
 export const faList = iconDefinition("faList");
 export const faSquare = iconDefinition("faSquare");
 export const faTags = iconDefinition("faTags");
@@ -143,6 +144,7 @@ const MESSAGE_IDS: Record<string, string> = {
   "pagination.previous": "tab.footer.previous",
   "pagination.next": "tab.footer.next",
   "pagination.last": "pager.last",
+  "actions.clear": "tab.search.clear",
   "display_mode.grid": "tab.display.grid",
   "display_mode.list": "tab.display.list",
 };
