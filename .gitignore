@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+
+# Local configuration: the test instance's API key lives here, never in a commit.
+.env
+.env.*
+!.env.example
+
+__pycache__/
+*.py[cod]

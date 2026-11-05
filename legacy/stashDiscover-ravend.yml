@@ -1,0 +1,85 @@
+# stashDiscover-ravend — a fork of stashDiscover (k6cc/stash-jav-tools).
+#
+# The plugin ID comes from this file's name, not from a config field. Everything
+# under ui.* is loaded relative to this file; `exec` is the server-side task the
+# plugin runs through Stash's Python runner.
+#
+# Kept deliberately separate from the upstream plugin: a different ID means a
+# different configuration namespace, a different localStorage prefix and a
+# different route, so both can be installed without sharing any state.
+name: stashDiscover-ravend
+description: Finds scenes on your stash-box instances that your library doesn't own yet — a Discover tab on performer and studio pages, plus a Discover page for new releases from the performers and studios you follow. Browse, save, and look for download sources.
+version: 3.0.0
+url: https://github.com/ravenddddd/stashDiscover-ravend
+errLog: info
+
+settings:
+  recentDays:
+    displayName: "Recent Window (days)"
+    description: "Only show scenes released in the last N days. 0 = all. Leave empty for the default (180)."
+    type: STRING
+  previewDays:
+    displayName: "Preview Window (days)"
+    description: "Future-dated scenes are previews: -1 = hide, 0 = all, N = within N days. Default 7."
+    type: STRING
+  jackettUrl:
+    displayName: "Jackett API URL"
+    description: "Jackett base URL or Torznab endpoint, e.g. http://192.0.2.10:9117. In Docker use the host IP or host.docker.internal, not localhost."
+    type: STRING
+  jackettApiKey:
+    displayName: "Jackett API Key"
+    description: "Jackett API key (Jackett dashboard, top right)."
+    type: STRING
+  jackettTimeout:
+    displayName: "Jackett Timeout (seconds)"
+    description: "Jackett search timeout in seconds. Raise it for a slow NAS or many indexers. Leave empty for the default (120), max 600."
+    type: STRING
+  downloaderType:
+    displayName: "Downloader Type"
+    description: "Torrent downloader for push-to-download. qBittorrent only for now."
+    type: STRING
+  downloaderUrl:
+    displayName: "Downloader URL"
+    description: "qBittorrent Web UI URL, e.g. http://192.0.2.10:8080. In Docker use the host IP or host.docker.internal, not localhost."
+    type: STRING
+  downloaderUsername:
+    displayName: "Downloader Username"
+    description: "qBittorrent Web UI username"
+    type: STRING
+  downloaderPassword:
+    displayName: "Downloader Password"
+    description: "qBittorrent Web UI password"
+    type: STRING
+  preferredBox:
+    displayName: "Preferred stash-box"
+    description: "Endpoint substring to prefer when several boxes are configured, e.g. javstash.org. Empty = query all."
+    type: STRING
+  enableDiscoverPage:
+    displayName: "Discover page"
+    description: "Master switch: off = no nav entry, no page, no follow notifications. Performer/studio Discover tabs are unaffected. To only hide the nav button, untick \"Discover\" in Settings → Interface → Menu Items. Refresh to apply."
+    type: BOOLEAN
+
+exec:
+  - python
+  - "{pluginDir}/stashDiscoverRavend.py"
+
+interface: raw
+
+ui:
+  javascript:
+    - stashDiscover-ravend.js
+  css:
+    - stashDiscover-ravend.css
+  # Only the directories named here are served at /plugin/stashDiscover-ravend/assets/.
+  # The old upstream manifest mapped the whole plugin directory, which published the
+  # Python sources and every file beside them anonymously — the lazy page bundle lives
+  # in assets/ precisely so this mapping can stay narrow.
+  assets:
+    /: assets
+  csp:
+    connect-src:
+      - "https://stashdb.org"
+      - "https://javstash.org"
+      - "https://theporndb.net"
+      - "https://api.theporndb.net"
+      - "https://r18.dev"

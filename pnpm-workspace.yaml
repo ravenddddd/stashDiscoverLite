@@ -1,0 +1,14 @@
+# Settings only — this is a single-package repository, so a `packages` list
+# would be empty. pnpm 10 accepts a settings-only file here; pnpm 9 refuses it
+# with "packages field missing or empty", which is why the publishing workflow
+# pins the major version.
+#
+# esbuild ships a platform binary through an install script, and pnpm blocks
+# those by default: without an approval, `esbuild` exists as a module but cannot
+# run. Both spellings are listed on purpose — pnpm 10 (what the publishing
+# workflow runs) reads `onlyBuiltDependencies`, pnpm 12 renamed it to
+# `allowBuilds`. Each version ignores the key it does not know.
+onlyBuiltDependencies:
+  - esbuild
+allowBuilds:
+  esbuild: true

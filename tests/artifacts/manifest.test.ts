@@ -1,0 +1,147 @@
+import fs from "node:fs";
+import path from "node:path";
+import { load } from "js-yaml";
+import { describe, expect, it } from "vitest";
+
+/**
+ * The build's contract, asserted against what actually gets packaged.
+ *
+ * These run after `pnpm build` (see the `test` script) and read dist/, not the
+ * sources: a manifest that parses in legacy/ but is copied to the wrong name, or
+ * a prefix that survived the rename in one file, is the kind of failure that
+ * only shows up when Stash loads the plugin — or worse, when it does not.
+ */
+
+const ROOT = process.cwd();
+const DIST = path.join(ROOT, "dist");
+const ID = "stashDiscover-ravend";
+
+const manifestText = fs.readFileSync(path.join(DIST, `${ID}.yml`), "utf8");
+const manifest = load(manifestText) as Record<string, unknown>;
+
+const ui = manifest.ui as {
+  javascript: string[];
+  css: string[];
+  assets: Record<string, string>;
+};
+
+const exec = manifest.exec as string[];
+
+/** Every text file in dist/, with the path relative to dist/. */
+function distFiles(): Array<[string, string]> {
+  const out: Array<[string, string]> = [];
+  const walk = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else {
+        out.push([
+          path.relative(DIST, full).split(path.sep).join("/"),
+          fs.readFileSync(full, "utf8"),
+        ]);
+      }
+    }
+  };
+  walk(DIST);
+  return out;
+}
+
+describe("the manifest", () => {
+  it("is named after the plugin ID", () => {
+    expect(fs.existsSync(path.join(DIST, `${ID}.yml`))).toBe(true);
+  });
+
+  it("names itself and declares the fork's version", () => {
+    expect(manifest.name).toBe(ID);
+    expect(manifest.version).toBe("3.0.0");
+  });
+
+  it("points every ui.javascript and ui.css entry at a file that exists", () => {
+    for (const file of [...ui.javascript, ...ui.css]) {
+      expect(fs.existsSync(path.join(DIST, file)), file).toBe(true);
+    }
+  });
+
+  it("runs a Python entry point that exists", () => {
+    const script = exec[exec.length - 1] ?? "";
+    const name = path.basename(script);
+    expect(script).toContain("stashDiscoverRavend.py");
+    expect(fs.existsSync(path.join(DIST, name)), name).toBe(true);
+  });
+
+  it("serves only assets/, not the whole plugin directory", () => {
+    // The upstream mapping was `/: .`, which made the Python sources readable
+    // anonymously at /plugin/<id>/assets/. The lazy page bundle lives under
+    // assets/ so this can stay narrow.
+    expect(ui.assets).toEqual({ "/": "assets" });
+    expect(fs.existsSync(path.join(DIST, "assets", "discover.js"))).toBe(true);
+  });
+
+  it("keeps the stash-box hosts in connect-src", () => {
+    const csp = (ui as unknown as { csp: { "connect-src": string[] } }).csp;
+    expect(csp["connect-src"]).toContain("https://stashdb.org");
+    expect(csp["connect-src"]).toContain("https://javstash.org");
+  });
+});
+
+describe("the bundles", () => {
+  it("parses as a script", () => {
+    for (const file of ui.javascript) {
+      const source = fs.readFileSync(path.join(DIST, file), "utf8");
+      expect(() => new Function(source)).not.toThrow();
+      expect(source).toContain("sdr");
+    }
+  });
+
+  it("has a stylesheet that carries the new prefix", () => {
+    const css = ui.css
+      .map((file) => fs.readFileSync(path.join(DIST, file), "utf8"))
+      .join("\n");
+    expect(css.length).toBeGreaterThan(1000);
+    expect(css).toContain(".sdr-");
+    expect(css).not.toContain(".ssd-");
+  });
+});
+
+describe("the rename", () => {
+  const files = distFiles();
+
+  /** Checks a pattern against every packaged text file, reporting where it was found. */
+  function expectAbsent(pattern: RegExp) {
+    const hits = files
+      .filter(([, text]) => pattern.test(text))
+      .map(([file]) => file);
+    expect(hits, `${pattern} survived in: ${hits.join(", ")}`).toEqual([]);
+  }
+
+  it("leaves no reference to the old plugin ID", () => {
+    expectAbsent(/\/plugins\/stashDiscover(?!-ravend)/);
+    expectAbsent(/\/plugin\/stashDiscover\//);
+    expectAbsent(/stashDiscover\.(yml|js|css|py)/);
+    expectAbsent(/"stashDiscover"/);
+  });
+
+  it("leaves no reference to the old globals or storage keys", () => {
+    expectAbsent(/\bwindow\.SSD\b/);
+    expectAbsent(/\bSSD[:.]/);
+    expectAbsent(/["'`]SSD["'`]/);
+  });
+
+  it("leaves no old CSS prefix", () => {
+    expectAbsent(/\bssd-/);
+    expectAbsent(/\bSSD-/);
+  });
+
+  it("leaves no theme variables outside the new namespace", () => {
+    // `--sdr-sx-*` is the renamed form; a bare `--sx-*` would be a variable the
+    // theme writer and the stylesheet no longer agree on.
+    expectAbsent(/(?<!sdr-)--sx-/);
+  });
+
+  it("leaves no old event or data-attribute names", () => {
+    expectAbsent(/["'`]ssd:/);
+    expectAbsent(/data-ssd-/);
+    expectAbsent(/__ssd/);
+  });
+});

@@ -1,0 +1,126 @@
+"""Tests for the server-side entry point.
+
+The plugin's Python half is still the upstream file, renamed. These tests pin
+the pieces that are pure functions and therefore testable without a Stash
+process: URL completion, size formatting, Torznab parsing and the plugin ID the
+configuration lookup depends on.
+
+Once backend/ exists this file moves with the code; the assertions stay.
+"""
+
+import importlib.util
+import pathlib
+import unittest
+
+ENTRY = (
+    pathlib.Path(__file__).resolve().parents[2]
+    / "legacy"
+    / "stashDiscoverRavend.py"
+)
+
+TORZNAB_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed">
+  <channel>
+    <item>
+      <title>ABC-123 1080p</title>
+      <guid>https://example.invalid/abc123</guid>
+      <link>magnet:?xt=urn:btih:deadbeef&amp;dn=ABC-123</link>
+      <pubDate>Mon, 02 Nov 2026 00:00:00 +0000</pubDate>
+      <size>1610612736</size>
+      <torznab:attr name="seeders" value="42"/>
+      <torznab:attr name="peers" value="7"/>
+      <jackettindexer id="torrentdownload">TorrentDownload</jackettindexer>
+    </item>
+    <item>
+      <title>ABC-123 720p</title>
+      <guid>https://example.invalid/abc123-720</guid>
+      <link>https://example.invalid/proxy/abc123-720</link>
+      <size>not-a-number</size>
+      <torznab:attr name="seeders" value="3"/>
+    </item>
+  </channel>
+</rss>
+"""
+
+
+def load_entry():
+    spec = importlib.util.spec_from_file_location(
+        "stashdiscover_ravend_entry", ENTRY
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class TorznabUrlTest(unittest.TestCase):
+    def setUp(self):
+        self.mod = load_entry()
+
+    def test_root_url_is_completed(self):
+        self.assertEqual(
+            self.mod._normalize_torznab_url("http://host:9117"),
+            "http://host:9117/api/v2.0/indexers/all/results/torznab",
+        )
+
+    def test_torznab_suffix_is_kept(self):
+        url = "http://host:9117/api/v2.0/indexers/all/results/torznab"
+        self.assertEqual(self.mod._normalize_torznab_url(url), url)
+
+    def test_partial_api_path_is_completed(self):
+        self.assertEqual(
+            self.mod._normalize_torznab_url("http://host:9117/api/v2.0"),
+            "http://host:9117/api/v2.0/torznab",
+        )
+
+    def test_trailing_slash_is_ignored(self):
+        self.assertEqual(
+            self.mod._normalize_torznab_url("http://host:9117/"),
+            "http://host:9117/api/v2.0/indexers/all/results/torznab",
+        )
+
+
+class HumanSizeTest(unittest.TestCase):
+    def setUp(self):
+        self.mod = load_entry()
+
+    def test_unknown_size(self):
+        self.assertEqual(self.mod._human_size(0), "?")
+
+    def test_units(self):
+        self.assertEqual(self.mod._human_size(1536), "1.5 KB")
+        self.assertEqual(self.mod._human_size(1610612736), "1.5 GB")
+
+
+class TorznabParseTest(unittest.TestCase):
+    def setUp(self):
+        self.mod = load_entry()
+        self.results = self.mod._parse_torznab(TORZNAB_XML)
+
+    def test_every_item_is_kept(self):
+        self.assertEqual(len(self.results), 2)
+
+    def test_magnet_results_come_first(self):
+        self.assertTrue(self.results[0]["magnet"].startswith("magnet:"))
+        self.assertEqual(self.results[0]["seeders"], 42)
+
+    def test_indexer_is_read_from_the_item_element(self):
+        self.assertEqual(self.results[0]["indexer"], "TorrentDownload")
+
+    def test_bad_size_does_not_fail_the_item(self):
+        second = next(r for r in self.results if r["title"].endswith("720p"))
+        self.assertEqual(second["size"], 0)
+        self.assertEqual(second["size_human"], "?")
+
+    def test_unparseable_xml_returns_an_empty_list(self):
+        self.assertEqual(self.mod._parse_torznab("<not-xml"), [])
+
+
+class IdentityTest(unittest.TestCase):
+    def test_plugin_id_is_the_plugin_id(self):
+        # The configuration lookup (configuration.plugins[PLUGIN_ID]) silently
+        # returns nothing if this drifts from the manifest's file name.
+        self.assertEqual(load_entry().PLUGIN_ID, "stashDiscover-ravend")
+
+
+if __name__ == "__main__":
+    unittest.main()

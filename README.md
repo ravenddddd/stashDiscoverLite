@@ -1,0 +1,57 @@
+# stashDiscover-ravend
+
+A fork of [stashDiscover](https://github.com/k6cc/stash-jav-tools/tree/main/stashDiscover),
+from k6cc's `stash-jav-tools` monorepo.
+
+It finds scenes on your configured stash-box instances that your library does
+not own yet: a **Discover** tab on performer and studio pages, and a **Discover**
+page for new releases from the performers and studios you follow. Scenes can be
+browsed, saved to the library, and searched for download sources through Jackett.
+
+## This fork
+
+- **Its own plugin ID**, `stashDiscover-ravend`. It does not read or write the
+  upstream plugin's settings, localStorage keys, routes or DOM classes, so both
+  can be installed at once. Removing the upstream plugin later loses nothing
+  this one uses.
+- **Rebuilt for maintainability.** The upstream sources are two 5,000+ line
+  JavaScript files joined by a shared `window` namespace. This fork is being
+  moved to TypeScript modules bundled by esbuild, with a test suite behind it.
+  The `legacy/` directory holds the upstream code while that migration is in
+  progress and disappears when it completes.
+- **A narrower asset mapping.** Only `assets/` is served publicly at
+  `/plugin/stashDiscover-ravend/assets/`; the upstream manifest mapped the whole
+  plugin directory, which published its Python sources.
+
+Licensed under the MIT licence, which is what upstream's README declares. See
+`LICENSE` — the original copyright notice is kept.
+
+## Installation
+
+Add this plugin source in Stash (Settings → Plugins → Available Plugins → Add
+Source):
+
+```
+https://ravenddddd.github.io/stash-plugin-repo/index.yml
+```
+
+The manifest's `exec` entry runs the plugin's server-side task with Python. The
+official Stash Docker image does not include Python; the plugin needs a Python 3
+interpreter available to the Stash process for Jackett search and downloader
+push to work. Everything else runs in the browser.
+
+## Development
+
+```bash
+pnpm install
+pnpm test        # lint, format check, typecheck, build, unit tests, Python tests
+pnpm test:e2e    # Playwright against a real instance (needs .env)
+```
+
+Stage 1 builds `dist/` by copying `legacy/` into the layout Stash expects. The
+TypeScript modules under `src/` replace those copies one area at a time; the
+output layout does not change.
+
+## Credits
+
+`stashDiscover` is k6cc's work: https://github.com/k6cc/stash-jav-tools
