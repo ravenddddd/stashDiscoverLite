@@ -4531,22 +4531,8 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   gap: 4px;
 }
 
-/* React card hover popovers: the badge and its panel share one wrapper, so
-   moving the pointer from one to the other does not close it. */
-.sdr-hover-wrap {
-  position: relative;
-  display: inline-block;
-}
-.sdr-hover-wrap > .popover {
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  margin-bottom: 6px;
-  z-index: 1050;
-  min-width: 180px;
-  max-width: 320px;
-}
+/* React card hover popovers: the panel itself is a body-portalled Bootstrap
+   Popover (native HoverPopover); only the content styling is ours. */
 .sdr-hover-tag,
 .sdr-hover-performer {
   padding: 2px 0;
