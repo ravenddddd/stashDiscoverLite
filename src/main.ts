@@ -101,6 +101,17 @@ import { boxSceneUrl, boxWebBase } from "@/lib/box-url";
 import { probeUrl } from "@/lib/image-probe";
 import { bindOverlayClose, guardScrollChain } from "@/lib/overlay";
 import {
+  carouselState,
+  publishCarousel,
+  resetCarousel,
+  setCarouselImages,
+} from "@/features/modal/carousel-state";
+import {
+  mountCarousel,
+  setCarouselHandlers,
+  unmountCarousel,
+} from "@/features/modal/ui/carousel";
+import {
   closeSceneModal,
   mountSceneModal,
   openSceneModal,
@@ -227,6 +238,9 @@ import {
     mountBody: function (body) {
       if (_state.modal) buildModalBody(body, _state.modal);
     },
+  });
+  setCarouselHandlers({
+    onFindShots: function () { startGalleryProbe(); },
   });
 
   // Multi-select owns its state and DOM (src/features/tab/selection.ts); the
@@ -948,13 +962,10 @@ import {
   // ─── Modal ────────────────────────────────────────────────────────────────
 
   var _modalBackId = 0;   // 返回键垫层 id（modalBack.hold 的返回值）
-  var _carouselIdx = 0;
-  var _modalImages = []; // current open modal's image URL list (cover + DMM shots)
   var _modalGalleryDone = false;
   var _gallerySeq = 0;          // 当前弹窗的打开序号，DMM 探测回调凭它判断是否过期
   // 剧照按钮状态（用户 2026-11-01）：自动路径只探 r18 的 json，逐张枚举改成用户
   // 主动点按钮才跑。cid 为空表示这条解析不出版号（欧美片等），按钮永不出现。
-  var _gallery = { cid: null, loading: false, tried: false, empty: false, found: 0, jumpTo: "" };
   var _modalListProbed = null;  // Promise<list 中实际可加载的 URL>
   var _modalKeep = [];          // 探测通过的列表图（动图优先）
   var _modalExtra = [];         // 详情图 + DMM 截图
@@ -1018,12 +1029,10 @@ import {
     _state.modalDetail = null;
     hidePerformerCard();
     collectModalNav(anchor);
-    _carouselIdx = 0;
     var list = (item.images || []).map(function (i) { return i && i.url; })
       .filter(function (u) { return typeof u === "string" && u; });
     _modalGalleryDone = false;
     _gallerySeq = seq;
-    _gallery = { cid: null, loading: false, tried: false, empty: false, found: 0, jumpTo: "" };
     _modalKeep = [];
     _modalExtra = [];
     _searchPage = 1;
@@ -1033,8 +1042,8 @@ import {
     // 再逐张后台探测、加载成功才补进轮播（用户 2026-10-26：打开不能先空白）
     var initial = list[0] || "";
     if (riskyFirst(list)) initial = list[1];
-    _modalImages = initial ? [initial] : [];
-    _modalKeep = _modalImages.slice();
+    resetCarousel(initial ? [initial] : []);
+    _modalKeep = carouselState.images.slice();
     mountSceneModal();
     openSceneModal({
       index: _modalNav.idx,
@@ -1097,6 +1106,7 @@ import {
   function closeModal() {
     hidePerformerCard();
     unmountModalDetails();
+    unmountCarousel();
     closeSceneModal();
     // Pop the history entry we pushed (the back-key path skips this).
     if (_modalBackId) { modalBack.release(_modalBackId); _modalBackId = 0; }
@@ -1107,6 +1117,7 @@ import {
 
   function buildModalBody(body, item) {
     unmountModalDetails();
+    unmountCarousel();
     body.replaceChildren();
     var nav = _modalNav;
 
@@ -1114,7 +1125,9 @@ import {
     var carouselSection = document.createElement("div");
     carouselSection.className = "sdr-modal-section";
     carouselSection.style.padding = "0";
-    carouselSection.appendChild(buildCarousel(_modalImages, item.scene));
+    var carouselHost = document.createElement("div");
+    carouselSection.appendChild(carouselHost);
+    mountCarousel(carouselHost);
     body.appendChild(carouselSection);
 
     // Section 2: Action buttons
@@ -1201,244 +1214,6 @@ import {
     setActLabel(btn, brandNameForEndpoint(item.endpoint));
   }
 
-  // images: array of URL strings (lazy-loaded, only the current one is fetched)
-  function buildCarousel(images, sc) {
-    var carousel = document.createElement("div");
-    carousel.className = "sdr-carousel";
-    carousel.setAttribute("data-sdr-carousel", "");
-
-    if (images.length > 0) {
-      if (_carouselIdx >= images.length) _carouselIdx = 0;
-      var startIdx = _carouselIdx;
-      var hero = document.createElement("div");
-      hero.className = "sdr-carousel-hero";
-      hero.setAttribute("data-sdr-carousel-hero", "");
-      // Lazy: only load current image; honor current index so
-      // progressive gallery remounts don't snap the viewer back to the cover.
-      hero.style.backgroundImage = "url('" + images[startIdx] + "')";
-
-      // Always show nav buttons (disabled when only 1 image); gallery probe may add more
-      var prevBtn = document.createElement("button");
-      prevBtn.type = "button";
-      prevBtn.className = "sdr-carousel-nav sdr-carousel-prev";
-      prevBtn.innerHTML = "&#10094;";
-      prevBtn.disabled = images.length <= 1;
-      prevBtn.onclick = function (e) {
-        e.stopPropagation();
-        if (images.length <= 1) return;
-        _carouselIdx = (_carouselIdx - 1 + images.length) % images.length;
-        updateCarouselImage(images);
-      };
-      hero.appendChild(prevBtn);
-
-      var nextBtn = document.createElement("button");
-      nextBtn.type = "button";
-      nextBtn.className = "sdr-carousel-nav sdr-carousel-next";
-      nextBtn.innerHTML = "&#10095;";
-      nextBtn.disabled = images.length <= 1;
-      nextBtn.onclick = function (e) {
-        e.stopPropagation();
-        if (images.length <= 1) return;
-        _carouselIdx = (_carouselIdx + 1) % images.length;
-        updateCarouselImage(images);
-      };
-      hero.appendChild(nextBtn);
-
-      // 右下角一块：平时是页码；能解析出版号、但 r18 没给出剧照时，变成一枚
-      // 「查找剧照」按钮（用户 2026-11-01）—— 逐张枚举很贵，得让用户自己决定
-      hero.appendChild(buildGalleryBadge(startIdx, images.length));
-
-      // 移动端左右滑动手势（用户 2026-11-01）：手机上 44px 的箭头不好点准，
-      // 手势与箭头共用同一套索引。阈值 40px，且横向位移要明显大于纵向，否则
-      // 纵向翻页会误伤页面滚动（touch-action: pan-y 已把横向留给这里）。
-      if (images.length > 1) {
-        var tsx = 0, tsy = 0, tracking = false;
-        hero.addEventListener("touchstart", function (e) {
-          if (e.touches.length !== 1) { tracking = false; return; }
-          tsx = e.touches[0].clientX;
-          tsy = e.touches[0].clientY;
-          tracking = true;
-        }, { passive: true });
-        hero.addEventListener("touchcancel", function () { tracking = false; });
-        hero.addEventListener("touchend", function (e) {
-          if (!tracking) return;
-          tracking = false;
-          var t = e.changedTouches && e.changedTouches[0];
-          if (!t) return;
-          var dx = t.clientX - tsx, dy = t.clientY - tsy;
-          if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-          _carouselIdx = (_carouselIdx + (dx < 0 ? 1 : -1) + images.length) % images.length;
-          updateCarouselImage(images);
-        }, { passive: true });
-      }
-
-      carousel.appendChild(hero);
-    } else {
-      var noImg = document.createElement("div");
-      noImg.className = "sdr-carousel-hero-empty";
-      noImg.textContent = tc("无封面图片", "No cover image");
-      carousel.appendChild(noImg);
-    }
-    return carousel;
-  }
-
-  function updateCarouselImage(images) {
-    var hero = document.querySelector("[data-sdr-carousel-hero]");
-    if (hero && images[_carouselIdx]) {
-      // Load image on demand — browser fetches only when backgroundImage is set
-      hero.style.backgroundImage = "url('" + images[_carouselIdx] + "')";
-    }
-    var counter = document.querySelector("[data-sdr-counter]");
-    if (counter) counter.textContent = (_carouselIdx + 1) + " / " + images.length;
-  }
-
-  // ─── 剧照角标：页码 ⇄「查找剧照」按钮 ──────────────────────────────────────
-  // 位置就是原来的页码（封面右下角），用户已经习惯那儿有东西。图标用 discover.js
-  // 同款线条风格（24×24 / stroke 2 / currentColor），两处观感才一致。
-  var SHOT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"'
-    + ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-    + '<rect x="3" y="3" width="18" height="18" rx="2"/>'
-    + '<circle cx="8.5" cy="8.5" r="1.5"/>'
-    + '<path d="M21 15l-5-5L5 21"/></svg>';
-
-  function buildGalleryBadge(startIdx, total) {
-    var box = document.createElement("div");
-    box.className = "sdr-carousel-badge";
-    box.setAttribute("data-sdr-badge", "");
-    box.appendChild(makeGalleryBadgeContent(startIdx, total));
-    return box;
-  }
-
-  function makeGalleryBadgeContent(startIdx, total) {
-    // 顺序要紧：empty 期间 tried 已经是 true，所以 empty 必须单独判一次
-    var withBtn = (!!_gallery.cid && !_gallery.tried) || _gallery.empty;
-    if (withBtn) {
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "sdr-carousel-shots";
-      var label = _gallery.empty
-        ? tc("暂无剧照", "No screenshots")
-        : _gallery.loading
-          ? tc("查找中 " + _gallery.found + "/" + DMM_MAX_IMAGES,
-               "Finding " + _gallery.found + "/" + DMM_MAX_IMAGES)
-          : tc("查找剧照", "Find screenshots");
-      btn.innerHTML = SHOT_ICON + "<span>" + label + "</span>";
-      btn.disabled = _gallery.empty || _gallery.loading;
-      btn.setAttribute("aria-label", label);
-      if (_gallery.empty) {
-        btn.title = tc("这部片在 DMM 上没有剧照", "No screenshots for this title on DMM");
-      } else {
-        btn.title = tc("向 DMM 逐张查找这部片的剧照", "Probe DMM for this title's screenshots");
-        btn.onclick = function (e) { e.stopPropagation(); startGalleryProbe(); };
-      }
-      return btn;
-    }
-    var counter = document.createElement("span");
-    counter.className = "sdr-carousel-counter";
-    counter.setAttribute("data-sdr-counter", "");
-    counter.textContent = (startIdx + 1) + " / " + total;
-    return counter;
-  }
-
-  // 只换角标内容、不重建轮播：进度更新每来一张图就调一次，重建整块会闪
-  function paintGalleryBadge() {
-    var box = document.querySelector("[data-sdr-badge]");
-    if (!box) return;
-    var total = _modalImages.length || 1;
-    if (_carouselIdx >= total) _carouselIdx = total - 1;   // 防御：状态不同步时别印出 2 / 1
-    box.innerHTML = "";
-    // 传 0 基索引：makeGalleryBadgeContent 内部才做 +1
-    box.appendChild(makeGalleryBadgeContent(_carouselIdx, total));
-  }
-
-  function firstShotIndex() {
-    for (var i = 0; i < _modalImages.length; i++) {
-      if (String(_modalImages[i]).indexOf("awsimgsrc.dmm.com") >= 0) return i;
-    }
-    return -1;
-  }
-
-  function startGalleryProbe() {
-    var g = _gallery;
-    if (!g.cid || g.loading || g.tried) return;
-    g.loading = true;
-    g.found = 0;
-    paintGalleryBadge();
-    // 用户点完立刻翻下一条的情况：这条链上的回调一律凭 seq 作废，否则旧场景的
-    // "暂无剧照 / 页码" 会写到新场景的角标上（上次 DMM 截图串台的老毛病）
-    var mySeq = _gallerySeq;
-
-    var onImage = function (url) {
-      if (mySeq !== _gallerySeq) return;
-      g.found++;
-      _modalExtra = dedupeUrls(_modalExtra.concat([url]));
-      if (!g.jumpTo) g.jumpTo = url;
-      paintGalleryBadge();
-      (_modalListProbed || Promise.resolve()).then(function () {
-        if (mySeq !== _gallerySeq) return;
-        recomputeModalImages();
-        // 第一张一到就先跳过去，不必等 30 张全部试完
-        if (g.jumpTo && !g.jumped) {
-          var i = _modalImages.indexOf(g.jumpTo);
-          if (i >= 0) { g.jumped = true; _carouselIdx = i; remountCarousel(); }
-        }
-      });
-    };
-
-    dmmEnumerated(g.cid, onImage).then(function (all) {
-      if (mySeq !== _gallerySeq) return;
-      g.loading = false;
-      g.tried = true;
-      g.found = (all || []).length;
-      if (!g.found) {
-        g.empty = true;
-        paintGalleryBadge();
-        // 2.5 秒后归位成页码（归位取当前真实页码，不硬编码 1/1）
-        setTimeout(function () {
-          if (mySeq !== _gallerySeq || _gallery !== g) return;
-          g.empty = false;
-          paintGalleryBadge();
-        }, 2500);
-        return;
-      }
-      _modalExtra = dedupeUrls(_modalExtra.concat(all || []));
-      (_modalListProbed || Promise.resolve()).then(function () {
-        if (mySeq !== _gallerySeq) return;
-        recomputeModalImages();
-        // 缓存命中时没走 onImage，所以这里补一次跳转
-        if (!g.jumped) {
-          var i = firstShotIndex();
-          if (i >= 0) { g.jumped = true; _carouselIdx = i; remountCarousel(); }
-        }
-        paintGalleryBadge();
-      });
-    }).catch(function (e) {
-      console.warn("[SDR] gallery enumeration failed:", e);
-      if (mySeq !== _gallerySeq) return;
-      g.loading = false;
-      g.tried = true;
-      g.empty = true;
-      paintGalleryBadge();
-      setTimeout(function () {
-        if (mySeq !== _gallerySeq || _gallery !== g) return;
-        g.empty = false;
-        paintGalleryBadge();
-      }, 2500);
-    });
-  }
-
-  // Replace the mounted carousel with one built from _modalImages, preserving
-  // the viewed index (clamped). Used after detail load and gallery probing.
-  function remountCarousel() {
-    var oldCarousel = document.querySelector("[data-sdr-carousel]");
-    if (!oldCarousel) return;
-    if (_carouselIdx >= _modalImages.length) _carouselIdx = 0;
-    var fresh = buildCarousel(_modalImages, _state.modal && _state.modal.scene);
-    oldCarousel.parentNode.replaceChild(fresh, oldCarousel);
-    // 封面从「无图」变「有图」时高度会变，翻条箭头得跟着挪
-    placeSceneModalNav();
-  }
-
   // 探测图片可加载性：resolve "ok" | "error" | "timeout"。
   // 超时不等于失败——外站动图/大图可能只是慢（用户 2026-10-26）；
   // 只有 onerror 才是真失败，才写入负缓存。
@@ -1447,9 +1222,9 @@ import {
     if (!_state.modal) return;
     var merged = dedupeUrls(_modalKeep.concat(_modalExtra));
     if (!merged.length) return;
-    if (merged.join("|") === _modalImages.join("|")) return;
-    _modalImages = merged;
-    remountCarousel();
+    if (merged.join("|") === carouselState.images.join("|")) return;
+    setCarouselImages(merged);
+    placeSceneModalNav();
   }
 
   function probeModalGallery(detail, item) {
@@ -1486,34 +1261,110 @@ import {
     // 之前点过按钮（枚举跑完了，哪怕是 0 张）→ 直接回放，一个请求都不发
     var c = dmmCacheEntry(contentId);
     if (c.enumDone) {
-      _gallery.cid = contentId;
-      _gallery.tried = true;
-      _gallery.found = (c.enumUrls || []).length;
+      carouselState.gallery.cid = contentId;
+      carouselState.gallery.tried = true;
+      carouselState.gallery.found = (c.enumUrls || []).length;
       _modalExtra = dedupeUrls(_modalExtra.concat(c.enumUrls || []));
+      publishCarousel();
       flush();
       return;
     }
 
-    _gallery.cid = contentId;
+    carouselState.gallery.cid = contentId;
+    publishCarousel();
     // 自动路径只走 json（一次请求拿全部 URL，图片仍按需加载）。拿不到就把决定权
     // 交给用户 —— 逐张枚举会真的把图下下来，翻条时不该默认跑
     dmmJsonUrls(contentId).then(function (galleryUrls) {
       if (mySeq !== _gallerySeq) return;
       if (galleryUrls && galleryUrls.length) {
-        _gallery.tried = true;
+        carouselState.gallery.tried = true;
         _modalExtra = dedupeUrls(_modalExtra.concat(galleryUrls));
         flush();
       } else {
         // 角标换成「查找剧照」；轮播本身不动，所以单独刷一次角标
-        paintGalleryBadge();
+        publishCarousel();
       }
     }).catch(function (e) {
       if (mySeq !== _gallerySeq) return;
       console.warn("[SDR] DMM gallery probe failed:", e);
-      paintGalleryBadge();
+      publishCarousel();
     });
   }
 
+
+  function firstShotIndex() {
+    for (var i = 0; i < carouselState.images.length; i++) {
+      if (String(carouselState.images[i]).indexOf("awsimgsrc.dmm.com") >= 0) return i;
+    }
+    return -1;
+  }
+
+  /** The explicit DMM probe, started from the carousel's badge button. */
+  function startGalleryProbe() {
+    var g = carouselState.gallery;
+    if (!g.cid || g.loading || g.tried) return;
+    g.loading = true;
+    g.found = 0;
+    publishCarousel();
+    var mySeq = _gallerySeq;
+
+    var onImage = function (url) {
+      if (mySeq !== _gallerySeq) return;
+      g.found++;
+      _modalExtra = dedupeUrls(_modalExtra.concat([url]));
+      if (!g.jumpTo) g.jumpTo = url;
+      publishCarousel();
+      (_modalListProbed || Promise.resolve()).then(function () {
+        if (mySeq !== _gallerySeq) return;
+        recomputeModalImages();
+        // Jump to the first shot as soon as it lands, not after all 30.
+        if (g.jumpTo && !g.jumped) {
+          var i = carouselState.images.indexOf(g.jumpTo);
+          if (i >= 0) { g.jumped = true; carouselState.index = i; publishCarousel(); }
+        }
+      });
+    };
+
+    dmmEnumerated(g.cid, onImage).then(function (all) {
+      if (mySeq !== _gallerySeq) return;
+      g.loading = false;
+      g.tried = true;
+      g.found = (all || []).length;
+      if (!g.found) {
+        g.empty = true;
+        publishCarousel();
+        setTimeout(function () {
+          if (mySeq !== _gallerySeq || carouselState.gallery !== g) return;
+          g.empty = false;
+          publishCarousel();
+        }, 2500);
+        return;
+      }
+      _modalExtra = dedupeUrls(_modalExtra.concat(all || []));
+      (_modalListProbed || Promise.resolve()).then(function () {
+        if (mySeq !== _gallerySeq) return;
+        recomputeModalImages();
+        // The cache hit path never called onImage, so jump here too.
+        if (!g.jumped) {
+          var i = firstShotIndex();
+          if (i >= 0) { g.jumped = true; carouselState.index = i; publishCarousel(); }
+        }
+        publishCarousel();
+      });
+    }).catch(function (e) {
+      console.warn("[SDR] gallery enumeration failed:", e);
+      if (mySeq !== _gallerySeq) return;
+      g.loading = false;
+      g.tried = true;
+      g.empty = true;
+      publishCarousel();
+      setTimeout(function () {
+        if (mySeq !== _gallerySeq || carouselState.gallery !== g) return;
+        g.empty = false;
+        publishCarousel();
+      }, 2500);
+    });
+  }
 
   function updateModalDetail(detail) {
     if (!_state.modal) return;

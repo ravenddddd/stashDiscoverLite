@@ -26,6 +26,7 @@ test("opens the scene modal with box metadata and closes it", async ({
       studio: { id: "studio-1", name: "Test Studio" },
       performers: [{ id: STASH_ID, name: "Test Performer" }],
       tags: [{ id: "tag-1", name: "Tag One" }],
+      images: ["https://example.test/cover.jpg"],
     },
   ]);
   await replaceOwned(page, ["code:abc-001"]);
@@ -39,6 +40,15 @@ test("opens the scene modal with box metadata and closes it", async ({
   await expect(page.locator(".sdr-modal-title")).toHaveText("Unowned Scene");
   await expect(page.locator(".sdr-modal")).toContainText("ABC-002");
   await expect(page.locator(".sdr-modal")).toContainText("Director A");
+
+  // The carousel is React-owned: a hero with the cover as its background and
+  // a corner badge (page counter, or the DMM probe button).
+  await expect(page.locator(".sdr-carousel-hero")).toHaveCount(1);
+  await expect(page.locator(".sdr-carousel-badge")).toBeVisible();
+  const background = await page
+    .locator(".sdr-carousel-hero")
+    .evaluate((node) => (node as HTMLElement).style.backgroundImage);
+  expect(background).toContain("cover.jpg");
 
   await page.locator(".sdr-modal-close").click();
   await expect(page.locator(".sdr-modal-overlay")).toHaveCount(0);
