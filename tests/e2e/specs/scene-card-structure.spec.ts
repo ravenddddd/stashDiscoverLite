@@ -42,7 +42,7 @@ test("keeps Stash's native scene-card structure", async ({ page }) => {
   ).toHaveText("2026-10-02");
 
   // The popover badge group is part of the card, not a sibling.
-  await expect(card.locator(".card-section .card-popovers")).toHaveCount(1);
+  await expect(card.locator(".card-popovers")).toHaveCount(1);
 
   // Hovering the performer badge opens the React popover with the stored name.
   await card.locator(".performer-count button").hover();

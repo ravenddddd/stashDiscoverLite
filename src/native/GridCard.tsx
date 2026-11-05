@@ -1,0 +1,82 @@
+// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
+/**
+ * Copied from Stash, ui/v2.5/src/components/Shared/GridCard/GridCard.tsx
+ * Revision: 9e9ad972643320e737c711884f10e4285f0f3a88 (2026-10-26)
+ * Licence: AGPL-3.0 (see LICENSE / NOTICE).
+ *
+ * Adaptations: the drag/move/resize layer is left out (the plugin does not
+ * reorder cards); the router Link is an anchor; an `onClick` hook lets the
+ * plugin open its own modal instead of navigating. The structure itself —
+ * Card > Controls + .video-section.thumbnail-section > link > image + overlays,
+ * then .card-section > link > title + details, then popovers — is native.
+ */
+import { React } from "./stash";
+import { TruncatedText } from "./TruncatedText";
+
+export interface GridCardProps {
+  className?: string;
+  linkClassName?: string;
+  thumbnailSectionClassName?: string;
+  url: string;
+  title: string;
+  image: unknown;
+  details?: unknown;
+  overlays?: unknown;
+  popovers?: unknown;
+  onClick?: () => void;
+  elementRef?: (element: HTMLDivElement | null) => void;
+}
+
+function CardLink(props: {
+  url: string;
+  linkClassName?: string;
+  onClick?: () => void;
+  children: unknown;
+}): unknown {
+  return (
+    <a
+      href={props.url}
+      className={props.linkClassName}
+      onClick={(event: { preventDefault(): void; stopPropagation(): void }) => {
+        if (props.onClick) {
+          event.preventDefault();
+          event.stopPropagation();
+          props.onClick();
+        }
+      }}
+    >
+      {props.children}
+    </a>
+  );
+}
+
+export function GridCard(props: GridCardProps): unknown {
+  return (
+    <div
+      ref={props.elementRef}
+      className={`${props.className ?? ""} grid-card`.trim()}
+    >
+      <div
+        className={`${props.thumbnailSectionClassName ?? ""} thumbnail-section`.trim()}
+      >
+        <CardLink
+          url={props.url}
+          linkClassName={props.linkClassName}
+          onClick={props.onClick}
+        >
+          {props.image}
+        </CardLink>
+        {props.overlays}
+      </div>
+      <div className="card-section">
+        <CardLink url={props.url} onClick={props.onClick}>
+          <h5 className="card-section-title flex-aligned">
+            <TruncatedText text={props.title} lineCount={2} />
+          </h5>
+        </CardLink>
+        {props.details}
+      </div>
+      {props.popovers}
+    </div>
+  );
+}

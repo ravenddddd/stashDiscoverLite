@@ -20,6 +20,7 @@ import { TagLink as NativeTagLink } from "../native/TagLink";
 import { Icon } from "./icons";
 import { StudioOverlay } from "../native/StudioOverlay";
 import { TruncatedText } from "../native/TruncatedText";
+import { GridCard } from "../native/GridCard";
 import { PerformerPopoverButton } from "../native/PerformerPopoverButton";
 
 function CardPopovers({ entry }: { entry: CardEntry }): unknown {
@@ -78,44 +79,36 @@ function SceneCard({ entry }: { entry: CardEntry }): unknown {
   }
 
   return (
-    <div
-      ref={(element: HTMLDivElement | null) => {
-        cardRef.current = element;
-        if (element) {
-          (element as HTMLDivElement & { __sdrItem?: unknown }).__sdrItem =
-            entry.item;
-        }
-      }}
-      className={`scene-card zoom-${view.zoom} grid-card card sdr-scene-card`}
-      onClick={onClick}
-    >
-      <div className="video-section thumbnail-section">
-        {view.boxBadge ? (
-          <span className="sdr-overlay-box">{view.boxBadge}</span>
-        ) : null}
-        {view.ignoredBadge ? (
-          <span className="sdr-overlay-ignored">{t("card.ignored")}</span>
-        ) : null}
-        {view.previewBadge ? (
-          <span className="sdr-overlay-preview">{t("card.preview")}</span>
-        ) : null}
-        <div className="scene-card-preview" ref={coverRef} />
-        <StudioOverlay
-          studio={view.studio ? { id: view.studioId, name: view.studio } : null}
-        />
-        {view.duration ? (
-          <div className="scene-specs-overlay">
-            <span className="overlay-duration">{view.duration}</span>
-          </div>
-        ) : null}
-      </div>
-
-      <div className="card-section">
-        <h5 className="card-section-title flex-aligned">
-          <div className="TruncatedText">
-            {view.title || t("card.untitled")}
-          </div>
-        </h5>
+    <GridCard
+      className={`scene-card zoom-${view.zoom} card sdr-scene-card`}
+      thumbnailSectionClassName="video-section"
+      url="#"
+      title={view.title || t("card.untitled")}
+      image={<div className="scene-card-preview" ref={coverRef} />}
+      overlays={
+        <>
+          {view.boxBadge ? (
+            <span className="sdr-overlay-box">{view.boxBadge}</span>
+          ) : null}
+          {view.ignoredBadge ? (
+            <span className="sdr-overlay-ignored">{t("card.ignored")}</span>
+          ) : null}
+          {view.previewBadge ? (
+            <span className="sdr-overlay-preview">{t("card.preview")}</span>
+          ) : null}
+          <StudioOverlay
+            studio={
+              view.studio ? { id: view.studioId, name: view.studio } : null
+            }
+          />
+          {view.duration ? (
+            <div className="scene-specs-overlay">
+              <span className="overlay-duration">{view.duration}</span>
+            </div>
+          ) : null}
+        </>
+      }
+      details={
         <div className="scene-card__details">
           {view.date ? (
             <span className="scene-card__date">{view.date}</span>
@@ -128,9 +121,17 @@ function SceneCard({ entry }: { entry: CardEntry }): unknown {
             />
           ) : null}
         </div>
-        <CardPopovers entry={entry} />
-      </div>
-    </div>
+      }
+      popovers={<CardPopovers entry={entry} />}
+      onClick={onClick}
+      elementRef={(element) => {
+        cardRef.current = element;
+        if (element) {
+          (element as HTMLDivElement & { __sdrItem?: unknown }).__sdrItem =
+            entry.item;
+        }
+      }}
+    />
   );
 }
 
