@@ -12,7 +12,7 @@ src/styles/
   index.css        @import entry, still the only file Stash receives
   base.css         variables, reset, buttons/chips/toast
   tab.css          toolbar, grid, cards, pager, selection bar
-  modal-import.css scene modal, carousel, import dialogs, performer card
+  modal.css        scene modal, carousel, performer card
   discover.css     .sdr-dp-* (until that page is migrated)
 ```
 
@@ -53,9 +53,7 @@ tab, which now only reads the catalog.
 
 ## Small leftovers
 
-- `src/ui/icons.ts` and a few `bits.ts` helpers are only used by the import
-  dialog and the discover page; shrink when those move.
+- `find.*`, `panel.*` and `import.*` message keys are unused since the tab was
+  reduced to the catalog view and the import flow was removed.
 - `session.ts` still carries fields for the removed panels/find flow
   (`findOpen`, `editWatching`, `boxStatus`, …); prune once nothing reads them.
-- `find.*` and `panel.*` message keys are unused since the tab was reduced to
-  the catalog view.

@@ -160,9 +160,3 @@ export const sessionState: SessionState = {
   loadingPage: false,
   localPerformerMaps: {},
 };
-
-/** The state the renderer should show when nothing was published yet. */
-export function currentViewState(): ViewState | "idle" {
-  if (sessionState.viewState) return sessionState.viewState;
-  return sessionState.loadInitiated ? "empty" : "idle";
-}

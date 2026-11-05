@@ -91,8 +91,9 @@ from two browsers.
 `read_marks` expires after seven days, matching the browser's own rule. `load`
 prunes expired rows before returning.
 
-`prefs` holds the Discover page's settings blob (`discover`), the import
-defaults (`import`) and the notification switch (`notify`).
+`prefs` holds the Discover page's settings blob (`discover`) and the
+notification switch (`notify`). The `import` blob is no longer written (the
+import flow was removed) but old rows may still exist.
 
 `app_state` holds derived values (unread badge, last poll time). It is created
 in v1 but not synchronised yet: losing it costs one badge refresh, not a

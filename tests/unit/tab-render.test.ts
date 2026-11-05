@@ -4,7 +4,11 @@ import type { BoxScene } from "@/api/box-types";
 import type { StashBox } from "@/config/boxes";
 import type { MissingSceneItem } from "@/features/tab/data/types";
 import { sessionState } from "@/features/tab/state/session";
-import { getTabView } from "@/features/tab/state/tab-view";
+import {
+  getTabView,
+  getTabViewHandlers,
+  setTabViewHandlers,
+} from "@/features/tab/state/tab-view";
 import { renderTabContent } from "@/features/tab/ui/render";
 import { TabPane } from "@/features/tab/ui/tab-pane";
 import { dpIgnore } from "@/stores/ignore";
@@ -221,5 +225,13 @@ describe("the pane", () => {
     expect(strip?.textContent).toContain("1 ignored");
     (strip?.querySelector(".sdr-btn") as HTMLElement).click();
     expect(setIgnoredShown).toHaveBeenCalledWith(true);
+  });
+});
+
+describe("view handlers", () => {
+  it("stores and returns the DOM-side callbacks", () => {
+    const onCard = vi.fn();
+    setTabViewHandlers({ onCard });
+    expect(getTabViewHandlers().onCard).toBe(onCard);
   });
 });

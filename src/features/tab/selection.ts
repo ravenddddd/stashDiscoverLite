@@ -13,11 +13,9 @@
  * Decisions still go through `dpIgnore`, so the tab and the discover page share
  * one ignore store.
  */
-import { callGQL } from "@/api/stash";
 import { type SceneItemLike, selectionKey } from "@/data/scenes";
 import { t } from "@/lib/i18n";
 import { dpIgnore } from "@/stores/ignore";
-import { sessionState } from "./state/session";
 import { getTabView } from "./state/tab-view";
 
 export interface SelectionItem extends SceneItemLike {
@@ -45,14 +43,6 @@ export interface SelectionHandlers {
   render(): void;
   /** Rescan the current entity (main.ts: loadMissingScenes). */
   loadMissing(): void;
-  /** Turn one item into an import draft (main.ts: planSceneImport). */
-  planImport(item: SelectionItem, scene: unknown): Promise<unknown>;
-  /** Submit that draft (main.ts: submitSceneImport). */
-  submitImport(draft: unknown, pick: unknown): Promise<unknown>;
-  /** Field defaults shared with the discover page (main.ts: pickFromPrefs). */
-  pickPrefs(draft: unknown): unknown;
-  /** The coloured success/skip/fail summary (main.ts: importSummaryHtml). */
-  importSummary(ok: number, skip: number, failed: number): string;
   /** The scene modal's notice strip (main.ts: showModalNotice). */
   notice(text: string, kind: "error" | "warning" | "info"): void;
   /** The transient toast (main.ts: dpToast). */
@@ -337,103 +327,6 @@ function isIgnored(item: SelectionItem): boolean {
     String(endpoint ?? ""),
     String(item.scene?.id ?? "")
   );
-}
-
-/** Batch import, serial with a 150ms gap, using the discover page's defaults. */
-export function selectionImport(): void {
-  if (selectionState.busy) return;
-  const items = selectionState.items.slice();
-  if (!items.length) return;
-  selectionState.busy = true;
-  selectionProgress(t("tab.select.preparing"));
-
-  const total = items.length;
-  let at = 0;
-  let ok = 0;
-  let skip = 0;
-  let lastError = "";
-  const failed: SelectionItem[] = [];
-  const ownedCodes: Record<string, number> = {};
-
-  callGQL("query{findScenes(filter:{per_page:-1}){scenes{code}}}")
-    .then((data) => {
-      const scenes =
-        (
-          data as
-            | { findScenes?: { scenes?: Array<{ code?: string | null }> } }
-            | null
-            | undefined
-        )?.findScenes?.scenes ?? [];
-      for (const scene of scenes) {
-        if (scene.code) ownedCodes[scene.code.trim().toLowerCase()] = 1;
-      }
-    })
-    .catch(() => {
-      // A failed preflight only means no code-dedupe; the import still runs.
-    })
-    .then(next);
-
-  function next(): void {
-    if (at >= total) {
-      finish();
-      return;
-    }
-    const item = items[at++] as SelectionItem;
-    const scene = (item.scene ?? {}) as {
-      id?: string | number | null;
-      code?: string | null;
-    };
-    selectionProgress(t("tab.select.importing", { at, total }));
-    const code = scene.code ? String(scene.code).trim().toLowerCase() : "";
-    if (code && ownedCodes[code]) {
-      skip++;
-      tick();
-      return;
-    }
-    const planImport = handlers?.planImport;
-    const submitImport = handlers?.submitImport;
-    if (!planImport || !submitImport || !handlers) {
-      finish();
-      return;
-    }
-    planImport(item, scene)
-      .then((draft) => submitImport(draft, handlers?.pickPrefs(draft)))
-      .then(() => {
-        ok++;
-        const cached = sessionState.cachedMissing as unknown as SelectionItem[];
-        const index = cached.indexOf(item);
-        if (index !== -1) sessionState.cachedMissing.splice(index, 1);
-        tick();
-      })
-      .catch((error: unknown) => {
-        lastError = error instanceof Error ? error.message : String(error);
-        console.warn("[SDR] tab batch import failed:", scene.id, error);
-        failed.push(item);
-        tick();
-      });
-  }
-
-  function tick(): void {
-    setTimeout(next, 150);
-  }
-
-  function finish(): void {
-    selectionState.busy = false;
-    selectionState.prog = "";
-    // Failures stay selected so the user can retry in place.
-    selectionState.on = failed.length > 0;
-    selectionState.items = failed.slice();
-    selectionState.keys = {};
-    for (const item of failed) selectionState.keys[selectionKey(item)] = 1;
-    selectionRender();
-    selectionChanged();
-    const current = handlers;
-    current?.toast("", {
-      html: current.importSummary(ok, skip, failed.length),
-      title: failed.length && lastError ? lastError : "",
-      duration: 6000,
-    });
-  }
 }
 
 // ─── DOM ──────────────────────────────────────────────────────────────────

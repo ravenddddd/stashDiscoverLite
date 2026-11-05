@@ -22,7 +22,6 @@ import {
   selectionBarModel,
   selectionExit,
   selectionIgnore,
-  selectionImport,
   subscribeSelection,
 } from "../selection";
 import { getTabView, subscribeTabView } from "../state/tab-view";
@@ -82,14 +81,6 @@ export function SelectionBar(): unknown {
         onClick={selectionIgnore}
       >
         {t("tab.select.ignore")}
-      </Button>
-      <Button
-        variant="primary"
-        className="sdr-tabsel-import"
-        disabled={!canAct}
-        onClick={selectionImport}
-      >
-        {t("tab.select.add")}
       </Button>
     </div>
   );

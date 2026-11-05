@@ -170,3 +170,12 @@ describe("sort dropdown dismissal", () => {
     expect(group.classList.contains("show")).toBe(false);
   });
 });
+
+describe("nav fallbacks", () => {
+  it("finds a bare .nav-tabs container", () => {
+    document.body.innerHTML = `<div class="main-content"><ul class="nav-tabs"></ul><div class="tab-content"></div></div>`;
+    window.history.replaceState({}, "", "/performers/1");
+    ensureTabInjected();
+    expect(document.querySelector(".sdr-nav-link")).not.toBeNull();
+  });
+});

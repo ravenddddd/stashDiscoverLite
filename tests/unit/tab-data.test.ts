@@ -39,13 +39,7 @@ vi.mock("../../src/stores/server-store", () => ({
   storeBridge: {},
 }));
 
-import {
-  executePerformerPlan,
-  loadLocalSceneKeys,
-  loadLocalPerformer,
-  loadStudioIndex,
-  planPerformers,
-} from "@/features/tab/data/local";
+import { loadLocalPerformer, loadLocalStudio } from "@/features/tab/data/local";
 import {
   changePerPage,
   changeSort,
@@ -59,6 +53,7 @@ import {
   getFilteredMissing,
   hiddenIgnoredCount,
   isItemIgnored,
+  isSceneOwned,
   loadTabFromCatalog,
   sortCachedMissing,
 } from "@/features/tab/data/sources";
@@ -228,117 +223,6 @@ describe("local reads", () => {
     await expect(loadLocalPerformer("1")).resolves.toMatchObject({ id: "1" });
     expect(callGQL.mock.calls[0]?.[0]).toContain("findPerformer");
   });
-
-  it("collects scene keys across pages", async () => {
-    callGQL
-      .mockResolvedValueOnce({
-        findScenes: {
-          count: 250,
-          scenes: [
-            {
-              code: "ABC-1",
-              stash_ids: [
-                { endpoint: "https://StashDB.org/graphql", stash_id: "S1" },
-              ],
-            },
-          ],
-        },
-      })
-      .mockResolvedValueOnce({
-        findScenes: {
-          count: 250,
-          scenes: [{ code: null, stash_ids: [] }],
-        },
-      });
-
-    const keys = await loadLocalSceneKeys({ performers: { value: ["1"] } });
-    expect(keys).toHaveProperty("https://stashdb.org/graphql:s1");
-    expect(keys).toHaveProperty("code:abc-1");
-    expect(callGQL).toHaveBeenCalledTimes(2);
-    expect(callGQL.mock.calls[1]?.[1]).toMatchObject({ f: { page: 2 } });
-  });
-});
-
-describe("performer plans", () => {
-  const index = {
-    byStashId: {},
-    byName: {},
-    byAlias: {},
-    at: 0,
-  };
-
-  it("links, creates and skips according to mode", async () => {
-    callGQL.mockResolvedValue({
-      performerUpdate: { id: "local-1" },
-      performerCreate: { id: "new-1" },
-    });
-
-    const plan = [
-      {
-        boxId: "id-1",
-        name: "By Id",
-        how: "id" as const,
-        rec: { id: "local-id", stash_ids: [] },
-      },
-      {
-        boxId: "name-1",
-        name: "By Name",
-        how: "name" as const,
-        rec: { id: "local-1", stash_ids: [] },
-      },
-      {
-        boxId: "new-1-box",
-        name: "Brand New",
-        how: "new" as const,
-        rec: null,
-      },
-    ];
-
-    const memo: Record<string, string> = {};
-    const result = await executePerformerPlan(
-      BOX.endpoint,
-      index,
-      plan,
-      memo,
-      "all"
-    );
-
-    expect(result.ids).toEqual(["local-id", "local-1", "new-1"]);
-    expect(result.linked).toBe(1);
-    expect(result.created).toBe(1);
-    expect(memo[`${BOX.endpoint}:name-1`]).toBe("local-1");
-  });
-
-  it("never creates in existing-only mode", async () => {
-    const plan = [
-      { boxId: "x", name: "X", how: "new" as const, rec: null },
-      { boxId: "y", name: "Y", how: "name" as const, rec: null },
-    ];
-    callGQL.mockRejectedValue(new Error("no link"));
-
-    const result = await executePerformerPlan(
-      BOX.endpoint,
-      index,
-      plan,
-      null,
-      "existing"
-    );
-    expect(result.created).toBe(0);
-    expect(result.skipped).toBe(2);
-    expect(result.failed).toBe(0);
-  });
-
-  it("builds the plan against the local index", async () => {
-    callGQL.mockResolvedValue({
-      findPerformers: {
-        performers: [{ id: "local-1", name: "Name", stash_ids: [] }],
-      },
-    });
-    const { plan } = await planPerformers(BOX.endpoint, [
-      { id: "box-1", name: "Name" },
-    ]);
-    expect(plan[0]).toMatchObject({ boxId: "box-1", how: "name" });
-  });
 });
 
 describe("paging", () => {
@@ -498,57 +382,6 @@ describe("detail cache and catalog failures", () => {
   });
 });
 
-describe("studio index", () => {
-  it("builds once and falls back to an empty index", async () => {
-    callGQL.mockResolvedValueOnce({
-      findStudios: {
-        studios: [
-          {
-            id: "studio-1",
-            name: "Studio One",
-            stash_ids: [
-              { endpoint: "https://StashDB.org/graphql", stash_id: "S1" },
-            ],
-          },
-        ],
-      },
-    });
-    const first = await loadStudioIndex();
-    expect(first.byStashId["https://stashdb.org/graphql:s1"]).toBe("studio-1");
-    expect(first.byName["studio one"]).toBe("studio-1");
-
-    await loadStudioIndex();
-    expect(callGQL).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("plan fallbacks", () => {
-  const index = { byStashId: {}, byName: {}, byAlias: {}, at: 0 };
-
-  it("creates when linking fails, and reports create failures", async () => {
-    callGQL
-      .mockRejectedValueOnce(new Error("link failed"))
-      .mockRejectedValueOnce(new Error("create failed"));
-
-    const result = await executePerformerPlan(
-      BOX.endpoint,
-      index,
-      [
-        {
-          boxId: "z",
-          name: "Z",
-          how: "name",
-          rec: { id: "rec", stash_ids: [] },
-        },
-      ],
-      null,
-      "all"
-    );
-    expect(result.created).toBe(0);
-    expect(result.failed).toBe(1);
-  });
-});
-
 describe("paging edges", () => {
   it("does nothing without an entity", async () => {
     sessionState.performerId = null;
@@ -656,5 +489,69 @@ describe("local paging", () => {
     sessionState.sortDir = "DESC";
     changeSort("DESC");
     expect(repaint).not.toHaveBeenCalled();
+  });
+});
+
+describe("studio entity", () => {
+  it("loads a studio through the same shape as a performer", async () => {
+    callGQL.mockResolvedValue({
+      findStudio: { id: "3", name: "Studio", stash_ids: [] },
+    });
+    const studio = await loadLocalStudio("3");
+    expect(studio).toMatchObject({ id: "3", name: "Studio" });
+    expect(callGQL.mock.calls[0]?.[0]).toContain("findStudio");
+  });
+});
+
+describe("detail cache limits", () => {
+  it("evicts the oldest entries past the cap", async () => {
+    vi.useFakeTimers();
+    callBoxGQL.mockResolvedValue({ findScene: scene() });
+    const calls = [];
+    for (let index = 0; index < 61; index++) {
+      calls.push(fetchBoxSceneDetail(BOX, `scene-${index}`));
+      await vi.advanceTimersByTimeAsync(300);
+    }
+    await Promise.all(calls);
+    expect(callBoxGQL).toHaveBeenCalledTimes(61);
+    vi.useRealTimers();
+  });
+
+  it("defaults a source with no rows to zero", async () => {
+    const OTHER = { name: "Other", endpoint: "https://other.test/graphql" };
+    sessionState.queryBoxes = [BOX, OTHER];
+    sessionState.boxStashIds = { [BOX.endpoint]: "box-1" };
+    catalogQuery.mockResolvedValue({
+      count: 1,
+      scenes: [
+        {
+          id: "row-1",
+          title: "T",
+          code: "C-1",
+          release_date: "2026-10-01",
+          duration: 0,
+          studio: null,
+          details: "",
+          images: [],
+          urls: [],
+          tags: [],
+          performers: [],
+        },
+      ],
+    });
+
+    await expect(loadTabFromCatalog()).resolves.toBe(true);
+    expect(sessionState.boxFetched[OTHER.endpoint]).toBe(0);
+  });
+});
+
+describe("ownership", () => {
+  it("checks the provided keys, falling back to the session snapshot", () => {
+    const entry = item({ id: "owned-1", code: "OWN-1" });
+    sessionState.localSceneKeys = {};
+    expect(isSceneOwned(entry)).toBe(false);
+    expect(isSceneOwned(entry, { "code:own-1": true })).toBe(true);
+    sessionState.localSceneKeys = { "code:own-1": true };
+    expect(isSceneOwned(entry)).toBe(true);
   });
 });

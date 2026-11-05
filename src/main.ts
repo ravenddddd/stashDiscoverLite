@@ -14,14 +14,14 @@
 import { installIntlBridge, isZh, t, tc } from "./lib/i18n";
 import { boxErrText, sdrError } from "./lib/errors";
 import {
-  BOX_RETRY_BUDGET,
+
   BOX_TIMEOUT_MS,
-  boxGateTake,
-  boxHostOf,
-  boxPenalize,
-  parseRetryAfter,
-  retryWaitFor,
-  sleepMs,
+
+
+
+
+
+
 } from "./lib/http";
 import {
   localDateStr,
@@ -31,14 +31,14 @@ import {
 } from "./lib/dates";
 import { appUrl } from "./lib/url";
 import {
-  asArr,
-  dedupeStrings,
+
+
   dedupeUrls,
-  emptyVal,
-  enumToDisplay,
+
+
   formatDuration,
-  normalizedName,
-  urlHost,
+
+
 } from "./lib/format";
 import { copyText } from "./lib/dom";
 import {
@@ -57,7 +57,6 @@ import {
   storeBridge,
   whenStoreReady,
 } from "./stores/server-store";
-import { dpImport } from "./stores/import-prefs";
 import {
   dpCachedUnread,
   dpPollFollowed,
@@ -82,25 +81,14 @@ import {
 import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
 import { countryCodeOf, regionName } from "./lib/region";
 import {
-} from "./lib/view-state";
-import {
-  buildPerformerIndex,
-  indexRemember,
-  planPerformerList,
-} from "./data/performer-index";
-import {
-  boxCareer,
-  boxMeasurements,
+
+
   boxUrls,
-  buildPerfDetailInput,
-  mergeStashIds,
-  modsToString,
-  numOrUndefined as numOrUndef,
+
+
+
+
 } from "./data/performer-fields";
-import {
-  isSceneOwned as isSceneOwnedIn,
-  selectionKey as tabSelKey,
-} from "./data/scenes";
 import { runCatalogSync } from "./sync/catalog-sync";
 import { loadCatalogTab } from "./features/tab/data/catalog-tab";
 import {
@@ -110,49 +98,30 @@ import {
   isItemIgnored,
   isSceneOwned,
 } from "./features/tab/data/sources";
-import {
-  PERF_UPDATE_MUTATION,
-  buildLocalPerformerIndex,
-  executePerformerPlan,
-  hasCustomImage,
-  loadLocalPerformer,
-  loadLocalPerformerFull,
-  loadStudioIndex,
-  planPerformers,
-} from "./features/tab/data/local";
 import { boxSceneUrl, boxWebBase } from "@/lib/box-url";
 import {
   ageFromBirthDate as birthDateToAge,
-  genderLabel as genderText,
+
 } from "@/lib/performer-text";
 import {
-  loadAndRender,
+
   loadMissingScenes,
 } from "./features/tab/data/paging";
 import {
   boxRateLimiter as _boxRateLimiter,
   setTabDataRenderer,
 } from "./features/tab/data/runtime";
-import {
-  FIND_EXT_SVG,
-  buildSourceRow,
-  makeChip,
-  makePanelBtn,
-  panelDesc,
-  panelIcon,
-  panelNote,
-} from "@/features/tab/ui/bits";
 import { ensureTabInjected, resetTabInjection } from "@/features/tab/ui/inject";
 import { renderTabContent } from "@/features/tab/ui/render";
 import { setTabViewHandlers } from "@/features/tab/state/tab-view";
 import {
-  discoverPathBase,
-  discoverUrl,
+
+
   isPerformerPath,
   isStudioPath,
-  matchDiscoverPath,
+
   performerIdFrom,
-  replacePathSilently,
+
   studioIdFrom,
 } from "./features/tab/route";
 import {
@@ -232,12 +201,6 @@ import {
   setSelectionHandlers({
     render: function () { renderTabContent(); },
     loadMissing: function () { loadMissingScenes(); },
-    planImport: function (item, scene) { return planSceneImport(item, scene); },
-    submitImport: function (draft, pick) { return submitSceneImport(draft, pick); },
-    pickPrefs: function (draft) { return pickFromPrefs(draft); },
-    importSummary: function (ok, skip, failed) {
-      return importSummaryHtml(ok, skip, failed);
-    },
     notice: function (text, kind) { showModalNotice(text, kind); },
     toast: function (text, options) { return dpToast(text, options); },
   });
@@ -333,13 +296,17 @@ import {
   // ─── 场景详情弹窗的动作按钮（用户 2026-10-30）────────────────────────────
   // 原来这三颗用旧版 .sdr-btn 三件套（4px 圆角 + text-shadow + 写死的 --sdr-*
   // 色），跟「演员详情弹层」「已忽略管理」不是一套。现在统一走 .sdr-dp-btn：
-  // primary 实心（加入库）/ 描边（在源站打开）/ tonal 淡底（搜索资源），
+  // 描边（在源站打开）/ tonal 淡底（搜索资源），
   // 忽略仍是 solid 中性实心（见上方 sdrBanButton）——四颗各自可分辨，
   // 又都是同一套圆角、字号、间距与主题 token。
   // 文案单独一层 span：状态切换（准备中… / 搜索中…）只改字，不会把图标抹掉。
-  var ACT_ADD_SVG =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" ' +
-    'stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  // The external-link mark used by the "open on source" action.
+  var FIND_EXT_SVG =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>' +
+    '<polyline points="15 3 21 3 21 9"></polyline>' +
+    '<line x1="10" y1="14" x2="21" y2="3"></line></svg>';
   var ACT_FIND_SVG =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
     'stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/>' +
@@ -1193,15 +1160,6 @@ import {
     var btnRow = document.createElement("div");
     btnRow.className = "sdr-modal-acts";
 
-    var saveBtn = sdrActButton({
-      tone: "primary",
-      icon: ACT_ADD_SVG,
-      label: tc("加入库", "Add to Library"),
-      title: tc("预览字段后写入本地库", "Preview fields, then add to the library"),
-      on: function () { handleSaveScene(item, saveBtn); },
-    });
-    btnRow.appendChild(saveBtn);
-
     var openBtn = sdrActButton({
       label: brandNameForEndpoint(item.endpoint),
       trail: FIND_EXT_SVG,
@@ -1333,7 +1291,7 @@ import {
       if (e.ctrlKey) return;              // 触控板捏合缩放，不归这里管
       var d = e.deltaY;
       if (!d) return;
-      var body = overlay.querySelector(".sdr-modal-body, .sdr-dp-modal-body, .sdr-imp-body");
+      var body = overlay.querySelector(".sdr-modal-body, .sdr-dp-modal-body");
       var range = body ? body.scrollHeight - body.clientHeight : 0;
       if (range <= 1) { e.preventDefault(); return; }
       if (d < 0 ? body.scrollTop <= 0 : body.scrollTop >= range - 1) e.preventDefault();
@@ -2267,586 +2225,9 @@ import {
     });
   }
 
-  // ─── Action: Add to Library (map performers/studio by stash_id) ──────────
-
-  // ─── Action: Add to Library（§4 入库弹窗）─────────────────────────────────
-  // 流程改成三段：本地索引算草稿（零写入）→ 弹窗预览（可勾可改）→ 确认才提交。
-  // 原先是「二次确认 → 直接 sceneCreate」，用户看不到将要写进去什么，源里空着
-  // 的字段也会被静默跳过。演员页发现 tab 与发现页弹窗共用这一个入口。
-  // 批量入库没法逐条弹窗，直接吃 dpImport 的默认值（批次7）。
-
-  var _perfCreateMemo = {};   // "endpoint:stashId" → 本地 id（同一演员不重复建档）
-
-  function scenePerfList(sc) {
-    var out = [];
-    (sc.performers || []).forEach(function (p) {
-      var pf = p && p.performer;
-      if (pf && pf.id) out.push({ id: pf.id, name: pf.name || "", images: pf.images || [] });
-    });
-    return out;
-  }
-
-  function sceneUrlParts(item, sc) {
-    var src = [];
-    (sc.urls || []).forEach(function (u) {
-      var s = typeof u === "string" ? u : (u && u.url) || "";
-      if (s) src.push(s);
-    });
-    return { web: boxSceneUrl(item.endpoint, sc.id), src: src };
-  }
-
-  function sceneCoverCandidates(item, sc) {
-    return (item.images && item.images.length ? item.images : (sc.images || []))
-      .map(function (im) { return (im && im.url) || ""; })
-      .filter(Boolean)
-      .slice(0, 3);
-  }
-
-  // 只算、不写：演员走四步判定的「判定」半边，标签/工作室查本地索引
-  function planSceneImport(item, sc) {
-    var endpoint = item.endpoint;
-    var list = scenePerfList(sc);
-    return Promise.all([
-      list.length ? planPerformers(endpoint, list) : Promise.resolve({ idx: null, plan: [] }),
-      loadTagIndex(),
-      loadStudioIndex(),
-    ]).then(function (res) {
-      var perf = res[0] || { idx: null, plan: [] };
-      var tagIdx = res[1] || {};
-      var studioIdx = res[2] || { byStashId: {}, byName: {} };
-
-      var linked = 0, toCreate = 0, ambiguous = 0;
-      (perf.plan || []).forEach(function (p) {
-        if (p.how === "id" || p.how === "name" || p.how === "alias") linked++;
-        else { toCreate++; if (p.how === "ambiguous") ambiguous++; }
-      });
-
-      var tHit = [], tNew = [];
-      (sc.tags || []).forEach(function (t) {
-        var nm = String((t && t.name) || "").trim();
-        if (!nm) return;
-        var id = tagIdx[nm.toLowerCase()];
-        if (id) {
-          if (!tHit.some(function (x) { return x.id === id; })) tHit.push({ name: nm, id: id });
-        } else if (tNew.indexOf(nm) < 0) tNew.push(nm);
-      });
-
-      var studio = null;
-      var sn = String((sc.studio && sc.studio.name) || "").trim();
-      if (sc.studio && (sc.studio.id || sn)) {
-        var sid = sc.studio.id
-          ? studioIdx.byStashId[String(endpoint).toLowerCase() + ":" +
-              String(sc.studio.id).toLowerCase()]
-          : null;
-        var bid = sid || (sn ? studioIdx.byName[sn.toLowerCase()] : null) || null;
-        studio = { id: bid, name: sn, stashId: sc.studio.id || "", create: !bid };
-      }
-
-      return {
-        item: item, endpoint: endpoint, scene: sc,
-        perf: { idx: perf.idx, plan: perf.plan || [], linked: linked,
-                create: toCreate, ambiguous: ambiguous },
-        tags: { hit: tHit, create: tNew },
-        studio: studio,
-        urls: sceneUrlParts(item, sc),
-        covers: sceneCoverCandidates(item, sc),
-      };
-    });
-  }
-
-  function handleSaveScene(item, btn) {
-    var sc = _state.modalDetail ? _state.modalDetail.scene : item.scene;
-    // 只记住文案层，图标留着（按钮已换成 sdr-dp-btn：图标 + 文案两层）
-    var lbl = btn.querySelector("[data-sdr-lbl]");
-    var label = lbl ? lbl.textContent : btn.textContent;
-    btn.disabled = true;
-    setActLabel(btn, tc("准备中…", "Preparing…"));
-    planSceneImport(item, sc).then(function (draft) {
-      if (btn.isConnected) { btn.disabled = false; setActLabel(btn, label); }
-      openSceneImportDialog(draft, btn);
-    }).catch(function (e) {
-      console.error("[SDR] import plan failed:", e);
-      if (btn.isConnected) { btn.disabled = false; setActLabel(btn, label); }
-      showModalNotice(tc("读取本地库失败：", "Could not read the library: ") +
-        (e && e.message ? e.message : String(e)), "error");
-    });
-  }
-
-  // ── 入库弹窗（场景）──────────────────────────────────────────────────────
-
-  var _impEl = null;
-  var _impBackId = 0;   // 返回键垫层 id（导入预览弹窗）
-
-  function closeImportDialog() {
-    if (_impEl && _impEl.parentNode) _impEl.parentNode.removeChild(_impEl);
-    _impEl = null;
-    if (_impBackId) { modalBack.release(_impBackId); _impBackId = 0; }
-  }
-
-  // 一行 = 勾选框 + 字段名 + 值控件。locked 行置顶灰显（必要字段，不可取消）
-  function impRow(opts) {
-    var row = document.createElement("div");
-    row.className = "sdr-imp-row" + (opts.locked ? " is-locked" : "");
-    var cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.className = "sdr-imp-cb";
-    cb.checked = opts.checked !== false;
-    cb.disabled = !!opts.locked;
-    if (opts.locked) cb.title = tc("必要字段，不可取消", "Required field");
-    row.appendChild(cb);
-    var nm = document.createElement("span");
-    nm.className = "sdr-imp-name";
-    nm.textContent = opts.label;
-    row.appendChild(nm);
-    var val = document.createElement("div");
-    val.className = "sdr-imp-val";
-    if (opts.node) val.appendChild(opts.node);
-    else val.textContent = opts.value == null ? "" : String(opts.value);
-    row.appendChild(val);
-    if (!opts.locked) row.classList.toggle("is-off", !cb.checked);
-    cb.addEventListener("change", function () { row.classList.toggle("is-off", !cb.checked); });
-    // 整行可点（用户 2026-10-29）：勾选框只有 13px，值那一列很长，非要点准框
-    // 才能取消太别扭。行内有输入框/下拉/文本框的放过 —— 想改字时点进去是改字，
-    // 不该顺手把这一项关掉。
-    if (!opts.locked) {
-      row.addEventListener("click", function (e) {
-        var t = e.target;
-        if (!t || t === cb) return;
-        if (t.closest && t.closest("input, select, textarea, button, a, label")) return;
-        cb.checked = !cb.checked;
-        cb.dispatchEvent(new Event("change", { bubbles: true }));
-      });
-    }
-    return { row: row, cb: cb, val: val };
-  }
-
-  function impSelect(options, value) {
-    var sel = document.createElement("select");
-    sel.className = "sdr-imp-select";
-    options.forEach(function (o) {
-      var op = document.createElement("option");
-      op.value = o[0];
-      op.textContent = o[1];
-      sel.appendChild(op);
-    });
-    sel.value = value;
-    return sel;
-  }
-
-  function openSceneImportDialog(draft, btn) {
-    closeImportDialog();
-    var prefs = dpImport.scene();
-    var sc = draft.scene;
-    var getters = {};
-
-    var overlay = document.createElement("div");
-    overlay.className = "sdr-imp-overlay";
-    bindOverlayClose(overlay, closeImportDialog);
-    var panel = document.createElement("div");
-    panel.className = "sdr-imp";
-    overlay.appendChild(panel);
-
-    var head = document.createElement("div");
-    head.className = "sdr-imp-head";
-    var h = document.createElement("div");
-    h.className = "sdr-imp-title";
-    h.textContent = tc("入库预览", "Import preview");
-    head.appendChild(h);
-    var sub = document.createElement("div");
-    sub.className = "sdr-imp-sub";
-    sub.textContent = brandNameForEndpoint(draft.endpoint) + " · " +
-      (sc.title || sc.code || String(sc.id));
-    head.appendChild(sub);
-    var x = document.createElement("button");
-    x.type = "button";
-    x.className = "sdr-imp-close";
-    x.innerHTML = "&times;";
-    x.title = tc("关闭", "Close");
-    x.addEventListener("click", closeImportDialog);
-    head.appendChild(x);
-    panel.appendChild(head);
-
-    var body = document.createElement("div");
-    body.className = "sdr-imp-body";
-    panel.appendChild(body);
-    guardScrollChain(overlay);
-
-    // 必要字段：置顶、灰显、勾着且不可取消
-    var req = document.createElement("div");
-    req.className = "sdr-imp-req";
-    req.appendChild(impRow({
-      label: tc("番号", "Code"),
-      value: sc.code || tc("（源里没有）", "(none on source)"),
-      locked: true,
-    }).row);
-    req.appendChild(impRow({
-      label: tc("源编号", "Source ID"),
-      value: brandNameForEndpoint(draft.endpoint) + " : " + String(sc.id),
-      locked: true,
-    }).row);
-    body.appendChild(req);
-
-    var list = document.createElement("div");
-    list.className = "sdr-imp-list";
-    body.appendChild(list);
-
-    function textRow(key, label, value, multiline) {
-      var node;
-      if (multiline) {
-        node = document.createElement("textarea");
-        node.rows = 3;
-      } else {
-        node = document.createElement("input");
-        node.type = "text";
-      }
-      node.className = "sdr-imp-input";
-      node.value = value || "";
-      if (!value) node.placeholder = tc("空", "empty");
-      var r = impRow({ label: label, checked: prefs[key], node: node });
-      // 手动改值 → 自动勾上（改了内容却忘了勾等于白改）
-      node.addEventListener("input", function () {
-        if (!r.cb.checked) { r.cb.checked = true; r.row.classList.remove("is-off"); }
-      });
-      list.appendChild(r.row);
-      getters[key] = function () { return r.cb.checked ? String(node.value || "") : ""; };
-      return r;
-    }
-
-    textRow("title", tc("标题", "Title"), sc.title);
-    textRow("date", tc("日期", "Date"), sc.release_date);
-    textRow("details", tc("简介", "Details"), sc.details, true);
-    textRow("director", tc("导演", "Director"), sc.director);
-
-    // urls 拆两行（Q16）：网页链接默认勾，源站链接默认也勾
-    var webRow = impRow({
-      label: tc("网页链接", "Web link"),
-      checked: prefs.urlsWeb,
-      value: draft.urls.web || "",
-    });
-    list.appendChild(webRow.row);
-    var srcRow = impRow({
-      label: tc("源站链接", "Source links"),
-      checked: prefs.urlsSrc,
-      value: draft.urls.src.length
-        ? tc(draft.urls.src.length + " 条 · " + urlHost(draft.urls.src[0]),
-             draft.urls.src.length + " link(s) · " + urlHost(draft.urls.src[0]))
-        : tc("源里没有", "none on source"),
-    });
-    list.appendChild(srcRow.row);
-
-    // 演员：只显示数字，不做开关（Q19：建档无条件，新建 N 位是纯信息）
-    var perfCb = impRow({
-      label: tc("演员", "Performers"),
-      // 默认值是三态字符串了；"none" 才是关（字符串全为真值，直接当布尔会永远是勾上的）
-      checked: prefs.performers !== "none" && prefs.performers !== false,
-      value: draft.perf.plan.length
-        ? tc("关联 " + draft.perf.linked + " 位已有 · 新建 " + draft.perf.create + " 位",
-             draft.perf.linked + " linked · " + draft.perf.create + " new")
-        : tc("源里没有", "none on source"),
-    });
-    list.appendChild(perfCb.row);
-    if (draft.perf.ambiguous) {
-      var amb = document.createElement("div");
-      amb.className = "sdr-imp-note";
-      amb.textContent = tc(
-        "其中 " + draft.perf.ambiguous + " 位库里有重名但无法确定是不是同一人，按新建处理（事后可在演员页合并）",
-        draft.perf.ambiguous + " with a same-name local record could not be confirmed — created as new; merge later if needed");
-      list.appendChild(amb);
-    }
-
-    // 标签三态（C7，默认全写）
-    var tagHint = document.createElement("span");
-    tagHint.className = "sdr-imp-hint";
-    function refreshTagHint() {
-      var v = tagSel.value;
-      tagHint.textContent = tc(
-        "匹配 " + draft.tags.hit.length + " 个已有" +
-          (v === "all" ? " · 将新建 " + draft.tags.create.length + " 个" : "") +
-          (v === "existing" ? " · 新建的 " + draft.tags.create.length + " 个不写" : "") +
-          (v === "none" ? " · 全部不写" : ""),
-        draft.tags.hit.length + " matched" +
-          (v === "all" ? " · " + draft.tags.create.length + " to create" : "") +
-          (v === "existing" ? " · " + draft.tags.create.length + " skipped" : "") +
-          (v === "none" ? " · none written" : ""));
-      // 三态选「不写」时把勾选框同步掉，两个控件不能各说一套
-      if (tagRow) {
-        tagRow.cb.checked = v !== "none";
-        tagRow.row.classList.toggle("is-off", !tagRow.cb.checked);
-      }
-    }
-    var tagSel = impSelect([
-      ["all", tc("全写（含新建）", "Write all (create new)")],
-      ["existing", tc("只关联已有", "Link existing only")],
-      ["none", tc("不写标签", "No tags")],
-    ], prefs.tags);
-    var tagWrap = document.createElement("div");
-    tagWrap.className = "sdr-imp-inline";
-    tagWrap.appendChild(tagSel);
-    tagWrap.appendChild(tagHint);
-    tagSel.addEventListener("change", refreshTagHint);
-    var tagRow = impRow({
-      label: tc("标签", "Tags"),
-      checked: prefs.tags !== "none",
-      node: tagWrap,
-    });
-    list.appendChild(tagRow.row);
-    refreshTagHint();
-
-    // 工作室三态
-    var stHint = document.createElement("span");
-    stHint.className = "sdr-imp-hint";
-    function refreshStudioHint() {
-      var v = stSel.value;
-      if (!draft.studio) {
-        stHint.textContent = tc("源里没有", "none on source");
-      } else if (v === "none") {
-        stHint.textContent = tc("不写工作室", "no studio");
-      } else if (draft.studio.id) {
-        stHint.textContent = tc("已匹配「" + draft.studio.name + "」",
-                                "matched " + draft.studio.name);
-      } else {
-        stHint.textContent = v === "all"
-          ? tc("将新建「" + draft.studio.name + "」", "will create " + draft.studio.name)
-          : tc("本地没有，跳过", "not in library — skipped");
-      }
-      if (stRow) {
-        stRow.cb.checked = !!draft.studio && v !== "none";
-        stRow.row.classList.toggle("is-off", !stRow.cb.checked);
-      }
-    }
-    var stSel = impSelect([
-      ["all", tc("全写（含新建）", "Write all (create new)")],
-      ["existing", tc("只关联已有", "Link existing only")],
-      ["none", tc("不写工作室", "No studio")],
-    ], prefs.studio);
-    stSel.disabled = !draft.studio;
-    var stWrap = document.createElement("div");
-    stWrap.className = "sdr-imp-inline";
-    stWrap.appendChild(stSel);
-    stWrap.appendChild(stHint);
-    stSel.addEventListener("change", refreshStudioHint);
-    var stRow = impRow({
-      label: tc("工作室", "Studio"),
-      checked: !!draft.studio && prefs.studio !== "none",
-      node: stWrap,
-    });
-    stRow.cb.disabled = !draft.studio;
-    list.appendChild(stRow.row);
-    refreshStudioHint();
-
-    // 封面：单独补，失败只丢封面（不塞进 sceneCreate 的原因见旧注释）
-    var coverRow = impRow({
-      label: tc("封面", "Cover"),
-      checked: prefs.cover,
-      value: draft.covers.length
-        ? tc(draft.covers.length + " 个候选，失败只丢封面",
-             draft.covers.length + " candidate(s), cover only on failure")
-        : tc("没有候选图", "no candidate"),
-    });
-    list.appendChild(coverRow.row);
-
-    var foot = document.createElement("div");
-    foot.className = "sdr-imp-foot";
-    var err = document.createElement("div");
-    err.className = "sdr-imp-err";
-    foot.appendChild(err);
-    var cancel = document.createElement("button");
-    cancel.type = "button";
-    cancel.className = "sdr-btn sdr-btn-secondary";
-    cancel.textContent = tc("取消", "Cancel");
-    cancel.addEventListener("click", closeImportDialog);
-    foot.appendChild(cancel);
-    var ok = document.createElement("button");
-    ok.type = "button";
-    ok.className = "sdr-btn sdr-btn-primary";
-    ok.textContent = tc("确认入库", "Add to library");
-    foot.appendChild(ok);
-    panel.appendChild(foot);
-
-    var busy = false;
-    ok.addEventListener("click", function () {
-      if (busy) return;
-      busy = true;
-      ok.disabled = true;
-      cancel.disabled = true;
-      err.textContent = "";
-      ok.textContent = tc("入库中…", "Adding…");
-      var pick = {
-        title: getters.title ? getters.title() : "",
-        date: getters.date ? getters.date() : "",
-        details: getters.details ? getters.details() : "",
-        director: getters.director ? getters.director() : "",
-        urlsWeb: webRow.cb.checked,
-        urlsSrc: srcRow.cb.checked,
-        performers: perfCb.cb.checked,
-        // 勾掉勾选框与选「不写」等价
-        tags: tagRow.cb.checked ? tagSel.value : "none",
-        studio: stRow.cb.checked ? stSel.value : "none",
-        cover: coverRow.cb.checked,
-      };
-      submitSceneImport(draft, pick, function (t) { ok.textContent = t; })
-        .then(function (created) {
-          closeImportDialog();
-          afterSceneImported(draft.item, btn, created);
-        })
-        .catch(function (e) {
-          console.error("[SDR] save failed:", e);
-          busy = false;
-          ok.disabled = false;
-          cancel.disabled = false;
-          ok.textContent = tc("确认入库", "Add to library");
-          err.textContent = tc("入库失败：", "Import failed: ") + (e && e.message ? e.message : String(e));
-        });
-    });
-
-    document.body.appendChild(overlay);
-    _impEl = overlay;
-    _impBackId = modalBack.hold(closeImportDialog);   // 返回键＝关闭（移动端没有 Esc）
-    document.addEventListener("keydown", function onEscImp(e) {
-      if (!_impEl) { document.removeEventListener("keydown", onEscImp); return; }
-      if (e.key === "Escape" && !busy) { closeImportDialog(); document.removeEventListener("keydown", onEscImp); }
-    });
-  }
-
-  // 提交：演员建档在前（场景要引用它们的 id），标签/工作室按三态，最后 sceneCreate
-  function submitSceneImport(draft, pick, onProgress) {
-    var endpoint = draft.endpoint;
-    var sc = draft.scene;
-
-    var perfMode = pick.performers === "existing" ? "existing"
-      : (pick.performers && pick.performers !== "none") ? "all" : "none";
-    var perfP = (perfMode !== "none" && draft.perf.plan.length)
-      ? executePerformerPlan(endpoint, draft.perf.idx, draft.perf.plan, _perfCreateMemo, perfMode)
-      : Promise.resolve({ ids: [], linked: 0, created: 0, ambiguous: 0, failed: 0 });
-
-    var studioP = Promise.resolve(null);
-    if (pick.studio !== "none" && draft.studio) {
-      if (draft.studio.id) studioP = Promise.resolve(draft.studio.id);
-      else if (pick.studio === "all") {
-        studioP = findOrCreateStudio(draft.studio.name, draft.studio.stashId, endpoint);
-      }
-    }
-
-    var tagP = Promise.resolve([]);
-    if (pick.tags !== "none") {
-      var jobs = draft.tags.hit.map(function (t) { return Promise.resolve(t.id); });
-      if (pick.tags === "all") {
-        draft.tags.create.forEach(function (n) { jobs.push(findOrCreateTag(n)); });
-      }
-      tagP = Promise.all(jobs).then(function (ids) {
-        return ids.filter(function (id, i) { return !!id && ids.indexOf(id) === i; });
-      });
-    }
-
-    return Promise.all([perfP, studioP, tagP]).then(function (r) {
-      var perf = r[0] || { ids: [] };
-      if (onProgress) onProgress(tc("写入场景…", "Creating scene…"));
-      var ids = (perf.ids || []).slice();
-      // 演员页：stash_id 映射漏了也要保住当前页归属；发现页条目没有「当前演员」
-      if (!draft.item._dp && _state.performerId && ids.indexOf(_state.performerId) === -1) {
-        ids.push(_state.performerId);
-      }
-
-      var urls = [];
-      if (pick.urlsWeb && draft.urls.web) urls.push(draft.urls.web);
-      if (pick.urlsSrc) urls = urls.concat(draft.urls.src);
-
-      var input = {
-        code: sc.code || undefined,
-        urls: urls,
-        performer_ids: ids,
-        tag_ids: r[2] || [],
-        // stash_ids is accepted by SceneCreateInput — no second update round-trip
-        stash_ids: [{ endpoint: endpoint, stash_id: String(sc.id) }],
-      };
-      if (pick.title) input.title = pick.title;
-      if (pick.date) input.date = pick.date;
-      if (pick.details) input.details = pick.details;
-      if (r[1]) input.studio_id = r[1];
-      if (pick.director) input.director = pick.director;
-
-      // The cover does not go into sceneCreate: Stash downloads an external
-      // image synchronously, and an unreachable CDN fails the whole import
-      // ("processing cover image: ... EOF"). The scene is created first and the
-      // cover added after, so a failed cover loses only the cover.
-      var coverList = pick.cover ? draft.covers : [];
-
-      return callGQL(
-        "mutation($input:SceneCreateInput!){sceneCreate(input:$input){id title code}}",
-        { input: input }
-      ).then(function (data) {
-        var created = data && data.sceneCreate;
-        if (!created || !created.id) throw new Error(tc("创建返回空结果", "Create returned empty result"));
-        function tryCover(i) {
-          if (i >= coverList.length) return created;
-          return callGQL(
-            "mutation($input:SceneUpdateInput!){sceneUpdate(input:$input){id}}",
-            { input: { id: created.id, cover_image: coverList[i] } }
-          ).catch(function (e) {
-            console.warn("[SDR] cover not set (candidate " + (i + 1) + "):", (e && e.message) || e);
-            return tryCover(i + 1);
-          });
-        }
-        return tryCover(0);
-      });
-    }).then(function (created) {
-      // 手动入库成功 → 该场景的忽略记录没意义了（§3 最后一条）
-      if (SDR.dpIgnore && SDR.dpIgnore.isSceneIgnored(endpoint, sc.id)) {
-        SDR.dpIgnore.remove("scenes", SDR.dpIgnore.key(endpoint, sc.id));
-        try { window.dispatchEvent(new CustomEvent("sdr:ignore-changed")); } catch (_) {}
-      }
-      return created;
-    });
-  }
-
-  // 批量入库（§9）不逐条弹窗，勾选直接吃设置里的默认值（Q15：弹窗里的临时
-  // 勾选不写回，所以这里读到的就是用户在设置页配的那一份）。
-  // 语义与弹窗里的 pick 完全对齐：不勾的文本字段给空串 —— submitSceneImport
-  // 用真值判断是否写进 input，空串等于不写。
-  function pickFromPrefs(draft) {
-    var p = dpImport.scene();
-    var sc = draft.scene || {};
-    // 演员三态（用户 2026-10-29）：字符串原样透传，老值布尔也兼容
-    var perfMode = p.performers === "existing" ? "existing"
-      : (p.performers === false || p.performers === "none") ? "none" : "all";
-    return {
-      title: p.title ? (sc.title || "") : "",
-      date: p.date ? (sc.release_date || "") : "",
-      details: p.details ? (sc.details || "") : "",
-      director: p.director ? (sc.director || "") : "",
-      urlsWeb: !!p.urlsWeb,
-      urlsSrc: !!p.urlsSrc,
-      performers: perfMode,
-      tags: p.tags,
-      studio: p.studio,
-      cover: !!p.cover,
-    };
-  }
-
-  function afterSceneImported(item, btn, created) {
-    if (!created || !created.id) return;
-    if (btn && btn.isConnected) {
-      btn.textContent = tc("已加入 ✓", "Added ✓");
-      btn.classList.add("sdr-btn-success");
-    }
-    if (item._dp) {
-      // Discover page owns this item — let it drop the card and re-render
-      // bubbles 必须开：发现页那两处监听挂在 window 上，document 上派发的
-      // 非冒泡事件根本传不过去（表现为「入库成功但卡片还挂着」）
-      document.dispatchEvent(new CustomEvent(SCENE_SAVED_EVENT, { detail: { item: item }, bubbles: true }));
-    } else {
-      var idx = _state.cachedMissing.indexOf(item);
-      if (idx !== -1) _state.cachedMissing.splice(idx, 1);
-      setTimeout(function () { if (_modalEl) renderTabContent(); }, 1500);
-    }
-  }
-
-
-  // ─── 演员入库弹窗（§4.1 第二条路径 / §4.2 演员）─────────────────────────
-  // 原按钮只提交 name + image + stash_id 三个字段，源上有的其余值全丢。
-  // 改成：按 stashId 回源拉全字段（§4.4：Stash 的 scraper 层按 id 抓不可用，
-  // 只能走 raw box GraphQL）→ 弹窗里只渲染「源里非空」的项 → 确认才写。
-  // 只有 name + stash_ids 的新档案本来就是这样（C1b），其余字段是这次补的。
+  // ─── Box performer detail (the avatar card) ─────────────────────────────
+  // Fetched once and cached: the floating card needs the full profile, and a
+  // second request for the same performer is pure waste.
 
   var BOX_PERF_DETAIL_QUERY =
     "query($id:ID!){findPerformer(id:$id){id name disambiguation aliases deleted " +
@@ -2896,515 +2277,6 @@ import {
       return pf;
     });
     return _boxPerfInflight[key];
-  }
-
-  var PERF_FIELD_LABELS = {
-    gender: ["性别", "Gender"],
-    birthdate: ["生日", "Birthdate"],
-    death_date: ["逝世", "Death date"],
-    country: ["国籍", "Country"],
-    ethnicity: ["族裔", "Ethnicity"],
-    hair_color: ["发色", "Hair"],
-    eye_color: ["瞳色", "Eyes"],
-    height_cm: ["身高", "Height"],
-    measurements: ["三围", "Measurements"],
-    career_length: ["从业期", "Career"],
-    tattoos: ["纹身", "Tattoos"],
-    piercings: ["穿孔", "Piercings"],
-    aliases: ["别名", "Aliases"],
-    urls: ["链接", "Links"],
-  };
-
-  // 源侧别名常是「An Mitsumi, Fujii Ranran, 蜜美杏」这种逗号拼接的一整串
-  function perfAliases(p) {
-    var out = [];
-    (p.aliases || []).forEach(function (a) {
-      String(a || "").split(/[,、;\/]/).forEach(function (s) {
-        s = s.trim();
-        if (s) out.push(s);
-      });
-    });
-    return dedupeStrings(out);
-  }
-
-  // 源演员 → 可写入的一组值（不管开关，先算全；渲染和提交共用同一份）
-  function perfFieldValues(p) {
-    return {
-      // gender 在 Stash 侧是 GenderEnum（FEMALE 这种枚举名），写库必须原值；
-      // 显示时再转成「女 / Female」（perfValueText 里处理）
-      gender: p.gender || "",
-      birthdate: p.birth_date || "",
-      death_date: p.death_date || "",
-      country: p.country || "",
-      ethnicity: emptyVal(p.ethnicity) ? "" : enumToDisplay(p.ethnicity),
-      hair_color: emptyVal(p.hair_color) ? "" : enumToDisplay(p.hair_color),
-      eye_color: emptyVal(p.eye_color) ? "" : enumToDisplay(p.eye_color),
-      height_cm: numOrUndef(p.height),
-      measurements: boxMeasurements(p),
-      career_length: boxCareer(p),
-      tattoos: modsToString(p.tattoos),
-      piercings: modsToString(p.piercings),
-      aliases: perfAliases(p),
-      urls: boxUrls(p),
-    };
-  }
-
-  function perfValueText(k, v) {
-    if (Array.isArray(v)) {
-      if (!v.length) return "";
-      return k === "urls" ? v.map(urlHost).join(" · ") : v.join(" · ");
-    }
-    // gender 存的是 GenderEnum 枚举名，直接显示「FEMALE」不好看
-    if (k === "gender" && v) return genderText(v) || String(v);
-    if (v === undefined || v === null || v === "") return "";
-    if (k === "height_cm") return v + " cm";
-    return String(v);
-  }
-
-  function perfHasValue(k, v) {
-    return Array.isArray(v) ? v.length > 0 : !(v === undefined || v === null || v === "");
-  }
-
-  var PERF_SCALAR_KEYS = ["gender", "birthdate", "death_date", "country", "ethnicity",
-                          "hair_color", "eye_color", "height_cm", "measurements",
-                          "career_length", "tattoos", "piercings"];
-
-  function perfCreateInputFrom(vals, on, opts) {
-    var input = {
-      name: String(opts.name || "").trim() || tc("未知演员", "Unknown"),
-      stash_ids: [{ endpoint: opts.endpoint, stash_id: String(opts.stashId) }],
-    };
-    PERF_SCALAR_KEYS.forEach(function (k) {
-      if (!on[k]) return;
-      var v = vals[k];
-      if (v === undefined || v === null || v === "") return;
-      input[k] = v;
-    });
-    if (on.aliases && vals.aliases.length) input.alias_list = vals.aliases;
-    if (on.urls && vals.urls.length) input.urls = vals.urls;
-    if (on.image && opts.image) input.image = opts.image;
-    return input;
-  }
-
-  // 头像 → base64 data URL。跨域取不到（无 CORS 头）时返回 null，流程继续、
-  // 只是不带图。只在「Stash 自己拉不动这张图」时才用：外站图常常只放浏览器。
-  function urlToDataUrl(url) {
-    if (!url) return Promise.resolve(null);
-    return fetch(url, { mode: "cors", credentials: "omit" })
-      .then(function (r) {
-        if (!r.ok) throw new Error("HTTP " + r.status);
-        return r.blob();
-      })
-      .then(function (blob) {
-        return new Promise(function (resolve, reject) {
-          var fr = new FileReader();
-          fr.onload = function () { resolve(String(fr.result || "")); };
-          fr.onerror = function () { reject(new Error("read failed")); };
-          fr.readAsDataURL(blob);
-        });
-      })
-      .catch(function (e) {
-        console.warn("[SDR] avatar download skipped:", (e && e.message) || e);
-        return null;
-      });
-  }
-
-  // 头像同样是外链下载，失败会让整个 performerCreate 报错 → 依次降级：
-  // 直链交给 Stash 拉 → 浏览器转 data URL 再试 → 无图建档
-  function createPerformerWithFallback(input) {
-    function create(img) {
-      var inp = {};
-      Object.keys(input).forEach(function (k) { inp[k] = input[k]; });
-      if (img) inp.image = img;
-      else delete inp.image;
-      return callGQL(
-        "mutation($input:PerformerCreateInput!){performerCreate(input:$input){id}}",
-        { input: inp }
-      ).then(function (d) { return (d.performerCreate || {}).id || null; });
-    }
-    var img = input.image;
-    if (!img) return create("");
-    return create(img).catch(function (e1) {
-      // 只有「图拉不下来」这一类才值得降级；其他错误重试也是白搭，还会把
-      // 真实原因盖成一句「创建返回空结果」
-      var msg = String((e1 && e1.message) || e1);
-      if (!/image|avatar|download|HTTP|EOF|lookup|timeout/i.test(msg)) throw e1;
-      return urlToDataUrl(img).then(function (dataUrl) {
-        return create(dataUrl || "");
-      }).catch(function (e2) { throw e2 || e1; });
-    });
-  }
-
-  function invalidatePerfIndex(endpoint) {
-    if (endpoint) delete _perfIndexCache[String(endpoint).toLowerCase()];
-    else _perfIndexCache = {};
-  }
-
-  // 批量加入库（演员）—— 多选时用（用户 2026-10-29）。不弹预览、不拉源站详情：
-  // 卡片上只有 name / image / stash_id，够建一条最小档案；字段可以事后用
-  // 「艺术家补全」再刷。已有同源编号的算「跳过」，不重复建。
-  // list: [{endpoint, stashId, name, image}]
-  function batchAddPerformers(list, onProgress) {
-    var out = { ok: 0, exist: 0, failed: 0, failedIdx: [], lastErr: "" };
-    var arr = (list || []).filter(function (p) { return p && p.stashId; });
-    if (!arr.length) return Promise.resolve(out);
-    var ep = String(arr[0].endpoint || "").toLowerCase();
-    return buildLocalPerformerIndex(ep).then(function (idx) {
-      var chain = Promise.resolve();
-      arr.forEach(function (p, i) {
-        chain = chain.then(function () {
-          if (onProgress) onProgress(i + 1, arr.length);
-          var sid = String(p.stashId).toLowerCase();
-          if (idx.byStashId[sid]) { out.exist++; return null; }
-          return createPerformerWithFallback({
-            name: p.name || tc("未知演员", "Unknown"),
-            stash_ids: [{ endpoint: p.endpoint, stash_id: String(p.stashId) }],
-            image: p.image || "",
-          }).then(function (id) {
-            if (!id) { out.failed++; out.failedIdx.push(i); return; }
-            out.ok++;
-            indexRemember(idx, { id: id, name: p.name, stash_ids: [{ endpoint: p.endpoint, stash_id: String(p.stashId) }], aliases: [] }, p.endpoint, p.stashId);
-          }).catch(function (e) {
-            out.failed++;
-            out.failedIdx.push(i);
-            out.lastErr = (e && e.message) || String(e);
-          });
-        }).then(function () {
-          // 串行 + 间隔：并发建档会把 Stash 的 SQLite 锁到写超时
-          return new Promise(function (r) { setTimeout(r, 120); });
-        });
-      });
-      return chain.then(function () {
-        invalidatePerfIndex(ep);
-        return out;
-      });
-    }).catch(function (e) {
-      out.failed = arr.length;
-      out.failedIdx = arr.map(function (_, i) { return i; });
-      out.lastErr = (e && e.message) || String(e);
-      return out;
-    });
-  }
-
-  // opts: { endpoint, apiKey, stashId, name, image, onDone(createdId, mode) }
-  function openPerformerImportDialog(opts) {
-    closeImportDialog();
-    var endpoint = opts.endpoint;
-    var stashId = String(opts.stashId || "");
-    var prefs = dpImport.performer();
-
-    var overlay = document.createElement("div");
-    overlay.className = "sdr-imp-overlay";
-    bindOverlayClose(overlay, closeImportDialog);
-    var panel = document.createElement("div");
-    panel.className = "sdr-imp sdr-imp-sm";
-    overlay.appendChild(panel);
-
-    var head = document.createElement("div");
-    head.className = "sdr-imp-head";
-    var h = document.createElement("div");
-    h.className = "sdr-imp-title";
-    h.textContent = tc("演员入库预览", "Performer import");
-    head.appendChild(h);
-    var sub = document.createElement("div");
-    sub.className = "sdr-imp-sub";
-    sub.textContent = brandNameForEndpoint(endpoint) + " · " + (opts.name || stashId);
-    head.appendChild(sub);
-    var x = document.createElement("button");
-    x.type = "button";
-    x.className = "sdr-imp-close";
-    x.innerHTML = "&times;";
-    x.title = tc("关闭", "Close");
-    x.addEventListener("click", closeImportDialog);
-    head.appendChild(x);
-    panel.appendChild(head);
-
-    var body = document.createElement("div");
-    body.className = "sdr-imp-body";
-    panel.appendChild(body);
-    guardScrollChain(overlay);
-
-    var foot = document.createElement("div");
-    foot.className = "sdr-imp-foot";
-    var err = document.createElement("div");
-    err.className = "sdr-imp-err";
-    foot.appendChild(err);
-    var cancel = document.createElement("button");
-    cancel.type = "button";
-    cancel.className = "sdr-btn sdr-btn-secondary";
-    cancel.textContent = tc("取消", "Cancel");
-    cancel.addEventListener("click", closeImportDialog);
-    foot.appendChild(cancel);
-    var ok = document.createElement("button");
-    ok.type = "button";
-    ok.className = "sdr-btn sdr-btn-primary";
-    ok.textContent = tc("确认入库", "Add to library");
-    ok.disabled = true;
-    foot.appendChild(ok);
-    panel.appendChild(foot);
-
-    // 详情先拉、再判定：第 3 步（别名）要用源侧的 aliases。
-    // 演员弹层开过的话这里走缓存（10 分钟内零请求、不出现读取提示）。
-    body.appendChild(panelNote(tc("正在从源上读取字段…", "Reading fields from the source…"), true, false));
-
-    boxPerfDetail(endpoint, opts.apiKey, stashId, 12000)
-      .then(function (p) {
-        if (!_impEl) return;
-        var full = p || { id: stashId, name: opts.name || "" };
-        var vals = perfFieldValues(full);
-        var imgUrl = opts.image || ((full.images && full.images[0] && full.images[0].url) || "");
-        return planPerformers(endpoint, [{
-          id: stashId, name: full.name || opts.name || "", aliases: full.aliases || [],
-        }]).then(function (res) {
-          if (!_impEl) return;
-          render(full, vals, imgUrl, (res.plan && res.plan[0]) || { how: "new" });
-        });
-      })
-      .catch(function (e) {
-        if (!_impEl) return;
-        body.innerHTML = "";
-        body.appendChild(panelNote(tc("读取失败：", "Read failed: ") +
-          (e && e.message ? e.message : String(e)), false, true));
-      });
-
-    function render(p, vals, imgUrl, plan) {
-      body.innerHTML = "";
-
-      var state = document.createElement("div");
-      state.className = "sdr-imp-state";
-      var mode = plan.how;
-      if (mode === "id") {
-        state.textContent = tc("已在库中：「" + (plan.rec && plan.rec.name || p.name) + "」，无需重复入库",
-                              "Already in library: " + (plan.rec && plan.rec.name || p.name));
-        state.classList.add("is-ok");
-      } else if (mode === "name" || mode === "alias") {
-        state.textContent = tc(
-          "将关联到本地已有档案「" + (plan.rec && plan.rec.name || "") + "」：只补源编号与空字段，本地已有值不覆盖",
-          "Will link to the existing record “" + (plan.rec && plan.rec.name || "") +
-            "”: adds the source ID and fills blank fields only");
-        state.classList.add("is-link");
-      } else {
-        state.textContent = plan.how === "ambiguous"
-          ? tc("库里有重名但无法确定是不是同一人，将新建一条档案（事后可合并）",
-              "Same-name records exist but cannot be confirmed — a new record will be created")
-          : tc("将新建一条演员档案", "A new performer record will be created");
-      }
-      body.appendChild(state);
-
-      if (mode === "id") {
-        if (opts.onDone) opts.onDone(plan.rec.id, "exists");
-        ok.remove();
-        cancel.textContent = tc("关闭", "Close");
-        return;
-      }
-
-      // 必要字段置顶（与场景弹窗同构）
-      var req = document.createElement("div");
-      req.className = "sdr-imp-req";
-      req.appendChild(impRow({
-        label: tc("名字 / 源编号", "Name / Source ID"),
-        value: (p.name || opts.name || "") + " ; " +
-          brandNameForEndpoint(endpoint) + " : " + stashId,
-        locked: true,
-      }).row);
-      body.appendChild(req);
-
-      var list = document.createElement("div");
-      list.className = "sdr-imp-list";
-      body.appendChild(list);
-      var on = {};
-
-      var keys = PERF_SCALAR_KEYS.concat(["aliases", "urls"]);
-      var shown = 0;
-      keys.forEach(function (k) {
-        var v = vals[k];
-        if (!perfHasValue(k, v)) return;   // §4.4：只渲染源里非空的项
-        shown++;
-        var r = impRow({
-          label: tc(PERF_FIELD_LABELS[k][0], PERF_FIELD_LABELS[k][1]),
-          checked: prefs[k],
-          value: perfValueText(k, v),
-        });
-        list.appendChild(r.row);
-        on[k] = r;
-      });
-      if (imgUrl) {
-        shown++;
-        var imgRow = impRow({
-          label: tc("头像", "Image"),
-          checked: prefs.image,
-          value: urlHost(imgUrl),
-        });
-        list.appendChild(imgRow.row);
-        on.image = imgRow;
-      }
-      if (!shown) {
-        var none = document.createElement("div");
-        none.className = "sdr-imp-note";
-        none.textContent = tc("源上除名字外没有可写字段",
-          "The source has no writable fields besides the name");
-        list.appendChild(none);
-      }
-
-      ok.disabled = false;
-      var busy = false;
-      ok.addEventListener("click", function () {
-        if (busy) return;
-        busy = true;
-        ok.disabled = true;
-        cancel.disabled = true;
-        err.textContent = "";
-        ok.textContent = tc("写入中…", "Writing…");
-        var picked = {};
-        Object.keys(on).forEach(function (k) { picked[k] = on[k].cb.checked; });
-
-        var work;
-        if (mode === "name" || mode === "alias") {
-          work = loadLocalPerformerFull(plan.rec.id).then(function (local) {
-            local = local || {};
-            var input = {
-              id: plan.rec.id,
-              // performerUpdate 的 stash_ids 是整体替换 → 必须合并，否则这个
-              // 演员身上其他源的 id 会被冲掉（§4.5 第 2/3 步）
-              stash_ids: mergeStashIds(local.stash_ids, endpoint, stashId),
-            };
-            var fill = buildPerfDetailInput(local, p, false);
-            Object.keys(fill).forEach(function (k) { if (picked[k]) input[k] = fill[k]; });
-            if (picked.aliases && vals.aliases.length) {
-              input.alias_list = dedupeStrings((local.alias_list || []).concat(vals.aliases));
-            }
-            if (picked.urls && vals.urls.length) {
-              input.urls = dedupeStrings((local.urls || []).concat(vals.urls));
-            }
-            if (picked.image && imgUrl && !hasCustomImage(local)) input.image = imgUrl;
-            return callGQL(PERF_UPDATE_MUTATION, { input: input });
-          }).then(function () { return plan.rec.id; });
-        } else {
-          work = createPerformerWithFallback(perfCreateInputFrom(vals, picked, {
-            endpoint: endpoint, stashId: stashId, name: p.name || opts.name, image: imgUrl,
-          })).then(function (id) {
-            if (!id) throw new Error(tc("创建返回空结果", "Create returned empty result"));
-            return id;
-          });
-        }
-
-        work.then(function (id) {
-          invalidatePerfIndex(endpoint);
-          closeImportDialog();
-          if (opts.onDone) opts.onDone(id, mode === "name" || mode === "alias" ? "link" : "create");
-        }).catch(function (e) {
-          console.error("[SDR] performer import failed:", e);
-          busy = false;
-          ok.disabled = false;
-          cancel.disabled = false;
-          ok.textContent = tc("确认入库", "Add to library");
-          err.textContent = tc("入库失败：", "Import failed: ") +
-            (e && e.message ? e.message : String(e));
-        });
-      });
-    }
-
-    document.body.appendChild(overlay);
-    _impEl = overlay;
-    _impBackId = modalBack.hold(closeImportDialog);   // 返回键＝关闭（移动端没有 Esc）
-    document.addEventListener("keydown", function onEscPerf(e) {
-      if (!_impEl) { document.removeEventListener("keydown", onEscPerf); return; }
-      if (e.key === "Escape") { closeImportDialog(); document.removeEventListener("keydown", onEscPerf); }
-    });
-  }
-
-  function findOrCreateStudio(name, stashId, endpoint) {
-    var nm = String(name || "").trim();
-    if (!nm) return Promise.resolve(null);
-    return loadStudioIndex().then(function (idx) {
-      // 先认源编号：同一工作室在不同源里的显示名可能不同（大小写/后缀），
-      // 只按名字认会漏；编号命中就是同一条，名字以本地为准
-      if (stashId && endpoint) {
-        var byId = idx.byStashId[String(endpoint).toLowerCase() + ":" + String(stashId).toLowerCase()];
-        if (byId) return byId;
-      }
-      var byName = idx.byName[nm.toLowerCase()];
-      if (byName) return byName;
-      // 新建时带上源编号，否则这条工作室在库里永远认不出源（下次只能靠名字撞）
-      var input = { name: nm };
-      if (stashId && endpoint) input.stash_ids = [{ endpoint: endpoint, stash_id: String(stashId) }];
-      return callGQL(
-        "mutation($input:StudioCreateInput!){studioCreate(input:$input){id}}",
-        { input: input }
-      ).then(function (d) {
-        var id = d && d.studioCreate ? d.studioCreate.id : null;
-        // 回写索引：批量入库时同一工作室会被连着的几条片段命中，不回写就会
-        // 反复建同名工作室
-        if (id) {
-          idx.byName[nm.toLowerCase()] = id;
-          if (stashId && endpoint) {
-            idx.byStashId[String(endpoint).toLowerCase() + ":" + String(stashId).toLowerCase()] = id;
-          }
-        }
-        return id;
-      }).catch(function () { return null; });
-    });
-  }
-
-  // 本地标签的 name / alias → id 索引。
-  // 不能每个标签单独 findTags + tagCreate：本地库把英文名挂成中文标签的别名
-  // （「金发」的别名含 Blonde Hair (Female)），逐个建会被
-  // `name 'X' is used as alias for 'Y'` 拒掉，实测 10 个标签丢 8 个。
-  // 一次拉全量，按 name 与别名双向匹配。
-  var _tagIndex = null;
-
-  function loadTagIndex() {
-    if (_tagIndex) return Promise.resolve(_tagIndex);
-    return callGQL("query{findTags(filter:{per_page:-1}){tags{id name aliases}}}")
-      .then(function (d) {
-        var idx = {};
-        (((d || {}).findTags || {}).tags || []).forEach(function (t) {
-          if (t && t.name) idx[String(t.name).toLowerCase()] = t.id;
-          (t && t.aliases || []).forEach(function (a) {
-            if (a) idx[String(a).toLowerCase()] = t.id;
-          });
-        });
-        _tagIndex = idx;
-        return idx;
-      })
-      .catch(function () { return null; });
-  }
-
-  function findOrCreateTag(name) {
-    var key = String(name || "").trim().toLowerCase();
-    if (!key) return Promise.resolve(null);
-    return loadTagIndex().then(function (idx) {
-      if (idx && idx[key]) return idx[key];
-      // 建不出来（名字被别人挂成别名 / 返回 null）时按名字回查一次再认。
-      // 索引是入库前一次性拉的，后台扫描期间新增的标签/别名查不到，建又会被
-      // 「name 'X' is used as alias for 'Y'」拒掉，不回查就会丢标签。
-      function requery() {
-        return callGQL(
-          "query($f:FindFilterType!){findTags(filter:$f){tags{id name aliases}}}",
-          { f: { q: name, per_page: 5 } }
-        ).then(function (d) {
-          var tags = ((d || {}).findTags || {}).tags || [];
-          for (var i = 0; i < tags.length; i++) {
-            var t = tags[i] || {};
-            var hit = String(t.name || "").toLowerCase() === key ||
-              (t.aliases || []).some(function (a) { return a && String(a).toLowerCase() === key; });
-            if (hit) {
-              if (idx) idx[key] = t.id;
-              return t.id;
-            }
-          }
-          return null;
-        }).catch(function () { return null; });
-      }
-      return callGQL(
-        "mutation($input:TagCreateInput!){tagCreate(input:$input){id}}",
-        { input: { name: name } }
-      ).then(function (d) {
-        var id = d.tagCreate ? d.tagCreate.id : null;
-        if (id && idx) idx[key] = id;
-        return id || requery();
-      }).catch(requery);
-    }).catch(function () { return null; });
   }
 
   // ─── Action: Open in box ─────────────────────────────────────────────────
@@ -4164,19 +3036,6 @@ import {
     } catch (_) { return function () {}; }
   }
 
-  // 入库汇总：三个圆形符号 + 数字（用户 2026-10-29）。原来拼的是
-  // 「成功 10 · 跳过 1 · 失败 1 · 新建演员 8 位」，一句话四个数字，读完还得
-  // 自己判断要不要重试；现在一眼看颜色就知道，失败项本来就留在选择集里。
-  // 三项都显示（含 0）：固定宽度，绝不因为「这次没有失败」而变短变长。
-  function importSummaryHtml(ok, skip, failed) {
-    function cell(cls, mark, n) {
-      return '<span class="sdr-sum ' + cls + '"><i>' + mark + "</i>" + (n || 0) + "</span>";
-    }
-    return '<span class="sdr-sums">' +
-      cell("ok", "✓", ok) + cell("skip", "!", skip) + cell("err", "✕", failed) +
-      "</span>";
-  }
-
   // ─── 返回键先关弹窗（论坛 p0rnb0x 2026-10-29 反馈）───────────────────────
   // 手机上按系统返回键时，Stash 的路由会把整个插件页退掉 —— 弹窗还开在上面就
   // 直接跳回进入插件页之前的页面，用户得重新找一遍入口。这里加一层垫片：
@@ -4280,12 +3139,6 @@ import {
     catalogSync: runCatalogSync,
     isSceneOwned: isSceneOwned,
     // UI atoms
-    makeChip: makeChip,
-    makePanelBtn: makePanelBtn,
-    panelIcon: panelIcon,
-    panelDesc: panelDesc,
-    panelNote: panelNote,
-    buildSourceRow: buildSourceRow,
     // events
     SCENE_SAVED_EVENT: SCENE_SAVED_EVENT,
     // 剪贴板：局域网 http 访问时 navigator.clipboard 是 undefined，统一走这里
@@ -4296,16 +3149,9 @@ import {
     dpIgnore: dpIgnore,
     toast: dpToast,
     // 批量入库结束的汇总（三个符号 + 数字），发现页与演员页 tab 共用
-    importSummary: importSummaryHtml,
     // 入库字段开关（§C6）默认值 + 演员入库弹窗（discover.js 的演员弹层用）
-    dpImport: dpImport,
-    openImportPerformer: openPerformerImportDialog,
     // 演员批量入库（多选「入库」时用，不弹预览 —— 用户 2026-10-29）
-    batchAddPerformers: batchAddPerformers,
     // 场景入库弹窗的提交半边（批次7 批量入库复用，不吃弹窗）
-    planSceneImport: planSceneImport,
-    submitSceneImport: submitSceneImport,
-    pickFromPrefs: pickFromPrefs,
     // 贴顶环境（顶栏高度 / 页面底色）：发现页挂载时再量一次，防止插件脚本
     // 早于 Stash 顶栏就绪时量到 0
     syncStickyEnv: syncStickyEnv,

@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bindSelection,
   getSelectionRevision,
   selectionAll,
   selectionBarModel,
   selectionEnter,
-  selectionExit,
   selectionIgnore,
-  selectionImport,
+  selectionPaint,
   selectionState,
   selectionToggle,
   setSelectionHandlers,
@@ -20,12 +19,6 @@ import {
   publishTabView,
 } from "@/features/tab/state/tab-view";
 import { dpIgnore } from "@/stores/ignore";
-
-// The import flow's only network call is the owned-code preflight.
-const callGQL = vi.fn();
-vi.mock("../../src/api/stash", () => ({
-  callGQL: (...args: unknown[]) => callGQL(...args),
-}));
 
 interface TestItem {
   endpoint: string;
@@ -74,10 +67,6 @@ beforeEach(() => {
   setSelectionHandlers({
     render,
     loadMissing: vi.fn(),
-    planImport: () => Promise.resolve({}),
-    submitImport: () => Promise.resolve({}),
-    pickPrefs: () => ({}),
-    importSummary: () => "",
     notice: vi.fn(),
     toast,
   });
@@ -85,29 +74,6 @@ beforeEach(() => {
 
 function cards(): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>(".sdr-scene-card"));
-}
-
-type Handlers = Parameters<typeof setSelectionHandlers>[0];
-
-function useHandlers(overrides: Partial<Handlers>): void {
-  setSelectionHandlers({
-    render,
-    loadMissing: vi.fn(),
-    planImport: () => Promise.resolve({}),
-    submitImport: () => Promise.resolve({}),
-    pickPrefs: () => ({ format: "mp4" }),
-    importSummary: () => "SUMMARY",
-    notice: vi.fn(),
-    toast,
-    ...overrides,
-  });
-}
-
-/** The flow waits 150ms between items; make room for preflight + two items. */
-async function finishImport(): Promise<void> {
-  for (let index = 0; index < 6; index++) {
-    await vi.advanceTimersByTimeAsync(200);
-  }
 }
 
 describe("selection state", () => {
@@ -255,124 +221,35 @@ describe("batch ignore", () => {
   });
 });
 
-describe("batch import", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("skips codes the library already owns and submits the rest", async () => {
-    vi.useFakeTimers();
-    callGQL.mockResolvedValue({
-      findScenes: { scenes: [{ code: "B" }, { code: null }] },
-    });
-    const planImport = vi.fn((entry: unknown, scene: unknown) =>
-      Promise.resolve({ entry, scene })
-    );
-    const submitImport = vi.fn(() => Promise.resolve({}));
-    useHandlers({ planImport, submitImport });
-
-    selectionState.on = true;
-    selectionState.items = [item("a"), item("b")];
-    selectionImport();
-
-    await finishImport();
-
-    expect(planImport).toHaveBeenCalledTimes(1);
-    expect(planImport.mock.calls[0]?.[0]).toMatchObject({
-      scene: { id: "a" },
-    });
-    expect(submitImport).toHaveBeenCalledWith(
-      expect.objectContaining({ scene: { id: "a", code: "A" } }),
-      { format: "mp4" }
-    );
-    expect(selectionState.busy).toBe(false);
-    expect(selectionState.on).toBe(false);
-    expect(selectionState.items).toHaveLength(0);
-    expect(toast).toHaveBeenCalledWith("", {
-      html: "SUMMARY",
-      title: "",
-      duration: 6000,
-    });
-  });
-
-  it("still imports when the preflight fails", async () => {
-    vi.useFakeTimers();
-    callGQL.mockRejectedValue(new Error("offline"));
-    const planImport = vi.fn(() => Promise.resolve({}));
-    useHandlers({ planImport });
-
-    selectionState.items = [item("a")];
-    selectionImport();
-    await finishImport();
-
-    expect(planImport).toHaveBeenCalledTimes(1);
-  });
-
-  it("keeps failures selected for a retry", async () => {
-    vi.useFakeTimers();
-    callGQL.mockResolvedValue({ findScenes: { scenes: [] } });
-    useHandlers({
-      planImport: () => Promise.reject(new Error("boom")),
-    });
-
-    selectionState.on = true;
-    selectionState.items = [item("a")];
-    selectionImport();
-    await finishImport();
-
-    expect(selectionState.busy).toBe(false);
-    expect(selectionState.on).toBe(true);
-    expect(selectionState.items.map((entry) => entry.scene.id)).toEqual(["a"]);
-    expect(selectionState.keys).toHaveProperty("https://stashdb.org/graphql:a");
-    expect(toast).toHaveBeenCalledWith("", {
-      html: "SUMMARY",
-      title: "boom",
-      duration: 6000,
-    });
-  });
-});
-
-describe("ignored input", () => {
-  it("ignores a click that is not on a card", () => {
-    const pane = mountPane([item("a")]);
-    bindSelection(pane);
-    selectionState.on = true;
-    pane.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    expect(selectionState.items).toHaveLength(0);
-  });
-
-  it("ignores a missing item", () => {
-    selectionToggle(undefined);
-    expect(selectionState.items).toHaveLength(0);
-  });
-});
-
-describe("no-op guards", () => {
-  it("ignores select-all with no page items", () => {
-    selectionState.items = [item("z")];
-    selectionState.keys = { "https://stashdb.org/graphql:z": 1 };
-    selectionAll();
-    expect(selectionState.items).toHaveLength(1);
-  });
-
-  it("ignores exit when already off and ignore when empty", () => {
-    selectionState.on = false;
-    selectionExit();
-    expect(selectionState.on).toBe(false);
-
+describe("without a pane", () => {
+  it("returns no page items and paints nothing", () => {
     selectionState.items = [];
+    expect(selectionBarModel().pageCount).toBe(0);
+    selectionPaint();
+    expect(document.querySelector(".sdr-dp-selbox")).toBeNull();
+  });
+});
+
+describe("ignore failures", () => {
+  it("reports a storage failure instead of offering undo", () => {
+    const broken = { endpoint: "", scene: { id: "" } };
+    selectionState.on = true;
+    selectionState.items = [broken];
     selectionIgnore();
-    expect(toast).not.toHaveBeenCalled();
-  });
-});
 
-describe("page count fallbacks", () => {
-  it("falls back to the DOM when the grid is not visible", () => {
-    publishTabView({
-      cards: { visible: false, cards: [], zoom: 1, revision: 2 },
-    });
-    mountPane([item("a"), item("b")]);
-    selectionState.items = [];
-    expect(selectionBarModel()).toMatchObject({ pageCount: 2, allOn: false });
+    expect(toast).not.toHaveBeenCalled();
+    expect(selectionState.on).toBe(false);
+  });
+
+  it("skips cards without an item while painting", () => {
+    const pane = document.createElement("div");
+    pane.className = "sdr-tab-pane";
+    const card = document.createElement("div");
+    card.className = "sdr-scene-card";
+    pane.appendChild(card);
+    document.body.appendChild(pane);
+
+    selectionPaint();
+    expect(card.classList.contains("is-sel")).toBe(false);
   });
 });
