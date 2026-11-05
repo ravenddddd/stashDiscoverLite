@@ -41,6 +41,15 @@ test("opens the scene modal with box metadata and closes it", async ({
   await expect(page.locator(".sdr-modal")).toContainText("ABC-002");
   await expect(page.locator(".sdr-modal")).toContainText("Director A");
 
+  // The action row's glyphs come from Stash's Font Awesome namespace, so a
+  // name that this Stash version does not ship would silently drop them.
+  await expect(
+    page.locator(".sdr-modal-acts .sdr-dp-btn > .sdr-dp-bico svg")
+  ).toHaveCount(2);
+  await expect(
+    page.locator(".sdr-modal-acts .sdr-dp-banbtn .sdr-dp-banico svg")
+  ).toHaveCount(1);
+
   // The carousel is React-owned: a hero with the cover as its background and
   // a corner badge (page counter, or the DMM probe button).
   await expect(page.locator(".sdr-carousel-hero")).toHaveCount(1);

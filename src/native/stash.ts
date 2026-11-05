@@ -111,15 +111,29 @@ export function PatchComponent<T>(_name: string, component: T): T {
   return component;
 }
 
-function iconDefinition(name: string): unknown {
+/**
+ * An icon looked up by any of several names, first match wins.
+ *
+ * Font Awesome renamed a few glyphs between the versions Stash has shipped
+ * (`faSearch` → `faMagnifyingGlass`, `faExternalLinkAlt` →
+ * `faArrowUpRightFromSquare`), and the namespace Stash exposes is whichever
+ * version it bundles. Trying the modern name before the old one keeps the
+ * plugin working on either without pinning it to a Stash release.
+ */
+function iconDefinition(...names: string[]): unknown {
   return new Proxy(
     {},
     {
       get(_target, property: string) {
-        const definition = libraries()?.FontAwesomeSolid?.[name] as
-          | Record<string, unknown>
-          | undefined;
-        return definition?.[property];
+        for (const name of names) {
+          const definition = libraries()?.FontAwesomeSolid?.[name] as
+            | Record<string, unknown>
+            | undefined;
+          if (definition && definition[property] !== undefined) {
+            return definition[property];
+          }
+        }
+        return undefined;
       },
     }
   );
@@ -137,10 +151,26 @@ export const faList = iconDefinition("faList");
 export const faSquare = iconDefinition("faSquare");
 export const faTags = iconDefinition("faTags");
 export const faThLarge = iconDefinition("faThLarge");
+export const faMagnifyingGlass = iconDefinition(
+  "faMagnifyingGlass",
+  "faSearch"
+);
+export const faArrowUpRightFromSquare = iconDefinition(
+  "faArrowUpRightFromSquare",
+  "faExternalLinkAlt",
+  "faExternalLinkSquareAlt"
+);
+export const faBan = iconDefinition("faBan");
+export const faImage = iconDefinition("faImage");
 
 export function Icon(props: Record<string, unknown>): unknown {
   const component = libraries()?.ReactFontAwesome?.FontAwesomeIcon;
   if (!component) return null;
+  // A definition proxy answers `undefined` for every property when the running
+  // Font Awesome does not know the glyph; handing that to the component throws
+  // inside Stash's tree, so a missing icon degrades to no icon.
+  const definition = props.icon as Record<string, unknown> | undefined;
+  if (!definition?.iconName) return null;
   return React.createElement(component as never, props);
 }
 
