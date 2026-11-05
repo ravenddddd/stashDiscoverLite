@@ -82,5 +82,6 @@
   "pager.selectPage": "Select page",
   "card.tags": "Tags",
   "card.performers": "Performers",
-  "card.rating": "Rating"
+  "card.rating": "Rating",
+  "tab.pageSize.custom": "Custom"
 }

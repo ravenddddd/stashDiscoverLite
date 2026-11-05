@@ -18,6 +18,7 @@ import { Icon } from "./icons";
 import { useZoomKeybinds } from "../native/ZoomSlider";
 import { ListViewButtonGroup } from "../native/ListViewOptions";
 import { ClearableInput } from "../native/ClearableInput";
+import { PageSizeSelector } from "../native/PageSizeSelector";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -117,21 +118,10 @@ export function TabToolbar(): unknown {
         </button>
       </div>
 
-      <div className="page-size-selector">
-        <select
-          className="btn-secondary form-control"
-          value={String(state.perPage)}
-          onChange={(event: { currentTarget: { value: string } }) =>
-            handlers.onPerPage?.(Number.parseInt(event.currentTarget.value, 10))
-          }
-        >
-          {[20, 40, 80].map((size) => (
-            <option key={size} value={String(size)}>
-              {String(size)}
-            </option>
-          ))}
-        </select>
-      </div>
+      <PageSizeSelector
+        pageSize={state.perPage}
+        setPageSize={(size) => handlers.onPerPage?.(size)}
+      />
 
       <button
         type="button"

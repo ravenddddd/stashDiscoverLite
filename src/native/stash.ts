@@ -145,6 +145,7 @@ const MESSAGE_IDS: Record<string, string> = {
   "pagination.next": "tab.footer.next",
   "pagination.last": "pager.last",
   "actions.clear": "tab.search.clear",
+  custom: "tab.pageSize.custom",
   "display_mode.grid": "tab.display.grid",
   "display_mode.list": "tab.display.list",
 };

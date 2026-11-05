@@ -82,5 +82,6 @@
   "pager.selectPage": "选择页码",
   "card.tags": "标签",
   "card.performers": "演员",
-  "card.rating": "评分"
+  "card.rating": "评分",
+  "tab.pageSize.custom": "自定义"
 }

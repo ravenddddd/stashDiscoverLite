@@ -82,5 +82,6 @@
   "pager.selectPage": "ページを選択",
   "card.tags": "タグ",
   "card.performers": "出演者",
-  "card.rating": "評価"
+  "card.rating": "評価",
+  "tab.pageSize.custom": "カスタム"
 }
