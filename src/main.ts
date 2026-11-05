@@ -12,6 +12,13 @@
  * the sections that have not moved yet.
  */
 import { installIntlBridge, isZh, tc } from "./lib/i18n";
+import {
+  localDateStr,
+  pad,
+  previewCutoffDate,
+  recentCutoffDate,
+} from "./lib/dates";
+import { appUrl } from "./lib/url";
 
 /**
  * stashDiscover-ravend
@@ -148,23 +155,7 @@ import { installIntlBridge, isZh, tc } from "./lib/i18n";
   }
 
   // ─── Base URL (sub-path deployments) ─────────────────────────────────────
-  // Stash served behind a reverse proxy with X-Forwarded-Prefix runs under a
-  // sub-path (e.g. https://host/stash/) and rewrites <base href> to that
-  // prefix. Root-absolute internal URLs ("/graphql", "/settings", "/plugins/…")
-  // ignore <base href> and would hit the domain root, so every internal URL
-  // goes through this helper. Absolute and data/blob URLs pass through.
-  function appUrl(path) {
-    var p = String(path == null ? "" : path);
-    if (/^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(p) ||
-      p.indexOf("data:") === 0 || p.indexOf("blob:") === 0) return p;
-    try {
-      var base = document.baseURI || (location.origin + "/");
-      if (base.charAt(base.length - 1) !== "/") base += "/";
-      return new URL(p.replace(/^\/+/, ""), base).toString();
-    } catch (_) {
-      return p;
-    }
-  }
+  // Moved to src/lib/url.ts.
 
   // ─── GraphQL helpers ─────────────────────────────────────────────────────
 
@@ -877,28 +868,7 @@ import { installIntlBridge, isZh, tc } from "./lib/i18n";
   var _boxRateLimiter = createRateLimiter(3, 300);
 
   // ─── Date helpers (local calendar date, not UTC) ────────────────────────
-
-  function localDateStr(d) {
-    var y = d.getFullYear();
-    var m = pad(d.getMonth() + 1);
-    var day = pad(d.getDate());
-    return y + "-" + m + "-" + day;
-  }
-
-  function pad(n) { return n < 10 ? "0" + n : "" + n; }
-
-  // recentDays: 0=unlimited, N=cutoff = today - N days. Scenes older than cutoff excluded.
-  function recentCutoffDate(recentDays) {
-    if (!recentDays || recentDays <= 0) return null;
-    return localDateStr(new Date(Date.now() - recentDays * 86400000));
-  }
-
-  // previewDays: -1=hide all future (cutoff=today), 0=unlimited(null), N=cutoff=today+N days
-  function previewCutoffDate(previewDays) {
-    if (previewDays === 0 || previewDays == null) return null;
-    if (previewDays === -1) return localDateStr(new Date());
-    return localDateStr(new Date(Date.now() + previewDays * 86400000));
-  }
+  // Moved to src/lib/dates.ts.
 
   // ─── State ────────────────────────────────────────────────────────────────
 
