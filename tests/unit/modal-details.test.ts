@@ -1,0 +1,164 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const copyText = vi.fn();
+vi.mock("@/lib/dom", () => ({
+  copyText: (...args: unknown[]) => copyText(...args),
+}));
+
+import {
+  ModalDetails,
+  setModalDetails,
+  setModalDetailsHandlers,
+} from "@/features/modal/ui/details";
+
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
+// @ts-expect-error -- untyped on purpose
+import { createRoot } from "react-dom/client";
+// @ts-expect-error -- untyped on purpose
+import { act } from "react-dom/test-utils";
+
+type Root = { render(node: unknown): void; unmount(): void };
+let container: HTMLElement;
+let root: Root;
+const onPerformer = vi.fn();
+const toast = vi.fn();
+
+function renderDetails(item: unknown, scene: unknown): void {
+  act(() => {
+    setModalDetails(item, scene);
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  copyText.mockResolvedValue(undefined);
+  document.body.innerHTML = "";
+  (
+    globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+  setModalDetailsHandlers({ onPerformer, toast });
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  act(() => {
+    root.render(React.createElement(ModalDetails, null));
+  });
+});
+
+afterEach(() => {
+  act(() => {
+    root.unmount();
+  });
+  vi.useRealTimers();
+});
+
+describe("the details block", () => {
+  it("renders the title, the meta grid and the source", () => {
+    renderDetails(
+      { boxName: "StashDB" },
+      {
+        title: "A Scene",
+        code: "ABC-001",
+        release_date: "2026-10-02",
+        production_date: "2026-09-01",
+        duration: 1800,
+        director: "Director A",
+        studio: { name: "Test Studio" },
+      }
+    );
+
+    expect(container.querySelector(".sdr-modal-title")?.textContent).toBe(
+      "A Scene"
+    );
+    expect(container.textContent).toContain("ABC-001");
+    expect(container.textContent).toContain("2026-10-02");
+    expect(container.textContent).toContain("2026-09-01");
+    expect(container.textContent).toContain("30:00");
+    expect(container.textContent).toContain("Director A");
+    expect(container.textContent).toContain("Test Studio");
+    expect(container.textContent).toContain("StashDB");
+  });
+
+  it("renders performer pills and hands the pill to the avatar card", () => {
+    renderDetails(
+      { boxName: "StashDB" },
+      {
+        code: "ABC-001",
+        performers: [
+          { performer: { id: "p1", name: "Fem", gender: "FEMALE" } },
+          { performer: { id: "p2", name: "Masc", gender: "MALE" } },
+          { performer: { name: null } },
+        ],
+      }
+    );
+
+    const pills = container.querySelectorAll(".sdr-pill-performer");
+    expect(pills).toHaveLength(2);
+    expect(pills[0]?.className).toContain("pf-f");
+    expect(pills[1]?.className).toContain("pf-m");
+
+    act(() => {
+      (pills[0] as HTMLElement).click();
+    });
+    expect(onPerformer).toHaveBeenCalledTimes(1);
+    expect(onPerformer.mock.calls[0]?.[0]).toBe(pills[0]);
+    expect(onPerformer.mock.calls[0]?.[2]).toMatchObject({ name: "Fem" });
+  });
+
+  it("renders tags, synopsis and urls", () => {
+    renderDetails(
+      { boxName: "StashDB" },
+      {
+        code: "ABC-001",
+        tags: [{ name: "Tag One" }, { name: null }],
+        details: "A synopsis",
+        urls: [
+          { url: "https://example.test/a", site: { name: "Example" } },
+          { url: "https://example.test/b", site: null },
+        ],
+      }
+    );
+
+    expect(container.querySelectorAll(".sdr-pill")).toHaveLength(1);
+    expect(container.querySelector(".sdr-synopsis-text")?.textContent).toBe(
+      "A synopsis"
+    );
+    const links = container.querySelectorAll(".sdr-detail-link");
+    expect(links).toHaveLength(2);
+    expect(links[0]?.textContent).toBe("Example");
+    expect(links[1]?.textContent).toBe("https://example.test/b");
+  });
+
+  it("copies the code and flashes the copied state", async () => {
+    vi.useFakeTimers();
+    renderDetails({ boxName: "StashDB" }, { code: "ABC-001" });
+    const code = container.querySelector(".sdr-code-copyable") as HTMLElement;
+
+    act(() => {
+      code.click();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(copyText).toHaveBeenCalledWith("ABC-001");
+    expect(code.className).toContain("sdr-copied");
+
+    act(() => {
+      vi.advanceTimersByTime(800);
+    });
+    expect(code.className).not.toContain("sdr-copied");
+  });
+
+  it("reports a failed copy", async () => {
+    copyText.mockRejectedValue(new Error("no clipboard"));
+    renderDetails({ boxName: "StashDB" }, { code: "ABC-001" });
+
+    act(() => {
+      (container.querySelector(".sdr-code-copyable") as HTMLElement).click();
+    });
+    await vi.waitFor(() => expect(toast).toHaveBeenCalled());
+  });
+});

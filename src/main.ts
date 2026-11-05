@@ -100,6 +100,12 @@ import {
 import { boxSceneUrl, boxWebBase } from "@/lib/box-url";
 import { probeUrl } from "@/lib/image-probe";
 import {
+  mountModalDetails,
+  setModalDetails,
+  setModalDetailsHandlers,
+  unmountModalDetails,
+} from "@/features/modal/ui/details";
+import {
   DMM_MAX_IMAGES,
   contentIdFromR18Url,
   deriveContentId,
@@ -198,6 +204,13 @@ import {
 
   // The data layer repaints through here; see features/tab/data/runtime.ts.
   setTabDataRenderer(renderTabContent);
+
+  setModalDetailsHandlers({
+    onPerformer: function (pill, item, performer) {
+      showPerformerCard(pill, item, performer);
+    },
+    toast: function (text) { dpToast(text); },
+  });
 
   // Multi-select owns its state and DOM (src/features/tab/selection.ts); the
   // actions it cannot own are hooked up here.
@@ -1056,6 +1069,7 @@ import {
   // 否则每翻一条就 pushState + back() 一次，返回键会退成一串历史。
   function destroyModalDom() {
     hidePerformerCard();
+    unmountModalDetails();
     if (_modalEl) { _modalEl.remove(); _modalEl = null; }
   }
 
@@ -1190,12 +1204,12 @@ import {
     actionSection.appendChild(btnRow);
     body.appendChild(actionSection);
 
-    // Section 3: Details (placeholder — filled by updateModalDetail)
+    // Section 3: Details (React; republished when the detail arrives)
     var details = document.createElement("div");
     details.className = "sdr-modal-section";
-    details.setAttribute("data-sdr-details", "");
-    renderDetailsInto(details, item.scene, item);
     body.appendChild(details);
+    setModalDetails(item, item.scene);
+    mountModalDetails(details);
 
     // URL 下方的一行提示（用户 2026-11-01）：桌面讲按键、移动端讲手势。两段都渲染，
     // 用媒体查询切换 —— 比读 UA 稳，也省得在 resize 时重算。
@@ -1674,174 +1688,13 @@ import {
 
 
   function updateModalDetail(detail) {
-    var details = document.querySelector("[data-sdr-details]");
-    if (!details || !_state.modal) return;
-    renderDetailsInto(details, detail.scene, _state.modal);
+    if (!_state.modal) return;
+    setModalDetails(_state.modal, detail.scene);
     // Carousel (cover + DMM screenshots) is handled by probeModalGallery().
   }
 
   // 演员名 pill 的性别底色（论坛建议②，用户 2026-11-05 采纳）：
   // 没拿到 gender（部分 western 源缺）时返回空串，落回 --sdr-info 的蓝。
-  function perfGenderClass(g) {
-    var v = String(g || "").toUpperCase();
-    if (v === "FEMALE") return "pf-f";
-    if (v === "MALE") return "pf-m";
-    if (v === "TRANSGENDER_FEMALE") return "pf-tf";
-    if (v === "TRANSGENDER_MALE") return "pf-tm";
-    return "";
-  }
-
-  function renderDetailsInto(container, sc, item) {
-    container.innerHTML = "";
-
-    // Title
-    if (sc.title || sc.code) {
-      var dTitle = document.createElement("h3");
-      dTitle.className = "sdr-modal-title";
-      dTitle.textContent = sc.title || sc.code;
-      container.appendChild(dTitle);
-    }
-
-    // Meta grid
-    var metaGrid = document.createElement("div");
-    metaGrid.className = "sdr-meta-grid";
-    if (sc.code) {
-      var codeItem = buildMetaItem(tc("番号", "Code"), sc.code);
-      codeItem.className += " sdr-code-copyable";
-      // Click the whole item to copy; a brief text color change is the only
-      // feedback — no toast text, no animation
-      codeItem.addEventListener("click", function () {
-        var flashCopied = function () {
-          codeItem.classList.add("sdr-copied");
-          clearTimeout(codeItem._copyT);
-          codeItem._copyT = setTimeout(function () {
-            codeItem.classList.remove("sdr-copied");
-          }, 800);
-        };
-        copyText(sc.code).then(flashCopied, function () {
-          dpToast(tc("复制失败：请手动选中番号复制", "Copy failed — select the code and copy it manually"));
-        });
-      });
-      metaGrid.appendChild(codeItem);
-    }
-    if (sc.release_date) metaGrid.appendChild(buildMetaItem(tc("发行日期", "Release Date"), sc.release_date));
-    if (sc.production_date) metaGrid.appendChild(buildMetaItem(tc("制作日期", "Production Date"), sc.production_date));
-    if (sc.duration) metaGrid.appendChild(buildMetaItem(tc("时长", "Duration"), formatDuration(sc.duration)));
-    if (sc.director) metaGrid.appendChild(buildMetaItem(tc("导演", "Director"), sc.director));
-    if (sc.studio && sc.studio.name) metaGrid.appendChild(buildMetaItem(tc("工作室", "Studio"), sc.studio.name));
-    metaGrid.appendChild(buildMetaItem(tc("来源", "Source"), item.boxName));
-    container.appendChild(metaGrid);
-
-    // Performers as pills (click → floating avatar card → stash-box page)
-    if (sc.performers && sc.performers.length > 0) {
-      var perfRow = document.createElement("div");
-      perfRow.className = "sdr-detail-row";
-      var perfLabel = document.createElement("span");
-      perfLabel.className = "sdr-detail-label";
-      perfLabel.textContent = tc("演员", "Performers");
-      perfRow.appendChild(perfLabel);
-      var perfPills = document.createElement("div");
-      perfPills.className = "sdr-pill-row";
-      sc.performers.forEach(function (p) {
-        var pf = p.performer;
-        if (!pf || !pf.name) return;
-        // Clickable → solid button (interactive = solid; transparent is
-        // reserved for non-clickable badges like the tags below)
-        var gcls = perfGenderClass(pf.gender);
-        var pill = document.createElement("button");
-        pill.type = "button";
-        pill.className = "sdr-btn sdr-btn-sm sdr-btn-info sdr-pill-performer" + (gcls ? " " + gcls : "");
-        pill.title = pf.name;
-        var pillText = document.createElement("span");
-        pillText.className = "sdr-pill-text";
-        pillText.textContent = pf.name;
-        pill.appendChild(pillText);
-        pill.addEventListener("click", function (e) {
-          e.stopPropagation();
-          showPerformerCard(pill, item, pf);
-        });
-        perfPills.appendChild(pill);
-      });
-      perfRow.appendChild(perfPills);
-      container.appendChild(perfRow);
-    }
-
-    // Tags as pills
-    if (sc.tags && sc.tags.length > 0) {
-      var tagRow = document.createElement("div");
-      tagRow.className = "sdr-detail-row";
-      var tagLabel = document.createElement("span");
-      tagLabel.className = "sdr-detail-label";
-      tagLabel.textContent = tc("标签", "Tags");
-      tagRow.appendChild(tagLabel);
-      var tagPills = document.createElement("div");
-      tagPills.className = "sdr-pill-row";
-      sc.tags.forEach(function (t) {
-        if (!t.name) return;
-        var pill = document.createElement("span");
-        pill.className = "sdr-pill";
-        pill.textContent = t.name;
-        tagPills.appendChild(pill);
-      });
-      tagRow.appendChild(tagPills);
-      container.appendChild(tagRow);
-    }
-
-    // Synopsis — full display, no inner scroll (modal body scrolls)
-    if (sc.details) {
-      var synopsis = document.createElement("div");
-      synopsis.className = "sdr-detail-row";
-      var synLabel = document.createElement("span");
-      synLabel.className = "sdr-detail-label";
-      synLabel.textContent = tc("简介", "Synopsis");
-      synopsis.appendChild(synLabel);
-      var synText = document.createElement("div");
-      synText.className = "sdr-synopsis-text";
-      synText.textContent = sc.details;
-      synopsis.appendChild(synText);
-      container.appendChild(synopsis);
-    }
-
-    // URLs
-    if (sc.urls && sc.urls.length > 0) {
-      var urlRow = document.createElement("div");
-      urlRow.className = "sdr-detail-row";
-      var urlLabel = document.createElement("span");
-      urlLabel.className = "sdr-detail-label";
-      urlLabel.textContent = tc("链接", "URLs");
-      urlRow.appendChild(urlLabel);
-      var urlWrap = document.createElement("div");
-      urlWrap.style.marginTop = "4px";
-      sc.urls.forEach(function (u) {
-        if (!u.url) return;
-        var a = document.createElement("a");
-        a.href = u.url;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        a.className = "sdr-detail-link";
-        a.textContent = (u.site && u.site.name) ? u.site.name : u.url;
-        a.title = u.url;
-        urlWrap.appendChild(a);
-      });
-      urlRow.appendChild(urlWrap);
-      container.appendChild(urlRow);
-    }
-  }
-
-  function buildMetaItem(label, value) {
-    var item = document.createElement("div");
-    item.className = "sdr-meta-item";
-    var l = document.createElement("div");
-    l.className = "sdr-meta-label";
-    l.textContent = label;
-    var v = document.createElement("div");
-    v.className = "sdr-meta-value";
-    v.textContent = value;
-    item.appendChild(l);
-    item.appendChild(v);
-    return item;
-  }
-
   // ─── Floating performer avatar card ──────────────────────────────────────
   // Click a performer pill → avatar card pops above it. Click the card → open
   // the stash-box performer page; click anywhere else (or scroll) → dismiss.
