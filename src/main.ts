@@ -108,12 +108,10 @@ import {
 } from "./data/scenes";
 import { runCatalogSync } from "./sync/catalog-sync";
 import { loadCatalogTab } from "./data/catalog-tab";
-import { updateTabStatus } from "./state/tab-status";
 import { setTabFooterHandler, updateTabFooter } from "./state/tab-footer";
 import { setTabControlHandlers, updateTabControls } from "./state/tab-controls";
 import { setTabPanelHandlers, updateTabPanel } from "./state/tab-panel";
 import { setTabCardsHandlers, updateTabCards } from "./state/tab-cards";
-import { mountTabStatus, unmountTabStatus } from "./ui/tab-status";
 import { mountTabFooter, unmountTabFooter } from "./ui/tab-footer";
 import { mountTabToolbar, unmountTabToolbar } from "./ui/tab-toolbar";
 import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
@@ -1087,7 +1085,6 @@ import { buildSceneCardView } from "./data/scene-card-view";
     if (oldTab) oldTab.remove();
     var oldPane = document.querySelector(".sdr-tab-pane");
     if (oldPane) {
-      unmountTabStatus();
       unmountTabToolbar();
       unmountTabPanel();
       unmountTabCards();
@@ -2929,13 +2926,6 @@ import { buildSceneCardView } from "./data/scene-card-view";
   // status host is created once per pane; `ensureTabInjected` unmounts the root
   // before the pane is replaced.
   function ensureTabDomHost(pane) {
-    var statusHost = pane.querySelector(".sdr-tab-status-host");
-    if (!statusHost) {
-      statusHost = document.createElement("div");
-      statusHost.className = "sdr-tab-status-host";
-      pane.insertBefore(statusHost, pane.firstChild);
-      mountTabStatus(statusHost);
-    }
     var toolbarHost = pane.querySelector(".sdr-tab-toolbar-host");
     if (!toolbarHost) {
       toolbarHost = document.createElement("div");
@@ -3005,11 +2995,6 @@ import { buildSceneCardView } from "./data/scene-card-view";
     // The filter toolbar only means something when there are cards to filter or
     // lay out; the fallback panels carry their own actions instead
     var panelState = resolveViewState();
-    updateTabStatus({
-      sceneCount: _state.cachedMissing.length,
-      sourceCount: _state.queryBoxes.length,
-      viewState: panelState,
-    });
     var showToolbar = panelState === "content" || panelState === "no-match";
 
     // The filter toolbar is React-owned (src/ui/tab-toolbar.tsx). The handler

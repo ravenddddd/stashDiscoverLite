@@ -4465,26 +4465,6 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 .sdr-test-err { font-size: 12px; color: var(--sdr-danger); word-break: break-word; }
 .sdr-test-foot { display: flex; justify-content: flex-end; gap: 8px; }
 
-/* React status bar (Phase 3 host). It sits above the card grid and is owned by
-   the React root; the DOM renderer never clears this subtree. */
-.sdr-tab-status-host {
-  display: flex;
-}
-.sdr-tab-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 2px 0 10px;
-  font-size: 12px;
-  color: var(--bs-secondary-color, #6c757d);
-}
-.sdr-tab-status-summary {
-  flex: 1;
-}
-.sdr-tab-status-error {
-  color: var(--bs-danger, #dc3545);
-}
 
 
 /* Result index above the grid and Stash's sticky pager below it. */

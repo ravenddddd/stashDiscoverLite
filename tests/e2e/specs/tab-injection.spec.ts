@@ -59,11 +59,6 @@ test("injects the Discover tab and keeps it working across switches", async ({
   // The tab has its own address; reloading that URL reopens it.
   await expect(page).toHaveURL(/\/performers\/1\/discover$/);
 
-  // The status bar is the React-owned part of the pane; the grid below it is
-  // still the DOM renderer.
-  await expect(page.locator(".sdr-tab-status")).toBeVisible();
-  await expect(page.locator(".sdr-tab-status")).toContainText("Sync catalog");
-
   // The count line and pager are the second React surface.
   await expect(
     page.locator(".sdr-tab-index-host .paginationIndex")
