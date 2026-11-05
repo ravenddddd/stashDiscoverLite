@@ -70,5 +70,8 @@
   "action.showAllIgnored": "検索をクリアして無視を表示",
   "action.showIgnoredTitle": "無視したシーンを一時的に表示します。無視リストは変更しません",
   "action.lookUp": "ソースで探す",
-  "action.lookUpTitle": "名前で各ソースの出演者を検索"
+  "action.lookUpTitle": "名前で各ソースの出演者を検索",
+  "card.untitled": "無題",
+  "card.preview": "予告",
+  "card.ignored": "無視済み"
 }

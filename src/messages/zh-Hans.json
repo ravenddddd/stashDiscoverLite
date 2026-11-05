@@ -70,5 +70,8 @@
   "action.showAllIgnored": "清除搜索并查看已忽略",
   "action.showIgnoredTitle": "临时显示已忽略的场景，不改忽略记录",
   "action.lookUp": "在源上查找 TA",
-  "action.lookUpTitle": "按名字在各源搜索该演员"
+  "action.lookUpTitle": "按名字在各源搜索该演员",
+  "card.untitled": "无标题",
+  "card.preview": "预告",
+  "card.ignored": "已忽略"
 }

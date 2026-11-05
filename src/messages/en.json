@@ -70,5 +70,8 @@
   "action.showAllIgnored": "Clear search & show ignored",
   "action.showIgnoredTitle": "Temporarily show ignored scenes; the ignore list stays untouched",
   "action.lookUp": "Look them up on the source",
-  "action.lookUpTitle": "Search this performer by name on the sources"
+  "action.lookUpTitle": "Search this performer by name on the sources",
+  "card.untitled": "Untitled",
+  "card.preview": "Preview",
+  "card.ignored": "Ignored"
 }

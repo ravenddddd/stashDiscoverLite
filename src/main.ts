@@ -112,10 +112,13 @@ import { updateTabStatus } from "./state/tab-status";
 import { setTabFooterHandler, updateTabFooter } from "./state/tab-footer";
 import { setTabControlHandlers, updateTabControls } from "./state/tab-controls";
 import { setTabPanelHandlers, updateTabPanel } from "./state/tab-panel";
+import { setTabCardsHandlers, updateTabCards } from "./state/tab-cards";
 import { mountTabStatus, unmountTabStatus } from "./ui/tab-status";
 import { mountTabFooter, unmountTabFooter } from "./ui/tab-footer";
 import { mountTabToolbar, unmountTabToolbar } from "./ui/tab-toolbar";
 import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
+import { mountTabCards, unmountTabCards } from "./ui/scene-card";
+import { buildSceneCardView } from "./data/scene-card-view";
 
 /**
  * stashDiscover-ravend
@@ -214,6 +217,23 @@ import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
   });
 
   // The React fallback panels call back into the same actions.
+  setTabCardsHandlers({
+    onCard: function (item, element) {
+      if (_tabSel.on) tabSelToggle(item);
+      else openModal(item, element);
+    },
+    renderCover: function (container, item) {
+      renderCardCover(container, item);
+    },
+    renderPopovers: function (container, item) {
+      renderCardPopovers(container, item, _state);
+    },
+    afterLayout: function () {
+      layoutCardGrid();
+      if (_tabSel.on) tabSelPaint();
+    },
+  });
+
   setTabPanelHandlers({
     onRetry: function () { retryLoad(); },
     onOpenSettings: function () {
@@ -1058,6 +1078,7 @@ import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
       unmountTabStatus();
       unmountTabToolbar();
       unmountTabPanel();
+      unmountTabCards();
       unmountTabFooter();
       oldPane.remove();
     }
@@ -2757,6 +2778,7 @@ import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
   // that host the inline lookup / editor watch stay with the DOM renderer.
 
   var _panelRevision = 0;
+  var _cardsRevision = 0;
 
   function panelDataFor(vs) {
     var sources = [];
@@ -2863,6 +2885,13 @@ import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
       host.className = "sdr-tab-dom";
       pane.appendChild(host);
     }
+    var cardsHost = pane.querySelector(".sdr-tab-cards-host");
+    if (!cardsHost) {
+      cardsHost = document.createElement("div");
+      cardsHost.className = "sdr-tab-cards-host";
+      pane.appendChild(cardsHost);
+      mountTabCards(cardsHost);
+    }
     var footerHost = pane.querySelector(".sdr-tab-footer-host");
     if (!footerHost) {
       footerHost = document.createElement("div");
@@ -2885,6 +2914,7 @@ import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
     // content path (or a React panel state) publishes.
     updateTabFooter({ visible: false });
     updateTabPanel({ visible: false });
+    updateTabCards({ visible: false });
     // 选择态的作用域类：卡片定位、行高亮、分页隐藏都挂在这上面
     pane.classList.toggle("is-selecting", !!_tabSel.on);
 
@@ -3046,6 +3076,7 @@ import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
     // 多选操作组已经并进筛选栏（见 toolbar 组装处），这里不再单独插一行
 
     if (_state.displayMode === "list") {
+      updateTabCards({ visible: false });
       var tbl = buildSceneTable(pageItems);
       var trows = tbl.querySelectorAll("tbody tr");
       for (var ri = 0; ri < trows.length && ri < pageItems.length; ri++) {
@@ -3055,18 +3086,24 @@ import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
       bindTabSel(tbl);
       if (_tabSel.on) tabSelPaint();
     } else {
-      var grid = document.createElement("div");
-      grid.className = "sdr-card-grid";
-      grid.setAttribute("data-zoom", String(_state.zoom));
-      pageItems.forEach(function (item, idx) {
-        var card = buildSceneCard(item, start + idx);
-        card.__sdrItem = item;
-        grid.appendChild(card);
+      var cards = pageItems.map(function (item) {
+        return {
+          key: tabSelKey(item),
+          item: item,
+          view: buildSceneCardView(item, {
+            zoom: _state.zoom,
+            sourceCount: (_state.queryBoxes || []).length,
+            showIgnored: !!_state.showIgnored,
+            ignored: isItemIgnored(item),
+          }),
+        };
       });
-      host.appendChild(grid);
-      layoutCardGrid();
-      bindTabSel(grid);
-      if (_tabSel.on) tabSelPaint();
+      updateTabCards({
+        visible: true,
+        cards: cards,
+        zoom: _state.zoom,
+        revision: ++_cardsRevision,
+      });
     }
 
 

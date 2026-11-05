@@ -70,5 +70,8 @@
   "action.showAllIgnored": "清除搜尋並查看已忽略",
   "action.showIgnoredTitle": "臨時顯示已忽略的場景，不改忽略記錄",
   "action.lookUp": "在來源上尋找 TA",
-  "action.lookUpTitle": "依名字在各來源搜尋該演員"
+  "action.lookUpTitle": "依名字在各來源搜尋該演員",
+  "card.untitled": "無標題",
+  "card.preview": "預告",
+  "card.ignored": "已忽略"
 }

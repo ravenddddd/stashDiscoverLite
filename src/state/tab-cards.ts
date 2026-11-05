@@ -1,0 +1,66 @@
+/**
+ * The page of cards the grid renders.
+ *
+ * The renderer keeps ownership of filtering, paging and selection; it publishes
+ * the visible page with a precomputed view model. The cover and the hover
+ * popovers are still DOM builders, reached through the handler bag.
+ */
+import type { SceneCardView } from "../data/scene-card-view";
+
+export interface CardEntry {
+  /** endpoint:scene id, the same key multi-select uses. */
+  key: string;
+  /** The original item; passed back unchanged to the handlers. */
+  item: unknown;
+  view: SceneCardView;
+}
+
+export interface TabCardsState {
+  visible: boolean;
+  cards: CardEntry[];
+  zoom: number;
+  revision: number;
+}
+
+export interface TabCardsHandlers {
+  /** Selection mode opens the toggle; otherwise the modal. */
+  onCard(item: unknown, element: Element | null): void;
+  renderCover(container: HTMLElement, item: unknown): void;
+  renderPopovers(container: HTMLElement, item: unknown): void;
+  afterLayout(): void;
+}
+
+const INITIAL: TabCardsState = {
+  visible: false,
+  cards: [],
+  zoom: 1,
+  revision: 0,
+};
+
+let state: TabCardsState = INITIAL;
+const listeners = new Set<() => void>();
+let handlers: Partial<TabCardsHandlers> = {};
+
+export function getTabCards(): TabCardsState {
+  return state;
+}
+
+export function subscribeTabCards(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function setTabCardsHandlers(next: Partial<TabCardsHandlers>): void {
+  handlers = { ...handlers, ...next };
+}
+
+export function getTabCardsHandlers(): Partial<TabCardsHandlers> {
+  return handlers;
+}
+
+export function updateTabCards(patch: Partial<TabCardsState>): void {
+  state = { ...state, ...patch };
+  for (const listener of listeners) listener();
+}
