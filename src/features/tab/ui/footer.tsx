@@ -5,14 +5,14 @@
  * currentPage and totalItems. `metadataByline` carries the notes native would
  * show under the index (matched/found, ignored, lazy loading).
  */
-import { t } from "../lib/i18n";
-import { Pagination, PaginationIndex } from "../native/Pagination";
+import { t } from "../../../lib/i18n";
+import { Pagination, PaginationIndex } from "../../../native/Pagination";
 import {
   getTabFooter,
   requestTabFooterPage,
   subscribeTabFooter,
 } from "../state/tab-footer";
-import { React, getReactDOMClient, hasReact } from "./react";
+import { React, getReactDOMClient, hasReact } from "../../../ui/react";
 
 export function TabFooter({ part }: { part: "index" | "pager" }): unknown {
   const state = React.useSyncExternalStore(

@@ -12,7 +12,7 @@ test("the main bundle loads and reports its version", async ({ page }) => {
     .poll(async () => page.evaluate(() => window.SDR?.version), {
       timeout: 20_000,
     })
-    .toBe("3.31.2");
+    .toBe("3.31.3");
 });
 
 test("the plugin registers its nav entry", async ({ page }) => {

@@ -90,6 +90,24 @@ Stage 1 builds `dist/` by copying `legacy/` into the layout Stash expects. The
 TypeScript modules under `src/` replace those copies one area at a time; the
 output layout does not change.
 
+### Source layout
+
+`src/` is organised by feature first, layer second:
+
+| | |
+|---|---|
+| `src/features/tab/` | everything only the Discover tab uses: `route.ts`, `selection.ts`, `data/`, `state/`, `ui/` |
+| `src/features/discover/` | the standalone discover page (Phase 4) |
+| `src/native/` | verbatim (licence-compatible) copies of Stash's own components |
+| `src/ui/` | primitives more than one feature renders (`react.ts`, `icons.ts`) |
+| `src/lib/`, `src/api/`, `src/config/`, `src/stores/`, `src/sync/` | cross-feature infrastructure |
+| `src/data/` | data helpers more than one feature reads |
+
+The rule: if only one feature uses a module it lives under that feature; it
+moves up a level only when a second feature needs it. `src/main.ts` is the
+legacy bundle and only ever shrinks — changes go into the module that owns the
+code, not into the bundle.
+
 ## Credits
 
 `stashDiscover` is k6cc's work: https://github.com/k6cc/stash-jav-tools

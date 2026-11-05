@@ -6,7 +6,7 @@
  * hosted in slots, so the image fallback and the popover behaviour keep their
  * single implementation.
  */
-import { t } from "../lib/i18n";
+import { t } from "../../../lib/i18n";
 import {
   type CardEntry,
   getTabCards,
@@ -14,15 +14,15 @@ import {
   subscribeTabCards,
   type TabCardsState,
 } from "../state/tab-cards";
-import { React, getReactDOMClient, hasReact } from "./react";
+import { React, getReactDOMClient, hasReact } from "../../../ui/react";
 import { HoverPopover } from "./hover-popover";
-import { TagLink as NativeTagLink } from "../native/TagLink";
-import { Icon } from "./icons";
-import { StudioOverlay } from "../native/StudioOverlay";
-import { TruncatedText } from "../native/TruncatedText";
-import { GridCard } from "../native/GridCard";
-import { SceneCardImage } from "../native/SceneCardImage";
-import { PerformerPopoverButton } from "../native/PerformerPopoverButton";
+import { TagLink as NativeTagLink } from "../../../native/TagLink";
+import { Icon } from "../../../ui/icons";
+import { StudioOverlay } from "../../../native/StudioOverlay";
+import { TruncatedText } from "../../../native/TruncatedText";
+import { GridCard } from "../../../native/GridCard";
+import { SceneCardImage } from "../../../native/SceneCardImage";
+import { PerformerPopoverButton } from "../../../native/PerformerPopoverButton";
 
 function CardPopovers({ entry }: { entry: CardEntry }): unknown {
   const view = entry.view;

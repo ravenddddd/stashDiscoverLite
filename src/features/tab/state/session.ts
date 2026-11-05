@@ -1,4 +1,4 @@
-import type { StashBox } from "../config/boxes";
+import type { StashBox } from "../../../config/boxes";
 
 /**
  * The performer/studio tab's session state.

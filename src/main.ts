@@ -51,7 +51,7 @@ import {
 } from "./constants";
 import { boxKey, getStashBoxes } from "./config/boxes";
 import { getPluginSettings } from "./config/settings";
-import { sessionState as _state } from "./state/session";
+import { sessionState as _state } from "./features/tab/state/session";
 import { dpIgnore, ignoreScene } from "./stores/ignore";
 import {
   installStoreSync,
@@ -107,16 +107,16 @@ import {
   sortMissingScenes,
 } from "./data/scenes";
 import { runCatalogSync } from "./sync/catalog-sync";
-import { loadCatalogTab } from "./data/catalog-tab";
-import { setTabFooterHandler, updateTabFooter } from "./state/tab-footer";
-import { setTabControlHandlers, updateTabControls } from "./state/tab-controls";
-import { setTabPanelHandlers, updateTabPanel } from "./state/tab-panel";
-import { setTabCardsHandlers, updateTabCards } from "./state/tab-cards";
-import { mountTabFooter, unmountTabFooter } from "./ui/tab-footer";
-import { mountTabToolbar, unmountTabToolbar } from "./ui/tab-toolbar";
-import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
-import { mountTabCards, unmountTabCards } from "./ui/scene-card";
-import { buildSceneCardView } from "./data/scene-card-view";
+import { loadCatalogTab } from "./features/tab/data/catalog-tab";
+import { setTabFooterHandler, updateTabFooter } from "./features/tab/state/tab-footer";
+import { setTabControlHandlers, updateTabControls } from "./features/tab/state/tab-controls";
+import { setTabPanelHandlers, updateTabPanel } from "./features/tab/state/tab-panel";
+import { setTabCardsHandlers, updateTabCards } from "./features/tab/state/tab-cards";
+import { mountTabFooter, unmountTabFooter } from "./features/tab/ui/footer";
+import { mountTabToolbar, unmountTabToolbar } from "./features/tab/ui/toolbar";
+import { mountTabPanel, sourceFailure, unmountTabPanel } from "./features/tab/ui/panel";
+import { mountTabCards, unmountTabCards } from "./features/tab/ui/scene-card";
+import { buildSceneCardView } from "./features/tab/data/scene-card-view";
 import {
   discoverPathBase,
   discoverUrl,
@@ -331,7 +331,7 @@ import {
 
   // ─── State ────────────────────────────────────────────────────────────────
 
-  // The session state object lives in src/state/session.ts.
+  // The session state object lives in src/features/tab/state/session.ts.
 
   // ─── URL / page detection ─────────────────────────────────────────────────
   // Moved to src/features/tab/route.ts.
@@ -2657,7 +2657,7 @@ import {
     var panelState = resolveViewState();
     var showToolbar = panelState === "content" || panelState === "no-match";
 
-    // The filter toolbar is React-owned (src/ui/tab-toolbar.tsx). The handler
+    // The filter toolbar is React-owned (src/features/tab/ui/toolbar.tsx). The handler
     // bag registered at startup keeps sorting, per-page, selection and zoom in
     // this file; the component only mirrors the values.
     updateTabControls({
@@ -2779,7 +2779,7 @@ import {
       ? knownPages
       : Math.max(knownPages, _state.currentPage + 1);
 
-    // The count line and pager are React-owned (src/ui/tab-footer.tsx).
+    // The count line and pager are React-owned (src/features/tab/ui/footer.tsx).
     var ignShown = _state.allLoaded && !isSearching && _state.showIgnored
       ? hiddenIgnoredCount() : 0;
     updateTabFooter({

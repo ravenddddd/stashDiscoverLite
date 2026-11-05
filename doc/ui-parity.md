@@ -93,7 +93,7 @@ adaptations):
      `SceneCardImage` until native image paths are stored.
    - `useConfigurationContext` is not available: replace the preview-type read
      with the plugin's default and note it in the file header.
-2. Replace `src/ui/scene-card.tsx`'s hand-written shell with the native card;
+2. Replace `src/features/tab/ui/scene-card.tsx`'s hand-written shell with the native card;
    keep the grid, the claim of `__sdrItem`, and the click/selection handlers.
 3. Keep the pinned E2E (`tests/e2e/specs/scene-card-structure.spec.ts`) as the
    guard; extend it for the native image and popovers.
