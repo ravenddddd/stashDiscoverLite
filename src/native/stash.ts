@@ -91,6 +91,8 @@ export const Form = bootstrapComponent("Form");
 export const FormControl = forwardChild("Form", "Control");
 export const InputGroup = bootstrapComponent("InputGroup");
 export const InputGroupAppend = bootstrapChild("InputGroup", "Append");
+export const InputGroupPrepend = bootstrapChild("InputGroup", "Prepend");
+export const DropdownDivider = bootstrapChild("Dropdown", "Divider");
 export const OverlayTrigger = bootstrapComponent("OverlayTrigger");
 export const Tooltip = forwardComponent("Tooltip");
 export const PopoverContent = bootstrapChild("Popover", "Content");
@@ -127,6 +129,10 @@ export const faCheck = iconDefinition("faCheck");
 export const faChevronDown = iconDefinition("faChevronDown");
 export const faUser = iconDefinition("faUser");
 export const faTimes = iconDefinition("faTimes");
+export const faCaretUp = iconDefinition("faCaretUp");
+export const faCaretDown = iconDefinition("faCaretDown");
+export const faRandom = iconDefinition("faRandom");
+export const faThumbtack = iconDefinition("faThumbtack");
 export const faList = iconDefinition("faList");
 export const faSquare = iconDefinition("faSquare");
 export const faTags = iconDefinition("faTags");
@@ -146,6 +152,10 @@ const MESSAGE_IDS: Record<string, string> = {
   "pagination.last": "pager.last",
   "actions.clear": "tab.search.clear",
   custom: "tab.pageSize.custom",
+  date: "tab.sort.date",
+  ascending: "tab.sort.ascending",
+  descending: "tab.sort.descending",
+  filter: "tab.sort.filter",
   "display_mode.grid": "tab.display.grid",
   "display_mode.list": "tab.display.list",
 };

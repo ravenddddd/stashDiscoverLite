@@ -83,5 +83,6 @@
   "card.tags": "Tags",
   "card.performers": "Performers",
   "card.rating": "Rating",
-  "tab.pageSize.custom": "Custom"
+  "tab.pageSize.custom": "Custom",
+  "tab.sort.filter": "Filter"
 }

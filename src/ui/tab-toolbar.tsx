@@ -14,11 +14,11 @@ import {
   subscribeTabControls,
 } from "../state/tab-controls";
 import { React, getReactDOMClient, hasReact } from "./react";
-import { Icon } from "./icons";
 import { useZoomKeybinds } from "../native/ZoomSlider";
 import { ListViewButtonGroup } from "../native/ListViewOptions";
 import { ClearableInput } from "../native/ClearableInput";
 import { PageSizeSelector } from "../native/PageSizeSelector";
+import { SortBySelect } from "../native/SortBySelect";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -30,7 +30,6 @@ export function TabToolbar(): unknown {
   );
   const [draft, setDraft] = React.useState(state.searchQuery);
   const [composing, setComposing] = React.useState(false);
-  const [sortOpen, setSortOpen] = React.useState(false);
   const selectionSlot = React.useRef<HTMLDivElement | null>(null);
 
   useZoomKeybinds({
@@ -81,42 +80,15 @@ export function TabToolbar(): unknown {
         onCompositionEnd={() => setComposing(false)}
       />
 
-      <div
-        role="group"
-        className={
-          "sort-by-select dropdown btn-group" + (sortOpen ? " show" : "")
+      <SortBySelect
+        sortBy="date"
+        sortDirection={isDesc ? "desc" : "asc"}
+        options={[{ value: "date", messageID: "date" }]}
+        onChangeSortBy={() => undefined}
+        onChangeSortDirection={() =>
+          handlers.onSortDirection?.(isDesc ? "ASC" : "DESC")
         }
-      >
-        <div className="input-group-prepend">
-          <button
-            type="button"
-            className="dropdown-toggle btn btn-secondary"
-            title={t("tab.sort.field")}
-            aria-haspopup="true"
-            aria-expanded={sortOpen ? "true" : "false"}
-            onClick={() => setSortOpen(!sortOpen)}
-          >
-            {t("tab.sort.date")}
-          </button>
-        </div>
-        <div className={"dropdown-menu" + (sortOpen ? " show" : "")}>
-          <button
-            type="button"
-            className="dropdown-item active"
-            onClick={() => setSortOpen(false)}
-          >
-            {t("tab.sort.date")}
-          </button>
-        </div>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          title={isDesc ? t("tab.sort.descending") : t("tab.sort.ascending")}
-          onClick={() => handlers.onSortDirection?.(isDesc ? "ASC" : "DESC")}
-        >
-          <Icon name={isDesc ? "faCaretDown" : "faCaretUp"} />
-        </button>
-      </div>
+      />
 
       <PageSizeSelector
         pageSize={state.perPage}

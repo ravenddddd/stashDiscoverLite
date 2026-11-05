@@ -83,5 +83,6 @@
   "card.tags": "標籤",
   "card.performers": "演員",
   "card.rating": "評分",
-  "tab.pageSize.custom": "自訂"
+  "tab.pageSize.custom": "自訂",
+  "tab.sort.filter": "篩選"
 }
