@@ -8,7 +8,7 @@
  * click handler is what restores a native tab when React skips a re-render.
  */
 import { t } from "@/lib/i18n";
-import { loadMissingScenes } from "@/features/tab/data/paging";
+import { loadMissingScenes } from "@/features/tab/controller";
 import { sessionState as _state } from "@/features/tab/state/session";
 import {
   discoverPathBase,

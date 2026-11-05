@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoxScene } from "@/api/box-types";
 import type { StashBox } from "@/config/boxes";
-import type { MissingSceneItem } from "@/features/tab/data/types";
+import type { MissingSceneItem } from "@/features/tab/data/catalog-tab";
 import { sessionState } from "@/features/tab/state/session";
 import {
   getTabView,
@@ -23,16 +23,11 @@ import { act } from "react-dom/test-utils";
 
 const setIgnoredShown = vi.fn();
 const retryLoad = vi.fn();
-const setSearchQuery = vi.fn();
-const setZoom = vi.fn();
-vi.mock("@/features/tab/actions", () => ({
+vi.mock("@/features/tab/controller", () => ({
   setIgnoredShown: (...args: unknown[]) => setIgnoredShown(...args),
   retryLoad: () => retryLoad(),
-  setSearchQuery: (...args: unknown[]) => setSearchQuery(...args),
-  setZoom: (...args: unknown[]) => setZoom(...args),
-}));
-
-vi.mock("@/features/tab/data/paging", () => ({
+  setSearchQuery: vi.fn(),
+  setZoom: vi.fn(),
   goToPage: vi.fn(),
   changeSort: vi.fn(),
   changePerPage: vi.fn(),

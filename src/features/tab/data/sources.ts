@@ -13,7 +13,7 @@ import { dpIgnore } from "@/stores/ignore";
 import { sessionState as _state } from "@/features/tab/state/session";
 import { loadCatalogTab } from "./catalog-tab";
 import { boxRateLimiter } from "./runtime";
-import type { MissingSceneItem } from "./types";
+import type { MissingSceneItem } from "./catalog-tab";
 
 const BRAND_MAP: Record<string, string> = {
   "javstash.org": "JAVStash",

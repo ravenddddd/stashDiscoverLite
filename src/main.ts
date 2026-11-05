@@ -106,7 +106,7 @@ import {
 import {
 
   loadMissingScenes,
-} from "./features/tab/data/paging";
+} from "./features/tab/controller";
 import {
   boxRateLimiter as _boxRateLimiter,
   setTabDataRenderer,

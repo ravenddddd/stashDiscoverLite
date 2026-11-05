@@ -14,8 +14,8 @@ import { ClearableInput } from "@/native/ClearableInput";
 import { PageSizeSelector } from "@/native/PageSizeSelector";
 import { SortBySelect } from "@/native/SortBySelect";
 import { SelectionBar } from "./selection-bar";
-import { setSearchQuery, setZoom } from "../actions";
-import { changePerPage, changeSort } from "../data/paging";
+import { setSearchQuery, setZoom } from "../controller";
+import { changePerPage, changeSort } from "../controller";
 
 const SEARCH_DEBOUNCE_MS = 250;
 

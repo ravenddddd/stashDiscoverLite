@@ -1,5 +1,5 @@
 import type { StashBox } from "@/config/boxes";
-import type { MissingSceneItem } from "@/features/tab/data/types";
+import type { MissingSceneItem } from "@/features/tab/data/catalog-tab";
 
 /**
  * The performer/studio tab's session state.

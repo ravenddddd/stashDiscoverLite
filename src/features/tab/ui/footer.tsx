@@ -7,7 +7,7 @@
  */
 import { t } from "@/lib/i18n";
 import { Pagination, PaginationIndex } from "@/native/Pagination";
-import { goToPage } from "../data/paging";
+import { goToPage } from "../controller";
 import { getTabView, subscribeTabView } from "../state/tab-view";
 import { React } from "@/ui/react";
 

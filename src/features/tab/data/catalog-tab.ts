@@ -16,7 +16,16 @@ import { catalogQuery } from "@/api/catalog";
 import type { BoxScene } from "@/api/box-types";
 import type { StashBox } from "@/config/boxes";
 import type { CatalogSceneRow } from "@/data/catalog-rows";
-import type { MissingSceneItem } from "./types";
+
+/** One box scene, the source it came from, and the images the card shows. */
+export interface MissingSceneItem {
+  box: StashBox;
+  /** Brand label, e.g. "StashDB" — not the endpoint. */
+  boxName: string;
+  endpoint: string;
+  scene: BoxScene;
+  images: Array<{ url: string; type: string }>;
+}
 
 export type CatalogTabItem = MissingSceneItem;
 

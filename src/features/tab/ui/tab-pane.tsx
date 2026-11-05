@@ -9,7 +9,7 @@
 import { t } from "@/lib/i18n";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { hiddenIgnoredCount } from "../data/sources";
-import { retryLoad, setIgnoredShown } from "../actions";
+import { retryLoad, setIgnoredShown } from "../controller";
 import { sessionState as _state } from "../state/session";
 import { getTabView, subscribeTabView } from "../state/tab-view";
 import { TabFooter } from "./footer";

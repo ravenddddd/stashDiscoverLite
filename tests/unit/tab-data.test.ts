@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoxScene } from "@/api/box-types";
 import type { StashBox } from "@/config/boxes";
-import type { MissingSceneItem } from "@/features/tab/data/types";
+import type { MissingSceneItem } from "@/features/tab/data/catalog-tab";
 import { sessionState } from "@/features/tab/state/session";
 import { dpIgnore } from "@/stores/ignore";
 
@@ -45,7 +45,7 @@ import {
   changeSort,
   goToPage,
   loadMissingScenes,
-} from "@/features/tab/data/paging";
+} from "@/features/tab/controller";
 import { setTabDataRenderer } from "@/features/tab/data/runtime";
 import {
   brandNameForEndpoint,
