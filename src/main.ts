@@ -2879,6 +2879,13 @@ import { buildSceneCardView } from "./data/scene-card-view";
       pane.appendChild(panelHost);
       mountTabPanel(panelHost);
     }
+    var indexHost = pane.querySelector(".sdr-tab-index-host");
+    if (!indexHost) {
+      indexHost = document.createElement("div");
+      indexHost.className = "sdr-tab-index-host";
+      pane.appendChild(indexHost);
+      mountTabFooter(indexHost, "index");
+    }
     var host = pane.querySelector(".sdr-tab-dom");
     if (!host) {
       host = document.createElement("div");
@@ -2897,7 +2904,7 @@ import { buildSceneCardView } from "./data/scene-card-view";
       footerHost = document.createElement("div");
       footerHost.className = "sdr-tab-footer-host";
       pane.appendChild(footerHost);
-      mountTabFooter(footerHost);
+      mountTabFooter(footerHost, "pager");
     }
     return host;
   }
@@ -3066,6 +3073,7 @@ import { buildSceneCardView } from "./data/scene-card-view";
       knownPages: knownPages,
       total: filtered.length,
       discovered: _state.cachedMissing.length,
+      perPage: _state.perPage,
       ignoredShown: ignShown,
       searching: isSearching,
       allLoaded: _state.allLoaded,

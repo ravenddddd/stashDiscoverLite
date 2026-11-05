@@ -24,8 +24,8 @@ test("injects the Discover tab and keeps it working across switches", async ({
 
   // The count line and pager are the second React surface.
   await expect(
-    page.locator(".sdr-tab-footer-host .sdr-count-info")
-  ).toContainText("Page 1 of 1");
+    page.locator(".sdr-tab-index-host .paginationIndex")
+  ).toContainText("1-1 of 1");
   await expect(page.locator(".sdr-tab-footer-host .pagination")).toBeVisible();
 
   // The toolbar is React-owned too; searching narrows the cache and the footer
@@ -49,8 +49,8 @@ test("injects the Discover tab and keeps it working across switches", async ({
   );
   await search.fill("");
   await expect(
-    page.locator(".sdr-tab-footer-host .sdr-count-info")
-  ).toContainText("1 total");
+    page.locator(".sdr-tab-index-host .paginationIndex")
+  ).toContainText("1-1 of 1");
   await expect(page.locator(".sdr-tab-pane .sdr-scene-card")).toHaveCount(1);
 
   // ABC-001 is owned locally, ABC-002 is not: exactly one card must render.

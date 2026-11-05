@@ -73,5 +73,7 @@
   "action.lookUpTitle": "依名字在各來源搜尋該演員",
   "card.untitled": "無標題",
   "card.preview": "預告",
-  "card.ignored": "已忽略"
+  "card.ignored": "已忽略",
+  "tab.footer.matched": "符合 {matched} / {found} 個",
+  "tab.footer.more": "翻頁載入更多"
 }

@@ -73,5 +73,7 @@
   "action.lookUpTitle": "Search this performer by name on the sources",
   "card.untitled": "Untitled",
   "card.preview": "Preview",
-  "card.ignored": "Ignored"
+  "card.ignored": "Ignored",
+  "tab.footer.matched": "{matched} matched / {found} found",
+  "tab.footer.more": "more load as you page"
 }

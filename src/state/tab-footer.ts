@@ -12,6 +12,7 @@ export interface TabFooterState {
   page: number;
   pageCount: number;
   knownPages: number;
+  perPage: number;
   total: number;
   discovered: number;
   ignoredShown: number;
@@ -25,6 +26,7 @@ const INITIAL: TabFooterState = {
   page: 1,
   pageCount: 1,
   knownPages: 1,
+  perPage: 40,
   total: 0,
   discovered: 0,
   ignoredShown: 0,
@@ -63,6 +65,7 @@ export function updateTabFooter(patch: Partial<TabFooterState>): void {
     next.page === state.page &&
     next.pageCount === state.pageCount &&
     next.knownPages === state.knownPages &&
+    next.perPage === state.perPage &&
     next.total === state.total &&
     next.discovered === state.discovered &&
     next.ignoredShown === state.ignoredShown &&

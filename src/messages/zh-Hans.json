@@ -73,5 +73,7 @@
   "action.lookUpTitle": "按名字在各源搜索该演员",
   "card.untitled": "无标题",
   "card.preview": "预告",
-  "card.ignored": "已忽略"
+  "card.ignored": "已忽略",
+  "tab.footer.matched": "匹配 {matched} / {found} 个",
+  "tab.footer.more": "翻页加载更多"
 }

@@ -13,7 +13,7 @@ import {
 } from "../state/tab-footer";
 import { React, getReactDOMClient, hasReact } from "./react";
 
-export function TabFooter(): unknown {
+export function TabFooter({ part }: { part: "index" | "pager" }): unknown {
   const state = React.useSyncExternalStore(
     subscribeTabFooter,
     getTabFooter,
@@ -21,36 +21,45 @@ export function TabFooter(): unknown {
   );
   if (!state.visible) return null;
 
-  let text: string;
-  if (state.searching) {
-    text = t("tab.footer.search", {
-      page: state.page,
-      pages: state.pageCount,
-      matched: state.total,
-      found: state.discovered,
-    });
-  } else if (state.allLoaded) {
-    text =
-      t("tab.footer.total", {
-        page: state.page,
-        pages: state.pageCount,
-        total: state.total,
-      }) +
-      (state.ignoredShown
-        ? t("tab.footer.ignored", { count: state.ignoredShown })
-        : "");
-  } else {
-    text = t("tab.footer.partial", {
-      page: state.page,
-      found: state.total,
-    });
+  if (part === "index") {
+    const first =
+      state.total === 0
+        ? 0
+        : Math.min((state.page - 1) * state.perPage + 1, state.total);
+    const last =
+      state.total === 0 ? 0 : Math.min(first + state.perPage - 1, state.total);
+    const byline: string[] = [];
+    if (state.searching) {
+      byline.push(
+        t("tab.footer.matched", {
+          matched: state.total,
+          found: state.discovered,
+        })
+      );
+    }
+    if (state.ignoredShown) {
+      byline.push(t("tab.footer.ignored", { count: state.ignoredShown }));
+    }
+    if (!state.allLoaded && !state.searching) {
+      byline.push(t("tab.footer.more"));
+    }
+    return (
+      <span className="filter-container text-muted paginationIndex center-text">
+        {first}-{last} of {state.total}
+        {byline.length ? (
+          <>
+            <br />
+            {byline.join(" · ")}
+          </>
+        ) : null}
+      </span>
+    );
   }
 
   const startPage = Math.max(1, state.page - 2);
   const endPage = Math.min(state.knownPages, startPage + 4);
   const firstPage =
     endPage - startPage < 4 ? Math.max(1, endPage - 4) : startPage;
-
   const pages: number[] = [];
   for (let page = firstPage; page <= endPage; page++) pages.push(page);
 
@@ -61,44 +70,41 @@ export function TabFooter(): unknown {
       : true;
 
   return (
-    <>
-      <div className="sdr-count-info sdr-count-line text-muted">{text}</div>
-      <div className="sdr-pager">
-        <div role="group" className="pagination btn-group">
+    <div className="sdr-pager">
+      <div role="group" className="pagination btn-group">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          title={t("tab.footer.previous")}
+          disabled={state.page <= 1 || state.loadingPage}
+          onClick={() => requestTabFooterPage(state.page - 1)}
+        >
+          &lt;
+        </button>
+        {pages.map((page) => (
           <button
+            key={page}
             type="button"
-            className="btn btn-secondary"
-            title={t("tab.footer.previous")}
-            disabled={state.page <= 1 || state.loadingPage}
-            onClick={() => requestTabFooterPage(state.page - 1)}
+            className={
+              "page-count btn btn-secondary" +
+              (page === state.page ? " active" : "")
+            }
+            onClick={() => requestTabFooterPage(page)}
           >
-            &lt;
+            {String(page)}
           </button>
-          {pages.map((page) => (
-            <button
-              key={page}
-              type="button"
-              className={
-                "page-count btn btn-secondary" +
-                (page === state.page ? " active" : "")
-              }
-              onClick={() => requestTabFooterPage(page)}
-            >
-              {String(page)}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="btn btn-secondary"
-            title={t("tab.footer.next")}
-            disabled={!canNext || state.loadingPage}
-            onClick={() => requestTabFooterPage(state.page + 1)}
-          >
-            &gt;
-          </button>
-        </div>
+        ))}
+        <button
+          type="button"
+          className="btn btn-secondary"
+          title={t("tab.footer.next")}
+          disabled={!canNext || state.loadingPage}
+          onClick={() => requestTabFooterPage(state.page + 1)}
+        >
+          &gt;
+        </button>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -107,18 +113,29 @@ interface Root {
   unmount(): void;
 }
 
-let root: Root | null = null;
+let indexRoot: Root | null = null;
+let pagerRoot: Root | null = null;
 
-export function mountTabFooter(container: Element): void {
-  unmountTabFooter();
+export function mountTabFooter(
+  container: Element,
+  part: "index" | "pager"
+): void {
   const client = getReactDOMClient();
   if (!client || !hasReact()) return;
-  root = client.createRoot(container);
-  root.render(React.createElement(TabFooter, null));
+  if (part === "index") {
+    indexRoot?.unmount();
+    indexRoot = client.createRoot(container);
+    indexRoot.render(React.createElement(TabFooter, { part }));
+  } else {
+    pagerRoot?.unmount();
+    pagerRoot = client.createRoot(container);
+    pagerRoot.render(React.createElement(TabFooter, { part }));
+  }
 }
 
 export function unmountTabFooter(): void {
-  if (!root) return;
-  root.unmount();
-  root = null;
+  indexRoot?.unmount();
+  indexRoot = null;
+  pagerRoot?.unmount();
+  pagerRoot = null;
 }
