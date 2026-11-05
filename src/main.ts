@@ -31,6 +31,9 @@ import {
   recentCutoffDate,
 } from "./lib/dates";
 import { appUrl } from "./lib/url";
+import { PLUGIN_ID, PLUGIN_VERSION, SCENE_SAVED_EVENT, SCENE_VIEWED_EVENT } from "./constants";
+import { getStashBoxes } from "./config/boxes";
+import { getPluginSettings } from "./config/settings";
 import { callGQL } from "./api/stash";
 import { callBoxGQL } from "./api/boxes";
 
@@ -51,14 +54,7 @@ import { callBoxGQL } from "./api/boxes";
  *   - previewDays: -1=hide all future, 0=unlimited, N=only future within N days
  */
 
-  var PLUGIN_ID = "stashDiscover-ravend";
-  var PLUGIN_VERSION = "3.0.0";
-  // DOM event fired after a discover-page scene is saved to the library;
-  // discover.js listens and drops the card from its results
-  var SCENE_SAVED_EVENT = "sdr:scene-saved";
-  // 弹窗里翻到某条场景（不是点卡片打开的）时派发：发现页据此标已读、摘红框。
-  // 与 SCENE_SAVED 分开 —— 只是看过，不该让本地查询缓存失效。
-  var SCENE_VIEWED_EVENT = "sdr:scene-viewed";
+  // The plugin's identity and its events live in src/constants.ts.
 
   // Brand display names for known stash-box hosts (simplified badges)
   var BRAND_MAP = {
@@ -645,29 +641,7 @@ import { callBoxGQL } from "./api/boxes";
 
 
   // ─── Config ───────────────────────────────────────────────────────────────
-
-  var _boxConfig = null;
-
-  function getStashBoxes() {
-    if (_boxConfig) return Promise.resolve(_boxConfig);
-    return callGQL("query { configuration { general { stashBoxes { name endpoint api_key } } } }")
-      .then(function (data) {
-        var boxes = (((data.configuration || {}).general || {}).stashBoxes) || [];
-        _boxConfig = boxes.filter(function (b) { return b && b.endpoint; });
-        return _boxConfig;
-      });
-  }
-
-  function getPluginSettings() {
-    // configuration.plugins 是 PluginConfigMap（JSON 对象，key=插件ID，value=设置），不带 subfields
-    return callGQL("query{configuration{plugins}}")
-      .then(function (data) {
-        var plugins = (data.configuration || {}).plugins || {};
-        return plugins[PLUGIN_ID] || {};
-      });
-  }
-
-  // ─── Rate limiter (box queries) ──────────────────────────────────────────
+  // Moved to src/config/boxes.ts and src/config/settings.ts.
 
   // ─── Rate limiter (box queries) ──────────────────────────────────────────
   // Moved to src/lib/http.ts.
