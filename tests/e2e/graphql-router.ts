@@ -124,9 +124,8 @@ function localResponse(body: GraphQLBody): unknown {
   if (/findStudios\s*\(/.test(query)) {
     return { data: { findStudios: { count: 0, studios: [] } } };
   }
-  if (query.includes("runPluginOperation")) {
-    return { data: { runPluginOperation: { output: {} } } };
-  }
+  // runPluginOperation falls through to the real Stash: the plugin's own
+  // store is what the React card path reads, and mocking it would hide that.
   return { data: null };
 }
 
