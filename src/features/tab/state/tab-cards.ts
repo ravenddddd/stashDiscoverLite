@@ -2,8 +2,9 @@
  * The page of cards the grid renders.
  *
  * The renderer keeps ownership of filtering, paging and selection; it publishes
- * the visible page with a precomputed view model. The cover and the hover
- * popovers are still DOM builders, reached through the handler bag.
+ * the visible page with a precomputed view model. The card's cover is still a
+ * DOM builder reached through the handler bag; everything else (including the
+ * hover popovers) is React.
  */
 import type { SceneCardView } from "@/features/tab/data/scene-card-view";
 

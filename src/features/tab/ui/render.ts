@@ -2,10 +2,10 @@
  * The tab's renderer.
  *
  * It decides which surface owns the current state: the React panel for every
- * non-content state, the React grid or the DOM table for the page itself, and
- * the DOM lookup block for the find flow. What it cannot build yet (the find
- * block, the ignored-performer pane, the table) is registered by `main.ts`
- * through `setTabRenderHandlers` and shrinks as those move out.
+ * non-content state, and the React grid or the DOM table for the page itself.
+ * The content-state meta row is the last markup built here; the find entry,
+ * the ignored-performer pane and the list table are mounted or handed in
+ * through `setTabRenderHandlers` from `main.ts`.
  */
 import { boxErrText } from "@/lib/errors";
 import { t } from "@/lib/i18n";

@@ -2,9 +2,9 @@
  * The scene card and the grid around it.
  *
  * The markup is Stash's native SceneCard structure (see the pinned E2E spec).
- * The cover and the tag/performer hover popovers are still DOM builders and are
- * hosted in slots, so the image fallback and the popover behaviour keep their
- * single implementation.
+ * The cover is still the DOM builder (hosted in a slot) so the image fallback
+ * keeps one implementation; the tag and performer popovers are the native
+ * components.
  */
 import { t } from "@/lib/i18n";
 import {

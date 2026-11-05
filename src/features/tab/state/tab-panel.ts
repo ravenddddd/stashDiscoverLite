@@ -1,10 +1,10 @@
 /**
  * The fallback panels, mirrored for React.
  *
- * `revision` is bumped by the renderer on every publish. The inline lookup
- * block is still DOM and is rebuilt into a slot inside the panel; without a
- * per-render revision React would keep the previous copy when only the find
- * state changed.
+ * `revision` is bumped by the renderer on every publish. The panel body is
+ * React, but some of its content depends on fields the renderer reads straight
+ * from `sessionState` (the find block, for one) — the revision is what makes a
+ * publish that changed only those fields re-render the panel.
  */
 
 export type PanelKind =
