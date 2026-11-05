@@ -18,6 +18,78 @@ import { React, getReactDOMClient, hasReact } from "./react";
 import { HoverPopover } from "./hover-popover";
 import { Icon } from "./icons";
 
+function nativeLibraries(): {
+  Badge?: unknown;
+  Link?: unknown;
+} {
+  if (typeof window === "undefined") return {};
+  const api = (
+    window as Window & {
+      PluginApi?: {
+        libraries?: {
+          Bootstrap?: { Badge?: unknown };
+          ReactRouterDOM?: { Link?: unknown };
+        };
+      };
+    }
+  ).PluginApi;
+  return {
+    Badge: api?.libraries?.Bootstrap?.Badge,
+    Link: api?.libraries?.ReactRouterDOM?.Link,
+  };
+}
+
+/** Stash's TagLink markup: a secondary Badge with .tag-item.tag-link. */
+function TagLink({ name }: { name: string }): unknown {
+  const { Badge } = nativeLibraries();
+  const children = <span>{name}</span>;
+  if (Badge) {
+    return React.createElement(
+      Badge,
+      { className: "tag-item tag-link", variant: "secondary" },
+      children
+    );
+  }
+  return (
+    <span className="badge bg-secondary tag-item tag-link">{children}</span>
+  );
+}
+
+/** Stash's PerformerPopoverButton row: thumbnail link + name badge. */
+function PerformerRow(props: {
+  id: string;
+  name: string;
+  image: string;
+}): unknown {
+  const { Badge } = nativeLibraries();
+  const badgeChildren = (
+    <a href={`/performers/${props.id}/scenes`}>{props.name}</a>
+  );
+  const badge = Badge ? (
+    React.createElement(
+      Badge,
+      { className: "tag-item tag-link d-block", variant: "secondary" },
+      badgeChildren
+    )
+  ) : (
+    <span className="badge bg-secondary tag-item tag-link d-block">
+      {badgeChildren}
+    </span>
+  );
+
+  return (
+    <div className="performer-tag-container row" key={props.id}>
+      <a
+        href={`/performers/${props.id}`}
+        className="performer-tag col m-auto zoom-2"
+      >
+        <img className="image-thumbnail" alt={props.name} src={props.image} />
+      </a>
+      {badge}
+    </div>
+  );
+}
+
 function CardPopovers({ entry }: { entry: CardEntry }): unknown {
   const view = entry.view;
   if (!view.tags.length && !view.performers.length) return null;
@@ -32,18 +104,12 @@ function CardPopovers({ entry }: { entry: CardEntry }): unknown {
             content={
               <div>
                 {view.tags.map((name) => (
-                  <div className="sdr-hover-tag" key={name}>
-                    {name}
-                  </div>
+                  <TagLink key={name} name={name} />
                 ))}
               </div>
             }
           >
-            <button
-              type="button"
-              className="minimal btn btn-primary"
-              title={t("card.tags")}
-            >
+            <button type="button" className="minimal btn btn-primary">
               <Icon name="faTag" />
               <span>{view.tags.length}</span>
             </button>
@@ -55,21 +121,17 @@ function CardPopovers({ entry }: { entry: CardEntry }): unknown {
             content={
               <div>
                 {view.performers.map((performer) => (
-                  <div className="sdr-hover-performer" key={performer.id}>
-                    {performer.image ? (
-                      <img src={performer.image} alt="" />
-                    ) : null}
-                    <span>{performer.name}</span>
-                  </div>
+                  <PerformerRow
+                    key={performer.id}
+                    id={performer.id}
+                    name={performer.name}
+                    image={performer.image}
+                  />
                 ))}
               </div>
             }
           >
-            <button
-              type="button"
-              className="minimal btn btn-primary"
-              title={t("card.performers")}
-            >
+            <button type="button" className="minimal btn btn-primary">
               <Icon name="faUser" />
               <span>{view.performers.length}</span>
             </button>
