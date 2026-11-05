@@ -1,0 +1,46 @@
+import { expect, test } from "@playwright/test";
+import { installGraphQLRouter } from "../graphql-router";
+import { openDiscoverTab, openPerformer } from "../helpers";
+
+/**
+ * Pins the card markup before the React rewrite.
+ *
+ * These are the classes Stash's own SceneCard uses and the theme picks up:
+ * `.scene-card.grid-card.card > .video-section.thumbnail-section > ...
+ * + .card-section`. A React version that keeps behaviour but renames or
+ * re-nests one of these would pass a behavioural test and still lose styling.
+ */
+test("keeps Stash's native scene-card structure", async ({ page }) => {
+  await installGraphQLRouter(page);
+  await openPerformer(page, "1");
+  await openDiscoverTab(page);
+
+  const card = page.locator(".sdr-tab-pane .sdr-scene-card");
+  await expect(card).toHaveCount(1);
+  await expect(card).toHaveClass(/scene-card/);
+  await expect(card).toHaveClass(/grid-card/);
+  await expect(card).toHaveClass(/card/);
+  await expect(card).toHaveClass(/zoom-/);
+
+  // Cover + overlays live in .video-section.thumbnail-section.
+  // The fixture has no images, so the preview container is what is pinned
+  // here; a real box page adds the <img> inside it.
+  await expect(
+    card.locator(".video-section.thumbnail-section .scene-card-preview")
+  ).toHaveCount(1);
+  await expect(card.locator(".studio-overlay")).toHaveText("Test Studio");
+  await expect(
+    card.locator(".scene-specs-overlay .overlay-duration")
+  ).toHaveText("30:00");
+
+  // Text block.
+  await expect(
+    card.locator(".card-section h5.card-section-title .TruncatedText")
+  ).toHaveText("Unowned Scene");
+  await expect(
+    card.locator(".card-section .scene-card__details .scene-card__date")
+  ).toHaveText("2026-10-02");
+
+  // The popover badge group is part of the card, not a sibling.
+  await expect(card.locator(".card-section .card-popovers")).toHaveCount(1);
+});
