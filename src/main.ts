@@ -3375,6 +3375,63 @@ import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
     return tr;
   }
 
+  // The card's two DOM-only parts, kept as reusable builders so the React card
+  // can host them in slots instead of re-implementing image fallback and
+  // hover popovers.
+  function renderCardCover(container, item) {
+    container.innerHTML = "";
+    if (!item.images || !item.images.length) return;
+    var sc = item.scene || {};
+    var img = document.createElement("img");
+    img.className = "scene-card-preview-image";
+    img.loading = "lazy";
+    img.alt = sc.title || sc.code || "";
+    setCoverImage(img, item.images);
+    container.appendChild(img);
+  }
+
+  function renderCardPopovers(container, item, st) {
+    var sc = item.scene || {};
+    var performers = (sc.performers || []).map(function (p) { return p.performer; }).filter(Boolean);
+    var tags = (sc.tags || []).filter(Boolean);
+    if (!(performers.length > 0 || tags.length > 0)) return;
+
+    container.appendChild(document.createElement("hr"));
+    var popovers = document.createElement("div");
+    popovers.setAttribute("role", "group");
+    popovers.className = "card-popovers btn-group";
+
+    if (tags.length > 0) {
+      var tagCount = document.createElement("div");
+      tagCount.className = "tag-count";
+      var tagBtn = document.createElement("button");
+      tagBtn.type = "button";
+      tagBtn.className = "minimal btn btn-primary";
+      tagBtn.title = tc("标签", "Tags");
+      tagBtn.innerHTML = SDR_ICON_TAG + "<span>" + tags.length + "</span>";
+      attachHoverPopover(tagBtn, function () { return buildTagPopoverContent(tags); });
+      tagCount.appendChild(tagBtn);
+      popovers.appendChild(tagCount);
+    }
+
+    if (performers.length > 0) {
+      var perfCount = document.createElement("div");
+      perfCount.className = "performer-count";
+      var perfBtn = document.createElement("button");
+      perfBtn.type = "button";
+      perfBtn.className = "minimal btn btn-primary";
+      perfBtn.title = tc("演员", "Performers");
+      perfBtn.innerHTML = SDR_ICON_USER + "<span>" + performers.length + "</span>";
+      attachHoverPopover(perfBtn, function () {
+        return buildPerformerPopoverContent(performers, item.endpoint, st.localPerformerMaps);
+      });
+      perfCount.appendChild(perfBtn);
+      popovers.appendChild(perfCount);
+    }
+
+    container.appendChild(popovers);
+  }
+
   // ctx (optional): view state override for the discover page —
   // { zoom, queryBoxes, localPerformerMaps }. Defaults to the performer tab's.
   function buildSceneCard(item, idx, ctx) {
@@ -3393,14 +3450,7 @@ import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
     var preview = document.createElement("div");
     preview.className = "scene-card-preview";
 
-    if (item.images.length > 0) {
-      var img = document.createElement("img");
-      img.className = "scene-card-preview-image";
-      img.loading = "lazy";
-      img.alt = sc.title || sc.code || "";
-      setCoverImage(img, item.images);
-      preview.appendChild(img);
-    }
+    renderCardCover(preview, item);
 
     // Box source pill — bottom-left corner (native has no fixed content there),
     // only meaningful with multiple stash-boxes.
@@ -3494,45 +3544,7 @@ import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
     cardSection.appendChild(details);
 
     // Native-style popover badges below the text: tag count + performer count
-    var performers = (sc.performers || []).map(function (p) { return p.performer; }).filter(Boolean);
-    var tags = (sc.tags || []).filter(Boolean);
-    if (performers.length > 0 || tags.length > 0) {
-      cardSection.appendChild(document.createElement("hr"));
-
-      var popovers = document.createElement("div");
-      popovers.setAttribute("role", "group");
-      popovers.className = "card-popovers btn-group";
-
-      if (tags.length > 0) {
-        var tagCount = document.createElement("div");
-        tagCount.className = "tag-count";
-        var tagBtn = document.createElement("button");
-        tagBtn.type = "button";
-        tagBtn.className = "minimal btn btn-primary";
-        tagBtn.title = tc("标签", "Tags");
-        tagBtn.innerHTML = SDR_ICON_TAG + "<span>" + tags.length + "</span>";
-        attachHoverPopover(tagBtn, function () { return buildTagPopoverContent(tags); });
-        tagCount.appendChild(tagBtn);
-        popovers.appendChild(tagCount);
-      }
-
-      if (performers.length > 0) {
-        var perfCount = document.createElement("div");
-        perfCount.className = "performer-count";
-        var perfBtn = document.createElement("button");
-        perfBtn.type = "button";
-        perfBtn.className = "minimal btn btn-primary";
-        perfBtn.title = tc("演员", "Performers");
-        perfBtn.innerHTML = SDR_ICON_USER + "<span>" + performers.length + "</span>";
-        attachHoverPopover(perfBtn, function () {
-          return buildPerformerPopoverContent(performers, item.endpoint, st.localPerformerMaps);
-        });
-        perfCount.appendChild(perfBtn);
-        popovers.appendChild(perfCount);
-      }
-
-      cardSection.appendChild(popovers);
-    }
+    renderCardPopovers(cardSection, item, st);
 
     card.appendChild(cardSection);
 
