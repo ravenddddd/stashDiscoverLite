@@ -16,81 +16,28 @@ import {
 } from "../state/tab-cards";
 import { React, getReactDOMClient, hasReact } from "./react";
 import { HoverPopover } from "./hover-popover";
-import { performerScenesUrl, performerUrl, tagScenesUrl } from "../native/nav";
+import { performerUrl } from "../native/nav";
+import { PerformerLink, TagLink as NativeTagLink } from "../native/TagLink";
 import { Icon } from "./icons";
 
-function nativeLibraries(): {
-  Badge?: unknown;
-  Link?: unknown;
-} {
-  if (typeof window === "undefined") return {};
-  const api = (
-    window as Window & {
-      PluginApi?: {
-        libraries?: {
-          Bootstrap?: { Badge?: unknown };
-          ReactRouterDOM?: { Link?: unknown };
-        };
-      };
-    }
-  ).PluginApi;
-  return {
-    Badge: api?.libraries?.Bootstrap?.Badge,
-    Link: api?.libraries?.ReactRouterDOM?.Link,
-  };
-}
-
-/** Stash's TagLink markup: a secondary Badge with .tag-item.tag-link. */
-function TagLink({ tag }: { tag: { id: string; name: string } }): unknown {
-  const { Badge } = nativeLibraries();
-  const children = tag.id ? (
-    <a href={tagScenesUrl(tag.id, tag.name)}>{tag.name}</a>
-  ) : (
-    <span>{tag.name}</span>
-  );
-  if (Badge) {
-    return React.createElement(
-      Badge,
-      { className: "tag-item tag-link", variant: "secondary" },
-      children
-    );
-  }
-  return (
-    <span className="badge bg-secondary tag-item tag-link">{children}</span>
-  );
-}
-
-/** Stash's PerformerPopoverButton row: thumbnail link + name badge. */
 function PerformerRow(props: {
   id: string;
   name: string;
   image: string;
 }): unknown {
-  const { Badge } = nativeLibraries();
-  const badgeChildren = (
-    <a href={performerScenesUrl(props.id, props.name)}>{props.name}</a>
-  );
-  const badge = Badge ? (
-    React.createElement(
-      Badge,
-      { className: "tag-item tag-link d-block", variant: "secondary" },
-      badgeChildren
-    )
-  ) : (
-    <span className="badge bg-secondary tag-item tag-link d-block">
-      {badgeChildren}
-    </span>
-  );
-
+  // PerformerPopoverButton's row, with the native PerformerLink for the name.
   return (
-    <div className="performer-tag-container row" key={props.id}>
+    <div className="performer-tag-container row">
       <a
         href={performerUrl(props.id)}
         className="performer-tag col m-auto zoom-2"
       >
         <img className="image-thumbnail" alt={props.name} src={props.image} />
       </a>
-      {badge}
+      <PerformerLink
+        performer={{ id: props.id, name: props.name, image_path: props.image }}
+        className="d-block"
+      />
     </div>
   );
 }
@@ -110,7 +57,7 @@ function CardPopovers({ entry }: { entry: CardEntry }): unknown {
             content={
               <div>
                 {view.tags.map((tag) => (
-                  <TagLink key={tag.id || tag.name} tag={tag} />
+                  <NativeTagLink key={tag.id || tag.name} tag={tag} />
                 ))}
               </div>
             }
