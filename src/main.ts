@@ -100,6 +100,14 @@ import {
 import { boxSceneUrl, boxWebBase } from "@/lib/box-url";
 import { probeUrl } from "@/lib/image-probe";
 import {
+  DMM_MAX_IMAGES,
+  contentIdFromR18Url,
+  deriveContentId,
+  dmmCacheEntry,
+  dmmEnumerated,
+  dmmJsonUrls,
+} from "@/features/modal/dmm";
+import {
   ageFromBirthDate as birthDateToAge,
 
 } from "@/lib/performer-text";
@@ -1349,178 +1357,6 @@ import {
     if (!btn) return;
     // 只换文案层：外链图标是单独一层 span，不会被 textContent 抹掉
     setActLabel(btn, brandNameForEndpoint(item.endpoint));
-  }
-
-  // ─── DMM gallery screenshot probing ──────────────────────────────────────
-  // stash-box scenes only carry the cover in images[]; screenshots live on the
-  // DMM CDN. contentId comes from the r18.dev URL in scene.urls (only reliable
-  // source — some labels can't be derived from the code).
-  var DMM_GALLERY_BASE = "https://awsimgsrc.dmm.com/dig/digital/video";
-  var R18_JSON_BASE = "https://r18.dev/videos/vod/movies/detail/-/combined";
-  var DMM_MAX_IMAGES = 30;
-  var DMM_PROBE_BATCH = 6;
-  var DMM_CONFIRM_BATCH = 3;
-  // 枚举是「真的把每张图下下来看尺寸」，单张卡太久会把整轮拖成分钟级；DMM 的图
-  // 正常 1 秒内出，5 秒已经是异常了（用户 2026-11-01）
-  var DMM_IMG_TIMEOUT = 5000;
-  // 自动路径只给 json 3 秒：再久用户就盯着只有封面的弹窗干等了
-  var DMM_JSON_TIMEOUT = 3000;
-  // contentId -> { json: Promise<string[]|null>, enum: Promise<string[]>, enumDone, enumUrls }
-  // json 与 enum 必须分开缓存：自动路径可能已经把 json 记成"空"，若共用一格，
-  // 用户点「查找剧照」时就会直接拿到那个空结果，枚举永远跑不起来
-  var _dmmGalleryCache = {};
-
-  function contentIdFromR18Url(url) {
-    var m = String(url || "").match(
-      /r18\.dev\/videos\/vod\/movies\/detail\/-\/id=([A-Za-z0-9]+)/
-    );
-    return m ? m[1] : null;
-  }
-
-  function deriveContentId(code) {
-    if (!code) return null;
-    var m = String(code).trim().match(/^([A-Za-z]{2,10})-(\d{2,6})$/);
-    if (!m) return null;
-    return padDmmContentId(m[1] + m[2]);
-  }
-
-  // DMM content ids zero-pad the numeric part to 5 digits ("OFJE-614" →
-  // "ofje00614"). r18.dev ids drop that padding, and an unpadded id makes every
-  // CDN shot number resolve to DMM's 90px "no image" placeholder.
-  function padDmmContentId(id) {
-    var m = String(id || "").match(/^([A-Za-z]+)(\d+)$/);
-    return m ? m[1].toLowerCase() + m[2].padStart(5, "0") : String(id || "");
-  }
-
-  function dmmGalleryUrl(contentId, n) {
-    return DMM_GALLERY_BASE + "/" + contentId + "/" + contentId + "jp-" + n + ".jpg";
-  }
-
-  // r18's gallery entries point at "<host>/<dir>/<cid>(jp)?-<n>.jpg" — the real
-  // full-size shots are always "<host>/<dir>/<cid>jp-<n>.jpg" beside them, while
-  // the id r18 was queried with is not reliable (r18 drops the CDN's zero
-  // padding: "ofje614" resolves every shot to DMM's 90px placeholder). So rebuild
-  // each shot from the entry's own directory + content id + number, which keeps
-  // the host/path right for every service and always carries the padding.
-  // Returns "" when the entry carries no shot name to work from.
-  function dmmShotUrl(entry) {
-    var u = String((entry && (entry.image_full || entry.image_thumb)) || "");
-    var m = u.match(/^(.*\/)(.+?)(?:jp)?-(\d+)\.jpg(\?.*)?$/i);
-    if (!m) return "";
-    return m[1] + m[2] + "jp-" + m[3] + ".jpg" + (m[4] || "");
-  }
-
-  // Primary: r18.dev JSON returns gallery[] in one request (CORS *).
-  function fetchDmmGalleryJson(contentId) {
-    var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, DMM_JSON_TIMEOUT) : null;
-    return fetch(R18_JSON_BASE + "=" + contentId + "/json",
-      ctrl ? { signal: ctrl.signal } : {})
-      .then(function (res) { if (!res.ok) return null; return res.json(); })
-      .then(function (data) {
-        if (timer) clearTimeout(timer);
-        var gallery = data && data.gallery;
-        if (!Array.isArray(gallery) || gallery.length === 0) return null;
-        var urls = [];
-        for (var i = 0; i < gallery.length; i++) {
-          var shot = dmmShotUrl(gallery[i]);
-          if (shot) urls.push(shot);
-        }
-        // Nothing derivable → let the enumeration fallback probe the CDN instead
-        return urls.length ? urls : null;
-      })
-      .catch(function () { if (timer) clearTimeout(timer); return null; });
-  }
-
-  // Single-image probe via Image(); DMM returns a 90px placeholder with HTTP 200
-  // for missing numbers, so filter by natural dimensions (real shots ≥300px).
-  function probeDmmImage(url) {
-    return new Promise(function (resolve) {
-      var img = new Image();
-      var done = false;
-      var timer = setTimeout(function () {
-        if (done) return; done = true;
-        img.src = ""; resolve(false);
-      }, DMM_IMG_TIMEOUT);
-      img.onload = function () {
-        if (done) return; done = true;
-        clearTimeout(timer);
-        resolve(img.naturalWidth >= 300 && img.naturalHeight >= 200);
-      };
-      img.onerror = function () {
-        if (done) return; done = true;
-        clearTimeout(timer); resolve(false);
-      };
-      img.src = url;
-    });
-  }
-
-  // Fallback: enumerate {id}jp-N.jpg in adaptive batches.
-  function probeDmmByEnumeration(contentId, onImage) {
-    var found = [];
-    var n = 1;
-    var batch = DMM_PROBE_BATCH;
-    function step() {
-      if (n > DMM_MAX_IMAGES) return Promise.resolve(found);
-      var nums = [];
-      for (var k = 0; k < batch && n + k <= DMM_MAX_IMAGES; k++) nums.push(n + k);
-      return Promise.all(nums.map(function (num) {
-        return probeDmmImage(dmmGalleryUrl(contentId, num)).then(function (ok) {
-          return { num: num, ok: ok };
-        });
-      })).then(function (results) {
-        var anyOk = false, anyMiss = false;
-        results.forEach(function (r) {
-          if (r.ok) {
-            anyOk = true;
-            var u = dmmGalleryUrl(contentId, r.num);
-            found.push(u);
-            if (onImage) onImage(u);
-          } else {
-            anyMiss = true;
-          }
-        });
-        if (!anyOk) return found;
-        batch = anyMiss ? DMM_CONFIRM_BATCH : DMM_PROBE_BATCH;
-        n += nums.length;
-        return step();
-      });
-    }
-    return step();
-  }
-
-  // 两条通道分开走（用户 2026-11-01）。json 一次请求就拿到全部 URL、图片本身
-  // 仍按需加载；逐张枚举则真的把图下下来量尺寸，翻条时每条都自动跑一遍太贵
-  // （r18 打不通的网络上一条片就是十几个图片请求）。所以自动路径只走 json，
-  // 枚举交给用户点「查找剧照」。
-  function dmmCacheEntry(contentId) {
-    var c = _dmmGalleryCache[contentId];
-    if (!c) c = _dmmGalleryCache[contentId] = { json: null, enum: null, enumDone: false, enumUrls: null };
-    return c;
-  }
-
-  function dmmJsonUrls(contentId) {
-    var c = dmmCacheEntry(contentId);
-    if (!c.json) c.json = fetchDmmGalleryJson(contentId);
-    return c.json;
-  }
-
-  function dmmEnumerated(contentId, onImage) {
-    var c = dmmCacheEntry(contentId);
-    if (!c.enum) {
-      // The enumeration fallback hits the CDN path directly, which keeps the zero
-      // padding r18 dropped. It size-filters every candidate, so a wrong padding
-      // guess can only lose shots — it can never add placeholder slides.
-      var dmmId = padDmmContentId(contentId);
-      c.enum = probeDmmByEnumeration(dmmId, function (url) {
-        if (onImage) onImage(url);
-      }).then(function (found) {
-        c.enumDone = true;
-        c.enumUrls = found || [];
-        return c.enumUrls;
-      });
-    }
-    return c.enum;
   }
 
   // images: array of URL strings (lazy-loaded, only the current one is fetched)
