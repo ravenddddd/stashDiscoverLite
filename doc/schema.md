@@ -107,6 +107,13 @@ One `runPluginOperation` call, `mode: "store"`, with `op` and `payload`:
 | `load` | — | every row, shaped for the client |
 | `patch` | `{"ops": [...]}` | `{"applied": n, "errors": [...]}` |
 | `prune_read` | `{"before": ms}` | `{"deleted": n}` |
+| `catalog.upsert` | `{"endpoint", "scenes": [...]}` | `{"upserted", "errors"}` |
+| `catalog.query` | filters (`endpoint`, `performer`, `studio`, `since`, `missing_only`, `limit`, `offset`) | `{"count", "scenes"}` |
+| `catalog.replace_owned` | `{"keys": [...]}` | `{"count"}` |
+| `catalog.clear` | — | `{"ok": true}` (catalog only; decisions stay) |
+| `sync.targets` | `{"targets": [...]}` | `{"added", "total"}` |
+| `sync.next` | optional `endpoint` | `{"target": {...} \| null}` |
+| `sync.report` | target, cursor, status, counters | `{"ok": true}` |
 
 `patch` runs in one transaction. Each op is applied independently; a bad op is
 reported in `errors` and does not discard the rest.
@@ -129,7 +136,7 @@ state.del             key
 The client sends only what changed. A diff over the ignore record is how one
 click becomes one op instead of a one-megabyte blob.
 
-## v2 — shadow catalog (planned)
+## v2 — shadow catalog
 
 ```sql
 scenes(endpoint, box_scene_id, code, dedupe_key, title, release_date,
@@ -163,7 +170,11 @@ Decisions:
   `findScene` confirms it is missing. A retention job for the global-recent
   range is a later decision.
 
-## v3 — sync bookkeeping (planned)
+## v3 — sync behaviour
+
+The tables below ship in schema version 2 with the catalog; version 3 is the
+orchestration that drives them. Keeping them separate here is for the reader,
+not for the migration.
 
 ```sql
 sync_targets(endpoint, kind, target_id, cursor_page, last_synced_at,

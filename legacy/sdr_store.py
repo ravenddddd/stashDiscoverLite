@@ -24,7 +24,7 @@ import os
 import sqlite3
 import time
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 # Read marks expire after seven days, matching the browser's own rule.
 READ_MARK_TTL_MS = 7 * 24 * 3600 * 1000
@@ -34,7 +34,7 @@ READ_MARK_TTL_MS = 7 * 24 * 3600 * 1000
 MAX_VALUE_CHARS = 20000
 MAX_OPS = 5000
 
-_SCHEMA = """
+_SCHEMA_V1 = """
 CREATE TABLE IF NOT EXISTS ignore_scenes (
   endpoint TEXT NOT NULL,
   scene_id TEXT NOT NULL,
@@ -79,6 +79,116 @@ CREATE TABLE IF NOT EXISTS app_state (
 );
 """
 
+# v2: the shadow catalog and the bookkeeping the sync loop needs. One row per
+# (source, box id); the same release on two boxes stays two rows and views
+# dedupe by `dedupe_key`.
+_SCHEMA_V2 = """
+CREATE TABLE IF NOT EXISTS scenes (
+  endpoint TEXT NOT NULL,
+  box_scene_id TEXT NOT NULL,
+  code TEXT,
+  dedupe_key TEXT NOT NULL,
+  title TEXT,
+  release_date TEXT,
+  studio_id TEXT,
+  studio_name TEXT,
+  details TEXT,
+  images_json TEXT NOT NULL DEFAULT '[]',
+  urls_json TEXT NOT NULL DEFAULT '[]',
+  tags_json TEXT NOT NULL DEFAULT '[]',
+  first_seen_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL,
+  metadata_at INTEGER,
+  gone_at INTEGER,
+  PRIMARY KEY (endpoint, box_scene_id)
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS scenes_date ON scenes(endpoint, release_date DESC);
+CREATE INDEX IF NOT EXISTS scenes_dedupe ON scenes(dedupe_key);
+CREATE INDEX IF NOT EXISTS scenes_code ON scenes(code) WHERE code IS NOT NULL;
+CREATE INDEX IF NOT EXISTS scenes_studio ON scenes(endpoint, studio_id, release_date DESC);
+CREATE INDEX IF NOT EXISTS scenes_last_seen ON scenes(last_seen_at);
+
+CREATE TABLE IF NOT EXISTS scene_performers (
+  endpoint TEXT NOT NULL,
+  box_scene_id TEXT NOT NULL,
+  box_performer_id TEXT NOT NULL,
+  PRIMARY KEY (endpoint, box_scene_id, box_performer_id),
+  FOREIGN KEY (endpoint, box_scene_id)
+    REFERENCES scenes(endpoint, box_scene_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS scene_performers_by_performer
+  ON scene_performers(endpoint, box_performer_id);
+
+CREATE TABLE IF NOT EXISTS box_performers (
+  endpoint TEXT NOT NULL,
+  box_performer_id TEXT NOT NULL,
+  name TEXT,
+  image TEXT,
+  aliases_json TEXT,
+  updated_at INTEGER,
+  PRIMARY KEY (endpoint, box_performer_id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS box_studios (
+  endpoint TEXT NOT NULL,
+  box_studio_id TEXT NOT NULL,
+  name TEXT,
+  image TEXT,
+  PRIMARY KEY (endpoint, box_studio_id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS scene_details (
+  endpoint TEXT NOT NULL,
+  box_scene_id TEXT NOT NULL,
+  detail_json TEXT NOT NULL,
+  fetched_at INTEGER NOT NULL,
+  PRIMARY KEY (endpoint, box_scene_id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS owned_keys (
+  key TEXT PRIMARY KEY,
+  updated_at INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS sync_targets (
+  endpoint TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  cursor_page INTEGER NOT NULL DEFAULT 1,
+  last_synced_at INTEGER,
+  last_full_at INTEGER,
+  status TEXT NOT NULL DEFAULT 'idle',
+  error TEXT,
+  PRIMARY KEY (endpoint, kind, target_id)
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS sync_targets_queue ON sync_targets(last_synced_at);
+
+CREATE TABLE IF NOT EXISTS sync_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  endpoint TEXT,
+  kind TEXT,
+  target_id TEXT,
+  started_at INTEGER,
+  finished_at INTEGER,
+  pages INTEGER,
+  upserts INTEGER,
+  status TEXT,
+  error TEXT
+);
+
+CREATE TABLE IF NOT EXISTS sync_state (
+  endpoint TEXT PRIMARY KEY,
+  recent_window_days INTEGER,
+  recent_cursor_page INTEGER NOT NULL DEFAULT 1,
+  recent_cursor_date TEXT,
+  recent_last_at INTEGER,
+  last_error TEXT
+);
+"""
+
 
 def now_ms():
     return int(time.time() * 1000)
@@ -115,7 +225,10 @@ def ensure_schema(conn):
     version = conn.execute("PRAGMA user_version").fetchone()[0] or 0
     if version >= SCHEMA_VERSION:
         return version
-    conn.executescript(_SCHEMA)
+    if version < 1:
+        conn.executescript(_SCHEMA_V1)
+    if version < 2:
+        conn.executescript(_SCHEMA_V2)
     conn.execute("PRAGMA user_version = {}".format(SCHEMA_VERSION))
     conn.commit()
     return SCHEMA_VERSION
@@ -323,6 +436,419 @@ def _prune_read(conn, payload):
     return {"deleted": cursor.rowcount if cursor.rowcount and cursor.rowcount > 0 else 0}
 
 
+# ─── v2: the shadow catalog ────────────────────────────────────────────────
+
+DETAIL_CLIP_CHARS = 400
+MAX_PAGE_SCENES = 500
+MAX_IMAGES = 3
+MAX_URLS = 10
+MAX_TAGS = 40
+
+
+def _optional_text(value, max_chars=MAX_VALUE_CHARS):
+    if value is None:
+        return ""
+    text = value if isinstance(value, str) else str(value)
+    return text[:max_chars]
+
+
+def _string_list(value, take):
+    if not isinstance(value, list):
+        return []
+    out = []
+    for item in value[:take]:
+        if isinstance(item, str) and item:
+            out.append(item)
+    return out
+
+
+def _id_text(value, what="id"):
+    if isinstance(value, (int, float)):
+        value = str(value)
+    if not isinstance(value, str) or not value:
+        raise ValueError("{} must be a non-empty string".format(what))
+    return value
+
+
+def _dedupe_key(endpoint, scene_id, code):
+    if code:
+        return "code:" + code.strip().lower()
+    return "id:{}:{}".format(endpoint, scene_id.lower())
+
+
+def _upsert_box_performer(conn, endpoint, performer, now):
+    if not isinstance(performer, dict):
+        return
+    performer_id = _id_text(performer.get("id"), "performer id")
+    name = _optional_text(performer.get("name"), 200)
+    image = _optional_text(performer.get("image"), 500)
+    conn.execute(
+        "INSERT INTO box_performers"
+        "(endpoint, box_performer_id, name, image, updated_at)"
+        " VALUES(?, ?, ?, ?, ?)"
+        " ON CONFLICT(endpoint, box_performer_id) DO UPDATE SET"
+        " name=CASE WHEN excluded.name!='' THEN excluded.name"
+        "      ELSE box_performers.name END,"
+        " image=CASE WHEN excluded.image!='' THEN excluded.image"
+        "      ELSE box_performers.image END,"
+        " updated_at=excluded.updated_at",
+        (endpoint, performer_id, name, image, now),
+    )
+
+
+def _upsert_scene(conn, endpoint, scene, now):
+    if not isinstance(scene, dict):
+        raise ValueError("scene must be an object")
+    scene_id = _id_text(scene.get("id"), "scene id")
+    code = _optional_text(scene.get("code"), 40).strip()
+    studio = scene.get("studio") if isinstance(scene.get("studio"), dict) else {}
+    studio_id = _optional_text(studio.get("id"), 100)
+    studio_name = _optional_text(studio.get("name"), 200)
+    details = _optional_text(scene.get("details"), DETAIL_CLIP_CHARS)
+    images = _string_list(scene.get("images"), MAX_IMAGES)
+    urls = _string_list(scene.get("urls"), MAX_URLS)
+    tags = _string_list(scene.get("tags"), MAX_TAGS)
+    performers = scene.get("performers")
+    performers = performers if isinstance(performers, list) else []
+
+    conn.execute(
+        "INSERT INTO scenes"
+        "(endpoint, box_scene_id, code, dedupe_key, title, release_date,"
+        " studio_id, studio_name, details, images_json, urls_json, tags_json,"
+        " first_seen_at, last_seen_at, metadata_at)"
+        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " ON CONFLICT(endpoint, box_scene_id) DO UPDATE SET"
+        " code=excluded.code, dedupe_key=excluded.dedupe_key,"
+        " title=excluded.title, release_date=excluded.release_date,"
+        " studio_id=excluded.studio_id, studio_name=excluded.studio_name,"
+        " details=excluded.details, images_json=excluded.images_json,"
+        " urls_json=excluded.urls_json, tags_json=excluded.tags_json,"
+        " last_seen_at=excluded.last_seen_at,"
+        " metadata_at=excluded.metadata_at",
+        (
+            endpoint,
+            scene_id,
+            code,
+            _dedupe_key(endpoint, scene_id, code),
+            _optional_text(scene.get("title"), 500),
+            _optional_text(scene.get("release_date"), 20),
+            studio_id,
+            studio_name,
+            details,
+            json.dumps(images, ensure_ascii=False),
+            json.dumps(urls, ensure_ascii=False),
+            json.dumps(tags, ensure_ascii=False),
+            now,
+            now,
+            now,
+        ),
+    )
+
+    conn.execute(
+        "DELETE FROM scene_performers WHERE endpoint=? AND box_scene_id=?",
+        (endpoint, scene_id),
+    )
+    for performer in performers:
+        if not isinstance(performer, dict):
+            continue
+        try:
+            performer_id = _id_text(performer.get("id"), "performer id")
+        except ValueError:
+            continue
+        conn.execute(
+            "INSERT OR IGNORE INTO scene_performers"
+            "(endpoint, box_scene_id, box_performer_id) VALUES(?, ?, ?)",
+            (endpoint, scene_id, performer_id),
+        )
+        _upsert_box_performer(conn, endpoint, performer, now)
+
+    if studio_id:
+        conn.execute(
+            "INSERT INTO box_studios(endpoint, box_studio_id, name, image)"
+            " VALUES(?, ?, ?, ?)"
+            " ON CONFLICT(endpoint, box_studio_id) DO UPDATE SET"
+            " name=CASE WHEN excluded.name!='' THEN excluded.name"
+            "      ELSE box_studios.name END",
+            (endpoint, studio_id, studio_name, ""),
+        )
+
+
+def _catalog_upsert(conn, payload):
+    endpoint = _part(payload, "endpoint")
+    scenes = payload.get("scenes")
+    if not isinstance(scenes, list):
+        raise ValueError("catalog.upsert needs a scenes list")
+
+    now = now_ms()
+    upserted = 0
+    errors = []
+    with conn:
+        for index, scene in enumerate(scenes[:MAX_PAGE_SCENES]):
+            try:
+                _upsert_scene(conn, endpoint, scene, now)
+                upserted += 1
+            except Exception as exc:  # one bad row must not lose the page
+                errors.append("scene {}: {}".format(index, exc))
+    if len(scenes) > MAX_PAGE_SCENES:
+        errors.append("page truncated to {} scenes".format(MAX_PAGE_SCENES))
+    return {"upserted": upserted, "errors": errors}
+
+
+def _catalog_where(payload):
+    clauses = []
+    params = []
+    endpoint = payload.get("endpoint")
+    if isinstance(endpoint, str) and endpoint:
+        clauses.append("s.endpoint = ?")
+        params.append(endpoint.strip().lower())
+    performer = payload.get("performer")
+    if isinstance(performer, str) and performer:
+        clauses.append(
+            "EXISTS (SELECT 1 FROM scene_performers sp"
+            " WHERE sp.endpoint=s.endpoint"
+            " AND sp.box_scene_id=s.box_scene_id"
+            " AND sp.box_performer_id=?)"
+        )
+        params.append(performer.strip().lower())
+    studio = payload.get("studio")
+    if isinstance(studio, str) and studio:
+        clauses.append("s.studio_id = ?")
+        params.append(studio.strip().lower())
+    since = payload.get("since")
+    if isinstance(since, str) and since:
+        clauses.append("s.release_date >= ?")
+        params.append(since)
+    if payload.get("missing_only") is True:
+        clauses.append(
+            "NOT EXISTS (SELECT 1 FROM owned_keys o"
+            " WHERE o.key = lower(s.endpoint || ':' || s.box_scene_id))"
+        )
+        clauses.append(
+            "NOT EXISTS (SELECT 1 FROM owned_keys o WHERE o.key = s.dedupe_key)"
+        )
+    return clauses, params
+
+
+def _scene_row(conn, row):
+    endpoint = row[0]
+    scene_id = row[1]
+    performer_ids = [
+        item[0]
+        for item in conn.execute(
+            "SELECT box_performer_id FROM scene_performers"
+            " WHERE endpoint=? AND box_scene_id=?"
+            " ORDER BY box_performer_id",
+            (endpoint, scene_id),
+        )
+    ]
+    return {
+        "endpoint": endpoint,
+        "id": scene_id,
+        "code": row[2],
+        "dedupe_key": row[3],
+        "title": row[4],
+        "release_date": row[5],
+        "studio": {"id": row[6] or "", "name": row[7] or ""},
+        "details": row[8],
+        "images": json.loads(row[9] or "[]"),
+        "urls": json.loads(row[10] or "[]"),
+        "tags": json.loads(row[11] or "[]"),
+        "first_seen_at": row[12],
+        "last_seen_at": row[13],
+        "performers": performer_ids,
+    }
+
+
+def _catalog_query(conn, payload):
+    clauses, params = _catalog_where(payload)
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+
+    limit = payload.get("limit", 100)
+    if not isinstance(limit, int) or limit <= 0:
+        limit = 100
+    limit = min(limit, 500)
+    offset = payload.get("offset", 0)
+    if not isinstance(offset, int) or offset < 0:
+        offset = 0
+
+    count = conn.execute(
+        "SELECT COUNT(*) FROM scenes s" + where, params
+    ).fetchone()[0]
+    rows = conn.execute(
+        "SELECT s.endpoint, s.box_scene_id, s.code, s.dedupe_key, s.title,"
+        " s.release_date, s.studio_id, s.studio_name, s.details,"
+        " s.images_json, s.urls_json, s.tags_json,"
+        " s.first_seen_at, s.last_seen_at"
+        " FROM scenes s" + where +
+        " ORDER BY s.release_date DESC, s.box_scene_id"
+        " LIMIT ? OFFSET ?",
+        params + [limit, offset],
+    ).fetchall()
+
+    return {
+        "count": count,
+        "scenes": [_scene_row(conn, row) for row in rows],
+    }
+
+
+def _catalog_clear(conn, _payload):
+    """Drop the catalog and its bookkeeping; decisions are untouched."""
+    with conn:
+        for table in (
+            "scene_performers",
+            "scenes",
+            "box_performers",
+            "box_studios",
+            "scene_details",
+            "owned_keys",
+            "sync_targets",
+            "sync_runs",
+            "sync_state",
+        ):
+            conn.execute("DELETE FROM {}".format(table))
+    return {"ok": True}
+
+
+def _catalog_replace_owned(conn, payload):
+    keys = payload.get("keys")
+    if not isinstance(keys, list):
+        raise ValueError("catalog.replace_owned needs a keys list")
+    now = now_ms()
+    cleaned = []
+    seen = set()
+    for key in keys:
+        if not isinstance(key, str):
+            continue
+        value = key.strip().lower()
+        if value and value not in seen:
+            seen.add(value)
+            cleaned.append((value, now))
+    with conn:
+        conn.execute("DELETE FROM owned_keys")
+        conn.executemany(
+            "INSERT INTO owned_keys(key, updated_at) VALUES(?, ?)", cleaned
+        )
+    return {"count": len(cleaned)}
+
+
+# ─── v2: sync bookkeeping ──────────────────────────────────────────────────
+
+
+def _sync_targets(conn, payload):
+    targets = payload.get("targets")
+    if not isinstance(targets, list):
+        raise ValueError("sync.targets needs a targets list")
+    now = now_ms()
+    added = 0
+    with conn:
+        for target in targets[:MAX_OPS]:
+            if not isinstance(target, dict):
+                continue
+            try:
+                endpoint = _part(target, "endpoint")
+                kind = _text(target, "kind").strip().lower()
+                target_id = _text(target, "target_id").strip().lower()
+            except ValueError:
+                continue
+            cursor = conn.execute(
+                "INSERT OR IGNORE INTO sync_targets"
+                "(endpoint, kind, target_id, cursor_page, status)"
+                " VALUES(?, ?, ?, 1, 'idle')",
+                (endpoint, kind, target_id),
+            )
+            added += cursor.rowcount if cursor.rowcount > 0 else 0
+    total = conn.execute("SELECT COUNT(*) FROM sync_targets").fetchone()[0]
+    return {"added": added, "total": total, "at": now}
+
+
+def _sync_next(conn, payload):
+    clauses = ["status != 'running'"]
+    params = []
+    endpoint = payload.get("endpoint")
+    if isinstance(endpoint, str) and endpoint:
+        clauses.append("endpoint = ?")
+        params.append(endpoint.strip().lower())
+    row = conn.execute(
+        "SELECT endpoint, kind, target_id, cursor_page, last_synced_at,"
+        " last_full_at, status, error"
+        " FROM sync_targets WHERE " + " AND ".join(clauses) +
+        " ORDER BY (last_synced_at IS NULL) DESC, last_synced_at ASC,"
+        " endpoint, kind, target_id LIMIT 1",
+        params,
+    ).fetchone()
+    if not row:
+        return {"target": None}
+    return {
+        "target": {
+            "endpoint": row[0],
+            "kind": row[1],
+            "target_id": row[2],
+            "cursor_page": row[3],
+            "last_synced_at": row[4],
+            "last_full_at": row[5],
+            "status": row[6],
+            "error": row[7],
+        }
+    }
+
+
+def _sync_report(conn, payload):
+    endpoint = _part(payload, "endpoint")
+    kind = _text(payload, "kind").strip().lower()
+    target_id = _text(payload, "target_id").strip().lower()
+    now = now_ms()
+    cursor = payload.get("cursor_page", 1)
+    if not isinstance(cursor, int) or cursor < 1:
+        cursor = 1
+    status = _optional_text(payload.get("status"), 20) or "done"
+    error = _optional_text(payload.get("error"), 500)
+    last_synced = payload.get("last_synced_at")
+    if not isinstance(last_synced, (int, float)) or last_synced <= 0:
+        last_synced = now
+    last_full = payload.get("last_full_at")
+    if not isinstance(last_full, (int, float)) or last_full <= 0:
+        last_full = None
+    started = payload.get("started_at")
+    if not isinstance(started, (int, float)) or started <= 0:
+        started = now
+    pages = payload.get("pages", 0)
+    upserts = payload.get("upserts", 0)
+
+    with conn:
+        conn.execute(
+            "UPDATE sync_targets SET cursor_page=?, last_synced_at=?,"
+            " last_full_at=COALESCE(?, last_full_at), status=?, error=?"
+            " WHERE endpoint=? AND kind=? AND target_id=?",
+            (
+                cursor,
+                int(last_synced),
+                int(last_full) if last_full else None,
+                status,
+                error,
+                endpoint,
+                kind,
+                target_id,
+            ),
+        )
+        conn.execute(
+            "INSERT INTO sync_runs(endpoint, kind, target_id, started_at,"
+            " finished_at, pages, upserts, status, error)"
+            " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                endpoint,
+                kind,
+                target_id,
+                int(started),
+                now,
+                int(pages) if isinstance(pages, int) else 0,
+                int(upserts) if isinstance(upserts, int) else 0,
+                status,
+                error,
+            ),
+        )
+    return {"ok": True}
+
+
 def run(op, payload, plugin_dir):
     """Entry point used by the plugin's main dispatcher.
 
@@ -341,6 +867,20 @@ def run(op, payload, plugin_dir):
             return _patch(conn, payload)
         if op == "prune_read":
             return _prune_read(conn, payload)
+        if op == "catalog.upsert":
+            return _catalog_upsert(conn, payload)
+        if op == "catalog.query":
+            return _catalog_query(conn, payload)
+        if op == "catalog.replace_owned":
+            return _catalog_replace_owned(conn, payload)
+        if op == "catalog.clear":
+            return _catalog_clear(conn, payload)
+        if op == "sync.targets":
+            return _sync_targets(conn, payload)
+        if op == "sync.next":
+            return _sync_next(conn, payload)
+        if op == "sync.report":
+            return _sync_report(conn, payload)
         raise ValueError("unknown store op: {}".format(op))
     finally:
         conn.close()

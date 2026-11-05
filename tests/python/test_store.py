@@ -35,9 +35,9 @@ class StoreTest(unittest.TestCase):
     def patch(self, *ops):
         return self.run_op("patch", {"ops": list(ops)})
 
-    def test_empty_load_has_the_v1_shape(self):
+    def test_empty_load_has_the_expected_shape(self):
         data = self.run_op("load")
-        self.assertEqual(data["version"], 1)
+        self.assertEqual(data["version"], 2)
         self.assertEqual(data["ignore_scenes"], [])
         self.assertEqual(data["ignore_performers"], [])
         self.assertEqual(data["followed"], [])
@@ -51,7 +51,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 1)
+        self.assertEqual(version, 2)
 
     def test_ignore_roundtrip_and_delete(self):
         result = self.patch(
@@ -166,6 +166,196 @@ class StoreTest(unittest.TestCase):
         self.patch({"op": "pref.set", "key": "k", "value": "v"})
         # run() opens and closes a connection per call; a second call reads it.
         self.assertEqual(self.run_op("load")["prefs"], {"k": "v"})
+
+
+def scene(scene_id, **overrides):
+    base = {
+        "id": scene_id,
+        "code": "ABC-001",
+        "title": "T" + scene_id,
+        "release_date": "2024-01-01",
+        "studio": {"id": "st1", "name": "Studio"},
+        "details": "d" * 1000,
+        "images": ["https://i/1.jpg", "https://i/2.jpg", "https://i/3.jpg", "https://i/4.jpg"],
+        "urls": ["https://u/1"],
+        "tags": ["tag1", "tag2"],
+        "performers": [
+            {"id": "p1", "name": "A", "image": "https://p/a.jpg"},
+            {"id": "p2", "name": "B"},
+        ],
+    }
+    base.update(overrides)
+    return base
+
+
+class CatalogTest(unittest.TestCase):
+    def setUp(self):
+        self.store = load_store()
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+        self.endpoint = "https://e/graphql"
+
+    def run_op(self, op, payload=None):
+        return self.store.run(op, payload or {}, self.dir)
+
+    def upsert(self, *scenes):
+        return self.run_op(
+            "catalog.upsert",
+            {"endpoint": self.endpoint, "scenes": list(scenes)},
+        )
+
+    def query(self, **payload):
+        return self.run_op(
+            "catalog.query",
+            {"endpoint": self.endpoint, **payload},
+        )
+
+    def test_a_page_roundtrip(self):
+        result = self.upsert(
+            scene("1"),
+            scene("2", code="XYZ-002", release_date="2024-02-01"),
+        )
+        self.assertEqual(result, {"upserted": 2, "errors": []})
+
+        page = self.query()
+        self.assertEqual(page["count"], 2)
+        self.assertEqual([s["id"] for s in page["scenes"]], ["2", "1"])
+        first = page["scenes"][1]
+        self.assertEqual(first["dedupe_key"], "code:abc-001")
+        self.assertEqual(first["performers"], ["p1", "p2"])
+        self.assertEqual(first["images"], ["https://i/1.jpg", "https://i/2.jpg", "https://i/3.jpg"])
+        self.assertEqual(len(first["details"]), 400)
+
+    def test_relations_are_replaced_not_merged(self):
+        self.upsert(scene("1"))
+        self.upsert(scene("1", performers=[{"id": "p3", "name": "C"}]))
+        page = self.query()
+        self.assertEqual(page["scenes"][0]["performers"], ["p3"])
+
+    def test_query_by_performer_and_studio(self):
+        self.upsert(scene("1"), scene("2", performers=[{"id": "p9", "name": "Z"}]))
+        by_performer = self.query(performer="p9")
+        self.assertEqual([s["id"] for s in by_performer["scenes"]], ["2"])
+        by_studio = self.query(studio="st1")
+        self.assertEqual(by_studio["count"], 2)
+        self.assertEqual(self.query(performer="nobody")["count"], 0)
+
+    def test_scene_without_a_code_uses_its_id_as_the_dedupe_key(self):
+        self.upsert(scene("3", code=""))
+        row = self.query()["scenes"][0]
+        self.assertEqual(row["dedupe_key"], "id:https://e/graphql:3")
+
+    def test_owned_keys_filter_the_catalog(self):
+        self.upsert(
+            scene("1"),
+            scene("2", code="XYZ-002"),
+            scene("3", code=""),
+        )
+        replaced = self.run_op(
+            "catalog.replace_owned",
+            {"keys": ["code:xyz-002", "https://e/graphql:3", " code:xyz-002 "]},
+        )
+        self.assertEqual(replaced["count"], 2)
+
+        missing = self.query(missing_only=True)
+        self.assertEqual([s["id"] for s in missing["scenes"]], ["1"])
+
+    def test_a_bad_scene_does_not_lose_the_page(self):
+        result = self.upsert(scene("1"), {"title": "no id"}, scene("2"))
+        self.assertEqual(result["upserted"], 2)
+        self.assertEqual(len(result["errors"]), 1)
+
+    def test_clear_removes_the_catalog_but_not_decisions(self):
+        self.upsert(scene("1"))
+        self.run_op("patch", {"ops": [{"op": "pref.set", "key": "k", "value": "v"}]})
+        self.run_op("catalog.clear")
+        self.assertEqual(self.query()["count"], 0)
+        self.assertEqual(self.run_op("load")["prefs"], {"k": "v"})
+
+    def test_query_paging(self):
+        self.upsert(*[scene(str(i), release_date="2024-01-0{}".format(i)) for i in range(1, 6)])
+        page = self.query(limit=2, offset=2)
+        self.assertEqual(page["count"], 5)
+        self.assertEqual([s["id"] for s in page["scenes"]], ["3", "2"])
+
+
+class SyncTest(unittest.TestCase):
+    def setUp(self):
+        self.store = load_store()
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+
+    def run_op(self, op, payload=None):
+        return self.store.run(op, payload or {}, self.dir)
+
+    def targets(self, *pairs):
+        return self.run_op(
+            "sync.targets",
+            {
+                "targets": [
+                    {"endpoint": "e", "kind": kind, "target_id": target_id}
+                    for kind, target_id in pairs
+                ]
+            },
+        )
+
+    def test_targets_are_idempotent(self):
+        first = self.targets(("performer", "P1"), ("studio", "S1"))
+        self.assertEqual(first, {"added": 2, "total": 2, "at": first["at"]})
+        second = self.targets(("performer", "p1"))
+        self.assertEqual(second["added"], 0)
+        self.assertEqual(second["total"], 2)
+
+    def test_next_walks_unseen_targets_first(self):
+        self.targets(("performer", "p1"), ("performer", "p2"))
+        first = self.run_op("sync.next")["target"]
+        self.assertEqual(first["target_id"], "p1")
+
+        self.run_op(
+            "sync.report",
+            {
+                "endpoint": "e",
+                "kind": "performer",
+                "target_id": "p1",
+                "cursor_page": 3,
+                "pages": 2,
+                "upserts": 50,
+            },
+        )
+        second = self.run_op("sync.next")["target"]
+        self.assertEqual(second["target_id"], "p2")
+
+        reported = self.run_op("sync.next", {"endpoint": "e"})["target"]
+        self.assertEqual(reported["target_id"], "p2")
+
+    def test_report_updates_the_cursor_and_writes_a_run(self):
+        self.targets(("performer", "p1"))
+        self.run_op(
+            "sync.report",
+            {
+                "endpoint": "e",
+                "kind": "performer",
+                "target_id": "p1",
+                "cursor_page": 4,
+                "status": "done",
+                "pages": 4,
+                "upserts": 400,
+            },
+        )
+        conn = self.store.connect(self.store.db_path(self.dir))
+        try:
+            cursor = conn.execute(
+                "SELECT cursor_page, status FROM sync_targets"
+            ).fetchone()
+            run = conn.execute(
+                "SELECT pages, upserts, status FROM sync_runs"
+            ).fetchone()
+        finally:
+            conn.close()
+        self.assertEqual(tuple(cursor), (4, "done"))
+        self.assertEqual(tuple(run), (4, 400, "done"))
 
 
 if __name__ == "__main__":

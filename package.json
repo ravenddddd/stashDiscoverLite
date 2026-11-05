@@ -1,6 +1,6 @@
 {
   "name": "stashdiscover-ravend",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "private": true,
   "type": "module",
   "description": "A fork of stashDiscover — finds scenes on your stash-box instances that your library does not own yet",
