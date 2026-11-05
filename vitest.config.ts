@@ -13,5 +13,27 @@ export default defineConfig({
       "tests/artifacts/**/*.test.ts",
     ],
     environment: "node",
+    coverage: {
+      provider: "v8",
+      // Everything that has been moved out of main.ts. The legacy bundle is
+      // excluded on purpose: it is upstream's code, and a percentage over it
+      // would hide how much of the *moved* code is covered.
+      include: [
+        "src/lib/**/*.ts",
+        "src/api/**/*.ts",
+        "src/config/**/*.ts",
+        "src/stores/**/*.ts",
+        "src/data/**/*.ts",
+      ],
+      reporter: ["text"],
+      // Low enough to leave room for the next migration step, high enough
+      // that losing a whole module's tests fails the run.
+      thresholds: {
+        statements: 80,
+        branches: 70,
+        functions: 80,
+        lines: 82,
+      },
+    },
   },
 });

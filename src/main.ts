@@ -70,6 +70,31 @@ import {
   callBoxSceneList,
 } from "./api/boxes";
 import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
+import { countryCodeOf, regionName } from "./lib/region";
+import {
+  computeResultViewState as computeViewStateFor,
+  panelVariant,
+} from "./lib/view-state";
+import {
+  buildPerformerIndex,
+  indexRemember,
+  planPerformerList,
+} from "./data/performer-index";
+import {
+  boxCareer,
+  boxMeasurements,
+  boxUrls,
+  buildPerfDetailInput,
+  mergeStashIds,
+  modsToString,
+  numOrUndefined as numOrUndef,
+} from "./data/performer-fields";
+import {
+  isBoxPageOutOfWindow,
+  isSceneOwned as isSceneOwnedIn,
+  selectionKey as tabSelKey,
+  sortMissingScenes,
+} from "./data/scenes";
 
 /**
  * stashDiscover-ravend
@@ -273,16 +298,10 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
     });
   }
 
-  // Re-sort the local cache by release_date in the current direction
+  // Re-sort the local cache by release date in the current direction.
+  // The comparison itself lives in src/data/scenes.ts.
   function sortCachedMissing() {
-    _state.cachedMissing.sort(function (a, b) {
-      var da = a.scene.release_date || "";
-      var db = b.scene.release_date || "";
-      if (!da && !db) return 0;
-      if (!da) return 1;
-      if (!db) return -1;
-      return _state.sortDir === "ASC" ? da.localeCompare(db) : db.localeCompare(da);
-    });
+    sortMissingScenes(_state.cachedMissing, _state.sortDir);
   }
 
   // True when the boundary date on a fetched box page already lies outside
@@ -290,15 +309,11 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
   // direction, so every later page would be outside the window too; paging
   // on would only waste requests.
   function boxPageOutOfWindow(scenes) {
-    var recentCut = recentCutoffDate(_state.recentDays);
-    var previewCut = previewCutoffDate(_state.previewDays);
-    for (var i = scenes.length - 1; i >= 0; i--) {
-      var rd = scenes[i].scene.release_date;
-      if (!rd) continue;
-      if (_state.sortDir === "ASC") return !!previewCut && rd > previewCut;
-      return !!recentCut && rd < recentCut;
-    }
-    return false;
+    return isBoxPageOutOfWindow(scenes, {
+      sortDir: _state.sortDir,
+      recentCutoff: recentCutoffDate(_state.recentDays),
+      previewCutoff: previewCutoffDate(_state.previewDays),
+    });
   }
 
   // Fetch more box pages until cachedMissing covers up to `needed` items, or all boxes exhausted.
@@ -459,15 +474,7 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
   }
 
   function isSceneOwned(item, keys) {
-    var sc = item.scene;
-    var owned = keys || _state.localSceneKeys;
-    var epKey = item.endpoint.toLowerCase() + ":" + String(sc.id).toLowerCase();
-    if (owned[epKey]) return true;
-    if (sc.code) {
-      var codeKey = "code:" + String(sc.code).trim().toLowerCase();
-      if (owned[codeKey]) return true;
-    }
-    return false;
+    return isSceneOwnedIn(item, keys || _state.localSceneKeys);
   }
 
   function loadMissingScenes() {
@@ -737,33 +744,9 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
   var _perfIndexCache = {};          // endpoint → 索引（60s 内复用）
   var PERF_INDEX_TTL = 60 * 1000;
 
-  // 归一化搬 tagMerge 的 normalize：NFKC（全角→半角）+ 小写 + 剔分隔符。
-  // 现有的 normalizedName 只做 NFC + 去空白，认不出「ＡＩＫＡ」「Aika-Honda」。
-  function normName(s) {
-    var t = String(s == null ? "" : s);
-    try { t = t.normalize("NFKC"); } catch (_) {}
-    return t.toLowerCase().replace(/[\s·、，,。/\-—_・]+/g, "");
-  }
-
-  // 源名「三上悠亜 (Yua Mikami)」→ 括号内外各试一次（先外后内），纯字符串处理
-  function nameVariants(name) {
-    var out = [];
-    var n = String(name || "").trim();
-    if (!n) return out;
-    out.push(n);
-    var m = /^(.*?)\s*[（(]([^()（）]+)[)）]\s*$/.exec(n);
-    if (m) {
-      if (m[1] && m[1].trim()) out.push(m[1].trim());
-      if (m[2] && m[2].trim()) out.push(m[2].trim());
-    }
-    return out;
-  }
-
-  function pushUniq(arr, item) {
-    for (var i = 0; i < arr.length; i++) if (arr[i].id === item.id) return;
-    arr.push(item);
-  }
-
+  // Name normalisation, the index and the four-step match live in
+  // src/lib/names.ts and src/data/performer-index.ts. This function keeps the
+  // 60-second cache and the one network request.
   function buildLocalPerformerIndex(endpoint) {
     var ep = String(endpoint || "").toLowerCase();
     var c = _perfIndexCache[ep];
@@ -771,89 +754,19 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
     return callGQL(
       "query{findPerformers(filter:{per_page:-1}){performers{id name image_path alias_list stash_ids{endpoint stash_id}}}}"
     ).then(function (data) {
-      var idx = { byStashId: {}, byName: {}, byAlias: {}, at: Date.now() };
-      (((data || {}).findPerformers || {}).performers || []).forEach(function (p) {
-        if (!p || !p.id) return;
-        var rec = { id: p.id, name: p.name, image_path: p.image_path,
-                    stash_ids: p.stash_ids || [], aliases: p.alias_list || [] };
-        (p.stash_ids || []).forEach(function (sid) {
-          if (sid && sid.stash_id && String(sid.endpoint || "").toLowerCase() === ep) {
-            idx.byStashId[String(sid.stash_id).toLowerCase()] = rec;
-          }
-        });
-        var nk = normName(p.name);
-        if (nk) { (idx.byName[nk] = idx.byName[nk] || []); pushUniq(idx.byName[nk], rec); }
-        // 实测有别名是一整串逗号拼接（"An Mitsumi, Fujii Ranran, 蜜美杏, …"），
-        // 不拆等于只认第一个名字
-        (p.alias_list || []).forEach(function (a) {
-          String(a || "").split(/[,、;\/]/).forEach(function (part) {
-            var k = normName(part);
-            if (k) { (idx.byAlias[k] = idx.byAlias[k] || []); pushUniq(idx.byAlias[k], rec); }
-          });
-        });
-      });
+      var idx = buildPerformerIndex(
+        ep,
+        ((data || {}).findPerformers || {}).performers || [],
+        Date.now()
+      );
       _perfIndexCache[ep] = idx;
       return idx;
     });
   }
 
-  function indexRemember(idx, rec, endpoint, stashId) {
-    if (!idx || !rec) return;
-    idx.byStashId[String(stashId).toLowerCase()] = rec;
-    var nk = normName(rec.name);
-    if (nk) { (idx.byName[nk] = idx.byName[nk] || []); pushUniq(idx.byName[nk], rec); }
-  }
-
-  // 同源 id 打架才算「不同人」：stash_ids 本来就是多源数组，身上同时挂 stashdb
-  // 和 favdb 的 id 是正常状态，不能拿「已有别的源 id」当不同人的证据
-  function sameSourceConflict(rec, ep, stashId) {
-    return (rec.stash_ids || []).some(function (sid) {
-      return sid && sid.stash_id &&
-        String(sid.endpoint || "").toLowerCase() === ep &&
-        String(sid.stash_id) !== String(stashId);
-    });
-  }
-
-  // 只做判定、不写库（弹窗里要显示「关联 M 位已有 · 新建 N 位」）
-  function planPerformer(endpoint, boxPerf, idx) {
-    var ep = String(endpoint || "").toLowerCase();
-    var sid = String(boxPerf.id || "");
-    var hit = idx.byStashId[sid.toLowerCase()];
-    if (hit) return { boxId: sid, name: boxPerf.name, how: "id", rec: hit };
-
-    var byName = [];
-    nameVariants(boxPerf.name).forEach(function (n) {
-      (idx.byName[normName(n)] || []).forEach(function (r) { pushUniq(byName, r); });
-    });
-    var okName = byName.filter(function (r) { return !sameSourceConflict(r, ep, sid); });
-    if (okName.length === 1) return { boxId: sid, name: boxPerf.name, how: "name", rec: okName[0] };
-    if (okName.length > 1) return { boxId: sid, name: boxPerf.name, how: "ambiguous", rec: null };
-
-    var variants = [];
-    nameVariants(boxPerf.name).concat(boxPerf.aliases || []).forEach(function (n) {
-      var k = normName(n);
-      if (k && variants.indexOf(k) === -1) variants.push(k);
-    });
-    var byAlias = [];
-    variants.forEach(function (k) {
-      (idx.byAlias[k] || []).forEach(function (r) { pushUniq(byAlias, r); });
-    });
-    var okAlias = byAlias.filter(function (r) { return !sameSourceConflict(r, ep, sid); });
-    if (okAlias.length === 1) return { boxId: sid, name: boxPerf.name, how: "alias", rec: okAlias[0] };
-    return { boxId: sid, name: boxPerf.name, how: "new", rec: null };
-  }
-
   function planPerformers(endpoint, list) {
     return buildLocalPerformerIndex(endpoint).then(function (idx) {
-      var plan = [], seen = {};
-      (list || []).forEach(function (p) {
-        if (!p || !p.id) return;
-        var sid = String(p.id).toLowerCase();
-        if (seen[sid]) return;
-        seen[sid] = 1;
-        plan.push(planPerformer(endpoint, p, idx));
-      });
-      return { idx: idx, plan: plan };
+      return { idx: idx, plan: planPerformerList(endpoint, list, idx) };
     });
   }
 
@@ -1124,18 +1037,14 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
   var ICON_INFO = "M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM216 336l24 0 0-64-24 0c-13.3 0-24-10.7-24-24s10.7-24 24-24l48 0c13.3 0 24 10.7 24 24l0 88 8 0c13.3 0 24 10.7 24 24s-10.7 24-24 24l-80 0c-13.3 0-24-10.7-24-24s10.7-24 24-24zm40-208a32 32 0 1 1 0 64 32 32 0 1 1 0-64z";
   var ICON_DANGER = "M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zm0-384c13.3 0 24 10.7 24 24l0 112c0 13.3-10.7 24-24 24s-24-10.7-24-24l0-112c0-13.3 10.7-24 24-24zM224 352a32 32 0 1 1 64 0 32 32 0 1 1 -64 0z";
 
-  // Result of a finished load: cards, a dead-source panel or a genuine empty run
+  // Result of a finished load: cards, a dead-source panel or a genuine empty run.
+  // The decision itself lives in src/lib/view-state.ts.
   function computeResultViewState() {
-    if (_state.cachedMissing.length > 0) return "content";
-    var boxes = _state.queryBoxes || [];
-    if (boxes.length > 0) {
-      var allFailed = boxes.every(function (b) {
-        var st = _state.boxStatus[b.endpoint];
-        return st && !st.ok;
-      });
-      if (allFailed) return "net-fail";
-    }
-    return "empty";
+    return computeViewStateFor({
+      count: _state.cachedMissing.length,
+      boxes: _state.queryBoxes || [],
+      status: _state.boxStatus || {},
+    });
   }
 
   function resolveViewState() {
@@ -1198,13 +1107,6 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
     var sid = _state.boxStashIds[box.endpoint];
     if (!sid) return;
     window.open(boxWebBase(box.endpoint) + "/performers/" + sid, "_blank", "noopener,noreferrer");
-  }
-
-  function panelVariant(vs) {
-    if (vs === "loading" || vs === "idle") return "loading";
-    if (vs === "net-fail" || vs === "no-box" || vs === "no-ids") return "warn";
-    if (vs === "fatal") return "danger";
-    return "neutral";
   }
 
   var PANEL_TITLES = {
@@ -1530,12 +1432,9 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
 
 
 
-  // stash-box body modifications [{location, description}] -> Stash free-text string
-  function modsToString(list) {
-    return (list || []).map(function (t) {
-      return t.location + (t.description ? ": " + t.description : "");
-    }).join("; ");
-  }
+  // Body-modification formatting, measurements, career and URLs live in
+  // src/data/performer-fields.ts; the i18n-bearing gender labels stay here
+  // until the message catalogs land.
 
   var GENDER_TEXT = {
     FEMALE: ["女", "Female"],
@@ -1551,94 +1450,10 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
     return pair ? (isZh() ? pair[0] : pair[1]) : "";
   }
 
-  function boxUrls(p) {
-    var out = [];
-    (p.urls || []).forEach(function (u) {
-      var s = typeof u === "string" ? u : (u && u.url) || "";
-      if (s) out.push(s);
-    });
-    return out;
-  }
-
-
-
-  function boxMeasurements(p) {
-    var parts = [];
-    var bust = String(p.band_size || "") + String(p.cup_size || "");
-    if (bust) parts.push(bust);
-    if (!emptyVal(p.waist_size)) parts.push(p.waist_size);
-    if (!emptyVal(p.hip_size)) parts.push(p.hip_size);
-    return parts.join("-");
-  }
-
-  function boxCareer(p) {
-    var s = p.career_start_year, e = p.career_end_year;
-    if (!emptyVal(s) && !emptyVal(e)) return s + " - " + e;
-    if (!emptyVal(s) || !emptyVal(e)) return String(s || e);
-    return "";
-  }
-
   // Local performer has a custom image unless image_path carries "default=true"
   function hasCustomImage(localPerf) {
     var ip = (localPerf && localPerf.image_path) || "";
     return !!ip && ip.indexOf("default=true") === -1;
-  }
-
-  function mergeStashIds(existing, endpoint, newId) {
-    var ep = String(endpoint || "").toLowerCase();
-    var out = [];
-    var replaced = false;
-    (existing || []).forEach(function (s) {
-      if (!s || !s.endpoint) return;
-      if (String(s.endpoint).toLowerCase() === ep) {
-        out.push({ endpoint: s.endpoint, stash_id: newId });
-        replaced = true;
-      } else {
-        out.push({ endpoint: s.endpoint, stash_id: s.stash_id });
-      }
-    });
-    if (!replaced) out.push({ endpoint: endpoint, stash_id: newId });
-    return out;
-  }
-
-  // Box performer → detail fields. overwrite=false fills blanks only (identical
-  // values never written); overwrite=true lets any box value replace the local one
-  // (local-only fields are never cleared — they are simply not part of the input).
-  function buildPerfDetailInput(localPerf, p, overwrite) {
-    function need(localVal, jsVal) {
-      return !emptyVal(jsVal) && (overwrite || emptyVal(localVal)) && jsVal !== localVal;
-    }
-    var d = {};
-    if (need(localPerf.gender, p.gender)) d.gender = p.gender;
-    if (need(localPerf.birthdate, p.birth_date)) d.birthdate = p.birth_date;
-    if (need(localPerf.death_date, p.death_date)) d.death_date = p.death_date;
-    if (need(localPerf.country, p.country)) d.country = p.country;
-    var eth = !emptyVal(p.ethnicity) ? enumToDisplay(p.ethnicity) : undefined;
-    if (need(localPerf.ethnicity, eth)) d.ethnicity = eth;
-    var hair = !emptyVal(p.hair_color) ? enumToDisplay(p.hair_color) : undefined;
-    if (need(localPerf.hair_color, hair)) d.hair_color = hair;
-    var eye = !emptyVal(p.eye_color) ? enumToDisplay(p.eye_color) : undefined;
-    if (need(localPerf.eye_color, eye)) d.eye_color = eye;
-    // 数值字段源里可能是 "168cm" 这种，直接写会让整个 mutation 被拒（§4.2）
-    var hcm = numOrUndef(p.height);
-    if (hcm !== undefined && need(localPerf.height_cm, hcm)) d.height_cm = hcm;
-    var ms = boxMeasurements(p);
-    if (ms && (overwrite || emptyVal(localPerf.measurements)) && ms !== localPerf.measurements) {
-      d.measurements = ms;
-    }
-    var cl = boxCareer(p);
-    if (cl && (overwrite || emptyVal(localPerf.career_length)) && cl !== localPerf.career_length) {
-      d.career_length = cl;
-    }
-    if (p.tattoos && p.tattoos.length) {
-      var tv = modsToString(p.tattoos);
-      if ((overwrite || emptyVal(localPerf.tattoos)) && tv !== localPerf.tattoos) d.tattoos = tv;
-    }
-    if (p.piercings && p.piercings.length) {
-      var pv = modsToString(p.piercings);
-      if ((overwrite || emptyVal(localPerf.piercings)) && pv !== localPerf.piercings) d.piercings = pv;
-    }
-    return d;
   }
 
   // Entry button for the inline lookup — shared by the no-ids panel, the
@@ -1763,21 +1578,6 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
     img.alt = cc;
     img.onerror = function () { img.replaceWith(document.createTextNode(cc)); };
     return img;
-  }
-
-  function countryCodeOf(v) {
-    var s = String(v || "").toUpperCase().replace(/[^A-Z]/g, "");
-    return s.length === 2 ? s : "";
-  }
-
-  // ISO-2 → localized region name (reuses the browser's own translations)
-  function regionName(cc) {
-    try {
-      if (typeof Intl !== "undefined" && Intl.DisplayNames) {
-        return new Intl.DisplayNames([isZh() ? "zh-CN" : "en"], { type: "region" }).of(cc) || cc;
-      }
-    } catch (e) { /* unsupported — fall back to the code */ }
-    return cc;
   }
 
   // Small outlined badge for overflow counts (+N) and numeric values
@@ -1993,7 +1793,7 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
       var cv = document.createElement("span");
       cv.className = "sdr-find-field-value";
       cv.appendChild(makeCountryFlag(cc));
-      cv.appendChild(document.createTextNode(regionName(cc)));
+      cv.appendChild(document.createTextNode(regionName(cc, isZh() ? "zh-CN" : "en")));
       fields.appendChild(findField(tc("国籍", "Country"), cv));
     } else if (!emptyVal(p.country)) {
       fields.appendChild(findFieldText(tc("国籍", "Country"), String(p.country)));
@@ -2480,11 +2280,6 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
     'stroke-linecap="round" aria-hidden="true"><path d="M4.5 4.5l15 15M19.5 4.5l-15 15"/></svg>';
 
-  function tabSelKey(item) {
-    var ep = item.endpoint || (item.box && item.box.endpoint) || "";
-    return String(ep).toLowerCase() + ":" +
-      String((item.scene && item.scene.id) || "").toLowerCase();
-  }
   function tabSelHas(item) { return !!_tabSel.keys[tabSelKey(item)]; }
 
   // 当前页可选项：从 DOM 反查（同一套 __sdrItem），与用户看到的完全一致
@@ -5811,14 +5606,6 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
     aliases: ["别名", "Aliases"],
     urls: ["链接", "Links"],
   };
-
-  function numOrUndef(v) {
-    if (v === undefined || v === null || v === "") return undefined;
-    // height 这类字段源里可能是 "160cm" 或空串 —— 直接写会变 NaN，整个
-    // performerCreate 被拒（§4.2 的 Number.isFinite 守卫）
-    var n = typeof v === "number" ? v : parseFloat(String(v));
-    return Number.isFinite(n) ? n : undefined;
-  }
 
   // 源侧别名常是「An Mitsumi, Fujii Ranran, 蜜美杏」这种逗号拼接的一整串
   function perfAliases(p) {

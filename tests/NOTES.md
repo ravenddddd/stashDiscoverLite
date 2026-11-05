@@ -9,6 +9,7 @@ is the entry point; the notes below it explain the E2E harness.
 |---|---|
 | Check everything that does not need a Stash | `pnpm test` |
 | Run one unit file | `pnpm exec vitest run tests/unit/i18n.test.ts` |
+| See how much of the moved code is covered | `pnpm test:coverage` |
 | Run the Python tests only | `pnpm test:py` |
 | Run the browser tests | `pnpm test:e2e` |
 | Run one browser spec | `pnpm exec playwright test tests/e2e/specs/scene-modal.spec.ts` |
@@ -26,6 +27,12 @@ is the entry point; the notes below it explain the E2E harness.
 
 `pnpm test` runs everything except E2E. The publishing workflow runs it, so it
 must never require a server.
+
+Coverage is measured over `src/lib`, `src/api`, `src/config`, `src/stores` and
+`src/data` — the code that has been moved out of `src/main.ts`. The legacy
+bundle is excluded so the number describes the new modules rather than
+upstream's code. `pnpm test:coverage` fails below the thresholds in
+`vitest.config.ts`.
 
 ## The E2E harness
 
