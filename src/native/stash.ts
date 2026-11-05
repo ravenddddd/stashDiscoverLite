@@ -125,6 +125,7 @@ function iconDefinition(name: string): unknown {
 
 export const faCheck = iconDefinition("faCheck");
 export const faChevronDown = iconDefinition("faChevronDown");
+export const faUser = iconDefinition("faUser");
 export const faList = iconDefinition("faList");
 export const faSquare = iconDefinition("faSquare");
 export const faTags = iconDefinition("faTags");

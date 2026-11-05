@@ -32,7 +32,7 @@ function CommonLinkComponent(props: {
 export interface NativePerformer {
   id: string;
   name: string;
-  image_path?: string;
+  image_path?: string | null;
   disambiguation?: string | null;
 }
 

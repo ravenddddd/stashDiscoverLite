@@ -16,33 +16,11 @@ import {
 } from "../state/tab-cards";
 import { React, getReactDOMClient, hasReact } from "./react";
 import { HoverPopover } from "./hover-popover";
-import { performerUrl } from "../native/nav";
-import { PerformerLink, TagLink as NativeTagLink } from "../native/TagLink";
+import { TagLink as NativeTagLink } from "../native/TagLink";
 import { Icon } from "./icons";
 import { StudioOverlay } from "../native/StudioOverlay";
 import { TruncatedText } from "../native/TruncatedText";
-
-function PerformerRow(props: {
-  id: string;
-  name: string;
-  image: string;
-}): unknown {
-  // PerformerPopoverButton's row, with the native PerformerLink for the name.
-  return (
-    <div className="performer-tag-container row">
-      <a
-        href={performerUrl(props.id)}
-        className="performer-tag col m-auto zoom-2"
-      >
-        <img className="image-thumbnail" alt={props.name} src={props.image} />
-      </a>
-      <PerformerLink
-        performer={{ id: props.id, name: props.name, image_path: props.image }}
-        className="d-block"
-      />
-    </div>
-  );
-}
+import { PerformerPopoverButton } from "../native/PerformerPopoverButton";
 
 function CardPopovers({ entry }: { entry: CardEntry }): unknown {
   const view = entry.view;
@@ -71,27 +49,13 @@ function CardPopovers({ entry }: { entry: CardEntry }): unknown {
           </HoverPopover>
         ) : null}
         {view.performers.length ? (
-          <HoverPopover
-            className="performer-count"
-            placement="bottom"
-            content={
-              <div>
-                {view.performers.map((performer) => (
-                  <PerformerRow
-                    key={performer.id}
-                    id={performer.id}
-                    name={performer.name}
-                    image={performer.image}
-                  />
-                ))}
-              </div>
-            }
-          >
-            <button type="button" className="minimal btn btn-primary">
-              <Icon name="faUser" />
-              <span>{view.performers.length}</span>
-            </button>
-          </HoverPopover>
+          <PerformerPopoverButton
+            performers={view.performers.map((performer) => ({
+              id: performer.id,
+              name: performer.name,
+              image_path: performer.image,
+            }))}
+          />
         ) : null}
       </div>
     </>
