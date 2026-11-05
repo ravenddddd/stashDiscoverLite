@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { callGQL } from "../../src/api/stash";
-import { getStashBoxes, resetStashBoxesCache } from "../../src/config/boxes";
+import {
+  boxKey,
+  getStashBoxes,
+  resetStashBoxesCache,
+} from "../../src/config/boxes";
 
 vi.mock("../../src/api/stash", () => ({ callGQL: vi.fn() }));
 const mockCallGQL = vi.mocked(callGQL);
@@ -61,5 +65,27 @@ describe("getStashBoxes", () => {
     resetStashBoxesCache();
     await getStashBoxes();
     expect(mockCallGQL).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("boxKey", () => {
+  it("accepts the configuration's spelling", () => {
+    expect(boxKey({ endpoint: "https://x/graphql", api_key: "a" })).toBe("a");
+  });
+
+  it("accepts the discover page's spelling", () => {
+    expect(boxKey({ endpoint: "https://x/graphql", apiKey: "b" })).toBe("b");
+  });
+
+  it("prefers api_key when both are present", () => {
+    expect(
+      boxKey({ endpoint: "https://x/graphql", api_key: "a", apiKey: "b" })
+    ).toBe("a");
+  });
+
+  it("returns an empty string when there is no key", () => {
+    expect(boxKey({ endpoint: "https://x/graphql" })).toBe("");
+    expect(boxKey(null)).toBe("");
+    expect(boxKey(undefined)).toBe("");
   });
 });

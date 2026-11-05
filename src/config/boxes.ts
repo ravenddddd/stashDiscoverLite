@@ -41,3 +41,14 @@ export async function getStashBoxes(): Promise<StashBox[]> {
 export function resetStashBoxesCache(): void {
   cached = null;
 }
+
+/**
+ * A box's API key under either spelling.
+ *
+ * `configuration.general.stashBoxes` exposes `api_key`; the discover page
+ * builds its own source objects with camelCase `apiKey`. Both reach here.
+ */
+export function boxKey(box: StashBox | null | undefined): string {
+  if (!box) return "";
+  return box.api_key != null ? box.api_key : (box.apiKey ?? "");
+}
