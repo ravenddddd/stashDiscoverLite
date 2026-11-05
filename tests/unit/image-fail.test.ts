@@ -10,7 +10,7 @@ import {
   imgFailed,
   markImgFailed,
   riskyFirst,
-} from "../../src/stores/image-fail";
+} from "@/stores/image-fail";
 
 function memoryStorage(): Storage {
   const map = new Map<string, string>();

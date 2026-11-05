@@ -7,7 +7,7 @@
  */
 import { runPluginOp } from "./plugin-op";
 import type { BoxScenePage } from "./box-types";
-import { type CatalogSceneRow, toCatalogRows } from "../data/catalog-rows";
+import { type CatalogSceneRow, toCatalogRows } from "@/data/catalog-rows";
 
 export interface CatalogQuery {
   endpoint?: string;

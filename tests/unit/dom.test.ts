@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { copyText } from "../../src/lib/dom";
+import { copyText } from "@/lib/dom";
 
 afterEach(() => {
   vi.unstubAllGlobals();

@@ -31,7 +31,7 @@ vi.mock("../../src/config/settings", () => ({
   getPluginSettings: mocks.getPluginSettings,
 }));
 
-import { runCatalogSync } from "../../src/sync/catalog-sync";
+import { runCatalogSync } from "@/sync/catalog-sync";
 
 const BOX = "https://box/graphql";
 

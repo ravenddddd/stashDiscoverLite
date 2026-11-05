@@ -5,7 +5,7 @@
  * the visible page with a precomputed view model. The cover and the hover
  * popovers are still DOM builders, reached through the handler bag.
  */
-import type { SceneCardView } from "../data/scene-card-view";
+import type { SceneCardView } from "@/features/tab/data/scene-card-view";
 
 export interface CardEntry {
   /** endpoint:scene id, the same key multi-select uses. */

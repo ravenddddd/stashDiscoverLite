@@ -5,9 +5,9 @@
  * long the duration is; the React card will read the same values from here, so
  * the two cannot drift while the migration is in progress.
  */
-import type { BoxScene } from "../../../api/box-types";
-import { localDateStr } from "../../../lib/dates";
-import { formatDuration } from "../../../lib/format";
+import type { BoxScene } from "@/api/box-types";
+import { localDateStr } from "@/lib/dates";
+import { formatDuration } from "@/lib/format";
 
 export interface SceneCardInput {
   scene: BoxScene;

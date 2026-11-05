@@ -6,7 +6,7 @@
  * source, every followed performer, and one `recent` target per source. The
  * server keeps the cursor for each; this function only decides the list.
  */
-import type { StashBox } from "../config/boxes";
+import type { StashBox } from "@/config/boxes";
 
 export interface StashIdRow {
   endpoint?: string | null;

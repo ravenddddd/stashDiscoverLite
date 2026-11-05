@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { callGQL } from "../../src/api/stash";
+import { callGQL } from "@/api/stash";
 
 function stubFetch(result: unknown) {
   const mock = vi.fn().mockResolvedValue({

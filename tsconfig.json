@@ -7,6 +7,10 @@
     "jsx": "react",
     "module": "esnext",
     "moduleResolution": "bundler",
+    // `@/x` is src/x. The build, tsc and vitest each resolve it themselves;
+    // the alias never reaches the bundle. No `baseUrl`: TypeScript 7 removed
+    // it, so the target must be relative to this file.
+    "paths": { "@/*": ["./src/*"] },
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,

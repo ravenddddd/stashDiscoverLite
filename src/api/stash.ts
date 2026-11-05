@@ -1,4 +1,4 @@
-import { appUrl } from "../lib/url";
+import { appUrl } from "@/lib/url";
 
 /**
  * A GraphQL request to the Stash instance the plugin is running on.

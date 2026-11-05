@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { BoxScene } from "../../src/api/box-types";
-import type { StashBox } from "../../src/config/boxes";
-import type { MissingSceneItem } from "../../src/features/tab/data/types";
-import { sessionState } from "../../src/features/tab/state/session";
-import { dpIgnore } from "../../src/stores/ignore";
+import type { BoxScene } from "@/api/box-types";
+import type { StashBox } from "@/config/boxes";
+import type { MissingSceneItem } from "@/features/tab/data/types";
+import { sessionState } from "@/features/tab/state/session";
+import { dpIgnore } from "@/stores/ignore";
 
 const callGQL = vi.fn();
 vi.mock("../../src/api/stash", () => ({
@@ -45,14 +45,14 @@ import {
   loadLocalPerformer,
   loadStudioIndex,
   planPerformers,
-} from "../../src/features/tab/data/local";
+} from "@/features/tab/data/local";
 import {
   changePerPage,
   changeSort,
   goToPage,
   loadMissingScenes,
-} from "../../src/features/tab/data/paging";
-import { setTabDataRenderer } from "../../src/features/tab/data/runtime";
+} from "@/features/tab/data/paging";
+import { setTabDataRenderer } from "@/features/tab/data/runtime";
 import {
   brandNameForEndpoint,
   computeResultViewState,
@@ -63,7 +63,7 @@ import {
   isItemIgnored,
   loadTabFromCatalog,
   sortCachedMissing,
-} from "../../src/features/tab/data/sources";
+} from "@/features/tab/data/sources";
 
 const BOX: StashBox = {
   name: "StashDB",

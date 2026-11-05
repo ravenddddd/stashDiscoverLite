@@ -12,10 +12,10 @@
  * paint. The card's duration and co-performers are stored, so nothing has to be
  * fetched until the modal asks for detail.
  */
-import { catalogQuery } from "../../../api/catalog";
-import type { BoxScene } from "../../../api/box-types";
-import type { StashBox } from "../../../config/boxes";
-import type { CatalogSceneRow } from "../../../data/catalog-rows";
+import { catalogQuery } from "@/api/catalog";
+import type { BoxScene } from "@/api/box-types";
+import type { StashBox } from "@/config/boxes";
+import type { CatalogSceneRow } from "@/data/catalog-rows";
 import type { MissingSceneItem } from "./types";
 
 export type CatalogTabItem = MissingSceneItem;

@@ -6,7 +6,7 @@ import {
   selectionKey,
   sortMissingScenes,
   type SceneItemLike,
-} from "../../src/data/scenes";
+} from "@/data/scenes";
 
 function item(
   id: string,

@@ -12,10 +12,10 @@
  * Decisions still go through `dpIgnore`, so the tab and the discover page share
  * one ignore store.
  */
-import { callGQL } from "../../api/stash";
-import { type SceneItemLike, selectionKey } from "../../data/scenes";
-import { t } from "../../lib/i18n";
-import { dpIgnore } from "../../stores/ignore";
+import { callGQL } from "@/api/stash";
+import { type SceneItemLike, selectionKey } from "@/data/scenes";
+import { t } from "@/lib/i18n";
+import { dpIgnore } from "@/stores/ignore";
 import { sessionState } from "./state/session";
 
 export interface SelectionItem extends SceneItemLike {

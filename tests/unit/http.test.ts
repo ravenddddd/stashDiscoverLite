@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { sdrError } from "../../src/lib/errors";
+import { sdrError } from "@/lib/errors";
 import {
   BOX_BACKOFF_BASE,
   BOX_PENALTY_MS,
@@ -11,7 +11,7 @@ import {
   parseRetryAfter,
   retryWaitFor,
   sleepMs,
-} from "../../src/lib/http";
+} from "@/lib/http";
 
 const NOW = 1_800_000_000_000;
 

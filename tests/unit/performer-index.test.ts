@@ -5,11 +5,11 @@ import {
   indexRemember,
   planPerformer,
   planPerformerList,
-} from "../../src/data/performer-index";
+} from "@/data/performer-index";
 import type {
   LocalPerformerRecord,
   RawLocalPerformer,
-} from "../../src/data/performer-types";
+} from "@/data/performer-types";
 
 const BOX = "https://stashdb.org/graphql";
 

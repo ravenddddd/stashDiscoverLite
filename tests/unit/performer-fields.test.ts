@@ -7,7 +7,7 @@ import {
   mergeStashIds,
   modsToString,
   numOrUndefined,
-} from "../../src/data/performer-fields";
+} from "@/data/performer-fields";
 
 describe("numOrUndefined", () => {
   it("parses a unit suffix and passes numbers through", () => {

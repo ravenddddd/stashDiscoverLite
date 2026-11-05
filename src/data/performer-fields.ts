@@ -7,7 +7,7 @@
  * `"160cm"`; and a fill-only update must not write a value the library already
  * has, nor clear a local-only field the box never sent.
  */
-import { emptyVal, enumToDisplay } from "../lib/format";
+import { emptyVal, enumToDisplay } from "@/lib/format";
 import type {
   BodyModification,
   BoxPerformerProfile,

@@ -10,7 +10,7 @@
  *
  * See doc/schema.md for the table layout and the operation names.
  */
-import { runPluginOp } from "../api/plugin-op";
+import { runPluginOp } from "@/api/plugin-op";
 import {
   type IgnoreRecord,
   resetIgnoreMemo,

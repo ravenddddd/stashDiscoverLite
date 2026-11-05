@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  performerScenesUrl,
-  performerUrl,
-  tagScenesUrl,
-} from "../../src/native/nav";
+import { performerScenesUrl, performerUrl, tagScenesUrl } from "@/native/nav";
 
 describe("native navigation URLs", () => {
   it("builds the performer scenes filter", () => {

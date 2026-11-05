@@ -5,8 +5,8 @@
  * The catalog path and the live-source path both produce this shape, which is
  * why it lives outside either of them.
  */
-import type { BoxScene } from "../../../api/box-types";
-import type { StashBox } from "../../../config/boxes";
+import type { BoxScene } from "@/api/box-types";
+import type { StashBox } from "@/config/boxes";
 
 export interface MissingSceneItem {
   box: StashBox;

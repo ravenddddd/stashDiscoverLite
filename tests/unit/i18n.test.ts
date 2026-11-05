@@ -12,7 +12,7 @@ import {
   setLocale,
   t,
   tc,
-} from "../../src/lib/i18n";
+} from "@/lib/i18n";
 
 afterEach(() => setLocale(""));
 

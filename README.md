@@ -108,6 +108,11 @@ moves up a level only when a second feature needs it. `src/main.ts` is the
 legacy bundle and only ever shrinks — changes go into the module that owns the
 code, not into the bundle.
 
+Imports that leave their folder use the `@/` alias (`@/lib/i18n` is
+`src/lib/i18n`), configured in `tsconfig.json` (`paths`), `build.mjs`
+(esbuild `alias`) and `vitest.config.ts`. Same-folder imports stay relative;
+`src/native/` keeps relative paths so it stays close to the upstream copies.
+
 ## Credits
 
 `stashDiscover` is k6cc's work: https://github.com/k6cc/stash-jav-tools

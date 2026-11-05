@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { callGQL } from "../../src/api/stash";
-import { getPluginSettings } from "../../src/config/settings";
+import { callGQL } from "@/api/stash";
+import { getPluginSettings } from "@/config/settings";
 
 vi.mock("../../src/api/stash", () => ({ callGQL: vi.fn() }));
 const mockCallGQL = vi.mocked(callGQL);

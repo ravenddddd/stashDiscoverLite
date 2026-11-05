@@ -6,17 +6,17 @@
  * is still DOM and is rebuilt into a slot inside the panel — the revision in
  * the store makes React re-run that effect whenever the renderer publishes.
  */
-import { boxErrText } from "../../../lib/errors";
-import { t } from "../../../lib/i18n";
+import { boxErrText } from "@/lib/errors";
+import { t } from "@/lib/i18n";
 import {
   getTabPanel,
   getTabPanelHandlers,
   subscribeTabPanel,
   type PanelSource,
   type TabPanelState,
-} from "../state/tab-panel";
-import { Icon } from "../../../ui/icons";
-import { React, getReactDOMClient, hasReact } from "../../../ui/react";
+} from "@/features/tab/state/tab-panel";
+import { Icon } from "@/ui/icons";
+import { React, getReactDOMClient, hasReact } from "@/ui/react";
 
 const FIND_PANELS = new Set(["no-ids", "empty", "no-match", "ignored-hidden"]);
 

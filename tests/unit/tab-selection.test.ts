@@ -12,8 +12,8 @@ import {
   selectionState,
   selectionToggle,
   setSelectionHandlers,
-} from "../../src/features/tab/selection";
-import { dpIgnore } from "../../src/stores/ignore";
+} from "@/features/tab/selection";
+import { dpIgnore } from "@/stores/ignore";
 
 // The import flow's only network call is the owned-code preflight.
 const callGQL = vi.fn();

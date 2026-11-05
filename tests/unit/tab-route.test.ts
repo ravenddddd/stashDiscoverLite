@@ -8,7 +8,7 @@ import {
   performerIdFrom,
   replacePathSilently,
   studioIdFrom,
-} from "../../src/features/tab/route";
+} from "@/features/tab/route";
 
 describe("page detection", () => {
   it("recognises performer pages in the path and in the hash", () => {

@@ -5,7 +5,7 @@
  * find/import paths that still live in `main.ts`, so both are handed in instead
  * of being imported back (which would be a cycle).
  */
-import { createRateLimiter } from "../../../lib/http";
+import { createRateLimiter } from "@/lib/http";
 
 let repaint: (() => void) | null = null;
 

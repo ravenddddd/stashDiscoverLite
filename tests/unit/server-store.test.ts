@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/api/plugin-op", () => ({ runPluginOp: vi.fn() }));
 
-import { runPluginOp } from "../../src/api/plugin-op";
+import { runPluginOp } from "@/api/plugin-op";
 
 const mockRun = vi.mocked(runPluginOp);
 
@@ -22,7 +22,7 @@ function sleep(ms: number): Promise<void> {
 
 async function freshStore() {
   vi.resetModules();
-  return await import("../../src/stores/server-store");
+  return await import("@/stores/server-store");
 }
 
 beforeEach(() => {
@@ -200,7 +200,7 @@ describe("write-through", () => {
   it("mirrors one ignore decision as one op, and its removal as a delete", async () => {
     mockRun.mockResolvedValueOnce(EMPTY);
     const store = await freshStore();
-    const ignore = await import("../../src/stores/ignore");
+    const ignore = await import("@/stores/ignore");
     await store.whenStoreReady();
     store.installStoreSync();
     mockRun.mockClear();

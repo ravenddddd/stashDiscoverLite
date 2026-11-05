@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appUrl } from "../../src/lib/url";
+import { appUrl } from "@/lib/url";
 
 function withBase(baseURI: string) {
   vi.stubGlobal("document", { baseURI });

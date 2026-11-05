@@ -6,13 +6,13 @@
  * against. Every function reads Stash and never writes except through the
  * explicit `executePerformerPlan`.
  */
-import { callGQL } from "../../../api/stash";
+import { callGQL } from "@/api/stash";
 import {
   buildPerformerIndex,
   indexRemember,
   planPerformerList,
-} from "../../../data/performer-index";
-import { mergeStashIds } from "../../../data/performer-fields";
+} from "@/data/performer-index";
+import { mergeStashIds } from "@/data/performer-fields";
 import type {
   BoxPerformerCandidate,
   LocalPerformerRecord,
@@ -20,8 +20,8 @@ import type {
   PerformerPlan,
   RawLocalPerformer,
   StashIdLink,
-} from "../../../data/performer-types";
-import { t } from "../../../lib/i18n";
+} from "@/data/performer-types";
+import { t } from "@/lib/i18n";
 
 /** The performer or studio the tab belongs to (both carry name + stash_ids). */
 export interface LocalEntity {

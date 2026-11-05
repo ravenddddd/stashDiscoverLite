@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boxErrText, sdrError } from "../../src/lib/errors";
+import { boxErrText, sdrError } from "@/lib/errors";
 
 describe("sdrError", () => {
   it("carries its kind", () => {

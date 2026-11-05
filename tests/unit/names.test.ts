@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  nameVariants,
-  normalizeNameKey,
-  pushUniqueById,
-} from "../../src/lib/names";
+import { nameVariants, normalizeNameKey, pushUniqueById } from "@/lib/names";
 
 describe("normalizeNameKey", () => {
   it("folds full-width Latin and case", () => {

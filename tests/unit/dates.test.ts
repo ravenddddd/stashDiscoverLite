@@ -4,7 +4,7 @@ import {
   pad,
   previewCutoffDate,
   recentCutoffDate,
-} from "../../src/lib/dates";
+} from "@/lib/dates";
 
 /** Fixes "now" to a known local date so the windows are deterministic. */
 beforeEach(() => {

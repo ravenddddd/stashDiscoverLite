@@ -8,7 +8,7 @@ import {
   formatDuration,
   normalizedName,
   urlHost,
-} from "../../src/lib/format";
+} from "@/lib/format";
 
 describe("formatDuration", () => {
   it("is empty for nothing to show", () => {

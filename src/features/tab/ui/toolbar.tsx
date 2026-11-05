@@ -7,18 +7,18 @@
  * `tab-controls`; the selection bar itself is still DOM and is bridged into a
  * slot, because it is the next piece to move.
  */
-import { t } from "../../../lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   getTabControlHandlers,
   getTabControls,
   subscribeTabControls,
-} from "../state/tab-controls";
-import { React, getReactDOMClient, hasReact } from "../../../ui/react";
-import { useZoomKeybinds } from "../../../native/ZoomSlider";
-import { ListViewButtonGroup } from "../../../native/ListViewOptions";
-import { ClearableInput } from "../../../native/ClearableInput";
-import { PageSizeSelector } from "../../../native/PageSizeSelector";
-import { SortBySelect } from "../../../native/SortBySelect";
+} from "@/features/tab/state/tab-controls";
+import { React, getReactDOMClient, hasReact } from "@/ui/react";
+import { useZoomKeybinds } from "@/native/ZoomSlider";
+import { ListViewButtonGroup } from "@/native/ListViewOptions";
+import { ClearableInput } from "@/native/ClearableInput";
+import { PageSizeSelector } from "@/native/PageSizeSelector";
+import { SortBySelect } from "@/native/SortBySelect";
 
 const SEARCH_DEBOUNCE_MS = 250;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeResultViewState, panelVariant } from "../../src/lib/view-state";
+import { computeResultViewState, panelVariant } from "@/lib/view-state";
 
 describe("panelVariant", () => {
   it("maps loading and idle to the loading panel", () => {

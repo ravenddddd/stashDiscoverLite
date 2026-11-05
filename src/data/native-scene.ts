@@ -5,7 +5,7 @@
  * paths, markers, groups, galleries. They are filled with empty values here so
  * the copied component can render without branching on our data model.
  */
-import type { BoxScene } from "../api/box-types";
+import type { BoxScene } from "@/api/box-types";
 
 export interface NativeScenePerformer {
   id: string;

@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/api/catalog", () => ({ catalogQuery: vi.fn() }));
 
-import { catalogQuery } from "../../src/api/catalog";
+import { catalogQuery } from "@/api/catalog";
 import {
   catalogRowToScene,
   loadCatalogTab,
-} from "../../src/features/tab/data/catalog-tab";
-import type { CatalogSceneRow } from "../../src/data/catalog-rows";
+} from "@/features/tab/data/catalog-tab";
+import type { CatalogSceneRow } from "@/data/catalog-rows";
 
 const mockQuery = vi.mocked(catalogQuery);
 

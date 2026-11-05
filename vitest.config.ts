@@ -1,3 +1,4 @@
+import path from "node:path";
 import { defineConfig } from "vitest/config";
 
 /**
@@ -6,6 +7,10 @@ import { defineConfig } from "vitest/config";
  * this config so `pnpm test` never needs a server.
  */
 export default defineConfig({
+  resolve: {
+    // Mirrors tsconfig's `paths` and build.mjs's alias.
+    alias: { "@": path.resolve(import.meta.dirname, "src") },
+  },
   test: {
     include: [
       "tests/unit/**/*.test.ts",

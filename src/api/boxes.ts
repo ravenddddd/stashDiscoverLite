@@ -1,5 +1,5 @@
-import { type StashBox, boxKey } from "../config/boxes";
-import { type SdrError, sdrError } from "../lib/errors";
+import { type StashBox, boxKey } from "@/config/boxes";
+import { type SdrError, sdrError } from "@/lib/errors";
 import { BOX_SCENE_FIELDS } from "./box-fields";
 import type { BoxPerformerPage, BoxScenePage } from "./box-types";
 import {
@@ -12,7 +12,7 @@ import {
   parseRetryAfter,
   retryWaitFor,
   sleepMs,
-} from "../lib/http";
+} from "@/lib/http";
 
 /**
  * A GraphQL request to a stash-box, with the failure handling a shared public

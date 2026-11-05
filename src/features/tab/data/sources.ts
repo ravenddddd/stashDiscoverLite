@@ -5,20 +5,20 @@
  * Nothing here renders. The two places that need a repaint ask for one through
  * `runtime.ts`; everything else only moves state and data.
  */
-import { BOX_SCENE_DETAIL_FIELDS } from "../../../api/box-fields";
-import { callBoxGQL, callBoxSceneList } from "../../../api/boxes";
-import type { BoxScene, BoxScenePage } from "../../../api/box-types";
-import { type StashBox, boxKey } from "../../../config/boxes";
+import { BOX_SCENE_DETAIL_FIELDS } from "@/api/box-fields";
+import { callBoxGQL, callBoxSceneList } from "@/api/boxes";
+import type { BoxScene, BoxScenePage } from "@/api/box-types";
+import { type StashBox, boxKey } from "@/config/boxes";
 import {
   isBoxPageOutOfWindow,
   isSceneOwned as sceneOwnedIn,
   sortMissingScenes,
-} from "../../../data/scenes";
-import { previewCutoffDate, recentCutoffDate } from "../../../lib/dates";
-import { computeResultViewState as computeViewStateFor } from "../../../lib/view-state";
-import { dpIgnore } from "../../../stores/ignore";
-import type { ViewState } from "../state/session";
-import { sessionState as _state } from "../state/session";
+} from "@/data/scenes";
+import { previewCutoffDate, recentCutoffDate } from "@/lib/dates";
+import { computeResultViewState as computeViewStateFor } from "@/lib/view-state";
+import { dpIgnore } from "@/stores/ignore";
+import type { ViewState } from "@/features/tab/state/session";
+import { sessionState as _state } from "@/features/tab/state/session";
 import { loadCatalogTab } from "./catalog-tab";
 import { boxRateLimiter } from "./runtime";
 import type { MissingSceneItem } from "./types";

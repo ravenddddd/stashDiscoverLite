@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { BoxScene } from "../../src/api/box-types";
-import { buildSceneCardView } from "../../src/features/tab/data/scene-card-view";
+import type { BoxScene } from "@/api/box-types";
+import { buildSceneCardView } from "@/features/tab/data/scene-card-view";
 
 function scene(overrides: Partial<BoxScene> = {}): BoxScene {
   return {

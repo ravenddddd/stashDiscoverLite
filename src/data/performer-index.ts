@@ -11,7 +11,7 @@
  * with the only cases step 1 can already answer, and steps 2 and 3 would never
  * fire — which is precisely the case they exist for.
  */
-import { nameVariants, normalizeNameKey, pushUniqueById } from "../lib/names";
+import { nameVariants, normalizeNameKey, pushUniqueById } from "@/lib/names";
 import type {
   BoxPerformerCandidate,
   LocalPerformerRecord,

@@ -6,16 +6,13 @@
  * Rendering is the one thing it cannot do itself: every paint goes through
  * `runtime.ts`, which `main.ts` wires to `renderTabContent`.
  */
-import { type StashBox, getStashBoxes } from "../../../config/boxes";
-import {
-  type PluginSettings,
-  getPluginSettings,
-} from "../../../config/settings";
-import { t } from "../../../lib/i18n";
-import { whenStoreReady } from "../../../stores/server-store";
-import { selectionState } from "../selection";
-import type { PerformerStashId, ViewState } from "../state/session";
-import { sessionState as _state } from "../state/session";
+import { type StashBox, getStashBoxes } from "@/config/boxes";
+import { type PluginSettings, getPluginSettings } from "@/config/settings";
+import { t } from "@/lib/i18n";
+import { whenStoreReady } from "@/stores/server-store";
+import { selectionState } from "@/features/tab/selection";
+import type { PerformerStashId, ViewState } from "@/features/tab/state/session";
+import { sessionState as _state } from "@/features/tab/state/session";
 import {
   buildLocalPerformerStashIdMap,
   type LocalEntity,

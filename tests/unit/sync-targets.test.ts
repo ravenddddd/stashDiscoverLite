@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSyncTargets } from "../../src/sync/targets";
+import { buildSyncTargets } from "@/sync/targets";
 
 const BOXES = [
   { name: "StashDB", endpoint: "https://STASHDB.org/graphql" },

@@ -1,5 +1,5 @@
-import { callGQL } from "../api/stash";
-import { PLUGIN_ID } from "../constants";
+import { callGQL } from "@/api/stash";
+import { PLUGIN_ID } from "@/constants";
 
 /**
  * This plugin's own settings, as Stash stores them.

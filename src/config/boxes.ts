@@ -1,4 +1,4 @@
-import { callGQL } from "../api/stash";
+import { callGQL } from "@/api/stash";
 
 /**
  * The stash-box instances Stash is configured with.

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { callBoxGQL } from "../../src/api/boxes";
-import { BOX_TIMEOUT_MS } from "../../src/lib/http";
+import { callBoxGQL } from "@/api/boxes";
+import { BOX_TIMEOUT_MS } from "@/lib/http";
 
 beforeEach(() => {
   vi.useFakeTimers();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countryCodeOf, regionName } from "../../src/lib/region";
+import { countryCodeOf, regionName } from "@/lib/region";
 
 describe("countryCodeOf", () => {
   it("keeps a two-letter code, uppercased", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { BoxScene, BoxScenePage } from "../../src/api/box-types";
-import { toCatalogRows } from "../../src/data/catalog-rows";
+import type { BoxScene, BoxScenePage } from "@/api/box-types";
+import { toCatalogRows } from "@/data/catalog-rows";
 
 function scene(overrides: Partial<BoxScene> = {}): BoxScene {
   return {

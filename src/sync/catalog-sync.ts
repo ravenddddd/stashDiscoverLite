@@ -10,20 +10,20 @@
  * (the freshest target goes to the back of the queue), which spreads a long
  * filmography across many passes instead of blocking on it.
  */
-import { callBoxSceneList } from "../api/boxes";
-import type { BoxScenePage } from "../api/box-types";
+import { callBoxSceneList } from "@/api/boxes";
+import type { BoxScenePage } from "@/api/box-types";
 import {
   catalogUpsert,
   replaceOwnedKeys,
   syncNext,
   syncReport,
   syncTargets,
-} from "../api/catalog";
-import { callGQL } from "../api/stash";
-import { getStashBoxes } from "../config/boxes";
-import { getPluginSettings } from "../config/settings";
-import { isBoxPageOutOfWindow } from "../data/scenes";
-import { recentCutoffDate } from "../lib/dates";
+} from "@/api/catalog";
+import { callGQL } from "@/api/stash";
+import { getStashBoxes } from "@/config/boxes";
+import { getPluginSettings } from "@/config/settings";
+import { isBoxPageOutOfWindow } from "@/data/scenes";
+import { recentCutoffDate } from "@/lib/dates";
 import { planAfterPage } from "./pages";
 import {
   type FollowedRef,

@@ -7,7 +7,7 @@ import {
   ignoreScene,
   ignoreStore,
   ignoreWrite,
-} from "../../src/stores/ignore";
+} from "@/stores/ignore";
 
 function memoryStorage(): Storage {
   const map = new Map<string, string>();

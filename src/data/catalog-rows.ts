@@ -7,7 +7,7 @@
  * performer gender) are not here — they are fetched when a scene is opened and
  * written back to `scene_details` separately.
  */
-import type { BoxScenePage } from "../api/box-types";
+import type { BoxScenePage } from "@/api/box-types";
 
 export interface CatalogPerformerRef {
   id: string;

@@ -1,9 +1,9 @@
-import { callBoxSceneList } from "../api/boxes";
-import type { BoxScene } from "../api/box-types";
-import { getStashBoxes } from "../config/boxes";
-import { getPluginSettings } from "../config/settings";
-import { localDateStr } from "../lib/dates";
-import { createRateLimiter } from "../lib/http";
+import { callBoxSceneList } from "@/api/boxes";
+import type { BoxScene } from "@/api/box-types";
+import { getStashBoxes } from "@/config/boxes";
+import { getPluginSettings } from "@/config/settings";
+import { localDateStr } from "@/lib/dates";
+import { createRateLimiter } from "@/lib/http";
 import { dpIgnore } from "./ignore";
 
 /**

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-type Store = typeof import("../../src/features/tab/state/tab-controls");
+type Store = typeof import("@/features/tab/state/tab-controls");
 
 let store: Store;
 
 beforeEach(async () => {
   vi.resetModules();
-  store = await import("../../src/features/tab/state/tab-controls");
+  store = await import("@/features/tab/state/tab-controls");
 });
 
 describe("tab controls store", () => {

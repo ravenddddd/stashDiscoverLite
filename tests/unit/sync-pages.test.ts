@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planAfterPage } from "../../src/sync/pages";
+import { planAfterPage } from "@/sync/pages";
 
 const base = { perPage: 100, page: 1 };
 

@@ -6,7 +6,7 @@ import {
   dpImport,
   importDefaults,
   importStore,
-} from "../../src/stores/import-prefs";
+} from "@/stores/import-prefs";
 
 function memoryStorage(): Storage {
   const map = new Map<string, string>();

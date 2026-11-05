@@ -1,7 +1,7 @@
-import { callBoxGQL } from "../api/boxes";
-import { type StashBox, boxKey, getStashBoxes } from "../config/boxes";
-import { BOX_TIMEOUT_MS } from "../lib/http";
-import { t } from "../lib/i18n";
+import { callBoxGQL } from "@/api/boxes";
+import { type StashBox, boxKey, getStashBoxes } from "@/config/boxes";
+import { BOX_TIMEOUT_MS } from "@/lib/http";
+import { t } from "@/lib/i18n";
 
 /**
  * The ignore records, kept in one localStorage key.
