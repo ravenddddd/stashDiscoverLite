@@ -8,6 +8,7 @@
  */
 import { DMM_MAX_IMAGES } from "@/features/modal/dmm";
 import { t } from "@/lib/i18n";
+import { Icon, faImage } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import {
   carouselState,
@@ -15,7 +16,6 @@ import {
   publishCarousel,
   subscribeCarousel,
 } from "../carousel-state";
-import { ShotIcon } from "./icons";
 
 export interface CarouselHandlers {
   /** The explicit "probe DMM" action, owned by main.ts. */
@@ -144,7 +144,7 @@ export function SceneCarousel(): unknown {
                 handlers?.onFindShots();
               }}
             >
-              <ShotIcon />
+              <Icon icon={faImage} />
               <span>{label}</span>
             </button>
           ) : (

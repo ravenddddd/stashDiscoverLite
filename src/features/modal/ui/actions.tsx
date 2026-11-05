@@ -7,9 +7,14 @@
  * says so here.
  */
 import { t } from "@/lib/i18n";
+import {
+  Icon,
+  faArrowUpRightFromSquare,
+  faBan,
+  faMagnifyingGlass,
+} from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { getModalSearchState, subscribeModalSearch } from "../search-state";
-import { BanIcon, ExternalLinkIcon, SearchIcon } from "./icons";
 
 export interface SceneActionTarget {
   /** The fixed brand label, e.g. "StashDB". */
@@ -55,7 +60,7 @@ function IgnoreButton(): unknown {
       }}
     >
       <span className="sdr-dp-banico">
-        <BanIcon />
+        <Icon icon={faBan} />
       </span>
       <span>{armed ? t("modal.ignore.confirm") : t("modal.ignore")}</span>
     </button>
@@ -83,7 +88,7 @@ export function SceneActions(props: { target: SceneActionTarget }): unknown {
           {props.target.label}
         </span>
         <span className="sdr-dp-bico sdr-dp-bico-trail">
-          <ExternalLinkIcon />
+          <Icon icon={faArrowUpRightFromSquare} />
         </span>
       </button>
 
@@ -95,7 +100,7 @@ export function SceneActions(props: { target: SceneActionTarget }): unknown {
         onClick={() => handlers?.search()}
       >
         <span className="sdr-dp-bico">
-          <SearchIcon />
+          <Icon icon={faMagnifyingGlass} />
         </span>
         <span className="sdr-dp-btxt" data-sdr-lbl="">
           {searching ? t("search.searching") : t("search.searchResources")}

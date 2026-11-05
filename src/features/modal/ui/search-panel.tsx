@@ -10,6 +10,7 @@
 import { pluginErrorMessage, runLocalizedOp } from "@/api/plugin-op";
 import { copyText } from "@/lib/dom";
 import { t } from "@/lib/i18n";
+import { Icon, faMagnifyingGlass } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { rankSearchResults } from "../search-rank";
 import {
@@ -28,7 +29,6 @@ import {
   setSearchLoading,
   subscribeModalSearch,
 } from "../search-state";
-import { SearchIcon } from "./icons";
 
 const PAGE_SIZE = 20;
 
@@ -125,7 +125,7 @@ function SearchBar(props: {
         onClick={props.onSubmit}
       >
         <span className="sdr-dp-bico">
-          <SearchIcon />
+          <Icon icon={faMagnifyingGlass} />
         </span>
         <span className="sdr-dp-btxt">{t("search.search")}</span>
       </button>
