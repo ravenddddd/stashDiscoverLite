@@ -1,0 +1,13 @@
+{
+  "error.timeout": "Timed out",
+  "error.network": "Unreachable",
+  "error.auth": "Auth failed",
+  "error.ratelimit": "Rate limited",
+  "error.blocked": "Rejected",
+  "error.graphql": "API error",
+  "error.parse": "Bad response",
+  "error.unknown": "Unknown error",
+  "ignore.error.parse": "not valid JSON",
+  "ignore.error.notList": "not an ignore-list file",
+  "ignore.error.quota": "browser storage rejected the write (probably full)"
+}

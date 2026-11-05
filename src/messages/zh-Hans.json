@@ -1,0 +1,13 @@
+{
+  "error.timeout": "请求超时",
+  "error.network": "无法连接",
+  "error.auth": "鉴权失败",
+  "error.ratelimit": "源正在限流",
+  "error.blocked": "请求被拒绝",
+  "error.graphql": "接口报错",
+  "error.parse": "响应异常",
+  "error.unknown": "未知错误",
+  "ignore.error.parse": "JSON 解析失败",
+  "ignore.error.notList": "不是忽略记录文件",
+  "ignore.error.quota": "浏览器存储写不进去（可能已满）"
+}

@@ -9,12 +9,14 @@ describe("sdrError", () => {
 });
 
 describe("boxErrText", () => {
-  it("picks the language", () => {
-    expect(boxErrText("timeout", true)).toBe("请求超时");
-    expect(boxErrText("timeout", false)).toBe("Timed out");
+  it("reads the catalog in the requested locale", () => {
+    expect(boxErrText("timeout", "zh-Hans")).toBe("请求超时");
+    expect(boxErrText("timeout", "zh-Hant")).toBe("請求逾時");
+    expect(boxErrText("timeout", "ja")).toBe("タイムアウトしました");
+    expect(boxErrText("timeout", "en")).toBe("Timed out");
   });
 
   it("falls back to unknown for a kind it does not know", () => {
-    expect(boxErrText("something-new", false)).toBe("Unknown error");
+    expect(boxErrText("something-new", "en")).toBe("Unknown error");
   });
 });

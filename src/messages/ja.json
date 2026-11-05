@@ -1,0 +1,13 @@
+{
+  "error.timeout": "タイムアウトしました",
+  "error.network": "接続できません",
+  "error.auth": "認証に失敗しました",
+  "error.ratelimit": "レート制限中です",
+  "error.blocked": "拒否されました",
+  "error.graphql": "API エラー",
+  "error.parse": "応答が不正です",
+  "error.unknown": "不明なエラー",
+  "ignore.error.parse": "JSON として読み込めません",
+  "ignore.error.notList": "無視リストのファイルではありません",
+  "ignore.error.quota": "ブラウザーの保存領域に書き込めません（容量不足の可能性）"
+}

@@ -11,7 +11,7 @@
  * legacy/stashDiscover-ravend.js stays as the untouched upstream reference for
  * the sections that have not moved yet.
  */
-import { installIntlBridge, isZh, tc } from "./lib/i18n";
+import { installIntlBridge, isZh, t, tc } from "./lib/i18n";
 import { boxErrText, sdrError } from "./lib/errors";
 import {
   BOX_RETRY_BUDGET,
@@ -1224,7 +1224,7 @@ import {
           sourceLabel(b),
           (st && !st.ok) ? "warn" : (st && st.ok ? "ok" : "pending"),
           (st && !st.ok)
-            ? tc("失败 · ", "Failed · ") + boxErrText(st.kind, isZh())
+            ? tc("失败 · ", "Failed · ") + boxErrText(st.kind)
             : (st && st.ok)
               ? tc("已获取 " + fetched + " 条", fetched + " fetched")
               : tc("正在查询…", "Querying…"),
@@ -1274,7 +1274,7 @@ import {
         var list = document.createElement("div");
         list.className = "sdr-src-list";
         failed.forEach(function (f) {
-          list.appendChild(buildSourceRow(f.name, "warn", boxErrText(f.kind, isZh()), true));
+          list.appendChild(buildSourceRow(f.name, "warn", boxErrText(f.kind), true));
         });
         body.appendChild(list);
       }
@@ -1352,7 +1352,7 @@ import {
         var list2 = document.createElement("div");
         list2.className = "sdr-src-list";
         failedN.forEach(function (f) {
-          list2.appendChild(buildSourceRow(f.name, "warn", boxErrText(f.kind, isZh()), true));
+          list2.appendChild(buildSourceRow(f.name, "warn", boxErrText(f.kind), true));
         });
         body.appendChild(list2);
       }
@@ -2134,7 +2134,7 @@ import {
       } else if (failures.length === boxes.length) {
         _state.findState = "fail";
         _state.findMessage = failures.map(function (f) {
-          return f.name + " " + boxErrText(f.kind, isZh());
+          return f.name + " " + boxErrText(f.kind);
         }).join(isZh() ? "；" : "; ");
       } else {
         _state.findState = "empty";
@@ -2926,9 +2926,9 @@ import {
       var noticeText = document.createElement("span");
       noticeText.className = "sdr-notice-text";
       noticeText.textContent = tc(
-        partialFail.map(function (f) { return f.name + " 查询失败（" + boxErrText(f.kind, true) + "）"; }).join("；")
+        partialFail.map(function (f) { return f.name + " 查询失败（" + boxErrText(f.kind, "zh-Hans") + "）"; }).join("；")
           + " · 结果可能不完整",
-        partialFail.map(function (f) { return f.name + " failed (" + boxErrText(f.kind, false) + ")"; }).join("; ")
+        partialFail.map(function (f) { return f.name + " failed (" + boxErrText(f.kind, "en") + ")"; }).join("; ")
           + " — the result may be incomplete");
       noticeBar.appendChild(noticeText);
       var noticeRetry = makePanelBtn(tc("重试", "Retry"), "secondary", "sm");
@@ -6971,6 +6971,7 @@ import {
     getPluginSettings: getPluginSettings,
     // i18n / dates
     tc: tc,
+    t: t,
     isZh: isZh,
     localDateStr: localDateStr,
     recentCutoffDate: recentCutoffDate,

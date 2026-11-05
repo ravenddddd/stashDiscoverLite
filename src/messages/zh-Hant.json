@@ -1,0 +1,13 @@
+{
+  "error.timeout": "請求逾時",
+  "error.network": "無法連線",
+  "error.auth": "驗證失敗",
+  "error.ratelimit": "來源正在限流",
+  "error.blocked": "請求被拒絕",
+  "error.graphql": "介面錯誤",
+  "error.parse": "回應異常",
+  "error.unknown": "未知錯誤",
+  "ignore.error.parse": "JSON 解析失敗",
+  "ignore.error.notList": "不是忽略記錄檔案",
+  "ignore.error.quota": "瀏覽器儲存空間寫不進去（可能已滿）"
+}

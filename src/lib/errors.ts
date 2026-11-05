@@ -6,6 +6,7 @@
  * carries a kind, and the kind picks the label. The kinds are also what the
  * retry loop keys off: only `ratelimit` is retried.
  */
+import { t } from "./i18n";
 
 export type BoxErrorKind =
   | "timeout"
@@ -25,16 +26,16 @@ export interface SdrError extends Error {
   status?: number;
 }
 
-const BOX_ERR_TEXT: Record<BoxErrorKind, [zh: string, en: string]> = {
-  timeout: ["请求超时", "Timed out"],
-  network: ["无法连接", "Unreachable"],
-  auth: ["鉴权失败", "Auth failed"],
-  ratelimit: ["源正在限流", "Rate limited"],
-  blocked: ["请求被拒绝", "Rejected"],
-  graphql: ["接口报错", "API error"],
-  parse: ["响应异常", "Bad response"],
-  unknown: ["未知错误", "Unknown error"],
-};
+const BOX_ERROR_KINDS: readonly BoxErrorKind[] = [
+  "timeout",
+  "network",
+  "auth",
+  "ratelimit",
+  "blocked",
+  "graphql",
+  "parse",
+  "unknown",
+];
 
 export function sdrError(kind: BoxErrorKind, message?: string): SdrError {
   const error = new Error(message ?? "") as SdrError;
@@ -42,7 +43,13 @@ export function sdrError(kind: BoxErrorKind, message?: string): SdrError {
   return error;
 }
 
-export function boxErrText(kind: string, zh: boolean): string {
-  const pair = BOX_ERR_TEXT[kind as BoxErrorKind] ?? BOX_ERR_TEXT.unknown;
-  return zh ? pair[0] : pair[1];
+/**
+ * The label for a failure kind. An unrecognised kind reads as "unknown" rather
+ * than as a raw key, which is what an older backend could still send.
+ */
+export function boxErrText(kind: string, locale?: string): string {
+  const known = BOX_ERROR_KINDS.includes(kind as BoxErrorKind)
+    ? kind
+    : "unknown";
+  return t(`error.${known}`, undefined, locale);
 }

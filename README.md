@@ -22,6 +22,10 @@ browsed, saved to the library, and searched for download sources through Jackett
 - **A narrower asset mapping.** Only `assets/` is served publicly at
   `/plugin/stashDiscover-ravend/assets/`; the upstream manifest mapped the whole
   plugin directory, which published its Python sources.
+- **Four interface languages.** English, Simplified Chinese, Traditional
+  Chinese and Japanese live in `src/messages/`. Code asks for a message key, so
+  a missing translation falls back per message rather than switching the whole
+  UI; new modules cannot use the old inline pair helper.
 - **stash-box only.** ThePornDB is not supported. Its list endpoint answers
   `200` with `scenes: null`, and the REST adapter upstream wrote around that is
   gone; a TPDB source configured in Stash is ignored with a console warning.

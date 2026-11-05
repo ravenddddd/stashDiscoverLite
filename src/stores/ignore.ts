@@ -1,7 +1,7 @@
 import { callBoxGQL } from "../api/boxes";
 import { type StashBox, boxKey, getStashBoxes } from "../config/boxes";
 import { BOX_TIMEOUT_MS } from "../lib/http";
-import { tc } from "../lib/i18n";
+import { t } from "../lib/i18n";
 
 /**
  * The ignore records, kept in one localStorage key.
@@ -543,7 +543,7 @@ export const dpIgnore = {
     } catch {
       return {
         ok: false,
-        error: tc("JSON 解析失败", "not valid JSON"),
+        error: t("ignore.error.parse"),
         added: 0,
         skipped: 0,
         invalid: 0,
@@ -554,7 +554,7 @@ export const dpIgnore = {
     if (!parsed || typeof parsed !== "object") {
       return {
         ok: false,
-        error: tc("不是忽略记录文件", "not an ignore-list file"),
+        error: t("ignore.error.notList"),
         added: 0,
         skipped: 0,
         invalid: 0,
@@ -641,12 +641,7 @@ export const dpIgnore = {
       invalid,
       fileVersion,
       dropped: write.dropped || 0,
-      error: write.ok
-        ? ""
-        : tc(
-            "浏览器存储写不进去（可能已满）",
-            "browser storage rejected the write (probably full)"
-          ),
+      error: write.ok ? "" : t("ignore.error.quota"),
     };
   },
 
