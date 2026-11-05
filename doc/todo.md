@@ -28,9 +28,12 @@ migration (below), when the rules can be separated by owner for real.
 
 ## Discover page migration (phase 4)
 
-`legacy/discover.js` is still the standalone page: its own cache, its own
-list mode, and the biggest CSS block. Migrating it unblocks the CSS split and
-retires `SDR.buildSceneCard` / `SDR.buildSceneTable` / `SDR.layoutCardGrid`.
+The page is now built from `src/discover/index.ts` (esbuild), so it can be
+split module by module. `theme.ts` is out; `index.ts` still holds the rest —
+its own cache, its own list mode, and the biggest CSS block. Each extracted
+module replaces one `window.SDR` read with an import. Finishing this unblocks
+the CSS split and retires `SDR.buildSceneCard` / `SDR.buildSceneTable` /
+`SDR.layoutCardGrid`.
 
 ## Sync surface
 
