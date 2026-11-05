@@ -38,7 +38,6 @@ export interface FooterView {
   ignoredShown: number;
   searching: boolean;
   allLoaded: boolean;
-  loadingPage: boolean;
 }
 
 export interface CardsView {
@@ -69,7 +68,6 @@ const EMPTY_FOOTER: FooterView = {
   ignoredShown: 0,
   searching: false,
   allLoaded: true,
-  loadingPage: false,
 };
 
 let state: TabViewState = {

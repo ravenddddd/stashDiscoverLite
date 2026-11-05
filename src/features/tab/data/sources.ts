@@ -8,7 +8,7 @@ import { BOX_SCENE_DETAIL_FIELDS } from "@/api/box-fields";
 import { callBoxGQL } from "@/api/boxes";
 import type { BoxScene } from "@/api/box-types";
 import { type StashBox, boxKey } from "@/config/boxes";
-import { isSceneOwned as sceneOwnedIn, sortMissingScenes } from "@/data/scenes";
+import { sortMissingScenes } from "@/data/scenes";
 import { dpIgnore } from "@/stores/ignore";
 import { sessionState as _state } from "@/features/tab/state/session";
 import { loadCatalogTab } from "./catalog-tab";
@@ -86,14 +86,6 @@ export async function fetchBoxSceneDetail(
   return item;
 }
 
-/** True when the library already has this scene, by box id or by code. */
-export function isSceneOwned(
-  item: MissingSceneItem,
-  keys?: Record<string, boolean>
-): boolean {
-  return sceneOwnedIn(item, keys ?? _state.localSceneKeys);
-}
-
 /**
  * Reads the tab from the catalog. `false` means the catalog has nothing for
  * this entity (not synced yet, or genuinely empty) and the caller should fall
@@ -109,14 +101,7 @@ export async function loadTabFromCatalog(): Promise<boolean> {
     });
     if (!result.items.length) return false;
     _state.cachedMissing = result.items;
-    _state.boxTotalCount = result.count;
-    _state.boxFetchedTotal = result.items.length;
-    _state.boxPageSize = result.items.length;
     _state.allLoaded = true;
-    for (const box of _state.queryBoxes) {
-      _state.boxStatus[box.endpoint] = { ok: true, kind: "" };
-      _state.boxFetched[box.endpoint] = result.perBox[box.endpoint] ?? 0;
-    }
     sortCachedMissing();
     return true;
   } catch (error) {

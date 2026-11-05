@@ -53,7 +53,6 @@ import {
   getFilteredMissing,
   hiddenIgnoredCount,
   isItemIgnored,
-  isSceneOwned,
   loadTabFromCatalog,
   sortCachedMissing,
 } from "@/features/tab/data/sources";
@@ -272,11 +271,9 @@ describe("paging", () => {
 
     await loadMissingScenes();
 
-    expect(sessionState.performerName).toBe("Test Performer");
     expect(sessionState.queryBoxes).toEqual([BOX]);
     expect(sessionState.cachedMissing).toHaveLength(1);
     expect(sessionState.cachedMissing[0]?.scene.title).toBe("Catalog Scene");
-    expect(sessionState.loading).toBe(false);
     expect(sessionState.viewState).toBe("content");
     expect(repaint).toHaveBeenCalled();
     expect(callBoxSceneList).not.toHaveBeenCalled();
@@ -386,7 +383,6 @@ describe("paging edges", () => {
   it("does nothing without an entity", async () => {
     sessionState.performerId = null;
     await loadMissingScenes();
-    expect(sessionState.loading).toBe(false);
     expect(callGQL).not.toHaveBeenCalled();
   });
 
@@ -515,43 +511,5 @@ describe("detail cache limits", () => {
     await Promise.all(calls);
     expect(callBoxGQL).toHaveBeenCalledTimes(61);
     vi.useRealTimers();
-  });
-
-  it("defaults a source with no rows to zero", async () => {
-    const OTHER = { name: "Other", endpoint: "https://other.test/graphql" };
-    sessionState.queryBoxes = [BOX, OTHER];
-    sessionState.boxStashIds = { [BOX.endpoint]: "box-1" };
-    catalogQuery.mockResolvedValue({
-      count: 1,
-      scenes: [
-        {
-          id: "row-1",
-          title: "T",
-          code: "C-1",
-          release_date: "2026-10-01",
-          duration: 0,
-          studio: null,
-          details: "",
-          images: [],
-          urls: [],
-          tags: [],
-          performers: [],
-        },
-      ],
-    });
-
-    await expect(loadTabFromCatalog()).resolves.toBe(true);
-    expect(sessionState.boxFetched[OTHER.endpoint]).toBe(0);
-  });
-});
-
-describe("ownership", () => {
-  it("checks the provided keys, falling back to the session snapshot", () => {
-    const entry = item({ id: "owned-1", code: "OWN-1" });
-    sessionState.localSceneKeys = {};
-    expect(isSceneOwned(entry)).toBe(false);
-    expect(isSceneOwned(entry, { "code:own-1": true })).toBe(true);
-    sessionState.localSceneKeys = { "code:own-1": true };
-    expect(isSceneOwned(entry)).toBe(true);
   });
 });

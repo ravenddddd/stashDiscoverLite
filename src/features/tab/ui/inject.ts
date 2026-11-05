@@ -212,7 +212,7 @@ export function activateTab(): void {
 
   // Load once per entity: error/empty panels carry their own retry, and
   // re-scanning on every tab click would repeat the same query.
-  if (!_state.loading && !_state.loadInitiated) {
+  if (!_state.loadInitiated) {
     void loadMissingScenes();
   }
 }

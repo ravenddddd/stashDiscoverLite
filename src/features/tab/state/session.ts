@@ -4,13 +4,13 @@ import type { MissingSceneItem } from "@/features/tab/data/types";
 /**
  * The performer/studio tab's session state.
  *
- * One object because the render path reads almost all of it and the loading
- * path writes most of it; splitting it would mean threading a dozen setters
- * through both. It is deliberately not a store: it holds no behaviour, only
- * what the current scan has found and what the current view is showing.
+ * Only what the catalog view needs: who the tab is for, what was read, and how
+ * the page is being shown. Everything else that used to live here — live-query
+ * bookkeeping, find/link, edit watching, import — has been removed with those
+ * features.
  *
- * A field is reset when the entity changes, not when the tab is re-rendered —
- * the tab is re-created on navigation, and re-reading would lose the selection.
+ * A field is reset when the entity changes, not when the tab re-renders — the
+ * tab is re-created on navigation, and re-reading would lose the page state.
  */
 
 export type EntityType = "performer" | "studio";
@@ -26,137 +26,48 @@ export type ViewState =
   | "fatal"
   | "no-match";
 
-export interface PerformerStashId {
-  endpoint: string;
-  stash_id: string;
-}
-
 export interface SessionState {
   // identity
   performerId: string | null;
-  performerName: string;
   entityType: EntityType;
-  // local library
-  localStashIds: Record<string, unknown>;
-  localSceneKeys: Record<string, boolean>;
   // loading
-  loading: boolean;
   loadError: string;
-  // fallback panel
   viewState: ViewState;
-  errorKind: string;
   loadInitiated: boolean;
-  allBoxes: StashBox[];
-  performerStashIds: PerformerStashId[];
-  boxFailed: Record<string, boolean>;
-  boxStatus: Record<string, { ok: boolean; kind: string }>;
-  boxFetched: Record<string, number>;
-  droppedByWindow: number;
-  windowRelaxed: boolean;
-  preferredFallback: boolean;
-  preferredBoxLabel: string;
-  cfgRecentDays: number;
-  cfgPreviewDays: number;
-  // inline "look them up on the source"
-  findOpen: boolean;
-  findState: string;
-  findResults: unknown[];
-  findTerm: string;
-  findFailures: unknown[];
-  findMessage: string;
-  findExpandedKey: string;
-  findImageIdx: number;
-  findBusyKey: string;
-  findRowMsg: Record<string, unknown>;
-  editWatching: boolean;
-  editWatchMissing: boolean;
-  _editTimer: ReturnType<typeof setTimeout> | null;
-  // modal
-  modal: unknown;
-  modalDetail: unknown;
-  modalLoading: boolean;
   // view
   perPage: number;
   currentPage: number;
   sortDir: SortDirection;
   zoom: number;
-  refocusSearch: boolean;
-  searchCaret: number | null;
   searchQuery: string;
   showIgnored: boolean;
-  // windows and sources
-  recentDays: number;
-  previewDays: number;
+  // modal (the DOM renderer)
+  modal: unknown;
+  modalDetail: unknown;
+  // sources
   queryBoxes: StashBox[];
   boxStashIds: Record<string, string>;
-  boxCursors: Record<string, number>;
-  boxExhausted: Record<string, boolean>;
-  boxPageSize: number;
-  boxFetchedTotal: number;
-  boxTotalCount: number;
+  // catalog data
   cachedMissing: MissingSceneItem[];
   allLoaded: boolean;
-  loadingPage: boolean;
-  localPerformerMaps: Record<string, Record<string, unknown>>;
 }
 
 export const sessionState: SessionState = {
   performerId: null,
-  performerName: "",
   entityType: "performer",
-  localStashIds: {},
-  localSceneKeys: {},
-  loading: false,
   loadError: "",
   viewState: "",
-  errorKind: "",
   loadInitiated: false,
-  allBoxes: [],
-  performerStashIds: [],
-  boxFailed: {},
-  boxStatus: {},
-  boxFetched: {},
-  droppedByWindow: 0,
-  windowRelaxed: false,
-  preferredFallback: false,
-  preferredBoxLabel: "",
-  cfgRecentDays: 180,
-  cfgPreviewDays: 7,
-  findOpen: false,
-  findState: "idle",
-  findResults: [],
-  findTerm: "",
-  findFailures: [],
-  findMessage: "",
-  findExpandedKey: "",
-  findImageIdx: 0,
-  findBusyKey: "",
-  findRowMsg: {},
-  editWatching: false,
-  editWatchMissing: false,
-  _editTimer: null,
-  modal: null,
-  modalDetail: null,
-  modalLoading: false,
   perPage: 40,
   currentPage: 1,
   sortDir: "DESC",
   zoom: 1,
-  refocusSearch: false,
-  searchCaret: null,
   searchQuery: "",
   showIgnored: false,
-  recentDays: 180,
-  previewDays: 7,
+  modal: null,
+  modalDetail: null,
   queryBoxes: [],
   boxStashIds: {},
-  boxCursors: {},
-  boxExhausted: {},
-  boxPageSize: 100,
-  boxFetchedTotal: 0,
-  boxTotalCount: 0,
   cachedMissing: [],
   allLoaded: false,
-  loadingPage: false,
-  localPerformerMaps: {},
 };

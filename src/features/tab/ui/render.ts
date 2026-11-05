@@ -84,7 +84,6 @@ export function renderTabContent(): void {
       ignoredShown,
       searching,
       allLoaded: _state.allLoaded,
-      loadingPage: _state.loadingPage,
     },
     cards: {
       visible: true,

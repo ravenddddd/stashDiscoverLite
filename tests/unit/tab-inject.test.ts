@@ -38,10 +38,8 @@ beforeEach(() => {
   // In the real flow onUrlChange sets the id before injection; the tab href is
   // built from it.
   sessionState.performerId = "1";
-  sessionState.performerName = "";
   sessionState.entityType = "performer";
   sessionState.loadInitiated = true;
-  sessionState.loading = false;
 });
 
 describe("injecting the tab", () => {

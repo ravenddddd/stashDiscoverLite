@@ -96,7 +96,6 @@ import {
   fetchBoxSceneDetail,
   getFilteredMissing,
   isItemIgnored,
-  isSceneOwned,
 } from "./features/tab/data/sources";
 import { boxSceneUrl, boxWebBase } from "@/lib/box-url";
 import {
@@ -869,7 +868,7 @@ import {
 
   function buildPerformerPopoverContent(performers, endpoint, localMaps) {
     var frag = document.createDocumentFragment();
-    var localMap = (localMaps || _state.localPerformerMaps || {})[(endpoint || "").toLowerCase()] || {};
+    var localMap = (localMaps || {})[(endpoint || "").toLowerCase()] || {};
 
     var local = [];
     var remote = [];
@@ -984,7 +983,6 @@ import {
     var seq = ++_modalSeq;
     _state.modal = item;
     _state.modalDetail = null;
-    _state.modalLoading = true;
     hidePerformerCard();
     collectModalNav(anchor);
     _carouselIdx = 0;
@@ -1039,17 +1037,14 @@ import {
       if (seq !== _modalSeq) return;
       if (detail) {
         _state.modalDetail = detail;
-        _state.modalLoading = false;
         updateModalDetail(detail);
         // Then probe DMM for screenshots (box images only carry the cover)
         probeModalGallery(detail, item);
       } else {
-        _state.modalLoading = false;
       }
     }).catch(function (e) {
       if (seq !== _modalSeq) return;
       console.warn("[SDR] scene detail fetch failed:", e);
-      _state.modalLoading = false;
     });
   }
 
@@ -1066,7 +1061,6 @@ import {
     if (_modalBackId) { modalBack.release(_modalBackId); _modalBackId = 0; }
     _state.modal = null;
     _state.modalDetail = null;
-    _state.modalLoading = false;
     _modalNav = { list: [], idx: -1 };
   }
 
@@ -2063,7 +2057,7 @@ import {
     hidePerformerCard();
 
     // Local performer avatar when mapped (fast, internal); box image otherwise
-    var localMap = (_state.localPerformerMaps || {})[(item.endpoint || "").toLowerCase()] || {};
+    var localMap = {};
     var lp = localMap[String(performer.id).toLowerCase()];
     var imgSrc = lp ? appUrl("/performer/" + lp.id + "/image")
       : (((performer.images || [])[0] || {}).url || "");
@@ -2936,34 +2930,9 @@ import {
     _state.entityType = "performer";
     _state.cachedMissing = [];
     _state.loadError = "";
-    _state.errorKind = "";
     _state.viewState = "";
     _state.loadInitiated = false;
-    _state.boxStatus = {};
-    _state.boxFailed = {};
-    _state.boxFetched = {};
-    _state.droppedByWindow = 0;
-    _state.windowRelaxed = false;
-    _state.preferredFallback = false;
-    _state.preferredBoxLabel = "";
     _state.queryBoxes = [];
-    _state.allBoxes = [];
-    _state.performerStashIds = [];
-    _state.editWatching = false;
-    _state.editWatchMissing = false;
-    _state.findOpen = false;
-    _state.findState = "idle";
-    _state.findResults = [];
-    _state.findFailures = [];
-    _state.findMessage = "";
-    _state.findTerm = "";
-    _state.findExpandedKey = "";
-    _state.findImageIdx = 0;
-    _state.findBusyKey = "";
-    _state.findRowMsg = {};
-    // Dropped too, otherwise the lookup input would pre-fill with the previous
-    // performer's name until the new one finishes loading
-    _state.performerName = "";
     _state.searchQuery = "";
   }
 
@@ -3137,7 +3106,6 @@ import {
     // Manual entry point for the catalog pass; the UI trigger lands with
     // Phase 3.
     catalogSync: runCatalogSync,
-    isSceneOwned: isSceneOwned,
     // UI atoms
     // events
     SCENE_SAVED_EVENT: SCENE_SAVED_EVENT,

@@ -10,7 +10,6 @@ import { type PluginSettings, getPluginSettings } from "@/config/settings";
 import { t } from "@/lib/i18n";
 import { whenStoreReady } from "@/stores/server-store";
 import { selectionState } from "@/features/tab/selection";
-import type { PerformerStashId } from "@/features/tab/state/session";
 import { sessionState as _state } from "@/features/tab/state/session";
 import { type LocalEntity, loadLocalPerformer, loadLocalStudio } from "./local";
 import { requestTabRepaint } from "./runtime";
@@ -46,7 +45,6 @@ export async function loadMissingScenes(): Promise<void> {
 
   _state.loadInitiated = true;
   _state.loadError = "";
-  _state.errorKind = "";
   _state.currentPage = 1;
   _state.cachedMissing = [];
   _state.showIgnored = false;
@@ -74,7 +72,7 @@ export async function loadMissingScenes(): Promise<void> {
       );
     }
 
-    const stashIdMap = applyEntity(performer, boxes);
+    const stashIdMap = applyEntity(performer);
     selectQueryBoxes(boxes, settings, stashIdMap);
 
     await loadTabFromCatalog();
@@ -90,29 +88,13 @@ export async function loadMissingScenes(): Promise<void> {
   }
 }
 
-function applyEntity(
-  performer: LocalEntity,
-  boxes: StashBox[]
-): Record<string, string> {
-  _state.performerName = performer.name ?? "";
-  _state.performerStashIds = (performer.stash_ids ?? [])
-    .filter(
-      (link): link is PerformerStashId =>
-        typeof link.endpoint === "string" && !!link.stash_id
-    )
-    .map((link) => ({
-      endpoint: link.endpoint as string,
-      stash_id: String(link.stash_id),
-    }));
-  _state.allBoxes = boxes;
-
+function applyEntity(performer: LocalEntity): Record<string, string> {
   const stashIdMap: Record<string, string> = {};
   for (const link of performer.stash_ids ?? []) {
     if (link.endpoint && link.stash_id) {
       stashIdMap[link.endpoint.toLowerCase()] = String(link.stash_id);
     }
   }
-  _state.localStashIds = stashIdMap;
   return stashIdMap;
 }
 
