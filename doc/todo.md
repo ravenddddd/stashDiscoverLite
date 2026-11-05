@@ -35,9 +35,34 @@ retires `SDR.buildSceneCard` / `SDR.buildSceneTable` / `SDR.layoutCardGrid`.
 ## Sync surface
 
 The catalog sync is console-only (`SDR.catalogSync()`). A log/status system —
-event store plus a page — is planned later; `src/lib/log.ts` is the seam to
-build on. Until then a fresh install shows an empty tab until the command is
-run.
+event store plus a page — is planned later. The intended seam is a small
+`src/lib/log.ts` wrapper (not written yet): sync events go through it now, so
+the later store only changes that one module. Until then a fresh install shows
+an empty tab until the command is run.
+
+## Covers stored as blobs
+
+`scenes.images_json` keeps only URLs, so covers depend on the box CDN and every
+card load is a network hit. Offline or after a CDN change, the fallback chain
+eventually hides the image.
+
+Goal: after a sync, download one cover per scene into the plugin's own storage
+and let the card render it locally.
+
+Notes for when this is picked up:
+
+- A `scene_covers` table keyed by `(endpoint, box_scene_id)` with `bytes`,
+  `content_type`, `fetched_at`, plus a size cap; bump `PRAGMA user_version`
+  with a migration, following the v1–v3 pattern in `sdr_store.py`.
+- Download during the sync pass in the background (bounded concurrency, same
+  per-source rate limiting), never on card render.
+- Serving is the open question: `interface: raw` answers with JSON, and plugin
+  assets are static. Either an operation that returns a `data:` URL for the
+  card, or files written beside the SQLite and referenced through the plugin's
+  asset path — decide by measuring a few hundred covers.
+- Budget: cap total bytes, evict least-recently-seen first, drop covers of
+  scenes that went `gone`; keep the URL as the fallback until a blob exists.
+- One small size is enough for cards; the modal keeps using the full-size URL.
 
 ## Scene modal and filter sidebar
 
