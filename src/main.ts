@@ -19,7 +19,6 @@ import {
   boxGateTake,
   boxHostOf,
   boxPenalize,
-  createRateLimiter,
   parseRetryAfter,
   retryWaitFor,
   sleepMs,
@@ -83,7 +82,6 @@ import {
 import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
 import { countryCodeOf, regionName } from "./lib/region";
 import {
-  computeResultViewState as computeViewStateFor,
   panelVariant,
 } from "./lib/view-state";
 import {
@@ -101,10 +99,8 @@ import {
   numOrUndefined as numOrUndef,
 } from "./data/performer-fields";
 import {
-  isBoxPageOutOfWindow,
   isSceneOwned as isSceneOwnedIn,
   selectionKey as tabSelKey,
-  sortMissingScenes,
 } from "./data/scenes";
 import { runCatalogSync } from "./sync/catalog-sync";
 import { loadCatalogTab } from "./features/tab/data/catalog-tab";
@@ -117,6 +113,32 @@ import { mountTabToolbar, unmountTabToolbar } from "./features/tab/ui/toolbar";
 import { mountTabPanel, sourceFailure, unmountTabPanel } from "./features/tab/ui/panel";
 import { mountTabCards, unmountTabCards } from "./features/tab/ui/scene-card";
 import { buildSceneCardView } from "./features/tab/data/scene-card-view";
+import {
+  brandNameForEndpoint,
+  fetchBoxSceneDetail,
+  getFilteredMissing,
+  hiddenIgnoredCount,
+  isItemIgnored,
+  isSceneOwned,
+} from "./features/tab/data/sources";
+import {
+  buildLocalPerformerIndex,
+  executePerformerPlan,
+  loadLocalPerformer,
+  loadStudioIndex,
+  planPerformers,
+} from "./features/tab/data/local";
+import {
+  changePerPage,
+  changeSort,
+  goToPage,
+  loadAndRender,
+  loadMissingScenes,
+} from "./features/tab/data/paging";
+import {
+  boxRateLimiter as _boxRateLimiter,
+  setTabDataRenderer,
+} from "./features/tab/data/runtime";
 import {
   discoverPathBase,
   discoverUrl,
@@ -156,13 +178,6 @@ import {
  */
 
   // The plugin's identity and its events live in src/constants.ts.
-
-  // Brand display names for known stash-box hosts (simplified badges)
-  var BRAND_MAP = {
-    "javstash.org": "JAVStash",
-    "stashdb.org": "StashDB",
-    "pmvstash.org": "PMVStash",
-  };
 
   // ─── i18n ────────────────────────────────────────────────────────────────
   // Moved to src/lib/i18n.ts; the bridge is installed at the same point in
@@ -250,6 +265,9 @@ import {
     },
   });
 
+  // The data layer repaints through here; see features/tab/data/runtime.ts.
+  setTabDataRenderer(renderTabContent);
+
   // Multi-select owns its state and DOM (src/features/tab/selection.ts); the
   // actions it cannot own are hooked up here.
   setSelectionHandlers({
@@ -322,9 +340,8 @@ import {
   // Moved to src/config/boxes.ts and src/config/settings.ts.
 
   // ─── Rate limiter (box queries) ──────────────────────────────────────────
-  // Moved to src/lib/http.ts.
+  // Moved to src/features/tab/data/runtime.ts (boxRateLimiter).
 
-  var _boxRateLimiter = createRateLimiter(3, 300);
 
   // ─── Date helpers (local calendar date, not UTC) ────────────────────────
   // Moved to src/lib/dates.ts.
@@ -350,715 +367,8 @@ import {
     return boxWebBase(endpoint) + "/scenes/" + sceneId;
   }
 
-  // Brand name for a stash-box endpoint (e.g. https://javstash.org/graphql →
-  // "JAVStash"). Falls back to `fallback` (box config name) or the host.
-  function brandNameForEndpoint(endpoint, fallback) {
-    var host = "";
-    try { host = new URL(endpoint).host; } catch (e) { host = String(endpoint || ""); }
-    return BRAND_MAP[host] || fallback || host;
-  }
-
   // ─── Data loading ─────────────────────────────────────────────────────────
-
-  var PERFORMER_FIELDS = "id name stash_ids { endpoint stash_id }";
-
-  function loadLocalPerformer(performerId) {
-    return callGQL(
-      "query($id:ID!){findPerformer(id:$id){" + PERFORMER_FIELDS + "}}",
-      { id: performerId }
-    ).then(function (data) { return data.findPerformer; });
-  }
-
-  // P7 工作室 tab：字段结构与演员一致（name + stash_ids），下游 stashIdMap 构建共用
-  function loadLocalStudio(studioId) {
-    return callGQL(
-      "query($id:ID!){findStudio(id:$id){id name stash_ids{endpoint stash_id}}}",
-      { id: studioId }
-    ).then(function (data) { return data.findStudio; });
-  }
-
-  // 按过滤条件收集本地场景键（endpoint:stash_id + code），演员/工作室共用：
-  // 演员传 {performers:{value:[id],...}}，工作室传 {studios:{value:[id],...}}
-  function loadLocalSceneKeys(sceneFilter) {
-    var keys = {};
-    var page = 1, perPage = 200;
-
-    function fetchPage() {
-      return callGQL(
-        "query($f:FindFilterType!,$sf:SceneFilterType!){findScenes(filter:$f,scene_filter:$sf){count scenes{id code stash_ids{endpoint stash_id}}}}",
-        {
-          f: { page: page, per_page: perPage },
-          sf: sceneFilter
-        }
-      ).then(function (data) {
-        var result = data.findScenes;
-        (result.scenes || []).forEach(function (s) {
-          (s.stash_ids || []).forEach(function (sid) {
-            if (sid.endpoint && sid.stash_id) {
-              keys[sid.endpoint.toLowerCase() + ":" + String(sid.stash_id).toLowerCase()] = true;
-            }
-          });
-          if (s.code) {
-            keys["code:" + String(s.code).trim().toLowerCase()] = true;
-          }
-        });
-        if (page * perPage < result.count) {
-          page++;
-          return fetchPage();
-        }
-        return keys;
-      });
-    }
-    return fetchPage();
-  }
-
-  // stash-box scene fields — flat images[] array
-  // Fetch ONE page from a stash-box (lazy loading — never pulls all 1000+ scenes).
-  // Page size is dynamic (_state.boxPageSize, 20–100): starts at the box maximum
-  // (stash-box clamps per_page to 100 in getPagination) and adapts to the observed
-  // missing density — shrinks to the expected need when density is high, regrows
-  // toward the max when it is low or the remaining need increases.
-  function fetchBoxPage(box, stashId, pageNum) {
-    var boxPerPage = _state.boxPageSize;
-    var input = Object.assign(
-      // P7：工作室 tab 按 studios INCLUDES 查（stash-box 层级匹配含母厂牌）
-      _state.entityType === "studio"
-        ? { studios: { value: [stashId], modifier: "INCLUDES" } }
-        : { performers: { value: [stashId], modifier: "INCLUDES" } },
-      {
-        sort: "DATE",
-        direction: _state.sortDir,
-        page: pageNum,
-        per_page: boxPerPage,
-      }
-    );
-    return _boxRateLimiter.submit(function () {
-      // One page from this source.
-      return callBoxSceneList(box, input);
-    }).then(function (result) {
-      if (!result || !result.scenes) return { scenes: [], count: 0, hasMore: false };
-      var items = result.scenes.map(function (sc) {
-        return {
-          box: box,
-          boxName: brandNameForEndpoint(box.endpoint, box.name || box.endpoint),
-          endpoint: box.endpoint,
-          scene: sc,
-          images: (sc.images || []).map(function (img) { return { url: img.url, type: "image" }; }),
-        };
-      });
-      return {
-        scenes: items,
-        count: result.count || 0,
-        hasMore: result.hasMore != null ? result.hasMore : result.scenes.length >= boxPerPage,
-        truncated: !!result.truncated,
-        skipped: result.skipped || [],
-      };
-    });
-  }
-
-  // Re-sort the local cache by release date in the current direction.
-  // The comparison itself lives in src/data/scenes.ts.
-  function sortCachedMissing() {
-    sortMissingScenes(_state.cachedMissing, _state.sortDir);
-  }
-
-  // True when the boundary date on a fetched box page already lies outside
-  // the recent/preview window — box pages arrive date-sorted in the fetch
-  // direction, so every later page would be outside the window too; paging
-  // on would only waste requests.
-  function boxPageOutOfWindow(scenes) {
-    return isBoxPageOutOfWindow(scenes, {
-      sortDir: _state.sortDir,
-      recentCutoff: recentCutoffDate(_state.recentDays),
-      previewCutoff: previewCutoffDate(_state.previewDays),
-    });
-  }
-
-  // Fetch more box pages until cachedMissing covers up to `needed` items, or all boxes exhausted.
-  // Returns the (possibly extended) cachedMissing array.
-  function ensureMissingLoaded(needed) {
-    if (_state.allLoaded || _state.cachedMissing.length >= needed) {
-      return Promise.resolve(_state.cachedMissing);
-    }
-    if (_state.loadingPage) {
-      // wait for in-flight load, then retry
-      return new Promise(function (resolve) {
-        var check = setInterval(function () {
-          if (!_state.loadingPage) {
-            clearInterval(check);
-            resolve(ensureMissingLoaded(needed));
-          }
-        }, 100);
-      });
-    }
-    _state.loadingPage = true;
-
-    // A source that failed this round pauses too — otherwise a dead box would
-    // be retried on every recursive call.  The next load (retry button / window
-    // change / tab re-entry) clears the flag and queries it again.
-    var activeBoxes = _state.queryBoxes.filter(function (b) {
-      return !_state.boxExhausted[b.endpoint] && !_state.boxFailed[b.endpoint];
-    });
-
-    if (activeBoxes.length === 0) {
-      _state.allLoaded = true;
-      _state.loadingPage = false;
-      return Promise.resolve(_state.cachedMissing);
-    }
-
-    // Fetch one page from each non-exhausted box in parallel
-    return Promise.all(activeBoxes.map(function (b) {
-      var sid = _state.boxStashIds[b.endpoint];
-      var pageNum = _state.boxCursors[b.endpoint] || 1;
-      return fetchBoxPage(b, sid, pageNum).then(function (result) {
-        _state.boxCursors[b.endpoint] = pageNum + 1;
-        delete _state.boxFailed[b.endpoint];
-        _state.boxStatus[b.endpoint] = { ok: true };
-        _state.boxFetched[b.endpoint] = (_state.boxFetched[b.endpoint] || 0) + result.scenes.length;
-        if (!result.hasMore) _state.boxExhausted[b.endpoint] = true;
-        // Window early-stop: the page's boundary date crossed the window,
-        // every later page is outside it as well
-        else if (boxPageOutOfWindow(result.scenes)) _state.boxExhausted[b.endpoint] = true;
-        if (result.count && !_state.boxTotalCount) _state.boxTotalCount = result.count;
-        return result.scenes;
-      }).catch(function (e) {
-        var kind = (e && e.sdrKind) || "unknown";
-        console.warn("[SDR] Box page failed for", b.name, kind, (e && e.message) || "");
-        // Record the failure for the state panel instead of silently showing
-        // an empty tab ("looks frozen" if the performer has no linked DB)
-        _state.boxFailed[b.endpoint] = true;
-        _state.boxStatus[b.endpoint] = { ok: false, kind: kind };
-        return [];
-      });
-    })).then(function (pageResults) {
-      var newItems = [];
-      pageResults.forEach(function (list) { newItems = newItems.concat(list); });
-
-      // Filter owned + window. Scenes dropped by the window are counted so the
-      // empty panel can offer "unlimited time range (this session)" instead of
-      // pretending there is nothing left on the source.
-      var recentCut = recentCutoffDate(_state.recentDays);
-      var previewCut = previewCutoffDate(_state.previewDays);
-      var droppedNow = 0;
-      var filtered = newItems.filter(function (item) {
-        if (isSceneOwned(item)) return false;
-        var rd = item.scene.release_date;
-        if (!rd) return true;
-        if (recentCut && rd < recentCut) { droppedNow++; return false; }
-        if (previewCut && rd > previewCut) { droppedNow++; return false; }
-        return true;
-      });
-      _state.droppedByWindow += droppedNow;
-
-      // Dedup by code (merge with existing cache)
-      var seenCodes = {};
-      _state.cachedMissing.forEach(function (item) {
-        var c = (item.scene.code || "").trim().toLowerCase();
-        if (c) seenCodes[c] = true;
-      });
-      filtered.forEach(function (item) {
-        var c = (item.scene.code || "").trim().toLowerCase();
-        if (c) {
-          if (seenCodes[c]) return;
-          seenCodes[c] = true;
-        }
-        _state.cachedMissing.push(item);
-      });
-
-      // Re-sort cache by release_date (current direction)
-      sortCachedMissing();
-
-      // Adapt the box page size to the missing density (cachedMissing / fetched):
-      // - low density (mostly owned/filtered out) → grow toward the box max so
-      //   each round still yields enough missing scenes
-      // - high density → size the page to the expected need; also regrows after
-      //   a previous shrink once the remaining need increases again
-      _state.boxFetchedTotal += newItems.length;
-      var density = _state.cachedMissing.length / Math.max(1, _state.boxFetchedTotal);
-      var remaining = needed - _state.cachedMissing.length;
-      if (density <= 0.25) {
-        _state.boxPageSize = Math.min(100, _state.boxPageSize * 2);
-      } else {
-        var target = Math.max(20, Math.min(100, Math.ceil(remaining / density)));
-        if (target > _state.boxPageSize) {
-          _state.boxPageSize = Math.min(target, _state.boxPageSize * 2);
-        } else if (target < _state.boxPageSize) {
-          _state.boxPageSize = target;
-        }
-      }
-
-      var anyActive = _state.queryBoxes.some(function (b) {
-        return !_state.boxExhausted[b.endpoint] && !_state.boxFailed[b.endpoint];
-      });
-      if (!anyActive) _state.allLoaded = true;
-
-      _state.loadingPage = false;
-
-      if (_state.cachedMissing.length < needed && !_state.allLoaded) {
-        return ensureMissingLoaded(needed);
-      }
-      return _state.cachedMissing;
-    });
-  }
-
-  // Full scene detail for modal (findScene)
-  // 弹窗详情缓存（用户 2026-11-01 加翻页后必需）：来回翻同一条不该反复打源站。
-  // 场景元数据基本不变，只做会话级 LRU，不落盘；条数小，因为用户翻过就忘。
-  var _detailCache = {};
-  var _detailCacheKeys = [];
-  var DETAIL_CACHE_MAX = 60;
-
-  function fetchBoxSceneDetail(box, sceneId) {
-    var ck = String(box.endpoint || "").toLowerCase() + "|" + String(sceneId);
-    if (Object.prototype.hasOwnProperty.call(_detailCache, ck)) return Promise.resolve(_detailCache[ck]);
-    return _boxRateLimiter.submit(function () {
-      return callBoxGQL(
-        box.endpoint, boxKey(box),
-        "query($id:ID!){findScene(id:$id){" + BOX_SCENE_DETAIL_FIELDS + "}}",
-        { id: sceneId }
-      );
-    }).then(function (data) {
-      var sc = data && data.findScene;
-      if (!sc) return null;
-      var out = {
-        scene: sc,
-        images: (sc.images || []).map(function (img) { return { url: img.url, type: "image" }; }),
-      };
-      _detailCache[ck] = out;
-      _detailCacheKeys.push(ck);
-      if (_detailCacheKeys.length > DETAIL_CACHE_MAX) delete _detailCache[_detailCacheKeys.shift()];
-      return out;
-    });
-  }
-
-  function isSceneOwned(item, keys) {
-    return isSceneOwnedIn(item, keys || _state.localSceneKeys);
-  }
-
-  // Read the tab from the catalog. Returns false when the catalog has nothing
-  // for this entity (not synced yet, or genuinely empty), in which case the
-  // caller falls back to the live source query.
-  function loadTabFromCatalog() {
-    return loadCatalogTab({
-      entityType: _state.entityType,
-      boxes: _state.queryBoxes,
-      boxStashIds: _state.boxStashIds,
-      limit: 1000,
-    })
-      .then(function (result) {
-        if (!result.items.length) return false;
-        _state.cachedMissing = result.items;
-        _state.boxTotalCount = result.count;
-        _state.boxFetchedTotal = result.items.length;
-        _state.boxPageSize = result.items.length;
-        _state.allLoaded = true;
-        _state.queryBoxes.forEach(function (b) {
-          _state.boxStatus[b.endpoint] = { ok: true };
-          _state.boxFetched[b.endpoint] = result.perBox[b.endpoint] || 0;
-        });
-        sortCachedMissing();
-        return true;
-      })
-      .catch(function (e) {
-        console.warn("[SDR] catalog read failed, falling back to sources:", e);
-        return false;
-      });
-  }
-
-  function loadMissingScenes() {
-    var performerId = _state.performerId;
-    if (!performerId) return Promise.resolve();
-
-    // A fresh private window starts with empty localStorage. Reading decisions
-    // before the server copy lands would paint the wrong ignore/read state, so
-    // the first load waits for hydration (normally already finished).
-    if (!_storeHydrated) {
-      return whenStoreReady().then(function () {
-        if (_state.performerId === performerId) return loadMissingScenes();
-      });
-    }
-
-    _state.loading = true;
-    _state.loadInitiated = true;
-    _state.viewState = "loading";
-    _state.loadError = "";
-    _state.errorKind = "";
-    _state.currentPage = 1;
-    _state.cachedMissing = [];
-    _state.boxCursors = {};
-    _state.boxExhausted = {};
-    _state.boxFailed = {};
-    _state.boxStatus = {};
-    _state.boxFetched = {};
-    _state.boxPageSize = 100;
-    _state.boxFetchedTotal = 0;
-    _state.boxTotalCount = 0;
-    _state.droppedByWindow = 0;
-    _state.preferredFallback = false;
-    _state.preferredBoxLabel = "";
-    _state.showIgnored = false;
-    _state.allLoaded = false;
-    _state.loadingPage = false;
-    // 换人 / 重扫：上一页的选择集与条目都不再有意义（key 对不上，留着只会
-    // 让「已选 N」显示成一个永远清不掉的幽灵数）
-    _tabSel.on = false;
-    _tabSel.keys = {};
-    _tabSel.items = [];
-    _tabSel.prog = "";
-    renderTabContent();
-
-    var isStudio = _state.entityType === "studio";
-    return Promise.all([
-      isStudio ? loadLocalStudio(performerId) : loadLocalPerformer(performerId),
-      loadLocalSceneKeys(isStudio
-        ? { studios: { value: [performerId], modifier: "INCLUDES" } }
-        : { performers: { value: [performerId], modifier: "INCLUDES" } }),
-      getStashBoxes(),
-      getPluginSettings(),
-    ]).then(function (results) {
-      var performer = results[0]; // 演员或工作室实体（name + stash_ids 结构一致）
-      var localKeys = results[1];
-      var boxes = results[2];
-      var settings = results[3];
-
-      if (!performer) throw sdrError("fatal", isStudio
-        ? tc("未找到工作室", "Studio not found")
-        : tc("未找到演员", "Performer not found"));
-
-      _state.performerName = performer.name || "";
-      _state.localSceneKeys = localKeys;
-      _state.performerStashIds = performer.stash_ids || [];
-      _state.allBoxes = boxes;
-
-      var stashIdMap = {};
-      (performer.stash_ids || []).forEach(function (sid) {
-        if (sid.endpoint && sid.stash_id) {
-          stashIdMap[sid.endpoint.toLowerCase()] = sid.stash_id;
-        }
-      });
-      _state.localStashIds = stashIdMap;
-
-      if (boxes.length === 0) {
-        throw sdrError("no-box", tc("未配置 stash-box 实例，请在 设置 → 元数据提供者 中添加",
-          "No stash-box configured. Add one in Settings → Metadata Providers."));
-      }
-
-      var preferred = (settings.preferredBox || "").trim().toLowerCase();
-      var queryBoxes = boxes.filter(function (b) {
-        var ep = b.endpoint.toLowerCase();
-        if (!stashIdMap[ep]) return false;
-        if (preferred && ep.indexOf(preferred) === -1) return false;
-        return true;
-      });
-      if (queryBoxes.length === 0 && preferred) {
-        // Preferred source has no ID for this performer → fall back to every
-        // source that does. Flag it so the UI can say so; a silent fallback
-        // reads as "the Preferred box setting does nothing".
-        var fallback = boxes.filter(function (b) { return !!stashIdMap[b.endpoint.toLowerCase()]; });
-        if (fallback.length > 0) {
-          queryBoxes = fallback;
-          _state.preferredFallback = true;
-          var preferredBox = boxes.filter(function (b) {
-            return b.endpoint.toLowerCase().indexOf(preferred) !== -1;
-          })[0];
-          _state.preferredBoxLabel = preferredBox ? sourceLabel(preferredBox) : (settings.preferredBox || "");
-        }
-      }
-      if (queryBoxes.length === 0) {
-        throw sdrError("no-ids", isStudio
-          ? tc("该工作室未关联任何 stash-box ID，请先在工作室编辑页添加 stash_id",
-            "This studio has no stash-box IDs. Add a stash_id in the studio edit page first.")
-          : tc("该演员未关联任何 stash-box ID，请先在演员编辑页添加 stash_id",
-            "This performer has no stash-box IDs. Add a stash_id in the performer edit page first."));
-      }
-
-      var recentDays = parseInt(settings.recentDays, 10);
-      if (isNaN(recentDays)) recentDays = 180;
-      var previewDays = parseInt(settings.previewDays, 10);
-      if (isNaN(previewDays)) previewDays = 7;
-
-      // Configured window = restore target. "Unlimited (this session)" lifts it
-      // for the current view only — the settings are never written from here.
-      _state.cfgRecentDays = recentDays;
-      _state.cfgPreviewDays = previewDays;
-      if (_state.windowRelaxed) { recentDays = 0; previewDays = 0; }
-
-      _state.recentDays = recentDays;
-      _state.previewDays = previewDays;
-      _state.queryBoxes = queryBoxes;
-
-      var boxStashIds = {};
-      queryBoxes.forEach(function (b) {
-        boxStashIds[b.endpoint] = stashIdMap[b.endpoint.toLowerCase()];
-      });
-      _state.boxStashIds = boxStashIds;
-
-      // Re-render now that the sources are known: the first loading frame is
-      // drawn before the box list is resolved, so it would have no source rows
-      renderTabContent();
-
-      // Local performer maps (box performer id → local performer) for card badges
-      _state.localPerformerMaps = {};
-      var mapPromises = queryBoxes.map(function (b) {
-        return buildLocalPerformerStashIdMap(b.endpoint).then(function (m) {
-          _state.localPerformerMaps[b.endpoint.toLowerCase()] = m;
-        }).catch(function (e) {
-          console.warn("[SDR] local performer map failed for", b.name, e.message);
-        });
-      });
-
-      // Prefer the local catalog; fall back to the live source when it has
-      // nothing for this entity.
-      return Promise.all(mapPromises)
-        .then(function () { return loadTabFromCatalog(); })
-        .then(function (fromCatalog) {
-          if (fromCatalog) return;
-          return ensureMissingLoaded(_state.perPage);
-        })
-        .then(function () {
-          _state.loading = false;
-          _state.viewState = computeResultViewState();
-          renderTabContent();
-        });
-    }).catch(function (e) {
-      console.error("[SDR] load error:", e);
-      _state.loading = false;
-      _state.loadError = e.message || String(e);
-      _state.errorKind = (e && e.sdrKind) || "";
-      _state.viewState = _state.errorKind || "fatal";
-      renderTabContent();
-    });
-  }
-
-  // Change page (fetches more if needed)
-  function goToPage(pageNum) {
-    var isSearching = (_state.searchQuery || "").trim().length > 0;
-    if (isSearching) {
-      // Search mode: only paginate over already-loaded filtered results
-      var filtered = getFilteredMissing();
-      var maxPage = Math.max(1, Math.ceil(filtered.length / _state.perPage));
-      if (pageNum < 1) pageNum = 1;
-      if (pageNum > maxPage) pageNum = maxPage;
-      _state.currentPage = pageNum;
-      renderTabContent();
-      return;
-    }
-    var maxPage = Math.max(1, Math.ceil(_state.cachedMissing.length / _state.perPage));
-    if (_state.allLoaded) {
-      if (pageNum < 1) pageNum = 1;
-      if (pageNum > maxPage) pageNum = maxPage;
-    } else {
-      if (pageNum < 1) pageNum = 1;
-    }
-    _state.currentPage = pageNum;
-    loadAndRender(pageNum * _state.perPage);
-  }
-
-  // Render the current page from the local cache immediately (when the cache
-  // already covers the page start), then top up to `needed` in the background
-  // with an incremental refresh when more scenes arrive. Falls back to a
-  // spinner when the page start is beyond the known results.
-  function loadAndRender(needed) {
-    var known = getFilteredMissing().length;
-    var start = (_state.currentPage - 1) * _state.perPage;
-    if (known > start) {
-      renderTabContent();
-      if (_state.allLoaded || known >= needed) return;
-      var before = _state.cachedMissing.length;
-      ensureMissingLoaded(needed).then(function () {
-        if (_state.cachedMissing.length > before) renderTabContent();
-      });
-      return;
-    }
-    _state.loading = true;
-    _state.viewState = "loading";
-    renderTabContent();
-    ensureMissingLoaded(needed).then(function () {
-      _state.loading = false;
-      _state.viewState = computeResultViewState();
-      renderTabContent();
-    });
-  }
-
-  // Change per-page (resets to page 1, keeps cache)
-  function changePerPage(newPerPage) {
-    _state.perPage = newPerPage;
-    _state.currentPage = 1;
-    loadAndRender(newPerPage);
-  }
-
-  // Change sort direction.
-  // Small fully-loaded result sets (<= perPage) are re-sorted from the local
-  // cache without re-querying; otherwise the box query is re-run with a
-  // loading spinner while the cards are hidden.
-  function changeSort(dir) {
-    if (_state.sortDir === dir) return;
-    _state.sortDir = dir;
-    sortCachedMissing();
-    _state.currentPage = 1;
-
-    if (_state.allLoaded && _state.cachedMissing.length <= _state.perPage) {
-      renderTabContent();
-      return;
-    }
-
-    _state.cachedMissing = [];
-    _state.boxCursors = {};
-    _state.boxExhausted = {};
-    _state.boxFailed = {};
-    _state.boxStatus = {};
-    _state.boxFetched = {};
-    _state.boxPageSize = 100;
-    _state.boxFetchedTotal = 0;
-    _state.boxTotalCount = 0;
-    _state.droppedByWindow = 0;
-    _state.allLoaded = false;
-    _state.loading = true;
-    _state.viewState = "loading";
-    renderTabContent();
-
-    ensureMissingLoaded(_state.perPage).then(function () {
-      _state.loading = false;
-      _state.viewState = computeResultViewState();
-      renderTabContent();
-    }).catch(function (e) {
-      console.error("[SDR] re-sort query failed:", e);
-      _state.loading = false;
-      _state.loadError = e.message || String(e);
-      _state.errorKind = (e && e.sdrKind) || "";
-      _state.viewState = _state.errorKind || "fatal";
-      renderTabContent();
-    });
-  }
-
-  // ─── Local performer/studio mapping by stash_id ──────────────────────────
-
-  function buildLocalPerformerStashIdMap(endpoint) {
-    return buildLocalPerformerIndex(endpoint).then(function (idx) { return idx.byStashId; });
-  }
-
-  // ─── 本地演员索引 + 建档四步判定（§4.5）────────────────────────────────
-  // 一次 findPerformers(per_page:-1) 建三张表，零额外请求：
-  //   byStashId 同源 id → 记录；byName 归一化主名 → [记录]；byAlias 归一化别名 → [记录]
-  // 注意必须是「未裁剪」的全量：discover.js 的 loadLinkedPerformers 返回时只留带
-  // 当前源 id 的演员，而第 2/3 步要认的恰恰是没有同源 id 的那类 —— 用那个建索引
-  // 等于索引里全是第 1 步就该命中的，永远走不到主名/别名。
-  var _perfIndexCache = {};          // endpoint → 索引（60s 内复用）
-  var PERF_INDEX_TTL = 60 * 1000;
-
-  // Name normalisation, the index and the four-step match live in
-  // src/lib/names.ts and src/data/performer-index.ts. This function keeps the
-  // 60-second cache and the one network request.
-  function buildLocalPerformerIndex(endpoint) {
-    var ep = String(endpoint || "").toLowerCase();
-    var c = _perfIndexCache[ep];
-    if (c && Date.now() - c.at < PERF_INDEX_TTL) return Promise.resolve(c);
-    return callGQL(
-      "query{findPerformers(filter:{per_page:-1}){performers{id name image_path alias_list stash_ids{endpoint stash_id}}}}"
-    ).then(function (data) {
-      var idx = buildPerformerIndex(
-        ep,
-        ((data || {}).findPerformers || {}).performers || [],
-        Date.now()
-      );
-      _perfIndexCache[ep] = idx;
-      return idx;
-    });
-  }
-
-  function planPerformers(endpoint, list) {
-    return buildLocalPerformerIndex(endpoint).then(function (idx) {
-      return { idx: idx, plan: planPerformerList(endpoint, list, idx) };
-    });
-  }
-
-  // 执行判定结果：先补 id（performerUpdate 的 stash_ids 是整体替换，必须
-  // 「原有数组 + 新条目」合并，否则会把该演员其他源的 id 全冲掉），再建新档
-  // mode: "all"（默认，找不到就新建）/ "existing"（只关联库里已有的，不新建）
-  function executePerformerPlan(endpoint, idx, plan, memo, mode) {
-    var ep = String(endpoint || "").toLowerCase();
-    var allowCreate = mode !== "existing";
-    var out = { ids: [], linked: 0, created: 0, ambiguous: 0, failed: 0, skipped: 0 };
-
-    function linkOne(it) {
-      var rec = it.rec;
-      var merged = mergeStashIds(rec.stash_ids, endpoint, it.boxId);
-      return callGQL(
-        "mutation($input:PerformerUpdateInput!){performerUpdate(input:$input){id}}",
-        { input: { id: rec.id, stash_ids: merged } }
-      ).then(function () {
-        rec.stash_ids = merged;
-        indexRemember(idx, rec, endpoint, it.boxId);
-        if (memo) memo[ep + ":" + String(it.boxId).toLowerCase()] = rec.id;
-        out.ids.push(rec.id);
-        out.linked++;
-      });
-    }
-
-    function createOne(it) {
-      var nm = it.name || tc("未知演员", "Unknown");
-      var input = { name: nm, stash_ids: [{ endpoint: endpoint, stash_id: String(it.boxId) }] };
-      return callGQL(
-        "mutation($input:PerformerCreateInput!){performerCreate(input:$input){id}}",
-        { input: input }
-      ).then(function (d) {
-        var id = d && d.performerCreate && d.performerCreate.id;
-        if (!id) { out.failed++; return; }
-        indexRemember(idx, { id: id, name: nm, stash_ids: input.stash_ids, aliases: [] }, endpoint, it.boxId);
-        if (memo) memo[ep + ":" + String(it.boxId).toLowerCase()] = id;
-        out.ids.push(id);
-        out.created++;
-        if (it.how === "ambiguous") out.ambiguous++;
-      });
-    }
-
-    // 串行：同一演员并发建档会建出两条
-    var chain = Promise.resolve();
-    plan.forEach(function (it) {
-      chain = chain.then(function () {
-        // 本页内已经建过/关联过（批量入库同一演员会连着出现多次）
-        var mk = ep + ":" + String(it.boxId).toLowerCase();
-        if (memo && memo[mk]) { out.ids.push(memo[mk]); return; }
-        if (it.how === "id") { out.ids.push(it.rec.id); return; }
-        if (it.how === "name" || it.how === "alias") {
-          return linkOne(it).catch(function (e) {
-            console.warn("[SDR] link performer failed, falling back to create:", e && e.message);
-            if (!allowCreate) { out.skipped++; return; }
-            return createOne({ boxId: it.boxId, name: it.name, how: "new" }).catch(function () { out.failed++; });
-          });
-        }
-        // 「只关联已有」：判不出来是谁的一律跳过，绝不新建
-        if (!allowCreate) { out.skipped++; return; }
-        return createOne(it).catch(function () { out.failed++; });
-      });
-    });
-    return chain.then(function () { return out; });
-  }
-
-  // 本地工作室索引：一次拉全量，byStashId 认源编号、byName 认名字。
-  // 入库弹窗要在「不写库」的前提下算出「已匹配 / 将新建」，逐个 q= 查做不到
-  // （命中未知就没得研判），全量索引一次请求即可，和标签侧同一套结构。
-  var _studioIndex = null;
-  function loadStudioIndex() {
-    if (_studioIndex) return Promise.resolve(_studioIndex);
-    return callGQL(
-      "query{findStudios(filter:{per_page:-1}){studios{id name stash_ids{endpoint stash_id}}}}"
-    ).then(function (d) {
-      var idx = { byStashId: {}, byName: {} };
-      ((((d || {}).findStudios || {}).studios) || []).forEach(function (s) {
-        if (!s || !s.id) return;
-        (s.stash_ids || []).forEach(function (sid) {
-          if (sid && sid.stash_id && sid.endpoint) {
-            idx.byStashId[String(sid.endpoint).toLowerCase() + ":" +
-              String(sid.stash_id).toLowerCase()] = s.id;
-          }
-        });
-        if (s.name) idx.byName[String(s.name).toLowerCase()] = s.id;
-      });
-      _studioIndex = idx;
-      return idx;
-    }).catch(function () { return { byStashId: {}, byName: {} }; });
-  }
+  // Moved to src/features/tab/data/{local,sources,paging}.ts.
 
   // ─── Tab injection ────────────────────────────────────────────────────────
 
@@ -1289,16 +599,6 @@ import {
   var ICON_WARN = "M256 32c14.2 0 27.3 7.5 34.5 19.8l216 368c7.3 12.4 7.3 27.7 .2 40.1S486.3 480 472 480L40 480c-14.3 0-27.6-7.7-34.7-20.1s-7-27.8 .2-40.1l216-368C228.7 39.5 241.8 32 256 32zm0 128c-13.3 0-24 10.7-24 24l0 112c0 13.3 10.7 24 24 24s24-10.7 24-24l0-112c0-13.3-10.7-24-24-24zm32 224a32 32 0 1 0 -64 0 32 32 0 1 0 64 0z";
   var ICON_INFO = "M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM216 336l24 0 0-64-24 0c-13.3 0-24-10.7-24-24s10.7-24 24-24l48 0c13.3 0 24 10.7 24 24l0 88 8 0c13.3 0 24 10.7 24 24s-10.7 24-24 24l-80 0c-13.3 0-24-10.7-24-24s10.7-24 24-24zm40-208a32 32 0 1 1 0 64 32 32 0 1 1 0-64z";
   var ICON_DANGER = "M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zm0-384c13.3 0 24 10.7 24 24l0 112c0 13.3-10.7 24-24 24s-24-10.7-24-24l0-112c0-13.3 10.7-24 24-24zM224 352a32 32 0 1 1 64 0 32 32 0 1 1 -64 0z";
-
-  // Result of a finished load: cards, a dead-source panel or a genuine empty run.
-  // The decision itself lives in src/lib/view-state.ts.
-  function computeResultViewState() {
-    return computeViewStateFor({
-      count: _state.cachedMissing.length,
-      boxes: _state.queryBoxes || [],
-      status: _state.boxStatus || {},
-    });
-  }
 
   function resolveViewState() {
     if (_state.viewState) return _state.viewState;
@@ -1669,7 +969,7 @@ import {
     "piercings{location description} scene_count}}";
 
   // Local performer fields the link/overwrite actions compare and merge against
-  var LOCAL_PERF_FIELDS = PERFORMER_FIELDS +
+  var LOCAL_PERF_FIELDS = "id name stash_ids { endpoint stash_id }" +
     " alias_list urls image_path gender country birthdate death_date height_cm measurements" +
     " career_length ethnicity hair_color eye_color tattoos piercings";
 
@@ -2834,44 +2134,6 @@ import {
 
   }
 
-
-  function isItemIgnored(item) {
-    if (!SDR.dpIgnore) return false;
-    var ep = item.endpoint || (item.box && item.box.endpoint);
-    return SDR.dpIgnore.isSceneIgnored(ep, item.scene && item.scene.id);
-  }
-
-  // 已发现但被忽略条数：给「全被忽略」的空态面板与提示条用
-  function hiddenIgnoredCount() {
-    if (!SDR.dpIgnore) return 0;
-    return _state.cachedMissing.filter(isItemIgnored).length;
-  }
-
-  function getFilteredMissing() {
-    var q = (_state.searchQuery || "").trim().toLowerCase();
-    // 已忽略（§5.1 第 3 处）：这个 tab 原先只拿已读做角标统计、并不隐藏场景，
-    // 忽略要单独过滤一次 —— 分页、搜索、计数都走这个函数，一处收口全生效。
-    // 「临时查看已忽略」打开时跳过这段：卡片留着，封面挂「已忽略」徽章。
-    var base = _state.cachedMissing;
-    if (!_state.showIgnored) {
-      base = base.filter(function (item) { return !isItemIgnored(item); });
-    }
-    if (!q) return base;
-    return base.filter(function (item) {
-      var sc = item.scene || {};
-      var haystack = [
-        sc.title, sc.code, sc.details,
-        sc.studio && sc.studio.name,
-        sc.director,
-        (sc.performers || []).map(function (p) {
-          return p.performer && p.performer.name;
-        }).join(" "),
-        (sc.tags || []).map(function (t) { return t.name; }).join(" "),
-        item.boxName,
-      ].filter(Boolean).join(" ").toLowerCase();
-      return haystack.indexOf(q) !== -1;
-    });
-  }
 
   // Native SceneCardGrid zoom formula:
   //   maxUsable = containerWidth - 30

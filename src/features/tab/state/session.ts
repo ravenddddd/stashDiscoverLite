@@ -1,4 +1,5 @@
 import type { StashBox } from "../../../config/boxes";
+import type { MissingSceneItem } from "../data/types";
 
 /**
  * The performer/studio tab's session state.
@@ -95,7 +96,7 @@ export interface SessionState {
   boxPageSize: number;
   boxFetchedTotal: number;
   boxTotalCount: number;
-  cachedMissing: unknown[];
+  cachedMissing: MissingSceneItem[];
   allLoaded: boolean;
   loadingPage: boolean;
   localPerformerMaps: Record<string, Record<string, unknown>>;

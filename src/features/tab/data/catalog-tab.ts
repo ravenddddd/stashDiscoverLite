@@ -16,14 +16,9 @@ import { catalogQuery } from "../../../api/catalog";
 import type { BoxScene } from "../../../api/box-types";
 import type { StashBox } from "../../../config/boxes";
 import type { CatalogSceneRow } from "../../../data/catalog-rows";
+import type { MissingSceneItem } from "./types";
 
-export interface CatalogTabItem {
-  box: StashBox;
-  boxName: string;
-  endpoint: string;
-  scene: BoxScene;
-  images: Array<{ url: string; type: "image" }>;
-}
+export type CatalogTabItem = MissingSceneItem;
 
 export interface CatalogTabResult {
   items: CatalogTabItem[];

@@ -400,7 +400,8 @@ export function selectionImport(): void {
       .then((draft) => submitImport(draft, handlers?.pickPrefs(draft)))
       .then(() => {
         ok++;
-        const index = sessionState.cachedMissing.indexOf(item);
+        const cached = sessionState.cachedMissing as unknown as SelectionItem[];
+        const index = cached.indexOf(item);
         if (index !== -1) sessionState.cachedMissing.splice(index, 1);
         tick();
       })
