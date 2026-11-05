@@ -7,12 +7,12 @@ Decided 2026-11-06.
 
 ## How we copy
 
-**Mirror the native DOM and class structure; do not copy the source verbatim.**
+**Copy the native source into `src/native/` and feed it our data.**
 
-Stash is AGPL-3.0. This repository is MIT, inherited from the upstream
-stashDiscover. Copying Stash's component code into it would make the combined
-work AGPL. The native source is a reference for structure, class names and
-behaviour, and the pieces are re-written against Stash's *exposed* libraries:
+Decided 2026-11-06: the repository is now AGPL-3.0 (see `LICENSE`,
+`LICENSE-MIT`, `NOTICE`), so Stash's component code can be copied verbatim.
+Files keep their upstream path/revision header; changes are limited to import
+paths and small shims. The pieces use Stash's *exposed* libraries:
 
 ```
 PluginApi.React / ReactDOMClient
@@ -23,6 +23,9 @@ PluginApi.libraries.Intl
 ```
 
 ## Component inventory
+
+"done" below means the surface is a local port at native parity; as each copied
+component lands it moves into `src/native/` and the hand-written port goes.
 
 | Area | Native reference | Status | Notes |
 |---|---|---|---|

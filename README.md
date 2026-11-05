@@ -30,8 +30,10 @@ browsed, saved to the library, and searched for download sources through Jackett
   `200` with `scenes: null`, and the REST adapter upstream wrote around that is
   gone; a TPDB source configured in Stash is ignored with a console warning.
 
-Licensed under the MIT licence, which is what upstream's README declares. See
-`LICENSE` — the original copyright notice is kept.
+Licensed under the **GNU Affero General Public License v3**: the UI under
+`src/native/` is derived from Stash, which is AGPL-3.0. The original
+stashDiscover MIT licence and copyright notice are kept in `LICENSE-MIT`;
+see `NOTICE` for the provenance.
 
 ## Installation
 

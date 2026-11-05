@@ -1,0 +1,17 @@
+stashDiscover-ravend
+Copyright (C) 2026 ravenddddd — this fork
+Copyright (C) 2026 k6cc — original stashDiscover (MIT, see LICENSE-MIT)
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, version 3.
+
+The user-interface code under src/native/ is derived from Stash
+(https://github.com/stashapp/stash), revision
+9e9ad972643320e737c711884f10e4285f0f3a88 (2026-10-26), which is licensed under
+the GNU Affero General Public License, version 3. Those files keep a header
+naming their origin; changes are limited to import paths and small shims for
+the plugin runtime.
+
+The original MIT licence and copyright notice of stashDiscover are retained in
+LICENSE-MIT.
