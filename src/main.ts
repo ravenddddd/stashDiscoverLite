@@ -49,6 +49,11 @@ import { sessionState as _state } from "./state/session";
 import { dpIgnore, ignoreScene } from "./stores/ignore";
 import { dpImport } from "./stores/import-prefs";
 import {
+  dpCachedUnread,
+  dpPollFollowed,
+  notifyMuted,
+} from "./stores/follow-poll";
+import {
   IMG_FAIL_RETRY,
   clearAllImgFail,
   clearImgFail,
@@ -7261,7 +7266,7 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
     rankSearchResults: rankSearchResults,
     renderSearchResults: renderSearchResults,
     // follow polling (force = bypass the 6h throttle; used after favorites import)
-    pollFollowed: dpPollFollowed,
+    pollFollowed: pollFollowed,
     // 返回键先关弹窗（discover.js 的四个弹窗复用同一套垫片）
     modalBack: modalBack,
     // 弹层滚到边界别把背后页面带走（场景详情弹窗与 discover.js 的弹层共用）
@@ -7287,214 +7292,13 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
     try { return localStorage.getItem(DISCOVER_CACHE_KEY) !== "0"; } catch (_) { return true; }
   }
 
-  // ─── Follow polling (§6.4) ─────────────────────────────────────────────────
-  // Opening Stash (any page) triggers one lightweight check, throttled to one
-  // per 6h across sessions (poll.v1). It queries ONLY followed performers
-  // (follow.v1, grouped one query per endpoint), counts unread new scenes with
-  // the same performer×scene semantics as the discover page, then writes the
-  // badge cache (unread.v1) and fires "sdr:unread-changed". The discover
-  // page's full pipeline stays the source of truth — opening it re-syncs the
-  // badge at zero extra cost. The poll deliberately skips library-ownership
-  // filtering (heavy); the page corrects the number on next open.
-  var DP_FOLLOW_KEY = "SDR:dp:follow.v1";
-  var DP_READ_KEY = "SDR:dp:read.v1";
-  var DP_POLL_KEY = "SDR:dp:poll.v1";
-  var DP_UNREAD_KEY = "SDR:dp:unread.v1";
-  var DP_NOTIFY_KEY = "SDR:dp:notify"; // "0" = muted (P6 settings UI writes it)
-  var DP_PREFS_KEY = "SDR:dp:prefs"; // discover page prefs (active source lives here)
-  var DP_POLL_MIN_MS = 6 * 3600 * 1000;
-
-  function dpCachedUnread() {
-    try {
-      var o = JSON.parse(localStorage.getItem(DP_UNREAD_KEY) || "null");
-      return (o && typeof o.n === "number") ? o.n : 0;
-    } catch (_) { return 0; }
-  }
-
-  // 角标要和关注页同口径，就得知道「本地已拥有」和「本地演员有没有链到这个源」。
-  // 发现页把这两份数据写在 local.v1（无 TTL，打开发现页即刷新），轮询直接读它，
-  // 比现场扫全库便宜得多。快照缺失 → 返回 null，不加过滤（退回旧行为），
-  // 宁可多报也不要在没数据时把角标压成 0。
-  function pollLocalSnap(endpoint) {
-    try {
-      var host = new URL(endpoint).host;
-      var raw = localStorage.getItem("SDR:dp:" + host + ":local.v1");
-      if (!raw) return null;
-      var o = JSON.parse(raw);
-      if (!o || !o.ownedKeys || typeof o.ownedKeys !== "object") return null;
-      var linked = {};
-      (o.linked || []).forEach(function (p) { if (p && p.stashId) linked[String(p.stashId)] = true; });
-      return { owned: o.ownedKeys, linked: linked };
-    } catch (_) { return null; }
-  }
-
-  function dpWriteUnread(n) {
-    try { localStorage.setItem(DP_UNREAD_KEY, JSON.stringify({ n: n, at: Date.now() })); } catch (_) {}
-    try { window.dispatchEvent(new CustomEvent("sdr:unread-changed", { detail: n })); } catch (_) {}
-  }
-
-  function notifyMuted() {
-    try { return localStorage.getItem(DP_NOTIFY_KEY) === "0"; } catch (_) { return false; }
-  }
-
-  function dpPollFollowed(force) {
-    var proceed = false;
-    try {
-      if (!discoverCachedOn()) return Promise.resolve(0);
-      if (notifyMuted()) return Promise.resolve(0); // §6.4: muted → skip poll, hide badge
-      var last = 0;
-      try { last = ((JSON.parse(localStorage.getItem(DP_POLL_KEY) || "null") || {}).lastAt) || 0; } catch (_) {}
-      proceed = force || !last || Date.now() - last >= DP_POLL_MIN_MS;
-    } catch (_) {}
-    if (!proceed) return Promise.resolve(dpCachedUnread());
-
-    var follow = {};
-    try { follow = JSON.parse(localStorage.getItem(DP_FOLLOW_KEY) || "{}") || {}; } catch (_) {}
-    var list = (follow && follow.performers) || {};
-    var ids = Object.keys(list);
-    var stamp = function (n) {
-      try { localStorage.setItem(DP_POLL_KEY, JSON.stringify({ lastAt: Date.now() })); } catch (_) {}
-      dpWriteUnread(n);
-      return n;
-    };
-    if (!ids.length) return Promise.resolve(stamp(0));
-
-    // 「预告也计入提醒」（默认关，用户 2026-10-27 语义反转）：关闭时预告场景
-    // 不计入导航角标。旧 key skipPreviewNotify 兼容读 —— discover.js 挂载时
-    // 会把旧值迁移成 notifyPreviewScenes，但本函数可能在它之前就跑。
-    // 提前到查询阶段算：续页判定要按同一口径判断「够不够 100 条」。
-    var skipPrev = true;
-    try {
-      var pf0 = JSON.parse(localStorage.getItem(DP_PREFS_KEY) || "null") || {};
-      var prevNotify0 = pf0.notifyPreviewScenes === true ||
-        (pf0.notifyPreviewScenes === undefined && pf0.skipPreviewNotify === false);
-      skipPrev = !prevNotify0;
-    } catch (_) {}
-    var pollToday = localDateStr(new Date());
-
-    // 预告密集的源会把第一页 100 条的名额占掉（javstash 实测 267 条新作里 86 条
-    // 是未来日期），已上映的部分因此数不满，角标偏小。只在**第一页被返回满**时
-    // 才按需补页，够数即停：预告不计入时补足 100 条已上映；开关开着时预告本身
-    // 算数，补足 100 条就停（用户 2026-11-03）。
-    var POLL_PER_PAGE = 100;
-    var POLL_MAX_PAGES = 3;
-    function pollCollectScenes(box, input) {
-      var all = [];
-      var page = 1;
-      function step() {
-        var q = { page: page, per_page: POLL_PER_PAGE };
-        Object.keys(input).forEach(function (k) { q[k] = input[k]; });
-        return callBoxSceneList(box, q, undefined, {
-          nameHint: _state.performerName || "",
-          onNameMatch: function (ep) { _state.boxByName[ep] = true; },
-        }).then(function (qs) {
-          var scenes = (qs && qs.scenes) || [];
-          all = all.concat(scenes);
-          var usable = 0;
-          all.forEach(function (sc) {
-            if (skipPrev && sc.release_date && sc.release_date > pollToday) return;
-            usable++;
-          });
-          // 只补到「刚好够 100 条有效数据」：再往下拉就是给后台轮询白等。
-          if (scenes.length >= POLL_PER_PAGE && usable < POLL_PER_PAGE && page < POLL_MAX_PAGES) {
-            page++;
-            return step();
-          }
-          return all;
-        });
-      }
-      return step();
-    }
-
-    return Promise.all([getStashBoxes(), getPluginSettings()]).then(function (res) {
-      var boxes = res[0] || [];
-      var settings = res[1] || {};
-      // 角标属于发现页：窗口取发现页设置（SDR:dp:prefs），与发现页关注列表同口径；
-      // 演员详情 tab 的长窗仍由插件设置 recentDays 驱动（用户 2026-10-26）。
-      var prefs = {};
-      try { prefs = JSON.parse(localStorage.getItem(DP_PREFS_KEY) || "null") || {}; } catch (_) {}
-      var recentDays = parseInt(prefs.recentDays, 10);
-      if (isNaN(recentDays) || recentDays < 0) recentDays = 30; // 发现页默认短窗
-      var cutoff = recentDays > 0 ? localDateStr(new Date(Date.now() - recentDays * 86400000)) : null;
-
-      // 关注页是单源口径（只显示当前数据源的新作，用户 2026-10-25 第七轮），
-      // 角标同样只统计当前数据源，避免「角标有未读、关注页却全是暂无新作品」。
-      var wanted = String(prefs.source || "");
-      if (!wanted) wanted = String(settings.preferredBox || "");
-      wanted = wanted.toLowerCase();
-      var byEndpoint = {};
-      ids.forEach(function (k) {
-        var f = list[k] || {};
-        var ep = String(f.endpoint || "").toLowerCase();
-        if (!ep) return;
-        (byEndpoint[ep] = byEndpoint[ep] || []).push(String(f.stashId || k));
-      });
-      var boxByEp = {};
-      boxes.forEach(function (b) {
-        if (wanted && String(b.name).toLowerCase() !== wanted && String(b.endpoint).toLowerCase() !== wanted) return;
-        boxByEp[String(b.endpoint).toLowerCase()] = b;
-      });
-      if (!Object.keys(boxByEp).length) boxes.forEach(function (b) { boxByEp[String(b.endpoint).toLowerCase()] = b; });
-
-      // 每个源一条查询通道（必要时按需续页，见 pollCollectScenes）；
-      // 页面自己的完整管线会分页并纠正角标。
-      return Promise.all(Object.keys(byEndpoint).map(function (ep) {
-        var box = boxByEp[ep];
-        if (!box) return Promise.resolve(null);
-        return _boxRateLimiter.submit(function () {
-          var input = {
-            performers: { value: byEndpoint[ep], modifier: "INCLUDES" },
-            sort: "DATE", direction: "DESC",
-          };
-          // 0 = 不限：不带日期过滤
-          if (cutoff) input.date = { value: cutoff, modifier: "GREATER_THAN" };
-          return pollCollectScenes(box, input);
-        }).then(function (scenes) {
-          return { ep: ep, ids: byEndpoint[ep], scenes: scenes || [] };
-        }).catch(function () { return null; }); // a failed box keeps its cached count next round
-      }));
-    }).then(function (results) {
-      var marks = {};
-      try { marks = ((JSON.parse(localStorage.getItem(DP_READ_KEY) || "null") || {}).marks) || {}; } catch (_) {}
-      // skipPrev / today 已在查询前算好：续页判定和计数必须同一口径。
-      var today = pollToday;
-      // 忽略记录（§5.1 第 2 处）：页面看不见了但红点还在数 = 最典型的"忽略了还提醒"
-      var ignScenes = {}, ignPerfs = {};
-      try {
-        ignScenes = SDR.dpIgnore.scenes();
-        ignPerfs = SDR.dpIgnore.performers();
-      } catch (_) {}
-      var n = 0;
-      (results || []).forEach(function (r) {
-        if (!r) return;
-        var set = {};
-        r.ids.forEach(function (id) { set[String(id)] = true; });
-        var snap = pollLocalSnap(r.ep);
-        (r.scenes || []).forEach(function (sc) {
-          if (skipPrev && sc.release_date && sc.release_date > today) return;
-          var sceneKey = r.ep + ":" + String(sc.id || "").toLowerCase();
-          if (ignScenes[sceneKey]) return;
-          if (marks[sceneKey]) return;
-          // 关注页的管线会剔除「本地已拥有」的场景（stash_id 键 + code 键）。
-          // 角标不剔除的话就是「角标 2、关注页一片空白」（用户 2026-11-02）。
-          if (snap) {
-            if (snap.owned[sceneKey]) return;
-            if (sc.code && snap.owned["code:" + String(sc.code).trim().toLowerCase()]) return;
-          }
-          ((sc.performers || [])).forEach(function (pf2) {
-            var pid = pf2 && pf2.performer && pf2.performer.id;
-            if (!pid || !set[String(pid)]) return;
-            // 同上：本地演员没链到这个源，关注页那个分组根本不会出现
-            if (snap && !snap.linked[String(pid)]) return;
-            if (ignPerfs[r.ep + ":" + String(pid).toLowerCase()]) return;
-            n++;
-          });
-        });
-      });
-      return stamp(n);
-    }).catch(function (e) {
-      console.warn("[SDR] follow poll failed:", e);
-      return dpCachedUnread();
+  // ─── Follow polling ──────────────────────────────────────────────────────
+  // Moved to src/stores/follow-poll.ts. This wrapper supplies the session state
+  // the poll used to read from the global.
+  function pollFollowed(force) {
+    return dpPollFollowed(force || false, {
+      nameHint: _state.performerName || "",
+      onNameMatch: function (ep) { _state.boxByName[ep] = true; },
     });
   }
 
@@ -8055,7 +7859,7 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
       setTimeout(ensureTabInjected, 1000);
     }
     maybeLoadDiscover();
-    dpPollFollowed(); // §6.4: follow-up check on Stash open, 6h-throttled inside
+    pollFollowed(); // §6.4: follow-up check on Stash open, 6h-throttled inside
   }
 
   if (document.readyState === "loading") {
