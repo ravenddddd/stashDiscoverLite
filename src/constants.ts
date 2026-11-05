@@ -7,7 +7,7 @@
  */
 
 export const PLUGIN_ID = "stashDiscover-ravend";
-export const PLUGIN_VERSION = "3.12.2";
+export const PLUGIN_VERSION = "3.12.3";
 
 export const SCENE_SAVED_EVENT = "sdr:scene-saved";
 export const SCENE_VIEWED_EVENT = "sdr:scene-viewed";

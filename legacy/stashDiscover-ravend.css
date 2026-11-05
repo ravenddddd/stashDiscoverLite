@@ -4512,10 +4512,21 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   position: relative;
   display: inline-block;
 }
-.page-count-container > .dropdown-menu {
+/* The pager is sticky at the bottom, so both the page list and the jump
+   popover open upwards; Bootstrap's popper rule sets top:100% otherwise. */
+.page-count-container > .dropdown-menu,
+.page-count-container > .popover {
   position: absolute;
+  top: auto;
   bottom: 100%;
   left: 0;
+  margin-bottom: 4px;
+}
+.page-count-container > .dropdown-menu {
   max-height: 240px;
   overflow-y: auto;
+}
+.sdr-page-jump .popover-body {
+  display: flex;
+  gap: 4px;
 }

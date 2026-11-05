@@ -138,14 +138,27 @@ function PageCount(props: {
   total: number;
   onChange: (page: number) => void;
 }): unknown {
-  const [open, setOpen] = React.useState(false);
+  const [mode, setMode] = React.useState<"menu" | "input" | null>(null);
+  const [draft, setDraft] = React.useState(String(props.current));
+
+  function jump(): void {
+    const page = Number.parseInt(draft, 10);
+    if (page >= 1 && page <= props.total) {
+      setMode(null);
+      props.onChange(page);
+    }
+  }
+
   return (
     <div className="page-count-container">
       <div className="btn-group">
         <button
           type="button"
           className="btn btn-secondary page-count"
-          onClick={() => setOpen(!open)}
+          onClick={() => {
+            setDraft(String(props.current));
+            setMode(mode === "input" ? null : "input");
+          }}
         >
           {t("pager.currentTotal", {
             current: props.current,
@@ -156,12 +169,13 @@ function PageCount(props: {
           type="button"
           className="btn btn-secondary page-count-dropdown"
           title={t("pager.selectPage")}
-          onClick={() => setOpen(!open)}
+          onClick={() => setMode(mode === "menu" ? null : "menu")}
         >
           <Icon name="faChevronDown" size="xs" />
         </button>
       </div>
-      {open ? (
+
+      {mode === "menu" ? (
         <div className="dropdown-menu show">
           {Array.from({ length: props.total }, (_, index) => index + 1).map(
             (page) => (
@@ -172,7 +186,7 @@ function PageCount(props: {
                   "dropdown-item" + (page === props.current ? " active" : "")
                 }
                 onClick={() => {
-                  setOpen(false);
+                  setMode(null);
                   props.onChange(page);
                 }}
               >
@@ -180,6 +194,32 @@ function PageCount(props: {
               </button>
             )
           )}
+        </div>
+      ) : null}
+
+      {mode === "input" ? (
+        <div className="popover show sdr-page-jump">
+          <div className="popover-body">
+            <input
+              type="number"
+              className="form-control text-input"
+              min="1"
+              max={String(props.total)}
+              value={draft}
+              onChange={(event: { currentTarget: { value: string } }) =>
+                setDraft(event.currentTarget.value)
+              }
+              onKeyDown={(event: { key: string; preventDefault(): void }) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  jump();
+                }
+              }}
+            />
+            <button type="button" className="btn btn-primary" onClick={jump}>
+              <Icon name="faCheck" />
+            </button>
+          </div>
         </div>
       ) : null}
     </div>
