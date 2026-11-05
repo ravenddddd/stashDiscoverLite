@@ -71,3 +71,33 @@ component lands it moves into `src/native/` and the hand-written port goes.
    `ListFilterModel` port (much larger).
 4. Scene modal.
 5. Re-check every surface against the native DOM with the pinned E2E.
+
+## Next: the SceneCard copy
+
+Everything the copy needs is in place:
+
+- `src/data/native-scene.ts` (`toNativeScene`) maps a catalog row to the Scene
+  shape the card reads, including `paths.screenshot`.
+- tags carry `{id, name}`; performers carry `{id, name, image}`.
+- `src/native/nav.ts` builds the native `/scenes?c=…` links.
+- `src/native/TagLink.tsx` provides `TagLink` / `PerformerLink`.
+- `src/native/stash.ts` provides the React/Bootstrap/Intl/FontAwesome seam.
+
+Copy order (each file keeps its upstream header and only import-level
+adaptations):
+
+1. `Scenes/SceneCard.tsx` → `src/native/SceneCard.tsx`
+   - `SceneCard` plus `SceneCardImage`, `SceneCardOverlays`,
+     `SceneCardSpecs`, `SceneCardDetails`, `SceneCardPopovers`.
+   - Feed `toNativeScene(entry.item)`; keep the plugin cover fallback in
+     `SceneCardImage` until native image paths are stored.
+   - `useConfigurationContext` is not available: replace the preview-type read
+     with the plugin's default and note it in the file header.
+2. Replace `src/ui/scene-card.tsx`'s hand-written shell with the native card;
+   keep the grid, the claim of `__sdrItem`, and the click/selection handlers.
+3. Keep the pinned E2E (`tests/e2e/specs/scene-card-structure.spec.ts`) as the
+   guard; extend it for the native image and popovers.
+
+Known deviations to record in the copied file: no router context (anchors),
+no `TagPopover` (no tag detail in the catalog), no Apollo/GQL model (local
+types).
