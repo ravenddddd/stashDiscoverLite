@@ -125,19 +125,6 @@ export function TabToolbar(): unknown {
 
       <button
         type="button"
-        className={
-          "btn btn-secondary sdr-tabsel-btn" +
-          (state.selecting ? " active" : "")
-        }
-        title={t("tab.select")}
-        aria-label={t("tab.select")}
-        onClick={() => handlers.onToggleSelect?.()}
-      >
-        <Icon name="faPenToSquare" />
-      </button>
-
-      <button
-        type="button"
         className="btn btn-secondary sdr-tab-refresh"
         title={t("tab.refresh.title")}
         onClick={() => handlers.onRefresh?.()}
