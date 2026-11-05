@@ -2557,6 +2557,11 @@ import { buildSceneCardView } from "./data/scene-card-view";
       _tabSel.keys[k] = 1;
       _tabSel.items.push(item);
     }
+    // Native leaves selection mode when the last item is cleared.
+    if (_tabSel.on && _tabSel.items.length === 0) {
+      tabSelExit();
+      return;
+    }
     tabSelPaint();
   }
 

@@ -111,6 +111,8 @@ test("injects the Discover tab and keeps it working across switches", async ({
     /is-sel/
   );
   await expect(page.locator(".sdr-tabsel")).toBeVisible();
+  await check.uncheck();
+  await expect(page.locator(".sdr-tabsel")).toHaveCount(0);
 
   await store("catalog.clear", {});
 });
