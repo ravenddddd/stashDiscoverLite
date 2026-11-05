@@ -14,11 +14,16 @@ describe("tab panel store", () => {
     expect(store.getTabPanel().visible).toBe(false);
   });
 
-  it("publishes the panel state and avoids identical updates", () => {
+  it("publishes every revision so the find block can be rebuilt", () => {
     const listener = vi.fn();
     store.subscribeTabPanel(listener);
 
-    store.updateTabPanel({ visible: true, kind: "no-match", foundCount: 12 });
+    store.updateTabPanel({
+      visible: true,
+      kind: "no-match",
+      foundCount: 12,
+      revision: 1,
+    });
     expect(store.getTabPanel()).toMatchObject({
       visible: true,
       kind: "no-match",
@@ -26,8 +31,8 @@ describe("tab panel store", () => {
     });
     expect(listener).toHaveBeenCalledTimes(1);
 
-    store.updateTabPanel({ foundCount: 12 });
-    expect(listener).toHaveBeenCalledTimes(1);
+    store.updateTabPanel({ revision: 2 });
+    expect(listener).toHaveBeenCalledTimes(2);
   });
 
   it("re-publishes when a source row changes", () => {

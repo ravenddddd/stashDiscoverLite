@@ -224,6 +224,35 @@ import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
       _state.currentPage = 1;
       renderTabContent();
     },
+    onOpenEditor: function () {
+      openPerformerEditor();
+    },
+    onOpenBox: function (endpoint) {
+      var box = (_state.queryBoxes || []).filter(function (b) {
+        return b.endpoint === endpoint;
+      })[0];
+      if (box) openBoxPerformer(box);
+    },
+    onRelaxWindow: function () {
+      setWindowRelaxed(true);
+    },
+    onShowIgnored: function () {
+      if ((_state.searchQuery || "").trim()) _state.searchQuery = "";
+      setIgnoredShown(true);
+    },
+    onToggleFind: function () {
+      _state.findOpen = !_state.findOpen;
+      if (!_state.findOpen) {
+        _state.findState = "idle";
+        _state.findMessage = "";
+        _state.findExpandedKey = "";
+      }
+      renderTabContent();
+    },
+    renderFindBlock: function (container) {
+      container.innerHTML = "";
+      container.appendChild(buildFindBlock());
+    },
   });
 
   // ─── Box failures and 429 handling ───────────────────────────────────────
@@ -2726,13 +2755,13 @@ import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
 
   // Panels whose whole content is presentation are React-owned. The three
   // that host the inline lookup / editor watch stay with the DOM renderer.
-  function isReactPanel(vs) {
-    return vs === "loading" || vs === "idle" || vs === "net-fail" ||
-      vs === "no-box" || vs === "no-match" || vs === "fatal";
-  }
+
+  var _panelRevision = 0;
 
   function panelDataFor(vs) {
     var sources = [];
+    var sourceButtons = [];
+
     if (vs === "loading" || vs === "idle") {
       (_state.queryBoxes || []).forEach(function (b) {
         var st = _state.boxStatus[b.endpoint];
@@ -2748,7 +2777,7 @@ import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
           warn: !!(st && !st.ok),
         });
       });
-    } else if (vs === "net-fail") {
+    } else if (vs === "net-fail" || vs === "empty") {
       failedSources().forEach(function (f) {
         sources.push({
           name: f.name,
@@ -2757,7 +2786,27 @@ import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
           warn: true,
         });
       });
+    } else if (vs === "no-ids") {
+      (_state.allBoxes || []).forEach(function (b) {
+        sources.push({
+          name: sourceLabel(b),
+          dotKind: "warn",
+          status: t("panel.source.notLinked"),
+          warn: true,
+        });
+      });
     }
+
+    if (vs === "empty") {
+      (_state.queryBoxes || []).forEach(function (b, index) {
+        sourceButtons.push({
+          name: sourceLabel(b),
+          endpoint: b.endpoint,
+          primary: _state.droppedByWindow === 0 && index === 0,
+        });
+      });
+    }
+
     return {
       visible: true,
       kind: vs,
@@ -2765,6 +2814,20 @@ import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
       progress: vs === "loading" || vs === "idle",
       foundCount: _state.cachedMissing.length,
       errorText: _state.loadError || "",
+      editWatching: !!_state.editWatching,
+      editWatchMissing: !!_state.editWatchMissing,
+      droppedByWindow: _state.droppedByWindow || 0,
+      ignoredCount: hiddenIgnoredCount(),
+      searching: !!(_state.searchQuery || "").trim(),
+      preferredFallback: !!_state.preferredFallback,
+      preferredLabel: _state.preferredBoxLabel || "",
+      entityType: _state.entityType,
+      sourceButtons: sourceButtons,
+      showFindEntry: findEntryVisible(vs),
+      findOpen: !!_state.findOpen &&
+        (vs === "no-ids" || vs === "empty" || vs === "no-match" ||
+          vs === "ignored-hidden"),
+      revision: ++_panelRevision,
     };
   }
 
@@ -2858,11 +2921,7 @@ import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
     // (scanning / unreachable source / performer without an ID / empty run / fatal)
     var vs = panelState;
     if (vs !== "content") {
-      if (isReactPanel(vs)) {
-        updateTabPanel(panelDataFor(vs));
-        return;
-      }
-      host.appendChild(buildStatePanel(vs));
+      updateTabPanel(panelDataFor(vs));
       return;
     }
 
@@ -2875,11 +2934,9 @@ import { mountTabPanel, sourceFailure, unmountTabPanel } from "./ui/tab-panel";
       // 一条都不剩时分清「搜索没命中」和「都忽略了」：后者给一个临时查看入口，
       // 而不是让用户对着「清除搜索」白点（用户 2026-10-30）
       var ignHidden = _state.showIgnored ? 0 : hiddenIgnoredCount();
-      if (ignHidden > 0) {
-        host.appendChild(buildStatePanel("ignored-hidden"));
-        return;
-      }
-      updateTabPanel(panelDataFor("no-match"));
+      updateTabPanel(
+        panelDataFor(ignHidden > 0 ? "ignored-hidden" : "no-match")
+      );
       return;
     }
 

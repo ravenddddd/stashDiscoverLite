@@ -1,17 +1,20 @@
 /**
- * The simple fallback panels, mirrored for React.
+ * The fallback panels, mirrored for React.
  *
- * Three panel states stay in the DOM for now (`no-ids`, `empty`,
- * `ignored-hidden`) because they host the inline lookup and the editor watch.
- * The rest — loading, net-fail, no-box, no-match, fatal — are pure presentation
- * and are rendered here.
+ * `revision` is bumped by the renderer on every publish. The inline lookup
+ * block is still DOM and is rebuilt into a slot inside the panel; without a
+ * per-render revision React would keep the previous copy when only the find
+ * state changed.
  */
 
-export type ReactPanelKind =
+export type PanelKind =
   | "loading"
   | "idle"
   | "net-fail"
   | "no-box"
+  | "no-ids"
+  | "empty"
+  | "ignored-hidden"
   | "no-match"
   | "fatal";
 
@@ -22,19 +25,43 @@ export interface PanelSource {
   warn: boolean;
 }
 
+export interface PanelSourceButton {
+  name: string;
+  endpoint: string;
+  primary: boolean;
+}
+
 export interface TabPanelState {
   visible: boolean;
-  kind: ReactPanelKind;
+  kind: PanelKind;
   sources: PanelSource[];
   progress: boolean;
   foundCount: number;
   errorText: string;
+  editWatching: boolean;
+  editWatchMissing: boolean;
+  droppedByWindow: number;
+  ignoredCount: number;
+  searching: boolean;
+  preferredFallback: boolean;
+  preferredLabel: string;
+  entityType: "performer" | "studio";
+  sourceButtons: PanelSourceButton[];
+  showFindEntry: boolean;
+  findOpen: boolean;
+  revision: number;
 }
 
 export interface TabPanelHandlers {
   onRetry(): void;
   onOpenSettings(): void;
   onClearSearch(): void;
+  onOpenEditor(): void;
+  onOpenBox(endpoint: string): void;
+  onRelaxWindow(): void;
+  onShowIgnored(): void;
+  onToggleFind(): void;
+  renderFindBlock(container: HTMLElement): void;
 }
 
 const INITIAL: TabPanelState = {
@@ -44,6 +71,18 @@ const INITIAL: TabPanelState = {
   progress: false,
   foundCount: 0,
   errorText: "",
+  editWatching: false,
+  editWatchMissing: false,
+  droppedByWindow: 0,
+  ignoredCount: 0,
+  searching: false,
+  preferredFallback: false,
+  preferredLabel: "",
+  entityType: "performer",
+  sourceButtons: [],
+  showFindEntry: false,
+  findOpen: false,
+  revision: 0,
 };
 
 let state: TabPanelState = INITIAL;
@@ -70,18 +109,6 @@ export function getTabPanelHandlers(): Partial<TabPanelHandlers> {
 }
 
 export function updateTabPanel(patch: Partial<TabPanelState>): void {
-  const next: TabPanelState = { ...state, ...patch };
-  if (
-    next.visible === state.visible &&
-    next.kind === state.kind &&
-    next.progress === state.progress &&
-    next.foundCount === state.foundCount &&
-    next.errorText === state.errorText &&
-    next.sources.length === state.sources.length &&
-    next.sources.every((source, index) => source === state.sources[index])
-  ) {
-    return;
-  }
-  state = next;
+  state = { ...state, ...patch };
   for (const listener of listeners) listener();
 }

@@ -12,6 +12,10 @@ declare namespace JSX {
     children: Record<string, never>;
   }
 
+  interface IntrinsicAttributes {
+    key?: string | number;
+  }
+
   interface IntrinsicElements {
     [elementName: string]: Record<string, unknown>;
   }
