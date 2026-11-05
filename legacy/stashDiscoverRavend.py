@@ -11,6 +11,8 @@ line over 64KB, so large payloads silently disappeared.
 Modes:
   search          — Jackett Torznab search, args: query
   push_download   — push magnet to qBittorrent, args: magnet, (optional) savepath
+  test            — connection diagnostics for the settings page
+  store           — the plugin's own SQLite store, args: op, payload (sdr_store.py)
 """
 
 import sys
@@ -110,6 +112,11 @@ class StashInterface:
         if isinstance(v, dict):
             return v.get("str", default)
         return v
+
+    def get_raw_arg(self, key, default=None):
+        # Payloads are objects and lists; get_arg's {"str": ...} unwrapping
+        # would turn them into the default.
+        return self._args.get(key, default)
 
     def get_plugin_config(self):
         # configuration.plugins 是 PluginConfigMap（JSON 对象，key=插件ID，value=设置），不带 subfields
@@ -635,6 +642,16 @@ def main():
             do_push_download(stash, magnet, savepath, zh)
         elif mode == "test":
             do_test(stash, zh)
+        elif mode == "store":
+            import sdr_store
+
+            emit_result(
+                sdr_store.run(
+                    stash.get_arg("op", "load") or "load",
+                    stash.get_raw_arg("payload", {}),
+                    _PLUGIN_DIR,
+                )
+            )
         else:
             emit_error(f"Unknown mode: {mode or '(empty)'}")
 

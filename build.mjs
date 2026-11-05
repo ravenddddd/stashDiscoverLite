@@ -76,6 +76,8 @@ const copies = [
   [MANIFEST, MANIFEST],
   [STYLES, STYLES],
   [BACKEND, BACKEND],
+  // Imported by the entry point (mode: "store"); it must sit beside it.
+  ["sdr_store.py", "sdr_store.py"],
   // The lazy page bundle is fetched from /plugin/<id>/assets/discover.js, and
   // the manifest maps only assets/ — so it has to live there, not beside the
   // manifest.

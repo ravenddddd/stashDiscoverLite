@@ -15,3 +15,6 @@ test-results/
 
 __pycache__/
 *.py[cod]
+
+# The server-side store, when the Python entry is run from the source tree.
+legacy/data/

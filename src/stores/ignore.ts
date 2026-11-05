@@ -95,6 +95,23 @@ interface IgnorePerformerInput {
 let memo: IgnoreRecord | null = null;
 const enrichedTried: Record<string, true> = {};
 
+/**
+ * Called after a successful local write, so the server store can mirror the
+ * change. Injected rather than imported to keep this module free of a runtime
+ * dependency on the sync layer.
+ */
+type IgnoreSyncHandler = (record: IgnoreRecord) => void;
+let syncHandler: IgnoreSyncHandler | null = null;
+
+export function setIgnoreSyncHandler(handler: IgnoreSyncHandler | null): void {
+  syncHandler = handler;
+}
+
+/** Drop the parsed copy so a hydrate can replace what the page started with. */
+export function resetIgnoreMemo(): void {
+  memo = null;
+}
+
 export function ignoreKey(endpoint: string, id: string): string {
   return `${String(endpoint ?? "").toLowerCase()}:${String(id ?? "").toLowerCase()}`;
 }
@@ -227,6 +244,13 @@ export function ignoreWrite(): IgnoreWriteResult {
   const { payload, dropped } = ignoreTrim(record);
   try {
     localStorage.setItem(DP_IGNORE_KEY, payload);
+    if (syncHandler) {
+      try {
+        syncHandler(record);
+      } catch {
+        // Mirroring must never make the local write look like a failure.
+      }
+    }
     return { ok: true, dropped };
   } catch (error) {
     return {

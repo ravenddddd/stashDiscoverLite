@@ -1,0 +1,198 @@
+# Server-side store
+
+The plugin keeps its own SQLite database on the Stash host. It is not Stash's
+database, it is never opened by Stash, and nothing in it is derived from Stash's
+schema beyond the ids the plugin already reads over GraphQL.
+
+The reason it exists: `localStorage` is per browser and disappears in a private
+window. An ignore decision, a follow or a read mark is not a cache — losing it
+means losing work — so it has to live on the server. Scene *caches* stay in the
+browser; only decisions and the catalog live here.
+
+## Location and connection
+
+```
+<pluginDir>/data/sdr.sqlite3
+<pluginDir>/data/sdr.sqlite3-wal
+<pluginDir>/data/sdr.sqlite3-shm
+```
+
+- Next to the plugin entry point, the same choice Watchtower makes. The Stash
+  package manager deletes only the files listed in the previous manifest, so
+  this survives an update; uninstalling the plugin deletes the directory.
+  `load` returns the full contents for a backup, and a dedicated export/import
+  op lands with the catalog.
+- Never under `assets/`: that route is served anonymously.
+- Packaged files are an explicit list, so `data/` never enters a release zip.
+
+Connection pragmas, set by `sdr_store.py` on every connection:
+
+```sql
+PRAGMA journal_mode = WAL;      -- readers never block the writer
+PRAGMA busy_timeout = 30000;    -- wait instead of "database is locked"
+PRAGMA foreign_keys = ON;
+PRAGMA synchronous = FULL;      -- a decision must survive a power cut
+```
+
+`PRAGMA user_version` is the schema version. Each migration runs in one
+transaction and is guarded by `CREATE TABLE IF NOT EXISTS`, so two plugin
+processes racing on first use converge instead of failing.
+
+## v1 — decisions
+
+```sql
+CREATE TABLE ignore_scenes (
+  endpoint TEXT NOT NULL,
+  scene_id TEXT NOT NULL,
+  snapshot TEXT NOT NULL,        -- JSON: title/date/code/cover/studio/performers
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (endpoint, scene_id)
+) WITHOUT ROWID;
+
+CREATE TABLE ignore_performers (
+  endpoint TEXT NOT NULL,
+  performer_id TEXT NOT NULL,
+  snapshot TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (endpoint, performer_id)
+) WITHOUT ROWID;
+
+CREATE TABLE followed (
+  endpoint TEXT NOT NULL,
+  performer_id TEXT NOT NULL,
+  meta TEXT NOT NULL,             -- JSON: name/image/localId/addedAt
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (endpoint, performer_id)
+) WITHOUT ROWID;
+
+CREATE TABLE read_marks (
+  scene_key TEXT PRIMARY KEY,     -- endpoint:scene_id, lower-cased
+  marked_at INTEGER NOT NULL
+);
+CREATE INDEX read_marks_at ON read_marks(marked_at);
+
+CREATE TABLE prefs (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,            -- JSON
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE app_state (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+```
+
+`endpoint`, `scene_id` and `performer_id` are stored lower-cased; the browser
+already normalises them that way, and the primary key is what dedupes writes
+from two browsers.
+
+`read_marks` expires after seven days, matching the browser's own rule. `load`
+prunes expired rows before returning.
+
+`prefs` holds the Discover page's settings blob (`discover`), the import
+defaults (`import`) and the notification switch (`notify`).
+
+`app_state` holds derived values (unread badge, last poll time). It is created
+in v1 but not synchronised yet: losing it costs one badge refresh, not a
+decision.
+
+## Operations
+
+One `runPluginOperation` call, `mode: "store"`, with `op` and `payload`:
+
+| op | payload | returns |
+|---|---|---|
+| `load` | — | every row, shaped for the client |
+| `patch` | `{"ops": [...]}` | `{"applied": n, "errors": [...]}` |
+| `prune_read` | `{"before": ms}` | `{"deleted": n}` |
+
+`patch` runs in one transaction. Each op is applied independently; a bad op is
+reported in `errors` and does not discard the rest.
+
+```
+ignore_scene.set      endpoint, id, snapshot, created_at
+ignore_scene.del      endpoint, id
+ignore_performer.set  endpoint, id, snapshot, created_at
+ignore_performer.del  endpoint, id
+follow.set            endpoint, id, meta, created_at
+follow.del            endpoint, id
+read.set              key, at
+read.del              key
+pref.set              key, value
+pref.del              key
+state.set             key, value
+state.del             key
+```
+
+The client sends only what changed. A diff over the ignore record is how one
+click becomes one op instead of a one-megabyte blob.
+
+## v2 — shadow catalog (planned)
+
+```sql
+scenes(endpoint, box_scene_id, code, dedupe_key, title, release_date,
+       studio_id, studio_name, details, images_json, urls_json, tags_json,
+       first_seen_at, last_seen_at, metadata_at, gone_at,
+       PRIMARY KEY (endpoint, box_scene_id));
+
+scene_performers(endpoint, box_scene_id, box_performer_id);   -- co-performers
+box_performers(endpoint, box_performer_id, name, image, aliases_json);
+box_studios(endpoint, box_studio_id, name, image);
+
+scene_details(endpoint, box_scene_id, detail_json, fetched_at);
+
+owned_keys(key, updated_at);    -- replaced wholesale on each page load
+```
+
+Decisions:
+
+- One row per `(endpoint, box_scene_id)`. The same release on two boxes stays
+  two rows; views dedupe by `dedupe_key` (`code:<normalised code>`, falling
+  back to `id:<endpoint>:<id>`).
+- List-level fields only. Detail is fetched lazily and written back to
+  `scene_details`, so the second open is a database read. Images are URLs, never
+  bytes.
+- Co-performers are stored: the discover page groups and filters by them, and
+  the box payload already carries their names and images — storing them avoids
+  a later request per performer.
+- `owned_keys` is replaced, not merged, on every page load; it is a snapshot of
+  the library, not history.
+- Rows are not deleted when a source drops a scene. `gone_at` is set only when
+  `findScene` confirms it is missing. A retention job for the global-recent
+  range is a later decision.
+
+## v3 — sync bookkeeping (planned)
+
+```sql
+sync_targets(endpoint, kind, target_id, cursor_page, last_synced_at,
+             last_full_at, status, error, PRIMARY KEY (endpoint, kind, target_id));
+sync_runs(id, endpoint, kind, target_id, started_at, finished_at,
+          pages, upserts, status, error);
+sync_state(endpoint, recent_window_days, recent_cursor_page,
+           recent_cursor_date, recent_last_at, last_error);
+```
+
+Targets: every library performer and studio with an id on that box, every
+followed performer, plus one `recent` target per box. A run walks pages in
+date-descending order and stops at the first page whose ids are all known,
+unless `last_full_at` is older than 30 days. `cursor_page` makes an overnight
+run resumable; each page is one transaction and upserts are idempotent.
+
+## Python requirement
+
+The store is reached through the plugin's Python entry point. Without a Python
+interpreter decisions cannot persist at all; the client currently falls back to
+`localStorage` so the plugin stays usable, and that fallback is scheduled for
+removal. A configuration that is *not* data stays in Stash's plugin settings
+(YAML); only decisions and the catalog belong here.
+
+## Non-goals
+
+- No image binaries, no Stash-owned rows, no per-browser data.
+- No `localStorage` in the end state: sessionStorage and in-memory state cover
+  the few facts that are genuinely per-session.
+- No full-site mirror: the catalog holds what the library and followed list can
+  reach, plus a bounded recent window.
+- No FTS index initially; browsing is by performer, studio and date.

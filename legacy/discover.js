@@ -1326,7 +1326,9 @@
     try {
       var p = dpPrefs();
       Object.keys(patch || {}).forEach(function (k) { p[k] = patch[k]; });
-      localStorage.setItem(LS_PREFIX + "prefs", JSON.stringify(p));
+      var raw = JSON.stringify(p);
+      localStorage.setItem(LS_PREFIX + "prefs", raw);
+      storePrefs(raw);
       return true;
     } catch (err) {
       // 配额满时 setItem 抛 QuotaExceededError：以前静默吞掉，用户以为改了，
@@ -1345,11 +1347,24 @@
     if (p.skipPreviewNotify === false) p.notifyPreviewScenes = true;
     delete p.skipPreviewNotify;
     try { localStorage.setItem(LS_PREFIX + "prefs", JSON.stringify(p)); } catch (_) {}
+    storePrefs(JSON.stringify(p));
   }
 
   // ── 关注 store（§6.1 轻量订阅，localStorage；P5 补轮询/收藏导入）────────
   var FOLLOW_KEY = "SDR:dp:follow.v1";
   var READ_KEY = "SDR:dp:read.v1";
+
+  // ── Server-store mirror (doc/schema.md) ──────────────────────────────────
+  // The main bundle owns the bridge; if it is missing (an older install, or a
+  // backend without Python) every call here is a no-op and localStorage keeps
+  // behaving exactly as before.
+  function storeBridge() { return (window.SDR && SDR.store) || null; }
+  function storeFollowSet(entry) { var s = storeBridge(); if (s) s.followSet(entry); }
+  function storeFollowDel(endpoint, stashId) { var s = storeBridge(); if (s) s.followDel(endpoint, stashId); }
+  function storeReadMark(key, at) { var s = storeBridge(); if (s) s.readMark(key, at); }
+  function storePrefs(raw) { var s = storeBridge(); if (s) s.prefs(raw); }
+  function storePrefsReset() { var s = storeBridge(); if (s) s.prefsReset(); }
+  function storeNotify(value) { var s = storeBridge(); if (s) s.notify(value); }
   var READ_TTL_MS = 7 * 24 * 3600 * 1000; // §6.4 已读 7 天过期
 
   function followStore() {
@@ -1374,6 +1389,8 @@
       image: meta.image || null, localId: meta.localId || null, addedAt: Date.now(),
     };
     try { localStorage.setItem(FOLLOW_KEY, JSON.stringify(st)); } catch (_) {}
+    if (st.performers[k]) storeFollowSet(st.performers[k]);
+    else storeFollowDel(meta.endpoint || "", k);
     return !!st.performers[k];
   }
 
@@ -1399,6 +1416,7 @@
     // 顺手清 7 天过期（§6.4 兜底）
     Object.keys(st.marks).forEach(function (k) { if (now - st.marks[k] > READ_TTL_MS) delete st.marks[k]; });
     try { localStorage.setItem(READ_KEY, JSON.stringify(st)); } catch (_) {}
+    storeReadMark(sceneKey(endpoint, sceneId), now);
   }
   function readMarkAll(pairs) {
     pairs.forEach(function (p) { readMark(p[0], p[1]); });
@@ -1477,7 +1495,7 @@
       ).then(function (data) {
         var perfs = (((data || {}).findPerformers || {}).performers) || [];
         var st = followStore();
-        var imported = 0, skipped = 0, noId = 0;
+        var imported = 0, skipped = 0, noId = 0, added = [];
         perfs.forEach(function (pf) {
           var ids = pf.stash_ids || [];
           var hit = null;
@@ -1491,9 +1509,11 @@
             stashId: k, endpoint: hit.endpoint, name: pf.name || "",
             image: pf.image_path || null, localId: String(pf.id), addedAt: Date.now(),
           };
+          added.push(st.performers[k]);
           imported++;
         });
         try { localStorage.setItem(FOLLOW_KEY, JSON.stringify(st)); } catch (_) {}
+        added.forEach(storeFollowSet);
         return { imported: imported, skipped: skipped, noId: noId };
       });
     });
@@ -4522,6 +4542,7 @@
     try { notifyOn = localStorage.getItem("SDR:dp:notify") !== "0"; } catch (_) {}
     var swN = switchToggle(notifyOn, function (on) {
       try { localStorage.setItem("SDR:dp:notify", on ? "1" : "0"); } catch (_) {}
+      storeNotify(on ? "1" : "0");
       try { window.dispatchEvent(new CustomEvent("sdr:notify-changed")); } catch (_) {}
     }, notifyLabel);
     rowN.appendChild(swN);
@@ -4779,6 +4800,7 @@
     reset.type = "button";
     reset.addEventListener("click", function () {
       try { localStorage.removeItem(LS_PREFIX + "prefs"); } catch (_) {}
+      storePrefsReset();
       _dp.sort = "date-desc"; _dp.page = 1;
       _dp.d = {}; _dp.err = {}; _dp.fetchedAt = 0;
       if (_dp.refs.sort) _dp.refs.sort.value = "date-desc";

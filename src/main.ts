@@ -47,6 +47,11 @@ import { boxKey, getStashBoxes } from "./config/boxes";
 import { getPluginSettings } from "./config/settings";
 import { sessionState as _state } from "./state/session";
 import { dpIgnore, ignoreScene } from "./stores/ignore";
+import {
+  installStoreSync,
+  storeBridge,
+  whenStoreReady,
+} from "./stores/server-store";
 import { dpImport } from "./stores/import-prefs";
 import {
   dpCachedUnread,
@@ -126,6 +131,15 @@ import {
   // Moved to src/lib/i18n.ts; the bridge is installed at the same point in
   // startup as before so the early UI still re-renders on the locale event.
   installIntlBridge();
+
+  // ─── Server-side store ───────────────────────────────────────────────────
+  // Decisions live on the host (doc/schema.md) and are mirrored into the
+  // localStorage keys the rest of this file already reads. The load starts
+  // now, before any tab is injected; if Python is missing it resolves as
+  // "unavailable" and the plugin stays on localStorage.
+  installStoreSync();
+  var _storeHydrated = false;
+  whenStoreReady().then(function () { _storeHydrated = true; });
 
   // ─── Box failures and 429 handling ───────────────────────────────────────
   // Moved to src/lib/errors.ts and src/lib/http.ts.
@@ -480,6 +494,15 @@ import {
   function loadMissingScenes() {
     var performerId = _state.performerId;
     if (!performerId) return Promise.resolve();
+
+    // A fresh private window starts with empty localStorage. Reading decisions
+    // before the server copy lands would paint the wrong ignore/read state, so
+    // the first load waits for hydration (normally already finished).
+    if (!_storeHydrated) {
+      return whenStoreReady().then(function () {
+        if (_state.performerId === performerId) return loadMissingScenes();
+      });
+    }
 
     _state.loading = true;
     _state.loadInitiated = true;
@@ -6964,6 +6987,9 @@ import {
     buildSceneTable: buildSceneTable,
     layoutCardGrid: layoutCardGrid,
     openModal: openModal,
+    // The lazy discover bundle reaches the server store through this object;
+    // it is a separate script and cannot import these modules.
+    store: storeBridge,
     isSceneOwned: isSceneOwned,
     // UI atoms
     makeChip: makeChip,

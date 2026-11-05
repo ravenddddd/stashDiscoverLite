@@ -11,6 +11,8 @@
  * user cannot explain.
  */
 
+import { storeBridge } from "./server-store";
+
 export type TriState = "all" | "existing" | "none";
 
 export const DP_IMPORT_KEY = "SDR:dp:import.v1";
@@ -113,8 +115,10 @@ export function importStore(): ImportPrefs {
 }
 
 export function importWrite(): { ok: boolean; error?: string } {
+  const raw = JSON.stringify(importStore());
   try {
-    localStorage.setItem(DP_IMPORT_KEY, JSON.stringify(importStore()));
+    localStorage.setItem(DP_IMPORT_KEY, raw);
+    storeBridge.importPrefs(raw);
     return { ok: true };
   } catch (error) {
     return { ok: false, error: (error as Error)?.name || String(error) };

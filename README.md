@@ -46,6 +46,16 @@ official Stash Docker image does not include Python; the plugin needs a Python 3
 interpreter available to the Stash process for Jackett search and downloader
 push to work. Everything else runs in the browser.
 
+Decisions — ignored scenes and performers, followed performers, read marks and
+the Discover page's preferences — are kept on the Stash host in the plugin's own
+SQLite database at `<pluginDir>/data/sdr.sqlite3`, so they survive a private
+window or a cleared browser. Persisting them is what the Python entry point
+buys: without a Python interpreter they fall back to browser `localStorage`,
+which keeps the plugin usable but loses them in a private window. That fallback
+is a compatibility path and is scheduled for removal. The database is not
+Stash's own and Stash never reads it; the layout is documented in
+[doc/schema.md](doc/schema.md).
+
 ## Development
 
 ```bash

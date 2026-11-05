@@ -8,6 +8,7 @@ is the entry point; the notes below it explain the E2E harness.
 | I want to… | Run |
 |---|---|
 | Check everything that does not need a Stash | `pnpm test` |
+| Check that decisions survive an empty browser | `pnpm exec playwright test tests/e2e/specs/store-persists.spec.ts` |
 | Run one unit file | `pnpm exec vitest run tests/unit/i18n.test.ts` |
 | See how much of the moved code is covered | `pnpm test:coverage` |
 | Run the Python tests only | `pnpm test:py` |
