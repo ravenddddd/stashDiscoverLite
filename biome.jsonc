@@ -67,6 +67,24 @@
       "trailingCommas": "es5"
     }
   },
+  // The stylesheet predates this repo: it is the upstream CSS with rules for
+  // deleted surfaces removed. `!important` and a few descending-specificity
+  // selectors are deliberate there, so only those rules are relaxed.
+  "overrides": [
+    {
+      "includes": ["src/styles/**"],
+      // The stylesheet keeps its compact upstream shape; reformatting it into
+      // one property per line triples the line count without adding clarity.
+      "formatter": { "enabled": false },
+      "linter": {
+        "rules": {
+          "complexity": { "noImportantStyles": "off" },
+          "style": { "noDescendingSpecificity": "off" },
+          "suspicious": { "noDuplicateProperties": "off" }
+        }
+      }
+    }
+  ],
   "assist": {
     "enabled": true,
     "actions": { "source": { "organizeImports": "off" } }

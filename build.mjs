@@ -5,6 +5,7 @@
  * Two entries, because Stash loads them differently:
  *
  *   src/main.ts            → dist/stashDiscover-ravend.js
+ *   src/styles/index.css   → dist/stashDiscover-ravend.css
  *   legacy/discover.js     → dist/assets/discover.js
  *
  * The main bundle is already esbuild's: src/main.ts is the upstream body with
@@ -31,6 +32,7 @@ const DIST = path.join(ROOT, "dist");
 const MANIFEST = "stashDiscover-ravend.yml";
 const BUNDLE = "stashDiscover-ravend.js";
 const STYLES = "stashDiscover-ravend.css";
+const STYLES_SRC = path.join(SRC, "styles", "index.css");
 const BACKEND = "stashDiscoverRavend.py";
 const LAZY_PAGE = "discover.js";
 
@@ -82,7 +84,6 @@ buildSync({
 
 const copies = [
   [MANIFEST, MANIFEST],
-  [STYLES, STYLES],
   [BACKEND, BACKEND],
   // Imported by the entry point (mode: "store"); it must sit beside it.
   ["sdr_store.py", "sdr_store.py"],
@@ -95,6 +96,8 @@ const copies = [
 for (const [from, to] of copies) {
   fs.copyFileSync(path.join(LEGACY, from), path.join(DIST, to));
 }
+// The stylesheet is ours now; legacy/ keeps the untouched upstream copy.
+fs.copyFileSync(STYLES_SRC, path.join(DIST, STYLES));
 
 const readme = path.join(ROOT, "README.md");
 if (fs.existsSync(readme)) {
@@ -102,5 +105,7 @@ if (fs.existsSync(readme)) {
 }
 
 console.log(
-  `built dist/: ${BUNDLE} (esbuild) + ${copies.map(([f]) => f).join(", ")}`
+  `built dist/: ${BUNDLE} (esbuild) + ${STYLES} + ${copies
+    .map(([f]) => f)
+    .join(", ")}`
 );

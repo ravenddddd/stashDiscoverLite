@@ -88,7 +88,9 @@ publishing, run `pnpm dev:install` (see `tools/dev-install.config.json`).
 
 Stage 1 builds `dist/` by copying `legacy/` into the layout Stash expects. The
 TypeScript modules under `src/` replace those copies one area at a time; the
-output layout does not change.
+output layout does not change. The stylesheet has already moved: `src/styles/
+index.css` is the one Stash receives, with rules for the deleted tab surfaces
+pruned; `legacy/` keeps the untouched upstream copy for reference.
 
 ### Source layout
 
