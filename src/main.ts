@@ -31,6 +31,16 @@ import {
   recentCutoffDate,
 } from "./lib/dates";
 import { appUrl } from "./lib/url";
+import {
+  asArr,
+  dedupeStrings,
+  dedupeUrls,
+  emptyVal,
+  enumToDisplay,
+  formatDuration,
+  normalizedName,
+  urlHost,
+} from "./lib/format";
 import { PLUGIN_ID, PLUGIN_VERSION, SCENE_SAVED_EVENT, SCENE_VIEWED_EVENT } from "./constants";
 import { boxKey, getStashBoxes } from "./config/boxes";
 import { getPluginSettings } from "./config/settings";
@@ -367,9 +377,6 @@ import { callBoxGQL } from "./api/boxes";
 
   // TPDB 偶尔会给出非数组字段（错误包体、字段改名），直接 .map 会抛
   // TypeError → 前端只能显示 "Unknown error"（论坛反馈发现页报未知错误）
-  function asArr(v) {
-    return Array.isArray(v) ? v : [];
-  }
 
   function tpdbScene(raw) {
     if (!raw) return null;
@@ -2085,9 +2092,6 @@ import { callBoxGQL } from "./api/boxes";
 
   var PERF_UPDATE_MUTATION = "mutation($input:PerformerUpdateInput!){performerUpdate(input:$input){id}}";
 
-  function normalizedName(s) {
-    return String(s || "").normalize("NFC").toLowerCase().replace(/\s+/g, "");
-  }
 
   function loadLocalPerformerFull(id) {
     return callGQL("query($id:ID!){findPerformer(id:$id){" + LOCAL_PERF_FIELDS + "}}", { id: id })
@@ -2096,14 +2100,7 @@ import { callBoxGQL } from "./api/boxes";
 
   // ── Field mapping (mirrors JavStashLinker: box performer → PerformerUpdateInput) ──
 
-  function emptyVal(v) { return v === undefined || v === null || v === ""; }
 
-  // Stash-box enum value (e.g. MIDDLE_EASTERN) -> Stash display string (e.g. Middle Eastern)
-  function enumToDisplay(v) {
-    return String(v).toLowerCase().replace(/(^|_)([a-z])/g, function (_, p, c) {
-      return (p ? " " : "") + c.toUpperCase();
-    });
-  }
 
   // stash-box body modifications [{location, description}] -> Stash free-text string
   function modsToString(list) {
@@ -2135,23 +2132,7 @@ import { callBoxGQL } from "./api/boxes";
     return out;
   }
 
-  function urlHost(u) {
-    try { return new URL(u).host.replace(/^www\./i, ""); } catch (e) { return String(u || ""); }
-  }
 
-  // Case-insensitive trim/dedupe — keeps the first spelling seen
-  function dedupeStrings(arr) {
-    var seen = {}, out = [];
-    (arr || []).forEach(function (v) {
-      var s = (v === undefined || v === null) ? "" : String(v).trim();
-      if (!s) return;
-      var k = s.toLowerCase();
-      if (seen[k]) return;
-      seen[k] = 1;
-      out.push(s);
-    });
-    return out;
-  }
 
   function boxMeasurements(p) {
     var parts = [];
@@ -4453,14 +4434,6 @@ import { callBoxGQL } from "./api/boxes";
     return frag;
   }
 
-  function formatDuration(seconds) {
-    if (!seconds || seconds <= 0) return "";
-    var h = Math.floor(seconds / 3600);
-    var m = Math.floor((seconds % 3600) / 60);
-    var s = seconds % 60;
-    if (h > 0) return h + ":" + pad(m) + ":" + pad(s);
-    return m + ":" + pad(s);
-  }
 
   // ─── Modal ────────────────────────────────────────────────────────────────
 
@@ -5432,14 +5405,6 @@ import { callBoxGQL } from "./api/boxes";
     });
   }
 
-  function dedupeUrls(urls) {
-    var seen = {};
-    var out = [];
-    urls.forEach(function (u) {
-      if (u && !seen[u]) { seen[u] = 1; out.push(u); }
-    });
-    return out;
-  }
 
   function updateModalDetail(detail) {
     var details = document.querySelector("[data-sdr-details]");
