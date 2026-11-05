@@ -37,6 +37,16 @@ import { getPluginSettings } from "./config/settings";
 import { sessionState as _state } from "./state/session";
 import { dpIgnore, ignoreScene } from "./stores/ignore";
 import { dpImport } from "./stores/import-prefs";
+import {
+  IMG_FAIL_RETRY,
+  clearAllImgFail,
+  clearImgFail,
+  imgFailMap,
+  imgFailTs,
+  imgFailed,
+  markImgFailed,
+  riskyFirst,
+} from "./stores/image-fail";
 import { callGQL } from "./api/stash";
 import { callBoxGQL } from "./api/boxes";
 
@@ -3984,62 +3994,7 @@ import { callBoxGQL } from "./api/boxes";
   // 2026-10-26 补：TPDB 首图多为外站普通 jpg（manyvids / phncdn /
   // iwantclips），不是动图但同样会失败空白 → 判定从「动图」扩到
   // 「与后备图不同域」；next() 也跳过负缓存命中的候选，不再每次重试。
-  var IMG_FAIL_KEY = "SDR:imgfail.v1";
-  var IMG_FAIL_TTL = 12 * 3600 * 1000;
-  // 失败 10 分钟后允许后台重探一次：网络抖动 / 并发过高造成的「假失败」
-  // 不会把外站封面钉死 12 小时（用户 2026-10-26 实测 30 张里 24 张误判）
-  var IMG_FAIL_RETRY = 10 * 60 * 1000;
-
-  function animUrl(u) {
-    return /\.gif(?:$|[?#])/i.test(u) || /\.webp(?:$|[?#])/i.test(u);
-  }
-  function hostOf(u) {
-    try { return new URL(u, location.href).host; } catch (_) { return ""; }
-  }
-  // 首图需要「先显示静态后备」：动图，或与后备图不同域（外站直链）
-  function riskyFirst(list) {
-    if (!list || list.length < 2) return false;
-    var h = hostOf(list[0]);
-    return animUrl(list[0]) || (h && h !== hostOf(list[1]));
-  }
-  function imgFailMap() {
-    try {
-      var o = JSON.parse(sessionStorage.getItem(IMG_FAIL_KEY) || "{}");
-      return (o && typeof o === "object") ? o : {};
-    } catch (_) { return {}; }
-  }
-  function imgFailed(u) {
-    var o = imgFailMap(), ts = o[u];
-    if (!ts) return false;
-    if (Date.now() - ts > IMG_FAIL_TTL) {
-      delete o[u];
-      try { sessionStorage.setItem(IMG_FAIL_KEY, JSON.stringify(o)); } catch (_) {}
-      return false;
-    }
-    return true;
-  }
-  function markImgFailed(u) {
-    if (!u) return;
-    var o = imgFailMap();
-    o[u] = Date.now();
-    try { sessionStorage.setItem(IMG_FAIL_KEY, JSON.stringify(o)); } catch (_) {}
-  }
-  // 负缓存里仍有效的失败时间戳（0 = 没有 / 已过期）
-  function imgFailTs(u) {
-    var ts = imgFailMap()[u];
-    return ts && Date.now() - ts <= IMG_FAIL_TTL ? ts : 0;
-  }
-  function clearImgFail(u) {
-    var o = imgFailMap();
-    if (!u || !(u in o)) return;
-    delete o[u];
-    try { sessionStorage.setItem(IMG_FAIL_KEY, JSON.stringify(o)); } catch (_) {}
-  }
-  // 清空整张负缓存（刷新按钮）：用户主动刷新就是想重来一遍，
-  // 网络恢复 / 换节点后不该再被上一次的失败记录挡住（用户 2026-10-31）
-  function clearAllImgFail() {
-    try { sessionStorage.removeItem(IMG_FAIL_KEY); } catch (_) {}
-  }
+  // The negative cover cache lives in src/stores/image-fail.ts.
 
   function setCoverImage(img, images) {
     var list = (images || []).map(function (i) { return i && i.url; })
