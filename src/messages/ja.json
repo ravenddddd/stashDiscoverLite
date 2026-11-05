@@ -79,5 +79,7 @@
   "pager.first": "最初へ",
   "pager.last": "最後へ",
   "pager.currentTotal": "{total} ページ中 {current} ページ",
-  "pager.selectPage": "ページを選択"
+  "pager.selectPage": "ページを選択",
+  "card.tags": "タグ",
+  "card.performers": "出演者"
 }

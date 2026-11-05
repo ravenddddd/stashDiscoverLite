@@ -79,5 +79,7 @@
   "pager.first": "首頁",
   "pager.last": "末頁",
   "pager.currentTotal": "第 {current} 頁，共 {total} 頁",
-  "pager.selectPage": "選擇頁碼"
+  "pager.selectPage": "選擇頁碼",
+  "card.tags": "標籤",
+  "card.performers": "演員"
 }

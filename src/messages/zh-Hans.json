@@ -79,5 +79,7 @@
   "pager.first": "首页",
   "pager.last": "末页",
   "pager.currentTotal": "第 {current} 页，共 {total} 页",
-  "pager.selectPage": "选择页码"
+  "pager.selectPage": "选择页码",
+  "card.tags": "标签",
+  "card.performers": "演员"
 }

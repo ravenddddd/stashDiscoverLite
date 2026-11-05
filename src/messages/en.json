@@ -79,5 +79,7 @@
   "pager.first": "First",
   "pager.last": "Last",
   "pager.currentTotal": "Page {current} of {total}",
-  "pager.selectPage": "Select page"
+  "pager.selectPage": "Select page",
+  "card.tags": "Tags",
+  "card.performers": "Performers"
 }

@@ -15,22 +15,79 @@ import {
   type TabCardsState,
 } from "../state/tab-cards";
 import { React, getReactDOMClient, hasReact } from "./react";
+import { HoverPopover } from "./hover-popover";
+import { Icon } from "./icons";
+
+function CardPopovers({ entry }: { entry: CardEntry }): unknown {
+  const view = entry.view;
+  if (!view.tags.length && !view.performers.length) return null;
+
+  return (
+    <>
+      <hr />
+      <div role="group" className="card-popovers btn-group">
+        {view.tags.length ? (
+          <HoverPopover
+            className="tag-count"
+            content={
+              <div>
+                {view.tags.map((name) => (
+                  <div className="sdr-hover-tag" key={name}>
+                    {name}
+                  </div>
+                ))}
+              </div>
+            }
+          >
+            <button
+              type="button"
+              className="minimal btn btn-primary"
+              title={t("card.tags")}
+            >
+              <Icon name="faTag" />
+              <span>{view.tags.length}</span>
+            </button>
+          </HoverPopover>
+        ) : null}
+        {view.performers.length ? (
+          <HoverPopover
+            className="performer-count"
+            content={
+              <div>
+                {view.performers.map((performer) => (
+                  <div className="sdr-hover-performer" key={performer.id}>
+                    {performer.image ? (
+                      <img src={performer.image} alt="" />
+                    ) : null}
+                    <span>{performer.name}</span>
+                  </div>
+                ))}
+              </div>
+            }
+          >
+            <button
+              type="button"
+              className="minimal btn btn-primary"
+              title={t("card.performers")}
+            >
+              <Icon name="faUser" />
+              <span>{view.performers.length}</span>
+            </button>
+          </HoverPopover>
+        ) : null}
+      </div>
+    </>
+  );
+}
 
 function SceneCard({ entry }: { entry: CardEntry }): unknown {
   const view = entry.view;
   const cardRef = React.useRef<HTMLDivElement | null>(null);
   const coverRef = React.useRef<HTMLDivElement | null>(null);
-  const popoversRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
     if (coverRef.current) {
       getTabCardsHandlers().renderCover?.(coverRef.current, entry.item);
-    }
-  }, [entry.key]);
-
-  React.useEffect(() => {
-    if (popoversRef.current) {
-      getTabCardsHandlers().renderPopovers?.(popoversRef.current, entry.item);
     }
   }, [entry.key]);
 
@@ -95,7 +152,7 @@ function SceneCard({ entry }: { entry: CardEntry }): unknown {
             </div>
           ) : null}
         </div>
-        <div className="sdr-card-popovers-host" ref={popoversRef} />
+        <CardPopovers entry={entry} />
       </div>
     </div>
   );

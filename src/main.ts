@@ -225,9 +225,6 @@ import { buildSceneCardView } from "./data/scene-card-view";
     renderCover: function (container, item) {
       renderCardCover(container, item);
     },
-    renderPopovers: function (container, item) {
-      renderCardPopovers(container, item, _state);
-    },
     afterLayout: function () {
       layoutCardGrid();
       if (_tabSel.on) tabSelPaint();
