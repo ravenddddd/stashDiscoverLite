@@ -16,6 +16,7 @@ import {
 } from "../state/tab-cards";
 import { React, getReactDOMClient, hasReact } from "./react";
 import { HoverPopover } from "./hover-popover";
+import { performerScenesUrl, performerUrl, tagScenesUrl } from "../native/nav";
 import { Icon } from "./icons";
 
 function nativeLibraries(): {
@@ -42,7 +43,11 @@ function nativeLibraries(): {
 /** Stash's TagLink markup: a secondary Badge with .tag-item.tag-link. */
 function TagLink({ tag }: { tag: { id: string; name: string } }): unknown {
   const { Badge } = nativeLibraries();
-  const children = <span>{tag.name}</span>;
+  const children = tag.id ? (
+    <a href={tagScenesUrl(tag.id, tag.name)}>{tag.name}</a>
+  ) : (
+    <span>{tag.name}</span>
+  );
   if (Badge) {
     return React.createElement(
       Badge,
@@ -63,7 +68,7 @@ function PerformerRow(props: {
 }): unknown {
   const { Badge } = nativeLibraries();
   const badgeChildren = (
-    <a href={`/performers/${props.id}/scenes`}>{props.name}</a>
+    <a href={performerScenesUrl(props.id, props.name)}>{props.name}</a>
   );
   const badge = Badge ? (
     React.createElement(
@@ -80,7 +85,7 @@ function PerformerRow(props: {
   return (
     <div className="performer-tag-container row" key={props.id}>
       <a
-        href={`/performers/${props.id}`}
+        href={performerUrl(props.id)}
         className="performer-tag col m-auto zoom-2"
       >
         <img className="image-thumbnail" alt={props.name} src={props.image} />
