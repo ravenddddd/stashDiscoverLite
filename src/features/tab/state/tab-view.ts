@@ -112,7 +112,6 @@ export interface TabViewHandlers {
   /** Selection mode opens the toggle; otherwise the modal. */
   onCard(item: unknown, element: Element | null): void;
   onSelectedChanged(item: unknown, selected: boolean, shiftKey: boolean): void;
-  renderCover(container: HTMLElement, item: unknown): void;
   afterLayout(): void;
 }
 

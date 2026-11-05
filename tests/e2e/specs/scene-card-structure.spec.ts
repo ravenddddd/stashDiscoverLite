@@ -22,6 +22,7 @@ test("keeps Stash's native scene-card structure", async ({ page }) => {
       studio: { id: "studio-1", name: "Test Studio" },
       performers: [{ id: STASH_ID, name: "Test Performer" }],
       tags: [{ id: "tag-1", name: "Tag One" }],
+      images: ["https://example.test/cover.jpg"],
     },
   ]);
   await replaceOwned(page, ["code:abc-001"]);
@@ -42,6 +43,9 @@ test("keeps Stash's native scene-card structure", async ({ page }) => {
   await expect(
     card.locator(".video-section.thumbnail-section .scene-card-preview")
   ).toHaveCount(1);
+  // The cover is React-owned now: one image element, hidden if the host is
+  // unreachable, but always present in the preview shell.
+  await expect(card.locator(".scene-card-preview-image")).toHaveCount(1);
   await expect(card.locator(".studio-overlay")).toHaveText("Test Studio");
   await expect(
     card.locator(".scene-specs-overlay .overlay-duration")

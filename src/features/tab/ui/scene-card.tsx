@@ -22,6 +22,7 @@ import { StudioOverlay } from "@/native/StudioOverlay";
 import { TruncatedText } from "@/native/TruncatedText";
 import { GridCard } from "@/native/GridCard";
 import { SceneCardImage } from "@/native/SceneCardImage";
+import { SceneCover } from "./scene-cover";
 import { PerformerPopoverButton } from "@/native/PerformerPopoverButton";
 
 function CardPopovers({ entry }: { entry: CardEntry }): unknown {
@@ -67,13 +68,6 @@ function CardPopovers({ entry }: { entry: CardEntry }): unknown {
 function SceneCard({ entry }: { entry: CardEntry }): unknown {
   const view = entry.view;
   const cardRef = React.useRef<HTMLDivElement | null>(null);
-  const coverRef = React.useRef<HTMLDivElement | null>(null);
-
-  React.useEffect(() => {
-    if (coverRef.current) {
-      getTabViewHandlers().renderCover?.(coverRef.current, entry.item);
-    }
-  }, [entry.key]);
 
   function onClick(): void {
     getTabViewHandlers().onCard?.(entry.item, cardRef.current);
@@ -92,7 +86,7 @@ function SceneCard({ entry }: { entry: CardEntry }): unknown {
       title={view.title || t("card.untitled")}
       image={
         <SceneCardImage
-          imageSlot={<div ref={coverRef} />}
+          imageSlot={<SceneCover item={entry.item} />}
           duration={
             Number(
               (entry.item as { scene?: { duration?: number } })?.scene?.duration

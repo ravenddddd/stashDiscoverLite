@@ -98,6 +98,7 @@ import {
   isItemIgnored,
 } from "./features/tab/data/sources";
 import { boxSceneUrl, boxWebBase } from "@/lib/box-url";
+import { probeUrl } from "@/lib/image-probe";
 import {
   ageFromBirthDate as birthDateToAge,
 
@@ -176,9 +177,6 @@ import {
     onCard: function (item, element) {
       if (_tabSel.on) tabSelToggle(item);
       else openModal(item, element);
-    },
-    renderCover: function (container, item) {
-      renderCardCover(container, item);
     },
     afterLayout: function () {
       layoutCardGrid();
@@ -1766,33 +1764,6 @@ import {
   // 探测图片可加载性：resolve "ok" | "error" | "timeout"。
   // 超时不等于失败——外站动图/大图可能只是慢（用户 2026-10-26）；
   // 只有 onerror 才是真失败，才写入负缓存。
-  function probeUrl(url, timeoutMs) {
-    return new Promise(function (resolve) {
-      if (!url) return resolve("error");
-      var im = new Image();
-      var done = false;
-      var t = setTimeout(function () {
-        if (done) return;
-        done = true;
-        im.onload = im.onerror = null;
-        resolve("timeout");
-      }, timeoutMs || 15000);
-      im.onload = function () {
-        if (done) return;
-        done = true;
-        clearTimeout(t);
-        resolve("ok");
-      };
-      im.onerror = function () {
-        if (done) return;
-        done = true;
-        clearTimeout(t);
-        resolve("error");
-      };
-      im.src = url;
-    });
-  }
-
   // 列表图（动图优先）+ 详情图 + DMM 截图，统一去重排序后重挂轮播
   function recomputeModalImages() {
     if (!_state.modal) return;
