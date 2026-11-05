@@ -41,6 +41,7 @@ import {
   normalizedName,
   urlHost,
 } from "./lib/format";
+import { copyText } from "./lib/dom";
 import { PLUGIN_ID, PLUGIN_VERSION, SCENE_SAVED_EVENT, SCENE_VIEWED_EVENT } from "./constants";
 import { boxKey, getStashBoxes } from "./config/boxes";
 import { getPluginSettings } from "./config/settings";
@@ -7630,39 +7631,8 @@ import { callBoxGQL } from "./api/boxes";
   // ─── Import field defaults ──────────────────────────────────────────────
   // Moved to src/stores/import-prefs.ts.
 
-  // ─── 剪贴板 ────────────────────────────────────────────────────────────
-  // navigator.clipboard 只在 secure context（https 或 localhost）存在。用局域网 IP
-  // 走 http 访问 Stash 时它是 undefined，直接 `navigator.clipboard.writeText(...)`
-  // 会在同步阶段抛 TypeError —— 表现就是「点了完全没反应」，还不报错
-  //（用户 2026-10-31：弹窗搜索资源里的复制磁力）。
-  // 统一走这里：API 优先，不可用或被拒时回退 textarea + execCommand（不受该限制）。
-  function copyText(text) {
-    var legacy = function () {
-      return new Promise(function (resolve, reject) {
-        var ta = document.createElement("textarea");
-        ta.value = text == null ? "" : String(text);
-        ta.setAttribute("readonly", "");
-        ta.style.position = "fixed";
-        ta.style.top = "-1000px";
-        ta.style.opacity = "0";
-        document.body.appendChild(ta);
-        var ok = false;
-        try {
-          ta.select();
-          ta.setSelectionRange(0, ta.value.length);
-          ok = document.execCommand("copy");
-        } catch (_) { ok = false; }
-        document.body.removeChild(ta);
-        if (ok) resolve(); else reject(new Error("copy failed"));
-      });
-    };
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        return navigator.clipboard.writeText(text).catch(legacy);
-      }
-    } catch (_) {}
-    return legacy();
-  }
+  // ─── Clipboard ────────────────────────────────────────────────────────
+  // Moved to src/lib/dom.ts.
 
   // ─── 轻量 toast（§5.2 撤销）─────────────────────────────────────────────
   // 只有一处用途也要有：忽略是"一按就消失"的操作，没有撤销入口等于误触即丢。
