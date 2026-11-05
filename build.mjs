@@ -40,9 +40,15 @@ if (!manifest || typeof manifest !== "object") {
   console.error(`${MANIFEST} did not parse to a mapping`);
   process.exit(1);
 }
-if (manifest.version !== "3.0.0") {
+// Only the shape is checked, not a fixed number: the release workflow appends
+// its own suffix, and `tools/dev-install.mjs` derives a dev version from this
+// one, so pinning a literal version here would break the first release bump.
+if (
+  typeof manifest.version !== "string" ||
+  !/^\d+\.\d+\.\d+$/.test(manifest.version)
+) {
   console.error(
-    `${MANIFEST}: expected version 3.0.0, found ${manifest.version}`
+    `${MANIFEST}: version must look like 3.0.0 (a stable semver, no suffix), found ${manifest.version}`
   );
   process.exit(1);
 }

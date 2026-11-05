@@ -26,6 +26,15 @@ interface BoxesResponse {
 
 let cached: StashBox[] | null = null;
 
+/**
+ * A source this fork does not speak to.
+ *
+ * TPDB's list endpoint answers 200 with `scenes: null`, and this fork dropped
+ * the REST adapter that worked around it. Such a box is ignored rather than
+ * shown and left permanently empty, which would read as a broken plugin.
+ */
+const UNSUPPORTED_BOX = /theporndb\.net/i;
+
 export async function getStashBoxes(): Promise<StashBox[]> {
   if (cached) return cached;
 
@@ -33,7 +42,18 @@ export async function getStashBoxes(): Promise<StashBox[]> {
     "query { configuration { general { stashBoxes { name endpoint api_key } } } }"
   );
   const boxes = data.configuration?.general?.stashBoxes ?? [];
-  cached = boxes.filter((box) => box?.endpoint);
+  const unsupported = boxes.filter(
+    (box) => box?.endpoint && UNSUPPORTED_BOX.test(box.endpoint)
+  );
+  if (unsupported.length > 0) {
+    console.warn(
+      `[sdr] ignoring ${unsupported.length} ThePornDB source(s): this plugin only supports stash-box`
+    );
+  }
+
+  cached = boxes.filter(
+    (box) => box?.endpoint && !UNSUPPORTED_BOX.test(box.endpoint)
+  );
   return cached;
 }
 

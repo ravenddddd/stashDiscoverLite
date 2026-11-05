@@ -64,13 +64,11 @@ import {
   riskyFirst,
 } from "./stores/image-fail";
 import { callGQL } from "./api/stash";
-import { callBoxGQL } from "./api/boxes";
 import {
-  TPDB_MAX_PAGES_BATCH,
+  callBoxGQL,
   callBoxPerformerList,
   callBoxSceneList,
-  isTPDBBox,
-} from "./api/tpdb";
+} from "./api/boxes";
 import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
 
 /**
@@ -96,7 +94,6 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
   var BRAND_MAP = {
     "javstash.org": "JAVStash",
     "stashdb.org": "StashDB",
-    "theporndb.net": "TPDB",
     "pmvstash.org": "PMVStash",
   };
 
@@ -115,7 +112,7 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
   // Moved to src/api/stash.ts and src/api/boxes.ts.
 
   // ─── ThePornDB REST adapter ──────────────────────────────────────────────
-  // Moved to src/api/tpdb.ts.
+  // The box list functions live in src/api/boxes.ts.
 
   // ─── Config ───────────────────────────────────────────────────────────────
   // Moved to src/config/boxes.ts and src/config/settings.ts.
@@ -253,11 +250,8 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
       }
     );
     return _boxRateLimiter.submit(function () {
-      // TPDB 的 queryScenes 恒返回空（服务端故障），内部自动改走 REST
-      return callBoxSceneList(box, input, undefined, {
-        nameHint: _state.performerName || "",
-        onNameMatch: function (ep) { _state.boxByName[ep] = true; },
-      });
+      // One page from this source.
+      return callBoxSceneList(box, input);
     }).then(function (result) {
       if (!result || !result.scenes) return { scenes: [], count: 0, hasMore: false };
       var items = result.scenes.map(function (sc) {
@@ -348,15 +342,6 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
         delete _state.boxFailed[b.endpoint];
         _state.boxStatus[b.endpoint] = { ok: true };
         _state.boxFetched[b.endpoint] = (_state.boxFetched[b.endpoint] || 0) + result.scenes.length;
-        if (result.truncated) _state.boxTruncated[b.endpoint] = true;
-        if (result.skipped && result.skipped.length) {
-          // 累加：多页各自的跳过名单不重复
-          var prev = _state.boxSkipped[b.endpoint] || [];
-          result.skipped.forEach(function (u) {
-            if (prev.indexOf(u) < 0) prev.push(u);
-          });
-          _state.boxSkipped[b.endpoint] = prev;
-        }
         if (!result.hasMore) _state.boxExhausted[b.endpoint] = true;
         // Window early-stop: the page's boundary date crossed the window,
         // every later page is outside it as well
@@ -501,9 +486,6 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
     _state.boxFailed = {};
     _state.boxStatus = {};
     _state.boxFetched = {};
-    _state.boxTruncated = {};
-    _state.boxSkipped = {};
-    _state.boxByName = {};
     _state.boxPageSize = 100;
     _state.boxFetchedTotal = 0;
     _state.boxTotalCount = 0;
@@ -717,9 +699,6 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
     _state.boxFailed = {};
     _state.boxStatus = {};
     _state.boxFetched = {};
-    _state.boxTruncated = {};
-    _state.boxSkipped = {};
-    _state.boxByName = {};
     _state.boxPageSize = 100;
     _state.boxFetchedTotal = 0;
     _state.boxTotalCount = 0;
@@ -3181,39 +3160,6 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
     }
     pane.appendChild(countInfo);
 
-    // TPDB 走批量查询，整体最多 TPDB_MAX_PAGES_BATCH 页：
-    // 只有源确实还有更早场景、被页数上限截断时才提示（用户 2026-10-26）
-    var truncatedBox = _state.queryBoxes.filter(function (b) { return _state.boxTruncated[b.endpoint]; })[0];
-    if (truncatedBox) {
-      var capInfo = document.createElement("div");
-      capInfo.className = "sdr-count-info sdr-count-line text-muted";
-      var capCount = TPDB_MAX_PAGES_BATCH * 100;
-      capInfo.textContent = tc("当前源最多回溯 " + capCount + " 部，已达上限。",
-        "This source is limited to " + capCount + " scenes; this list reached that limit.");
-      pane.appendChild(capInfo);
-    }
-
-    // 源里已不存在（被删/合并）或只给了站点级 id 的条目：跳过而不是整块报错
-    var skippedBox = _state.queryBoxes.filter(function (b) { return _state.boxSkipped[b.endpoint]; })[0];
-    if (skippedBox) {
-      var skipInfo = document.createElement("div");
-      skipInfo.className = "sdr-count-info sdr-count-line text-muted";
-      var skipCount = (_state.boxSkipped[skippedBox.endpoint] || []).length;
-      skipInfo.textContent = tc("已跳过 " + skipCount + " 项：当前源查不到对应记录。",
-        skipCount + " skipped: this source has no matching record.");
-      pane.appendChild(skipInfo);
-    }
-
-    // 编号在源里解析不出来（站点级记录/已被删或合并），改用同名 parent 记录查到的东西
-    var nameBox = _state.queryBoxes.filter(function (b) { return _state.boxByName[b.endpoint]; })[0];
-    if (nameBox) {
-      var nameInfo = document.createElement("div");
-      nameInfo.className = "sdr-count-info sdr-count-line text-muted";
-      nameInfo.textContent = tc("编号在源上查不到，已按名字匹配同名演员的记录。",
-        "ID not found on this source; matched a same-name performer instead.");
-      pane.appendChild(nameInfo);
-    }
-
     // 多选操作组已经并进筛选栏（见 toolbar 组装处），这里不再单独插一行
 
     if (_state.displayMode === "list") {
@@ -3414,16 +3360,16 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
     return wrap;
   }
 
-  // 封面候选依次回退：TPDB 的外站直链常因防盗链 403，失败后换下一张
-  //（images 里随后是 TPDB 自托管的 poster / background）
+  // Cover candidates are tried in order: an external hot-link can answer 403,
+  // and the next candidate is tried.
 
   // 动图候选（外站 gif / webp）：直接塞进 src 时，网络失败要等浏览器
   // 超时才触发 onerror，期间封面是空的（先黑屏再恢复静态图）。
   // 方案 A+B（用户 2026-10-26）：静态图先行 + 首图后台探测；失败写入
   // sessionStorage 负缓存，切页重建卡片时不再重复等待。
-  // 2026-10-26 补：TPDB 首图多为外站普通 jpg（manyvids / phncdn /
-  // iwantclips），不是动图但同样会失败空白 → 判定从「动图」扩到
-  // 「与后备图不同域」；next() 也跳过负缓存命中的候选，不再每次重试。
+  // A first image on another host gets the same treatment: it is not animated,
+  // but it can fail all the same. "Risky" therefore means a different host as
+  // well as an animation; next() also skips cached failures.
   // The negative cover cache lives in src/stores/image-fail.ts.
 
   function setCoverImage(img, images) {
@@ -3431,8 +3377,9 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
       .filter(function (u) { return typeof u === "string" && u; });
 
     // 需要「静态先行」的首图：动图，或与后备图不同域（外站直链）。
-    // TPDB 的 images[0] 常是 manyvids / phncdn 等外站 jpg，防盗链失败
-    // 前同样会空一段；不同域即视为需要探测（StashDB 首图与后备同域）。
+    // A first image on another host than the fallback is treated as risky:
+    // it can fail to load and leave the cover blank for a moment. A box that
+    // hosts its own images gives no such signal.
     var risky = riskyFirst(list) ? list[0] : "";
     var rest = list.slice(risky ? 1 : 0);
     // 10 分钟内确认失败 → 直接静态图；更早的失败仍先静态，但后台重探一次
@@ -5715,9 +5662,10 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
       if (r[1]) input.studio_id = r[1];
       if (pick.director) input.director = pick.director;
 
-      // 封面不塞进 sceneCreate：Stash 会同步下载外链图，TPDB 的 CDN 连不上时
-      // 整条入库直接失败（实测 "processing cover image: ... EOF"）。场景先落地，
-      // 封面单独补，失败只丢封面 —— 候选链逐个试，外站直链各有防盗链规则。
+      // The cover does not go into sceneCreate: Stash downloads an external
+      // image synchronously, and an unreachable CDN fails the whole import
+      // ("processing cover image: ... EOF"). The scene is created first and the
+      // cover added after, so a failed cover loses only the cover.
       var coverList = pick.cover ? draft.covers : [];
 
       return callGQL(
@@ -6198,8 +6146,8 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
       if (!shown) {
         var none = document.createElement("div");
         none.className = "sdr-imp-note";
-        none.textContent = tc("源上除名字外没有可写字段（TPDB 常见）",
-          "The source has no writable fields besides the name (common on TPDB)");
+        none.textContent = tc("源上除名字外没有可写字段",
+          "The source has no writable fields besides the name");
         list.appendChild(none);
       }
 
@@ -6374,9 +6322,9 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
   // ─── Action: Search Resources (Jackett via Python backend) ────────────────
 
   // 番号形态判定：只有真的像番号才拿 code 当搜索词。
-  // stash-box 的 code 不保证是番号 —— TPDB 场景的 code 来自 external_id，
-  // 实测形如 "japanhdv.com-6097"（站点域名 + 站点内 ID），拿它搜 Jackett
-  // 只会得到无关结果（论坛反馈：「有 ID 时结果完全不相关，没有 ID 时反而准确」）。
+  // A stash-box's code is not necessarily a catalogue number — some boxes put
+  // an external id there, shaped like "site.example-6097". Searching Jackett
+  // with it returns unrelated results.
   function looksLikeCode(v) {
     var s = String(v || "").trim();
     if (!s || s.length > 24) return false;
@@ -6440,8 +6388,8 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
   }
 
   // 0 结果时的备选词：自动判定撞上「种子还没出」时换一次词再试。
-  // 只备「标题」一种：代码形 code 本来就是首选，非番号 code（TPDB 那种站点 id）
-  // 正是我们要避开的词，两者当备选都没意义。
+  // Only the title is offered as an alternative: a code-shaped value is already
+  // the first choice, and a non-code code is exactly the word to avoid.
   // 做成按钮而不自动重试 —— 搜索是同步 op，反代 60s 会切，翻倍请求不可控。
   function searchQueryAlts(sc) {
     var primary = searchQueryFor(sc);
@@ -6665,9 +6613,10 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
   }
 
   // ── 搜索结果按标题匹配度排序（用户 2026-10-30 / 论坛反馈）──────────────
-  // Jackett 的 q 是自由文本，索引器普遍按词 OR 匹配；TPDB 没有番号可用，只能
-  // 把整条英文标题扔过去，于是只沾一个词的条目也全量返回 —— 用户看到的就是
-  // 「亚洲结果异常多」。这里在本地算「标题命中了 query 的百分之多少的词」重排，
+  // Jackett's q is free text and indexers OR its words, so a whole English
+  // title brings back anything sharing one word — which reads as "far too many
+  // Asian results". The score is computed locally, as the share of the query's
+  // words the title contains, and low matches fold away.
   // 低匹配的收进折叠区。纯字符串计算、不发请求，对任何索引器都成立；也想改
   // BRAND_MAP 顺序来调优是不可能的，那张表只做 host → 显示名的映射。
   var SEARCH_STOPWORDS = {
@@ -7204,11 +7153,8 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
     boxPerfDetail: boxPerfDetail,
     // 两处「忽略」按钮共用的外观（场景详情弹窗 / 演员详情弹层）
     banButton: sdrBanButton,
-    // TPDB REST fallback（列表接口故障）
     callBoxSceneList: callBoxSceneList,
     callBoxPerformerList: callBoxPerformerList,
-    isTPDBBox: isTPDBBox,
-    TPDB_MAX_PAGES_BATCH: TPDB_MAX_PAGES_BATCH,
     boxRateLimiter: _boxRateLimiter,
     // config
     getStashBoxes: getStashBoxes,
@@ -7293,13 +7239,9 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
   }
 
   // ─── Follow polling ──────────────────────────────────────────────────────
-  // Moved to src/stores/follow-poll.ts. This wrapper supplies the session state
-  // the poll used to read from the global.
+  // Moved to src/stores/follow-poll.ts.
   function pollFollowed(force) {
-    return dpPollFollowed(force || false, {
-      nameHint: _state.performerName || "",
-      onNameMatch: function (ep) { _state.boxByName[ep] = true; },
-    });
+    return dpPollFollowed(force || false);
   }
 
   (function registerDiscoverEntry() {
@@ -7514,8 +7456,8 @@ import { BOX_SCENE_DETAIL_FIELDS, BOX_SCENE_FIELDS } from "./api/box-fields";
         var ticks = 0;
         var poll = setInterval(function () {
           if (SDR.discoverMount) { s[1](1); return; }
-          // 30s（150 × 200ms）才判定失败。原来是 20s：TPDB 五十多批的场景下
-          // Stash 本身很吃紧，discover.js 动态注入超过 20s 才 ready 是常事，
+          // 30s (150 × 200ms) before declaring failure. It used to be 20s: on
+          // a busy Stash the injected page can take longer than that to be ready,
           // 于是停在「模块加载失败」，用户刷新一次就好了（论坛反馈 2026-10-29）。
           // 只等这一次，不做「30s 后再等 60s」的二次加长。
           if (++ticks > 150) s[1](function (v) { return v === -1 ? v : -2; }); // never downgrade the "disabled" note

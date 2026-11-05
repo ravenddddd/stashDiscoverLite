@@ -51,9 +51,6 @@ export interface SessionState {
   boxFailed: Record<string, boolean>;
   boxStatus: Record<string, { ok: boolean; kind: string }>;
   boxFetched: Record<string, number>;
-  boxTruncated: Record<string, boolean>;
-  boxSkipped: Record<string, number>;
-  boxByName: Record<string, boolean>;
   droppedByWindow: number;
   windowRelaxed: boolean;
   preferredFallback: boolean;
@@ -120,9 +117,6 @@ export const sessionState: SessionState = {
   boxFailed: {},
   boxStatus: {},
   boxFetched: {},
-  boxTruncated: {},
-  boxSkipped: {},
-  boxByName: {},
   droppedByWindow: 0,
   windowRelaxed: false,
   preferredFallback: false,

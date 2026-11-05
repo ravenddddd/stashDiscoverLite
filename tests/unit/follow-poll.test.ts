@@ -1,11 +1,11 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { callBoxSceneList } from "../../src/api/tpdb";
+import { callBoxSceneList } from "../../src/api/boxes";
 import { getStashBoxes } from "../../src/config/boxes";
 import { getPluginSettings } from "../../src/config/settings";
 import { dpIgnore } from "../../src/stores/ignore";
 import { dpPollFollowed } from "../../src/stores/follow-poll";
 
-vi.mock("../../src/api/tpdb", () => ({ callBoxSceneList: vi.fn() }));
+vi.mock("../../src/api/boxes", () => ({ callBoxSceneList: vi.fn() }));
 vi.mock("../../src/config/boxes", () => ({ getStashBoxes: vi.fn() }));
 vi.mock("../../src/config/settings", () => ({ getPluginSettings: vi.fn() }));
 

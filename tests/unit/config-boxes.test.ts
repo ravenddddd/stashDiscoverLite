@@ -53,6 +53,26 @@ describe("getStashBoxes", () => {
     await expect(getStashBoxes()).resolves.toEqual([]);
   });
 
+  it("ignores ThePornDB sources and says so", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mockCallGQL.mockResolvedValue({
+      configuration: {
+        general: {
+          stashBoxes: [
+            { name: "StashDB", endpoint: "https://stashdb.org/graphql" },
+            { name: "TPDB", endpoint: "https://api.theporndb.net/graphql" },
+          ],
+        },
+      },
+    });
+
+    await expect(getStashBoxes()).resolves.toEqual([
+      { name: "StashDB", endpoint: "https://stashdb.org/graphql" },
+    ]);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it("reads the list once and caches it", async () => {
     mockCallGQL.mockResolvedValue({
       configuration: { general: { stashBoxes: [] } },

@@ -1,8 +1,8 @@
 /**
  * The field selections a stash-box scene query asks for.
  *
- * Shared by the GraphQL path in `api/tpdb.ts` and the detail query in the
- * modal, so the list and the modal cannot drift apart.
+ * Shared by the list query in `api/boxes.ts` and the detail query in the
+ * modal, so the two cannot drift apart.
  */
 
 export const BOX_SCENE_FIELDS =

@@ -485,7 +485,6 @@
         };
         // 0 = 不限：不带日期过滤（GraphQL 的 date.value 不允许 null）
         if (sinceIsoDate) input.date = { value: sinceIsoDate, modifier: "GREATER_THAN" };
-        // TPDB 的 queryScenes 恒返回空 → 内部自动切 REST（按演员逐个取并筛日期）
         return SDR.callBoxSceneList(box, input, BOX_TIMEOUT);
       });
     }
@@ -613,11 +612,6 @@
       }
       return shape(merged);
     }
-    // TPDB 没有热度排序（queryPerformers 的 gender/images 也全空），
-    // 不做伪热门榜单 —— 返回空让 UI 走空状态，而不是报 API error。
-    if (SDR.isTPDBBox(box)) {
-      return Promise.resolve({ performers: [], degraded: true });
-    }
     return SDR.boxRateLimiter.submit(function () {
       return SDR.callBoxPerformerList(box,
         { sort: "LAST_SCENE", direction: "DESC", page: 1, per_page: Math.max(perPage * 3, 90) },
@@ -704,7 +698,8 @@
   // 对策：演员信息拆成去重索引（perfIndex，按 stashId 只存一次 name + 首图），
   // 场景里只留 id 列表；读取时 hydrate 还原成原结构，上层无感。
   // 实测单条降到约 1.2KB，1844 条 ≈ 2.2MB，可稳定写入。
-  // 3 张：卡片封面 + TPDB 的竖版/外站兜底（它的首图常是外链、更容易 403）。
+  // 3 images: the cover plus fallback candidates (a first image can be an
+  // external hot-link that answers 403).
   // 第 4 张起没有任何读取点 —— 弹窗 detail 一到就整份换掉，存了也是白存。
   var CACHE_IMAGES_PER_SCENE = 3;
   var CACHE_DETAILS_CHARS = 400;    // 卡片描述是 2 行截断，400 字足够且可被搜索
@@ -1240,9 +1235,7 @@
           if (raw) {
             var e = JSON.parse(raw);
             if (e && Date.now() - (e.fetchedAt || 0) < TRENDING_PERF_CACHE_TTL_MS && Array.isArray(e.performers)) {
-              // 旧缓存可能没有 degraded 字段：TPDB 一律归一为 degraded
-              var deg = SDR.isTPDBBox({ endpoint: base.source.endpoint }) ? true : e.degraded;
-              return { source: base.source, fromCache: "fresh", performers: e.performers, degraded: deg };
+              return { source: base.source, fromCache: "fresh", performers: e.performers, degraded: e.degraded };
             }
           }
         } catch (_) {}
@@ -1337,7 +1330,7 @@
       return true;
     } catch (err) {
       // 配额满时 setItem 抛 QuotaExceededError：以前静默吞掉，用户以为改了，
-      // 一刷新就回到旧值（论坛反馈「选完 TPDB 切不回来」的候选原因）
+      // 一刷新就回到旧值（论坛反馈「换源之后选不回来」的候选原因）
       console.warn("[SDR] prefs write failed:", err);
       return false;
     }
@@ -1798,8 +1791,8 @@
       "No stash-box configured — add one under Settings → Metadata Providers");
     var pair = ERR_KIND_TEXT[e.sdrKind] || ERR_KIND_TEXT.unknown;
     var zh = pair[0], en = pair[1];
-    // 明细一律附上：以前只有 "HTTP xxx" 才拼进去，于是 TPDB 在发现页的任何
-    // 异常都只剩一句 "Unknown error"，用户和作者都拿不到线索（论坛反馈）
+    // 明细一律附上：以前只有 "HTTP xxx" 才拼进去，于是源站的任何异常都只剩
+    // 一句 "Unknown error"，用户和作者都拿不到线索（论坛反馈）
     var detail = String(e.message || "").trim();
     if (detail && detail !== "unknown") {
       if (detail.length > 160) detail = detail.slice(0, 160) + "…";
@@ -2428,34 +2421,13 @@
     return dpPrefs().mergeTrendPreview !== false;
   }
 
-  // TPDB 没有热度排序（2026-10-26 实证：REST/GraphQL 的 sort 全被忽略，
-  // 也没有本周热门接口）→ 该源下「热门」实为全站最新入库。按 A 方案把模块
-  // 与 tab 都改名「网站上新」，不伪造热度榜。
-  function currentSourceData() {
-    return (_dp.d.trending && _dp.d.trending.source) ||
-      (_dp.d.latest && _dp.d.latest.source) || null;
-  }
-  function trendingOnTPDB() {
-    var s = currentSourceData();
-    return !!(s && s.endpoint && SDR.isTPDBBox({ endpoint: s.endpoint }));
-  }
+  // A stash-box has no popularity endpoint, so "trending" here is the source's
+  // newest scenes. The tab keeps the familiar name; the ranking is not faked.
   function trendingTitle() {
-    return trendingOnTPDB() ? tc("网站上新", "New on site") : tc("热门", "Trending");
+    return tc("热门", "Trending");
   }
-  // 设置页提示用：当前选中的源是否 TPDB（数据尚未就绪时也能判断）
-  function sourceIsTPDB() {
-    var boxes = _dp.boxes || [];
-    var src = _dp.d.latest && _dp.d.latest.source;
-    var key = (src && (src.endpoint || src.name)) || dpPrefs().source || "";
-    for (var i = 0; i < boxes.length; i++) {
-      if (boxes[i].name === key || boxes[i].endpoint === key) return SDR.isTPDBBox(boxes[i]);
-    }
-    return boxes.length === 1 && SDR.isTPDBBox(boxes[0]);
-  }
-  // TPDB 空状态兜底：旧缓存（2.2.4 前）可能没有 degraded 标志，
-  // 或缓存里的 performers 为空但未标记；该源一律视为「无热度榜」。
   function trendingDegraded(tp) {
-    return !!(tp && (tp.degraded || trendingOnTPDB()));
+    return !!(tp && tp.degraded);
   }
 
   function renderOverview(c) {
@@ -2547,9 +2519,7 @@
     if (id === "trending") {
       var s3 = sec(parent, {
         icon: I.trending, title: trendingTitle(), mod: "trending",
-        count: t ? (trendingOnTPDB()
-          ? tc(SDR.brandNameForEndpoint(t.source.endpoint, t.source.name) + " 无热度榜 · 按入库时间", "No popularity ranking — newest first")
-          : tc(SDR.brandNameForEndpoint(t.source.endpoint, t.source.name) + " 全站榜 · 不限库内", "Site-wide · not library-filtered")) : "",
+        count: t ? tc(SDR.brandNameForEndpoint(t.source.endpoint, t.source.name) + " 全站榜 · 不限库内", "Site-wide · not library-filtered") : "",
         more: function () { switchView("trending"); },
       });
       if (!t) secBody(s3, _dp.err.trending ? "error" : "loading", _dp.err.trending ? errText(_dp.err.trending) : null, function () { retryDataset("trending"); });
@@ -2950,7 +2920,7 @@
     } else {
       trendingPerfMinis().forEach(function (pm) { grid.appendChild(pm); });
       if (!grid.children.length && trendingDegraded(_dp.d.trendingPerf)) {
-        emptyMsg = tc("该源不提供热门演员榜（TPDB 没有热度排序）", "This source has no trending performers list (TPDB has no popularity sort)");
+        emptyMsg = tc("该源不提供热门演员榜", "This source has no trending performers list");
       }
     }
     if (!grid.children.length) c.appendChild(stateBox("empty", emptyMsg));
@@ -3772,7 +3742,6 @@
     var e = String(ignKeyParts(key).ep || "").toLowerCase();
     if (e.indexOf("stashdb") !== -1) return "StashDB";
     if (e.indexOf("javstash") !== -1) return "JAVStash";
-    if (e.indexOf("theporndb") !== -1) return "TPDB";
     if (e.indexOf("pmvstash") !== -1) return "PMVStash";
     return e.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
   }
@@ -4491,7 +4460,7 @@
       var op = document.createElement("option");
       // value 用 endpoint：box 的 name 由用户填写、可以重复（Stash 新增
       // stash-box 时默认名就是 "StashDB"），同名时 select 会恒定命中第一项，
-      // 表现就是「选了 TPDB 之后切不回 StashDB」（论坛反馈）
+      // 表现就是「换了源之后切不回原来的源」（论坛反馈）
       op.value = b.endpoint;
       op.textContent = SDR.brandNameForEndpoint(b.endpoint, b.name);
       srcSel.appendChild(op);
@@ -4544,14 +4513,6 @@
     secG.appendChild(el("div", "sdr-dp-sethint", tc(
       "0 = 不限。仅作用于发现页；演员详情「发现」标签的窗口在插件设置的 Recent Window 中调整。",
       "0 = unlimited. Applies to the Discover page only; the performer-page Discover tab uses Recent Window in the plugin settings.")));
-    // TPDB 走批量查询，整体最多 TPDB_MAX_PAGES_BATCH 页（用户 2026-10-26）
-    if (dpRecentDays() === 0 && sourceIsTPDB()) {
-      var tpdbPages = SDR.TPDB_MAX_PAGES_BATCH || 5;
-      secG.appendChild(el("div", "sdr-dp-sethint", tc(
-        "当前源一次性批量取片：最多回溯 " + tpdbPages * 100 + " 部（" + tpdbPages + " 页），并非全部历史。",
-        "This source fetches in one batch: at most " + tpdbPages * 100 + " scenes (" + tpdbPages + " pages), not full history.")));
-    }
-
     // 通知开关（独立 key SDR:dp:notify，主 JS 轮询与导航角标读取；§6.4）
     // 右侧滑块（用户 2026-10-26：勾选框不好看）
     var notifyLabel = tc("关注的演员新发布提醒（导航角标）", "New-release alerts for followed performers (nav badge)");
@@ -4758,9 +4719,7 @@
       });
       lab.appendChild(cb);
       lab.appendChild(el("span", null, isPair
-        ? (trendingOnTPDB()
-          ? tc(trendingTitle() + "与即将发布", "New on site & Upcoming")
-          : tc("热门与即将发布", "Trending & Upcoming"))
+        ? tc("热门与即将发布", "Trending & Upcoming")
         : (m.id === "trending" ? trendingTitle() : tc(m.zh, m.en))));
       row.appendChild(lab);
 
@@ -5475,9 +5434,6 @@
       refs.tabs.querySelectorAll(".sdr-dp-tab").forEach(function (t) {
         t.classList.toggle("on", t.dataset.view === _dp.view);
       });
-      // TPDB 下「热门」实为全站最新（A 方案）：tab 文案随当前源同步
-      var tb = refs.tabs.querySelector('[data-view="trending"] span');
-      if (tb) tb.textContent = trendingTitle();
       syncTabDot();
     }
     if (refs.gridBtn && refs.listBtn) {

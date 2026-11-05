@@ -1,4 +1,7 @@
+import { type StashBox, boxKey } from "../config/boxes";
 import { type SdrError, sdrError } from "../lib/errors";
+import { BOX_SCENE_FIELDS } from "./box-fields";
+import type { BoxPerformerPage, BoxScenePage } from "./box-types";
 import {
   BOX_MAX_RETRIES,
   BOX_RETRY_BUDGET,
@@ -141,4 +144,40 @@ export async function callBoxGQL<T = unknown>(
       await sleepMs(wait);
     }
   }
+}
+
+/**
+ * A stash-box scene list, as the plugin's pages read it.
+ *
+ * Every configured source speaks stash-box GraphQL; this is the only protocol.
+ */
+export async function callBoxSceneList(
+  box: StashBox,
+  input: Record<string, unknown>,
+  timeoutMs?: number
+): Promise<BoxScenePage | null> {
+  const data = await callBoxGQL<{ queryScenes?: BoxScenePage }>(
+    box.endpoint,
+    boxKey(box),
+    `query($input:SceneQueryInput!){queryScenes(input:$input){count scenes{${BOX_SCENE_FIELDS}}}}`,
+    { input },
+    timeoutMs
+  );
+  return data?.queryScenes ?? null;
+}
+
+/** A stash-box performer list; used by the discover page's lookup. */
+export async function callBoxPerformerList(
+  box: StashBox,
+  input: Record<string, unknown>,
+  timeoutMs?: number
+): Promise<BoxPerformerPage | null> {
+  const data = await callBoxGQL<{ queryPerformers?: BoxPerformerPage }>(
+    box.endpoint,
+    boxKey(box),
+    "query($input:PerformerQueryInput!){queryPerformers(input:$input){count performers{id name gender birth_date images{url} scene_count}}}",
+    { input },
+    timeoutMs
+  );
+  return data?.queryPerformers ?? null;
 }

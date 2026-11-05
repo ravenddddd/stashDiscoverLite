@@ -1,0 +1,53 @@
+/**
+ * The shapes a stash-box speaks in.
+ *
+ * These are the plugin's own view of a scene and a performer, not Stash's: a
+ * box scene arrives from the box's GraphQL API and is read by the card, the
+ * table and the modal.
+ */
+
+export interface BoxSceneImage {
+  url: string;
+}
+
+export interface BoxSceneUrl {
+  url: string;
+  site: { name: string };
+}
+
+export interface BoxScene {
+  id: string;
+  title: string;
+  code: string;
+  details: string;
+  release_date: string;
+  duration: number;
+  urls: BoxSceneUrl[];
+  studio: { id: string; name: string } | null;
+  performers: Array<{
+    as: string;
+    performer: { id: string; name: string; images: BoxSceneImage[] };
+  }>;
+  tags: Array<{ id: string; name: string }>;
+  images: BoxSceneImage[];
+}
+
+export interface BoxScenePage {
+  count: number;
+  scenes: BoxScene[];
+  hasMore: boolean;
+}
+
+export interface BoxPerformer {
+  id: string | number;
+  name: string;
+  gender: "FEMALE" | "MALE" | null;
+  birth_date: string | null;
+  images: Array<{ url: string }>;
+  scene_count: number;
+}
+
+export interface BoxPerformerPage {
+  count: number;
+  performers: BoxPerformer[];
+}

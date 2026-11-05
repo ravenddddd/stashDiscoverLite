@@ -1,5 +1,5 @@
-import { callBoxSceneList } from "../api/tpdb";
-import type { BoxScene } from "../api/tpdb-map";
+import { callBoxSceneList } from "../api/boxes";
+import type { BoxScene } from "../api/box-types";
 import { getStashBoxes } from "../config/boxes";
 import { getPluginSettings } from "../config/settings";
 import { localDateStr } from "../lib/dates";
@@ -49,13 +49,6 @@ interface Prefs {
 interface LocalSnapshot {
   owned: Record<string, unknown>;
   linked: Record<string, true>;
-}
-
-export interface PollOptions {
-  /** The open performer's name, used by the id-resolution fallback. */
-  nameHint?: string;
-  /** Called when a performer was matched by name rather than by id. */
-  onNameMatch?: (endpoint: string) => void;
 }
 
 /** The last written badge count; 0 when there is none or it is unreadable. */
@@ -141,10 +134,7 @@ const boxRateLimiter = createRateLimiter(3, 300);
  * Runs the check. Returns the badge count; the throttle makes most calls read
  * the cached value and return immediately.
  */
-export async function dpPollFollowed(
-  force = false,
-  options: PollOptions = {}
-): Promise<number> {
+export async function dpPollFollowed(force = false): Promise<number> {
   let proceed = false;
   try {
     if (!discoverCachedOn()) return 0;
@@ -222,7 +212,7 @@ export async function dpPollFollowed(
         per_page: POLL_PER_PAGE,
         ...input,
       };
-      const pageResult = await callBoxSceneList(box, query, undefined, options);
+      const pageResult = await callBoxSceneList(box, query);
       const scenes = pageResult?.scenes ?? [];
       all.push(...scenes);
 

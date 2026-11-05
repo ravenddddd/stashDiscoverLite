@@ -22,6 +22,9 @@ browsed, saved to the library, and searched for download sources through Jackett
 - **A narrower asset mapping.** Only `assets/` is served publicly at
   `/plugin/stashDiscover-ravend/assets/`; the upstream manifest mapped the whole
   plugin directory, which published its Python sources.
+- **stash-box only.** ThePornDB is not supported. Its list endpoint answers
+  `200` with `scenes: null`, and the REST adapter upstream wrote around that is
+  gone; a TPDB source configured in Stash is ignored with a console warning.
 
 Licensed under the MIT licence, which is what upstream's README declares. See
 `LICENSE` — the original copyright notice is kept.
