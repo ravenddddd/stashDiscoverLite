@@ -139,6 +139,14 @@ import {
   boxRateLimiter as _boxRateLimiter,
   setTabDataRenderer,
 } from "./features/tab/data/runtime";
+import { makeChip, makePanelBtn } from "@/features/tab/ui/bits";
+import { ensureTabInjected, resetTabInjection } from "@/features/tab/ui/inject";
+import {
+  failedSources,
+  renderTabContent,
+  setTabRenderHandlers,
+  sourceLabel,
+} from "@/features/tab/ui/render";
 import {
   discoverPathBase,
   discoverUrl,
@@ -268,6 +276,20 @@ import {
   // The data layer repaints through here; see features/tab/data/runtime.ts.
   setTabDataRenderer(renderTabContent);
 
+  // What the renderer cannot build yet: the find block, the ignored-performer
+  // pane and the list-mode table still live here.
+  setTabRenderHandlers({
+    ignoredPerformerHit: function (ids) { return ignoredPerformerHit(ids); },
+    buildIgnoredPerformerPane: function (hit) { return buildIgnoredPerformerPane(hit); },
+    buildFindBlock: function () { return buildFindBlock(); },
+    findEntryVisible: function (vs) { return findEntryVisible(vs); },
+    findEntryBtn: function (size, kind) { return findEntryBtn(size, kind); },
+    buildSceneTable: function (items) { return buildSceneTable(items); },
+    setWindowRelaxed: function (on) { setWindowRelaxed(on); },
+    setIgnoredShown: function (on) { setIgnoredShown(on); },
+    retryLoad: function () { retryLoad(); },
+  });
+
   // Multi-select owns its state and DOM (src/features/tab/selection.ts); the
   // actions it cannot own are hooked up here.
   setSelectionHandlers({
@@ -371,224 +393,7 @@ import {
   // Moved to src/features/tab/data/{local,sources,paging}.ts.
 
   // ─── Tab injection ────────────────────────────────────────────────────────
-
-  var _tabInjected = false;
-  var _tabPerformerId = null;
-
-  // A deep link to /performers/<id>/discover is redirected by Stash's router
-  // before the page renders, so read the original navigation URL instead of
-  // the current location.
-  var _discoverPathIntent = (function () {
-    try {
-      var entries =
-        performance.getEntriesByType && performance.getEntriesByType("navigation");
-      var href = entries && entries[0] ? entries[0].name : location.href;
-      return matchDiscoverPath(new URL(href).pathname);
-    } catch (e) {
-      return null;
-    }
-  })();
-
-  function ensureTabInjected() {
-    var studioPage = isStudioPath(window.location);
-    if (!isPerformerPath(window.location) && !studioPage) return;
-    var pid = studioPage ? studioIdFrom(window.location) : performerIdFrom(window.location);
-    if (!pid) return;
-    _state.entityType = studioPage ? "studio" : "performer";
-
-    var nav = document.querySelector(".performer-tabs .nav-tabs")
-      || document.querySelector(".performer-page .nav-tabs")
-      || document.querySelector(".studio-tabs .nav-tabs")
-      || document.querySelector(".main-content .nav-tabs")
-      || document.querySelector(".nav-tabs");
-    if (!nav) return;
-
-    if (_tabInjected && _tabPerformerId === pid && document.querySelector(".sdr-tab")) return;
-
-    var oldTab = document.querySelector(".sdr-tab");
-    if (oldTab) oldTab.remove();
-    var oldPane = document.querySelector(".sdr-tab-pane");
-    if (oldPane) {
-      unmountTabToolbar();
-      unmountTabPanel();
-      unmountTabCards();
-      unmountTabFooter();
-      oldPane.remove();
-    }
-
-    var tabItem = document.createElement("li");
-    tabItem.className = "nav-item sdr-tab";
-    var tabLink = document.createElement("a");
-    tabLink.className = "nav-link sdr-nav-link";
-    tabLink.href = discoverUrl(
-      discoverPathBase(_state.entityType, _state.performerId),
-      true
-    );
-    tabLink.setAttribute("role", "tab");
-    tabLink.textContent = tc("发现", "Discover");
-    tabLink.onclick = function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      activateTab();
-    };
-    tabItem.appendChild(tabLink);
-    nav.appendChild(tabItem);
-
-    var tabContent = document.querySelector(".tab-content")
-      || nav.closest(".performer-tabs")
-      || nav.parentElement;
-    if (tabContent && !tabContent.classList.contains("tab-content")) {
-      var existing = document.querySelector(".tab-content");
-      if (existing) tabContent = existing;
-    }
-
-    var pane = document.createElement("div");
-    pane.className = "tab-pane sdr-tab-pane";
-    pane.style.display = "none";
-    if (tabContent) tabContent.appendChild(pane);
-    else nav.parentElement.appendChild(pane);
-
-    _tabInjected = true;
-    _tabPerformerId = pid;
-    _state.performerId = pid;
-
-    bindSortDropdownDismiss();
-
-    if (!nav._sdrWatchBound) {
-      nav._sdrWatchBound = true;
-      nav.addEventListener("click", function (e) {
-        var link = e.target.closest(".nav-link");
-        if (link && !link.classList.contains("sdr-nav-link")) {
-          deactivateTab();
-          // React skips re-rendering when the clicked native tab already
-          // matches the current route, so restore the recorded native
-          // tab/pane ourselves to keep the first click working.
-          if (link === _sdrPrevLink) {
-            link.classList.add("active");
-            link.setAttribute("aria-selected", "true");
-            if (_sdrPrevPane) _sdrPrevPane.classList.add("active", "show");
-          }
-          _sdrPrevLink = null;
-          _sdrPrevPane = null;
-        }
-      }, true);
-    }
-
-    renderTabContent();
-
-    // A /performers/<id>/discover deep link: Stash redirects the route, then
-    // we reopen the tab and put the path back.
-    var intent = _discoverPathIntent;
-    if (
-      intent &&
-      String(intent.id) === String(pid) &&
-      intent.kind === (studioPage ? "studio" : "performer")
-    ) {
-      _discoverPathIntent = null;
-      var reassert = function () {
-        if (_state.performerId !== pid) return;
-        if (!document.querySelector(".sdr-tab-pane.active")) activateTab();
-        else syncDiscoverUrl(true);
-      };
-      setTimeout(reassert, 100);
-      setTimeout(reassert, 500);
-      setTimeout(reassert, 1500);
-    }
-
-    // 发现页 §8.1「发现 Tab」按钮跳转：sessionStorage 标记 → 自动激活 tab
-    try {
-      if (sessionStorage.getItem("SDR:dp:openTab") === String(pid)) {
-        sessionStorage.removeItem("SDR:dp:openTab");
-        setTimeout(activateTab, 60);
-      }
-    } catch (_) {}
-  }
-
-  var _sdrPrevLink = null;
-  var _sdrPrevPane = null;
-
-  // The address helpers live in src/features/tab/route.ts; this is the one
-  // caller that also knows which entity the tab is showing.
-  function syncDiscoverUrl(on) {
-    var base = discoverPathBase(_state.entityType, _state.performerId);
-    if (base) replacePathSilently(discoverUrl(base, on));
-  }
-
-  function activateTab() {
-    var tabLink = document.querySelector(".sdr-nav-link");
-    var pane = document.querySelector(".sdr-tab-pane");
-    if (!tabLink || !pane) return;
-
-    // Remember the native tab/pane React currently shows so a later click on
-    // the same native tab can restore them verbatim (React won't re-render).
-    _sdrPrevLink = document.querySelector(".nav-tabs .nav-link.active");
-    if (_sdrPrevLink === tabLink) _sdrPrevLink = null;
-    _sdrPrevPane = document.querySelector(".tab-content .tab-pane.active");
-    if (_sdrPrevPane === pane) _sdrPrevPane = null;
-
-    document.querySelectorAll(".nav-tabs .nav-link.active").forEach(function (el) {
-      if (!el.classList.contains("sdr-nav-link")) {
-        el.classList.remove("active");
-        el.setAttribute("aria-selected", "false");
-      }
-    });
-    document.querySelectorAll(".tab-content .tab-pane.active").forEach(function (el) {
-      if (!el.classList.contains("sdr-tab-pane")) el.classList.remove("active", "show");
-    });
-
-    tabLink.classList.add("active");
-    tabLink.setAttribute("aria-selected", "true");
-    pane.classList.add("active", "show");
-    pane.style.display = "";
-    syncDiscoverUrl(true);
-
-    // Load once per performer. Error/empty states carry their own retry button —
-    // silently re-scanning on every tab click would just repeat the same query.
-    if (!_state.loading && !_state.loadInitiated) {
-      loadMissingScenes();
-    }
-  }
-
-  function deactivateTab() {
-    syncDiscoverUrl(false);
-    var tabLink = document.querySelector(".sdr-nav-link");
-    var pane = document.querySelector(".sdr-tab-pane");
-    if (tabLink) {
-      tabLink.classList.remove("active");
-      tabLink.setAttribute("aria-selected", "false");
-    }
-    if (pane) {
-      pane.classList.remove("active", "show");
-      pane.style.display = "none";
-    }
-  }
-
-  // Close any open sort dropdown (outside click / Escape) — covers both the
-  // performer tab pane and the discover page
-  function closeSortDropdowns() {
-    document.querySelectorAll(
-      ".sdr-tab-pane .sort-by-select.show, .sdr-dp-page .sort-by-select.show"
-    ).forEach(function (g) {
-      g.classList.remove("show");
-      var m = g.querySelector(".dropdown-menu");
-      if (m) m.classList.remove("show");
-      var t = g.querySelector(".dropdown-toggle");
-      if (t) t.setAttribute("aria-expanded", "false");
-    });
-  }
-
-  var _sortDismissBound = false;
-  function bindSortDropdownDismiss() {
-    if (_sortDismissBound) return;
-    _sortDismissBound = true;
-    document.addEventListener("click", function (e) {
-      if (e.target.closest && e.target.closest(".sdr-tab-pane .sort-by-select, .sdr-dp-page .sort-by-select")) return;
-      closeSortDropdowns();
-    });
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") closeSortDropdowns();
-    });
-  }
+  // Moved to src/features/tab/ui/inject.ts.
 
   // ─── Fallback state panel ─────────────────────────────────────────────────
   // Every non-content state (scanning / unreachable source / performer without a
@@ -600,44 +405,6 @@ import {
   var ICON_INFO = "M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM216 336l24 0 0-64-24 0c-13.3 0-24-10.7-24-24s10.7-24 24-24l48 0c13.3 0 24 10.7 24 24l0 88 8 0c13.3 0 24 10.7 24 24s-10.7 24-24 24l-80 0c-13.3 0-24-10.7-24-24s10.7-24 24-24zm40-208a32 32 0 1 1 0 64 32 32 0 1 1 0-64z";
   var ICON_DANGER = "M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zm0-384c13.3 0 24 10.7 24 24l0 112c0 13.3-10.7 24-24 24s-24-10.7-24-24l0-112c0-13.3 10.7-24 24-24zM224 352a32 32 0 1 1 64 0 32 32 0 1 1 -64 0z";
 
-  function resolveViewState() {
-    if (_state.viewState) return _state.viewState;
-    return _state.loadInitiated ? "empty" : "idle";
-  }
-
-  // Sources that failed in the current round (name + failure kind)
-  function failedSources() {
-    var out = [];
-    (_state.queryBoxes || []).forEach(function (b) {
-      var st = _state.boxStatus[b.endpoint];
-      if (st && !st.ok) {
-        out.push({ name: sourceLabel(b), kind: st.kind });
-      }
-    });
-    return out;
-  }
-
-  function sourceLabel(box) {
-    return brandNameForEndpoint(box.endpoint, box.name || box.endpoint);
-  }
-
-  function makeChip(text, kind) {
-    var el = document.createElement("span");
-    el.className = "sdr-chip" + (kind ? " sdr-chip--" + kind : "");
-    el.textContent = text;
-    return el;
-  }
-
-  function makePanelBtn(label, kind, size) {
-    var b = document.createElement("button");
-    b.type = "button";
-    b.className = "sdr-btn " + (size === "sm" ? "sdr-btn-sm" : (size === "md" ? "sdr-btn-md" : "sdr-btn-lg"))
-      + " sdr-btn-" + (kind || "secondary");
-    b.textContent = label;
-    return b;
-  }
-
-  // "Unlimited time range (this session)" — a viewing aid, never a setting write
   function setWindowRelaxed(on) {
     _state.windowRelaxed = !!on;
     loadMissingScenes();
@@ -1804,336 +1571,6 @@ import {
 
   // Panels whose whole content is presentation are React-owned. The three
   // that host the inline lookup / editor watch stay with the DOM renderer.
-
-  var _panelRevision = 0;
-  var _cardsRevision = 0;
-
-  function panelDataFor(vs) {
-    var sources = [];
-    var sourceButtons = [];
-
-    if (vs === "loading" || vs === "idle") {
-      (_state.queryBoxes || []).forEach(function (b) {
-        var st = _state.boxStatus[b.endpoint];
-        var fetched = _state.boxFetched[b.endpoint] || 0;
-        sources.push({
-          name: sourceLabel(b),
-          dotKind: st && !st.ok ? "warn" : (st && st.ok ? "ok" : "pending"),
-          status: st && !st.ok
-            ? sourceFailure(st.kind)
-            : (st && st.ok
-              ? t("panel.source.fetched", { count: fetched })
-              : t("panel.source.querying")),
-          warn: !!(st && !st.ok),
-        });
-      });
-    } else if (vs === "net-fail" || vs === "empty") {
-      failedSources().forEach(function (f) {
-        sources.push({
-          name: f.name,
-          dotKind: "warn",
-          status: boxErrText(f.kind),
-          warn: true,
-        });
-      });
-    } else if (vs === "no-ids") {
-      (_state.allBoxes || []).forEach(function (b) {
-        sources.push({
-          name: sourceLabel(b),
-          dotKind: "warn",
-          status: t("panel.source.notLinked"),
-          warn: true,
-        });
-      });
-    }
-
-    if (vs === "empty") {
-      (_state.queryBoxes || []).forEach(function (b, index) {
-        sourceButtons.push({
-          name: sourceLabel(b),
-          endpoint: b.endpoint,
-          primary: _state.droppedByWindow === 0 && index === 0,
-        });
-      });
-    }
-
-    return {
-      visible: true,
-      kind: vs,
-      sources: sources,
-      progress: vs === "loading" || vs === "idle",
-      foundCount: _state.cachedMissing.length,
-      errorText: _state.loadError || "",
-      editWatching: !!_state.editWatching,
-      editWatchMissing: !!_state.editWatchMissing,
-      droppedByWindow: _state.droppedByWindow || 0,
-      ignoredCount: hiddenIgnoredCount(),
-      searching: !!(_state.searchQuery || "").trim(),
-      preferredFallback: !!_state.preferredFallback,
-      preferredLabel: _state.preferredBoxLabel || "",
-      entityType: _state.entityType,
-      sourceButtons: sourceButtons,
-      showFindEntry: findEntryVisible(vs),
-      findOpen: !!_state.findOpen &&
-        (vs === "no-ids" || vs === "empty" || vs === "no-match" ||
-          vs === "ignored-hidden"),
-      revision: ++_panelRevision,
-    };
-  }
-
-  // The pane has two owners now: React draws the status bar into a stable
-  // child, and the DOM renderer clears only its own container below it. The
-  // status host is created once per pane; `ensureTabInjected` unmounts the root
-  // before the pane is replaced.
-  function ensureTabDomHost(pane) {
-    var toolbarHost = pane.querySelector(".sdr-tab-toolbar-host");
-    if (!toolbarHost) {
-      toolbarHost = document.createElement("div");
-      toolbarHost.className = "sdr-tab-toolbar-host";
-      pane.appendChild(toolbarHost);
-      mountTabToolbar(toolbarHost);
-    }
-    var panelHost = pane.querySelector(".sdr-tab-panel-host");
-    if (!panelHost) {
-      panelHost = document.createElement("div");
-      panelHost.className = "sdr-tab-panel-host";
-      pane.appendChild(panelHost);
-      mountTabPanel(panelHost);
-    }
-    var indexHost = pane.querySelector(".sdr-tab-index-host");
-    if (!indexHost) {
-      indexHost = document.createElement("div");
-      indexHost.className = "sdr-tab-index-host";
-      pane.appendChild(indexHost);
-      mountTabFooter(indexHost, "index");
-    }
-    var host = pane.querySelector(".sdr-tab-dom");
-    if (!host) {
-      host = document.createElement("div");
-      host.className = "sdr-tab-dom";
-      pane.appendChild(host);
-    }
-    var cardsHost = pane.querySelector(".sdr-tab-cards-host");
-    if (!cardsHost) {
-      cardsHost = document.createElement("div");
-      cardsHost.className = "sdr-tab-cards-host";
-      pane.appendChild(cardsHost);
-      mountTabCards(cardsHost);
-    }
-    var footerHost = pane.querySelector(".sdr-tab-footer-host");
-    if (!footerHost) {
-      footerHost = document.createElement("div");
-      footerHost.className = "sdr-tab-footer-host";
-      pane.appendChild(footerHost);
-      mountTabFooter(footerHost, "pager");
-    }
-    return host;
-  }
-
-  function renderTabContent() {
-    // Drop any orphaned hover popovers from a previous render
-    document.querySelectorAll(".popover.hover-popover-content").forEach(function (p) { p.remove(); });
-
-    var pane = document.querySelector(".sdr-tab-pane");
-    if (!pane) return;
-    var host = ensureTabDomHost(pane);
-    host.innerHTML = "";
-    // Panels return early; the footer and the React panel hide until the
-    // content path (or a React panel state) publishes.
-    updateTabFooter({ visible: false });
-    updateTabPanel({ visible: false });
-    updateTabCards({ visible: false });
-    // 选择态的作用域类：卡片定位、行高亮、分页隐藏都挂在这上面
-    pane.classList.toggle("is-selecting", !!_tabSel.on);
-
-    var ignHit = ignoredPerformerHit(_state.performerStashIds);
-    if (ignHit) {
-      host.appendChild(buildIgnoredPerformerPane(ignHit));
-      return;
-    }
-
-    // The filter toolbar only means something when there are cards to filter or
-    // lay out; the fallback panels carry their own actions instead
-    var panelState = resolveViewState();
-    var showToolbar = panelState === "content" || panelState === "no-match";
-
-    // The filter toolbar is React-owned (src/features/tab/ui/toolbar.tsx). The handler
-    // bag registered at startup keeps sorting, per-page, selection and zoom in
-    // this file; the component only mirrors the values.
-    updateTabControls({
-      visible: showToolbar,
-      searchQuery: _state.searchQuery || "",
-      sortDir: _state.sortDir,
-      perPage: _state.perPage,
-      displayMode: _state.displayMode,
-      zoom: _state.zoom,
-      selecting: !!_tabSel.on,
-    });
-
-    // ── Non-content states → a single panel instead of bare text ──
-    // (scanning / unreachable source / performer without an ID / empty run / fatal)
-    var vs = panelState;
-    if (vs !== "content") {
-      updateTabPanel(panelDataFor(vs));
-      return;
-    }
-
-    // The search filtered the discovered cache down to nothing → the no-match
-    // panel. This has to be decided before the meta row / inline lookup block
-    // are appended, otherwise they stay behind above the panel (and the lookup
-    // block would be rendered a second time inside the panel).
-    var filtered = getFilteredMissing();
-    if (filtered.length === 0) {
-      // 一条都不剩时分清「搜索没命中」和「都忽略了」：后者给一个临时查看入口，
-      // 而不是让用户对着「清除搜索」白点（用户 2026-10-30）
-      var ignHidden = _state.showIgnored ? 0 : hiddenIgnoredCount();
-      updateTabPanel(
-        panelDataFor(ignHidden > 0 ? "ignored-hidden" : "no-match")
-      );
-      return;
-    }
-
-    // One meta row above the cards, always in this order: "time window relaxed"
-    // chip → its restore button → preferred-source fallback chip → inline lookup
-    // entry. Only the parts that apply are rendered. The four are grouped in
-    // pairs so a very narrow viewport wraps between them instead of overflowing.
-    if (_state.windowRelaxed || _state.preferredFallback || _state.showIgnored) {
-      var metaRow = document.createElement("div");
-      metaRow.className = "sdr-window-row";
-
-      var winGroup = document.createElement("div");
-      winGroup.className = "sdr-window-group";
-      var fallbackGroup = document.createElement("div");
-      fallbackGroup.className = "sdr-window-group";
-
-      if (_state.windowRelaxed) {
-        winGroup.appendChild(makeChip(tc("时间窗口：不限 · 本次", "Time window: unlimited · this session"), "muted"));
-        var restoreBtn = makePanelBtn(tc("恢复默认 (" + _state.cfgRecentDays + "/" + _state.cfgPreviewDays + ")",
-          "Restore default (" + _state.cfgRecentDays + "/" + _state.cfgPreviewDays + ")"), "secondary", "sm");
-        restoreBtn.onclick = function () { setWindowRelaxed(false); };
-        winGroup.appendChild(restoreBtn);
-      }
-
-      // 已经忽略的片重新出现在列表里：必须明说，否则「我明明忽略过的片怎么还在」
-      if (_state.showIgnored) {
-        winGroup.appendChild(makeChip(tc("已忽略：临时显示 · 本次", "Ignored: shown · this session"), "muted"));
-        var hideIgnBtn = makePanelBtn(tc("恢复隐藏", "Hide again"), "secondary", "sm");
-        hideIgnBtn.onclick = function () { setIgnoredShown(false); };
-        winGroup.appendChild(hideIgnBtn);
-      }
-
-      // Preferred source had no ID → the others were queried. Say so; a silent
-      // fallback reads as "the Preferred box setting does nothing".
-      if (_state.preferredFallback) {
-        var fbChip = makeChip(tc(_state.preferredBoxLabel + " 无编号 · 已改查其他源",
-          _state.preferredBoxLabel + " has no ID · queried other sources"), "muted");
-        fbChip.title = tc("该演员在首选源没有编号，插件改为查询其他有编号的源。可在 设置 → 插件 → stashDiscover-ravend 中调整「首选源」。",
-          "This performer has no ID on the preferred source, so the other sources that do have one were queried. Change it in Settings → Plugins → stashDiscover-ravend.");
-        fallbackGroup.appendChild(fbChip);
-        if (findEntryVisible("content")) fallbackGroup.appendChild(findEntryBtn("sm", "secondary"));
-      }
-
-      if (winGroup.children.length) metaRow.appendChild(winGroup);
-      if (fallbackGroup.children.length) metaRow.appendChild(fallbackGroup);
-      host.appendChild(metaRow);
-
-      // Only the content state renders the block here; the panels (no-ids /
-      // empty / no-match) render their own copy inside the panel body.
-      if (_state.findOpen) host.appendChild(buildFindBlock());
-    }
-
-    // Partial failure: cards are shown, but name the source that is missing
-    var partialFail = failedSources();
-    if (partialFail.length) {
-      var noticeBar = document.createElement("div");
-      noticeBar.className = "sdr-notice-bar";
-      var noticeText = document.createElement("span");
-      noticeText.className = "sdr-notice-text";
-      noticeText.textContent = tc(
-        partialFail.map(function (f) { return f.name + " 查询失败（" + boxErrText(f.kind, "zh-Hans") + "）"; }).join("；")
-          + " · 结果可能不完整",
-        partialFail.map(function (f) { return f.name + " failed (" + boxErrText(f.kind, "en") + ")"; }).join("; ")
-          + " — the result may be incomplete");
-      noticeBar.appendChild(noticeText);
-      var noticeRetry = makePanelBtn(tc("重试", "Retry"), "secondary", "sm");
-      noticeRetry.onclick = retryLoad;
-      noticeBar.appendChild(noticeRetry);
-      host.appendChild(noticeBar);
-    }
-
-    // Current page slice (filtered by search query if active)
-    var start = (_state.currentPage - 1) * _state.perPage;
-    var pageItems = filtered.slice(start, start + _state.perPage);
-
-    if (pageItems.length === 0 && filtered.length > 0) {
-      // Search filtered out current page — reset to page 1
-      _state.currentPage = 1;
-      start = 0;
-      pageItems = filtered.slice(0, _state.perPage);
-    }
-
-    var isSearching = (_state.searchQuery || "").trim().length > 0;
-    // Pages the local cache already covers — always known, even mid-lazy-load
-    var knownPages = Math.max(1, Math.ceil(filtered.length / _state.perPage));
-    var totalPages = isSearching || _state.allLoaded
-      ? knownPages
-      : Math.max(knownPages, _state.currentPage + 1);
-
-    // The count line and pager are React-owned (src/features/tab/ui/footer.tsx).
-    var ignShown = _state.allLoaded && !isSearching && _state.showIgnored
-      ? hiddenIgnoredCount() : 0;
-    updateTabFooter({
-      visible: true,
-      page: _state.currentPage,
-      pageCount: totalPages,
-      knownPages: knownPages,
-      total: filtered.length,
-      discovered: _state.cachedMissing.length,
-      perPage: _state.perPage,
-      ignoredShown: ignShown,
-      searching: isSearching,
-      allLoaded: _state.allLoaded,
-      loadingPage: _state.loadingPage,
-    });
-
-
-    // 多选操作组已经并进筛选栏（见 toolbar 组装处），这里不再单独插一行
-
-    if (_state.displayMode === "list") {
-      updateTabCards({ visible: false });
-      var tbl = buildSceneTable(pageItems);
-      var trows = tbl.querySelectorAll("tbody tr");
-      for (var ri = 0; ri < trows.length && ri < pageItems.length; ri++) {
-        trows[ri].__sdrItem = pageItems[ri];
-      }
-      host.appendChild(tbl);
-      bindTabSel(tbl);
-      if (_tabSel.on) tabSelPaint();
-    } else {
-      var cards = pageItems.map(function (item) {
-        return {
-          key: tabSelKey(item),
-          item: item,
-          selected: tabSelHas(item),
-          view: buildSceneCardView(item, {
-            zoom: _state.zoom,
-            sourceCount: (_state.queryBoxes || []).length,
-            showIgnored: !!_state.showIgnored,
-            ignored: isItemIgnored(item),
-          }),
-        };
-      });
-      updateTabCards({
-        visible: true,
-        cards: cards,
-        zoom: _state.zoom,
-        revision: ++_cardsRevision,
-      });
-    }
-
-
-  }
-
 
   // Native SceneCardGrid zoom formula:
   //   maxUsable = containerWidth - 30
@@ -5813,7 +5250,7 @@ import {
   function setupObservers() {
     var target = document.querySelector(".main-content") || document.querySelector("#root") || document.body;
     var observer = new MutationObserver(function () {
-      if (!isPerformerPath(window.location) && !isStudioPath(window.location)) { _tabInjected = false; _tabPerformerId = null; return; }
+      if (!isPerformerPath(window.location) && !isStudioPath(window.location)) { resetTabInjection(); return; }
       clearTimeout(_observerTimer);
       _observerTimer = setTimeout(ensureTabInjected, 200);
     });
@@ -5867,7 +5304,7 @@ import {
 
   function onUrlChange() {
     if (!isPerformerPath(window.location) && !isStudioPath(window.location)) {
-      _tabInjected = false; _tabPerformerId = null;
+      resetTabInjection();
       resetPerformerState();
       return;
     }
@@ -5875,7 +5312,7 @@ import {
     if (pid && pid !== _state.performerId) {
       resetPerformerState();
       _state.performerId = pid;
-      _tabInjected = false;
+      resetTabInjection();
     }
     setTimeout(ensureTabInjected, 300);
     setTimeout(ensureTabInjected, 800);

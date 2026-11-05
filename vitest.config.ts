@@ -12,6 +12,9 @@ export default defineConfig({
     alias: { "@": path.resolve(import.meta.dirname, "src") },
   },
   test: {
+    // jsdom tests need a minimal PluginApi before their imports run; see the
+    // file's comment. Node-environment tests are untouched.
+    setupFiles: ["tests/setup-dom.ts"],
     include: [
       "tests/unit/**/*.test.ts",
       "tests/dom/**/*.test.ts",
