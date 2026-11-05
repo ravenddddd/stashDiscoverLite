@@ -28,11 +28,14 @@ Licensed under the MIT licence, which is what upstream's README declares. See
 
 ## Installation
 
-Add this plugin source in Stash (Settings → Plugins → Available Plugins → Add
-Source):
+This repository is private and is not published to a public plugin source. Build
+it and install the packaged zip through Stash's plugin manager, or serve a local
+index and install from that:
 
-```
-https://ravenddddd.github.io/stash-plugin-repo/index.yml
+```bash
+pnpm build
+# dist/ is the plugin directory; zip its contents **flat**, with a manifest
+# whose version matches the index entry's.
 ```
 
 The manifest's `exec` entry runs the plugin's server-side task with Python. The
