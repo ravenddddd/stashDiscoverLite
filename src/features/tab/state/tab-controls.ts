@@ -7,7 +7,6 @@
  * routines in exactly one place.
  */
 
-export type DisplayMode = "grid" | "list";
 export type SortDirection = "ASC" | "DESC";
 
 export interface TabControlsState {
@@ -15,7 +14,6 @@ export interface TabControlsState {
   searchQuery: string;
   sortDir: SortDirection;
   perPage: number;
-  displayMode: DisplayMode;
   zoom: number;
   selecting: boolean;
 }
@@ -24,7 +22,6 @@ export interface TabControlHandlers {
   onSearch(query: string): void;
   onSortDirection(direction: SortDirection): void;
   onPerPage(perPage: number): void;
-  onDisplayMode(mode: DisplayMode): void;
   onZoom(zoom: number): void;
 }
 
@@ -33,7 +30,6 @@ const INITIAL: TabControlsState = {
   searchQuery: "",
   sortDir: "DESC",
   perPage: 40,
-  displayMode: "grid",
   zoom: 1,
   selecting: false,
 };
@@ -68,7 +64,6 @@ export function updateTabControls(patch: Partial<TabControlsState>): void {
     next.searchQuery === state.searchQuery &&
     next.sortDir === state.sortDir &&
     next.perPage === state.perPage &&
-    next.displayMode === state.displayMode &&
     next.zoom === state.zoom &&
     next.selecting === state.selecting
   ) {

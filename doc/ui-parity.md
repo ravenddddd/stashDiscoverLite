@@ -30,14 +30,14 @@ component lands it moves into `src/native/` and the hand-written port goes.
 | Area | Native reference | Status | Notes |
 |---|---|---|---|
 | Filter toolbar | `List/FilteredListToolbar`, `ListFilter`, `SortBySelect` | done | search with IME/debounce, date sort, page size, selection entry, refresh |
-| View options | `List/ListViewOptions`, `ZoomSlider` | done | grid/list buttons, zoom slider |
+| View options | `ZoomSlider` | done | zoom slider; the tab is grid-only |
 | Result index | `List/Pagination` (`PaginationIndex`) | done | `1-1 of N` above the grid |
 | Pager | `List/Pagination` (`Pagination`, `PageCount`) | done | sticky bottom, « ‹ n › », page-count dropdown and jump input open upwards |
 | Scene card | `Scenes/SceneCard` (+ Image/Overlays/Details/Popovers) | done | React card; native classes pinned by an E2E spec |
 | Card hover | `Shared/HoverPopover`, `PopoverCountButton`, `PerformerPopoverButton` | done | body-portalled Overlay/Popover, 200ms delays |
 | Tag link | `Shared/TagLink` | partial | native Badge markup; no link target yet because catalog rows store tag names only |
-| List table | `List/ListTable` + scene columns | pending | list mode still DOM |
-| Selection bar | `ListOperationButtons` | partial | DOM bar bridged into a React slot |
+| List table | `List/ListTable` + scene columns | removed | the tab is grid-only; the discover page keeps its legacy table |
+| Selection bar | `ListOperationButtons` | done | React bar inside the toolbar |
 | Filter sidebar | `List/ListFilter`, `FilterTags`, `SavedFilterList` | pending | largest piece; needs a local filter model |
 | Scene modal | `Scenes/SceneDetails`… | pending | still DOM |
 
@@ -58,19 +58,17 @@ component lands it moves into `src/native/` and the hand-written port goes.
 
 ## Plugin-specific surfaces (keep, not native)
 
-- The status bar and the catalog sync button.
+- The catalog sync has no UI entry (console only) since the status bar went.
 - The fallback panels (no-box, no-ids, net-fail, empty, ignored) — Stash has no
   equivalent; they keep the `.sdr-panel` styling but are not a native component.
 - The catalog data path and the shadow-catalog concepts.
 
 ## Order
 
-1. List table (list mode) — last card surface.
-2. Selection bar in React.
-3. Decide the sidebar's scope: a small catalog filter bar, or a faithful
+1. Decide the sidebar's scope: a small catalog filter bar, or a faithful
    `ListFilterModel` port (much larger).
-4. Scene modal.
-5. Re-check every surface against the native DOM with the pinned E2E.
+2. Scene modal.
+3. Re-check every surface against the native DOM with the pinned E2E.
 
 ## Next: the SceneCard copy
 

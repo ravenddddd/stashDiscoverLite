@@ -107,7 +107,6 @@ import { setTabFooterHandler } from "./features/tab/state/tab-footer";
 import { setTabControlHandlers, updateTabControls } from "./features/tab/state/tab-controls";
 import { setTabPanelHandlers } from "./features/tab/state/tab-panel";
 import { setTabCardsHandlers } from "./features/tab/state/tab-cards";
-import { setTabPaneHandlers } from "./features/tab/ui/tab-pane";
 import {
   retryLoad,
   setIgnoredShown,
@@ -173,7 +172,6 @@ import {
   studioIdFrom,
 } from "./features/tab/route";
 import {
-  bindSelection as bindTabSel,
   selectionEnter as tabSelEnter,
   selectionHas as tabSelHas,
   selectionPaint as tabSelPaint,
@@ -239,12 +237,6 @@ import {
     onPerPage: function (perPage) {
       changePerPage(perPage);
     },
-    onDisplayMode: function (mode) {
-      if (_state.displayMode === mode) return;
-      _state.displayMode = mode;
-      try { localStorage.setItem("sdrDisplayMode", mode); } catch (e) {}
-      renderTabContent();
-    },
     onZoom: function (zoom) {
       _state.zoom = zoom;
       // The native ZoomSelect is controlled: without echoing the value back to
@@ -289,18 +281,6 @@ import {
   setFindHandlers({
     toast: function (text, options) { return dpToast(text, options); },
     render: function () { renderTabContent(); },
-  });
-
-  // List mode is the one builder the pane still asks for.
-  setTabPaneHandlers({
-    renderSceneTable: function (container, items) {
-      var table = buildSceneTable(items);
-      var rows = table.querySelectorAll("tbody tr");
-      for (var i = 0; i < rows.length && i < items.length; i++) {
-        rows[i].__sdrItem = items[i];
-      }
-      container.replaceChildren(table);
-    },
   });
 
   // Multi-select owns its state and DOM (src/features/tab/selection.ts); the

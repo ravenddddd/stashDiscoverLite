@@ -3,18 +3,14 @@
  *
  * The renderer no longer creates six hosts and clears a DOM strip between
  * them: it publishes to the state stores, and this tree renders them in order —
- * toolbar, fallback panel, result index, content header, grid or table, pager.
- * List mode still uses the DOM table builder, hosted in a slot here.
+ * toolbar, fallback panel, result index, content header, grid, pager.
  */
 import { t } from "@/lib/i18n";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
-import { type MissingSceneItem } from "../data/types";
 import { failedSources } from "../data/sources";
 import { boxErrText } from "@/lib/errors";
 import { type IgnoredPerformerHit, findEntryVisible } from "../find";
-import { bindSelection, selectionPaint, selectionState } from "../selection";
 import { currentViewState, sessionState as _state } from "../state/session";
-import { getTabTable, subscribeTabTable } from "../state/tab-table";
 import { getTabView, subscribeTabView } from "../state/tab-view";
 import { setIgnoredShown, setWindowRelaxed, retryLoad } from "../actions";
 import { FindBlock, FindEntryButton, IgnoredPerformerPane } from "./find-block";
@@ -22,17 +18,6 @@ import { TabFooter } from "./footer";
 import { TabPanel } from "./panel";
 import { SceneGrid } from "./scene-card";
 import { TabToolbar } from "./toolbar";
-
-export interface TabPaneHandlers {
-  /** Builds the legacy list table and stamps `__sdrItem` on its rows. */
-  renderSceneTable(container: Element, items: MissingSceneItem[]): void;
-}
-
-let handlers: TabPaneHandlers | null = null;
-
-export function setTabPaneHandlers(next: TabPaneHandlers): void {
-  handlers = next;
-}
 
 function Chip(props: { text: string; title?: string }): unknown {
   return (
@@ -150,38 +135,6 @@ function ContentHeader(): unknown {
   );
 }
 
-/** List mode's table, built by the DOM renderer into this slot. */
-function SceneTableHost(): unknown {
-  const state = React.useSyncExternalStore(
-    subscribeTabTable,
-    getTabTable,
-    getTabTable
-  );
-  const hostRef = React.useRef<HTMLDivElement | null>(null);
-
-  // The div stays mounted so the capture listener survives page changes; the
-  // renderer replaces its contents on every visible publish.
-  React.useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    if (!state.visible) {
-      host.replaceChildren();
-      return;
-    }
-    handlers?.renderSceneTable(host, state.items);
-    if (selectionState.on) selectionPaint();
-  }, [state.visible, state.revision]);
-
-  React.useEffect(() => {
-    const host = hostRef.current;
-    if (host) bindSelection(host);
-  }, []);
-
-  return (
-    <div className="sdr-table-host" ref={hostRef} hidden={!state.visible} />
-  );
-}
-
 export function TabPane(): unknown {
   const view = React.useSyncExternalStore(
     subscribeTabView,
@@ -203,7 +156,6 @@ export function TabPane(): unknown {
         <TabFooter part="index" />
       </div>
       <ContentHeader />
-      <SceneTableHost />
       <SceneGrid />
       <div className="sdr-tab-footer">
         <TabFooter part="pager" />

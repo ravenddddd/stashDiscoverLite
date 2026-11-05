@@ -13,8 +13,7 @@ import {
   subscribeTabControls,
 } from "@/features/tab/state/tab-controls";
 import { React } from "@/ui/react";
-import { useZoomKeybinds } from "@/native/ZoomSlider";
-import { ListViewButtonGroup } from "@/native/ListViewOptions";
+import { useZoomKeybinds, ZoomSelect } from "@/native/ZoomSlider";
 import { ClearableInput } from "@/native/ClearableInput";
 import { PageSizeSelector } from "@/native/PageSizeSelector";
 import { SortBySelect } from "@/native/SortBySelect";
@@ -90,15 +89,12 @@ export function TabToolbar(): unknown {
 
       {state.selecting ? <SelectionBar /> : null}
 
-      <ListViewButtonGroup
-        displayMode={state.displayMode}
-        displayModeOptions={["grid", "list"]}
-        onSetDisplayMode={(mode) =>
-          handlers.onDisplayMode?.(mode as "grid" | "list")
-        }
-        zoomIndex={state.zoom}
-        onSetZoom={(zoom) => handlers.onZoom?.(zoom)}
-      />
+      <div className="zoom-slider-container">
+        <ZoomSelect
+          zoomIndex={state.zoom}
+          onChangeZoom={(zoom) => handlers.onZoom?.(zoom)}
+        />
+      </div>
     </div>
   );
 }

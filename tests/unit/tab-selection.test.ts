@@ -8,7 +8,6 @@ import {
   selectionEnter,
   selectionIgnore,
   selectionImport,
-  selectionPaint,
   selectionState,
   selectionToggle,
   setSelectionHandlers,
@@ -246,33 +245,6 @@ describe("batch ignore", () => {
   });
 });
 
-describe("painting", () => {
-  it("adds the legacy selbox only to table rows", () => {
-    const table = document.createElement("table");
-    table.className = "sdr-scene-table";
-    const tbody = document.createElement("tbody");
-    const row = document.createElement("tr") as HTMLTableRowElement & {
-      __sdrItem?: unknown;
-    };
-    row.__sdrItem = item("r");
-    const cell = document.createElement("td");
-    row.appendChild(cell);
-    tbody.appendChild(row);
-    table.appendChild(tbody);
-    const pane = document.createElement("div");
-    pane.className = "sdr-tab-pane";
-    pane.appendChild(table);
-    document.body.appendChild(pane);
-
-    selectionState.items = [item("r")];
-    selectionState.keys = { "https://stashdb.org/graphql:r": 1 };
-    selectionPaint();
-
-    expect(row.classList.contains("is-sel")).toBe(true);
-    expect(cell.querySelector(".sdr-dp-selbox")?.innerHTML).toContain("<path");
-  });
-});
-
 describe("batch import", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -347,5 +319,20 @@ describe("batch import", () => {
       title: "boom",
       duration: 6000,
     });
+  });
+});
+
+describe("ignored input", () => {
+  it("ignores a click that is not on a card", () => {
+    const pane = mountPane([item("a")]);
+    bindSelection(pane);
+    selectionState.on = true;
+    pane.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(selectionState.items).toHaveLength(0);
+  });
+
+  it("ignores a missing item", () => {
+    selectionToggle(undefined);
+    expect(selectionState.items).toHaveLength(0);
   });
 });

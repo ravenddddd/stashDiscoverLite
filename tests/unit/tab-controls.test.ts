@@ -16,7 +16,6 @@ describe("tab controls store", () => {
       searchQuery: "",
       sortDir: "DESC",
       perPage: 40,
-      displayMode: "grid",
       zoom: 1,
       selecting: false,
     });
@@ -30,7 +29,6 @@ describe("tab controls store", () => {
     expect(store.getTabControls()).toMatchObject({
       visible: true,
       perPage: 80,
-      displayMode: "grid",
     });
     expect(listener).toHaveBeenCalledTimes(1);
 

@@ -127,13 +127,11 @@ export function selectionPageItems(): SelectionItem[] {
   const pane = document.querySelector(".sdr-tab-pane");
   const items: SelectionItem[] = [];
   if (!pane) return items;
-  pane
-    .querySelectorAll<HTMLElement>(".sdr-scene-card, .sdr-scene-table tbody tr")
-    .forEach((node) => {
-      const item = (node as HTMLElement & { __sdrItem?: SelectionItem })
-        .__sdrItem;
-      if (item) items.push(item);
-    });
+  pane.querySelectorAll<HTMLElement>(".sdr-scene-card").forEach((node) => {
+    const item = (node as HTMLElement & { __sdrItem?: SelectionItem })
+      .__sdrItem;
+    if (item) items.push(item);
+  });
   return items;
 }
 
@@ -177,26 +175,17 @@ export function selectionProgress(text: string): void {
 export function selectionPaint(): void {
   const pane = document.querySelector(".sdr-tab-pane");
   if (!pane) return;
-  pane
-    .querySelectorAll<HTMLElement>(".sdr-scene-card, .sdr-scene-table tbody tr")
-    .forEach((host) => {
-      const item = (host as HTMLElement & { __sdrItem?: SelectionItem })
-        .__sdrItem;
-      if (!item) return;
-      const on = selectionHas(item);
-      host.classList.toggle("is-sel", on);
-      // React cards draw their own native checkbox; the legacy selbox is only
-      // for the DOM table.
-      let box = host.querySelector<HTMLElement>(".sdr-dp-selbox");
-      if (!box && host.tagName === "TR") {
-        box = document.createElement("span");
-        box.className = "sdr-dp-selbox";
-        // List mode hangs it in the cover cell (the row itself has no anchor).
-        const cell = host.querySelector("td");
-        if (cell) cell.appendChild(box);
-      }
-      if (box) box.innerHTML = on ? ICON_CHECK : "";
-    });
+  pane.querySelectorAll<HTMLElement>(".sdr-scene-card").forEach((host) => {
+    const item = (host as HTMLElement & { __sdrItem?: SelectionItem })
+      .__sdrItem;
+    if (!item) return;
+    const on = selectionHas(item);
+    host.classList.toggle("is-sel", on);
+    // React cards draw their own native checkbox. The legacy selbox only
+    // exists on the discover page's DOM cards, which paint it themselves.
+    const box = host.querySelector<HTMLElement>(".sdr-dp-selbox");
+    if (box) box.innerHTML = on ? ICON_CHECK : "";
+  });
 }
 
 export function selectionToggle(item: SelectionItem | null | undefined): void {
@@ -460,8 +449,7 @@ export function bindSelection(host: HTMLElement): void {
       if (!selectionState.on) return;
       const target = event.target as HTMLElement | null;
       if (!target?.closest) return;
-      const node = (target.closest(".sdr-scene-card") ??
-        target.closest(".sdr-scene-table tbody tr")) as
+      const node = target.closest(".sdr-scene-card") as
         | (HTMLElement & { __sdrItem?: SelectionItem })
         | null;
       if (!node?.__sdrItem) return;

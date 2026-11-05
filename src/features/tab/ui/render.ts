@@ -31,7 +31,6 @@ import {
   type TabPanelState,
   updateTabPanel,
 } from "@/features/tab/state/tab-panel";
-import { updateTabTable } from "@/features/tab/state/tab-table";
 import { updateTabView } from "@/features/tab/state/tab-view";
 import { sourceFailure } from "./panel";
 
@@ -128,7 +127,6 @@ export function renderTabContent(): void {
   updateTabFooter({ visible: false });
   updateTabPanel({ visible: false });
   updateTabCards({ visible: false });
-  updateTabTable({ visible: false });
   updateTabControls({ visible: false });
 
   // The performer itself is ignored → the pane shows only the notice.
@@ -149,7 +147,6 @@ export function renderTabContent(): void {
     searchQuery: _state.searchQuery || "",
     sortDir: _state.sortDir,
     perPage: _state.perPage,
-    displayMode: _state.displayMode,
     zoom: _state.zoom,
     selecting: !!selectionState.on,
   });
@@ -204,12 +201,6 @@ export function renderTabContent(): void {
     allLoaded: _state.allLoaded,
     loadingPage: _state.loadingPage,
   });
-
-  if (_state.displayMode === "list") {
-    updateTabTable({ visible: true, items: pageItems });
-    return;
-  }
-
   const cards = pageItems.map((entry) => ({
     key: selectionKey(entry),
     item: entry,

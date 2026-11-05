@@ -14,7 +14,6 @@ import type { MissingSceneItem } from "@/features/tab/data/types";
  */
 
 export type EntityType = "performer" | "studio";
-export type DisplayMode = "grid" | "list";
 export type SortDirection = "ASC" | "DESC";
 export type ViewState =
   | ""
@@ -81,7 +80,6 @@ export interface SessionState {
   currentPage: number;
   sortDir: SortDirection;
   zoom: number;
-  displayMode: DisplayMode;
   refocusSearch: boolean;
   searchCaret: number | null;
   searchQuery: string;
@@ -144,7 +142,6 @@ export const sessionState: SessionState = {
   currentPage: 1,
   sortDir: "DESC",
   zoom: 1,
-  displayMode: "grid",
   refocusSearch: false,
   searchCaret: null,
   searchQuery: "",
@@ -163,16 +160,6 @@ export const sessionState: SessionState = {
   loadingPage: false,
   localPerformerMaps: {},
 };
-
-// The display mode is the one view preference that survives a reload. Stored
-// per browser, not with the library: it is a reading preference, not data.
-try {
-  if (localStorage.getItem("sdrDisplayMode") === "list") {
-    sessionState.displayMode = "list";
-  }
-} catch {
-  // No storage (private window, blocked site data) — the grid is the default.
-}
 
 /** The state the renderer should show when nothing was published yet. */
 export function currentViewState(): ViewState | "idle" {

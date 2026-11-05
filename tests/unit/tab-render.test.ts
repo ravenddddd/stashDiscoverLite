@@ -8,10 +8,9 @@ import { getTabCards } from "@/features/tab/state/tab-cards";
 import { getTabControls } from "@/features/tab/state/tab-controls";
 import { getTabFooter } from "@/features/tab/state/tab-footer";
 import { getTabPanel } from "@/features/tab/state/tab-panel";
-import { getTabTable } from "@/features/tab/state/tab-table";
 import { getTabView } from "@/features/tab/state/tab-view";
 import { renderTabContent } from "@/features/tab/ui/render";
-import { TabPane, setTabPaneHandlers } from "@/features/tab/ui/tab-pane";
+import { TabPane } from "@/features/tab/ui/tab-pane";
 import { dpIgnore } from "@/stores/ignore";
 
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
@@ -63,14 +62,6 @@ function item(overrides: Partial<BoxScene> = {}): MissingSceneItem {
   };
 }
 
-const renderSceneTable = vi.fn((container: Element) => {
-  const table = document.createElement("table");
-  const tbody = document.createElement("tbody");
-  tbody.appendChild(document.createElement("tr"));
-  table.appendChild(tbody);
-  container.appendChild(table);
-});
-
 type Root = { render(node: unknown): void; unmount(): void };
 let container: HTMLElement;
 let root: Root;
@@ -113,7 +104,6 @@ beforeEach(() => {
     perPage: 40,
     currentPage: 1,
     sortDir: "DESC",
-    displayMode: "grid",
     zoom: 1,
     searchQuery: "",
     showIgnored: false,
@@ -124,7 +114,6 @@ beforeEach(() => {
     loadingPage: false,
     findOpen: false,
   });
-  setTabPaneHandlers({ renderSceneTable });
 
   (
     globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
@@ -192,21 +181,6 @@ describe("publishing", () => {
     expect(getTabCards().visible).toBe(true);
     expect(getTabCards().cards).toHaveLength(2);
     expect(getTabPanel().visible).toBe(false);
-    expect(getTabTable().visible).toBe(false);
-  });
-
-  it("publishes the list page in list mode", () => {
-    mountPane();
-    sessionState.viewState = "content";
-    sessionState.displayMode = "list";
-    sessionState.allLoaded = true;
-    sessionState.cachedMissing = [item({ id: "a" }), item({ id: "b" })];
-
-    renderTabContent();
-
-    expect(getTabTable()).toMatchObject({ visible: true });
-    expect(getTabTable().items).toHaveLength(2);
-    expect(getTabCards().visible).toBe(false);
   });
 
   it("distinguishes a search miss from everything being ignored", () => {
@@ -310,19 +284,6 @@ describe("the pane", () => {
     expect(
       container.querySelector(".sdr-tabsel, .filtered-list-toolbar")
     ).toBeNull();
-  });
-
-  it("asks the DOM renderer for the list table", () => {
-    mountPane();
-    sessionState.viewState = "content";
-    sessionState.displayMode = "list";
-    sessionState.allLoaded = true;
-    sessionState.cachedMissing = [item({ id: "a" })];
-    renderTabContent();
-    renderUI(React.createElement(TabPane, null));
-
-    expect(renderSceneTable).toHaveBeenCalledTimes(1);
-    expect(container.querySelector(".sdr-table-host table")).not.toBeNull();
   });
 
   it("shows the find block when it is open", () => {
