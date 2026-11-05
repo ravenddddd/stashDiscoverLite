@@ -24,7 +24,7 @@ import os
 import sqlite3
 import time
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 # Read marks expire after seven days, matching the browser's own rule.
 READ_MARK_TTL_MS = 7 * 24 * 3600 * 1000
@@ -189,6 +189,11 @@ CREATE TABLE IF NOT EXISTS sync_state (
 );
 """
 
+# v3: the card shows a duration badge; the catalog has to carry it.
+_SCHEMA_V3 = """
+ALTER TABLE scenes ADD COLUMN duration INTEGER NOT NULL DEFAULT 0;
+"""
+
 
 def now_ms():
     return int(time.time() * 1000)
@@ -229,6 +234,13 @@ def ensure_schema(conn):
         conn.executescript(_SCHEMA_V1)
     if version < 2:
         conn.executescript(_SCHEMA_V2)
+    if version < 3:
+        try:
+            conn.executescript(_SCHEMA_V3)
+        except sqlite3.OperationalError as exc:
+            # A fresh v2 build already has the column; re-running is a no-op.
+            if "duplicate column" not in str(exc).lower():
+                raise
     conn.execute("PRAGMA user_version = {}".format(SCHEMA_VERSION))
     conn.commit()
     return SCHEMA_VERSION
@@ -505,6 +517,9 @@ def _upsert_scene(conn, endpoint, scene, now):
     studio_id = _optional_text(studio.get("id"), 100)
     studio_name = _optional_text(studio.get("name"), 200)
     details = _optional_text(scene.get("details"), DETAIL_CLIP_CHARS)
+    duration = scene.get("duration")
+    if not isinstance(duration, (int, float)) or duration <= 0:
+        duration = 0
     images = _string_list(scene.get("images"), MAX_IMAGES)
     urls = _string_list(scene.get("urls"), MAX_URLS)
     tags = _string_list(scene.get("tags"), MAX_TAGS)
@@ -522,12 +537,13 @@ def _upsert_scene(conn, endpoint, scene, now):
     conn.execute(
         "INSERT INTO scenes"
         "(endpoint, box_scene_id, code, dedupe_key, title, release_date,"
-        " studio_id, studio_name, details, images_json, urls_json, tags_json,"
-        " first_seen_at, last_seen_at, metadata_at)"
-        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " duration, studio_id, studio_name, details, images_json, urls_json,"
+        " tags_json, first_seen_at, last_seen_at, metadata_at)"
+        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT(endpoint, box_scene_id) DO UPDATE SET"
         " code=excluded.code, dedupe_key=excluded.dedupe_key,"
         " title=excluded.title, release_date=excluded.release_date,"
+        " duration=excluded.duration,"
         " studio_id=excluded.studio_id, studio_name=excluded.studio_name,"
         " details=excluded.details, images_json=excluded.images_json,"
         " urls_json=excluded.urls_json, tags_json=excluded.tags_json,"
@@ -540,6 +556,7 @@ def _upsert_scene(conn, endpoint, scene, now):
             _dedupe_key(endpoint, scene_id, code),
             _optional_text(scene.get("title"), 500),
             _optional_text(scene.get("release_date"), 20),
+            int(duration),
             studio_id,
             studio_name,
             details,
@@ -644,12 +661,17 @@ def _catalog_where(payload):
 def _scene_row(conn, row):
     endpoint = row[0]
     scene_id = row[1]
-    performer_ids = [
-        item[0]
+    performers = [
+        {"id": item[0], "name": item[1], "image": item[2]}
         for item in conn.execute(
-            "SELECT box_performer_id FROM scene_performers"
-            " WHERE endpoint=? AND box_scene_id=?"
-            " ORDER BY box_performer_id",
+            "SELECT sp.box_performer_id, COALESCE(bp.name, ''),"
+            " COALESCE(bp.image, '')"
+            " FROM scene_performers sp"
+            " LEFT JOIN box_performers bp"
+            "   ON bp.endpoint=sp.endpoint"
+            "  AND bp.box_performer_id=sp.box_performer_id"
+            " WHERE sp.endpoint=? AND sp.box_scene_id=?"
+            " ORDER BY sp.box_performer_id",
             (endpoint, scene_id),
         )
     ]
@@ -660,14 +682,15 @@ def _scene_row(conn, row):
         "dedupe_key": row[3],
         "title": row[4],
         "release_date": row[5],
-        "studio": {"id": row[6] or "", "name": row[7] or ""},
-        "details": row[8],
-        "images": json.loads(row[9] or "[]"),
-        "urls": json.loads(row[10] or "[]"),
-        "tags": json.loads(row[11] or "[]"),
-        "first_seen_at": row[12],
-        "last_seen_at": row[13],
-        "performers": performer_ids,
+        "duration": row[6] or 0,
+        "studio": {"id": row[7] or "", "name": row[8] or ""},
+        "details": row[9],
+        "images": json.loads(row[10] or "[]"),
+        "urls": json.loads(row[11] or "[]"),
+        "tags": json.loads(row[12] or "[]"),
+        "first_seen_at": row[13],
+        "last_seen_at": row[14],
+        "performers": performers,
     }
 
 
@@ -688,7 +711,7 @@ def _catalog_query(conn, payload):
     ).fetchone()[0]
     rows = conn.execute(
         "SELECT s.endpoint, s.box_scene_id, s.code, s.dedupe_key, s.title,"
-        " s.release_date, s.studio_id, s.studio_name, s.details,"
+        " s.release_date, s.duration, s.studio_id, s.studio_name, s.details,"
         " s.images_json, s.urls_json, s.tags_json,"
         " s.first_seen_at, s.last_seen_at"
         " FROM scenes s" + where +

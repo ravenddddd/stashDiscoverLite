@@ -37,7 +37,7 @@ class StoreTest(unittest.TestCase):
 
     def test_empty_load_has_the_expected_shape(self):
         data = self.run_op("load")
-        self.assertEqual(data["version"], 2)
+        self.assertEqual(data["version"], 3)
         self.assertEqual(data["ignore_scenes"], [])
         self.assertEqual(data["ignore_performers"], [])
         self.assertEqual(data["followed"], [])
@@ -51,7 +51,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 2)
+        self.assertEqual(version, 3)
 
     def test_ignore_roundtrip_and_delete(self):
         result = self.patch(
@@ -174,6 +174,7 @@ def scene(scene_id, **overrides):
         "code": "ABC-001",
         "title": "T" + scene_id,
         "release_date": "2024-01-01",
+        "duration": 3600,
         "studio": {"id": "st1", "name": "Studio"},
         "details": "d" * 1000,
         "images": ["https://i/1.jpg", "https://i/2.jpg", "https://i/3.jpg", "https://i/4.jpg"],
@@ -223,7 +224,14 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual([s["id"] for s in page["scenes"]], ["2", "1"])
         first = page["scenes"][1]
         self.assertEqual(first["dedupe_key"], "code:abc-001")
-        self.assertEqual(first["performers"], ["p1", "p2"])
+        self.assertEqual(first["duration"], 3600)
+        self.assertEqual(
+            first["performers"],
+            [
+                {"id": "p1", "name": "A", "image": "https://p/a.jpg"},
+                {"id": "p2", "name": "B", "image": ""},
+            ],
+        )
         self.assertEqual(first["images"], ["https://i/1.jpg", "https://i/2.jpg", "https://i/3.jpg"])
         self.assertEqual(len(first["details"]), 400)
 
@@ -237,7 +245,10 @@ class CatalogTest(unittest.TestCase):
         self.upsert(scene("1"))
         self.upsert(scene("1", performers=[{"id": "p3", "name": "C"}]))
         page = self.query()
-        self.assertEqual(page["scenes"][0]["performers"], ["p3"])
+        self.assertEqual(
+            page["scenes"][0]["performers"],
+            [{"id": "p3", "name": "C", "image": ""}],
+        )
 
     def test_query_by_performer_and_studio(self):
         self.upsert(scene("1"), scene("2", performers=[{"id": "p9", "name": "Z"}]))

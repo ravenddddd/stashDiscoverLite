@@ -101,6 +101,7 @@ import {
   sortMissingScenes,
 } from "./data/scenes";
 import { runCatalogSync } from "./sync/catalog-sync";
+import { loadCatalogTab } from "./data/catalog-tab";
 
 /**
  * stashDiscover-ravend
@@ -492,6 +493,36 @@ import { runCatalogSync } from "./sync/catalog-sync";
     return isSceneOwnedIn(item, keys || _state.localSceneKeys);
   }
 
+  // Read the tab from the catalog. Returns false when the catalog has nothing
+  // for this entity (not synced yet, or genuinely empty), in which case the
+  // caller falls back to the live source query.
+  function loadTabFromCatalog() {
+    return loadCatalogTab({
+      entityType: _state.entityType,
+      boxes: _state.queryBoxes,
+      boxStashIds: _state.boxStashIds,
+      limit: 1000,
+    })
+      .then(function (result) {
+        if (!result.items.length) return false;
+        _state.cachedMissing = result.items;
+        _state.boxTotalCount = result.count;
+        _state.boxFetchedTotal = result.items.length;
+        _state.boxPageSize = result.items.length;
+        _state.allLoaded = true;
+        _state.queryBoxes.forEach(function (b) {
+          _state.boxStatus[b.endpoint] = { ok: true };
+          _state.boxFetched[b.endpoint] = result.perBox[b.endpoint] || 0;
+        });
+        sortCachedMissing();
+        return true;
+      })
+      .catch(function (e) {
+        console.warn("[SDR] catalog read failed, falling back to sources:", e);
+        return false;
+      });
+  }
+
   function loadMissingScenes() {
     var performerId = _state.performerId;
     if (!performerId) return Promise.resolve();
@@ -634,14 +665,19 @@ import { runCatalogSync } from "./sync/catalog-sync";
         });
       });
 
-      // Lazy-load first page only
-      return Promise.all(mapPromises).then(function () {
-        return ensureMissingLoaded(_state.perPage);
-      }).then(function () {
-        _state.loading = false;
-        _state.viewState = computeResultViewState();
-        renderTabContent();
-      });
+      // Prefer the local catalog; fall back to the live source when it has
+      // nothing for this entity.
+      return Promise.all(mapPromises)
+        .then(function () { return loadTabFromCatalog(); })
+        .then(function (fromCatalog) {
+          if (fromCatalog) return;
+          return ensureMissingLoaded(_state.perPage);
+        })
+        .then(function () {
+          _state.loading = false;
+          _state.viewState = computeResultViewState();
+          renderTabContent();
+        });
     }).catch(function (e) {
       console.error("[SDR] load error:", e);
       _state.loading = false;

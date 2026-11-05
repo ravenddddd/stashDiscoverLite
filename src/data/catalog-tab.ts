@@ -1,0 +1,101 @@
+/**
+ * The performer/studio tab, read from the local catalog.
+ *
+ * This is the point of the shadow catalog: opening a tab no longer means one
+ * box request per source. The catalog already holds everything the source can
+ * offer for this entity; `missing_only` filters it against the library
+ * snapshot, and the rows are mapped back to the `BoxScene` shape the existing
+ * card and modal were written against.
+ *
+ * The first page is deliberately capped (`limit`): a catalog read is a local
+ * query, but a hundred-thousand-row filmography would still be a poor first
+ * paint. The card's duration and co-performers are stored, so nothing has to be
+ * fetched until the modal asks for detail.
+ */
+import { catalogQuery } from "../api/catalog";
+import type { BoxScene } from "../api/box-types";
+import type { StashBox } from "../config/boxes";
+import type { CatalogSceneRow } from "./catalog-rows";
+
+export interface CatalogTabItem {
+  box: StashBox;
+  boxName: string;
+  endpoint: string;
+  scene: BoxScene;
+  images: Array<{ url: string; type: "image" }>;
+}
+
+export interface CatalogTabResult {
+  items: CatalogTabItem[];
+  /** Rows across every source, before the per-source limit. */
+  count: number;
+  perBox: Record<string, number>;
+}
+
+export function catalogRowToScene(row: CatalogSceneRow): BoxScene {
+  return {
+    id: row.id,
+    title: row.title,
+    code: row.code,
+    details: row.details,
+    release_date: row.release_date,
+    duration: row.duration ?? 0,
+    urls: (row.urls ?? []).map((url) => ({ url, site: { name: "" } })),
+    studio: row.studio?.id
+      ? { id: row.studio.id, name: row.studio.name }
+      : null,
+    performers: (row.performers ?? []).map((performer) => ({
+      as: "",
+      performer: {
+        id: performer.id,
+        name: performer.name,
+        images: performer.image ? [{ url: performer.image }] : [],
+      },
+    })),
+    tags: (row.tags ?? []).map((name) => ({ id: "", name })),
+    images: (row.images ?? []).map((url) => ({ url })),
+  };
+}
+
+export async function loadCatalogTab(input: {
+  entityType: "performer" | "studio";
+  boxes: readonly StashBox[];
+  boxStashIds: Record<string, string>;
+  limit?: number;
+}): Promise<CatalogTabResult> {
+  const limit = input.limit ?? 1000;
+  const items: CatalogTabItem[] = [];
+  const perBox: Record<string, number> = {};
+  let count = 0;
+
+  for (const box of input.boxes) {
+    const stashId = input.boxStashIds[box.endpoint];
+    if (!stashId) continue;
+
+    const result = await catalogQuery({
+      endpoint: box.endpoint,
+      ...(input.entityType === "studio"
+        ? { studio: stashId }
+        : { performer: stashId }),
+      missingOnly: true,
+      limit,
+    });
+
+    const rows = Array.isArray(result?.scenes) ? result.scenes : [];
+    const boxCount =
+      typeof result?.count === "number" ? result.count : rows.length;
+    perBox[box.endpoint] = boxCount;
+    count += boxCount;
+    for (const row of rows) {
+      items.push({
+        box,
+        boxName: box.name || box.endpoint,
+        endpoint: box.endpoint,
+        scene: catalogRowToScene(row),
+        images: (row.images ?? []).map((url) => ({ url, type: "image" })),
+      });
+    }
+  }
+
+  return { items, count, perBox };
+}

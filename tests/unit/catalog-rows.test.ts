@@ -47,6 +47,7 @@ describe("toCatalogRows", () => {
         code: "ABC-001",
         title: "Title",
         release_date: "2024-01-01",
+        duration: 3600,
         studio: { id: "st1", name: "Studio" },
         details: "details",
         images: ["https://img/1.jpg", "https://img/2.jpg"],

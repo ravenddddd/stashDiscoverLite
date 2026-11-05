@@ -20,6 +20,7 @@ export interface CatalogSceneRow {
   code: string;
   title: string;
   release_date: string;
+  duration: number;
   studio: { id: string; name: string } | null;
   details: string;
   images: string[];
@@ -48,6 +49,7 @@ export function toCatalogRows(
       code: scene.code ?? "",
       title: scene.title ?? "",
       release_date: scene.release_date ?? "",
+      duration: scene.duration ?? 0,
       studio: scene.studio
         ? { id: String(scene.studio.id ?? ""), name: scene.studio.name ?? "" }
         : null,

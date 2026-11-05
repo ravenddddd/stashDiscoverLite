@@ -1,0 +1,142 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../src/api/catalog", () => ({ catalogQuery: vi.fn() }));
+
+import { catalogQuery } from "../../src/api/catalog";
+import { catalogRowToScene, loadCatalogTab } from "../../src/data/catalog-tab";
+import type { CatalogSceneRow } from "../../src/data/catalog-rows";
+
+const mockQuery = vi.mocked(catalogQuery);
+
+function row(overrides: Partial<CatalogSceneRow> = {}): CatalogSceneRow {
+  return {
+    id: "s1",
+    code: "ABC-001",
+    title: "Title",
+    release_date: "2024-01-01",
+    duration: 3600,
+    studio: { id: "st1", name: "Studio" },
+    details: "details",
+    images: ["https://img/1.jpg"],
+    urls: ["https://example/1"],
+    tags: ["Tag One"],
+    performers: [{ id: "p1", name: "A", image: "https://img/a.jpg" }],
+    ...overrides,
+  };
+}
+
+beforeEach(() => mockQuery.mockReset());
+
+describe("catalogRowToScene", () => {
+  it("maps a catalog row back to the shape the card and modal use", () => {
+    expect(catalogRowToScene(row())).toEqual({
+      id: "s1",
+      title: "Title",
+      code: "ABC-001",
+      details: "details",
+      release_date: "2024-01-01",
+      duration: 3600,
+      urls: [{ url: "https://example/1", site: { name: "" } }],
+      studio: { id: "st1", name: "Studio" },
+      performers: [
+        {
+          as: "",
+          performer: {
+            id: "p1",
+            name: "A",
+            images: [{ url: "https://img/a.jpg" }],
+          },
+        },
+      ],
+      tags: [{ id: "", name: "Tag One" }],
+      images: [{ url: "https://img/1.jpg" }],
+    });
+  });
+
+  it("keeps a studio-less and performer-less row valid", () => {
+    const scene = catalogRowToScene(
+      row({ studio: null, performers: [], tags: [], urls: [], images: [] })
+    );
+    expect(scene.studio).toBeNull();
+    expect(scene.performers).toEqual([]);
+    expect(scene.images).toEqual([]);
+  });
+});
+
+describe("loadCatalogTab", () => {
+  const boxes = [
+    { name: "StashDB", endpoint: "https://a/graphql" },
+    { name: "No Id", endpoint: "https://b/graphql" },
+  ];
+
+  it("queries only sources linked to the entity and filters missing", async () => {
+    mockQuery.mockResolvedValue({ count: 1, scenes: [row()] });
+
+    const result = await loadCatalogTab({
+      entityType: "performer",
+      boxes,
+      boxStashIds: { "https://a/graphql": "P1" },
+    });
+
+    expect(mockQuery).toHaveBeenCalledWith({
+      endpoint: "https://a/graphql",
+      performer: "P1",
+      missingOnly: true,
+      limit: 1000,
+    });
+    expect(result.count).toBe(1);
+    expect(result.perBox).toEqual({ "https://a/graphql": 1 });
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]?.boxName).toBe("StashDB");
+    expect(result.items[0]?.images).toEqual([
+      { url: "https://img/1.jpg", type: "image" },
+    ]);
+  });
+
+  it("uses the studio criterion for a studio page", async () => {
+    mockQuery.mockResolvedValue({ count: 0, scenes: [] });
+
+    await loadCatalogTab({
+      entityType: "studio",
+      boxes,
+      boxStashIds: { "https://a/graphql": "S1" },
+    });
+
+    expect(mockQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ studio: "S1" })
+    );
+  });
+
+  it("merges several sources", async () => {
+    mockQuery
+      .mockResolvedValueOnce({ count: 2, scenes: [row(), row({ id: "s2" })] })
+      .mockResolvedValueOnce({ count: 1, scenes: [row({ id: "s3" })] });
+
+    const result = await loadCatalogTab({
+      entityType: "performer",
+      boxes: [boxes[0]!, boxes[1]!],
+      boxStashIds: {
+        "https://a/graphql": "P1",
+        "https://b/graphql": "P2",
+      },
+    });
+
+    expect(mockQuery).toHaveBeenCalledTimes(2);
+    expect(result.count).toBe(3);
+    expect(result.items.map((item) => item.scene.id)).toEqual([
+      "s1",
+      "s2",
+      "s3",
+    ]);
+  });
+
+  it("is empty when no source has an id", async () => {
+    const result = await loadCatalogTab({
+      entityType: "performer",
+      boxes,
+      boxStashIds: {},
+    });
+    expect(result.items).toEqual([]);
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+});

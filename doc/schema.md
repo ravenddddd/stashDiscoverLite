@@ -140,8 +140,8 @@ click becomes one op instead of a one-megabyte blob.
 
 ```sql
 scenes(endpoint, box_scene_id, code, dedupe_key, title, release_date,
-       studio_id, studio_name, details, images_json, urls_json, tags_json,
-       first_seen_at, last_seen_at, metadata_at, gone_at,
+       duration, studio_id, studio_name, details, images_json, urls_json,
+       tags_json, first_seen_at, last_seen_at, metadata_at, gone_at,
        PRIMARY KEY (endpoint, box_scene_id));
 
 scene_performers(endpoint, box_scene_id, box_performer_id);   -- co-performers
@@ -169,6 +169,8 @@ Decisions:
 - Rows are not deleted when a source drops a scene. `gone_at` is set only when
   `findScene` confirms it is missing. A retention job for the global-recent
   range is a later decision.
+
+Schema version 3 adds `scenes.duration`, which the card's duration badge reads.
 
 ## v3 — sync behaviour
 
