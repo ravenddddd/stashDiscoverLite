@@ -13,5 +13,11 @@
   "tab.status.summary": "{scenes} 部 · {sources} 個來源",
   "tab.status.sync": "同步目錄",
   "tab.status.syncing": "同步中…（{pages}）",
-  "tab.status.syncFailed": "同步失敗"
+  "tab.status.syncFailed": "同步失敗",
+  "tab.footer.search": "第 {page} / {pages} 頁 · 符合 {matched} / {found} 個",
+  "tab.footer.total": "第 {page} / {pages} 頁 · 共 {total} 個",
+  "tab.footer.ignored": "（含 {count} 個已忽略）",
+  "tab.footer.partial": "第 {page} 頁 · 已發現 {found} 個（翻頁載入更多）",
+  "tab.footer.previous": "上一頁",
+  "tab.footer.next": "下一頁"
 }

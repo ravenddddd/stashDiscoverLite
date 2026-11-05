@@ -22,6 +22,12 @@ test("injects the Discover tab and keeps it working across switches", async ({
   await expect(page.locator(".sdr-tab-status")).toBeVisible();
   await expect(page.locator(".sdr-tab-status")).toContainText("Sync catalog");
 
+  // The count line and pager are the second React surface.
+  await expect(
+    page.locator(".sdr-tab-footer-host .sdr-count-info")
+  ).toContainText("Page 1 of 1");
+  await expect(page.locator(".sdr-tab-footer-host .pagination")).toBeVisible();
+
   // ABC-001 is owned locally, ABC-002 is not: exactly one card must render.
   await expect(page.locator(".sdr-tab-pane .sdr-scene-card")).toHaveCount(1);
   await expect(page.locator(".sdr-tab-pane")).toContainText("Unowned Scene");

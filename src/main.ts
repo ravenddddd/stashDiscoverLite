@@ -109,7 +109,9 @@ import {
 import { runCatalogSync } from "./sync/catalog-sync";
 import { loadCatalogTab } from "./data/catalog-tab";
 import { updateTabStatus } from "./state/tab-status";
+import { setTabFooterHandler, updateTabFooter } from "./state/tab-footer";
 import { mountTabStatus, unmountTabStatus } from "./ui/tab-status";
+import { mountTabFooter, unmountTabFooter } from "./ui/tab-footer";
 
 /**
  * stashDiscover-ravend
@@ -155,6 +157,11 @@ import { mountTabStatus, unmountTabStatus } from "./ui/tab-status";
   // reflect what was just fetched instead of waiting for the next visit.
   window.addEventListener(CATALOG_SYNCED_EVENT, function () {
     if (_state.performerId) loadMissingScenes();
+  });
+
+  // The React pager asks for a page through here; fetching stays in one place.
+  setTabFooterHandler(function (page) {
+    goToPage(page);
   });
 
   // ─── Box failures and 429 handling ───────────────────────────────────────
@@ -958,6 +965,7 @@ import { mountTabStatus, unmountTabStatus } from "./ui/tab-status";
     var oldPane = document.querySelector(".sdr-tab-pane");
     if (oldPane) {
       unmountTabStatus();
+      unmountTabFooter();
       oldPane.remove();
     }
 
@@ -2670,6 +2678,13 @@ import { mountTabStatus, unmountTabStatus } from "./ui/tab-status";
       host.className = "sdr-tab-dom";
       pane.appendChild(host);
     }
+    var footerHost = pane.querySelector(".sdr-tab-footer-host");
+    if (!footerHost) {
+      footerHost = document.createElement("div");
+      footerHost.className = "sdr-tab-footer-host";
+      pane.appendChild(footerHost);
+      mountTabFooter(footerHost);
+    }
     return host;
   }
 
@@ -2681,6 +2696,8 @@ import { mountTabStatus, unmountTabStatus } from "./ui/tab-status";
     if (!pane) return;
     var host = ensureTabDomHost(pane);
     host.innerHTML = "";
+    // Panels return early; the footer hides until the content path publishes.
+    updateTabFooter({ visible: false });
     // 选择态的作用域类：卡片定位、行高亮、分页隐藏都挂在这上面
     pane.classList.toggle("is-selecting", !!_tabSel.on);
 
@@ -3036,28 +3053,22 @@ import { mountTabStatus, unmountTabStatus } from "./ui/tab-status";
       ? knownPages
       : Math.max(knownPages, _state.currentPage + 1);
 
-    // ── Result count — between the filter toolbar and the cards ──
-    var countInfo = document.createElement("div");
-    countInfo.className = "sdr-count-info sdr-count-line text-muted";
-    if (_state.allLoaded || isSearching) {
-      if (isSearching) {
-        // Search filters the already-discovered cache — show matched vs discovered
-        countInfo.textContent = tc("第 " + _state.currentPage + " / " + totalPages + " 页 · 匹配 " + filtered.length + " / " + _state.cachedMissing.length + " 个",
-          "Page " + _state.currentPage + " of " + totalPages + " · " + filtered.length + " matched / " + _state.cachedMissing.length + " found");
-      } else {
-        var ignShown = _state.showIgnored ? hiddenIgnoredCount() : 0;
-        countInfo.textContent = tc(
-          "第 " + _state.currentPage + " / " + totalPages + " 页 · 共 " + filtered.length + " 个"
-            + (ignShown ? "（含 " + ignShown + " 个已忽略）" : ""),
-          "Page " + _state.currentPage + " of " + totalPages + " · " + filtered.length + " total"
-            + (ignShown ? " (" + ignShown + " ignored)" : ""));
-      }
-    } else {
-      // Not all box pages fetched yet — results load on demand while paging
-      countInfo.textContent = tc("第 " + _state.currentPage + " 页 · 已发现 " + filtered.length + " 个（翻页加载更多）",
-        "Page " + _state.currentPage + " · " + filtered.length + " found (more load as you page)");
-    }
-    host.appendChild(countInfo);
+    // The count line and pager are React-owned (src/ui/tab-footer.tsx).
+    var ignShown = _state.allLoaded && !isSearching && _state.showIgnored
+      ? hiddenIgnoredCount() : 0;
+    updateTabFooter({
+      visible: true,
+      page: _state.currentPage,
+      pageCount: totalPages,
+      knownPages: knownPages,
+      total: filtered.length,
+      discovered: _state.cachedMissing.length,
+      ignoredShown: ignShown,
+      searching: isSearching,
+      allLoaded: _state.allLoaded,
+      loadingPage: _state.loadingPage,
+    });
+
 
     // 多选操作组已经并进筛选栏（见 toolbar 组装处），这里不再单独插一行
 
@@ -3085,56 +3096,9 @@ import { mountTabStatus, unmountTabStatus } from "./ui/tab-status";
       if (_tabSel.on) tabSelPaint();
     }
 
-    // ── Pagination controls (native .pagination.btn-group: arrows + page numbers) ──
-    var pager = document.createElement("div");
-    pager.className = "sdr-pager";
 
-    var pg = document.createElement("div");
-    pg.setAttribute("role", "group");
-    pg.className = "pagination btn-group";
-
-    var prevBtn = document.createElement("button");
-    prevBtn.type = "button";
-    prevBtn.className = "btn btn-secondary";
-    prevBtn.title = tc("上一页", "Previous");
-    prevBtn.innerHTML = "&lt;";
-    prevBtn.disabled = _state.currentPage <= 1 || _state.loadingPage;
-    prevBtn.onclick = function () { goToPage(_state.currentPage - 1); };
-    pg.appendChild(prevBtn);
-
-    // Page numbers: show every page the local cache already covers; while
-    // lazy-loading, the > arrow keeps fetching further pages on demand
-    var startPage = Math.max(1, _state.currentPage - 2);
-    var endPage = Math.min(knownPages, startPage + 4);
-    if (endPage - startPage < 4) startPage = Math.max(1, endPage - 4);
-    for (var pn = startPage; pn <= endPage; pn++) {
-      pg.appendChild(makePageButton(pn, pn === _state.currentPage));
-    }
-
-    var canNext = isSearching
-      ? _state.currentPage < knownPages
-      : (_state.allLoaded ? _state.currentPage < knownPages : true);
-    var nextBtn = document.createElement("button");
-    nextBtn.type = "button";
-    nextBtn.className = "btn btn-secondary";
-    nextBtn.title = tc("下一页", "Next");
-    nextBtn.innerHTML = "&gt;";
-    nextBtn.disabled = !canNext || _state.loadingPage;
-    nextBtn.onclick = function () { goToPage(_state.currentPage + 1); };
-    pg.appendChild(nextBtn);
-
-    pager.appendChild(pg);
-    host.appendChild(pager);
   }
 
-  function makePageButton(pageNum, isActive) {
-    var b = document.createElement("button");
-    b.type = "button";
-    b.className = "page-count btn btn-secondary" + (isActive ? " active" : "");
-    b.textContent = String(pageNum);
-    b.onclick = function () { goToPage(pageNum); };
-    return b;
-  }
 
   function isItemIgnored(item) {
     if (!SDR.dpIgnore) return false;

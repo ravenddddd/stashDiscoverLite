@@ -13,5 +13,11 @@
   "tab.status.summary": "{scenes} scenes · {sources} sources",
   "tab.status.sync": "Sync catalog",
   "tab.status.syncing": "Syncing… ({pages})",
-  "tab.status.syncFailed": "Sync failed"
+  "tab.status.syncFailed": "Sync failed",
+  "tab.footer.search": "Page {page} of {pages} · {matched} matched / {found} found",
+  "tab.footer.total": "Page {page} of {pages} · {total} total",
+  "tab.footer.ignored": " ({count} ignored)",
+  "tab.footer.partial": "Page {page} · {found} found (more load as you page)",
+  "tab.footer.previous": "Previous",
+  "tab.footer.next": "Next"
 }

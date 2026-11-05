@@ -13,5 +13,11 @@
   "tab.status.summary": "{scenes} 件 · {sources} ソース",
   "tab.status.sync": "カタログを同期",
   "tab.status.syncing": "同期中…（{pages}）",
-  "tab.status.syncFailed": "同期に失敗しました"
+  "tab.status.syncFailed": "同期に失敗しました",
+  "tab.footer.search": "{pages} ページ中 {page} ページ · 一致 {matched} / {found} 件",
+  "tab.footer.total": "{pages} ページ中 {page} ページ · 全 {total} 件",
+  "tab.footer.ignored": "（{count} 件は無視済み）",
+  "tab.footer.partial": "{page} ページ · {found} 件（ページ送りで追加読み込み）",
+  "tab.footer.previous": "前へ",
+  "tab.footer.next": "次へ"
 }
