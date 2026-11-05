@@ -31,6 +31,8 @@ import {
   recentCutoffDate,
 } from "./lib/dates";
 import { appUrl } from "./lib/url";
+import { callGQL } from "./api/stash";
+import { callBoxGQL } from "./api/boxes";
 
 /**
  * stashDiscover-ravend
@@ -78,103 +80,7 @@ import { appUrl } from "./lib/url";
   // Moved to src/lib/url.ts.
 
   // ─── GraphQL helpers ─────────────────────────────────────────────────────
-
-  function callGQL(query, variables) {
-    var payload = { query: query };
-    if (variables) payload.variables = variables;
-    return fetch(appUrl("/graphql"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    }).then(function (r) { return r.json(); })
-      .then(function (data) {
-        if (data.errors) throw new Error(JSON.stringify(data.errors));
-        return data.data;
-      });
-  }
-
-  function callBoxGQL(endpoint, apiKey, query, variables, timeoutMs, _ctx) {
-    var ctx = _ctx || { attempt: 0, deadline: Date.now() + BOX_RETRY_BUDGET };
-    var payload = { query: query };
-    if (variables) payload.variables = variables;
-    var headers = { "Content-Type": "application/json" };
-    if (apiKey) headers["ApiKey"] = apiKey;
-
-    // 单次尝试：排队 → 请求 → 错误分类
-    function once() {
-      var wait = boxGateTake(endpoint);
-      var start = wait > 0 ? sleepMs(wait) : Promise.resolve();
-      return start.then(function () {
-        var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
-        var timedOut = false;
-        var timer = setTimeout(function () {
-          timedOut = true;
-          if (controller) controller.abort();
-        }, timeoutMs || BOX_TIMEOUT_MS);
-        function done() { clearTimeout(timer); }
-
-        function fetchError(e) {
-          if (timedOut || (e && e.name === "AbortError")) return sdrError("timeout", "timeout");
-          return sdrError("network", (e && e.message) || "network error");
-        }
-
-        return fetch(endpoint, {
-          method: "POST",
-          headers: headers,
-          body: JSON.stringify(payload),
-          redirect: "error",
-          signal: controller ? controller.signal : undefined,
-        }).catch(function (e) {
-          throw fetchError(e);
-        }).then(function (r) {
-          if (!r.ok) {
-            if (r.status === 429) {
-              // 429 的 body 通常是 Cloudflare 的 HTML，走不到 json() 解析
-              boxPenalize(endpoint);
-              var e429 = sdrError("ratelimit", "HTTP 429");
-              e429.retryAfterMs = parseRetryAfter(
-                (r.headers && r.headers.get) ? r.headers.get("Retry-After") : null);
-              throw e429;
-            }
-            var kind = (r.status === 401 || r.status === 403) ? "auth" : "blocked";
-            throw sdrError(kind, "HTTP " + r.status);
-          }
-          return r.json().catch(function (e) {
-            if (timedOut || (e && e.name === "AbortError")) throw sdrError("timeout", "timeout");
-            throw sdrError("parse", "non-JSON response");
-          });
-        }).then(function (data) {
-          done();
-          if (data && data.errors) throw sdrError("graphql", JSON.stringify(data.errors));
-          return data.data;
-        }).catch(function (e) {
-          done();
-          if (e && e.sdrKind) throw e;
-          throw sdrError("unknown", (e && e.message) || String(e));
-        });
-      });
-    }
-
-    // 只有 ratelimit 会回到 loop 重试（见 retryWaitFor）
-    function loop() {
-      return once().catch(function (e) {
-        var wait = retryWaitFor(e, ctx);
-        if (wait == null) {
-          // 重试过才把次数写进明细，便于日志和用户判断是不是没缓过来
-          if (e && e.sdrKind === "ratelimit" && ctx.attempt > 0) {
-            e.message = (e.message || "HTTP 429") + ", retried " + ctx.attempt + "x";
-          }
-          throw e;
-        }
-        ctx.attempt++;
-        console.warn("[sdr] 429 " + boxHostOf(endpoint) + " retry " + ctx.attempt +
-          "/" + BOX_MAX_RETRIES + " in " + wait + "ms");
-        return sleepMs(wait).then(loop);
-      });
-    }
-
-    return loop();
-  }
+  // Moved to src/api/stash.ts and src/api/boxes.ts.
 
   // ─── ThePornDB REST adapter ──────────────────────────────────────────────
   // TPDB 的 stash-box 列表接口（queryScenes / queryStudios）服务端故障：
