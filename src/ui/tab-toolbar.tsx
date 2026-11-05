@@ -15,6 +15,7 @@ import {
 } from "../state/tab-controls";
 import { React, getReactDOMClient, hasReact } from "./react";
 import { Icon } from "./icons";
+import { ZoomSelect, useZoomKeybinds } from "../native/ZoomSlider";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -28,6 +29,11 @@ export function TabToolbar(): unknown {
   const [composing, setComposing] = React.useState(false);
   const [sortOpen, setSortOpen] = React.useState(false);
   const selectionSlot = React.useRef<HTMLDivElement | null>(null);
+
+  useZoomKeybinds({
+    zoomIndex: state.zoom,
+    onChangeZoom: (zoom) => getTabControlHandlers().onZoom?.(zoom),
+  });
 
   // An external clear (refresh, source change) must reach the input.
   React.useEffect(() => {
@@ -196,16 +202,9 @@ export function TabToolbar(): unknown {
 
       {state.displayMode !== "list" ? (
         <div className="zoom-slider-container">
-          <input
-            type="range"
-            className="zoom-slider form-control-range"
-            min="0"
-            max="3"
-            value={String(state.zoom)}
-            title={t("tab.zoom")}
-            onChange={(event: { currentTarget: { value: string } }) =>
-              handlers.onZoom?.(Number.parseInt(event.currentTarget.value, 10))
-            }
+          <ZoomSelect
+            zoomIndex={state.zoom}
+            onChangeZoom={(zoom) => handlers.onZoom?.(zoom)}
           />
         </div>
       ) : null}

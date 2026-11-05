@@ -9,6 +9,10 @@ import { React } from "../ui/react";
 
 interface Libraries {
   Bootstrap?: Record<string, unknown>;
+  Mousetrap?: {
+    bind(keys: string, handler: (event: KeyboardEvent) => void): void;
+    unbind(keys: string): void;
+  };
   FontAwesomeSolid?: Record<string, unknown>;
   ReactFontAwesome?: { FontAwesomeIcon?: unknown };
 }
@@ -87,6 +91,15 @@ export const Form = bootstrapComponent("Form");
 export const FormControl = forwardChild("Form", "Control");
 export const InputGroup = bootstrapComponent("InputGroup");
 export const InputGroupAppend = bootstrapChild("InputGroup", "Append");
+
+export const Mousetrap = {
+  bind(keys: string, handler: (event: KeyboardEvent) => void): void {
+    libraries()?.Mousetrap?.bind(keys, handler);
+  },
+  unbind(keys: string): void {
+    libraries()?.Mousetrap?.unbind(keys);
+  },
+};
 
 /** Native components are wrapped in this; the plugin has nothing to patch. */
 export function PatchComponent<T>(_name: string, component: T): T {
