@@ -40,8 +40,9 @@
  * plugin, copy this file, the config and the package.json script, and change
  * the config's id / name / description / manifest / build command.
  *
- * The API key comes from .env (STASH_URL, STASH_API_KEY) — the same file the
- * Playwright config reads. It is never printed and never written anywhere.
+ * STASH_URL and — only when the instance has a password — STASH_API_KEY come
+ * from .env, the same file the Playwright config reads. The key is never
+ * printed and never written anywhere.
  */
 import fs from "node:fs";
 import http from "node:http";
@@ -196,14 +197,23 @@ function normalizeStashURL(value) {
 }
 
 function gql(query, variables) {
+  const headers = { "content-type": "application/json" };
+  if (process.env.STASH_API_KEY) {
+    headers.ApiKey = process.env.STASH_API_KEY;
+  }
   return fetch(`${process.env.STASH_URL}/graphql`, {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      ApiKey: process.env.STASH_API_KEY ?? "",
-    },
+    headers,
     body: JSON.stringify({ query, variables }),
   }).then(async (res) => {
+    if (!res.ok) {
+      throw new Error(
+        `Stash returned HTTP ${res.status}` +
+          (res.status === 401
+            ? " — this instance has a password; set STASH_API_KEY"
+            : "")
+      );
+    }
     const body = await res.json().catch(() => ({}));
     if (body.errors?.length) {
       throw new Error(body.errors.map((e) => e.message).join("; "));
@@ -292,8 +302,6 @@ async function main() {
   if (!process.env.STASH_URL)
     throw new Error("STASH_URL is not set (see .env.example)");
   process.env.STASH_URL = normalizeStashURL(process.env.STASH_URL);
-  if (!process.env.STASH_API_KEY)
-    throw new Error("STASH_API_KEY is not set (see .env.example)");
 
   fs.mkdirSync(siteDir, { recursive: true });
 

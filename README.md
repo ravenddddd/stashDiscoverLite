@@ -53,12 +53,13 @@ pnpm test        # lint, format check, typecheck, build, unit tests, Python test
 The end-to-end tests need a real instance with this plugin installed:
 
 ```bash
-cp .env.example .env   # then fill in STASH_API_KEY
+cp .env.example .env   # fill in STASH_URL; add STASH_API_KEY if the instance has a password
 pnpm test:e2e
 ```
 
-They use the system Edge (`channel: "msedge"`) and authenticate with the
-instance's API key, sent as Stash's `ApiKey` header. They are read-only.
+They use the system Edge (`channel: "msedge"`). When the instance has a
+password, its API key is sent as Stash's `ApiKey` header; an instance with no
+password needs nothing. They are read-only.
 
 Stage 1 builds `dist/` by copying `legacy/` into the layout Stash expects. The
 TypeScript modules under `src/` replace those copies one area at a time; the
