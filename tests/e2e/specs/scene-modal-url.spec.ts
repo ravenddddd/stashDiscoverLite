@@ -9,10 +9,13 @@ import {
 } from "../store";
 
 /**
- * Closing the modal must leave the address on the Discover tab. Stash's router
- * does not know the `?tab=discover` marker and rewrites the entry to its own
- * canonical URL (`/performers/1/scenes?sortby=date`) on the popstate that
- * closing pushes; the modal restores the marker afterwards.
+ * Closing the modal must leave the address on the Discover tab. The modal does
+ * not touch history at all, so the address seen before opening is the address
+ * that survives every close path.
+ *
+ * Back is different now: it is a normal page navigation instead of a modal
+ * close. The modal is still torn down on the popstate, so it cannot linger on
+ * the previous route.
  */
 const DISCOVER_URL = /\/performers\/1\?tab=discover$/;
 
@@ -63,11 +66,10 @@ test("closing the scene modal keeps the Discover address", async ({ page }) => {
   await expect(page.locator(".sdr-scene-modal")).toHaveCount(0);
   await expect.poll(() => page.url()).toMatch(DISCOVER_URL);
 
-  // The browser's back button closes the dialog too, with the same result.
+  // Back is a page navigation now; the dialog must not outlive the route.
   await openModal();
   await page.goBack();
   await expect(page.locator(".sdr-scene-modal")).toHaveCount(0);
-  await expect.poll(() => page.url()).toMatch(DISCOVER_URL);
 
   await removeCatalogScenes(page, ["box-url"]);
 });
