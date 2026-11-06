@@ -2,8 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const runLocalizedOp = vi.fn();
+const runPluginOp = vi.fn();
 vi.mock("@/api/plugin-op", () => ({
   runLocalizedOp: (...args: unknown[]) => runLocalizedOp(...args),
+  runPluginOp: (...args: unknown[]) => runPluginOp(...args),
   pluginErrorMessage: (error: unknown) =>
     String((error as { message?: string })?.message ?? error),
 }));
@@ -115,6 +117,7 @@ function bootstrapStub(): Record<string, unknown> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  runPluginOp.mockResolvedValue({ indexers: [] });
   (
     window as unknown as { PluginApi: { libraries?: unknown } }
   ).PluginApi.libraries = { Bootstrap: bootstrapStub() };
@@ -265,6 +268,29 @@ describe("the search panel", () => {
       cat: "2000",
       indexers: ["nyaasi"],
     });
+  });
+
+  it("lists Jackett's configured sites", async () => {
+    runPluginOp.mockResolvedValue({
+      indexers: [{ id: "nyaasi", name: "Nyaa" }],
+    });
+    runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
+    await startSearch({}, { code: "SSIS-001" });
+
+    await act(async () => {
+      (
+        document.querySelector('[aria-label="Advanced"]') as HTMLElement
+      ).click();
+    });
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 0));
+    });
+
+    expect(runPluginOp).toHaveBeenCalledWith({ mode: "indexers" });
+    const labels = [
+      ...document.querySelectorAll(".sdr-search-advanced label"),
+    ].map((label) => label.textContent);
+    expect(labels).toContain("Nyaa");
   });
 
   it("leaves the list empty when nothing was found", async () => {

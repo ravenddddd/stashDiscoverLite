@@ -93,7 +93,7 @@
   "search.category.tv": "電視",
   "search.category.xxx": "成人",
   "search.advanced.indexers": "站點",
-  "search.advanced.indexers.hint": "搜尋一次後這裡會列出站點",
+  "search.advanced.indexers.hint": "Jackett 沒有回傳已設定的站點",
   "search.advanced.onlyFree": "僅免費",
   "search.advanced.pageSize": "每頁",
   "search.advanced.reset": "重設",

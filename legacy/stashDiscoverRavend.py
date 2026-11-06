@@ -388,6 +388,50 @@ def _search_url(jackett_url, jackett_key, query, cat="", limit=None):
     return url
 
 
+def _parse_indexers(xml_text):
+    """The `t=indexers` feed: <indexer id="…" configured="true"><title>…``."""
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError:
+        return []
+    indexers = []
+    for node in root.findall("indexer"):
+        indexer_id = (node.get("id") or "").strip()
+        if not indexer_id:
+            continue
+        if (node.get("configured") or "").lower() == "false":
+            continue
+        name = (node.findtext("title") or "").strip() or indexer_id
+        indexers.append({"id": indexer_id, "name": name})
+    return indexers
+
+
+def do_indexers(stash, zh=True):
+    """The configured indexers, so the advanced panel can list sites before
+    the first search. `t=indexers` is part of the Torznab surface and takes
+    the same API key as the search; a failure returns an empty list."""
+    cfg = stash.get_plugin_config()
+    jackett_url = _normalize_torznab_url(cfg.get("jackettUrl") or "")
+    jackett_key = (cfg.get("jackettApiKey") or "").strip()
+    if not jackett_url or not jackett_key:
+        emit_result({"mode": "indexers", "indexers": []})
+        return
+
+    sep = "&" if "?" in jackett_url else "?"
+    url = (
+        f"{jackett_url}{sep}apikey={urllib.parse.quote(jackett_key)}"
+        "&t=indexers&configured=true"
+    )
+    status, body, _ = http_request(url, timeout=20)
+    if status != 200:
+        log_warn(f"Jackett indexers: HTTP {status}")
+        emit_result({"mode": "indexers", "indexers": []})
+        return
+    indexers = _parse_indexers(body)
+    log_info(f"Jackett indexers: {len(indexers)} configured")
+    emit_result({"mode": "indexers", "indexers": indexers})
+
+
 def do_search(stash, query, zh=True):
     cfg = stash.get_plugin_config()
     jackett_url = _normalize_torznab_url(cfg.get("jackettUrl") or "")
@@ -773,6 +817,8 @@ def main():
             do_push_download(stash, magnet, link, savepath, zh)
         elif mode == "test":
             do_test(stash, zh)
+        elif mode == "indexers":
+            do_indexers(stash, zh)
         elif mode in ("store", "image"):
             import sdr_store
 

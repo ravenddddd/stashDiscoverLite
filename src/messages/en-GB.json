@@ -93,7 +93,7 @@
   "search.category.tv": "TV",
   "search.category.xxx": "XXX",
   "search.advanced.indexers": "Sites",
-  "search.advanced.indexers.hint": "Search once to list the sites.",
+  "search.advanced.indexers.hint": "Jackett did not return any configured sites.",
   "search.advanced.onlyFree": "Only free",
   "search.advanced.pageSize": "Per page",
   "search.advanced.reset": "Reset",

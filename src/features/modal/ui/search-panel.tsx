@@ -7,6 +7,7 @@
  * "Search Resources" button only leaves a request in `search-state`, which is
  * also where the "a search is running" flag comes from.
  */
+import { jackettIndexers } from "@/api/jackett";
 import { pluginErrorMessage, runLocalizedOp } from "@/api/plugin-op";
 import { copyText } from "@/lib/dom";
 import { t } from "@/lib/i18n";
@@ -359,6 +360,9 @@ export function SearchPanel(): unknown {
     loadAdvanced()
   );
   const [advancedOpen, setAdvancedOpen] = React.useState(false);
+  const [remoteIndexers, setRemoteIndexers] = React.useState<
+    IndexerOption[] | null
+  >(null);
 
   const updateAdvanced = (next: SearchAdvanced) => {
     setAdvanced(next);
@@ -444,15 +448,30 @@ export function SearchPanel(): unknown {
 
   const showBar = Boolean(store.request);
 
+  // The panel can list the configured sites before any search has run.
+  React.useEffect(() => {
+    if (!advancedOpen || remoteIndexers) return;
+    let live = true;
+    jackettIndexers().then((list) => {
+      if (live) setRemoteIndexers(list);
+    });
+    return () => {
+      live = false;
+    };
+  }, [advancedOpen, remoteIndexers]);
+
   const indexerOptions: IndexerOption[] = React.useMemo(() => {
     const seen = new Map<string, string>();
+    for (const indexer of remoteIndexers ?? []) {
+      seen.set(indexer.id, indexer.name);
+    }
     for (const item of results?.items ?? []) {
       const id = String(item.indexer_id || item.indexer || "");
       if (!id || seen.has(id)) continue;
       seen.set(id, String(item.indexer || id));
     }
     return [...seen].map(([id, name]) => ({ id, name }));
-  }, [results]);
+  }, [results, remoteIndexers]);
 
   const visible = React.useMemo(
     () =>

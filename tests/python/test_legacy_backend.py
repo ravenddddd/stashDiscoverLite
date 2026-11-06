@@ -224,6 +224,27 @@ class SearchUrlTest(unittest.TestCase):
         self.assertIsNone(self.mod._indexer_url("https://j/torznab", "nyaasi"))
 
 
+class IndexersFeedTest(unittest.TestCase):
+    def setUp(self):
+        self.mod = load_entry()
+
+    def test_only_configured_indexers_are_kept(self):
+        xml = (
+            '<indexers>'
+            '<indexer id="a" configured="true"><title>A</title></indexer>'
+            '<indexer id="b" configured="false"><title>B</title></indexer>'
+            '<indexer id="c"><title>C</title></indexer>'
+            "</indexers>"
+        )
+        self.assertEqual(
+            self.mod._parse_indexers(xml),
+            [{"id": "a", "name": "A"}, {"id": "c", "name": "C"}],
+        )
+
+    def test_a_broken_feed_is_empty(self):
+        self.assertEqual(self.mod._parse_indexers("<not-xml"), [])
+
+
 class IdentityTest(unittest.TestCase):
     def test_plugin_id_is_the_plugin_id(self):
         # The configuration lookup (configuration.plugins[PLUGIN_ID]) silently

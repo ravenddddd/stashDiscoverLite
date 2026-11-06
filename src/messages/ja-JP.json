@@ -93,7 +93,7 @@
   "search.category.tv": "TV",
   "search.category.xxx": "アダルト",
   "search.advanced.indexers": "サイト",
-  "search.advanced.indexers.hint": "一度検索するとサイトが表示されます",
+  "search.advanced.indexers.hint": "Jackett から設定済みサイトが返されませんでした",
   "search.advanced.onlyFree": "無料のみ",
   "search.advanced.pageSize": "ページあたり",
   "search.advanced.reset": "リセット",
