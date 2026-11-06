@@ -710,22 +710,37 @@
   font-size: 0.85rem;
   padding: 0.25rem 0 0.5rem;
 }
-.sdr-search-list { overflow-x: auto; }
-.sdr-search-table { margin-bottom: 0; }
+/* The table lives inside the modal body, which already scrolls. It must not
+   add a vertical scrollbar of its own; horizontal overflow is fine and gets
+   the usual scrollbar. `container-type` makes the visible width available to
+   the title column below (50cqw). */
+.sdr-search-list {
+  overflow-x: auto;
+  container-type: inline-size;
+}
+/* Keep the columns at their natural widths and let the wrapper scroll
+   sideways on a phone instead of squeezing the title to one word per line. */
+.sdr-search-table {
+  width: 100%;
+  margin-bottom: 0;
+  min-width: 640px;
+}
 .sdr-search-table td { vertical-align: middle; }
-.sdr-search-item-title {
-  max-width: 0;
-  width: 55%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* Scene releases are often one dot-joined token ("The.Killing.1956…"); without
+   a break opportunity the cell's min-content is the whole name and the column
+   overflows. `anywhere` lets it wrap and also shrinks the min-content width,
+   so the max-width above holds. */
+.sdr-search-item-title { overflow-wrap: anywhere; }
+.sdr-search-table th { white-space: nowrap; }
+.sdr-search-table th:first-child,
+.sdr-search-table td:first-child {
+  /* A cap (not a floor): the title can no longer claim more than half the
+     visible width, and the remaining columns keep their share. `max-width:
+     50%` is the fallback for browsers without container query units. */
+  max-width: 50%;
+  max-width: 50cqw;
 }
-.sdr-search-item-indexer {
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.sdr-search-item-indexer,
 .sdr-search-item-size,
 .sdr-search-item-seeders,
 .sdr-search-item-leechers {
@@ -1270,7 +1285,13 @@
   margin-left: calc(-1 * var(--sdr-grid-pad));
   margin-right: calc(-1 * var(--sdr-grid-pad));
 }
-.sdr-dp-modal-scenes .sdr-scene-table { overflow-x: auto; }
+/* The modal body already scrolls. Stash's .table-list caps its height and
+   scrolls, so inside a modal the table would get a second scrollbar; let the
+   table flow and leave scrolling to the modal. */
+.sdr-dp-modal-scenes .sdr-scene-table {
+  max-height: none;
+  overflow: visible;
+}
 .sdr-dp-modal-scenes .sdr-scene-table table { table-layout: fixed; width: 100%; }
 .sdr-dp-modal-scenes .sdr-scene-table .border-row { display: none; }
 .sdr-dp-modal-scenes .sdr-scene-table tbody td { vertical-align: middle; }

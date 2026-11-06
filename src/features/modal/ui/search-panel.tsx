@@ -11,7 +11,7 @@ import { pluginErrorMessage, runLocalizedOp } from "@/api/plugin-op";
 import { copyText } from "@/lib/dom";
 import { t } from "@/lib/i18n";
 import { Pagination } from "@/native/Pagination";
-import { Icon, faMagnifyingGlass } from "@/native/stash";
+import { Icon, faDownload, faLink, faMagnifyingGlass } from "@/native/stash";
 import { React } from "@/ui/react";
 import {
   type SearchQuery,
@@ -143,13 +143,16 @@ function CopyMagnetButton(props: { magnet: string }): unknown {
       }
     );
   };
+  const label = state === "ok" ? t("search.copied") : t("search.copyMagnet");
   return (
     <button
       type="button"
       className={`btn btn-sm ${state === "ok" ? "btn-success" : "btn-secondary"}`}
+      title={label}
+      aria-label={label}
       onClick={onClick}
     >
-      {state === "ok" ? t("search.copied") : t("search.copyMagnet")}
+      <Icon icon={faLink} />
     </button>
   );
 }
@@ -205,9 +208,11 @@ function PushButton(props: {
       type="button"
       className={className}
       disabled={state === "pushing"}
+      title={label}
+      aria-label={label}
       onClick={onClick}
     >
-      {label}
+      <Icon icon={faDownload} />
     </button>
   );
 }
@@ -241,8 +246,10 @@ function ResultRow(props: { res: SearchResource }): unknown {
             target="_blank"
             rel="noopener noreferrer"
             className="btn btn-sm btn-secondary"
+            title={t("search.openLink")}
+            aria-label={t("search.openLink")}
           >
-            {t("search.openLink")}
+            <Icon icon={faLink} />
           </a>
         ) : null}
         {res.magnet || res.link ? (
@@ -437,7 +444,7 @@ export function SearchPanel(): unknown {
           ) : null}
 
           {pageItems.length ? (
-            <div className="table-list sdr-search-list">
+            <div className="sdr-search-list">
               <table className="table table-striped sdr-search-table">
                 <thead>
                   <tr>
