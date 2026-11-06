@@ -620,8 +620,21 @@
   position: absolute;
   filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9));
 }
+/* Card text is centred and the section hugs the tile's edges. Scoped to the
+   modal's row so Stash's own performer cards are untouched. */
+.sdr-performer-tile .card-section {
+  padding: 0.2rem 0 0;
+  text-align: center;
+}
+.sdr-performer-tile .card-section-title {
+  justify-content: center;
+}
+.sdr-performer-tile .card-section-title,
+.sdr-performer-tile .performer-name {
+  font-size: 1.1rem;
+}
 .sdr-performer-tile .performer-card__age {
-  font-size: 0.75rem;
+  font-size: 0.8rem;
 }
 .sdr-performer-row-nav {
   position: absolute;
