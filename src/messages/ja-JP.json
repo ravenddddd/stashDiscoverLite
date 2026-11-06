@@ -60,10 +60,7 @@
   "search.show": "表示",
   "search.prev": "前へ",
   "search.next": "次へ",
-  "search.page": "{page} / {total} ページ",
   "search.untitled": "無題",
-  "search.seeders": "S: {count}",
-  "search.leechers": "L: {count}",
   "search.copyMagnet": "マグネットをコピー",
   "search.copied": "コピー済み ✓",
   "search.copyFailed": "コピーできませんでした — マグネットリンクを選択して手動でコピーしてください",
@@ -88,5 +85,10 @@
   "carousel.nextImage": "次の画像",
   "carousel.noShots": "スクリーンショットなし",
   "detail.previousPerformers": "前の出演者",
-  "detail.nextPerformers": "次の出演者"
+  "detail.nextPerformers": "次の出演者",
+  "search.col.title": "タイトル",
+  "search.col.indexer": "インデクサー",
+  "search.col.size": "サイズ",
+  "search.col.seeders": "シード",
+  "search.col.leechers": "リーチ"
 }

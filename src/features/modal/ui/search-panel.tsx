@@ -10,6 +10,7 @@
 import { pluginErrorMessage, runLocalizedOp } from "@/api/plugin-op";
 import { copyText } from "@/lib/dom";
 import { t } from "@/lib/i18n";
+import { Pagination } from "@/native/Pagination";
 import { Icon, faMagnifyingGlass } from "@/native/stash";
 import { React } from "@/ui/react";
 import { rankSearchResults } from "../search-rank";
@@ -215,35 +216,28 @@ function PushButton(props: {
   );
 }
 
-function ResultItem(props: { res: SearchResource }): unknown {
+/** One result, as a row of Stash's native striped table list. */
+function ResultRow(props: { res: SearchResource }): unknown {
   const res = props.res;
   const title = res.title || t("search.untitled");
   const source = res.indexer || res.tracker || "";
-  const meta: string[] = [];
-  if (res.size_human) meta.push(res.size_human);
-  if (typeof res.seeders === "number" && res.seeders >= 0) {
-    meta.push(t("search.seeders", { count: res.seeders }));
-  }
-  if (typeof res.leechers === "number" && res.leechers >= 0) {
-    meta.push(t("search.leechers", { count: res.leechers }));
-  }
+  const seeders =
+    typeof res.seeders === "number" && res.seeders >= 0 ? res.seeders : "";
+  const leechers =
+    typeof res.leechers === "number" && res.leechers >= 0 ? res.leechers : "";
 
   return (
-    <div className="sdr-search-item">
-      <div className="sdr-search-item-info">
-        <div className="sdr-search-item-title" title={res.title || ""}>
-          {title}
-        </div>
-        <div className="sdr-search-item-meta">
-          {source ? (
-            <span className="sdr-search-item-indexer" title={source}>
-              {source}
-            </span>
-          ) : null}
-          {meta.join(" · ")}
-        </div>
-      </div>
-      <div className="sdr-search-item-actions">
+    <tr className="sdr-search-item">
+      <td className="sdr-search-item-title" title={res.title || ""}>
+        {title}
+      </td>
+      <td className="sdr-search-item-indexer" title={source}>
+        {source}
+      </td>
+      <td className="text-end sdr-search-item-size">{res.size_human || ""}</td>
+      <td className="text-end sdr-search-item-seeders">{seeders}</td>
+      <td className="text-end sdr-search-item-leechers">{leechers}</td>
+      <td className="sdr-search-item-actions">
         {res.magnet ? <CopyMagnetButton magnet={res.magnet} /> : null}
         {!res.magnet && res.link ? (
           <a
@@ -258,8 +252,8 @@ function ResultItem(props: { res: SearchResource }): unknown {
         {res.magnet || res.link ? (
           <PushButton magnet={res.magnet} link={res.link} />
         ) : null}
-      </div>
-    </div>
+      </td>
+    </tr>
   );
 }
 
@@ -269,7 +263,7 @@ function Notices(props: { notices: SearchNotice[] }): unknown {
       {props.notices.map((notice) => (
         <div
           key={String(notice.id)}
-          className={`sdr-notice sdr-notice-${notice.type}`}
+          className={`alert ${notice.type === "error" ? "alert-danger" : "alert-info"}`}
         >
           {notice.text}
         </div>
@@ -400,21 +394,23 @@ export function SearchPanel(): unknown {
       ) : null}
 
       {searching ? (
-        <div className="sdr-search-loading">
+        <div className="sdr-search-loading text-muted">
           {t("search.loading", { query: input })}
         </div>
       ) : null}
 
-      {error ? <div className="sdr-search-error">{error}</div> : null}
+      {error ? (
+        <div className="alert alert-danger sdr-search-error">{error}</div>
+      ) : null}
 
       {results && !searching ? (
         <>
-          <div className="sdr-search-header" ref={headerRef}>
+          <h6 className="sdr-search-header" ref={headerRef}>
             {t("search.results", { count: results.count })}
-          </div>
+          </h6>
 
           {results.truncated ? (
-            <div className="sdr-search-truncated">
+            <div className="sdr-search-truncated text-muted">
               {t("search.truncated", {
                 count: results.count,
                 shown: results.shown,
@@ -424,9 +420,11 @@ export function SearchPanel(): unknown {
 
           {results.primary.length === 0 ? (
             <>
-              <div className="sdr-search-empty">{t("search.empty")}</div>
+              <div className="sdr-search-empty text-muted">
+                {t("search.empty")}
+              </div>
               {alternatives.length ? (
-                <div className="sdr-search-alts">
+                <div className="sdr-search-alts text-muted">
                   {t("search.tryAnother")}
                   {alternatives.map((alt) => (
                     <button
@@ -445,7 +443,7 @@ export function SearchPanel(): unknown {
           ) : null}
 
           {results.low.length ? (
-            <div className="sdr-search-truncated sdr-search-lowmatch">
+            <div className="sdr-search-truncated sdr-search-lowmatch text-muted">
               {t("search.lowMatch", { count: results.low.length })}
               <button
                 type="button"
@@ -465,34 +463,36 @@ export function SearchPanel(): unknown {
           ) : null}
 
           {pageItems.length ? (
-            <div className="sdr-search-list">
-              {pageItems.map((res, index) => (
-                <ResultItem key={`${start + index}`} res={res} />
-              ))}
+            <div className="table-list sdr-search-list">
+              <table className="table table-striped sdr-search-table">
+                <thead>
+                  <tr>
+                    <th>{t("search.col.title")}</th>
+                    <th>{t("search.col.indexer")}</th>
+                    <th className="text-end">{t("search.col.size")}</th>
+                    <th className="text-end">{t("search.col.seeders")}</th>
+                    <th className="text-end">{t("search.col.leechers")}</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageItems.map((res, index) => (
+                    <ResultRow key={`${start + index}`} res={res} />
+                  ))}
+                </tbody>
+              </table>
             </div>
           ) : null}
 
           {totalPages > 1 ? (
             <div className="sdr-search-pager">
-              <button
-                type="button"
-                className="btn btn-sm btn-secondary"
-                disabled={page <= 1}
-                onClick={() => setPage(page - 1)}
-              >
-                {`← ${t("search.prev")}`}
-              </button>
-              <span className="sdr-count-info">
-                {t("search.page", { page, total: totalPages })}
-              </span>
-              <button
-                type="button"
-                className="btn btn-sm btn-secondary"
-                disabled={page >= totalPages}
-                onClick={() => setPage(page + 1)}
-              >
-                {`${t("search.next")} →`}
-              </button>
+              <Pagination
+                itemsPerPage={PAGE_SIZE}
+                currentPage={page}
+                totalItems={results.primary.length}
+                onChangePage={setPage}
+                pagePopupPlacement="top"
+              />
             </div>
           ) : null}
         </>

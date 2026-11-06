@@ -86,7 +86,9 @@ describe("formatting", () => {
   it("falls back to plain substitution without a library", () => {
     setIntlLibrary(null);
     expect(t("error.timeout", undefined, "ja-JP")).toBe("タイムアウトしました");
-    expect(t("search.page", { page: 1, total: 2 })).toBe("Page 1 of 2");
+    expect(t("search.loading", { query: "abc" })).toBe(
+      "Searching via Jackett: abc"
+    );
   });
 
   it("parses every catalog message", () => {
@@ -134,8 +136,10 @@ describe("t", () => {
 
   it("leaves a placeholder visible when its value is missing", () => {
     setLocale("en-GB");
-    expect(t("search.page", { page: 1, total: 2 })).toBe("Page 1 of 2");
-    expect(t("search.page", {})).toBe("Page {page} of {total}");
+    expect(t("search.loading", { query: "abc" })).toBe(
+      "Searching via Jackett: abc"
+    );
+    expect(t("search.loading", {})).toBe("Searching via Jackett: {query}");
   });
 });
 

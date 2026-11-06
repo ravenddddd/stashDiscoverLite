@@ -40,8 +40,40 @@ async function startSearch(item: unknown, scene: QueryScene): Promise<void> {
   });
 }
 
+/** The parts of Bootstrap the native pagination uses. */
+function bootstrapStub(): Record<string, unknown> {
+  const ReactLocal = React as unknown as {
+    createElement(
+      type: string,
+      props: unknown,
+      ...children: unknown[]
+    ): unknown;
+  };
+  const Button = (props: {
+    children?: unknown;
+    onClick?: () => void;
+    disabled?: boolean;
+  }) =>
+    ReactLocal.createElement(
+      "button",
+      {
+        type: "button",
+        className: "btn",
+        onClick: props.onClick,
+        disabled: props.disabled,
+      },
+      props.children
+    );
+  const ButtonGroup = (props: { children?: unknown }) =>
+    ReactLocal.createElement("div", { className: "btn-group" }, props.children);
+  return { Button, ButtonGroup };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  (
+    window as unknown as { PluginApi: { libraries?: unknown } }
+  ).PluginApi.libraries = { Bootstrap: bootstrapStub() };
   (
     globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -92,8 +124,8 @@ describe("the search panel", () => {
     );
     expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(2);
     expect(
-      document.querySelector(".sdr-search-item-meta")?.textContent
-    ).toContain("S: 3");
+      document.querySelector(".sdr-search-item-seeders")?.textContent
+    ).toBe("3");
   });
 
   it("offers another query when nothing was found", async () => {

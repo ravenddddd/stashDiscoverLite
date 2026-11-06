@@ -60,10 +60,7 @@
   "search.show": "顯示",
   "search.prev": "上一頁",
   "search.next": "下一頁",
-  "search.page": "第 {page} / {total} 頁",
   "search.untitled": "無標題",
-  "search.seeders": "種子: {count}",
-  "search.leechers": "下載: {count}",
   "search.copyMagnet": "複製磁力",
   "search.copied": "已複製 ✓",
   "search.copyFailed": "複製失敗：請手動選中磁力連結複製",
@@ -88,5 +85,10 @@
   "carousel.nextImage": "下一張",
   "carousel.noShots": "無劇照",
   "detail.previousPerformers": "上一組演員",
-  "detail.nextPerformers": "下一組演員"
+  "detail.nextPerformers": "下一組演員",
+  "search.col.title": "標題",
+  "search.col.indexer": "索引器",
+  "search.col.size": "大小",
+  "search.col.seeders": "做種",
+  "search.col.leechers": "下載"
 }

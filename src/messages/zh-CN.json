@@ -60,10 +60,7 @@
   "search.show": "显示",
   "search.prev": "上一页",
   "search.next": "下一页",
-  "search.page": "第 {page} / {total} 页",
   "search.untitled": "无标题",
-  "search.seeders": "种子: {count}",
-  "search.leechers": "下载: {count}",
   "search.copyMagnet": "复制磁力",
   "search.copied": "已复制 ✓",
   "search.copyFailed": "复制失败：请手动选中磁力链接复制",
@@ -88,5 +85,10 @@
   "carousel.nextImage": "下一张",
   "carousel.noShots": "无剧照",
   "detail.previousPerformers": "上一组演员",
-  "detail.nextPerformers": "下一组演员"
+  "detail.nextPerformers": "下一组演员",
+  "search.col.title": "标题",
+  "search.col.indexer": "索引器",
+  "search.col.size": "大小",
+  "search.col.seeders": "做种",
+  "search.col.leechers": "下载"
 }

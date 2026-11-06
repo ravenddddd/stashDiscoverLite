@@ -60,10 +60,7 @@
   "search.show": "Show",
   "search.prev": "Prev",
   "search.next": "Next",
-  "search.page": "Page {page} of {total}",
   "search.untitled": "Untitled",
-  "search.seeders": "S: {count}",
-  "search.leechers": "L: {count}",
   "search.copyMagnet": "Copy Magnet",
   "search.copied": "Copied ✓",
   "search.copyFailed": "Copy failed — select the magnet link and copy it manually",
@@ -88,5 +85,10 @@
   "carousel.nextImage": "Next image",
   "carousel.noShots": "No screenshots",
   "detail.previousPerformers": "Previous performers",
-  "detail.nextPerformers": "Next performers"
+  "detail.nextPerformers": "Next performers",
+  "search.col.title": "Title",
+  "search.col.indexer": "Indexer",
+  "search.col.size": "Size",
+  "search.col.seeders": "Seeders",
+  "search.col.leechers": "Leechers"
 }
