@@ -596,7 +596,6 @@
 .sdr-tag-source-link {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
 }
 /* Stash's badge hover darkens the chip; these chips are already links, so the
    colour change adds noise. Keep the pointer, drop the background swap. */
@@ -701,6 +700,7 @@
   width: 14px;
   height: 14px;
 }
+.sdr-performer-source-badge .fa-icon { margin: 0; }
 .sdr-performer-tile .performer-card {
   width: 100%;
   margin: 0;
@@ -729,6 +729,12 @@
 }
 .sdr-performer-tile .card-section-title {
   justify-content: center;
+}
+/* The card title's icon-to-name gap comes from a column-gap in some themes;
+   the native title already spaces it through the icon margin. */
+.sdr-card-grid .card-section-title.flex-aligned,
+.sdr-performer-tile .card-section-title.flex-aligned {
+  column-gap: 0;
 }
 .sdr-performer-tile .card-section-title,
 .sdr-performer-tile .performer-name {
