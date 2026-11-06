@@ -22,6 +22,7 @@ import {
 } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { SceneActions } from "./actions";
+import { SceneModalBody } from "./body";
 
 export interface SceneModalNav {
   index: number;
@@ -44,8 +45,6 @@ export interface SceneModalHandlers {
   /** Return true when the move happened (the key press is then consumed). */
   onPrev(): boolean;
   onNext(): boolean;
-  /** Builds the sections into the body slot, replacing previous content. */
-  mountBody(container: HTMLElement): void;
 }
 
 const EMPTY_NAV: SceneModalNav = { index: -1, count: 0, title: "", label: "" };
@@ -158,15 +157,18 @@ export function SceneModal(): unknown {
     getSceneModalState,
     getSceneModalState
   );
-  const bodyHostRef = React.useRef<HTMLElement | null>(null);
   const [navPlacement, setNavPlacement] = React.useState<NavPlacement | null>(
     null
   );
 
-  // Rebuild the body whenever a new scene opens (including navigation).
+  // A flipped scene starts at the top; the body is keyed by the sequence, so
+  // the new content is already in place when this runs.
   React.useEffect(() => {
-    if (!snapshot.open || !bodyHostRef.current) return;
-    handlers?.mountBody(bodyHostRef.current);
+    if (!snapshot.open) return;
+    const scroller = document.querySelector<HTMLElement>(
+      ".sdr-scene-modal .modal-body"
+    );
+    if (scroller) scroller.scrollTop = 0;
   }, [snapshot.seq, snapshot.open]);
 
   // Keep the outside arrows centred on the dialog. The dialog is translated
@@ -348,7 +350,7 @@ export function SceneModal(): unknown {
           </button>
         </ModalHeader>
         <ModalBody className="sdr-modal-body">
-          <div className="sdr-modal-body-host" ref={bodyHostRef} />
+          <SceneModalBody key={String(snapshot.seq)} />
         </ModalBody>
         <ModalFooter>
           <SceneActions target={{ label: snapshot.nav.label }} />

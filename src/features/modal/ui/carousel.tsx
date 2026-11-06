@@ -8,7 +8,7 @@
  */
 import { t } from "@/lib/i18n";
 import { Carousel, CarouselItem } from "@/native/stash";
-import { getReactDOMClient, hasReact, React } from "@/ui/react";
+import { React } from "@/ui/react";
 import {
   carouselState,
   getCarouselRevision,
@@ -69,24 +69,4 @@ export function SceneCarousel(): unknown {
       ) : null}
     </div>
   );
-}
-
-interface Root {
-  render(node: unknown): void;
-  unmount(): void;
-}
-
-let root: Root | null = null;
-
-export function mountCarousel(container: Element): void {
-  unmountCarousel();
-  const client = getReactDOMClient();
-  if (!client || !hasReact()) return;
-  root = client.createRoot(container);
-  root.render(React.createElement(SceneCarousel, null));
-}
-
-export function unmountCarousel(): void {
-  root?.unmount();
-  root = null;
 }

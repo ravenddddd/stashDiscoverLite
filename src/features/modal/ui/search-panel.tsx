@@ -11,7 +11,7 @@ import { pluginErrorMessage, runLocalizedOp } from "@/api/plugin-op";
 import { copyText } from "@/lib/dom";
 import { t } from "@/lib/i18n";
 import { Icon, faMagnifyingGlass } from "@/native/stash";
-import { getReactDOMClient, hasReact, React } from "@/ui/react";
+import { React } from "@/ui/react";
 import { rankSearchResults } from "../search-rank";
 import {
   type SearchQuery,
@@ -499,24 +499,4 @@ export function SearchPanel(): unknown {
       ) : null}
     </div>
   );
-}
-
-interface Root {
-  render(node: unknown): void;
-  unmount(): void;
-}
-
-let root: Root | null = null;
-
-export function mountSearchPanel(container: Element): void {
-  unmountSearchPanel();
-  const client = getReactDOMClient();
-  if (!client || !hasReact()) return;
-  root = client.createRoot(container);
-  root.render(React.createElement(SearchPanel, null));
-}
-
-export function unmountSearchPanel(): void {
-  root?.unmount();
-  root = null;
 }

@@ -10,7 +10,7 @@ import { formatDuration } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { boxWebBase } from "@/lib/box-url";
 import { PerformerCard } from "@/native/PerformerCard";
-import { getReactDOMClient, hasReact, React } from "@/ui/react";
+import { React } from "@/ui/react";
 
 export interface DetailPerformer {
   id?: string | number;
@@ -335,24 +335,4 @@ export function ModalDetails(): unknown {
       ) : null}
     </>
   );
-}
-
-interface Root {
-  render(node: unknown): void;
-  unmount(): void;
-}
-
-let root: Root | null = null;
-
-export function mountModalDetails(container: Element): void {
-  unmountModalDetails();
-  const client = getReactDOMClient();
-  if (!client || !hasReact()) return;
-  root = client.createRoot(container);
-  root.render(React.createElement(ModalDetails, null));
-}
-
-export function unmountModalDetails(): void {
-  root?.unmount();
-  root = null;
 }

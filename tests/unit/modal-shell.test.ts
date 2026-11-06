@@ -23,7 +23,6 @@ let root: Root;
 const onClose = vi.fn();
 const onPrev = vi.fn(() => true);
 const onNext = vi.fn(() => true);
-const mountBody = vi.fn();
 
 /**
  * The smallest React-Bootstrap Modal: the parts the frame uses, with the same
@@ -79,7 +78,7 @@ beforeEach(() => {
       PluginApi: { libraries?: Record<string, unknown> };
     }
   ).PluginApi.libraries = { Bootstrap: { Modal: ModalBootstrap } };
-  setSceneModalHandlers({ onClose, onPrev, onNext, mountBody });
+  setSceneModalHandlers({ onClose, onPrev, onNext });
   act(() => {
     closeSceneModal();
   });
@@ -108,16 +107,23 @@ describe("the modal frame", () => {
     expect(document.querySelector(".modal-title")?.textContent).toBe("A Scene");
     expect(document.querySelector(".modal-body")).not.toBeNull();
     expect(document.querySelector(".modal-footer")).not.toBeNull();
-    expect(mountBody).toHaveBeenCalledTimes(1);
-    expect(mountBody.mock.calls[0]?.[0]).toBe(
-      document.querySelector(".sdr-modal-body-host")
-    );
+    // The body is React: carousel, details and search, no DOM hosts.
+    expect(document.querySelector(".modal-body .sdr-carousel")).not.toBeNull();
+    expect(document.querySelector(".modal-body .detail-group")).not.toBeNull();
+    expect(
+      document.querySelector(".modal-body .sdr-search-panel")
+    ).not.toBeNull();
+    expect(document.querySelector(".sdr-modal-body-host")).toBeNull();
   });
 
-  it("rebuilds the body on every open", () => {
+  it("remounts the body for every open", () => {
     open({ index: 0, count: 1 });
+    const panel = document.querySelector(".sdr-search-panel");
+    panel?.setAttribute("data-test", "old");
     open({ index: 1, count: 2 });
-    expect(mountBody).toHaveBeenCalledTimes(2);
+    expect(
+      document.querySelector(".sdr-search-panel")?.getAttribute("data-test")
+    ).toBeNull();
   });
 
   it("closes from the header's close button", () => {

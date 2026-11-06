@@ -38,12 +38,7 @@ import {
   updateModalSearchScene,
 } from "./search-state";
 import { setSceneActionHandlers } from "./ui/actions";
-import { mountCarousel, unmountCarousel } from "./ui/carousel";
-import {
-  mountModalDetails,
-  setModalDetails,
-  unmountModalDetails,
-} from "./ui/details";
+import { setModalDetails } from "./ui/details";
 import {
   closeSceneModal,
   mountSceneModal,
@@ -51,11 +46,7 @@ import {
   setSceneModalHandlers,
   setSceneModalTitle,
 } from "./ui/scene-modal";
-import {
-  mountSearchPanel,
-  setSearchPanelHandlers,
-  unmountSearchPanel,
-} from "./ui/search-panel";
+import { setSearchPanelHandlers } from "./ui/search-panel";
 
 export interface ModalScene {
   id?: string | number;
@@ -102,7 +93,6 @@ const preloaded: Record<string, true> = Object.create(null);
 /** The entity page we must return to after closing, when the Discover tab was
  *  the live view. See `scheduleTabRestore`. */
 let restoreTabPath: string | null = null;
-let bodyBuildSeq = 0;
 
 function currentItem(): ModalItem | null {
   return (sessionState.modal as ModalItem | null) ?? null;
@@ -201,6 +191,11 @@ export function openModal(
   preloadImages(list);
   keep = carouselState.images.slice();
 
+  // The body renders these stores directly; seed them before the frame opens
+  // so the first paint already has the right scene.
+  setModalDetails(item, item.scene);
+  openModalSearch(item, item.scene);
+
   mountSceneModal();
   openSceneModal({
     index: nav.idx,
@@ -292,8 +287,6 @@ export function openModal(
 }
 
 export function closeModal(): void {
-  unmountModalDetails();
-  unmountCarousel();
   closeSceneModal();
   // Pop the history entry we pushed (the back-key path skips this).
   if (backId) {
@@ -335,66 +328,6 @@ function scheduleTabRestore(): void {
     if (attempts < 3) window.setTimeout(tick, 250);
   };
   window.setTimeout(tick, 50);
-}
-
-/** The body sections, built by `main.ts`'s data shapes but owned here. */
-function buildBody(body: HTMLElement, item: ModalItem): void {
-  // Clearing the sections drops the dialog to header+footer until the fresh
-  // React roots render (one frame). Reserve the previous height until the
-  // carousel has actually mounted, so a flip does not flash the dialog short.
-  const reserved = body.offsetHeight;
-  const buildId = String(++bodyBuildSeq);
-  if (reserved > 0) body.style.minHeight = `${reserved}px`;
-  body.dataset.sdrBuild = buildId;
-  const releaseReserve = () => {
-    if (body.dataset.sdrBuild !== buildId) return;
-    body.style.minHeight = "";
-    delete body.dataset.sdrBuild;
-  };
-  const observer =
-    typeof MutationObserver !== "undefined"
-      ? new MutationObserver(() => {
-          if (!body.querySelector(".sdr-carousel")) return;
-          observer?.disconnect();
-          requestAnimationFrame(releaseReserve);
-        })
-      : null;
-  observer?.observe(body, { childList: true, subtree: true });
-  window.setTimeout(releaseReserve, 800);
-
-  unmountModalDetails();
-  unmountCarousel();
-  unmountSearchPanel();
-  body.replaceChildren();
-
-  const carouselSection = document.createElement("div");
-  carouselSection.className = "sdr-modal-section";
-  carouselSection.style.padding = "0";
-  const carouselHost = document.createElement("div");
-  carouselSection.appendChild(carouselHost);
-  mountCarousel(carouselHost);
-  body.appendChild(carouselSection);
-
-  const details = document.createElement("div");
-  details.className = "sdr-modal-section";
-  body.appendChild(details);
-  setModalDetails(item, item.scene);
-  mountModalDetails(details);
-
-  openModalSearch(item, item.scene);
-  const searchSection = document.createElement("div");
-  searchSection.className = "sdr-modal-section";
-  searchSection.setAttribute("data-sdr-search", "");
-  const searchHost = document.createElement("div");
-  searchSection.appendChild(searchHost);
-  mountSearchPanel(searchHost);
-  body.appendChild(searchSection);
-
-  // A flip keeps the dialog (and its scroll container) alive; without this the
-  // new scene opens at the old scroll position, usually halfway down the
-  // details with the cover out of view.
-  const scroller = body.closest<HTMLElement>(".modal-body");
-  if (scroller) scroller.scrollTop = 0;
 }
 
 function recomputeImages(): void {
@@ -487,10 +420,6 @@ export function installModalController(next: ModalActions): void {
     onClose: closeModal,
     onPrev: () => modalNavStep(-1),
     onNext: () => modalNavStep(1),
-    mountBody: (body) => {
-      const item = currentItem();
-      if (item) buildBody(body, item);
-    },
   });
 
   setSceneActionHandlers({
