@@ -858,9 +858,8 @@
   padding: 0.25em;
   text-align: center;
 }
-/* Full price and unknown sit below free and discount in the visual hierarchy:
-   every row carries a badge now, so the column reads as a traffic light. */
-.sdr-search-badge.sdr-search-badge-full { background-color: #9c4444; }
+/* Known factors get their colour inline on a continuous ramp; the unknown
+   state stays grey and outside it. */
 .sdr-search-badge.sdr-search-badge-unknown { background-color: #5a6068; }
 .sdr-search-pager {
   display: flex;

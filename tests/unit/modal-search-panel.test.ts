@@ -241,8 +241,13 @@ describe("the search panel", () => {
       "100%",
       "???",
     ]);
-    expect(badges[2]?.className).toContain("sdr-search-badge-full");
+    const freeStyle = badges[0]?.getAttribute("style") ?? "";
+    const fullStyle = badges[2]?.getAttribute("style") ?? "";
+    expect(freeStyle).toContain("background-color");
+    expect(fullStyle).toContain("background-color");
+    expect(freeStyle).not.toBe(fullStyle);
     expect(badges[3]?.className).toContain("sdr-search-badge-unknown");
+    expect(badges[3]?.getAttribute("style")).toBeNull();
   });
 
   it("marks an edited query as custom", async () => {

@@ -272,6 +272,18 @@ function PushButton(props: {
   );
 }
 
+/**
+ * The badge's continuous red→amber→green ramp. `factor` is Torznab's
+ * downloadvolumefactor clamped to 0..1 (1 = full price); lightness and
+ * saturation stay fixed so white text keeps its contrast across the range.
+ */
+function badgeBackground(factor: number): string {
+  const discount = 1 - factor;
+  const hue =
+    discount <= 0.5 ? 10 + discount * 60 : 40 + (discount - 0.5) * 210;
+  return `hsl(${Math.round(hue)}, 42%, 45%)`;
+}
+
 /** One result, as a row of Stash's native striped table list. */
 function ResultRow(props: { res: SearchResource }): unknown {
   const res = props.res;
@@ -282,29 +294,30 @@ function ResultRow(props: { res: SearchResource }): unknown {
   const leechers =
     typeof res.leechers === "number" && res.leechers >= 0 ? res.leechers : "";
   const volume = res.download_volume;
-  const free = volume === 0;
+  const known = typeof volume === "number" && volume >= 0;
+  const factor = known ? Math.min(1, volume) : null;
   const discount =
-    typeof volume === "number" && volume > 0 && volume < 1
-      ? Math.min(99, Math.max(1, Math.round((1 - volume) * 100)))
-      : 0;
-  const full = typeof volume === "number" && volume >= 1;
+    factor === null
+      ? 0
+      : factor === 0
+        ? 100
+        : factor < 1
+          ? Math.min(99, Math.max(1, Math.round((1 - factor) * 100)))
+          : 0;
 
   return (
     <tr className="sdr-search-item">
       <td className="sdr-search-badge-cell">
-        {free ? (
-          <span className="badge badge-success sdr-search-badge">-100%</span>
-        ) : discount ? (
-          <span className="badge badge-warning sdr-search-badge">
-            {`-${discount}%`}
-          </span>
-        ) : full ? (
-          <span className="badge badge-danger sdr-search-badge sdr-search-badge-full">
-            100%
-          </span>
-        ) : (
+        {factor === null ? (
           <span className="badge badge-secondary sdr-search-badge sdr-search-badge-unknown">
             ???
+          </span>
+        ) : (
+          <span
+            className="badge sdr-search-badge"
+            style={{ backgroundColor: badgeBackground(factor) }}
+          >
+            {discount === 0 ? "100%" : `-${discount}%`}
           </span>
         )}
       </td>
