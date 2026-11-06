@@ -495,13 +495,16 @@
 }
 /* Corner annotation when the backend found no r18 gallery; a native badge,
    above the indicator strip (z-index 15). */
-.sdr-carousel-noshots {
+.sdr-carousel .sdr-carousel-noshots {
   position: absolute;
   right: 12px;
   bottom: 12px;
   z-index: 16;
   opacity: 0.9;
   pointer-events: none;
+  /* The badge is 75% of its parent by default; double the previous size. */
+  font-size: 1.5rem;
+  line-height: 1.2;
 }
 .sdr-carousel-hero-empty {
   display: flex;
