@@ -39,6 +39,8 @@ export interface CatalogSceneRow {
   urls: CatalogSceneUrl[];
   tags: CatalogTagRef[];
   performers: CatalogPerformerRef[];
+  /** Written by `shots.fetch`, read back so the modal knows before opening. */
+  shots_status?: string;
 }
 
 export function toCatalogRows(

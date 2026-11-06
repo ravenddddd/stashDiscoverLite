@@ -78,6 +78,8 @@ export interface ModalItem {
   images?: Array<{ url?: string | null } | null> | null;
   /** The box record, needed for the performer profile lookup. */
   box?: unknown;
+  /** The last `shots.fetch` verdict, carried on the catalog item. */
+  shotsStatus?: string;
   [key: string]: unknown;
 }
 
@@ -210,7 +212,12 @@ export function openModal(
   // first, then probe each one and add what actually loads.
   const initial = list[0] ?? "";
   resetCarousel(initial ? [initial] : []);
-  setCarouselShots(hasR18Link(item.scene) ? "unknown" : "none");
+  // No r18 link, or a cached "none": the badge is part of the first frame.
+  // A scene with a link and no cached answer waits for the store call.
+  const cachedShots = item.shotsStatus ?? "";
+  setCarouselShots(
+    !hasR18Link(item.scene) || cachedShots === "none" ? "none" : "unknown"
+  );
   // The hero only sets a background for the current slide; preloading starts
   // every request at once so flipping does not wait.
   preloadImages(list);
@@ -410,6 +417,9 @@ function probeGallery(detail: SceneDetail, item: ModalItem): void {
   sceneShots(String(item.endpoint), String(sceneId))
     .then((result) => {
       if (mySeq !== gallerySeq) return;
+      // Remember the verdict on the item: the next open of the same scene
+      // starts with the right badge instead of waiting again.
+      if (result?.status) item.shotsStatus = result.status;
       const urls = result?.urls ?? [];
       if (urls.length) {
         extra = dedupeUrls(extra.concat(urls));

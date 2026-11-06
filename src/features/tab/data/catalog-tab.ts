@@ -25,6 +25,8 @@ export interface MissingSceneItem {
   endpoint: string;
   scene: BoxScene;
   images: Array<{ url: string; type: string }>;
+  /** The cached r18 shot verdict, so the modal's badge is instant. */
+  shotsStatus?: string;
 }
 
 export type CatalogTabItem = MissingSceneItem;
@@ -103,6 +105,7 @@ export async function loadCatalogTab(input: {
         endpoint: box.endpoint,
         scene: catalogRowToScene(row),
         images: (row.images ?? []).map((url) => ({ url, type: "image" })),
+        shotsStatus: row.shots_status ?? "",
       });
     }
   }

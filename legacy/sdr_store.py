@@ -798,6 +798,7 @@ def _scene_row(conn, row):
         ],
         "first_seen_at": row[15],
         "last_seen_at": row[16],
+        "shots_status": row[17] or "",
         "performers": performers,
     }
 
@@ -822,7 +823,7 @@ def _catalog_query(conn, payload):
         " s.release_date, s.duration, s.studio_id, s.studio_name, s.details,"
         " s.production_date, s.director,"
         " s.images_json, s.urls_json, s.tags_json,"
-        " s.first_seen_at, s.last_seen_at"
+        " s.first_seen_at, s.last_seen_at, s.shots_status"
         " FROM scenes s" + where +
         " ORDER BY s.release_date DESC, s.box_scene_id"
         " LIMIT ? OFFSET ?",
@@ -844,7 +845,7 @@ def _catalog_scene(conn, payload):
         " s.release_date, s.duration, s.studio_id, s.studio_name, s.details,"
         " s.production_date, s.director,"
         " s.images_json, s.urls_json, s.tags_json,"
-        " s.first_seen_at, s.last_seen_at"
+        " s.first_seen_at, s.last_seen_at, s.shots_status"
         " FROM scenes s WHERE s.endpoint=? AND s.box_scene_id=?",
         (endpoint, scene_id),
     ).fetchone()
