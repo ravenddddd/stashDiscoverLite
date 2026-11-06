@@ -17,6 +17,7 @@ import { SearchPanel } from "@/features/modal/ui/search-panel";
 import {
   openModalSearch,
   requestModalSearch,
+  resetModalSearch,
 } from "@/features/modal/search-state";
 
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
@@ -152,6 +153,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   resetJackettIndexers();
   resetJackettCaps();
+  resetModalSearch();
   sessionStorage.clear();
   runPluginOp.mockResolvedValue({ indexers: [] });
   (
@@ -512,6 +514,20 @@ describe("the search panel", () => {
       "5000 (TV)",
       "6000 (XXX)",
     ]);
+  });
+
+  it("loads the advanced options as soon as the bar appears", async () => {
+    runPluginOp.mockResolvedValue({
+      indexers: [{ id: "nyaasi", name: "Nyaa" }],
+    });
+    runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
+
+    await startSearch({}, { code: "SSIS-001" });
+    await settle();
+
+    expect(runPluginOp).toHaveBeenCalledWith({ mode: "indexers" });
+    // Still closed: the prefetch is what the first open will reuse.
+    expect(document.querySelector(".sdr-search-advanced")).toBeNull();
   });
 
   it("lists Jackett's configured sites", async () => {

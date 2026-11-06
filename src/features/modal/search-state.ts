@@ -81,6 +81,16 @@ export function subscribeModalSearch(listener: () => void): () => void {
   };
 }
 
+/** Back to the state before any scene: used by tests, never by the modal. */
+export function resetModalSearch(): void {
+  publish({
+    target: null,
+    request: null,
+    loading: false,
+    notices: [],
+  });
+}
+
 /** A new scene: forget the previous results, request and notices. */
 export function openModalSearch(item: unknown, scene: QueryScene): void {
   publish({

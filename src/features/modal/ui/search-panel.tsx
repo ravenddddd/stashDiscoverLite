@@ -477,9 +477,10 @@ export function SearchPanel(): unknown {
 
   const showBar = Boolean(store.request);
 
-  // The panel can list the configured sites before any search has run.
+  // Fetch the advanced options as soon as the search bar exists, not when the
+  // panel is first opened: waiting until then made the first open flash.
   React.useEffect(() => {
-    if (!advancedOpen || remoteIndexers) return;
+    if (!showBar || remoteIndexers) return;
     let live = true;
     jackettIndexers().then((list) => {
       if (live) setRemoteIndexers(list);
@@ -487,7 +488,7 @@ export function SearchPanel(): unknown {
     return () => {
       live = false;
     };
-  }, [advancedOpen, remoteIndexers]);
+  }, [showBar, remoteIndexers]);
 
   const indexerOptions: IndexerOption[] = React.useMemo(() => {
     const seen = new Map<string, string>();
@@ -509,8 +510,8 @@ export function SearchPanel(): unknown {
 
   React.useEffect(() => {
     const ids = advanced.indexers;
-    // Nothing asks for caps until the panel can show them.
-    if (!advancedOpen || !ids.length) return;
+    // Same prefetch: the persisted sites need their caps before the first open.
+    if (!showBar || !ids.length) return;
     let live = true;
     jackettCaps(ids).then((next) => {
       if (!live) return;
@@ -520,7 +521,7 @@ export function SearchPanel(): unknown {
     return () => {
       live = false;
     };
-  }, [advanced.indexers, advancedOpen]);
+  }, [advanced.indexers, showBar]);
 
   const capsLoading =
     advanced.indexers.length > 0 && capsLoadedKey !== indexerKey;
