@@ -35,6 +35,29 @@ module replaces one `window.SDR` read with an import. Finishing this unblocks
 the CSS split and retires `SDR.buildSceneCard` / `SDR.buildSceneTable` /
 `SDR.layoutCardGrid`.
 
+**i18n goes with it, not before.** The page is English-only today: about 120
+hardcoded strings, plus 24 zh/en pairs that are already dead (`errText` always
+returns English, the nav reads `.en`, `lookbackText`'s `zh` argument is never
+true). Translating the blob now means touching every one of those lines twice,
+in a file with no tests; keying each screen as its module is extracted touches
+them once, at the moment the key namespace is clear. Checklist per extracted
+module:
+
+- every string goes through `t("dp.<screen>.<name>")`, concatenations become
+  `{params}`, and the four catalogs gain the keys;
+- delete the dead `{zh, en}` / `[zh, en]` pairs rather than translating them;
+- log lines stay English (`console.warn("[SDR] …")`), and Chinese comments are
+  translated as part of the move;
+- once the whole file is split, `tests/unit/no-inline-chinese.test.ts` drops
+  `src/discover/index.ts` from its allowlist (the test arrives with the first
+  translated module).
+
+Two things the page needs that the tab already has: a locale across the bundle
+boundary (the lazy bundle gets its own copy of `lib/i18n`, so `setLocale` in
+the main bundle does not reach it — persist the locale in `sessionStorage` and
+read it at startup), and native labels via `tn()` for anything Stash already
+names (the scene-list column headers are the first case).
+
 ## DMM trailer (preview video)
 
 The r18.dev JSON has a `sample_url` field that can hold the DMM preview mp4
