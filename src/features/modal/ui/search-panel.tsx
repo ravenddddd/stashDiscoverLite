@@ -632,17 +632,13 @@ export function SearchPanel(): unknown {
       {results && !searching ? (
         <>
           <h6 className="sdr-search-header">
-            {t("search.results", { count: visible.length })}
+            {visible.length !== results.items.length
+              ? t("search.resultsFiltered", {
+                  shown: visible.length,
+                  total: results.items.length,
+                })
+              : t("search.results", { count: visible.length })}
           </h6>
-
-          {visible.length !== results.items.length ? (
-            <div className="sdr-search-truncated text-muted">
-              {t("search.filtered", {
-                shown: visible.length,
-                total: results.items.length,
-              })}
-            </div>
-          ) : null}
 
           {results.truncated ? (
             <div className="sdr-search-truncated text-muted">

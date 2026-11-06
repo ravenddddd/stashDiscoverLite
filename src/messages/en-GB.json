@@ -100,7 +100,7 @@
   "search.advanced.noMatches": "No matches",
   "search.advanced.loading": "Loading categories…",
   "search.advanced.categories.empty": "This site did not list any categories",
-  "search.filtered": "Matching {shown} of {total}",
+  "search.resultsFiltered": "Search Results ({shown} / {total})",
   "search.advanced.all": "All",
   "search.advanced.selected": "{count} selected"
 }

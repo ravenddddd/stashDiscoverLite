@@ -100,7 +100,7 @@
   "search.advanced.noMatches": "一致する項目がありません",
   "search.advanced.loading": "カテゴリを読み込み中…",
   "search.advanced.categories.empty": "このサイトはカテゴリを提供していません",
-  "search.filtered": "{total} 件中 {shown} 件一致",
+  "search.resultsFiltered": "検索結果 ({shown} / {total})",
   "search.advanced.all": "すべて",
   "search.advanced.selected": "{count} 件選択"
 }

@@ -100,7 +100,7 @@
   "search.advanced.noMatches": "没有匹配项",
   "search.advanced.loading": "正在加载分类…",
   "search.advanced.categories.empty": "该站点没有提供分类",
-  "search.filtered": "匹配 {shown} / 共 {total} 条",
+  "search.resultsFiltered": "搜索结果 ({shown} / {total})",
   "search.advanced.all": "全部",
   "search.advanced.selected": "已选 {count}"
 }

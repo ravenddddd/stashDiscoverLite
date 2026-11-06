@@ -783,9 +783,9 @@
   white-space: nowrap;
 }
 .sdr-search-header {
-  font-size: 1rem;
+  font-size: 1.1rem;
   font-weight: 600;
-  margin: 0 0 0.5rem;
+  margin: 1rem 0.5rem;
 }
 .sdr-search-truncated {
   font-size: 0.8rem;

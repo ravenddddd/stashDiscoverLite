@@ -347,6 +347,9 @@ describe("the search panel", () => {
     expect(document.querySelector(".sdr-search-item-title")?.textContent).toBe(
       "free"
     );
+    expect(document.querySelector(".sdr-search-header")?.textContent).toBe(
+      "Search Results (1 / 2)"
+    );
   });
 
   it("quick-selects only the XXX categories", async () => {
