@@ -155,6 +155,7 @@ beforeEach(() => {
   resetJackettCaps();
   resetModalSearch();
   sessionStorage.clear();
+  localStorage.clear();
   runPluginOp.mockResolvedValue({ indexers: [] });
   (
     window as unknown as { PluginApi: { libraries?: unknown } }
@@ -380,6 +381,42 @@ describe("the search panel", () => {
     expect(document.querySelector(".sdr-search-header")?.textContent).toBe(
       "Search Results (1 / 2)"
     );
+  });
+
+  it("hides a result column but keeps the title", async () => {
+    runLocalizedOp.mockResolvedValue({
+      results: [
+        { title: "x", size: 10, size_human: "10 GB", seeders: 3, leechers: 1 },
+      ],
+      count: 1,
+    });
+    await startSearch({}, { code: "SSIS-001" });
+    expect(document.querySelectorAll(".sdr-search-item-size")).toHaveLength(1);
+
+    act(() => {
+      (
+        document.querySelector('[aria-label="Advanced"]') as HTMLElement
+      ).click();
+    });
+    // The site picker is absent in this case (no sites configured), so find
+    // the column menu by its summary text rather than by position.
+    const columns = [
+      ...document.querySelectorAll<HTMLElement>(
+        ".sdr-search-advanced .sdr-adv-select"
+      ),
+    ].find((menu) => menu.querySelector("button")?.textContent === "Columns");
+    const labelFor = (text: string) =>
+      [...(columns?.querySelectorAll("label") ?? [])].find(
+        (label) => label.textContent === text
+      );
+    expect(labelFor("Title")?.querySelector("input")?.disabled).toBe(true);
+
+    act(() => {
+      (labelFor("Size")?.querySelector("input") as HTMLInputElement).click();
+    });
+
+    expect(document.querySelectorAll(".sdr-search-item-size")).toHaveLength(0);
+    expect(document.querySelectorAll(".sdr-search-item-title")).toHaveLength(1);
   });
 
   it("hides dead torrents when the seeded button is on", async () => {

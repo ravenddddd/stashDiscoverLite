@@ -834,8 +834,8 @@
 .sdr-search-badge-cell {
   text-align: center;
 }
-.sdr-search-table th:nth-child(2),
-.sdr-search-table td:nth-child(2) {
+.sdr-search-table th.sdr-search-col-title,
+.sdr-search-table td.sdr-search-item-title {
   /* A cap (not a floor): the title can no longer claim more than half the
      visible width, and the remaining columns keep their share. `max-width:
      50%` is the fallback for browsers without container query units. */

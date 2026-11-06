@@ -14,7 +14,9 @@ export interface ReactLike {
     ...children: unknown[]
   ): unknown;
   Fragment: unknown;
-  useState<T>(initial: T): [T, (next: T | ((previous: T) => T)) => void];
+  useState<T>(
+    initial: T | (() => T)
+  ): [T, (next: T | ((previous: T) => T)) => void];
   useRef<T>(initial: T): { current: T };
   useMemo<T>(factory: () => T, deps: readonly unknown[]): T;
   forwardRef(

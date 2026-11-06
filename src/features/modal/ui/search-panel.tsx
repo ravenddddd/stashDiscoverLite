@@ -27,6 +27,11 @@ import {
 } from "@/native/stash";
 import { React } from "@/ui/react";
 import {
+  type ColumnKey,
+  loadHiddenColumns,
+  saveHiddenColumns,
+} from "../search-columns";
+import {
   type SearchAdvanced,
   type SortDirection,
   type SortKey,
@@ -286,8 +291,12 @@ function badgeBackground(factor: number): string {
 }
 
 /** One result, as a row of Stash's native striped table list. */
-function ResultRow(props: { res: SearchResource }): unknown {
+function ResultRow(props: {
+  res: SearchResource;
+  hiddenColumns: ColumnKey[];
+}): unknown {
   const res = props.res;
+  const shows = (key: ColumnKey) => !props.hiddenColumns.includes(key);
   const title = res.title || t("search.untitled");
   const source = res.indexer || res.tracker || "";
   const seeders =
@@ -308,29 +317,41 @@ function ResultRow(props: { res: SearchResource }): unknown {
 
   return (
     <tr className="sdr-search-item">
-      <td className="sdr-search-badge-cell">
-        {factor === null ? (
-          <span className="badge badge-secondary sdr-search-badge sdr-search-badge-unknown">
-            ???
-          </span>
-        ) : (
-          <span
-            className="badge sdr-search-badge"
-            style={{ backgroundColor: badgeBackground(factor) }}
-          >
-            {discount === 0 ? "100%" : `-${discount}%`}
-          </span>
-        )}
-      </td>
+      {shows("badge") ? (
+        <td className="sdr-search-badge-cell">
+          {factor === null ? (
+            <span className="badge badge-secondary sdr-search-badge sdr-search-badge-unknown">
+              ???
+            </span>
+          ) : (
+            <span
+              className="badge sdr-search-badge"
+              style={{ backgroundColor: badgeBackground(factor) }}
+            >
+              {discount === 0 ? "100%" : `-${discount}%`}
+            </span>
+          )}
+        </td>
+      ) : null}
       <td className="sdr-search-item-title" title={res.title || ""}>
         {title}
       </td>
-      <td className="sdr-search-item-indexer" title={source}>
-        {source}
-      </td>
-      <td className="text-end sdr-search-item-size">{res.size_human || ""}</td>
-      <td className="text-end sdr-search-item-seeders">{seeders}</td>
-      <td className="text-end sdr-search-item-leechers">{leechers}</td>
+      {shows("indexer") ? (
+        <td className="sdr-search-item-indexer" title={source}>
+          {source}
+        </td>
+      ) : null}
+      {shows("size") ? (
+        <td className="text-end sdr-search-item-size">
+          {res.size_human || ""}
+        </td>
+      ) : null}
+      {shows("seeders") ? (
+        <td className="text-end sdr-search-item-seeders">{seeders}</td>
+      ) : null}
+      {shows("leechers") ? (
+        <td className="text-end sdr-search-item-leechers">{leechers}</td>
+      ) : null}
       <td className="sdr-search-item-actions">
         {res.magnet ? <CopyMagnetButton magnet={res.magnet} /> : null}
         {!res.magnet && res.link ? (
@@ -384,6 +405,8 @@ export function SearchPanel(): unknown {
   const [advanced, setAdvanced] = React.useState<SearchAdvanced>(
     loadAdvanced()
   );
+  const [hiddenColumns, setHiddenColumns] =
+    React.useState<ColumnKey[]>(loadHiddenColumns);
   const [advancedOpen, setAdvancedOpen] = React.useState(false);
   const [remoteIndexers, setRemoteIndexers] = React.useState<
     IndexerOption[] | null
@@ -396,6 +419,15 @@ export function SearchPanel(): unknown {
   const updateAdvanced = (next: SearchAdvanced) => {
     setAdvanced(next);
     saveAdvanced(next);
+  };
+
+  const updateHiddenColumns = (next: ColumnKey[]) => {
+    setHiddenColumns(next);
+    saveHiddenColumns(next);
+    // A header that just disappeared must not keep ordering invisible rows.
+    if (advanced.sortKey && next.includes(advanced.sortKey)) {
+      updateAdvanced({ ...advanced, sortKey: "" });
+    }
   };
 
   const runRef = React.useRef(0);
@@ -559,6 +591,13 @@ export function SearchPanel(): unknown {
     }
   }, [capsLoading, categoryOptions]);
 
+  // A persisted sort on a column that is now hidden has no header to show it.
+  React.useEffect(() => {
+    if (advanced.sortKey && hiddenColumns.includes(advanced.sortKey)) {
+      updateAdvanced({ ...advanced, sortKey: "" });
+    }
+  }, [hiddenColumns, advanced.sortKey]);
+
   const visible = React.useMemo(
     () =>
       results
@@ -645,6 +684,8 @@ export function SearchPanel(): unknown {
               indexers={indexerOptions}
               categories={categoryOptions}
               categoriesLoading={capsLoading}
+              hiddenColumns={hiddenColumns}
+              onHiddenColumnsChange={updateHiddenColumns}
               onChange={updateAdvanced}
               onReset={() => updateAdvanced(defaultAdvanced())}
             />
@@ -691,24 +732,40 @@ export function SearchPanel(): unknown {
               <table className="table table-striped sdr-search-table">
                 <thead>
                   <tr>
-                    <th className="sdr-search-badge-cell" />
-                    <th>{sortButton(t("search.col.title"), "title")}</th>
-                    <th>{t("search.col.indexer")}</th>
-                    <th className="text-end">
-                      {sortButton(t("search.col.size"), "size")}
+                    {hiddenColumns.includes("badge") ? null : (
+                      <th className="sdr-search-badge-cell" />
+                    )}
+                    <th className="sdr-search-col-title">
+                      {sortButton(t("search.col.title"), "title")}
                     </th>
-                    <th className="text-end">
-                      {sortButton(t("search.col.seeders"), "seeders")}
-                    </th>
-                    <th className="text-end">
-                      {sortButton(t("search.col.leechers"), "leechers")}
-                    </th>
+                    {hiddenColumns.includes("indexer") ? null : (
+                      <th>{t("search.col.indexer")}</th>
+                    )}
+                    {hiddenColumns.includes("size") ? null : (
+                      <th className="text-end">
+                        {sortButton(t("search.col.size"), "size")}
+                      </th>
+                    )}
+                    {hiddenColumns.includes("seeders") ? null : (
+                      <th className="text-end">
+                        {sortButton(t("search.col.seeders"), "seeders")}
+                      </th>
+                    )}
+                    {hiddenColumns.includes("leechers") ? null : (
+                      <th className="text-end">
+                        {sortButton(t("search.col.leechers"), "leechers")}
+                      </th>
+                    )}
                     <th />
                   </tr>
                 </thead>
                 <tbody>
                   {pageItems.map((res, index) => (
-                    <ResultRow key={`${start + index}`} res={res} />
+                    <ResultRow
+                      key={`${start + index}`}
+                      res={res}
+                      hiddenColumns={hiddenColumns}
+                    />
                   ))}
                 </tbody>
               </table>

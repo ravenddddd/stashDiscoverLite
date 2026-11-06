@@ -10,6 +10,7 @@ import { React } from "@/ui/react";
 import { t } from "@/lib/i18n";
 import { Dropdown, DropdownMenu, DropdownToggle } from "@/native/stash";
 import { type CategoryOption } from "@/api/caps";
+import { type ColumnKey, COLUMN_OPTIONS } from "../search-columns";
 import { type SearchAdvanced } from "../search-advanced";
 
 export interface IndexerOption {
@@ -19,7 +20,7 @@ export interface IndexerOption {
 
 function OptionMenu(props: {
   summary: string;
-  options: Array<{ value: string; label: string }>;
+  options: Array<{ value: string; label: string; locked?: boolean }>;
   selected: string[];
   placeholder: string;
   noMatches: string;
@@ -74,7 +75,8 @@ function OptionMenu(props: {
               <input
                 type="checkbox"
                 className="form-check-input"
-                checked={props.selected.includes(option.value)}
+                checked={option.locked || props.selected.includes(option.value)}
+                disabled={option.locked}
                 onChange={() => props.onSelect(option.value)}
               />
               <span title={option.label}>{option.label}</span>
@@ -94,6 +96,8 @@ export function SearchAdvancedPanel(props: {
   indexers: IndexerOption[];
   categories: CategoryOption[];
   categoriesLoading: boolean;
+  hiddenColumns: ColumnKey[];
+  onHiddenColumnsChange(next: ColumnKey[]): void;
   onChange(next: SearchAdvanced): void;
   onReset(): void;
 }): unknown {
@@ -117,6 +121,20 @@ export function SearchAdvancedPanel(props: {
     .filter((category) => category.id.startsWith("60"))
     .map((category) => category.id);
   const xxxPressed = props.value.onlyXxx;
+  const columnsSummary = props.hiddenColumns.length
+    ? t("search.columns.hidden", { count: props.hiddenColumns.length })
+    : t("search.columns");
+  const columnOptions = COLUMN_OPTIONS.map((column) => ({
+    value: column.key,
+    label: t(column.labelKey),
+    locked: column.locked === true,
+  }));
+  const visibleColumns = COLUMN_OPTIONS.filter(
+    (column) => column.locked || !props.hiddenColumns.includes(column.key)
+  ).map((column) => column.key);
+  const hideableColumns = COLUMN_OPTIONS.filter((column) => !column.locked).map(
+    (column) => column.key
+  );
 
   return (
     <div className="sdr-search-advanced" data-sdr-search-advanced="">
@@ -219,6 +237,25 @@ export function SearchAdvancedPanel(props: {
         <span className="sdr-adv-line-title">
           {t("search.advanced.resultFilters")}
         </span>
+        <OptionMenu
+          summary={columnsSummary}
+          placeholder={t("search.advanced.filter")}
+          noMatches={t("search.advanced.noMatches")}
+          options={columnOptions}
+          selected={visibleColumns}
+          onSelect={(key) =>
+            props.onHiddenColumnsChange(
+              props.hiddenColumns.includes(key as ColumnKey)
+                ? props.hiddenColumns.filter((column) => column !== key)
+                : [...props.hiddenColumns, key as ColumnKey]
+            )
+          }
+          onToggleAll={() =>
+            props.onHiddenColumnsChange(
+              props.hiddenColumns.length ? [] : hideableColumns
+            )
+          }
+        />
         <button
           type="button"
           data-sdr-only-free=""
