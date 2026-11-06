@@ -11,7 +11,13 @@ import { pluginErrorMessage, runLocalizedOp } from "@/api/plugin-op";
 import { copyText } from "@/lib/dom";
 import { t } from "@/lib/i18n";
 import { Pagination } from "@/native/Pagination";
-import { Icon, faDownload, faLink, faMagnifyingGlass } from "@/native/stash";
+import {
+  Icon,
+  Spinner,
+  faDownload,
+  faLink,
+  faMagnifyingGlass,
+} from "@/native/stash";
 import { React } from "@/ui/react";
 import {
   type SearchQuery,
@@ -30,7 +36,7 @@ import {
   subscribeModalSearch,
 } from "../search-state";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
 interface SearchResults {
   items: SearchResource[];
@@ -381,9 +387,6 @@ export function SearchPanel(): unknown {
   }, [results, page]);
 
   const showBar = Boolean(store.request);
-  const alternatives = results
-    ? candidates.filter((candidate) => candidate.q !== results.query)
-    : [];
 
   const totalPages = results
     ? Math.max(1, Math.ceil(results.items.length / PAGE_SIZE))
@@ -410,8 +413,12 @@ export function SearchPanel(): unknown {
       ) : null}
 
       {searching ? (
-        <div className="sdr-search-loading text-muted">
-          {t("search.loading", { query: input })}
+        <div className="sdr-search-loading">
+          <Spinner animation="border" role="status">
+            <span className="sr-only">
+              {t("search.loading", { query: input })}
+            </span>
+          </Spinner>
         </div>
       ) : null}
 
@@ -432,30 +439,6 @@ export function SearchPanel(): unknown {
                 shown: results.shown,
               })}
             </div>
-          ) : null}
-
-          {results.items.length === 0 ? (
-            <>
-              <div className="sdr-search-empty text-muted">
-                {t("search.empty")}
-              </div>
-              {alternatives.length ? (
-                <div className="sdr-search-alts text-muted">
-                  {t("search.tryAnother")}
-                  {alternatives.map((alt) => (
-                    <button
-                      key={alt.q}
-                      type="button"
-                      className="btn btn-sm btn-secondary"
-                      title={alt.q}
-                      onClick={() => runSearch(alt.q, alt.kind)}
-                    >
-                      {searchKindLabel(alt.kind) || alt.kind}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </>
           ) : null}
 
           {pageItems.length ? (

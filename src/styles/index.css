@@ -683,10 +683,15 @@
   margin: -0.25rem 0 0.5rem;
   line-height: 1.4;
 }
-.sdr-search-loading,
-.sdr-search-empty {
-  font-size: 0.85rem;
-  padding: 0.75rem 0;
+/* Once a search exists, its section keeps a minimum height so the modal
+   does not collapse while the results are on their way. Before the first
+   search the section stays empty and takes no space. */
+.sdr-modal-section[data-sdr-search]:has(.sdr-search-bar) { min-height: 24rem; }
+.sdr-search-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem 0;
 }
 .sdr-search-error {
   font-size: 0.85rem;
@@ -702,18 +707,6 @@
   white-space: nowrap;
 }
 .sdr-search-src:empty { display: none; }
-.sdr-search-alts {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  font-size: 0.85rem;
-  padding: 0.25rem 0 0.5rem;
-}
-/* The table lives inside the modal body, which already scrolls. It must not
-   add a vertical scrollbar of its own; horizontal overflow is fine and gets
-   the usual scrollbar. `container-type` makes the visible width available to
-   the title column below (50cqw). */
 .sdr-search-list {
   overflow-x: auto;
   container-type: inline-size;

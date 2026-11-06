@@ -54,8 +54,6 @@
   "search.byKind": "{kind}",
   "search.results": "Search Results ({count})",
   "search.truncated": "{count} results — showing the first {shown}, refine the query to narrow it down",
-  "search.empty": "No resources found",
-  "search.tryAnother": "Try another query:",
   "search.prev": "Prev",
   "search.next": "Next",
   "search.untitled": "Untitled",

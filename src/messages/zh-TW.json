@@ -54,8 +54,6 @@
   "search.byKind": "按{kind}",
   "search.results": "搜尋結果 ({count})",
   "search.truncated": "共 {count} 條，僅顯示前 {shown} 條，加番號或關鍵詞可縮小範圍",
-  "search.empty": "未找到資源",
-  "search.tryAnother": "換個搜尋詞再試：",
   "search.prev": "上一頁",
   "search.next": "下一頁",
   "search.untitled": "無標題",

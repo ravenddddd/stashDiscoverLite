@@ -66,7 +66,13 @@ function bootstrapStub(): Record<string, unknown> {
     );
   const ButtonGroup = (props: { children?: unknown }) =>
     ReactLocal.createElement("div", { className: "btn-group" }, props.children);
-  return { Button, ButtonGroup };
+  const Spinner = (props: { children?: unknown }) =>
+    ReactLocal.createElement(
+      "div",
+      { className: "spinner-border" },
+      props.children
+    );
+  return { Button, ButtonGroup, Spinner };
 }
 
 beforeEach(() => {
@@ -137,31 +143,15 @@ describe("the search panel", () => {
     expect(badges).toEqual(["-100%", "-50%"]);
   });
 
-  it("offers another query when nothing was found", async () => {
+  it("leaves the list empty when nothing was found", async () => {
     runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
 
     await startSearch({}, { code: "SSIS-001", title: "A different title" });
 
-    expect(document.querySelector(".sdr-search-empty")?.textContent).toBe(
-      "No resources found"
+    expect(document.querySelector(".sdr-search-header")?.textContent).toContain(
+      "Search Results (0)"
     );
-    const alt = document.querySelector(
-      ".sdr-search-alts button"
-    ) as HTMLButtonElement;
-    expect(alt.textContent).toBe("title");
-
-    runLocalizedOp.mockResolvedValue({
-      results: [{ title: "A different title" }],
-      count: 1,
-    });
-    await act(async () => {
-      alt.click();
-    });
-    expect(runLocalizedOp).toHaveBeenLastCalledWith({
-      mode: "search",
-      query: "A different title",
-    });
-    expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(1);
+    expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(0);
   });
 
   it("reports a failure instead of leaving the button spinning", async () => {
@@ -182,7 +172,7 @@ describe("the search panel", () => {
 
     await startSearch({}, { code: "SSIS-001" });
 
-    expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(20);
+    expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(10);
     const buttons = document.querySelectorAll(".sdr-search-pager button");
     const next = buttons[buttons.length - 1] as HTMLButtonElement;
     await act(async () => {

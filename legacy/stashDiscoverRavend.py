@@ -42,9 +42,11 @@ if _PLUGIN_DIR not in sys.path:
     sys.path.insert(0, _PLUGIN_DIR)
 
 PLUGIN_ID = "stashDiscover-ravend"
-# 单次搜索下发给前端的条数上限。operation 通道没有日志的 64KB 行上限；
-# UI 仍然分页渲染，200 只是"能一次拿全"，不是"一屏显示 200 条"。
-SEARCH_RESULT_LIMIT = 200
+# The result limit goes to Jackett as `limit` and also caps the payload
+# after parsing: Jackett's own default is 100, so asking for the same number
+# makes the count predictable and the local slice a guard for a source that
+# ignores the parameter. The UI still pages through what arrives.
+SEARCH_RESULT_LIMIT = 100
 
 
 def _safe_text(s):
@@ -331,6 +333,14 @@ def _int_setting(cfg, key, default, lo, hi):
     return max(lo, min(hi, v))
 
 
+def _search_url(jackett_url, jackett_key, query):
+    sep = "&" if "?" in jackett_url else "?"
+    return (
+        f"{jackett_url}{sep}apikey={urllib.parse.quote(jackett_key)}"
+        f"&q={urllib.parse.quote(query)}&limit={SEARCH_RESULT_LIMIT}"
+    )
+
+
 def do_search(stash, query, zh=True):
     cfg = stash.get_plugin_config()
     jackett_url = _normalize_torznab_url(cfg.get("jackettUrl") or "")
@@ -347,8 +357,7 @@ def do_search(stash, query, zh=True):
 
     log_info(f"Jackett endpoint: {jackett_url}")
 
-    sep = "&" if "?" in jackett_url else "?"
-    url = f"{jackett_url}{sep}apikey={urllib.parse.quote(jackett_key)}&q={urllib.parse.quote(query)}"
+    url = _search_url(jackett_url, jackett_key, query)
 
     log_info(f"Jackett search: {query}")
     status, body, _ = http_request(url, timeout=jackett_timeout)

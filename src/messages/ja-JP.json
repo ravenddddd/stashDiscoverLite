@@ -54,8 +54,6 @@
   "search.byKind": "{kind}",
   "search.results": "検索結果 ({count})",
   "search.truncated": "全 {count} 件のうち先頭 {shown} 件を表示しています。品番やキーワードで絞り込んでください",
-  "search.empty": "リソースが見つかりません",
-  "search.tryAnother": "別の検索語を試す：",
   "search.prev": "前へ",
   "search.next": "次へ",
   "search.untitled": "無題",

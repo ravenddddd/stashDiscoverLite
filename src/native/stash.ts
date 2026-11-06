@@ -48,6 +48,7 @@ function bootstrapChild(
 }
 
 export const Overlay = bootstrapComponent("Overlay");
+export const Spinner = bootstrapComponent("Spinner");
 export const Popover = forwardComponent("Popover");
 export const Badge = bootstrapComponent("Badge");
 

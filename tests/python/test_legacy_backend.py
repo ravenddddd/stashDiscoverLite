@@ -184,6 +184,21 @@ class TorznabParseTest(unittest.TestCase):
         self.assertEqual(self.mod._parse_torznab("<not-xml"), [])
 
 
+class SearchUrlTest(unittest.TestCase):
+    def setUp(self):
+        self.mod = load_entry()
+
+    def test_the_limit_is_sent_to_jackett(self):
+        url = self.mod._search_url("https://j/api", "key", "ABC 001")
+        self.assertIn("limit=100", url)
+        self.assertIn("q=ABC%20001", url)
+        self.assertIn("apikey=key", url)
+
+    def test_the_separator_depends_on_the_existing_query(self):
+        self.assertIn("?apikey=", self.mod._search_url("https://j/api", "k", "q"))
+        self.assertIn("&apikey=", self.mod._search_url("https://j/api?x=1", "k", "q"))
+
+
 class IdentityTest(unittest.TestCase):
     def test_plugin_id_is_the_plugin_id(self):
         # The configuration lookup (configuration.plugins[PLUGIN_ID]) silently
