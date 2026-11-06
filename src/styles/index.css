@@ -538,13 +538,35 @@
 .sdr-dp-bico { display: inline-flex; align-items: center; }
 .sdr-dp-bico svg { width: 13px; height: 13px; }
 .sdr-dp-bico-trail { margin-left: -1px; }
-.sdr-detail-group {
+/* Every metadata field on one line, each with the same width: the scene
+   usually has six, and production date makes seven. Stash's own .detail-group
+   is inline-flow, so the override needs both classes. */
+.detail-group.sdr-detail-group {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.75rem 1rem;
   padding: 0;
   margin-bottom: 4px;
 }
 .sdr-detail-group .detail-item {
-  padding-right: 2rem;
-  padding-bottom: 0.75rem;
+  min-width: 0;
+  padding: 0;
+}
+/* Keep the labels on one line so every value starts at the same height. */
+.sdr-detail-group .detail-item-title { white-space: nowrap; }
+.sdr-detail-group .detail-item-value { overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .detail-group.sdr-detail-group {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .detail-group.sdr-detail-group {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .sdr-code-copyable { cursor: pointer; }
 .sdr-copied .detail-item-value { color: #35c46f; }
