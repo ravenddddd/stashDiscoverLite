@@ -6,6 +6,7 @@ independent application of a bad op, and read-mark expiry.
 """
 
 import importlib.util
+import os
 import pathlib
 import tempfile
 import unittest
@@ -38,7 +39,7 @@ class StoreTest(unittest.TestCase):
 
     def test_empty_load_has_the_expected_shape(self):
         data = self.run_op("load")
-        self.assertEqual(data["version"], 7)
+        self.assertEqual(data["version"], 8)
         self.assertEqual(data["ignore_scenes"], [])
         self.assertEqual(data["ignore_performers"], [])
         self.assertEqual(data["followed"], [])
@@ -52,7 +53,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 7)
+        self.assertEqual(version, 8)
 
     def test_ignore_roundtrip_and_delete(self):
         result = self.patch(
@@ -236,6 +237,7 @@ class CatalogTest(unittest.TestCase):
                     "gender": "",
                     "birth_date": "",
                     "country": "",
+                    "image_local": "",
                 },
                 {
                     "id": "p2",
@@ -244,11 +246,13 @@ class CatalogTest(unittest.TestCase):
                     "gender": "",
                     "birth_date": "",
                     "country": "",
+                    "image_local": "",
                 },
             ],
         )
         # The box lists cover plus community uploads; only the cover is kept.
         self.assertEqual(first["images"], ["https://i/1.jpg"])
+        self.assertEqual(first["cover_local"], "")
         self.assertEqual(len(first["details"]), 1000)
 
     def test_a_second_upsert_reports_the_rows_as_known(self):
@@ -271,9 +275,94 @@ class CatalogTest(unittest.TestCase):
                     "gender": "",
                     "birth_date": "",
                     "country": "",
+                    "image_local": "",
                 }
             ],
         )
+
+    def test_image_ensure_writes_the_cover_and_reports_it(self):
+        self.upsert(scene("1"))
+        calls = []
+
+        def fake_fetch(url):
+            calls.append(url)
+            return b"bytes", "image/jpeg", "jpg"
+
+        with mock.patch.object(self.store, "image_fetch", fake_fetch):
+            result = self.run_op(
+                "image.ensure", {"urls": ["https://i/1.jpg", "not-a-url"]}
+            )
+        self.assertEqual(calls, ["https://i/1.jpg"])
+        rel = result["files"]["https://i/1.jpg"]
+        self.assertTrue(rel.startswith("cache/"))
+        self.assertTrue(os.path.exists(os.path.join(self.dir, "assets", rel)))
+        self.assertEqual(self.query()["scenes"][0]["cover_local"], rel)
+
+    def test_performer_image_local_is_reported(self):
+        self.upsert(scene("1"))
+        with mock.patch.object(
+            self.store, "image_fetch", lambda url: (b"b", "image/jpeg", "jpg")
+        ):
+            self.run_op("image.ensure", {"urls": ["https://p/a.jpg"]})
+        performer = self.query()["scenes"][0]["performers"][0]
+        self.assertTrue(performer["image_local"].startswith("cache/"))
+
+    def test_image_missing_sweep_covers_scenes_and_performers(self):
+        self.upsert(scene("1"))
+        calls = []
+
+        def fake_fetch(url):
+            calls.append(url)
+            return b"b", "image/jpeg", "jpg"
+
+        with mock.patch.object(self.store, "image_fetch", fake_fetch):
+            result = self.run_op("image.ensure", {"missing": True})
+        self.assertEqual(
+            sorted(calls), ["https://i/1.jpg", "https://p/a.jpg"]
+        )
+        self.assertEqual(result["remaining"], 0)
+
+    def test_image_missing_sweep_skips_recent_failures(self):
+        self.upsert(scene("1"))
+        calls = []
+
+        def fail(url):
+            calls.append(url)
+            raise ValueError("nope")
+
+        with mock.patch.object(self.store, "image_fetch", fail):
+            first = self.run_op("image.ensure", {"missing": True})
+            second = self.run_op("image.ensure", {"missing": True})
+        self.assertEqual(len(first["errors"]), 2)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(second["remaining"], 0)
+
+    def test_image_ensure_remembers_failures(self):
+        calls = []
+
+        def fail(url):
+            calls.append(url)
+            raise ValueError("nope")
+
+        with mock.patch.object(self.store, "image_fetch", fail):
+            first = self.run_op("image.ensure", {"urls": ["https://i/x.jpg"]})
+            second = self.run_op("image.ensure", {"urls": ["https://i/x.jpg"]})
+        self.assertIn("https://i/x.jpg", first["errors"])
+        self.assertIn("https://i/x.jpg", second["errors"])
+        self.assertEqual(len(calls), 1)
+
+    def test_image_reconcile_drops_rows_whose_files_are_gone(self):
+        self.upsert(scene("1"))
+        with mock.patch.object(
+            self.store, "image_fetch", lambda url: (b"b", "image/jpeg", "jpg")
+        ):
+            rel = self.run_op(
+                "image.ensure", {"urls": ["https://i/1.jpg"]}
+            )["files"]["https://i/1.jpg"]
+        os.remove(os.path.join(self.dir, "assets", rel))
+        result = self.run_op("image.reconcile")
+        self.assertEqual(result, {"rows": 1, "files": 0})
+        self.assertEqual(self.query()["scenes"][0]["cover_local"], "")
 
     def test_urls_keep_their_site_name(self):
         self.upsert(

@@ -1962,8 +1962,7 @@ function runDiscover(): void {
     var img = document.createElement("img");
     img.loading = "lazy";
     img.alt = o.name || "";
-    img.src = o.image || letterAvatar(o.name);
-    img.onerror = function () { this.src = letterAvatar(o.name); };
+    SDR.cacheImage(img, o.image || "", letterAvatar(o.name));
     ava.appendChild(img);
     // 已关注标记改到头像边框左下角（原来挂在卡片右下角，离头像太远、看着像卡片角标）
     if (o.heart) ava.appendChild(el("span", "sdr-mini-heart", I.heartFill));
@@ -2770,8 +2769,7 @@ function runDiscover(): void {
     var img = document.createElement("img");
     img.className = "sdr-dp-pfavatar";
     img.alt = p.name || "";
-    img.src = p.image || letterAvatar(p.name);
-    img.onerror = function () { this.src = letterAvatar(p.name); };
+    SDR.cacheImage(img, p.image || "", letterAvatar(p.name));
     pic.appendChild(img);
     var flag = el("span", "sdr-dp-pfflag");
     flag.style.display = "none";
@@ -2804,7 +2802,7 @@ function runDiscover(): void {
     });
     var state = { urls: urls, idx: 0 };
     if (!urls.length) return state;
-    h.avatar.src = urls[0];
+    SDR.cacheImage(h.avatar, urls[0], "");
     if (urls.length < 2) return state;
 
     var av = h.av;
@@ -2830,7 +2828,7 @@ function runDiscover(): void {
       // 真正换图才亮加载条（首图可能已是当前图）
       if (idx !== state.idx || !h.avatar.getAttribute("src")) load.classList.add("on");
       state.idx = idx;
-      h.avatar.src = urls[idx];
+      SDR.cacheImage(h.avatar, urls[idx], "");
       prev.disabled = idx === 0;
       next.disabled = idx === urls.length - 1;
       count.textContent = (idx + 1) + "/" + urls.length;
@@ -2886,7 +2884,9 @@ function runDiscover(): void {
         h.aliasLine.appendChild(more);
       }
     }
-    if (pf.images && pf.images[0] && pf.images[0].url) h.avatar.src = pf.images[0].url;
+    if (pf.images && pf.images[0] && pf.images[0].url) {
+      SDR.cacheImage(h.avatar, pf.images[0].url, "");
+    }
     var iso = countryIso(pf.country);
     if (iso) {
       // 国旗缩小为 flagcdn 图，与场景二级弹窗演员 popup 同一实现

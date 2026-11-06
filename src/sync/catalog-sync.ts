@@ -11,6 +11,7 @@
  * filmography across many passes instead of blocking on it.
  */
 import { callBoxSceneList } from "@/api/boxes";
+import { prefetchImages } from "@/lib/image-cache";
 import type { BoxScenePage } from "@/api/box-types";
 import {
   catalogUpsert,
@@ -159,6 +160,20 @@ export async function runCatalogSync(
     const upsert = await catalogUpsert(box.endpoint, result);
     summary.upserted += upsert.upserted;
     summary.errors.push(...upsert.errors);
+
+    // Fill the local image cache in parallel with the sync. The render path
+    // never waits for or swaps an image: it uses the local file when this has
+    // already written one and the source URL otherwise.
+    const imageUrls: string[] = [];
+    for (const scene of scenes) {
+      const cover = scene.images?.[0]?.url;
+      if (cover) imageUrls.push(cover);
+      for (const entry of scene.performers ?? []) {
+        const photo = entry?.performer?.images?.[0]?.url;
+        if (photo) imageUrls.push(photo);
+      }
+    }
+    prefetchImages(imageUrls);
 
     const windowDone =
       target.kind === "recent" &&

@@ -15,6 +15,8 @@ export interface CatalogPerformerRef {
   gender: string;
   birth_date: string;
   country: string;
+  /** The cached file, written by `image.ensure`; empty until then. */
+  image_local?: string;
 }
 
 export interface CatalogSceneUrl {
@@ -41,6 +43,8 @@ export interface CatalogSceneRow {
   urls: CatalogSceneUrl[];
   tags: CatalogTagRef[];
   performers: CatalogPerformerRef[];
+  /** The cached cover file, written by `image.ensure`; empty until then. */
+  cover_local?: string;
   /** Written by `shots.fetch`, read back so the modal knows before opening. */
   shots_status?: string;
 }

@@ -14,6 +14,7 @@
  */
 import { catalogQuery } from "@/api/catalog";
 import type { BoxScene } from "@/api/box-types";
+import { noteImage } from "@/lib/image-cache";
 import type { StashBox } from "@/config/boxes";
 import type { CatalogSceneRow } from "@/data/catalog-rows";
 
@@ -39,6 +40,12 @@ export interface CatalogTabResult {
 }
 
 export function catalogRowToScene(row: CatalogSceneRow): BoxScene {
+  // Seed the local-image map: the server already knows which file backs the
+  // cover and each performer photo, so the first paint needs no op.
+  noteImage(row.images?.[0], row.cover_local);
+  for (const performer of row.performers ?? []) {
+    noteImage(performer.image, performer.image_local);
+  }
   return {
     id: row.id,
     title: row.title,

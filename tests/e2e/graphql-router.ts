@@ -24,6 +24,12 @@ import { emptyScenePage, localOwnedScenes } from "./fixtures/scenes";
 
 const BOX_HOSTS = ["stashdb.org", "javstash.org", "theporndb.net"];
 
+/** A 1x1 PNG, so the stubbed local images actually decode. */
+const PIXEL = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+  "base64"
+);
+
 interface GraphQLBody {
   query?: string;
   variables?: Record<string, unknown>;
@@ -42,6 +48,12 @@ export async function installGraphQLRouter(
   page: Page,
   options: RouterOptions = {}
 ): Promise<void> {
+  // Covers are served from the plugin asset route after `image.ensure`; the
+  // files do not exist on the test host, so answer them here.
+  await page.route("**/plugin/stashDiscover-ravend/assets/cache/**", (route) =>
+    route.fulfill({ status: 200, contentType: "image/png", body: PIXEL })
+  );
+
   await page.route("**/graphql", async (route) => {
     const body = readBody(route);
     if (!body) return route.continue();
@@ -126,8 +138,28 @@ function localResponse(body: GraphQLBody): unknown {
   }
   // runPluginOperation falls through to the real Stash: the plugin's own
   // store is what the React card path reads, and mocking it would hide that.
-  if (query.includes("runPluginOperation")) return undefined;
+  if (query.includes("runPluginOperation")) {
+    const args = body.variables?.a as
+      | { mode?: string; op?: string; payload?: { urls?: string[] } }
+      | undefined;
+    if (args?.mode === "image") {
+      return { data: { runPluginOperation: imageResponse(args) } };
+    }
+    return undefined;
+  }
   return { data: null };
+}
+
+/** `image.ensure` / `image.reconcile`: every URL maps to one stub file. */
+function imageResponse(args: {
+  op?: string;
+  payload?: { urls?: string[] };
+}): unknown {
+  if (args.op === "image.reconcile") return { rows: 0, files: 0 };
+  const urls = args.payload?.urls ?? [];
+  const files: Record<string, string> = {};
+  for (const url of urls) files[url] = "cache/test.png";
+  return { files, errors: {}, evicted: 0 };
 }
 
 /** The stash-box endpoint. */

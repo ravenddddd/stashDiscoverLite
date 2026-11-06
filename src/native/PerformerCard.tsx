@@ -9,6 +9,7 @@
  * The remaining markup is GridCard > thumbnail image + title with the gender
  * icon, so the card looks and sizes like the native one.
  */
+import { localImage } from "@/lib/image-cache";
 import { tn } from "@/lib/i18n";
 import { ageAtDate } from "@/lib/performer-text";
 import { GridCard } from "./GridCard";
@@ -62,6 +63,7 @@ export function PerformerCard(props: {
   const name = performer.name ?? "";
   const gender = String(performer.gender ?? "").toUpperCase();
   const image = performer.image ?? "";
+  const imageSrc = localImage(image) || image;
   const country = String(performer.country ?? "")
     .toUpperCase()
     .replace(/[^A-Z]/g, "")
@@ -94,12 +96,12 @@ export function PerformerCard(props: {
           ) : null
         }
         image={
-          image ? (
+          imageSrc ? (
             <img
               loading="lazy"
               className="performer-card-image"
               alt={name}
-              src={image}
+              src={imageSrc}
             />
           ) : (
             <div className="performer-card-image sdr-performer-tile-empty" />

@@ -6,6 +6,7 @@
  * with the image contained, so slides of different shapes do not resize the
  * dialog. The page counter is hidden while the indicators are being tried.
  */
+import { localImage } from "@/lib/image-cache";
 import { t } from "@/lib/i18n";
 import { Carousel, CarouselItem } from "@/native/stash";
 import { React } from "@/ui/react";
@@ -15,6 +16,18 @@ import {
   publishCarousel,
   subscribeCarousel,
 } from "../carousel-state";
+
+/**
+ * The image inside one slide: the cached file when the last sync downloaded
+ * one, the source URL otherwise. Kept inside `CarouselItem` — the Bootstrap
+ * carousel clones its direct children with the active props, and a wrapper
+ * component would swallow them.
+ */
+function SlideImage(props: { url: string }): unknown {
+  const src = localImage(props.url) || props.url;
+  if (!src) return null;
+  return <img className="sdr-carousel-img" src={src} alt="" />;
+}
 
 function select(index: number): void {
   if (index === carouselState.index) return;
@@ -57,7 +70,7 @@ export function SceneCarousel(): unknown {
       >
         {images.map((url, slide) => (
           <CarouselItem key={`${slide}-${url}`}>
-            <img className="sdr-carousel-img" src={url} alt="" />
+            <SlideImage url={url} />
           </CarouselItem>
         ))}
       </Carousel>

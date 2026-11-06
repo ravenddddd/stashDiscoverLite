@@ -204,6 +204,44 @@ and `catalog.scene` return the column, so the modal knows "no screenshots"
 before it opens instead of waiting for a round trip. The sync never touches
 `shots_json`/`shots_at`.
 
+## v8 — local image cache
+
+Covers and performer photos are fetched by the backend and written under the
+plugin's `assets/cache/`, served by Stash's own plugin-asset route. The browser
+never requests the box CDN for these: an image is either a local asset or a
+placeholder until `image.ensure` has written the file.
+
+```sql
+scenes.cover_url TEXT;             -- join key; images_json keeps the cover
+image_files(source_url PRIMARY KEY, rel_path, content_type, bytes,
+            status, fetched_at, accessed_at);
+```
+
+- Source URLs are content-addressed (`cache/<sha1>.<ext>`), so a changed URL is
+  a new file and the old one becomes an orphan.
+- `image.ensure` fetches in batches of six with four parallel connections
+  (UA `stashDiscover-ravend`, 15 s timeout, 4 MB cap), writes `tmp` then
+  renames, and records the ledger row. Serial fetching took over a minute for a
+  page of covers; the CDN throttles per connection, so parallelism is what
+  makes the batch finish. Failures are retried after an hour; a success
+  refreshes `accessed_at`.
+- The sync loop queues each page's covers and performer photos to a background
+  prefetch (`prefetchImages`), which drains one batch at a time while the sync
+  continues. Rendering only reads what is already on disk: a missing file means
+  the source URL is used, and nothing is swapped when a later download lands.
+- `await SDR.cacheImages()` in the browser console runs the same downloads over
+  every catalog row that has no file yet (a fresh install, an update that wiped
+  the cache, a target synced before the cache existed). It reuses
+  `image.ensure` with `{"missing": true}` and logs progress; recent failures are
+  skipped for an hour.
+- The cache is capped at 2 GB with LRU eviction by `accessed_at`.
+- A plugin update replaces the plugin directory, cache included:
+  `image.reconcile` drops ledger rows whose file is gone and files nothing
+  references.
+- `catalog.query`/`catalog.scene` read the cached path back as `cover_local`
+  and `image_local`, so the first paint needs no op.
+- Shots stay URLs: one gallery per scene, large, and viewed once.
+
 ## v3 — sync behaviour
 
 The tables below ship in schema version 2 with the catalog; version 3 is the

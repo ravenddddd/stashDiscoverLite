@@ -653,7 +653,7 @@ def main():
             do_push_download(stash, magnet, link, savepath, zh)
         elif mode == "test":
             do_test(stash, zh)
-        elif mode == "store":
+        elif mode in ("store", "image"):
             import sdr_store
 
             emit_result(

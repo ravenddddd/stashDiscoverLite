@@ -17,15 +17,8 @@ import { sessionState } from "@/features/tab/state/session";
 import { discoverTabRequested } from "@/features/tab/route";
 import { activateTab } from "@/features/tab/ui/inject";
 import { dedupeUrls } from "@/lib/format";
-import { probeUrl } from "@/lib/image-probe";
+import { localImage } from "@/lib/image-cache";
 import { modalBack } from "@/lib/modal-back";
-import {
-  IMG_FAIL_RETRY,
-  clearImgFail,
-  imgFailTs,
-  imgFailed,
-  markImgFailed,
-} from "@/stores/image-fail";
 import {
   carouselState,
   resetCarousel,
@@ -84,7 +77,6 @@ let actions: ModalActions | null = null;
 let backId = 0;
 let galleryDone = false;
 let gallerySeq = 0;
-let listProbed: Promise<unknown> | null = null;
 let keep: string[] = [];
 let extra: string[] = [];
 let nav: { list: NavEntry[]; idx: number } = { list: [], idx: -1 };
@@ -175,8 +167,8 @@ export function openModal(
   keep = [];
   extra = [];
 
-  // A hotlinked image can be refused or just slow: show a static fallback
-  // first, then probe each one and add what actually loads.
+  // The cover uses the cached file when the last sync downloaded one, and the
+  // source URL otherwise; the sync prefetch fills the rest in the background.
   const initial = list[0] ?? "";
   resetCarousel(initial ? [initial] : []);
   // The backend records "none" (queried, empty) and "nosource" (nothing it
@@ -186,10 +178,7 @@ export function openModal(
   setCarouselShots(
     cachedShots === "none" || cachedShots === "nosource" ? "none" : "unknown"
   );
-  // The hero only sets a background for the current slide; preloading starts
-  // every request at once so flipping does not wait.
-  preloadImages(list);
-  keep = carouselState.images.slice();
+  keep = list.slice();
 
   // The body renders these stores directly; seed them before the frame opens
   // so the first paint already has the right scene.
@@ -213,40 +202,6 @@ export function openModal(
   } else {
     backId = modalBack.hold(closeModal);
   }
-
-  const addKeep = (url: string) => {
-    if (seq !== modalSeq) return;
-    if (keep.includes(url)) return;
-    keep = list.filter(
-      (candidate) => candidate === url || keep.includes(candidate)
-    );
-    recomputeImages();
-  };
-
-  const probes = list.map((url) => {
-    if (url === initial) return Promise.resolve();
-    // A failure seen within the retry window is skipped; an older one may have
-    // been transient.
-    const failedAt = imgFailTs(url);
-    if (failedAt && Date.now() - failedAt < IMG_FAIL_RETRY) {
-      return Promise.resolve();
-    }
-    return probeUrl(url, 15_000).then((status) => {
-      if (status === "ok") {
-        clearImgFail(url);
-        if (seq === modalSeq) addKeep(url);
-      } else if (status === "error") {
-        markImgFailed(url);
-      }
-      // "timeout" is only slow, not failed: no negative cache.
-    });
-  });
-  // Let the detail merge after four seconds; slow probes keep running and add
-  // their images when they finish.
-  listProbed = Promise.race([
-    Promise.all(probes),
-    new Promise((resolve) => setTimeout(resolve, 4000)),
-  ]);
 
   const sceneId = item.scene.id;
   const endpoint = String(item.endpoint ?? "");
@@ -273,7 +228,7 @@ export function openModal(
       setModalDetails(sessionState.modal, scene);
       setSceneModalTitle(String(scene.title || scene.code || ""));
       updateModalSearchScene(scene);
-      probeGallery(detail, item);
+      probeGallery(item);
     })
     .catch((error: unknown) => {
       if (seq !== modalSeq) return;
@@ -282,7 +237,7 @@ export function openModal(
         (error as Error | null)?.message ?? error
       );
       // A failed read must not leave the modal without a gallery.
-      probeGallery({ scene: item.scene, images: item.images ?? [] }, item);
+      probeGallery(item);
     });
 }
 
@@ -339,43 +294,31 @@ function recomputeImages(): void {
   preloadImages(merged);
 }
 
-/** One `Image` per URL: the whole gallery is requested when the modal opens. */
+/** Preloads each slide's actual source: the cached file or the URL. */
 function preloadImages(urls: readonly string[]): void {
   for (const url of urls) {
-    if (!url || preloaded[url]) continue;
-    preloaded[url] = true;
+    const src = localImage(url) || url;
+    if (!src || preloaded[src]) continue;
+    preloaded[src] = true;
     const image = new Image();
-    image.src = url;
+    image.src = src;
   }
-}
-
-interface SceneDetail {
-  scene: unknown;
-  images: Array<{ url?: string | null } | null>;
 }
 
 /**
  * Screenshot URLs come from the backend: it maps the scene's r18.dev link to
  * its JSON endpoint, fetches it on the Stash host and caches the result on the
- * scene row. Nothing is derived from the code or enumerated here.
+ * scene row. Nothing is derived from the code or enumerated here; covers are
+ * already in `keep` and are served from the local image cache.
  */
-function probeGallery(detail: SceneDetail, item: ModalItem): void {
+function probeGallery(item: ModalItem): void {
   if (galleryDone) return;
   galleryDone = true;
   const mySeq = gallerySeq;
 
-  // Images already known to fail stay out of the carousel.
-  const boxUrls = (detail.images ?? [])
-    .map((image) => image?.url ?? "")
-    .filter((url) => url && !imgFailed(url));
-  extra = dedupeUrls(extra.concat(boxUrls));
-
   const flush = () => {
     if (mySeq !== gallerySeq) return;
-    (listProbed ?? Promise.resolve()).then(() => {
-      if (mySeq !== gallerySeq) return;
-      recomputeImages();
-    });
+    recomputeImages();
   };
 
   const sceneId = item.scene.id;

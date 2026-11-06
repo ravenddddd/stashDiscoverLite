@@ -12,6 +12,11 @@
  * the sections that have not moved yet.
  */
 import { installIntlBridge, t } from "./lib/i18n";
+import {
+  cacheMissingImages,
+  localImage,
+  reconcileImages,
+} from "./lib/image-cache";
 import { boxErrText, sdrError } from "./lib/errors";
 import {
 
@@ -59,15 +64,7 @@ import {
   dpPollFollowed,
   notifyMuted,
 } from "./stores/follow-poll";
-import {
-  IMG_FAIL_RETRY,
-  clearAllImgFail,
-  clearImgFail,
-  imgFailMap,
-  imgFailTs,
-  markImgFailed,
-  riskyFirst,
-} from "./stores/image-fail";
+import { clearAllImgFail } from "./stores/image-fail";
 import { callGQL } from "./api/stash";
 import {
   callBoxGQL,
@@ -369,64 +366,26 @@ import {
   // well as an animation; next() also skips cached failures.
   // The negative cover cache lives in src/stores/image-fail.ts.
 
+  // A cover uses the file the sync prefetch downloaded, and falls back to the
+  // source URL when there is none. No on-render download, no swap.
+  function cacheImage(img, url, fallback) {
+    url = url || "";
+    fallback = fallback || "";
+    img.src = (url && localImage(url)) || url || fallback;
+    if (fallback) {
+      img.onerror = function () {
+        if (this.src !== fallback) this.src = fallback;
+      };
+    }
+  }
+
   function setCoverImage(img, images) {
     var list = (images || []).map(function (i) { return i && i.url; })
       .filter(function (u) { return typeof u === "string" && u; });
-
-    // 需要「静态先行」的首图：动图，或与后备图不同域（外站直链）。
-    // A first image on another host than the fallback is treated as risky:
-    // it can fail to load and leave the cover blank for a moment. A box that
-    // hosts its own images gives no such signal.
-    var risky = riskyFirst(list) ? list[0] : "";
-    var rest = list.slice(risky ? 1 : 0);
-    // 10 分钟内确认失败 → 直接静态图；更早的失败仍先静态，但后台重探一次
-    var riskTs = risky ? imgFailTs(risky) : 0;
-    if (riskTs && Date.now() - riskTs < IMG_FAIL_RETRY) risky = "";
-
-    var idx = 0, curSrc = "", fallbackSrc = "";
-    // 负缓存整张读一次：每次重建卡片会进来一次，循环里再逐条解析就白花 JSON.parse
-    var failMap = imgFailMap(), now = Date.now();
-    function next() {
-      // 10 分钟内确认失败的候选跳过（抖动期不反复重演空白）；更早的失败仍试一次。
-      // 原来这里只看 12h TTL，一次网络波动就把封面钉死到会话结束 ——
-      // 详情弹窗那边一直是 10 分钟窗口（probeModalGallery），两边语义现在对齐
-      //（用户 2026-10-31：换节点后弹窗能显示、列表一直空）。
-      while (idx < rest.length) {
-        var ts = failMap[rest[idx]];
-        if (ts && now - ts < IMG_FAIL_RETRY) { idx++; continue; }
-        break;
-      }
-      if (idx >= rest.length) { img.style.visibility = "hidden"; return; }
-      curSrc = rest[idx++];
-      fallbackSrc = curSrc;
-      img.style.visibility = "visible";
-      img.src = curSrc;
-    }
-    img.onerror = function () {
-      markImgFailed(curSrc);
-      next();
-    };
-    next();
-
-    if (!risky) return;
-    // 超时（慢图）不算失败：保留静态图，不写负缓存（用户 2026-10-26）
-    probeUrl(risky, 15000).then(function (st) {
-      if (st === "error") { markImgFailed(risky); return; }
-      if (st !== "ok") return;
-      clearImgFail(risky); // 重探成功，解除负缓存
-      img.onerror = function () {
-        markImgFailed(risky);
-        if (fallbackSrc) {
-          img.onerror = function () { img.style.visibility = "hidden"; };
-          img.src = fallbackSrc;
-        } else {
-          img.style.visibility = "hidden";
-        }
-      };
-      img.style.visibility = "visible";
-      img.src = risky;
-    });
+    cacheImage(img, list[0] || "", "");
   }
+
+  reconcileImages();
 
   function buildSceneRow(item) {
     var sc = item.scene;
@@ -1081,6 +1040,8 @@ import {
     getPluginSettings: getPluginSettings,
     // i18n / dates
     t: t,
+    cacheImage: cacheImage,
+    cacheImages: cacheMissingImages,
     localDateStr: localDateStr,
     recentCutoffDate: recentCutoffDate,
     previewCutoffDate: previewCutoffDate,

@@ -19,6 +19,8 @@ small per-record operations, so one ignore click is one row write rather than a
 rewrite of a megabyte-sized JSON blob.
 """
 
+import concurrent.futures
+import hashlib
 import json
 import os
 import re
@@ -26,7 +28,7 @@ import sqlite3
 import time
 import urllib.request
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 # Read marks expire after seven days, matching the browser's own rule.
 READ_MARK_TTL_MS = 7 * 24 * 3600 * 1000
@@ -223,6 +225,23 @@ _SCHEMA_V7 = (
     "ALTER TABLE box_performers ADD COLUMN country TEXT",
 )
 
+# v8: covers and performer photos are fetched by the backend and written under
+# assets/cache, so the UI never asks the box CDN directly. Files are
+# content-addressed by source URL; image_files is the ledger (budget, failure
+# TTL, reconcile) and cover_url gives the scene read a join key.
+_SCHEMA_V8 = (
+    "ALTER TABLE scenes ADD COLUMN cover_url TEXT",
+    "CREATE TABLE IF NOT EXISTS image_files ("
+    " source_url TEXT PRIMARY KEY,"
+    " rel_path TEXT NOT NULL DEFAULT '',"
+    " content_type TEXT NOT NULL DEFAULT '',"
+    " bytes INTEGER NOT NULL DEFAULT 0,"
+    " status TEXT NOT NULL DEFAULT 'ok',"
+    " fetched_at INTEGER NOT NULL DEFAULT 0,"
+    " accessed_at INTEGER NOT NULL DEFAULT 0"
+    ") WITHOUT ROWID",
+)
+
 
 def now_ms():
     return int(time.time() * 1000)
@@ -293,6 +312,29 @@ def ensure_schema(conn):
             except sqlite3.OperationalError as exc:
                 if "duplicate column" not in str(exc).lower():
                     raise
+    if version < 8:
+        for statement in _SCHEMA_V8:
+            try:
+                conn.execute(statement)
+            except sqlite3.OperationalError as exc:
+                if "duplicate column" not in str(exc).lower():
+                    raise
+        # The join key for image_files; older rows carry the cover in the
+        # single-entry images list.
+        for endpoint, scene_id, images_json in conn.execute(
+            "SELECT endpoint, box_scene_id, images_json FROM scenes"
+            " WHERE cover_url IS NULL"
+        ).fetchall():
+            try:
+                images = json.loads(images_json or "[]")
+            except ValueError:
+                images = []
+            cover = images[0] if isinstance(images, list) and images else ""
+            conn.execute(
+                "UPDATE scenes SET cover_url=?"
+                " WHERE endpoint=? AND box_scene_id=?",
+                (_optional_text(cover, 2000), endpoint, scene_id),
+            )
     if version < 6:
         for endpoint, scene_id, urls_json in conn.execute(
             "SELECT endpoint, box_scene_id, urls_json FROM scenes"
@@ -675,8 +717,8 @@ def _upsert_scene(conn, endpoint, scene, now):
         "(endpoint, box_scene_id, code, dedupe_key, title, release_date,"
         " duration, studio_id, studio_name, details, production_date, director,"
         " images_json, urls_json, tags_json, first_seen_at, last_seen_at,"
-        " metadata_at)"
-        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " metadata_at, cover_url)"
+        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT(endpoint, box_scene_id) DO UPDATE SET"
         " code=excluded.code, dedupe_key=excluded.dedupe_key,"
         " title=excluded.title, release_date=excluded.release_date,"
@@ -688,7 +730,8 @@ def _upsert_scene(conn, endpoint, scene, now):
         " images_json=excluded.images_json,"
         " urls_json=excluded.urls_json, tags_json=excluded.tags_json,"
         " last_seen_at=excluded.last_seen_at,"
-        " metadata_at=excluded.metadata_at",
+        " metadata_at=excluded.metadata_at,"
+        " cover_url=excluded.cover_url",
         (
             endpoint,
             scene_id,
@@ -708,6 +751,7 @@ def _upsert_scene(conn, endpoint, scene, now):
             now,
             now,
             now,
+            images[0] if images else "",
         ),
     )
 
@@ -828,15 +872,18 @@ def _scene_row(conn, row):
             "gender": item[3],
             "birth_date": item[4],
             "country": item[5],
+            "image_local": item[6] or "",
         }
         for item in conn.execute(
             "SELECT sp.box_performer_id, COALESCE(bp.name, ''),"
             " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
-            " COALESCE(bp.birth_date, ''), COALESCE(bp.country, '')"
+            " COALESCE(bp.birth_date, ''), COALESCE(bp.country, ''),"
+            " COALESCE(f.rel_path, '')"
             " FROM scene_performers sp"
             " LEFT JOIN box_performers bp"
             "   ON bp.endpoint=sp.endpoint"
             "  AND bp.box_performer_id=sp.box_performer_id"
+            " LEFT JOIN image_files f ON f.source_url = bp.image"
             " WHERE sp.endpoint=? AND sp.box_scene_id=?"
             " ORDER BY sp.box_performer_id",
             (endpoint, scene_id),
@@ -863,6 +910,7 @@ def _scene_row(conn, row):
         "first_seen_at": row[15],
         "last_seen_at": row[16],
         "shots_status": row[17] or "",
+        "cover_local": (row[18] if len(row) > 18 else "") or "",
         "performers": performers,
     }
 
@@ -887,8 +935,10 @@ def _catalog_query(conn, payload):
         " s.release_date, s.duration, s.studio_id, s.studio_name, s.details,"
         " s.production_date, s.director,"
         " s.images_json, s.urls_json, s.tags_json,"
-        " s.first_seen_at, s.last_seen_at, s.shots_status"
-        " FROM scenes s" + where +
+        " s.first_seen_at, s.last_seen_at, s.shots_status,"
+        " COALESCE(f.rel_path, '')"
+        " FROM scenes s"
+        " LEFT JOIN image_files f ON f.source_url = s.cover_url" + where +
         " ORDER BY s.release_date DESC, s.box_scene_id"
         " LIMIT ? OFFSET ?",
         params + [limit, offset],
@@ -909,8 +959,11 @@ def _catalog_scene(conn, payload):
         " s.release_date, s.duration, s.studio_id, s.studio_name, s.details,"
         " s.production_date, s.director,"
         " s.images_json, s.urls_json, s.tags_json,"
-        " s.first_seen_at, s.last_seen_at, s.shots_status"
-        " FROM scenes s WHERE s.endpoint=? AND s.box_scene_id=?",
+        " s.first_seen_at, s.last_seen_at, s.shots_status,"
+        " COALESCE(f.rel_path, '')"
+        " FROM scenes s"
+        " LEFT JOIN image_files f ON f.source_url = s.cover_url"
+        " WHERE s.endpoint=? AND s.box_scene_id=?",
         (endpoint, scene_id),
     ).fetchone()
     return {"scene": _scene_row(conn, row) if row else None}
@@ -1241,6 +1294,237 @@ def _sync_report(conn, payload):
     return {"ok": True}
 
 
+# ─── v8: local image cache ──────────────────────────────────────────────────
+# Covers and performer photos are written under assets/cache and served by
+# Stash's own plugin-asset route, so the browser never requests the box CDN.
+# The files are content-addressed by source URL; image_files keeps the ledger.
+
+IMAGE_BATCH = 6
+IMAGE_WORKERS = 4
+IMAGE_MAX_BYTES = 4 * 1024 * 1024
+IMAGE_CACHE_BUDGET = 2 * 1024 * 1024 * 1024
+IMAGE_TIMEOUT_S = 15
+IMAGE_ERROR_TTL_MS = 3600 * 1000
+IMAGE_UA = "stashDiscover-ravend"
+IMAGE_EXT = {
+    "image/jpeg": "jpg",
+    "image/jpg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/gif": "gif",
+    "image/avif": "avif",
+}
+
+
+def _asset_root(plugin_dir):
+    """assets/ inside the plugin directory, with the cache folder present."""
+    root = os.path.join(plugin_dir, "assets")
+    os.makedirs(os.path.join(root, "cache"), exist_ok=True)
+    return root
+
+
+def image_fetch(url):
+    """Download one image; kept separate so tests can replace it."""
+    request = urllib.request.Request(
+        url, headers={"User-Agent": IMAGE_UA, "Accept": "image/*"}
+    )
+    with urllib.request.urlopen(request, timeout=IMAGE_TIMEOUT_S) as response:
+        content_type = (response.headers.get("Content-Type") or "")
+        content_type = content_type.split(";")[0].strip().lower()
+        ext = IMAGE_EXT.get(content_type)
+        if not ext:
+            raise ValueError("unsupported image type: {}".format(content_type))
+        data = response.read(IMAGE_MAX_BYTES + 1)
+    if not data:
+        raise ValueError("empty image")
+    if len(data) > IMAGE_MAX_BYTES:
+        raise ValueError("image too large")
+    return data, content_type, ext
+
+
+def _image_record(conn, url, rel_path, content_type, size, status, now):
+    conn.execute(
+        "INSERT INTO image_files"
+        "(source_url, rel_path, content_type, bytes, status, fetched_at,"
+        " accessed_at)"
+        " VALUES(?, ?, ?, ?, ?, ?, ?)"
+        " ON CONFLICT(source_url) DO UPDATE SET"
+        " rel_path=excluded.rel_path, content_type=excluded.content_type,"
+        " bytes=excluded.bytes, status=excluded.status,"
+        " fetched_at=excluded.fetched_at, accessed_at=excluded.accessed_at",
+        (url, rel_path, content_type, size, status, now, now),
+    )
+
+
+def _image_trim(conn, root, budget):
+    """Drop least-recently-used files until the cache is back under budget."""
+    total = conn.execute(
+        "SELECT COALESCE(SUM(bytes), 0) FROM image_files WHERE status='ok'"
+    ).fetchone()[0] or 0
+    if total <= budget:
+        return 0
+    target = int(budget * 0.9)
+    removed = 0
+    for url, rel_path, size in conn.execute(
+        "SELECT source_url, rel_path, bytes FROM image_files"
+        " WHERE status='ok' ORDER BY accessed_at ASC"
+    ).fetchall():
+        if total <= target:
+            break
+        if rel_path:
+            try:
+                os.remove(os.path.join(root, rel_path))
+            except OSError:
+                pass
+        conn.execute("DELETE FROM image_files WHERE source_url=?", (url,))
+        total -= size
+        removed += 1
+    return removed
+
+
+_MISSING_SQL = (
+    "SELECT cover_url FROM ("
+    " SELECT s.cover_url AS cover_url FROM scenes s"
+    " WHERE s.cover_url != '' AND NOT EXISTS ("
+    "   SELECT 1 FROM image_files f WHERE f.source_url = s.cover_url"
+    "   AND (f.status = 'ok' OR f.fetched_at > ?))"
+    " UNION"
+    " SELECT bp.image AS cover_url FROM box_performers bp"
+    " WHERE bp.image != '' AND NOT EXISTS ("
+    "   SELECT 1 FROM image_files f WHERE f.source_url = bp.image"
+    "   AND (f.status = 'ok' OR f.fetched_at > ?))"
+    ")"
+)
+
+
+def _missing_image_urls(conn, limit, now):
+    """URLs with no file and no recent failure, capped at `limit`."""
+    rows = conn.execute(
+        _MISSING_SQL + " LIMIT ?",
+        (now - IMAGE_ERROR_TTL_MS, now - IMAGE_ERROR_TTL_MS, limit),
+    ).fetchall()
+    return [row[0] for row in rows if row[0]]
+
+
+def _missing_image_count(conn, now):
+    row = conn.execute(
+        "SELECT COUNT(*) FROM (" + _MISSING_SQL + ")",
+        (now - IMAGE_ERROR_TTL_MS, now - IMAGE_ERROR_TTL_MS),
+    ).fetchone()
+    return row[0] or 0
+
+
+def _image_ensure(conn, payload, plugin_dir):
+    root = _asset_root(plugin_dir)
+    urls = payload.get("urls")
+    urls = urls if isinstance(urls, list) else []
+    now = now_ms()
+    missing_mode = payload.get("missing") is True
+    limit = payload.get("limit")
+    if not isinstance(limit, int) or limit <= 0:
+        limit = IMAGE_BATCH
+    limit = min(limit, 20)
+    if missing_mode:
+        urls = _missing_image_urls(conn, limit, now)
+    files = {}
+    errors = {}
+    missing = []
+    for raw in urls[:limit]:
+        url = raw.strip() if isinstance(raw, str) else ""
+        if not url.startswith(("http://", "https://")):
+            continue
+        if url in files or url in errors or any(item[0] == url for item in missing):
+            continue
+        row = conn.execute(
+            "SELECT rel_path, status, fetched_at FROM image_files"
+            " WHERE source_url=?",
+            (url,),
+        ).fetchone()
+        if row:
+            rel_path, status, fetched_at = row
+            if (
+                status == "ok"
+                and rel_path
+                and os.path.exists(os.path.join(root, rel_path))
+            ):
+                conn.execute(
+                    "UPDATE image_files SET accessed_at=? WHERE source_url=?",
+                    (now, url),
+                )
+                files[url] = rel_path
+                continue
+            if status != "ok" and now - (fetched_at or 0) < IMAGE_ERROR_TTL_MS:
+                errors[url] = status
+                continue
+        missing.append((url, None))
+
+    # The box CDN answers slowly from the Stash host (the route may be a
+    # proxy), so fetch the batch in parallel; the database stays on the main
+    # thread. Sequential fetching made eight covers take over a minute.
+    if missing:
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers=IMAGE_WORKERS
+        ) as pool:
+            futures = {url: pool.submit(image_fetch, url) for url, _ in missing}
+            for url, _ in missing:
+                try:
+                    data, content_type, ext = futures[url].result()
+                except Exception as exc:
+                    message = str(exc)[:200] or "fetch failed"
+                    _image_record(conn, url, "", "", 0, "error", now)
+                    errors[url] = message
+                    continue
+                name = hashlib.sha1(url.encode("utf-8")).hexdigest() + "." + ext
+                rel_path = "cache/" + name
+                target = os.path.join(root, "cache", name)
+                temp = target + ".tmp-" + str(os.getpid())
+                with open(temp, "wb") as handle:
+                    handle.write(data)
+                os.replace(temp, target)
+                _image_record(
+                    conn, url, rel_path, content_type, len(data), "ok", now
+                )
+                files[url] = rel_path
+
+    conn.commit()
+    evicted = _image_trim(conn, root, IMAGE_CACHE_BUDGET)
+    conn.commit()
+    result = {"files": files, "errors": errors, "evicted": evicted}
+    if missing_mode:
+        result["remaining"] = _missing_image_count(conn, now_ms())
+    return result
+
+
+def _image_reconcile(conn, plugin_dir):
+    """Drop ledger rows whose file is gone and files nothing references."""
+    root = _asset_root(plugin_dir)
+    keep = set()
+    removed_rows = 0
+    for url, rel_path in conn.execute(
+        "SELECT source_url, rel_path FROM image_files WHERE status='ok'"
+    ).fetchall():
+        if rel_path and os.path.exists(os.path.join(root, rel_path)):
+            keep.add(os.path.basename(rel_path))
+        else:
+            conn.execute("DELETE FROM image_files WHERE source_url=?", (url,))
+            removed_rows += 1
+    removed_files = 0
+    cache_dir = os.path.join(root, "cache")
+    try:
+        for entry in os.listdir(cache_dir):
+            if entry in keep:
+                continue
+            try:
+                os.remove(os.path.join(cache_dir, entry))
+                removed_files += 1
+            except OSError:
+                pass
+    except OSError:
+        pass
+    conn.commit()
+    return {"rows": removed_rows, "files": removed_files}
+
+
 def run(op, payload, plugin_dir):
     """Entry point used by the plugin's main dispatcher.
 
@@ -1267,6 +1551,10 @@ def run(op, payload, plugin_dir):
             return _catalog_scene(conn, payload)
         if op == "shots.fetch":
             return _shots_fetch(conn, payload)
+        if op == "image.ensure":
+            return _image_ensure(conn, payload, plugin_dir)
+        if op == "image.reconcile":
+            return _image_reconcile(conn, plugin_dir)
         if op == "catalog.replace_owned":
             return _catalog_replace_owned(conn, payload)
         if op == "catalog.remove":
