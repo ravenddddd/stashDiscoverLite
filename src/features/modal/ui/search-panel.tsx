@@ -28,6 +28,7 @@ import {
 import { React } from "@/ui/react";
 import {
   type SearchAdvanced,
+  type SortDirection,
   type SortKey,
   STANDARD_CATEGORIES,
   defaultAdvanced,
@@ -570,6 +571,31 @@ export function SearchPanel(): unknown {
     setPage(1);
   }, [advanced]);
 
+  // Title reads naturally A→Z; everything else is most useful biggest-first.
+  const firstDirection = (key: SortKey): SortDirection =>
+    key === "title" ? "asc" : "desc";
+
+  // Three presses: sort, reverse, back to Jackett's own order.
+  const pressSort = (key: SortKey) => {
+    if (advanced.sortKey !== key) {
+      updateAdvanced({
+        ...advanced,
+        sortKey: key,
+        sortDirection: firstDirection(key),
+      });
+      return;
+    }
+    if (advanced.sortDirection === firstDirection(key)) {
+      updateAdvanced({
+        ...advanced,
+        sortKey: key,
+        sortDirection: firstDirection(key) === "asc" ? "desc" : "asc",
+      });
+      return;
+    }
+    updateAdvanced({ ...advanced, sortKey: "", sortDirection: "desc" });
+  };
+
   const sortButton = (label: string, key: SortKey) => {
     const active = advanced.sortKey === key;
     const arrow = active
@@ -581,19 +607,7 @@ export function SearchPanel(): unknown {
       <button
         type="button"
         className="sdr-sort-btn"
-        onClick={() =>
-          updateAdvanced({
-            ...advanced,
-            sortKey: key,
-            sortDirection: active
-              ? advanced.sortDirection === "asc"
-                ? "desc"
-                : "asc"
-              : key === "title"
-                ? "asc"
-                : "desc",
-          })
-        }
+        onClick={() => pressSort(key)}
       >
         {label}
         {arrow}

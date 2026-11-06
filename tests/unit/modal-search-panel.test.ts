@@ -571,6 +571,37 @@ describe("the search panel", () => {
     expect(optionLabels(1)).toEqual(["All", "M-Team"]);
   });
 
+  it("cycles a header through sort, reverse and default", async () => {
+    runLocalizedOp.mockResolvedValue({
+      results: [
+        { title: "one", size: 10 },
+        { title: "two", size: 30 },
+        { title: "three", size: 20 },
+      ],
+      count: 3,
+    });
+    await startSearch({}, { code: "SSIS-001" });
+
+    const titles = () =>
+      [...document.querySelectorAll(".sdr-search-item-title")].map(
+        (cell) => cell.textContent
+      );
+    const sizeHeader = [...document.querySelectorAll(".sdr-sort-btn")].find(
+      (button) => button.textContent?.startsWith("Size")
+    ) as HTMLElement;
+
+    expect(titles()).toEqual(["one", "two", "three"]);
+
+    act(() => sizeHeader.click());
+    expect(titles()).toEqual(["two", "three", "one"]);
+
+    act(() => sizeHeader.click());
+    expect(titles()).toEqual(["one", "three", "two"]);
+
+    act(() => sizeHeader.click());
+    expect(titles()).toEqual(["one", "two", "three"]);
+  });
+
   it("leaves the list empty when nothing was found", async () => {
     runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
 
