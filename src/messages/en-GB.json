@@ -56,8 +56,6 @@
   "search.truncated": "{count} results — showing the first {shown}, refine the query to narrow it down",
   "search.empty": "No resources found",
   "search.tryAnother": "Try another query:",
-  "search.lowMatch": "Plus {count} results with a weak title match (sorted by match)",
-  "search.show": "Show",
   "search.prev": "Prev",
   "search.next": "Next",
   "search.untitled": "Untitled",

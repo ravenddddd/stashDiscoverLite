@@ -683,12 +683,6 @@
   margin: -0.25rem 0 0.5rem;
   line-height: 1.4;
 }
-.sdr-search-lowmatch {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
 .sdr-search-loading,
 .sdr-search-empty {
   font-size: 0.85rem;

@@ -264,9 +264,6 @@ def _parse_torznab(xml_text):
             "indexer": indexer or tracker or "",
         })
 
-    # Magnet-bearing results first, then by seeders — magnet-less proxy links
-    # crowd the top when sorted by seeders alone
-    results.sort(key=lambda r: (bool(r["magnet"]), r["seeders"]), reverse=True)
     return results
 
 

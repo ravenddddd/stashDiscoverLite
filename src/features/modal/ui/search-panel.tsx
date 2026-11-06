@@ -1,5 +1,5 @@
 /**
- * The scene modal's Jackett search: the bar, the ranked result list and its
+ * The scene modal's Jackett search: the bar, the result list and its
  * paging.
  *
  * The panel owns everything a search produces — the results, the page and the
@@ -13,7 +13,6 @@ import { t } from "@/lib/i18n";
 import { Pagination } from "@/native/Pagination";
 import { Icon, faMagnifyingGlass } from "@/native/stash";
 import { React } from "@/ui/react";
-import { rankSearchResults } from "../search-rank";
 import {
   type SearchQuery,
   searchKindLabel,
@@ -33,9 +32,8 @@ import {
 
 const PAGE_SIZE = 20;
 
-interface RankedResults {
-  primary: SearchResource[];
-  low: SearchResource[];
+interface SearchResults {
+  items: SearchResource[];
   count: number;
   /** How many rows the backend actually sent (for the truncation hint). */
   shown: number;
@@ -280,7 +278,7 @@ export function SearchPanel(): unknown {
   const [input, setInput] = React.useState("");
   const [kind, setKind] = React.useState("");
   const [candidates, setCandidates] = React.useState<SearchQuery[]>([]);
-  const [results, setResults] = React.useState<RankedResults | null>(null);
+  const [results, setResults] = React.useState<SearchResults | null>(null);
   const [page, setPage] = React.useState(1);
   const [error, setError] = React.useState("");
   const [searching, setSearching] = React.useState(false);
@@ -311,10 +309,8 @@ export function SearchPanel(): unknown {
         const data = payload ?? {};
         const effective = String(data.query || query);
         const raw = data.results ?? [];
-        const ranked = rankSearchResults(raw, effective);
         setResults({
-          primary: ranked.primary,
-          low: ranked.low,
+          items: raw,
           count: typeof data.count === "number" ? data.count : 0,
           shown: raw.length,
           truncated: Boolean(data.truncated),
@@ -368,11 +364,11 @@ export function SearchPanel(): unknown {
     : [];
 
   const totalPages = results
-    ? Math.max(1, Math.ceil(results.primary.length / PAGE_SIZE))
+    ? Math.max(1, Math.ceil(results.items.length / PAGE_SIZE))
     : 1;
   const start = (page - 1) * PAGE_SIZE;
   const pageItems = results
-    ? results.primary.slice(start, start + PAGE_SIZE)
+    ? results.items.slice(start, start + PAGE_SIZE)
     : [];
 
   return (
@@ -416,7 +412,7 @@ export function SearchPanel(): unknown {
             </div>
           ) : null}
 
-          {results.primary.length === 0 ? (
+          {results.items.length === 0 ? (
             <>
               <div className="sdr-search-empty text-muted">
                 {t("search.empty")}
@@ -438,26 +434,6 @@ export function SearchPanel(): unknown {
                 </div>
               ) : null}
             </>
-          ) : null}
-
-          {results.low.length ? (
-            <div className="sdr-search-truncated sdr-search-lowmatch text-muted">
-              {t("search.lowMatch", { count: results.low.length })}
-              <button
-                type="button"
-                className="btn btn-sm btn-secondary"
-                onClick={() => {
-                  setResults({
-                    ...results,
-                    primary: [...results.primary, ...results.low],
-                    low: [],
-                  });
-                  setPage(1);
-                }}
-              >
-                {t("search.show")}
-              </button>
-            </div>
           ) : null}
 
           {pageItems.length ? (
@@ -487,7 +463,7 @@ export function SearchPanel(): unknown {
               <Pagination
                 itemsPerPage={PAGE_SIZE}
                 currentPage={page}
-                totalItems={results.primary.length}
+                totalItems={results.items.length}
                 onChangePage={setPage}
                 pagePopupPlacement="top"
               />

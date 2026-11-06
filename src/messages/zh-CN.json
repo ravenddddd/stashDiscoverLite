@@ -56,8 +56,6 @@
   "search.truncated": "共 {count} 条，仅显示前 {shown} 条，加番号或关键词可缩小范围",
   "search.empty": "未找到资源",
   "search.tryAnother": "换个搜索词再试：",
-  "search.lowMatch": "另有 {count} 条标题匹配度低的结果（已按匹配度排序）",
-  "search.show": "显示",
   "search.prev": "上一页",
   "search.next": "下一页",
   "search.untitled": "无标题",
