@@ -103,6 +103,7 @@ const preloaded: Record<string, true> = Object.create(null);
 /** The entity page we must return to after closing, when the Discover tab was
  *  the live view. See `scheduleTabRestore`. */
 let restoreTabPath: string | null = null;
+let bodyBuildSeq = 0;
 
 function currentItem(): ModalItem | null {
   return (sessionState.modal as ModalItem | null) ?? null;
@@ -339,6 +340,29 @@ function scheduleTabRestore(): void {
 
 /** The body sections, built by `main.ts`'s data shapes but owned here. */
 function buildBody(body: HTMLElement, item: ModalItem): void {
+  // Clearing the sections drops the dialog to header+footer until the fresh
+  // React roots render (one frame). Reserve the previous height until the
+  // carousel has actually mounted, so a flip does not flash the dialog short.
+  const reserved = body.offsetHeight;
+  const buildId = String(++bodyBuildSeq);
+  if (reserved > 0) body.style.minHeight = `${reserved}px`;
+  body.dataset.sdrBuild = buildId;
+  const releaseReserve = () => {
+    if (body.dataset.sdrBuild !== buildId) return;
+    body.style.minHeight = "";
+    delete body.dataset.sdrBuild;
+  };
+  const observer =
+    typeof MutationObserver !== "undefined"
+      ? new MutationObserver(() => {
+          if (!body.querySelector(".sdr-carousel")) return;
+          observer?.disconnect();
+          requestAnimationFrame(releaseReserve);
+        })
+      : null;
+  observer?.observe(body, { childList: true, subtree: true });
+  window.setTimeout(releaseReserve, 800);
+
   unmountModalDetails();
   unmountCarousel();
   unmountSearchPanel();

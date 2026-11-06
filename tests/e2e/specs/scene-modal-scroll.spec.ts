@@ -60,6 +60,22 @@ test("flipping scenes resets the modal's scroll position", async ({ page }) => {
     });
   expect(scrollTop).toBeGreaterThan(0);
 
+  const dialogHeight = await page
+    .locator(".sdr-scene-modal .modal-dialog")
+    .evaluate((element) => element.getBoundingClientRect().height);
+  await page.evaluate(() => {
+    const w = window as unknown as { __heights: number[] };
+    w.__heights = [];
+    const sample = () => {
+      const dialog = document.querySelector(".sdr-scene-modal .modal-dialog");
+      w.__heights.push(
+        dialog ? Math.round(dialog.getBoundingClientRect().height) : -1
+      );
+      if (w.__heights.length < 40) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+
   await page.keyboard.press("ArrowRight");
   await expect(page.locator(".sdr-scene-modal .modal-title")).toHaveText(
     "Second Scene"
@@ -71,6 +87,14 @@ test("flipping scenes resets the modal's scroll position", async ({ page }) => {
         .evaluate((element) => (element as HTMLElement).scrollTop)
     )
     .toBe(0);
+
+  // The sections are rebuilt on a flip; the dialog must not drop to
+  // header+footer height while the new React roots mount.
+  await page.waitForTimeout(800);
+  const heights = await page.evaluate(
+    () => (window as unknown as { __heights: number[] }).__heights
+  );
+  expect(Math.min(...heights)).toBeGreaterThan(dialogHeight - 80);
 
   await removeCatalogScenes(page, ["box-scroll-1", "box-scroll-2"]);
 });
