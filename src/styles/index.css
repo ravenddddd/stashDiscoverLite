@@ -437,18 +437,22 @@
   width: 100%;
   background: #000;
 }
-.sdr-carousel-hero {
-  position: relative;
-  width: 100%;
-  /* JAV cover standard ratio (800x538) so the cover fills the frame edge to edge */
+/* The stage is fixed: JAV covers are 800x538 and DMM shots vary, so the frame
+   keeps its height and contains each image instead of resizing the dialog. */
+.sdr-carousel .carousel-inner {
   aspect-ratio: 800 / 538;
   max-height: 560px;
-  background-size: contain;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-color: #000;
-  /* 横向手势留给轮播翻页（JS 里判 40px 位移），纵向仍交给页面滚动 */
-  touch-action: pan-y;
+  background: #000;
+}
+.sdr-carousel .carousel-item {
+  height: 100%;
+  background: #000;
+}
+.sdr-carousel-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .sdr-carousel-hero-empty {
   display: flex;
@@ -492,20 +496,6 @@
 }
 .sdr-carousel-prev { left: 14px; }
 .sdr-carousel-next { right: 14px; }
-.sdr-carousel-badge {
-  position: absolute;
-  bottom: 10px;
-  right: 12px;
-  z-index: 5;
-  display: flex;
-}
-.sdr-carousel-counter {
-  background: rgba(0, 0, 0, 0.65);
-  color: #fff;
-  font-size: 12px;
-  padding: 3px 10px;
-  border-radius: 12px;
-}
 .sdr-modal-section {
   padding: 16px 20px;
 }
@@ -793,7 +783,7 @@
     align-items: stretch;
   }
 .sdr-search-item-actions { justify-content: flex-end; }}
-@media (max-width: 480px) {.sdr-carousel-hero { max-height: 280px; }
+@media (max-width: 480px) {.sdr-carousel .carousel-inner { aspect-ratio: auto; height: 280px; }
 .sdr-modal-acts { display: grid; grid-template-columns: 1fr 1fr; }
 .sdr-modal-acts .btn { justify-content: center; }
 .sdr-scene-modal .modal-dialog { margin: 0; max-width: 100%; }}

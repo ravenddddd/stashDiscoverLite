@@ -94,6 +94,8 @@ function forwardChild(
 }
 
 export const Button = forwardComponent("Button");
+export const Carousel = bootstrapComponent("Carousel");
+export const CarouselItem = bootstrapChild("Carousel", "Item");
 export const ButtonGroup = bootstrapComponent("ButtonGroup");
 export const Dropdown = bootstrapComponent("Dropdown");
 export const DropdownToggle = bootstrapChild("Dropdown", "Toggle");

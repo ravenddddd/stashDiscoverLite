@@ -1,12 +1,15 @@
 /**
- * The scene modal's image carousel.
+ * The scene modal's image carousel, on Stash's Bootstrap Carousel.
  *
- * The hero loads only the current image (a background-image set per view), the
- * arrows and a horizontal swipe share one index, and the corner badge shows the
- * page counter. Screenshot URLs are fetched by the backend and merged into the
- * list before this renders; there is no probe button.
+ * The component supplies the slide transition, touch swipe and the native
+ * indicator strip; the stage stays a fixed 800×538 dark frame with the image
+ * contained, so slides of different shapes do not resize the dialog. The
+ * arrows remain ours (Bootstrap's control links are anchors with `href="#"`,
+ * which would touch the page URL), and the page counter is hidden while the
+ * indicators are being tried.
  */
 import { t } from "@/lib/i18n";
+import { Carousel, CarouselItem } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import {
   carouselState,
@@ -15,12 +18,16 @@ import {
   subscribeCarousel,
 } from "../carousel-state";
 
-function step(delta: number): void {
-  const { images } = carouselState;
-  if (images.length <= 1) return;
-  carouselState.index =
-    (carouselState.index + delta + images.length) % images.length;
+function select(index: number): void {
+  if (index === carouselState.index) return;
+  carouselState.index = index;
   publishCarousel();
+}
+
+function step(delta: number): void {
+  const total = carouselState.images.length;
+  if (total <= 1) return;
+  select((carouselState.index + delta + total) % total);
 }
 
 export function SceneCarousel(): unknown {
@@ -32,86 +39,54 @@ export function SceneCarousel(): unknown {
   const { images, index } = carouselState;
   const total = images.length;
 
-  // Horizontal swipe on the hero; the threshold and the 1.2 ratio keep a
-  // mostly-vertical page scroll from turning into an image change.
-  const [touch, setTouch] = React.useState<{ x: number; y: number } | null>(
-    null
-  );
-  const onTouchStart = (event: {
-    touches: ArrayLike<{ clientX: number; clientY: number }>;
-  }) => {
-    if (event.touches.length !== 1) {
-      setTouch(null);
-      return;
-    }
-    setTouch({
-      x: event.touches[0]?.clientX ?? 0,
-      y: event.touches[0]?.clientY ?? 0,
-    });
-  };
-  const onTouchEnd = (event: {
-    changedTouches: ArrayLike<{ clientX: number; clientY: number }>;
-  }) => {
-    const start = touch;
-    setTouch(null);
-    if (!start) return;
-    const end = event.changedTouches[0];
-    if (!end) return;
-    const dx = end.clientX - start.x;
-    const dy = end.clientY - start.y;
-    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-    step(dx < 0 ? 1 : -1);
-  };
-
   if (!total) {
     return (
-      <div className="sdr-carousel" data-sdr-carousel="">
+      <div className="sdr-carousel" data-sdr-carousel-hero="">
         <div className="sdr-carousel-hero-empty">{t("carousel.noCover")}</div>
       </div>
     );
   }
 
   return (
-    <div className="sdr-carousel" data-sdr-carousel="">
-      {/* The hero is the swipe surface; arrows sit inside it like the DOM
-          version, and the badge lives in its bottom-right corner. */}
-      <div
-        className="sdr-carousel-hero"
-        data-sdr-carousel-hero=""
-        style={{ backgroundImage: `url('${images[index] ?? ""}')` }}
-        onTouchStart={onTouchStart}
-        onTouchEnd={onTouchEnd}
-        onTouchCancel={() => setTouch(null)}
+    <div className="sdr-carousel" data-sdr-carousel-hero="">
+      <Carousel
+        activeIndex={index}
+        onSelect={(next: number) => select(next)}
+        controls={false}
+        indicators
+        interval={null}
+        keyboard={false}
+        wrap
       >
-        <button
-          type="button"
-          className="sdr-carousel-nav sdr-carousel-prev"
-          disabled={total <= 1}
-          onClick={(event: { stopPropagation(): void }) => {
-            event.stopPropagation();
-            step(-1);
-          }}
-        >
-          {"❮"}
-        </button>
-        <button
-          type="button"
-          className="sdr-carousel-nav sdr-carousel-next"
-          disabled={total <= 1}
-          onClick={(event: { stopPropagation(): void }) => {
-            event.stopPropagation();
-            step(1);
-          }}
-        >
-          {"❯"}
-        </button>
+        {images.map((url, slide) => (
+          <CarouselItem key={`${slide}-${url}`}>
+            <img className="sdr-carousel-img" src={url} alt="" />
+          </CarouselItem>
+        ))}
+      </Carousel>
 
-        <div className="sdr-carousel-badge" data-sdr-badge="">
-          <span className="sdr-carousel-counter" data-sdr-counter="">
-            {`${index + 1} / ${total}`}
-          </span>
-        </div>
-      </div>
+      <button
+        type="button"
+        className="sdr-carousel-nav sdr-carousel-prev"
+        disabled={total <= 1}
+        onClick={(event: { stopPropagation(): void }) => {
+          event.stopPropagation();
+          step(-1);
+        }}
+      >
+        {"❮"}
+      </button>
+      <button
+        type="button"
+        className="sdr-carousel-nav sdr-carousel-next"
+        disabled={total <= 1}
+        onClick={(event: { stopPropagation(): void }) => {
+          event.stopPropagation();
+          step(1);
+        }}
+      >
+        {"❯"}
+      </button>
     </div>
   );
 }

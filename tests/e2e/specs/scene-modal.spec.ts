@@ -34,11 +34,24 @@ test("opens the scene modal with box metadata and closes it", async ({
           site: "DAHLIA",
         },
       ],
-      images: ["https://example.test/cover.jpg"],
+      images: [
+        "https://example.test/cover.jpg",
+        "https://example.test/shot.jpg",
+      ],
     },
   ]);
   await replaceOwned(page, ["code:abc-001"]);
   await installGraphQLRouter(page);
+
+  // The fixture image URLs must actually load, otherwise the list probe drops
+  // the second slide as failed and the carousel only has one.
+  const pixel = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
+    "base64"
+  );
+  await page.route("https://example.test/**", (route) =>
+    route.fulfill({ status: 200, contentType: "image/png", body: pixel })
+  );
 
   // Opening a scene must not reach a stash-box: everything it shows comes from
   // the shadow catalog. Requests are still intercepted by the router above, so
@@ -80,14 +93,15 @@ test("opens the scene modal with box metadata and closes it", async ({
     page.locator(".sdr-modal-acts .sdr-ban-btn .sdr-dp-banico svg")
   ).toHaveCount(1);
 
-  // The carousel is React-owned: a hero with the cover as its background and
-  // a corner badge (page counter, or the DMM probe button).
-  await expect(page.locator(".sdr-carousel-hero")).toHaveCount(1);
-  await expect(page.locator(".sdr-carousel-badge")).toBeVisible();
-  const background = await page
-    .locator(".sdr-carousel-hero")
-    .evaluate((node) => (node as HTMLElement).style.backgroundImage);
-  expect(background).toContain("cover.jpg");
+  // The carousel is Stash's Bootstrap one: the first image is active and the
+  // native indicator strip lists both slides.
+  await expect(page.locator(".sdr-carousel")).toHaveCount(1);
+  await expect(
+    page.locator(".sdr-carousel .carousel-item.active img")
+  ).toHaveAttribute("src", /cover\.jpg/);
+  await expect(
+    page.locator(".sdr-carousel .carousel-indicators li")
+  ).toHaveCount(2);
 
   // A performer pill opens the floating avatar card; a click elsewhere closes it.
   await page.locator(".sdr-scene-modal .sdr-pill-performer").first().click();
