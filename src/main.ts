@@ -962,8 +962,10 @@ import {
     // 外站直链可能被防盗链拒绝或只是很慢：弹层先显示静态后备图，
     // 再逐张后台探测、加载成功才补进轮播（用户 2026-10-26：打开不能先空白）
     var initial = list[0] || "";
-    if (riskyFirst(list)) initial = list[1];
     resetCarousel(initial ? [initial] : []);
+    // 打开就开始请求所有图：轮播只把当前图设成 background-image，不预载的话
+    // 左右翻到下一张才开始下载（用户 2026-11-06）。
+    preloadImages(list);
     _modalKeep = carouselState.images.slice();
     mountSceneModal();
     openSceneModal({
@@ -1090,7 +1092,20 @@ import {
     if (!merged.length) return;
     if (merged.join("|") === carouselState.images.join("|")) return;
     setCarouselImages(merged);
+    preloadImages(merged);
     placeSceneModalNav();
+  }
+
+  // One `Image` per URL, so the browser fetches the whole gallery as soon as
+  // the modal opens instead of when a slide is first shown.
+  var _preloadedImages = Object.create(null);
+  function preloadImages(urls) {
+    (urls || []).forEach(function (url) {
+      if (!url || _preloadedImages[url]) return;
+      _preloadedImages[url] = true;
+      var image = new Image();
+      image.src = url;
+    });
   }
 
   // The backend rewrites the scene's r18.dev link to its JSON endpoint, caches
