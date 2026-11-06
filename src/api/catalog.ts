@@ -90,6 +90,32 @@ export async function catalogScene(
   return result?.scene ?? null;
 }
 
+export interface SceneShots {
+  /** The r18.dev JSON endpoint the scene's page URL was mapped to. */
+  json_url: string;
+  urls: string[];
+  status: "ok" | "none" | "error" | "missing";
+  fetched_at: number;
+  cached: boolean;
+  error?: string;
+}
+
+/**
+ * Screenshot URLs for one scene: the backend rewrites the scene's r18.dev page
+ * URL, fetches the JSON through the Stash host's network and caches the result
+ * on the scene row.
+ */
+export async function sceneShots(
+  endpoint: string,
+  sceneId: string
+): Promise<SceneShots> {
+  return runPluginOp<SceneShots>({
+    mode: "store",
+    op: "shots.fetch",
+    payload: { endpoint, scene_id: sceneId },
+  });
+}
+
 /** Replace the library snapshot the catalog filters against. */
 export async function replaceOwnedKeys(
   keys: readonly string[]

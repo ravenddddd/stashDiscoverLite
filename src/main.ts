@@ -103,15 +103,10 @@ import { probeUrl } from "@/lib/image-probe";
 import { bindOverlayClose, guardScrollChain } from "@/lib/overlay";
 import {
   carouselState,
-  publishCarousel,
   resetCarousel,
   setCarouselImages,
 } from "@/features/modal/carousel-state";
-import {
-  mountCarousel,
-  setCarouselHandlers,
-  unmountCarousel,
-} from "@/features/modal/ui/carousel";
+import { mountCarousel, unmountCarousel } from "@/features/modal/ui/carousel";
 import {
   closeSceneModal,
   mountSceneModal,
@@ -126,14 +121,7 @@ import {
   setModalDetailsHandlers,
   unmountModalDetails,
 } from "@/features/modal/ui/details";
-import {
-  DMM_MAX_IMAGES,
-  contentIdFromR18Url,
-  deriveContentId,
-  dmmCacheEntry,
-  dmmEnumerated,
-  dmmJsonUrls,
-} from "@/features/modal/dmm";
+import { sceneShots } from "@/api/catalog";
 import {
   openModalSearch,
   pushSearchNotice,
@@ -256,9 +244,6 @@ import {
     mountBody: function (body) {
       if (_state.modal) buildModalBody(body, _state.modal);
     },
-  });
-  setCarouselHandlers({
-    onFindShots: function () { startGalleryProbe(); },
   });
   setSceneActionHandlers({
     open: function () { if (_state.modal) handleOpenInBox(_state.modal); },
@@ -911,12 +896,12 @@ import {
 
   var _modalBackId = 0;   // 返回键垫层 id（modalBack.hold 的返回值）
   var _modalGalleryDone = false;
-  var _gallerySeq = 0;          // 当前弹窗的打开序号，DMM 探测回调凭它判断是否过期
+  var _gallerySeq = 0;          // 当前弹窗的打开序号，剧照回调凭它判断是否过期
   // 剧照按钮状态（用户 2026-11-01）：自动路径只探 r18 的 json，逐张枚举改成用户
   // 主动点按钮才跑。cid 为空表示这条解析不出版号（欧美片等），按钮永不出现。
   var _modalListProbed = null;  // Promise<list 中实际可加载的 URL>
   var _modalKeep = [];          // 探测通过的列表图（动图优先）
-  var _modalExtra = [];         // 详情图 + DMM 截图
+  var _modalExtra = [];         // 详情图 + r18 剧照
 
   // 翻页的目标序列：不从调用方传列表，而是从触发卡片反查同一容器里的兄弟节点 ——
   // .sdr-scene-card 与 .sdr-scene-table 的 tr 都挂了 __sdrItem，所以演员页 / 工作室页 /
@@ -1040,7 +1025,7 @@ import {
         : { scene: item.scene, images: item.images || [] };
       _state.modalDetail = detail;
       updateModalDetail(detail);
-      // Then probe DMM for screenshots (the catalog carries only box images)
+      // Then ask the backend for the scene's r18 screenshots
       probeModalGallery(detail, item);
     }).catch(function (e) {
       if (seq !== _modalSeq) return;
@@ -1098,7 +1083,7 @@ import {
   // 探测图片可加载性：resolve "ok" | "error" | "timeout"。
   // 超时不等于失败——外站动图/大图可能只是慢（用户 2026-10-26）；
   // 只有 onerror 才是真失败，才写入负缓存。
-  // 列表图（动图优先）+ 详情图 + DMM 截图，统一去重排序后重挂轮播
+  // 列表图（动图优先）+ 详情图 + r18 剧照，统一去重排序后重挂轮播
   function recomputeModalImages() {
     if (!_state.modal) return;
     var merged = dedupeUrls(_modalKeep.concat(_modalExtra));
@@ -1108,26 +1093,19 @@ import {
     placeSceneModalNav();
   }
 
+  // The backend rewrites the scene's r18.dev link to its JSON endpoint, caches
+  // the URLs on the scene row and returns them. No r18/DMM metadata request is
+  // made by the browser, and nothing is enumerated or derived from the code.
   function probeModalGallery(detail, item) {
     if (_modalGalleryDone) return;
     _modalGalleryDone = true;
-    // DMM 探测是异步的，翻到别的场景后它的回调还会回来（往 _modalExtra 里塞
-    // 上一条的截图 → 新轮播里混进别的片）。用打开序号把它拦在门外。
+    // 翻到别的场景后，上一部的回调还会回来；用打开序号拦在门外。
     var mySeq = _gallerySeq;
 
     // 已确认加载失败的外站图不进轮播，避免左右切换时出现空白（用户 2026-10-26）
     var boxUrls = (detail.images || []).map(function (i) { return i.url; })
       .filter(function (u) { return u && !imgFailed(u); });
     _modalExtra = dedupeUrls(_modalExtra.concat(boxUrls));
-
-    var sc = detail.scene || {};
-    var contentId = null;
-    (sc.urls || []).forEach(function (u) {
-      if (!contentId && u.url) contentId = contentIdFromR18Url(u.url);
-    });
-    // 没有 R18 链接也照样能挖：番号 ABC-123 能推成 abc00123。所以「能不能挖」
-    // 的判据是能否解析出 contentId，不是这条有没有挂 R18 链接（用户 2026-11-01）
-    if (!contentId) contentId = deriveContentId(sc.code);
 
     var flush = function () {
       if (mySeq !== _gallerySeq) return;
@@ -1137,113 +1115,17 @@ import {
       });
     };
 
-    if (!contentId) { flush(); return; } // non-DMM scene: covers are all we have
-
-    // 之前点过按钮（枚举跑完了，哪怕是 0 张）→ 直接回放，一个请求都不发
-    var c = dmmCacheEntry(contentId);
-    if (c.enumDone) {
-      carouselState.gallery.cid = contentId;
-      carouselState.gallery.tried = true;
-      carouselState.gallery.found = (c.enumUrls || []).length;
-      _modalExtra = dedupeUrls(_modalExtra.concat(c.enumUrls || []));
-      publishCarousel();
+    sceneShots(item.endpoint, item.scene.id).then(function (result) {
+      if (mySeq !== _gallerySeq) return;
+      var urls = (result && result.urls) || [];
+      if (urls.length) {
+        _modalExtra = dedupeUrls(_modalExtra.concat(urls));
+      }
       flush();
-      return;
-    }
-
-    carouselState.gallery.cid = contentId;
-    publishCarousel();
-    // 自动路径只走 json（一次请求拿全部 URL，图片仍按需加载）。拿不到就把决定权
-    // 交给用户 —— 逐张枚举会真的把图下下来，翻条时不该默认跑
-    dmmJsonUrls(contentId).then(function (galleryUrls) {
-      if (mySeq !== _gallerySeq) return;
-      if (galleryUrls && galleryUrls.length) {
-        carouselState.gallery.tried = true;
-        _modalExtra = dedupeUrls(_modalExtra.concat(galleryUrls));
-        flush();
-      } else {
-        // 角标换成「查找剧照」；轮播本身不动，所以单独刷一次角标
-        publishCarousel();
-      }
     }).catch(function (e) {
       if (mySeq !== _gallerySeq) return;
-      console.warn("[SDR] DMM gallery probe failed:", e);
-      publishCarousel();
-    });
-  }
-
-
-  function firstShotIndex() {
-    for (var i = 0; i < carouselState.images.length; i++) {
-      if (String(carouselState.images[i]).indexOf("awsimgsrc.dmm.com") >= 0) return i;
-    }
-    return -1;
-  }
-
-  /** The explicit DMM probe, started from the carousel's badge button. */
-  function startGalleryProbe() {
-    var g = carouselState.gallery;
-    if (!g.cid || g.loading || g.tried) return;
-    g.loading = true;
-    g.found = 0;
-    publishCarousel();
-    var mySeq = _gallerySeq;
-
-    var onImage = function (url) {
-      if (mySeq !== _gallerySeq) return;
-      g.found++;
-      _modalExtra = dedupeUrls(_modalExtra.concat([url]));
-      if (!g.jumpTo) g.jumpTo = url;
-      publishCarousel();
-      (_modalListProbed || Promise.resolve()).then(function () {
-        if (mySeq !== _gallerySeq) return;
-        recomputeModalImages();
-        // Jump to the first shot as soon as it lands, not after all 30.
-        if (g.jumpTo && !g.jumped) {
-          var i = carouselState.images.indexOf(g.jumpTo);
-          if (i >= 0) { g.jumped = true; carouselState.index = i; publishCarousel(); }
-        }
-      });
-    };
-
-    dmmEnumerated(g.cid, onImage).then(function (all) {
-      if (mySeq !== _gallerySeq) return;
-      g.loading = false;
-      g.tried = true;
-      g.found = (all || []).length;
-      if (!g.found) {
-        g.empty = true;
-        publishCarousel();
-        setTimeout(function () {
-          if (mySeq !== _gallerySeq || carouselState.gallery !== g) return;
-          g.empty = false;
-          publishCarousel();
-        }, 2500);
-        return;
-      }
-      _modalExtra = dedupeUrls(_modalExtra.concat(all || []));
-      (_modalListProbed || Promise.resolve()).then(function () {
-        if (mySeq !== _gallerySeq) return;
-        recomputeModalImages();
-        // The cache hit path never called onImage, so jump here too.
-        if (!g.jumped) {
-          var i = firstShotIndex();
-          if (i >= 0) { g.jumped = true; carouselState.index = i; publishCarousel(); }
-        }
-        publishCarousel();
-      });
-    }).catch(function (e) {
-      console.warn("[SDR] gallery enumeration failed:", e);
-      if (mySeq !== _gallerySeq) return;
-      g.loading = false;
-      g.tried = true;
-      g.empty = true;
-      publishCarousel();
-      setTimeout(function () {
-        if (mySeq !== _gallerySeq || carouselState.gallery !== g) return;
-        g.empty = false;
-        publishCarousel();
-      }, 2500);
+      console.warn("[SDR] shot fetch failed:", (e && e.message) || e);
+      flush();
     });
   }
 
@@ -1255,7 +1137,7 @@ import {
     );
     // A search started before the detail arrived can now use its performers.
     updateModalSearchScene(detail.scene || {});
-    // Carousel (cover + DMM screenshots) is handled by probeModalGallery().
+    // Carousel (cover + r18 screenshots) is handled by probeModalGallery().
   }
 
   // ─── Floating performer avatar card ──────────────────────────────────────

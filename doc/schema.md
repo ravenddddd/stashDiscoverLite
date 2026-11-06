@@ -180,6 +180,15 @@ Schema version 4 adds `scenes.production_date`, `scenes.director`,
 the `scene_details` placeholder table: it was meant to cache a live detail
 fetch, and there is no live fetch left to cache.
 
+Schema version 5 adds `scenes.shots_json`, `scenes.shots_at` and
+`scenes.shots_status`. `shots.fetch` maps an r18.dev page URL from the scene to
+its JSON endpoint (`/detail/-/id=<x>/` → `/detail/-/combined=<x>/json`),
+downloads the gallery **on the Stash host** — `urllib` picks up `HTTP(S)_PROXY`
+from the environment — and caches the URLs on the row: positive results for 30
+days, misses and errors for one day. `catalog.upsert` never writes these
+columns, so a sync pass cannot wipe them; no id is derived from the code and no
+image is probed or enumerated.
+
 ## v3 — sync behaviour
 
 The tables below ship in schema version 2 with the catalog; version 3 is the

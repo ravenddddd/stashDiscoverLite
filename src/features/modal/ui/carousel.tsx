@@ -2,13 +2,11 @@
  * The scene modal's image carousel.
  *
  * The hero loads only the current image (a background-image set per view), the
- * arrows and a horizontal swipe share one index, and the corner badge shows
- * the page counter — or becomes the "Find screenshots" button when the DMM
- * gallery has not been probed yet.
+ * arrows and a horizontal swipe share one index, and the corner badge shows the
+ * page counter. Screenshot URLs are fetched by the backend and merged into the
+ * list before this renders; there is no probe button.
  */
-import { DMM_MAX_IMAGES } from "@/features/modal/dmm";
 import { t } from "@/lib/i18n";
-import { Icon, faImage } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import {
   carouselState,
@@ -16,17 +14,6 @@ import {
   publishCarousel,
   subscribeCarousel,
 } from "../carousel-state";
-
-export interface CarouselHandlers {
-  /** The explicit "probe DMM" action, owned by main.ts. */
-  onFindShots(): void;
-}
-
-let handlers: CarouselHandlers | null = null;
-
-export function setCarouselHandlers(next: CarouselHandlers): void {
-  handlers = next;
-}
 
 function step(delta: number): void {
   const { images } = carouselState;
@@ -42,7 +29,7 @@ export function SceneCarousel(): unknown {
     getCarouselRevision,
     getCarouselRevision
   );
-  const { images, index, gallery } = carouselState;
+  const { images, index } = carouselState;
   const total = images.length;
 
   // Horizontal swipe on the hero; the threshold and the 1.2 ratio keep a
@@ -84,13 +71,6 @@ export function SceneCarousel(): unknown {
     );
   }
 
-  const withButton = (!!gallery.cid && !gallery.tried) || gallery.empty;
-  const label = gallery.empty
-    ? t("carousel.noShots")
-    : gallery.loading
-      ? t("carousel.finding", { found: gallery.found, max: DMM_MAX_IMAGES })
-      : t("carousel.findShots");
-
   return (
     <div className="sdr-carousel" data-sdr-carousel="">
       {/* The hero is the swipe surface; arrows sit inside it like the DOM
@@ -127,31 +107,9 @@ export function SceneCarousel(): unknown {
         </button>
 
         <div className="sdr-carousel-badge" data-sdr-badge="">
-          {withButton ? (
-            <button
-              type="button"
-              className="sdr-carousel-shots"
-              disabled={gallery.empty || gallery.loading}
-              aria-label={label}
-              title={
-                gallery.empty
-                  ? t("carousel.noShots.title")
-                  : t("carousel.findShots.title")
-              }
-              onClick={(event: { stopPropagation(): void }) => {
-                event.stopPropagation();
-                if (gallery.empty) return;
-                handlers?.onFindShots();
-              }}
-            >
-              <Icon icon={faImage} />
-              <span>{label}</span>
-            </button>
-          ) : (
-            <span className="sdr-carousel-counter" data-sdr-counter="">
-              {`${index + 1} / ${total}`}
-            </span>
-          )}
+          <span className="sdr-carousel-counter" data-sdr-counter="">
+            {`${index + 1} / ${total}`}
+          </span>
         </div>
       </div>
     </div>

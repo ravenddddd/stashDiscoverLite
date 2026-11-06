@@ -506,24 +506,6 @@
   padding: 3px 10px;
   border-radius: 12px;
 }
-.sdr-carousel-shots {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 9px;
-  border: 0;
-  border-radius: 12px;
-  background: rgba(0, 0, 0, 0.65);
-  color: #fff;
-  font-size: 12px;
-  line-height: 1.4;
-  font-family: inherit;
-  cursor: pointer;
-  transition: background 0.15s, opacity 0.15s;
-}
-.sdr-carousel-shots svg { width: 13px; height: 13px; flex: none; }
-.sdr-carousel-shots:hover:not(:disabled) { background: rgba(0, 0, 0, 0.85); }
-.sdr-carousel-shots:disabled { cursor: default; opacity: 0.72; }
 .sdr-modal-section {
   padding: 16px 20px;
 }

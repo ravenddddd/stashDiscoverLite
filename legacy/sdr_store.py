@@ -21,10 +21,12 @@ rewrite of a megabyte-sized JSON blob.
 
 import json
 import os
+import re
 import sqlite3
 import time
+import urllib.request
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 # Read marks expire after seven days, matching the browser's own rule.
 READ_MARK_TTL_MS = 7 * 24 * 3600 * 1000
@@ -206,6 +208,14 @@ _SCHEMA_V4 = (
     "DROP TABLE IF EXISTS scene_details",
 )
 
+# v5: DMM/r18 screenshots are fetched by the backend (so the Stash host's
+# network and proxy apply) and cached on the scene row. 1:1, so no table.
+_SCHEMA_V5 = (
+    "ALTER TABLE scenes ADD COLUMN shots_json TEXT NOT NULL DEFAULT '[]'",
+    "ALTER TABLE scenes ADD COLUMN shots_at INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE scenes ADD COLUMN shots_status TEXT NOT NULL DEFAULT ''",
+)
+
 
 def now_ms():
     return int(time.time() * 1000)
@@ -260,6 +270,13 @@ def ensure_schema(conn):
             except sqlite3.OperationalError as exc:
                 # Same reasoning: a partial migration may have added one of
                 # these columns already.
+                if "duplicate column" not in str(exc).lower():
+                    raise
+    if version < 5:
+        for statement in _SCHEMA_V5:
+            try:
+                conn.execute(statement)
+            except sqlite3.OperationalError as exc:
                 if "duplicate column" not in str(exc).lower():
                     raise
     conn.execute("PRAGMA user_version = {}".format(SCHEMA_VERSION))
@@ -476,6 +493,20 @@ MAX_PAGE_SCENES = 500
 MAX_IMAGES = 10
 MAX_URLS = 10
 MAX_TAGS = 40
+
+# Screenshot fetching. The backend does it so the request leaves from the
+# Stash host (and therefore uses that host's network/proxy); urllib picks up
+# HTTP(S)_PROXY from the environment without any plugin setting.
+SHOTS_MAX = 30
+SHOTS_TTL_MS = 30 * 24 * 3600 * 1000
+SHOTS_MISS_TTL_MS = 24 * 3600 * 1000
+SHOTS_TIMEOUT_S = 8
+R18_DETAIL_BASE = "https://r18.dev/videos/vod/movies/detail/-"
+# The page URL carries the id the JSON endpoint uses; the rewrite below is the
+# whole extent of "content id" handling.
+R18_DETAIL_RE = re.compile(
+    r"r18\.dev/videos/vod/movies/detail/-/(?:id|combined)=([A-Za-z0-9]{2,40})"
+)
 
 
 def _optional_text(value, max_chars=MAX_VALUE_CHARS):
@@ -820,6 +851,134 @@ def _catalog_scene(conn, payload):
     return {"scene": _scene_row(conn, row) if row else None}
 
 
+def _r18_json_url(urls):
+    """Map an r18.dev page URL from the scene to its JSON endpoint.
+
+    This is a URL rewrite, not an id we own:
+    `/detail/-/id=<X>/` -> `/detail/-/combined=<X>/json`. Scenes without an
+    r18.dev link have no screenshots; nothing is derived from the code.
+    """
+    for item in urls or []:
+        url = item.get("url") if isinstance(item, dict) else item
+        match = R18_DETAIL_RE.search(str(url or ""))
+        if match:
+            return "{}/combined={}/json".format(
+                R18_DETAIL_BASE, match.group(1)
+            )
+    return None
+
+
+def _r18_gallery(json_url):
+    """One request to r18.dev; [] means "this work has no gallery"."""
+    request = urllib.request.Request(
+        json_url, headers={"User-Agent": "stashDiscover-ravend"}
+    )
+    with urllib.request.urlopen(request, timeout=SHOTS_TIMEOUT_S) as response:
+        payload = json.loads(response.read().decode("utf-8", "replace"))
+    gallery = payload.get("gallery") if isinstance(payload, dict) else None
+    if not isinstance(gallery, list):
+        return []
+    urls = []
+    for entry in gallery[:SHOTS_MAX]:
+        # r18 already returns the full-size URL; use it as-is.
+        shot = str(
+            (entry or {}).get("image_full")
+            or (entry or {}).get("image_thumb")
+            or ""
+        )
+        if shot.startswith("https://") and shot not in urls:
+            urls.append(shot)
+    return urls
+
+
+def _write_shots(conn, endpoint, scene_id, urls, status, now):
+    with conn:
+        conn.execute(
+            "UPDATE scenes SET shots_json=?, shots_at=?, shots_status=?"
+            " WHERE endpoint=? AND box_scene_id=?",
+            (json.dumps(urls, ensure_ascii=False), now, status, endpoint, scene_id),
+        )
+
+
+def _shots_fetch(conn, payload):
+    """Screenshot URLs for one scene, cached on its row.
+
+    Positive entries live for 30 days, "no gallery"/errors for one day; a
+    `force` request bypasses the cache. The catalog upsert never touches the
+    shots columns, so a sync pass cannot wipe them.
+    """
+    endpoint = _part(payload, "endpoint")
+    scene_id = _text(payload, "scene_id").strip()
+    force = payload.get("force") is True
+    row = conn.execute(
+        "SELECT urls_json, shots_json, shots_at, shots_status FROM scenes"
+        " WHERE endpoint=? AND box_scene_id=?",
+        (endpoint, scene_id),
+    ).fetchone()
+    if row is None:
+        return {
+            "json_url": "",
+            "urls": [],
+            "status": "missing",
+            "fetched_at": 0,
+            "cached": False,
+        }
+
+    now = now_ms()
+    status = str(row[3] or "")
+    fetched_at = int(row[2] or 0)
+    ttl = SHOTS_TTL_MS if status == "ok" else SHOTS_MISS_TTL_MS
+    json_url = _r18_json_url(
+        _url_list(json.loads(row[0] or "[]"), MAX_URLS)
+    ) or ""
+
+    if not force and status and now - fetched_at < ttl:
+        try:
+            cached = json.loads(row[1] or "[]")
+        except ValueError:
+            cached = []
+        urls = [
+            url
+            for url in cached
+            if isinstance(url, str) and url.startswith("https://")
+        ]
+        return {
+            "json_url": json_url,
+            "urls": urls[:SHOTS_MAX],
+            "status": status,
+            "fetched_at": fetched_at,
+            "cached": True,
+        }
+
+    if not json_url:
+        _write_shots(conn, endpoint, scene_id, [], "none", now)
+        return {
+            "json_url": "",
+            "urls": [],
+            "status": "none",
+            "fetched_at": now,
+            "cached": False,
+        }
+
+    error = ""
+    try:
+        urls = _r18_gallery(json_url)
+        status = "ok" if urls else "none"
+    except Exception as exc:  # network, proxy, non-JSON: cache the failure
+        urls = []
+        status = "error"
+        error = str(exc)[:300]
+    _write_shots(conn, endpoint, scene_id, urls, status, now)
+    return {
+        "json_url": json_url,
+        "urls": urls,
+        "status": status,
+        "fetched_at": now,
+        "cached": False,
+        "error": error,
+    }
+
+
 def _catalog_remove(conn, payload):
     """Remove specific catalog rows (used by tests and cleanup tools).
 
@@ -1032,6 +1191,8 @@ def run(op, payload, plugin_dir):
             return _catalog_query(conn, payload)
         if op == "catalog.scene":
             return _catalog_scene(conn, payload)
+        if op == "shots.fetch":
+            return _shots_fetch(conn, payload)
         if op == "catalog.replace_owned":
             return _catalog_replace_owned(conn, payload)
         if op == "catalog.remove":

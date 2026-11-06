@@ -35,6 +35,23 @@ module replaces one `window.SDR` read with an import. Finishing this unblocks
 the CSS split and retires `SDR.buildSceneCard` / `SDR.buildSceneTable` /
 `SDR.layoutCardGrid`.
 
+## DMM trailer (preview video)
+
+The r18.dev JSON has a `sample_url` field that can hold the DMM preview mp4
+(for the sampled work it was `null`, so coverage is unverified). The URL is an
+opaque DMM CDN token — it cannot be derived from the scene URL.
+
+A browser cannot play it directly when only the NAS has a route to DMM. The
+workable shape: a Python op downloads the mp4 through the Stash host's proxy
+into `assets/cache/trailers/`, records the path on the scene row, and the page
+plays it from `/plugin/<id>/assets/...`. Open questions before building it:
+
+- `runPluginOperation` is synchronous and a download can outlive the reverse
+  proxy timeout, so it needs a background job plus a status poll.
+- Whether Stash's static handler supports Range (seeking).
+- A size budget and eviction policy; plugin updates may clear `assets/`.
+- `assets/` is anonymously readable — trailers would be too.
+
 ## Sync surface
 
 The catalog sync is console-only (`SDR.catalogSync()`). A log/status system —

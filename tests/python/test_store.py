@@ -9,6 +9,7 @@ import importlib.util
 import pathlib
 import tempfile
 import unittest
+from unittest import mock
 
 STORE = (
     pathlib.Path(__file__).resolve().parents[2] / "legacy" / "sdr_store.py"
@@ -37,7 +38,7 @@ class StoreTest(unittest.TestCase):
 
     def test_empty_load_has_the_expected_shape(self):
         data = self.run_op("load")
-        self.assertEqual(data["version"], 4)
+        self.assertEqual(data["version"], 5)
         self.assertEqual(data["ignore_scenes"], [])
         self.assertEqual(data["ignore_performers"], [])
         self.assertEqual(data["followed"], [])
@@ -51,7 +52,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 4)
+        self.assertEqual(version, 5)
 
     def test_ignore_roundtrip_and_delete(self):
         result = self.patch(
@@ -445,6 +446,125 @@ class SyncTest(unittest.TestCase):
             conn.close()
         self.assertEqual(tuple(cursor), (4, "done"))
         self.assertEqual(tuple(run), (4, 400, "done"))
+
+
+class ShotsTest(unittest.TestCase):
+    """`shots.fetch` turns an r18.dev page URL into its JSON endpoint."""
+
+    def setUp(self):
+        self.store = load_store()
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+        self.endpoint = "https://e/graphql"
+
+    def run_op(self, op, payload=None):
+        return self.store.run(op, payload or {}, self.dir)
+
+    def upsert(self, urls):
+        self.run_op(
+            "catalog.upsert",
+            {
+                "endpoint": self.endpoint,
+                "scenes": [scene("1", urls=urls)],
+            },
+        )
+
+    def fetch(self, force=False):
+        payload = {"endpoint": self.endpoint, "scene_id": "1"}
+        if force:
+            payload["force"] = True
+        return self.run_op("shots.fetch", payload)
+
+    def test_only_r18_dev_links_are_used(self):
+        self.upsert(
+            [
+                {"url": "https://www.r18.com/videos/vod/movies/detail/-/id=abc123/"},
+                {"url": "https://www.dmm.co.jp/digital/video/abc123/"},
+            ]
+        )
+        with mock.patch.object(self.store, "_r18_gallery") as gallery:
+            result = self.fetch()
+        gallery.assert_not_called()
+        self.assertEqual(result["status"], "none")
+        self.assertEqual(result["urls"], [])
+
+    def test_maps_the_page_url_to_its_json_endpoint(self):
+        self.upsert(
+            [{"url": "https://r18.dev/videos/vod/movies/detail/-/id=1dldss561/"}]
+        )
+        shots = [
+            "https://pics.dmm.co.jp/digital/video/1dldss561/1dldss561-1.jpg"
+        ]
+        with mock.patch.object(
+            self.store, "_r18_gallery", return_value=shots
+        ) as gallery:
+            result = self.fetch()
+        gallery.assert_called_once_with(
+            "https://r18.dev/videos/vod/movies/detail/-/combined=1dldss561/json"
+        )
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["urls"], shots)
+        self.assertFalse(result["cached"])
+
+    def test_a_cached_result_does_not_fetch_again(self):
+        self.upsert(
+            [{"url": "https://r18.dev/videos/vod/movies/detail/-/id=abc123/"}]
+        )
+        shots = ["https://pics.dmm.co.jp/x/abc123-1.jpg"]
+        with mock.patch.object(
+            self.store, "_r18_gallery", return_value=shots
+        ) as gallery:
+            self.fetch()
+            second = self.fetch()
+        self.assertEqual(gallery.call_count, 1)
+        self.assertTrue(second["cached"])
+        self.assertEqual(second["urls"], shots)
+
+    def test_force_bypasses_the_cache(self):
+        self.upsert(
+            [{"url": "https://r18.dev/videos/vod/movies/detail/-/id=abc123/"}]
+        )
+        with mock.patch.object(
+            self.store, "_r18_gallery", return_value=[]
+        ) as gallery:
+            self.fetch(force=True)
+            self.fetch(force=True)
+        self.assertEqual(gallery.call_count, 2)
+
+    def test_a_failure_is_cached_for_a_day(self):
+        self.upsert(
+            [{"url": "https://r18.dev/videos/vod/movies/detail/-/id=abc123/"}]
+        )
+        with mock.patch.object(
+            self.store, "_r18_gallery", side_effect=OSError("no proxy")
+        ) as gallery:
+            first = self.fetch()
+            second = self.fetch()
+        self.assertEqual(first["status"], "error")
+        self.assertEqual(second["status"], "error")
+        self.assertTrue(second["cached"])
+        self.assertEqual(gallery.call_count, 1)
+
+    def test_a_sync_does_not_wipe_the_cache(self):
+        self.upsert(
+            [{"url": "https://r18.dev/videos/vod/movies/detail/-/id=abc123/"}]
+        )
+        shots = ["https://pics.dmm.co.jp/x/abc123-1.jpg"]
+        with mock.patch.object(self.store, "_r18_gallery", return_value=shots):
+            self.fetch()
+        # The next sync page for the same scene updates metadata only.
+        self.upsert(
+            [{"url": "https://r18.dev/videos/vod/movies/detail/-/id=abc123/"}]
+        )
+        with mock.patch.object(self.store, "_r18_gallery") as gallery:
+            cached = self.fetch()
+        gallery.assert_not_called()
+        self.assertEqual(cached["urls"], shots)
+
+    def test_an_unknown_scene_is_reported_as_missing(self):
+        result = self.fetch()
+        self.assertEqual(result["status"], "missing")
 
 
 if __name__ == "__main__":

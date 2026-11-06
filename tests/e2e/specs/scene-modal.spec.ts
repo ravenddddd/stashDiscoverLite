@@ -44,9 +44,15 @@ test("opens the scene modal with box metadata and closes it", async ({
   // the shadow catalog. Requests are still intercepted by the router above, so
   // this catches the attempt even though it would be fulfilled locally.
   const boxRequests: string[] = [];
+  const shotRequests: string[] = [];
   page.on("request", (request) => {
-    if (/stashdb\.org|javstash\.org|theporndb\.net/.test(request.url())) {
-      boxRequests.push(request.url());
+    const url = request.url();
+    if (/stashdb\.org|javstash\.org|theporndb\.net/.test(url)) {
+      boxRequests.push(url);
+    }
+    // r18/DMM are the backend's business now; the page must not request them.
+    if (/r18\.dev|dmm\.co\.jp|pics\.dmm/.test(url)) {
+      shotRequests.push(url);
     }
   });
 
@@ -63,6 +69,7 @@ test("opens the scene modal with box metadata and closes it", async ({
   await expect(page.locator(".sdr-scene-modal")).toContainText("Director A");
   await expect(page.locator(".sdr-scene-modal")).toContainText("DAHLIA");
   expect(boxRequests).toEqual([]);
+  expect(shotRequests).toEqual([]);
 
   // The action row's glyphs come from Stash's Font Awesome namespace, so a
   // name that this Stash version does not ship would silently drop them.
