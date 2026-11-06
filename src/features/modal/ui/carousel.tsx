@@ -28,7 +28,7 @@ export function SceneCarousel(): unknown {
     getCarouselRevision,
     getCarouselRevision
   );
-  const { images, index } = carouselState;
+  const { images, index, shots } = carouselState;
   const total = images.length;
   // A lone cover gets neither arrows nor a single-element indicator strip.
   const many = total > 1;
@@ -61,6 +61,12 @@ export function SceneCarousel(): unknown {
           </CarouselItem>
         ))}
       </Carousel>
+
+      {shots === "none" ? (
+        <span className="badge badge-secondary sdr-carousel-noshots">
+          {t("carousel.noShots")}
+        </span>
+      ) : null}
     </div>
   );
 }

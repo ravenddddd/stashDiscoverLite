@@ -30,6 +30,7 @@ import {
   carouselState,
   resetCarousel,
   setCarouselImages,
+  setCarouselShots,
 } from "./carousel-state";
 import { fetchPerformerProfile } from "./performer-profile";
 import {
@@ -388,7 +389,12 @@ function probeGallery(detail: SceneDetail, item: ModalItem): void {
     .then((result) => {
       if (mySeq !== gallerySeq) return;
       const urls = result?.urls ?? [];
-      if (urls.length) extra = dedupeUrls(extra.concat(urls));
+      if (urls.length) {
+        extra = dedupeUrls(extra.concat(urls));
+        setCarouselShots("found");
+      } else if (result?.status === "none") {
+        setCarouselShots("none");
+      }
       flush();
     })
     .catch((error: unknown) => {
