@@ -198,7 +198,12 @@ export function Icon(props: Record<string, unknown>): unknown {
   // inside Stash's tree, so a missing icon degrades to no icon.
   const definition = props.icon as Record<string, unknown> | undefined;
   if (!definition?.iconName) return null;
-  return React.createElement(component as never, props);
+  // Stash's own Icon adds this class; several native rules (the card count
+  // buttons' icon spacing, for one) hang off it.
+  return React.createElement(component as never, {
+    ...props,
+    className: `fa-icon ${String(props.className ?? "")}`.trim(),
+  });
 }
 
 /**
