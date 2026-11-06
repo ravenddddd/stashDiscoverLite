@@ -176,6 +176,13 @@ export const faArrowUpRightFromSquare = iconDefinition(
 );
 export const faBan = iconDefinition("faBan");
 export const faImage = iconDefinition("faImage");
+export const faVenus = iconDefinition("faVenus");
+export const faMars = iconDefinition("faMars");
+export const faNonBinary = iconDefinition("faNonBinary");
+export const faTransgenderAlt = iconDefinition(
+  "faTransgenderAlt",
+  "faTransgender"
+);
 
 export function Icon(props: Record<string, unknown>): unknown {
   const component = libraries()?.ReactFontAwesome?.FontAwesomeIcon;

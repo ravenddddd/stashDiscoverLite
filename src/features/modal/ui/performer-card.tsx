@@ -140,13 +140,26 @@ export function PerformerCard(): unknown {
 
   React.useEffect(() => {
     if (!snapshot.open) return;
-    const dismiss = () => closePerformerCard();
-    document.addEventListener("click", dismiss);
+    const dismissClick = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      // The click that opened the card is still in flight when this listener
+      // is added; ignore anything inside the anchor or the card itself.
+      if (target?.closest?.(".sdr-performer-card")) return;
+      if (snapshot.input?.pill.contains(target)) return;
+      closePerformerCard();
+    };
+    const dismissScroll = () => closePerformerCard();
+    document.addEventListener("click", dismissClick);
     const modal = document.querySelector(".sdr-scene-modal .modal-body");
-    modal?.addEventListener("scroll", dismiss);
+    // Focusing the card's link can scroll the body slightly on open; give that
+    // a moment to settle before a scroll means "the user moved the modal".
+    const timer = window.setTimeout(() => {
+      modal?.addEventListener("scroll", dismissScroll);
+    }, 250);
     return () => {
-      document.removeEventListener("click", dismiss);
-      modal?.removeEventListener("scroll", dismiss);
+      window.clearTimeout(timer);
+      document.removeEventListener("click", dismissClick);
+      modal?.removeEventListener("scroll", dismissScroll);
     };
   }, [snapshot.open]);
 

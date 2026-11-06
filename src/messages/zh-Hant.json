@@ -224,5 +224,11 @@
   "error.pluginExit": "外掛後端執行出錯，具體原因在 Stash 日誌裡（搜尋 stashDiscover-ravend 的 stderr）",
   "carousel.previousImage": "上一張",
   "carousel.nextImage": "下一張",
-  "carousel.noShots": "無劇照"
+  "carousel.noShots": "無劇照",
+  "detail.previousPerformers": "上一組演員",
+  "detail.nextPerformers": "下一組演員",
+  "gender.female": "女性",
+  "gender.male": "男性",
+  "gender.nonBinary": "非二元",
+  "gender.transgender": "跨性別"
 }

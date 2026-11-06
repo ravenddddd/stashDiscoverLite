@@ -224,5 +224,11 @@
   "error.pluginExit": "プラグインのバックエンドがエラーで終了しました。詳細は Stash ログの stderr を確認してください",
   "carousel.previousImage": "前の画像",
   "carousel.nextImage": "次の画像",
-  "carousel.noShots": "スクリーンショットなし"
+  "carousel.noShots": "スクリーンショットなし",
+  "detail.previousPerformers": "前の出演者",
+  "detail.nextPerformers": "次の出演者",
+  "gender.female": "女性",
+  "gender.male": "男性",
+  "gender.nonBinary": "ノンバイナリー",
+  "gender.transgender": "トランスジェンダー"
 }

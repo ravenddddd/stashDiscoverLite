@@ -224,5 +224,11 @@
   "error.pluginExit": "插件后端执行出错，具体原因在 Stash 日志里（搜索 stashDiscover-ravend 的 stderr）",
   "carousel.previousImage": "上一张",
   "carousel.nextImage": "下一张",
-  "carousel.noShots": "无剧照"
+  "carousel.noShots": "无剧照",
+  "detail.previousPerformers": "上一组演员",
+  "detail.nextPerformers": "下一组演员",
+  "gender.female": "女性",
+  "gender.male": "男性",
+  "gender.nonBinary": "非二元",
+  "gender.transgender": "跨性别"
 }

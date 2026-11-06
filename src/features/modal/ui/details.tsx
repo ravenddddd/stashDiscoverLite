@@ -8,12 +8,14 @@
 import { copyText } from "@/lib/dom";
 import { formatDuration } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { PerformerCard } from "@/native/PerformerCard";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 
 export interface DetailPerformer {
   id?: string | number;
   name?: string | null;
   gender?: string | null;
+  images?: Array<{ url?: string | null }> | null;
 }
 
 interface DetailScene {
@@ -77,22 +79,85 @@ export function setModalDetails(item: unknown, scene: unknown): void {
   for (const listener of listeners) listener();
 }
 
-function genderClass(gender: string | null | undefined): string {
-  switch (String(gender || "").toUpperCase()) {
-    case "FEMALE":
-      return "pf-f";
-    case "MALE":
-      return "pf-m";
-    case "TRANSGENDER_FEMALE":
-      return "pf-tf";
-    case "TRANSGENDER_MALE":
-      return "pf-tm";
-    default:
-      return "";
-  }
+/**
+ * A horizontal row of native performer cards. When the row overflows, the two
+ * arrows page it; they are hidden entirely when every card fits.
+ */
+function PerformerRow(props: {
+  performers: DetailPerformer[];
+  onOpen(element: HTMLElement, performer: DetailPerformer): void;
+}): unknown {
+  const rowRef = React.useRef<HTMLDivElement | null>(null);
+  const [nav, setNav] = React.useState({
+    overflow: false,
+    start: true,
+    end: true,
+  });
+
+  const update = () => {
+    const row = rowRef.current;
+    if (!row) return;
+    setNav({
+      overflow: row.scrollWidth > row.clientWidth + 2,
+      start: row.scrollLeft <= 2,
+      end: row.scrollLeft + row.clientWidth >= row.scrollWidth - 2,
+    });
+  };
+
+  React.useEffect(() => {
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [props.performers.length]);
+
+  const page = (delta: number) => {
+    const row = rowRef.current;
+    if (!row) return;
+    row.scrollBy({ left: delta * row.clientWidth * 0.8, behavior: "smooth" });
+  };
+
+  return (
+    <div className="sdr-performer-row-wrap">
+      <div className="sdr-performer-row" ref={rowRef} onScroll={update}>
+        {props.performers.map((performer) => (
+          <PerformerCard
+            key={String(performer.id ?? performer.name)}
+            performer={{
+              id: performer.id,
+              name: performer.name,
+              gender: performer.gender,
+              image: performer.images?.[0]?.url ?? "",
+            }}
+            onOpen={(element) => props.onOpen(element, performer)}
+          />
+        ))}
+      </div>
+      {nav.overflow ? (
+        <>
+          <button
+            type="button"
+            className="sdr-performer-row-nav sdr-performer-row-prev"
+            disabled={nav.start}
+            aria-label={t("detail.previousPerformers")}
+            onClick={() => page(-1)}
+          >
+            {"❮"}
+          </button>
+          <button
+            type="button"
+            className="sdr-performer-row-nav sdr-performer-row-next"
+            disabled={nav.end}
+            aria-label={t("detail.nextPerformers")}
+            onClick={() => page(1)}
+          >
+            {"❯"}
+          </button>
+        </>
+      ) : null}
+    </div>
+  );
 }
 
-/** Stash's own detail-item layout: a bold muted label above the value. */
 function MetaItem(props: { label: string; value: string }): unknown {
   return (
     <div className="detail-item">
@@ -181,35 +246,12 @@ export function ModalDetails(): unknown {
 
       {performers.length ? (
         <Row label={t("detail.performers")}>
-          <div className="sdr-pill-row">
-            {performers.map((performer) => {
-              const gcls = genderClass(performer.gender);
-              return (
-                <button
-                  key={String(performer.id ?? performer.name)}
-                  type="button"
-                  className={
-                    "btn btn-sm btn-secondary sdr-pill-performer" +
-                    (gcls ? ` ${gcls}` : "")
-                  }
-                  title={performer.name ?? ""}
-                  onClick={(event: {
-                    stopPropagation(): void;
-                    currentTarget: HTMLElement;
-                  }) => {
-                    event.stopPropagation();
-                    handlers?.onPerformer(
-                      event.currentTarget,
-                      current.item,
-                      performer
-                    );
-                  }}
-                >
-                  <span className="sdr-pill-text">{performer.name}</span>
-                </button>
-              );
-            })}
-          </div>
+          <PerformerRow
+            performers={performers}
+            onOpen={(element, performer) =>
+              handlers?.onPerformer(element, current.item, performer)
+            }
+          />
         </Row>
       ) : null}
 

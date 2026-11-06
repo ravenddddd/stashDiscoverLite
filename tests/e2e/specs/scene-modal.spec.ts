@@ -104,7 +104,7 @@ test("opens the scene modal with box metadata and closes it", async ({
   ).toHaveCount(2);
 
   // A performer pill opens the floating avatar card; a click elsewhere closes it.
-  await page.locator(".sdr-scene-modal .sdr-pill-performer").first().click();
+  await page.locator(".sdr-scene-modal .sdr-performer-tile").first().click();
   await expect(page.locator(".sdr-performer-card")).toBeVisible();
   await page.locator(".sdr-scene-modal .modal-title").click();
   await expect(page.locator(".sdr-performer-card")).toHaveCount(0);

@@ -19,6 +19,8 @@ export interface GridCardProps {
   thumbnailSectionClassName?: string;
   url: string;
   title: string;
+  /** Shown before the title, e.g. the performer's gender icon. */
+  pretitleIcon?: unknown;
   image: unknown;
   details?: unknown;
   overlays?: unknown;
@@ -94,6 +96,7 @@ export function GridCard(props: GridCardProps): unknown {
       <div className="card-section">
         <CardLink url={props.url} onClick={props.onClick}>
           <h5 className="card-section-title flex-aligned">
+            {props.pretitleIcon}
             <TruncatedText text={props.title} lineCount={2} />
           </h5>
         </CardLink>

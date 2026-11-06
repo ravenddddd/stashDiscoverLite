@@ -224,5 +224,11 @@
   "error.pluginExit": "Plugin backend exited with an error — see the plugin stderr in the Stash log",
   "carousel.previousImage": "Previous image",
   "carousel.nextImage": "Next image",
-  "carousel.noShots": "No screenshots"
+  "carousel.noShots": "No screenshots",
+  "detail.previousPerformers": "Previous performers",
+  "detail.nextPerformers": "Next performers",
+  "gender.female": "Female",
+  "gender.male": "Male",
+  "gender.nonBinary": "Non-binary",
+  "gender.transgender": "Transgender"
 }

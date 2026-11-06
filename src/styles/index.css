@@ -573,22 +573,65 @@
   gap: 6px;
   margin-top: 4px;
 }
-.sdr-pill-performer {
-  display: inline-flex;
-  align-items: center;
-  max-width: 180px;
-}
-/* The gender is a left edge, not a fill: the button keeps the theme's colours. */
-.sdr-pill-performer.pf-f { border-left: 3px solid #ff69b4; }
-.sdr-pill-performer.pf-m { border-left: 3px solid #4169e1; }
-.sdr-pill-performer.pf-tf,
-.sdr-pill-performer.pf-tm { border-left: 3px solid #dda0dd; }
-.sdr-pill-text {
+/* A scene's performers, as a horizontal row of Stash's native cards. */
+.sdr-performer-row-wrap {
+  position: relative;
+  /* It is a flex item in the native detail row; without min-width: 0 it grows
+     to the row's max-content width and overflows the dialog instead of
+     scrolling. */
+  flex: 1 1 100%;
+  width: 100%;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: 100%;
 }
+.sdr-performer-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 2px 6px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+.sdr-performer-tile {
+  flex: 0 0 9rem;
+  scroll-snap-align: start;
+  cursor: pointer;
+}
+.sdr-performer-tile .performer-card {
+  width: 100%;
+  margin: 0;
+}
+/* The native image has an 11.25rem min-width; the tile is narrower. */
+.sdr-performer-tile .performer-card-image {
+  min-width: 0;
+}
+.sdr-performer-tile-empty {
+  background: rgba(128, 128, 128, 0.16);
+}
+.sdr-performer-row-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(128, 128, 128, 0.45);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.sdr-performer-row-nav:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+.sdr-performer-row-prev { left: 2px; }
+.sdr-performer-row-next { right: 2px; }
 .sdr-search-bar {
   display: flex;
   align-items: stretch;

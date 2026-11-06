@@ -98,16 +98,16 @@ describe("the details block", () => {
       }
     );
 
-    const pills = container.querySelectorAll(".sdr-pill-performer");
-    expect(pills).toHaveLength(2);
-    expect(pills[0]?.className).toContain("pf-f");
-    expect(pills[1]?.className).toContain("pf-m");
+    const tiles = container.querySelectorAll(".sdr-performer-tile");
+    expect(tiles).toHaveLength(2);
+    expect(tiles[0]?.querySelector(".performer-card")).not.toBeNull();
+    expect(tiles[0]?.textContent).toContain("Fem");
 
     act(() => {
-      (pills[0] as HTMLElement).click();
+      (tiles[0] as HTMLElement).click();
     });
     expect(onPerformer).toHaveBeenCalledTimes(1);
-    expect(onPerformer.mock.calls[0]?.[0]).toBe(pills[0]);
+    expect(onPerformer.mock.calls[0]?.[0]).toBe(tiles[0]);
     expect(onPerformer.mock.calls[0]?.[2]).toMatchObject({ name: "Fem" });
   });
 
