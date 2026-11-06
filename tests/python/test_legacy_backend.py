@@ -8,9 +8,13 @@ configuration lookup depends on.
 Once backend/ exists this file moves with the code; the assertions stay.
 """
 
+import contextlib
 import importlib.util
+import io
+import json
 import pathlib
 import unittest
+from unittest import mock
 
 ENTRY = (
     pathlib.Path(__file__).resolve().parents[2]
@@ -50,6 +54,52 @@ def load_entry():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+class PushDownloadTest(unittest.TestCase):
+    """qBittorrent accepts a magnet or a .torrent URL in the same field."""
+
+    def setUp(self):
+        self.mod = load_entry()
+
+    def stash(self):
+        class Stash:
+            def get_plugin_config(self):
+                return {
+                    "downloaderType": "qbittorrent",
+                    "downloaderUrl": "http://qb:8080",
+                    "downloaderUsername": "u",
+                    "downloaderPassword": "p",
+                }
+
+        return Stash()
+
+    def run_push(self, magnet="", link=""):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            with mock.patch.object(self.mod, "_push_qbittorrent") as push:
+                self.mod.do_push_download(self.stash(), magnet, link, "", False)
+        return push, out.getvalue()
+
+    def test_a_torrent_url_is_accepted(self):
+        push, out = self.run_push(link="http://jackett/dl/x.torrent")
+        push.assert_called_once()
+        self.assertEqual(push.call_args[0][3], "http://jackett/dl/x.torrent")
+        self.assertEqual(out, "")
+
+    def test_the_magnet_wins_when_both_are_present(self):
+        push, _ = self.run_push("magnet:?xt=abc", "http://jackett/dl/x.torrent")
+        self.assertEqual(push.call_args[0][3], "magnet:?xt=abc")
+
+    def test_a_missing_source_reports_an_error(self):
+        push, out = self.run_push()
+        push.assert_not_called()
+        self.assertIn("error", json.loads(out))
+
+    def test_an_unsupported_scheme_is_rejected(self):
+        push, out = self.run_push(link="ftp://example/x")
+        push.assert_not_called()
+        self.assertIn("error", json.loads(out))
 
 
 class TorznabUrlTest(unittest.TestCase):

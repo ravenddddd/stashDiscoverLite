@@ -157,14 +157,21 @@ function CopyMagnetButton(props: { magnet: string }): unknown {
   );
 }
 
-function PushButton(props: { magnet: string }): unknown {
+function PushButton(props: {
+  magnet?: string | null;
+  link?: string | null;
+}): unknown {
   const [state, setState] = React.useState<"idle" | "pushing" | "ok" | "err">(
     "idle"
   );
   const onClick = () => {
     if (state !== "idle" && state !== "err") return;
     setState("pushing");
-    runLocalizedOp({ mode: "push_download", magnet: props.magnet }).then(
+    runLocalizedOp({
+      mode: "push_download",
+      magnet: props.magnet ?? "",
+      link: props.link ?? "",
+    }).then(
       () => {
         setState("ok");
         setTimeout(() => setState("idle"), 2500);
@@ -248,7 +255,9 @@ function ResultItem(props: { res: SearchResource }): unknown {
             {t("search.openLink")}
           </a>
         ) : null}
-        {res.magnet ? <PushButton magnet={res.magnet} /> : null}
+        {res.magnet || res.link ? (
+          <PushButton magnet={res.magnet} link={res.link} />
+        ) : null}
       </div>
     </div>
   );

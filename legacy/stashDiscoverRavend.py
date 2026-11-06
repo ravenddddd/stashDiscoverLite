@@ -10,7 +10,8 @@ line over 64KB, so large payloads silently disappeared.
 
 Modes:
   search          — Jackett Torznab search, args: query
-  push_download   — push magnet to qBittorrent, args: magnet, (optional) savepath
+  push_download   — push a magnet or a .torrent URL to qBittorrent:
+                    args: magnet | link, (optional) savepath
   test            — connection diagnostics for the settings page
   store           — the plugin's own SQLite store, args: op, payload (sdr_store.py)
 """
@@ -346,7 +347,7 @@ def do_search(stash, query, zh=True):
     })
 
 
-def do_push_download(stash, magnet, savepath="", zh=True):
+def do_push_download(stash, magnet="", link="", savepath="", zh=True):
     cfg = stash.get_plugin_config()
     dl_type = (cfg.get("downloaderType") or "qbittorrent").strip().lower()
     dl_url = (cfg.get("downloaderUrl") or "").strip().rstrip("/")
@@ -356,12 +357,21 @@ def do_push_download(stash, magnet, savepath="", zh=True):
     if not dl_url:
         emit_error(_t(zh, "下载器地址未填写。", "Downloader URL not configured."))
         return
-    if not magnet:
-        emit_error(_t(zh, "没有拿到磁力链接。", "No magnet link provided."))
+
+    # Many Jackett indexers return only a .torrent URL (the result carries no
+    # magnet). qBittorrent accepts both in its `urls` field, so either works.
+    source = (magnet or "").strip() or (link or "").strip()
+    if not source:
+        emit_error(_t(zh, "没有拿到磁力链接或种子地址。",
+                      "No magnet link or torrent URL provided."))
+        return
+    if not (source.startswith("magnet:") or source.startswith("http://")
+            or source.startswith("https://")):
+        emit_error(_t(zh, "下载地址格式不支持。", "Unsupported download URL."))
         return
 
     if dl_type == "qbittorrent":
-        _push_qbittorrent(dl_url, dl_user, dl_pass, magnet, savepath, zh)
+        _push_qbittorrent(dl_url, dl_user, dl_pass, source, savepath, zh)
     else:
         emit_error(_t(zh,
                       f"暂不支持下载器类型 {dl_type}，目前只支持 qBittorrent。",
@@ -391,7 +401,7 @@ def _session_cookie(headers):
     return "; ".join(pairs)
 
 
-def _push_qbittorrent(base_url, username, password, magnet, savepath, zh=True):
+def _push_qbittorrent(base_url, username, password, source, savepath, zh=True):
     login_url = f"{base_url}/api/v2/auth/login"
     status, body, headers = http_request(
         login_url, method="POST",
@@ -418,7 +428,7 @@ def _push_qbittorrent(base_url, username, password, magnet, savepath, zh=True):
         return
 
     add_url = f"{base_url}/api/v2/torrents/add"
-    form_data = {"urls": magnet}
+    form_data = {"urls": source}
     if savepath:
         form_data["savepath"] = savepath
 
@@ -428,7 +438,7 @@ def _push_qbittorrent(base_url, username, password, magnet, savepath, zh=True):
         timeout=15,
     )
     if status == 200:
-        log_info(f"Pushed magnet to qBittorrent: {magnet[:60]}...")
+        log_info(f"Pushed to qBittorrent: {source[:60]}...")
         emit_result({"mode": "push_download", "ok": True, "message": "Pushed to downloader"})
     else:
         emit_error(_t(zh,
@@ -638,8 +648,9 @@ def main():
                 do_search(stash, query, zh)
         elif mode == "push_download":
             magnet = _safe_text(stash.get_arg("magnet", ""))
+            link = _safe_text(stash.get_arg("link", ""))
             savepath = _safe_text(stash.get_arg("savepath", ""))
-            do_push_download(stash, magnet, savepath, zh)
+            do_push_download(stash, magnet, link, savepath, zh)
         elif mode == "test":
             do_test(stash, zh)
         elif mode == "store":
