@@ -12,6 +12,7 @@ import {
   faArrowUpRightFromSquare,
   faBan,
   faMagnifyingGlass,
+  faRotate,
 } from "@/native/stash";
 import { React } from "@/ui/react";
 import { getModalSearchState, subscribeModalSearch } from "../search-state";
@@ -25,6 +26,8 @@ export interface SceneActionHandlers {
   open(): void;
   search(): void;
   ignore(): void;
+  /** Re-reads the scene from the box and updates the catalog and the modal. */
+  refresh(): Promise<void> | void;
 }
 
 let handlers: SceneActionHandlers | null = null;
@@ -74,9 +77,32 @@ export function SceneActions(props: { target: SceneActionTarget }): unknown {
     getModalSearchState
   );
   const searching = store.loading;
+  const [refreshing, setRefreshing] = React.useState(false);
+
+  const refresh = () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    Promise.resolve(handlers?.refresh()).finally(() => setRefreshing(false));
+  };
 
   return (
     <div className="sdr-modal-acts">
+      <button
+        type="button"
+        className="btn btn-secondary sdr-refresh-btn"
+        disabled={refreshing}
+        title={t("modal.refresh.title")}
+        aria-label={t("modal.refresh.title")}
+        onClick={refresh}
+      >
+        <span
+          className="sdr-refresh-icon"
+          data-busy={refreshing ? "1" : undefined}
+        >
+          <Icon icon={faRotate} />
+        </span>
+      </button>
+
       <button
         type="button"
         className="btn btn-secondary"

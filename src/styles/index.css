@@ -536,6 +536,13 @@
   /* The native footer spaces its children with margins; the row has its own gap. */
   margin: 0;
 }
+.sdr-modal-acts .sdr-refresh-btn { margin-right: auto; }
+.sdr-refresh-icon { display: inline-flex; align-items: center; }
+.sdr-refresh-icon svg { width: 14px; height: 14px; }
+.sdr-refresh-icon[data-busy="1"] svg { animation: sdr-spin 0.9s linear infinite; }
+@keyframes sdr-spin {
+  to { transform: rotate(360deg); }
+}
 .sdr-dp-bico { display: inline-flex; align-items: center; }
 .sdr-dp-bico svg { width: 13px; height: 13px; }
 .sdr-dp-bico-trail { margin-left: -1px; }

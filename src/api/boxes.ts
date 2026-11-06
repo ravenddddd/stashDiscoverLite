@@ -1,7 +1,7 @@
 import { type StashBox, boxKey } from "@/config/boxes";
 import { type SdrError, sdrError } from "@/lib/errors";
 import { BOX_SCENE_FIELDS } from "./box-fields";
-import type { BoxPerformerPage, BoxScenePage } from "./box-types";
+import type { BoxPerformerPage, BoxScene, BoxScenePage } from "./box-types";
 import {
   BOX_MAX_RETRIES,
   BOX_RETRY_BUDGET,
@@ -172,6 +172,20 @@ export async function callBoxSceneList(
     timeoutMs
   );
   return data?.queryScenes ?? null;
+}
+
+/** One scene, for the modal's refresh button. */
+export async function callBoxSceneDetail(
+  box: StashBox,
+  sceneId: string
+): Promise<BoxScene | null> {
+  const data = await callBoxGQL<{ findScene?: BoxScene | null }>(
+    box.endpoint,
+    boxKey(box),
+    `query($id:ID!){findScene(id:$id){${BOX_SCENE_FIELDS}}}`,
+    { id: sceneId }
+  );
+  return data?.findScene ?? null;
 }
 
 /** A stash-box performer list; used by the discover page's lookup. */

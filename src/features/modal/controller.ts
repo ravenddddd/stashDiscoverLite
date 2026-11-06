@@ -10,13 +10,16 @@
  * footer performs — they touch the tab and the ignore store, and are handed in
  * by `installModalController`.
  */
-import { catalogScene, sceneShots } from "@/api/catalog";
+import { callBoxSceneDetail } from "@/api/boxes";
+import { catalogScene, catalogUpsert, sceneShots } from "@/api/catalog";
+import { getStashBoxes } from "@/config/boxes";
 import { catalogRowToScene } from "@/features/tab/data/catalog-tab";
 import { SCENE_VIEWED_EVENT } from "@/constants";
 import { brandNameForEndpoint } from "@/features/tab/data/sources";
 import { sessionState } from "@/features/tab/state/session";
 import { dedupeUrls } from "@/lib/format";
-import { localImage } from "@/lib/image-cache";
+import { t } from "@/lib/i18n";
+import { localImage, prefetchImages } from "@/lib/image-cache";
 import {
   carouselState,
   resetCarousel,
@@ -305,6 +308,72 @@ function probeGallery(item: ModalItem): void {
 }
 
 /**
+ * Re-reads one scene from its box, writes it back to the catalog and repaints
+ * the modal. The header, detail and search panel all read the same stores the
+ * first open uses, so this is the open path without the frame work.
+ */
+async function refreshCurrentScene(): Promise<void> {
+  const item = currentItem();
+  const endpoint = String(item?.endpoint ?? "");
+  const sceneId = item?.scene?.id;
+  if (!item || !endpoint || sceneId === undefined || sceneId === null) {
+    actions?.toast(t("modal.refresh.unavailable"));
+    return;
+  }
+
+  try {
+    const boxes = await getStashBoxes();
+    const box = boxes.find(
+      (entry) => String(entry.endpoint).toLowerCase() === endpoint.toLowerCase()
+    );
+    if (!box) throw new Error("source is not configured");
+
+    const scene = await callBoxSceneDetail(box, String(sceneId));
+    if (!scene) throw new Error("scene not found on the source");
+
+    await catalogUpsert(box.endpoint, {
+      count: 1,
+      scenes: [scene],
+      hasMore: false,
+    });
+
+    const imageUrls: string[] = [];
+    const cover = scene.images?.[0]?.url;
+    if (cover) imageUrls.push(cover);
+    for (const entry of scene.performers ?? []) {
+      const photo = entry?.performer?.images?.[0]?.url;
+      if (photo) imageUrls.push(photo);
+    }
+    for (const entry of scene.urls ?? []) {
+      const icon = entry?.site?.icon;
+      if (icon) imageUrls.push(icon);
+    }
+    prefetchImages(imageUrls);
+
+    const row = await catalogScene(box.endpoint, String(sceneId));
+    if (!row) throw new Error("catalog row is missing");
+    const updated = catalogRowToScene(row) as unknown as ModalScene;
+    sessionState.modalDetail = {
+      scene: updated,
+      images: (row.images ?? []).map((url) => ({ url, type: "image" })),
+    };
+    if (sessionState.modal) {
+      (sessionState.modal as ModalItem).scene = updated;
+    }
+    setModalDetails(sessionState.modal, updated);
+    setSceneModalTitle(String(updated.title || updated.code || ""));
+    updateModalSearchScene(updated);
+    actions?.toast(t("modal.refreshed"));
+  } catch (error) {
+    actions?.toast(
+      t("modal.refreshFailed", {
+        message: (error as Error)?.message ?? String(error),
+      })
+    );
+  }
+}
+
+/**
  * Registers the callbacks the modal, its action row and its search panel need.
  * Called once at startup, after `main.ts` has defined the actions.
  */
@@ -327,6 +396,7 @@ export function installModalController(next: ModalActions): void {
       const item = currentItem();
       if (item) actions?.ignore(item);
     },
+    refresh: refreshCurrentScene,
   });
 
   setSearchPanelHandlers({ toast: (text) => actions?.toast(text) });

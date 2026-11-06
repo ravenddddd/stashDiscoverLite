@@ -177,6 +177,7 @@ export const faArrowUpRightFromSquare = iconDefinition(
 );
 export const faBan = iconDefinition("faBan");
 export const faFilter = iconDefinition("faFilter");
+export const faRotate = iconDefinition("faRotate", "faSyncAlt", "faRefresh");
 export const faLink = iconDefinition("faLink", "faLinkSolid");
 export const faDownload = iconDefinition("faDownload", "faFileDownload");
 export const faImage = iconDefinition("faImage");

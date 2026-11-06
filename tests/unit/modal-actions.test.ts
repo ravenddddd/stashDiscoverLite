@@ -25,6 +25,7 @@ let root: Root;
 const open = vi.fn();
 const search = vi.fn();
 const ignore = vi.fn();
+const refresh = vi.fn();
 
 function render(): void {
   root.render(
@@ -49,7 +50,7 @@ beforeEach(() => {
   act(() => {
     openModalSearch({}, {});
   });
-  setSceneActionHandlers({ open, search, ignore });
+  setSceneActionHandlers({ open, search, ignore, refresh });
   document.body.innerHTML = "";
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -71,6 +72,29 @@ describe("the scene action row", () => {
     expect(button("[data-sdr-open-btn]").textContent).toContain("StashDB");
     expect(document.querySelector(".btn.btn-primary")).not.toBeNull();
     expect(document.querySelector(".sdr-ban-btn")).not.toBeNull();
+  });
+
+  it("refreshes the scene and stays disabled while it runs", async () => {
+    let finish: () => void = () => {};
+    refresh.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        })
+    );
+    const refreshButton = button(".sdr-refresh-btn");
+
+    act(() => {
+      refreshButton.click();
+    });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(refreshButton.disabled).toBe(true);
+
+    await act(async () => {
+      finish();
+      await Promise.resolve();
+    });
+    expect(refreshButton.disabled).toBe(false);
   });
 
   it("opens the source page", () => {
