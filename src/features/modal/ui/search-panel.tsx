@@ -9,7 +9,7 @@
  */
 import { type CategoryOption, jackettCaps } from "@/api/caps";
 import { jackettIndexers } from "@/api/jackett";
-import { pluginErrorMessage, runLocalizedOp } from "@/api/plugin-op";
+import { pluginErrorMessage, runPluginOp } from "@/api/plugin-op";
 import { copyText } from "@/lib/dom";
 import { t } from "@/lib/i18n";
 import { Pagination } from "@/native/Pagination";
@@ -228,7 +228,7 @@ function PushButton(props: {
   const onClick = () => {
     if (state !== "idle" && state !== "err") return;
     setState("pushing");
-    runLocalizedOp({
+    runPluginOp({
       mode: "push_download",
       magnet: props.magnet ?? "",
       link: props.link ?? "",
@@ -449,7 +449,7 @@ export function SearchPanel(): unknown {
     setSearchLoading(true);
     scrollToBottom();
 
-    runLocalizedOp<SearchPayload>({
+    runPluginOp<SearchPayload>({
       mode: "search",
       query,
       cat: advanced.categories.join(","),

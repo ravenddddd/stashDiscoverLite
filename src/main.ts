@@ -99,7 +99,7 @@ import {
 import { setModalDetailsHandlers } from "@/features/modal/ui/details";
 import { pushSearchNotice } from "@/features/modal/search-state";
 import { modalBack } from "@/lib/modal-back";
-import { pluginErrorMessage, runLocalizedOp } from "@/api/plugin-op";
+import { pluginErrorMessage, runPluginOp, serverText } from "@/api/plugin-op";
 import { sdrBanButton } from "@/ui/ban-button";
 import {
   loadMissingScenes,
@@ -1536,8 +1536,8 @@ import {
         React.createElement("span", { className: "sdr-test-mark" }, it.ok ? "✓" : "✗"),
         React.createElement("div", { className: "sdr-test-body" },
           React.createElement("div", { className: "sdr-test-name" }, String(it.label || "")),
-          React.createElement("div", { className: "sdr-test-detail" }, String(it.detail || "")),
-          it.hint ? React.createElement("div", { className: "sdr-test-hint" }, String(it.hint)) : null
+          React.createElement("div", { className: "sdr-test-detail" }, serverText(it.detail)),
+          it.hint ? React.createElement("div", { className: "sdr-test-hint" }, serverText(it.hint)) : null
         )
       );
     }
@@ -1550,7 +1550,7 @@ import {
         body = React.createElement("div", { className: "sdr-test-wait" },
           React.createElement("span", { className: "sdr-dp-loading-dots" },
             React.createElement("i"), React.createElement("i"), React.createElement("i")),
-          React.createElement("span", null, "Testing…"));
+          React.createElement("span", null, t("test.testing")));
       } else if (st.error) {
         body = React.createElement("div", { className: "sdr-test-err" }, st.error);
       } else {
@@ -1560,13 +1560,13 @@ import {
       }
       var foot = React.createElement("div", { className: "sdr-test-foot" },
         React.createElement(Button, { variant: "secondary", onClick: props.onRun, disabled: st.loading },
-          "Test again"),
+          t("test.again")),
         React.createElement(Button, { variant: "primary", onClick: props.onClose },
-          "Close"));
+          t("test.close")));
       return ReactDOM.createPortal(
         React.createElement("div", { className: "sdr-test-overlay", onClick: close },
           React.createElement("div", { className: "sdr-test-panel", role: "dialog" },
-            React.createElement("div", { className: "sdr-test-title" }, "Connection test"),
+            React.createElement("div", { className: "sdr-test-title" }, t("test.title")),
             React.createElement("div", { className: "sdr-test-list" }, body),
             foot)),
         document.body);
@@ -1578,7 +1578,7 @@ import {
 
       function run() {
         setState({ loading: true, items: null, error: null });
-        runLocalizedOp({ mode: "test" }).then(function (r) {
+        runPluginOp({ mode: "test" }).then(function (r) {
           var out = r;
           if (typeof out === "string") { try { out = JSON.parse(out); } catch (_) {} }
           if (out && out.error) throw new Error(String(out.error));
@@ -1605,7 +1605,7 @@ import {
         onKeyDown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openIt(); } },
       },
         (FaIcon && faFlask) ? React.createElement(FaIcon, { icon: faFlask, className: "sdr-test-ico" }) : null,
-        "Test");
+        t("test.button"));
 
       return React.createElement(React.Fragment, null,
         trigger,

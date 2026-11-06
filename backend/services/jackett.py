@@ -89,11 +89,7 @@ def search(cfg, query, cat="", indexers=None):
     jackett_timeout = int_setting(cfg, "jackettTimeout", 120, 10, 600)
 
     if not jackett_url or not jackett_key:
-        raise PluginError(
-            "Jackett 未配置：请在插件设置里填写 Jackett 的 API 地址与 API Key。",
-            "Jackett not configured. Set Jackett API URL and API Key in plugin settings.",
-            code="jackett_not_configured",
-        )
+        raise PluginError("jackett.notConfigured")
 
     logging.info(f"Jackett endpoint: {jackett_url}")
 
@@ -140,11 +136,7 @@ def search(cfg, query, cat="", indexers=None):
             continue
         results.extend(torznab.parse_torznab(body))
     if not results and failures:
-        raise PluginError(
-            f"Jackett 请求失败（{failures[0]}）",
-            f"Jackett request failed ({failures[0]})",
-            code="jackett_failed",
-        )
+        raise PluginError("jackett.requestFailed", detail=failures[0])
     if failures:
         logging.warn(f"Jackett: {len(failures)} of {len(urls)} request(s) failed")
     results = torznab.dedupe_results(results)

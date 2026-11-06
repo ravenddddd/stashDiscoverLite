@@ -11,11 +11,12 @@ Layers, top to bottom:
     ops         one module per mode; reads the input, calls services
     services    Jackett, qBittorrent, r18 and image downloads (network only)
     store       the plugin's own SQLite database (SQL only)
-    support     protocol, errors, logging, i18n, http
+    support     protocol, errors, messages, logging, http
 
 Two rules keep the layers apart: a handler returns a value or raises
 `PluginError` (it never prints), and nothing below `ops` knows about the
-frontend's args.
+frontend's args. The backend holds no human text: messages travel as
+`{"code", "params"}` and the frontend's catalogs own the four languages.
 """
 
 PLUGIN_ID = "stashDiscover-ravend"

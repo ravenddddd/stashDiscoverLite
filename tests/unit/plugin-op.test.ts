@@ -6,11 +6,7 @@ vi.mock("@/api/stash", () => ({
   callGQL: (...args: unknown[]) => callGQL(...args),
 }));
 
-import {
-  pluginErrorMessage,
-  runLocalizedOp,
-  runPluginOp,
-} from "@/api/plugin-op";
+import { pluginErrorMessage, runPluginOp, serverText } from "@/api/plugin-op";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -28,21 +24,41 @@ describe("runPluginOp", () => {
       { id: expect.any(String), a: { mode: "test" } }
     );
   });
+
+  it("sends no language: the backend answers with codes", async () => {
+    callGQL.mockResolvedValue({ runPluginOperation: null });
+    setLocale("zh-CN");
+    await runPluginOp({ mode: "search", query: "SSIS-001" });
+    const args = callGQL.mock.calls[0]?.[1] as { a: Record<string, unknown> };
+    expect(args.a).toEqual({ mode: "search", query: "SSIS-001" });
+  });
 });
 
-describe("runLocalizedOp", () => {
-  it("carries the interface language", async () => {
-    callGQL.mockResolvedValue({ runPluginOperation: null });
-    await runLocalizedOp({ mode: "search", query: "SSIS-001" });
-    const args = callGQL.mock.calls[0]?.[1] as { a: Record<string, unknown> };
-    expect(args.a).toEqual({ mode: "search", query: "SSIS-001", lang: "en" });
+describe("serverText", () => {
+  it("translates a message code with its params", () => {
+    expect(
+      serverText({
+        code: "qb.ready",
+        params: { host: "qb:8080", version: "v5.3.0" },
+      })
+    ).toBe("qb:8080 · qBittorrent v5.3.0");
+  });
 
-    setLocale("zh-CN");
-    await runLocalizedOp({ mode: "search" });
-    const zhArgs = callGQL.mock.calls[1]?.[1] as {
-      a: Record<string, unknown>;
-    };
-    expect(zhArgs.a.lang).toBe("zh");
+  it("joins several parts with a middle dot", () => {
+    expect(
+      serverText([
+        { code: "stashbox.keySet" },
+        { code: "stashbox.linked", params: { n: 2 } },
+      ])
+    ).toBe("API key set · 2 performers in your library carry this box's ID");
+  });
+
+  it("shows a third-party body as-is", () => {
+    expect(serverText("Invalid API key")).toBe("Invalid API key");
+  });
+
+  it("falls back to the code when the catalog does not know it", () => {
+    expect(serverText({ code: "nope.unknown" })).toBe("nope.unknown");
   });
 });
 
@@ -52,9 +68,33 @@ describe("pluginErrorMessage", () => {
     expect(pluginErrorMessage(new Error(raw))).toBe("something broke");
   });
 
+  it("translates a message object from the backend", () => {
+    const code = JSON.stringify({ code: "search.noQuery" });
+    const raw = JSON.stringify([{ message: code }]);
+    expect(pluginErrorMessage(new Error(raw))).toBe(
+      "No search query provided."
+    );
+  });
+
+  it("fills in the parameters of a backend error", () => {
+    const code = JSON.stringify({
+      code: "qb.addFailed",
+      params: { status: 500, detail: "boom" },
+    });
+    expect(pluginErrorMessage(new Error(code))).toBe(
+      "qBittorrent rejected the torrent (HTTP 500): boom"
+    );
+  });
+
   it("passes a plain sentence through", () => {
     expect(pluginErrorMessage(new Error("plain"))).toBe("plain");
     expect(pluginErrorMessage("text")).toBe("text");
+  });
+
+  it("keeps an unexpected Python failure readable", () => {
+    expect(pluginErrorMessage(new Error("ValueError: nope"))).toBe(
+      "ValueError: nope"
+    );
   });
 
   it("explains a missing Python runtime", () => {

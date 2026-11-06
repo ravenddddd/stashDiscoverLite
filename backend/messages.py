@@ -1,0 +1,75 @@
+"""Every message the backend can send, by code and parameter names.
+
+The backend holds no human text. A message is `{"code": ..., "params": {...}}`
+and the frontend looks it up under `server.<code>` in its own catalogs, so the
+four interface languages stay in one place and the backend has nothing to
+translate.
+
+`PARAMS` is the contract: a handler that invents a code, drops a parameter or
+passes an extra one fails here rather than showing a malformed sentence.
+"""
+
+PARAMS = {
+    # Errors (raised, then printed as one JSON object in the error channel).
+    "search.noQuery": (),
+    "jackett.notConfigured": (),
+    "jackett.requestFailed": ("detail",),
+    "downloader.notConfigured": (),
+    "downloader.unsupported": ("type",),
+    "push.noSource": (),
+    "push.unsupportedURL": (),
+    "qb.loginFailed": ("status", "detail"),
+    "qb.noCookie": (),
+    "qb.addFailed": ("status", "detail"),
+    "main.unknownMode": ("mode",),
+    # Connection test: Jackett.
+    "jackett.missing": (),
+    "jackett.reachable": ("host",),
+    "jackett.reachableTitled": ("host", "title"),
+    "jackett.notXML": (),
+    "jackett.keyRejected": ("status",),
+    "jackett.keyRejectedHint": (),
+    # Connection test: the downloader.
+    "downloader.missing": (),
+    "qb.loginRefused": ("status",),
+    "qb.loginRefusedHint": (),
+    "qb.checkCredentials": (),
+    "qb.noCookieHint": (),
+    "qb.sessionRejected": ("status",),
+    "qb.sessionRejectedHint": (),
+    "qb.ready": ("host", "version"),
+    "qb.savePath": ("path",),
+    # Connection test: stash-box.
+    "stashbox.configFailed": ("error",),
+    "stashbox.none": (),
+    "stashbox.noneHint": (),
+    "stashbox.countFailed": ("error",),
+    "stashbox.keySet": (),
+    "stashbox.keyMissing": (),
+    "stashbox.linked": ("n",),
+    "stashbox.noneLinkedHint": (),
+    # Shared.
+    "common.unreachable": ("host",),
+    "common.httpStatus": ("status",),
+}
+
+
+def build(code, params):
+    """The wire object for `code`, after checking the parameters."""
+    expected = PARAMS.get(code)
+    if expected is None:
+        raise KeyError("unknown message code: {}".format(code))
+    given = tuple(params)
+    if set(given) != set(expected):
+        raise ValueError(
+            "{} expects {}, got {}".format(code, sorted(expected), sorted(given))
+        )
+    payload = {"code": code}
+    if params:
+        payload["params"] = dict(params)
+    return payload
+
+
+def message(code, **params):
+    """A message object for a diagnostics item."""
+    return build(code, params)

@@ -112,14 +112,14 @@ class PushDownloadTest(unittest.TestCase):
             with self.assertRaises(PluginError) as caught:
                 push_ops.run(self.ctx())
         push.assert_not_called()
-        self.assertEqual(caught.exception.code, "no_source")
+        self.assertEqual(caught.exception.code, "push.noSource")
 
     def test_an_unsupported_scheme_is_rejected(self):
         with mock.patch.object(qbittorrent, "push") as push:
             with self.assertRaises(PluginError) as caught:
                 push_ops.run(self.ctx(link="ftp://example/x"))
         push.assert_not_called()
-        self.assertEqual(caught.exception.code, "bad_source")
+        self.assertEqual(caught.exception.code, "push.unsupportedURL")
 
     def test_an_unsupported_downloader_is_rejected(self):
         ctx = FakeCtx(
@@ -128,7 +128,7 @@ class PushDownloadTest(unittest.TestCase):
         )
         with self.assertRaises(PluginError) as caught:
             push_ops.run(ctx)
-        self.assertEqual(caught.exception.code, "downloader_unsupported")
+        self.assertEqual(caught.exception.code, "downloader.unsupported")
 
 
 class QbittorrentAddTest(unittest.TestCase):
@@ -157,7 +157,7 @@ class QbittorrentAddTest(unittest.TestCase):
                 '{"added_torrent_ids":[],"failure_count":1,'
                 '"pending_count":0,"success_count":0}',
             )
-        self.assertEqual(caught.exception.code, "qb_add_failed")
+        self.assertEqual(caught.exception.code, "qb.addFailed")
 
     def test_a_204_is_a_success(self):
         self.write(204, "")
@@ -165,7 +165,7 @@ class QbittorrentAddTest(unittest.TestCase):
     def test_a_500_is_an_error(self):
         with self.assertRaises(PluginError) as caught:
             self.write(500, "boom")
-        self.assertEqual(caught.exception.code, "qb_add_failed")
+        self.assertEqual(caught.exception.code, "qb.addFailed")
 
     def test_a_204_login_with_the_cookie_is_accepted(self):
         # qBittorrent 5.3 answers the login with 204 and no body.
@@ -354,9 +354,30 @@ class ProtocolTest(unittest.TestCase):
         output = self.run_main({"args": {"mode": "nope"}})
         lines = self.lines(output)
         self.assertEqual(len(lines), 1)
+        payload = json.loads(lines[0])
         self.assertEqual(
-            json.loads(lines[0]), {"error": "Unknown mode: nope"}
+            json.loads(payload["error"]),
+            {"code": "main.unknownMode", "params": {"mode": "nope"}},
         )
+
+    def test_the_backend_sends_codes_the_catalog_knows(self):
+        """Every message code has an English catalog entry, and vice versa."""
+        from backend.messages import PARAMS
+
+        catalog = json.loads(
+            (
+                pathlib.Path(__file__).resolve().parents[2]
+                / "src"
+                / "messages"
+                / "en-GB.json"
+            ).read_text(encoding="utf-8")
+        )
+        keys = {
+            key[len("server."):]
+            for key in catalog
+            if key.startswith("server.")
+        }
+        self.assertEqual(sorted(keys), sorted(PARAMS))
 
     def test_an_unknown_store_op_is_reported_and_exits(self):
         out = io.StringIO()

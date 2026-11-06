@@ -44,15 +44,9 @@ def _login(base_url, username, password):
         cookie = session_cookie(headers)
         if cookie:
             return cookie
-        raise PluginError(
-            "qBittorrent 登录成功但没有返回会话 cookie。",
-            "qBittorrent login did not return a session cookie.",
-            code="qb_no_cookie",
-        )
+        raise PluginError("qb.noCookie")
     raise PluginError(
-        f"qBittorrent 登录失败（HTTP {status}）：{body[:100]}",
-        f"qBittorrent login failed (HTTP {status}): {body[:100]}",
-        code="qb_login_failed",
+        "qb.loginFailed", status=status, detail=body[:100]
     )
 
 
@@ -88,8 +82,6 @@ def push(base_url, username, password, source, savepath=""):
             pass
     if not accepted:
         raise PluginError(
-            f"qBittorrent 添加任务失败（HTTP {status}）：{body[:200]}",
-            f"qBittorrent add failed (HTTP {status}): {body[:200]}",
-            code="qb_add_failed",
+            "qb.addFailed", status=status, detail=body[:200]
         )
     logging.info(f"Pushed to qBittorrent: {source[:60]}...")

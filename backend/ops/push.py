@@ -13,11 +13,7 @@ def run(ctx):
     dl_pass = (cfg.get("downloaderPassword") or "").strip()
 
     if not dl_url:
-        raise PluginError(
-            "下载器地址未填写。",
-            "Downloader URL not configured.",
-            code="downloader_not_configured",
-        )
+        raise PluginError("downloader.notConfigured")
 
     # Many Jackett indexers return only a .torrent URL (the result carries no
     # magnet). qBittorrent accepts both in its `urls` field, so either works.
@@ -26,27 +22,16 @@ def run(ctx):
     savepath = protocol.safe_text(ctx.arg("savepath", ""))
     source = (magnet or "").strip() or (link or "").strip()
     if not source:
-        raise PluginError(
-            "没有拿到磁力链接或种子地址。",
-            "No magnet link or torrent URL provided.",
-            code="no_source",
-        )
+        raise PluginError("push.noSource")
     if not (
         source.startswith("magnet:")
         or source.startswith("http://")
         or source.startswith("https://")
     ):
-        raise PluginError(
-            "下载地址格式不支持。", "Unsupported download URL.", code="bad_source"
-        )
+        raise PluginError("push.unsupportedURL")
 
     if dl_type != "qbittorrent":
-        raise PluginError(
-            f"暂不支持下载器类型 {dl_type}，目前只支持 qBittorrent。",
-            f"Unsupported downloader type: {dl_type}. "
-            "Currently only qbittorrent is supported.",
-            code="downloader_unsupported",
-        )
+        raise PluginError("downloader.unsupported", type=dl_type)
 
     qbittorrent.push(dl_url, dl_user, dl_pass, source, savepath)
     return {

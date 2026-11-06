@@ -1,11 +1,11 @@
-"""What one plugin invocation has: the input, its language and the instance.
+"""What one plugin invocation has: the input, the instance and its directory.
 
-Handlers take a `Ctx` instead of separate `stash`/`zh`/`plugin_dir` arguments,
-and the plugin configuration is read at most once per process (it costs a
-GraphQL round-trip).
+Handlers take a `Ctx` instead of separate `stash`/`plugin_dir` arguments, and
+the plugin configuration is read at most once per process (it costs a GraphQL
+round-trip). There is no language here: the backend answers with message codes
+and the frontend owns every human sentence.
 """
 
-from . import i18n
 from .protocol import PluginInput
 from .stash import StashApi
 
@@ -15,7 +15,6 @@ class Ctx:
         self.input = PluginInput(fragment)
         self.stash = StashApi(fragment)
         self.plugin_dir = plugin_dir
-        self.zh = i18n.want_zh(self.input.arg("lang", ""))
         self._config = None
 
     @property

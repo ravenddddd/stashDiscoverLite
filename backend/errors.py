@@ -1,18 +1,24 @@
-"""Errors that already carry the text the user should see.
+"""An error the frontend turns into a sentence.
 
-A handler raises `PluginError` and `backend.main` turns it into the single
-`{"error": ...}` line. Raising rather than printing means a handler cannot
-accidentally write a second line to stdout, and the error code is visible to
-tests without matching a translated string.
+The backend never writes the sentence itself: it raises a code and parameters,
+and `backend.main` prints one JSON object in the error channel. Stash surfaces
+that object verbatim as a GraphQL error message, so the frontend parses it and
+looks the code up in its catalogs; anything else (an unexpected exception) is
+shown as the raw `Type: message` text it always was.
 """
+
+import json
+
+from .messages import build
 
 
 class PluginError(Exception):
-    def __init__(self, zh_text, en_text=None, code="error"):
-        super().__init__(en_text if en_text is not None else zh_text)
-        self.zh_text = zh_text
-        self.en_text = en_text if en_text is not None else zh_text
+    def __init__(self, code, **params):
         self.code = code
+        self.params = params
+        super().__init__(self.wire())
 
-    def message(self, zh=True):
-        return self.zh_text if zh else self.en_text
+    def wire(self):
+        return json.dumps(
+            build(self.code, self.params), ensure_ascii=False, sort_keys=True
+        )

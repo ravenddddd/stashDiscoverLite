@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const runLocalizedOp = vi.fn();
 const runPluginOp = vi.fn();
 vi.mock("@/api/plugin-op", () => ({
-  runLocalizedOp: (...args: unknown[]) => runLocalizedOp(...args),
   runPluginOp: (...args: unknown[]) => runPluginOp(...args),
   pluginErrorMessage: (error: unknown) =>
     String((error as { message?: string })?.message ?? error),
@@ -74,6 +72,22 @@ async function settle(): Promise<void> {
   await act(async () => {
     await new Promise((done) => setTimeout(done, 0));
   });
+}
+
+/**
+ * The panel asks for indexers, caps and the search itself through the same op,
+ * so a mock that returns one shape for everything cannot model it. Dispatch on
+ * the mode; anything unlisted answers an empty result set.
+ */
+function mockOps(
+  handlers: Record<string, (args: { indexers?: string[] }) => unknown>
+): void {
+  runPluginOp.mockImplementation(
+    (args: { mode?: string; indexers?: string[] }) =>
+      Promise.resolve(
+        handlers[args?.mode ?? "search"]?.(args) ?? { results: [], count: 0 }
+      )
+  );
 }
 
 /** The parts of Bootstrap the native pagination uses. */
@@ -183,7 +197,7 @@ describe("the search panel", () => {
   });
 
   it("builds the query from the scene and renders the results", async () => {
-    runLocalizedOp.mockResolvedValue({
+    runPluginOp.mockResolvedValue({
       results: [
         {
           title: "SSIS-001 the real one",
@@ -199,7 +213,7 @@ describe("the search panel", () => {
 
     await startSearch({}, { code: "SSIS-001", title: "A title" });
 
-    expect(runLocalizedOp).toHaveBeenCalledWith({
+    expect(runPluginOp).toHaveBeenCalledWith({
       mode: "search",
       query: "SSIS-001",
       cat: "",
@@ -226,7 +240,7 @@ describe("the search panel", () => {
   });
 
   it("badges every download-volume state", async () => {
-    runLocalizedOp.mockResolvedValue({
+    runPluginOp.mockResolvedValue({
       results: [
         { title: "free", download_volume: 0 },
         { title: "half", download_volume: 0.5 },
@@ -254,7 +268,7 @@ describe("the search panel", () => {
   });
 
   it("marks an edited query as custom", async () => {
-    runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
+    runPluginOp.mockResolvedValue({ results: [], count: 0 });
     await startSearch({}, { code: "SSIS-001", title: "A title" });
 
     const input = document.querySelector(
@@ -275,7 +289,7 @@ describe("the search panel", () => {
   });
 
   it("lists the preset queries in a selector", async () => {
-    runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
+    runPluginOp.mockResolvedValue({ results: [], count: 0 });
     await startSearch({}, { code: "SSIS-001", title: "A title" });
 
     const items = [...document.querySelectorAll(".dropdown-item")].map(
@@ -291,7 +305,7 @@ describe("the search panel", () => {
       (document.querySelector("[data-sdr-search-input]") as HTMLInputElement)
         .value
     ).toBe("A title");
-    expect(runLocalizedOp).toHaveBeenLastCalledWith({
+    expect(runPluginOp).toHaveBeenLastCalledWith({
       mode: "search",
       query: "A title",
       cat: "",
@@ -300,16 +314,13 @@ describe("the search panel", () => {
   });
 
   it("sends the selected category and site", async () => {
-    runPluginOp.mockImplementation((args: { mode?: string }) =>
-      Promise.resolve(
-        args?.mode === "caps"
-          ? { caps: { nyaasi: [{ id: "2000", name: "Movies" }] } }
-          : { indexers: [{ id: "nyaasi", name: "nyaa" }] }
-      )
-    );
-    runLocalizedOp.mockResolvedValue({
-      results: [{ title: "x", indexer: "nyaa", indexer_id: "nyaasi" }],
-      count: 1,
+    mockOps({
+      caps: () => ({ caps: { nyaasi: [{ id: "2000", name: "Movies" }] } }),
+      indexers: () => ({ indexers: [{ id: "nyaasi", name: "nyaa" }] }),
+      search: () => ({
+        results: [{ title: "x", indexer: "nyaa", indexer_id: "nyaasi" }],
+        count: 1,
+      }),
     });
     await startSearch({}, { code: "SSIS-001" });
 
@@ -327,7 +338,7 @@ describe("the search panel", () => {
       ).click();
     });
 
-    expect(runLocalizedOp).toHaveBeenLastCalledWith({
+    expect(runPluginOp).toHaveBeenLastCalledWith({
       mode: "search",
       query: "SSIS-001",
       cat: "2000",
@@ -336,7 +347,7 @@ describe("the search panel", () => {
   });
 
   it("offers the standard categories until a site is chosen", async () => {
-    runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
+    runPluginOp.mockResolvedValue({ results: [], count: 0 });
     await startSearch({}, { code: "SSIS-001" });
 
     act(() => {
@@ -353,7 +364,7 @@ describe("the search panel", () => {
   });
 
   it("shows only freeleech rows when the free button is on", async () => {
-    runLocalizedOp.mockResolvedValue({
+    runPluginOp.mockResolvedValue({
       results: [
         { title: "free", download_volume: 0 },
         { title: "paid", download_volume: 1 },
@@ -384,7 +395,7 @@ describe("the search panel", () => {
   });
 
   it("hides a result column but keeps the title", async () => {
-    runLocalizedOp.mockResolvedValue({
+    runPluginOp.mockResolvedValue({
       results: [
         { title: "x", size: 10, size_human: "10 GB", seeders: 3, leechers: 1 },
       ],
@@ -425,7 +436,7 @@ describe("the search panel", () => {
   });
 
   it("hides dead torrents when the seeded button is on", async () => {
-    runLocalizedOp.mockResolvedValue({
+    runPluginOp.mockResolvedValue({
       results: [
         { title: "dead", seeders: 0 },
         { title: "alive", seeders: 4 },
@@ -458,7 +469,7 @@ describe("the search panel", () => {
   });
 
   it("quick-selects only the XXX categories", async () => {
-    runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
+    runPluginOp.mockResolvedValue({ results: [], count: 0 });
     await startSearch({}, { code: "SSIS-001" });
 
     act(() => {
@@ -483,7 +494,7 @@ describe("the search panel", () => {
         document.querySelector(".sdr-search-bar .btn-primary") as HTMLElement
       ).click();
     });
-    expect(runLocalizedOp).toHaveBeenLastCalledWith({
+    expect(runPluginOp).toHaveBeenLastCalledWith({
       mode: "search",
       query: "SSIS-001",
       cat: "6000,6010,6020,6030,6040,6045,6050,6060,6070,6080,6090",
@@ -498,7 +509,7 @@ describe("the search panel", () => {
         document.querySelector(".sdr-search-bar .btn-primary") as HTMLElement
       ).click();
     });
-    expect(runLocalizedOp).toHaveBeenLastCalledWith({
+    expect(runPluginOp).toHaveBeenLastCalledWith({
       mode: "search",
       query: "SSIS-001",
       cat: "",
@@ -517,24 +528,20 @@ describe("the search panel", () => {
         { id: "6000", name: "XXX" },
       ],
     };
-    runPluginOp.mockImplementation(
-      (args: { mode?: string; indexers?: string[] }) =>
-        Promise.resolve(
-          args?.mode === "caps"
-            ? {
-                caps: Object.fromEntries(
-                  (args.indexers ?? []).map((id) => [id, caps[id] ?? []])
-                ),
-              }
-            : {
-                indexers: [
-                  { id: "a", name: "Site A" },
-                  { id: "b", name: "Site B" },
-                ],
-              }
-        )
-    );
-    runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
+    mockOps({
+      caps: (args) => ({
+        caps: Object.fromEntries(
+          (args.indexers ?? []).map((id) => [id, caps[id] ?? []])
+        ),
+      }),
+      indexers: () => ({
+        indexers: [
+          { id: "a", name: "Site A" },
+          { id: "b", name: "Site B" },
+        ],
+      }),
+      search: () => ({ results: [], count: 0 }),
+    });
     await startSearch({}, { code: "SSIS-001" });
 
     await act(async () => {
@@ -559,10 +566,9 @@ describe("the search panel", () => {
   });
 
   it("loads the advanced options as soon as the bar appears", async () => {
-    runPluginOp.mockResolvedValue({
-      indexers: [{ id: "nyaasi", name: "Nyaa" }],
+    mockOps({
+      indexers: () => ({ indexers: [{ id: "nyaasi", name: "Nyaa" }] }),
     });
-    runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
 
     await startSearch({}, { code: "SSIS-001" });
     await settle();
@@ -573,10 +579,9 @@ describe("the search panel", () => {
   });
 
   it("lists Jackett's configured sites", async () => {
-    runPluginOp.mockResolvedValue({
-      indexers: [{ id: "nyaasi", name: "Nyaa" }],
+    mockOps({
+      indexers: () => ({ indexers: [{ id: "nyaasi", name: "Nyaa" }] }),
     });
-    runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
     await startSearch({}, { code: "SSIS-001" });
 
     await act(async () => {
@@ -596,13 +601,14 @@ describe("the search panel", () => {
   });
 
   it("filters the site list from the menu's search box", async () => {
-    runPluginOp.mockResolvedValue({
-      indexers: [
-        { id: "nyaasi", name: "Nyaa" },
-        { id: "mteam", name: "M-Team" },
-      ],
+    mockOps({
+      indexers: () => ({
+        indexers: [
+          { id: "nyaasi", name: "Nyaa" },
+          { id: "mteam", name: "M-Team" },
+        ],
+      }),
     });
-    runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
     await startSearch({}, { code: "SSIS-001" });
 
     await act(async () => {
@@ -630,7 +636,7 @@ describe("the search panel", () => {
   });
 
   it("cycles a header through sort, reverse and default", async () => {
-    runLocalizedOp.mockResolvedValue({
+    runPluginOp.mockResolvedValue({
       results: [
         { title: "one", size: 10 },
         { title: "two", size: 30 },
@@ -661,7 +667,7 @@ describe("the search panel", () => {
   });
 
   it("leaves the list empty when nothing was found", async () => {
-    runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
+    runPluginOp.mockResolvedValue({ results: [], count: 0 });
 
     await startSearch({}, { code: "SSIS-001", title: "A different title" });
 
@@ -672,7 +678,7 @@ describe("the search panel", () => {
   });
 
   it("reports a failure instead of leaving the button spinning", async () => {
-    runLocalizedOp.mockRejectedValue(new Error("backend down"));
+    runPluginOp.mockRejectedValue(new Error("backend down"));
 
     await startSearch({}, { code: "SSIS-001" });
 
@@ -685,7 +691,7 @@ describe("the search panel", () => {
     const results = Array.from({ length: 25 }, (_, index) => ({
       title: `SSIS-001 result ${index}`,
     }));
-    runLocalizedOp.mockResolvedValue({ results, count: 25 });
+    runPluginOp.mockResolvedValue({ results, count: 25 });
 
     await startSearch({}, { code: "SSIS-001" });
 

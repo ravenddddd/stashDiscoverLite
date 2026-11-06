@@ -1,5 +1,5 @@
 import { PLUGIN_ID } from "@/constants";
-import { getLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { callGQL } from "./stash";
 
 /**
@@ -19,29 +19,55 @@ export async function runPluginOp<T = unknown>(
   return data?.runPluginOperation as T;
 }
 
+/** A message the backend sends instead of a sentence: `{"code", "params"}`. */
+export interface ServerMessage {
+  code: string;
+  params?: Record<string, string | number>;
+}
+
+/** A diagnostics field: a message, several parts, or a third-party body. */
+export type ServerText = string | ServerMessage | ServerMessage[];
+
 /**
- * The same call for an operation whose answer reaches the user.
+ * A backend message in the UI language.
  *
- * The backend writes its human-facing text in the UI language; it reads
- * `args.lang`. Ops whose output never surfaces (the catalog) skip this.
+ * The backend holds no text; every sentence lives in the catalogs under
+ * `server.<code>`. A string is data (a response body) and is shown as-is; so
+ * is a code the catalog does not know, rather than rendering an empty row.
  */
-export async function runLocalizedOp<T = unknown>(
-  args: Record<string, unknown>
-): Promise<T> {
-  return runPluginOp<T>({
-    ...args,
-    // The Python backend speaks Chinese or English only.
-    lang: getLocale().startsWith("zh") ? "zh" : "en",
-  });
+export function serverText(value: ServerText | null | undefined): string {
+  if (!value) return "";
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map(serverText).join(" · ");
+  const text = t(`server.${value.code}`, value.params);
+  return text === `server.${value.code}` ? value.code : text;
+}
+
+/** The error's message when it is one of ours, else null. */
+function parseServerMessage(raw: string): ServerMessage | null {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      typeof (parsed as ServerMessage).code === "string"
+    ) {
+      return parsed as ServerMessage;
+    }
+  } catch {
+    // Not our JSON: the message was already a sentence.
+  }
+  return null;
 }
 
 /**
  * A plugin failure as one sentence.
  *
  * `callGQL` throws GraphQL's error array JSON-stringified, which is unreadable
- * in a notice; take the first message out. Two Go-level failures are translated
- * into something a user can act on — the official Docker image ships without
- * `python3`, and the raw error only says "executable file not found".
+ * in a notice; take the first message out. A message from the backend is a
+ * JSON `{code, params}` that the catalog translates; anything else — an
+ * unexpected Python exception — is shown as the raw text it is, which is what
+ * a bug report needs.
  */
 export function pluginErrorMessage(error: unknown): string {
   const raw = String(
@@ -59,6 +85,13 @@ export function pluginErrorMessage(error: unknown): string {
     }
   } catch {
     // Not JSON: the message was already a sentence.
+  }
+
+  const serverMessage = parseServerMessage(message);
+  if (serverMessage) {
+    const text = t(`server.${serverMessage.code}`, serverMessage.params);
+    if (text !== `server.${serverMessage.code}`) return text;
+    return serverMessage.code;
   }
 
   if (

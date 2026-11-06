@@ -34,22 +34,17 @@ MODES = {
 
 
 def main(plugin_dir, argv=None):
-    zh = True
     try:
         fragment = protocol.read_fragment(argv)
         ctx = Ctx(fragment, plugin_dir)
-        zh = ctx.zh
         mode = (ctx.mode or "").strip()
         handler = MODES.get(mode)
         if handler is None:
             # Not fatal: Stash gets the error and the process still succeeds.
-            protocol.emit_error(
-                "Unknown mode: {}".format(mode or "(empty)")
-            )
-            return
+            raise PluginError("main.unknownMode", mode=mode or "(empty)")
         protocol.emit_result(handler(ctx))
     except PluginError as exc:
-        protocol.emit_error(exc.message(zh))
+        protocol.emit_error(exc.wire())
     except Exception as exc:
         logging.error("FATAL: {!r}".format(exc))
         traceback.print_exc(file=sys.stderr)
