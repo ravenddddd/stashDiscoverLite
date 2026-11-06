@@ -97,6 +97,8 @@
   "search.advanced.onlyFree": "Only free",
   "search.advanced.pageSize": "Per page",
   "search.advanced.reset": "Reset",
+  "search.advanced.search": "Filter sites…",
+  "search.advanced.noMatches": "No matching sites",
   "search.filtered": "Matching {shown} of {total}",
   "search.advanced.all": "All",
   "search.advanced.selected": "{count} selected"

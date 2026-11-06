@@ -1,4 +1,3 @@
-// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 /**
  * The advanced search controls, opened from the search bar.
@@ -25,38 +24,69 @@ function OptionMenu(props: {
   summary: string;
   options: Array<{ value: string; label: string }>;
   selected: string[];
-  single?: boolean;
   onSelect(value: string): void;
-  onToggleAll?(): void;
+  onToggleAll(): void;
 }): unknown {
+  const [query, setQuery] = React.useState("");
+  const needle = query.trim().toLowerCase();
+  const visible = needle
+    ? props.options.filter(
+        (option) =>
+          option.label.toLowerCase().includes(needle) ||
+          option.value.toLowerCase().includes(needle)
+      )
+    : props.options;
+  const allSelected =
+    props.options.length > 0 && props.selected.length === props.options.length;
+
   return (
     <Dropdown autoClose="outside" className="sdr-adv-select">
       <DropdownToggle variant="secondary" size="sm">
         {props.summary}
       </DropdownToggle>
-      <DropdownMenu>
-        {props.onToggleAll ? (
-          <label className="dropdown-item sdr-adv-item">
+      <DropdownMenu className="sdr-adv-menu">
+        <div className="sdr-adv-menu-search">
+          <input
+            type="text"
+            className="form-control form-control-sm"
+            placeholder={t("search.advanced.search")}
+            value={query}
+            onChange={(event: { target: { value: string } }) =>
+              setQuery(event.target.value)
+            }
+            // Typing must not reach the dropdown's own key handling.
+            onKeyDown={(event: { stopPropagation(): void }) =>
+              event.stopPropagation()
+            }
+          />
+        </div>
+        <div className="sdr-adv-menu-list">
+          <label className="sdr-adv-option">
             <input
               type="checkbox"
               className="form-check-input"
-              checked={props.selected.length === props.options.length}
+              checked={allSelected}
               onChange={props.onToggleAll}
             />
             <span>{t("search.advanced.all")}</span>
           </label>
-        ) : null}
-        {props.options.map((option) => (
-          <label key={option.value} className="dropdown-item sdr-adv-item">
-            <input
-              type={props.single ? "radio" : "checkbox"}
-              className="form-check-input"
-              checked={props.selected.includes(option.value)}
-              onChange={() => props.onSelect(option.value)}
-            />
-            <span>{option.label}</span>
-          </label>
-        ))}
+          {visible.map((option) => (
+            <label key={option.value} className="sdr-adv-option">
+              <input
+                type="checkbox"
+                className="form-check-input"
+                checked={props.selected.includes(option.value)}
+                onChange={() => props.onSelect(option.value)}
+              />
+              <span title={option.label}>{option.label}</span>
+            </label>
+          ))}
+          {!visible.length ? (
+            <span className="sdr-adv-empty text-muted">
+              {t("search.advanced.noMatches")}
+            </span>
+          ) : null}
+        </div>
       </DropdownMenu>
     </Dropdown>
   );

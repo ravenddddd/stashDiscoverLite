@@ -10,6 +10,7 @@ vi.mock("@/api/plugin-op", () => ({
     String((error as { message?: string })?.message ?? error),
 }));
 
+import { resetJackettIndexers } from "@/api/jackett";
 import type { QueryScene } from "@/features/modal/search-query";
 import { SearchPanel } from "@/features/modal/ui/search-panel";
 import {
@@ -117,6 +118,7 @@ function bootstrapStub(): Record<string, unknown> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetJackettIndexers();
   runPluginOp.mockResolvedValue({ indexers: [] });
   (
     window as unknown as { PluginApi: { libraries?: unknown } }
@@ -291,6 +293,44 @@ describe("the search panel", () => {
       ...document.querySelectorAll(".sdr-search-advanced label"),
     ].map((label) => label.textContent);
     expect(labels).toContain("Nyaa");
+  });
+
+  it("filters the site list from the menu's search box", async () => {
+    runPluginOp.mockResolvedValue({
+      indexers: [
+        { id: "nyaasi", name: "Nyaa" },
+        { id: "mteam", name: "M-Team" },
+      ],
+    });
+    runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
+    await startSearch({}, { code: "SSIS-001" });
+
+    await act(async () => {
+      (
+        document.querySelector('[aria-label="Advanced"]') as HTMLElement
+      ).click();
+    });
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 0));
+    });
+
+    const filter = document.querySelector(
+      ".sdr-adv-menu-search input"
+    ) as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value"
+    )?.set;
+    act(() => {
+      setter?.call(filter, "m-te");
+      filter.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    expect(
+      [...document.querySelectorAll(".sdr-adv-menu-list label")].map(
+        (label) => label.textContent
+      )
+    ).toEqual(["All", "M-Team"]);
   });
 
   it("leaves the list empty when nothing was found", async () => {

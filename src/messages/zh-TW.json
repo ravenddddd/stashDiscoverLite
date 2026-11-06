@@ -97,6 +97,8 @@
   "search.advanced.onlyFree": "僅免費",
   "search.advanced.pageSize": "每頁",
   "search.advanced.reset": "重設",
+  "search.advanced.search": "篩選站點…",
+  "search.advanced.noMatches": "沒有符合的站點",
   "search.filtered": "符合 {shown} / 共 {total} 筆",
   "search.advanced.all": "全部",
   "search.advanced.selected": "已選 {count}"

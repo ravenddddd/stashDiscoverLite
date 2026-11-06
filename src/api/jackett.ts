@@ -15,6 +15,11 @@ export interface JackettIndexer {
 
 let pending: Promise<JackettIndexer[]> | null = null;
 
+/** Drops the session cache. Tests use it to keep cases independent. */
+export function resetJackettIndexers(): void {
+  pending = null;
+}
+
 export function jackettIndexers(): Promise<JackettIndexer[]> {
   if (pending) return pending;
   pending = runPluginOp<{ indexers?: unknown }>({ mode: "indexers" })

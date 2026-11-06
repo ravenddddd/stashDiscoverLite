@@ -97,6 +97,8 @@
   "search.advanced.onlyFree": "無料のみ",
   "search.advanced.pageSize": "ページあたり",
   "search.advanced.reset": "リセット",
+  "search.advanced.search": "サイトを絞り込む…",
+  "search.advanced.noMatches": "一致するサイトがありません",
   "search.filtered": "{total} 件中 {shown} 件一致",
   "search.advanced.all": "すべて",
   "search.advanced.selected": "{count} 件選択"
