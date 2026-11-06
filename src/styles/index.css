@@ -386,9 +386,9 @@
   align-items: center;
 }
 .sdr-scene-modal .modal-title {
-  /* Stash's own dialogs put a plain, body-sized span in the header; an h4 at
-     Bootstrap's 1.5rem reads as a different UI. */
-  font-size: 1rem;
+  /* Stash's own dialogs put a plain span in the header; an h4 at Bootstrap's
+     1.5rem reads as a different UI. */
+  font-size: 1.2rem;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
