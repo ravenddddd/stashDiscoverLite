@@ -33,8 +33,6 @@ import { appUrl } from "./lib/url";
 import {
 
 
-  dedupeUrls,
-
 
   formatDuration,
 
@@ -46,7 +44,6 @@ import {
   PLUGIN_ID,
   PLUGIN_VERSION,
   SCENE_SAVED_EVENT,
-  SCENE_VIEWED_EVENT,
 } from "./constants";
 import { boxKey, getStashBoxes } from "./config/boxes";
 import { getPluginSettings } from "./config/settings";
@@ -68,7 +65,6 @@ import {
   clearImgFail,
   imgFailMap,
   imgFailTs,
-  imgFailed,
   markImgFailed,
   riskyFirst,
 } from "./stores/image-fail";
@@ -96,51 +92,17 @@ import {
   getFilteredMissing,
   isItemIgnored,
 } from "./features/tab/data/sources";
-import { catalogScene } from "@/api/catalog";
-import { catalogRowToScene } from "@/features/tab/data/catalog-tab";
 import { boxSceneUrl, boxWebBase } from "@/lib/box-url";
-import { probeUrl } from "@/lib/image-probe";
 import { bindOverlayClose, guardScrollChain } from "@/lib/overlay";
 import {
-  carouselState,
-  resetCarousel,
-  setCarouselImages,
-} from "@/features/modal/carousel-state";
-import { mountCarousel, unmountCarousel } from "@/features/modal/ui/carousel";
-import {
-  closeSceneModal,
-  mountSceneModal,
-  openSceneModal,
-  placeSceneModalNav,
-  setSceneModalHandlers,
-  setSceneModalTitle,
-} from "@/features/modal/ui/scene-modal";
-import {
-  mountModalDetails,
-  setModalDetails,
-  setModalDetailsHandlers,
-  unmountModalDetails,
-} from "@/features/modal/ui/details";
-import { sceneShots } from "@/api/catalog";
-import {
-  openModalSearch,
-  pushSearchNotice,
-  requestModalSearch,
-  updateModalSearchScene,
-} from "@/features/modal/search-state";
-import { setSceneActionHandlers } from "@/features/modal/ui/actions";
-import {
-  mountSearchPanel,
-  setSearchPanelHandlers,
-  unmountSearchPanel,
-} from "@/features/modal/ui/search-panel";
-import {
-  closePerformerCard,
-  mountPerformerCard,
-  openPerformerCard,
-  setPerformerCardHandlers,
-} from "@/features/modal/ui/performer-card";
-import { fetchPerformerProfile } from "@/features/modal/performer-profile";
+  closeModal,
+  installModalController,
+  openModal,
+  showPerformerCard,
+} from "@/features/modal/controller";
+import { setModalDetailsHandlers } from "@/features/modal/ui/details";
+import { pushSearchNotice } from "@/features/modal/search-state";
+import { modalBack } from "@/lib/modal-back";
 import { pluginErrorMessage, runLocalizedOp } from "@/api/plugin-op";
 import { sdrBanButton } from "@/ui/ban-button";
 import {
@@ -237,26 +199,9 @@ import {
     toast: function (text) { dpToast(text); },
   });
 
-  setSceneModalHandlers({
-    onClose: closeModal,
-    onPrev: function () { return modalNavStep(-1); },
-    onNext: function () { return modalNavStep(1); },
-    mountBody: function (body) {
-      if (_state.modal) buildModalBody(body, _state.modal);
-    },
-  });
-  setSceneActionHandlers({
-    open: function () { if (_state.modal) handleOpenInBox(_state.modal); },
-    search: function () { requestModalSearch(); },
-    ignore: function () { if (_state.modal) toggleIgnoreScene(_state.modal); },
-  });
-  setPerformerCardHandlers({
-    loadProfile: function (performerId) {
-      if (!_state.modal) return Promise.resolve({ age: "", country: "" });
-      return fetchPerformerProfile(_state.modal.box, performerId);
-    },
-  });
-  setSearchPanelHandlers({
+  installModalController({
+    openOnSource: function (item) { handleOpenInBox(item); },
+    ignore: function (item) { toggleIgnoreScene(item); },
     toast: function (text) { dpToast(text); },
   });
 
@@ -892,284 +837,7 @@ import {
   }
 
 
-  // ─── Modal ────────────────────────────────────────────────────────────────
-
-  var _modalBackId = 0;   // 返回键垫层 id（modalBack.hold 的返回值）
-  var _modalGalleryDone = false;
-  var _gallerySeq = 0;          // 当前弹窗的打开序号，剧照回调凭它判断是否过期
-  // 剧照按钮状态（用户 2026-11-01）：自动路径只探 r18 的 json，逐张枚举改成用户
-  // 主动点按钮才跑。cid 为空表示这条解析不出版号（欧美片等），按钮永不出现。
-  var _modalListProbed = null;  // Promise<list 中实际可加载的 URL>
-  var _modalKeep = [];          // 探测通过的列表图（动图优先）
-  var _modalExtra = [];         // 详情图 + r18 剧照
-
-  // 翻页的目标序列：不从调用方传列表，而是从触发卡片反查同一容器里的兄弟节点 ——
-  // .sdr-scene-card 与 .sdr-scene-table 的 tr 都挂了 __sdrItem，所以演员页 / 工作室页 /
-  // 发现页 / 演员弹层四个入口自动都支持，不用各改一遍。演员卡（__kind:"performer"）
-  // 没有 .scene，按 scene 是否存在过滤掉。
-  var _modalNav = { list: [], idx: -1 };
-  // 打开序号：连翻时用它丢弃过期回调（详情请求与图片探测都可能晚到）
-  var _modalSeq = 0;
-
-  function collectModalNav(anchor) {
-    _modalNav = { list: [], idx: -1 };
-    var host = null;
-    if (anchor && anchor.closest) {
-      host = anchor.closest(".sdr-card-grid") || anchor.closest(".sdr-scene-table") || anchor.closest("tbody");
-    }
-    if (!host) return;
-    var nodes = host.querySelectorAll(".sdr-scene-card, tr");
-    var list = [], idx = -1;
-    for (var i = 0; i < nodes.length; i++) {
-      var it = nodes[i].__sdrItem;
-      if (!it || !it.scene) continue;
-      if (nodes[i] === anchor || (nodes[i].contains && nodes[i].contains(anchor))) idx = list.length;
-      list.push({ item: it, el: nodes[i] });
-    }
-    _modalNav = { list: list, idx: idx };
-  }
-
-  function modalNavStep(delta) {
-    var nav = _modalNav;
-    if (!nav.list.length || nav.idx < 0) return false;
-    var target = nav.idx + delta;
-    // 第一版到头就停：跨页/跨分组要接分页与筛选状态，牵扯面太大（用户 2026-11-01）
-    if (target < 0 || target >= nav.list.length) return false;
-    var entry = nav.list[target];
-    openModal(entry.item, entry.el);
-    // 翻过去的也算看过。点卡片那条路径的标已读挂在 click 上，这里走事件，
-    // 发现页自己接（主 JS 不认识 readMark，也不能反向依赖 discover.js）
-    try {
-      document.dispatchEvent(new CustomEvent(SCENE_VIEWED_EVENT, {
-        detail: { item: entry.item, el: entry.el }, bubbles: true,
-      }));
-    } catch (e) {}
-    return true;
-  }
-
-  function openModal(item, anchor) {
-    var seq = ++_modalSeq;
-    _state.modal = item;
-    _state.modalDetail = null;
-    closePerformerCard();
-    collectModalNav(anchor);
-    var list = (item.images || []).map(function (i) { return i && i.url; })
-      .filter(function (u) { return typeof u === "string" && u; });
-    _modalGalleryDone = false;
-    _gallerySeq = seq;
-    _modalKeep = [];
-    _modalExtra = [];
-    // 外站直链可能被防盗链拒绝或只是很慢：弹层先显示静态后备图，
-    // 再逐张后台探测、加载成功才补进轮播（用户 2026-10-26：打开不能先空白）
-    var initial = list[0] || "";
-    resetCarousel(initial ? [initial] : []);
-    // 打开就开始请求所有图：轮播只把当前图设成 background-image，不预载的话
-    // 左右翻到下一张才开始下载（用户 2026-11-06）。
-    preloadImages(list);
-    _modalKeep = carouselState.images.slice();
-    mountSceneModal();
-    openSceneModal({
-      index: _modalNav.idx,
-      count: _modalNav.list.length,
-      title: (item.scene && (item.scene.title || item.scene.code)) || "",
-      label: brandNameForEndpoint(item.endpoint),
-    });
-    // Back button closes the modal. Navigating reuses the same history entry,
-    // otherwise every step would push one and back would walk a stack.
-    if (_modalBackId) {
-      if (!modalBack.rebind(_modalBackId, closeModal)) {
-        _modalBackId = modalBack.hold(closeModal);
-      }
-    } else {
-      _modalBackId = modalBack.hold(closeModal);
-    }
-
-    var addKeep = function (u) {
-      if (seq !== _modalSeq) return;
-      if (_modalKeep.indexOf(u) >= 0) return;
-      _modalKeep = list.filter(function (x) { return x === u || _modalKeep.indexOf(x) >= 0; });
-      recomputeModalImages();
-    };
-    var probes = list.map(function (u) {
-      if (u === initial) return Promise.resolve();
-      // 10 分钟内确认失败的直接跳过；更早的失败仍重探（可能只是当时抖动）
-      var ts = imgFailTs(u);
-      if (ts && Date.now() - ts < IMG_FAIL_RETRY) return Promise.resolve();
-      return probeUrl(u, 15000).then(function (st) {
-        if (st === "ok") {
-          clearImgFail(u);
-          if (seq === _modalSeq) addKeep(u);
-        } else if (st === "error") {
-          markImgFailed(u);
-        }
-        // timeout：只是慢，不写负缓存，下次打开再试
-      });
-    });
-    // 4 秒后放行详情图合并（慢图探测继续在后台跑，成功后再补进轮播）
-    _modalListProbed = Promise.race([
-      Promise.all(probes),
-      new Promise(function (r) { setTimeout(r, 4000); }),
-    ]);
-
-    // The detail is a local read: the shadow catalog already carries what the
-    // box's findScene used to add. A missing row (scene not synced yet) leaves
-    // the card's own projection in place.
-    catalogScene(item.endpoint, item.scene.id).then(function (row) {
-      // 连翻时旧场景的详情会晚到：不拦的话它会画到现在这条的弹窗上
-      if (seq !== _modalSeq) return;
-      var detail = row
-        ? {
-            scene: catalogRowToScene(row),
-            images: (row.images || []).map(function (u) {
-              return { url: u, type: "image" };
-            }),
-          }
-        : { scene: item.scene, images: item.images || [] };
-      _state.modalDetail = detail;
-      updateModalDetail(detail);
-      // Then ask the backend for the scene's r18 screenshots
-      probeModalGallery(detail, item);
-    }).catch(function (e) {
-      if (seq !== _modalSeq) return;
-      console.warn("[SDR] catalog scene read failed:", (e && e.message) || e);
-      // A catalog read failure must not leave the modal without a gallery.
-      probeModalGallery({ scene: item.scene, images: item.images || [] }, item);
-    });
-  }
-
-  function closeModal() {
-    closePerformerCard();
-    unmountModalDetails();
-    unmountCarousel();
-    closeSceneModal();
-    // Pop the history entry we pushed (the back-key path skips this).
-    if (_modalBackId) { modalBack.release(_modalBackId); _modalBackId = 0; }
-    _state.modal = null;
-    _state.modalDetail = null;
-    _modalNav = { list: [], idx: -1 };
-  }
-
-  function buildModalBody(body, item) {
-    unmountModalDetails();
-    unmountCarousel();
-    unmountSearchPanel();
-    body.replaceChildren();
-
-    // Section 1: Carousel (cover + screenshots)
-    var carouselSection = document.createElement("div");
-    carouselSection.className = "sdr-modal-section";
-    carouselSection.style.padding = "0";
-    var carouselHost = document.createElement("div");
-    carouselSection.appendChild(carouselHost);
-    mountCarousel(carouselHost);
-    body.appendChild(carouselSection);
-
-    // Section 2: Details (React; republished when the detail arrives)
-    var details = document.createElement("div");
-    details.className = "sdr-modal-section";
-    body.appendChild(details);
-    setModalDetails(item, item.scene);
-    mountModalDetails(details);
-
-    // Section 3: Search (React; the bar appears with the first request)
-    openModalSearch(item, item.scene || {});
-    var searchSection = document.createElement("div");
-    searchSection.className = "sdr-modal-section";
-    searchSection.setAttribute("data-sdr-search", "");
-    var searchHost = document.createElement("div");
-    searchSection.appendChild(searchHost);
-    mountSearchPanel(searchHost);
-    body.appendChild(searchSection);
-  }
-
-  // 探测图片可加载性：resolve "ok" | "error" | "timeout"。
-  // 超时不等于失败——外站动图/大图可能只是慢（用户 2026-10-26）；
-  // 只有 onerror 才是真失败，才写入负缓存。
-  // 列表图（动图优先）+ 详情图 + r18 剧照，统一去重排序后重挂轮播
-  function recomputeModalImages() {
-    if (!_state.modal) return;
-    var merged = dedupeUrls(_modalKeep.concat(_modalExtra));
-    if (!merged.length) return;
-    if (merged.join("|") === carouselState.images.join("|")) return;
-    setCarouselImages(merged);
-    preloadImages(merged);
-    placeSceneModalNav();
-  }
-
-  // One `Image` per URL, so the browser fetches the whole gallery as soon as
-  // the modal opens instead of when a slide is first shown.
-  var _preloadedImages = Object.create(null);
-  function preloadImages(urls) {
-    (urls || []).forEach(function (url) {
-      if (!url || _preloadedImages[url]) return;
-      _preloadedImages[url] = true;
-      var image = new Image();
-      image.src = url;
-    });
-  }
-
-  // The backend rewrites the scene's r18.dev link to its JSON endpoint, caches
-  // the URLs on the scene row and returns them. No r18/DMM metadata request is
-  // made by the browser, and nothing is enumerated or derived from the code.
-  function probeModalGallery(detail, item) {
-    if (_modalGalleryDone) return;
-    _modalGalleryDone = true;
-    // 翻到别的场景后，上一部的回调还会回来；用打开序号拦在门外。
-    var mySeq = _gallerySeq;
-
-    // 已确认加载失败的外站图不进轮播，避免左右切换时出现空白（用户 2026-10-26）
-    var boxUrls = (detail.images || []).map(function (i) { return i.url; })
-      .filter(function (u) { return u && !imgFailed(u); });
-    _modalExtra = dedupeUrls(_modalExtra.concat(boxUrls));
-
-    var flush = function () {
-      if (mySeq !== _gallerySeq) return;
-      (_modalListProbed || Promise.resolve()).then(function () {
-        if (mySeq !== _gallerySeq) return;
-        recomputeModalImages();
-      });
-    };
-
-    sceneShots(item.endpoint, item.scene.id).then(function (result) {
-      if (mySeq !== _gallerySeq) return;
-      var urls = (result && result.urls) || [];
-      if (urls.length) {
-        _modalExtra = dedupeUrls(_modalExtra.concat(urls));
-      }
-      flush();
-    }).catch(function (e) {
-      if (mySeq !== _gallerySeq) return;
-      console.warn("[SDR] shot fetch failed:", (e && e.message) || e);
-      flush();
-    });
-  }
-
-  function updateModalDetail(detail) {
-    if (!_state.modal) return;
-    setModalDetails(_state.modal, detail.scene);
-    setSceneModalTitle(
-      (detail.scene && (detail.scene.title || detail.scene.code)) || ""
-    );
-    // A search started before the detail arrived can now use its performers.
-    updateModalSearchScene(detail.scene || {});
-    // Carousel (cover + r18 screenshots) is handled by probeModalGallery().
-  }
-
-  // ─── Floating performer avatar card ──────────────────────────────────────
-  // The card is React (src/features/modal/ui/performer-card.tsx). What stays
-  // here is the box-dependent half: the avatar URL and the profile lookup run
-  // through the shared box throttle.
-
-  function showPerformerCard(pill, item, performer) {
-    if (!pill.isConnected) return;
-    mountPerformerCard();
-    openPerformerCard({
-      pill: pill,
-      url: boxWebBase(item.endpoint) + "/performers/" + performer.id,
-      image: (((performer.images || [])[0] || {}).url) || "",
-      performerId: String(performer.id),
-    });
-  }
+  // The scene modal's lifecycle lives in features/modal/controller.ts.
 
   // ─── Action: ignore one scene (§C8 / §5.2) ───────────────────────────────
 
@@ -1391,64 +1059,7 @@ import {
     } catch (_) { return function () {}; }
   }
 
-  // ─── 返回键先关弹窗（论坛 p0rnb0x 2026-10-29 反馈）───────────────────────
-  // 手机上按系统返回键时，Stash 的路由会把整个插件页退掉 —— 弹窗还开在上面就
-  // 直接跳回进入插件页之前的页面，用户得重新找一遍入口。这里加一层垫片：
-  //   打开弹窗 → 压一条**同 URL** 的 history 记录；
-  //   返回键 → 退掉的是我们这条（pathname 没变，路由其实没动），在 popstate 里
-  //            关掉最上层弹窗，页面留在原地；
-  //   自己按 × 关 → 把这条记录 back 掉，否则用户以后要多按一次返回键才走得掉。
-  // 只在能 pushState 成功时才登记（压不进去就退化成「只能用 × 关」，
-  // 绝不劫持返回键）。
-  var _backLayers = [];
-  var _backSeq = 0;
-  var _backEcho = 0;   // 我们自己发起 history.back() 时预期收到几次 popstate
-
-  var modalBack = {
-    hold: function (closeFn) {
-      var layer = { id: ++_backSeq, close: closeFn, byBack: false };
-      try {
-        history.pushState({ sdrBack: layer.id }, "", location.href);
-      } catch (e) {
-        return 0;
-      }
-      _backLayers.push(layer);
-      return layer.id;
-    },
-    // 弹窗在原地重建（如入库字段弹窗「全选」）时复用同一条垫层，但 close 是新的
-    // 闭包 —— 不换掉的话返回键会去调已经拆掉的旧 overlay，表现成「垫层被吃掉、
-    // 弹窗还开着」。rebind 只换回调，不动 history，所以不会多压一条记录。
-    rebind: function (id, closeFn) {
-      if (!id) return false;
-      for (var k = _backLayers.length - 1; k >= 0; k--) {
-        if (_backLayers[k].id === id) { _backLayers[k].close = closeFn; return true; }
-      }
-      return false;
-    },
-    release: function (id) {
-      if (!id) return;
-      var i = -1;
-      for (var k = _backLayers.length - 1; k >= 0; k--) {
-        if (_backLayers[k].id === id) { i = k; break; }
-      }
-      if (i === -1) return;
-      var layer = _backLayers[i];
-      _backLayers.splice(i, 1);
-      if (layer.byBack) return;      // 这条已经被返回键退掉了
-      _backEcho++;
-      try { history.back(); } catch (e) { _backEcho--; }
-    },
-  };
-
-  window.addEventListener("popstate", function () {
-    if (_backEcho > 0) { _backEcho--; return; }
-    if (!_backLayers.length) return;   // 不是我们压的条目 → 正常退页
-    var layer = _backLayers[_backLayers.length - 1];
-    layer.byBack = true;
-    try { if (layer.close) layer.close(); } catch (e) { console.error("[SDR] close on back:", e); }
-    var idx = _backLayers.indexOf(layer);
-    if (idx !== -1) _backLayers.splice(idx, 1);   // close 没走 release 时的兜底
-  });
+  // The back-button layers live in src/lib/modal-back.ts.
 
   window.SDR = {
     version: PLUGIN_VERSION,
