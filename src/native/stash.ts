@@ -4,7 +4,7 @@
  * Copied files change only their import lines. Everything is lazy, because the
  * plugin script can run before `PluginApi` is assigned.
  */
-import { t } from "../lib/i18n";
+import { tn } from "../lib/i18n";
 import { React } from "../ui/react";
 
 interface Libraries {
@@ -195,30 +195,17 @@ export function Icon(props: Record<string, unknown>): unknown {
   return React.createElement(component as never, props);
 }
 
-const MESSAGE_IDS: Record<string, string> = {
-  "pagination.current_total": "pager.currentTotal",
-  "pagination.first": "pager.first",
-  "pagination.previous": "tab.footer.previous",
-  "pagination.next": "tab.footer.next",
-  "pagination.last": "pager.last",
-  "actions.clear": "tab.search.clear",
-  custom: "tab.pageSize.custom",
-  date: "tab.sort.date",
-  ascending: "tab.sort.ascending",
-  descending: "tab.sort.descending",
-  filter: "tab.sort.filter",
-  "display_mode.grid": "tab.display.grid",
-  "display_mode.list": "tab.display.list",
-};
-
-/** react-intl is not in context for plugin roots; map the ids we copy. */
+/**
+ * The copied components ask for Stash's own message ids. Their roots are
+ * outside Stash's IntlProvider, so the bridge's formatter answers directly.
+ */
 export function useIntl() {
   return {
     formatMessage(
       descriptor: { id: string },
       values?: Record<string, string | number>
     ): string {
-      return t(MESSAGE_IDS[descriptor.id] ?? descriptor.id, values);
+      return tn(descriptor.id, values);
     },
     formatNumber(value: number): string {
       return new Intl.NumberFormat().format(value);
@@ -230,7 +217,7 @@ export function FormattedMessage(props: {
   id: string;
   values?: Record<string, string | number>;
 }): unknown {
-  return t(MESSAGE_IDS[props.id] ?? props.id, props.values);
+  return tn(props.id, props.values);
 }
 
 export function FormattedNumber(props: { value: number }): unknown {

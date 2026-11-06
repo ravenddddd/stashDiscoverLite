@@ -28,7 +28,6 @@ function runDiscover(): void {
     console.warn("[SDR] discover.js: PluginApi/React unavailable on this Stash — page module skipped");
     return;
   }
-  var tc = SDR.tc;
 
   // ═══ Theme tokens (suiteTheme) ═══════════════════════════════════════════
   // 颜色取自 Stash 当前展示的任何主题：无主题时从页面（背景/卡片/文本/静音文
@@ -1252,15 +1251,13 @@ function runDiscover(): void {
       if (!sub) continue;
       // 全是预告（不提醒）时是另一套文案，别覆盖
       if (!items.length && g.items && g.items.length) continue;
-      sub.textContent = tc(g.items.length + " 部新作品 · " + (unread ? unread + " 部未读" : "已读"),
-        g.items.length + " new · " + (unread ? unread + " unread" : "all read"));
+      sub.textContent = g.items.length + " new · " + (unread ? unread + " unread" : "all read");
       if (unread) sub.classList.add("has-unread"); else sub.classList.remove("has-unread");
     }
     // 每个关注演员都有一个分组（没有新作品也会建），所以分组数就是顶部的「位关注」
     var pcount = host.querySelector(".sdr-dp-pcount");
     if (pcount) {
-      pcount.textContent = tc(grps.length + " 位关注 · " + unreadTotal + " 部未读",
-        grps.length + " followed · " + unreadTotal + " unread");
+      pcount.textContent = grps.length + " followed · " + unreadTotal + " unread";
     }
   }
 
@@ -1305,7 +1302,7 @@ function runDiscover(): void {
   // 反馈（用户 2026-10-27）：点击立即变色 + 文案「导入中…」+ 图标旋转；
   // 结束按结果给「已导入 N 位 / 均已关注 / 导入失败」并停留 ~2s，可被打断。
   function makeImportButton() {
-    var btn = el("button", "sdr-dp-btn ghost", I.heartFill + "<span>" + tc("从收藏导入", "Import ❤ favorites") + "</span>");
+    var btn = el("button", "sdr-dp-btn ghost", I.heartFill + "<span>" + "Import ❤ favorites" + "</span>");
     btn.type = "button";
     var busy = false;
     var resetT = 0;
@@ -1315,13 +1312,13 @@ function runDiscover(): void {
       var span = btn.querySelector("span");
       if (span) span.textContent = label;
     }
-    var idle = function () { setFace(null, tc("从收藏导入", "Import ❤ favorites")); btn.title = ""; };
+    var idle = function () { setFace(null, "Import ❤ favorites"); btn.title = ""; };
     btn.addEventListener("click", function () {
       if (busy) return;
       busy = true;
       btn.disabled = true;
       clearTimeout(resetT);
-      setFace("busy", tc("导入中…", "Importing…"));
+      setFace("busy", "Importing…");
       importFavoritesFromLibrary().then(function (r) {
         busy = false;
         btn.disabled = false;
@@ -1329,18 +1326,18 @@ function runDiscover(): void {
           // 导入的演员立即进入轮询：强制检查一次，绕过 6h 节流
           // （否则刚导入后角标/未读要等下一个 6h 窗口 — 用户 2026-10-25 第七轮）
           if (SDR.pollFollowed) SDR.pollFollowed(true);
-          setFace("ok", tc("已导入 " + r.imported + " 位", "Imported " + r.imported));
+          setFace("ok", "Imported " + r.imported);
           emitUnread();
           resetT = setTimeout(function () { idle(); render(); }, 1400);
           return;
         }
-        setFace("ok", tc("均已关注", "Already followed"));
-        btn.title = tc("库内收藏均已关注，或未关联当前数据源", "Favorites already followed, or not linked to the current source");
+        setFace("ok", "Already followed");
+        btn.title = "Favorites already followed, or not linked to the current source";
         resetT = setTimeout(idle, 2000);
       }).catch(function () {
         busy = false;
         btn.disabled = false;
-        setFace("err", tc("导入失败", "Import failed"));
+        setFace("err", "Import failed");
         resetT = setTimeout(idle, 2200);
       });
     });
@@ -1399,12 +1396,12 @@ function runDiscover(): void {
   function relTime(ts) {
     if (!ts) return "";
     var s = Math.floor((Date.now() - ts) / 1000);
-    if (s < 60) return tc("刚刚更新", "updated just now");
+    if (s < 60) return "updated just now";
     var m = Math.floor(s / 60);
-    if (m < 60) return tc(m + " 分钟前更新", "updated " + m + " min ago");
+    if (m < 60) return "updated " + m + " min ago";
     var h = Math.floor(m / 60);
-    if (h < 24) return tc(h + " 小时前更新", "updated " + h + " h ago");
-    return tc(Math.floor(h / 24) + " 天前更新", "updated " + Math.floor(h / 24) + " d ago");
+    if (h < 24) return "updated " + h + " h ago";
+    return "updated " + Math.floor(h / 24) + " d ago";
   }
   // 字母头像（stash-box 场景数据不带演员头像时的兜底；原型 avatar() 同款）
   function letterAvatar(name) {
@@ -1428,8 +1425,8 @@ function runDiscover(): void {
     var n = Math.round((d1 - d0) / 86400000);
     // 角标要短：英文原本 "in 3 days" / "out today"（9 字符）在 217px 的卡上
     // 占去四分之一封面，压成 "in 3d" / "today"（用户 2026-10-28）
-    if (isNaN(n) || n <= 0) return tc("今天上映", "today");
-    return tc(n + " 天后上映", "in " + n + "d");
+    if (isNaN(n) || n <= 0) return "today";
+    return "in " + n + "d";
   }
   // 搜索口径（用户 2026-11-05，论坛建议）：主发现页原先漏了 tags，而演员页/工作室页
   // 的「发现」tab（stashDiscover-ravend.js getFilteredMissing）一直搜 tags —— 同一个词在两处
@@ -1494,15 +1491,15 @@ function runDiscover(): void {
     var b = el("div", "sdr-dp-state");
     if (kind === "loading") {
       b.innerHTML = '<span class="sdr-dp-loading-dots"><i></i><i></i><i></i></span><div>' +
-        (msg || tc("加载中…", "Loading…")) + "</div>";
+        (msg || "Loading…") + "</div>";
     } else if (kind === "error") {
-      b.innerHTML = (msg || tc("加载失败", "Load failed")) + "";
-      var r = el("button", "sdr-dp-retry", tc("重试", "Retry"));
+      b.innerHTML = (msg || "Load failed") + "";
+      var r = el("button", "sdr-dp-retry", "Retry");
       r.type = "button";
       r.onclick = function () { if (retryFn) retryFn(); };
       b.appendChild(r);
     } else {
-      b.innerHTML = msg || tc("暂无内容", "Nothing here yet");
+      b.innerHTML = msg || "Nothing here yet";
     }
     return b;
   }
@@ -1563,8 +1560,7 @@ function runDiscover(): void {
   function loadingText() {
     var p = _dp.progress;
     if (!p || !(p.total > 1) || p.done >= p.total) return null;
-    return tc("加载中… 已拉取 " + p.done + "/" + p.total + " 批",
-      "Loading… " + p.done + "/" + p.total + " batches");
+    return "Loading… " + p.done + "/" + p.total + " batches";
   }
   function pollSettled(keys, cb) {
     var t = setInterval(function () {
@@ -1587,10 +1583,8 @@ function runDiscover(): void {
     unknown: ["未知错误", "Unknown error"],
   };
   function errText(e) {
-    if (!e) return tc("未知错误", "Unknown error");
-    if (e.sdrKind === "no-box") return tc(
-      "未配置 stash-box — 请在 设置 → 元数据提供者 中添加一个实例",
-      "No stash-box configured — add one under Settings → Metadata Providers");
+    if (!e) return "Unknown error";
+    if (e.sdrKind === "no-box") return "No stash-box configured — add one under Settings → Metadata Providers";
     var pair = ERR_KIND_TEXT[e.sdrKind] || ERR_KIND_TEXT.unknown;
     var zh = pair[0], en = pair[1];
     // 明细一律附上：以前只有 "HTTP xxx" 才拼进去，于是源站的任何异常都只剩
@@ -1601,7 +1595,7 @@ function runDiscover(): void {
       zh += "（" + detail + "）";
       en += " (" + detail + ")";
     }
-    return tc(zh, en);
+    return en;
   }
 
   // ── 场景卡（SDR.buildSceneCard 原生结构 1:1 + 发现页徽标装饰）────────────
@@ -1654,8 +1648,8 @@ function runDiscover(): void {
       if (opts.inlib && item.hasLocalPerformer) {
         // 英文角标要短到与中文「库内演员」等宽（"Known performer" 在窄卡上压
         // 掉半张封面），缩写取 "Known"，完整解释放 title（用户 2026-10-28）
-        var libBadge = el("span", "sdr-overlay-inlib", tc("库内演员", "Known"));
-        libBadge.title = tc("这部片里有你库内的演员", "Features a performer in your library");
+        var libBadge = el("span", "sdr-overlay-inlib", "Known");
+        libBadge.title = "Features a performer in your library";
         badgeBox.appendChild(libBadge);
       }
     }
@@ -1784,13 +1778,11 @@ function runDiscover(): void {
       // 对不上眼前任何一类卡（用户 2026-10-29）。
       // 「已选」两个字单独包一层（2026-10-30）：窄屏多选栏放不下整句，CSS
       // 直接隐藏这个 span 与后面的说明，只留数字，和演员页 tab 同款。
-      var lab = '<span class="sdr-dp-selcount-lb">' + tc("已选", "Selected") + "</span>";
+      var lab = '<span class="sdr-dp-selcount-lb">' + "Selected" + "</span>";
       var mix = scN && pfN
-        ? "<i>· " + tc("场景 " + scN + " · 演员 " + pfN, scN + " scenes · " + pfN + " performers") + "</i>"
-        : "<i>· " + tc("本页 " + pageN + " 项", pageN + " on page") + "</i>";
-      refs.selCount.innerHTML = SDR.isZh()
-        ? lab + "<b>" + n + "</b>" + mix
-        : "<b>" + n + "</b>" + lab + mix;
+        ? "<i>· " + scN + " scenes · " + pfN + " performers" + "</i>"
+        : "<i>· " + pageN + " on page" + "</i>";
+      refs.selCount.innerHTML = "<b>" + n + "</b>" + lab + mix;
     }
     if (refs.selIgnore) refs.selIgnore.disabled = !n || _dp.sel.busy;
     // 关注只对演员成立：全是场景时置灰（不是隐藏——隐藏会让按钮组左右抽动）
@@ -1800,7 +1792,7 @@ function runDiscover(): void {
       var allOn = pageN > 0 && n >= pageN;
       refs.selAll.classList.toggle("on", allOn);
       refs.selAll.innerHTML = allOn ? I.selectOn : I.select;
-      refs.selAll.title = allOn ? tc("取消全选", "Deselect this page") : tc("全选本页", "Select this page");
+      refs.selAll.title = allOn ? "Deselect this page" : "Select this page";
     }
   }
   function setSelProgress(t) { _selProg = t; syncSelBar(); }
@@ -1914,21 +1906,18 @@ function runDiscover(): void {
     if (!sceneKeys.length && !perfKeys.length) {
       // 选中的全是已忽略项：不是写失败，别报「存储写不进去」（用户 2026-10-30）
       SDR.toast(already
-        ? tc("选中的 " + already + " 项都已在忽略列表里，无需重复忽略",
-             "Selected " + already + " items are already ignored")
-        : tc("忽略失败：浏览器存储写不进去（可能已满）",
-             "Ignore failed: browser storage rejected the write"), { duration: 6000 });
+        ? "Selected " + already + " items are already ignored"
+        : "Ignore failed: browser storage rejected the write", { duration: 6000 });
       return;
     }
     var parts = [];
-    if (sceneKeys.length) parts.push(tc(sceneKeys.length + " 部场景", sceneKeys.length + " scenes"));
-    if (perfKeys.length) parts.push(tc(perfKeys.length + " 位演员", perfKeys.length + " performers"));
-    var msg = tc("已忽略 ", "Ignored ") + parts.join(tc("、", " / ")) +
-      (failed ? tc(" · " + failed + " 项失败", " · " + failed + " failed") : "");
-    if (dropped) msg += tc(" · 超出上限，淘汰最旧 " + dropped + " 条",
-                           " · cap reached, dropped " + dropped + " oldest");
+    if (sceneKeys.length) parts.push(sceneKeys.length + " scenes");
+    if (perfKeys.length) parts.push(perfKeys.length + " performers");
+    var msg = "Ignored " + parts.join(" / ") +
+      (failed ? " · " + failed + " failed" : "");
+    if (dropped) msg += " · cap reached, dropped " + dropped + " oldest";
     SDR.toast(msg, {
-      actionText: tc("撤销", "Undo"),
+      actionText: "Undo",
       duration: 6000,
       onAction: function () {
         sceneKeys.forEach(function (k) { SDR.dpIgnore.remove("scenes", k); });
@@ -1954,14 +1943,14 @@ function runDiscover(): void {
     });
     exitSel();
     emitUnread();
-    SDR.toast(n ? tc("已关注 " + n + " 位演员", "Following " + n + " performer(s)")
-                : tc("这些演员都已关注", "Already following"));
+    SDR.toast(n ? "Following " + n + " performer(s)"
+                : "Already following");
   }
 
   // 迷你卡副标题「最新 <日期>」：日期整体不可断行，窄卡上只会折在「最新 」之后，
   // 不会出现「2026-10-」/「08」这种把日期劈成两半的断法（用户 2026-10-27 极窄屏）
   function subLatest(day) {
-    return tc("最新 ", "newest ") + '<span class="sdr-dp-nw">' + (day || "—") + "</span>";
+    return "newest " + '<span class="sdr-dp-nw">' + (day || "—") + "</span>";
   }
 
   function miniPerfCard(o) {
@@ -1981,7 +1970,7 @@ function runDiscover(): void {
     c.appendChild(ava);
     var tx = el("div", null);
     tx.style.minWidth = "0";
-    tx.appendChild(el("div", "sdr-dp-mini-name", o.name || tc("未知演员", "Unknown")));
+    tx.appendChild(el("div", "sdr-dp-mini-name", o.name || "Unknown"));
     if (o.sub) tx.appendChild(el("div", "sdr-dp-mini-sub", o.sub));
     c.appendChild(tx);
     if (o.badge) {
@@ -2016,7 +2005,7 @@ function runDiscover(): void {
     h.appendChild(el("h2", "sdr-dp-sec-title", (o.icon || "") + "<span>" + o.title + "</span>"));
     if (o.count) h.appendChild(el("span", "sdr-dp-sec-count", o.count));
     if (o.more) {
-      var m = el("button", "sdr-dp-sec-more", tc("查看更多 →", "More →"));
+      var m = el("button", "sdr-dp-sec-more", "More →");
       m.type = "button";
       m.addEventListener("click", o.more);
       h.appendChild(m);
@@ -2116,7 +2105,7 @@ function runDiscover(): void {
   // A stash-box has no popularity endpoint, so "trending" here is the source's
   // newest scenes. The tab keeps the familiar name; the ranking is not faked.
   function trendingTitle() {
-    return tc("热门", "Trending");
+    return "Trending";
   }
   function trendingDegraded(tp) {
     return !!(tp && tp.degraded);
@@ -2142,7 +2131,7 @@ function runDiscover(): void {
       }
     }
     if (!order.length) c.appendChild(stateBox("empty",
-      tc("所有模块已隐藏，可在设置中重新开启。", "All modules are hidden — re-enable them in Settings.")));
+      "All modules are hidden — re-enable them in Settings."));
   }
 
   function renderModule(id, parent, rows) {
@@ -2154,9 +2143,8 @@ function runDiscover(): void {
       var aw = (d ? (d.actorsWithNew || []) : []).filter(function (g) { return notifyItems(g).length > 0; });
       var awScenes = aw.reduce(function (n, g) { return n + notifyItems(g).length; }, 0);
       var s1 = sec(parent, {
-        icon: I.star, title: tc("有新发布的演员", "Performers with releases"), mod: "actors",
-        count: d ? tc(aw.length + " 位演员 · " + awScenes + " 部新作品 · " + lookbackText(d.recentDays, true),
-          aw.length + " performers · " + awScenes + " new · " + lookbackText(d.recentDays, false)) : "",
+        icon: I.star, title: "Performers with releases", mod: "actors",
+        count: d ? aw.length + " performers · " + awScenes + " new · " + lookbackText(d.recentDays, false) : "",
         // 查看更多 → 发现演员页「本地有更新」tab（用户 2026-10-25）
         more: function () { dpSetPrefs({ perfSrc: "local" }); switchView("performers"); },
       });
@@ -2165,10 +2153,10 @@ function runDiscover(): void {
         // 区分「没有可匹配的演员」与「窗口内确实没有新作品」（用户 2026-10-26）
         var noLinked = !(d.linked || []).length;
         secBody(s1, null).appendChild(stateBox("empty", noLinked
-          ? tc("本地演员还没有关联 stash-box 编号，无法匹配源数据", "No local performers are linked to stash-box IDs yet")
+          ? "No local performers are linked to stash-box IDs yet"
           : (d.actorsWithNew || []).length
-            ? tc("仅有预告内容（已在设置中静音预告提醒）", "Preview-only releases (preview alerts are muted in Settings)")
-            : tc("回看期内没有新作品", "No new releases in the lookback window")));
+            ? "Preview-only releases (preview alerts are muted in Settings)"
+            : "No new releases in the lookback window"));
       }
       else {
         var g1 = el("div", "sdr-dp-grid mini");
@@ -2180,8 +2168,8 @@ function runDiscover(): void {
             stashId: grp.performer.stashId,
             sub: subLatest(notifyNewest(grp)),
             // 角标用「新作 3」：与英文 "3 new" 等宽，完整说法进 title
-            badge: tc("新作 " + cnt, cnt + " new"),
-            badgeTitle: tc(cnt + " 部新作品", cnt + " new"),
+            badge: cnt + " new",
+            badgeTitle: cnt + " new",
             heart: followHas(grp.performer.stashId),
             onClick: function () { openPerfFilter(grp); },
           }));
@@ -2194,12 +2182,12 @@ function runDiscover(): void {
     if (id === "latest") {
       // 模块：最新发布（原生场景卡，每人 cap 2）
       var s2 = sec(parent, {
-        icon: I.latest, title: tc("最新发布", "Latest"), mod: "latest",
-        count: d ? tc((d.latest || []).length + " 部未拥有 · 每人最多 2 部", (d.latest || []).length + " unowned · max 2 per performer") : "",
+        icon: I.latest, title: "Latest", mod: "latest",
+        count: d ? (d.latest || []).length + " unowned · max 2 per performer" : "",
         more: function () { switchView("latest"); },
       });
       if (!d) secBody(s2, _dp.err.latest ? "error" : "loading", _dp.err.latest ? errText(_dp.err.latest) : loadingText(), retryLatest);
-      else if (!(d.latest || []).length) secBody(s2, null).appendChild(stateBox("empty", tc("暂无未拥有新场景", "No unowned new scenes")));
+      else if (!(d.latest || []).length) secBody(s2, null).appendChild(stateBox("empty", "No unowned new scenes"));
       else {
         var g2 = sceneGrid(d.latest.slice(0, prefetchLimit(rows.latest)));
         g2.classList.add("sdr-dp-grid");
@@ -2211,11 +2199,11 @@ function runDiscover(): void {
     if (id === "trending") {
       var s3 = sec(parent, {
         icon: I.trending, title: trendingTitle(), mod: "trending",
-        count: t ? tc(SDR.brandNameForEndpoint(t.source.endpoint, t.source.name) + " 全站榜 · 不限库内", "Site-wide · not library-filtered") : "",
+        count: t ? "Site-wide · not library-filtered" : "",
         more: function () { switchView("trending"); },
       });
       if (!t) secBody(s3, _dp.err.trending ? "error" : "loading", _dp.err.trending ? errText(_dp.err.trending) : null, function () { retryDataset("trending"); });
-      else if (!(t.items || []).length) secBody(s3, null).appendChild(stateBox("empty", tc("榜单暂无内容", "Empty list")));
+      else if (!(t.items || []).length) secBody(s3, null).appendChild(stateBox("empty", "Empty list"));
       else {
         var g3 = sceneGrid(t.items.slice(0, prefetchLimit(rows.trending)), { inlib: true });
         g3.classList.add("sdr-dp-grid");
@@ -2226,13 +2214,13 @@ function runDiscover(): void {
     }
     if (id === "preview") {
       var s4 = sec(parent, {
-        icon: I.preview, title: tc("即将发布", "Upcoming"), mod: "preview",
-        count: d ? tc("未来 " + d.previewDays + " 天 · " + (d.preview || []).length + " 部", "next " + d.previewDays + "d · " + (d.preview || []).length) : "",
+        icon: I.preview, title: "Upcoming", mod: "preview",
+        count: d ? "next " + d.previewDays + "d · " + (d.preview || []).length : "",
         // 查看更多 → 最新视图「预告」子 tab（预告分页并入最新 — 用户 2026-10-25）
         more: function () { dpSetPrefs({ latestSub: "preview" }); switchView("latest"); },
       });
       if (!d) secBody(s4, _dp.err.latest ? "error" : "loading", _dp.err.latest ? errText(_dp.err.latest) : loadingText(), retryLatest);
-      else if (!(d.preview || []).length) secBody(s4, null).appendChild(stateBox("empty", tc("近期没有待发布场景", "No upcoming scenes")));
+      else if (!(d.preview || []).length) secBody(s4, null).appendChild(stateBox("empty", "No upcoming scenes"));
       else {
         var g4 = sceneGrid(d.preview.slice(0, prefetchLimit(rows.preview)), { days: true });
         g4.classList.add("sdr-dp-grid");
@@ -2244,16 +2232,16 @@ function runDiscover(): void {
     if (id === "studios") {
       // 模块：工作室新发布（收藏工作室，cap 2/工作室）
       var s5 = sec(parent, {
-        icon: I.studios, title: tc("工作室新发布", "Studio releases"), mod: "studios",
-        count: st ? tc((st.studioCount || 0) + " 个收藏工作室 · 每工作室最多 2 部", (st.studioCount || 0) + " favorites · max 2 per studio") : "",
+        icon: I.studios, title: "Studio releases", mod: "studios",
+        count: st ? (st.studioCount || 0) + " favorites · max 2 per studio" : "",
         more: function () { switchView("studios"); },
       });
       if (!st) secBody(s5, _dp.err.studios ? "error" : "loading", _dp.err.studios ? errText(_dp.err.studios) : null, function () { retryDataset("studios"); });
       else if (!(st.items || []).length) {
         // 区分「还没有收藏工作室」与「收藏的工作室窗口内无新片」（用户 2026-10-26）
         secBody(s5, null).appendChild(stateBox("empty", !st.studioCount
-          ? tc("还没有收藏工作室，先在本地库里收藏工作室", "No favorite studios yet — favorite some in your library")
-          : tc("收藏的工作室暂无新作品", "No new releases from favorite studios")));
+          ? "No favorite studios yet — favorite some in your library"
+          : "No new releases from favorite studios"));
       }
       else {
         var g5 = sceneGrid(st.items.slice(0, prefetchLimit(rows.studios)));
@@ -2266,8 +2254,8 @@ function runDiscover(): void {
     if (id === "performers") {
       // 模块：发现演员（共同出演 ∥ 热门榜）
       var s6 = sec(parent, {
-        icon: I.performers, title: tc("发现演员", "Discover performers"), mod: "performers",
-        count: tc("不在库 · 共同出演 / 热门榜", "Not in library · co-starred / trending"),
+        icon: I.performers, title: "Discover performers", mod: "performers",
+        count: "Not in library · co-starred / trending",
         more: function () { switchView("performers"); },
       });
       if (!d || !tp) secBody(s6, "loading", null);
@@ -2279,14 +2267,14 @@ function runDiscover(): void {
             image: cs.meta.image,
             stashId: cs.meta.stashId,
             sub: coSub(cs),
-            badge: tc("共同出演", "Co-star"), badgeKind: "co",
+            badge: "Co-star", badgeKind: "co",
             onClick: function () { openPerfModal({ src: "co", stashId: cs.meta.stashId, name: cs.meta.name, image: cs.meta.image, scenes: cs.scenes, items: cs.items, coWith: cs.coWith }); },
           }));
         });
         trendingPerfMinis({ limit: Math.max(0, rows.performers * 12 - g6.children.length) }).forEach(function (pm) { g6.appendChild(pm); });
         if (!g6.children.length) s6.appendChild(stateBox("empty", trendingDegraded(tp)
-          ? tc("该源不提供热门演员榜；共同出演暂无可发现演员", "No trending list on this source; no co-starred performers to discover")
-          : tc("暂无可发现的演员", "No performers to discover")));
+          ? "No trending list on this source; no co-starred performers to discover"
+          : "No performers to discover"));
         else { s6.appendChild(g6); trimRows(g6, rows.performers); }
       }
       return;
@@ -2339,24 +2327,21 @@ function runDiscover(): void {
   // （用户 2026-10-27：「共同出演 ×64」看不出这 64 场是和谁演的）
   function coSub(cs) {
     var list = cs.coWith || [];
-    if (!list.length) return tc("共同出演", "Co-star");
+    if (!list.length) return "Co-star";
     var more = list.length - 1;
     // 副标题只负责「和谁」；类型由角标「共同出演」交代，不必重复说「共演」
-    return tc("与 " + list[0].name + (more ? " +" + more : ""),
-              "with " + list[0].name + (more ? " +" + more : ""));
+    return "with " + list[0].name + (more ? " +" + more : "");
   }
 
   // 弹窗里有整行宽度，把「和谁 + 几场」写全
   function coStat(p) {
     var list = p.coWith || [];
     var n = p.scenes || 0;
-    if (!list.length) return tc("共同出演 " + n + " 部", "in " + n + " scenes");
+    if (!list.length) return "in " + n + " scenes";
     if (list.length > 1) {
-      return tc("与 " + list[0].name + " 等 " + list.length + " 人共同出演 " + n + " 部",
-                "with " + list[0].name + " and " + (list.length - 1) + " more · " + n + " scenes");
+      return "with " + list[0].name + " and " + (list.length - 1) + " more · " + n + " scenes";
     }
-    return tc("与 " + list[0].name + " 共同出演 " + n + " 部",
-              "with " + list[0].name + " · " + n + " scenes");
+    return "with " + list[0].name + " · " + n + " scenes";
   }
   // 热门演员榜迷你卡（§3.5 子源 2；过滤已在库 §3.5）
   function trendingPerfMinis(o) {
@@ -2376,11 +2361,11 @@ function runDiscover(): void {
         stashId: pf.stashId,
         // 只留作品数：「· 最近有新作」在窄卡里必然被省略号吃掉
         // （实测 1280 下文字需 125px、可用只有 113px — 用户 2026-10-27）
-        sub: tc((pf.sceneCount || 0) + " 部作品", (pf.sceneCount || 0) + " scenes"),
+        sub: (pf.sceneCount || 0) + " scenes",
         // 角标只留序号：英文 "Trending #12" 有 12 字符，迷你卡只有 168px 宽，
         // 会被撑到半张卡；中文「热门榜 #12」已经够短，保持（用户 2026-10-28）
-        badge: tc("热门榜 #" + rank, "#" + rank), badgeKind: "hot",
-        badgeTitle: tc("热门榜第 " + rank + " 位", "Trending #" + rank),
+        badge: "#" + rank, badgeKind: "hot",
+        badgeTitle: "Trending #" + rank,
         onClick: function () { openPerfModal({ src: "hot", stashId: pf.stashId, name: pf.name, image: pf.image, sceneCount: pf.sceneCount, rank: rank }); },
       }));
     });
@@ -2391,10 +2376,10 @@ function runDiscover(): void {
   // preview 不再是独立页 tab，并入 latest 视图的「预告」子 tab（用户 2026-10-25）；
   // DRILL.preview 保留为 latest+previewSub 时的配置。
   var DRILL = {
-    latest: { title: tc("最新发布", "Latest"), key: "latest", items: function (d) { return d.latest || []; }, sort: "date-desc" },
-    preview: { title: tc("预告", "Upcoming"), key: "latest", items: function (d) { return d.preview || []; }, sort: "date-asc", days: true },
-    trending: { title: tc("热门", "Trending"), key: "trending", items: function (t) { return t.items || []; }, sort: "hot", inlib: true },
-    studios: { title: tc("工作室新发布", "Studio releases"), key: "studios", items: function (st) { return st.items || []; }, sort: "date-desc" },
+    latest: { title: "Latest", key: "latest", items: function (d) { return d.latest || []; }, sort: "date-desc" },
+    preview: { title: "Upcoming", key: "latest", items: function (d) { return d.preview || []; }, sort: "date-asc", days: true },
+    trending: { title: "Trending", key: "trending", items: function (t) { return t.items || []; }, sort: "hot", inlib: true },
+    studios: { title: "Studio releases", key: "studios", items: function (st) { return st.items || []; }, sort: "date-desc" },
   };
   function latestSub() {
     return dpPrefs().latestSub === "preview" ? "preview" : "new";
@@ -2427,8 +2412,8 @@ function runDiscover(): void {
     // 「返回总览」已移除（用户 2026-10-25 第七轮）
     if (view === "latest") {
       var subRow = el("div", "sdr-dp-tabs sdr-dp-subtabs");
-      [["new", tc("已发布 · " + (ds.latest || []).length, "Released · " + (ds.latest || []).length)],
-       ["preview", tc("预告 · " + (ds.preview || []).length, "Upcoming · " + (ds.preview || []).length)]].forEach(function (pair) {
+      [["new", "Released · " + (ds.latest || []).length],
+       ["preview", "Upcoming · " + (ds.preview || []).length]].forEach(function (pair) {
         var b = el("button", "sdr-dp-tab" + (sub === pair[0] ? " on" : ""), pair[1]);
         b.type = "button";
         b.addEventListener("click", function () {
@@ -2463,15 +2448,14 @@ function runDiscover(): void {
       // （用户 2026-10-25 第四轮；有关注但无新发布仍走通用空态）
       if (view === "studios" && !ds.studioCount) {
         var noFav = stateBox("empty",
-          tc("还没有收藏的工作室。在 Stash 中收藏（♥）工作室后，其新作品会出现在这里。",
-             "No favorited studios yet. Favorite (♥) studios in Stash and their new releases will show up here."));
-        var goStash = el("button", "sdr-dp-btn primary", tc("去 Stash 查看", "Open Stash studios"));
+          "No favorited studios yet. Favorite (♥) studios in Stash and their new releases will show up here.");
+        var goStash = el("button", "sdr-dp-btn primary", "Open Stash studios");
         goStash.type = "button";
         goStash.addEventListener("click", function () { window.location.assign(SDR.appUrl("/studios")); });
         noFav.appendChild(goStash);
         c.appendChild(noFav);
       } else {
-        c.appendChild(stateBox("empty", _dp.search ? tc("没有匹配的场景", "No matching scenes") : tc("暂无内容", "Nothing here yet")));
+        c.appendChild(stateBox("empty", _dp.search ? "No matching scenes" : "Nothing here yet"));
       }
     } else {
       c.appendChild(sceneGrid(pageItems, { days: cfg.days, allowList: true }));
@@ -2526,19 +2510,15 @@ function runDiscover(): void {
     var bar = el("div", opts.top ? "sdr-dp-headrow-pager" : "sdr-dp-pagerow");
     // 页号由按钮高亮表达、每页数筛选栏已有 → 紧凑版只留总数
     bar.appendChild(el("span", "sdr-dp-pcount", opts.top
-      ? tc("共 " + total + " 部", total + " scenes")
-      : tc("第 " + _dp.page + " / " + totalPages + " 页 · 共 " + total + " 部 · 每页 " + perPage,
-           "Page " + _dp.page + " / " + totalPages + " · " + total + " items")));
+      ? total + " scenes"
+      : "Page " + _dp.page + " / " + totalPages + " · " + total + " items"));
     // 缓存被裁时的唯一可见信号。不写条数（左边「共 N 部」是过滤后的数，
     // 两个数并排会互相打架），细节放 title。
     if (opts.top && opts.trim) {
-      var chip = el("button", "sdr-dp-cachetrim", tc("缓存不完整", "Cache incomplete"));
+      var chip = el("button", "sdr-dp-cachetrim", "Cache incomplete");
       chip.type = "button";
-      chip.title = tc(
-        "浏览器缓存只存下最新 " + opts.trim.kept + " 部（本次共拉到 " + opts.trim.seen +
-          " 部），更早的没写进存储。点一下重新拉取。",
-        "Only the newest " + opts.trim.kept + " of " + opts.trim.seen +
-          " scenes fit in the browser cache. Click to refetch.");
+      chip.title = "Only the newest " + opts.trim.kept + " of " + opts.trim.seen +
+          " scenes fit in the browser cache. Click to refetch.";
       chip.setAttribute("aria-label", chip.title);
       chip.addEventListener("click", doRefresh);
       bar.appendChild(chip);
@@ -2556,7 +2536,7 @@ function runDiscover(): void {
     // 子切换（本地有更新 | 共同出演 | 热门榜）
     // 英文标签缩短 + tab 允许换行，避免长词溢出按钮（用户 2026-10-27）
     var sub = el("div", "sdr-dp-tabs sdr-dp-subtabs");
-    [["local", tc("本地有更新", "Local")], ["co", tc("共同出演", "Co-starred")], ["hot", tc("热门演员榜", "Trending")]].forEach(function (pair) {
+    [["local", "Local"], ["co", "Co-starred"], ["hot", "Trending"]].forEach(function (pair) {
       var b = el("button", "sdr-dp-tab" + (src === pair[0] ? " on" : ""), pair[1]);
       b.type = "button";
       b.addEventListener("click", function () {
@@ -2579,10 +2559,10 @@ function runDiscover(): void {
     }
     var q = _dp.search.trim().toLowerCase();
     var grid = el("div", "sdr-dp-grid mini");
-    var emptyMsg = tc("暂无可发现的演员", "No performers to discover");
+    var emptyMsg = "No performers to discover";
     if (src === "local") {
       // 本地所有有更新的演员（搜索可过滤，点击 → 演员过滤视图）
-      emptyMsg = tc("回看期内没有新作品", "No new releases in the lookback window");
+      emptyMsg = "No new releases in the lookback window";
       (d.actorsWithNew || []).forEach(function (grp) {
         var nm = grp.performer.name || "";
         if (q && nm.toLowerCase().indexOf(q) === -1) return;
@@ -2591,8 +2571,8 @@ function runDiscover(): void {
           image: grp.performer.image,
           stashId: grp.performer.stashId,
           sub: subLatest(grp.newest),
-          badge: tc("新作 " + grp.items.length, grp.items.length + " new"),
-          badgeTitle: tc(grp.items.length + " 部新作品", grp.items.length + " new"),
+          badge: grp.items.length + " new",
+          badgeTitle: grp.items.length + " new",
           heart: followHas(grp.performer.stashId),
           onClick: function () { openPerfFilter(grp); },
         }));
@@ -2605,14 +2585,14 @@ function runDiscover(): void {
           image: cs.meta.image,
           stashId: cs.meta.stashId,
           sub: coSub(cs),
-          badge: tc("共同出演", "Co-star"), badgeKind: "co",
+          badge: "Co-star", badgeKind: "co",
           onClick: function () { openPerfModal({ src: "co", stashId: cs.meta.stashId, name: cs.meta.name, image: cs.meta.image, scenes: cs.scenes, items: cs.items, coWith: cs.coWith }); },
         }));
       });
     } else {
       trendingPerfMinis().forEach(function (pm) { grid.appendChild(pm); });
       if (!grid.children.length && trendingDegraded(_dp.d.trendingPerf)) {
-        emptyMsg = tc("该源不提供热门演员榜", "This source has no trending performers list");
+        emptyMsg = "This source has no trending performers list";
       }
     }
     if (!grid.children.length) c.appendChild(stateBox("empty", emptyMsg));
@@ -2638,23 +2618,22 @@ function runDiscover(): void {
   // 这里只留下二次点击之后要做的业务：入库/忽略/撤销/toast。
   function perfIgnoreButton(endpoint, p, after) {
     return SDR.banButton({
-      label: tc("忽略", "Ignore"),
-      title: tc("忽略这位演员（设置 → 已忽略管理 可恢复）",
-                "Ignore this performer (restore under Settings → Ignored)"),
-      aria: tc("忽略这位演员", "Ignore this performer"),
+      label: "Ignore",
+      title: "Ignore this performer (restore under Settings → Ignored)",
+      aria: "Ignore this performer",
       onConfirm: function () {
       var r = SDR.dpIgnore.ignorePerformer({
         endpoint: endpoint, stashId: p.stashId, name: p.name, image: p.image, aliases: p.aliases,
         country: p.country, birthdate: p.birthdate, gender: p.gender,
       });
       if (!r.ok) {
-        SDR.toast(tc("忽略失败：浏览器存储写不进去", "Ignore failed: storage rejected the write"),
+        SDR.toast("Ignore failed: storage rejected the write",
           { duration: 6000 });
         return;
       }
       try { window.dispatchEvent(new CustomEvent("sdr:ignore-changed")); } catch (_) {}
-      SDR.toast(tc("已忽略「" + (p.name || "") + "」", "Ignored: " + (p.name || "")), {
-        actionText: tc("撤销", "Undo"),
+      SDR.toast("Ignored: " + (p.name || ""), {
+        actionText: "Undo",
         onAction: function () {
           SDR.dpIgnore.remove("performers", r.key);
           try { window.dispatchEvent(new CustomEvent("sdr:ignore-changed")); } catch (_) {}
@@ -2689,7 +2668,7 @@ function runDiscover(): void {
     // 统计行走详情区 info 列（第四轮：不放按钮区下面）
     var statText = p.src === "co"
       ? coStat(p)
-      : tc("热门榜 #" + (p.rank || "?") + " · " + (p.sceneCount || 0) + " 部作品", "Trending #" + (p.rank || "?") + " · " + (p.sceneCount || 0) + " scenes");
+      : "Trending #" + (p.rank || "?") + " · " + (p.sceneCount || 0) + " scenes";
     var h = buildPerfHead({ name: p.name, image: p.image, stashId: p.stashId, endpoint: endpoint, modal: true, stat: statText });
     body.appendChild(h.head);
 
@@ -2717,7 +2696,7 @@ function runDiscover(): void {
     sc.setAttribute("data-csize", String(_dp.csize));
     // 角标三件套同理：弹层此时还没挂进 DOM，显式传节点写一次
     applyBadgePrefs([sc]);
-    sc.appendChild(el("h4", "sdr-dp-pfsect", tc("相关场景", "Related scenes")));
+    sc.appendChild(el("h4", "sdr-dp-pfsect", "Related scenes"));
     var scBody = el("div");
     sc.appendChild(scBody);
     body.appendChild(sc);
@@ -2751,23 +2730,23 @@ function runDiscover(): void {
         if (!_dpModal) return;
         scBody.innerHTML = "";
         var scenes = (qs && qs.scenes) || [];
-        if (!scenes.length) { scBody.appendChild(stateBox("empty", tc("暂无场景", "No scenes"))); return; }
+        if (!scenes.length) { scBody.appendChild(stateBox("empty", "No scenes")); return; }
         var box2 = { name: d.source.name, endpoint: endpoint, apiKey: apiKey };
         scBody.appendChild(sceneGrid(scenes.map(function (s2) { return shapeBoxItem(box2, s2); }), { allowList: true }));
         SDR.layoutCardGrid();
       }).catch(function () {
           if (!_dpModal) return;
           scBody.innerHTML = "";
-          scBody.appendChild(stateBox("empty", tc("场景加载失败", "Failed to load scenes")));
+          scBody.appendChild(stateBox("empty", "Failed to load scenes"));
         });
     }
   }
   function genderLabel(g) {
     var M = {
-      FEMALE: tc("女", "Female"), MALE: tc("男", "Male"),
-      TRANSGENDER_FEMALE: tc("跨性别女性", "Trans female"),
-      TRANSGENDER_MALE: tc("跨性别男性", "Trans male"),
-      INTERSEX: tc("间性", "Intersex"), NON_BINARY: tc("非二元", "Non-binary"),
+      FEMALE: "Female", MALE: "Male",
+      TRANSGENDER_FEMALE: "Trans female",
+      TRANSGENDER_MALE: "Trans male",
+      INTERSEX: "Intersex", NON_BINARY: "Non-binary",
     };
     return M[g] || g;
   }
@@ -2800,7 +2779,7 @@ function runDiscover(): void {
     av.appendChild(pic);
     head.appendChild(av);
     var info = el("div", "sdr-dp-pfinfo");
-    info.appendChild(el("div", "sdr-dp-pfname", p.name || tc("未知演员", "Unknown")));
+    info.appendChild(el("div", "sdr-dp-pfname", p.name || "Unknown"));
     var aliasLine = el("div", "sdr-dp-pfmeta sdr-dp-pfalias");
     info.appendChild(aliasLine);
     var genderLine = el("div", "sdr-dp-pfmeta sdr-dp-pfgender");
@@ -2832,8 +2811,8 @@ function runDiscover(): void {
     var prev = el("button", "sdr-dp-avnav prev", "❮");
     var next = el("button", "sdr-dp-avnav next", "❯");
     prev.type = next.type = "button";
-    prev.title = tc("上一张头像", "Previous avatar");
-    next.title = tc("下一张头像", "Next avatar");
+    prev.title = "Previous avatar";
+    next.title = "Next avatar";
     prev.setAttribute("aria-label", prev.title);
     next.setAttribute("aria-label", next.title);
 
@@ -2886,10 +2865,10 @@ function runDiscover(): void {
     }
     var bd = pf.birth_date || pf.birthdate;
     var age = bd ? ageFromBirth(bd) : null;
-    if (age) parts.push(document.createTextNode(tc(age + " 岁", age + " y/o")));
+    if (age) parts.push(document.createTextNode(age + " y/o"));
     if (bd) {
       var born = String(bd).slice(0, 10);
-      parts.push(document.createTextNode(tc("生日 " + born, "Born " + born)));
+      parts.push(document.createTextNode("Born " + born));
     }
     parts.forEach(function (node, i) {
       if (i) line.appendChild(document.createTextNode(" · "));
@@ -2898,7 +2877,7 @@ function runDiscover(): void {
     var al = pf.alias_list || pf.aliases;
     if (al && al.length) {
       // 与演员详情「搜索关联演员」的别名结构一致：只列 3 个，其余用 +N 徽标
-      h.aliasLine.textContent = tc("别名：", "Aliases: ") + al.slice(0, 3).join(" / ");
+      h.aliasLine.textContent = "Aliases: " + al.slice(0, 3).join(" / ");
       if (al.length > 3) {
         h.aliasLine.appendChild(document.createTextNode(" "));
         var more = document.createElement("span");
@@ -2954,21 +2933,20 @@ function runDiscover(): void {
   function renderPerfFilter(c) {
     var g = _dp.perfGroup;
     var d = _dp.d.latest;
-    if (!g || !d) { c.appendChild(stateBox("empty", tc("请从「有新发布的演员」或「关注」进入", "Open from a performer card"))); return; }
+    if (!g || !d) { c.appendChild(stateBox("empty", "Open from a performer card")); return; }
     var pf = g.performer;
     var endpoint = d.source.endpoint;
 
     // 头部：共享演员详情模块（与发现演员弹层同构 — 用户 2026-10-25）
     // 统计行走详情区 info 列（第四轮：不放按钮区下面）
     var h = buildPerfHead({ name: pf.name, image: pf.image, stashId: pf.stashId, endpoint: endpoint,
-      stat: tc(g.items.length + " 部新作品 · 最新 " + (g.newest || "—"),
-        g.items.length + " new · newest " + (g.newest || "—")) });
+      stat: g.items.length + " new · newest " + (g.newest || "—") });
     // 右上角返回：回到进入本视图前的列表（总览 / 本地有更新 / 关注）
     // — 取代原 stash-box 外链图标（用户 2026-10-27）
     var backBtn = el("button", "sdr-dp-extbtn", I.back);
     backBtn.type = "button";
-    backBtn.title = tc("返回列表", "Back to list");
-    backBtn.setAttribute("aria-label", tc("返回列表", "Back to list"));
+    backBtn.title = "Back to list";
+    backBtn.setAttribute("aria-label", "Back to list");
     backBtn.addEventListener("click", function () { switchView(_dp.perfFrom || "performers"); });
     h.head.appendChild(backBtn);
     h.head.classList.add("has-back");
@@ -2979,7 +2957,7 @@ function runDiscover(): void {
     // 爱心单独包一层（用户 2026-10-29）：要比正文放大一号，并做成「白里透粉」
     function heartHTML(on) {
       return '<span class="sdr-dp-heart">' + (on ? "♥" : "♡") + "</span>" +
-             "<span>" + (on ? tc("已关注", "Following") : tc("关注", "Follow")) + "</span>";
+             "<span>" + (on ? "Following" : "Follow") + "</span>";
     }
     var heartBtn = el("button", "sdr-dp-btn" + (followHas(pf.stashId) ? " loved" : ""),
       heartHTML(followHas(pf.stashId)));
@@ -2991,9 +2969,9 @@ function runDiscover(): void {
       emitUnread();
     });
     acts.appendChild(heartBtn);
-    var tabBtn = el("button", "sdr-dp-btn", tc("发现 Tab", "Discover tab"));
+    var tabBtn = el("button", "sdr-dp-btn", "Discover tab");
     tabBtn.type = "button";
-    tabBtn.title = tc("去该演员页的「发现」标签", "Open this performer's Discover tab");
+    tabBtn.title = "Open this performer's Discover tab";
     tabBtn.addEventListener("click", function () {
       try { sessionStorage.setItem("SDR:dp:openTab", String(pf.localId)); } catch (_) {}
       window.location.assign(SDR.appUrl("/performers/" + pf.localId));
@@ -3005,7 +2983,7 @@ function runDiscover(): void {
     boxBtn.href = SDR.boxWebBase(endpoint) + "/performers/" + pf.stashId;
     boxBtn.target = "_blank";
     boxBtn.rel = "noopener noreferrer";
-    boxBtn.title = tc("在 stash-box 打开", "Open on stash-box");
+    boxBtn.title = "Open on stash-box";
     acts.appendChild(boxBtn);
     // 忽略演员（§6.3）
     acts.appendChild(perfIgnoreButton(endpoint, pf, function () { render(); }));
@@ -3013,13 +2991,13 @@ function runDiscover(): void {
 
     // 已被忽略的演员：从关注页「详情」跳进来时会是空列表，改成占位 + 恢复
     if (SDR.dpIgnore && SDR.dpIgnore.isPerformerIgnored(endpoint, pf.stashId)) {
-      var igbox = stateBox("empty", tc("这位演员已在发现页被忽略", "This performer is ignored on Discover"));
-      var igRestore = el("button", "sdr-dp-btn primary", tc("恢复显示", "Restore"));
+      var igbox = stateBox("empty", "This performer is ignored on Discover");
+      var igRestore = el("button", "sdr-dp-btn primary", "Restore");
       igRestore.type = "button";
       igRestore.addEventListener("click", function () {
         var rr = SDR.dpIgnore.remove("performers", SDR.dpIgnore.key(endpoint, pf.stashId));
         if (!rr.ok) {
-          SDR.toast(tc("恢复失败：浏览器存储写不进去", "Restore failed: storage rejected the write"),
+          SDR.toast("Restore failed: storage rejected the write",
             { duration: 6000 });
           return;
         }
@@ -3054,7 +3032,7 @@ function runDiscover(): void {
   function renderStudioFilter(c) {
     var g = _dp.studioGroup;
     var st = _dp.d.studios;
-    if (!g || !st) { c.appendChild(stateBox("empty", tc("请从「工作室」视图进入", "Open from a studio card"))); return; }
+    if (!g || !st) { c.appendChild(stateBox("empty", "Open from a studio card")); return; }
     var endpoint = st.source.endpoint;
     var studio = g.studio || {};
 
@@ -3079,23 +3057,22 @@ function runDiscover(): void {
     var info = el("div", "sdr-dp-pfinfo");
     info.appendChild(el("div", "sdr-dp-pfname", studio.name || ""));
     var meta = el("div", "sdr-dp-pfmeta");
-    meta.textContent = tc(g.items.length + " 部新作品 · 最新 " + (g.newest || "—") + " · 已收藏",
-      g.items.length + " new · newest " + (g.newest || "—") + " · favorited");
+    meta.textContent = g.items.length + " new · newest " + (g.newest || "—") + " · favorited";
     info.appendChild(meta);
     head.appendChild(info);
     // 右上角返回（用户 2026-10-27）：进到工作室详情后比「去 stash-box」更常用的是
     // 回列表；外链在下方 acts 里已有同名按钮，不重复。
     var back = el("button", "sdr-dp-extbtn", I.back);
     back.type = "button";
-    back.title = tc("返回工作室列表", "Back to studios");
-    back.setAttribute("aria-label", tc("返回工作室列表", "Back to studios"));
+    back.title = "Back to studios";
+    back.setAttribute("aria-label", "Back to studios");
     back.addEventListener("click", function () { switchView("studios"); });
     head.appendChild(back);
     c.appendChild(head);
 
     var acts = el("div", "sdr-dp-pfactions");
     if (studio.localId) {
-      var homeBtn = el("button", "sdr-dp-btn", tc("工作室主页", "Studio page"));
+      var homeBtn = el("button", "sdr-dp-btn", "Studio page");
       homeBtn.type = "button";
       homeBtn.addEventListener("click", function () { window.location.assign(SDR.appUrl("/studios/" + studio.localId)); });
       acts.appendChild(homeBtn);
@@ -3147,9 +3124,8 @@ function runDiscover(): void {
     if (ignoredFollow.length) {
       var igbar = el("div", "sdr-dp-ignbar");
       igbar.appendChild(el("span", "sdr-dp-ignbar-text",
-        tc("已忽略 " + ignoredFollow.length + " 位关注中的演员",
-           ignoredFollow.length + " followed performer" + (ignoredFollow.length > 1 ? "s" : "") + " ignored")));
-      var igbtn = el("button", "sdr-dp-btn ghost sm", tc("管理", "Manage"));
+        ignoredFollow.length + " followed performer" + (ignoredFollow.length > 1 ? "s" : "") + " ignored"));
+      var igbtn = el("button", "sdr-dp-btn ghost sm", "Manage");
       igbtn.type = "button";
       igbtn.addEventListener("click", function () { switchView("ignored"); });
       igbar.appendChild(igbtn);
@@ -3159,13 +3135,10 @@ function runDiscover(): void {
     if (!fl.length) {
       var empty = stateBox("empty",
         ignoredFollow.length
-          ? tc("关注的演员当前都在已忽略列表里。点上面的「管理」可以恢复。",
-               "All followed performers on this source are ignored. Use Manage above to restore them.")
+          ? "All followed performers on this source are ignored. Use Manage above to restore them."
           : allFollow.length
-            ? tc("当前数据源下还没有关注的演员。切换数据源，或从收藏导入当前源的演员。",
-                 "No followed performers on the current source. Switch the source, or import its favorites.")
-            : tc("还没有关注的演员。在演员卡上点 ♥ 即可关注，或从库内收藏一键导入。",
-                 "Not following anyone yet. Tap ♥ on a performer card, or import your ❤ favorites in one tap."));
+            ? "No followed performers on the current source. Switch the source, or import its favorites."
+            : "Not following anyone yet. Tap ♥ on a performer card, or import your ❤ favorites in one tap.");
       empty.appendChild(makeImportButton());
       c.appendChild(empty);
       return;
@@ -3185,7 +3158,7 @@ function runDiscover(): void {
         return !!g && g.items.some(function (it) { return itemHaystack(it).indexOf(q) !== -1; });
       });
       if (!fl.length) {
-        c.appendChild(stateBox("empty", tc("没有匹配的演员或场景", "No matching performers or scenes")));
+        c.appendChild(stateBox("empty", "No matching performers or scenes"));
         return;
       }
     }
@@ -3218,12 +3191,12 @@ function runDiscover(): void {
     });
     var bar = el("div", "sdr-dp-followbar");
     bar.appendChild(el("span", "sdr-dp-pcount",
-      tc(fl.length + " 位关注 · " + unreadTotal + " 部未读", fl.length + " followed · " + unreadTotal + " unread")));
+      fl.length + " followed · " + unreadTotal + " unread"));
     // 按钮组靠右（用户 2026-10-27）：导入按钮常驻最右，「全部已读」出现时贴其左侧，
     // 不再出现"三个子元素被 space-between 顶到居中"的跳位。
     var barActs = el("div", "sdr-dp-followbar-acts");
     if (unreadTotal > 0) {
-      var allBtn = el("button", "sdr-dp-btn primary", I.check + "<span>" + tc("全部已读", "Mark all read") + "</span>");
+      var allBtn = el("button", "sdr-dp-btn primary", I.check + "<span>" + "Mark all read" + "</span>");
       allBtn.type = "button";
       allBtn.addEventListener("click", function () {
         readMarkAll(allPairs);
@@ -3249,15 +3222,14 @@ function runDiscover(): void {
       img.onerror = function () { this.src = letterAvatar(f.name); };
       head.appendChild(img);
       var info = el("div", "sdr-dp-fgrp-info");
-      info.appendChild(el("div", "sdr-dp-mini-name", f.name || tc("未知演员", "Unknown")));
+      info.appendChild(el("div", "sdr-dp-mini-name", f.name || "Unknown"));
       var unread = 0;
       if (g) notifyItems(g).forEach(function (it) { if (!readIs(it.endpoint, it.scene.id)) unread++; });
       var sub = el("div", "sdr-dp-mini-sub");
       var prevOnly = !!(g && g.items.length && !notifyItems(g).length);
-      sub.textContent = !g ? tc("回看期内暂无新作品", "No new releases in the lookback window")
-        : prevOnly ? tc(g.items.length + " 部预告（不提醒）", g.items.length + " preview only (muted)")
-        : tc(g.items.length + " 部新作品 · " + (unread ? unread + " 部未读" : "已读"),
-             g.items.length + " new · " + (unread ? unread + " unread" : "all read"));
+      sub.textContent = !g ? "No new releases in the lookback window"
+        : prevOnly ? g.items.length + " preview only (muted)"
+        : g.items.length + " new · " + (unread ? unread + " unread" : "all read");
       if (g && unread) sub.classList.add("has-unread");
       info.appendChild(sub);
       head.appendChild(info);
@@ -3274,7 +3246,7 @@ function runDiscover(): void {
       if (g) {
         var caret = el("button", "sdr-dp-fgrp-caret" + (isOpen ? " open" : ""), "");
         caret.type = "button";
-        caret.title = tc("展开 / 收起", "Expand / collapse");
+        caret.title = "Expand / collapse";
         caret.innerHTML = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" ' +
           'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
           '<path d="M4 6l4 4 4-4"/></svg>';
@@ -3285,7 +3257,7 @@ function runDiscover(): void {
         rightBox.appendChild(caret);
       }
       // 详情 = 主色 tonal（半实心）：比 ghost 明显，又不像 primary 那样一屏变成色带
-      var goBtn = el("button", "sdr-dp-btn tonal", tc("详情", "Details"));
+      var goBtn = el("button", "sdr-dp-btn tonal", "Details");
       goBtn.type = "button";
       goBtn.addEventListener("click", function (e) {
         e.stopPropagation();
@@ -3297,7 +3269,7 @@ function runDiscover(): void {
       // 版按钮过宽；改成图标后中英两版宽度一致 — 用户 2026-10-27）
       var unfBtn = el("button", "sdr-dp-btn tonal danger icon-only", I.heartOff);
       unfBtn.type = "button";
-      unfBtn.title = tc("取消关注", "Unfollow");
+      unfBtn.title = "Unfollow";
       unfBtn.setAttribute("aria-label", unfBtn.title);
       unfBtn.addEventListener("click", function (e) {
         e.stopPropagation();
@@ -3439,7 +3411,7 @@ function runDiscover(): void {
   function restoreIgn(kind, key) {
     var r = SDR.dpIgnore.remove(kind, key);
     if (!r.ok) {
-      SDR.toast(tc("恢复失败：浏览器存储写不进去", "Restore failed: storage rejected the write"), { duration: 6000 });
+      SDR.toast("Restore failed: storage rejected the write", { duration: 6000 });
       return false;
     }
     try { window.dispatchEvent(new CustomEvent("sdr:ignore-changed")); } catch (_) {}
@@ -3485,8 +3457,7 @@ function runDiscover(): void {
         });
         body.appendChild(pwrap);
       }
-      body.appendChild(el("div", "sdr-dp-igmodalmeta", tc("忽略于 " + new Date(row.at || 0).toLocaleString(),
-        "Ignored " + new Date(row.at || 0).toLocaleString())));
+      body.appendChild(el("div", "sdr-dp-igmodalmeta", "Ignored " + new Date(row.at || 0).toLocaleString()));
     } else {
       // 头像改成竖版 132×198（与「发现演员」弹窗的 .sdr-find-photo-frame 同尺寸，
       // 用户 2026-10-30 第 3 条）。竖版之后若仍上下堆叠，右侧会空出 200 多像素的
@@ -3512,8 +3483,8 @@ function runDiscover(): void {
       else if (row.country) meta.appendChild(el("span", null, String(row.country).toUpperCase()));
       var gm = genderNode(row.gender);
       if (gm) meta.appendChild(gm);
-      if (ag != null) meta.appendChild(el("span", null, ag + tc(" 岁", " yrs")));
-      if (row.birthdate) meta.appendChild(el("span", null, tc("生日 ", "Born ") + row.birthdate));
+      if (ag != null) meta.appendChild(el("span", null, ag + " yrs"));
+      if (row.birthdate) meta.appendChild(el("span", null, "Born " + row.birthdate));
       if (meta.childNodes.length) pmain.appendChild(meta);
       if ((row.alias_list || []).length) {
         var awrap = el("div", "sdr-dp-igchips");
@@ -3525,21 +3496,20 @@ function runDiscover(): void {
       var kp = ignKeyParts(row.key);
       if (kp.id) {
         pmain.appendChild(el("div", "sdr-dp-igmodalmeta dim",
-          tc("来源 ", "Source ") + ignSourceName(row.key) + " · #" + kp.id));
+          "Source " + ignSourceName(row.key) + " · #" + kp.id));
       }
       // 「忽略于」跟着信息栏走（原来贴在弹窗底部，分栏后放在右栏末尾更连贯）
-      pmain.appendChild(el("div", "sdr-dp-igmodalmeta dim", tc("忽略于 " + new Date(row.at || 0).toLocaleString(),
-        "Ignored " + new Date(row.at || 0).toLocaleString())));
+      pmain.appendChild(el("div", "sdr-dp-igmodalmeta dim", "Ignored " + new Date(row.at || 0).toLocaleString()));
     }
 
     var acts = el("div", "sdr-dp-pfactions");
-    var ok = el("button", "sdr-dp-btn primary", tc("恢复显示", "Restore"));
+    var ok = el("button", "sdr-dp-btn primary", "Restore");
     ok.type = "button";
     ok.addEventListener("click", function () {
       if (restoreIgn(kind, row.key)) shutdown();
     });
     acts.appendChild(ok);
-    var no = el("button", "sdr-dp-btn ghost", tc("关闭", "Close"));
+    var no = el("button", "sdr-dp-btn ghost", "Close");
     no.type = "button";
     no.addEventListener("click", shutdown);
     acts.appendChild(no);
@@ -3566,18 +3536,18 @@ function runDiscover(): void {
     SDR.bindOverlayClose(overlay, shutdown);
     var m = el("div", "sdr-dp-modal sdr-dp-igmodal");
     var body = el("div", "sdr-dp-modal-body");
-    body.appendChild(el("div", "sdr-dp-igmodaltitle", tc("恢复全部", "Restore all")));
+    body.appendChild(el("div", "sdr-dp-igmodaltitle", "Restore all"));
     body.appendChild(el("div", "sdr-dp-igmodalmeta",
-      isScene ? tc("将恢复 " + n + " 部场景，此操作不可撤销。", n + " scene(s) will be restored. This cannot be undone.")
-              : tc("将恢复 " + n + " 位演员，此操作不可撤销。", n + " performer(s) will be restored. This cannot be undone.")));
+      isScene ? n + " scene(s) will be restored. This cannot be undone."
+              : n + " performer(s) will be restored. This cannot be undone."));
     var acts = el("div", "sdr-dp-pfactions");
-    var yes = el("button", "sdr-dp-btn primary", tc("恢复 " + n + (isScene ? " 部" : " 位"), "Restore " + n));
+    var yes = el("button", "sdr-dp-btn primary", "Restore " + n);
     yes.type = "button";
     yes.addEventListener("click", function () {
       var r = SDR.dpIgnore.restoreAll(kind);
       shutdown();
       if (!r.ok) {
-        SDR.toast(tc("恢复失败：浏览器存储写不进去", "Restore failed: storage rejected the write"), { duration: 6000 });
+        SDR.toast("Restore failed: storage rejected the write", { duration: 6000 });
         return;
       }
       try { window.dispatchEvent(new CustomEvent("sdr:ignore-changed")); } catch (_) {}
@@ -3585,7 +3555,7 @@ function runDiscover(): void {
       render();
     });
     acts.appendChild(yes);
-    var no = el("button", "sdr-dp-btn ghost", tc("取消", "Cancel"));
+    var no = el("button", "sdr-dp-btn ghost", "Cancel");
     no.type = "button";
     no.addEventListener("click", shutdown);
     acts.appendChild(no);
@@ -3607,9 +3577,9 @@ function runDiscover(): void {
       document.body.appendChild(a);
       a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-      SDR.toast(tc("已导出忽略记录", "Ignored records exported"));
+      SDR.toast("Ignored records exported");
     } catch (e) {
-      SDR.toast(tc("导出失败：", "Export failed: ") + ((e && e.message) || e), { duration: 6000 });
+      SDR.toast("Export failed: " + ((e && e.message) || e), { duration: 6000 });
     }
   }
 
@@ -3630,7 +3600,7 @@ function runDiscover(): void {
         try { res = SDR.dpIgnore.importJSON(String(rd.result || "")); }
         catch (e) { res = { ok: false, error: (e && e.message) || String(e), added: 0, skipped: 0 }; }
         if (!res.ok) {
-          SDR.toast(tc("导入失败：", "Import failed: ") + (res.error || ""), { duration: 6000 });
+          SDR.toast("Import failed: " + (res.error || ""), { duration: 6000 });
           return;
         }
         try { window.dispatchEvent(new CustomEvent("sdr:ignore-changed")); } catch (_) {}
@@ -3640,18 +3610,15 @@ function runDiscover(): void {
         // 文件版本比插件新时提示一句（字段不认识的只会少显示，不会写坏）。
         var note = "";
         if (res.invalid) {
-          note += tc(" · " + res.invalid + " 条格式无效已跳过",
-                     " · " + res.invalid + " malformed skipped");
+          note += " · " + res.invalid + " malformed skipped";
         }
         if (res.fileVersion > 1) {
-          note += tc(" · 文件版本 " + res.fileVersion + " 比插件新，未识别字段已忽略",
-                     " · file v" + res.fileVersion + " is newer, unknown fields ignored");
+          note += " · file v" + res.fileVersion + " is newer, unknown fields ignored";
         }
-        SDR.toast(tc("导入 " + res.added + " 条 · 已有 " + res.skipped + " 条",
-                     res.added + " imported · " + res.skipped + " already present") + note,
+        SDR.toast(res.added + " imported · " + res.skipped + " already present" + note,
           { duration: note ? 8000 : 5000 });
       };
-      rd.onerror = function () { SDR.toast(tc("读取文件失败", "Could not read the file")); };
+      rd.onerror = function () { SDR.toast("Could not read the file"); };
       rd.readAsText(f);
     });
     document.body.appendChild(inp);
@@ -3670,8 +3637,8 @@ function runDiscover(): void {
     var input = document.createElement("input");
     input.type = "search";
     input.value = _ignQ;
-    input.placeholder = tc("搜索标题 / 番号 / 工作室 / 演员…", "Search title / code / studio / performer…");
-    input.setAttribute("aria-label", tc("搜索已忽略记录", "Search ignored records"));
+    input.placeholder = "Search title / code / studio / performer…";
+    input.setAttribute("aria-label", "Search ignored records");
     var t = 0;
     input.addEventListener("input", function () {
       clearTimeout(t);
@@ -3695,13 +3662,13 @@ function runDiscover(): void {
     }
 
     var tabs = el("div", "sdr-dp-tabs sdr-dp-subtabs sdr-dp-igntabs");
-    [["scenes", tc("场景 · " + count.scenes, "Scenes · " + count.scenes)],
-     ["performers", tc("演员 · " + count.performers, "Performers · " + count.performers)]].forEach(function (pair) {
+    [["scenes", "Scenes · " + count.scenes],
+     ["performers", "Performers · " + count.performers]].forEach(function (pair) {
       var b = el("button", "sdr-dp-tab" + (_ignTab === pair[0] ? " on" : ""), pair[1]);
       b.type = "button";
       // 搜索结果数挂 title：去掉行内「共 N 部」之后，这里仍能查到命中多少
       if (_ignQ && _ignTab === pair[0]) {
-        b.title = tc("匹配 " + rows.length + " 条", rows.length + " matched");
+        b.title = rows.length + " matched";
         b.textContent = pair[1] + " · " + rows.length;
       }
       b.addEventListener("click", function () {
@@ -3724,12 +3691,12 @@ function runDiscover(): void {
     if (sizes.indexOf(perPage) === -1) sizes.unshift(perPage);
     var ppSel = document.createElement("select");
     ppSel.className = "sdr-dp-ignpp";
-    ppSel.title = tc("每页数量", "Per page");
-    ppSel.setAttribute("aria-label", tc("每页数量", "Per page"));
+    ppSel.title = "Per page";
+    ppSel.setAttribute("aria-label", "Per page");
     sizes.forEach(function (n) {
       var o = document.createElement("option");
       o.value = String(n);
-      o.textContent = n + tc(" / 页", " / page");
+      o.textContent = n + " / page";
       if (perPage === n) o.selected = true;
       ppSel.appendChild(o);
     });
@@ -3743,18 +3710,18 @@ function runDiscover(): void {
     // 三个动作都改实心（用户 2026-10-29），用颜色分主次：
     //   还原全部 = 主色（唯一会改数据的破坏性操作，最显眼）
     //   导出 = 中性灰   导入 = 绿色（往库里补数据）
-    var allBtn = el("button", "sdr-dp-btn primary sm", tc("还原全部", "Restore all"));
+    var allBtn = el("button", "sdr-dp-btn primary sm", "Restore all");
     allBtn.type = "button";
     allBtn.disabled = !rows.length;
     allBtn.addEventListener("click", function () { confirmRestoreAll(_ignTab); });
     tools.appendChild(allBtn);
-    var expBtn = el("button", "sdr-dp-btn solid sm", tc("导出", "Export"));
+    var expBtn = el("button", "sdr-dp-btn solid sm", "Export");
     expBtn.type = "button";
     expBtn.addEventListener("click", exportIgnored);
     tools.appendChild(expBtn);
-    var impBtn = el("button", "sdr-dp-btn solid gr sm", tc("导入", "Import"));
+    var impBtn = el("button", "sdr-dp-btn solid gr sm", "Import");
     impBtn.type = "button";
-    impBtn.title = tc("从导出的 JSON 恢复忽略记录", "Restore ignored records from an exported JSON");
+    impBtn.title = "Restore ignored records from an exported JSON";
     impBtn.addEventListener("click", importIgnored);
     tools.appendChild(impBtn);
     head.appendChild(tools);
@@ -3763,20 +3730,19 @@ function runDiscover(): void {
     // 超上限淘汰过 → 显性提示，不做静默（§3.2）
     if (trimmed > 0) {
       c.appendChild(el("div", "sdr-dp-igntrim",
-        tc("已自动淘汰 " + trimmed + " 条最旧记录（超过 3000 条 / 1,000,000 字符上限）",
-           trimmed + " oldest record(s) were dropped automatically (over the 3000 / 1,000,000-char cap)")));
+        trimmed + " oldest record(s) were dropped automatically (over the 3000 / 1,000,000-char cap)"));
     }
 
     if (!rows.length) {
       var box = el("div", "sdr-dp-state");
       box.textContent = _ignQ
-        ? tc("没有匹配「" + _ignQ + "」的记录", "No records match “" + _ignQ + "”")
-        : (isScene ? tc("还没有忽略任何场景", "No ignored scenes yet")
-                   : tc("还没有忽略任何演员", "No ignored performers yet"));
+        ? "No records match “" + _ignQ + "”"
+        : (isScene ? "No ignored scenes yet"
+                   : "No ignored performers yet");
       c.appendChild(box);
       if (_ignQ) {
         var acts = el("div", "sdr-dp-state-acts");
-        var clr = el("button", "sdr-dp-retry", tc("清空搜索", "Clear search"));
+        var clr = el("button", "sdr-dp-retry", "Clear search");
         clr.type = "button";
         clr.addEventListener("click", function () { _ignQ = ""; _dp.page = 1; render(); });
         acts.appendChild(clr);
@@ -3810,7 +3776,7 @@ function runDiscover(): void {
         var metaTxt = [row.studio, row.date].filter(Boolean).join(" · ");
         if (metaTxt) card.appendChild(el("div", "sdr-dp-igmeta", metaTxt));
         if ((row.p || []).length) card.appendChild(el("div", "sdr-dp-igmeta dim", (row.p || []).slice(0, 4).join(" · ")));
-        var btn = el("button", "sdr-dp-btn ghost sm sdr-dp-igrestore", tc("恢复显示", "Restore"));
+        var btn = el("button", "sdr-dp-btn ghost sm sdr-dp-igrestore", "Restore");
         btn.type = "button";
         btn.addEventListener("click", function (e) { e.stopPropagation(); restoreIgn("scenes", row.key); });
         card.appendChild(btn);
@@ -3837,7 +3803,7 @@ function runDiscover(): void {
         if (pfl) sub.appendChild(pfl);
         var pgm = genderNode(row.gender);
         if (pgm) sub.appendChild(pgm);
-        if (pag != null) sub.appendChild(el("span", "sdr-dp-igage", pag + tc(" 岁", " yrs")));
+        if (pag != null) sub.appendChild(el("span", "sdr-dp-igage", pag + " yrs"));
         if (!sub.childNodes.length) sub.textContent = aliasTxt || ignSourceName(row.key);
         if (sub.childNodes.length) info.appendChild(sub);
         info.title = [row.name, row.country, genderMark(row.gender),
@@ -3845,7 +3811,7 @@ function runDiscover(): void {
         pcard.appendChild(info);
         // 窄屏换行用：0 高度的整行占位，把「恢复」压到下一行并靠左（见 CSS）
         pcard.appendChild(el("div", "sdr-dp-igperf-br"));
-        var pbtn = el("button", "sdr-dp-btn ghost sm", tc("恢复", "Restore"));
+        var pbtn = el("button", "sdr-dp-btn ghost sm", "Restore");
         pbtn.type = "button";
         pbtn.addEventListener("click", function (e) { e.stopPropagation(); restoreIgn("performers", row.key); });
         pcard.appendChild(pbtn);
@@ -3894,12 +3860,11 @@ function runDiscover(): void {
     var ignBox = el("div", "sdr-dp-set-box sdr-dp-set-ign");
     var ignRow = el("div", "sdr-dp-setrow");
     ignRow.appendChild(el("span", "sdr-dp-setname",
-      tc("已忽略：" + ignCnt.scenes + " 部场景 · " + ignCnt.performers + " 位演员",
-         "Ignored: " + ignCnt.scenes + " scenes · " + ignCnt.performers + " performers")));
+      "Ignored: " + ignCnt.scenes + " scenes · " + ignCnt.performers + " performers"));
     // 三个入口按钮统一实心（用户 2026-10-30）：设置页整屏都是「带边框的卡片里
     // 放一行控件」，幽灵按钮（透明底 + 细边）看着像没加载完的占位；下拉框是实底
     // 的，并排时更明显。
-    var ignBtn = el("button", "sdr-dp-btn solid sdr-dp-setbtn", tc("已忽略管理", "Manage ignored"));
+    var ignBtn = el("button", "sdr-dp-btn solid sdr-dp-setbtn", "Manage ignored");
     ignBtn.type = "button";
     ignBtn.addEventListener("click", function () { switchView("ignored"); });
     ignRow.appendChild(ignBtn);
@@ -3907,12 +3872,12 @@ function runDiscover(): void {
     wrap.appendChild(ignBox);
 
     // ── 通用 ──
-    wrap.appendChild(el("h3", "sdr-dp-set-h", tc("通用", "General")));
+    wrap.appendChild(el("h3", "sdr-dp-set-h", "General"));
     var secG = el("div", "sdr-dp-set-box");
 
     // 查询源（§4.5：与工具栏下拉同一持久化值；单源时也展示当前值）
     var rowS = el("div", "sdr-dp-setrow");
-    rowS.appendChild(el("span", "sdr-dp-setname", tc("查询源", "Data source")));
+    rowS.appendChild(el("span", "sdr-dp-setname", "Data source"));
     var srcSel = document.createElement("select");
     srcSel.className = "sdr-dp-setsel";
     (_dp.boxes || []).forEach(function (b) {
@@ -3935,9 +3900,7 @@ function runDiscover(): void {
     }
     srcSel.addEventListener("change", function () {
       if (!dpSetPrefs({ source: srcSel.value })) {
-        settingsWarn(wrap, tc(
-          "保存失败：浏览器本地存储已满。请先在设置里「重置」清出空间，改完的选择一刷新就会丢。",
-          "Could not save: browser storage is full. Reset the settings to free space — changes will be lost on refresh."));
+        settingsWarn(wrap, "Could not save: browser storage is full. Reset the settings to free space — changes will be lost on refresh.");
       }
       _dp.d = {}; _dp.err = {}; _dp.fetchedAt = 0; _dp.page = 1;
       // 角标按当前数据源统计（单源口径），切源后立即重算一次
@@ -3950,7 +3913,7 @@ function runDiscover(): void {
 
     // 回看窗口（发现页口径；用户 2026-10-26：总览短窗、演员 tab 长窗）
     var rowW = el("div", "sdr-dp-setrow");
-    rowW.appendChild(el("span", "sdr-dp-setname", tc("回看窗口（天）", "Lookback window (days)")));
+    rowW.appendChild(el("span", "sdr-dp-setname", "Lookback window (days)"));
     var inpW = document.createElement("input");
     inpW.type = "number";
     inpW.min = "0"; inpW.max = "3650"; inpW.step = "1";
@@ -3969,12 +3932,10 @@ function runDiscover(): void {
     });
     rowW.appendChild(inpW);
     secG.appendChild(rowW);
-    secG.appendChild(el("div", "sdr-dp-sethint", tc(
-      "0 = 不限。仅作用于发现页；演员详情「发现」标签的窗口在插件设置的 Recent Window 中调整。",
-      "0 = unlimited. Applies to the Discover page only; the performer-page Discover tab uses Recent Window in the plugin settings.")));
+    secG.appendChild(el("div", "sdr-dp-sethint", "0 = unlimited. Applies to the Discover page only; the performer-page Discover tab uses Recent Window in the plugin settings."));
     // 通知开关（独立 key SDR:dp:notify，主 JS 轮询与导航角标读取；§6.4）
     // 右侧滑块（用户 2026-10-26：勾选框不好看）
-    var notifyLabel = tc("关注的演员新发布提醒（导航角标）", "New-release alerts for followed performers (nav badge)");
+    var notifyLabel = "New-release alerts for followed performers (nav badge)";
     var rowN = el("div", "sdr-dp-setrow");
     rowN.appendChild(el("span", "sdr-dp-setname", notifyLabel));
     var notifyOn = true;
@@ -3990,7 +3951,7 @@ function runDiscover(): void {
     // 预告是否参与提醒（用户 2026-10-27 语义反转，默认关闭）：关闭时预告场景
     // 不计未读、不进角标、不标红框、不在「有新发布的演员」里单独占位；点开演员
     // 仍照常显示。与上面的强提醒总闸是两个独立维度，互不覆盖。
-    var prevLabel = tc("预告（未上映）也计入提醒", "Count preview (upcoming) releases too");
+    var prevLabel = "Count preview (upcoming) releases too";
     var rowP = el("div", "sdr-dp-setrow");
     rowP.appendChild(el("span", "sdr-dp-setname", prevLabel));
     rowP.appendChild(switchToggle(notifyPreviewScenes(), function (on) {
@@ -4000,9 +3961,7 @@ function runDiscover(): void {
       render();
     }, prevLabel));
     secG.appendChild(rowP);
-    secG.appendChild(el("div", "sdr-dp-sethint", tc(
-      "只决定预告场景算不算进统计：关闭时未读、红框、总览计数、导航角标都不含预告；点开演员仍照常显示。",
-      "Controls whether upcoming scenes count toward unread marks, red borders, overview totals and the nav badge. Opening a performer always shows them.")));
+    secG.appendChild(el("div", "sdr-dp-sethint", "Controls whether upcoming scenes count toward unread marks, red borders, overview totals and the nav badge. Opening a performer always shows them."));
 
     // 从收藏导入（§6.2；P5 工厂复用）
     var rowI = el("div", "sdr-dp-setrow");
@@ -4012,17 +3971,17 @@ function runDiscover(): void {
 
     // ── 场景卡角标（用户 2026-10-28）─────────────────────────────────────
     // 三项都只切 CSS 属性，改完立即生效，不必重建卡片（重建会打断弹层与滚动位置）
-    wrap.appendChild(el("h3", "sdr-dp-set-h", tc("场景卡角标", "Scene card badges")));
+    wrap.appendChild(el("h3", "sdr-dp-set-h", "Scene card badges"));
     var secB = el("div", "sdr-dp-set-box");
 
     // 工作室名（原生 .studio-overlay）：隐藏 / 右上（默认）/ 左上
     // 「左上」与「默认角标位置 = 左上」互斥 —— 左上角只放一组，选了这边另一组
     // 自动让位（见下方 setStudio / setPos 的联动）
     var rowB1 = el("div", "sdr-dp-setrow");
-    rowB1.appendChild(el("span", "sdr-dp-setname", tc("显示工作室角标", "Show studio badge")));
+    rowB1.appendChild(el("span", "sdr-dp-setname", "Show studio badge"));
     var selStudio = document.createElement("select");
     selStudio.className = "sdr-dp-setsel";
-    [["none", tc("隐藏", "Hidden")], ["tr", tc("右上", "Top right")], ["tl", tc("左上", "Top left")]]
+    [["none", "Hidden"], ["tr", "Top right"], ["tl", "Top left"]]
       .forEach(function (o) {
         var op = document.createElement("option");
         op.value = o[0];
@@ -4042,12 +4001,12 @@ function runDiscover(): void {
     secB.appendChild(rowB1);
 
     // 右下角时长（原生 .scene-specs-overlay）：文字 = 现在的白字 + 阴影
-    var durLabel = tc("显示时长角标", "Show duration badge");
+    var durLabel = "Show duration badge";
     var rowB2 = el("div", "sdr-dp-setrow");
     rowB2.appendChild(el("span", "sdr-dp-setname", durLabel));
     var selDur = document.createElement("select");
     selDur.className = "sdr-dp-setsel";
-    [["none", tc("隐藏", "Hidden")], ["text", tc("文字", "Text")], ["badge", tc("徽章", "Pill")]]
+    [["none", "Hidden"], ["text", "Text"], ["badge", "Pill"]]
       .forEach(function (o) {
         var op = document.createElement("option");
         op.value = o[0];
@@ -4063,12 +4022,12 @@ function runDiscover(): void {
     secB.appendChild(rowB2);
 
     // 自定义角标（预告 / 距上映天数 / 库内演员）贴哪一侧
-    var posLabel = tc("默认角标位置", "Default badge position");
+    var posLabel = "Default badge position";
     var rowB3 = el("div", "sdr-dp-setrow");
     rowB3.appendChild(el("span", "sdr-dp-setname", posLabel));
     var selPos = document.createElement("select");
     selPos.className = "sdr-dp-setsel";
-    [["tl", tc("左上", "Top left")], ["bl", tc("左下", "Bottom left")]]
+    [["tl", "Top left"], ["bl", "Bottom left"]]
       .forEach(function (o) {
         var op = document.createElement("option");
         op.value = o[0];
@@ -4091,17 +4050,15 @@ function runDiscover(): void {
       selPos.value = dpBadgePos();
     }
 
-    secB.appendChild(el("div", "sdr-dp-sethint", tc(
-      "只作用于发现页与演员弹层里的场景卡；演员详情「发现」标签保持原样。",
-      "Applies to scene cards on the Discover page and in performer dialogs only; the performer-page Discover tab is unchanged.")));
+    secB.appendChild(el("div", "sdr-dp-sethint", "Applies to scene cards on the Discover page and in performer dialogs only; the performer-page Discover tab is unchanged."));
     wrap.appendChild(secB);
 
     // ── 显示上限（平铺列表：每位演员 / 每个工作室）— 用户 2026-10-25 第七轮 ──
-    wrap.appendChild(el("h3", "sdr-dp-set-h", tc("显示上限", "Display limits")));
+    wrap.appendChild(el("h3", "sdr-dp-set-h", "Display limits"));
     var secC = el("div", "sdr-dp-set-box");
     [
-      ["capPerActor", tc("每位演员最多场景", "Max scenes per performer"), capPerActor()],
-      ["capPerStudio", tc("每个工作室最多场景", "Max scenes per studio"), capPerStudio()],
+      ["capPerActor", "Max scenes per performer", capPerActor()],
+      ["capPerStudio", "Max scenes per studio", capPerStudio()],
     ].forEach(function (def) {
       var row = el("div", "sdr-dp-setrow");
       row.appendChild(el("span", "sdr-dp-setname", def[1]));
@@ -4130,13 +4087,13 @@ function runDiscover(): void {
     wrap.appendChild(secC);
 
     // ── 总览模块（开关 / 行数 1-3 / 上移下移）──
-    wrap.appendChild(el("h3", "sdr-dp-set-h", tc("总览模块", "Overview modules")));
+    wrap.appendChild(el("h3", "sdr-dp-set-h", "Overview modules"));
     var secM = el("div", "sdr-dp-set-box");
     var order = moduleOrder();
     var curRows = overviewRows();
     // 并排开关（用户 2026-10-26）：默认开启，仅影响总览里热门+即将发布相邻时
     // 右侧滑块（用户 2026-10-26：勾选框不好看）
-    var mergeLabel = tc("热门与即将发布并排一行", "Trending and Upcoming side by side");
+    var mergeLabel = "Trending and Upcoming side by side";
     var rowJ = el("div", "sdr-dp-setrow");
     rowJ.appendChild(el("span", "sdr-dp-setname", mergeLabel));
     var swJ = switchToggle(mergeTrendPreview(), function (on) {
@@ -4179,12 +4136,12 @@ function runDiscover(): void {
       });
       lab.appendChild(cb);
       lab.appendChild(el("span", null, isPair
-        ? tc("热门与即将发布", "Trending & Upcoming")
-        : (m.id === "trending" ? trendingTitle() : tc(m.zh, m.en))));
+        ? "Trending & Upcoming"
+        : (m.id === "trending" ? trendingTitle() : m.en)));
       row.appendChild(lab);
 
       var ctl = el("div", "sdr-dp-setctl");
-      ctl.appendChild(el("span", "sdr-dp-tool-label", tc("行数", "Rows")));
+      ctl.appendChild(el("span", "sdr-dp-tool-label", "Rows"));
       var rs = document.createElement("select");
       rs.className = "sdr-dp-setsel";
       [1, 2, 3].forEach(function (n) {
@@ -4211,7 +4168,7 @@ function runDiscover(): void {
       var up = el("button", "sdr-dp-btn ghost sm", "↑");
       var dn = el("button", "sdr-dp-btn ghost sm", "↓");
       up.type = "button"; dn.type = "button";
-      up.title = tc("上移", "Move up"); dn.title = tc("下移", "Move down");
+      up.title = "Move up"; dn.title = "Move down";
       if (isPair) {
         var lo = Math.min(order.indexOf("trending"), order.indexOf("preview"));
         var hi = Math.max(order.indexOf("trending"), order.indexOf("preview"));
@@ -4235,7 +4192,7 @@ function runDiscover(): void {
 
     // 恢复默认（清 prefs：order/modules/rows/source/perPage/sort/mode 全回默认；
     // notify 是独立 key，保留用户选择）
-    var reset = el("button", "sdr-dp-btn ghost sm sdr-dp-reset", tc("恢复默认布局", "Reset to defaults"));
+    var reset = el("button", "sdr-dp-btn ghost sm sdr-dp-reset", "Reset to defaults");
     reset.type = "button";
     reset.addEventListener("click", function () {
       try { localStorage.removeItem(LS_PREFIX + "prefs"); } catch (_) {}
@@ -4317,7 +4274,7 @@ function runDiscover(): void {
     var head = el("div", "sdr-dp-head");
     var title = el("h2", "sdr-dp-title",
       '<svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true"><path d="M192 32c0-17.7 14.3-32 32-32C383.1 0 512 128.9 512 288c0 17.7-14.3 32-32 32s-32-14.3-32-32C448 164.3 347.7 64 224 64c-17.7 0-32-14.3-32-32zM60.6 220.6L164.7 324.7l28.4-28.4c-.7-2.6-1.1-5.4-1.1-8.3c0-17.7 14.3-32 32-32s32 14.3 32 32s-14.3 32-32 32c-2.9 0-5.6-.4-8.3-1.1l-28.4 28.4L291.4 451.4c14.5 14.5 11.8 38.8-7.3 46.3C260.5 506.9 234.9 512 208 512C93.1 512 0 418.9 0 304c0-26.9 5.1-52.5 14.4-76.1c7.5-19 31.8-21.8 46.3-7.3zM224 96c106 0 192 86 192 192c0 17.7-14.3 32-32 32s-32-14.3-32-32c0-70.7-57.3-128-128-128c-17.7 0-32-14.3-32-32s14.3-32 32-32z"/></svg>' +
-      "<span>" + tc("发现", "Discover") + "</span>");
+      "<span>" + "Discover" + "</span>");
     refs.title = title;
     head.appendChild(title);
     refs.chips = el("span", "sdr-dp-chips");
@@ -4328,9 +4285,9 @@ function runDiscover(): void {
     refs.updated = el("span", "sdr-dp-updated");
     head.appendChild(refs.updated);
     refs.refresh = el("button", "sdr-dp-refresh",
-      I.refresh + "<span>" + tc("刷新", "Refresh") + "</span>");
+      I.refresh + "<span>" + "Refresh" + "</span>");
     refs.refresh.type = "button";
-    refs.refresh.setAttribute("aria-label", tc("刷新发现页", "Refresh discover page"));
+    refs.refresh.setAttribute("aria-label", "Refresh discover page");
     refs.refresh.addEventListener("click", doRefresh);
     head.appendChild(refs.refresh);
     root.appendChild(head);
@@ -4352,7 +4309,7 @@ function runDiscover(): void {
       if (!mqNarrow || mqNarrow.matches) {
         title.setAttribute("role", "button");
         title.setAttribute("tabindex", "0");
-        title.setAttribute("aria-label", tc("刷新发现页", "Refresh discover page"));
+        title.setAttribute("aria-label", "Refresh discover page");
       } else {
         title.removeAttribute("role");
         title.removeAttribute("tabindex");
@@ -4365,13 +4322,13 @@ function runDiscover(): void {
     // ── 滑动开关组（§3.1.2）：7 模块 + 右侧独立设置 ──
     refs.tabs = el("div", "sdr-dp-tabs");
     VIEWS.forEach(function (v) {
-      var b = el("button", "sdr-dp-tab" + (_dp.view === v.id ? " on" : ""), v.icon + "<span>" + tc(v.zh, v.en) + "</span>");
+      var b = el("button", "sdr-dp-tab" + (_dp.view === v.id ? " on" : ""), v.icon + "<span>" + v.en + "</span>");
       b.type = "button";
       b.dataset.view = v.id;
       b.addEventListener("click", function () { switchView(v.id); });
       refs.tabs.appendChild(b);
     });
-    var setBtn = el("button", "sdr-dp-tab set", I.settings + "<span>" + tc("设置", "Settings") + "</span>");
+    var setBtn = el("button", "sdr-dp-tab set", I.settings + "<span>" + "Settings" + "</span>");
     setBtn.type = "button";
     setBtn.dataset.view = "settings";
     setBtn.addEventListener("click", function () { switchView("settings"); });
@@ -4386,7 +4343,7 @@ function runDiscover(): void {
     refs.search = document.createElement("input");
     refs.search.type = "search";
     refs.search.className = "grow";
-    refs.search.placeholder = tc("搜索场景 / 演员 / 工作室…", "Search scenes / performers / studios…");
+    refs.search.placeholder = "Search scenes / performers / studios…";
     refs.search.value = _dp.search;
     var debounceT = 0;
     refs.search.addEventListener("input", function () {
@@ -4406,7 +4363,7 @@ function runDiscover(): void {
     refs.selbar = selbar;
     var selExit = el("button", "sdr-dp-selicon", I.close);
     selExit.type = "button";
-    selExit.title = tc("退出多选（Esc）", "Exit selection (Esc)");
+    selExit.title = "Exit selection (Esc)";
     selExit.setAttribute("aria-label", selExit.title);
     selExit.addEventListener("click", function () { exitSel(); });
     selbar.appendChild(selExit);
@@ -4414,17 +4371,17 @@ function runDiscover(): void {
     selbar.appendChild(refs.selCount);
     refs.selAll = el("button", "sdr-dp-selicon", I.select);
     refs.selAll.type = "button";
-    refs.selAll.title = tc("全选本页", "Select this page");
+    refs.selAll.title = "Select this page";
     refs.selAll.setAttribute("aria-label", refs.selAll.title);
     refs.selAll.addEventListener("click", function () { selAllPage(); });
     selbar.appendChild(refs.selAll);
     // 关注（用户 2026-10-29）：只对选中的演员生效，全是场景时置灰
-    refs.selFollow = el("button", "sdr-dp-selact", tc("关注", "Follow"));
+    refs.selFollow = el("button", "sdr-dp-selact", "Follow");
     refs.selFollow.type = "button";
-    refs.selFollow.title = tc("关注选中的演员", "Follow the selected performers");
+    refs.selFollow.title = "Follow the selected performers";
     refs.selFollow.addEventListener("click", function () { batchFollowSelected(); });
     selbar.appendChild(refs.selFollow);
-    refs.selIgnore = el("button", "sdr-dp-selact", tc("忽略", "Ignore"));
+    refs.selIgnore = el("button", "sdr-dp-selact", "Ignore");
     refs.selIgnore.type = "button";
     refs.selIgnore.addEventListener("click", function () { batchIgnoreSelected(); });
     selbar.appendChild(refs.selIgnore);
@@ -4437,10 +4394,10 @@ function runDiscover(): void {
     // 当前值本身就是标签（「发布日期 ↓」= 排序，「StashDB」= 数据源），但要补
     // aria-label/title 给读屏与 hover —— 否则删了就是信息空洞。
     refs.sort = document.createElement("select");
-    refs.sort.title = tc("排序方式", "Sort by");
-    refs.sort.setAttribute("aria-label", tc("排序方式", "Sort by"));
-    [["date-desc", tc("发布日期 ↓", "Date ↓")], ["date-asc", tc("发布日期 ↑", "Date ↑")],
-     ["title", tc("标题 A-Z", "Title A-Z")], ["hot", tc("原榜顺序", "List order")]].forEach(function (o) {
+    refs.sort.title = "Sort by";
+    refs.sort.setAttribute("aria-label", "Sort by");
+    [["date-desc", "Date ↓"], ["date-asc", "Date ↑"],
+     ["title", "Title A-Z"], ["hot", "List order"]].forEach(function (o) {
       var op = document.createElement("option");
       op.value = o[0];
       op.textContent = o[1];
@@ -4456,13 +4413,13 @@ function runDiscover(): void {
     tools.appendChild(refs.sort);
 
     refs.perPage = document.createElement("select");
-    refs.perPage.title = tc("每页数量", "Per page");
-    refs.perPage.setAttribute("aria-label", tc("每页数量", "Per page"));
+    refs.perPage.title = "Per page";
+    refs.perPage.setAttribute("aria-label", "Per page");
     [24, 48, 96].forEach(function (n) {
       var op = document.createElement("option");
       op.value = String(n);
       // 带单位：这个 select 实测只有 31px 宽，孤零零一个「24」看不出是什么
-      op.textContent = n + tc(" / 页", " / page");
+      op.textContent = n + " / page";
       refs.perPage.appendChild(op);
     });
     refs.perPage.value = String(toNum(dpPrefs().perPage, 24));
@@ -4479,15 +4436,15 @@ function runDiscover(): void {
     // 排序/分页两种语义混在一起。进多选后它自己也被隐藏 —— 退出走工具栏里的 ×
     refs.selBtn = el("button", "sdr-dp-selbtn", I.selToggle);
     refs.selBtn.type = "button";
-    refs.selBtn.title = tc("多选", "Select");
-    refs.selBtn.setAttribute("aria-label", tc("多选", "Select"));
+    refs.selBtn.title = "Select";
+    refs.selBtn.setAttribute("aria-label", "Select");
     refs.selBtn.addEventListener("click", function () { enterSel(); });
     tools.appendChild(refs.selBtn);
 
     var vt = el("div", "sdr-dp-viewtoggle");
     var gBtn = el("button", null, I.grid), lBtn = el("button", null, I.list);
     gBtn.type = "button"; lBtn.type = "button";
-    gBtn.title = tc("网格", "Grid"); lBtn.title = tc("列表", "List");
+    gBtn.title = "Grid"; lBtn.title = "List";
     refs.gridBtn = gBtn; refs.listBtn = lBtn;
     gBtn.addEventListener("click", function () { _dp.mode = "grid"; dpSetPrefs({ mode: "grid" }); render(); });
     lBtn.addEventListener("click", function () { _dp.mode = "list"; dpSetPrefs({ mode: "list" }); render(); });
@@ -4507,8 +4464,8 @@ function runDiscover(): void {
     refs.csize.step = "1";
     refs.csize.className = "sdr-dp-range";
     refs.csize.value = String(_dp.csize);
-    refs.csize.title = tc("场景卡大小", "Scene card size");
-    refs.csize.setAttribute("aria-label", tc("场景卡大小", "Scene card size"));
+    refs.csize.title = "Scene card size";
+    refs.csize.setAttribute("aria-label", "Scene card size");
     refs.csize.addEventListener("input", function () {
       // 拖动中只改 CSS 变量：auto-fill 自行调列数，零重排、即时可见
       _dp.csize = toNum(this.value, 1);
@@ -4531,8 +4488,8 @@ function runDiscover(): void {
     // 落回第二行，DOM 顺序与视觉顺序一致，键盘 Tab 不会跳序。
     refs.more = el("button", "sdr-dp-more", I.filter);
     refs.more.type = "button";
-    refs.more.title = tc("更多筛选", "More filters");
-    refs.more.setAttribute("aria-label", tc("更多筛选", "More filters"));
+    refs.more.title = "More filters";
+    refs.more.setAttribute("aria-label", "More filters");
     refs.more.setAttribute("aria-expanded", "false");
     refs.more.addEventListener("click", function () {
       setToolsOpen(!bar.classList.contains("is-open"));
@@ -4620,7 +4577,7 @@ function runDiscover(): void {
 
   function switchView(view) {
     if (_dp.sel.busy) {
-      SDR.toast(tc("入库进行中，等它跑完再切换", "Import in progress — wait for it to finish"));
+      SDR.toast("Import in progress — wait for it to finish");
       return;
     }
     // 换视图 = 换数据集，选择集必须清掉（§13.3 控件去留的同一判据）
@@ -4642,8 +4599,8 @@ function runDiscover(): void {
     if (!refs.srcWrap.firstChild) {
       var sel = document.createElement("select");
       // 同 §13.4：不占文字标签，当前源名自己就是标签，补无障碍文案
-      sel.title = tc("数据源", "Source");
-      sel.setAttribute("aria-label", tc("数据源", "Source"));
+      sel.title = "Source";
+      sel.setAttribute("aria-label", "Source");
       sel.addEventListener("change", function () {
         dpSetPrefs({ source: sel.value });
         _dp.d = {}; _dp.err = {}; _dp.fetchedAt = 0; _dp.page = 1;
@@ -4842,7 +4799,7 @@ function runDiscover(): void {
         dot.className = "sdr-dp-tab-dot";
         tab.appendChild(dot);
       }
-      dot.title = tc(_unread + " 部未读", _unread + " unread");
+      dot.title = _unread + " unread";
     } else if (dot) {
       dot.remove();
     }
@@ -4862,14 +4819,14 @@ function runDiscover(): void {
       else {
         var n = (d.latest || []).length + (d.preview || []).length;
         refs.chips.innerHTML =
-          '<span class="sdr-dp-chip"><b>' + n + "</b> " + tc("个新场景", "new scenes") + "</span>" +
-          '<span class="sdr-dp-chip"><b>' + (d.linkedCount || 0) + "</b> " + tc("位关联演员", "linked performers") + "</span>" +
-          '<span class="sdr-dp-chip">' + tc("数据源", "Source") + " <b>" + SDR.brandNameForEndpoint(d.source.endpoint, d.source.name) + "</b></span>";
+          '<span class="sdr-dp-chip"><b>' + n + "</b> " + "new scenes" + "</span>" +
+          '<span class="sdr-dp-chip"><b>' + (d.linkedCount || 0) + "</b> " + "linked performers" + "</span>" +
+          '<span class="sdr-dp-chip">' + "Source" + " <b>" + SDR.brandNameForEndpoint(d.source.endpoint, d.source.name) + "</b></span>";
       }
     }
     // 窄屏刷新反馈：状态文字变「更新中…」+ 标题图标旋转（用户 2026-10-27）
     if (refs.updated) {
-      refs.updated.textContent = _dp.refreshing ? tc("更新中…", "Updating…") : relTime(_dp.fetchedAt);
+      refs.updated.textContent = _dp.refreshing ? "Updating…" : relTime(_dp.fetchedAt);
       refs.updated.setAttribute("aria-busy", _dp.refreshing ? "true" : "false");
     }
     if (refs.title) {
@@ -4926,14 +4883,14 @@ function runDiscover(): void {
       var nb = el("div", "sdr-dp-state");
       nb.innerHTML = errText(_dp.err.latest);
       var nbActs = el("div", "sdr-dp-state-acts");
-      var nbRetry = el("button", "sdr-dp-retry", tc("重试", "Retry"));
+      var nbRetry = el("button", "sdr-dp-retry", "Retry");
       nbRetry.type = "button";
       nbRetry.addEventListener("click", function () {
         _dp.err.latest = null;
         ensureData(viewDataKeys(_dp.view), true);
       });
       nbActs.appendChild(nbRetry);
-      var nbSet = el("button", "sdr-dp-retry ghost", tc("打开设置", "Open settings"));
+      var nbSet = el("button", "sdr-dp-retry ghost", "Open settings");
       nbSet.type = "button";
       nbSet.addEventListener("click", function () {
         window.open(SDR.appUrl("/settings"), "_blank", "noopener,noreferrer");

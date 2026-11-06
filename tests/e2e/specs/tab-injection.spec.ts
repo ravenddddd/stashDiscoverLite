@@ -44,6 +44,19 @@ test("injects the Discover tab and keeps it working across switches", async ({
 
   await openDiscoverTab(page);
 
+  // Messages are formatted by Stash's react-intl; a Stash that does not expose
+  // it would silently drop the plugin to its plain-substitution fallback.
+  expect(
+    await page.evaluate(() => {
+      const intl = (
+        window as unknown as {
+          PluginApi?: { libraries?: { Intl?: { createIntl?: unknown } } };
+        }
+      ).PluginApi?.libraries?.Intl;
+      return typeof intl?.createIntl;
+    })
+  ).toBe("function");
+
   // The tab has its own address; reloading that URL reopens it.
   await expect(page).toHaveURL(/\/performers\/1\?tab=discover$/);
 

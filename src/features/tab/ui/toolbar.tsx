@@ -6,7 +6,7 @@
  * DOM renderer cloned. Interactions are routed back to the renderer through
  * `tab-controls`; the selection bar is a React child of the toolbar.
  */
-import { t } from "@/lib/i18n";
+import { tn } from "@/lib/i18n";
 import { getTabView, subscribeTabView } from "@/features/tab/state/tab-view";
 import { React } from "@/ui/react";
 import { useZoomKeybinds, ZoomSelect } from "@/native/ZoomSlider";
@@ -61,7 +61,7 @@ export function TabToolbar(): unknown {
         className="search-term-input"
         value={draft}
         setValue={setDraft}
-        placeholder={t("tab.search.placeholder")}
+        placeholder={tn("actions.search") + "…"}
         onCompositionStart={() => setComposing(true)}
         onCompositionEnd={() => setComposing(false)}
       />

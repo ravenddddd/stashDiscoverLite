@@ -3,14 +3,22 @@
  *
  * Text lives in `src/messages/<locale>.json`, keyed by a dotted path
  * (`error.timeout`, `panel.loading`). Code asks for a key; it never holds a
- * language pair. A missing key falls through the locale chain to English, so a
- * partially translated catalog still renders rather than showing a key.
+ * language pair. A key missing from the chosen catalog reads English rather
+ * than showing the key.
  *
- * Locales: en, zh-Hans, zh-Hant and ja. Stash reports a BCP 47 tag; `zh-TW`
- * and friends are mapped to the script, not to a separate translation.
+ * Messages are ICU text and are formatted by Stash's own react-intl, through
+ * `createIntl` from `PluginApi.libraries.Intl`; the plain `{name}` substitution
+ * below is only the degradation path for a Stash that does not expose the
+ * library. `tn` is the other half of the same idea: text Stash already has is
+ * asked for by its native message id instead.
  *
- * `tc(zh, en)` is the legacy pair helper. It stays while `main.ts` and the lazy
- * discover bundle are migrated; new code calls `t`.
+ * Locales: en-GB, zh-CN, zh-TW and ja-JP — Stash's own codes for its interface
+ * language, so the reported tag is the lookup key. `en-GB` is the complete
+ * catalog and the base the others read; `en-US` and every language without a
+ * catalog fall back to it, the same role en-GB plays inside Stash itself.
+ *
+ * `main.ts` and the lazy discover bundle have not moved to keys yet; their
+ * text is English until they do.
  *
  * The locale comes from Stash's Intl provider, which only exists inside the
  * React tree. `installIntlBridge` patches the app's root and renders a
@@ -18,85 +26,50 @@
  * render late: the early UI is drawn in English and re-renders when
  * `sdr:locale-changed` fires.
  */
-import en from "../messages/en.json";
-import ja from "../messages/ja.json";
-import zhHans from "../messages/zh-Hans.json";
-import zhHant from "../messages/zh-Hant.json";
+import enGB from "../messages/en-GB.json";
+import jaJP from "../messages/ja-JP.json";
+import zhCN from "../messages/zh-CN.json";
+import zhTW from "../messages/zh-TW.json";
 
 export const LOCALE_CHANGED_EVENT = "sdr:locale-changed";
 
-export type Locale = "en" | "zh-Hans" | "zh-Hant" | "ja";
-
 export type MessageParams = Record<string, string | number>;
 
-const CATALOGS: Record<Locale, Record<string, string>> = {
-  en: en as Record<string, string>,
-  "zh-Hans": zhHans as Record<string, string>,
-  "zh-Hant": zhHant as Record<string, string>,
-  ja: ja as Record<string, string>,
+const CATALOGS = {
+  "en-GB": enGB as Record<string, string>,
+  "zh-CN": zhCN as Record<string, string>,
+  "zh-TW": zhTW as Record<string, string>,
+  "ja-JP": jaJP as Record<string, string>,
 };
 
-/**
- * A BCP 47 tag to one of the four catalogs.
- *
- * Chinese is split by script, not by region: `zh-TW`, `zh-HK` and `zh-MO` are
- * written in Traditional; `zh`, `zh-CN`, `zh-SG` and `zh-Hans` in Simplified.
- * Anything unrecognised is English, which is also what an empty tag means
- * before Stash has reported a locale.
- */
-export function resolveLocale(tag: string | null | undefined): Locale {
-  const raw = String(tag ?? "")
-    .trim()
-    .toLowerCase()
-    .replace(/_/g, "-");
-  if (!raw) return "en";
-  if (raw === "zh" || raw.startsWith("zh-")) {
-    if (raw.includes("hant") || /\b(tw|hk|mo)\b/.test(raw)) return "zh-Hant";
-    return "zh-Hans";
-  }
-  if (raw === "ja" || raw.startsWith("ja-")) return "ja";
-  return "en";
+/** The catalog names are the type; adding a file adds a locale. */
+export type Locale = keyof typeof CATALOGS;
+
+const LOCALE_CODES: ReadonlySet<string> = new Set(Object.keys(CATALOGS));
+
+function isLocale(tag: string): tag is Locale {
+  return LOCALE_CODES.has(tag);
 }
 
-/** Most specific first; a Traditional reader gets Simplified before English. */
-export function localeChain(locale: Locale): Locale[] {
-  switch (locale) {
-    case "zh-Hant":
-      return ["zh-Hant", "zh-Hans", "en"];
-    case "zh-Hans":
-      return ["zh-Hans", "en"];
-    case "ja":
-      return ["ja", "en"];
-    default:
-      return ["en"];
-  }
+/**
+ * The catalog for the language Stash reports.
+ *
+ * The names are Stash's own codes, so there is nothing to map; a language
+ * without a catalog, and the empty value before the bridge reports one, reads
+ * `en-GB`.
+ */
+export function resolveLocale(tag: string | null | undefined): Locale {
+  return tag && isLocale(tag) ? tag : "en-GB";
 }
+
+const PLACEHOLDER = /\{([a-zA-Z0-9_]+)\}/g;
 
 function interpolate(text: string, params?: MessageParams): string {
   if (!params) return text;
-  return text.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, name: string) => {
+  return text.replace(PLACEHOLDER, (match, name: string) => {
     const value = params[name];
     return value === undefined ? match : String(value);
   });
-}
-
-/**
- * The lookup itself, with the catalogs injectable so the fallback rule can be
- * tested without shipping incomplete translations.
- */
-export function lookupMessage(
-  catalogs: Record<string, Record<string, string> | undefined>,
-  chain: readonly string[],
-  key: string,
-  params?: MessageParams
-): string {
-  for (const locale of chain) {
-    const value = catalogs[locale]?.[key];
-    if (typeof value === "string" && value) {
-      return interpolate(value, params);
-    }
-  }
-  return key;
 }
 
 let locale = "";
@@ -110,39 +83,112 @@ export function getLocale(): string {
   return locale;
 }
 
-export function getResolvedLocale(): Locale {
-  return resolveLocale(locale);
+/** react-intl's `IntlShape.formatMessage`, as far as this module needs it. */
+interface IntlShapeLike {
+  formatMessage: NativeFormatter;
 }
 
-export function isZh(): boolean {
-  return !!locale && /^zh/i.test(locale);
+/** react-intl's `createIntl`, when the running Stash exposes it. */
+export interface IntlLibraryLike {
+  createIntl?(config: {
+    locale: string;
+    messages: Record<string, string>;
+    defaultLocale?: string;
+    onError?: (error: unknown) => void;
+  }): IntlShapeLike;
+}
+
+let intlOverride: IntlLibraryLike | null | undefined;
+let intlShape: { locale: Locale; intl: IntlShapeLike } | null = null;
+
+/**
+ * Tests hand in the real library; the running plugin asks `PluginApi` (an
+ * explicit `null` means "no library", which exercises the fallback).
+ */
+export function setIntlLibrary(next: IntlLibraryLike | null): void {
+  intlOverride = next;
+  intlShape = null;
+}
+
+function intlLibrary(): IntlLibraryLike | undefined {
+  if (intlOverride !== undefined) return intlOverride ?? undefined;
+  return pluginApi()?.libraries?.Intl;
+}
+
+/** One `IntlShape` per locale; a language change rebuilds it. */
+function intlFor(tag: string): IntlShapeLike | null {
+  const library = intlLibrary();
+  if (!library?.createIntl) return null;
+  const resolved = resolveLocale(tag);
+  if (intlShape?.locale === resolved) return intlShape.intl;
+  const intl = library.createIntl({
+    locale: resolved,
+    defaultLocale: "en-GB",
+    messages: CATALOGS[resolved],
+    // A missing argument leaves its placeholder visible; the catalog test
+    // catches malformed messages, so a stack per render would only be noise.
+    onError: () => {},
+  });
+  intlShape = { locale: resolved, intl };
+  return intl;
 }
 
 /**
- * A catalog message. `{name}` placeholders are filled from `params`; a
- * placeholder with no value is left visible rather than silently blanked.
+ * A catalog message, formatted by Stash's react-intl when it is available.
+ *
+ * The catalogs are kept complete (the governance test pins it), so the
+ * chosen catalog answers; `en-GB` is the `defaultMessage` for a key that is
+ * somehow missing, and the key itself is the last resort. A malformed message
+ * falls back to plain `{name}` substitution rather than breaking the screen.
  */
 export function t(
   key: string,
   params?: MessageParams,
   localeTag?: string
 ): string {
-  return lookupMessage(
-    CATALOGS,
-    localeChain(resolveLocale(localeTag ?? locale)),
-    key,
-    params
-  );
+  const tag = localeTag ?? locale;
+  const intl = intlFor(tag);
+  if (intl) {
+    try {
+      return intl.formatMessage(
+        { id: key, defaultMessage: CATALOGS["en-GB"][key] ?? key },
+        params
+      );
+    } catch {
+      // Fall through to the plain lookup.
+    }
+  }
+  const value = CATALOGS[resolveLocale(tag)][key] ?? CATALOGS["en-GB"][key];
+  return typeof value === "string" && value ? interpolate(value, params) : key;
+}
+
+let nativeFormat: NativeFormatter | null = null;
+
+/** Installed by the bridge; exported so tests can drive `tn` directly. */
+export function setNativeFormatter(next: NativeFormatter | null): void {
+  nativeFormat = next;
 }
 
 /**
- * The legacy Chinese/English pair helper.
+ * Stash's own message for `id`.
  *
- * @deprecated Use `t` with a catalog key. This exists only for the sections of
- * `main.ts` and `discover.js` that have not been migrated yet.
+ * The gender names, "at production" and the scene detail labels already exist
+ * in Stash's catalog; reading them from there keeps the wording identical to
+ * the rest of the UI, follows a user's custom locale overrides, and picks up
+ * distinctions the plugin does not carry (Stash names the transgender genders
+ * separately). Stash's messages are en-GB merged with the chosen language, so
+ * an id Stash ships always resolves to at least English.
+ *
+ * Without the bridge — a Stash that does not expose Intl — there is nothing
+ * to ask, and the id itself is the only text left to show.
  */
-export function tc(zh: string, en: string): string {
-  return isZh() ? zh : en;
+export function tn(id: string, params?: MessageParams): string {
+  if (!nativeFormat) return id;
+  try {
+    return nativeFormat({ id }, params);
+  } catch {
+    return id;
+  }
 }
 
 interface ReactLike {
@@ -153,9 +199,19 @@ interface ReactLike {
 
 interface IntlLike {
   locale?: string;
+  formatMessage?(
+    descriptor: { id: string; defaultMessage?: string },
+    values?: MessageParams
+  ): string;
 }
 
-export interface PluginApiLike {
+/** react-intl's formatter, as the bridge hands it over. */
+export type NativeFormatter = (
+  descriptor: { id: string; defaultMessage?: string },
+  values?: MessageParams
+) => string;
+
+interface PluginApiLike {
   React?: ReactLike;
   patch?: {
     before(
@@ -163,10 +219,11 @@ export interface PluginApiLike {
       fn: (props: { children?: unknown }) => unknown[]
     ): void;
   };
-  libraries?: { Intl?: { useIntl(): IntlLike } };
+  libraries?: { Intl?: IntlLibraryLike & { useIntl(): IntlLike } };
 }
 
 function pluginApi(): PluginApiLike | undefined {
+  if (typeof window === "undefined") return undefined;
   return (window as Window & { PluginApi?: PluginApiLike }).PluginApi;
 }
 
@@ -186,6 +243,11 @@ export function installIntlBridge(api = pluginApi()): void {
     function IntlBridge(): null {
       const intl = intlLibrary.useIntl();
       React.useEffect(() => {
+        // The formatter is refreshed on every render: a language change swaps
+        // it along with the messages the provider holds.
+        if (typeof intl.formatMessage === "function") {
+          setNativeFormatter(intl.formatMessage);
+        }
         const next = intl.locale ?? "";
         if (next === locale) return;
         setLocale(next);
@@ -194,13 +256,9 @@ export function installIntlBridge(api = pluginApi()): void {
         // sibling effects attach their listeners in tree order AFTER this one
         // runs — dispatching synchronously would fire before any listener
         // exists.
-        try {
-          setTimeout(() => {
-            window.dispatchEvent(new CustomEvent(LOCALE_CHANGED_EVENT));
-          }, 0);
-        } catch {
-          // The event is best-effort; the locale itself is already set.
-        }
+        setTimeout(() => {
+          window.dispatchEvent(new CustomEvent(LOCALE_CHANGED_EVENT));
+        }, 0);
       });
       return null;
     }

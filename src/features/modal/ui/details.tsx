@@ -7,7 +7,7 @@
  */
 import { copyText } from "@/lib/dom";
 import { formatDuration } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { boxWebBase } from "@/lib/box-url";
 import { PerformerCard } from "@/native/PerformerCard";
 import { React } from "@/ui/react";
@@ -243,7 +243,7 @@ export function ModalDetails(): unknown {
             }
             onClick={copyCode}
           >
-            <span className="detail-item-title">{t("detail.code")}</span>
+            <span className="detail-item-title">{tn("scene_code")}</span>
             <span className="detail-item-value">{scene.code}</span>
           </div>
         ) : null}
@@ -255,21 +255,21 @@ export function ModalDetails(): unknown {
         ) : null}
         {scene.production_date ? (
           <MetaItem
-            label={t("detail.productionDate")}
+            label={tn("production_date")}
             value={scene.production_date}
           />
         ) : null}
         {scene.duration ? (
           <MetaItem
-            label={t("detail.duration")}
+            label={tn("duration")}
             value={formatDuration(scene.duration)}
           />
         ) : null}
         {scene.director ? (
-          <MetaItem label={t("detail.director")} value={scene.director} />
+          <MetaItem label={tn("director")} value={scene.director} />
         ) : null}
         {scene.studio?.name ? (
-          <MetaItem label={t("detail.studio")} value={scene.studio.name} />
+          <MetaItem label={tn("studio")} value={scene.studio.name} />
         ) : null}
         <MetaItem
           label={t("detail.source")}
@@ -278,7 +278,7 @@ export function ModalDetails(): unknown {
       </div>
 
       {performers.length ? (
-        <Row label={t("detail.performers")}>
+        <Row label={tn("performers")}>
           <PerformerRow
             performers={performers}
             ageFromDate={String(
@@ -292,7 +292,7 @@ export function ModalDetails(): unknown {
       ) : null}
 
       {(scene.tags ?? []).some((tag) => tag?.name) ? (
-        <Row label={t("detail.tags")}>
+        <Row label={tn("tags")}>
           <div className="sdr-pill-row">
             {(scene.tags ?? [])
               .filter((tag) => tag?.name)
@@ -308,13 +308,13 @@ export function ModalDetails(): unknown {
       ) : null}
 
       {scene.details ? (
-        <Row label={t("detail.synopsis")}>
+        <Row label={tn("details")}>
           <div className="sdr-synopsis-text">{scene.details}</div>
         </Row>
       ) : null}
 
       {(scene.urls ?? []).some((url) => url?.url) ? (
-        <Row label={t("detail.urls")}>
+        <Row label={tn("urls")}>
           <div style={{ marginTop: "4px" }}>
             {(scene.urls ?? [])
               .filter((url) => url?.url)

@@ -9,7 +9,7 @@
  * The remaining markup is GridCard > thumbnail image + title with the gender
  * icon, so the card looks and sizes like the native one.
  */
-import { t } from "@/lib/i18n";
+import { tn } from "@/lib/i18n";
 import { ageAtDate } from "@/lib/performer-text";
 import { GridCard } from "./GridCard";
 import {
@@ -43,17 +43,12 @@ function genderIcon(gender: string | null | undefined): unknown {
   }
 }
 
+/**
+ * Stash names all six genders in its own catalog, including the transgender
+ * split the plugin does not carry; the id is the enum name.
+ */
 function genderTitle(gender: string): string {
-  switch (gender) {
-    case "MALE":
-      return t("gender.male");
-    case "FEMALE":
-      return t("gender.female");
-    case "NON_BINARY":
-      return t("gender.nonBinary");
-    default:
-      return t("gender.transgender");
-  }
+  return tn(`gender_types.${gender}`);
 }
 
 export function PerformerCard(props: {
@@ -123,7 +118,7 @@ export function PerformerCard(props: {
         details={
           age ? (
             <div className="performer-card__age">
-              {t("performerCard.ageAtProduction", { age })}
+              {tn("age_on_date", { age })}
             </div>
           ) : null
         }

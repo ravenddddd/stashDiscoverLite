@@ -37,7 +37,7 @@ describe("runLocalizedOp", () => {
     const args = callGQL.mock.calls[0]?.[1] as { a: Record<string, unknown> };
     expect(args.a).toEqual({ mode: "search", query: "SSIS-001", lang: "en" });
 
-    setLocale("zh-Hans");
+    setLocale("zh-CN");
     await runLocalizedOp({ mode: "search" });
     const zhArgs = callGQL.mock.calls[1]?.[1] as {
       a: Record<string, unknown>;

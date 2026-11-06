@@ -1,91 +1,128 @@
-import { afterEach, describe, expect, it } from "vitest";
-import enCatalog from "../../src/messages/en.json";
-import jaCatalog from "../../src/messages/ja.json";
-import zhHansCatalog from "../../src/messages/zh-Hans.json";
-import zhHantCatalog from "../../src/messages/zh-Hant.json";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { IntlMessageFormat } from "intl-messageformat";
+import enCatalog from "../../src/messages/en-GB.json";
+import jaCatalog from "../../src/messages/ja-JP.json";
+import zhCNCatalog from "../../src/messages/zh-CN.json";
+import zhTWCatalog from "../../src/messages/zh-TW.json";
 import {
   getLocale,
-  isZh,
-  localeChain,
-  lookupMessage,
+  type IntlLibraryLike,
   resolveLocale,
+  setIntlLibrary,
   setLocale,
+  setNativeFormatter,
   t,
-  tc,
+  tn,
 } from "@/lib/i18n";
 
-afterEach(() => setLocale(""));
+/**
+ * Stash supplies react-intl through `PluginApi`; it is deliberately not a
+ * project dependency. The parser underneath react-intl is
+ * `intl-messageformat`, so the stand-in below follows the same fallback rule:
+ * the catalog message, then `defaultMessage`, and the plain text when
+ * formatting throws.
+ */
+function stashIntl(): IntlLibraryLike {
+  return {
+    createIntl({ locale, messages }) {
+      return {
+        formatMessage({ id, defaultMessage }, values) {
+          const text = messages[id] ?? defaultMessage ?? id;
+          try {
+            const formatted = new IntlMessageFormat(text, locale).format(
+              values ?? {}
+            );
+            return typeof formatted === "string" ? formatted : text;
+          } catch {
+            return text;
+          }
+        },
+      };
+    },
+  };
+}
+
+beforeEach(() => {
+  setIntlLibrary(stashIntl());
+});
+
+afterEach(() => {
+  setLocale("");
+  setNativeFormatter(null);
+  setIntlLibrary(null);
+});
 
 describe("locale selection", () => {
   it("starts in English, before Stash has reported anything", () => {
     expect(getLocale()).toBe("");
-    expect(isZh()).toBe(false);
-    expect(tc("中文", "English")).toBe("English");
     expect(t("error.timeout")).toBe("Timed out");
-  });
-
-  it("treats any zh region as Chinese", () => {
-    for (const locale of ["zh", "zh-CN", "zh-Hans", "zh-TW", "zh-Hant"]) {
-      setLocale(locale);
-      expect(isZh(), locale).toBe(true);
-      expect(tc("中文", "English"), locale).toBe("中文");
-    }
-  });
-
-  it("treats other languages as English", () => {
-    for (const locale of ["en", "en-US", "ja-JP", "de"]) {
-      setLocale(locale);
-      expect(isZh(), locale).toBe(false);
-      expect(tc("中文", "English"), locale).toBe("English");
-    }
-  });
-
-  it("matches zh only as a prefix, not anywhere in the tag", () => {
-    setLocale("en-zh");
-    expect(isZh()).toBe(false);
   });
 });
 
 describe("resolveLocale", () => {
-  it("splits Chinese by script, not by region", () => {
-    expect(resolveLocale("zh-TW")).toBe("zh-Hant");
-    expect(resolveLocale("zh-HK")).toBe("zh-Hant");
-    expect(resolveLocale("zh-MO")).toBe("zh-Hant");
-    expect(resolveLocale("zh-Hant")).toBe("zh-Hant");
-    expect(resolveLocale("zh-CN")).toBe("zh-Hans");
-    expect(resolveLocale("zh-SG")).toBe("zh-Hans");
-    expect(resolveLocale("zh-Hans")).toBe("zh-Hans");
-    expect(resolveLocale("zh")).toBe("zh-Hans");
+  it("maps Stash's three translated locale codes", () => {
+    expect(resolveLocale("zh-CN")).toBe("zh-CN");
+    expect(resolveLocale("zh-TW")).toBe("zh-TW");
+    expect(resolveLocale("ja-JP")).toBe("ja-JP");
   });
 
-  it("accepts underscores and case", () => {
-    expect(resolveLocale("zh_Hant")).toBe("zh-Hant");
-    expect(resolveLocale("JA-jp")).toBe("ja");
-  });
-
-  it("falls back to English for anything else", () => {
-    expect(resolveLocale("ja-JP")).toBe("ja");
-    expect(resolveLocale("en-GB")).toBe("en");
-    expect(resolveLocale("de-DE")).toBe("en");
-    expect(resolveLocale("")).toBe("en");
-    expect(resolveLocale(null)).toBe("en");
+  it("reads English for the rest of Stash's languages", () => {
+    expect(resolveLocale("en-GB")).toBe("en-GB");
+    expect(resolveLocale("en-US")).toBe("en-GB");
+    expect(resolveLocale("de-DE")).toBe("en-GB");
+    expect(resolveLocale("")).toBe("en-GB");
+    expect(resolveLocale(null)).toBe("en-GB");
   });
 });
 
-describe("localeChain", () => {
-  it("puts Simplified before English for a Traditional reader", () => {
-    expect(localeChain("zh-Hant")).toEqual(["zh-Hant", "zh-Hans", "en"]);
-    expect(localeChain("zh-Hans")).toEqual(["zh-Hans", "en"]);
-    expect(localeChain("ja")).toEqual(["ja", "en"]);
-    expect(localeChain("en")).toEqual(["en"]);
+describe("formatting", () => {
+  it("formats through the library when one is installed", () => {
+    setIntlLibrary({
+      createIntl: () => ({ formatMessage: () => "formatted" }),
+    });
+    expect(t("error.timeout")).toBe("formatted");
+  });
+
+  it("falls back to plain substitution without a library", () => {
+    setIntlLibrary(null);
+    expect(t("error.timeout", undefined, "ja-JP")).toBe("タイムアウトしました");
+    expect(t("search.page", { page: 1, total: 2 })).toBe("Page 1 of 2");
+  });
+
+  it("parses every catalog message", () => {
+    // Each catalog is ICU text; a stray quote or brace would only surface on
+    // the screen that asked for that key.
+    const catalogs: Record<string, Record<string, string>> = {
+      "en-GB": enCatalog,
+      "zh-CN": zhCNCatalog,
+      "zh-TW": zhTWCatalog,
+      "ja-JP": jaCatalog,
+    };
+    for (const [locale, messages] of Object.entries(catalogs)) {
+      const errors: string[] = [];
+      for (const [id, text] of Object.entries(messages)) {
+        const names = [...text.matchAll(/\{([a-zA-Z0-9_]+)\}/g)].map(
+          (match) => match[1]
+        );
+        const values = Object.fromEntries(
+          names.map((name) => [name, 1] as const)
+        );
+        try {
+          new IntlMessageFormat(text, locale).format(values);
+        } catch (error) {
+          errors.push(`${id}: ${(error as Error)?.message ?? error}`);
+        }
+      }
+      expect(errors, locale).toEqual([]);
+    }
   });
 });
 
 describe("t", () => {
   it("reads the current locale unless one is given", () => {
-    expect(t("error.timeout", undefined, "ja")).toBe("タイムアウトしました");
-    expect(t("error.timeout", undefined, "zh-Hant")).toBe("請求逾時");
-    expect(t("error.timeout", undefined, "zh-Hans")).toBe("请求超时");
+    expect(t("error.timeout", undefined, "ja-JP")).toBe("タイムアウトしました");
+    expect(t("error.timeout", undefined, "zh-TW")).toBe("請求逾時");
+    expect(t("error.timeout", undefined, "zh-CN")).toBe("请求超时");
 
     setLocale("ja-JP");
     expect(t("error.timeout")).toBe("タイムアウトしました");
@@ -94,42 +131,20 @@ describe("t", () => {
   it("returns the key when no catalog has it", () => {
     expect(t("nothing.here")).toBe("nothing.here");
   });
-});
-
-describe("lookupMessage", () => {
-  const catalogs = {
-    en: { "greet.hello": "Hello {name}, {count} times" },
-    ja: { "greet.hello": "こんにちは" },
-  };
-
-  it("uses the most specific locale first", () => {
-    expect(lookupMessage(catalogs, ["ja", "en"], "greet.hello")).toBe(
-      "こんにちは"
-    );
-  });
-
-  it("falls back per key, not per catalog", () => {
-    expect(
-      lookupMessage(catalogs, ["zh-Hant", "zh-Hans", "en"], "greet.hello", {
-        name: "A",
-        count: 3,
-      })
-    ).toBe("Hello A, 3 times");
-  });
 
   it("leaves a placeholder visible when its value is missing", () => {
-    expect(lookupMessage(catalogs, ["en"], "greet.hello", { name: "A" })).toBe(
-      "Hello A, {count} times"
-    );
+    setLocale("en-GB");
+    expect(t("search.page", { page: 1, total: 2 })).toBe("Page 1 of 2");
+    expect(t("search.page", {})).toBe("Page {page} of {total}");
   });
 });
 
 describe("catalogs", () => {
   const catalogs: Record<string, Record<string, string>> = {
-    en: enCatalog,
-    "zh-Hans": zhHansCatalog,
-    "zh-Hant": zhHantCatalog,
-    ja: jaCatalog,
+    "en-GB": enCatalog,
+    "zh-CN": zhCNCatalog,
+    "zh-TW": zhTWCatalog,
+    "ja-JP": jaCatalog,
   };
 
   it("has a non-empty string for every key", () => {
@@ -138,6 +153,15 @@ describe("catalogs", () => {
         expect(typeof value, `${locale}:${key}`).toBe("string");
         expect(value.trim(), `${locale}:${key}`).not.toBe("");
       }
+    }
+  });
+
+  it("has every English key in every translation", () => {
+    // The fallback chain is the safety net; a hole in the repo is a mistake.
+    const englishKeys = Object.keys(enCatalog);
+    for (const [locale, catalog] of Object.entries(catalogs)) {
+      const missing = englishKeys.filter((key) => !(key in catalog));
+      expect(missing, locale).toEqual([]);
     }
   });
 
@@ -152,5 +176,29 @@ describe("catalogs", () => {
       );
       expect(orphans, locale).toEqual([]);
     }
+  });
+});
+
+describe("tn", () => {
+  it("shows the id when Stash has no formatter", () => {
+    expect(tn("scene_code")).toBe("scene_code");
+    expect(tn("age_on_date", { age: 27 })).toBe("age_on_date");
+  });
+
+  it("asks Stash for the native id", () => {
+    const calls: unknown[] = [];
+    setNativeFormatter((descriptor, values) => {
+      calls.push([descriptor, values]);
+      return "Studio Code";
+    });
+    expect(tn("scene_code")).toBe("Studio Code");
+    expect(calls).toEqual([[{ id: "scene_code" }, undefined]]);
+  });
+
+  it("shows the id when the formatter fails", () => {
+    setNativeFormatter(() => {
+      throw new Error("no intl");
+    });
+    expect(tn("scene_code")).toBe("scene_code");
   });
 });

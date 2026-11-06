@@ -11,6 +11,7 @@ import {
   setModalDetails,
   setModalDetailsHandlers,
 } from "@/features/modal/ui/details";
+import { setNativeFormatter } from "@/lib/i18n";
 
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
@@ -32,8 +33,28 @@ function renderDetails(item: unknown, scene: unknown): void {
   });
 }
 
+/** The labels Stash supplies for the ids this block asks for. */
+const NATIVE_LABELS: Record<string, string> = {
+  scene_code: "Studio Code",
+  production_date: "Production Date",
+  duration: "Duration",
+  director: "Director",
+  studio: "Studio",
+  performers: "Performers",
+  tags: "Tags",
+  details: "Details",
+  urls: "URLs",
+  age_on_date: "{age} at production",
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
+  setNativeFormatter((descriptor, values) => {
+    const text = NATIVE_LABELS[descriptor.id] ?? descriptor.id;
+    return text.replace(/\{(\w+)\}/g, (match, name: string) =>
+      values?.[name] === undefined ? match : String(values[name])
+    );
+  });
   copyText.mockResolvedValue(undefined);
   document.body.innerHTML = "";
   (
@@ -52,6 +73,7 @@ afterEach(() => {
   act(() => {
     root.unmount();
   });
+  setNativeFormatter(null);
   vi.useRealTimers();
 });
 
@@ -74,7 +96,7 @@ describe("the details block", () => {
       0
     );
     expect(container.querySelector(".detail-item-title")?.textContent).toBe(
-      "Code"
+      "Studio Code"
     );
     expect(container.textContent).toContain("ABC-001");
     expect(container.textContent).toContain("2026-10-02");

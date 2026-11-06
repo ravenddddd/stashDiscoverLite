@@ -11,7 +11,7 @@
  * legacy/stashDiscover-ravend.js stays as the untouched upstream reference for
  * the sections that have not moved yet.
  */
-import { installIntlBridge, isZh, t, tc } from "./lib/i18n";
+import { installIntlBridge, t } from "./lib/i18n";
 import { boxErrText, sdrError } from "./lib/errors";
 import {
 
@@ -324,14 +324,14 @@ import {
     var thead = document.createElement("thead");
     var headRow = document.createElement("tr");
     [
-      ["cover_image", tc("封面图片", "Cover")],
-      ["title", tc("标题", "Title")],
-      ["date", tc("日期", "Date")],
-      ["scene_code", tc("工作室代码", "Studio Code")],
-      ["duration", tc("时长", "Duration")],
-      ["studio", tc("工作室", "Studio")],
-      ["performers", tc("演员", "Performers")],
-      ["tags", tc("标签", "Tags")],
+      ["cover_image", "Cover"],
+      ["title", "Title"],
+      ["date", "Date"],
+      ["scene_code", "Studio Code"],
+      ["duration", "Duration"],
+      ["studio", "Studio"],
+      ["performers", "Performers"],
+      ["tags", "Tags"],
     ].forEach(function (col) {
       var th = document.createElement("th");
       th.className = col[0] + "-head";
@@ -459,7 +459,7 @@ import {
     titleLink.title = sc.title || sc.code || "";
     var titleSpan = document.createElement("span");
     titleSpan.className = "ellips-data";
-    titleSpan.textContent = sc.title || sc.code || tc("无标题", "Untitled");
+    titleSpan.textContent = sc.title || sc.code || "Untitled";
     titleLink.appendChild(titleSpan);
     titleTd.appendChild(titleLink);
     // 列表模式同款标记：行里没有封面角标的位置，文字尾巴上补一个（同上，只在
@@ -467,7 +467,7 @@ import {
     if (_state.showIgnored && isItemIgnored(item)) {
       var ignTag = document.createElement("span");
       ignTag.className = "sdr-row-ignored";
-      ignTag.textContent = tc("已忽略", "Ignored");
+      ignTag.textContent = "Ignored";
       titleTd.appendChild(ignTag);
     }
     tr.appendChild(titleTd);
@@ -568,7 +568,7 @@ import {
       var tagBtn = document.createElement("button");
       tagBtn.type = "button";
       tagBtn.className = "minimal btn btn-primary";
-      tagBtn.title = tc("标签", "Tags");
+      tagBtn.title = "Tags";
       tagBtn.innerHTML = SDR_ICON_TAG + "<span>" + tags.length + "</span>";
       attachHoverPopover(tagBtn, function () { return buildTagPopoverContent(tags); });
       tagCount.appendChild(tagBtn);
@@ -581,7 +581,7 @@ import {
       var perfBtn = document.createElement("button");
       perfBtn.type = "button";
       perfBtn.className = "minimal btn btn-primary";
-      perfBtn.title = tc("演员", "Performers");
+      perfBtn.title = "Performers";
       perfBtn.innerHTML = SDR_ICON_USER + "<span>" + performers.length + "</span>";
       attachHoverPopover(perfBtn, function () {
         return buildPerformerPopoverContent(performers, item.endpoint, st.localPerformerMaps);
@@ -633,7 +633,7 @@ import {
     if (shownIgnored) {
       var ignBadge = document.createElement("span");
       ignBadge.className = "sdr-overlay-ignored";
-      ignBadge.textContent = tc("已忽略", "Ignored");
+      ignBadge.textContent = "Ignored";
       videoSection.appendChild(ignBadge);
     }
 
@@ -641,7 +641,7 @@ import {
     if (sc.release_date && sc.release_date > localDateStr(new Date())) {
       var prevBadge = document.createElement("span");
       prevBadge.className = "sdr-overlay-preview";
-      prevBadge.textContent = tc("预告", "Preview");
+      prevBadge.textContent = "Preview";
       videoSection.appendChild(prevBadge);
     }
 
@@ -681,7 +681,7 @@ import {
     titleText.className = "TruncatedText";
     // 行数由插件 CSS 控制（默认 2 行，发现页窄屏 1 行）——inline style 无法被
     // 媒体查询覆盖，只能靠 !important，故迁到样式表（用户 2026-10-27）
-    titleText.textContent = sc.title || sc.code || tc("无标题", "Untitled");
+    titleText.textContent = sc.title || sc.code || "Untitled";
     title.appendChild(titleText);
     cardSection.appendChild(title);
 
@@ -850,7 +850,7 @@ import {
     // 但撤销会把更早那次决策一起删掉，所以这里直接不动作（用户 2026-10-30）
     if (isItemIgnored(item)) {
       closeModal();
-      SDR.toast(tc("已在忽略列表里", "Already in the ignore list"), { duration: 4000 });
+      SDR.toast("Already in the ignore list", { duration: 4000 });
       return;
     }
     var r = SDR.dpIgnore.ignoreScene(item);
@@ -858,9 +858,8 @@ import {
     var name = sc.title || sc.code || String(sc.id);
     if (!r.ok) {
       // 写失败必须说出来（§3.2）：不能让 UI 显示"已忽略"而实际没落库
-      showModalNotice(tc("忽略失败：浏览器存储写不进去（可能已满）",
-                         "Ignore failed: browser storage rejected the write"), "error");
-      SDR.toast(tc("忽略失败：记录只保留在本次会话", "Ignore failed: kept in memory only"),
+      showModalNotice("Ignore failed: browser storage rejected the write", "error");
+      SDR.toast("Ignore failed: kept in memory only",
         { duration: 6000 });
       return;
     }
@@ -875,13 +874,12 @@ import {
       renderTabContent();
     }
 
-    var msg = tc("已忽略「" + name + "」", "Ignored: " + name);
+    var msg = "Ignored: " + name;
     if (r.dropped) {
-      msg += tc(" · 超出上限，淘汰最旧 " + r.dropped + " 条",
-                " · cap reached, dropped " + r.dropped + " oldest");
+      msg += " · cap reached, dropped " + r.dropped + " oldest";
     }
     SDR.toast(msg, {
-      actionText: tc("撤销", "Undo"),
+      actionText: "Undo",
       onAction: function () {
         SDR.dpIgnore.remove("scenes", r.key);
         try { window.dispatchEvent(new CustomEvent("sdr:ignore-changed")); } catch (_) {}
@@ -1082,9 +1080,7 @@ import {
     getStashBoxes: getStashBoxes,
     getPluginSettings: getPluginSettings,
     // i18n / dates
-    tc: tc,
     t: t,
-    isZh: isZh,
     localDateStr: localDateStr,
     recentCutoffDate: recentCutoffDate,
     previewCutoffDate: previewCutoffDate,
@@ -1183,7 +1179,7 @@ import {
 
     // CheckboxGroup 的 headingID 走 Stash 自己的 intl，插件 id 不在它的词典里，
     // 会原样回落到传入的字符串 —— 所以直接传当前语言的标签，中英各一份。
-    function navHeading() { return tc("发现", "Discover"); }
+    function navHeading() { return "Discover"; }
 
     try {
       Api.patch.before("CheckboxGroup", function (props) {
@@ -1342,7 +1338,7 @@ import {
             className: "btn minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center sdr-nav-item",
           },
           navIcon("fa-icon nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0"),
-          React.createElement("span", null, tc("发现", "Discover")),
+          React.createElement("span", null, "Discover"),
           showBadge
             ? React.createElement("span", { className: "sdr-nav-badge" }, unread > 99 ? "99+" : String(unread))
             : null
@@ -1392,15 +1388,15 @@ import {
             React.createElement(
               "div",
               { className: "sdr-dp-state" },
-              tc("发现页模块 30 秒内没有加载完成，重试通常就好了。", "The Discover page module did not load within 30 seconds — retrying usually fixes it."),
-              React.createElement("button", { className: "sdr-dp-retry", onClick: retry }, tc("重试", "Retry"))
+              "The Discover page module did not load within 30 seconds — retrying usually fixes it.",
+              React.createElement("button", { className: "sdr-dp-retry", onClick: retry }, "Retry")
             )
           );
         }
         return React.createElement(
           "div",
           { className: "sdr-dp-page" },
-          React.createElement("div", { className: "sdr-dp-state" }, tc("发现页已在设置中关闭，刷新浏览器后入口不再显示。", "The Discover page is disabled in settings; the entry disappears after a browser refresh."))
+          React.createElement("div", { className: "sdr-dp-state" }, "The Discover page is disabled in settings; the entry disappears after a browser refresh.")
         );
       }
       if (st === 0 || !SDR.discoverMount) {
@@ -1594,7 +1590,7 @@ import {
         body = React.createElement("div", { className: "sdr-test-wait" },
           React.createElement("span", { className: "sdr-dp-loading-dots" },
             React.createElement("i"), React.createElement("i"), React.createElement("i")),
-          React.createElement("span", null, tc("测试中…", "Testing…")));
+          React.createElement("span", null, "Testing…"));
       } else if (st.error) {
         body = React.createElement("div", { className: "sdr-test-err" }, st.error);
       } else {
@@ -1604,13 +1600,13 @@ import {
       }
       var foot = React.createElement("div", { className: "sdr-test-foot" },
         React.createElement(Button, { variant: "secondary", onClick: props.onRun, disabled: st.loading },
-          tc("重新测试", "Test again")),
+          "Test again"),
         React.createElement(Button, { variant: "primary", onClick: props.onClose },
-          tc("关闭", "Close")));
+          "Close"));
       return ReactDOM.createPortal(
         React.createElement("div", { className: "sdr-test-overlay", onClick: close },
           React.createElement("div", { className: "sdr-test-panel", role: "dialog" },
-            React.createElement("div", { className: "sdr-test-title" }, tc("连接测试", "Connection test")),
+            React.createElement("div", { className: "sdr-test-title" }, "Connection test"),
             React.createElement("div", { className: "sdr-test-list" }, body),
             foot)),
         document.body);
@@ -1649,7 +1645,7 @@ import {
         onKeyDown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openIt(); } },
       },
         (FaIcon && faFlask) ? React.createElement(FaIcon, { icon: faFlask, className: "sdr-test-ico" }) : null,
-        tc("测试", "Test"));
+        "Test");
 
       return React.createElement(React.Fragment, null,
         trigger,

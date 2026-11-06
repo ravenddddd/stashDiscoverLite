@@ -1,5 +1,5 @@
 import { PLUGIN_ID } from "@/constants";
-import { isZh, t } from "@/lib/i18n";
+import { getLocale, t } from "@/lib/i18n";
 import { callGQL } from "./stash";
 
 /**
@@ -30,7 +30,8 @@ export async function runLocalizedOp<T = unknown>(
 ): Promise<T> {
   return runPluginOp<T>({
     ...args,
-    lang: isZh() ? "zh" : "en",
+    // The Python backend speaks Chinese or English only.
+    lang: getLocale().startsWith("zh") ? "zh" : "en",
   });
 }
 
