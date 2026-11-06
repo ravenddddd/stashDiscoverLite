@@ -100,6 +100,20 @@ Removed with the live-query path: linking a performer from inside the tab is
 gone. If it comes back, it belongs with the sync/log surface rather than the
 tab, which now only reads the catalog.
 
+## Studio images and library state
+
+Add studio artwork to the scene cards' studio line and the modal's Studio
+field, with the same local/source split as performers and tags:
+
+- read the box studio's image (the studio cards already have one) through the
+  catalog and cache it like the other images;
+- resolve the local studio by `stash_id_endpoint`; when linked use the local
+  name and image and open its Stash page, otherwise keep the box name/image
+  and open the box studio page;
+- show the state in both places: the card's studio text and the modal's Studio
+  value need the same local/source marker (cloud for source-only, none for a
+  linked studio).
+
 ## Small leftovers
 
 - `find.*`, `panel.*` and `import.*` message keys are unused since the tab was
