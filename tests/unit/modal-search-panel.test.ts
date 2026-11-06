@@ -399,12 +399,17 @@ describe("the search panel", () => {
       ).click();
     });
     // The site picker is absent in this case (no sites configured), so find
-    // the column menu by its summary text rather than by position.
+    // the column group by its label instead of by menu position.
     const columns = [
       ...document.querySelectorAll<HTMLElement>(
-        ".sdr-search-advanced .sdr-adv-select"
+        ".sdr-search-advanced .sdr-adv-group"
       ),
-    ].find((menu) => menu.querySelector("button")?.textContent === "Columns");
+    ]
+      .find(
+        (group) =>
+          group.querySelector(".sdr-adv-title")?.textContent === "Columns"
+      )
+      ?.querySelector<HTMLElement>(".sdr-adv-select");
     const labelFor = (text: string) =>
       [...(columns?.querySelectorAll("label") ?? [])].find(
         (label) => label.textContent === text

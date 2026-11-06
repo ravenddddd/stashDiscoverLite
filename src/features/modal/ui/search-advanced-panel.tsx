@@ -123,7 +123,7 @@ export function SearchAdvancedPanel(props: {
   const xxxPressed = props.value.onlyXxx;
   const columnsSummary = props.hiddenColumns.length
     ? t("search.columns.hidden", { count: props.hiddenColumns.length })
-    : t("search.columns");
+    : t("search.advanced.all");
   const columnOptions = COLUMN_OPTIONS.map((column) => ({
     value: column.key,
     label: t(column.labelKey),
@@ -237,25 +237,28 @@ export function SearchAdvancedPanel(props: {
         <span className="sdr-adv-line-title">
           {t("search.advanced.resultFilters")}
         </span>
-        <OptionMenu
-          summary={columnsSummary}
-          placeholder={t("search.advanced.filter")}
-          noMatches={t("search.advanced.noMatches")}
-          options={columnOptions}
-          selected={visibleColumns}
-          onSelect={(key) =>
-            props.onHiddenColumnsChange(
-              props.hiddenColumns.includes(key as ColumnKey)
-                ? props.hiddenColumns.filter((column) => column !== key)
-                : [...props.hiddenColumns, key as ColumnKey]
-            )
-          }
-          onToggleAll={() =>
-            props.onHiddenColumnsChange(
-              props.hiddenColumns.length ? [] : hideableColumns
-            )
-          }
-        />
+        <div className="sdr-adv-group">
+          <span className="sdr-adv-title">{t("search.columns")}</span>
+          <OptionMenu
+            summary={columnsSummary}
+            placeholder={t("search.advanced.filter")}
+            noMatches={t("search.advanced.noMatches")}
+            options={columnOptions}
+            selected={visibleColumns}
+            onSelect={(key) =>
+              props.onHiddenColumnsChange(
+                props.hiddenColumns.includes(key as ColumnKey)
+                  ? props.hiddenColumns.filter((column) => column !== key)
+                  : [...props.hiddenColumns, key as ColumnKey]
+              )
+            }
+            onToggleAll={() =>
+              props.onHiddenColumnsChange(
+                props.hiddenColumns.length ? [] : hideableColumns
+              )
+            }
+          />
+        </div>
         <button
           type="button"
           data-sdr-only-free=""
