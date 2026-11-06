@@ -110,6 +110,27 @@ function currentItem(): ModalItem | null {
   return (sessionState.modal as ModalItem | null) ?? null;
 }
 
+/**
+ * The backend only fetches a gallery when the scene carries an r18.dev URL.
+ * Checking that here lets the "no screenshots" badge render with the modal's
+ * first frame instead of popping in when the store call returns; a scene that
+ * does have a link stays "unknown" until the call says otherwise.
+ */
+const R18_DETAIL_URL =
+  /r18\.dev\/videos\/vod\/movies\/detail\/-\/(?:id|combined)=/;
+
+function hasR18Link(scene: ModalScene): boolean {
+  const urls = (
+    scene as { urls?: Array<{ url?: string | null } | string> | null }
+  ).urls;
+  if (!Array.isArray(urls)) return false;
+  return urls.some((entry) =>
+    R18_DETAIL_URL.test(
+      typeof entry === "string" ? entry : String(entry?.url ?? "")
+    )
+  );
+}
+
 function itemOf(node: Element): ModalItem | null {
   const item = (node as unknown as { __sdrItem?: ModalItem }).__sdrItem;
   return item?.scene ? item : null;
@@ -189,6 +210,7 @@ export function openModal(
   // first, then probe each one and add what actually loads.
   const initial = list[0] ?? "";
   resetCarousel(initial ? [initial] : []);
+  setCarouselShots(hasR18Link(item.scene) ? "unknown" : "none");
   // The hero only sets a background for the current slide; preloading starts
   // every request at once so flipping does not wait.
   preloadImages(list);
