@@ -16,6 +16,7 @@
   "modal.nextScene": "下一條場景",
   "modal.close": "關閉",
   "detail.releaseDate": "發行日期",
+  "detail.notInLibrary": "不在庫中",
   "detail.source": "來源",
   "detail.copyFailed": "複製失敗：請手動選取番號複製",
   "tab.ignored.hidden": "已忽略 {count} 條",

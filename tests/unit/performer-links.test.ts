@@ -1,0 +1,118 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const callGQL = vi.fn();
+vi.mock("@/api/stash", () => ({
+  callGQL: (...args: unknown[]) => callGQL(...args),
+}));
+
+import { lookupPerformers, resetPerformerLinks } from "@/data/performer-links";
+
+afterEach(() => {
+  resetPerformerLinks();
+  callGQL.mockReset();
+});
+
+describe("performer links", () => {
+  it("maps a box performer to the local one by stash id", async () => {
+    callGQL.mockResolvedValue({
+      p0: {
+        performers: [
+          {
+            id: "42",
+            name: "Local",
+            gender: "FEMALE",
+            birthdate: "2000-01-02",
+            country: "JP",
+            image_path: "/performer/42/image",
+            stash_ids: [
+              {
+                endpoint: "https://stashdb.org/graphql",
+                stash_id: "BOX-1",
+              },
+            ],
+          },
+        ],
+      },
+      p1: { performers: [] },
+    });
+
+    const result = await lookupPerformers("https://stashdb.org/graphql", [
+      "BOX-1",
+      "BOX-2",
+    ]);
+
+    expect(result.get("BOX-1")).toMatchObject({
+      id: "42",
+      name: "Local",
+      birth_date: "2000-01-02",
+      country: "JP",
+      image_path: "/performer/42/image",
+    });
+    expect(result.has("BOX-2")).toBe(false);
+
+    const query = String(callGQL.mock.calls[0]?.[0]);
+    expect(query).toContain("p0: findPerformers");
+    expect(query).toContain('stash_id:"BOX-1"');
+    expect(query).toContain("modifier:EQUALS");
+  });
+
+  it("caches matches and misses", async () => {
+    callGQL.mockResolvedValue({ p0: { performers: [] } });
+
+    await lookupPerformers("https://stashdb.org/graphql", ["BOX-1"]);
+    await lookupPerformers("https://stashdb.org/graphql", ["BOX-1"]);
+
+    expect(callGQL).toHaveBeenCalledTimes(1);
+  });
+
+  it("compares endpoint and id without case", async () => {
+    callGQL.mockResolvedValue({
+      p0: {
+        performers: [
+          {
+            id: "7",
+            stash_ids: [
+              {
+                endpoint: "https://StashDB.org/graphql",
+                stash_id: "box-1",
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    const result = await lookupPerformers("https://stashdb.org/graphql", [
+      "BOX-1",
+    ]);
+    expect(result.get("BOX-1")?.id).toBe("7");
+  });
+
+  it("ignores a row whose stash id does not match", async () => {
+    callGQL.mockResolvedValue({
+      p0: {
+        performers: [
+          {
+            id: "8",
+            stash_ids: [
+              { endpoint: "https://stashdb.org/graphql", stash_id: "OTHER" },
+            ],
+          },
+        ],
+      },
+    });
+
+    const result = await lookupPerformers("https://stashdb.org/graphql", [
+      "BOX-1",
+    ]);
+    expect(result.size).toBe(0);
+  });
+
+  it("returns nothing when the query fails", async () => {
+    callGQL.mockRejectedValue(new Error("down"));
+    const result = await lookupPerformers("https://stashdb.org/graphql", [
+      "BOX-1",
+    ]);
+    expect(result.size).toBe(0);
+  });
+});

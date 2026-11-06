@@ -16,6 +16,7 @@
   "modal.nextScene": "下一条场景",
   "modal.close": "关闭",
   "detail.releaseDate": "发行日期",
+  "detail.notInLibrary": "不在库中",
   "detail.source": "来源",
   "detail.copyFailed": "复制失败：请手动选中番号复制",
   "tab.ignored.hidden": "已忽略 {count} 条",

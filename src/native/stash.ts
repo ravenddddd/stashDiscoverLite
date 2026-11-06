@@ -180,6 +180,7 @@ export const faFilter = iconDefinition("faFilter");
 export const faLink = iconDefinition("faLink", "faLinkSolid");
 export const faDownload = iconDefinition("faDownload", "faFileDownload");
 export const faImage = iconDefinition("faImage");
+export const faCloud = iconDefinition("faCloud");
 export const faVenus = iconDefinition("faVenus");
 export const faMars = iconDefinition("faMars");
 export const faNonBinary = iconDefinition("faNonBinary");

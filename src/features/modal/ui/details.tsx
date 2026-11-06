@@ -5,6 +5,7 @@
  * arrives later and republishes the store. The performer pills open the
  * floating avatar card, which is still DOM and is handed the pill element.
  */
+import { lookupPerformers, type LocalPerformer } from "@/data/performer-links";
 import { copyText } from "@/lib/dom";
 import { formatDuration } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
@@ -19,7 +20,11 @@ export interface DetailPerformer {
   birth_date?: string | null;
   country?: string | null;
   images?: Array<{ url?: string | null }> | null;
+  /** Set when the box performer is linked to a local library performer. */
+  localId?: string;
 }
+
+const EMPTY_LINKS = new Map<string, LocalPerformer>();
 
 interface DetailScene {
   title?: string | null;
@@ -51,7 +56,7 @@ interface DetailsState {
 }
 
 export interface DetailsHandlers {
-  /** Opens the performer on the source (there is no local page for them). */
+  /** Opens the local performer page when `localId` is set, else the source. */
   onPerformer(item: unknown, performer: DetailPerformer): void;
   toast(text: string): void;
 }
@@ -137,6 +142,7 @@ function PerformerRow(props: {
               country: performer.country,
             }}
             ageFromDate={props.ageFromDate}
+            showSourceBadge={!performer.localId}
             onOpen={() => props.onOpen(performer)}
           />
         ))}
@@ -216,7 +222,12 @@ export function ModalDetails(): unknown {
     getModalDetails
   );
   const [copied, setCopied] = React.useState(false);
+  const [localLinks, setLocalLinks] = React.useState<{
+    endpoint: string;
+    byId: Map<string, LocalPerformer>;
+  }>({ endpoint: "", byId: EMPTY_LINKS });
   const scene = current.scene;
+  const endpoint = String(current.item.endpoint ?? "");
 
   const copyCode = () => {
     if (!scene.code) return;
@@ -229,9 +240,45 @@ export function ModalDetails(): unknown {
     );
   };
 
-  const performers = (scene.performers ?? [])
-    .map((entry) => entry?.performer)
-    .filter((entry): entry is DetailPerformer => !!entry?.name);
+  const boxPerformers = React.useMemo(
+    () =>
+      (scene.performers ?? [])
+        .map((entry) => entry?.performer)
+        .filter((entry): entry is DetailPerformer => !!entry?.name),
+    [scene.performers]
+  );
+
+  // Which box performers are already in the library. Until the answer lands,
+  // the cards keep the box's data and behave as before.
+  React.useEffect(() => {
+    const ids = boxPerformers
+      .map((performer) => String(performer.id ?? ""))
+      .filter(Boolean);
+    if (!endpoint || !ids.length) return;
+    let live = true;
+    lookupPerformers(endpoint, ids).then((byId) => {
+      if (live) setLocalLinks({ endpoint, byId });
+    });
+    return () => {
+      live = false;
+    };
+  }, [endpoint, boxPerformers]);
+
+  const links =
+    localLinks.endpoint === endpoint ? localLinks.byId : EMPTY_LINKS;
+  const performers = boxPerformers.map((performer) => {
+    const local = links.get(String(performer.id ?? ""));
+    if (!local) return performer;
+    return {
+      ...performer,
+      localId: local.id,
+      name: local.name || performer.name,
+      gender: local.gender || performer.gender,
+      birth_date: local.birth_date || performer.birth_date,
+      country: local.country || performer.country,
+      images: local.image_path ? [{ url: local.image_path }] : performer.images,
+    };
+  });
 
   return (
     <>

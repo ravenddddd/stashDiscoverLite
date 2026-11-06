@@ -10,12 +10,13 @@
  * icon, so the card looks and sizes like the native one.
  */
 import { localImage } from "@/lib/image-cache";
-import { tn } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { ageAtDate } from "@/lib/performer-text";
 import { GridCard } from "./GridCard";
 import {
   Icon,
   React,
+  faCloud,
   faMars,
   faNonBinary,
   faTransgenderAlt,
@@ -56,7 +57,9 @@ export function PerformerCard(props: {
   performer: PerformerCardData;
   /** The scene's date, for the "age at production" line. */
   ageFromDate?: string;
-  /** Opens the performer on the source. */
+  /** True when the performer only exists on the source, with no local page. */
+  showSourceBadge?: boolean;
+  /** Opens the performer locally or on the source. */
   onOpen(): void;
 }): unknown {
   const performer = props.performer;
@@ -80,6 +83,15 @@ export function PerformerCard(props: {
         open();
       }}
     >
+      {props.showSourceBadge ? (
+        <span
+          className="sdr-performer-source-badge"
+          title={t("detail.notInLibrary")}
+          aria-label={t("detail.notInLibrary")}
+        >
+          <Icon icon={faCloud} />
+        </span>
+      ) : null}
       <GridCard
         className="performer-card"
         url="#"

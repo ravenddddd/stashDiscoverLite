@@ -2,8 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const copyText = vi.fn();
+const lookupPerformers = vi.fn();
 vi.mock("@/lib/dom", () => ({
   copyText: (...args: unknown[]) => copyText(...args),
+}));
+vi.mock("@/data/performer-links", () => ({
+  lookupPerformers: (...args: unknown[]) => lookupPerformers(...args),
 }));
 
 import {
@@ -56,6 +60,7 @@ beforeEach(() => {
     );
   });
   copyText.mockResolvedValue(undefined);
+  lookupPerformers.mockResolvedValue(new Map());
   document.body.innerHTML = "";
   (
     globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
@@ -146,6 +151,76 @@ describe("the details block", () => {
       boxName: "StashDB",
     });
     expect(onPerformer.mock.calls[0]?.[1]).toMatchObject({ name: "Fem" });
+  });
+
+  it("prefers the local performer and marks the rest", async () => {
+    lookupPerformers.mockResolvedValue(
+      new Map([
+        [
+          "p1",
+          {
+            id: "42",
+            name: "Local Fem",
+            gender: "FEMALE",
+            birth_date: "2000-01-02",
+            country: "JP",
+            image_path: "/performer/42/image",
+          },
+        ],
+      ])
+    );
+
+    await act(async () => {
+      setModalDetails(
+        { boxName: "StashDB", endpoint: "https://stashdb.org/graphql" },
+        {
+          code: "ABC-001",
+          release_date: "2026-10-02",
+          performers: [
+            {
+              performer: {
+                id: "p1",
+                name: "Box Fem",
+                gender: "FEMALE",
+                birth_date: "1990-01-02",
+                country: "US",
+                images: [{ url: "https://box/1.jpg" }],
+              },
+            },
+            { performer: { id: "p2", name: "Box Other", gender: "MALE" } },
+          ],
+        }
+      );
+      await new Promise((done) => setTimeout(done, 0));
+    });
+
+    const tiles = container.querySelectorAll(".sdr-performer-tile");
+    expect(tiles[0]?.textContent).toContain("Local Fem");
+    expect(tiles[0]?.textContent).not.toContain("Box Fem");
+    expect(tiles[0]?.querySelector("img")?.getAttribute("src")).toContain(
+      "/performer/42/image"
+    );
+    expect(tiles[0]?.querySelector(".sdr-performer-source-badge")).toBeNull();
+
+    const badge = tiles[1]?.querySelector(".sdr-performer-source-badge");
+    expect(badge).not.toBeNull();
+    expect(badge?.getAttribute("title")).toBe("Not in library");
+
+    act(() => {
+      (tiles[0] as HTMLElement).click();
+    });
+    expect(onPerformer.mock.calls[0]?.[1]).toMatchObject({
+      name: "Local Fem",
+      localId: "42",
+    });
+
+    act(() => {
+      (tiles[1] as HTMLElement).click();
+    });
+    expect(onPerformer.mock.calls[1]?.[1]).toMatchObject({
+      name: "Box Other",
+    });
+    expect(onPerformer.mock.calls[1]?.[1]?.localId).toBeUndefined();
   });
 
   it("renders tags, synopsis and urls", () => {

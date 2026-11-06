@@ -190,11 +190,12 @@ import {
 
   setModalDetailsHandlers({
     onPerformer: function (item, performer) {
-      window.open(
-        boxWebBase(item.endpoint) + "/performers/" + performer.id,
-        "_blank",
-        "noopener,noreferrer"
-      );
+      // A performer linked to the library opens their local page; one that
+      // only exists on the source opens the box's page. Both keep the modal.
+      var target = performer.localId
+        ? appUrl("/performers/" + performer.localId)
+        : boxWebBase(item.endpoint) + "/performers/" + performer.id;
+      window.open(target, "_blank", "noopener,noreferrer");
     },
     toast: function (text) { dpToast(text); },
   });

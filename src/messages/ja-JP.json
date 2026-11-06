@@ -16,6 +16,7 @@
   "modal.nextScene": "次のシーン",
   "modal.close": "閉じる",
   "detail.releaseDate": "発売日",
+  "detail.notInLibrary": "ライブラリにありません",
   "detail.source": "ソース",
   "detail.copyFailed": "コピーできませんでした。品番を選択して手動でコピーしてください",
   "tab.ignored.hidden": "{count} 件を無視中",
