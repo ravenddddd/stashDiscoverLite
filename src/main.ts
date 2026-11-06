@@ -93,10 +93,11 @@ import { runCatalogSync } from "./sync/catalog-sync";
 import { loadCatalogTab } from "./features/tab/data/catalog-tab";
 import {
   brandNameForEndpoint,
-  fetchBoxSceneDetail,
   getFilteredMissing,
   isItemIgnored,
 } from "./features/tab/data/sources";
+import { catalogScene } from "@/api/catalog";
+import { catalogRowToScene } from "@/features/tab/data/catalog-tab";
 import { boxSceneUrl, boxWebBase } from "@/lib/box-url";
 import { probeUrl } from "@/lib/image-probe";
 import { bindOverlayClose, guardScrollChain } from "@/lib/overlay";
@@ -1023,20 +1024,29 @@ import {
       new Promise(function (r) { setTimeout(r, 4000); }),
     ]);
 
-    // Fetch full detail in background
-    fetchBoxSceneDetail(item.box, item.scene.id).then(function (detail) {
+    // The detail is a local read: the shadow catalog already carries what the
+    // box's findScene used to add. A missing row (scene not synced yet) leaves
+    // the card's own projection in place.
+    catalogScene(item.endpoint, item.scene.id).then(function (row) {
       // 连翻时旧场景的详情会晚到：不拦的话它会画到现在这条的弹窗上
       if (seq !== _modalSeq) return;
-      if (detail) {
-        _state.modalDetail = detail;
-        updateModalDetail(detail);
-        // Then probe DMM for screenshots (box images only carry the cover)
-        probeModalGallery(detail, item);
-      } else {
-      }
+      var detail = row
+        ? {
+            scene: catalogRowToScene(row),
+            images: (row.images || []).map(function (u) {
+              return { url: u, type: "image" };
+            }),
+          }
+        : { scene: item.scene, images: item.images || [] };
+      _state.modalDetail = detail;
+      updateModalDetail(detail);
+      // Then probe DMM for screenshots (the catalog carries only box images)
+      probeModalGallery(detail, item);
     }).catch(function (e) {
       if (seq !== _modalSeq) return;
-      console.warn("[SDR] scene detail fetch failed:", e);
+      console.warn("[SDR] catalog scene read failed:", (e && e.message) || e);
+      // A catalog read failure must not leave the modal without a gallery.
+      probeModalGallery({ scene: item.scene, images: item.images || [] }, item);
     });
   }
 

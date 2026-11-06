@@ -21,12 +21,19 @@ export interface BoxScene {
   code: string;
   details: string;
   release_date: string;
+  production_date?: string;
+  director?: string;
   duration: number;
   urls: BoxSceneUrl[];
   studio: { id: string; name: string } | null;
   performers: Array<{
     as: string;
-    performer: { id: string; name: string; images: BoxSceneImage[] };
+    performer: {
+      id: string;
+      name: string;
+      gender?: string | null;
+      images: BoxSceneImage[];
+    };
   }>;
   tags: Array<{ id: string; name: string }>;
   images: BoxSceneImage[];

@@ -37,7 +37,7 @@ class StoreTest(unittest.TestCase):
 
     def test_empty_load_has_the_expected_shape(self):
         data = self.run_op("load")
-        self.assertEqual(data["version"], 3)
+        self.assertEqual(data["version"], 4)
         self.assertEqual(data["ignore_scenes"], [])
         self.assertEqual(data["ignore_performers"], [])
         self.assertEqual(data["followed"], [])
@@ -51,7 +51,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 3)
+        self.assertEqual(version, 4)
 
     def test_ignore_roundtrip_and_delete(self):
         result = self.patch(
@@ -228,12 +228,25 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(
             first["performers"],
             [
-                {"id": "p1", "name": "A", "image": "https://p/a.jpg"},
-                {"id": "p2", "name": "B", "image": ""},
+                {
+                    "id": "p1",
+                    "name": "A",
+                    "image": "https://p/a.jpg",
+                    "gender": "",
+                },
+                {"id": "p2", "name": "B", "image": "", "gender": ""},
             ],
         )
-        self.assertEqual(first["images"], ["https://i/1.jpg", "https://i/2.jpg", "https://i/3.jpg"])
-        self.assertEqual(len(first["details"]), 400)
+        self.assertEqual(
+            first["images"],
+            [
+                "https://i/1.jpg",
+                "https://i/2.jpg",
+                "https://i/3.jpg",
+                "https://i/4.jpg",
+            ],
+        )
+        self.assertEqual(len(first["details"]), 1000)
 
     def test_a_second_upsert_reports_the_rows_as_known(self):
         self.upsert(scene("1"))
@@ -247,8 +260,54 @@ class CatalogTest(unittest.TestCase):
         page = self.query()
         self.assertEqual(
             page["scenes"][0]["performers"],
-            [{"id": "p3", "name": "C", "image": ""}],
+            [{"id": "p3", "name": "C", "image": "", "gender": ""}],
         )
+
+    def test_urls_keep_their_site_name(self):
+        self.upsert(
+            scene(
+                "1",
+                urls=[
+                    {"url": "https://dahlia-av.jp/works/dldss561/", "site": "DAHLIA"},
+                    "https://plain.example/x",
+                ],
+            )
+        )
+        urls = self.query()["scenes"][0]["urls"]
+        self.assertEqual(
+            urls,
+            [
+                {"url": "https://dahlia-av.jp/works/dldss561/", "site": "DAHLIA"},
+                {"url": "https://plain.example/x", "site": ""},
+            ],
+        )
+
+    def test_modal_fields_roundtrip(self):
+        self.upsert(
+            scene(
+                "1",
+                production_date="2023-12-01",
+                director="Director",
+                performers=[
+                    {"id": "p1", "name": "A", "gender": "FEMALE"},
+                ],
+            )
+        )
+        first = self.query()["scenes"][0]
+        self.assertEqual(first["production_date"], "2023-12-01")
+        self.assertEqual(first["director"], "Director")
+        self.assertEqual(first["performers"][0]["gender"], "FEMALE")
+
+    def test_catalog_scene_reads_one_row(self):
+        self.upsert(scene("1"), scene("2"))
+        found = self.run_op(
+            "catalog.scene", {"endpoint": self.endpoint, "scene_id": "2"}
+        )
+        self.assertEqual(found["scene"]["id"], "2")
+        missing = self.run_op(
+            "catalog.scene", {"endpoint": self.endpoint, "scene_id": "nope"}
+        )
+        self.assertIsNone(missing["scene"])
 
     def test_query_by_performer_and_studio(self):
         self.upsert(scene("1"), scene("2", performers=[{"id": "p9", "name": "Z"}]))

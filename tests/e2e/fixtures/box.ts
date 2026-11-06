@@ -3,7 +3,7 @@
  *
  * Two scenes: ABC-001 is owned locally (see fixtures/scenes.ts) and must be
  * filtered out; ABC-002 is the one the tab should render. The field sets match
- * what the plugin requests (BOX_SCENE_FIELDS / BOX_SCENE_DETAIL_FIELDS), with
+ * what the plugin requests (BOX_SCENE_FIELDS), with
  * no images so nothing is fetched over the network.
  */
 

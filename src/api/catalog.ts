@@ -72,6 +72,24 @@ export async function catalogQuery(
   });
 }
 
+/**
+ * One catalog row, for opening a scene without asking the box.
+ *
+ * Null means the scene is not in the catalog (not synced yet, or removed);
+ * the caller keeps whatever the card already carries.
+ */
+export async function catalogScene(
+  endpoint: string,
+  sceneId: string
+): Promise<CatalogSceneRow | null> {
+  const result = await runPluginOp<{ scene: CatalogSceneRow | null }>({
+    mode: "store",
+    op: "catalog.scene",
+    payload: { endpoint, scene_id: sceneId },
+  });
+  return result?.scene ?? null;
+}
+
 /** Replace the library snapshot the catalog filters against. */
 export async function replaceOwnedKeys(
   keys: readonly string[]

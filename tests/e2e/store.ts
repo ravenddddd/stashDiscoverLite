@@ -25,11 +25,18 @@ export interface SeedScene {
   code: string;
   title: string;
   release_date: string;
+  production_date?: string;
+  director?: string;
   duration: number;
   details?: string;
-  urls?: string[];
+  urls?: Array<{ url: string; site?: string }>;
   studio?: { id: string; name: string } | null;
-  performers?: Array<{ id: string; name: string; image?: string }>;
+  performers?: Array<{
+    id: string;
+    name: string;
+    image?: string;
+    gender?: string;
+  }>;
   tags?: Array<{ id: string; name: string }>;
   images?: string[];
 }
@@ -44,10 +51,19 @@ export async function seedCatalog(
       ...scene,
       studio: scene.studio ?? null,
       details: scene.details ?? "",
+      production_date: scene.production_date ?? "",
+      director: scene.director ?? "",
       images: scene.images ?? [],
-      urls: [],
+      urls: (scene.urls ?? []).map((url) => ({
+        url: url.url,
+        site: url.site ?? "",
+      })),
       tags: scene.tags ?? [],
-      performers: scene.performers ?? [],
+      performers: (scene.performers ?? []).map((performer) => ({
+        ...performer,
+        image: performer.image ?? "",
+        gender: performer.gender ?? "",
+      })),
     })),
   });
 }

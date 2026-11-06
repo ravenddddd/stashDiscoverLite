@@ -1,20 +1,13 @@
 /**
- * The field selections a stash-box scene query asks for.
+ * The field selection a stash-box scene query asks for.
  *
- * Shared by the list query in `api/boxes.ts` and the detail query in the
- * modal, so the two cannot drift apart.
+ * One selection for the list and the modal: the catalog stores what the modal
+ * shows, so opening a scene is a local read and there is no second, richer
+ * detail query to keep in sync.
  */
 
 export const BOX_SCENE_FIELDS =
-  "id title code details release_date duration " +
-  "urls { url site { name } } " +
-  "studio { id name } " +
-  "performers { as performer { id name images { url } } } " +
-  "tags { id name } " +
-  "images { url }";
-
-export const BOX_SCENE_DETAIL_FIELDS =
-  "id title details release_date production_date code director duration " +
+  "id title code details release_date production_date director duration " +
   "urls { url site { name } } " +
   "studio { id name } " +
   "performers { as performer { id name gender images { url } } } " +

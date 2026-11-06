@@ -2,10 +2,9 @@
  * A stash-box page reduced to the shape the catalog stores.
  *
  * The box returns nested objects, performers wrapped in `as`, and full image
- * lists; the catalog keeps one flat row per scene plus the minimum needed to
- * show co-performers and a studio. Detail fields (director, production date,
- * performer gender) are not here — they are fetched when a scene is opened and
- * written back to `scene_details` separately.
+ * lists; the catalog keeps one flat row per scene. The row carries everything
+ * the modal shows — director, production date, performer gender and URL site
+ * names included — so opening a scene never needs a second box request.
  */
 import type { BoxScenePage } from "@/api/box-types";
 
@@ -13,6 +12,12 @@ export interface CatalogPerformerRef {
   id: string;
   name: string;
   image: string;
+  gender: string;
+}
+
+export interface CatalogSceneUrl {
+  url: string;
+  site: string;
 }
 
 export interface CatalogTagRef {
@@ -25,11 +30,13 @@ export interface CatalogSceneRow {
   code: string;
   title: string;
   release_date: string;
+  production_date: string;
+  director: string;
   duration: number;
   studio: { id: string; name: string } | null;
   details: string;
   images: string[];
-  urls: string[];
+  urls: CatalogSceneUrl[];
   tags: CatalogTagRef[];
   performers: CatalogPerformerRef[];
 }
@@ -46,6 +53,7 @@ export function toCatalogRows(
         id: String(performer.id),
         name: performer.name ?? "",
         image: performer.images?.[0]?.url ?? "",
+        gender: performer.gender ?? "",
       });
     }
 
@@ -54,6 +62,8 @@ export function toCatalogRows(
       code: scene.code ?? "",
       title: scene.title ?? "",
       release_date: scene.release_date ?? "",
+      production_date: scene.production_date ?? "",
+      director: scene.director ?? "",
       duration: scene.duration ?? 0,
       studio: scene.studio
         ? { id: String(scene.studio.id ?? ""), name: scene.studio.name ?? "" }
@@ -62,7 +72,12 @@ export function toCatalogRows(
       images: (scene.images ?? [])
         .map((image) => image?.url ?? "")
         .filter(Boolean),
-      urls: (scene.urls ?? []).map((url) => url?.url ?? "").filter(Boolean),
+      urls: (scene.urls ?? [])
+        .filter((url) => Boolean(url?.url))
+        .map((url) => ({
+          url: url.url,
+          site: url.site?.name ?? "",
+        })),
       tags: (scene.tags ?? [])
         .map((tag) => ({
           id: String(tag?.id ?? ""),

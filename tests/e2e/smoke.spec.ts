@@ -25,6 +25,26 @@ test("the main bundle loads and reports its version", async ({ page }) => {
 
 test("the plugin registers its nav entry", async ({ page }) => {
   await page.goto("/");
+
+  // The nav entry is intentionally absent when the "Discover page" master
+  // switch is off, and that switch is a persisted plugin setting. A shared
+  // test instance may have it either way, so ask before asserting.
+  const enabled = await page.evaluate(async () => {
+    const response = await fetch("/graphql", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: "query{configuration{plugins}}" }),
+    });
+    const body = (await response.json()) as {
+      data?: { configuration?: { plugins?: Record<string, unknown> } };
+    };
+    const settings = (body.data?.configuration?.plugins?.[
+      "stashDiscover-ravend"
+    ] ?? {}) as { enableDiscoverPage?: unknown };
+    return settings.enableDiscoverPage !== false;
+  });
+  test.skip(!enabled, "the Discover page switch is off on this instance");
+
   await expect(page.locator(".sdr-nav-item")).toBeVisible({ timeout: 20_000 });
 });
 

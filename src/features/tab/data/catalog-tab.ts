@@ -43,8 +43,13 @@ export function catalogRowToScene(row: CatalogSceneRow): BoxScene {
     code: row.code,
     details: row.details,
     release_date: row.release_date,
+    production_date: row.production_date,
+    director: row.director,
     duration: row.duration ?? 0,
-    urls: (row.urls ?? []).map((url) => ({ url, site: { name: "" } })),
+    urls: (row.urls ?? []).map((url) => ({
+      url: url.url,
+      site: { name: url.site },
+    })),
     studio: row.studio?.id
       ? { id: row.studio.id, name: row.studio.name }
       : null,
@@ -53,6 +58,7 @@ export function catalogRowToScene(row: CatalogSceneRow): BoxScene {
       performer: {
         id: performer.id,
         name: performer.name,
+        gender: performer.gender,
         images: performer.image ? [{ url: performer.image }] : [],
       },
     })),

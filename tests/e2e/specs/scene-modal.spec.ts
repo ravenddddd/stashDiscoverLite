@@ -22,15 +22,34 @@ test("opens the scene modal with box metadata and closes it", async ({
       code: "ABC-002",
       title: "Unowned Scene",
       release_date: "2026-10-02",
+      production_date: "2026-10-01",
+      director: "Director A",
       duration: 1800,
       studio: { id: "studio-1", name: "Test Studio" },
-      performers: [{ id: STASH_ID, name: "Test Performer" }],
+      performers: [{ id: STASH_ID, name: "Test Performer", gender: "FEMALE" }],
       tags: [{ id: "tag-1", name: "Tag One" }],
+      urls: [
+        {
+          url: "https://dahlia-av.jp/works/dldss561/",
+          site: "DAHLIA",
+        },
+      ],
       images: ["https://example.test/cover.jpg"],
     },
   ]);
   await replaceOwned(page, ["code:abc-001"]);
   await installGraphQLRouter(page);
+
+  // Opening a scene must not reach a stash-box: everything it shows comes from
+  // the shadow catalog. Requests are still intercepted by the router above, so
+  // this catches the attempt even though it would be fulfilled locally.
+  const boxRequests: string[] = [];
+  page.on("request", (request) => {
+    if (/stashdb\.org|javstash\.org|theporndb\.net/.test(request.url())) {
+      boxRequests.push(request.url());
+    }
+  });
+
   await openPerformer(page, "1");
   await openDiscoverTab(page);
 
@@ -42,6 +61,8 @@ test("opens the scene modal with box metadata and closes it", async ({
   );
   await expect(page.locator(".sdr-scene-modal")).toContainText("ABC-002");
   await expect(page.locator(".sdr-scene-modal")).toContainText("Director A");
+  await expect(page.locator(".sdr-scene-modal")).toContainText("DAHLIA");
+  expect(boxRequests).toEqual([]);
 
   // The action row's glyphs come from Stash's Font Awesome namespace, so a
   // name that this Stash version does not ship would silently drop them.

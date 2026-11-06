@@ -24,7 +24,7 @@ import os
 import sqlite3
 import time
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 # Read marks expire after seven days, matching the browser's own rule.
 READ_MARK_TTL_MS = 7 * 24 * 3600 * 1000
@@ -194,6 +194,18 @@ _SCHEMA_V3 = """
 ALTER TABLE scenes ADD COLUMN duration INTEGER NOT NULL DEFAULT 0;
 """
 
+# v4: the modal reads from the catalog instead of asking the box on every
+# open, so the projection has to carry what the detail query used to add:
+# production date, director, performer gender and URL site names.
+_SCHEMA_V4 = (
+    "ALTER TABLE scenes ADD COLUMN production_date TEXT",
+    "ALTER TABLE scenes ADD COLUMN director TEXT",
+    "ALTER TABLE box_performers ADD COLUMN gender TEXT",
+    # A placeholder for a write-back that never landed: the modal reads the
+    # catalog now, so there is nothing to cache here.
+    "DROP TABLE IF EXISTS scene_details",
+)
+
 
 def now_ms():
     return int(time.time() * 1000)
@@ -241,6 +253,15 @@ def ensure_schema(conn):
             # A fresh v2 build already has the column; re-running is a no-op.
             if "duplicate column" not in str(exc).lower():
                 raise
+    if version < 4:
+        for statement in _SCHEMA_V4:
+            try:
+                conn.execute(statement)
+            except sqlite3.OperationalError as exc:
+                # Same reasoning: a partial migration may have added one of
+                # these columns already.
+                if "duplicate column" not in str(exc).lower():
+                    raise
     conn.execute("PRAGMA user_version = {}".format(SCHEMA_VERSION))
     conn.commit()
     return SCHEMA_VERSION
@@ -450,9 +471,9 @@ def _prune_read(conn, payload):
 
 # ─── v2: the shadow catalog ────────────────────────────────────────────────
 
-DETAIL_CLIP_CHARS = 400
+DETAIL_CLIP_CHARS = 4000
 MAX_PAGE_SCENES = 500
-MAX_IMAGES = 3
+MAX_IMAGES = 10
 MAX_URLS = 10
 MAX_TAGS = 40
 
@@ -471,6 +492,27 @@ def _string_list(value, take):
     for item in value[:take]:
         if isinstance(item, str) and item:
             out.append(item)
+    return out
+
+
+def _url_list(value, take):
+    """Scene URLs as [{"url", "site"}] (plain strings accepted for old rows)."""
+    out = []
+    if not isinstance(value, list):
+        return out
+    for item in value[:take]:
+        if isinstance(item, str) and item:
+            out.append({"url": item, "site": ""})
+            continue
+        if not isinstance(item, dict):
+            continue
+        url = _optional_text(item.get("url"), 2000)
+        if not url:
+            continue
+        site = item.get("site")
+        if isinstance(site, dict):
+            site = site.get("name")
+        out.append({"url": url, "site": _optional_text(site, 200)})
     return out
 
 
@@ -513,17 +555,20 @@ def _upsert_box_performer(conn, endpoint, performer, now):
     performer_id = _id_text(performer.get("id"), "performer id")
     name = _optional_text(performer.get("name"), 200)
     image = _optional_text(performer.get("image"), 500)
+    gender = _optional_text(performer.get("gender"), 40)
     conn.execute(
         "INSERT INTO box_performers"
-        "(endpoint, box_performer_id, name, image, updated_at)"
-        " VALUES(?, ?, ?, ?, ?)"
+        "(endpoint, box_performer_id, name, image, gender, updated_at)"
+        " VALUES(?, ?, ?, ?, ?, ?)"
         " ON CONFLICT(endpoint, box_performer_id) DO UPDATE SET"
         " name=CASE WHEN excluded.name!='' THEN excluded.name"
         "      ELSE box_performers.name END,"
         " image=CASE WHEN excluded.image!='' THEN excluded.image"
         "      ELSE box_performers.image END,"
+        " gender=CASE WHEN excluded.gender!='' THEN excluded.gender"
+        "      ELSE box_performers.gender END,"
         " updated_at=excluded.updated_at",
-        (endpoint, performer_id, name, image, now),
+        (endpoint, performer_id, name, image, gender, now),
     )
 
 
@@ -536,11 +581,13 @@ def _upsert_scene(conn, endpoint, scene, now):
     studio_id = _optional_text(studio.get("id"), 100)
     studio_name = _optional_text(studio.get("name"), 200)
     details = _optional_text(scene.get("details"), DETAIL_CLIP_CHARS)
+    production_date = _optional_text(scene.get("production_date"), 20)
+    director = _optional_text(scene.get("director"), 200)
     duration = scene.get("duration")
     if not isinstance(duration, (int, float)) or duration <= 0:
         duration = 0
     images = _string_list(scene.get("images"), MAX_IMAGES)
-    urls = _string_list(scene.get("urls"), MAX_URLS)
+    urls = _url_list(scene.get("urls"), MAX_URLS)
     tags = _tag_list(scene.get("tags"))
     performers = scene.get("performers")
     performers = performers if isinstance(performers, list) else []
@@ -556,15 +603,19 @@ def _upsert_scene(conn, endpoint, scene, now):
     conn.execute(
         "INSERT INTO scenes"
         "(endpoint, box_scene_id, code, dedupe_key, title, release_date,"
-        " duration, studio_id, studio_name, details, images_json, urls_json,"
-        " tags_json, first_seen_at, last_seen_at, metadata_at)"
-        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " duration, studio_id, studio_name, details, production_date, director,"
+        " images_json, urls_json, tags_json, first_seen_at, last_seen_at,"
+        " metadata_at)"
+        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT(endpoint, box_scene_id) DO UPDATE SET"
         " code=excluded.code, dedupe_key=excluded.dedupe_key,"
         " title=excluded.title, release_date=excluded.release_date,"
         " duration=excluded.duration,"
         " studio_id=excluded.studio_id, studio_name=excluded.studio_name,"
-        " details=excluded.details, images_json=excluded.images_json,"
+        " details=excluded.details,"
+        " production_date=excluded.production_date,"
+        " director=excluded.director,"
+        " images_json=excluded.images_json,"
         " urls_json=excluded.urls_json, tags_json=excluded.tags_json,"
         " last_seen_at=excluded.last_seen_at,"
         " metadata_at=excluded.metadata_at",
@@ -579,6 +630,8 @@ def _upsert_scene(conn, endpoint, scene, now):
             studio_id,
             studio_name,
             details,
+            production_date,
+            director,
             json.dumps(images, ensure_ascii=False),
             json.dumps(urls, ensure_ascii=False),
             json.dumps(tags, ensure_ascii=False),
@@ -681,10 +734,10 @@ def _scene_row(conn, row):
     endpoint = row[0]
     scene_id = row[1]
     performers = [
-        {"id": item[0], "name": item[1], "image": item[2]}
+        {"id": item[0], "name": item[1], "image": item[2], "gender": item[3]}
         for item in conn.execute(
             "SELECT sp.box_performer_id, COALESCE(bp.name, ''),"
-            " COALESCE(bp.image, '')"
+            " COALESCE(bp.image, ''), COALESCE(bp.gender, '')"
             " FROM scene_performers sp"
             " LEFT JOIN box_performers bp"
             "   ON bp.endpoint=sp.endpoint"
@@ -704,14 +757,16 @@ def _scene_row(conn, row):
         "duration": row[6] or 0,
         "studio": {"id": row[7] or "", "name": row[8] or ""},
         "details": row[9],
-        "images": json.loads(row[10] or "[]"),
-        "urls": json.loads(row[11] or "[]"),
+        "production_date": row[10] or "",
+        "director": row[11] or "",
+        "images": json.loads(row[12] or "[]"),
+        "urls": _url_list(json.loads(row[13] or "[]"), MAX_URLS),
         "tags": [
             tag if isinstance(tag, dict) else {"id": "", "name": str(tag)}
-            for tag in json.loads(row[12] or "[]")
+            for tag in json.loads(row[14] or "[]")
         ],
-        "first_seen_at": row[13],
-        "last_seen_at": row[14],
+        "first_seen_at": row[15],
+        "last_seen_at": row[16],
         "performers": performers,
     }
 
@@ -734,6 +789,7 @@ def _catalog_query(conn, payload):
     rows = conn.execute(
         "SELECT s.endpoint, s.box_scene_id, s.code, s.dedupe_key, s.title,"
         " s.release_date, s.duration, s.studio_id, s.studio_name, s.details,"
+        " s.production_date, s.director,"
         " s.images_json, s.urls_json, s.tags_json,"
         " s.first_seen_at, s.last_seen_at"
         " FROM scenes s" + where +
@@ -746,6 +802,22 @@ def _catalog_query(conn, payload):
         "count": count,
         "scenes": [_scene_row(conn, row) for row in rows],
     }
+
+
+def _catalog_scene(conn, payload):
+    """One scene with everything the modal shows, for a catalog-only open."""
+    endpoint = _part(payload, "endpoint")
+    scene_id = _text(payload, "scene_id").strip()
+    row = conn.execute(
+        "SELECT s.endpoint, s.box_scene_id, s.code, s.dedupe_key, s.title,"
+        " s.release_date, s.duration, s.studio_id, s.studio_name, s.details,"
+        " s.production_date, s.director,"
+        " s.images_json, s.urls_json, s.tags_json,"
+        " s.first_seen_at, s.last_seen_at"
+        " FROM scenes s WHERE s.endpoint=? AND s.box_scene_id=?",
+        (endpoint, scene_id),
+    ).fetchone()
+    return {"scene": _scene_row(conn, row) if row else None}
 
 
 def _catalog_remove(conn, payload):
@@ -766,7 +838,6 @@ def _catalog_remove(conn, payload):
     with conn:
         for table, column in (
             ("scene_performers", "box_scene_id"),
-            ("scene_details", "box_scene_id"),
             ("scenes", "box_scene_id"),
         ):
             cur = conn.execute(
@@ -788,7 +859,6 @@ def _catalog_clear(conn, _payload):
             "scenes",
             "box_performers",
             "box_studios",
-            "scene_details",
             "owned_keys",
             "sync_targets",
             "sync_runs",
@@ -960,6 +1030,8 @@ def run(op, payload, plugin_dir):
             return _catalog_upsert(conn, payload)
         if op == "catalog.query":
             return _catalog_query(conn, payload)
+        if op == "catalog.scene":
+            return _catalog_scene(conn, payload)
         if op == "catalog.replace_owned":
             return _catalog_replace_owned(conn, payload)
         if op == "catalog.remove":

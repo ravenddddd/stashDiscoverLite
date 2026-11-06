@@ -141,15 +141,13 @@ click becomes one op instead of a one-megabyte blob.
 
 ```sql
 scenes(endpoint, box_scene_id, code, dedupe_key, title, release_date,
-       duration, studio_id, studio_name, details, images_json, urls_json,
-       tags_json, first_seen_at, last_seen_at, metadata_at, gone_at,
-       PRIMARY KEY (endpoint, box_scene_id));
+       production_date, director, duration, studio_id, studio_name, details,
+       images_json, urls_json, tags_json, first_seen_at, last_seen_at,
+       metadata_at, gone_at, PRIMARY KEY (endpoint, box_scene_id));
 
 scene_performers(endpoint, box_scene_id, box_performer_id);   -- co-performers
-box_performers(endpoint, box_performer_id, name, image, aliases_json);
+box_performers(endpoint, box_performer_id, name, image, gender, aliases_json);
 box_studios(endpoint, box_studio_id, name, image);
-
-scene_details(endpoint, box_scene_id, detail_json, fetched_at);
 
 owned_keys(key, updated_at);    -- replaced wholesale on each page load
 ```
@@ -159,9 +157,13 @@ Decisions:
 - One row per `(endpoint, box_scene_id)`. The same release on two boxes stays
   two rows; views dedupe by `dedupe_key` (`code:<normalised code>`, falling
   back to `id:<endpoint>:<id>`).
-- List-level fields only. Detail is fetched lazily and written back to
-  `scene_details`, so the second open is a database read. Images are URLs, never
-  bytes.
+- The modal's fields are part of the projection. Opening a scene is a local
+  read (`catalog.scene`): title, synopsis, director, production date, URL site
+  names and performer gender all arrive with the sync page, so no box request
+  happens on open. Images are URLs, never bytes.
+- `urls_json` holds `[{"url", "site"}]`; the site name is what the modal shows
+  for a link ("DAHLIA"). Older rows that stored plain strings are normalised on
+  read.
 - Co-performers are stored: the discover page groups and filters by them, and
   the box payload already carries their names and images — storing them avoids
   a later request per performer.
@@ -172,6 +174,11 @@ Decisions:
   range is a later decision.
 
 Schema version 3 adds `scenes.duration`, which the card's duration badge reads.
+
+Schema version 4 adds `scenes.production_date`, `scenes.director`,
+`box_performers.gender`, and the URL site names described above. It also drops
+the `scene_details` placeholder table: it was meant to cache a live detail
+fetch, and there is no live fetch left to cache.
 
 ## v3 — sync behaviour
 

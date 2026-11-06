@@ -50,7 +50,6 @@ import {
 import { setTabDataRenderer } from "@/features/tab/data/runtime";
 import {
   brandNameForEndpoint,
-  fetchBoxSceneDetail,
   getFilteredMissing,
   hiddenIgnoredCount,
   isItemIgnored,
@@ -357,20 +356,7 @@ describe("paging", () => {
   });
 });
 
-describe("detail cache and catalog failures", () => {
-  it("caches a scene detail and returns null for a missing scene", async () => {
-    callBoxGQL.mockResolvedValueOnce({ findScene: scene({ id: "detail-1" }) });
-    const first = await fetchBoxSceneDetail(BOX, "detail-1");
-    expect(first?.scene.id).toBe("detail-1");
-
-    const second = await fetchBoxSceneDetail(BOX, "detail-1");
-    expect(second).toBe(first);
-    expect(callBoxGQL).toHaveBeenCalledTimes(1);
-
-    callBoxGQL.mockResolvedValueOnce({ findScene: null });
-    await expect(fetchBoxSceneDetail(BOX, "missing-1")).resolves.toBeNull();
-  });
-
+describe("catalog failures", () => {
   it("returns false when the catalog read throws", async () => {
     catalogQuery.mockRejectedValue(new Error("plugin not installed"));
     sessionState.queryBoxes = [BOX];
@@ -497,20 +483,5 @@ describe("studio entity", () => {
     const studio = await loadLocalStudio("3");
     expect(studio).toMatchObject({ id: "3", name: "Studio" });
     expect(callGQL.mock.calls[0]?.[0]).toContain("findStudio");
-  });
-});
-
-describe("detail cache limits", () => {
-  it("evicts the oldest entries past the cap", async () => {
-    vi.useFakeTimers();
-    callBoxGQL.mockResolvedValue({ findScene: scene() });
-    const calls = [];
-    for (let index = 0; index < 61; index++) {
-      calls.push(fetchBoxSceneDetail(BOX, `scene-${index}`));
-      await vi.advanceTimersByTimeAsync(300);
-    }
-    await Promise.all(calls);
-    expect(callBoxGQL).toHaveBeenCalledTimes(61);
-    vi.useRealTimers();
   });
 });

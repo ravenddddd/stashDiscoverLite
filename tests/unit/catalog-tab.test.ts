@@ -17,13 +17,17 @@ function row(overrides: Partial<CatalogSceneRow> = {}): CatalogSceneRow {
     code: "ABC-001",
     title: "Title",
     release_date: "2024-01-01",
+    production_date: "2023-12-01",
+    director: "Director",
     duration: 3600,
     studio: { id: "st1", name: "Studio" },
     details: "details",
     images: ["https://img/1.jpg"],
-    urls: ["https://example/1"],
+    urls: [{ url: "https://example/1", site: "" }],
     tags: [{ id: "t1", name: "Tag One" }],
-    performers: [{ id: "p1", name: "A", image: "https://img/a.jpg" }],
+    performers: [
+      { id: "p1", name: "A", image: "https://img/a.jpg", gender: "FEMALE" },
+    ],
     ...overrides,
   };
 }
@@ -38,6 +42,8 @@ describe("catalogRowToScene", () => {
       code: "ABC-001",
       details: "details",
       release_date: "2024-01-01",
+      production_date: "2023-12-01",
+      director: "Director",
       duration: 3600,
       urls: [{ url: "https://example/1", site: { name: "" } }],
       studio: { id: "st1", name: "Studio" },
@@ -47,6 +53,7 @@ describe("catalogRowToScene", () => {
           performer: {
             id: "p1",
             name: "A",
+            gender: "FEMALE",
             images: [{ url: "https://img/a.jpg" }],
           },
         },
