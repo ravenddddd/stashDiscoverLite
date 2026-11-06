@@ -366,6 +366,12 @@ function buildBody(body: HTMLElement, item: ModalItem): void {
   searchSection.appendChild(searchHost);
   mountSearchPanel(searchHost);
   body.appendChild(searchSection);
+
+  // A flip keeps the dialog (and its scroll container) alive; without this the
+  // new scene opens at the old scroll position, usually halfway down the
+  // details with the cover out of view.
+  const scroller = body.closest<HTMLElement>(".modal-body");
+  if (scroller) scroller.scrollTop = 0;
 }
 
 function recomputeImages(): void {

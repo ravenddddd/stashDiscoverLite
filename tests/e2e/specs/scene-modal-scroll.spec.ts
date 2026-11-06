@@ -1,0 +1,76 @@
+import { expect, test } from "@playwright/test";
+import { installGraphQLRouter } from "../graphql-router";
+import { openDiscoverTab, openPerformer } from "../helpers";
+import {
+  STASH_ID,
+  removeCatalogScenes,
+  replaceOwned,
+  seedCatalog,
+} from "../store";
+
+/**
+ * Flipping scenes keeps the dialog and its scroll container alive; the body
+ * must start at the top for the new scene.
+ */
+test("flipping scenes resets the modal's scroll position", async ({ page }) => {
+  await removeCatalogScenes(page, ["box-scroll-1", "box-scroll-2"]);
+  await seedCatalog(page, [
+    {
+      id: "box-scroll-1",
+      code: "ABC-101",
+      title: "First Scene",
+      release_date: "2026-10-02",
+      duration: 1800,
+      performers: [{ id: STASH_ID, name: "Test Performer" }],
+      images: ["https://example.test/a.svg"],
+    },
+    {
+      id: "box-scroll-2",
+      code: "ABC-102",
+      title: "Second Scene",
+      release_date: "2026-09-02",
+      duration: 1800,
+      performers: [{ id: STASH_ID, name: "Test Performer" }],
+      images: ["https://example.test/b.svg"],
+    },
+  ]);
+  await replaceOwned(page, ["code:abc-001"]);
+  await installGraphQLRouter(page);
+  await page.route("https://example.test/**", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="538"><rect width="800" height="538" fill="#3a6ea5"/></svg>',
+    })
+  );
+
+  await openPerformer(page, "1");
+  await openDiscoverTab(page);
+  await page.locator(".sdr-tab-pane .sdr-scene-card").first().click();
+  await expect(page.locator(".sdr-scene-modal .modal-title")).toHaveText(
+    "First Scene"
+  );
+
+  const scrollTop = await page
+    .locator(".sdr-scene-modal .modal-body")
+    .evaluate((element) => {
+      const body = element as HTMLElement;
+      body.scrollTop = 120;
+      return body.scrollTop;
+    });
+  expect(scrollTop).toBeGreaterThan(0);
+
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".sdr-scene-modal .modal-title")).toHaveText(
+    "Second Scene"
+  );
+  await expect
+    .poll(() =>
+      page
+        .locator(".sdr-scene-modal .modal-body")
+        .evaluate((element) => (element as HTMLElement).scrollTop)
+    )
+    .toBe(0);
+
+  await removeCatalogScenes(page, ["box-scroll-1", "box-scroll-2"]);
+});
