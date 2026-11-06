@@ -116,8 +116,8 @@ function measureSceneModalNav(): NavPlacement | null {
   if (!dialog) return null;
 
   const rect = dialog.getBoundingClientRect();
-  const navWidth = 34;
-  const navHeight = 56;
+  const navWidth = 44;
+  const navHeight = 44;
   const gap = 10;
   if (
     rect.left < navWidth + gap * 2 ||
@@ -299,7 +299,7 @@ export function SceneModal(): unknown {
             handlers?.onPrev();
           }}
         >
-          {"❮"}
+          <span className="sdr-chevron sdr-chevron-prev" aria-hidden="true" />
         </button>
       ) : null}
       {showNav ? (
@@ -322,7 +322,7 @@ export function SceneModal(): unknown {
             handlers?.onNext();
           }}
         >
-          {"❯"}
+          <span className="sdr-chevron sdr-chevron-next" aria-hidden="true" />
         </button>
       ) : null}
 

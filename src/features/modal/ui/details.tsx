@@ -175,7 +175,7 @@ function PerformerRow(props: {
             aria-label={t("detail.previousPerformers")}
             onClick={() => page(-1)}
           >
-            {"❮"}
+            <span className="sdr-chevron sdr-chevron-prev" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -184,7 +184,7 @@ function PerformerRow(props: {
             aria-label={t("detail.nextPerformers")}
             onClick={() => page(1)}
           >
-            {"❯"}
+            <span className="sdr-chevron sdr-chevron-next" aria-hidden="true" />
           </button>
         </>
       ) : null}
