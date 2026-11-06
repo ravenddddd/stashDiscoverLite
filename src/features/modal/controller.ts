@@ -15,6 +15,8 @@ import { catalogRowToScene } from "@/features/tab/data/catalog-tab";
 import { SCENE_VIEWED_EVENT } from "@/constants";
 import { brandNameForEndpoint } from "@/features/tab/data/sources";
 import { sessionState } from "@/features/tab/state/session";
+import { discoverTabRequested } from "@/features/tab/route";
+import { activateTab } from "@/features/tab/ui/inject";
 import { boxWebBase } from "@/lib/box-url";
 import { dedupeUrls } from "@/lib/format";
 import { probeUrl } from "@/lib/image-probe";
@@ -107,6 +109,9 @@ let extra: string[] = [];
 let nav: { list: NavEntry[]; idx: number } = { list: [], idx: -1 };
 let modalSeq = 0;
 const preloaded: Record<string, true> = Object.create(null);
+/** The entity page we must return to after closing, when the Discover tab was
+ *  the live view. See `scheduleTabRestore`. */
+let restoreTabPath: string | null = null;
 
 function currentItem(): ModalItem | null {
   return (sessionState.modal as ModalItem | null) ?? null;
@@ -176,6 +181,9 @@ export function openModal(
   const seq = ++modalSeq;
   sessionState.modal = item;
   sessionState.modalDetail = null;
+  restoreTabPath = discoverTabRequested(window.location.search)
+    ? window.location.pathname
+    : null;
   closePerformerCard();
   collectNav(anchor);
 
@@ -306,6 +314,38 @@ export function closeModal(): void {
   sessionState.modal = null;
   sessionState.modalDetail = null;
   nav = { list: [], idx: -1 };
+  scheduleTabRestore();
+}
+
+/**
+ * Closing the modal pops the history entry it pushed. Stash's router does not
+ * know the `?tab=discover` marker (it only exists in the URL), so on the
+ * resulting popstate it rewrites the address to its own idea of the page —
+ * `/performers/1/scenes?sortby=date`. Put the marker and the pane back once the
+ * router has settled; the retries cover a late render replacing it again.
+ */
+function scheduleTabRestore(): void {
+  const path = restoreTabPath;
+  restoreTabPath = null;
+  if (!path) return;
+  let attempts = 0;
+  const tick = () => {
+    // Stash's canonical URL adds the native tab segment (`/performers/1/scenes`),
+    // so compare the entity prefix rather than the exact path.
+    const here = window.location.pathname;
+    if (here !== path && !here.startsWith(`${path}/`)) return;
+    const link = document.querySelector(".sdr-nav-link");
+    if (
+      discoverTabRequested(window.location.search) &&
+      link?.classList.contains("active")
+    ) {
+      return; // already back on the Discover tab
+    }
+    activateTab();
+    attempts += 1;
+    if (attempts < 3) window.setTimeout(tick, 250);
+  };
+  window.setTimeout(tick, 50);
 }
 
 /** The body sections, built by `main.ts`'s data shapes but owned here. */
