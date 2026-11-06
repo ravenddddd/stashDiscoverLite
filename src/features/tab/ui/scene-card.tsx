@@ -6,7 +6,12 @@
  * keeps one implementation; the tag and performer popovers are the native
  * components.
  */
+import { lookupPerformers, type LocalPerformer } from "@/data/performer-links";
+import { lookupTags, type LocalTag } from "@/data/tag-links";
+import { boxWebBase } from "@/lib/box-url";
 import { t } from "@/lib/i18n";
+import { localImage } from "@/lib/image-cache";
+import { appUrl } from "@/lib/url";
 import {
   type CardEntry,
   type CardsView,
@@ -16,18 +21,89 @@ import {
 } from "@/features/tab/state/tab-view";
 import { React } from "@/ui/react";
 import { HoverPopover } from "@/native/HoverPopover";
-import { TagLink as NativeTagLink } from "@/native/TagLink";
-import { Icon, faTags } from "@/native/stash";
+import { Icon, faCloud, faTags, faUser } from "@/native/stash";
 import { StudioOverlay } from "@/native/StudioOverlay";
 import { TruncatedText } from "@/native/TruncatedText";
 import { GridCard } from "@/native/GridCard";
 import { SceneCardImage } from "@/native/SceneCardImage";
 import { SceneCover } from "./scene-cover";
-import { PerformerPopoverButton } from "@/native/PerformerPopoverButton";
 
 function CardPopovers({ entry }: { entry: CardEntry }): unknown {
   const view = entry.view;
+  const endpoint = String(
+    (entry.item as { endpoint?: string } | null)?.endpoint ?? ""
+  );
+  const performerKey = view.performers
+    .map((performer) => performer.id)
+    .join(",");
+  const tagKey = view.tags.map((tag) => tag.id).join(",");
+  const [localPerformers, setLocalPerformers] = React.useState<
+    Map<string, LocalPerformer>
+  >(new Map());
+  const [localTags, setLocalTags] = React.useState<Map<string, LocalTag>>(
+    new Map()
+  );
+
+  React.useEffect(() => {
+    const ids = view.performers
+      .map((performer) => performer.id)
+      .filter(Boolean);
+    if (!endpoint || !ids.length) return;
+    let live = true;
+    lookupPerformers(endpoint, ids).then((byId) => {
+      if (live) setLocalPerformers(byId);
+    });
+    return () => {
+      live = false;
+    };
+  }, [endpoint, performerKey]);
+
+  React.useEffect(() => {
+    const ids = view.tags.map((tag) => tag.id).filter(Boolean);
+    if (!endpoint || !ids.length) return;
+    let live = true;
+    lookupTags(endpoint, ids).then((byId) => {
+      if (live) setLocalTags(byId);
+    });
+    return () => {
+      live = false;
+    };
+  }, [endpoint, tagKey]);
+
   if (!view.tags.length && !view.performers.length) return null;
+
+  const tags = view.tags.map((tag) => {
+    const local = localTags.get(tag.id);
+    const href = local
+      ? appUrl(`/tags/${local.id}`)
+      : tag.id && endpoint
+        ? `${boxWebBase(endpoint)}/tags/${tag.id}`
+        : "";
+    return {
+      key: tag.id || tag.name,
+      name: local?.name || tag.name,
+      href,
+      local: Boolean(local),
+    };
+  });
+
+  const performers = [...view.performers]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((performer) => {
+      const local = localPerformers.get(performer.id);
+      const href = local
+        ? appUrl(`/performers/${local.id}`)
+        : performer.id && endpoint
+          ? `${boxWebBase(endpoint)}/performers/${performer.id}`
+          : "";
+      return {
+        key: performer.id || performer.name,
+        name: local?.name || performer.name,
+        image: local?.image_path || performer.image,
+        href,
+        local: Boolean(local),
+      };
+    });
 
   return (
     <>
@@ -39,8 +115,31 @@ function CardPopovers({ entry }: { entry: CardEntry }): unknown {
             placement="bottom"
             content={
               <div>
-                {view.tags.map((tag) => (
-                  <NativeTagLink key={tag.id || tag.name} tag={tag} />
+                {tags.map((tag) => (
+                  <span
+                    key={tag.key}
+                    className="tag-item tag-link badge badge-secondary"
+                  >
+                    {tag.href ? (
+                      <a
+                        className="sdr-tag-source-link"
+                        href={tag.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={tag.local ? undefined : t("detail.notInLibrary")}
+                      >
+                        {tag.local ? null : (
+                          <Icon
+                            className="sdr-tag-source-icon"
+                            icon={faCloud}
+                          />
+                        )}
+                        {tag.name}
+                      </a>
+                    ) : (
+                      <span>{tag.name}</span>
+                    )}
+                  </span>
                 ))}
               </div>
             }
@@ -52,13 +151,73 @@ function CardPopovers({ entry }: { entry: CardEntry }): unknown {
           </HoverPopover>
         ) : null}
         {view.performers.length ? (
-          <PerformerPopoverButton
-            performers={view.performers.map((performer) => ({
-              id: performer.id,
-              name: performer.name,
-              image_path: performer.image,
-            }))}
-          />
+          <HoverPopover
+            className="performer-count"
+            placement="bottom"
+            content={
+              <div>
+                {performers.map((performer) => (
+                  <div
+                    key={performer.key}
+                    className="performer-tag-container row"
+                  >
+                    {performer.image ? (
+                      performer.href ? (
+                        <a
+                          className="performer-tag col m-auto zoom-2"
+                          href={performer.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <img
+                            className="image-thumbnail"
+                            alt={performer.name}
+                            src={localImage(performer.image) || performer.image}
+                          />
+                        </a>
+                      ) : (
+                        <span className="performer-tag col m-auto zoom-2">
+                          <img
+                            className="image-thumbnail"
+                            alt={performer.name}
+                            src={localImage(performer.image) || performer.image}
+                          />
+                        </span>
+                      )
+                    ) : null}
+                    {performer.href ? (
+                      <a
+                        className="tag-item tag-link d-block badge badge-secondary sdr-tag-source-link"
+                        href={performer.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={
+                          performer.local ? undefined : t("detail.notInLibrary")
+                        }
+                      >
+                        {performer.local ? null : (
+                          <Icon
+                            className="sdr-tag-source-icon"
+                            icon={faCloud}
+                          />
+                        )}
+                        {performer.name}
+                      </a>
+                    ) : (
+                      <span className="tag-item tag-link d-block badge badge-secondary">
+                        {performer.name}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            }
+          >
+            <button type="button" className="minimal btn btn-primary">
+              <Icon icon={faUser} />
+              <span>{view.performers.length}</span>
+            </button>
+          </HoverPopover>
         ) : null}
       </div>
     </>
