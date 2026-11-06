@@ -3218,6 +3218,12 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 .sdr-pager .pagination.btn-group {
   box-shadow: 0 8px 10px 2px rgb(0 0 0 / 30%);
 }
+/* Stash's disabled buttons are 65% opaque, which let the cards behind the
+   sticky footer show through. Keep the solid button and grey the glyph. */
+.sdr-pager .pagination .btn:disabled {
+  opacity: 1;
+  color: #888;
+}
 .page-count-container {
   position: relative;
   display: inline-block;
