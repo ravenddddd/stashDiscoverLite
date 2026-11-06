@@ -97,5 +97,7 @@
   "search.advanced.onlyFree": "Only free",
   "search.advanced.pageSize": "Per page",
   "search.advanced.reset": "Reset",
-  "search.filtered": "Matching {shown} of {total}"
+  "search.filtered": "Matching {shown} of {total}",
+  "search.advanced.all": "All",
+  "search.advanced.selected": "{count} selected"
 }

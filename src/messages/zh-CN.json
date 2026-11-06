@@ -97,5 +97,7 @@
   "search.advanced.onlyFree": "仅免费",
   "search.advanced.pageSize": "每页",
   "search.advanced.reset": "重置",
-  "search.filtered": "匹配 {shown} / 共 {total} 条"
+  "search.filtered": "匹配 {shown} / 共 {total} 条",
+  "search.advanced.all": "全部",
+  "search.advanced.selected": "已选 {count}"
 }

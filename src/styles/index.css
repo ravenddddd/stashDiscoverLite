@@ -696,6 +696,20 @@
   gap: 0.25rem 1rem;
 }
 .sdr-adv-options .form-check { margin-bottom: 0; }
+.sdr-adv-select .dropdown-menu {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.sdr-adv-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.sdr-adv-item .form-check-input {
+  margin: 0;
+  flex: 0 0 auto;
+}
+.sdr-adv-select .btn { white-space: nowrap; }
 .sdr-adv-hint { font-size: 0.8rem; }
 .sdr-adv-row {
   display: flex;
