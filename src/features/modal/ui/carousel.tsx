@@ -30,6 +30,8 @@ export function SceneCarousel(): unknown {
   );
   const { images, index } = carouselState;
   const total = images.length;
+  // A lone cover gets neither arrows nor a single-element indicator strip.
+  const many = total > 1;
 
   if (!total) {
     return (
@@ -44,8 +46,8 @@ export function SceneCarousel(): unknown {
       <Carousel
         activeIndex={index}
         onSelect={(next: number) => select(next)}
-        controls
-        indicators
+        controls={many}
+        indicators={many}
         interval={null}
         keyboard={false}
         wrap
