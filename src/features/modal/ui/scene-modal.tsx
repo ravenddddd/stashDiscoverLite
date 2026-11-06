@@ -118,10 +118,16 @@ export function placeSceneModalNav(): void {
     return;
   }
 
-  const hero = modal.querySelector<HTMLElement>("[data-sdr-carousel-hero]");
-  let top = rect.top + (hero ? hero.offsetHeight + 8 : 14);
-  top = Math.min(top, window.innerHeight - navHeight - 12);
-  top = Math.max(top, rect.top + 8);
+  // Centre on the dialog. The hero used to anchor them, but its height and the
+  // dialog's fade-in transform made the pairs sit high or low depending on
+  // timing; the dialog's own box is stable while the body scrolls.
+  const top = Math.max(
+    8,
+    Math.min(
+      rect.top + rect.height / 2 - navHeight / 2,
+      window.innerHeight - navHeight - 8
+    )
+  );
 
   for (const nav of navs) nav.style.display = "";
   const prev = navs[0] as HTMLElement;
@@ -174,6 +180,19 @@ export function SceneModal(): unknown {
     const replace = () => placeSceneModalNav();
     window.addEventListener("resize", replace);
     window.addEventListener("orientationchange", replace);
+    // The dialog is translated during the fade-in, so the first measurement is
+    // off; re-place when it settles. A ResizeObserver covers details/images
+    // changing the dialog's height after that.
+    const modalEl = document.querySelector<HTMLElement>(".sdr-scene-modal");
+    const dialog = modalEl?.querySelector<HTMLElement>(".modal-dialog") ?? null;
+    const settle = window.setTimeout(replace, 350);
+    const onTransition = () => replace();
+    modalEl?.addEventListener("transitionend", onTransition);
+    const observer =
+      dialog && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(replace)
+        : null;
+    observer?.observe(dialog as Element);
 
     // Swipe on the body navigates scenes; the carousel owns swipes that start
     // on its hero.
@@ -207,6 +226,9 @@ export function SceneModal(): unknown {
       unbindBackdrop();
       window.removeEventListener("resize", replace);
       window.removeEventListener("orientationchange", replace);
+      window.clearTimeout(settle);
+      modalEl?.removeEventListener("transitionend", onTransition);
+      observer?.disconnect();
       body.removeEventListener("touchstart", onStart);
       body.removeEventListener("touchend", onEnd);
     };
