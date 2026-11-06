@@ -51,6 +51,19 @@ test("flipping scenes resets the modal's scroll position", async ({ page }) => {
     "First Scene"
   );
 
+  // The outside arrows are rendered by React and centred on the dialog.
+  await expect(page.locator(".sdr-modal-nav-prev")).toBeVisible();
+  await expect
+    .poll(async () => {
+      const dialog = await page
+        .locator(".sdr-scene-modal .modal-dialog")
+        .boundingBox();
+      const nav = await page.locator(".sdr-modal-nav-prev").boundingBox();
+      if (!dialog || !nav) return 999;
+      return Math.abs(nav.y + nav.height / 2 - (dialog.y + dialog.height / 2));
+    })
+    .toBeLessThan(2);
+
   const scrollTop = await page
     .locator(".sdr-scene-modal .modal-body")
     .evaluate((element) => {

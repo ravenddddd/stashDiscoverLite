@@ -48,7 +48,6 @@ import {
   closeSceneModal,
   mountSceneModal,
   openSceneModal,
-  placeSceneModalNav,
   setSceneModalHandlers,
   setSceneModalTitle,
 } from "./ui/scene-modal";
@@ -405,7 +404,6 @@ function recomputeImages(): void {
   if (merged.join("|") === carouselState.images.join("|")) return;
   setCarouselImages(merged);
   preloadImages(merged);
-  placeSceneModalNav();
 }
 
 /** One `Image` per URL: the whole gallery is requested when the modal opens. */

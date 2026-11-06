@@ -100,27 +100,34 @@ export function setSceneModalTitle(title: string): void {
  * body and an absolutely positioned arrow would move with it. Fixed-position
  * coordinates are measured from the dialog every time.
  */
-export function placeSceneModalNav(): void {
-  const modal = document.querySelector<HTMLElement>(".sdr-scene-modal");
-  const dialog = modal?.querySelector<HTMLElement>(".modal-dialog");
-  const navs = document.querySelectorAll<HTMLElement>(".sdr-modal-nav");
-  if (!modal || !dialog || navs.length < 2) return;
+interface NavPlacement {
+  top: number;
+  prevLeft: number;
+  nextLeft: number;
+}
+
+/**
+ * Where the outside arrows go, or null when the dialog leaves no side room.
+ * The buttons are React; this only returns the values it renders with.
+ */
+function measureSceneModalNav(): NavPlacement | null {
+  const dialog = document.querySelector<HTMLElement>(
+    ".sdr-scene-modal .modal-dialog"
+  );
+  if (!dialog) return null;
 
   const rect = dialog.getBoundingClientRect();
-  const navWidth = navs[0]?.offsetWidth || 34;
-  const navHeight = navs[0]?.offsetHeight || 56;
+  const navWidth = 34;
+  const navHeight = 56;
   const gap = 10;
   if (
     rect.left < navWidth + gap * 2 ||
     window.innerWidth - rect.right < navWidth + gap * 2
   ) {
-    for (const nav of navs) nav.style.display = "none";
-    return;
+    return null;
   }
 
-  // Centre on the dialog. The hero used to anchor them, but its height and the
-  // dialog's fade-in transform made the pairs sit high or low depending on
-  // timing; the dialog's own box is stable while the body scrolls.
+  // Centre on the dialog; its box is stable while the body scrolls.
   const top = Math.max(
     8,
     Math.min(
@@ -128,14 +135,11 @@ export function placeSceneModalNav(): void {
       window.innerHeight - navHeight - 8
     )
   );
-
-  for (const nav of navs) nav.style.display = "";
-  const prev = navs[0] as HTMLElement;
-  const next = navs[1] as HTMLElement;
-  prev.style.top = `${Math.round(top)}px`;
-  prev.style.left = `${Math.round(rect.left - navWidth - gap)}px`;
-  next.style.top = `${Math.round(top)}px`;
-  next.style.left = `${Math.round(rect.right + gap)}px`;
+  return {
+    top,
+    prevLeft: rect.left - navWidth - gap,
+    nextLeft: rect.right + gap,
+  };
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -155,13 +159,47 @@ export function SceneModal(): unknown {
     getSceneModalState
   );
   const bodyHostRef = React.useRef<HTMLElement | null>(null);
+  const [navPlacement, setNavPlacement] = React.useState<NavPlacement | null>(
+    null
+  );
 
   // Rebuild the body whenever a new scene opens (including navigation).
   React.useEffect(() => {
     if (!snapshot.open || !bodyHostRef.current) return;
     handlers?.mountBody(bodyHostRef.current);
-    placeSceneModalNav();
   }, [snapshot.seq, snapshot.open]);
+
+  // Keep the outside arrows centred on the dialog. The dialog is translated
+  // during the fade-in, so measure again when it settles; a ResizeObserver
+  // covers the body changing height after that.
+  React.useEffect(() => {
+    if (!snapshot.open) {
+      setNavPlacement(null);
+      return;
+    }
+    const measure = () => setNavPlacement(measureSceneModalNav());
+    measure();
+
+    const modal = document.querySelector<HTMLElement>(".sdr-scene-modal");
+    const dialog = modal?.querySelector<HTMLElement>(".modal-dialog") ?? null;
+    const observer =
+      dialog && typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(measure)
+        : null;
+    observer?.observe(dialog as Element);
+    window.addEventListener("resize", measure);
+    window.addEventListener("orientationchange", measure);
+    const settle = window.setTimeout(measure, 350);
+    modal?.addEventListener("transitionend", measure);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("orientationchange", measure);
+      window.clearTimeout(settle);
+      modal?.removeEventListener("transitionend", measure);
+    };
+  }, [snapshot.open, snapshot.seq]);
 
   // Backdrop click, wheel containment and arrow placement, rebound per open.
   // The element only exists after the modal has rendered, so each pass looks
@@ -176,23 +214,6 @@ export function SceneModal(): unknown {
       handlers?.onClose()
     );
     guardScrollChain(modal);
-
-    const replace = () => placeSceneModalNav();
-    window.addEventListener("resize", replace);
-    window.addEventListener("orientationchange", replace);
-    // The dialog is translated during the fade-in, so the first measurement is
-    // off; re-place when it settles. A ResizeObserver covers details/images
-    // changing the dialog's height after that.
-    const modalEl = document.querySelector<HTMLElement>(".sdr-scene-modal");
-    const dialog = modalEl?.querySelector<HTMLElement>(".modal-dialog") ?? null;
-    const settle = window.setTimeout(replace, 350);
-    const onTransition = () => replace();
-    modalEl?.addEventListener("transitionend", onTransition);
-    const observer =
-      dialog && typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(replace)
-        : null;
-    observer?.observe(dialog as Element);
 
     // Swipe on the body navigates scenes; the carousel owns swipes that start
     // on its hero.
@@ -224,11 +245,6 @@ export function SceneModal(): unknown {
 
     return () => {
       unbindBackdrop();
-      window.removeEventListener("resize", replace);
-      window.removeEventListener("orientationchange", replace);
-      window.clearTimeout(settle);
-      modalEl?.removeEventListener("transitionend", onTransition);
-      observer?.disconnect();
       body.removeEventListener("touchstart", onStart);
       body.removeEventListener("touchend", onEnd);
     };
@@ -265,6 +281,14 @@ export function SceneModal(): unknown {
         <button
           type="button"
           className="sdr-modal-nav sdr-modal-nav-prev"
+          style={
+            navPlacement
+              ? {
+                  top: `${Math.round(navPlacement.top)}px`,
+                  left: `${Math.round(navPlacement.prevLeft)}px`,
+                }
+              : { display: "none" }
+          }
           title={t("modal.previousScene")}
           aria-label={t("modal.previousScene")}
           disabled={!canPrev}
@@ -280,6 +304,14 @@ export function SceneModal(): unknown {
         <button
           type="button"
           className="sdr-modal-nav sdr-modal-nav-next"
+          style={
+            navPlacement
+              ? {
+                  top: `${Math.round(navPlacement.top)}px`,
+                  left: `${Math.round(navPlacement.nextLeft)}px`,
+                }
+              : { display: "none" }
+          }
           title={t("modal.nextScene")}
           aria-label={t("modal.nextScene")}
           disabled={!canNext}
