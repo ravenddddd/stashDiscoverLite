@@ -221,5 +221,7 @@
   "performerCard.open": "新しいタブで出演者ページを開く",
   "performerCard.age": "{age}歳",
   "error.pluginNoPython": "プラグインのバックエンドが起動しません：Python 3 が見つかりません。公式 Docker イメージには python3 が含まれていないため、コンテナ内にインストールしてください（apk add python3 / apt-get install python3）。",
-  "error.pluginExit": "プラグインのバックエンドがエラーで終了しました。詳細は Stash ログの stderr を確認してください"
+  "error.pluginExit": "プラグインのバックエンドがエラーで終了しました。詳細は Stash ログの stderr を確認してください",
+  "carousel.previousImage": "前の画像",
+  "carousel.nextImage": "次の画像"
 }

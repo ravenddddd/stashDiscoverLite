@@ -438,15 +438,20 @@
   background: #000;
 }
 /* The stage is fixed: JAV covers are 800x538 and DMM shots vary, so the frame
-   keeps its height and contains each image instead of resizing the dialog. */
+   keeps its height and contains each image instead of resizing the dialog.
+   The cap stays below the modal body's own max-height (100vh - 12rem), so the
+   whole image is visible and the details below are not pushed out of reach. */
 .sdr-carousel .carousel-inner {
   aspect-ratio: 800 / 538;
-  max-height: 560px;
+  max-height: min(560px, calc(100vh - 14rem));
+  max-height: min(560px, calc(100dvh - 14rem));
   background: #000;
 }
 .sdr-carousel .carousel-item {
   height: 100%;
   background: #000;
+  /* Bootstrap's default is 600ms; a detail dialog wants a quicker hand-off. */
+  transition-duration: 0.25s;
 }
 .sdr-carousel-img {
   display: block;
@@ -461,41 +466,10 @@
   color: var(--sdr-modal-muted);
   font-size: 14px;
   aspect-ratio: 800 / 538;
+  max-height: min(560px, calc(100vh - 14rem));
+  max-height: min(560px, calc(100dvh - 14rem));
   background: #111;
 }
-.sdr-carousel-nav {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 44px;
-  height: 44px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.6);
-  color: #fff;
-  font-size: 20px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0.42; /* 左右翻页弱化，避免与悬浮关闭按钮抢视线（用户 2026-10-27） */
-  transition: background 0.15s, border-color 0.15s, opacity 0.15s;
-  z-index: 5;
-  line-height: 1;
-}
-.sdr-carousel-nav:hover:not(:disabled) {
-  /* 激活/悬停态也保持半透明，不抢关闭按钮视线（用户 2026-10-27） */
-  opacity: 0.7;
-  background: rgba(0, 0, 0, 0.85);
-  border-color: rgba(255, 255, 255, 0.5);
-}
-.sdr-carousel-nav:active:not(:disabled) { opacity: 0.55; }
-.sdr-carousel-nav:disabled {
-  opacity: 0.2;
-  cursor: default;
-}
-.sdr-carousel-prev { left: 14px; }
-.sdr-carousel-next { right: 14px; }
 .sdr-modal-section {
   padding: 16px 20px;
 }
@@ -783,7 +757,7 @@
     align-items: stretch;
   }
 .sdr-search-item-actions { justify-content: flex-end; }}
-@media (max-width: 480px) {.sdr-carousel .carousel-inner { aspect-ratio: auto; height: 280px; }
+@media (max-width: 480px) {.sdr-carousel .carousel-inner { aspect-ratio: auto; height: 280px; max-height: calc(100dvh - 14rem); }
 .sdr-modal-acts { display: grid; grid-template-columns: 1fr 1fr; }
 .sdr-modal-acts .btn { justify-content: center; }
 .sdr-scene-modal .modal-dialog { margin: 0; max-width: 100%; }}

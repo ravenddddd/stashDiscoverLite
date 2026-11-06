@@ -1,12 +1,10 @@
 /**
  * The scene modal's image carousel, on Stash's Bootstrap Carousel.
  *
- * The component supplies the slide transition, touch swipe and the native
- * indicator strip; the stage stays a fixed 800×538 dark frame with the image
- * contained, so slides of different shapes do not resize the dialog. The
- * arrows remain ours (Bootstrap's control links are anchors with `href="#"`,
- * which would touch the page URL), and the page counter is hidden while the
- * indicators are being tried.
+ * The component supplies the slide transition, touch swipe, the native side
+ * controls and the indicator strip; the stage stays a fixed 800×538 dark frame
+ * with the image contained, so slides of different shapes do not resize the
+ * dialog. The page counter is hidden while the indicators are being tried.
  */
 import { t } from "@/lib/i18n";
 import { Carousel, CarouselItem } from "@/native/stash";
@@ -22,12 +20,6 @@ function select(index: number): void {
   if (index === carouselState.index) return;
   carouselState.index = index;
   publishCarousel();
-}
-
-function step(delta: number): void {
-  const total = carouselState.images.length;
-  if (total <= 1) return;
-  select((carouselState.index + delta + total) % total);
 }
 
 export function SceneCarousel(): unknown {
@@ -52,11 +44,13 @@ export function SceneCarousel(): unknown {
       <Carousel
         activeIndex={index}
         onSelect={(next: number) => select(next)}
-        controls={false}
+        controls
         indicators
         interval={null}
         keyboard={false}
         wrap
+        prevLabel={t("carousel.previousImage")}
+        nextLabel={t("carousel.nextImage")}
       >
         {images.map((url, slide) => (
           <CarouselItem key={`${slide}-${url}`}>
@@ -64,29 +58,6 @@ export function SceneCarousel(): unknown {
           </CarouselItem>
         ))}
       </Carousel>
-
-      <button
-        type="button"
-        className="sdr-carousel-nav sdr-carousel-prev"
-        disabled={total <= 1}
-        onClick={(event: { stopPropagation(): void }) => {
-          event.stopPropagation();
-          step(-1);
-        }}
-      >
-        {"❮"}
-      </button>
-      <button
-        type="button"
-        className="sdr-carousel-nav sdr-carousel-next"
-        disabled={total <= 1}
-        onClick={(event: { stopPropagation(): void }) => {
-          event.stopPropagation();
-          step(1);
-        }}
-      >
-        {"❯"}
-      </button>
     </div>
   );
 }
