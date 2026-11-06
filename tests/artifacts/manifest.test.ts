@@ -7,9 +7,10 @@ import { describe, expect, it } from "vitest";
  * The build's contract, asserted against what actually gets packaged.
  *
  * These run after `pnpm build` (see the `test` script) and read dist/, not the
- * sources: a manifest that parses in legacy/ but is copied to the wrong name, or
- * a prefix that survived the rename in one file, is the kind of failure that
- * only shows up when Stash loads the plugin — or worse, when it does not.
+ * sources: a manifest that parses in the repository root but is copied to the
+ * wrong name, or a prefix that survived the rename in one file, is the kind of
+ * failure that only shows up when Stash loads the plugin — or worse, when it
+ * does not.
  */
 
 const ROOT = process.cwd();
@@ -79,6 +80,20 @@ describe("the manifest", () => {
     // assets/ so this can stay narrow.
     expect(ui.assets).toEqual({ "/": "assets" });
     expect(fs.existsSync(path.join(DIST, "assets", "discover.js"))).toBe(true);
+  });
+
+  it("ships the backend package the entry point imports", () => {
+    for (const file of [
+      "backend/__init__.py",
+      "backend/main.py",
+      "backend/store/schema.py",
+    ]) {
+      expect(fs.existsSync(path.join(DIST, file)), file).toBe(true);
+    }
+    // Bytecode from a local run must never be packaged.
+    expect(fs.existsSync(path.join(DIST, "backend", "__pycache__"))).toBe(
+      false
+    );
   });
 
   it("keeps the stash-box hosts in connect-src", () => {

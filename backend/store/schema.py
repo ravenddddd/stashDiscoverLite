@@ -1,0 +1,320 @@
+"""The database schema, as an ordered list of migrations.
+
+Each entry is a version and the step that brings an older database up to it.
+`ensure_schema` walks the list in order and records the final version; every
+step is idempotent, because two plugin processes can race on the first call.
+
+The reasoning behind the tables is in doc/schema.md.
+"""
+
+import json
+import sqlite3
+
+from ..services import r18
+from . import fields
+
+SCHEMA_VERSION = 8
+
+# v1 holds decisions only: what the browser used to keep in localStorage.
+_SCHEMA_V1 = """
+CREATE TABLE IF NOT EXISTS ignore_scenes (
+  endpoint TEXT NOT NULL,
+  scene_id TEXT NOT NULL,
+  snapshot TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (endpoint, scene_id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS ignore_performers (
+  endpoint TEXT NOT NULL,
+  performer_id TEXT NOT NULL,
+  snapshot TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (endpoint, performer_id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS followed (
+  endpoint TEXT NOT NULL,
+  performer_id TEXT NOT NULL,
+  meta TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (endpoint, performer_id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS read_marks (
+  scene_key TEXT PRIMARY KEY,
+  marked_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS read_marks_at ON read_marks(marked_at);
+
+CREATE TABLE IF NOT EXISTS prefs (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS app_state (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+"""
+
+# v2: the shadow catalog and the bookkeeping the sync loop needs. One row per
+# (source, box id); the same release on two boxes stays two rows and views
+# dedupe by `dedupe_key`.
+_SCHEMA_V2 = """
+CREATE TABLE IF NOT EXISTS scenes (
+  endpoint TEXT NOT NULL,
+  box_scene_id TEXT NOT NULL,
+  code TEXT,
+  dedupe_key TEXT NOT NULL,
+  title TEXT,
+  release_date TEXT,
+  studio_id TEXT,
+  studio_name TEXT,
+  details TEXT,
+  images_json TEXT NOT NULL DEFAULT '[]',
+  urls_json TEXT NOT NULL DEFAULT '[]',
+  tags_json TEXT NOT NULL DEFAULT '[]',
+  first_seen_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL,
+  metadata_at INTEGER,
+  gone_at INTEGER,
+  PRIMARY KEY (endpoint, box_scene_id)
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS scenes_date ON scenes(endpoint, release_date DESC);
+CREATE INDEX IF NOT EXISTS scenes_dedupe ON scenes(dedupe_key);
+CREATE INDEX IF NOT EXISTS scenes_code ON scenes(code) WHERE code IS NOT NULL;
+CREATE INDEX IF NOT EXISTS scenes_studio ON scenes(endpoint, studio_id, release_date DESC);
+CREATE INDEX IF NOT EXISTS scenes_last_seen ON scenes(last_seen_at);
+
+CREATE TABLE IF NOT EXISTS scene_performers (
+  endpoint TEXT NOT NULL,
+  box_scene_id TEXT NOT NULL,
+  box_performer_id TEXT NOT NULL,
+  PRIMARY KEY (endpoint, box_scene_id, box_performer_id),
+  FOREIGN KEY (endpoint, box_scene_id)
+    REFERENCES scenes(endpoint, box_scene_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS scene_performers_by_performer
+  ON scene_performers(endpoint, box_performer_id);
+
+CREATE TABLE IF NOT EXISTS box_performers (
+  endpoint TEXT NOT NULL,
+  box_performer_id TEXT NOT NULL,
+  name TEXT,
+  image TEXT,
+  aliases_json TEXT,
+  updated_at INTEGER,
+  PRIMARY KEY (endpoint, box_performer_id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS box_studios (
+  endpoint TEXT NOT NULL,
+  box_studio_id TEXT NOT NULL,
+  name TEXT,
+  image TEXT,
+  PRIMARY KEY (endpoint, box_studio_id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS scene_details (
+  endpoint TEXT NOT NULL,
+  box_scene_id TEXT NOT NULL,
+  detail_json TEXT NOT NULL,
+  fetched_at INTEGER NOT NULL,
+  PRIMARY KEY (endpoint, box_scene_id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS owned_keys (
+  key TEXT PRIMARY KEY,
+  updated_at INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS sync_targets (
+  endpoint TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  target_id TEXT NOT NULL,
+  cursor_page INTEGER NOT NULL DEFAULT 1,
+  last_synced_at INTEGER,
+  last_full_at INTEGER,
+  status TEXT NOT NULL DEFAULT 'idle',
+  error TEXT,
+  PRIMARY KEY (endpoint, kind, target_id)
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS sync_targets_queue ON sync_targets(last_synced_at);
+
+CREATE TABLE IF NOT EXISTS sync_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  endpoint TEXT,
+  kind TEXT,
+  target_id TEXT,
+  started_at INTEGER,
+  finished_at INTEGER,
+  pages INTEGER,
+  upserts INTEGER,
+  status TEXT,
+  error TEXT
+);
+
+CREATE TABLE IF NOT EXISTS sync_state (
+  endpoint TEXT PRIMARY KEY,
+  recent_window_days INTEGER,
+  recent_cursor_page INTEGER NOT NULL DEFAULT 1,
+  recent_cursor_date TEXT,
+  recent_last_at INTEGER,
+  last_error TEXT
+);
+"""
+
+# v3: the card shows a duration badge; the catalog has to carry it.
+_SCHEMA_V3 = ("ALTER TABLE scenes ADD COLUMN duration INTEGER NOT NULL DEFAULT 0",)
+
+# v4: the modal reads from the catalog instead of asking the box on every
+# open, so the projection has to carry what the detail query used to add:
+# production date, director, performer gender and URL site names.
+_SCHEMA_V4 = (
+    "ALTER TABLE scenes ADD COLUMN production_date TEXT",
+    "ALTER TABLE scenes ADD COLUMN director TEXT",
+    "ALTER TABLE box_performers ADD COLUMN gender TEXT",
+    # A placeholder for a write-back that never landed: the modal reads the
+    # catalog now, so there is nothing to cache here.
+    "DROP TABLE IF EXISTS scene_details",
+)
+
+# v5: DMM/r18 screenshots are fetched by the backend (so the Stash host's
+# network and proxy apply) and cached on the scene row. 1:1, so no table.
+_SCHEMA_V5 = (
+    "ALTER TABLE scenes ADD COLUMN shots_json TEXT NOT NULL DEFAULT '[]'",
+    "ALTER TABLE scenes ADD COLUMN shots_at INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE scenes ADD COLUMN shots_status TEXT NOT NULL DEFAULT ''",
+)
+
+# v7: the performer card shows age at production and the country flag, so the
+# box performer record has to carry the two fields its source provides.
+_SCHEMA_V7 = (
+    "ALTER TABLE box_performers ADD COLUMN birth_date TEXT",
+    "ALTER TABLE box_performers ADD COLUMN country TEXT",
+)
+
+# v8: covers and performer photos are fetched by the backend and written under
+# assets/cache, so the UI never asks the box CDN directly. Files are
+# content-addressed by source URL; image_files is the ledger (budget, failure
+# TTL, reconcile) and cover_url gives the scene read a join key.
+_SCHEMA_V8 = (
+    "ALTER TABLE scenes ADD COLUMN cover_url TEXT",
+    "CREATE TABLE IF NOT EXISTS image_files ("
+    " source_url TEXT PRIMARY KEY,"
+    " rel_path TEXT NOT NULL DEFAULT '',"
+    " content_type TEXT NOT NULL DEFAULT '',"
+    " bytes INTEGER NOT NULL DEFAULT 0,"
+    " status TEXT NOT NULL DEFAULT 'ok',"
+    " fetched_at INTEGER NOT NULL DEFAULT 0,"
+    " accessed_at INTEGER NOT NULL DEFAULT 0"
+    ") WITHOUT ROWID",
+)
+
+def _statements(conn, statements):
+    """Run DDL that may already be applied; anything else is a real error."""
+    for statement in statements:
+        try:
+            conn.execute(statement)
+        except sqlite3.OperationalError as exc:
+            # A partial migration may have added one of these columns already,
+            # and a fresh database created at a later version has all of them.
+            if "duplicate column" not in str(exc).lower():
+                raise
+
+
+def _migrate_v1(conn):
+    conn.executescript(_SCHEMA_V1)
+
+
+def _migrate_v2(conn):
+    conn.executescript(_SCHEMA_V2)
+
+
+def _migrate_v3(conn):
+    _statements(conn, _SCHEMA_V3)
+
+
+def _migrate_v4(conn):
+    _statements(conn, _SCHEMA_V4)
+
+
+def _migrate_v5(conn):
+    _statements(conn, _SCHEMA_V5)
+
+
+def _migrate_v6(conn):
+    """Old rows learn whether they ever had a screenshot source."""
+    for endpoint, scene_id, urls_json in conn.execute(
+        "SELECT endpoint, box_scene_id, urls_json FROM scenes"
+        " WHERE shots_status = ''"
+    ).fetchall():
+        try:
+            urls = fields.url_list(
+                json.loads(urls_json or "[]"), fields.MAX_URLS
+            )
+        except ValueError:
+            continue
+        if not r18.r18_json_url(urls):
+            conn.execute(
+                "UPDATE scenes SET shots_status = 'nosource'"
+                " WHERE endpoint = ? AND box_scene_id = ?"
+                " AND shots_status = ''",
+                (endpoint, scene_id),
+            )
+
+
+def _migrate_v7(conn):
+    _statements(conn, _SCHEMA_V7)
+
+
+def _migrate_v8(conn):
+    _statements(conn, _SCHEMA_V8)
+    # The join key for image_files; older rows carry the cover in the
+    # single-entry images list.
+    for endpoint, scene_id, images_json in conn.execute(
+        "SELECT endpoint, box_scene_id, images_json FROM scenes"
+        " WHERE cover_url IS NULL"
+    ).fetchall():
+        try:
+            images = json.loads(images_json or "[]")
+        except ValueError:
+            images = []
+        cover = images[0] if isinstance(images, list) and images else ""
+        conn.execute(
+            "UPDATE scenes SET cover_url=?"
+            " WHERE endpoint=? AND box_scene_id=?",
+            (fields.optional_text(cover, 2000), endpoint, scene_id),
+        )
+
+
+MIGRATIONS = (
+    (1, _migrate_v1),
+    (2, _migrate_v2),
+    (3, _migrate_v3),
+    (4, _migrate_v4),
+    (5, _migrate_v5),
+    (6, _migrate_v6),
+    (7, _migrate_v7),
+    (8, _migrate_v8),
+)
+
+
+def ensure_schema(conn):
+    """Bring the database up to SCHEMA_VERSION and return the version."""
+    version = conn.execute("PRAGMA user_version").fetchone()[0] or 0
+    if version >= SCHEMA_VERSION:
+        return version
+    for target, migrate in MIGRATIONS:
+        if version < target:
+            migrate(conn)
+    conn.execute("PRAGMA user_version = {}".format(SCHEMA_VERSION))
+    conn.commit()
+    return SCHEMA_VERSION

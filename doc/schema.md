@@ -25,7 +25,7 @@ browser; only decisions and the catalog live here.
 - Never under `assets/`: that route is served anonymously.
 - Packaged files are an explicit list, so `data/` never enters a release zip.
 
-Connection pragmas, set by `sdr_store.py` on every connection:
+Connection pragmas, set by `backend/store/db.py` on every connection:
 
 ```sql
 PRAGMA journal_mode = WAL;      -- readers never block the writer

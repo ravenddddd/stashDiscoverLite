@@ -1,0 +1,378 @@
+"""Tests for the server-side backend.
+
+Covers the pieces that need no Stash process: URL completion, Torznab and caps
+parsing, the qBittorrent push rules, and the process boundary (exactly one JSON
+line on stdout, whatever happened).
+"""
+
+import contextlib
+import io
+import json
+import pathlib
+import sys
+import tempfile
+import unittest
+from email.message import Message
+from unittest import mock
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+import backend  # noqa: E402
+from backend import http, main as backend_main  # noqa: E402
+from backend.errors import PluginError  # noqa: E402
+from backend.ops import push as push_ops  # noqa: E402
+from backend.services import qbittorrent, torznab  # noqa: E402
+
+TORZNAB_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed">
+  <channel>
+    <item>
+      <title>ABC-123 1080p</title>
+      <guid>https://example.invalid/abc123</guid>
+      <link>magnet:?xt=urn:btih:deadbeef&amp;dn=ABC-123</link>
+      <pubDate>Mon, 02 Nov 2026 00:00:00 +0000</pubDate>
+      <size>1610612736</size>
+      <torznab:attr name="seeders" value="42"/>
+      <torznab:attr name="peers" value="7"/>
+      <torznab:attr name="downloadvolumefactor" value="0"/>
+      <jackettindexer id="torrentdownload">TorrentDownload</jackettindexer>
+    </item>
+    <item>
+      <title>ABC-123 1080p duplicate on another indexer</title>
+      <guid>https://example.invalid/abc123-other</guid>
+      <link>magnet:?xt=urn:btih:deadbeef&amp;dn=ABC-123</link>
+      <size>1610612736</size>
+      <torznab:attr name="seeders" value="11"/>
+      <jackettindexer id="other">Other</jackettindexer>
+    </item>
+    <item>
+      <title>ABC-123 720p</title>
+      <guid>https://example.invalid/abc123-720</guid>
+      <link>https://example.invalid/proxy/abc123-720</link>
+      <size>not-a-number</size>
+      <torznab:attr name="seeders" value="3"/>
+    </item>
+  </channel>
+</rss>
+"""
+
+
+class FakeCtx:
+    """The part of Ctx a handler reads, without a Stash connection."""
+
+    def __init__(self, config=None, args=None):
+        self._config = config or {}
+        self._args = args or {}
+
+    @property
+    def config(self):
+        return self._config
+
+    def arg(self, key, default=""):
+        return self._args.get(key, default)
+
+    def raw_arg(self, key, default=None):
+        return self._args.get(key, default)
+
+
+class PushDownloadTest(unittest.TestCase):
+    """qBittorrent accepts a magnet or a .torrent URL in the same field."""
+
+    def ctx(self, **args):
+        return FakeCtx(
+            {
+                "downloaderType": "qbittorrent",
+                "downloaderUrl": "http://qb:8080",
+                "downloaderUsername": "u",
+                "downloaderPassword": "p",
+            },
+            args,
+        )
+
+    def run_push(self, **args):
+        with mock.patch.object(qbittorrent, "push") as push:
+            push_ops.run(self.ctx(**args))
+        return push
+
+    def test_a_torrent_url_is_accepted(self):
+        push = self.run_push(link="http://jackett/dl/x.torrent")
+        push.assert_called_once()
+        self.assertEqual(push.call_args[0][3], "http://jackett/dl/x.torrent")
+
+    def test_the_magnet_wins_when_both_are_present(self):
+        push = self.run_push(
+            magnet="magnet:?xt=abc", link="http://jackett/dl/x.torrent"
+        )
+        self.assertEqual(push.call_args[0][3], "magnet:?xt=abc")
+
+    def test_a_missing_source_reports_an_error(self):
+        with mock.patch.object(qbittorrent, "push") as push:
+            with self.assertRaises(PluginError) as caught:
+                push_ops.run(self.ctx())
+        push.assert_not_called()
+        self.assertEqual(caught.exception.code, "no_source")
+
+    def test_an_unsupported_scheme_is_rejected(self):
+        with mock.patch.object(qbittorrent, "push") as push:
+            with self.assertRaises(PluginError) as caught:
+                push_ops.run(self.ctx(link="ftp://example/x"))
+        push.assert_not_called()
+        self.assertEqual(caught.exception.code, "bad_source")
+
+    def test_an_unsupported_downloader_is_rejected(self):
+        ctx = FakeCtx(
+            {"downloaderType": "transmission", "downloaderUrl": "http://t"},
+            {"magnet": "magnet:?xt=abc"},
+        )
+        with self.assertRaises(PluginError) as caught:
+            push_ops.run(ctx)
+        self.assertEqual(caught.exception.code, "downloader_unsupported")
+
+
+class QbittorrentAddTest(unittest.TestCase):
+    def write(self, status, body):
+        login_headers = Message()
+        login_headers["Set-Cookie"] = "QBT_SID_8080=abc; HttpOnly"
+        responses = [
+            (200, "Ok.", login_headers),
+            (status, body, {}),
+        ]
+        with mock.patch.object(http, "request", side_effect=responses):
+            qbittorrent.push("http://qb:8080", "u", "p", "magnet:?xt=abc", "")
+
+    def test_a_queued_202_is_a_success(self):
+        # qBittorrent 5.3 answers with 202 before the torrent appears.
+        self.write(
+            202,
+            '{"added_torrent_ids":[],"failure_count":0,'
+            '"pending_count":1,"success_count":0}',
+        )
+
+    def test_a_202_where_every_item_failed_is_an_error(self):
+        with self.assertRaises(PluginError) as caught:
+            self.write(
+                202,
+                '{"added_torrent_ids":[],"failure_count":1,'
+                '"pending_count":0,"success_count":0}',
+            )
+        self.assertEqual(caught.exception.code, "qb_add_failed")
+
+    def test_a_204_is_a_success(self):
+        self.write(204, "")
+
+    def test_a_500_is_an_error(self):
+        with self.assertRaises(PluginError) as caught:
+            self.write(500, "boom")
+        self.assertEqual(caught.exception.code, "qb_add_failed")
+
+    def test_a_204_login_with_the_cookie_is_accepted(self):
+        # qBittorrent 5.3 answers the login with 204 and no body.
+        login_headers = Message()
+        login_headers["Set-Cookie"] = "QBT_SID_8080=abc; HttpOnly"
+        responses = [(204, "", login_headers), (200, "Ok.", {})]
+        with mock.patch.object(http, "request", side_effect=responses):
+            qbittorrent.push("http://qb:8080", "u", "p", "magnet:?xt=abc", "")
+
+
+class TorznabUrlTest(unittest.TestCase):
+    def test_root_url_is_completed(self):
+        self.assertEqual(
+            torznab.normalize_torznab_url("http://host:9117"),
+            "http://host:9117/api/v2.0/indexers/all/results/torznab",
+        )
+
+    def test_torznab_suffix_is_kept(self):
+        url = "http://host:9117/api/v2.0/indexers/all/results/torznab"
+        self.assertEqual(torznab.normalize_torznab_url(url), url)
+
+    def test_partial_api_path_is_completed(self):
+        self.assertEqual(
+            torznab.normalize_torznab_url("http://host:9117/api/v2.0"),
+            "http://host:9117/api/v2.0/torznab",
+        )
+
+    def test_trailing_slash_is_ignored(self):
+        self.assertEqual(
+            torznab.normalize_torznab_url("http://host:9117/"),
+            "http://host:9117/api/v2.0/indexers/all/results/torznab",
+        )
+
+
+class HumanSizeTest(unittest.TestCase):
+    def test_unknown_size(self):
+        self.assertEqual(torznab.human_size(0), "?")
+
+    def test_units(self):
+        self.assertEqual(torznab.human_size(1536), "1.5 KB")
+        self.assertEqual(torznab.human_size(1610612736), "1.5 GB")
+
+
+class TorznabParseTest(unittest.TestCase):
+    def setUp(self):
+        self.results = torznab.parse_torznab(TORZNAB_XML)
+
+    def test_duplicate_infohashes_are_collapsed(self):
+        hashes = [r["infohash"] for r in self.results]
+        self.assertEqual(hashes.count("deadbeef"), 1)
+
+    def test_infohash_is_read_from_the_magnet(self):
+        self.assertEqual(self.results[0]["infohash"], "deadbeef")
+
+    def test_freeleech_factor_is_read(self):
+        self.assertEqual(self.results[0]["download_volume"], 0.0)
+
+    def test_magnet_results_come_first(self):
+        self.assertEqual(self.results[0]["seeders"], 42)
+        self.assertEqual(self.results[1]["seeders"], 3)
+
+    def test_indexer_is_read_from_the_item_element(self):
+        self.assertEqual(self.results[0]["indexer"], "TorrentDownload")
+        self.assertEqual(self.results[0]["indexer_id"], "torrentdownload")
+
+    def test_bad_size_does_not_fail_the_item(self):
+        self.assertEqual(self.results[1]["size"], 0)
+        self.assertEqual(self.results[1]["size_human"], "?")
+
+    def test_unparseable_xml_returns_an_empty_list(self):
+        self.assertEqual(torznab.parse_torznab("<not-xml"), [])
+
+
+class SearchUrlTest(unittest.TestCase):
+    def test_the_limit_is_sent_to_jackett(self):
+        url = torznab.search_url("https://j/api", "key", "ABC 001")
+        self.assertIn("limit=100", url)
+
+    def test_the_separator_depends_on_the_existing_query(self):
+        self.assertIn("?apikey=", torznab.search_url("https://j/api", "k", "q"))
+        self.assertIn(
+            "&apikey=", torznab.search_url("https://j/api?x=1", "k", "q")
+        )
+
+    def test_the_category_and_limit_are_appended(self):
+        url = torznab.search_url("https://j/api", "k", "q", "2000,5000", 40)
+        self.assertIn("cat=2000,5000", url)
+        self.assertIn("limit=40", url)
+
+    def test_indexers_are_only_sanitized_ids(self):
+        self.assertEqual(
+            torznab.sanitize_indexers(["nyaasi", "bad id", "", "sukebei"]),
+            ["nyaasi", "sukebei"],
+        )
+        self.assertEqual(torznab.sanitize_indexers("nyaasi"), [])
+
+    def test_categories_must_be_a_number_list(self):
+        self.assertEqual(torznab.sanitize_cat("2000,5000"), "2000,5000")
+        self.assertEqual(torznab.sanitize_cat("2000;5000"), "")
+        self.assertEqual(torznab.sanitize_cat(""), "")
+        # A site may map categories outside the Newznab space.
+        self.assertEqual(torznab.sanitize_cat("5070,100401"), "5070,100401")
+
+    def test_the_indexer_url_replaces_the_aggregate_segment(self):
+        base = (
+            "http://j:9117/api/v2.0/indexers/all/results/torznab"
+        )
+        self.assertEqual(
+            torznab.indexer_url(base, "nyaasi"),
+            "http://j:9117/api/v2.0/indexers/nyaasi/results/torznab",
+        )
+        self.assertIsNone(torznab.indexer_url("https://j/torznab", "nyaasi"))
+
+
+class IndexersFeedTest(unittest.TestCase):
+    def test_only_configured_indexers_are_kept(self):
+        xml = """<indexers>
+          <indexer id="a" configured="true"><title>Site A</title></indexer>
+          <indexer id="b" configured="false"><title>Site B</title></indexer>
+          <indexer id="c"><title></title></indexer>
+        </indexers>"""
+        self.assertEqual(
+            torznab.parse_indexers(xml),
+            [{"id": "a", "name": "Site A"}, {"id": "c", "name": "c"}],
+        )
+
+    def test_a_broken_feed_is_empty(self):
+        self.assertEqual(torznab.parse_indexers("<not-xml"), [])
+
+
+class CapsParseTest(unittest.TestCase):
+    def test_categories_and_subcategories_are_flattened(self):
+        xml = """<caps>
+          <categories>
+            <category id="5000" name="TV">
+              <subcat id="5070" name="Anime"/>
+            </category>
+            <category id="100401" name="Site Specific"/>
+          </categories>
+        </caps>"""
+        self.assertEqual(
+            torznab.parse_caps(xml),
+            [
+                {"id": "5000", "name": "TV"},
+                {"id": "5070", "name": "Anime"},
+                {"id": "100401", "name": "Site Specific"},
+            ],
+        )
+
+    def test_a_missing_name_falls_back_to_the_id(self):
+        xml = '<categories><category id="42"/></categories>'
+        self.assertEqual(torznab.parse_caps(xml), [{"id": "42", "name": "42"}])
+
+    def test_a_broken_feed_is_empty(self):
+        self.assertEqual(torznab.parse_caps("<not-xml"), [])
+
+
+class ProtocolTest(unittest.TestCase):
+    """The process boundary: one stdout line, whatever happened."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+
+    def run_main(self, fragment):
+        out = io.StringIO()
+        argv = ["stashDiscoverRavend.py", json.dumps(fragment)]
+        with contextlib.redirect_stdout(out):
+            backend_main.main(self.dir, argv)
+        return out.getvalue()
+
+    def lines(self, output):
+        return [line for line in output.splitlines() if line.strip()]
+
+    def test_a_store_op_answers_with_one_output_line(self):
+        output = self.run_main(
+            {"args": {"mode": "store", "op": "load", "payload": {}}}
+        )
+        lines = self.lines(output)
+        self.assertEqual(len(lines), 1)
+        payload = json.loads(lines[0])
+        self.assertEqual(payload["output"]["version"], 8)
+
+    def test_an_unknown_mode_answers_with_one_error_line(self):
+        output = self.run_main({"args": {"mode": "nope"}})
+        lines = self.lines(output)
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(
+            json.loads(lines[0]), {"error": "Unknown mode: nope"}
+        )
+
+    def test_an_unknown_store_op_is_reported_and_exits(self):
+        out = io.StringIO()
+        argv = [
+            "stashDiscoverRavend.py",
+            json.dumps({"args": {"mode": "store", "op": "nope"}}),
+        ]
+        with contextlib.redirect_stdout(out):
+            with self.assertRaises(SystemExit) as caught:
+                backend_main.main(self.dir, argv)
+        self.assertEqual(caught.exception.code, 1)
+        lines = self.lines(out.getvalue())
+        self.assertEqual(len(lines), 1)
+        self.assertIn("unknown store op: nope", json.loads(lines[0])["error"])
+
+
+class IdentityTest(unittest.TestCase):
+    def test_plugin_id_is_the_plugin_id(self):
+        self.assertEqual(backend.PLUGIN_ID, "stashDiscover-ravend")

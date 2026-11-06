@@ -73,7 +73,7 @@ Notes for when this is picked up:
 
 - A `scene_covers` table keyed by `(endpoint, box_scene_id)` with `bytes`,
   `content_type`, `fetched_at`, plus a size cap; bump `PRAGMA user_version`
-  with a migration, following the v1–v3 pattern in `sdr_store.py`.
+  with a migration, following the migration pattern in `backend/store/schema.py`.
 - Download during the sync pass in the background (bounded concurrency, same
   per-source rate limiting), never on card render.
 - Serving is the open question: `interface: raw` answers with JSON, and plugin

@@ -24,18 +24,18 @@ import path from "node:path";
 import { load } from "js-yaml";
 
 const ROOT = import.meta.dirname;
-const LEGACY = path.join(ROOT, "legacy");
 const SRC = path.join(ROOT, "src");
 const DIST = path.join(ROOT, "dist");
+const BACKEND_DIR = "backend";
 
 const MANIFEST = "stashDiscover-ravend.yml";
 const BUNDLE = "stashDiscover-ravend.js";
 const STYLES = "stashDiscover-ravend.css";
 const STYLES_SRC = path.join(SRC, "styles", "index.css");
-const BACKEND = "stashDiscoverRavend.py";
+const ENTRY = "stashDiscoverRavend.py";
 const LAZY_PAGE = "discover.js";
 
-const manifestPath = path.join(LEGACY, MANIFEST);
+const manifestPath = path.join(ROOT, MANIFEST);
 const manifest = load(fs.readFileSync(manifestPath, "utf8"));
 if (!manifest || typeof manifest !== "object") {
   console.error(`${MANIFEST} did not parse to a mapping`);
@@ -92,16 +92,27 @@ buildSync({
   outfile: path.join(DIST, "assets", LAZY_PAGE),
 });
 
-const copies = [
-  [MANIFEST, MANIFEST],
-  [BACKEND, BACKEND],
-  // Imported by the entry point (mode: "store"); it must sit beside it.
-  ["sdr_store.py", "sdr_store.py"],
-];
-
-for (const [from, to] of copies) {
-  fs.copyFileSync(path.join(LEGACY, from), path.join(DIST, to));
+/**
+ * Copy the Python package next to the entry point.
+ *
+ * Only `.py` files: a `__pycache__` left by a local run would otherwise ship
+ * bytecode built for this machine's Python version.
+ */
+function copyPackage(from, to) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+    if (entry.name === "__pycache__") continue;
+    const source = path.join(from, entry.name);
+    const target = path.join(to, entry.name);
+    if (entry.isDirectory()) copyPackage(source, target);
+    else if (entry.name.endsWith(".py")) fs.copyFileSync(source, target);
+  }
 }
+
+copyPackage(path.join(ROOT, BACKEND_DIR), path.join(DIST, BACKEND_DIR));
+fs.copyFileSync(path.join(ROOT, MANIFEST), path.join(DIST, MANIFEST));
+// The entry point imports the package above, so the two must ship together.
+fs.copyFileSync(path.join(ROOT, ENTRY), path.join(DIST, ENTRY));
 // The stylesheet is ours now; legacy/ keeps the untouched upstream copy.
 fs.copyFileSync(STYLES_SRC, path.join(DIST, STYLES));
 
@@ -111,7 +122,5 @@ if (fs.existsSync(readme)) {
 }
 
 console.log(
-  `built dist/: ${BUNDLE} + assets/${LAZY_PAGE} (esbuild) + ${STYLES} + ${copies
-    .map(([f]) => f)
-    .join(", ")}`
+  `built dist/: ${BUNDLE} + assets/${LAZY_PAGE} (esbuild) + ${STYLES} + ${MANIFEST} + ${ENTRY} + ${BACKEND_DIR}/`
 );

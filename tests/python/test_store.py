@@ -5,23 +5,38 @@ the browser cannot enforce on its own: normalization, upserts, deletion,
 independent application of a bad op, and read-mark expiry.
 """
 
-import importlib.util
 import os
 import pathlib
+import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest import mock
 
-STORE = (
-    pathlib.Path(__file__).resolve().parents[2] / "legacy" / "sdr_store.py"
-)
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from backend.ops import store as store_ops  # noqa: E402
+from backend.services import images as image_service  # noqa: E402
+from backend.services import r18 as r18_service  # noqa: E402
+from backend.store import db, decisions  # noqa: E402
 
 
 def load_store():
-    spec = importlib.util.spec_from_file_location("sdr_store_under_test", STORE)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    """The store's public surface, as one object the tests can call into.
+
+    The implementation is a package now; this keeps the assertions about
+    `run`, `connect` and the read-mark TTL reading the same as before.
+    """
+    return SimpleNamespace(
+        run=store_ops.run,
+        connect=db.connect,
+        db_path=db.db_path,
+        now_ms=db.now_ms,
+        READ_MARK_TTL_MS=decisions.READ_MARK_TTL_MS,
+        _r18_json_url=r18_service.r18_json_url,
+    )
 
 
 class StoreTest(unittest.TestCase):
@@ -359,7 +374,7 @@ class CatalogTest(unittest.TestCase):
             calls.append(url)
             return b"bytes", "image/jpeg", "jpg"
 
-        with mock.patch.object(self.store, "image_fetch", fake_fetch):
+        with mock.patch.object(image_service, "image_fetch", fake_fetch):
             result = self.run_op(
                 "image.ensure", {"urls": ["https://i/1.jpg", "not-a-url"]}
             )
@@ -372,7 +387,7 @@ class CatalogTest(unittest.TestCase):
     def test_performer_image_local_is_reported(self):
         self.upsert(scene("1"))
         with mock.patch.object(
-            self.store, "image_fetch", lambda url: (b"b", "image/jpeg", "jpg")
+            image_service, "image_fetch", lambda url: (b"b", "image/jpeg", "jpg")
         ):
             self.run_op("image.ensure", {"urls": ["https://p/a.jpg"]})
         performer = self.query()["scenes"][0]["performers"][0]
@@ -386,7 +401,7 @@ class CatalogTest(unittest.TestCase):
             calls.append(url)
             return b"b", "image/jpeg", "jpg"
 
-        with mock.patch.object(self.store, "image_fetch", fake_fetch):
+        with mock.patch.object(image_service, "image_fetch", fake_fetch):
             result = self.run_op("image.ensure", {"missing": True})
         self.assertEqual(
             sorted(calls), ["https://i/1.jpg", "https://p/a.jpg"]
@@ -401,7 +416,7 @@ class CatalogTest(unittest.TestCase):
             calls.append(url)
             raise ValueError("nope")
 
-        with mock.patch.object(self.store, "image_fetch", fail):
+        with mock.patch.object(image_service, "image_fetch", fail):
             first = self.run_op("image.ensure", {"missing": True})
             second = self.run_op("image.ensure", {"missing": True})
         self.assertEqual(len(first["errors"]), 2)
@@ -415,7 +430,7 @@ class CatalogTest(unittest.TestCase):
             calls.append(url)
             raise ValueError("nope")
 
-        with mock.patch.object(self.store, "image_fetch", fail):
+        with mock.patch.object(image_service, "image_fetch", fail):
             first = self.run_op("image.ensure", {"urls": ["https://i/x.jpg"]})
             second = self.run_op("image.ensure", {"urls": ["https://i/x.jpg"]})
         self.assertIn("https://i/x.jpg", first["errors"])
@@ -425,7 +440,7 @@ class CatalogTest(unittest.TestCase):
     def test_image_reconcile_drops_rows_whose_files_are_gone(self):
         self.upsert(scene("1"))
         with mock.patch.object(
-            self.store, "image_fetch", lambda url: (b"b", "image/jpeg", "jpg")
+            image_service, "image_fetch", lambda url: (b"b", "image/jpeg", "jpg")
         ):
             rel = self.run_op(
                 "image.ensure", {"urls": ["https://i/1.jpg"]}
@@ -675,7 +690,7 @@ class ShotsTest(unittest.TestCase):
                 {"url": "https://www.dmm.co.jp/digital/video/abc123/"},
             ]
         )
-        with mock.patch.object(self.store, "_r18_gallery") as gallery:
+        with mock.patch.object(r18_service, "r18_gallery") as gallery:
             result = self.fetch()
         gallery.assert_not_called()
         self.assertEqual(result["status"], "nosource")
@@ -706,7 +721,7 @@ class ShotsTest(unittest.TestCase):
             "https://pics.dmm.co.jp/digital/video/1dldss561/1dldss561-1.jpg"
         ]
         with mock.patch.object(
-            self.store, "_r18_gallery", return_value=shots
+            r18_service, "r18_gallery", return_value=shots
         ) as gallery:
             result = self.fetch()
         gallery.assert_called_once_with(
@@ -722,7 +737,7 @@ class ShotsTest(unittest.TestCase):
         )
         shots = ["https://pics.dmm.co.jp/x/abc123-1.jpg"]
         with mock.patch.object(
-            self.store, "_r18_gallery", return_value=shots
+            r18_service, "r18_gallery", return_value=shots
         ) as gallery:
             self.fetch()
             second = self.fetch()
@@ -735,7 +750,7 @@ class ShotsTest(unittest.TestCase):
             [{"url": "https://r18.dev/videos/vod/movies/detail/-/id=abc123/"}]
         )
         with mock.patch.object(
-            self.store, "_r18_gallery", return_value=[]
+            r18_service, "r18_gallery", return_value=[]
         ) as gallery:
             self.fetch(force=True)
             self.fetch(force=True)
@@ -746,7 +761,7 @@ class ShotsTest(unittest.TestCase):
             [{"url": "https://r18.dev/videos/vod/movies/detail/-/id=abc123/"}]
         )
         with mock.patch.object(
-            self.store, "_r18_gallery", side_effect=OSError("no proxy")
+            r18_service, "r18_gallery", side_effect=OSError("no proxy")
         ) as gallery:
             first = self.fetch()
             second = self.fetch()
@@ -760,13 +775,13 @@ class ShotsTest(unittest.TestCase):
             [{"url": "https://r18.dev/videos/vod/movies/detail/-/id=abc123/"}]
         )
         shots = ["https://pics.dmm.co.jp/x/abc123-1.jpg"]
-        with mock.patch.object(self.store, "_r18_gallery", return_value=shots):
+        with mock.patch.object(r18_service, "r18_gallery", return_value=shots):
             self.fetch()
         # The next sync page for the same scene updates metadata only.
         self.upsert(
             [{"url": "https://r18.dev/videos/vod/movies/detail/-/id=abc123/"}]
         )
-        with mock.patch.object(self.store, "_r18_gallery") as gallery:
+        with mock.patch.object(r18_service, "r18_gallery") as gallery:
             cached = self.fetch()
         gallery.assert_not_called()
         self.assertEqual(cached["urls"], shots)

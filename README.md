@@ -17,8 +17,8 @@ browsed, saved to the library, and searched for download sources through Jackett
 - **Rebuilt for maintainability.** The upstream sources are two 5,000+ line
   JavaScript files joined by a shared `window` namespace. This fork is being
   moved to TypeScript modules bundled by esbuild, with a test suite behind it.
-  The `legacy/` directory holds the upstream code while that migration is in
-  progress and disappears when it completes.
+  The `legacy/` directory holds the untouched upstream copies for reference and
+  is not built.
 - **A narrower asset mapping.** Only `assets/` is served publicly at
   `/plugin/stashDiscover-ravend/assets/`; the upstream manifest mapped the whole
   plugin directory, which published its Python sources.
@@ -86,11 +86,29 @@ and the rules for extending it are described in
 [tests/NOTES.md](tests/NOTES.md). To try a local build on an instance without
 publishing, run `pnpm dev:install` (see `tools/dev-install.config.json`).
 
-Stage 1 builds `dist/` by copying `legacy/` into the layout Stash expects. The
-TypeScript modules under `src/` replace those copies one area at a time; the
-output layout does not change. The stylesheet has already moved: `src/styles/
-index.css` is the one Stash receives, with rules for the deleted tab surfaces
-pruned; `legacy/` keeps the untouched upstream copy for reference.
+`dist/` is assembled from three kinds of source: the manifest and the Python
+entry point at the repository root, the `backend/` package they import, and the
+bundles built from `src/`. The typescript modules replace the upstream code one
+area at a time; the output layout does not change. `legacy/` keeps the upstream
+JavaScript and CSS for reference only.
+
+### The Python backend
+
+Stash runs `stashDiscoverRavend.py` once per `runPluginOperation` call: one
+JSON fragment in, one JSON line out, then the process exits. The backend is
+therefore a stdlib package rather than a service:
+
+| | |
+|---|---|
+| `backend/main.py` | mode dispatch; the only module that writes the result line |
+| `backend/ops/` | one module per mode; returns a value or raises `PluginError` |
+| `backend/services/` | Jackett, qBittorrent, r18, image downloads (network only) |
+| `backend/store/` | the plugin's SQLite catalog and decisions (SQL only) |
+
+`tests/python/test_store_contract.py` replays a scripted session against the
+store and compares every response with a fixture recorded before the package
+split; re-record with `python tests/python/test_store_contract.py --record
+<old sdr_store.py>` if the wire shape is meant to change.
 
 ### Source layout
 
