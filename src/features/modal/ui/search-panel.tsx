@@ -76,8 +76,8 @@ function scrollToBottom(): void {
   }
 }
 
-/** The results are much taller than the "searching" line; realign to the top. */
-function scrollToHeader(anchor: HTMLElement | null): void {
+/** The bar and its results move to the top of the dialog together. */
+function scrollToAnchor(anchor: HTMLElement | null): void {
   const body = modalBody();
   if (!body || !anchor) return;
   const delta =
@@ -91,6 +91,7 @@ function scrollToHeader(anchor: HTMLElement | null): void {
 }
 
 function SearchBar(props: {
+  barRef: { current: HTMLDivElement | null };
   inputRef: { current: HTMLInputElement | null };
   value: string;
   candidates: SearchQuery[];
@@ -103,7 +104,7 @@ function SearchBar(props: {
     ? searchKindLabel(currentKind)
     : t("search.kind.custom");
   return (
-    <div className="sdr-search-bar" data-sdr-search-bar="">
+    <div className="sdr-search-bar" data-sdr-search-bar="" ref={props.barRef}>
       <div className="clearable-input-group search-term-input">
         <input
           ref={props.inputRef}
@@ -333,7 +334,7 @@ export function SearchPanel(): unknown {
 
   const runRef = React.useRef(0);
   const inputRef = React.useRef<HTMLInputElement | null>(null);
-  const headerRef = React.useRef<HTMLDivElement | null>(null);
+  const barRef = React.useRef<HTMLDivElement | null>(null);
 
   const runSearch = (rawQuery: string) => {
     const query = rawQuery.trim();
@@ -400,7 +401,7 @@ export function SearchPanel(): unknown {
   // (and after every page change, as the old DOM version did).
   React.useEffect(() => {
     if (!results) return;
-    scrollToHeader(headerRef.current);
+    scrollToAnchor(barRef.current);
   }, [results, page]);
 
   const showBar = Boolean(store.request);
@@ -419,6 +420,7 @@ export function SearchPanel(): unknown {
 
       {showBar ? (
         <SearchBar
+          barRef={barRef}
           inputRef={inputRef}
           value={input}
           candidates={candidates}
@@ -444,7 +446,7 @@ export function SearchPanel(): unknown {
 
       {results && !searching ? (
         <>
-          <h6 className="sdr-search-header" ref={headerRef}>
+          <h6 className="sdr-search-header">
             {t("search.results", { count: results.count })}
           </h6>
 
