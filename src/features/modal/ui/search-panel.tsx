@@ -12,6 +12,10 @@ import { copyText } from "@/lib/dom";
 import { t } from "@/lib/i18n";
 import { Pagination } from "@/native/Pagination";
 import {
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  DropdownToggle,
   Icon,
   Spinner,
   faDownload,
@@ -23,8 +27,7 @@ import {
   type SearchQuery,
   searchKindLabel,
   searchKindOf,
-  searchQueryAlts,
-  searchQueryFor,
+  searchQueries,
 } from "../search-query";
 import {
   type SearchNotice,
@@ -90,12 +93,15 @@ function scrollToHeader(anchor: HTMLElement | null): void {
 function SearchBar(props: {
   inputRef: { current: HTMLInputElement | null };
   value: string;
-  kind: string;
+  candidates: SearchQuery[];
   onChange(next: string): void;
+  onPick(candidate: SearchQuery): void;
   onSubmit(): void;
 }): unknown {
-  const label = props.kind ? searchKindLabel(props.kind) : "";
-  const chip = label ? t("search.byKind", { kind: label }) : "";
+  const currentKind = searchKindOf(props.candidates, props.value.trim());
+  const label = currentKind
+    ? searchKindLabel(currentKind)
+    : t("search.kind.custom");
   return (
     <div className="sdr-search-bar" data-sdr-search-bar="">
       <div className="clearable-input-group search-term-input">
@@ -115,15 +121,30 @@ function SearchBar(props: {
             props.onSubmit();
           }}
         />
-        <span
-          className="badge badge-secondary sdr-search-src"
-          data-sdr-search-src=""
-          data-kind={props.kind}
-          title={props.value}
-        >
-          {chip}
-        </span>
       </div>
+      <Dropdown className="sdr-search-kind">
+        <DropdownToggle variant="secondary" data-sdr-search-kind="">
+          {label}
+        </DropdownToggle>
+        <DropdownMenu className="sdr-search-kind-menu">
+          {props.candidates.map((candidate) => (
+            <DropdownItem
+              key={`${candidate.kind}-${candidate.q}`}
+              className="sdr-search-kind-item"
+              active={candidate.q === props.value.trim()}
+              title={candidate.q}
+              onClick={() => props.onPick(candidate)}
+            >
+              <span className="sdr-search-kind-label">
+                {searchKindLabel(candidate.kind) || candidate.kind}
+              </span>
+              <span className="text-muted sdr-search-kind-q">
+                {candidate.q}
+              </span>
+            </DropdownItem>
+          ))}
+        </DropdownMenu>
+      </Dropdown>
       <button
         type="button"
         className="btn btn-primary"
@@ -304,7 +325,6 @@ export function SearchPanel(): unknown {
   );
 
   const [input, setInput] = React.useState("");
-  const [kind, setKind] = React.useState("");
   const [candidates, setCandidates] = React.useState<SearchQuery[]>([]);
   const [results, setResults] = React.useState<SearchResults | null>(null);
   const [page, setPage] = React.useState(1);
@@ -315,7 +335,7 @@ export function SearchPanel(): unknown {
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const headerRef = React.useRef<HTMLDivElement | null>(null);
 
-  const runSearch = (rawQuery: string, nextKind: string) => {
+  const runSearch = (rawQuery: string) => {
     const query = rawQuery.trim();
     if (!query) {
       inputRef.current?.focus();
@@ -323,7 +343,6 @@ export function SearchPanel(): unknown {
     }
     const run = ++runRef.current;
     setInput(query);
-    setKind(nextKind);
     setError("");
     setResults(null);
     setPage(1);
@@ -362,11 +381,9 @@ export function SearchPanel(): unknown {
     const request = store.request;
     if (!request) return;
     const scene = store.target?.scene ?? null;
-    const primary = searchQueryFor(scene);
-    const list: SearchQuery[] = primary
-      ? [primary, ...searchQueryAlts(scene)]
-      : [];
+    const list = searchQueries(scene);
     setCandidates(list);
+    const primary = list[0] ?? null;
     // A second press reuses the bar's text (it may have been edited).
     const query = request.query ?? (input.trim() || primary?.q || "");
     if (!query) {
@@ -374,7 +391,7 @@ export function SearchPanel(): unknown {
       setSearchLoading(false);
       return;
     }
-    runSearch(query, searchKindOf(list, query));
+    runSearch(query);
     // `input` is read as of the request, not tracked: rerunning on every
     // keystroke would fire a search per character.
   }, [requestSeq]);
@@ -404,11 +421,10 @@ export function SearchPanel(): unknown {
         <SearchBar
           inputRef={inputRef}
           value={input}
-          kind={kind}
+          candidates={candidates}
           onChange={setInput}
-          onSubmit={() =>
-            runSearch(input, searchKindOf(candidates, input.trim()))
-          }
+          onPick={(candidate) => runSearch(candidate.q)}
+          onSubmit={() => runSearch(input)}
         />
       ) : null}
 

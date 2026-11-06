@@ -49,9 +49,8 @@
   "search.searchResources": "搜索资源",
   "search.placeholder": "番号 / 日期+演员 / 标题",
   "search.kind.code": "番号",
-  "search.kind.date": "日期+演员",
+  "search.kind.date": "日期",
   "search.kind.title": "标题",
-  "search.byKind": "按{kind}",
   "search.results": "搜索结果 ({count})",
   "search.truncated": "共 {count} 条，仅显示前 {shown} 条，加番号或关键词可缩小范围",
   "search.prev": "上一页",
@@ -86,5 +85,6 @@
   "search.col.indexer": "索引器",
   "search.col.size": "大小",
   "search.col.seeders": "做种",
-  "search.col.leechers": "下载"
+  "search.col.leechers": "下载",
+  "search.kind.custom": "自定义"
 }

@@ -49,9 +49,8 @@
   "search.searchResources": "リソースを検索",
   "search.placeholder": "品番 / 日付+出演者 / タイトル",
   "search.kind.code": "品番",
-  "search.kind.date": "日付+出演者",
+  "search.kind.date": "日付",
   "search.kind.title": "タイトル",
-  "search.byKind": "{kind}",
   "search.results": "検索結果 ({count})",
   "search.truncated": "全 {count} 件のうち先頭 {shown} 件を表示しています。品番やキーワードで絞り込んでください",
   "search.prev": "前へ",
@@ -86,5 +85,6 @@
   "search.col.indexer": "インデクサー",
   "search.col.size": "サイズ",
   "search.col.seeders": "シード",
-  "search.col.leechers": "リーチ"
+  "search.col.leechers": "リーチ",
+  "search.kind.custom": "カスタム"
 }

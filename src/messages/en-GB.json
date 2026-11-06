@@ -49,9 +49,8 @@
   "search.searchResources": "Search Resources",
   "search.placeholder": "Code / date+performer / title",
   "search.kind.code": "code",
-  "search.kind.date": "date + performer",
+  "search.kind.date": "date",
   "search.kind.title": "title",
-  "search.byKind": "{kind}",
   "search.results": "Search Results ({count})",
   "search.truncated": "{count} results — showing the first {shown}, refine the query to narrow it down",
   "search.prev": "Prev",
@@ -86,5 +85,6 @@
   "search.col.indexer": "Indexer",
   "search.col.size": "Size",
   "search.col.seeders": "Seeders",
-  "search.col.leechers": "Leechers"
+  "search.col.leechers": "Leechers",
+  "search.kind.custom": "Custom"
 }

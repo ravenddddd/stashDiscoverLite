@@ -72,7 +72,45 @@ function bootstrapStub(): Record<string, unknown> {
       { className: "spinner-border" },
       props.children
     );
-  return { Button, ButtonGroup, Spinner };
+  const DropdownBase = (props: { children?: unknown; className?: string }) =>
+    ReactLocal.createElement(
+      "div",
+      { className: ["dropdown", props.className].filter(Boolean).join(" ") },
+      props.children
+    );
+  const DropdownToggle = (props: {
+    children?: unknown;
+    "data-sdr-search-kind"?: string;
+  }) =>
+    ReactLocal.createElement(
+      "button",
+      {
+        type: "button",
+        className: "btn",
+        "data-sdr-search-kind": props["data-sdr-search-kind"],
+      },
+      props.children
+    );
+  const DropdownMenu = (props: { children?: unknown }) =>
+    ReactLocal.createElement(
+      "div",
+      { className: "dropdown-menu" },
+      props.children
+    );
+  const DropdownItem = (props: { children?: unknown; onClick?: () => void }) =>
+    ReactLocal.createElement(
+      "button",
+      { type: "button", className: "dropdown-item", onClick: props.onClick },
+      props.children
+    );
+  // The native shim reads `Bootstrap.Dropdown.Toggle` and friends as
+  // properties of the component.
+  const Dropdown = Object.assign(DropdownBase, {
+    Toggle: DropdownToggle,
+    Menu: DropdownMenu,
+    Item: DropdownItem,
+  });
+  return { Button, ButtonGroup, Spinner, Dropdown };
 }
 
 beforeEach(() => {
@@ -127,7 +165,7 @@ describe("the search panel", () => {
       "[data-sdr-search-input]"
     ) as HTMLInputElement;
     expect(input.value).toBe("SSIS-001");
-    expect(document.querySelector("[data-sdr-search-src]")?.textContent).toBe(
+    expect(document.querySelector("[data-sdr-search-kind]")?.textContent).toBe(
       "code"
     );
     expect(document.querySelector(".sdr-search-header")?.textContent).toContain(
@@ -141,6 +179,50 @@ describe("the search panel", () => {
       (node) => node.textContent
     );
     expect(badges).toEqual(["-100%", "-50%"]);
+  });
+
+  it("marks an edited query as custom", async () => {
+    runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
+    await startSearch({}, { code: "SSIS-001", title: "A title" });
+
+    const input = document.querySelector(
+      "[data-sdr-search-input]"
+    ) as HTMLInputElement;
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value"
+      )?.set;
+      setter?.call(input, "edited query");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    expect(document.querySelector("[data-sdr-search-kind]")?.textContent).toBe(
+      "Custom"
+    );
+  });
+
+  it("lists the preset queries in a selector", async () => {
+    runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
+    await startSearch({}, { code: "SSIS-001", title: "A title" });
+
+    const items = [...document.querySelectorAll(".dropdown-item")].map(
+      (node) => node.textContent
+    );
+    expect(items[0]).toContain("SSIS-001");
+    expect(items[1]).toContain("A title");
+
+    act(() => {
+      (document.querySelectorAll(".dropdown-item")[1] as HTMLElement).click();
+    });
+    expect(
+      (document.querySelector("[data-sdr-search-input]") as HTMLInputElement)
+        .value
+    ).toBe("A title");
+    expect(runLocalizedOp).toHaveBeenLastCalledWith({
+      mode: "search",
+      query: "A title",
+    });
   });
 
   it("leaves the list empty when nothing was found", async () => {
