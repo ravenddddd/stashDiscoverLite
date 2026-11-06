@@ -372,97 +372,52 @@
   padding-left: 10.5px;
   padding-right: 10.5px;
 }
-.sdr-modal-overlay {
-  position: fixed !important;
-  inset: 0 !important;
-  background: rgba(0, 0, 0, 0.75) !important;
-  z-index: 99999 !important;
-  display: flex !important;
-  align-items: flex-start !important;
-  justify-content: center !important;
-  padding: 30px 16px !important;
+/* The dialog is Stash's own: .modal/.modal-content/.modal-header/-body/-footer
+   come from the active theme, community themes included. Only what the theme
+   has no opinion about is styled here. */
+.sdr-scene-modal .modal-dialog {
+  max-width: 860px;
 }
-.sdr-modal {
-  position: relative;
-  display: flex !important;
-  flex-direction: column;
-  max-width: 820px !important;
-  width: 100% !important;
-  /* 100vh 在 Android Chrome 里是「地址栏隐藏时」的大视口高度：地址栏可见时弹窗
-     底部会伸到可见区域外面，最后那行链接和底部提示整块被切掉。dvh 跟着地址栏
-     实时变，旧浏览器不认 dvh 会退回上面那行（用户 2026-11-01 实机测出）。 */
-  max-height: calc(100vh - 60px) !important;
-  max-height: calc(100dvh - 60px) !important;
-  overflow: hidden !important;
-  margin: auto 0 !important;
-  background: var(--sdr-modal-bg) !important;
-  border-radius: 8px !important;
-  color: var(--sdr-modal-text) !important;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6) !important;
-  /* 弹窗挂在 body 上，不在 .sdr-dp-page 里。discover.js 的 suiteTheme() 注入
-     scope 已含 .sdr-modal（同特异性，注入的 <style> 在 head 末尾 → 会覆盖这
-     里），所以下面只是「发现页没启用 / 首帧注入还没跑」时的兜底：值取 flexoki
-     暗色，与弹窗自身的深色底一致，不至于按钮掉成透明或黑字。 */
-  --sdr-sx-ui: #282726;
-  --sdr-sx-ui2: #343331;
-  --sdr-sx-ui3: #403E3C;
-  --sdr-sx-edge: #48463F;
-  --sdr-sx-tx: #CECDC3;
-  --sdr-sx-tx2: #878580;
-  --sdr-sx-hi: #E6E4D9;
-  --sdr-sx-acc: #DA702C;
-  --sdr-sx-acc-d: #BC5215;
-  --sdr-sx-acc-tx: #100F0F;
-  --sdr-sx-gr: #879A39;
-  --sdr-sx-re: #D14D41;
-  --sdr-sx-re-d: #AF3029;
-  --sdr-sx-re-tx: #E8705F;
+.sdr-scene-modal .modal-content {
+  /* The hero is full-bleed and must not square off the rounded corners. */
+  overflow: hidden;
 }
-.sdr-modal-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  /* 滚到边界别再往外溢给文档（body 被滚走 / 手机下拉刷新）。
-     内容短到不能滚时这条不生效，由 guardModalWheel 兜 — 用户 2026-11-01 */
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  border-radius: inherit;
+.sdr-scene-modal .modal-header {
+  align-items: center;
+}
+.sdr-scene-modal .modal-title {
+  /* Stash's own dialogs put a plain, body-sized span in the header; an h4 at
+     Bootstrap's 1.5rem reads as a different UI. */
+  font-size: 1rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .sdr-modal-close {
-  position: absolute;
-  top: 10px;
-  right: 12px;
-  z-index: 10;
-  width: 34px;
-  height: 34px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 4px;
-  background: rgba(20, 20, 20, 0.7);
-  color: #fff;
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.15s, color 0.15s;
+  /* Native .close geometry; the colour comes from the theme. */
+  margin-left: 12px;
 }
-.sdr-modal-close:hover { background: var(--sdr-danger); color: #fff; }
+.sdr-scene-modal .modal-body {
+  /* Sections own their padding so the carousel can reach the edges. */
+  padding: 0;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
 .sdr-modal-nav {
-  /* 挂在 overlay 上、贴在弹窗外侧（位置由 placeModalNav 写入，用 fixed 才不受
-     弹窗 overflow:hidden 影响）。窄屏没有外侧空间时 JS 会直接隐藏。 */
+  /* Outside the dialog, fixed so the body's scrolling cannot move it. Above
+     the modal (1050) and its backdrop (1040). */
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 10;
+  z-index: 1060;
   width: 34px;
   height: 56px;
   padding: 0;
   border: 0;
   border-radius: 6px;
   background: rgba(0, 0, 0, 0.55);
-  /* 封面可能是接近纯白的图，只靠半透明底会彻底看不见 —— 加一圈描边兜底 */
+  /* A near-white cover would swallow a translucent arrow. */
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22), 0 2px 8px rgba(0, 0, 0, 0.45);
   color: #fff;
   font-size: 17px;
@@ -471,7 +426,6 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  /* 现在贴在弹窗外侧的深色遮罩上，要比压在封面里时更亮一点才看得见 */
   opacity: 0.8;
   transition: opacity 0.15s, background 0.15s;
 }
@@ -572,122 +526,76 @@
 .sdr-carousel-shots:disabled { cursor: default; opacity: 0.72; }
 .sdr-modal-section {
   padding: 16px 20px;
-  border-bottom: 1px solid var(--sdr-modal-border);
 }
-.sdr-modal-section:last-child { border-bottom: none; }
 .sdr-modal-section:empty { display: none; }
-.sdr-modal-title {
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--sdr-modal-text);
-  margin: 0 0 10px 0;
-  line-height: 1.4;
-}
 .sdr-modal-acts {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
+  width: 100%;
+  justify-content: flex-end;
+}
+.sdr-modal-acts .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  /* The native footer spaces its children with margins; the row has its own gap. */
+  margin: 0;
 }
 .sdr-dp-bico { display: inline-flex; align-items: center; }
+.sdr-dp-bico svg { width: 13px; height: 13px; }
 .sdr-dp-bico-trail { margin-left: -1px; }
-.sdr-meta-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  gap: 8px;
-  margin-bottom: 12px;
+.sdr-detail-group {
+  padding: 0;
+  margin-bottom: 4px;
 }
-.sdr-meta-item {
-  background: #1a1a1a;
-  border-radius: 4px;
-  padding: 6px 10px;
+.sdr-detail-group .detail-item {
+  padding-right: 2rem;
+  padding-bottom: 0.75rem;
 }
-.sdr-meta-label {
-  font-size: 10px;
-  color: var(--sdr-modal-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin-bottom: 2px;
-}
-.sdr-meta-value {
-  font-size: 13px;
-  color: var(--sdr-modal-text);
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sdr-code-copyable {
-  cursor: pointer;
-}
-.sdr-code-copyable.sdr-copied .sdr-meta-label,
-.sdr-code-copyable.sdr-copied .sdr-meta-value {
-  color: #35c46f;
-}
+.sdr-code-copyable { cursor: pointer; }
+.sdr-copied .detail-item-value { color: #35c46f; }
 .sdr-detail-row {
-  font-size: 13px;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   line-height: 1.5;
 }
-.sdr-detail-label {
-  color: var(--sdr-modal-muted);
-  font-weight: 600;
-  margin-right: 6px;
+.sdr-detail-row .detail-item-title {
+  display: block;
+  margin-bottom: 2px;
+}
+.sdr-synopsis-text {
+  font-size: 0.875rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  margin-top: 2px;
 }
 .sdr-detail-link {
-  color: var(--sdr-primary);
-  text-decoration: none;
   word-break: break-all;
-  font-size: 12px;
+  font-size: 0.8rem;
   margin-right: 8px;
 }
-.sdr-detail-link:hover { text-decoration: underline; }
 .sdr-pill-row {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 4px;
 }
-.sdr-pill {
+.sdr-pill-performer {
   display: inline-flex;
   align-items: center;
-  height: 22px;
-  padding: 0 10px;
-  border-radius: 11px;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 1;
-  /* Same small tier as .sdr-btn-sm (11px / 22px), weight 500 (non-clickable badge);
-     translucent fill — solid = interactive */
-  background: rgba(233, 236, 239, 0.14);
-  border: 1px solid rgba(233, 236, 239, 0.28);
-  color: #f1f3f5;
-  white-space: nowrap;
-}
-.sdr-pill-performer {
-  border-radius: 11px;
   max-width: 180px;
 }
-.sdr-pill-performer.pf-f { background: #ff69b4; }
-.sdr-pill-performer.pf-m { background: #4169e1; }
+/* The gender is a left edge, not a fill: the button keeps the theme's colours. */
+.sdr-pill-performer.pf-f { border-left: 3px solid #ff69b4; }
+.sdr-pill-performer.pf-m { border-left: 3px solid #4169e1; }
 .sdr-pill-performer.pf-tf,
-.sdr-pill-performer.pf-tm { background: #dda0dd; }
-.sdr-pill-performer.pf-f:hover:not(:disabled) { background: #e05c9e; }
-.sdr-pill-performer.pf-m:hover:not(:disabled) { background: #3454be; }
-.sdr-pill-performer.pf-tf:hover:not(:disabled),
-.sdr-pill-performer.pf-tm:hover:not(:disabled) { background: #c28dc2; }
+.sdr-pill-performer.pf-tm { border-left: 3px solid #dda0dd; }
 .sdr-pill-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.sdr-synopsis-text {
-  font-size: 13px;
-  color: var(--sdr-modal-text);
-  line-height: 1.7;
-  margin-top: 6px;
-  white-space: pre-wrap;
 }
 .sdr-search-bar {
   display: flex;
@@ -696,18 +604,16 @@
   margin-bottom: 12px;
 }
 .sdr-search-bar .clearable-input-group { flex: 1; min-width: 0; margin-bottom: 0; }
-.sdr-search-bar .form-control { font-size: 13px; border-radius: 8px; }
-.sdr-search-bar .sdr-btn,
-.sdr-search-bar .sdr-dp-btn { align-self: stretch; height: auto; font-size: 13px; padding: 0 14px; }
+.sdr-search-bar .form-control { font-size: 13px; }
+.sdr-search-bar .btn { align-self: stretch; height: auto; }
 .sdr-search-header {
   font-size: 14px;
-  font-weight: 600;
-  color: var(--sdr-modal-text);
+  font-weight: 700;
   margin-bottom: 10px;
 }
 .sdr-search-truncated {
   font-size: 12px;
-  color: var(--sdr-modal-muted);
+  color: #868791;
   margin: -6px 0 10px;
   line-height: 1.4;
 }
@@ -719,19 +625,19 @@
 }
 .sdr-search-loading {
   font-size: 13px;
-  color: var(--sdr-modal-muted);
+  color: #868791;
   padding: 12px 0;
 }
 .sdr-search-error {
   font-size: 13px;
-  color: #ff8787;
+  color: #db3737;
   padding: 10px 14px;
-  background: rgba(240, 62, 62, 0.1);
-  border-radius: var(--sdr-radius);
+  background: rgba(219, 55, 55, 0.1);
+  border-radius: var(--sdr-radius, 6px);
 }
 .sdr-search-empty {
   font-size: 13px;
-  color: var(--sdr-modal-muted);
+  color: #868791;
   padding: 12px 0;
 }
 .sdr-search-src {
@@ -739,12 +645,7 @@
   right: 10px;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 11px;
-  line-height: 1;
-  padding: 3px 6px;
-  border-radius: 6px;
-  color: var(--sdr-modal-muted);
-  background: rgba(128, 128, 128, 0.14);
+  font-size: 10px;
   pointer-events: none;
   white-space: nowrap;
 }
@@ -757,7 +658,7 @@
   flex-wrap: wrap;
   gap: 8px;
   font-size: 13px;
-  color: var(--sdr-modal-muted);
+  color: #868791;
   padding: 4px 0 8px;
 }
 .sdr-search-list {
@@ -771,16 +672,15 @@
   justify-content: space-between;
   gap: 12px;
   padding: 8px 12px;
-  background: #1a1a1a;
-  border: 1px solid #333;
+  background: rgba(128, 128, 128, 0.1);
+  border: 1px solid rgba(128, 128, 128, 0.28);
   border-radius: 4px;
   transition: border-color 0.15s;
 }
-.sdr-search-item:hover { border-color: var(--sdr-primary); }
+.sdr-search-item:hover { border-color: rgba(128, 128, 128, 0.55); }
 .sdr-search-item-info { flex: 1; min-width: 0; }
 .sdr-search-item-title {
   font-size: 13px;
-  color: var(--sdr-modal-text);
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -793,15 +693,14 @@
   align-items: center;
   gap: 6px;
   font-size: 11px;
-  color: var(--sdr-modal-muted);
+  color: #868791;
 }
 .sdr-search-item-indexer {
   max-width: 190px;
   padding: 0 6px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(128, 128, 128, 0.35);
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #cfcfcf;
+  background: rgba(128, 128, 128, 0.16);
   font-size: 10px;
   line-height: 16px;
   overflow: hidden;
@@ -820,20 +719,20 @@
   gap: 12px;
   margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid var(--sdr-modal-border);
+  border-top: 1px solid rgba(128, 128, 128, 0.3);
 }
 .sdr-search-pager .sdr-count-info {
   min-width: 100px;
   text-align: center;
   font-size: 12px;
-  color: var(--sdr-modal-muted);
+  color: #868791;
 }
 .sdr-performer-card {
   position: fixed;
   z-index: 100000;
   padding: 6px;
-  background: var(--sdr-modal-bg);
-  border: 1px solid var(--sdr-modal-border);
+  background: var(--sdr-sx-ui, var(--sdr-modal-bg));
+  border: 1px solid var(--sdr-sx-ui3, var(--sdr-modal-border));
   border-radius: 8px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
   cursor: pointer;
@@ -845,7 +744,7 @@
   position: relative;
   width: 96px;
   height: 144px;
-  background: #1a1a1a;
+  background: rgba(128, 128, 128, 0.16);
   border-radius: 6px;
   line-height: 0;
   overflow: hidden;
@@ -907,23 +806,15 @@
   font-size: 12px;
   margin-bottom: 10px;
 }
-@media (max-width: 640px) {.sdr-meta-grid { grid-template-columns: repeat(2, 1fr); }
-.sdr-search-item {
+@media (max-width: 640px) {.sdr-search-item {
     flex-direction: column;
     align-items: stretch;
   }
 .sdr-search-item-actions { justify-content: flex-end; }}
-@media (max-width: 480px) {.sdr-modal-overlay { padding: 0 !important; }
-.sdr-modal {
-    border-radius: 0 !important;
-    max-width: 100% !important;
-    /* 同 .sdr-modal：地址栏可见时 100vh 比可见高度大，底部会被切掉 */
-    max-height: 100vh !important;
-    max-height: 100dvh !important;
-  }
-.sdr-carousel-hero { max-height: 280px; }
+@media (max-width: 480px) {.sdr-carousel-hero { max-height: 280px; }
 .sdr-modal-acts { display: grid; grid-template-columns: 1fr 1fr; }
-.sdr-modal-acts .sdr-dp-btn { justify-content: center; }}
+.sdr-modal-acts .btn { justify-content: center; }
+.sdr-scene-modal .modal-dialog { margin: 0; max-width: 100%; }}
 .sdr-dp-page,
 .sdr-dp-page *,
 .sdr-dp-page *::before,

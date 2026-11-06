@@ -44,11 +44,11 @@ function runDiscover(): void {
 
   // 发现页所有自绘元素都在 .sdr-dp-page 下；导航按钮与角标在 MainNavBar 里
   // （P1 注入），主题 token 通过 scope 覆盖到两处。
-  // .sdr-modal 是场景详情弹窗（老 Modal，挂在 body 上）：它的「忽略」按钮要跟
-  // 演员弹层用同一套 token（用户 2026-10-30），所以一并纳入作用域。
+  // .sdr-scene-modal 是场景详情弹窗（原生 React-Bootstrap Modal）：纸面已经交给
+  // 主题的 .modal-* 类，这里只需要给弹窗内的自绘部件和浮动演员卡提供 token。
   var THEME = suiteTheme({
     id: "sdr-dp",
-    scope: ".sdr-dp-page, .sdr-nav-item, .sdr-dp-modal, .sdr-modal",
+    scope: ".sdr-dp-page, .sdr-nav-item, .sdr-dp-modal, .sdr-scene-modal, .sdr-performer-card",
   });
 
   // ═══ P2: 数据管线（设计文档 §4/§5，binge 已验证模式）═════════════════════

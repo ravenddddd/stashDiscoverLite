@@ -142,7 +142,7 @@ export function PerformerCard(): unknown {
     if (!snapshot.open) return;
     const dismiss = () => closePerformerCard();
     document.addEventListener("click", dismiss);
-    const modal = document.querySelector(".sdr-modal");
+    const modal = document.querySelector(".sdr-scene-modal .modal-body");
     modal?.addEventListener("scroll", dismiss);
     return () => {
       document.removeEventListener("click", dismiss);

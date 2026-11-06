@@ -69,8 +69,8 @@ afterEach(() => {
 describe("the scene action row", () => {
   it("renders the three actions with the source's brand", () => {
     expect(button("[data-sdr-open-btn]").textContent).toContain("StashDB");
-    expect(document.querySelector(".sdr-dp-btn.tonal")).not.toBeNull();
-    expect(document.querySelector(".sdr-dp-banbtn")).not.toBeNull();
+    expect(document.querySelector(".btn.btn-primary")).not.toBeNull();
+    expect(document.querySelector(".sdr-ban-btn")).not.toBeNull();
   });
 
   it("opens the source page", () => {
@@ -82,7 +82,7 @@ describe("the scene action row", () => {
 
   it("starts a search", () => {
     act(() => {
-      button(".sdr-dp-btn.tonal").click();
+      button(".btn.btn-primary").click();
     });
     expect(search).toHaveBeenCalledTimes(1);
   });
@@ -91,17 +91,17 @@ describe("the scene action row", () => {
     act(() => {
       requestModalSearch();
     });
-    expect(button(".sdr-dp-btn.tonal").disabled).toBe(true);
-    expect(button(".sdr-dp-btn.tonal").textContent).toContain("Searching...");
+    expect(button(".btn.btn-primary").disabled).toBe(true);
+    expect(button(".btn.btn-primary").textContent).toContain("Searching...");
   });
 
   it("arms the ignore button before it confirms", () => {
-    const ban = button(".sdr-dp-banbtn");
+    const ban = button(".sdr-ban-btn");
     act(() => {
       ban.click();
     });
     expect(ban.getAttribute("data-armed")).toBe("1");
-    expect(ban.className).toContain("danger");
+    expect(ban.className).toContain("btn-danger");
     expect(ban.textContent).toContain("Confirm?");
     expect(ignore).not.toHaveBeenCalled();
 

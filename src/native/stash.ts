@@ -51,6 +51,18 @@ export const Overlay = bootstrapComponent("Overlay");
 export const Popover = forwardComponent("Popover");
 export const Badge = bootstrapComponent("Badge");
 
+/**
+ * React-Bootstrap's `Modal` and its statics.
+ *
+ * `Modal.Header` and friends are properties of the component, not separate
+ * exports of the library, so the child lookup has to go through the namespace.
+ */
+export const Modal = bootstrapComponent("Modal");
+export const ModalHeader = bootstrapChild("Modal", "Header");
+export const ModalBody = bootstrapChild("Modal", "Body");
+export const ModalFooter = bootstrapChild("Modal", "Footer");
+export const ModalTitle = bootstrapChild("Modal", "Title");
+
 function forwardComponent(
   name: string
 ): (props: Record<string, unknown>) => unknown {

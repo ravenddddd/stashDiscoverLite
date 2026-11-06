@@ -25,9 +25,45 @@ const onPrev = vi.fn(() => true);
 const onNext = vi.fn(() => true);
 const mountBody = vi.fn();
 
-function open(nav: { index: number; count: number }): void {
+/**
+ * The smallest React-Bootstrap Modal: the parts the frame uses, with the same
+ * class names, and `show={false}` rendering nothing.
+ */
+function modalStub(props: Record<string, unknown>): unknown {
+  if (!props.show) return null;
+  return React.createElement(
+    "div",
+    {
+      className: ["modal show", props.className].filter(Boolean).join(" "),
+    },
+    props.children
+  );
+}
+function withChildren(tag: string, className: string) {
+  const component = (props: Record<string, unknown>) =>
+    React.createElement(tag, { className }, props.children);
+  return component;
+}
+const ModalBootstrap = Object.assign(modalStub, {
+  Header: withChildren("div", "modal-header"),
+  Body: withChildren("div", "modal-body"),
+  Footer: withChildren("div", "modal-footer"),
+  Title: withChildren("h4", "modal-title"),
+});
+
+function open(nav: {
+  index: number;
+  count: number;
+  title?: string;
+  label?: string;
+}): void {
   act(() => {
-    openSceneModal(nav);
+    openSceneModal({
+      index: nav.index,
+      count: nav.count,
+      title: nav.title ?? "",
+      label: nav.label ?? "",
+    });
   });
 }
 
@@ -38,6 +74,11 @@ beforeEach(() => {
   (
     globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
+  (
+    window as unknown as {
+      PluginApi: { libraries?: Record<string, unknown> };
+    }
+  ).PluginApi.libraries = { Bootstrap: { Modal: ModalBootstrap } };
   setSceneModalHandlers({ onClose, onPrev, onNext, mountBody });
   act(() => {
     closeSceneModal();
@@ -58,16 +99,18 @@ afterEach(() => {
 });
 
 describe("the modal frame", () => {
-  it("renders nothing until opened, then the overlay and body", () => {
-    expect(document.querySelector(".sdr-modal-overlay")).toBeNull();
+  it("renders nothing until opened, then the native modal and body", () => {
+    expect(document.querySelector(".sdr-scene-modal")).toBeNull();
 
-    open({ index: -1, count: 0 });
+    open({ index: -1, count: 0, title: "A Scene" });
 
-    expect(document.querySelector(".sdr-modal-overlay")).not.toBeNull();
-    expect(document.querySelector(".sdr-modal .sdr-modal-body")).not.toBeNull();
+    expect(document.querySelector(".sdr-scene-modal")).not.toBeNull();
+    expect(document.querySelector(".modal-title")?.textContent).toBe("A Scene");
+    expect(document.querySelector(".modal-body")).not.toBeNull();
+    expect(document.querySelector(".modal-footer")).not.toBeNull();
     expect(mountBody).toHaveBeenCalledTimes(1);
     expect(mountBody.mock.calls[0]?.[0]).toBe(
-      document.querySelector(".sdr-modal-body")
+      document.querySelector(".sdr-modal-body-host")
     );
   });
 
@@ -77,7 +120,7 @@ describe("the modal frame", () => {
     expect(mountBody).toHaveBeenCalledTimes(2);
   });
 
-  it("closes from the close button", () => {
+  it("closes from the header's close button", () => {
     open({ index: -1, count: 0 });
     act(() => {
       (document.querySelector(".sdr-modal-close") as HTMLElement).click();
@@ -137,17 +180,17 @@ describe("the modal frame", () => {
 
   it("closes on a backdrop click but not on a drag", () => {
     open({ index: -1, count: 0 });
-    const overlay = document.querySelector(".sdr-modal-overlay") as HTMLElement;
+    const modal = document.querySelector(".sdr-scene-modal") as HTMLElement;
 
     act(() => {
-      overlay.dispatchEvent(
+      modal.dispatchEvent(
         new MouseEvent("pointerdown", {
           bubbles: true,
           clientX: 10,
           clientY: 10,
         })
       );
-      overlay.dispatchEvent(
+      modal.dispatchEvent(
         new MouseEvent("click", {
           bubbles: true,
           detail: 1,
@@ -159,14 +202,14 @@ describe("the modal frame", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
 
     act(() => {
-      overlay.dispatchEvent(
+      modal.dispatchEvent(
         new MouseEvent("pointerdown", {
           bubbles: true,
           clientX: 10,
           clientY: 10,
         })
       );
-      overlay.dispatchEvent(
+      modal.dispatchEvent(
         new MouseEvent("click", {
           bubbles: true,
           detail: 1,

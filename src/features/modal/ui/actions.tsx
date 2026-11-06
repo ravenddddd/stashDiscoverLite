@@ -1,10 +1,10 @@
 /**
  * The scene modal's action row: open on the source, search Jackett, ignore.
  *
- * All three act on the scene the modal was opened for; the row is rebuilt with
- * the modal, so the scene is a mount-time prop. The only shared state is
- * `search-state`'s `loading` — the search runs in the panel, and its button
- * says so here.
+ * Rendered by the modal frame in its footer, so the buttons are Stash's own
+ * `.btn` variants and the theme paints them. All three act on the scene the
+ * modal was opened for; the only shared state is `search-state`'s `loading` —
+ * the search runs in the panel, and its button says so here.
  */
 import { t } from "@/lib/i18n";
 import {
@@ -13,7 +13,7 @@ import {
   faBan,
   faMagnifyingGlass,
 } from "@/native/stash";
-import { getReactDOMClient, hasReact, React } from "@/ui/react";
+import { React } from "@/ui/react";
 import { getModalSearchState, subscribeModalSearch } from "../search-state";
 
 export interface SceneActionTarget {
@@ -46,7 +46,7 @@ function IgnoreButton(): unknown {
   return (
     <button
       type="button"
-      className={`sdr-dp-btn solid sdr-dp-banbtn${armed ? " danger" : ""}`}
+      className={`btn sdr-ban-btn ${armed ? "btn-danger" : "btn-secondary"}`}
       data-armed={armed ? "1" : undefined}
       title={t("modal.ignore.title")}
       aria-label={t("modal.ignore.aria")}
@@ -79,7 +79,7 @@ export function SceneActions(props: { target: SceneActionTarget }): unknown {
     <div className="sdr-modal-acts">
       <button
         type="button"
-        className="sdr-dp-btn"
+        className="btn btn-secondary"
         data-sdr-open-btn=""
         title={t("modal.openOnSource.title")}
         onClick={() => handlers?.open()}
@@ -94,7 +94,7 @@ export function SceneActions(props: { target: SceneActionTarget }): unknown {
 
       <button
         type="button"
-        className="sdr-dp-btn tonal"
+        className="btn btn-primary"
         disabled={searching}
         title={t("modal.search.title")}
         onClick={() => handlers?.search()}
@@ -110,27 +110,4 @@ export function SceneActions(props: { target: SceneActionTarget }): unknown {
       <IgnoreButton />
     </div>
   );
-}
-
-interface Root {
-  render(node: unknown): void;
-  unmount(): void;
-}
-
-let root: Root | null = null;
-
-export function mountSceneActions(
-  container: Element,
-  target: SceneActionTarget
-): void {
-  unmountSceneActions();
-  const client = getReactDOMClient();
-  if (!client || !hasReact()) return;
-  root = client.createRoot(container);
-  root.render(React.createElement(SceneActions, { target }));
-}
-
-export function unmountSceneActions(): void {
-  root?.unmount();
-  root = null;
 }

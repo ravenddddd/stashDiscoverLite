@@ -56,7 +56,7 @@ afterEach(() => {
 });
 
 describe("the details block", () => {
-  it("renders the title, the meta grid and the source", () => {
+  it("renders the metadata and the source in Stash's detail layout", () => {
     renderDetails(
       { boxName: "StashDB" },
       {
@@ -70,8 +70,11 @@ describe("the details block", () => {
       }
     );
 
-    expect(container.querySelector(".sdr-modal-title")?.textContent).toBe(
-      "A Scene"
+    expect(container.querySelectorAll(".detail-item").length).toBeGreaterThan(
+      0
+    );
+    expect(container.querySelector(".detail-item-title")?.textContent).toBe(
+      "Code"
     );
     expect(container.textContent).toContain("ABC-001");
     expect(container.textContent).toContain("2026-10-02");
@@ -122,7 +125,9 @@ describe("the details block", () => {
       }
     );
 
-    expect(container.querySelectorAll(".sdr-pill")).toHaveLength(1);
+    expect(container.querySelectorAll(".badge.badge-secondary")).toHaveLength(
+      1
+    );
     expect(container.querySelector(".sdr-synopsis-text")?.textContent).toBe(
       "A synopsis"
     );

@@ -54,7 +54,7 @@ export function setSearchPanelHandlers(next: SearchPanelHandlers): void {
 }
 
 function modalBody(): HTMLElement | null {
-  return document.querySelector<HTMLElement>(".sdr-modal .sdr-modal-body");
+  return document.querySelector<HTMLElement>(".sdr-scene-modal .modal-body");
 }
 
 /** The search section is the last one, so its status has to be scrolled to. */
@@ -111,7 +111,7 @@ function SearchBar(props: {
           }}
         />
         <span
-          className="sdr-search-src"
+          className="badge badge-secondary sdr-search-src"
           data-sdr-search-src=""
           data-kind={props.kind}
           title={props.value}
@@ -121,7 +121,7 @@ function SearchBar(props: {
       </div>
       <button
         type="button"
-        className="sdr-dp-btn primary"
+        className="btn btn-primary"
         onClick={props.onSubmit}
       >
         <span className="sdr-dp-bico">
@@ -149,7 +149,7 @@ function CopyMagnetButton(props: { magnet: string }): unknown {
   return (
     <button
       type="button"
-      className={`sdr-dp-btn ghost sm${state === "ok" ? " ok" : ""}`}
+      className={`btn btn-sm ${state === "ok" ? "btn-success" : "btn-secondary"}`}
       onClick={onClick}
     >
       {state === "ok" ? t("search.copied") : t("search.copyMagnet")}
@@ -189,9 +189,9 @@ function PushButton(props: { magnet: string }): unknown {
           ? t("search.pushFailedLabel")
           : t("search.push");
   const className = [
-    "sdr-dp-btn tonal sm",
-    state === "ok" ? "ok" : "",
-    state === "err" ? "err" : "",
+    "btn btn-sm",
+    state === "ok" ? "btn-success" : "btn-primary",
+    state === "err" ? "btn-danger" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -243,7 +243,7 @@ function ResultItem(props: { res: SearchResource }): unknown {
             href={res.link}
             target="_blank"
             rel="noopener noreferrer"
-            className="sdr-dp-btn ghost sm"
+            className="btn btn-sm btn-secondary"
           >
             {t("search.openLink")}
           </a>
@@ -423,7 +423,7 @@ export function SearchPanel(): unknown {
                     <button
                       key={alt.q}
                       type="button"
-                      className="sdr-dp-btn ghost sm"
+                      className="btn btn-sm btn-secondary"
                       title={alt.q}
                       onClick={() => runSearch(alt.q, alt.kind)}
                     >
@@ -440,7 +440,7 @@ export function SearchPanel(): unknown {
               {t("search.lowMatch", { count: results.low.length })}
               <button
                 type="button"
-                className="sdr-dp-btn ghost sm"
+                className="btn btn-sm btn-secondary"
                 onClick={() => {
                   setResults({
                     ...results,
@@ -467,7 +467,7 @@ export function SearchPanel(): unknown {
             <div className="sdr-search-pager">
               <button
                 type="button"
-                className="sdr-dp-btn ghost sm"
+                className="btn btn-sm btn-secondary"
                 disabled={page <= 1}
                 onClick={() => setPage(page - 1)}
               >
@@ -478,7 +478,7 @@ export function SearchPanel(): unknown {
               </span>
               <button
                 type="button"
-                className="sdr-dp-btn ghost sm"
+                className="btn btn-sm btn-secondary"
                 disabled={page >= totalPages}
                 onClick={() => setPage(page + 1)}
               >

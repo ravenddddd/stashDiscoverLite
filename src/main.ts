@@ -117,6 +117,7 @@ import {
   openSceneModal,
   placeSceneModalNav,
   setSceneModalHandlers,
+  setSceneModalTitle,
 } from "@/features/modal/ui/scene-modal";
 import {
   mountModalDetails,
@@ -138,11 +139,7 @@ import {
   requestModalSearch,
   updateModalSearchScene,
 } from "@/features/modal/search-state";
-import {
-  mountSceneActions,
-  setSceneActionHandlers,
-  unmountSceneActions,
-} from "@/features/modal/ui/actions";
+import { setSceneActionHandlers } from "@/features/modal/ui/actions";
 import {
   mountSearchPanel,
   setSearchPanelHandlers,
@@ -986,6 +983,8 @@ import {
     openSceneModal({
       index: _modalNav.idx,
       count: _modalNav.list.length,
+      title: (item.scene && (item.scene.title || item.scene.code)) || "",
+      label: brandNameForEndpoint(item.endpoint),
     });
     // Back button closes the modal. Navigating reuses the same history entry,
     // otherwise every step would push one and back would walk a stack.
@@ -1056,7 +1055,6 @@ import {
   function buildModalBody(body, item) {
     unmountModalDetails();
     unmountCarousel();
-    unmountSceneActions();
     unmountSearchPanel();
     body.replaceChildren();
 
@@ -1069,24 +1067,14 @@ import {
     mountCarousel(carouselHost);
     body.appendChild(carouselSection);
 
-    // Section 2: Action buttons (React; open on the source / search / ignore)
-    var actionSection = document.createElement("div");
-    actionSection.className = "sdr-modal-section";
-    var actionHost = document.createElement("div");
-    actionSection.appendChild(actionHost);
-    mountSceneActions(actionHost, {
-      label: brandNameForEndpoint(item.endpoint),
-    });
-    body.appendChild(actionSection);
-
-    // Section 3: Details (React; republished when the detail arrives)
+    // Section 2: Details (React; republished when the detail arrives)
     var details = document.createElement("div");
     details.className = "sdr-modal-section";
     body.appendChild(details);
     setModalDetails(item, item.scene);
     mountModalDetails(details);
 
-    // Section 4: Search (React; the bar appears with the first request)
+    // Section 3: Search (React; the bar appears with the first request)
     openModalSearch(item, item.scene || {});
     var searchSection = document.createElement("div");
     searchSection.className = "sdr-modal-section";
@@ -1252,6 +1240,9 @@ import {
   function updateModalDetail(detail) {
     if (!_state.modal) return;
     setModalDetails(_state.modal, detail.scene);
+    setSceneModalTitle(
+      (detail.scene && (detail.scene.title || detail.scene.code)) || ""
+    );
     // A search started before the detail arrived can now use its performers.
     updateModalSearchScene(detail.scene || {});
     // Carousel (cover + DMM screenshots) is handled by probeModalGallery().

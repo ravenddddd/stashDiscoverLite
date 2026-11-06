@@ -203,7 +203,7 @@ function bindSelectionEscape(): void {
     if (event.key !== "Escape" || !selectionState.on || selectionState.busy) {
       return;
     }
-    if (document.querySelector(".sdr-modal")) return;
+    if (document.querySelector(".sdr-scene-modal")) return;
     selectionExit();
   });
 }

@@ -92,11 +92,12 @@ function genderClass(gender: string | null | undefined): string {
   }
 }
 
+/** Stash's own detail-item layout: a bold muted label above the value. */
 function MetaItem(props: { label: string; value: string }): unknown {
   return (
-    <div className="sdr-meta-item">
-      <div className="sdr-meta-label">{props.label}</div>
-      <div className="sdr-meta-value">{props.value}</div>
+    <div className="detail-item">
+      <span className="detail-item-title">{props.label}</span>
+      <span className="detail-item-value">{props.value}</span>
     </div>
   );
 }
@@ -104,8 +105,8 @@ function MetaItem(props: { label: string; value: string }): unknown {
 function Row(props: { label: string; children: unknown }): unknown {
   return (
     <div className="sdr-detail-row">
-      <span className="sdr-detail-label">{props.label}</span>
-      {props.children}
+      <span className="detail-item-title">{props.label}</span>
+      <span className="detail-item-value">{props.children}</span>
     </div>
   );
 }
@@ -136,20 +137,16 @@ export function ModalDetails(): unknown {
 
   return (
     <>
-      {scene.title || scene.code ? (
-        <h3 className="sdr-modal-title">{scene.title || scene.code}</h3>
-      ) : null}
-
-      <div className="sdr-meta-grid">
+      <div className="detail-group sdr-detail-group">
         {scene.code ? (
           <div
             className={
-              "sdr-meta-item sdr-code-copyable" + (copied ? " sdr-copied" : "")
+              "detail-item sdr-code-copyable" + (copied ? " sdr-copied" : "")
             }
             onClick={copyCode}
           >
-            <div className="sdr-meta-label">{t("detail.code")}</div>
-            <div className="sdr-meta-value">{scene.code}</div>
+            <span className="detail-item-title">{t("detail.code")}</span>
+            <span className="detail-item-value">{scene.code}</span>
           </div>
         ) : null}
         {scene.release_date ? (
@@ -192,7 +189,7 @@ export function ModalDetails(): unknown {
                   key={String(performer.id ?? performer.name)}
                   type="button"
                   className={
-                    "sdr-btn sdr-btn-sm sdr-btn-info sdr-pill-performer" +
+                    "btn btn-sm btn-secondary sdr-pill-performer" +
                     (gcls ? ` ${gcls}` : "")
                   }
                   title={performer.name ?? ""}
@@ -222,7 +219,10 @@ export function ModalDetails(): unknown {
             {(scene.tags ?? [])
               .filter((tag) => tag?.name)
               .map((tag, index) => (
-                <span key={`${tag.name}-${index}`} className="sdr-pill">
+                <span
+                  key={`${tag.name}-${index}`}
+                  className="badge badge-secondary"
+                >
                   {tag.name}
                 </span>
               ))}

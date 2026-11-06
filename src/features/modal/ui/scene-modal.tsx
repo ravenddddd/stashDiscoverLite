@@ -1,19 +1,35 @@
 /**
- * The scene modal's frame: overlay, panel, close button, scene navigation and
- * the body scroll container.
+ * The scene modal's frame, on Stash's own Bootstrap modal.
  *
- * The body's sections are still built by `main.ts` and mounted into the slot;
- * details are already React and live inside it. The frame owns the gestures
- * and keys the dialog needs: Esc/arrows, swipe, backdrop click (with the
- * press-drag guard), wheel containment and the outside arrow placement.
+ * React-Bootstrap supplies the structure Stash themes expect — the backdrop,
+ * the scroll lock, the focus trap, the header/body/footer card colours, the
+ * `.close` button — so the dialog follows the active theme, community themes
+ * included, instead of carrying its own palette. What stays custom is what the
+ * theme has no opinion about: the full-bleed image hero, the arrows outside the
+ * dialog, and the gestures (Esc/arrows, swipe, guarded backdrop click).
+ *
+ * The body itself is built by `main.ts` and mounted into the host below; see
+ * `buildModalBody`.
  */
-import { bindOverlayClose, guardScrollChain } from "@/lib/overlay";
+import { bindModalBackdropClose, guardScrollChain } from "@/lib/overlay";
 import { t } from "@/lib/i18n";
+import {
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+} from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
+import { SceneActions } from "./actions";
 
 export interface SceneModalNav {
   index: number;
   count: number;
+  /** In the header, so it can update when the detail arrives. */
+  title: string;
+  /** The source's brand, shown on the "open on source" button. */
+  label: string;
 }
 
 interface SceneModalState {
@@ -32,10 +48,12 @@ export interface SceneModalHandlers {
   mountBody(container: HTMLElement): void;
 }
 
+const EMPTY_NAV: SceneModalNav = { index: -1, count: 0, title: "", label: "" };
+
 let state: SceneModalState = {
   open: false,
   seq: 0,
-  nav: { index: -1, count: 0 },
+  nav: EMPTY_NAV,
 };
 let handlers: SceneModalHandlers | null = null;
 const listeners = new Set<() => void>();
@@ -66,18 +84,29 @@ export function openSceneModal(nav: SceneModalNav): void {
 
 export function closeSceneModal(): void {
   if (!state.open) return;
-  publish({ open: false, seq: state.seq, nav: { index: -1, count: 0 } });
+  publish({ open: false, seq: state.seq, nav: EMPTY_NAV });
 }
 
-/** Re-place the outside arrows after the cover size changes. */
-export function placeSceneModalNav(): void {
-  const overlay = document.querySelector<HTMLElement>(".sdr-modal-overlay");
-  if (!overlay) return;
-  const modal = overlay.querySelector<HTMLElement>(".sdr-modal");
-  const navs = overlay.querySelectorAll<HTMLElement>(".sdr-modal-nav");
-  if (!modal || navs.length < 2) return;
+/** The detail arrived with a fuller title than the catalog row had. */
+export function setSceneModalTitle(title: string): void {
+  if (!state.open || !title || state.nav.title === title) return;
+  publish({ ...state, nav: { ...state.nav, title } });
+}
 
-  const rect = modal.getBoundingClientRect();
+/**
+ * Re-place the outside arrows after the hero size changes.
+ *
+ * The arrows are siblings of the modal, not children: `.modal` scrolls its
+ * body and an absolutely positioned arrow would move with it. Fixed-position
+ * coordinates are measured from the dialog every time.
+ */
+export function placeSceneModalNav(): void {
+  const modal = document.querySelector<HTMLElement>(".sdr-scene-modal");
+  const dialog = modal?.querySelector<HTMLElement>(".modal-dialog");
+  const navs = document.querySelectorAll<HTMLElement>(".sdr-modal-nav");
+  if (!modal || !dialog || navs.length < 2) return;
+
+  const rect = dialog.getBoundingClientRect();
   const navWidth = navs[0]?.offsetWidth || 34;
   const navHeight = navs[0]?.offsetHeight || 56;
   const gap = 10;
@@ -89,7 +118,7 @@ export function placeSceneModalNav(): void {
     return;
   }
 
-  const hero = overlay.querySelector<HTMLElement>("[data-sdr-carousel-hero]");
+  const hero = modal.querySelector<HTMLElement>("[data-sdr-carousel-hero]");
   let top = rect.top + (hero ? hero.offsetHeight + 8 : 14);
   top = Math.min(top, window.innerHeight - navHeight - 12);
   top = Math.max(top, rect.top + 8);
@@ -119,57 +148,35 @@ export function SceneModal(): unknown {
     getSceneModalState,
     getSceneModalState
   );
-  const overlayRef = React.useRef<HTMLDivElement | null>(null);
-  const bodyRef = React.useRef<HTMLDivElement | null>(null);
+  const bodyHostRef = React.useRef<HTMLElement | null>(null);
 
   // Rebuild the body whenever a new scene opens (including navigation).
   React.useEffect(() => {
-    if (!snapshot.open || !bodyRef.current) return;
-    handlers?.mountBody(bodyRef.current);
+    if (!snapshot.open || !bodyHostRef.current) return;
+    handlers?.mountBody(bodyHostRef.current);
     placeSceneModalNav();
   }, [snapshot.seq, snapshot.open]);
 
-  // Backdrop, wheel containment and arrow placement, rebound per open.
+  // Backdrop click, wheel containment and arrow placement, rebound per open.
+  // The element only exists after the modal has rendered, so each pass looks
+  // it up rather than holding a ref across renders.
   React.useEffect(() => {
-    const overlay = overlayRef.current;
-    if (!snapshot.open || !overlay) return;
-    bindOverlayClose(overlay, () => handlers?.onClose());
-    guardScrollChain(overlay);
+    if (!snapshot.open) return;
+    const modal = document.querySelector<HTMLElement>(".sdr-scene-modal");
+    const body = modal?.querySelector<HTMLElement>(".modal-body");
+    if (!modal || !body) return;
+
+    const unbindBackdrop = bindModalBackdropClose(modal, () =>
+      handlers?.onClose()
+    );
+    guardScrollChain(modal);
+
     const replace = () => placeSceneModalNav();
     window.addEventListener("resize", replace);
     window.addEventListener("orientationchange", replace);
-    return () => {
-      window.removeEventListener("resize", replace);
-      window.removeEventListener("orientationchange", replace);
-    };
-  }, [snapshot.open]);
 
-  // Esc closes; arrows navigate. Bound once for the module's lifetime.
-  React.useEffect(() => {
-    function onKey(event: KeyboardEvent): void {
-      if (!state.open || isTypingTarget(event.target)) return;
-      if (event.key === "Escape") {
-        handlers?.onClose();
-        return;
-      }
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      const selection = window.getSelection?.();
-      if (selection && String(selection).length) return;
-      const moved =
-        event.key === "ArrowLeft" ? handlers?.onPrev() : handlers?.onNext();
-      if (moved) event.preventDefault();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
-
-  // Horizontal swipe on the body navigates scenes; the carousel owns swipes
-  // that start on its hero.
-  React.useEffect(() => {
-    const body = bodyRef.current;
-    if (!snapshot.open || !body) return;
-    if (snapshot.nav.count < 2) return;
-
+    // Swipe on the body navigates scenes; the carousel owns swipes that start
+    // on its hero.
     let startX = 0;
     let startY = 0;
     let tracking = false;
@@ -195,21 +202,43 @@ export function SceneModal(): unknown {
     };
     body.addEventListener("touchstart", onStart, { passive: true });
     body.addEventListener("touchend", onEnd, { passive: true });
+
     return () => {
+      unbindBackdrop();
+      window.removeEventListener("resize", replace);
+      window.removeEventListener("orientationchange", replace);
       body.removeEventListener("touchstart", onStart);
       body.removeEventListener("touchend", onEnd);
     };
-  }, [snapshot.open, snapshot.seq, snapshot.nav.count]);
+  }, [snapshot.open, snapshot.seq]);
 
-  if (!snapshot.open) return null;
+  // Esc closes; arrows navigate. Bound once for the module's lifetime.
+  React.useEffect(() => {
+    function onKey(event: KeyboardEvent): void {
+      if (!state.open || isTypingTarget(event.target)) return;
+      if (event.key === "Escape") {
+        handlers?.onClose();
+        return;
+      }
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      const selection = window.getSelection?.();
+      if (selection && String(selection).length) return;
+      const moved =
+        event.key === "ArrowLeft" ? handlers?.onPrev() : handlers?.onNext();
+      if (moved) event.preventDefault();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 
-  const showNav = snapshot.nav.index >= 0 && snapshot.nav.count > 1;
+  const showNav =
+    snapshot.open && snapshot.nav.index >= 0 && snapshot.nav.count > 1;
   const canPrev = snapshot.nav.index > 0;
   const canNext =
     snapshot.nav.index >= 0 && snapshot.nav.index < snapshot.nav.count - 1;
 
   return (
-    <div className="sdr-modal-overlay" ref={overlayRef}>
+    <>
       {showNav ? (
         <button
           type="button"
@@ -241,18 +270,37 @@ export function SceneModal(): unknown {
         </button>
       ) : null}
 
-      <div className="sdr-modal">
-        <button
-          type="button"
-          className="sdr-modal-close"
-          onClick={() => handlers?.onClose()}
-          aria-label={t("modal.close")}
-        >
-          {"×"}
-        </button>
-        <div className="sdr-modal-body" ref={bodyRef} />
-      </div>
-    </div>
+      <Modal
+        show={snapshot.open}
+        onHide={() => handlers?.onClose()}
+        // The backdrop's job is decided by bindModalBackdropClose; letting
+        // React-Bootstrap act as well would close on a drag.
+        backdrop="static"
+        keyboard={false}
+        className="sdr-scene-modal"
+        dialogClassName="sdr-scene-modal-dialog"
+        size="lg"
+        centered={false}
+      >
+        <ModalHeader>
+          <ModalTitle>{snapshot.nav.title}</ModalTitle>
+          <button
+            type="button"
+            className="close sdr-modal-close"
+            aria-label={t("modal.close")}
+            onClick={() => handlers?.onClose()}
+          >
+            <span aria-hidden="true">{"×"}</span>
+          </button>
+        </ModalHeader>
+        <ModalBody className="sdr-modal-body">
+          <div className="sdr-modal-body-host" ref={bodyHostRef} />
+        </ModalBody>
+        <ModalFooter>
+          <SceneActions target={{ label: snapshot.nav.label }} />
+        </ModalFooter>
+      </Modal>
+    </>
   );
 }
 

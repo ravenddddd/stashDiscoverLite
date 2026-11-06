@@ -36,18 +36,20 @@ test("opens the scene modal with box metadata and closes it", async ({
 
   await page.locator(".sdr-tab-pane .sdr-scene-card").first().click();
 
-  await expect(page.locator(".sdr-modal-overlay")).toBeVisible();
-  await expect(page.locator(".sdr-modal-title")).toHaveText("Unowned Scene");
-  await expect(page.locator(".sdr-modal")).toContainText("ABC-002");
-  await expect(page.locator(".sdr-modal")).toContainText("Director A");
+  await expect(page.locator(".sdr-scene-modal")).toBeVisible();
+  await expect(page.locator(".sdr-scene-modal .modal-title")).toHaveText(
+    "Unowned Scene"
+  );
+  await expect(page.locator(".sdr-scene-modal")).toContainText("ABC-002");
+  await expect(page.locator(".sdr-scene-modal")).toContainText("Director A");
 
   // The action row's glyphs come from Stash's Font Awesome namespace, so a
   // name that this Stash version does not ship would silently drop them.
   await expect(
-    page.locator(".sdr-modal-acts .sdr-dp-btn > .sdr-dp-bico svg")
+    page.locator(".sdr-modal-acts .btn > .sdr-dp-bico svg")
   ).toHaveCount(2);
   await expect(
-    page.locator(".sdr-modal-acts .sdr-dp-banbtn .sdr-dp-banico svg")
+    page.locator(".sdr-modal-acts .sdr-ban-btn .sdr-dp-banico svg")
   ).toHaveCount(1);
 
   // The carousel is React-owned: a hero with the cover as its background and
@@ -59,8 +61,26 @@ test("opens the scene modal with box metadata and closes it", async ({
     .evaluate((node) => (node as HTMLElement).style.backgroundImage);
   expect(background).toContain("cover.jpg");
 
+  // A performer pill opens the floating avatar card; a click elsewhere closes it.
+  await page.locator(".sdr-scene-modal .sdr-pill-performer").first().click();
+  await expect(page.locator(".sdr-performer-card")).toBeVisible();
+  await page.locator(".sdr-scene-modal .modal-title").click();
+  await expect(page.locator(".sdr-performer-card")).toHaveCount(0);
+
   await page.locator(".sdr-modal-close").click();
-  await expect(page.locator(".sdr-modal-overlay")).toHaveCount(0);
+  await expect(page.locator(".sdr-scene-modal")).toHaveCount(0);
+
+  // Escape closes the native modal too.
+  await page.locator(".sdr-tab-pane .sdr-scene-card").first().click();
+  await expect(page.locator(".sdr-scene-modal")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".sdr-scene-modal")).toHaveCount(0);
+
+  // A backdrop click closes; the modal element itself is the backdrop area.
+  await page.locator(".sdr-tab-pane .sdr-scene-card").first().click();
+  await expect(page.locator(".sdr-scene-modal")).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(page.locator(".sdr-scene-modal")).toHaveCount(0);
 
   await removeCatalogScenes(page, ["box-2"]);
 });

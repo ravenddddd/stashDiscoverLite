@@ -69,9 +69,11 @@ Notes for when this is picked up:
 
 ## Filter sidebar
 
-The scene modal has fully moved to React (frame, details, carousel, action
-row, search panel, performer card); what remains in `main.ts` is the body
-composition and the DMM probing that feeds the carousel. The filter sidebar
+The scene modal has fully moved to React and now uses Stash's own
+Bootstrap modal (header/body/footer, `.close`, `.btn` variants), so the
+active theme — including community CSS themes — paints it. What remains in
+`main.ts` is the body composition and the DMM probing that feeds the
+carousel. The filter sidebar
 was never ported — it needs a `ListFilterModel` equivalent — and is the last
 native-parity item tracked in `doc/ui-parity.md`.
 
