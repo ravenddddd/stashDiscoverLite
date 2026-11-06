@@ -622,26 +622,27 @@
   scroll-snap-align: start;
   cursor: pointer;
 }
-/* Source-only performer: a translucent blue cloud in the image's corner.
-   It must not swallow the tile's click. */
+/* Source-only performer: a translucent blue corner triangle with a white
+   cloud, sitting over the image. It must not swallow the tile's click. */
 .sdr-performer-source-badge {
   position: absolute;
-  top: 4px;
-  left: 4px;
+  top: 0;
+  left: 0;
   z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: rgba(120, 190, 255, 0.32);
-  color: #bfe3ff;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  width: 36px;
+  height: 36px;
+  padding: 3px 0 0 3px;
+  background: rgba(64, 150, 255, 0.7);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+  color: #fff;
   pointer-events: none;
 }
 .sdr-performer-source-badge svg {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
 }
 .sdr-performer-tile .performer-card {
   width: 100%;
