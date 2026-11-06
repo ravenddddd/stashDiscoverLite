@@ -114,6 +114,28 @@ field, with the same local/source split as performers and tags:
   value need the same local/source marker (cloud for source-only, none for a
   linked studio).
 
+## Image cache throughput
+
+Measured on the test instance (1839 scenes): `image.ensure` sustains about 1.5
+images per second with four workers, and a failing URL costs the full 15-second
+timeout before the batch moves on. A 100-scene page yields roughly 390 URLs
+(100 covers, ~250 performer photos, the site icons), while the sync loop
+finishes a page in about a second — so the background prefetch never catches
+up, and `remaining` sits around 1450.
+
+The fix is scope before speed:
+
+- prefetch covers during sync, and only those; fetch performer photos when a
+  hover popover opens (or not at all), and put the small, heavily reused site
+  icons in their own batch. That is ~390 → ~100 URLs per page;
+- then raise throughput: `IMAGE_WORKERS` 4 → 8, the timeout 15 s → 8 s, and the
+  frontend batch 6 → 20 (the backend's cap). Confirm the box CDN tolerates the
+  concurrency before going further;
+- order the full sweep (`missing: true`) newest-first, so a backlog fills with
+  what the grid actually shows instead of arbitrary rows;
+- decide whether a session should run a bounded `SDR.cacheImages()` pass on its
+  own. It is manual today, and it costs bandwidth.
+
 ## Scene list truncation
 
 `catalog.query` caps `limit` at 500, while the tab asks for 1000 rows per source
