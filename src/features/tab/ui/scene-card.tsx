@@ -186,23 +186,27 @@ function CardPopovers({ entry }: { entry: CardEntry }): unknown {
                       )
                     ) : null}
                     {performer.href ? (
-                      <a
-                        className="tag-item tag-link d-block badge badge-secondary sdr-tag-source-link"
-                        href={performer.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={
-                          performer.local ? undefined : t("detail.notInLibrary")
-                        }
-                      >
-                        {performer.local ? null : (
-                          <Icon
-                            className="sdr-tag-source-icon"
-                            icon={faCloud}
-                          />
-                        )}
-                        {performer.name}
-                      </a>
+                      <span className="tag-item tag-link d-block badge badge-secondary">
+                        <a
+                          className="sdr-tag-source-link"
+                          href={performer.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={
+                            performer.local
+                              ? undefined
+                              : t("detail.notInLibrary")
+                          }
+                        >
+                          {performer.local ? null : (
+                            <Icon
+                              className="sdr-tag-source-icon"
+                              icon={faCloud}
+                            />
+                          )}
+                          {performer.name}
+                        </a>
+                      </span>
                     ) : (
                       <span className="tag-item tag-link d-block badge badge-secondary">
                         {performer.name}

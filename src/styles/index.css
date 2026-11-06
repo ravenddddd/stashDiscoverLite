@@ -575,13 +575,26 @@
 }
 .sdr-detail-row .detail-item-title {
   display: block;
-  margin-bottom: 2px;
+  margin-bottom: 4px;
+}
+/* Stash's grey label colour is dropped inside the modal; the labels take the
+   body colour and the larger size. */
+.sdr-scene-modal .detail-item-title {
+  color: inherit;
+  font-weight: 700;
+  font-size: 1.1rem;
 }
 /* A source-only tag keeps the native chip and gains a small cloud. */
 .sdr-tag-source-link {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 5px;
+}
+/* Stash's badge hover darkens the chip; these chips are already links, so the
+   colour change adds noise. Keep the pointer, drop the background swap. */
+.sdr-scene-modal .tag-item.badge-secondary:hover,
+.hover-popover-content .tag-item.badge-secondary:hover {
+  background-color: #bfccd6;
 }
 .sdr-tag-source-icon {
   width: 1rem;
@@ -589,10 +602,9 @@
   color: white;
 }
 .sdr-synopsis-text {
-  font-size: 0.875rem;
+  font-size: 0.9rem;
   line-height: 1.7;
   white-space: pre-wrap;
-  margin-top: 2px;
 }
 .sdr-detail-link {
   word-break: break-all;
