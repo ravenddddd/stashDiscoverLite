@@ -49,6 +49,7 @@ export function SceneCarousel(): unknown {
         interval={null}
         keyboard={false}
         wrap
+        slide={false}
         prevLabel={t("carousel.previousImage")}
         nextLabel={t("carousel.nextImage")}
       >

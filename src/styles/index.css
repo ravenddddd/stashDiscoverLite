@@ -443,21 +443,55 @@
    whole image is visible and the details below are not pushed out of reach. */
 .sdr-carousel .carousel-inner {
   aspect-ratio: 800 / 538;
-  max-height: min(560px, calc(100vh - 14rem));
-  max-height: min(560px, calc(100dvh - 14rem));
+  max-height: min(560px, calc(100vh - 12rem));
+  max-height: min(560px, calc(100dvh - 12rem));
   background: #000;
 }
 .sdr-carousel .carousel-item {
   height: 100%;
   background: #000;
-  /* Bootstrap's default is 600ms; a detail dialog wants a quicker hand-off. */
-  transition-duration: 0.25s;
 }
 .sdr-carousel-img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+/* Bootstrap's controls are full-height 15%-wide strips. Keep its markup and
+   handlers, but restore the old round button at the vertical centre. */
+.sdr-carousel .carousel-control-prev,
+.sdr-carousel .carousel-control-next {
+  top: 50%;
+  bottom: auto;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.42;
+  transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+  z-index: 5;
+}
+.sdr-carousel .carousel-control-prev { left: 14px; }
+.sdr-carousel .carousel-control-next { right: 14px; }
+.sdr-carousel .carousel-control-prev:hover,
+.sdr-carousel .carousel-control-next:hover {
+  opacity: 0.7;
+  background: rgba(0, 0, 0, 0.85);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.sdr-carousel .carousel-control-prev:active,
+.sdr-carousel .carousel-control-next:active {
+  opacity: 0.55;
+}
+.sdr-carousel .carousel-control-prev-icon,
+.sdr-carousel .carousel-control-next-icon {
+  width: 20px;
+  height: 20px;
 }
 .sdr-carousel-hero-empty {
   display: flex;
@@ -466,8 +500,8 @@
   color: var(--sdr-modal-muted);
   font-size: 14px;
   aspect-ratio: 800 / 538;
-  max-height: min(560px, calc(100vh - 14rem));
-  max-height: min(560px, calc(100dvh - 14rem));
+  max-height: min(560px, calc(100vh - 12rem));
+  max-height: min(560px, calc(100dvh - 12rem));
   background: #111;
 }
 .sdr-modal-section {
@@ -757,7 +791,7 @@
     align-items: stretch;
   }
 .sdr-search-item-actions { justify-content: flex-end; }}
-@media (max-width: 480px) {.sdr-carousel .carousel-inner { aspect-ratio: auto; height: 280px; max-height: calc(100dvh - 14rem); }
+@media (max-width: 480px) {.sdr-carousel .carousel-inner { aspect-ratio: auto; height: 280px; max-height: calc(100dvh - 12rem); }
 .sdr-modal-acts { display: grid; grid-template-columns: 1fr 1fr; }
 .sdr-modal-acts .btn { justify-content: center; }
 .sdr-scene-modal .modal-dialog { margin: 0; max-width: 100%; }}
