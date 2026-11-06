@@ -125,10 +125,8 @@ function SearchBar(props: {
         className="btn btn-primary"
         onClick={props.onSubmit}
       >
-        <span className="sdr-dp-bico">
-          <Icon icon={faMagnifyingGlass} />
-        </span>
-        <span className="sdr-dp-btxt">{t("search.search")}</span>
+        <Icon icon={faMagnifyingGlass} className="mr-2" />
+        {t("search.search")}
       </button>
     </div>
   );
