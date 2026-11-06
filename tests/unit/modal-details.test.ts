@@ -271,16 +271,79 @@ describe("the details block", () => {
       }
     );
 
-    expect(container.querySelectorAll(".badge.badge-secondary")).toHaveLength(
-      1
-    );
+    // One tag chip and two link chips.
+    expect(container.querySelectorAll(".tag-item")).toHaveLength(3);
     expect(container.querySelector(".sdr-synopsis-text")?.textContent).toBe(
       "A synopsis"
     );
-    const links = container.querySelectorAll(".sdr-detail-link");
+    expect(container.querySelector(".sdr-link-group-title")?.textContent).toBe(
+      "Other"
+    );
+    const links = [...container.querySelectorAll(".sdr-link-chip")];
     expect(links).toHaveLength(2);
     expect(links[0]?.textContent).toBe("Example");
-    expect(links[1]?.textContent).toBe("https://example.test/b");
+    // No site name: the chip falls back to the host.
+    expect(links[1]?.textContent).toBe("example.test");
+  });
+
+  it("groups links by the box category and keeps one chip per URL", () => {
+    renderDetails(
+      { boxName: "StashDB", endpoint: "https://stashdb.org/graphql" },
+      {
+        urls: [
+          {
+            url: "https://r18.test/a",
+            site: {
+              name: "R18.dev",
+              category: { name: "Third-party databases", sort_order: 5 },
+            },
+          },
+          {
+            url: "https://attackers.test/a",
+            site: {
+              name: "Attackers",
+              icon: "https://box.test/icon",
+              category: { name: "Primary sources", sort_order: 0 },
+            },
+          },
+          {
+            url: "https://dmm.test/a",
+            site: {
+              name: "DMM/FANZA",
+              category: {
+                name: "Content distribution platforms",
+                sort_order: 2,
+              },
+            },
+          },
+          {
+            url: "https://dmm.test/b",
+            site: {
+              name: "DMM/FANZA",
+              category: {
+                name: "Content distribution platforms",
+                sort_order: 2,
+              },
+            },
+          },
+        ],
+      }
+    );
+
+    expect(
+      [...container.querySelectorAll(".sdr-link-group-title")].map(
+        (node) => node.textContent
+      )
+    ).toEqual([
+      "Primary sources",
+      "Content distribution platforms",
+      "Third-party databases",
+    ]);
+    const groups = container.querySelectorAll(".sdr-link-group");
+    expect(groups[1]?.querySelectorAll(".sdr-link-chip")).toHaveLength(2);
+    expect(
+      groups[0]?.querySelector(".sdr-link-icon")?.getAttribute("src")
+    ).toBe("https://box.test/icon");
   });
 
   it("copies the code and flashes the copied state", async () => {

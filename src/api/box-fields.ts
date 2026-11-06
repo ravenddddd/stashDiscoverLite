@@ -8,7 +8,7 @@
 
 export const BOX_SCENE_FIELDS =
   "id title code details release_date production_date director duration " +
-  "urls { url site { name } } " +
+  "urls { url site { name icon category { name sort_order } } } " +
   "studio { id name } " +
   "performers { as performer { id name gender birth_date country images { url } } } " +
   "tags { id name } " +

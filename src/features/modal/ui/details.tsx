@@ -11,7 +11,9 @@ import { copyText } from "@/lib/dom";
 import { formatDuration } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { boxWebBase } from "@/lib/box-url";
+import { localImage } from "@/lib/image-cache";
 import { appUrl } from "@/lib/url";
+import { groupSceneUrls } from "../link-groups";
 import { PerformerCard } from "@/native/PerformerCard";
 import { Icon, faCloud } from "@/native/stash";
 import { React } from "@/ui/react";
@@ -48,7 +50,15 @@ interface DetailScene {
   details?: string | null;
   urls?: Array<{
     url?: string | null;
-    site?: { name?: string | null } | null;
+    site?: {
+      name?: string | null;
+      icon?: string | null;
+      icon_local?: string | null;
+      category?: {
+        name?: string | null;
+        sort_order?: number | null;
+      } | null;
+    } | null;
   }> | null;
 }
 
@@ -330,6 +340,11 @@ export function ModalDetails(): unknown {
       : tag;
   });
 
+  const linkGroups = React.useMemo(
+    () => groupSceneUrls(scene.urls, t("detail.otherLinks")),
+    [scene.urls]
+  );
+
   return (
     <>
       <div className="sdr-detail-row">
@@ -412,23 +427,40 @@ export function ModalDetails(): unknown {
         </Row>
       ) : null}
 
-      {(scene.urls ?? []).some((url) => url?.url) ? (
+      {linkGroups.length ? (
         <Row label={tn("urls")}>
-          <div style={{ marginTop: "4px" }}>
-            {(scene.urls ?? [])
-              .filter((url) => url?.url)
-              .map((url, index) => (
-                <a
-                  key={`${url.url}-${index}`}
-                  href={String(url.url)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="sdr-detail-link"
-                  title={String(url.url)}
-                >
-                  {url.site?.name || url.url}
-                </a>
-              ))}
+          <div className="sdr-link-groups">
+            {linkGroups.map((group) => (
+              <div key={group.name} className="sdr-link-group">
+                <span className="sdr-link-group-title">{group.name}</span>
+                <div className="sdr-link-chips">
+                  {group.items.map((item, index) => (
+                    <span
+                      key={`${item.url}-${index}`}
+                      className="tag-item tag-link badge badge-secondary"
+                    >
+                      <a
+                        className="sdr-link-chip"
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={item.url}
+                      >
+                        {item.icon ? (
+                          <img
+                            className="sdr-link-icon"
+                            src={localImage(item.icon) || item.icon}
+                            alt=""
+                            loading="lazy"
+                          />
+                        ) : null}
+                        {item.site}
+                      </a>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         </Row>
       ) : null}

@@ -214,6 +214,40 @@ class CatalogTest(unittest.TestCase):
             {"endpoint": self.endpoint, **payload},
         )
 
+    def test_url_sites_keep_the_box_category_and_icon(self):
+        self.upsert(
+            scene(
+                "1",
+                urls=[
+                    {
+                        "url": "https://attackers.test/a",
+                        "site": {
+                            "name": "Attackers",
+                            "icon": "https://box.test/icon",
+                            "category": {
+                                "name": "Primary sources",
+                                "sort_order": 0,
+                            },
+                        },
+                    }
+                ],
+            )
+        )
+        row = self.query()["scenes"][0]
+        self.assertEqual(
+            row["urls"],
+            [
+                {
+                    "url": "https://attackers.test/a",
+                    "site": "Attackers",
+                    "icon": "https://box.test/icon",
+                    "category": "Primary sources",
+                    "category_order": 0,
+                    "icon_local": "",
+                }
+            ],
+        )
+
     def test_a_page_roundtrip(self):
         result = self.upsert(
             scene("1"),
@@ -378,8 +412,20 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(
             urls,
             [
-                {"url": "https://dahlia-av.jp/works/dldss561/", "site": "DAHLIA"},
-                {"url": "https://plain.example/x", "site": ""},
+                {
+                    "url": "https://dahlia-av.jp/works/dldss561/",
+                    "site": "DAHLIA",
+                    "icon": "",
+                    "category": "",
+                    "category_order": 0,
+                },
+                {
+                    "url": "https://plain.example/x",
+                    "site": "",
+                    "icon": "",
+                    "category": "",
+                    "category_order": 0,
+                },
             ],
         )
 

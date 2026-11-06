@@ -29,7 +29,13 @@ export interface SeedScene {
   director?: string;
   duration: number;
   details?: string;
-  urls?: Array<{ url: string; site?: string }>;
+  urls?: Array<{
+    url: string;
+    site?: string;
+    icon?: string;
+    category?: string;
+    category_order?: number;
+  }>;
   studio?: { id: string; name: string } | null;
   performers?: Array<{
     id: string;
@@ -59,6 +65,9 @@ export async function seedCatalog(
       urls: (scene.urls ?? []).map((url) => ({
         url: url.url,
         site: url.site ?? "",
+        icon: url.icon ?? "",
+        category: url.category ?? "",
+        category_order: url.category_order ?? 0,
       })),
       tags: scene.tags ?? [],
       performers: (scene.performers ?? []).map((performer) => ({

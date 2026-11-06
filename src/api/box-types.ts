@@ -10,9 +10,20 @@ export interface BoxSceneImage {
   url: string;
 }
 
+export interface BoxSiteCategory {
+  name: string;
+  sort_order: number;
+}
+
+export interface BoxSite {
+  name: string;
+  icon?: string | null;
+  category?: BoxSiteCategory | null;
+}
+
 export interface BoxSceneUrl {
   url: string;
-  site: { name: string };
+  site: BoxSite;
 }
 
 export interface BoxScene {

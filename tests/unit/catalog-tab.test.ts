@@ -52,7 +52,12 @@ describe("catalogRowToScene", () => {
       production_date: "2023-12-01",
       director: "Director",
       duration: 3600,
-      urls: [{ url: "https://example/1", site: { name: "" } }],
+      urls: [
+        {
+          url: "https://example/1",
+          site: { name: "", icon: "", icon_local: "", category: null },
+        },
+      ],
       studio: { id: "st1", name: "Studio" },
       performers: [
         {

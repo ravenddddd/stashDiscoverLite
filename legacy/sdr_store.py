@@ -601,24 +601,66 @@ def _string_list(value, take):
 
 
 def _url_list(value, take):
-    """Scene URLs as [{"url", "site"}] (plain strings accepted for old rows)."""
+    """Scene URLs as [{url, site, icon, category, category_order}].
+
+    The box supplies site {name, icon, category {name, sort_order}}; rows stored
+    before these fields existed simply come back with empty values.
+    """
     out = []
     if not isinstance(value, list):
         return out
     for item in value[:take]:
         if isinstance(item, str) and item:
-            out.append({"url": item, "site": ""})
+            out.append({"url": item, "site": "", "icon": "",
+                        "category": "", "category_order": 0})
             continue
         if not isinstance(item, dict):
             continue
         url = _optional_text(item.get("url"), 2000)
         if not url:
             continue
+        icon = _optional_text(item.get("icon"), 2000)
+        category = _optional_text(item.get("category"), 200)
+        try:
+            order = int(item.get("category_order") or 0)
+        except (TypeError, ValueError):
+            order = 0
         site = item.get("site")
         if isinstance(site, dict):
+            icon = icon or _optional_text(site.get("icon"), 2000)
+            cat = site.get("category")
+            if isinstance(cat, dict):
+                category = category or _optional_text(cat.get("name"), 200)
+                try:
+                    order = int(cat.get("sort_order") or order)
+                except (TypeError, ValueError):
+                    pass
             site = site.get("name")
-        out.append({"url": url, "site": _optional_text(site, 200)})
+        out.append({
+            "url": url,
+            "site": _optional_text(site, 200),
+            "icon": icon,
+            "category": category,
+            "category_order": order,
+        })
     return out
+
+
+def _attach_icon_locals(conn, urls):
+    """Add the cached file for each site icon, when one exists."""
+    icons = [url.get("icon") for url in urls if url.get("icon")]
+    if not icons:
+        return urls
+    marks = ",".join("?" for _ in icons)
+    rows = conn.execute(
+        "SELECT source_url, rel_path FROM image_files"
+        " WHERE source_url IN ({})".format(marks),
+        icons,
+    ).fetchall()
+    local = {source: path for source, path in rows if path}
+    for url in urls:
+        url["icon_local"] = local.get(url.get("icon", ""), "")
+    return urls
 
 
 def _tag_list(value):
@@ -902,7 +944,9 @@ def _scene_row(conn, row):
         "production_date": row[10] or "",
         "director": row[11] or "",
         "images": json.loads(row[12] or "[]"),
-        "urls": _url_list(json.loads(row[13] or "[]"), MAX_URLS),
+        "urls": _attach_icon_locals(
+            conn, _url_list(json.loads(row[13] or "[]"), MAX_URLS)
+        ),
         "tags": [
             tag if isinstance(tag, dict) else {"id": "", "name": str(tag)}
             for tag in json.loads(row[14] or "[]")

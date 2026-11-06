@@ -172,6 +172,10 @@ export async function runCatalogSync(
         const photo = entry?.performer?.images?.[0]?.url;
         if (photo) imageUrls.push(photo);
       }
+      for (const entry of scene.urls ?? []) {
+        const icon = entry?.site?.icon;
+        if (icon) imageUrls.push(icon);
+      }
     }
     prefetchImages(imageUrls);
 

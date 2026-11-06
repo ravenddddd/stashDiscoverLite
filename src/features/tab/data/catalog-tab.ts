@@ -46,6 +46,9 @@ export function catalogRowToScene(row: CatalogSceneRow): BoxScene {
   for (const performer of row.performers ?? []) {
     noteImage(performer.image, performer.image_local);
   }
+  for (const url of row.urls ?? []) {
+    noteImage(url.icon, url.icon_local);
+  }
   return {
     id: row.id,
     title: row.title,
@@ -57,7 +60,17 @@ export function catalogRowToScene(row: CatalogSceneRow): BoxScene {
     duration: row.duration ?? 0,
     urls: (row.urls ?? []).map((url) => ({
       url: url.url,
-      site: { name: url.site },
+      site: {
+        name: url.site,
+        icon: url.icon ?? "",
+        category: url.category
+          ? {
+              name: url.category,
+              sort_order: url.category_order ?? 0,
+            }
+          : null,
+        icon_local: url.icon_local ?? "",
+      },
     })),
     studio: row.studio?.id
       ? { id: row.studio.id, name: row.studio.name }

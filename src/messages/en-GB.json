@@ -17,6 +17,7 @@
   "modal.close": "Close",
   "detail.releaseDate": "Release Date",
   "detail.notInLibrary": "Not in library",
+  "detail.otherLinks": "Other",
   "detail.source": "Source",
   "detail.copyFailed": "Copy failed — select the code and copy it manually",
   "tab.ignored.hidden": "{count} ignored",

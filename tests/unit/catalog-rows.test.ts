@@ -58,7 +58,15 @@ describe("toCatalogRows", () => {
         studio: { id: "st1", name: "Studio" },
         details: "details",
         images: ["https://img/1.jpg"],
-        urls: [{ url: "https://example/1", site: "Site" }],
+        urls: [
+          {
+            url: "https://example/1",
+            site: "Site",
+            icon: "",
+            category: "",
+            category_order: 0,
+          },
+        ],
         tags: [
           { id: "t1", name: "Tag One" },
           { id: "t2", name: "Tag Two" },

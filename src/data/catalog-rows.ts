@@ -22,6 +22,13 @@ export interface CatalogPerformerRef {
 export interface CatalogSceneUrl {
   url: string;
   site: string;
+  /** The box's site icon; cached like any other image. */
+  icon?: string;
+  /** The box's site category and its display order. */
+  category?: string;
+  category_order?: number;
+  /** The cached icon file, written by `image.ensure`. */
+  icon_local?: string;
 }
 
 export interface CatalogTagRef {
@@ -90,6 +97,9 @@ export function toCatalogRows(
         .map((url) => ({
           url: url.url,
           site: url.site?.name ?? "",
+          icon: url.site?.icon ?? "",
+          category: url.site?.category?.name ?? "",
+          category_order: url.site?.category?.sort_order ?? 0,
         })),
       tags: (scene.tags ?? [])
         .map((tag) => ({
