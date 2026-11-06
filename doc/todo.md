@@ -136,6 +136,40 @@ The fix is scope before speed:
 - decide whether a session should run a bounded `SDR.cacheImages()` pass on its
   own. It is manual today, and it costs bandwidth.
 
+## Cold start / imports
+
+Every plugin call is a fresh Python process, so the import graph is paid on
+every operation. `import backend.main` measures ~110 ms on the development
+machine, which is about what a `load` op costs end to end — the work is
+negligible, the imports are not.
+
+Rough breakdown: urllib/http.client 23 ms, xml.etree.ElementTree 23 ms,
+concurrent.futures 13 ms, traceback 18 ms; the rest is json, sqlite3 and the
+package itself.
+
+- resolve `MODES` in `backend/main.py` and the `OPS` registry in
+  `backend/ops/store.py` lazily by module path, so a `load` does not import
+  ElementTree, the image downloader or the sync module;
+- move the `services.r18` import inside `schema._migrate_v6`; it only runs on
+  the upgrade;
+- import `traceback` in the exception branch only.
+
+Expected: the network-free ops (`load`, `catalog.query`, `sync.*`) drop from
+~110 ms of imports to ~20 ms. `search` and `push` are unchanged — they need
+urllib and XML anyway. Tests import the modules they patch, so nothing there
+changes; the store contract replay covers the behaviour.
+
+## Server maintenance
+
+Small housekeeping that is currently nobody's job:
+
+- run `PRAGMA optimize` after the ops that write many rows (sync report,
+  catalog upsert), and check `ANALYZE` once the catalog is large;
+- prune `sync_runs`: one row per target per report, with nothing deleting them;
+- `catalog.clear` deletes rows but leaves the file at its high-water mark;
+  `VACUUM` after a clear would return the space;
+- nothing explicitly checkpoints the WAL; the last connection to close does it.
+
 ## Scene list truncation
 
 `catalog.query` caps `limit` at 500, while the tab asks for 1000 rows per source
