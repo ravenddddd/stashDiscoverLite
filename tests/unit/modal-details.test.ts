@@ -128,10 +128,10 @@ describe("the details block", () => {
 
   it("renders tags, synopsis and urls", () => {
     renderDetails(
-      { boxName: "StashDB" },
+      { boxName: "StashDB", endpoint: "https://stashdb.org/graphql" },
       {
         code: "ABC-001",
-        tags: [{ name: "Tag One" }, { name: null }],
+        tags: [{ id: "t1", name: "Tag One" }, { name: null }],
         details: "A synopsis",
         urls: [
           { url: "https://example.test/a", site: { name: "Example" } },

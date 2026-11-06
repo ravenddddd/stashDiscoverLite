@@ -8,6 +8,7 @@
 import { copyText } from "@/lib/dom";
 import { formatDuration } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { boxWebBase } from "@/lib/box-url";
 import { PerformerCard } from "@/native/PerformerCard";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 
@@ -29,7 +30,7 @@ interface DetailScene {
   director?: string | null;
   studio?: { name?: string | null } | null;
   performers?: Array<{ performer?: DetailPerformer | null }> | null;
-  tags?: Array<{ name?: string | null }> | null;
+  tags?: Array<{ id?: string; name?: string | null }> | null;
   details?: string | null;
   urls?: Array<{
     url?: string | null;
@@ -39,6 +40,8 @@ interface DetailScene {
 
 interface DetailItem {
   boxName?: string;
+  /** The source, for links back to its tag pages. */
+  endpoint?: string;
 }
 
 interface DetailsState {
@@ -164,6 +167,30 @@ function PerformerRow(props: {
   );
 }
 
+/** Stash's own tag chip: `tag-item tag-link` badge, linked to the source tag. */
+function TagChip(props: {
+  tag: { id?: string; name?: string | null };
+  endpoint: string;
+}): unknown {
+  const name = props.tag.name ?? "";
+  const id = props.tag.id ?? "";
+  return (
+    <span className="badge badge-secondary tag-item tag-link">
+      {id && props.endpoint ? (
+        <a
+          href={`${boxWebBase(props.endpoint)}/tags/${id}`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {name}
+        </a>
+      ) : (
+        <span>{name}</span>
+      )}
+    </span>
+  );
+}
+
 function MetaItem(props: { label: string; value: string }): unknown {
   return (
     <div className="detail-item">
@@ -270,12 +297,11 @@ export function ModalDetails(): unknown {
             {(scene.tags ?? [])
               .filter((tag) => tag?.name)
               .map((tag, index) => (
-                <span
-                  key={`${tag.name}-${index}`}
-                  className="badge badge-secondary"
-                >
-                  {tag.name}
-                </span>
+                <TagChip
+                  key={`${tag.id ?? tag.name}-${index}`}
+                  tag={tag}
+                  endpoint={String(current.item.endpoint ?? "")}
+                />
               ))}
           </div>
         </Row>

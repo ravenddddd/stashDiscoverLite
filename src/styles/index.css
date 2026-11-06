@@ -568,10 +568,9 @@
   margin-right: 8px;
 }
 .sdr-pill-row {
+  /* Native tag chips carry their own 5px margins. */
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 4px;
 }
 /* A scene's performers, as a horizontal row of Stash's native cards. */
 .sdr-performer-row-wrap {
