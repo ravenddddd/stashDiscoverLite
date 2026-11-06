@@ -247,15 +247,8 @@ class CatalogTest(unittest.TestCase):
                 },
             ],
         )
-        self.assertEqual(
-            first["images"],
-            [
-                "https://i/1.jpg",
-                "https://i/2.jpg",
-                "https://i/3.jpg",
-                "https://i/4.jpg",
-            ],
-        )
+        # The box lists cover plus community uploads; only the cover is kept.
+        self.assertEqual(first["images"], ["https://i/1.jpg"])
         self.assertEqual(len(first["details"]), 1000)
 
     def test_a_second_upsert_reports_the_rows_as_known(self):

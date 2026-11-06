@@ -36,6 +36,7 @@ test("opens the scene modal with box metadata and closes it", async ({
       ],
       images: [
         "https://example.test/cover.jpg",
+        // The store keeps only the first entry; this one is trimmed.
         "https://example.test/shot.jpg",
       ],
     },
@@ -93,15 +94,15 @@ test("opens the scene modal with box metadata and closes it", async ({
     page.locator(".sdr-modal-acts .sdr-ban-btn .sdr-dp-banico svg")
   ).toHaveCount(1);
 
-  // The carousel is Stash's Bootstrap one: the first image is active and the
-  // native indicator strip lists both slides.
+  // The carousel is Stash's Bootstrap one. Only the cover was stored, so there
+  // is a single slide and the controls and indicators stay hidden.
   await expect(page.locator(".sdr-carousel")).toHaveCount(1);
   await expect(
     page.locator(".sdr-carousel .carousel-item.active img")
   ).toHaveAttribute("src", /cover\.jpg/);
-  await expect(
-    page.locator(".sdr-carousel .carousel-indicators li")
-  ).toHaveCount(2);
+  await expect(page.locator(".sdr-carousel .carousel-indicators")).toHaveCount(
+    0
+  );
 
   // Performers are native cards; clicking one opens the source page in a new
   // tab, so nothing floats over the dialog.

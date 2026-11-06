@@ -520,7 +520,9 @@ def _prune_read(conn, payload):
 
 DETAIL_CLIP_CHARS = 4000
 MAX_PAGE_SCENES = 500
-MAX_IMAGES = 10
+# The box lists a cover followed by community uploads; only the first is a
+# cover, and the modal's gallery is the r18 shots, so one is all we keep.
+MAX_IMAGES = 1
 MAX_URLS = 10
 MAX_TAGS = 40
 

@@ -57,7 +57,7 @@ describe("toCatalogRows", () => {
         duration: 3600,
         studio: { id: "st1", name: "Studio" },
         details: "details",
-        images: ["https://img/1.jpg", "https://img/2.jpg"],
+        images: ["https://img/1.jpg"],
         urls: [{ url: "https://example/1", site: "Site" }],
         tags: [
           { id: "t1", name: "Tag One" },

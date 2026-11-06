@@ -160,7 +160,9 @@ Decisions:
 - The modal's fields are part of the projection. Opening a scene is a local
   read (`catalog.scene`): title, synopsis, director, production date, URL site
   names and performer gender all arrive with the sync page, so no box request
-  happens on open. Images are URLs, never bytes.
+  happens on open. Images are URLs, never bytes; `images_json` keeps only the
+  first entry — the box's list is a cover followed by community uploads, and
+  the modal's gallery comes from the r18 shots.
 - `urls_json` holds `[{"url", "site"}]`; the site name is what the modal shows
   for a link ("DAHLIA"). Older rows that stored plain strings are normalised on
   read.

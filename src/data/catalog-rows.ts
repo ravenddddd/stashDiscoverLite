@@ -75,9 +75,12 @@ export function toCatalogRows(
         ? { id: String(scene.studio.id ?? ""), name: scene.studio.name ?? "" }
         : null,
       details: scene.details ?? "",
+      // The box's list is a cover plus community uploads; only the cover is
+      // kept (the modal's gallery is the r18 shots).
       images: (scene.images ?? [])
         .map((image) => image?.url ?? "")
-        .filter(Boolean),
+        .filter(Boolean)
+        .slice(0, 1),
       urls: (scene.urls ?? [])
         .filter((url) => Boolean(url?.url))
         .map((url) => ({
