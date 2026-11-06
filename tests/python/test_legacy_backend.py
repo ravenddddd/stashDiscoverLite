@@ -33,7 +33,16 @@ TORZNAB_XML = """<?xml version="1.0" encoding="UTF-8"?>
       <size>1610612736</size>
       <torznab:attr name="seeders" value="42"/>
       <torznab:attr name="peers" value="7"/>
+      <torznab:attr name="downloadvolumefactor" value="0"/>
       <jackettindexer id="torrentdownload">TorrentDownload</jackettindexer>
+    </item>
+    <item>
+      <title>ABC-123 1080p duplicate on another indexer</title>
+      <guid>https://example.invalid/abc123-other</guid>
+      <link>magnet:?xt=urn:btih:deadbeef&amp;dn=ABC-123</link>
+      <size>1610612736</size>
+      <torznab:attr name="seeders" value="11"/>
+      <jackettindexer id="other">Other</jackettindexer>
     </item>
     <item>
       <title>ABC-123 720p</title>
@@ -146,8 +155,18 @@ class TorznabParseTest(unittest.TestCase):
         self.mod = load_entry()
         self.results = self.mod._parse_torznab(TORZNAB_XML)
 
-    def test_every_item_is_kept(self):
+    def test_duplicate_infohashes_are_collapsed(self):
+        # Three items, two of them the same torrent from different indexers.
         self.assertEqual(len(self.results), 2)
+        self.assertEqual(self.results[0]["indexer"], "TorrentDownload")
+
+    def test_infohash_is_read_from_the_magnet(self):
+        self.assertEqual(self.results[0]["infohash"], "deadbeef")
+
+    def test_freeleech_factor_is_read(self):
+        self.assertEqual(self.results[0]["download_volume"], 0)
+        second = next(r for r in self.results if r["title"].endswith("720p"))
+        self.assertEqual(second["download_volume"], -1)
 
     def test_magnet_results_come_first(self):
         self.assertTrue(self.results[0]["magnet"].startswith("magnet:"))

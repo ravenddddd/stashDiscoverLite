@@ -17,6 +17,10 @@ export interface SearchResource {
   leechers?: number;
   magnet?: string | null;
   link?: string | null;
+  /** Lower-case btih, for cross-indexer dedupe (the backend already did it). */
+  infohash?: string;
+  /** Torznab downloadvolumefactor; 0 means freeleech, -1 unknown. */
+  download_volume?: number;
 }
 
 export interface SearchPayload {

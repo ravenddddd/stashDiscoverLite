@@ -226,9 +226,24 @@ function ResultRow(props: { res: SearchResource }): unknown {
     typeof res.seeders === "number" && res.seeders >= 0 ? res.seeders : "";
   const leechers =
     typeof res.leechers === "number" && res.leechers >= 0 ? res.leechers : "";
+  const volume = res.download_volume;
+  const free = volume === 0;
+  const discount =
+    typeof volume === "number" && volume > 0 && volume < 1
+      ? Math.min(99, Math.max(1, Math.round((1 - volume) * 100)))
+      : 0;
 
   return (
     <tr className="sdr-search-item">
+      <td className="sdr-search-badge-cell">
+        {free ? (
+          <span className="badge badge-success sdr-search-badge">-100%</span>
+        ) : discount ? (
+          <span className="badge badge-warning sdr-search-badge">
+            {`-${discount}%`}
+          </span>
+        ) : null}
+      </td>
       <td className="sdr-search-item-title" title={res.title || ""}>
         {title}
       </td>
@@ -448,6 +463,7 @@ export function SearchPanel(): unknown {
               <table className="table table-striped sdr-search-table">
                 <thead>
                   <tr>
+                    <th className="sdr-search-badge-cell" />
                     <th>{t("search.col.title")}</th>
                     <th>{t("search.col.indexer")}</th>
                     <th className="text-end">{t("search.col.size")}</th>

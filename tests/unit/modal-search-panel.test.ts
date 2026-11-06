@@ -99,8 +99,13 @@ describe("the search panel", () => {
   it("builds the query from the scene and renders the results", async () => {
     runLocalizedOp.mockResolvedValue({
       results: [
-        { title: "SSIS-001 the real one", seeders: 3, leechers: 1 },
-        { title: "SSIS-001 extra" },
+        {
+          title: "SSIS-001 the real one",
+          seeders: 3,
+          leechers: 1,
+          download_volume: 0,
+        },
+        { title: "SSIS-001 extra", download_volume: 0.5 },
       ],
       count: 2,
       query: "SSIS-001",
@@ -126,6 +131,10 @@ describe("the search panel", () => {
     expect(
       document.querySelector(".sdr-search-item-seeders")?.textContent
     ).toBe("3");
+    const badges = [...document.querySelectorAll(".sdr-search-badge")].map(
+      (node) => node.textContent
+    );
+    expect(badges).toEqual(["-100%", "-50%"]);
   });
 
   it("offers another query when nothing was found", async () => {

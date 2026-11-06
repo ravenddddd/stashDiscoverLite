@@ -216,6 +216,8 @@ def _parse_torznab(xml_text):
         seeders = leechers = None
         magnet = None
         tracker = None
+        infohash = None
+        download_volume = None
         for attr in item.findall("torznab:attr", ns):
             name = attr.get("name", "")
             value = attr.get("value", "")
@@ -227,6 +229,13 @@ def _parse_torznab(xml_text):
                 except ValueError: pass
             elif name == "magneturl":
                 magnet = value
+            elif name == "infohash":
+                infohash = value.strip()
+            elif name == "downloadvolumefactor":
+                try:
+                    download_volume = float(value)
+                except ValueError:
+                    pass
             elif name == "tracker":
                 tracker = value
 
@@ -246,6 +255,10 @@ def _parse_torznab(xml_text):
             magnet = link
         if not magnet and guid.startswith("magnet:"):
             magnet = guid
+        if not infohash and magnet:
+            match = re.search(r"urn:btih:([A-Za-z0-9]+)", magnet)
+            if match:
+                infohash = match.group(1)
 
         if not title and magnet:
             m = re.search(r'dn=([^&]+)', magnet)
@@ -262,8 +275,24 @@ def _parse_torznab(xml_text):
             "leechers": leechers if leechers is not None else -1,
             "pub_date": pub_date,
             "indexer": indexer or tracker or "",
+            "infohash": (infohash or "").strip().lower(),
+            "download_volume": download_volume if download_volume is not None else -1,
         })
 
+    # The aggregate endpoint returns the same torrent from several indexers;
+    # the infohash identifies it. Keep the first occurrence so the list order
+    # stays the one Jackett gave us.
+    if results:
+        seen = set()
+        deduped = []
+        for result in results:
+            infohash = result["infohash"]
+            if infohash and infohash in seen:
+                continue
+            if infohash:
+                seen.add(infohash)
+            deduped.append(result)
+        results = deduped
     return results
 
 

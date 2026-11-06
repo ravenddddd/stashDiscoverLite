@@ -725,6 +725,12 @@
   margin-bottom: 0;
   min-width: 640px;
 }
+.sdr-search-table th,
+.sdr-search-table td {
+  /* Stash's theme sets .25rem .75rem on every table cell; the results table
+     is tighter so the nowrap columns leave the title more room. */
+  padding: 0.25rem 0.6rem;
+}
 .sdr-search-table td { vertical-align: middle; }
 /* Scene releases are often one dot-joined token ("The.Killing.1956…"); without
    a break opportunity the cell's min-content is the whole name and the column
@@ -732,8 +738,13 @@
    so the max-width above holds. */
 .sdr-search-item-title { overflow-wrap: anywhere; }
 .sdr-search-table th { white-space: nowrap; }
-.sdr-search-table th:first-child,
-.sdr-search-table td:first-child {
+/* The badge has its own column, empty on rows without a discount; the header
+   cell stays empty too. */
+.sdr-search-badge-cell {
+  text-align: center;
+}
+.sdr-search-table th:nth-child(2),
+.sdr-search-table td:nth-child(2) {
   /* A cap (not a floor): the title can no longer claim more than half the
      visible width, and the remaining columns keep their share. `max-width:
      50%` is the fallback for browsers without container query units. */
@@ -751,6 +762,11 @@
   text-align: right;
 }
 .sdr-search-item-actions > * + * { margin-left: 0.25rem; }
+.sdr-search-badge {
+  width: 3.8em;
+  padding: 0.25em;
+  text-align: center;
+}
 .sdr-search-pager {
   display: flex;
   justify-content: center;
