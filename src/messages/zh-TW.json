@@ -92,6 +92,7 @@
   "search.advanced.indexers": "站點",
   "search.advanced.indexers.hint": "Jackett 沒有回傳已設定的站點",
   "search.advanced.onlyFree": "僅免費",
+  "search.advanced.onlyAlive": "僅活種",
   "search.advanced.reset": "重設全部",
   "search.advanced.requestFilters": "Jackett 篩選：",
   "search.advanced.resultFilters": "結果內篩選：",

@@ -235,6 +235,20 @@ export function SearchAdvancedPanel(props: {
         </button>
         <button
           type="button"
+          data-sdr-only-alive=""
+          className={`btn btn-sm ${props.value.onlyAlive ? "btn-primary" : "btn-secondary"}`}
+          aria-pressed={props.value.onlyAlive}
+          onClick={() =>
+            props.onChange({
+              ...props.value,
+              onlyAlive: !props.value.onlyAlive,
+            })
+          }
+        >
+          {t("search.advanced.onlyAlive")}
+        </button>
+        <button
+          type="button"
           className="btn btn-sm btn-secondary sdr-adv-reset"
           onClick={props.onReset}
         >

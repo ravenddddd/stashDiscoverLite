@@ -22,6 +22,7 @@ describe("the advanced options", () => {
       categories: [],
       indexers: [],
       onlyFree: false,
+      onlyAlive: false,
       onlyXxx: false,
       sortKey: "",
       sortDirection: "desc",
@@ -34,6 +35,7 @@ describe("the advanced options", () => {
       categories: ["2000"],
       indexers: ["nyaasi"],
       onlyFree: true,
+      onlyAlive: true,
       onlyXxx: true,
       sortKey: "seeders",
       sortDirection: "asc",
@@ -51,6 +53,7 @@ describe("the advanced options", () => {
       JSON.stringify({
         categories: "2000",
         onlyFree: "yes",
+        onlyAlive: "yes",
         onlyXxx: "yes",
         pageSize: 7,
       })
@@ -73,6 +76,18 @@ describe("filterResults", () => {
   it("keeps only freeleech rows when asked", () => {
     expect(filterResults(items, advanced({ onlyFree: true }))).toEqual([
       items[0],
+    ]);
+  });
+
+  it("hides rows known to have no seeders, but keeps unknown counts", () => {
+    const seeded = [
+      { title: "dead", seeders: 0 },
+      { title: "alive", seeders: 12 },
+      { title: "unknown" },
+    ];
+    expect(filterResults(seeded, advanced({ onlyAlive: true }))).toEqual([
+      seeded[1],
+      seeded[2],
     ]);
   });
 });

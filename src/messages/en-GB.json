@@ -92,6 +92,7 @@
   "search.advanced.indexers": "Sites",
   "search.advanced.indexers.hint": "Jackett did not return any configured sites.",
   "search.advanced.onlyFree": "Only free",
+  "search.advanced.onlyAlive": "Only seeded",
   "search.advanced.reset": "Reset all",
   "search.advanced.requestFilters": "Jackett filters:",
   "search.advanced.resultFilters": "Result filters:",

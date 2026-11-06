@@ -19,6 +19,8 @@ export interface SearchAdvanced {
   indexers: string[];
   /** Show only results whose download volume factor is 0. */
   onlyFree: boolean;
+  /** Hide results known to have no seeders; an unknown count counts as alive. */
+  onlyAlive: boolean;
   /** Narrow the category picker to the XXX ids (60xx) and select them all. */
   onlyXxx: boolean;
   /** "" keeps Jackett's order. */
@@ -116,6 +118,7 @@ export function defaultAdvanced(): SearchAdvanced {
     categories: [],
     indexers: [],
     onlyFree: false,
+    onlyAlive: false,
     onlyXxx: false,
     sortKey: "",
     sortDirection: "desc",
@@ -145,6 +148,7 @@ export function loadAdvanced(): SearchAdvanced {
       categories: strings(parsed.categories),
       indexers: strings(parsed.indexers),
       onlyFree: parsed.onlyFree === true,
+      onlyAlive: parsed.onlyAlive === true,
       onlyXxx: parsed.onlyXxx === true,
       sortKey: isSortKey(parsed.sortKey) ? parsed.sortKey : "",
       sortDirection: parsed.sortDirection === "asc" ? "asc" : "desc",
@@ -167,14 +171,19 @@ export function saveAdvanced(value: SearchAdvanced): void {
 
 interface Filterable {
   download_volume?: number;
+  seeders?: number;
 }
 
 export function filterResults<T extends Filterable>(
   items: readonly T[],
   advanced: SearchAdvanced
 ): T[] {
-  if (!advanced.onlyFree) return [...items];
-  return items.filter((item) => item.download_volume === 0);
+  return items.filter((item) => {
+    if (advanced.onlyFree && item.download_volume !== 0) return false;
+    // Only a known zero is dead: missing counts (undefined or null) pass.
+    if (advanced.onlyAlive && item.seeders === 0) return false;
+    return true;
+  });
 }
 
 interface Sortable {

@@ -92,6 +92,7 @@
   "search.advanced.indexers": "サイト",
   "search.advanced.indexers.hint": "Jackett から設定済みサイトが返されませんでした",
   "search.advanced.onlyFree": "無料のみ",
+  "search.advanced.onlyAlive": "シードありのみ",
   "search.advanced.reset": "すべてリセット",
   "search.advanced.requestFilters": "Jackett フィルタ：",
   "search.advanced.resultFilters": "結果内フィルタ：",

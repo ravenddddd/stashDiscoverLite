@@ -352,6 +352,39 @@ describe("the search panel", () => {
     );
   });
 
+  it("hides dead torrents when the seeded button is on", async () => {
+    runLocalizedOp.mockResolvedValue({
+      results: [
+        { title: "dead", seeders: 0 },
+        { title: "alive", seeders: 4 },
+        { title: "unknown" },
+      ],
+      count: 3,
+    });
+    await startSearch({}, { code: "SSIS-001" });
+    expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(3);
+
+    act(() => {
+      (
+        document.querySelector('[aria-label="Advanced"]') as HTMLElement
+      ).click();
+    });
+    const button = document.querySelector(
+      "[data-sdr-only-alive]"
+    ) as HTMLButtonElement;
+    act(() => button.click());
+
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(2);
+    const titles = [...document.querySelectorAll(".sdr-search-item-title")].map(
+      (cell) => cell.textContent
+    );
+    expect(titles).toEqual(["alive", "unknown"]);
+    expect(document.querySelector(".sdr-search-header")?.textContent).toBe(
+      "Search Results (2 / 3)"
+    );
+  });
+
   it("quick-selects only the XXX categories", async () => {
     runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
     await startSearch({}, { code: "SSIS-001" });
