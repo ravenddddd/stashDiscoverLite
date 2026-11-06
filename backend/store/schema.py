@@ -13,7 +13,7 @@ import sqlite3
 from ..services import r18
 from . import fields
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 # v1 holds decisions only: what the browser used to keep in localStorage.
 _SCHEMA_V1 = """
@@ -218,6 +218,14 @@ _SCHEMA_V8 = (
     ") WITHOUT ROWID",
 )
 
+# v9: the ownership filter compared `lower(endpoint || ':' || box_scene_id)`
+# against owned_keys, which cannot use an index. The key is now a column,
+# written on upsert and indexed, so "missing only" is an index lookup.
+_SCHEMA_V9 = (
+    "ALTER TABLE scenes ADD COLUMN stash_key TEXT NOT NULL DEFAULT ''",
+    "CREATE INDEX IF NOT EXISTS scenes_stash_key ON scenes(stash_key)",
+)
+
 def _statements(conn, statements):
     """Run DDL that may already be applied; anything else is a real error."""
     for statement in statements:
@@ -295,6 +303,15 @@ def _migrate_v8(conn):
         )
 
 
+def _migrate_v9(conn):
+    _statements(conn, _SCHEMA_V9)
+    # Backfill the key for rows written before the column existed.
+    conn.execute(
+        "UPDATE scenes SET stash_key = lower(endpoint || ':' || box_scene_id)"
+        " WHERE stash_key = ''"
+    )
+
+
 MIGRATIONS = (
     (1, _migrate_v1),
     (2, _migrate_v2),
@@ -304,6 +321,7 @@ MIGRATIONS = (
     (6, _migrate_v6),
     (7, _migrate_v7),
     (8, _migrate_v8),
+    (9, _migrate_v9),
 )
 
 

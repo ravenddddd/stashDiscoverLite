@@ -20,7 +20,7 @@ if str(ROOT) not in sys.path:
 from backend.ops import store as store_ops  # noqa: E402
 from backend.services import images as image_service  # noqa: E402
 from backend.services import r18 as r18_service  # noqa: E402
-from backend.store import db, decisions  # noqa: E402
+from backend.store import catalog, db, decisions, schema  # noqa: E402
 
 
 def load_store():
@@ -54,7 +54,7 @@ class StoreTest(unittest.TestCase):
 
     def test_empty_load_has_the_expected_shape(self):
         data = self.run_op("load")
-        self.assertEqual(data["version"], 8)
+        self.assertEqual(data["version"], 9)
         self.assertEqual(data["ignore_scenes"], [])
         self.assertEqual(data["ignore_performers"], [])
         self.assertEqual(data["followed"], [])
@@ -68,7 +68,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 8)
+        self.assertEqual(version, 9)
 
     def test_ignore_roundtrip_and_delete(self):
         result = self.patch(
@@ -299,6 +299,56 @@ class CatalogTest(unittest.TestCase):
                 }
             ],
         )
+
+    def test_a_page_reads_performers_in_batches(self):
+        """One page must not cost one query per scene."""
+        self.upsert(
+            *[
+                scene(
+                    str(index),
+                    performers=[
+                        {"id": "p%d" % index, "name": "P%d" % index}
+                    ],
+                )
+                for index in range(30)
+            ]
+        )
+        conn = self.store.connect(self.store.db_path(self.dir))
+        self.addCleanup(conn.close)
+        statements = []
+        conn.set_trace_callback(statements.append)
+        page = catalog.query(conn, {"endpoint": self.endpoint, "limit": 30})
+        conn.set_trace_callback(None)
+
+        self.assertEqual(len(page["scenes"]), 30)
+        self.assertEqual(page["scenes"][0]["performers"][0]["name"], "P0")
+        selects = [
+            statement
+            for statement in statements
+            if statement.lstrip().upper().startswith("SELECT")
+        ]
+        # COUNT + the page itself + one performers query + no icon query.
+        self.assertLessEqual(len(selects), 4)
+
+    def test_the_ownership_key_is_backfilled_on_migration(self):
+        conn = self.store.connect(self.store.db_path(self.dir))
+        self.addCleanup(conn.close)
+        for target, migrate in schema.MIGRATIONS:
+            if target <= 8:
+                migrate(conn)
+        conn.execute("PRAGMA user_version = 8")
+        conn.execute(
+            "INSERT INTO scenes(endpoint, box_scene_id, dedupe_key,"
+            " first_seen_at, last_seen_at) VALUES(?, ?, ?, 1, 1)",
+            (self.endpoint, "Old-1", "id:%s:old-1" % self.endpoint),
+        )
+        conn.commit()
+
+        schema.ensure_schema(conn)
+        key = conn.execute("SELECT stash_key FROM scenes").fetchone()[0]
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        self.assertEqual(key, self.endpoint + ":old-1")
+        self.assertEqual(version, 9)
 
     def test_a_page_roundtrip(self):
         result = self.upsert(

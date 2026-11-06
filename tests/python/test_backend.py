@@ -348,7 +348,7 @@ class ProtocolTest(unittest.TestCase):
         lines = self.lines(output)
         self.assertEqual(len(lines), 1)
         payload = json.loads(lines[0])
-        self.assertEqual(payload["output"]["version"], 8)
+        self.assertEqual(payload["output"]["version"], 9)
 
     def test_an_unknown_mode_answers_with_one_error_line(self):
         output = self.run_main({"args": {"mode": "nope"}})

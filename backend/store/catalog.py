@@ -17,23 +17,27 @@ MAX_IMAGES = 1
 MAX_TAGS = 40
 
 MAX_URLS = fields.MAX_URLS
+# One IN list per query; keeps below SQLite's bound-parameter limit on old
+# builds (999 by default before 3.32).
+_BATCH = 400
 
 
-def _attach_icon_locals(conn, urls):
-    """Add the cached file for each site icon, when one exists."""
-    icons = [url.get("icon") for url in urls if url.get("icon")]
-    if not icons:
-        return urls
-    marks = ",".join("?" for _ in icons)
-    rows = conn.execute(
-        "SELECT source_url, rel_path FROM image_files"
-        " WHERE source_url IN ({})".format(marks),
-        icons,
-    ).fetchall()
-    local = {source: path for source, path in rows if path}
-    for url in urls:
-        url["icon_local"] = local.get(url.get("icon", ""), "")
-    return urls
+def _icon_files(conn, urls):
+    """The cached file for each of these source URLs, where one exists."""
+    wanted = [url for url in dict.fromkeys(urls) if url]
+    found = {}
+    for start in range(0, len(wanted), _BATCH):
+        chunk = wanted[start:start + _BATCH]
+        marks = ",".join("?" for _ in chunk)
+        for source, rel_path in conn.execute(
+            "SELECT source_url, rel_path FROM image_files"
+            " WHERE source_url IN ({})".format(marks),
+            chunk,
+        ):
+            if rel_path:
+                found[source] = rel_path
+    return found
+
 
 
 def _upsert_box_performer(conn, endpoint, performer, now):
@@ -96,13 +100,14 @@ def _upsert_scene(conn, endpoint, scene, now):
 
     conn.execute(
         "INSERT INTO scenes"
-        "(endpoint, box_scene_id, code, dedupe_key, title, release_date,"
-        " duration, studio_id, studio_name, details, production_date, director,"
-        " images_json, urls_json, tags_json, first_seen_at, last_seen_at,"
-        " metadata_at, cover_url)"
-        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        "(endpoint, box_scene_id, code, dedupe_key, stash_key, title,"
+        " release_date, duration, studio_id, studio_name, details,"
+        " production_date, director, images_json, urls_json, tags_json,"
+        " first_seen_at, last_seen_at, metadata_at, cover_url)"
+        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT(endpoint, box_scene_id) DO UPDATE SET"
         " code=excluded.code, dedupe_key=excluded.dedupe_key,"
+        " stash_key=excluded.stash_key,"
         " title=excluded.title, release_date=excluded.release_date,"
         " duration=excluded.duration,"
         " studio_id=excluded.studio_id, studio_name=excluded.studio_name,"
@@ -119,6 +124,7 @@ def _upsert_scene(conn, endpoint, scene, now):
             scene_id,
             code,
             fields.dedupe_key(endpoint, scene_id, code),
+            fields.stash_key(endpoint, scene_id),
             fields.optional_text(scene.get("title"), 500),
             fields.optional_text(scene.get("release_date"), 20),
             int(duration),
@@ -234,8 +240,7 @@ def _where(payload):
         params.append(since)
     if payload.get("missing_only") is True:
         clauses.append(
-            "NOT EXISTS (SELECT 1 FROM owned_keys o"
-            " WHERE o.key = lower(s.endpoint || ':' || s.box_scene_id))"
+            "NOT EXISTS (SELECT 1 FROM owned_keys o WHERE o.key = s.stash_key)"
         )
         clauses.append(
             "NOT EXISTS (SELECT 1 FROM owned_keys o WHERE o.key = s.dedupe_key)"
@@ -255,37 +260,23 @@ _SELECT = (
 )
 
 
-def _scene_row(conn, row):
-    endpoint = row[0]
-    scene_id = row[1]
-    performers = [
-        {
-            "id": item[0],
-            "name": item[1],
-            "image": item[2],
-            "gender": item[3],
-            "birth_date": item[4],
-            "country": item[5],
-            "image_local": item[6] or "",
-        }
-        for item in conn.execute(
-            "SELECT sp.box_performer_id, COALESCE(bp.name, ''),"
-            " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
-            " COALESCE(bp.birth_date, ''), COALESCE(bp.country, ''),"
-            " COALESCE(f.rel_path, '')"
-            " FROM scene_performers sp"
-            " LEFT JOIN box_performers bp"
-            "   ON bp.endpoint=sp.endpoint"
-            "  AND bp.box_performer_id=sp.box_performer_id"
-            " LEFT JOIN image_files f ON f.source_url = bp.image"
-            " WHERE sp.endpoint=? AND sp.box_scene_id=?"
-            " ORDER BY sp.box_performer_id",
-            (endpoint, scene_id),
-        )
-    ]
+_SELECT_PERFORMERS = (
+    "SELECT sp.endpoint, sp.box_scene_id, sp.box_performer_id,"
+    " COALESCE(bp.name, ''), COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
+    " COALESCE(bp.birth_date, ''), COALESCE(bp.country, ''),"
+    " COALESCE(f.rel_path, '')"
+    " FROM scene_performers sp"
+    " LEFT JOIN box_performers bp"
+    "   ON bp.endpoint=sp.endpoint"
+    "  AND bp.box_performer_id=sp.box_performer_id"
+    " LEFT JOIN image_files f ON f.source_url = bp.image"
+)
+
+
+def _scene_base(row):
     return {
-        "endpoint": endpoint,
-        "id": scene_id,
+        "endpoint": row[0],
+        "id": row[1],
         "code": row[2],
         "dedupe_key": row[3],
         "title": row[4],
@@ -296,9 +287,7 @@ def _scene_row(conn, row):
         "production_date": row[10] or "",
         "director": row[11] or "",
         "images": json.loads(row[12] or "[]"),
-        "urls": _attach_icon_locals(
-            conn, fields.url_list(json.loads(row[13] or "[]"), MAX_URLS)
-        ),
+        "urls": fields.url_list(json.loads(row[13] or "[]"), MAX_URLS),
         "tags": [
             tag if isinstance(tag, dict) else {"id": "", "name": str(tag)}
             for tag in json.loads(row[14] or "[]")
@@ -307,8 +296,69 @@ def _scene_row(conn, row):
         "last_seen_at": row[16],
         "shots_status": row[17] or "",
         "cover_local": (row[18] if len(row) > 18 else "") or "",
-        "performers": performers,
+        "performers": [],
     }
+
+
+def _attach_performers(conn, scenes):
+    """All performers for the page in a handful of queries, not one per row.
+
+    One query per endpoint (a page usually has one), each keyed by scene id so
+    the `scene_performers` primary key does the work.
+    """
+    by_endpoint = {}
+    for scene in scenes:
+        by_endpoint.setdefault(scene["endpoint"], []).append(scene["id"])
+    buckets = {}
+    for endpoint, ids in by_endpoint.items():
+        for start in range(0, len(ids), _BATCH):
+            chunk = ids[start:start + _BATCH]
+            marks = ",".join("?" for _ in chunk)
+            for item in conn.execute(
+                _SELECT_PERFORMERS
+                + " WHERE sp.endpoint=? AND sp.box_scene_id IN ({})".format(marks)
+                + " ORDER BY sp.box_scene_id, sp.box_performer_id",
+                [endpoint] + chunk,
+            ):
+                buckets.setdefault((item[0], item[1]), []).append({
+                    "id": item[2],
+                    "name": item[3],
+                    "image": item[4],
+                    "gender": item[5],
+                    "birth_date": item[6],
+                    "country": item[7],
+                    "image_local": item[8] or "",
+                })
+    for scene in scenes:
+        scene["performers"] = buckets.get(
+            (scene["endpoint"], scene["id"]), []
+        )
+
+
+def _scene_rows(conn, rows):
+    scenes = [_scene_base(row) for row in rows]
+    if not scenes:
+        return scenes
+
+    # Site icons: one lookup for the whole page, then assigned per URL. The
+    # key is present on every URL of a scene that has any icon, which is what
+    # the per-row version did.
+    icons = [
+        url.get("icon")
+        for scene in scenes
+        for url in scene["urls"]
+        if url.get("icon")
+    ]
+    local = _icon_files(conn, icons)
+    for scene in scenes:
+        urls = scene["urls"]
+        if not any(url.get("icon") for url in urls):
+            continue
+        for url in urls:
+            url["icon_local"] = local.get(url.get("icon", ""), "")
+
+    _attach_performers(conn, scenes)
+    return scenes
 
 
 def query(conn, payload, _plugin_dir=None):
@@ -335,7 +385,7 @@ def query(conn, payload, _plugin_dir=None):
 
     return {
         "count": count,
-        "scenes": [_scene_row(conn, row) for row in rows],
+        "scenes": _scene_rows(conn, rows),
     }
 
 
@@ -347,7 +397,7 @@ def scene(conn, payload, _plugin_dir=None):
         _SELECT + " WHERE s.endpoint=? AND s.box_scene_id=?",
         (endpoint, scene_id),
     ).fetchone()
-    return {"scene": _scene_row(conn, row) if row else None}
+    return {"scene": (_scene_rows(conn, [row])[0] if row else None)}
 
 
 def remove(conn, payload, _plugin_dir=None):
