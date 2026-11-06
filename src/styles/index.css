@@ -578,6 +578,17 @@
   display: block;
   margin-bottom: 2px;
 }
+/* A source-only tag keeps the native chip and gains a small cloud. */
+.sdr-tag-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.sdr-tag-source-icon {
+  width: 10px;
+  height: 10px;
+  color: #8fd0ff;
+}
 .sdr-synopsis-text {
   font-size: 0.875rem;
   line-height: 1.7;

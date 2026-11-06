@@ -3,11 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const copyText = vi.fn();
 const lookupPerformers = vi.fn();
+const lookupTags = vi.fn();
 vi.mock("@/lib/dom", () => ({
   copyText: (...args: unknown[]) => copyText(...args),
 }));
 vi.mock("@/data/performer-links", () => ({
   lookupPerformers: (...args: unknown[]) => lookupPerformers(...args),
+}));
+vi.mock("@/data/tag-links", () => ({
+  lookupTags: (...args: unknown[]) => lookupTags(...args),
 }));
 
 import {
@@ -61,6 +65,7 @@ beforeEach(() => {
   });
   copyText.mockResolvedValue(undefined);
   lookupPerformers.mockResolvedValue(new Map());
+  lookupTags.mockResolvedValue(new Map());
   document.body.innerHTML = "";
   (
     globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
@@ -221,6 +226,35 @@ describe("the details block", () => {
       name: "Box Other",
     });
     expect(onPerformer.mock.calls[1]?.[1]?.localId).toBeUndefined();
+  });
+
+  it("links local tags and marks the rest", async () => {
+    lookupTags.mockResolvedValue(
+      new Map([["t1", { id: "7", name: "Local Tag" }]])
+    );
+
+    await act(async () => {
+      setModalDetails(
+        { boxName: "StashDB", endpoint: "https://stashdb.org/graphql" },
+        {
+          tags: [
+            { id: "t1", name: "Box Tag" },
+            { id: "t2", name: "Box Only" },
+          ],
+        }
+      );
+      await new Promise((done) => setTimeout(done, 0));
+    });
+
+    const links = [...container.querySelectorAll(".tag-link a")];
+    expect(links).toHaveLength(2);
+    expect(links[0]?.textContent).toBe("Local Tag");
+    expect(links[0]?.getAttribute("href")).toContain("/tags/7");
+    expect(links[0]?.getAttribute("title")).toBeNull();
+
+    expect(links[1]?.textContent).toBe("Box Only");
+    expect(links[1]?.getAttribute("href")).toContain("/tags/t2");
+    expect(links[1]?.getAttribute("title")).toBe("Not in library");
   });
 
   it("renders tags, synopsis and urls", () => {

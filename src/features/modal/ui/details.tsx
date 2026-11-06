@@ -6,11 +6,14 @@
  * floating avatar card, which is still DOM and is handed the pill element.
  */
 import { lookupPerformers, type LocalPerformer } from "@/data/performer-links";
+import { lookupTags, type LocalTag } from "@/data/tag-links";
 import { copyText } from "@/lib/dom";
 import { formatDuration } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { boxWebBase } from "@/lib/box-url";
+import { appUrl } from "@/lib/url";
 import { PerformerCard } from "@/native/PerformerCard";
+import { Icon, faCloud } from "@/native/stash";
 import { React } from "@/ui/react";
 
 export interface DetailPerformer {
@@ -25,6 +28,7 @@ export interface DetailPerformer {
 }
 
 const EMPTY_LINKS = new Map<string, LocalPerformer>();
+const EMPTY_TAGS = new Map<string, LocalTag>();
 
 interface DetailScene {
   title?: string | null;
@@ -35,7 +39,12 @@ interface DetailScene {
   director?: string | null;
   studio?: { name?: string | null } | null;
   performers?: Array<{ performer?: DetailPerformer | null }> | null;
-  tags?: Array<{ id?: string; name?: string | null }> | null;
+  tags?: Array<{
+    id?: string;
+    name?: string | null;
+    /** Set when the box tag is linked to a local tag. */
+    localId?: string;
+  }> | null;
   details?: string | null;
   urls?: Array<{
     url?: string | null;
@@ -173,21 +182,33 @@ function PerformerRow(props: {
   );
 }
 
-/** Stash's own tag chip: `tag-item tag-link` badge, linked to the source tag. */
+/** Stash's own tag chip: `tag-item tag-link` badge. Linked tags open their
+ * local page; the rest open the source and carry a small cloud. */
 function TagChip(props: {
-  tag: { id?: string; name?: string | null };
+  tag: { id?: string; name?: string | null; localId?: string };
   endpoint: string;
 }): unknown {
   const name = props.tag.name ?? "";
   const id = props.tag.id ?? "";
+  const localId = props.tag.localId;
+  const href = localId
+    ? appUrl(`/tags/${localId}`)
+    : id && props.endpoint
+      ? `${boxWebBase(props.endpoint)}/tags/${id}`
+      : "";
   return (
     <span className="badge badge-secondary tag-item tag-link">
-      {id && props.endpoint ? (
+      {href ? (
         <a
-          href={`${boxWebBase(props.endpoint)}/tags/${id}`}
+          className="sdr-tag-source-link"
+          href={href}
           target="_blank"
           rel="noopener noreferrer"
+          title={localId ? undefined : t("detail.notInLibrary")}
         >
+          {localId ? null : (
+            <Icon className="sdr-tag-source-icon" icon={faCloud} />
+          )}
           {name}
         </a>
       ) : (
@@ -226,6 +247,10 @@ export function ModalDetails(): unknown {
     endpoint: string;
     byId: Map<string, LocalPerformer>;
   }>({ endpoint: "", byId: EMPTY_LINKS });
+  const [localTags, setLocalTags] = React.useState<{
+    endpoint: string;
+    byId: Map<string, LocalTag>;
+  }>({ endpoint: "", byId: EMPTY_TAGS });
   const scene = current.scene;
   const endpoint = String(current.item.endpoint ?? "");
 
@@ -278,6 +303,31 @@ export function ModalDetails(): unknown {
       country: local.country || performer.country,
       images: local.image_path ? [{ url: local.image_path }] : performer.images,
     };
+  });
+
+  // The same resolution for tags: a linked tag takes the local name and
+  // links in-app; the rest keep the box name and point at the box.
+  const boxTags = React.useMemo(() => scene.tags ?? [], [scene.tags]);
+
+  React.useEffect(() => {
+    const ids = boxTags.map((tag) => String(tag.id ?? "")).filter(Boolean);
+    if (!endpoint || !ids.length) return;
+    let live = true;
+    lookupTags(endpoint, ids).then((byId) => {
+      if (live) setLocalTags({ endpoint, byId });
+    });
+    return () => {
+      live = false;
+    };
+  }, [endpoint, boxTags]);
+
+  const tagLinks =
+    localTags.endpoint === endpoint ? localTags.byId : EMPTY_TAGS;
+  const tags = boxTags.map((tag) => {
+    const local = tagLinks.get(String(tag.id ?? ""));
+    return local
+      ? { ...tag, name: local.name || tag.name, localId: local.id }
+      : tag;
   });
 
   return (
@@ -338,16 +388,16 @@ export function ModalDetails(): unknown {
         </Row>
       ) : null}
 
-      {(scene.tags ?? []).some((tag) => tag?.name) ? (
+      {tags.some((tag) => tag?.name) ? (
         <Row label={tn("tags")}>
           <div className="sdr-pill-row">
-            {(scene.tags ?? [])
+            {tags
               .filter((tag) => tag?.name)
               .map((tag, index) => (
                 <TagChip
                   key={`${tag.id ?? tag.name}-${index}`}
                   tag={tag}
-                  endpoint={String(current.item.endpoint ?? "")}
+                  endpoint={endpoint}
                 />
               ))}
           </div>
