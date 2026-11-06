@@ -502,8 +502,7 @@
   z-index: 16;
   opacity: 0.9;
   pointer-events: none;
-  /* The badge is 75% of its parent by default; double the previous size. */
-  font-size: 1.5rem;
+  font-size: 1.2rem;
   line-height: 1.2;
 }
 .sdr-carousel-hero-empty {
