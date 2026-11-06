@@ -287,6 +287,7 @@ function ResultRow(props: { res: SearchResource }): unknown {
     typeof volume === "number" && volume > 0 && volume < 1
       ? Math.min(99, Math.max(1, Math.round((1 - volume) * 100)))
       : 0;
+  const full = typeof volume === "number" && volume >= 1;
 
   return (
     <tr className="sdr-search-item">
@@ -297,7 +298,15 @@ function ResultRow(props: { res: SearchResource }): unknown {
           <span className="badge badge-warning sdr-search-badge">
             {`-${discount}%`}
           </span>
-        ) : null}
+        ) : full ? (
+          <span className="badge badge-danger sdr-search-badge sdr-search-badge-full">
+            100%
+          </span>
+        ) : (
+          <span className="badge badge-secondary sdr-search-badge sdr-search-badge-unknown">
+            ???
+          </span>
+        )}
       </td>
       <td className="sdr-search-item-title" title={res.title || ""}>
         {title}

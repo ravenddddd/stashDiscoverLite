@@ -830,8 +830,7 @@
    so the max-width above holds. */
 .sdr-search-item-title { overflow-wrap: anywhere; }
 .sdr-search-table th { white-space: nowrap; }
-/* The badge has its own column, empty on rows without a discount; the header
-   cell stays empty too. */
+/* The badge has its own column; the header cell stays empty too. */
 .sdr-search-badge-cell {
   text-align: center;
 }
@@ -859,6 +858,10 @@
   padding: 0.25em;
   text-align: center;
 }
+/* Full price and unknown sit below free and discount in the visual hierarchy:
+   every row carries a badge now, so the column reads as a traffic light. */
+.sdr-search-badge.sdr-search-badge-full { background-color: #9c4444; }
+.sdr-search-badge.sdr-search-badge-unknown { background-color: #5a6068; }
 .sdr-search-pager {
   display: flex;
   justify-content: center;

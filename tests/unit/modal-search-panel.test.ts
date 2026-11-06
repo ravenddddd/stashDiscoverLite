@@ -222,6 +222,29 @@ describe("the search panel", () => {
     expect(badges).toEqual(["-100%", "-50%"]);
   });
 
+  it("badges every download-volume state", async () => {
+    runLocalizedOp.mockResolvedValue({
+      results: [
+        { title: "free", download_volume: 0 },
+        { title: "half", download_volume: 0.5 },
+        { title: "full", download_volume: 1 },
+        { title: "unknown" },
+      ],
+      count: 4,
+    });
+    await startSearch({}, { code: "SSIS-001" });
+
+    const badges = [...document.querySelectorAll(".sdr-search-badge")];
+    expect(badges.map((badge) => badge.textContent)).toEqual([
+      "-100%",
+      "-50%",
+      "100%",
+      "???",
+    ]);
+    expect(badges[2]?.className).toContain("sdr-search-badge-full");
+    expect(badges[3]?.className).toContain("sdr-search-badge-unknown");
+  });
+
   it("marks an edited query as custom", async () => {
     runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
     await startSearch({}, { code: "SSIS-001", title: "A title" });
