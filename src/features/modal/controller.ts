@@ -112,27 +112,6 @@ function currentItem(): ModalItem | null {
   return (sessionState.modal as ModalItem | null) ?? null;
 }
 
-/**
- * The backend only fetches a gallery when the scene carries an r18.dev URL.
- * Checking that here lets the "no screenshots" badge render with the modal's
- * first frame instead of popping in when the store call returns; a scene that
- * does have a link stays "unknown" until the call says otherwise.
- */
-const R18_DETAIL_URL =
-  /r18\.dev\/videos\/vod\/movies\/detail\/-\/(?:id|combined)=/;
-
-function hasR18Link(scene: ModalScene): boolean {
-  const urls = (
-    scene as { urls?: Array<{ url?: string | null } | string> | null }
-  ).urls;
-  if (!Array.isArray(urls)) return false;
-  return urls.some((entry) =>
-    R18_DETAIL_URL.test(
-      typeof entry === "string" ? entry : String(entry?.url ?? "")
-    )
-  );
-}
-
 function itemOf(node: Element): ModalItem | null {
   const item = (node as unknown as { __sdrItem?: ModalItem }).__sdrItem;
   return item?.scene ? item : null;
@@ -212,11 +191,12 @@ export function openModal(
   // first, then probe each one and add what actually loads.
   const initial = list[0] ?? "";
   resetCarousel(initial ? [initial] : []);
-  // No r18 link, or a cached "none": the badge is part of the first frame.
-  // A scene with a link and no cached answer waits for the store call.
+  // The backend records "none" (queried, empty) and "nosource" (nothing it
+  // can query) on the row. Either is a known "no screenshots", so the badge
+  // is part of the first frame; otherwise the store call decides.
   const cachedShots = item.shotsStatus ?? "";
   setCarouselShots(
-    !hasR18Link(item.scene) || cachedShots === "none" ? "none" : "unknown"
+    cachedShots === "none" || cachedShots === "nosource" ? "none" : "unknown"
   );
   // The hero only sets a background for the current slide; preloading starts
   // every request at once so flipping does not wait.

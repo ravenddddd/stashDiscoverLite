@@ -38,7 +38,7 @@ class StoreTest(unittest.TestCase):
 
     def test_empty_load_has_the_expected_shape(self):
         data = self.run_op("load")
-        self.assertEqual(data["version"], 5)
+        self.assertEqual(data["version"], 6)
         self.assertEqual(data["ignore_scenes"], [])
         self.assertEqual(data["ignore_performers"], [])
         self.assertEqual(data["followed"], [])
@@ -52,7 +52,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 5)
+        self.assertEqual(version, 6)
 
     def test_ignore_roundtrip_and_delete(self):
         result = self.patch(
@@ -486,8 +486,25 @@ class ShotsTest(unittest.TestCase):
         with mock.patch.object(self.store, "_r18_gallery") as gallery:
             result = self.fetch()
         gallery.assert_not_called()
-        self.assertEqual(result["status"], "none")
+        self.assertEqual(result["status"], "nosource")
         self.assertEqual(result["urls"], [])
+
+    def test_the_upsert_records_a_scene_without_a_source(self):
+        self.upsert([{"url": "https://www.dmm.co.jp/digital/video/abc123/"}])
+        row = self.run_op(
+            "catalog.query", {"endpoint": self.endpoint}
+        )["scenes"][0]
+        self.assertEqual(row["shots_status"], "nosource")
+
+    def test_the_upsert_clears_nosource_when_a_link_appears(self):
+        self.upsert([{"url": "https://example.test/none"}])
+        self.upsert(
+            [{"url": "https://r18.dev/videos/vod/movies/detail/-/id=abc123/"}]
+        )
+        row = self.run_op(
+            "catalog.query", {"endpoint": self.endpoint}
+        )["scenes"][0]
+        self.assertEqual(row["shots_status"], "")
 
     def test_maps_the_page_url_to_its_json_endpoint(self):
         self.upsert(

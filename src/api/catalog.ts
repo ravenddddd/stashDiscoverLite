@@ -94,7 +94,7 @@ export interface SceneShots {
   /** The r18.dev JSON endpoint the scene's page URL was mapped to. */
   json_url: string;
   urls: string[];
-  status: "ok" | "none" | "error" | "missing";
+  status: "ok" | "none" | "nosource" | "error" | "missing";
   fetched_at: number;
   cached: boolean;
   error?: string;

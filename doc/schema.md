@@ -184,10 +184,23 @@ Schema version 5 adds `scenes.shots_json`, `scenes.shots_at` and
 `scenes.shots_status`. `shots.fetch` maps an r18.dev page URL from the scene to
 its JSON endpoint (`/detail/-/id=<x>/` → `/detail/-/combined=<x>/json`),
 downloads the gallery **on the Stash host** — `urllib` picks up `HTTP(S)_PROXY`
-from the environment — and caches the URLs on the row: positive results for 30
-days, misses and errors for one day. `catalog.upsert` never writes these
-columns, so a sync pass cannot wipe them; no id is derived from the code and no
+from the environment — and caches the URLs on the row: `ok` and `nosource` for
+30 days, `none` and errors for one day. No id is derived from the code and no
 image is probed or enumerated.
+
+`shots_status` is the verdict the UI reads, and the backend owns it:
+
+- `""` — not answered yet;
+- `ok` — URLs cached in `shots_json`;
+- `none` — queried, the gallery was empty;
+- `nosource` — the scene has no link the backend can query at all;
+- `error` — the request failed (retried after a day).
+
+Version 6 has `catalog.upsert` maintain `nosource` from the URL list (clearing
+it if a link later appears) and backfills existing rows once. `catalog.query`
+and `catalog.scene` return the column, so the modal knows "no screenshots"
+before it opens instead of waiting for a round trip. The sync never touches
+`shots_json`/`shots_at`.
 
 ## v3 — sync behaviour
 

@@ -26,7 +26,7 @@ import sqlite3
 import time
 import urllib.request
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 # Read marks expire after seven days, matching the browser's own rule.
 READ_MARK_TTL_MS = 7 * 24 * 3600 * 1000
@@ -279,6 +279,22 @@ def ensure_schema(conn):
             except sqlite3.OperationalError as exc:
                 if "duplicate column" not in str(exc).lower():
                     raise
+    if version < 6:
+        for endpoint, scene_id, urls_json in conn.execute(
+            "SELECT endpoint, box_scene_id, urls_json FROM scenes"
+            " WHERE shots_status = ''"
+        ).fetchall():
+            try:
+                urls = _url_list(json.loads(urls_json or "[]"), MAX_URLS)
+            except ValueError:
+                continue
+            if not _r18_json_url(urls):
+                conn.execute(
+                    "UPDATE scenes SET shots_status = 'nosource'"
+                    " WHERE endpoint = ? AND box_scene_id = ?"
+                    " AND shots_status = ''",
+                    (endpoint, scene_id),
+                )
     conn.execute("PRAGMA user_version = {}".format(SCHEMA_VERSION))
     conn.commit()
     return SCHEMA_VERSION
@@ -672,6 +688,23 @@ def _upsert_scene(conn, endpoint, scene, now):
         ),
     )
 
+    # No usable source means no gallery, ever: record that on the row so the
+    # UI knows before asking. A scene that gains a link goes back to "unknown".
+    if _r18_json_url(urls):
+        conn.execute(
+            "UPDATE scenes SET shots_status = ''"
+            " WHERE endpoint = ? AND box_scene_id = ?"
+            " AND shots_status = 'nosource'",
+            (endpoint, scene_id),
+        )
+    else:
+        conn.execute(
+            "UPDATE scenes SET shots_status = 'nosource'"
+            " WHERE endpoint = ? AND box_scene_id = ?"
+            " AND shots_status = ''",
+            (endpoint, scene_id),
+        )
+
     conn.execute(
         "DELETE FROM scene_performers WHERE endpoint=? AND box_scene_id=?",
         (endpoint, scene_id),
@@ -904,9 +937,10 @@ def _write_shots(conn, endpoint, scene_id, urls, status, now):
 def _shots_fetch(conn, payload):
     """Screenshot URLs for one scene, cached on its row.
 
-    Positive entries live for 30 days, "no gallery"/errors for one day; a
-    `force` request bypasses the cache. The catalog upsert never touches the
-    shots columns, so a sync pass cannot wipe them.
+    "ok" and "nosource" live for 30 days, "none"/errors for one day; a `force`
+    request bypasses the cache. "nosource" means the scene has no link the
+    backend can query at all, so there is nothing to retry until the URL list
+    changes (`_upsert_scene` clears it when a link appears).
     """
     endpoint = _part(payload, "endpoint")
     scene_id = _text(payload, "scene_id").strip()
@@ -928,12 +962,20 @@ def _shots_fetch(conn, payload):
     now = now_ms()
     status = str(row[3] or "")
     fetched_at = int(row[2] or 0)
-    ttl = SHOTS_TTL_MS if status == "ok" else SHOTS_MISS_TTL_MS
+    ttl = (
+        SHOTS_TTL_MS if status in ("ok", "nosource") else SHOTS_MISS_TTL_MS
+    )
     json_url = _r18_json_url(
         _url_list(json.loads(row[0] or "[]"), MAX_URLS)
     ) or ""
 
-    if not force and status and now - fetched_at < ttl:
+    # A stale "nosource" with a link now present is refetched.
+    if (
+        not force
+        and status
+        and now - fetched_at < ttl
+        and not (status == "nosource" and json_url)
+    ):
         try:
             cached = json.loads(row[1] or "[]")
         except ValueError:
@@ -952,11 +994,11 @@ def _shots_fetch(conn, payload):
         }
 
     if not json_url:
-        _write_shots(conn, endpoint, scene_id, [], "none", now)
+        _write_shots(conn, endpoint, scene_id, [], "nosource", now)
         return {
             "json_url": "",
             "urls": [],
-            "status": "none",
+            "status": "nosource",
             "fetched_at": now,
             "cached": False,
         }
