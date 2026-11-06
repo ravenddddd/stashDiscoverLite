@@ -16,6 +16,7 @@ Modes:
   store           — the plugin's own SQLite store, args: op, payload (sdr_store.py)
 """
 
+import concurrent.futures
 import sys
 import json
 import os
@@ -427,8 +428,20 @@ def do_search(stash, query, zh=True):
     log_info(f"Jackett search: {query} ({len(urls)} request(s))")
     results = []
     failures = []
-    for url in urls:
-        status, body, _ = http_request(url, timeout=jackett_timeout)
+
+    def fetch(url):
+        return http_request(url, timeout=jackett_timeout)
+
+    # One request per selected indexer; run a few at a time like Jackett's
+    # own aggregate search, so ten sites do not add up to ten timeouts.
+    if len(urls) > 1:
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers=min(4, len(urls))
+        ) as pool:
+            responses = list(pool.map(fetch, urls))
+    else:
+        responses = [fetch(urls[0])]
+    for status, body, _ in responses:
         if status != 200:
             failures.append(f"HTTP {status}: {body[:120]}")
             continue
