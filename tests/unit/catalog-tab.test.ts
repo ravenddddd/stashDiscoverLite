@@ -4,27 +4,38 @@ vi.mock("../../src/api/catalog", () => ({ catalogQuery: vi.fn() }));
 
 import { catalogQuery } from "@/api/catalog";
 import {
+  catalogDetailToScene,
   catalogRowToScene,
   loadCatalogTab,
 } from "@/features/tab/data/catalog-tab";
-import type { CatalogSceneRow } from "@/data/catalog-rows";
+import type { CatalogListRow, CatalogSceneRow } from "@/data/catalog-rows";
 
 const mockQuery = vi.mocked(catalogQuery);
 
-function row(overrides: Partial<CatalogSceneRow> = {}): CatalogSceneRow {
+/** The card projection: what `catalog.query` sends. */
+function listRow(overrides: Partial<CatalogListRow> = {}): CatalogListRow {
   return {
     id: "s1",
     code: "ABC-001",
     title: "Title",
     release_date: "2024-01-01",
-    production_date: "2023-12-01",
-    director: "Director",
     duration: 3600,
     studio: { id: "st1", name: "Studio" },
     details: "details",
     images: ["https://img/1.jpg"],
-    urls: [{ url: "https://example/1", site: "" }],
     tags: [{ id: "t1", name: "Tag One" }],
+    performers: [{ id: "p1", name: "A", image: "https://img/a.jpg" }],
+    ...overrides,
+  };
+}
+
+/** The full row `catalog.scene` sends, for the modal's detail pass. */
+function row(overrides: Partial<CatalogSceneRow> = {}): CatalogSceneRow {
+  return {
+    ...listRow(),
+    production_date: "2023-12-01",
+    director: "Director",
+    urls: [{ url: "https://example/1", site: "" }],
     performers: [
       {
         id: "p1",
@@ -42,22 +53,15 @@ function row(overrides: Partial<CatalogSceneRow> = {}): CatalogSceneRow {
 beforeEach(() => mockQuery.mockReset());
 
 describe("catalogRowToScene", () => {
-  it("maps a catalog row back to the shape the card and modal use", () => {
-    expect(catalogRowToScene(row())).toEqual({
+  it("maps a card row to the shape the card uses", () => {
+    expect(catalogRowToScene(listRow())).toEqual({
       id: "s1",
       title: "Title",
       code: "ABC-001",
       details: "details",
       release_date: "2024-01-01",
-      production_date: "2023-12-01",
-      director: "Director",
       duration: 3600,
-      urls: [
-        {
-          url: "https://example/1",
-          site: { name: "", icon: "", icon_local: "", category: null },
-        },
-      ],
+      urls: [],
       studio: { id: "st1", name: "Studio" },
       performers: [
         {
@@ -65,9 +69,6 @@ describe("catalogRowToScene", () => {
           performer: {
             id: "p1",
             name: "A",
-            gender: "FEMALE",
-            birth_date: "1990-01-02",
-            country: "JP",
             images: [{ url: "https://img/a.jpg" }],
           },
         },
@@ -79,11 +80,30 @@ describe("catalogRowToScene", () => {
 
   it("keeps a studio-less and performer-less row valid", () => {
     const scene = catalogRowToScene(
-      row({ studio: null, performers: [], tags: [], urls: [], images: [] })
+      listRow({ studio: null, performers: [], tags: [], images: [] })
     );
     expect(scene.studio).toBeNull();
     expect(scene.performers).toEqual([]);
     expect(scene.images).toEqual([]);
+  });
+});
+
+describe("catalogDetailToScene", () => {
+  it("adds the URL list and the production fields the list leaves out", () => {
+    const scene = catalogDetailToScene(row());
+    expect(scene.urls).toEqual([
+      {
+        url: "https://example/1",
+        site: { name: "", icon: "", icon_local: "", category: null },
+      },
+    ]);
+    expect(scene.production_date).toBe("2023-12-01");
+    expect(scene.director).toBe("Director");
+    expect(scene.performers[0]?.performer).toMatchObject({
+      gender: "FEMALE",
+      birth_date: "1990-01-02",
+      country: "JP",
+    });
   });
 });
 

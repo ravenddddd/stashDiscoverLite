@@ -24,6 +24,17 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 FIXTURE = pathlib.Path(__file__).resolve().parent / "fixtures" / "store_contract.json"
+
+from backend.store.catalog import LIST_DETAIL_CHARS  # noqa: E402
+
+# The list projection, expressed as a rule over the frozen full rows: the
+# fixture was recorded before the split and still describes `catalog.scene`
+# exactly. If the list starts sending more or less than this, the test fails.
+LIST_KEYS = (
+    "id", "code", "title", "release_date", "duration", "studio", "details",
+    "images", "tags", "cover_local", "shots_status",
+)
+LIST_PERFORMER_KEYS = ("id", "name", "image", "image_local")
 BASE_MS = 1_700_000_000_000
 ENDPOINT = "https://box.test/graphql"
 
@@ -163,8 +174,31 @@ class ContractRunner(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with adapter.frozen(count(BASE_MS, 1000)):
                 actual = contract(adapter, tmp)
-        expected = json.loads(FIXTURE.read_text(encoding="utf-8"))
-        self.assertEqual(actual, expected)
+        self.assertEqual(actual, expected_records())
+
+
+def _slim_row(row):
+    slim = {key: row[key] for key in LIST_KEYS}
+    slim["details"] = (row["details"] or "")[:LIST_DETAIL_CHARS]
+    slim["performers"] = [
+        {key: performer[key] for key in LIST_PERFORMER_KEYS}
+        for performer in row["performers"]
+    ]
+    return slim
+
+
+def expected_records():
+    """The fixture, with the list projection applied to `catalog.query`."""
+    data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    for step in data:
+        result = step.get("result")
+        if (
+            step["op"].startswith("catalog.query")
+            and isinstance(result, dict)
+            and "scenes" in result
+        ):
+            result["scenes"] = [_slim_row(row) for row in result["scenes"]]
+    return data
 
 
 class _Adapter:

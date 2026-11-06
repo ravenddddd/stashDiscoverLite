@@ -114,6 +114,22 @@ field, with the same local/source split as performers and tags:
   value need the same local/source marker (cloud for source-only, none for a
   linked studio).
 
+## Scene list truncation
+
+`catalog.query` caps `limit` at 500, while the tab asks for 1000 rows per source
+and shows `count` — the true total — next to a pager that only spans the rows
+it received. A filmography with more than 500 missing scenes silently loses the
+rest, and the header disagrees with the list.
+
+Options, cheapest first:
+
+- say "showing the first 500 of N" in the tab, so the number stops lying;
+- page server-side: the op already takes `offset`, so the tab could load a page
+  at a time and let the pager drive it (the honest fix, but it changes the tab's
+  loading state);
+- raising the cap only moves the payload problem: the list is already ~1 MB at
+  500 rows.
+
 ## Small leftovers
 
 - `find.*`, `panel.*` and `import.*` message keys are unused since the tab was

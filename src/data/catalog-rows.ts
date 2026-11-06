@@ -36,6 +36,37 @@ export interface CatalogTagRef {
   name: string;
 }
 
+/**
+ * What `catalog.query` returns for a card: the fields the card draws, with the
+ * synopsis clipped and the modal-only fields left out. Opening a scene reads
+ * the full row through `catalog.scene`; sending every URL and tag with every
+ * card was most of the response size and none of the screen.
+ */
+export interface CatalogListPerformer {
+  id: string;
+  name: string;
+  image: string;
+  /** The cached file, written by `image.ensure`; empty until then. */
+  image_local?: string;
+}
+
+export interface CatalogListRow {
+  id: string;
+  code: string;
+  title: string;
+  release_date: string;
+  duration: number;
+  studio: { id: string; name: string } | null;
+  details: string;
+  images: string[];
+  tags: CatalogTagRef[];
+  performers: CatalogListPerformer[];
+  /** The cached cover file, written by `image.ensure`; empty until then. */
+  cover_local?: string;
+  /** Written by `shots.fetch`, read back so the modal knows before opening. */
+  shots_status?: string;
+}
+
 export interface CatalogSceneRow {
   id: string;
   code: string;

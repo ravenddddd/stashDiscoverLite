@@ -16,7 +16,7 @@ import { catalogQuery } from "@/api/catalog";
 import type { BoxScene } from "@/api/box-types";
 import { noteImage } from "@/lib/image-cache";
 import type { StashBox } from "@/config/boxes";
-import type { CatalogSceneRow } from "@/data/catalog-rows";
+import type { CatalogListRow, CatalogSceneRow } from "@/data/catalog-rows";
 
 /** One box scene, the source it came from, and the images the card shows. */
 export interface MissingSceneItem {
@@ -39,15 +39,12 @@ export interface CatalogTabResult {
   perBox: Record<string, number>;
 }
 
-export function catalogRowToScene(row: CatalogSceneRow): BoxScene {
+export function catalogRowToScene(row: CatalogListRow): BoxScene {
   // Seed the local-image map: the server already knows which file backs the
   // cover and each performer photo, so the first paint needs no op.
   noteImage(row.images?.[0], row.cover_local);
   for (const performer of row.performers ?? []) {
     noteImage(performer.image, performer.image_local);
-  }
-  for (const url of row.urls ?? []) {
-    noteImage(url.icon, url.icon_local);
   }
   return {
     id: row.id,
@@ -55,9 +52,39 @@ export function catalogRowToScene(row: CatalogSceneRow): BoxScene {
     code: row.code,
     details: row.details,
     release_date: row.release_date,
+    duration: row.duration ?? 0,
+    urls: [],
+    studio: row.studio?.id
+      ? { id: row.studio.id, name: row.studio.name }
+      : null,
+    performers: (row.performers ?? []).map((performer) => ({
+      as: "",
+      performer: {
+        id: performer.id,
+        name: performer.name,
+        images: performer.image ? [{ url: performer.image }] : [],
+      },
+    })),
+    tags: (row.tags ?? []).map((tag) => ({ id: tag.id, name: tag.name })),
+    images: (row.images ?? []).map((url) => ({ url })),
+  };
+}
+
+/**
+ * The full row `catalog.scene` returns, for the modal's detail pass.
+ *
+ * It is the same card mapping plus the fields the list projection leaves out:
+ * the URL list (with its site icons) and the production fields.
+ */
+export function catalogDetailToScene(row: CatalogSceneRow): BoxScene {
+  const scene = catalogRowToScene(row);
+  for (const url of row.urls ?? []) {
+    noteImage(url.icon, url.icon_local);
+  }
+  return {
+    ...scene,
     production_date: row.production_date,
     director: row.director,
-    duration: row.duration ?? 0,
     urls: (row.urls ?? []).map((url) => ({
       url: url.url,
       site: {
@@ -72,9 +99,6 @@ export function catalogRowToScene(row: CatalogSceneRow): BoxScene {
         icon_local: url.icon_local ?? "",
       },
     })),
-    studio: row.studio?.id
-      ? { id: row.studio.id, name: row.studio.name }
-      : null,
     performers: (row.performers ?? []).map((performer) => ({
       as: "",
       performer: {
@@ -86,8 +110,6 @@ export function catalogRowToScene(row: CatalogSceneRow): BoxScene {
         images: performer.image ? [{ url: performer.image }] : [],
       },
     })),
-    tags: (row.tags ?? []).map((tag) => ({ id: tag.id, name: tag.name })),
-    images: (row.images ?? []).map((url) => ({ url })),
   };
 }
 

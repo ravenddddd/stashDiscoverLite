@@ -7,7 +7,11 @@
  */
 import { runPluginOp } from "./plugin-op";
 import type { BoxScenePage } from "./box-types";
-import { type CatalogSceneRow, toCatalogRows } from "@/data/catalog-rows";
+import {
+  type CatalogListRow,
+  type CatalogSceneRow,
+  toCatalogRows,
+} from "@/data/catalog-rows";
 
 export interface CatalogQuery {
   endpoint?: string;
@@ -21,7 +25,8 @@ export interface CatalogQuery {
 
 export interface CatalogResult {
   count: number;
-  scenes: CatalogSceneRow[];
+  /** Card projection; `catalogScene` reads the full row for the modal. */
+  scenes: CatalogListRow[];
 }
 
 export interface SyncTarget {

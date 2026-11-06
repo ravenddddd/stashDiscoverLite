@@ -266,6 +266,13 @@ class CatalogTest(unittest.TestCase):
             {"endpoint": self.endpoint, **payload},
         )
 
+    def detail(self, scene_id, endpoint=None):
+        """The full row the modal reads; `query` returns the card projection."""
+        return self.run_op(
+            "catalog.scene",
+            {"endpoint": endpoint or self.endpoint, "scene_id": scene_id},
+        )["scene"]
+
     def test_url_sites_keep_the_box_category_and_icon(self):
         self.upsert(
             scene(
@@ -285,7 +292,7 @@ class CatalogTest(unittest.TestCase):
                 ],
             )
         )
-        row = self.query()["scenes"][0]
+        row = self.detail("1")
         self.assertEqual(
             row["urls"],
             [
@@ -350,6 +357,32 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(key, self.endpoint + ":old-1")
         self.assertEqual(version, 9)
 
+    def test_the_list_clips_details_but_the_detail_read_does_not(self):
+        long_details = "x" * 1000
+        self.upsert(scene("1", details=long_details))
+        row = self.query()["scenes"][0]
+        self.assertEqual(len(row["details"]), catalog.LIST_DETAIL_CHARS)
+        detail = self.run_op(
+            "catalog.scene", {"endpoint": self.endpoint, "scene_id": "1"}
+        )["scene"]
+        self.assertEqual(detail["details"], long_details)
+
+    def test_the_list_row_carries_only_the_card_fields(self):
+        self.upsert(scene("1"))
+        row = self.query()["scenes"][0]
+        self.assertEqual(
+            sorted(row),
+            sorted([
+                "id", "code", "title", "release_date", "duration", "studio",
+                "details", "images", "tags", "cover_local", "shots_status",
+                "performers",
+            ]),
+        )
+        self.assertEqual(
+            sorted(row["performers"][0]),
+            ["id", "image", "image_local", "name"],
+        )
+
     def test_a_page_roundtrip(self):
         result = self.upsert(
             scene("1"),
@@ -361,10 +394,16 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(page["count"], 2)
         self.assertEqual([s["id"] for s in page["scenes"]], ["2", "1"])
         first = page["scenes"][1]
-        self.assertEqual(first["dedupe_key"], "code:abc-001")
         self.assertEqual(first["duration"], 3600)
+        # The box lists cover plus community uploads; only the cover is kept.
+        self.assertEqual(first["images"], ["https://i/1.jpg"])
+        self.assertEqual(first["cover_local"], "")
+        # Everything the card does not draw comes from the detail read.
+        full = self.detail("1")
+        self.assertEqual(full["dedupe_key"], "code:abc-001")
+        self.assertEqual(len(full["details"]), 1000)
         self.assertEqual(
-            first["performers"],
+            full["performers"],
             [
                 {
                     "id": "p1",
@@ -386,10 +425,10 @@ class CatalogTest(unittest.TestCase):
                 },
             ],
         )
-        # The box lists cover plus community uploads; only the cover is kept.
-        self.assertEqual(first["images"], ["https://i/1.jpg"])
-        self.assertEqual(first["cover_local"], "")
-        self.assertEqual(len(first["details"]), 1000)
+        self.assertEqual(
+            [performer["name"] for performer in first["performers"]],
+            ["A", "B"],
+        )
 
     def test_a_second_upsert_reports_the_rows_as_known(self):
         self.upsert(scene("1"))
@@ -402,7 +441,11 @@ class CatalogTest(unittest.TestCase):
         self.upsert(scene("1", performers=[{"id": "p3", "name": "C"}]))
         page = self.query()
         self.assertEqual(
-            page["scenes"][0]["performers"],
+            [performer["name"] for performer in page["scenes"][0]["performers"]],
+            ["C"],
+        )
+        self.assertEqual(
+            self.detail("1")["performers"],
             [
                 {
                     "id": "p3",
@@ -510,7 +553,7 @@ class CatalogTest(unittest.TestCase):
                 ],
             )
         )
-        urls = self.query()["scenes"][0]["urls"]
+        urls = self.detail("1")["urls"]
         self.assertEqual(
             urls,
             [
@@ -548,13 +591,18 @@ class CatalogTest(unittest.TestCase):
                 ],
             )
         )
-        first = self.query()["scenes"][0]
+        first = self.detail("1")
         self.assertEqual(first["production_date"], "2023-12-01")
         self.assertEqual(first["director"], "Director")
         performer = first["performers"][0]
         self.assertEqual(performer["gender"], "FEMALE")
         self.assertEqual(performer["birth_date"], "1990-01-02")
         self.assertEqual(performer["country"], "JP")
+        # The card row carries the performer but not the modal-only fields.
+        listed = self.query()["scenes"][0]["performers"][0]
+        self.assertEqual(
+            sorted(listed), ["id", "image", "image_local", "name"]
+        )
 
     def test_catalog_scene_reads_one_row(self):
         self.upsert(scene("1"), scene("2"))
@@ -577,8 +625,9 @@ class CatalogTest(unittest.TestCase):
 
     def test_scene_without_a_code_uses_its_id_as_the_dedupe_key(self):
         self.upsert(scene("3", code=""))
-        row = self.query()["scenes"][0]
-        self.assertEqual(row["dedupe_key"], "id:https://e/graphql:3")
+        self.assertEqual(
+            self.detail("3")["dedupe_key"], "id:https://e/graphql:3"
+        )
 
     def test_owned_keys_filter_the_catalog(self):
         self.upsert(

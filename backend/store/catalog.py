@@ -17,6 +17,10 @@ MAX_IMAGES = 1
 MAX_TAGS = 40
 
 MAX_URLS = fields.MAX_URLS
+# The list response carries what a card draws. The synopsis is clipped because
+# the card shows three lines; the modal refetches the full row via
+# `catalog.scene`, so nothing is lost by not sending it with every card.
+LIST_DETAIL_CHARS = 400
 # One IN list per query; keeps below SQLite's bound-parameter limit on old
 # builds (999 by default before 3.32).
 _BATCH = 400
@@ -273,6 +277,17 @@ _SELECT_PERFORMERS = (
 )
 
 
+def _tags(row):
+    return [
+        tag if isinstance(tag, dict) else {"id": "", "name": str(tag)}
+        for tag in json.loads(row[14] or "[]")
+    ]
+
+
+def _cover_local(row):
+    return (row[18] if len(row) > 18 else "") or ""
+
+
 def _scene_base(row):
     return {
         "endpoint": row[0],
@@ -288,27 +303,47 @@ def _scene_base(row):
         "director": row[11] or "",
         "images": json.loads(row[12] or "[]"),
         "urls": fields.url_list(json.loads(row[13] or "[]"), MAX_URLS),
-        "tags": [
-            tag if isinstance(tag, dict) else {"id": "", "name": str(tag)}
-            for tag in json.loads(row[14] or "[]")
-        ],
+        "tags": _tags(row),
         "first_seen_at": row[15],
         "last_seen_at": row[16],
         "shots_status": row[17] or "",
-        "cover_local": (row[18] if len(row) > 18 else "") or "",
+        "cover_local": _cover_local(row),
         "performers": [],
     }
 
 
-def _attach_performers(conn, scenes):
+def _list_base(row):
+    """The card's fields only; the modal reads the rest from catalog.scene."""
+    details = row[9]
+    if not isinstance(details, str):
+        details = "" if details is None else str(details)
+    return {
+        "id": row[1],
+        "code": row[2],
+        "title": row[4],
+        "release_date": row[5],
+        "duration": row[6] or 0,
+        "studio": {"id": row[7] or "", "name": row[8] or ""},
+        "details": details[:LIST_DETAIL_CHARS],
+        "images": json.loads(row[12] or "[]"),
+        "tags": _tags(row),
+        "shots_status": row[17] or "",
+        "cover_local": _cover_local(row),
+        "performers": [],
+    }
+
+
+def _attach_performers(conn, scenes, endpoints, slim=False):
     """All performers for the page in a handful of queries, not one per row.
 
-    One query per endpoint (a page usually has one), each keyed by scene id so
-    the `scene_performers` primary key does the work.
+    `endpoints` runs parallel to `scenes` (the list projection does not carry
+    the endpoint). One query per endpoint — a page usually has one — each keyed
+    by scene id so the `scene_performers` primary key does the work. `slim`
+    drops the fields only the modal's performer card reads.
     """
     by_endpoint = {}
-    for scene in scenes:
-        by_endpoint.setdefault(scene["endpoint"], []).append(scene["id"])
+    for scene, endpoint in zip(scenes, endpoints):
+        by_endpoint.setdefault(endpoint, []).append(scene["id"])
     buckets = {}
     for endpoint, ids in by_endpoint.items():
         for start in range(0, len(ids), _BATCH):
@@ -320,19 +355,19 @@ def _attach_performers(conn, scenes):
                 + " ORDER BY sp.box_scene_id, sp.box_performer_id",
                 [endpoint] + chunk,
             ):
-                buckets.setdefault((item[0], item[1]), []).append({
+                performer = {
                     "id": item[2],
                     "name": item[3],
                     "image": item[4],
-                    "gender": item[5],
-                    "birth_date": item[6],
-                    "country": item[7],
-                    "image_local": item[8] or "",
-                })
-    for scene in scenes:
-        scene["performers"] = buckets.get(
-            (scene["endpoint"], scene["id"]), []
-        )
+                }
+                if not slim:
+                    performer["gender"] = item[5]
+                    performer["birth_date"] = item[6]
+                    performer["country"] = item[7]
+                performer["image_local"] = item[8] or ""
+                buckets.setdefault((item[0], item[1]), []).append(performer)
+    for scene, endpoint in zip(scenes, endpoints):
+        scene["performers"] = buckets.get((endpoint, scene["id"]), [])
 
 
 def _scene_rows(conn, rows):
@@ -357,7 +392,17 @@ def _scene_rows(conn, rows):
         for url in urls:
             url["icon_local"] = local.get(url.get("icon", ""), "")
 
-    _attach_performers(conn, scenes)
+    _attach_performers(conn, scenes, [row[0] for row in rows])
+    return scenes
+
+
+def _list_rows(conn, rows):
+    """The list projection: the card's fields, batched like the full read."""
+    scenes = [_list_base(row) for row in rows]
+    if scenes:
+        _attach_performers(
+            conn, scenes, [row[0] for row in rows], slim=True
+        )
     return scenes
 
 
@@ -385,7 +430,7 @@ def query(conn, payload, _plugin_dir=None):
 
     return {
         "count": count,
-        "scenes": _scene_rows(conn, rows),
+        "scenes": _list_rows(conn, rows),
     }
 
 

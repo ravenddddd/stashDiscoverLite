@@ -13,7 +13,7 @@
 import { callBoxSceneDetail } from "@/api/boxes";
 import { catalogScene, catalogUpsert, sceneShots } from "@/api/catalog";
 import { getStashBoxes } from "@/config/boxes";
-import { catalogRowToScene } from "@/features/tab/data/catalog-tab";
+import { catalogDetailToScene } from "@/features/tab/data/catalog-tab";
 import { SCENE_VIEWED_EVENT } from "@/constants";
 import { brandNameForEndpoint } from "@/features/tab/data/sources";
 import { sessionState } from "@/features/tab/state/session";
@@ -208,7 +208,7 @@ export function openModal(
       if (seq !== modalSeq) return;
       const detail = row
         ? {
-            scene: catalogRowToScene(row),
+            scene: catalogDetailToScene(row),
             images: (row.images ?? []).map((url) => ({
               url,
               type: "image",
@@ -352,7 +352,7 @@ async function refreshCurrentScene(): Promise<void> {
 
     const row = await catalogScene(box.endpoint, String(sceneId));
     if (!row) throw new Error("catalog row is missing");
-    const updated = catalogRowToScene(row) as unknown as ModalScene;
+    const updated = catalogDetailToScene(row) as unknown as ModalScene;
     sessionState.modalDetail = {
       scene: updated,
       images: (row.images ?? []).map((url) => ({ url, type: "image" })),
