@@ -159,6 +159,24 @@ Expected: the network-free ops (`load`, `catalog.query`, `sync.*`) drop from
 urllib and XML anyway. Tests import the modules they patch, so nothing there
 changes; the store contract replay covers the behaviour.
 
+## Sync round-trips
+
+The sync loop costs two plugin ops and one box request per page: `sync.next`
+picks the target, `catalogUpsert` stores the page, `sync.report` moves the
+cursor. With ~100 ms of fixed cost per op, two of the three calls are pure
+overhead — about 200 ms per page, or 25% of a pass whose box request dominates.
+
+- `sync.next` takes a `limit` and returns several targets that are not
+  `running`; the loop processes one page each and then reports them in one
+  `sync.report` call that accepts a list;
+- keep the per-page report before the next `next`, or a crash would re-fetch
+  already-reported cursors — batching is safe only across one page per target;
+- `catalogUpsert` stays per page: buffering pages would grow the payload and
+  lose rows on a crash between the report and the flush.
+
+Expected: 3 ops per page → 1 + 2/N, roughly −25% of the loop's fixed cost at
+N = 10. Measure with the dev instance's op timings before and after.
+
 ## Server maintenance
 
 Small housekeeping that is currently nobody's job:
