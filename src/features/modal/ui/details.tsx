@@ -332,46 +332,48 @@ export function ModalDetails(): unknown {
 
   return (
     <>
-      <div className="detail-group sdr-detail-group">
-        {scene.code ? (
-          <div
-            className={
-              "detail-item sdr-code-copyable" + (copied ? " sdr-copied" : "")
-            }
-            onClick={copyCode}
-          >
-            <span className="detail-item-title">{tn("scene_code")}</span>
-            <span className="detail-item-value">{scene.code}</span>
-          </div>
-        ) : null}
-        {scene.release_date ? (
+      <div className="sdr-detail-row">
+        <div className="detail-group sdr-detail-group">
+          {scene.code ? (
+            <div
+              className={
+                "detail-item sdr-code-copyable" + (copied ? " sdr-copied" : "")
+              }
+              onClick={copyCode}
+            >
+              <span className="detail-item-title">{tn("scene_code")}</span>
+              <span className="detail-item-value">{scene.code}</span>
+            </div>
+          ) : null}
+          {scene.release_date ? (
+            <MetaItem
+              label={t("detail.releaseDate")}
+              value={scene.release_date}
+            />
+          ) : null}
+          {scene.production_date ? (
+            <MetaItem
+              label={tn("production_date")}
+              value={scene.production_date}
+            />
+          ) : null}
+          {scene.duration ? (
+            <MetaItem
+              label={tn("duration")}
+              value={formatDuration(scene.duration)}
+            />
+          ) : null}
+          {scene.director ? (
+            <MetaItem label={tn("director")} value={scene.director} />
+          ) : null}
+          {scene.studio?.name ? (
+            <MetaItem label={tn("studio")} value={scene.studio.name} />
+          ) : null}
           <MetaItem
-            label={t("detail.releaseDate")}
-            value={scene.release_date}
+            label={t("detail.source")}
+            value={String(current.item.boxName ?? "")}
           />
-        ) : null}
-        {scene.production_date ? (
-          <MetaItem
-            label={tn("production_date")}
-            value={scene.production_date}
-          />
-        ) : null}
-        {scene.duration ? (
-          <MetaItem
-            label={tn("duration")}
-            value={formatDuration(scene.duration)}
-          />
-        ) : null}
-        {scene.director ? (
-          <MetaItem label={tn("director")} value={scene.director} />
-        ) : null}
-        {scene.studio?.name ? (
-          <MetaItem label={tn("studio")} value={scene.studio.name} />
-        ) : null}
-        <MetaItem
-          label={t("detail.source")}
-          value={String(current.item.boxName ?? "")}
-        />
+        </div>
       </div>
 
       {performers.length ? (

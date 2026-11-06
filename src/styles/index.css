@@ -547,7 +547,6 @@
   grid-auto-columns: minmax(0, 1fr);
   gap: 0.75rem 1rem;
   padding: 0;
-  margin-bottom: 4px;
 }
 .sdr-detail-group .detail-item {
   min-width: 0;
@@ -585,9 +584,9 @@
   gap: 3px;
 }
 .sdr-tag-source-icon {
-  width: 10px;
-  height: 10px;
-  color: #8fd0ff;
+  width: 1rem;
+  height: 1rem;
+  color: white;
 }
 .sdr-synopsis-text {
   font-size: 0.875rem;
