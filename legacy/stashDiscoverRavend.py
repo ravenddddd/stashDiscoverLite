@@ -677,7 +677,23 @@ def _push_qbittorrent(base_url, username, password, source, savepath, zh=True):
         headers={"Cookie": cookie},
         timeout=15,
     )
-    if status == 200:
+    # qBittorrent ≤5.2: 200 + "Ok."/"Fails.".
+    # qBittorrent 5.3: 202 Accepted + a JSON summary; an empty
+    # added_torrent_ids with pending_count > 0 still means the torrent was
+    # queued and will appear a moment later. Only a summary where everything
+    # failed counts as a failure.
+    accepted = 200 <= status < 300
+    if accepted and status == 202:
+        try:
+            summary = json.loads(body)
+            accepted = not (
+                int(summary.get("failure_count") or 0) > 0
+                and int(summary.get("pending_count") or 0) == 0
+                and int(summary.get("success_count") or 0) == 0
+            )
+        except (AttributeError, TypeError, ValueError):
+            pass
+    if accepted:
         log_info(f"Pushed to qBittorrent: {source[:60]}...")
         emit_result({"mode": "push_download", "ok": True, "message": "Pushed to downloader"})
     else:

@@ -14,6 +14,7 @@ import io
 import json
 import pathlib
 import unittest
+from email.message import Message
 from unittest import mock
 
 ENTRY = (
@@ -109,6 +110,51 @@ class PushDownloadTest(unittest.TestCase):
         push, out = self.run_push(link="ftp://example/x")
         push.assert_not_called()
         self.assertIn("error", json.loads(out))
+
+
+class QbittorrentAddTest(unittest.TestCase):
+    def setUp(self):
+        self.mod = load_entry()
+
+    def run_add(self, status, body):
+        login_headers = Message()
+        login_headers["Set-Cookie"] = "QBT_SID_8080=abc; HttpOnly"
+        responses = [
+            (200, "Ok.", login_headers),
+            (status, body, {}),
+        ]
+        out = io.StringIO()
+        with mock.patch.object(self.mod, "http_request", side_effect=responses):
+            with contextlib.redirect_stdout(out):
+                self.mod._push_qbittorrent(
+                    "http://qb:8080", "u", "p", "magnet:?xt=abc", "", False
+                )
+        return json.loads(out.getvalue())
+
+    def test_a_queued_202_is_a_success(self):
+        # qBittorrent 5.3 answers with 202 before the torrent appears.
+        payload = self.run_add(
+            202,
+            '{"added_torrent_ids":[],"failure_count":0,'
+            '"pending_count":1,"success_count":0}',
+        )
+        self.assertTrue(payload["output"]["ok"])
+
+    def test_a_202_where_every_item_failed_is_an_error(self):
+        payload = self.run_add(
+            202,
+            '{"added_torrent_ids":[],"failure_count":1,'
+            '"pending_count":0,"success_count":0}',
+        )
+        self.assertIn("error", payload)
+
+    def test_a_204_is_a_success(self):
+        payload = self.run_add(204, "")
+        self.assertTrue(payload["output"]["ok"])
+
+    def test_a_500_is_an_error(self):
+        payload = self.run_add(500, "boom")
+        self.assertIn("error", payload)
 
 
 class TorznabUrlTest(unittest.TestCase):
