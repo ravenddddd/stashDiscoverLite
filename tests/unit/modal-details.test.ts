@@ -90,8 +90,17 @@ describe("the details block", () => {
       { boxName: "StashDB" },
       {
         code: "ABC-001",
+        release_date: "2026-10-02",
         performers: [
-          { performer: { id: "p1", name: "Fem", gender: "FEMALE" } },
+          {
+            performer: {
+              id: "p1",
+              name: "Fem",
+              gender: "FEMALE",
+              birth_date: "1990-01-02",
+              country: "JP",
+            },
+          },
           { performer: { id: "p2", name: "Masc", gender: "MALE" } },
           { performer: { name: null } },
         ],
@@ -102,6 +111,10 @@ describe("the details block", () => {
     expect(tiles).toHaveLength(2);
     expect(tiles[0]?.querySelector(".performer-card")).not.toBeNull();
     expect(tiles[0]?.textContent).toContain("Fem");
+    expect(
+      tiles[0]?.querySelector(".performer-card__age")?.textContent
+    ).toContain("36");
+    expect(tiles[0]?.querySelector(".fi-jp")).not.toBeNull();
 
     act(() => {
       (tiles[0] as HTMLElement).click();

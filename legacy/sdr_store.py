@@ -26,7 +26,7 @@ import sqlite3
 import time
 import urllib.request
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 # Read marks expire after seven days, matching the browser's own rule.
 READ_MARK_TTL_MS = 7 * 24 * 3600 * 1000
@@ -216,6 +216,13 @@ _SCHEMA_V5 = (
     "ALTER TABLE scenes ADD COLUMN shots_status TEXT NOT NULL DEFAULT ''",
 )
 
+# v7: the performer card shows age at production and the country flag, so the
+# box performer record has to carry the two fields its source provides.
+_SCHEMA_V7 = (
+    "ALTER TABLE box_performers ADD COLUMN birth_date TEXT",
+    "ALTER TABLE box_performers ADD COLUMN country TEXT",
+)
+
 
 def now_ms():
     return int(time.time() * 1000)
@@ -274,6 +281,13 @@ def ensure_schema(conn):
                     raise
     if version < 5:
         for statement in _SCHEMA_V5:
+            try:
+                conn.execute(statement)
+            except sqlite3.OperationalError as exc:
+                if "duplicate column" not in str(exc).lower():
+                    raise
+    if version < 7:
+        for statement in _SCHEMA_V7:
             try:
                 conn.execute(statement)
             except sqlite3.OperationalError as exc:
@@ -603,10 +617,13 @@ def _upsert_box_performer(conn, endpoint, performer, now):
     name = _optional_text(performer.get("name"), 200)
     image = _optional_text(performer.get("image"), 500)
     gender = _optional_text(performer.get("gender"), 40)
+    birth_date = _optional_text(performer.get("birth_date"), 20)
+    country = _optional_text(performer.get("country"), 8)
     conn.execute(
         "INSERT INTO box_performers"
-        "(endpoint, box_performer_id, name, image, gender, updated_at)"
-        " VALUES(?, ?, ?, ?, ?, ?)"
+        "(endpoint, box_performer_id, name, image, gender, birth_date,"
+        " country, updated_at)"
+        " VALUES(?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT(endpoint, box_performer_id) DO UPDATE SET"
         " name=CASE WHEN excluded.name!='' THEN excluded.name"
         "      ELSE box_performers.name END,"
@@ -614,8 +631,12 @@ def _upsert_box_performer(conn, endpoint, performer, now):
         "      ELSE box_performers.image END,"
         " gender=CASE WHEN excluded.gender!='' THEN excluded.gender"
         "      ELSE box_performers.gender END,"
+        " birth_date=CASE WHEN excluded.birth_date!='' THEN excluded.birth_date"
+        "      ELSE box_performers.birth_date END,"
+        " country=CASE WHEN excluded.country!='' THEN excluded.country"
+        "      ELSE box_performers.country END,"
         " updated_at=excluded.updated_at",
-        (endpoint, performer_id, name, image, gender, now),
+        (endpoint, performer_id, name, image, gender, birth_date, country, now),
     )
 
 
@@ -798,10 +819,18 @@ def _scene_row(conn, row):
     endpoint = row[0]
     scene_id = row[1]
     performers = [
-        {"id": item[0], "name": item[1], "image": item[2], "gender": item[3]}
+        {
+            "id": item[0],
+            "name": item[1],
+            "image": item[2],
+            "gender": item[3],
+            "birth_date": item[4],
+            "country": item[5],
+        }
         for item in conn.execute(
             "SELECT sp.box_performer_id, COALESCE(bp.name, ''),"
-            " COALESCE(bp.image, ''), COALESCE(bp.gender, '')"
+            " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
+            " COALESCE(bp.birth_date, ''), COALESCE(bp.country, '')"
             " FROM scene_performers sp"
             " LEFT JOIN box_performers bp"
             "   ON bp.endpoint=sp.endpoint"

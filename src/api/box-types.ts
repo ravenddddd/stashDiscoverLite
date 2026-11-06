@@ -32,6 +32,8 @@ export interface BoxScene {
       id: string;
       name: string;
       gender?: string | null;
+      birth_date?: string | null;
+      country?: string | null;
       images: BoxSceneImage[];
     };
   }>;

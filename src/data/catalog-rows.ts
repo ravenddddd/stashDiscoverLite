@@ -13,6 +13,8 @@ export interface CatalogPerformerRef {
   name: string;
   image: string;
   gender: string;
+  birth_date: string;
+  country: string;
 }
 
 export interface CatalogSceneUrl {
@@ -56,6 +58,8 @@ export function toCatalogRows(
         name: performer.name ?? "",
         image: performer.images?.[0]?.url ?? "",
         gender: performer.gender ?? "",
+        birth_date: performer.birth_date ?? "",
+        country: performer.country ?? "",
       });
     }
 

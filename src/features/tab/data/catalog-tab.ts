@@ -61,6 +61,8 @@ export function catalogRowToScene(row: CatalogSceneRow): BoxScene {
         id: performer.id,
         name: performer.name,
         gender: performer.gender,
+        birth_date: performer.birth_date,
+        country: performer.country,
         images: performer.image ? [{ url: performer.image }] : [],
       },
     })),

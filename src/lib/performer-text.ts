@@ -22,6 +22,23 @@ export function genderLabel(value: unknown): string {
 }
 
 /** Whole years since `birthDate`; "" when missing, unparseable or implausible. */
+/** Age at a given date, for the card's "at production" line. */
+export function ageAtDate(
+  birthDate: string | null | undefined,
+  atDate: string | null | undefined
+): string {
+  if (!birthDate || !atDate) return "";
+  const born = new Date(birthDate);
+  const at = new Date(atDate);
+  if (Number.isNaN(born.getTime()) || Number.isNaN(at.getTime())) return "";
+  let age = at.getFullYear() - born.getFullYear();
+  const monthDelta = at.getMonth() - born.getMonth();
+  if (monthDelta < 0 || (monthDelta === 0 && at.getDate() < born.getDate())) {
+    age--;
+  }
+  return age >= 0 && age < 130 ? String(age) : "";
+}
+
 export function ageFromBirthDate(birthDate: string | null | undefined): string {
   if (!birthDate) return "";
   const born = new Date(birthDate);

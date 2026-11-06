@@ -36,6 +36,8 @@ export interface SeedScene {
     name: string;
     image?: string;
     gender?: string;
+    birth_date?: string;
+    country?: string;
   }>;
   tags?: Array<{ id: string; name: string }>;
   images?: string[];
@@ -63,6 +65,8 @@ export async function seedCatalog(
         ...performer,
         image: performer.image ?? "",
         gender: performer.gender ?? "",
+        birth_date: performer.birth_date ?? "",
+        country: performer.country ?? "",
       })),
     })),
   });

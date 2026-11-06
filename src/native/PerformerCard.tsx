@@ -10,6 +10,7 @@
  * icon, so the card looks and sizes like the native one.
  */
 import { t } from "@/lib/i18n";
+import { ageAtDate } from "@/lib/performer-text";
 import { GridCard } from "./GridCard";
 import {
   Icon,
@@ -25,6 +26,8 @@ export interface PerformerCardData {
   name?: string | null;
   gender?: string | null;
   image?: string | null;
+  birthDate?: string | null;
+  country?: string | null;
 }
 
 function genderIcon(gender: string | null | undefined): unknown {
@@ -55,6 +58,8 @@ function genderTitle(gender: string): string {
 
 export function PerformerCard(props: {
   performer: PerformerCardData;
+  /** The scene's date, for the "age at production" line. */
+  ageFromDate?: string;
   /** Opens the performer on the source. */
   onOpen(): void;
 }): unknown {
@@ -62,6 +67,11 @@ export function PerformerCard(props: {
   const name = performer.name ?? "";
   const gender = String(performer.gender ?? "").toUpperCase();
   const image = performer.image ?? "";
+  const country = String(performer.country ?? "")
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "")
+    .slice(0, 2);
+  const age = ageAtDate(performer.birthDate, props.ageFromDate);
 
   const open = () => props.onOpen();
 
@@ -99,6 +109,23 @@ export function PerformerCard(props: {
           ) : (
             <div className="performer-card-image sdr-performer-tile-empty" />
           )
+        }
+        overlays={
+          country ? (
+            <span className="sdr-performer-country">
+              <span
+                className={`performer-card__country-flag fi fi-${country.toLowerCase()}`}
+              />
+              <span className="performer-card__country-string">{country}</span>
+            </span>
+          ) : null
+        }
+        details={
+          age ? (
+            <div className="performer-card__age">
+              {t("performerCard.ageAtProduction", { age })}
+            </div>
+          ) : null
         }
         onClick={open}
       />

@@ -228,5 +228,6 @@
   "gender.female": "Female",
   "gender.male": "Male",
   "gender.nonBinary": "Non-binary",
-  "gender.transgender": "Transgender"
+  "gender.transgender": "Transgender",
+  "performerCard.ageAtProduction": "{age} years old at production"
 }

@@ -15,6 +15,8 @@ export interface DetailPerformer {
   id?: string | number;
   name?: string | null;
   gender?: string | null;
+  birth_date?: string | null;
+  country?: string | null;
   images?: Array<{ url?: string | null }> | null;
 }
 
@@ -85,6 +87,7 @@ export function setModalDetails(item: unknown, scene: unknown): void {
  */
 function PerformerRow(props: {
   performers: DetailPerformer[];
+  ageFromDate: string;
   onOpen(performer: DetailPerformer): void;
 }): unknown {
   const rowRef = React.useRef<HTMLDivElement | null>(null);
@@ -127,7 +130,10 @@ function PerformerRow(props: {
               name: performer.name,
               gender: performer.gender,
               image: performer.images?.[0]?.url ?? "",
+              birthDate: performer.birth_date,
+              country: performer.country,
             }}
+            ageFromDate={props.ageFromDate}
             onOpen={() => props.onOpen(performer)}
           />
         ))}
@@ -248,6 +254,9 @@ export function ModalDetails(): unknown {
         <Row label={t("detail.performers")}>
           <PerformerRow
             performers={performers}
+            ageFromDate={String(
+              scene.production_date || scene.release_date || ""
+            )}
             onOpen={(performer) =>
               handlers?.onPerformer(current.item, performer)
             }

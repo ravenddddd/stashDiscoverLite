@@ -38,7 +38,7 @@ class StoreTest(unittest.TestCase):
 
     def test_empty_load_has_the_expected_shape(self):
         data = self.run_op("load")
-        self.assertEqual(data["version"], 6)
+        self.assertEqual(data["version"], 7)
         self.assertEqual(data["ignore_scenes"], [])
         self.assertEqual(data["ignore_performers"], [])
         self.assertEqual(data["followed"], [])
@@ -52,7 +52,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 6)
+        self.assertEqual(version, 7)
 
     def test_ignore_roundtrip_and_delete(self):
         result = self.patch(
@@ -234,8 +234,17 @@ class CatalogTest(unittest.TestCase):
                     "name": "A",
                     "image": "https://p/a.jpg",
                     "gender": "",
+                    "birth_date": "",
+                    "country": "",
                 },
-                {"id": "p2", "name": "B", "image": "", "gender": ""},
+                {
+                    "id": "p2",
+                    "name": "B",
+                    "image": "",
+                    "gender": "",
+                    "birth_date": "",
+                    "country": "",
+                },
             ],
         )
         self.assertEqual(
@@ -261,7 +270,16 @@ class CatalogTest(unittest.TestCase):
         page = self.query()
         self.assertEqual(
             page["scenes"][0]["performers"],
-            [{"id": "p3", "name": "C", "image": "", "gender": ""}],
+            [
+                {
+                    "id": "p3",
+                    "name": "C",
+                    "image": "",
+                    "gender": "",
+                    "birth_date": "",
+                    "country": "",
+                }
+            ],
         )
 
     def test_urls_keep_their_site_name(self):
@@ -290,14 +308,23 @@ class CatalogTest(unittest.TestCase):
                 production_date="2023-12-01",
                 director="Director",
                 performers=[
-                    {"id": "p1", "name": "A", "gender": "FEMALE"},
+                    {
+                        "id": "p1",
+                        "name": "A",
+                        "gender": "FEMALE",
+                        "birth_date": "1990-01-02",
+                        "country": "JP",
+                    },
                 ],
             )
         )
         first = self.query()["scenes"][0]
         self.assertEqual(first["production_date"], "2023-12-01")
         self.assertEqual(first["director"], "Director")
-        self.assertEqual(first["performers"][0]["gender"], "FEMALE")
+        performer = first["performers"][0]
+        self.assertEqual(performer["gender"], "FEMALE")
+        self.assertEqual(performer["birth_date"], "1990-01-02")
+        self.assertEqual(performer["country"], "JP")
 
     def test_catalog_scene_reads_one_row(self):
         self.upsert(scene("1"), scene("2"))

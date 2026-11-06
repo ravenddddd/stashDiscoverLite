@@ -611,6 +611,18 @@
 .sdr-performer-tile-empty {
   background: rgba(128, 128, 128, 0.16);
 }
+/* The native card's flag is 3rem wide for a 20rem card; the tile is 9rem. */
+.sdr-performer-tile .fi {
+  bottom: 0.5rem;
+  right: 0.5rem;
+  width: 2rem;
+  height: 1.35rem;
+  position: absolute;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9));
+}
+.sdr-performer-tile .performer-card__age {
+  font-size: 0.75rem;
+}
 .sdr-performer-row-nav {
   position: absolute;
   top: 50%;

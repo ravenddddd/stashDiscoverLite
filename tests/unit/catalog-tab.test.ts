@@ -26,7 +26,14 @@ function row(overrides: Partial<CatalogSceneRow> = {}): CatalogSceneRow {
     urls: [{ url: "https://example/1", site: "" }],
     tags: [{ id: "t1", name: "Tag One" }],
     performers: [
-      { id: "p1", name: "A", image: "https://img/a.jpg", gender: "FEMALE" },
+      {
+        id: "p1",
+        name: "A",
+        image: "https://img/a.jpg",
+        gender: "FEMALE",
+        birth_date: "1990-01-02",
+        country: "JP",
+      },
     ],
     ...overrides,
   };
@@ -54,6 +61,8 @@ describe("catalogRowToScene", () => {
             id: "p1",
             name: "A",
             gender: "FEMALE",
+            birth_date: "1990-01-02",
+            country: "JP",
             images: [{ url: "https://img/a.jpg" }],
           },
         },

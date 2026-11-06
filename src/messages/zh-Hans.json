@@ -228,5 +228,6 @@
   "gender.female": "女性",
   "gender.male": "男性",
   "gender.nonBinary": "非二元",
-  "gender.transgender": "跨性别"
+  "gender.transgender": "跨性别",
+  "performerCard.ageAtProduction": "制作时 {age} 岁"
 }
