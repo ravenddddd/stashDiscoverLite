@@ -22,6 +22,7 @@ describe("the advanced options", () => {
       categories: [],
       indexers: [],
       onlyFree: false,
+      onlyXxx: false,
       sortKey: "",
       sortDirection: "desc",
       pageSize: 10,
@@ -33,6 +34,7 @@ describe("the advanced options", () => {
       categories: ["2000"],
       indexers: ["nyaasi"],
       onlyFree: true,
+      onlyXxx: true,
       sortKey: "seeders",
       sortDirection: "asc",
       pageSize: 50,
@@ -46,7 +48,12 @@ describe("the advanced options", () => {
     expect(loadAdvanced()).toEqual(defaultAdvanced());
     sessionStorage.setItem(
       "SDR:search:advanced",
-      JSON.stringify({ categories: "2000", onlyFree: "yes", pageSize: 7 })
+      JSON.stringify({
+        categories: "2000",
+        onlyFree: "yes",
+        onlyXxx: "yes",
+        pageSize: 7,
+      })
     );
     expect(loadAdvanced()).toEqual(defaultAdvanced());
   });

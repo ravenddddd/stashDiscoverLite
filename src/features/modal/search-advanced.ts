@@ -19,6 +19,8 @@ export interface SearchAdvanced {
   indexers: string[];
   /** Show only results whose download volume factor is 0. */
   onlyFree: boolean;
+  /** Narrow the category picker to the XXX ids (60xx) and select them all. */
+  onlyXxx: boolean;
   /** "" keeps Jackett's order. */
   sortKey: SortKey | "";
   sortDirection: SortDirection;
@@ -114,6 +116,7 @@ export function defaultAdvanced(): SearchAdvanced {
     categories: [],
     indexers: [],
     onlyFree: false,
+    onlyXxx: false,
     sortKey: "",
     sortDirection: "desc",
     pageSize: 10,
@@ -142,6 +145,7 @@ export function loadAdvanced(): SearchAdvanced {
       categories: strings(parsed.categories),
       indexers: strings(parsed.indexers),
       onlyFree: parsed.onlyFree === true,
+      onlyXxx: parsed.onlyXxx === true,
       sortKey: isSortKey(parsed.sortKey) ? parsed.sortKey : "",
       sortDirection: parsed.sortDirection === "asc" ? "asc" : "desc",
       pageSize: PAGE_SIZES.includes(Number(parsed.pageSize))

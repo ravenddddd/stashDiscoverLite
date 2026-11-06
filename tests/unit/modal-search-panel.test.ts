@@ -321,6 +321,83 @@ describe("the search panel", () => {
     );
   });
 
+  it("shows only freeleech rows when the free button is on", async () => {
+    runLocalizedOp.mockResolvedValue({
+      results: [
+        { title: "free", download_volume: 0 },
+        { title: "paid", download_volume: 1 },
+      ],
+      count: 2,
+    });
+    await startSearch({}, { code: "SSIS-001" });
+    expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(2);
+
+    act(() => {
+      (
+        document.querySelector('[aria-label="Advanced"]') as HTMLElement
+      ).click();
+    });
+    const button = document.querySelector(
+      "[data-sdr-only-free]"
+    ) as HTMLButtonElement;
+    act(() => button.click());
+
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(1);
+    expect(document.querySelector(".sdr-search-item-title")?.textContent).toBe(
+      "free"
+    );
+  });
+
+  it("quick-selects only the XXX categories", async () => {
+    runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
+    await startSearch({}, { code: "SSIS-001" });
+
+    act(() => {
+      (
+        document.querySelector('[aria-label="Advanced"]') as HTMLElement
+      ).click();
+    });
+    const quick = document.querySelector(
+      "[data-sdr-quick-xxx]"
+    ) as HTMLButtonElement;
+    expect(quick.disabled).toBe(false);
+
+    act(() => quick.click());
+    // The picker itself is narrowed to the 60xx ids.
+    expect(
+      optionLabels(0)
+        .slice(1)
+        .every((label) => label.startsWith("60"))
+    ).toBe(true);
+    act(() => {
+      (
+        document.querySelector(".sdr-search-bar .btn-primary") as HTMLElement
+      ).click();
+    });
+    expect(runLocalizedOp).toHaveBeenLastCalledWith({
+      mode: "search",
+      query: "SSIS-001",
+      cat: "6000,6010,6020,6030,6040,6045,6050,6060,6070,6080,6090",
+      indexers: [],
+    });
+
+    // Pressing it again returns to every category.
+    act(() => quick.click());
+    expect(optionLabels(0)).toContain("2000 (Movies)");
+    act(() => {
+      (
+        document.querySelector(".sdr-search-bar .btn-primary") as HTMLElement
+      ).click();
+    });
+    expect(runLocalizedOp).toHaveBeenLastCalledWith({
+      mode: "search",
+      query: "SSIS-001",
+      cat: "",
+      indexers: [],
+    });
+  });
+
   it("offers the union of the chosen sites' categories", async () => {
     const caps: Record<string, Array<{ id: string; name: string }>> = {
       a: [

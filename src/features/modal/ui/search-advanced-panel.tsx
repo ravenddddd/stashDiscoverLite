@@ -10,7 +10,7 @@ import { React } from "@/ui/react";
 import { t } from "@/lib/i18n";
 import { Dropdown, DropdownMenu, DropdownToggle } from "@/native/stash";
 import { type CategoryOption } from "@/api/caps";
-import { PAGE_SIZES, type SearchAdvanced } from "../search-advanced";
+import { type SearchAdvanced } from "../search-advanced";
 
 export interface IndexerOption {
   id: string;
@@ -110,119 +110,132 @@ export function SearchAdvancedPanel(props: {
     value: category.id,
     label: `${category.id} (${category.name})`,
   }));
+  // The shortcut mirrors Jackett's 6000-series: every category id that starts
+  // with 60 (6000 itself plus 6010..6090 and any custom ids in that space).
+  // Pressing it also narrows the picker itself, so only those ids are listed.
+  const xxxIds = props.categories
+    .filter((category) => category.id.startsWith("60"))
+    .map((category) => category.id);
+  const xxxPressed = props.value.onlyXxx;
 
   return (
     <div className="sdr-search-advanced" data-sdr-search-advanced="">
-      <div className="sdr-adv-group">
-        <span className="sdr-adv-title">{t("search.advanced.categories")}</span>
-        {props.categoriesLoading && !props.categories.length ? (
-          <span className="text-muted sdr-adv-hint">
-            {t("search.advanced.loading")}
+      <div className="sdr-adv-line">
+        <span className="sdr-adv-line-title">
+          {t("search.advanced.requestFilters")}
+        </span>
+        <div className="sdr-adv-group">
+          <span className="sdr-adv-title">
+            {t("search.advanced.categories")}
           </span>
-        ) : props.categories.length ? (
-          <OptionMenu
-            summary={categorySummary}
-            placeholder={t("search.advanced.filter")}
-            noMatches={t("search.advanced.noMatches")}
-            options={categoryOptions}
-            selected={props.value.categories}
-            onSelect={(id) =>
-              props.onChange({
-                ...props.value,
-                categories: toggle(props.value.categories, id),
-              })
-            }
-            onToggleAll={() =>
-              props.onChange({
-                ...props.value,
-                categories:
-                  props.value.categories.length === props.categories.length
-                    ? []
-                    : props.categories.map((category) => category.id),
-              })
-            }
-          />
-        ) : (
-          <span className="text-muted sdr-adv-hint">
-            {t("search.advanced.categories.empty")}
-          </span>
-        )}
-      </div>
-
-      <div className="sdr-adv-group">
-        <span className="sdr-adv-title">{t("search.advanced.indexers")}</span>
-        {props.indexers.length ? (
-          <OptionMenu
-            summary={trackerSummary}
-            placeholder={t("search.advanced.filter")}
-            noMatches={t("search.advanced.noMatches")}
-            options={props.indexers.map((indexer) => ({
-              value: indexer.id,
-              label: indexer.name,
-            }))}
-            selected={props.value.indexers}
-            onSelect={(id) =>
-              props.onChange({
-                ...props.value,
-                indexers: toggle(props.value.indexers, id),
-              })
-            }
-            onToggleAll={() =>
-              props.onChange({
-                ...props.value,
-                indexers:
-                  props.value.indexers.length === props.indexers.length
-                    ? []
-                    : props.indexers.map((indexer) => indexer.id),
-              })
-            }
-          />
-        ) : (
-          <span className="text-muted sdr-adv-hint">
-            {t("search.advanced.indexers.hint")}
-          </span>
-        )}
-      </div>
-
-      <div className="sdr-adv-row">
-        <label className="form-check">
-          <input
-            type="checkbox"
-            className="form-check-input"
-            checked={props.value.onlyFree}
-            onChange={() =>
-              props.onChange({
-                ...props.value,
-                onlyFree: !props.value.onlyFree,
-              })
-            }
-          />
-          <span className="form-check-label">
-            {t("search.advanced.onlyFree")}
-          </span>
-        </label>
-        <label className="sdr-adv-page">
-          <span className="sdr-adv-title">{t("search.advanced.pageSize")}</span>
-          <select
-            className="form-select form-select-sm"
-            value={props.value.pageSize}
-            onChange={(event: { target: { value: string } }) =>
-              props.onChange({
-                ...props.value,
-                pageSize: Number(event.target.value),
-              })
-            }
-          >
-            {PAGE_SIZES.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
-        </label>
+          {props.categoriesLoading && !props.categories.length ? (
+            <span className="text-muted sdr-adv-hint">
+              {t("search.advanced.loading")}
+            </span>
+          ) : props.categories.length ? (
+            <OptionMenu
+              summary={categorySummary}
+              placeholder={t("search.advanced.filter")}
+              noMatches={t("search.advanced.noMatches")}
+              options={categoryOptions}
+              selected={props.value.categories}
+              onSelect={(id) =>
+                props.onChange({
+                  ...props.value,
+                  categories: toggle(props.value.categories, id),
+                })
+              }
+              onToggleAll={() =>
+                props.onChange({
+                  ...props.value,
+                  categories:
+                    props.value.categories.length === props.categories.length
+                      ? []
+                      : props.categories.map((category) => category.id),
+                })
+              }
+            />
+          ) : (
+            <span className="text-muted sdr-adv-hint">
+              {t("search.advanced.categories.empty")}
+            </span>
+          )}
+        </div>
+        <div className="sdr-adv-group">
+          <span className="sdr-adv-title">{t("search.advanced.indexers")}</span>
+          {props.indexers.length ? (
+            <OptionMenu
+              summary={trackerSummary}
+              placeholder={t("search.advanced.filter")}
+              noMatches={t("search.advanced.noMatches")}
+              options={props.indexers.map((indexer) => ({
+                value: indexer.id,
+                label: indexer.name,
+              }))}
+              selected={props.value.indexers}
+              onSelect={(id) =>
+                props.onChange({
+                  ...props.value,
+                  indexers: toggle(props.value.indexers, id),
+                })
+              }
+              onToggleAll={() =>
+                props.onChange({
+                  ...props.value,
+                  indexers:
+                    props.value.indexers.length === props.indexers.length
+                      ? []
+                      : props.indexers.map((indexer) => indexer.id),
+                })
+              }
+            />
+          ) : (
+            <span className="text-muted sdr-adv-hint">
+              {t("search.advanced.indexers.hint")}
+            </span>
+          )}
+        </div>
         <button
           type="button"
-          className="btn btn-sm btn-secondary"
+          data-sdr-quick-xxx=""
+          className={`btn btn-sm ${xxxPressed ? "btn-primary" : "btn-secondary"}`}
+          disabled={!xxxPressed && !xxxIds.length}
+          title={t("search.advanced.onlyXxx")}
+          aria-label={t("search.advanced.onlyXxx")}
+          aria-pressed={xxxPressed}
+          onClick={() =>
+            props.onChange({
+              ...props.value,
+              onlyXxx: !xxxPressed,
+              categories: xxxPressed ? [] : xxxIds,
+            })
+          }
+        >
+          {t("search.advanced.onlyXxx")}
+        </button>
+      </div>
+
+      <div className="sdr-adv-line">
+        <span className="sdr-adv-line-title">
+          {t("search.advanced.resultFilters")}
+        </span>
+        <button
+          type="button"
+          data-sdr-only-free=""
+          className={`btn btn-sm ${props.value.onlyFree ? "btn-primary" : "btn-secondary"}`}
+          aria-pressed={props.value.onlyFree}
+          onClick={() =>
+            props.onChange({
+              ...props.value,
+              onlyFree: !props.value.onlyFree,
+            })
+          }
+        >
+          {t("search.advanced.onlyFree")}
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm btn-secondary sdr-adv-reset"
           onClick={props.onReset}
         >
           {t("search.advanced.reset")}

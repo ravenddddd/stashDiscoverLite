@@ -502,7 +502,7 @@ export function SearchPanel(): unknown {
   const capsLoading =
     advanced.indexers.length > 0 && capsLoadedKey !== indexerKey;
 
-  const categoryOptions = React.useMemo(() => {
+  const allCategories = React.useMemo(() => {
     if (!advanced.indexers.length) return STANDARD_CATEGORIES;
     const seen = new Map<string, CategoryOption>();
     for (const id of advanced.indexers) {
@@ -512,6 +512,16 @@ export function SearchPanel(): unknown {
     }
     return [...seen.values()];
   }, [advanced.indexers, caps]);
+
+  // The XXX shortcut narrows the picker itself: other categories are hidden,
+  // not filtered out of the results.
+  const categoryOptions = React.useMemo(
+    () =>
+      advanced.onlyXxx
+        ? allCategories.filter((category) => category.id.startsWith("60"))
+        : allCategories,
+    [allCategories, advanced.onlyXxx]
+  );
 
   // A category that the current sites do not list would filter invisibly.
   // Pruning waits until the caps of this exact site list are in hand, so a

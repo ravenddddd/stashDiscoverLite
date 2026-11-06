@@ -674,21 +674,28 @@
 .sdr-search-bar .btn { align-self: stretch; height: auto; }
 .sdr-search-advanced {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 1.5rem;
+  flex-direction: column;
+  gap: 0.75rem;
   padding: 0.75rem;
   margin-bottom: 0.75rem;
   border: 1px solid rgba(128, 128, 128, 0.25);
   border-radius: 4px;
 }
+.sdr-adv-line {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.sdr-adv-line-title {
+  font-weight: 600;
+  color: var(--bs-body-color, #fff);
+}
+.sdr-adv-reset { margin-left: auto; }
 .sdr-adv-group {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-.sdr-adv-title {
-  font-size: 0.8rem;
-  font-weight: 600;
+  align-items: center;
+  gap: 0.5rem;
 }
 .sdr-adv-select .btn { white-space: nowrap; }
 .sdr-adv-select .dropdown-menu,
@@ -742,21 +749,6 @@
   font-size: 0.8rem;
 }
 .sdr-adv-hint { font-size: 0.8rem; }
-.sdr-adv-row {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  flex-wrap: wrap;
-  flex-basis: 100%;
-}
-.sdr-adv-row .form-check { margin-bottom: 0; }
-.sdr-adv-page {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0;
-}
-.sdr-adv-page .form-select { width: auto; }
 .sdr-sort-btn {
   background: none;
   border: 0;
