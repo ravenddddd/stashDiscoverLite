@@ -160,6 +160,8 @@ describe("the search panel", () => {
     expect(runLocalizedOp).toHaveBeenCalledWith({
       mode: "search",
       query: "SSIS-001",
+      cat: "",
+      indexers: [],
     });
     const input = document.querySelector(
       "[data-sdr-search-input]"
@@ -222,6 +224,46 @@ describe("the search panel", () => {
     expect(runLocalizedOp).toHaveBeenLastCalledWith({
       mode: "search",
       query: "A title",
+      cat: "",
+      indexers: [],
+    });
+  });
+
+  it("sends the selected category and site", async () => {
+    runLocalizedOp.mockResolvedValue({
+      results: [{ title: "x", indexer: "nyaa", indexer_id: "nyaasi" }],
+      count: 1,
+    });
+    await startSearch({}, { code: "SSIS-001" });
+
+    act(() => {
+      (
+        document.querySelector('[aria-label="Advanced"]') as HTMLElement
+      ).click();
+    });
+    const checks = document.querySelectorAll(
+      ".sdr-search-advanced .form-check-input"
+    );
+    act(() => {
+      (checks[0] as HTMLInputElement).click(); // Movies
+    });
+    const site = [...document.querySelectorAll(".sdr-search-advanced label")]
+      .find((label) => label.textContent === "nyaa")
+      ?.querySelector("input") as HTMLInputElement;
+    act(() => {
+      site.click();
+    });
+    act(() => {
+      (
+        document.querySelector(".sdr-search-bar .btn-primary") as HTMLElement
+      ).click();
+    });
+
+    expect(runLocalizedOp).toHaveBeenLastCalledWith({
+      mode: "search",
+      query: "SSIS-001",
+      cat: "2000",
+      indexers: ["nyaasi"],
     });
   });
 

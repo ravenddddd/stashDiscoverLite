@@ -86,5 +86,16 @@
   "search.col.size": "サイズ",
   "search.col.seeders": "シード",
   "search.col.leechers": "リーチ",
-  "search.kind.custom": "カスタム"
+  "search.kind.custom": "カスタム",
+  "search.advanced": "詳細",
+  "search.advanced.categories": "カテゴリ",
+  "search.category.movies": "映画",
+  "search.category.tv": "TV",
+  "search.category.xxx": "アダルト",
+  "search.advanced.indexers": "サイト",
+  "search.advanced.indexers.hint": "一度検索するとサイトが表示されます",
+  "search.advanced.onlyFree": "無料のみ",
+  "search.advanced.pageSize": "ページあたり",
+  "search.advanced.reset": "リセット",
+  "search.filtered": "{total} 件中 {shown} 件一致"
 }

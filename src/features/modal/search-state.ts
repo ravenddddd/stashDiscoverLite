@@ -11,7 +11,10 @@ import type { QueryScene } from "./search-query";
 export interface SearchResource {
   title?: string | null;
   indexer?: string | null;
+  /** The indexer's Jackett id, for the per-site search. */
+  indexer_id?: string;
   tracker?: string | null;
+  size?: number;
   size_human?: string | null;
   seeders?: number;
   leechers?: number;

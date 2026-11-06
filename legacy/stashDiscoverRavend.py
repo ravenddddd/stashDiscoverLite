@@ -246,11 +246,13 @@ def _parse_torznab(xml_text):
         # 标签名不带命名空间前缀，个别版本写作 <jackett:indexer>，所以按本地名
         # 兜底匹配。这条信息本来就在响应里，解析零额外请求。
         indexer = None
+        indexer_id = ""
         for child in item:
             if not isinstance(child.tag, str):
                 continue
             if child.tag.rsplit("}", 1)[-1].lower().endswith("indexer"):
-                indexer = (child.text or "").strip() or (child.get("id") or "").strip()
+                indexer_id = (child.get("id") or "").strip()
+                indexer = (child.text or "").strip() or indexer_id
                 break
 
         if not magnet and link.startswith("magnet:"):
@@ -277,25 +279,27 @@ def _parse_torznab(xml_text):
             "leechers": leechers if leechers is not None else -1,
             "pub_date": pub_date,
             "indexer": indexer or tracker or "",
+            "indexer_id": indexer_id,
             "infohash": (infohash or "").strip().lower(),
             "download_volume": download_volume if download_volume is not None else -1,
         })
 
-    # The aggregate endpoint returns the same torrent from several indexers;
-    # the infohash identifies it. Keep the first occurrence so the list order
-    # stays the one Jackett gave us.
-    if results:
-        seen = set()
-        deduped = []
-        for result in results:
-            infohash = result["infohash"]
-            if infohash and infohash in seen:
-                continue
-            if infohash:
-                seen.add(infohash)
-            deduped.append(result)
-        results = deduped
-    return results
+    return _dedupe_results(results)
+
+
+def _dedupe_results(results):
+    """Keep the first occurrence of each torrent: the aggregate endpoint can
+    return the same infohash from several indexers."""
+    seen = set()
+    out = []
+    for result in results:
+        infohash = result.get("infohash") or ""
+        if infohash and infohash in seen:
+            continue
+        if infohash:
+            seen.add(infohash)
+        out.append(result)
+    return out
 
 
 def _human_size(n):
@@ -333,12 +337,54 @@ def _int_setting(cfg, key, default, lo, hi):
     return max(lo, min(hi, v))
 
 
-def _search_url(jackett_url, jackett_key, query):
-    sep = "&" if "?" in jackett_url else "?"
-    return (
-        f"{jackett_url}{sep}apikey={urllib.parse.quote(jackett_key)}"
-        f"&q={urllib.parse.quote(query)}&limit={SEARCH_RESULT_LIMIT}"
+_CATEGORY_RE = re.compile(r"^\d{1,5}(?:,\d{1,5})*$")
+_INDEXER_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+_AGGREGATE_MARKER = "/indexers/all/results/torznab"
+
+
+def _sanitize_cat(value):
+    """A Newznab category list ("2000,5000") or "" when it is anything else."""
+    text = str(value or "").strip()
+    return text if _CATEGORY_RE.fullmatch(text) else ""
+
+
+def _sanitize_indexers(value):
+    """Jackett indexer ids; anything that is not a plain id is dropped."""
+    if not isinstance(value, list):
+        return []
+    out = []
+    for raw in value[:10]:
+        text = str(raw or "").strip()
+        if _INDEXER_ID_RE.fullmatch(text):
+            out.append(text)
+    return out
+
+
+def _indexer_url(jackett_url, indexer_id):
+    """The single-indexer Torznab endpoint, or None for a custom URL.
+
+    Selecting indexers is a path, not a query parameter: Jackett routes
+    `/indexers/<id>/results/torznab`. A URL that is not the aggregate one
+    cannot be rewritten and the caller falls back to it as-is.
+    """
+    if _AGGREGATE_MARKER not in jackett_url:
+        return None
+    encoded = urllib.parse.quote(indexer_id, safe="")
+    return jackett_url.replace(
+        _AGGREGATE_MARKER, f"/indexers/{encoded}/results/torznab", 1
     )
+
+
+def _search_url(jackett_url, jackett_key, query, cat="", limit=None):
+    sep = "&" if "?" in jackett_url else "?"
+    limit = SEARCH_RESULT_LIMIT if limit is None else limit
+    url = (
+        f"{jackett_url}{sep}apikey={urllib.parse.quote(jackett_key)}"
+        f"&q={urllib.parse.quote(query)}&limit={limit}"
+    )
+    if cat:
+        url += f"&cat={cat}"
+    return url
 
 
 def do_search(stash, query, zh=True):
@@ -357,18 +403,44 @@ def do_search(stash, query, zh=True):
 
     log_info(f"Jackett endpoint: {jackett_url}")
 
-    url = _search_url(jackett_url, jackett_key, query)
+    cat = _sanitize_cat(stash.get_arg("cat", ""))
+    indexers = _sanitize_indexers(stash.get_raw_arg("indexers", []))
+    targets = []
+    for indexer_id in indexers:
+        target = _indexer_url(jackett_url, indexer_id)
+        if target is None:
+            targets = []
+            break
+        targets.append(target)
+    if not targets:
+        targets = [jackett_url]
+    per_limit = (
+        max(10, SEARCH_RESULT_LIMIT // len(targets))
+        if len(targets) > 1
+        else SEARCH_RESULT_LIMIT
+    )
+    urls = [
+        _search_url(target, jackett_key, query, cat, per_limit)
+        for target in targets
+    ]
 
-    log_info(f"Jackett search: {query}")
-    status, body, _ = http_request(url, timeout=jackett_timeout)
-
-    if status != 200:
+    log_info(f"Jackett search: {query} ({len(urls)} request(s))")
+    results = []
+    failures = []
+    for url in urls:
+        status, body, _ = http_request(url, timeout=jackett_timeout)
+        if status != 200:
+            failures.append(f"HTTP {status}: {body[:120]}")
+            continue
+        results.extend(_parse_torznab(body))
+    if not results and failures:
         emit_error(_t(zh,
-                      f"Jackett 请求失败（HTTP {status}）：{body[:200]}",
-                      f"Jackett request failed (HTTP {status}): {body[:200]}"))
+                      f"Jackett 请求失败（{failures[0]}）",
+                      f"Jackett request failed ({failures[0]})"))
         return
-
-    results = _parse_torznab(body)
+    if failures:
+        log_warn(f"Jackett: {len(failures)} of {len(urls)} request(s) failed")
+    results = _dedupe_results(results)
     # count 必须与真正下发的条数分开：以前 count 报总数、payload 却截到 50，
     # 前端抬头显示 230 条而列表只有 50（论坛反馈「230 results 只显示几条」）
     total = len(results)

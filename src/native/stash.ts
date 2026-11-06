@@ -176,6 +176,7 @@ export const faArrowUpRightFromSquare = iconDefinition(
   "faExternalLinkSquareAlt"
 );
 export const faBan = iconDefinition("faBan");
+export const faFilter = iconDefinition("faFilter");
 export const faLink = iconDefinition("faLink", "faLinkSolid");
 export const faDownload = iconDefinition("faDownload", "faFileDownload");
 export const faImage = iconDefinition("faImage");

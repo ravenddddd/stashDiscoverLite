@@ -19,16 +19,30 @@ import {
   Icon,
   Spinner,
   faDownload,
+  faFilter,
   faLink,
   faMagnifyingGlass,
 } from "@/native/stash";
 import { React } from "@/ui/react";
+import {
+  type SearchAdvanced,
+  type SortKey,
+  defaultAdvanced,
+  filterResults,
+  loadAdvanced,
+  saveAdvanced,
+  sortResults,
+} from "../search-advanced";
 import {
   type SearchQuery,
   searchKindLabel,
   searchKindOf,
   searchQueries,
 } from "../search-query";
+import {
+  type IndexerOption,
+  SearchAdvancedPanel,
+} from "./search-advanced-panel";
 import {
   type SearchNotice,
   type SearchPayload,
@@ -38,8 +52,6 @@ import {
   setSearchLoading,
   subscribeModalSearch,
 } from "../search-state";
-
-const PAGE_SIZE = 10;
 
 interface SearchResults {
   items: SearchResource[];
@@ -95,9 +107,11 @@ function SearchBar(props: {
   inputRef: { current: HTMLInputElement | null };
   value: string;
   candidates: SearchQuery[];
+  advancedOpen: boolean;
   onChange(next: string): void;
   onPick(candidate: SearchQuery): void;
   onSubmit(): void;
+  onToggleAdvanced(): void;
 }): unknown {
   const currentKind = searchKindOf(props.candidates, props.value.trim());
   const label = currentKind
@@ -153,6 +167,16 @@ function SearchBar(props: {
       >
         <Icon icon={faMagnifyingGlass} className="mr-2" />
         {t("search.search")}
+      </button>
+      <button
+        type="button"
+        className={`btn btn-secondary${props.advancedOpen ? " active" : ""}`}
+        title={t("search.advanced")}
+        aria-label={t("search.advanced")}
+        aria-expanded={props.advancedOpen}
+        onClick={props.onToggleAdvanced}
+      >
+        <Icon icon={faFilter} />
       </button>
     </div>
   );
@@ -331,6 +355,15 @@ export function SearchPanel(): unknown {
   const [page, setPage] = React.useState(1);
   const [error, setError] = React.useState("");
   const [searching, setSearching] = React.useState(false);
+  const [advanced, setAdvanced] = React.useState<SearchAdvanced>(
+    loadAdvanced()
+  );
+  const [advancedOpen, setAdvancedOpen] = React.useState(false);
+
+  const updateAdvanced = (next: SearchAdvanced) => {
+    setAdvanced(next);
+    saveAdvanced(next);
+  };
 
   const runRef = React.useRef(0);
   const inputRef = React.useRef<HTMLInputElement | null>(null);
@@ -351,7 +384,12 @@ export function SearchPanel(): unknown {
     setSearchLoading(true);
     scrollToBottom();
 
-    runLocalizedOp<SearchPayload>({ mode: "search", query })
+    runLocalizedOp<SearchPayload>({
+      mode: "search",
+      query,
+      cat: advanced.categories.join(","),
+      indexers: advanced.indexers,
+    })
       .then((payload) => {
         if (run !== runRef.current) return;
         const data = payload ?? {};
@@ -406,28 +444,92 @@ export function SearchPanel(): unknown {
 
   const showBar = Boolean(store.request);
 
+  const indexerOptions: IndexerOption[] = React.useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const item of results?.items ?? []) {
+      const id = String(item.indexer_id || item.indexer || "");
+      if (!id || seen.has(id)) continue;
+      seen.set(id, String(item.indexer || id));
+    }
+    return [...seen].map(([id, name]) => ({ id, name }));
+  }, [results]);
+
+  const visible = React.useMemo(
+    () =>
+      results
+        ? sortResults(filterResults(results.items, advanced), advanced)
+        : [],
+    [results, advanced]
+  );
+
+  // A filter, a sort or a page-size change can leave the page out of range.
+  React.useEffect(() => {
+    setPage(1);
+  }, [advanced]);
+
+  const sortButton = (label: string, key: SortKey) => {
+    const active = advanced.sortKey === key;
+    const arrow = active
+      ? advanced.sortDirection === "asc"
+        ? " ▲"
+        : " ▼"
+      : "";
+    return (
+      <button
+        type="button"
+        className="sdr-sort-btn"
+        onClick={() =>
+          updateAdvanced({
+            ...advanced,
+            sortKey: key,
+            sortDirection: active
+              ? advanced.sortDirection === "asc"
+                ? "desc"
+                : "asc"
+              : key === "title"
+                ? "asc"
+                : "desc",
+          })
+        }
+      >
+        {label}
+        {arrow}
+      </button>
+    );
+  };
+
   const totalPages = results
-    ? Math.max(1, Math.ceil(results.items.length / PAGE_SIZE))
+    ? Math.max(1, Math.ceil(visible.length / advanced.pageSize))
     : 1;
-  const start = (page - 1) * PAGE_SIZE;
-  const pageItems = results
-    ? results.items.slice(start, start + PAGE_SIZE)
-    : [];
+  const start = (page - 1) * advanced.pageSize;
+  const pageItems = visible.slice(start, start + advanced.pageSize);
 
   return (
     <div className="sdr-search-panel">
       <Notices notices={store.notices} />
 
       {showBar ? (
-        <SearchBar
-          barRef={barRef}
-          inputRef={inputRef}
-          value={input}
-          candidates={candidates}
-          onChange={setInput}
-          onPick={(candidate) => runSearch(candidate.q)}
-          onSubmit={() => runSearch(input)}
-        />
+        <>
+          <SearchBar
+            barRef={barRef}
+            inputRef={inputRef}
+            value={input}
+            candidates={candidates}
+            advancedOpen={advancedOpen}
+            onChange={setInput}
+            onPick={(candidate) => runSearch(candidate.q)}
+            onSubmit={() => runSearch(input)}
+            onToggleAdvanced={() => setAdvancedOpen((open) => !open)}
+          />
+          {advancedOpen ? (
+            <SearchAdvancedPanel
+              value={advanced}
+              indexers={indexerOptions}
+              onChange={updateAdvanced}
+              onReset={() => updateAdvanced(defaultAdvanced())}
+            />
+          ) : null}
+        </>
       ) : null}
 
       {searching ? (
@@ -447,8 +549,17 @@ export function SearchPanel(): unknown {
       {results && !searching ? (
         <>
           <h6 className="sdr-search-header">
-            {t("search.results", { count: results.count })}
+            {t("search.results", { count: visible.length })}
           </h6>
+
+          {visible.length !== results.items.length ? (
+            <div className="sdr-search-truncated text-muted">
+              {t("search.filtered", {
+                shown: visible.length,
+                total: results.items.length,
+              })}
+            </div>
+          ) : null}
 
           {results.truncated ? (
             <div className="sdr-search-truncated text-muted">
@@ -465,11 +576,17 @@ export function SearchPanel(): unknown {
                 <thead>
                   <tr>
                     <th className="sdr-search-badge-cell" />
-                    <th>{t("search.col.title")}</th>
+                    <th>{sortButton(t("search.col.title"), "title")}</th>
                     <th>{t("search.col.indexer")}</th>
-                    <th className="text-end">{t("search.col.size")}</th>
-                    <th className="text-end">{t("search.col.seeders")}</th>
-                    <th className="text-end">{t("search.col.leechers")}</th>
+                    <th className="text-end">
+                      {sortButton(t("search.col.size"), "size")}
+                    </th>
+                    <th className="text-end">
+                      {sortButton(t("search.col.seeders"), "seeders")}
+                    </th>
+                    <th className="text-end">
+                      {sortButton(t("search.col.leechers"), "leechers")}
+                    </th>
                     <th />
                   </tr>
                 </thead>
@@ -485,7 +602,7 @@ export function SearchPanel(): unknown {
           {totalPages > 1 ? (
             <div className="sdr-search-pager">
               <Pagination
-                itemsPerPage={PAGE_SIZE}
+                itemsPerPage={advanced.pageSize}
                 currentPage={page}
                 totalItems={results.items.length}
                 onChangePage={setPage}

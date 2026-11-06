@@ -86,5 +86,16 @@
   "search.col.size": "大小",
   "search.col.seeders": "做種",
   "search.col.leechers": "下載",
-  "search.kind.custom": "自訂"
+  "search.kind.custom": "自訂",
+  "search.advanced": "進階",
+  "search.advanced.categories": "分類",
+  "search.category.movies": "電影",
+  "search.category.tv": "電視",
+  "search.category.xxx": "成人",
+  "search.advanced.indexers": "站點",
+  "search.advanced.indexers.hint": "搜尋一次後這裡會列出站點",
+  "search.advanced.onlyFree": "僅免費",
+  "search.advanced.pageSize": "每頁",
+  "search.advanced.reset": "重設",
+  "search.filtered": "符合 {shown} / 共 {total} 筆"
 }

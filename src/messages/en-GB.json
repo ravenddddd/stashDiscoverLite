@@ -86,5 +86,16 @@
   "search.col.size": "Size",
   "search.col.seeders": "Seeders",
   "search.col.leechers": "Leechers",
-  "search.kind.custom": "Custom"
+  "search.kind.custom": "Custom",
+  "search.advanced": "Advanced",
+  "search.advanced.categories": "Categories",
+  "search.category.movies": "Movies",
+  "search.category.tv": "TV",
+  "search.category.xxx": "XXX",
+  "search.advanced.indexers": "Sites",
+  "search.advanced.indexers.hint": "Search once to list the sites.",
+  "search.advanced.onlyFree": "Only free",
+  "search.advanced.pageSize": "Per page",
+  "search.advanced.reset": "Reset",
+  "search.filtered": "Matching {shown} of {total}"
 }

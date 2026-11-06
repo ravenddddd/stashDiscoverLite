@@ -86,5 +86,16 @@
   "search.col.size": "大小",
   "search.col.seeders": "做种",
   "search.col.leechers": "下载",
-  "search.kind.custom": "自定义"
+  "search.kind.custom": "自定义",
+  "search.advanced": "高级",
+  "search.advanced.categories": "分类",
+  "search.category.movies": "电影",
+  "search.category.tv": "电视",
+  "search.category.xxx": "成人",
+  "search.advanced.indexers": "站点",
+  "search.advanced.indexers.hint": "搜索一次后这里会列出站点",
+  "search.advanced.onlyFree": "仅免费",
+  "search.advanced.pageSize": "每页",
+  "search.advanced.reset": "重置",
+  "search.filtered": "匹配 {shown} / 共 {total} 条"
 }

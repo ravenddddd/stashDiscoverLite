@@ -198,6 +198,31 @@ class SearchUrlTest(unittest.TestCase):
         self.assertIn("?apikey=", self.mod._search_url("https://j/api", "k", "q"))
         self.assertIn("&apikey=", self.mod._search_url("https://j/api?x=1", "k", "q"))
 
+    def test_the_category_and_limit_are_appended(self):
+        url = self.mod._search_url("https://j/api", "k", "q", "2000,5000", 40)
+        self.assertIn("cat=2000,5000", url)
+        self.assertIn("limit=40", url)
+
+    def test_indexers_are_only_sanitized_ids(self):
+        self.assertEqual(
+            self.mod._sanitize_indexers(["nyaasi", "bad id", "", "sukebei"]),
+            ["nyaasi", "sukebei"],
+        )
+        self.assertEqual(self.mod._sanitize_indexers("nyaasi"), [])
+
+    def test_categories_must_be_a_number_list(self):
+        self.assertEqual(self.mod._sanitize_cat("2000,5000"), "2000,5000")
+        self.assertEqual(self.mod._sanitize_cat("2000;5000"), "")
+        self.assertEqual(self.mod._sanitize_cat(""), "")
+
+    def test_the_indexer_url_replaces_the_aggregate_segment(self):
+        base = "https://j/api/v2.0/indexers/all/results/torznab"
+        self.assertEqual(
+            self.mod._indexer_url(base, "nyaasi"),
+            "https://j/api/v2.0/indexers/nyaasi/results/torznab",
+        )
+        self.assertIsNone(self.mod._indexer_url("https://j/torznab", "nyaasi"))
+
 
 class IdentityTest(unittest.TestCase):
     def test_plugin_id_is_the_plugin_id(self):

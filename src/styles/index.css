@@ -672,6 +672,55 @@
   position: relative;
 }
 .sdr-search-bar .btn { align-self: stretch; height: auto; }
+.sdr-search-advanced {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  padding: 0.75rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  border-radius: 4px;
+}
+.sdr-adv-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.sdr-adv-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.sdr-adv-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+.sdr-adv-options .form-check { margin-bottom: 0; }
+.sdr-adv-hint { font-size: 0.8rem; }
+.sdr-adv-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+}
+.sdr-adv-row .form-check { margin-bottom: 0; }
+.sdr-adv-page {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0;
+}
+.sdr-adv-page .form-select { width: auto; }
+.sdr-sort-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: inherit;
+  color: inherit;
+  white-space: nowrap;
+}
 .sdr-search-kind { display: flex; }
 .sdr-search-kind .btn { white-space: nowrap; }
 /* The label and the query are two columns: the label keeps a fixed width so
