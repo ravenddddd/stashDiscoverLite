@@ -7,6 +7,7 @@
  * "Search Resources" button only leaves a request in `search-state`, which is
  * also where the "a search is running" flag comes from.
  */
+import { type CategoryOption, jackettCaps } from "@/api/caps";
 import { jackettIndexers } from "@/api/jackett";
 import { pluginErrorMessage, runLocalizedOp } from "@/api/plugin-op";
 import { copyText } from "@/lib/dom";
@@ -28,6 +29,7 @@ import { React } from "@/ui/react";
 import {
   type SearchAdvanced,
   type SortKey,
+  STANDARD_CATEGORIES,
   defaultAdvanced,
   filterResults,
   loadAdvanced,
@@ -363,6 +365,10 @@ export function SearchPanel(): unknown {
   const [remoteIndexers, setRemoteIndexers] = React.useState<
     IndexerOption[] | null
   >(null);
+  const [caps, setCaps] = React.useState<Record<string, CategoryOption[]>>({});
+  // The site list whose caps are already in `caps`; readiness has to be part
+  // of the render state, or the prune effect runs one commit too early.
+  const [capsLoadedKey, setCapsLoadedKey] = React.useState("");
 
   const updateAdvanced = (next: SearchAdvanced) => {
     setAdvanced(next);
@@ -473,6 +479,52 @@ export function SearchPanel(): unknown {
     return [...seen].map(([id, name]) => ({ id, name }));
   }, [results, remoteIndexers]);
 
+  // Sites decide which categories exist: the union of the selected sites'
+  // caps, or Newznab's standard list when nothing is selected (the search
+  // fans out over every indexer then).
+  const indexerKey = advanced.indexers.join(",");
+
+  React.useEffect(() => {
+    const ids = advanced.indexers;
+    // Nothing asks for caps until the panel can show them.
+    if (!advancedOpen || !ids.length) return;
+    let live = true;
+    jackettCaps(ids).then((next) => {
+      if (!live) return;
+      setCaps((previous) => ({ ...previous, ...next }));
+      setCapsLoadedKey(ids.join(","));
+    });
+    return () => {
+      live = false;
+    };
+  }, [advanced.indexers, advancedOpen]);
+
+  const capsLoading =
+    advanced.indexers.length > 0 && capsLoadedKey !== indexerKey;
+
+  const categoryOptions = React.useMemo(() => {
+    if (!advanced.indexers.length) return STANDARD_CATEGORIES;
+    const seen = new Map<string, CategoryOption>();
+    for (const id of advanced.indexers) {
+      for (const category of caps[id] ?? []) {
+        if (!seen.has(category.id)) seen.set(category.id, category);
+      }
+    }
+    return [...seen.values()];
+  }, [advanced.indexers, caps]);
+
+  // A category that the current sites do not list would filter invisibly.
+  // Pruning waits until the caps of this exact site list are in hand, so a
+  // site switch does not drop choices that are about to arrive.
+  React.useEffect(() => {
+    if (capsLoading) return;
+    const allowed = new Set(categoryOptions.map((category) => category.id));
+    const kept = advanced.categories.filter((id) => allowed.has(id));
+    if (kept.length !== advanced.categories.length) {
+      updateAdvanced({ ...advanced, categories: kept });
+    }
+  }, [capsLoading, categoryOptions]);
+
   const visible = React.useMemo(
     () =>
       results
@@ -544,6 +596,8 @@ export function SearchPanel(): unknown {
             <SearchAdvancedPanel
               value={advanced}
               indexers={indexerOptions}
+              categories={categoryOptions}
+              categoriesLoading={capsLoading}
               onChange={updateAdvanced}
               onReset={() => updateAdvanced(defaultAdvanced())}
             />

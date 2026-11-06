@@ -338,7 +338,10 @@ def _int_setting(cfg, key, default, lo, hi):
     return max(lo, min(hi, v))
 
 
-_CATEGORY_RE = re.compile(r"^\d{1,5}(?:,\d{1,5})*$")
+# Indexers may define their own ids beyond Newznab's four-digit space; M-Team
+# for instance answers 100401. Up to nine digits keeps the value a plain int
+# list while leaving room for those mappings.
+_CATEGORY_RE = re.compile(r"^\d{1,9}(?:,\d{1,9})*$")
 _INDEXER_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _AGGREGATE_MARKER = "/indexers/all/results/torznab"
 
@@ -430,6 +433,79 @@ def do_indexers(stash, zh=True):
     indexers = _parse_indexers(body)
     log_info(f"Jackett indexers: {len(indexers)} configured")
     emit_result({"mode": "indexers", "indexers": indexers})
+
+
+def _parse_caps(xml_text):
+    """The `t=caps` feed: <categories><category id name><subcat …/></category>.
+
+    Each site maps its own categories, including ids outside the Newznab
+    range, so the list is returned as-is and the panel only shows the union
+    of the sites the user picked.
+    """
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError:
+        return []
+    categories = []
+    seen = set()
+    for node in root.iter("category"):
+        for item in [node, *node.findall("subcat")]:
+            category_id = (item.get("id") or "").strip()
+            if not category_id or category_id in seen:
+                continue
+            seen.add(category_id)
+            name = (item.get("name") or "").strip() or category_id
+            categories.append({"id": category_id, "name": name})
+    return categories
+
+
+def do_caps(stash, zh=True):
+    """The categories of the requested indexers.
+
+    One request per site, a few at a time; a site that fails simply reports no
+    categories and the panel can still use the others.
+    """
+    cfg = stash.get_plugin_config()
+    jackett_url = _normalize_torznab_url(cfg.get("jackettUrl") or "")
+    jackett_key = (cfg.get("jackettApiKey") or "").strip()
+    indexers = _sanitize_indexers(stash.get_raw_arg("indexers", []))
+    if not jackett_url or not jackett_key or not indexers:
+        emit_result({"mode": "caps", "caps": {}})
+        return
+
+    targets = {}
+    for indexer_id in indexers:
+        target = _indexer_url(jackett_url, indexer_id)
+        if target is not None:
+            targets[indexer_id] = target
+
+    def fetch(item):
+        indexer_id, target = item
+        sep = "&" if "?" in target else "?"
+        url = (
+            f"{target}{sep}apikey={urllib.parse.quote(jackett_key)}&t=caps"
+        )
+        status, body, _ = http_request(url, timeout=20)
+        if status != 200:
+            log_warn(f"Jackett caps {indexer_id}: HTTP {status}")
+            return indexer_id, []
+        return indexer_id, _parse_caps(body)
+
+    caps = {}
+    items = list(targets.items())
+    if len(items) > 1:
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers=min(4, len(items))
+        ) as pool:
+            for indexer_id, categories in pool.map(fetch, items):
+                caps[indexer_id] = categories
+    else:
+        for item in items:
+            indexer_id, categories = fetch(item)
+            caps[indexer_id] = categories
+
+    log_info(f"Jackett caps: {len(caps)} indexer(s)")
+    emit_result({"mode": "caps", "caps": caps})
 
 
 def do_search(stash, query, zh=True):
@@ -819,6 +895,8 @@ def main():
             do_test(stash, zh)
         elif mode == "indexers":
             do_indexers(stash, zh)
+        elif mode == "caps":
+            do_caps(stash, zh)
         elif mode in ("store", "image"):
             import sdr_store
 

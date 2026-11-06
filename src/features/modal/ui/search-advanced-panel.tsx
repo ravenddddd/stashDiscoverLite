@@ -9,11 +9,8 @@ import { React } from "@/ui/react";
  */
 import { t } from "@/lib/i18n";
 import { Dropdown, DropdownMenu, DropdownToggle } from "@/native/stash";
-import {
-  CATEGORY_OPTIONS,
-  PAGE_SIZES,
-  type SearchAdvanced,
-} from "../search-advanced";
+import { type CategoryOption } from "@/api/caps";
+import { PAGE_SIZES, type SearchAdvanced } from "../search-advanced";
 
 export interface IndexerOption {
   id: string;
@@ -24,6 +21,8 @@ function OptionMenu(props: {
   summary: string;
   options: Array<{ value: string; label: string }>;
   selected: string[];
+  placeholder: string;
+  noMatches: string;
   onSelect(value: string): void;
   onToggleAll(): void;
 }): unknown {
@@ -49,7 +48,7 @@ function OptionMenu(props: {
           <input
             type="text"
             className="form-control form-control-sm"
-            placeholder={t("search.advanced.search")}
+            placeholder={props.placeholder}
             value={query}
             onChange={(event: { target: { value: string } }) =>
               setQuery(event.target.value)
@@ -82,9 +81,7 @@ function OptionMenu(props: {
             </label>
           ))}
           {!visible.length ? (
-            <span className="sdr-adv-empty text-muted">
-              {t("search.advanced.noMatches")}
-            </span>
+            <span className="sdr-adv-empty text-muted">{props.noMatches}</span>
           ) : null}
         </div>
       </DropdownMenu>
@@ -95,6 +92,8 @@ function OptionMenu(props: {
 export function SearchAdvancedPanel(props: {
   value: SearchAdvanced;
   indexers: IndexerOption[];
+  categories: CategoryOption[];
+  categoriesLoading: boolean;
   onChange(next: SearchAdvanced): void;
   onReset(): void;
 }): unknown {
@@ -104,29 +103,50 @@ export function SearchAdvancedPanel(props: {
   const trackerSummary = props.value.indexers.length
     ? t("search.advanced.selected", { count: props.value.indexers.length })
     : t("search.advanced.all");
+  const categorySummary = props.value.categories.length
+    ? t("search.advanced.selected", { count: props.value.categories.length })
+    : t("search.advanced.all");
+  const categoryOptions = props.categories.map((category) => ({
+    value: category.id,
+    label: `${category.id} (${category.name})`,
+  }));
 
   return (
     <div className="sdr-search-advanced" data-sdr-search-advanced="">
       <div className="sdr-adv-group">
         <span className="sdr-adv-title">{t("search.advanced.categories")}</span>
-        <div className="sdr-adv-options">
-          {CATEGORY_OPTIONS.map((option) => (
-            <label key={option.id} className="form-check form-check-inline">
-              <input
-                type="checkbox"
-                className="form-check-input"
-                checked={props.value.categories.includes(option.id)}
-                onChange={() =>
-                  props.onChange({
-                    ...props.value,
-                    categories: toggle(props.value.categories, option.id),
-                  })
-                }
-              />
-              <span className="form-check-label">{t(option.labelKey)}</span>
-            </label>
-          ))}
-        </div>
+        {props.categoriesLoading && !props.categories.length ? (
+          <span className="text-muted sdr-adv-hint">
+            {t("search.advanced.loading")}
+          </span>
+        ) : props.categories.length ? (
+          <OptionMenu
+            summary={categorySummary}
+            placeholder={t("search.advanced.filter")}
+            noMatches={t("search.advanced.noMatches")}
+            options={categoryOptions}
+            selected={props.value.categories}
+            onSelect={(id) =>
+              props.onChange({
+                ...props.value,
+                categories: toggle(props.value.categories, id),
+              })
+            }
+            onToggleAll={() =>
+              props.onChange({
+                ...props.value,
+                categories:
+                  props.value.categories.length === props.categories.length
+                    ? []
+                    : props.categories.map((category) => category.id),
+              })
+            }
+          />
+        ) : (
+          <span className="text-muted sdr-adv-hint">
+            {t("search.advanced.categories.empty")}
+          </span>
+        )}
       </div>
 
       <div className="sdr-adv-group">
@@ -134,6 +154,8 @@ export function SearchAdvancedPanel(props: {
         {props.indexers.length ? (
           <OptionMenu
             summary={trackerSummary}
+            placeholder={t("search.advanced.filter")}
+            noMatches={t("search.advanced.noMatches")}
             options={props.indexers.map((indexer) => ({
               value: indexer.id,
               label: indexer.name,

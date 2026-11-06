@@ -10,6 +10,7 @@ vi.mock("@/api/plugin-op", () => ({
     String((error as { message?: string })?.message ?? error),
 }));
 
+import { resetJackettCaps } from "@/api/caps";
 import { resetJackettIndexers } from "@/api/jackett";
 import type { QueryScene } from "@/features/modal/search-query";
 import { SearchPanel } from "@/features/modal/ui/search-panel";
@@ -40,6 +41,37 @@ async function startSearch(item: unknown, scene: QueryScene): Promise<void> {
   await act(async () => {
     openModalSearch(item, scene);
     requestModalSearch();
+  });
+}
+
+/** Group 0 is categories, group 1 is sites. */
+function optionGroup(index: number): HTMLElement | null {
+  return (
+    document.querySelectorAll<HTMLElement>(
+      ".sdr-search-advanced .sdr-adv-group"
+    )[index] ?? null
+  );
+}
+
+function optionLabels(index: number): string[] {
+  const node = optionGroup(index);
+  return [...(node?.querySelectorAll("label") ?? [])].map(
+    (label) => label.textContent ?? ""
+  );
+}
+
+function clickOption(index: number, text: string): void {
+  const label = [...(optionGroup(index)?.querySelectorAll("label") ?? [])].find(
+    (item) => item.textContent === text
+  );
+  const input = label?.querySelector("input") as HTMLInputElement | null;
+  if (!input) throw new Error(`No option "${text}" in group ${index}`);
+  act(() => input.click());
+}
+
+async function settle(): Promise<void> {
+  await act(async () => {
+    await new Promise((done) => setTimeout(done, 0));
   });
 }
 
@@ -119,6 +151,8 @@ function bootstrapStub(): Record<string, unknown> {
 beforeEach(() => {
   vi.clearAllMocks();
   resetJackettIndexers();
+  resetJackettCaps();
+  sessionStorage.clear();
   runPluginOp.mockResolvedValue({ indexers: [] });
   (
     window as unknown as { PluginApi: { libraries?: unknown } }
@@ -235,6 +269,13 @@ describe("the search panel", () => {
   });
 
   it("sends the selected category and site", async () => {
+    runPluginOp.mockImplementation((args: { mode?: string }) =>
+      Promise.resolve(
+        args?.mode === "caps"
+          ? { caps: { nyaasi: [{ id: "2000", name: "Movies" }] } }
+          : { indexers: [{ id: "nyaasi", name: "nyaa" }] }
+      )
+    );
     runLocalizedOp.mockResolvedValue({
       results: [{ title: "x", indexer: "nyaa", indexer_id: "nyaasi" }],
       count: 1,
@@ -246,18 +287,9 @@ describe("the search panel", () => {
         document.querySelector('[aria-label="Advanced"]') as HTMLElement
       ).click();
     });
-    const checks = document.querySelectorAll(
-      ".sdr-search-advanced .form-check-input"
-    );
-    act(() => {
-      (checks[0] as HTMLInputElement).click(); // Movies
-    });
-    const site = [...document.querySelectorAll(".sdr-search-advanced label")]
-      .find((label) => label.textContent === "nyaa")
-      ?.querySelector("input") as HTMLInputElement;
-    act(() => {
-      site.click();
-    });
+    clickOption(0, "2000 (Movies)");
+    clickOption(1, "nyaa");
+    await settle();
     act(() => {
       (
         document.querySelector(".sdr-search-bar .btn-primary") as HTMLElement
@@ -270,6 +302,75 @@ describe("the search panel", () => {
       cat: "2000",
       indexers: ["nyaasi"],
     });
+  });
+
+  it("offers the standard categories until a site is chosen", async () => {
+    runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
+    await startSearch({}, { code: "SSIS-001" });
+
+    act(() => {
+      (
+        document.querySelector('[aria-label="Advanced"]') as HTMLElement
+      ).click();
+    });
+
+    expect(optionLabels(0)).toContain("2000 (Movies)");
+    expect(optionLabels(0)).toContain("6060 (XXX/ImageSet)");
+    expect(runPluginOp).not.toHaveBeenCalledWith(
+      expect.objectContaining({ mode: "caps" })
+    );
+  });
+
+  it("offers the union of the chosen sites' categories", async () => {
+    const caps: Record<string, Array<{ id: string; name: string }>> = {
+      a: [
+        { id: "2000", name: "Movies" },
+        { id: "5000", name: "TV" },
+      ],
+      b: [
+        { id: "5000", name: "TV" },
+        { id: "6000", name: "XXX" },
+      ],
+    };
+    runPluginOp.mockImplementation(
+      (args: { mode?: string; indexers?: string[] }) =>
+        Promise.resolve(
+          args?.mode === "caps"
+            ? {
+                caps: Object.fromEntries(
+                  (args.indexers ?? []).map((id) => [id, caps[id] ?? []])
+                ),
+              }
+            : {
+                indexers: [
+                  { id: "a", name: "Site A" },
+                  { id: "b", name: "Site B" },
+                ],
+              }
+        )
+    );
+    runLocalizedOp.mockResolvedValue({ results: [], count: 0 });
+    await startSearch({}, { code: "SSIS-001" });
+
+    await act(async () => {
+      (
+        document.querySelector('[aria-label="Advanced"]') as HTMLElement
+      ).click();
+    });
+    await settle();
+
+    clickOption(1, "Site A");
+    await settle();
+    expect(optionLabels(0)).toEqual(["All", "2000 (Movies)", "5000 (TV)"]);
+
+    clickOption(1, "Site B");
+    await settle();
+    expect(optionLabels(0)).toEqual([
+      "All",
+      "2000 (Movies)",
+      "5000 (TV)",
+      "6000 (XXX)",
+    ]);
   });
 
   it("lists Jackett's configured sites", async () => {
@@ -314,7 +415,7 @@ describe("the search panel", () => {
       await new Promise((done) => setTimeout(done, 0));
     });
 
-    const filter = document.querySelector(
+    const filter = optionGroup(1)?.querySelector(
       ".sdr-adv-menu-search input"
     ) as HTMLInputElement;
     const setter = Object.getOwnPropertyDescriptor(
@@ -326,11 +427,7 @@ describe("the search panel", () => {
       filter.dispatchEvent(new Event("input", { bubbles: true }));
     });
 
-    expect(
-      [...document.querySelectorAll(".sdr-adv-menu-list label")].map(
-        (label) => label.textContent
-      )
-    ).toEqual(["All", "M-Team"]);
+    expect(optionLabels(1)).toEqual(["All", "M-Team"]);
   });
 
   it("leaves the list empty when nothing was found", async () => {

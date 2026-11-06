@@ -690,12 +690,6 @@
   font-size: 0.8rem;
   font-weight: 600;
 }
-.sdr-adv-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-}
-.sdr-adv-options .form-check { margin-bottom: 0; }
 .sdr-adv-select .btn { white-space: nowrap; }
 .sdr-adv-select .dropdown-menu,
 .sdr-adv-menu {

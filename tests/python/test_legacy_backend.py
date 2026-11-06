@@ -214,6 +214,9 @@ class SearchUrlTest(unittest.TestCase):
         self.assertEqual(self.mod._sanitize_cat("2000,5000"), "2000,5000")
         self.assertEqual(self.mod._sanitize_cat("2000;5000"), "")
         self.assertEqual(self.mod._sanitize_cat(""), "")
+        # Indexers can define ids beyond Newznab's four digits (M-Team's
+        # 100401), and those have to survive the check.
+        self.assertEqual(self.mod._sanitize_cat("5070,100401"), "5070,100401")
 
     def test_the_indexer_url_replaces_the_aggregate_segment(self):
         base = "https://j/api/v2.0/indexers/all/results/torznab"
@@ -243,6 +246,51 @@ class IndexersFeedTest(unittest.TestCase):
 
     def test_a_broken_feed_is_empty(self):
         self.assertEqual(self.mod._parse_indexers("<not-xml"), [])
+
+
+class CapsParseTest(unittest.TestCase):
+    def setUp(self):
+        self.mod = load_entry()
+
+    def test_categories_and_subcategories_are_flattened(self):
+        xml = (
+            "<caps><categories>"
+            '<category id="5070" name="TV/Anime">'
+            '<subcat id="100401" name="Movie/SD"/>'
+            "</category>"
+            "</categories></caps>"
+        )
+        self.assertEqual(
+            self.mod._parse_caps(xml),
+            [
+                {"id": "5070", "name": "TV/Anime"},
+                {"id": "100401", "name": "Movie/SD"},
+            ],
+        )
+
+    def test_an_id_is_listed_once(self):
+        xml = (
+            "<caps><categories>"
+            '<category id="2000" name="Movies">'
+            '<subcat id="2000" name="Movies"/>'
+            "</category>"
+            '<category id="2000" name="Movies again"/>'
+            "</categories></caps>"
+        )
+        self.assertEqual(
+            self.mod._parse_caps(xml),
+            [{"id": "2000", "name": "Movies"}],
+        )
+
+    def test_a_missing_name_falls_back_to_the_id(self):
+        xml = '<caps><categories><category id="2000"/></categories></caps>'
+        self.assertEqual(
+            self.mod._parse_caps(xml),
+            [{"id": "2000", "name": "2000"}],
+        )
+
+    def test_a_broken_feed_is_empty(self):
+        self.assertEqual(self.mod._parse_caps("<not-xml"), [])
 
 
 class IdentityTest(unittest.TestCase):
