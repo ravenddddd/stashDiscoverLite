@@ -55,22 +55,18 @@ function genderTitle(gender: string): string {
 
 export function PerformerCard(props: {
   performer: PerformerCardData;
-  /** Called with the card element, which anchors the floating profile card. */
-  onOpen(element: HTMLElement): void;
+  /** Opens the performer on the source. */
+  onOpen(): void;
 }): unknown {
   const performer = props.performer;
   const name = performer.name ?? "";
   const gender = String(performer.gender ?? "").toUpperCase();
   const image = performer.image ?? "";
-  const ref = React.useRef<HTMLDivElement | null>(null);
 
-  const open = () => {
-    if (ref.current) props.onOpen(ref.current);
-  };
+  const open = () => props.onOpen();
 
   return (
     <div
-      ref={ref}
       className="sdr-performer-tile"
       onClick={(event: { stopPropagation(): void }) => {
         event.stopPropagation();

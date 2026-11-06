@@ -103,11 +103,28 @@ test("opens the scene modal with box metadata and closes it", async ({
     page.locator(".sdr-carousel .carousel-indicators li")
   ).toHaveCount(2);
 
-  // A performer pill opens the floating avatar card; a click elsewhere closes it.
+  // Performers are native cards; clicking one opens the source page in a new
+  // tab, so nothing floats over the dialog.
+  await expect(
+    page.locator(".sdr-scene-modal .sdr-performer-tile")
+  ).toHaveCount(1);
+  // Record window.open instead of letting it navigate: the source is not
+  // reachable from the test browser, which would leave a chrome-error page.
+  await page.evaluate(() => {
+    (window as unknown as { __sdrOpened?: string }).__sdrOpened = "";
+    window.open = ((url?: string | URL) => {
+      (window as unknown as { __sdrOpened?: string }).__sdrOpened = String(
+        url ?? ""
+      );
+      return null;
+    }) as typeof window.open;
+  });
   await page.locator(".sdr-scene-modal .sdr-performer-tile").first().click();
-  await expect(page.locator(".sdr-performer-card")).toBeVisible();
-  await page.locator(".sdr-scene-modal .modal-title").click();
-  await expect(page.locator(".sdr-performer-card")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __sdrOpened?: string }).__sdrOpened
+    )
+  ).toContain("/performers/");
 
   await page.locator(".sdr-modal-close").click();
   await expect(page.locator(".sdr-scene-modal")).toHaveCount(0);

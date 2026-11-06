@@ -46,8 +46,8 @@ interface DetailsState {
 }
 
 export interface DetailsHandlers {
-  /** The still-DOM floating avatar card, positioned from the clicked pill. */
-  onPerformer(pill: HTMLElement, item: unknown, performer: unknown): void;
+  /** Opens the performer on the source (there is no local page for them). */
+  onPerformer(item: unknown, performer: DetailPerformer): void;
   toast(text: string): void;
 }
 
@@ -85,7 +85,7 @@ export function setModalDetails(item: unknown, scene: unknown): void {
  */
 function PerformerRow(props: {
   performers: DetailPerformer[];
-  onOpen(element: HTMLElement, performer: DetailPerformer): void;
+  onOpen(performer: DetailPerformer): void;
 }): unknown {
   const rowRef = React.useRef<HTMLDivElement | null>(null);
   const [nav, setNav] = React.useState({
@@ -128,7 +128,7 @@ function PerformerRow(props: {
               gender: performer.gender,
               image: performer.images?.[0]?.url ?? "",
             }}
-            onOpen={(element) => props.onOpen(element, performer)}
+            onOpen={() => props.onOpen(performer)}
           />
         ))}
       </div>
@@ -248,8 +248,8 @@ export function ModalDetails(): unknown {
         <Row label={t("detail.performers")}>
           <PerformerRow
             performers={performers}
-            onOpen={(element, performer) =>
-              handlers?.onPerformer(element, current.item, performer)
+            onOpen={(performer) =>
+              handlers?.onPerformer(current.item, performer)
             }
           />
         </Row>

@@ -107,8 +107,10 @@ describe("the details block", () => {
       (tiles[0] as HTMLElement).click();
     });
     expect(onPerformer).toHaveBeenCalledTimes(1);
-    expect(onPerformer.mock.calls[0]?.[0]).toBe(tiles[0]);
-    expect(onPerformer.mock.calls[0]?.[2]).toMatchObject({ name: "Fem" });
+    expect(onPerformer.mock.calls[0]?.[0]).toMatchObject({
+      boxName: "StashDB",
+    });
+    expect(onPerformer.mock.calls[0]?.[1]).toMatchObject({ name: "Fem" });
   });
 
   it("renders tags, synopsis and urls", () => {

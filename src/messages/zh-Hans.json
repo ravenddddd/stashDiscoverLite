@@ -218,8 +218,6 @@
   "modal.ignore.title": "从发现页忽略这条（设置 → 已忽略管理 可恢复）",
   "modal.ignore.aria": "忽略这条场景",
   "modal.ignore.confirm": "确认忽略？",
-  "performerCard.open": "在新标签页打开演员页",
-  "performerCard.age": "{age} 岁",
   "error.pluginNoPython": "插件后端没启动：系统里找不到 Python 3。官方 Docker 镜像不含 python3，需要在容器里装（apk add python3 / apt-get install python3），见 README「Docker / Linux 部署」",
   "error.pluginExit": "插件后端执行出错，具体原因在 Stash 日志里（搜索 stashDiscover-ravend 的 stderr）",
   "carousel.previousImage": "上一张",

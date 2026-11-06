@@ -48,7 +48,7 @@ function runDiscover(): void {
   // 主题的 .modal-* 类，这里只需要给弹窗内的自绘部件和浮动演员卡提供 token。
   var THEME = suiteTheme({
     id: "sdr-dp",
-    scope: ".sdr-dp-page, .sdr-nav-item, .sdr-dp-modal, .sdr-scene-modal, .sdr-performer-card",
+    scope: ".sdr-dp-page, .sdr-nav-item, .sdr-dp-modal, .sdr-scene-modal",
   });
 
   // ═══ P2: 数据管线（设计文档 §4/§5，binge 已验证模式）═════════════════════

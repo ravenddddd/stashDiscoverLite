@@ -10,14 +10,12 @@
  * by `installModalController`.
  */
 import { catalogScene, sceneShots } from "@/api/catalog";
-import type { StashBox } from "@/config/boxes";
 import { catalogRowToScene } from "@/features/tab/data/catalog-tab";
 import { SCENE_VIEWED_EVENT } from "@/constants";
 import { brandNameForEndpoint } from "@/features/tab/data/sources";
 import { sessionState } from "@/features/tab/state/session";
 import { discoverTabRequested } from "@/features/tab/route";
 import { activateTab } from "@/features/tab/ui/inject";
-import { boxWebBase } from "@/lib/box-url";
 import { dedupeUrls } from "@/lib/format";
 import { probeUrl } from "@/lib/image-probe";
 import { modalBack } from "@/lib/modal-back";
@@ -34,7 +32,6 @@ import {
   setCarouselImages,
   setCarouselShots,
 } from "./carousel-state";
-import { fetchPerformerProfile } from "./performer-profile";
 import {
   openModalSearch,
   requestModalSearch,
@@ -47,12 +44,6 @@ import {
   setModalDetails,
   unmountModalDetails,
 } from "./ui/details";
-import {
-  closePerformerCard,
-  mountPerformerCard,
-  openPerformerCard,
-  setPerformerCardHandlers,
-} from "./ui/performer-card";
 import {
   closeSceneModal,
   mountSceneModal,
@@ -184,7 +175,6 @@ export function openModal(
   restoreTabPath = discoverTabRequested(window.location.search)
     ? window.location.pathname
     : null;
-  closePerformerCard();
   collectNav(anchor);
 
   const list = (item.images ?? [])
@@ -302,7 +292,6 @@ export function openModal(
 }
 
 export function closeModal(): void {
-  closePerformerCard();
   unmountModalDetails();
   unmountCarousel();
   closeSceneModal();
@@ -459,25 +448,6 @@ function probeGallery(detail: SceneDetail, item: ModalItem): void {
     });
 }
 
-export function showPerformerCard(
-  pill: HTMLElement,
-  item: ModalItem,
-  performer: {
-    id?: string | number;
-    name?: string | null;
-    images?: Array<{ url?: string | null }> | null;
-  }
-): void {
-  if (!pill.isConnected) return;
-  mountPerformerCard();
-  openPerformerCard({
-    pill,
-    url: `${boxWebBase(String(item.endpoint ?? ""))}/performers/${performer.id ?? ""}`,
-    image: performer.images?.[0]?.url ?? "",
-    performerId: String(performer.id ?? ""),
-  });
-}
-
 /**
  * Registers the callbacks the modal, its action row and its search panel need.
  * Called once at startup, after `main.ts` has defined the actions.
@@ -508,12 +478,4 @@ export function installModalController(next: ModalActions): void {
   });
 
   setSearchPanelHandlers({ toast: (text) => actions?.toast(text) });
-
-  setPerformerCardHandlers({
-    loadProfile: (performerId) => {
-      const item = currentItem();
-      if (!item) return Promise.resolve({ age: "", country: "" });
-      return fetchPerformerProfile(item.box as StashBox, performerId);
-    },
-  });
 }

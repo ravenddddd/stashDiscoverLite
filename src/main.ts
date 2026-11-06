@@ -98,7 +98,6 @@ import {
   closeModal,
   installModalController,
   openModal,
-  showPerformerCard,
 } from "@/features/modal/controller";
 import { setModalDetailsHandlers } from "@/features/modal/ui/details";
 import { pushSearchNotice } from "@/features/modal/search-state";
@@ -193,8 +192,12 @@ import {
   setTabDataRenderer(renderTabContent);
 
   setModalDetailsHandlers({
-    onPerformer: function (pill, item, performer) {
-      showPerformerCard(pill, item, performer);
+    onPerformer: function (item, performer) {
+      window.open(
+        boxWebBase(item.endpoint) + "/performers/" + performer.id,
+        "_blank",
+        "noopener,noreferrer"
+      );
     },
     toast: function (text) { dpToast(text); },
   });
