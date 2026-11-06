@@ -107,12 +107,13 @@ export interface SceneShots {
  */
 export async function sceneShots(
   endpoint: string,
-  sceneId: string
+  sceneId: string,
+  force = false
 ): Promise<SceneShots> {
   return runPluginOp<SceneShots>({
     mode: "store",
     op: "shots.fetch",
-    payload: { endpoint, scene_id: sceneId },
+    payload: { endpoint, scene_id: sceneId, force },
   });
 }
 

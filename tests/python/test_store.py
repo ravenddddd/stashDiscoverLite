@@ -191,6 +191,43 @@ def scene(scene_id, **overrides):
     return base
 
 
+class R18UrlTest(unittest.TestCase):
+    def setUp(self):
+        self.store = load_store()
+
+    def test_an_underscored_id_maps(self):
+        self.assertEqual(
+            self.store._r18_json_url(
+                [
+                    {
+                        "url": "https://r18.dev/videos/vod/movies/detail/-/"
+                        "id=h_1324skmj00785/"
+                    }
+                ]
+            ),
+            "https://r18.dev/videos/vod/movies/detail/-/"
+            "combined=h_1324skmj00785/json",
+        )
+
+    def test_a_plain_id_maps(self):
+        self.assertEqual(
+            self.store._r18_json_url(
+                [
+                    {
+                        "url": "https://r18.dev/videos/vod/movies/detail/-/"
+                        "id=atkd447"
+                    }
+                ]
+            ),
+            "https://r18.dev/videos/vod/movies/detail/-/combined=atkd447/json",
+        )
+
+    def test_other_links_are_ignored(self):
+        self.assertIsNone(
+            self.store._r18_json_url([{"url": "https://dmm.co.jp/x"}])
+        )
+
+
 class CatalogTest(unittest.TestCase):
     def setUp(self):
         self.store = load_store()

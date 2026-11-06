@@ -363,6 +363,27 @@ async function refreshCurrentScene(): Promise<void> {
     setModalDetails(sessionState.modal, updated);
     setSceneModalTitle(String(updated.title || updated.code || ""));
     updateModalSearchScene(updated);
+
+    // The cached shot verdict may predate the scene's current links; a refresh
+    // is the user asking to check again, so bypass the TTL.
+    const shotSeq = ++gallerySeq;
+    try {
+      const shots = await sceneShots(box.endpoint, String(sceneId), true);
+      if (shotSeq === gallerySeq) {
+        if (shots?.status) item.shotsStatus = shots.status;
+        const urls = shots?.urls ?? [];
+        extra = dedupeUrls(urls);
+        setCarouselShots(
+          urls.length ? "found" : shots?.status === "none" ? "none" : "unknown"
+        );
+        recomputeImages();
+      }
+    } catch (error) {
+      console.warn(
+        "[SDR] refresh shots failed:",
+        (error as Error | null)?.message ?? error
+      );
+    }
     actions?.toast(t("modal.refreshed"));
   } catch (error) {
     actions?.toast(

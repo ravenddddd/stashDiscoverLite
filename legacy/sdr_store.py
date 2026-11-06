@@ -578,8 +578,10 @@ SHOTS_TIMEOUT_S = 8
 R18_DETAIL_BASE = "https://r18.dev/videos/vod/movies/detail/-"
 # The page URL carries the id the JSON endpoint uses; the rewrite below is the
 # whole extent of "content id" handling.
+# r18 ids can carry an underscore (`h_1324skmj00785`); the class has to keep it
+# or the scene looks like it has no link and the shot fetch is skipped.
 R18_DETAIL_RE = re.compile(
-    r"r18\.dev/videos/vod/movies/detail/-/(?:id|combined)=([A-Za-z0-9]{2,40})"
+    r"r18\.dev/videos/vod/movies/detail/-/(?:id|combined)=([A-Za-z0-9_-]{2,60})"
 )
 
 
