@@ -12,7 +12,7 @@
  * refresh state or a fetched dataset is one render pass.
  */
 import { t } from "@/lib/i18n";
-import { Icon, faSatelliteDish } from "@/native/stash";
+import { faRotate, faSatelliteDish, Icon } from "@/native/stash";
 import { getReactDOM, React } from "@/ui/react";
 import { appUrl, brandNameWith, syncStickyEnv } from "./bridge";
 import { sweepOrphanCaches } from "./data/cache";
@@ -27,8 +27,8 @@ import {
 } from "./state";
 import { applyBadgePrefs } from "./ui/badges";
 import { errText } from "./ui/status";
-import { StaticMarkup } from "./ui/raw";
-import { icons as I, relTime } from "./ui/dom";
+import { relTime } from "./ui/dom";
+import { Tabs } from "./ui/tabs";
 import { EXTRA_VIEWS, VIEWS } from "./views/nav";
 import { DrillView } from "./views/drill";
 import { FollowView } from "./views/follow";
@@ -122,12 +122,6 @@ function PageHead(): unknown {
   const updated = _dp.refreshing
     ? t("dp.shell.updating")
     : relTime(_dp.fetchedAt);
-  // The spinning class lands on the SVG itself (the stylesheet targets
-  // `svg.spinning`), so it has to be part of the icon's markup.
-  const refreshIcon = I.refresh.replace(
-    "<svg ",
-    `<svg class="${_dp.refreshing ? "spinning" : ""}" `
-  );
 
   return (
     <div className="sdr-dp-head">
@@ -164,12 +158,15 @@ function PageHead(): unknown {
       </span>
       <button
         type="button"
-        className="sdr-dp-refresh"
+        className="btn btn-secondary sdr-dp-refresh"
         aria-label={t("dp.shell.refreshAria")}
         disabled={_dp.refreshing}
         onClick={refresh}
       >
-        <StaticMarkup html={refreshIcon} />
+        <Icon
+          icon={faRotate}
+          className={_dp.refreshing ? "spinning" : undefined}
+        />
         <span>{t("dp.shell.refresh")}</span>
       </button>
     </div>
@@ -177,56 +174,21 @@ function PageHead(): unknown {
 }
 
 function PageTabs(): unknown {
-  const view = _dp.view;
   return (
-    <div className="sdr-dp-tabs">
-      {VIEWS.map((entry) => (
-        <button
-          key={entry.id}
-          type="button"
-          className={`sdr-dp-tab${view === entry.id ? " on" : ""}`}
-          data-view={entry.id}
-          onClick={() => {
-            switchView(entry.id);
-          }}
-        >
-          <StaticMarkup html={entry.icon} />
-          <span>{t(entry.label)}</span>
-        </button>
-      ))}
-      <button
-        type="button"
-        className={`sdr-dp-tab set${view === "settings" ? " on" : ""}`}
-        data-view="settings"
-        onClick={() => {
-          switchView("settings");
-        }}
-      >
-        <StaticMarkup html={I.settings} />
-        <span>{t("dp.shell.settings")}</span>
-      </button>
-    </div>
+    <Tabs
+      className="sdr-dp-tabs"
+      active={_dp.view}
+      onSelect={switchView}
+      entries={[
+        ...VIEWS.map((entry) => ({
+          id: entry.id,
+          label: t(entry.label),
+        })),
+        { id: "settings", label: t("dp.shell.settings") },
+      ]}
+    />
   );
 }
-
-/**
- * The views that are components. A converted view renders as a normal React
- * child; the rest still paint through `paintView` into a container of their
- * own, so React never has to clear nodes another renderer made.
- */
-const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
-  overview: OverviewView,
-  latest: DrillView,
-  preview: DrillView,
-  trending: DrillView,
-  studios: DrillView,
-  performers: PerformersView,
-  follow: FollowView,
-  perfFilter: PerfFilterView,
-  studioFilter: StudioFilterView,
-  settings: SettingsView,
-  ignored: IgnoredView,
-};
 
 /** A missing stash-box is one whole-page notice, not one per module. */
 function NoBoxNotice(): unknown {
@@ -257,6 +219,24 @@ function NoBoxNotice(): unknown {
     </div>
   );
 }
+
+/**
+ * The views that are components. `page.tsx` renders the one the current view
+ * id names; the performer modal is a portal, so it is not in this table.
+ */
+const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
+  overview: OverviewView,
+  latest: DrillView,
+  preview: DrillView,
+  trending: DrillView,
+  studios: DrillView,
+  performers: PerformersView,
+  follow: FollowView,
+  perfFilter: PerfFilterView,
+  studioFilter: StudioFilterView,
+  settings: SettingsView,
+  ignored: IgnoredView,
+};
 
 /** The converted view, between the page chrome and its content. */
 function ViewHost(): unknown {

@@ -131,7 +131,7 @@ describe("the drill view", () => {
       React.createElement(DrillView, { view: "studios" })
     ).container;
     expect(content.textContent).toContain("No favorited studios yet");
-    expect(content.querySelector(".sdr-dp-btn.primary")).not.toBeNull();
+    expect(content.querySelector(".btn.btn-primary")).not.toBeNull();
   });
 
   it("renders the studio chips", () => {

@@ -48,7 +48,6 @@ import {
 } from "@/features/modal/controller";
 import { setModalDetailsHandlers } from "@/features/modal/ui/details";
 import { modalBack } from "@/lib/modal-back";
-import { sdrBanButton } from "@/ui/ban-button";
 import { toast } from "@/ui/toast";
 import { showModalNotice, toggleIgnoreScene } from "@/features/tab/actions";
 import { cacheImage } from "@/lib/image-cache";
@@ -222,9 +221,8 @@ export function installPlugin(): void {
   // are actions, outlined chips are status.
 
   // ─── Modal action buttons ────────────────────────────────────────────────
-  // The scene modal's action row is React (src/features/modal/ui/actions.tsx).
-  // The DOM ignore factory stays for the lazy discover bundle, which reaches
-  // it through window.SDR.banButton; it now lives in src/ui/ban-button.ts.
+  // The scene modal's action row is React (src/features/modal/ui/actions.tsx),
+  // and so is the performer panel's ignore button (discover/views/perf-ignore).
 
   // ─── Scene rendering ─────────────────────────────────────────────────────
   // The card is the shared React component (src/ui/scene-card.tsx); the zoom
@@ -279,8 +277,6 @@ export function installPlugin(): void {
     appUrl: appUrl,
     // box 演员详情：弹层与入库共用一次请求（见 BOX_PERF_DETAIL_QUERY 处注释）
     boxPerfDetail: boxPerfDetail,
-    // 两处「忽略」按钮共用的外观（场景详情弹窗 / 演员详情弹层）
-    banButton: sdrBanButton,
     callBoxSceneList: callBoxSceneList,
     callBoxPerformerList: callBoxPerformerList,
     boxRateLimiter: _boxRateLimiter,

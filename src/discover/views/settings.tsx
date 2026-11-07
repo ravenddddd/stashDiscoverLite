@@ -325,7 +325,7 @@ function ModulesSection(): unknown {
                   />
                   <button
                     type="button"
-                    className="sdr-dp-btn ghost sm"
+                    className="btn btn-outline-secondary btn-sm"
                     title={t("dp.settings.moveUp")}
                     disabled={low <= 0}
                     onClick={() => move(-1)}
@@ -334,7 +334,7 @@ function ModulesSection(): unknown {
                   </button>
                   <button
                     type="button"
-                    className="sdr-dp-btn ghost sm"
+                    className="btn btn-outline-secondary btn-sm"
                     title={t("dp.settings.moveDown")}
                     disabled={high < 0 || high >= order.length - 1}
                     onClick={() => move(1)}
@@ -379,7 +379,7 @@ export function SettingsView(): unknown {
               that never finished loading. */}
           <button
             type="button"
-            className="sdr-dp-btn solid sdr-dp-setbtn"
+            className="btn btn-secondary"
             onClick={() => pageActions().switchView("ignored")}
           >
             {t("dp.settings.manageIgnored")}
@@ -465,7 +465,7 @@ export function SettingsView(): unknown {
           reader's choice stays). */}
       <button
         type="button"
-        className="sdr-dp-btn ghost sm sdr-dp-reset"
+        className="btn btn-outline-secondary btn-sm sdr-dp-reset"
         onClick={() => {
           try {
             localStorage.removeItem(`${LS_PREFIX}prefs`);

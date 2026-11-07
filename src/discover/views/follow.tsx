@@ -21,8 +21,13 @@ import {
   followStore,
   followToggle,
 } from "../stores";
-import { icons as I, itemHaystack, letterAvatar } from "../ui/dom";
-import { StaticMarkup } from "../ui/raw";
+import {
+  faChevronDown,
+  faHeart,
+  faHeartCircleMinus,
+  Icon,
+} from "@/native/stash";
+import { itemHaystack, letterAvatar } from "../ui/dom";
 import { errText, StateBox } from "../ui/status";
 
 interface FollowItem {
@@ -123,12 +128,18 @@ export function ImportButton(): unknown {
   return (
     <button
       type="button"
-      className={`sdr-dp-btn ghost${face ? ` ${face}` : ""}`}
+      className={`btn ${
+        face === "ok"
+          ? "btn-success"
+          : face === "err"
+            ? "btn-danger"
+            : "btn-outline-secondary"
+      }`}
       title={title}
       disabled={busy}
       onClick={run}
     >
-      <StaticMarkup html={I.heartFill} />
+      <Icon icon={faHeart} />
       <span>{label}</span>
     </button>
   );
@@ -194,12 +205,12 @@ function FollowRow(props: {
                 toggle();
               }}
             >
-              <StaticMarkup html={CARET} />
+              <Icon icon={faChevronDown} />
             </button>
           ) : null}
           <button
             type="button"
-            className="sdr-dp-btn tonal"
+            className="btn btn-outline-secondary btn-sm"
             onClick={(event: Event) => {
               event.stopPropagation();
               if (group) pageActions().openPerfFilter(group);
@@ -215,7 +226,7 @@ function FollowRow(props: {
               wide as the Chinese. */}
           <button
             type="button"
-            className="sdr-dp-btn tonal danger icon-only"
+            className="btn btn-outline-danger btn-sm"
             title={t("dp.follow.unfollow")}
             aria-label={t("dp.follow.unfollow")}
             onClick={(event: Event) => {
@@ -224,7 +235,7 @@ function FollowRow(props: {
               pageActions().render();
             }}
           >
-            <StaticMarkup html={I.heartOff} />
+            <Icon icon={faHeartCircleMinus} />
           </button>
         </div>
       </div>
@@ -249,11 +260,6 @@ function FollowRow(props: {
     </div>
   );
 }
-
-const CARET =
-  '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" ' +
-  'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
-  '<path d="M4 6l4 4 4-4"/></svg>';
 
 export function FollowView(): unknown {
   const latest = state.d.latest as
@@ -347,7 +353,7 @@ export function FollowView(): unknown {
           </span>
           <button
             type="button"
-            className="sdr-dp-btn ghost sm"
+            className="btn btn-outline-secondary btn-sm"
             onClick={() => pageActions().switchView("ignored")}
           >
             {t("dp.follow.manage")}

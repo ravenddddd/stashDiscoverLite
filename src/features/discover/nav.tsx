@@ -15,7 +15,11 @@
 import { callGQL } from "@/api/stash";
 import { t } from "@/lib/i18n";
 import { type PluginApiLike, pluginApi } from "@/native/plugin-api";
-import { faSatelliteDish, Icon } from "@/native/stash";
+import {
+  faSatelliteDish,
+  Icon,
+  NavLink as NativeNavLink,
+} from "@/native/stash";
 import {
   discoverCachedOn,
   discoverSignal,
@@ -48,9 +52,7 @@ export function installDiscoverEntry(): void {
   const api = Api;
   const React = Api.React;
   const NotRendered: AnyComponent = () => null;
-  const Nav =
-    (Api.libraries.Bootstrap.Nav as { Link?: AnyComponent } | undefined)
-      ?.Link ?? NotRendered;
+  const Nav = NativeNavLink as AnyComponent;
   const NavLink =
     (Api.libraries.ReactRouterDOM.NavLink as AnyComponent | undefined) ??
     NotRendered;

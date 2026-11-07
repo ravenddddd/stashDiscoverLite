@@ -14,6 +14,7 @@ import { followHas } from "../stores";
 import { dpPrefs, dpSetPrefs, pageState as state } from "../state";
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
 import { errText, loadingText, StateBox } from "../ui/status";
+import { Tabs } from "../ui/tabs";
 import { buildCoStars, coSub, subLatest, trendingPerfCards } from "./overview";
 
 type PerformerSource = "local" | "co" | "hot";
@@ -50,27 +51,19 @@ export function PerformersView(): unknown {
   // English labels are short on purpose: the tabs must not overflow on a
   // narrow screen and are allowed to wrap.
   const tabs = (
-    <div className="sdr-dp-tabs sdr-dp-subtabs">
-      {(
-        [
-          ["local", t("dp.performers.tab.local")],
-          ["co", t("dp.performers.tab.co")],
-          ["hot", t("dp.performers.tab.hot")],
-        ] as Array<[PerformerSource, string]>
-      ).map(([id, label]) => (
-        <button
-          key={id}
-          type="button"
-          className={`sdr-dp-tab${source === id ? " on" : ""}`}
-          onClick={() => {
-            dpSetPrefs({ perfSrc: id });
-            pageActions().render();
-          }}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+    <Tabs
+      className="sdr-dp-subtabs"
+      active={source}
+      onSelect={(id) => {
+        dpSetPrefs({ perfSrc: id });
+        pageActions().render();
+      }}
+      entries={[
+        { id: "local", label: t("dp.performers.tab.local") },
+        { id: "co", label: t("dp.performers.tab.co") },
+        { id: "hot", label: t("dp.performers.tab.hot") },
+      ]}
+    />
   );
 
   const errors = state.err as Record<string, unknown>;

@@ -27,7 +27,6 @@ interface BridgeShape {
     release(id: number): void;
   };
   toast?(text: string, options?: Record<string, unknown>): void;
-  banButton?(options: Record<string, unknown>): HTMLElement;
   dpIgnore?: Record<string, unknown>;
   store?: Record<string, unknown>;
   layoutCardGrid?(): void;
@@ -115,12 +114,6 @@ export function releaseBackButton(id: number): void {
 
 export function toast(text: string, options?: Record<string, unknown>): void {
   bridge()?.toast?.(text, options);
-}
-
-export function banButton(
-  options: Record<string, unknown>
-): HTMLElement | null {
-  return bridge()?.banButton?.(options) ?? null;
 }
 
 export function ignorePerformer(input: Record<string, unknown>): IgnoreResult {

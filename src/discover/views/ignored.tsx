@@ -21,6 +21,7 @@ import { pageActions } from "../context";
 import { dpPrefs, dpSetPrefs, pageState as state, toNum } from "../state";
 import { letterAvatar } from "../ui/dom";
 import { Pager } from "../ui/pager";
+import { Tabs } from "../ui/tabs";
 import { ageFromBirth, GenderGlyph, genderSymbol } from "./perf-head";
 
 type IgnoreKind = "scenes" | "performers";
@@ -373,7 +374,7 @@ function IgnoredDetail(props: {
       <div className="sdr-dp-pfactions">
         <button
           type="button"
-          className="sdr-dp-btn primary"
+          className="btn btn-primary"
           onClick={() => {
             if (restoreIgn(props.kind, row.key)) props.onClose();
           }}
@@ -382,7 +383,7 @@ function IgnoredDetail(props: {
         </button>
         <button
           type="button"
-          className="sdr-dp-btn ghost"
+          className="btn btn-outline-secondary"
           onClick={props.onClose}
         >
           {t("modal.close")}
@@ -412,7 +413,7 @@ function IgnoredRestoreAll(props: {
       <div className="sdr-dp-pfactions">
         <button
           type="button"
-          className="sdr-dp-btn primary"
+          className="btn btn-primary"
           onClick={() => {
             const r = store().restoreAll(props.kind);
             props.onClose();
@@ -433,7 +434,7 @@ function IgnoredRestoreAll(props: {
         </button>
         <button
           type="button"
-          className="sdr-dp-btn ghost"
+          className="btn btn-outline-secondary"
           onClick={props.onClose}
         >
           {t("dp.ignored.cancel")}
@@ -566,7 +567,7 @@ function SceneIgnoredCard(props: {
       ) : null}
       <button
         type="button"
-        className="sdr-dp-btn ghost sm sdr-dp-igrestore"
+        className="btn btn-outline-secondary btn-sm sdr-dp-igrestore"
         onClick={(event: Event) => {
           event.stopPropagation();
           restoreIgn("scenes", row.key);
@@ -645,7 +646,7 @@ function PerformerIgnoredCard(props: {
       <div className="sdr-dp-igperf-br" />
       <button
         type="button"
-        className="sdr-dp-btn ghost sm"
+        className="btn btn-outline-secondary btn-sm"
         onClick={(event: Event) => {
           event.stopPropagation();
           restoreIgn("performers", row.key);
@@ -715,8 +716,17 @@ export function IgnoredView(): unknown {
           />
         </label>
 
-        <div className="sdr-dp-tabs sdr-dp-subtabs sdr-dp-igntabs">
-          {(
+        <Tabs
+          variant="pills"
+          className="sdr-dp-igntabs"
+          active={_ignTab}
+          onSelect={(kind) => {
+            if (_ignTab === kind) return;
+            _ignTab = kind as IgnoreKind;
+            state.page = 1; // switching keeps the query, resets the page
+            pageActions().render();
+          }}
+          entries={(
             [
               ["scenes", t("dp.ignored.tabScenes", { n: count.scenes })],
               [
@@ -728,28 +738,15 @@ export function IgnoredView(): unknown {
             // The match count goes on the title: the tab already reads
             // "Scenes · 3", so the inline count only appears with a query.
             const matched = _ignQ && _ignTab === kind;
-            return (
-              <button
-                key={kind}
-                type="button"
-                className={`sdr-dp-tab${_ignTab === kind ? " on" : ""}`}
-                title={
-                  matched
-                    ? t("dp.ignored.matched", { n: rows.length })
-                    : undefined
-                }
-                onClick={() => {
-                  if (_ignTab === kind) return;
-                  _ignTab = kind;
-                  state.page = 1; // switching keeps the query, resets the page
-                  pageActions().render();
-                }}
-              >
-                {matched ? `${label} · ${rows.length}` : label}
-              </button>
-            );
+            return {
+              id: kind,
+              label: matched ? `${label} · ${rows.length}` : label,
+              title: matched
+                ? t("dp.ignored.matched", { n: rows.length })
+                : undefined,
+            };
           })}
-        </div>
+        />
 
         <div className="sdr-dp-igntools">
           {/* Page size comes before the actions: it changes how this screen
@@ -782,7 +779,7 @@ export function IgnoredView(): unknown {
               back). */}
           <button
             type="button"
-            className="sdr-dp-btn primary sm"
+            className="btn btn-primary btn-sm"
             disabled={!rows.length}
             onClick={() => setRestoreAll(_ignTab)}
           >
@@ -790,14 +787,14 @@ export function IgnoredView(): unknown {
           </button>
           <button
             type="button"
-            className="sdr-dp-btn solid sm"
+            className="btn btn-secondary btn-sm"
             onClick={exportIgnored}
           >
             {t("dp.ignored.exportBtn")}
           </button>
           <button
             type="button"
-            className="sdr-dp-btn solid gr sm"
+            className="btn btn-success btn-sm"
             title={t("dp.ignored.importTitle")}
             onClick={importIgnored}
           >

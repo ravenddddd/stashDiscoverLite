@@ -1068,97 +1068,10 @@
   margin-left: auto;
   text-align: right;
 }
-.sdr-dp-refresh {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 5px 12px;
-  border-radius: 9px;
-  border: 1px solid var(--sdr-sx-line2);
-  border-top-color: var(--sdr-sx-ui3);
-  background: linear-gradient(180deg, var(--sdr-sx-ui2), var(--sdr-sx-ui));
-  color: var(--sdr-sx-tx);
-  font-size: 12px;
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, calc(0.5 * var(--sdr-sx-k)));
-  transition: color 0.15s, border-color 0.15s;
-  white-space: nowrap; /* 防文字被挤换行成两行 — 用户 2026-10-25 */
-  flex: none;
-}
-.sdr-dp-refresh:hover { color: var(--sdr-sx-hi); border-top-color: var(--sdr-sx-edge); }
-.sdr-dp-refresh:disabled { opacity: 0.5; cursor: default; }
-.sdr-dp-refresh svg {
-  display: block;
-  width: 13px;
-  height: 13px;
-  flex: none;
-  /* 文字「刷新」跟随主题，图标单独带色（用户 2026-10-27）——
-     与文字色 mixed 一次，明暗主题下都不糊 */
-  color: color-mix(in srgb, #38bdf8 80%, var(--sdr-sx-tx1b));
-  transition: filter 0.15s;
-}
-.sdr-dp-refresh:hover svg { filter: brightness(1.15) saturate(1.08); }
+/* The refresh action is a native button; only the layout stays ours. */
+.sdr-dp-refresh { flex: none; white-space: nowrap; }
 .sdr-dp-refresh svg.spinning { animation: sdr-dp-spin 0.9s linear infinite; }
 @keyframes sdr-dp-spin { to { transform: rotate(360deg); } }
-.sdr-dp-tabs {
-  display: flex;
-  gap: 4px;
-  flex-wrap: wrap; /* §7.2 */
-  padding: 4px;
-  border-radius: 11px;
-  background: var(--sdr-sx-bg2);
-  border: 1px solid var(--sdr-sx-deep);
-  border-bottom-color: var(--sdr-sx-ui2);
-  width: fit-content;
-  max-width: 100%;
-}
-.sdr-dp-tab {
-  position: relative; /* 角标定位锚 */
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  background: none;
-  border: 0;
-  color: var(--sdr-sx-tx1b);
-  padding: 5px 12px;
-  border-radius: 7px;
-  cursor: pointer;
-  font-size: 12.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  transition: color 0.15s, background 0.15s;
-}
-.sdr-dp-tab svg { width: 1em; height: 1em; flex: none; }
-.sdr-dp-tab[data-view="overview"] svg   { color: color-mix(in srgb, #60a5fa 78%, var(--sdr-sx-tx1b)); }
-.sdr-dp-tab[data-view="follow"] svg     { color: color-mix(in srgb, #f472b6 78%, var(--sdr-sx-tx1b)); }
-.sdr-dp-tab[data-view="latest"] svg     { color: color-mix(in srgb, #34d399 78%, var(--sdr-sx-tx1b)); }
-.sdr-dp-tab[data-view="trending"] svg   { color: color-mix(in srgb, #fb923c 78%, var(--sdr-sx-tx1b)); }
-.sdr-dp-tab[data-view="performers"] svg { color: color-mix(in srgb, #a78bfa 78%, var(--sdr-sx-tx1b)); }
-.sdr-dp-tab[data-view="studios"] svg    { color: color-mix(in srgb, #22d3ee 78%, var(--sdr-sx-tx1b)); }
-.sdr-dp-tab:hover svg, .sdr-dp-tab.on svg { filter: brightness(1.12) saturate(1.06); }
-.sdr-dp-tab:hover { color: var(--sdr-sx-hi); }
-.sdr-dp-tab.on {
-  color: var(--sdr-sx-hi);
-  background: color-mix(in srgb, var(--sdr-sx-acc) 26%, var(--sdr-sx-ui2));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 1px 2px rgba(0, 0, 0, calc(0.4 * var(--sdr-sx-k)));
-}
-.sdr-dp-tab-dot {
-  position: absolute;
-  top: 4px;
-  right: 5px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--sdr-sx-re);
-  box-shadow: 0 0 6px var(--sdr-sx-re);
-}
-@media (max-width: 720px) {.sdr-dp-tabs {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    width: 100%;
-  }
-.sdr-dp-tab { justify-content: center; }}
 .sdr-dp-pager {
   display: flex;
   align-items: center;
@@ -1320,9 +1233,6 @@
   white-space: nowrap;
   user-select: none;
 }
-.sdr-dp-tab svg { width: 14px; height: 14px; flex: none; }
-.sdr-dp-tab .sdr-dp-tab-dot { margin-left: 2px; }
-.sdr-dp-tab.set { margin-left: 6px; }
 .sdr-dp-page { --sdr-card-min: 210px; }
 .sdr-dp-page[data-csize="0"] { --sdr-card-min: 160px; }
 .sdr-dp-page[data-csize="2"] { --sdr-card-min: 300px; }
@@ -1567,7 +1477,6 @@
   flex-wrap: wrap;
   margin: 4px 0 12px;
 }
-.sdr-dp-headrow > .sdr-dp-tabs { margin-bottom: 0; }
 .sdr-dp-headrow-pager {
   display: flex;
   align-items: center;
@@ -1592,109 +1501,11 @@
   transition: border-color 0.15s, color 0.15s;
 }
 .sdr-dp-grpchip:hover { border-color: var(--sdr-sx-acc); color: var(--sdr-sx-tx); }
-.sdr-dp-subtabs { margin-bottom: 14px; }
-.sdr-dp-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  border: 1px solid var(--sdr-sx-ui3);
-  border-radius: 8px;
-  background: var(--sdr-sx-ui);
-  color: var(--sdr-sx-tx);
-  font-size: 12.5px;
-  font-weight: 500;
-  text-decoration: none;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.15s, background 0.15s, color 0.15s;
-}
-.sdr-dp-btn:hover { border-color: var(--sdr-sx-edge); background: var(--sdr-sx-ui2); color: var(--sdr-sx-hi); }
-.sdr-dp-btn svg { width: 13px; height: 13px; }
-.sdr-dp-btn.primary {
-  background: var(--sdr-sx-acc);
-  border-color: var(--sdr-sx-acc);
-  color: var(--sdr-sx-acc-tx);
-}
-.sdr-dp-btn.primary:hover {
-  /* --sdr-sx-acc-d 由 derive() 生成；兜底到本色，避免任何主题下 hover 变透明发白 */
-  background: var(--sdr-sx-acc-d, var(--sdr-sx-acc));
-  border-color: var(--sdr-sx-acc-d, var(--sdr-sx-acc));
-  color: var(--sdr-sx-acc-tx);
-}
-.sdr-dp-btn.ghost { background: transparent; }
-.sdr-dp-btn.solid {
-  background: var(--sdr-sx-ui3);
-  border-color: var(--sdr-sx-ui3);
-  color: var(--sdr-sx-hi);
-}
-.sdr-dp-btn.solid:hover { filter: brightness(1.16); color: var(--sdr-sx-hi); }
-.sdr-dp-btn.solid.gr {
-  background: var(--sdr-sx-gr);
-  border-color: var(--sdr-sx-gr);
-  color: #fff;
-}
-.sdr-dp-btn.solid.gr:hover { filter: brightness(1.08); color: #fff; }
-.sdr-dp-btn.ghost.danger { color: var(--sdr-sx-re-tx); }
-.sdr-dp-btn.ghost.danger:hover { border-color: var(--sdr-sx-re); background: color-mix(in srgb, var(--sdr-sx-re) 10%, transparent); }
-.sdr-dp-btn.tonal {
-  background: color-mix(in srgb, var(--sdr-sx-acc) 13%, transparent);
-  border-color: color-mix(in srgb, var(--sdr-sx-acc) 40%, transparent);
-  /* 半透明主色底 + 提亮的主色文字：纯 --sdr-sx-acc 在这层底上只有 3.5:1，
-     深色主题下发暗（用户 2026-11-05「搜索资源」）。--sdr-sx-acc-l 由主题派生，
-     换主题自动跟着变；浅色主题下就是主色本身。 */
-  color: var(--sdr-sx-acc-l, var(--sdr-sx-acc));
-}
-.sdr-dp-btn.tonal:hover {
-  background: color-mix(in srgb, var(--sdr-sx-acc) 22%, transparent);
-  border-color: var(--sdr-sx-acc);
-  color: var(--sdr-sx-acc-l, var(--sdr-sx-acc));
-}
-.sdr-dp-btn.tonal.danger {
-  background: color-mix(in srgb, var(--sdr-sx-re) 11%, transparent);
-  border-color: color-mix(in srgb, var(--sdr-sx-re) 38%, transparent);
-  color: var(--sdr-sx-re-tx);
-}
-.sdr-dp-btn.tonal.danger:hover {
-  background: color-mix(in srgb, var(--sdr-sx-re) 20%, transparent);
-  border-color: var(--sdr-sx-re);
-  color: var(--sdr-sx-re-tx);
-}
-.sdr-dp-heart {
-  font-size: 15px;
-  line-height: 1;
-  color: color-mix(in srgb, #fff 78%, var(--sdr-sx-ma));
-}
-.sdr-dp-btn.loved {
-  background: var(--sdr-sx-ma);
-  border-color: var(--sdr-sx-ma);
-  color: color-mix(in srgb, #fff 90%, var(--sdr-sx-ma));
-}
-.sdr-dp-btn.loved:hover {
-  background: var(--sdr-sx-ma);
-  border-color: var(--sdr-sx-ma);
-  color: #fff;
-}
-.sdr-dp-btn.loved .sdr-dp-heart { color: color-mix(in srgb, #fff 92%, var(--sdr-sx-ma)); }
-.sdr-dp-btn.icon-only { padding: 7px 9px; gap: 0; }
-.sdr-dp-btn.icon-only svg { width: 14px; height: 14px; }
-.sdr-dp-fgrp-acts .sdr-dp-btn.icon-only {
-  padding: 5px 7px;
-  align-self: stretch;
-}
-.sdr-dp-btn.ok { background: var(--sdr-sx-gr); border-color: var(--sdr-sx-gr); color: #fff; pointer-events: none; }
-.sdr-dp-btn.err { background: var(--sdr-sx-re); border-color: var(--sdr-sx-re); color: #fff; }
-.sdr-dp-btn:active { transform: scale(0.97); }
-.sdr-dp-btn.busy { color: var(--sdr-sx-tx2); border-color: var(--sdr-sx-edge); }
-.sdr-dp-btn.busy svg { animation: sdr-dp-spin 0.9s linear infinite; }
-.sdr-dp-btn.ok, .sdr-dp-btn.err { animation: sdr-dp-pop 0.32s ease-out; }
-@keyframes sdr-dp-pop {
-  0% { transform: scale(0.94); }
-  60% { transform: scale(1.05); }
-  100% { transform: scale(1); }
-}
-@media (prefers-reduced-motion: reduce) {.sdr-dp-btn:active { transform: none; }
-.sdr-dp-btn.busy svg, .sdr-dp-btn.ok, .sdr-dp-btn.err { animation: none; }}
+/* Stash's .nav-tabs sets `margin: auto`, which centers a tab row on the
+   detail pages. Here the rows sit in the page's reading order: the page tabs
+   directly under the head, the sub-tabs in their header row. */
+.sdr-dp-tabs { margin: 0; }
+.sdr-dp-subtabs { margin: 0 0 14px; }
 .sdr-dp-pfhead {
   position: relative;
   display: flex;
@@ -1913,28 +1724,9 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   font-size: 12px;
 }
 .sdr-dp-ignbar-text { flex: 1 1 auto; min-width: 0; }
-.sdr-dp-banbtn .sdr-dp-banico { display: inline-flex; color: var(--sdr-sx-re-d, #af3029); }
-.sdr-dp-banbtn .sdr-dp-banico svg { width: 13px; height: 13px; }
-.sdr-dp-banbtn:hover:not(.danger) {
-  border-color: var(--sdr-sx-re);
-  color: var(--sdr-sx-hi);
-}
-.sdr-dp-btn.solid.danger {
-  background: var(--sdr-sx-re);
-  border-color: var(--sdr-sx-re);
-  color: #fff;
-}
-.sdr-dp-btn.solid.danger .sdr-dp-banico { color: #fff; }
-.sdr-dp-btn.solid.sdr-dp-banbtn {
-  background: var(--sdr-sx-ui3, #403e3c);
-  border-color: var(--sdr-sx-ui3, #403e3c);
-  color: var(--sdr-sx-hi, #e6e4d9);
-}
-.sdr-dp-btn.solid.sdr-dp-banbtn.danger {
-  background: var(--sdr-sx-re, #d14d41);
-  border-color: var(--sdr-sx-re, #d14d41);
-  color: #fff;
-}
+/* The ignore action in the scene modal and the performer panel: one look. */
+.sdr-ban-btn .sdr-dp-banico { display: inline-flex; }
+.sdr-ban-btn .sdr-dp-banico svg { width: 13px; height: 13px; }
 .sdr-dp-ignhead {
   display: flex;
   align-items: center;
@@ -1966,15 +1758,8 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   font-size: 12.5px;
 }
 .sdr-dp-ignsearch input:focus { outline: 1px solid var(--sdr-sx-acc); border-color: var(--sdr-sx-acc); }
-.sdr-dp-igntabs {
-  margin-bottom: 0;
-  flex: 0 0 auto;
-  align-items: center;
-  height: 30px;
-  padding: 0 3px;
-  border-radius: 8px;
-}
-.sdr-dp-igntabs .sdr-dp-tab { height: 24px; padding: 0 10px; }
+.sdr-dp-igntabs { flex: 0 0 auto; }
+.sdr-dp-igntabs .nav-link { padding: 4px 10px; }
 .sdr-dp-igntools { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .sdr-dp-igntools > * { height: 30px; }
 .sdr-dp-ignpp {
@@ -2091,11 +1876,11 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 }
 .sdr-dp-igperfava img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .sdr-dp-igperfinfo { flex: 1 1 auto; min-width: 0; overflow: hidden; }
-.sdr-dp-igperf > .sdr-dp-btn { flex: 0 0 auto; }
+.sdr-dp-igperf > .btn { flex: 0 0 auto; }
 .sdr-dp-igperf-br { display: none; }
 @media (max-width: 700px) {.sdr-dp-igperf { flex-wrap: wrap; row-gap: 0; }
 .sdr-dp-igperf-br { display: block; flex: 0 0 100%; height: 0; }
-.sdr-dp-igperf > .sdr-dp-btn { flex: 0 0 auto; width: auto; margin-top: 5px; }}
+.sdr-dp-igperf > .btn { flex: 0 0 auto; width: auto; margin-top: 5px; }}
 .sdr-dp-igperfinfo .sdr-dp-mini-name,
 .sdr-dp-igperfinfo .sdr-dp-mini-sub {
   overflow: hidden;
@@ -2207,7 +1992,6 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 .sdr-dp-fgrp-head.is-toggle { cursor: pointer; }
 .sdr-dp-fgrp-head.is-toggle:hover { background: var(--sdr-sx-ui2); }
 .sdr-dp-fgrp-acts { display: flex; gap: 6px; flex: none; flex-wrap: nowrap; align-items: center; }
-.sdr-dp-fgrp-acts .sdr-dp-btn { padding: 5px 9px; }
 .sdr-dp-fgrp-caret {
   display: inline-flex;
   align-items: center;
@@ -2305,24 +2089,11 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 .sdr-dp-fgrp-head { padding: 10px; gap: 10px; }
 .sdr-dp-fgrp-head img { width: 44px; height: 44px; }
 .sdr-dp-fgrp-acts { gap: 5px; }
-.sdr-dp-fgrp-acts .sdr-dp-btn { padding: 4px 8px; font-size: 12px; }
 .sdr-dp-fgrp-body { padding: 2px 10px 10px; --sdr-grid-pad: 10px; }
 .sdr-dp-modal-overlay { padding: 10px; }
 .sdr-dp-modal-body { padding: 14px; }
-.sdr-dp-tab {
-    white-space: normal;
-    word-break: keep-all;
-    min-width: 0;
-    padding: 5px 8px;
-    line-height: 1.25;
-    text-align: center;
-    overflow-wrap: break-word;
-  }
-.sdr-dp-tabs.sdr-dp-subtabs { display: flex; }
-.sdr-dp-subtabs .sdr-dp-tab { flex: 1 1 0; }}
-@media (max-width: 480px) {.sdr-dp-tab { padding: 5px 7px; font-size: 12px; }
-.sdr-dp-tabs:not(.sdr-dp-subtabs) .sdr-dp-tab > svg { display: none; }
-.sdr-dp-mini { padding: 8px; gap: 8px; }
+}
+@media (max-width: 480px) {.sdr-dp-mini { padding: 8px; gap: 8px; }
 .sdr-dp-mini-ava { width: 38px; height: 38px; }
 .sdr-mini-heart { width: 18px; height: 18px; left: -5px; bottom: -5px; }
 .sdr-mini-heart svg { width: 12px; height: 12px; }
@@ -2332,7 +2103,6 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
     text-overflow: clip;
     line-height: 1.35;
   }}
-@media (max-width: 339px) {.sdr-dp-tabs:not(.sdr-dp-subtabs) { grid-template-columns: repeat(3, minmax(0, 1fr)); }}
 .sdr-dp-settings {
   display: flex;
   flex-direction: column;
@@ -2466,17 +2236,7 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 }
 .sdr-dp-setsel:focus { border-color: var(--sdr-sx-acc); }
 .sdr-dp-setsel.num { width: 88px; }
-.sdr-dp-btn.sm { padding: 4px 9px; font-size: 12px; }
-.sdr-dp-btn.sdr-dp-setbtn {
-  height: 30px;
-  padding: 0 12px;
-  font-size: 12.5px;
-  display: inline-flex;
-  align-items: center;
-}
-.sdr-dp-btn.sdr-dp-reset { align-self: flex-end; }
-.sdr-dp-btn:disabled { opacity: 0.38; cursor: default; }
-.sdr-dp-btn.loading { opacity: 0.6; pointer-events: none; }
+.sdr-dp-reset { align-self: flex-end; }
 @media (max-width: 720px) {.sdr-dp-setrow { align-items: flex-start; flex-direction: column; gap: 8px; }
 .sdr-dp-setctl { align-self: flex-start; }
 .sdr-dp-switch { align-self: flex-end; }}

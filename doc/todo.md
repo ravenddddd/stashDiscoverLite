@@ -5,42 +5,170 @@ promise; the order is the order they become cheap.
 
 ## CSS partials
 
-Split `src/styles/index.css` (≈3.4k lines) into ownership partials:
+Split `src/styles/index.css` (2,852 lines) into ownership partials, still
+shipped as one stylesheet:
 
 ```
 src/styles/
-  index.css        @import entry, still the only file Stash receives
-  base.css         variables, reset, buttons/chips/toast
-  tab.css          toolbar, grid, cards, pager, selection bar
-  modal.css        scene modal, carousel, performer card
-  discover.css     .sdr-dp-* (until that page is migrated)
+  index.css      @import entry; the only file the manifest names
+  base.css       :root tokens, reset, shared atoms (buttons, chips, toast)
+  tab.css        tab pane, toolbar, card grid, pager
+  modal.css      scene modal, carousel, performer card
+  discover.css   .sdr-dp-*, .sdr-nav-item, the discover modals
 ```
 
-esbuild inlines `@import`, so the output stays one stylesheet.
+`discover.css` is permanent now that the page is React — it is not a
+migration leftover.
 
-**No longer blocked by:** the discover-page migration (below) is done,
-so the rules can be separated by owner. Keep `index.css` as the only entry,
-compare the built CSS (rule count and bytes) before and after, and re-run the
-E2E suite.
+Facts to carry into the work:
+
+- **The build copies the stylesheet today** (`build.mjs` uses
+  `copyFileSync`). `@import` only becomes one file if esbuild bundles it
+  (`bundle: true`), so the build change comes first and must leave the output
+  byte-identical.
+- **The rule blocks are interleaved.** `.sdr-dp-*` runs from line 213 to
+  2846, mixed with tab and modal rules, so this is block-by-block moving, not
+  range cuts.
+- **Shared selectors.** `.sdr-card-grid` and its `.scene-card` descendants
+  serve both the tab and the discover page (the page overrides through
+  `.sdr-dp-page .sdr-card-grid`). Pick one home for the shared base rules.
+- Keep `:root`/reset first, and keep each selector's base rules and its later
+  `@media` overrides in the same partial and in the original order. The file
+  has 17 media blocks, 8 keyframes, 7 `!important` and 2 `url()`.
+
+Verification:
+
+- a rule-level invariant: parse the old and the new stylesheet, compare the
+  multiset of rules (selector + declarations), and list any selector that
+  appears in two partials;
+- built stylesheet bytes and rule count; only whitespace and comments may
+  differ;
+- the E2E suite, plus desktop and 390×844 screenshots of the tab, the scene
+  modal, the discover page and the settings view.
+
+Order (one commit each, so a regression is attributable):
+
+1. bundle the CSS in the build, with no content change;
+2. move the blocks into the partials, with no declaration changed;
+3. delete dead rules — `sdr-find-*` and `sdr-import-*` are already
+   unreferenced by `src`;
+4. later: remove the `!important`s one at a time.
+
+Do the native-style pass below first: it deletes or rewrites a large part of
+`.sdr-dp-*`, and splitting the smaller file afterwards is cheaper and has less
+to undo.
+
+## Discover page — native Stash style
+
+Goal: the page's controls, typography and spacing come from Stash; the hub
+layout (tabs over modules) stays, because native has no equivalent page. This
+is not a rewrite into a list page — that would trade the page's shape for
+parity it does not need.
+
+Reference anchors, all in the workspace's `reference/stash` checkout (sparse:
+a missing directory means it is out of the cone, not that the file is absent):
+
+| Surface | Native reference |
+|---|---|
+| Detail-page tabs | `ui/v2.5/src/components/Shared/DetailsPage/Tabs.tsx`, used by the performer page: react-bootstrap `Tabs`/`Tab`, which renders Bootstrap `nav-tabs` / `nav-link` |
+| List page shell | `ui/v2.5/src/App.tsx` (`.main.container-fluid`), toolbar, `PaginationIndex` / `Pagination` |
+| Empty result | a native empty list, not a custom loading panel |
+
+`PluginApi.libraries.Bootstrap` is the whole react-bootstrap namespace, so
+`Tabs`, `Tab`, `Nav`, `Form`, `Button` and `Badge` are reachable without a
+port; the work is adding the exports to `native/stash.ts` and using them.
+
+### What stays bespoke
+
+Recorded as plugin-specific, restyled but not replaced: the overview module
+sections, the follow accordion rows, the ignored cards, the settings sections
+and the mini performer cards. Write this list, with screenshots, into
+`doc/ui-parity.md` before the first swap — "looks native" needs a judgement
+basis that survives the next session.
+
+### Order
+
+0. **Pin the reference.** Screenshot a native detail page and a list page on
+   :9997, note the classes and paddings, and add the inventory plus the
+   deviations above to `doc/ui-parity.md`. This step is what makes the rest
+   checkable instead of a matter of taste.
+1. **Tabs — done (2026-11-07).** All five rows (the page's tabs, drill's
+   Released/Upcoming, performers' Local/Co-star/Hot, the ignored manager's
+   Scenes/Performers) render through `ui/tabs.tsx` as native
+   `nav nav-tabs` / `nav-pills` markup; the ignored row uses pills. Two
+   findings worth keeping:
+
+   - the markup is built by hand, not with react-bootstrap's `Nav`: the
+     Bootstrap namespace is absent in jsdom, so a `Nav` from there would
+     render nothing in the unit tests, and `Nav` gives only the classes,
+     `role`, `aria-selected` and `active`, which the 20-line component sets.
+     `native/stash.ts` now exposes `NavLink` (Bootstrap's `Nav.Link`), and
+     `features/discover/nav.tsx` uses it instead of reading
+     `libraries.Bootstrap.Nav` itself;
+   - Stash's `.nav-tabs` sets `margin: auto` (it centers the row on detail
+     pages), so `.sdr-dp-tabs { margin: 0 }` and
+     `.sdr-dp-subtabs { margin: 0 0 14px }` keep the rows in reading order.
+
+   Still open from this step: the tab labels carry their counts inline
+   ("Scenes · 3"); native tabs put the count in a `Badge` (`Counter`), which
+   needs four label keys without the number. And the tabs could drive
+   `?view=`, retiring the one-second `syncViewFromLocation` poll.
+2. **Buttons — done (2026-11-07).** Every `.sdr-dp-btn` is a native `btn`
+   variant: primary for the leading action, `btn-outline-secondary` for the
+   rest, `btn-success` / `btn-danger` for the import button's result faces and
+   the armed ignore button, `btn-sm` where the row is compact. The base,
+   gradient, tonal, heart, busy and pop rules are deleted.
+
+   The ignore button came with it: it is a React component now
+   (`views/perf-ignore.tsx`), using the scene modal's `btn-secondary` →
+   `btn-danger` two-click pattern and `Icon`/`faBan`, so
+   `src/ui/ban-button.ts`, `window.SDR.banButton` and the DOM factory are
+   gone. The import label lost its leading heart — the icon already says it.
+3. **State panels.** `.sdr-dp-state` becomes native `Spinner` + text; the
+   error state uses a native button. The tab's empty result is the reference.
+4. **Form controls.** Settings switches become `Form.Check type="switch"`,
+   selects `Form.Select`; the ignored page size reuses the ported
+   `PageSizeSelector`; search reuses `ClearableInput`.
+5. **Page head — needs a decision.** Native list pages have a toolbar, not a
+   title. Either keep the title as the page's identity (lower weight, refresh
+   folded into a toolbar look) or replace the head with one toolbar row. The
+   two change the information hierarchy differently, so decide with a
+   screenshot before writing it.
+6. **Bespoke rows and cards.** Keep the structure; align type, spacing and
+   badges with native (`Badge`, native type scale).
+7. **Then the CSS split** (above): the custom rules will be much smaller.
+
+### Risks
+
+- **Theme.** The page samples its own `--sdr-sx-*` tokens; native classes hand
+  colour back to Stash's theme. Check dark and a community theme, especially
+  once the coloured tab icons and the button gradients are gone.
+- **Behaviour lost in markup swaps.** The tab click, the scroll-to-top on a
+  view switch and the badge data attributes are not visible in a screenshot.
+  Pin each surface with a class assertion or an E2E step, and keep the suite
+  green at every step.
+- **Do not turn the hub into a list page** in the name of parity.
 
 ## Discover page — what remains
 
 The page has been split: `src/discover/index.ts` is a typed entry point that
-composes the shell, the data orchestrator, the selection module and the views.
+composes the shell, the data orchestrator and the views.
 Every module under `src/discover/` is type-checked and linted by the same rules
 as the rest of the repository, and all of the page's interface text is keyed
 (`dp.shell.*`, `dp.sel.*`, `dp.ignored.*`, `dp.settings.*`).
 
 Left:
 
-- **React migration, in progress (2026-11-07).** The shell is React:
-  `page.tsx` renders the header, the tabs and a content container, and reads
-  `pageState` through `useSyncExternalStore` (`notifyPage()` replaced the old
-  `render()`). The view renderers still paint into that container one at a
-  time (`views/paint.ts`). Remaining: convert the views to components, then
-  delete `el()`, `stateBox()`, `miniPerfCard()`, `pagerBar()`,
-  `render/react-roots.ts` and `pageState.refs`. The row trim moves to a layout
-  effect plus `ResizeObserver` at the same time.
+- **React migration — done (2026-11-07).** `page.tsx` renders the whole page:
+  header, tabs, the view from `VIEW_COMPONENTS`, and the performer modal
+  through a portal. `pageState` is read through `useSyncExternalStore`;
+  `notifyPage()` replaced `render()`. Every view is a component, the DOM
+  renderer and its helpers (`el`, `stateBox`, `miniPerfCard`, `pagerBar`,
+  `trimRows`, `render/react-roots.ts`) are gone, and the row trim is a layout
+  effect (`ui/row-trim.ts`). What is left of the old shape: `pageState.refs`
+  (the page root for the badge attributes, and the content width the prefetch
+  estimate reads), which goes away with the CSS work. Every icon is now an
+  `Icon` + `fa*` from `native/stash.ts`; the page draws no SVG of its own.
 - **`window.SDR` — the last narrowing, parked (2026-11-07).** The namespace
   now carries the 32 keys the page actually reads; the dead exports are gone.
   What is left is the step the plan describes: make the stateless reads

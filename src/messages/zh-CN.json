@@ -235,7 +235,7 @@
   "dp.follow.expand": "展开 / 收起",
   "dp.follow.details": "详情",
   "dp.follow.unfollow": "取消关注",
-  "dp.follow.import": "导入 ❤ 收藏",
+  "dp.follow.import": "导入收藏",
   "dp.follow.importing": "导入中…",
   "dp.follow.imported": "已导入 {n} 位",
   "dp.follow.already": "均已关注",

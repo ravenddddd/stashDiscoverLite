@@ -16,6 +16,7 @@ import { dpPrefs, dpSetPrefs, pageState as state, toNum } from "../state";
 import { filterItems, sortItems } from "../ui/dom";
 import { Pager } from "../ui/pager";
 import { errText, loadingText, StateBox } from "../ui/status";
+import { Tabs } from "../ui/tabs";
 
 interface DrillData {
   latest?: unknown[];
@@ -112,30 +113,25 @@ export function DrillView(props: { view: string }): unknown {
 
   const subRow =
     view === "latest" ? (
-      <div className="sdr-dp-tabs sdr-dp-subtabs">
-        {(
-          [
-            ["new", t("dp.drill.released", { n: (data.latest || []).length })],
-            [
-              "preview",
-              t("dp.drill.upcoming", { n: (data.preview || []).length }),
-            ],
-          ] as Array<[string, string]>
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className={`sdr-dp-tab${sub === id ? " on" : ""}`}
-            onClick={() => {
-              dpSetPrefs({ latestSub: id });
-              state.page = 1;
-              pageActions().render();
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        className="sdr-dp-subtabs"
+        active={sub}
+        onSelect={(id) => {
+          dpSetPrefs({ latestSub: id });
+          state.page = 1;
+          pageActions().render();
+        }}
+        entries={[
+          {
+            id: "new",
+            label: t("dp.drill.released", { n: (data.latest || []).length }),
+          },
+          {
+            id: "preview",
+            label: t("dp.drill.upcoming", { n: (data.preview || []).length }),
+          },
+        ]}
+      />
     ) : null;
   const topPager = (
     <Pager
@@ -187,7 +183,7 @@ export function DrillView(props: { view: string }): unknown {
             {t("dp.drill.emptyStudios")}
             <button
               type="button"
-              className="sdr-dp-btn primary"
+              className="btn btn-primary"
               onClick={() => {
                 window.location.assign(appUrl("/studios"));
               }}

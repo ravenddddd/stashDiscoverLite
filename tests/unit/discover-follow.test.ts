@@ -96,7 +96,7 @@ describe("renderFollow", () => {
     const content = renderTree(React.createElement(FollowView)).container;
     expect(content.textContent).toContain("Not following anyone yet");
     // The empty state carries the import button.
-    expect(content.querySelector(".sdr-dp-btn.ghost")).not.toBeNull();
+    expect(content.querySelector(".btn.btn-outline-secondary")).not.toBeNull();
   });
 
   it("pulls an ignored follow into its own bar instead of hiding it", () => {
@@ -129,9 +129,7 @@ describe("renderFollow", () => {
     expect(content.querySelector(".sdr-dp-ignbar")?.textContent).toContain(
       "1 followed performer ignored"
     );
-    (
-      content.querySelector(".sdr-dp-ignbar .sdr-dp-btn") as HTMLButtonElement
-    ).click();
+    (content.querySelector(".sdr-dp-ignbar .btn") as HTMLButtonElement).click();
     expect(switchView).toHaveBeenCalledWith("ignored");
   });
 

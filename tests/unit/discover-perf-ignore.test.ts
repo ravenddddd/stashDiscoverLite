@@ -1,43 +1,55 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { perfIgnoreButton } from "@/discover/views/perf-ignore";
+import { PerfIgnoreButton } from "@/discover/views/perf-ignore";
 
 const ignorePerformer = vi.fn();
 const remove = vi.fn();
 const toast = vi.fn();
-let confirm: (() => void) | null = null;
 
 beforeEach(() => {
   vi.clearAllMocks();
   setLocale("");
   ignorePerformer.mockReturnValue({ ok: true, key: "k1" });
-  confirm = null;
   (window as unknown as { SDR?: unknown }).SDR = {
-    banButton: (options: { onConfirm: () => void; label: string }) => {
-      confirm = options.onConfirm;
-      const button = document.createElement("button");
-      button.textContent = options.label;
-      return button;
-    },
     dpIgnore: { ignorePerformer, remove },
     toast,
   };
 });
 
+afterEach(() => {
+  cleanup();
+});
+
+/** The button asks for a second click; both happen through the DOM. */
+function armAndConfirm(container: HTMLElement): void {
+  const button = container.querySelector("button") as HTMLButtonElement;
+  fireEvent.click(button);
+  fireEvent.click(button);
+}
+
 const performer = { stashId: "p1", name: "A" };
 
-describe("perfIgnoreButton", () => {
+describe("PerfIgnoreButton", () => {
+  function mount(after?: () => void): HTMLElement {
+    return render(
+      React.createElement(PerfIgnoreButton, {
+        endpoint: "https://javstash.org/graphql",
+        performer,
+        after,
+      })
+    ).container;
+  }
+
   it("ignores the performer and announces it", () => {
     const after = vi.fn();
-    const button = perfIgnoreButton(
-      "https://javstash.org/graphql",
-      performer,
-      after
-    );
-    expect(button?.textContent).toBe("Ignore");
-
-    confirm?.();
+    const button = mount(after);
+    expect(button.textContent).toBe("Ignore");
+    armAndConfirm(button);
     expect(ignorePerformer).toHaveBeenCalledWith(
       expect.objectContaining({
         endpoint: "https://javstash.org/graphql",
@@ -52,8 +64,7 @@ describe("perfIgnoreButton", () => {
   });
 
   it("offers an undo that removes the record", () => {
-    perfIgnoreButton("https://javstash.org/graphql", performer);
-    confirm?.();
+    armAndConfirm(mount());
     const options = toast.mock.calls[0]?.[1] as { onAction: () => void };
     options.onAction();
     expect(remove).toHaveBeenCalledWith("performers", "k1");
@@ -62,8 +73,7 @@ describe("perfIgnoreButton", () => {
   it("speaks up when the write fails", () => {
     ignorePerformer.mockReturnValue({ ok: false });
     const after = vi.fn();
-    perfIgnoreButton("https://javstash.org/graphql", performer, after);
-    confirm?.();
+    armAndConfirm(mount(after));
     expect(toast).toHaveBeenCalledWith(
       "Ignore failed: storage rejected the write",
       expect.objectContaining({ duration: 6000 })
@@ -73,7 +83,6 @@ describe("perfIgnoreButton", () => {
 
   it("follows the UI language", () => {
     setLocale("zh-CN");
-    const button = perfIgnoreButton("https://javstash.org/graphql", performer);
-    expect(button?.textContent).toBe("忽略");
+    expect(mount().textContent).toBe("忽略");
   });
 });

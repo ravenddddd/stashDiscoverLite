@@ -8,8 +8,8 @@
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { cacheImage } from "../bridge";
-import { icons as I, letterAvatar } from "./dom";
-import { StaticMarkup } from "./raw";
+import { faHeart, Icon } from "@/native/stash";
+import { letterAvatar } from "./dom";
 import { useRowTrim } from "./row-trim";
 
 export interface MiniCardOptions {
@@ -19,7 +19,8 @@ export interface MiniCardOptions {
   endpoint?: string;
   aliases?: string[];
   localId?: string | null;
-  sub?: string;
+  /** A plain line, or a composed node ("newest <date>"). */
+  sub?: unknown;
   badge?: string;
   badgeKind?: string;
   badgeTitle?: string;
@@ -58,7 +59,7 @@ export function MiniPerfCard(props: MiniCardOptions): unknown {
         <MiniAvatar name={props.name} image={props.image} />
         {props.heart ? (
           <span className="sdr-mini-heart">
-            <StaticMarkup html={I.heartFill} />
+            <Icon icon={faHeart} />
           </span>
         ) : null}
       </div>
@@ -66,11 +67,7 @@ export function MiniPerfCard(props: MiniCardOptions): unknown {
         <div className="sdr-dp-mini-name">
           {props.name || t("dp.overview.unknown")}
         </div>
-        {props.sub ? (
-          <div className="sdr-dp-mini-sub">
-            <StaticMarkup html={props.sub} />
-          </div>
-        ) : null}
+        {props.sub ? <div className="sdr-dp-mini-sub">{props.sub}</div> : null}
       </div>
       {props.badge ? (
         <span

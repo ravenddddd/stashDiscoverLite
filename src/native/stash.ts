@@ -51,6 +51,7 @@ export const Overlay = bootstrapComponent("Overlay");
 export const Spinner = bootstrapComponent("Spinner");
 export const Popover = forwardComponent("Popover");
 export const Badge = bootstrapComponent("Badge");
+export const NavLink = bootstrapChild("Nav", "Link");
 
 /**
  * React-Bootstrap's `Modal` and its statics.
@@ -169,6 +170,17 @@ export const faCloud = iconDefinition("faCloud");
 export const faSatelliteDish = iconDefinition("faSatelliteDish");
 export const faFlask = iconDefinition("faFlask");
 export const faVenus = iconDefinition("faVenus");
+export const faHouse = iconDefinition("faHouse");
+export const faHeart = iconDefinition("faHeart");
+export const faHeartCircleMinus = iconDefinition("faHeartCircleMinus");
+export const faClock = iconDefinition("faClock");
+export const faFire = iconDefinition("faFire");
+export const faPlay = iconDefinition("faPlay");
+export const faUsers = iconDefinition("faUsers");
+export const faCog = iconDefinition("faCog");
+export const faStar = iconDefinition("faStar");
+export const faArrowLeft = iconDefinition("faArrowLeft");
+
 export const faMars = iconDefinition("faMars");
 export const faNonBinary = iconDefinition("faNonBinary");
 export const faTransgenderAlt = iconDefinition("faTransgenderAlt");

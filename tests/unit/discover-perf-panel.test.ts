@@ -123,7 +123,7 @@ describe("renderPerfFilter", () => {
     pageState.perfGroup = performerGroup();
     const content = renderTree(React.createElement(PerfFilterView)).container;
     expect(content.textContent).toContain("This performer is ignored");
-    expect(content.querySelector(".sdr-dp-ignbox .sdr-dp-btn")).not.toBeNull();
+    expect(content.querySelector(".sdr-dp-ignbox .btn")).not.toBeNull();
   });
 });
 

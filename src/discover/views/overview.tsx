@@ -11,6 +11,15 @@
  * the real column count is known.
  */
 import { t } from "@/lib/i18n";
+import {
+  faClock,
+  faFire,
+  faPlay,
+  faStar,
+  faThLarge,
+  faUsers,
+  Icon,
+} from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
@@ -26,9 +35,8 @@ import {
   pageState as state,
 } from "../state";
 import { followHas } from "../stores";
-import { icons as I } from "../ui/dom";
+
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
-import { StaticMarkup } from "../ui/raw";
 import { useRowTrim } from "../ui/row-trim";
 import { errText, loadingText, prefetchLimit, StateBox } from "../ui/status";
 
@@ -147,14 +155,18 @@ export function mergeTrendPreview(): boolean {
  * "newest <date>": the date is highlighted, and a catalog message cannot carry
  * markup, so the label and the span are composed here.
  */
-export function subLatest(day: string): string {
+export function subLatest(day: string): unknown {
   const value = String(day || "—").replace(/[<>&]/g, "");
-  return `${t("dp.overview.newest")} <span class="sdr-dp-nw">${value}</span>`;
+  return (
+    <>
+      {t("dp.overview.newest")} <span className="sdr-dp-nw">{value}</span>
+    </>
+  );
 }
 
 function Section(props: {
   mod: string;
-  icon?: string;
+  icon?: unknown;
   title: string;
   count?: string;
   more?: () => void;
@@ -164,7 +176,7 @@ function Section(props: {
     <section className="sdr-dp-sec" data-mod={props.mod}>
       <div className="sdr-dp-sec-head">
         <h2 className="sdr-dp-sec-title">
-          <StaticMarkup html={props.icon || ""} />
+          {props.icon ? <Icon icon={props.icon} /> : null}
           <span>{props.title}</span>
         </h2>
         {props.count ? (
@@ -290,7 +302,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
     return (
       <Section
         mod="actors"
-        icon={I.star}
+        icon={faStar}
         title={t("dp.overview.mod.actors")}
         count={
           latest
@@ -319,7 +331,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
     return (
       <Section
         mod="latest"
-        icon={I.latest}
+        icon={faClock}
         title={t("dp.overview.mod.latest")}
         count={
           latest
@@ -360,7 +372,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
     return (
       <Section
         mod="trending"
-        icon={I.trending}
+        icon={faFire}
         title={t("dp.overview.mod.trending")}
         count={trending ? t("dp.overview.count.trending") : ""}
         more={() => {
@@ -395,7 +407,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
     return (
       <Section
         mod="preview"
-        icon={I.preview}
+        icon={faPlay}
         title={t("dp.overview.mod.preview")}
         count={
           latest
@@ -438,7 +450,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
     return (
       <Section
         mod="studios"
-        icon={I.studios}
+        icon={faThLarge}
         title={t("dp.overview.mod.studios")}
         count={
           studios
@@ -525,7 +537,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
   return (
     <Section
       mod="performers"
-      icon={I.performers}
+      icon={faUsers}
       title={t("dp.overview.mod.performers")}
       count={t("dp.overview.count.performers")}
       more={() => {

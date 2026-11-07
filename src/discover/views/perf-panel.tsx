@@ -26,13 +26,13 @@ import { SceneGrid, type SceneItem } from "../render/scene-cards";
 import { followHas, followToggle } from "../stores";
 import { dpPrefs, pageState as state, notifyPage, toNum } from "../state";
 import { dpBadgePos, dpDurBadge, dpStudioBadge } from "../ui/badges";
-import { filterItems, icons as I, sortItems } from "../ui/dom";
+import { faArrowLeft, faArrowUpRightFromSquare, Icon } from "@/native/stash";
+import { filterItems, sortItems } from "../ui/dom";
 import { Pager } from "../ui/pager";
-import { StaticMarkup } from "../ui/raw";
 import { StateBox } from "../ui/status";
 import { coStat } from "./overview";
 import { PerfHead, type PerformerDetail } from "./perf-head";
-import { perfIgnoreButton } from "./perf-ignore";
+import { PerfIgnoreButton } from "./perf-ignore";
 
 interface PanelPerformer {
   stashId: string;
@@ -111,49 +111,17 @@ export function openPerfModal(payload: PerfModalPayload): void {
   notifyPage();
 }
 
-/**
- * The main bundle's ban button, mounted into a placeholder.
- *
- * It owns a two-click confirmation and is built by the main bundle, so React
- * only gives it a node to live in. `after` is read through a ref: a new
- * closure on every render must not remount the button.
- */
-function IgnoreButton(props: {
-  endpoint: string;
-  performer: PanelPerformer;
-  after?: () => void;
-}): unknown {
-  const ref = React.useRef<HTMLSpanElement | null>(null);
-  const after = React.useRef(props.after);
-  after.current = props.after;
-  const name = props.performer.name || "";
-  const stashId = props.performer.stashId;
-  React.useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node) return undefined;
-    const button = perfIgnoreButton(props.endpoint, props.performer, () =>
-      after.current?.()
-    );
-    if (button) node.appendChild(button);
-    return () => {
-      if (button) button.remove();
-    };
-    // The payload is the identity of the record the button acts on.
-  }, [props.endpoint, stashId, name]);
-  return <span style={{ display: "contents" }} ref={ref} />;
-}
-
 /** The box link every panel row carries. */
 function BoxLink(props: { endpoint: string; href: string }): unknown {
   return (
     <a
-      className="sdr-dp-btn"
+      className="btn btn-outline-secondary"
       href={props.href}
       target="_blank"
       rel="noopener noreferrer"
     >
       {brandName(props.endpoint)}
-      <StaticMarkup html={I.ext} />
+      <Icon icon={faArrowUpRightFromSquare} />
     </a>
   );
 }
@@ -320,7 +288,7 @@ export function PerfModal(props: { payload: PerfModalPayload }): unknown {
             />
             {/* Destructive action last: it is the only one that changes a
                 record. */}
-            <IgnoreButton
+            <PerfIgnoreButton
               endpoint={endpoint}
               performer={payload}
               after={closePerfModal}
@@ -349,7 +317,7 @@ function BackButton(props: { title: string; onClick: () => void }): unknown {
       aria-label={props.title}
       onClick={props.onClick}
     >
-      <StaticMarkup html={I.back} />
+      <Icon icon={faArrowLeft} />
     </button>
   );
 }
@@ -415,7 +383,7 @@ export function PerfFilterView(): unknown {
       <div className="sdr-dp-pfactions">
         <button
           type="button"
-          className={`sdr-dp-btn${followed ? " loved" : ""}`}
+          className={`btn ${followed ? "btn-primary" : "btn-outline-secondary"}`}
           onClick={() => {
             setFollowed(
               followToggle({
@@ -428,13 +396,11 @@ export function PerfFilterView(): unknown {
             );
           }}
         >
-          {/* The heart is its own span so it can be a size larger and tinted. */}
-          <span className="sdr-dp-heart">{followed ? "♥" : "♡"}</span>
           <span>{t(followed ? "dp.panel.following" : "dp.panel.follow")}</span>
         </button>
         <button
           type="button"
-          className="sdr-dp-btn"
+          className="btn btn-outline-secondary"
           title={t("dp.panel.discoverTabTitle")}
           onClick={() => {
             try {
@@ -454,7 +420,7 @@ export function PerfFilterView(): unknown {
           endpoint={endpoint}
           href={`${boxWebBase(endpoint)}/performers/${performer.stashId}`}
         />
-        <IgnoreButton
+        <PerfIgnoreButton
           endpoint={endpoint}
           performer={performer}
           after={() => pageActions().render()}
@@ -468,7 +434,7 @@ export function PerfFilterView(): unknown {
           <div className="sdr-dp-ignbox-text">{t("dp.ignored.perfHidden")}</div>
           <button
             type="button"
-            className="sdr-dp-btn primary"
+            className="btn btn-primary"
             onClick={() => {
               const result = pageActions().restoreIgnore(
                 "performers",
@@ -531,7 +497,7 @@ export function StudioFilterView(): unknown {
         {studio.localId ? (
           <button
             type="button"
-            className="sdr-dp-btn"
+            className="btn btn-outline-secondary"
             onClick={() => {
               window.location.assign(appUrl(`/studios/${studio.localId}`));
             }}

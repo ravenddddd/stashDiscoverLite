@@ -1,8 +1,8 @@
 /**
  * The Discover page's small DOM helpers.
  *
- * Everything here is page-local and pure over the item shape, except the icon
- * markup that the shell and the cards pass through `StaticMarkup`.
+ * Everything here is page-local and pure over the item shape. Icons are Stash's
+ * Font Awesome definitions, imported from `native/stash.ts`.
  */
 import { localDateStr } from "@/lib/dates";
 import { t } from "@/lib/i18n";
@@ -140,51 +140,3 @@ export function filterItems<T extends DiscoverItemLike>(
   if (!needle) return list.slice();
   return list.filter((item) => itemHaystack(item).includes(needle));
 }
-
-// ─── Icons (the design prototype's SVGs) ──────────────────────────────────
-
-function sv(paths: string, fill?: string): string {
-  return `<svg viewBox="0 0 24 24" fill="${fill || "none"}" stroke="currentColor" stroke-width="${
-    fill === "currentColor" ? "0" : "2"
-  }" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-}
-
-export const icons = {
-  overview: sv('<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>'),
-  follow: sv(
-    '<path d="M12 20s-7-4.5-9-9c-1.5-3.5 1-7 4.5-7 2 0 3.5 1 4.5 2.5C13 5 14.5 4 16.5 4 20 4 22.5 7.5 21 11c-2 4.5-9 9-9 9z"/>'
-  ),
-  latest: sv('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>'),
-  trending: sv(
-    '<path d="M12 3s5 4 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-5 .5 1.5 1.5 2 2.5 2C11 7 11 5 12 3z"/>'
-  ),
-  preview: sv('<path d="M8 5v14l11-7z"/>'),
-  performers: sv(
-    '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c.8 1.2 2 2 3.5 2s2.7-.8 3.5-2"/><path d="M9 9.5h.01M15 9.5h.01"/>'
-  ),
-  studios: sv(
-    '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'
-  ),
-  settings: sv(
-    '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h0a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55h0a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v0a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/>'
-  ),
-  star: sv(
-    '<path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.2l-6.1 3.4 1.4-6.8L2.2 9.1l6.9-.8z"/>',
-    "currentColor"
-  ),
-  ext: sv(
-    '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'
-  ),
-  back: sv('<path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/>'),
-  refresh: sv('<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/>'),
-  heartFill: sv(
-    '<path d="M12 20s-7-4.5-9-9c-1.5-3.5 1-7 4.5-7 2 0 3.5 1 4.5 2.5C13 5 14.5 4 16.5 4 20 4 22.5 7.5 21 11c-2 4.5-9 9-9 9z"/>',
-    "currentColor"
-  ),
-  // Unfollow is the same heart with a slash: a glyph says "remove" faster than
-  // the word, and the icon-only button saves the width.
-  heartOff: sv(
-    '<path d="M12 20s-7-4.5-9-9c-1.5-3.5 1-7 4.5-7 2 0 3.5 1 4.5 2.5C13 5 14.5 4 16.5 4 20 4 22.5 7.5 21 11c-2 4.5-9 9-9 9z"/><path d="M4 4l16 16" stroke-width="2.6"/>'
-  ),
-  check: sv('<path d="M20 6L9 17l-5-5"/>'),
-};

@@ -235,7 +235,7 @@
   "dp.follow.expand": "Expand / collapse",
   "dp.follow.details": "Details",
   "dp.follow.unfollow": "Unfollow",
-  "dp.follow.import": "Import ❤ favorites",
+  "dp.follow.import": "Import favorites",
   "dp.follow.importing": "Importing…",
   "dp.follow.imported": "Imported {n}",
   "dp.follow.already": "Already followed",
