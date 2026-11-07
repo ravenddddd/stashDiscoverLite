@@ -28,7 +28,7 @@ import { dpPrefs, pageState as state, notifyPage, toNum } from "../state";
 import { dpBadgePos, dpDurBadge, dpStudioBadge } from "../ui/badges";
 import { faArrowLeft, faArrowUpRightFromSquare, Icon } from "@/native/stash";
 import { filterItems, sortItems } from "../ui/dom";
-import { Pager } from "../ui/pager";
+import { Pager, PagerIndex } from "../ui/pager";
 import { StateBox } from "../ui/status";
 import { coStat } from "./overview";
 import { PerfHead, type PerformerDetail } from "./perf-head";
@@ -549,13 +549,12 @@ function FilterScenes(props: { items: SceneItemLike[] }): unknown {
   const start = (state.page - 1) * perPage;
   return (
     <>
+      <PagerIndex total={all.length} perPage={perPage} />
       <SceneGrid
         items={all.slice(start, start + perPage) as unknown as SceneItem[]}
         options={{}}
       />
-      {all.length && totalPages > 1 ? (
-        <Pager total={all.length} totalPages={totalPages} perPage={perPage} />
-      ) : null}
+      <Pager total={all.length} perPage={perPage} />
     </>
   );
 }

@@ -226,7 +226,17 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
   const latest = state.d.latest as
     | {
         actorsWithNew?: Array<{
-          performer: { name: string; image?: string; stashId: string };
+          performer: {
+            name: string;
+            image?: string;
+            stashId: string;
+            sceneCount?: number;
+            imageCount?: number;
+            localId?: string | null;
+            gender?: string | null;
+            birthDate?: string | null;
+            country?: string | null;
+          };
           items: Array<{ scene?: { release_date?: string | null } }>;
         }>;
         linked?: Array<{ stashId: string }>;
@@ -288,11 +298,16 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
             name: group.performer.name,
             image: group.performer.image,
             stashId: group.performer.stashId,
+            gender: group.performer.gender,
+            birthDate: group.performer.birthDate,
+            country: group.performer.country,
             sub: subLatest(notifyNewest(group)),
             badge: t("dp.overview.new", { n: count }),
-            badgeTitle: t("dp.overview.new", { n: count }),
             heart: followHas(group.performer.stashId),
-            onClick: () => {
+            sceneCount: group.performer.sceneCount,
+            imageCount: group.performer.imageCount,
+            localId: group.performer.localId,
+            onOpen: () => {
               pageActions().openPerfFilter(group);
             },
           };
@@ -501,10 +516,13 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
         name: coStar.meta.name,
         image: coStar.meta.image,
         stashId: coStar.meta.stashId,
+        gender: coStar.meta.gender,
+        birthDate: coStar.meta.birthDate,
+        country: coStar.meta.country,
         sub: coSub(coStar),
         badge: t("dp.overview.coStar"),
-        badgeKind: "co",
-        onClick: () => {
+        sceneCount: coStar.scenes,
+        onOpen: () => {
           pageActions().openPerfModal({
             src: "co",
             stashId: coStar.meta.stashId,
@@ -599,7 +617,14 @@ function retryDataset(key: string): void {
 // ─── Co-stars and trending performers ─────────────────────────────────────
 
 export interface CoStar {
-  meta: { stashId: string; name: string; image: string };
+  meta: {
+    stashId: string;
+    name: string;
+    image: string;
+    gender?: string | null;
+    birthDate?: string | null;
+    country?: string | null;
+  };
   scenes: number;
   items: unknown[];
   coWith: Array<{ name: string; n: number }>;
@@ -618,6 +643,9 @@ export function buildCoStars(): CoStar[] {
                 performer?: {
                   id?: string;
                   name?: string;
+                  gender?: string | null;
+                  birth_date?: string | null;
+                  country?: string | null;
                   images?: Array<{ url?: string }>;
                 };
               }>;
@@ -653,6 +681,9 @@ export function buildCoStars(): CoStar[] {
             stashId: id,
             name: performer.name || "",
             image: performer.images?.[0]?.url || "",
+            gender: performer.gender,
+            birthDate: performer.birth_date,
+            country: performer.country,
           };
         }
         if (!counts[id]) counts[id] = { n: 0, items: [] };
@@ -727,6 +758,8 @@ export function trendingPerfCards(options: {
           stashId: string;
           name?: string;
           image?: string;
+          gender?: string | null;
+          birthDate?: string | null;
           sceneCount?: number;
         }>;
       }
@@ -747,13 +780,11 @@ export function trendingPerfCards(options: {
       name: performer.name,
       image: performer.image,
       stashId: performer.stashId,
-      // Only the scene count fits: "· recently active" is always ellipsised
-      // on a 168px card.
-      sub: t("dp.overview.scenes", { n: performer.sceneCount || 0 }),
+      gender: performer.gender,
+      birthDate: performer.birthDate,
       badge: t("dp.overview.rank", { rank }),
-      badgeKind: "hot",
-      badgeTitle: t("dp.overview.rankTitle", { rank }),
-      onClick: () => {
+      sceneCount: performer.sceneCount,
+      onOpen: () => {
         pageActions().openPerfModal({
           src: "hot",
           stashId: performer.stashId,

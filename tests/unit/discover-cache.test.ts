@@ -29,7 +29,16 @@ const scene = (id: string, overrides: Record<string, unknown> = {}) => ({
   images: [{ url: "i1" }, { url: "i2" }, { url: "i3" }, { url: "i4" }],
   urls: [{ url: "u1", site: "S" }],
   performers: [
-    { performer: { id: "p1", name: "A", images: [{ url: "pa" }] } },
+    {
+      performer: {
+        id: "p1",
+        name: "A",
+        gender: "FEMALE",
+        birth_date: "1990-01-02",
+        country: "JP",
+        images: [{ url: "pa" }],
+      },
+    },
     { performer: { id: "p2", name: "B" } },
   ],
   tags: [{ name: "Drama" }, { name: "Romance" }],
@@ -72,7 +81,13 @@ describe("the projection", () => {
     const second = slimSceneForCache(scene("b"), perfIndex, tagDict, tagIdx);
 
     expect(first.performers).toEqual(["p1", "p2"]);
-    expect(perfIndex.p1).toEqual({ n: "A", i: "pa" });
+    expect(perfIndex.p1).toEqual({
+      n: "A",
+      i: "pa",
+      g: "FEMALE",
+      b: "1990-01-02",
+      c: "JP",
+    });
     expect(first.tags).toEqual([0, 1]);
     expect(second.tags).toEqual([0, 1]);
     expect(tagDict).toEqual(["Drama", "Romance"]);
@@ -85,13 +100,24 @@ describe("hydrate", () => {
   it("restores the structures callers expect", () => {
     const hydrated = hydrateCacheEntry({
       fmt: CACHE_FMT,
-      perfIndex: { p1: { n: "A", i: "pa" } },
+      perfIndex: {
+        p1: { n: "A", i: "pa", g: "FEMALE", b: "1990-01-02", c: "JP" },
+      },
       tagDict: ["Drama"],
       scenes: [{ id: "a", performers: ["p1"], tags: [0] }],
     });
     expect(hydrated?.scenes?.[0]).toMatchObject({
       performers: [
-        { performer: { id: "p1", name: "A", images: [{ url: "pa" }] } },
+        {
+          performer: {
+            id: "p1",
+            name: "A",
+            gender: "FEMALE",
+            birth_date: "1990-01-02",
+            country: "JP",
+            images: [{ url: "pa" }],
+          },
+        },
       ],
       tags: [{ name: "Drama" }],
     });

@@ -14,7 +14,7 @@ import { pageActions } from "../context";
 import { SceneGrid, type SceneItem } from "../render/scene-cards";
 import { dpPrefs, dpSetPrefs, pageState as state, toNum } from "../state";
 import { filterItems, sortItems } from "../ui/dom";
-import { Pager } from "../ui/pager";
+import { Pager, PagerIndex } from "../ui/pager";
 import { errText, loadingText, StateBox } from "../ui/status";
 import { Tabs } from "../ui/tabs";
 
@@ -133,28 +133,29 @@ export function DrillView(props: { view: string }): unknown {
         ]}
       />
     ) : null;
-  const topPager = (
-    <Pager
-      top
-      total={all.length}
-      totalPages={totalPages}
-      perPage={perPage}
-      trim={data.cacheTrim}
-    />
-  );
-  // The sub-tab and the top pager share one row; a narrow screen wraps the
-  // pager onto the next line rather than spending a row on each. An empty row
-  // is not rendered at all.
-  const hasHeadRow = view === "latest" || totalPages > 1 || !!data.cacheTrim;
+  // The only visible signal that the cache was trimmed; it sits in the native
+  // index's byline, where a list page puts its own notes.
+  const trimNote = data.cacheTrim ? (
+    <button
+      type="button"
+      className="sdr-dp-cachetrim"
+      title={t("dp.pager.cacheTitle", {
+        kept: data.cacheTrim.kept,
+        seen: data.cacheTrim.seen,
+      })}
+      aria-label={t("dp.pager.cacheTitle", {
+        kept: data.cacheTrim.kept,
+        seen: data.cacheTrim.seen,
+      })}
+      onClick={() => pageActions().refresh()}
+    >
+      {t("dp.pager.cacheIncomplete")}
+    </button>
+  ) : null;
 
   return (
     <>
-      {hasHeadRow ? (
-        <div className="sdr-dp-headrow">
-          {subRow}
-          {topPager}
-        </div>
-      ) : null}
+      {subRow ? <div className="sdr-dp-headrow">{subRow}</div> : null}
 
       {/* Entry points into the studio-filter view; they can fill a row on
           their own, so they stay out of the header row. */}
@@ -175,6 +176,8 @@ export function DrillView(props: { view: string }): unknown {
           ))}
         </div>
       ) : null}
+
+      <PagerIndex total={all.length} perPage={perPage} byline={trimNote} />
 
       {!all.length ? (
         // No favourites at all is a different answer from "no new releases".
@@ -204,12 +207,7 @@ export function DrillView(props: { view: string }): unknown {
         />
       )}
 
-      <Pager
-        plain
-        total={all.length}
-        totalPages={totalPages}
-        perPage={perPage}
-      />
+      <Pager total={all.length} perPage={perPage} />
     </>
   );
 }

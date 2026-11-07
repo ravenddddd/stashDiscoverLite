@@ -23,7 +23,7 @@ export const CACHE_STALE_MAX_MS = 7 * 24 * 3600 * 1000;
  */
 export const CACHE_SCENES_CAP = 4000;
 /** Bump with a format change; keys carry the version, and old ones are swept. */
-export const CACHE_FMT = 3;
+export const CACHE_FMT = 4;
 /** The cover plus fallback candidates; nothing reads past the third. */
 export const CACHE_IMAGES_PER_SCENE = 3;
 /** The card truncates the description to two lines; 400 characters is plenty. */
@@ -45,7 +45,7 @@ export interface CacheEntry {
   sinceIsoDate?: string | null;
   fetchedAt?: number;
   totalSeen?: number;
-  perfIndex?: Record<string, { n?: string; i?: string }>;
+  perfIndex?: Record<string, PerfIndexEntry>;
   tagDict?: string[];
   scenes?: Array<Record<string, unknown> | null>;
   [key: string]: unknown;
@@ -126,6 +126,19 @@ export function cacheReadStale(
   }
 }
 
+/**
+ * One performer as the cache keeps it: name and image, plus the profile fields
+ * the card draws (gender, birth date, country). Short keys keep the cache
+ * small — a page can hold hundreds of performers.
+ */
+export interface PerfIndexEntry {
+  n?: string;
+  i?: string;
+  g?: string;
+  b?: string;
+  c?: string;
+}
+
 /** Restores the performer and tag structures the callers expect. */
 export function hydrateCacheEntry(entry: CacheEntry | null): CacheEntry | null {
   if (!entry || entry.fmt !== CACHE_FMT) return entry;
@@ -140,6 +153,9 @@ export function hydrateCacheEntry(entry: CacheEntry | null): CacheEntry | null {
         name: record.n || "",
       };
       if (record.i) performer.images = [{ url: record.i }];
+      if (record.g) performer.gender = record.g;
+      if (record.b) performer.birth_date = record.b;
+      if (record.c) performer.country = record.c;
       return { performer };
     });
   }
@@ -164,7 +180,7 @@ export function hydrateCacheEntry(entry: CacheEntry | null): CacheEntry | null {
 /** The projection: what a card or a count needs, and nothing more. */
 export function slimSceneForCache(
   scene: Record<string, unknown>,
-  perfIndex: Record<string, { n?: string; i?: string }>,
+  perfIndex: Record<string, PerfIndexEntry>,
   tagDict: string[],
   tagIdx: Record<string, number>
 ): Record<string, unknown> {
@@ -176,6 +192,9 @@ export function slimSceneForCache(
     performer?: {
       id?: unknown;
       name?: string;
+      gender?: string | null;
+      birth_date?: string | null;
+      country?: string | null;
       images?: Array<{ url?: string }>;
     };
   }> | null) ?? []) {
@@ -183,9 +202,13 @@ export function slimSceneForCache(
     if (!performer?.id) continue;
     const id = String(performer.id);
     if (!perfIndex[id]) {
-      perfIndex[id] = { n: performer.name || "" };
+      const record: PerfIndexEntry = { n: performer.name || "" };
       const url = performer.images?.[0]?.url;
-      if (url) perfIndex[id]!.i = url;
+      if (url) record.i = url;
+      if (performer.gender) record.g = String(performer.gender);
+      if (performer.birth_date) record.b = String(performer.birth_date);
+      if (performer.country) record.c = String(performer.country);
+      perfIndex[id] = record;
     }
     performers.push(id);
   }
@@ -242,7 +265,7 @@ export function cacheWrite(
 ): void {
   const key = cacheKey(host, family);
   try {
-    const perfIndex: Record<string, { n?: string; i?: string }> = {};
+    const perfIndex: Record<string, PerfIndexEntry> = {};
     const tagDict: string[] = [];
     const tagIdx: Record<string, number> = Object.create(null);
     let store: Array<Record<string, unknown>> = [];
@@ -265,7 +288,7 @@ export function cacheWrite(
     const build = () => {
       // Keep only the performers still referenced after trimming.
       const used: Record<string, true> = {};
-      const index: Record<string, { n?: string; i?: string }> = {};
+      const index: Record<string, PerfIndexEntry> = {};
       for (const scene of store) {
         for (const id of (scene.performers as string[] | undefined) ?? []) {
           used[String(id)] = true;

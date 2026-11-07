@@ -15,3 +15,9 @@ the plugin runtime.
 
 The original MIT licence and copyright notice of stashDiscover are retained in
 LICENSE-MIT.
+
+The performer placeholder at assets/performer.svg is copied from Stash's
+internal/static/performer_sfw/performer.svg (same revision), so a source
+performer without a picture gets the same placeholder a library page would.
+It is Font Awesome's user icon (CC BY 4.0); the licence comment is kept
+inside the file.

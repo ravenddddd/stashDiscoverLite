@@ -9,7 +9,7 @@
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { cacheImage } from "../bridge";
-import { letterAvatar } from "../ui/dom";
+import { defaultPerformerImage } from "@/lib/default-performer-image";
 
 export interface PerformerDetail {
   gender?: string | null;
@@ -231,7 +231,7 @@ export function PerfHead(props: PerfHeadProps): unknown {
 
   React.useLayoutEffect(() => {
     if (avatar.current) {
-      cacheImage(avatar.current, url, letterAvatar(props.name));
+      cacheImage(avatar.current, url, defaultPerformerImage());
     }
   }, [url, props.name]);
 

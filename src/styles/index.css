@@ -361,6 +361,31 @@
   margin-top: 16px;
   padding: 12px 0;
 }
+/* Copied from Stash, List/styles.scss: the pager floats above the grid in a
+   sticky footer, and its count menu opens upwards. */
+.pagination-footer-container {
+  background-color: transparent;
+  bottom: 48.75px;
+  margin: auto;
+  pointer-events: none;
+  position: sticky;
+  z-index: 10;
+}
+@media (min-width: 576px) {
+  .pagination-footer-container { bottom: 0; }
+}
+.pagination-footer {
+  margin: auto;
+  padding: 0.5rem 1rem 0.75rem;
+  pointer-events: auto;
+  width: fit-content;
+}
+.pagination-footer .pagination.btn-group {
+  box-shadow: 0 8px 10px 2px rgb(0 0 0 / 30%);
+}
+.pagination-footer .pagination { margin-bottom: 0; }
+.pagination-footer .pagination .btn:disabled { color: #888; opacity: 1; }
+
 /* Native .page-count's padding ("5.25px 5px 5.25px 15px") plus Stash's own
    ".pagination .btn.page-count { padding-right: 5px }" are tuned for the
    "第X页，共Y页 ⌄" label — a bare page number needs symmetric padding
@@ -647,6 +672,55 @@
   display: flex;
   flex-wrap: wrap;
 }
+/* Copied from Stash, Performers/styles.scss and Scenes/styles.scss, so the
+   performer card looks the same whether or not the app has loaded the
+   performers route's stylesheet. Values are the native ones. */
+.performer-card {
+  width: 20rem;
+}
+@media (max-width: 576px) {
+  .performer-card { width: 100%; }
+}
+.performer-card .thumbnail-section { position: relative; }
+.performer-card-image {
+  aspect-ratio: 2 / 3;
+  min-width: 11.25rem;
+  object-fit: cover;
+  object-position: top;
+  width: 100%;
+}
+.performer-card .fi {
+  bottom: 1rem;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9));
+  height: 2rem;
+  position: absolute;
+  right: 1rem;
+  width: 3rem;
+}
+.performer-card button.btn.favorite-button {
+  padding: 0;
+  position: absolute;
+  right: 5px;
+  top: 10px;
+}
+.performer-card button.btn.favorite-button svg.fa-icon {
+  margin-left: 0.4rem;
+  margin-right: 0.4rem;
+}
+.performer-card:hover button.btn.favorite-button.not-favorite { opacity: 1; }
+.performer-card__age { color: #bfccd6; }
+.performer-card__country-string { display: none; }
+.card.performer-card { padding: 0 0 1rem 0; }
+.card-popovers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+.card-popovers .btn { padding-bottom: 3px; padding-top: 3px; }
+.card-popovers .fa-icon { margin-right: 7px; }
+.card-section { margin-bottom: 0; padding: 0.5rem 1rem 0 1rem; }
+
 /* A scene's performers, as a horizontal row of Stash's native cards. */
 .sdr-performer-row-wrap {
   position: relative;
@@ -669,7 +743,7 @@
 .sdr-performer-row::-webkit-scrollbar {
   display: none;
 }
-.sdr-performer-tile {
+.sdr-performer-row .sdr-performer-tile {
   position: relative;
   flex: 0 0 9rem;
   scroll-snap-align: start;
@@ -698,19 +772,16 @@
   height: 14px;
 }
 .sdr-performer-source-badge .fa-icon { margin: 0; }
-.sdr-performer-tile .performer-card {
+.sdr-performer-row .sdr-performer-tile .performer-card {
   width: 100%;
   margin: 0;
 }
 /* The native image has an 11.25rem min-width; the tile is narrower. */
-.sdr-performer-tile .performer-card-image {
+.sdr-performer-row .sdr-performer-tile .performer-card-image {
   min-width: 0;
 }
-.sdr-performer-tile-empty {
-  background: rgba(128, 128, 128, 0.16);
-}
 /* The native card's flag is 3rem wide for a 20rem card; the tile is 9rem. */
-.sdr-performer-tile .fi {
+.sdr-performer-row .sdr-performer-tile .fi {
   bottom: 0.5rem;
   right: 0.5rem;
   width: 2rem;
@@ -720,24 +791,24 @@
 }
 /* Card text is centred and the section hugs the tile's edges. Scoped to the
    modal's row so Stash's own performer cards are untouched. */
-.sdr-performer-tile .card-section {
+.sdr-performer-row .sdr-performer-tile .card-section {
   padding: 0.2rem 0 0;
   text-align: center;
 }
-.sdr-performer-tile .card-section-title {
+.sdr-performer-row .sdr-performer-tile .card-section-title {
   justify-content: center;
 }
 /* The card title's icon-to-name gap comes from a column-gap in some themes;
    the native title already spaces it through the icon margin. */
 .sdr-card-grid .card-section-title.flex-aligned,
-.sdr-performer-tile .card-section-title.flex-aligned {
+.sdr-performer-row .sdr-performer-tile .card-section-title.flex-aligned {
   column-gap: 0;
 }
-.sdr-performer-tile .card-section-title,
-.sdr-performer-tile .performer-name {
+.sdr-performer-row .sdr-performer-tile .card-section-title,
+.sdr-performer-row .sdr-performer-tile .performer-name {
   font-size: 1.1rem;
 }
-.sdr-performer-tile .performer-card__age {
+.sdr-performer-row .sdr-performer-tile .performer-card__age {
   font-size: 0.8rem;
 }
 /* The native carousel control in this dialog: a dark round button with
@@ -1072,33 +1143,6 @@
 .sdr-dp-refresh { flex: none; white-space: nowrap; }
 .sdr-dp-refresh svg.spinning { animation: sdr-dp-spin 0.9s linear infinite; }
 @keyframes sdr-dp-spin { to { transform: rotate(360deg); } }
-.sdr-dp-pager {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  flex-wrap: wrap; /* §7.2 */
-}
-.sdr-dp-pg {
-  min-width: 30px;
-  height: 28px;
-  padding: 0 8px;
-  border-radius: 7px;
-  border: 1px solid var(--sdr-sx-line2);
-  background: var(--sdr-sx-ui);
-  color: var(--sdr-sx-tx2);
-  font-size: 12px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.sdr-dp-pg:hover:not(:disabled) { color: var(--sdr-sx-hi); border-color: var(--sdr-sx-edge); }
-.sdr-dp-pg.on {
-  color: var(--sdr-sx-hi);
-  background: color-mix(in srgb, var(--sdr-sx-acc) 24%, var(--sdr-sx-ui2));
-  border-color: var(--sdr-sx-acc);
-}
-.sdr-dp-pg:disabled { opacity: 0.4; cursor: default; }
 .sdr-dp-sec {
   display: flex;
   flex-direction: column;
@@ -1263,50 +1307,32 @@
 .sdr-dp-grid { margin-top: 4px; }
 .sdr-dp-grid.mini {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  /* Smaller than the library's performer grid on purpose: the page shows
+     several performer modules at once, and 200px tracks land on seven or
+     eight columns at desktop widths. */
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 10px;
 }
-.sdr-dp-mini {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px;
-  border: 1px solid var(--sdr-sx-ui3);
-  border-radius: 10px;
-  /* 卡片底色走变量：爱心的背景圈要跟卡片同一色才会「隐身」，
-     已关注卡改了底色时不必再维护第二处色值（用户 2026-10-27） */
-  --sdr-mini-bg: var(--sdr-sx-ui);
-  background: var(--sdr-mini-bg);
-  cursor: pointer;
-  overflow: visible; /* badge 凸出到卡外右上角，不能裁剪 — 用户 2026-10-25 */
-  transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s, background 0.15s;
-}
-.sdr-dp-mini:hover {
-  transform: translateY(-2px);
-  border-color: var(--sdr-sx-edge);
-  box-shadow: var(--sdr-sx-sh);
-}
-.sdr-dp-mini.is-followed {
-  --sdr-mini-bg: color-mix(in srgb, var(--sdr-sx-acc) 10%, var(--sdr-sx-ui));
-  border-color: color-mix(in srgb, var(--sdr-sx-acc) 35%, var(--sdr-sx-ui3));
-}
-.sdr-dp-mini.is-followed:hover {
-  border-color: color-mix(in srgb, var(--sdr-sx-acc) 62%, var(--sdr-sx-ui3));
-}
-.sdr-dp-mini-ava {
-  position: relative;
-  flex: none;
-  width: 44px;
-  height: 44px;
-}
-.sdr-dp-mini-ava img {
+/* The card is Stash's performer card; the grid track sizes it, not the card's
+   own fixed width. */
+.sdr-dp-grid.mini .performer-card { width: auto; }
+.sdr-dp-grid.mini .grid-card { margin: 0; }
+/* A broken portrait (the source CDN is down) otherwise collapses to the alt
+   text; the box keeps the native 2:3 frame. */
+.sdr-dp-grid.mini .thumbnail-section { aspect-ratio: 2 / 3; }
+.sdr-dp-grid.mini .thumbnail-section > a {
   display: block;
+  height: 100%;
+}
+.sdr-dp-grid.mini .performer-card-image {
   width: 100%;
   height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-  background: var(--sdr-sx-ui2);
+  min-width: 0;
+}
+.sdr-performer-sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .sdr-dp-mini-name {
   font-size: 13px;
@@ -1326,59 +1352,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sdr-dp-mini-sub.has-unread { color: var(--sdr-sx-re-tx); font-weight: 600; }
 .sdr-dp-nw { white-space: nowrap; }
-.sdr-dp-mini-badge {
-  position: absolute;
-  /* 骑在卡片右上角外沿（不再叠在名字行上）— 用户 2026-10-25 */
-  top: 0;
-  right: 8px;
-  transform: translateY(-50%);
-  /* 15 > 选中态描边(13) 与勾选圈(14)：徽章一半露在卡外、另一半压着卡的上边框，
-     描边若在上层会从徽章文字中间划一道蓝线（用户 2026-10-30） */
-  z-index: 15;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 10.5px;
-  font-weight: 700;
-  background: var(--sdr-sx-or); /* 醒目橙底白字 — 用户 2026-10-25 */
-  color: #fff;
-  white-space: nowrap;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-}
-.sdr-dp-mini-badge.co { background: color-mix(in srgb, var(--sdr-sx-bl) 18%, transparent); color: var(--sdr-sx-bl-tx); }
-.sdr-dp-mini-badge.hot { background: color-mix(in srgb, var(--sdr-sx-or) 18%, transparent); color: var(--sdr-sx-or-tx); }
-.sdr-mini-heart {
-  position: absolute;
-  left: -6px;
-  bottom: -6px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--sdr-mini-bg, var(--sdr-sx-ui));
-  box-shadow: 0 0 0 2px var(--sdr-mini-bg, var(--sdr-sx-ui));
-  color: var(--sdr-sx-ma);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-.sdr-mini-heart svg {
-  width: 13px;
-  height: 13px;
-  transform-origin: center;
-}
-.sdr-dp-mini:hover .sdr-mini-heart svg {
-  animation: sdr-mini-beat 0.62s cubic-bezier(0.3, 0.7, 0.4, 1) 1;
-}
-@keyframes sdr-mini-beat {
-  0% { transform: scale(1); }
-  28% { transform: scale(1.34); }
-  52% { transform: scale(0.94); }
-  74% { transform: scale(1.14); }
-  100% { transform: scale(1); }
-}
-@media (prefers-reduced-motion: reduce) {.sdr-dp-mini:hover .sdr-mini-heart svg { animation: none; }}
 .sdr-overlay-days {
   position: absolute;
   top: 0.7rem;
@@ -1446,14 +1420,6 @@
   border-radius: inherit;
   background: color-mix(in srgb, var(--sdr-sx-re) 9%, transparent);
 }
-.sdr-dp-pagerow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin: 12px 0;
-}
 .sdr-dp-pcount { color: var(--sdr-sx-tx3); font-size: 12px; }
 .sdr-dp-cachetrim {
   flex: 0 0 auto;
@@ -1469,20 +1435,12 @@
   cursor: pointer;
 }
 .sdr-dp-cachetrim:hover { background: color-mix(in srgb, var(--sdr-warning) 26%, transparent); }
-.sdr-dp-pagerow.is-end { justify-content: flex-end; margin-top: 4px; }
 .sdr-dp-headrow {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
   margin: 4px 0 12px;
-}
-.sdr-dp-headrow-pager {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-left: auto; /* 靠右；换行后仍贴右，不与子 tab 抢位置 */
-  min-width: 0;
 }
 .sdr-dp-grpstrip {
   display: flex;
@@ -2085,7 +2043,7 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 .sdr-dp-pfflag img { width: 16px; height: 11px; }
 .sdr-dp-avcount { bottom: 4px; }
 .sdr-dp-pfname { font-size: 17px; }
-.sdr-dp-grid.mini { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+
 .sdr-dp-fgrp-head { padding: 10px; gap: 10px; }
 .sdr-dp-fgrp-head img { width: 44px; height: 44px; }
 .sdr-dp-fgrp-acts { gap: 5px; }
@@ -2093,11 +2051,8 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 .sdr-dp-modal-overlay { padding: 10px; }
 .sdr-dp-modal-body { padding: 14px; }
 }
-@media (max-width: 480px) {.sdr-dp-mini { padding: 8px; gap: 8px; }
-.sdr-dp-mini-ava { width: 38px; height: 38px; }
-.sdr-mini-heart { width: 18px; height: 18px; left: -5px; bottom: -5px; }
-.sdr-mini-heart svg { width: 12px; height: 12px; }
-.sdr-dp-mini-sub {
+@media (max-width: 576px) {.sdr-dp-grid.mini { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }}
+@media (max-width: 480px) {.sdr-dp-mini-sub {
     white-space: normal;
     overflow: visible;
     text-overflow: clip;

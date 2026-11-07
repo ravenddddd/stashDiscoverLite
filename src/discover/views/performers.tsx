@@ -36,7 +36,17 @@ export function PerformersView(): unknown {
   const latest = state.d.latest as
     | {
         actorsWithNew?: Array<{
-          performer: { name: string; image?: string; stashId: string };
+          performer: {
+            name: string;
+            image?: string;
+            stashId: string;
+            sceneCount?: number;
+            imageCount?: number;
+            localId?: string | null;
+            gender?: string | null;
+            birthDate?: string | null;
+            country?: string | null;
+          };
           items: unknown[];
           newest?: string;
         }>;
@@ -113,11 +123,16 @@ export function PerformersView(): unknown {
         name,
         image: group.performer.image,
         stashId: group.performer.stashId,
+        gender: group.performer.gender,
+        birthDate: group.performer.birthDate,
+        country: group.performer.country,
         sub: subLatest(group.newest || ""),
         badge: t("dp.overview.new", { n: group.items.length }),
-        badgeTitle: t("dp.overview.new", { n: group.items.length }),
         heart: followHas(group.performer.stashId),
-        onClick: () => {
+        sceneCount: group.performer.sceneCount,
+        imageCount: group.performer.imageCount,
+        localId: group.performer.localId,
+        onOpen: () => {
           pageActions().openPerfFilter(group);
         },
       });
@@ -129,10 +144,13 @@ export function PerformersView(): unknown {
         name: coStar.meta.name,
         image: coStar.meta.image,
         stashId: coStar.meta.stashId,
+        gender: coStar.meta.gender,
+        birthDate: coStar.meta.birthDate,
+        country: coStar.meta.country,
         sub: coSub(coStar),
         badge: t("dp.overview.coStar"),
-        badgeKind: "co",
-        onClick: () => {
+        sceneCount: coStar.scenes,
+        onOpen: () => {
           pageActions().openPerfModal({
             src: "co",
             stashId: coStar.meta.stashId,

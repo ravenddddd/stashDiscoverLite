@@ -168,6 +168,7 @@
   "dp.pager.cacheTitle": "ブラウザのキャッシュには最新の {kept} / {seen} 件しか入りません。クリックで再取得。",
   "dp.card.known": "ライブラリの出演者",
   "dp.card.knownTitle": "ライブラリの出演者が出演しています",
+  "dp.card.images": "{n} 枚の画像",
   "dp.state.loading": "読み込み中…",
   "dp.state.error": "読み込みに失敗",
   "dp.state.retry": "再試行",

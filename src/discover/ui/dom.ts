@@ -38,37 +38,6 @@ export function relTime(ts: number | null | undefined): string {
 }
 
 /**
- * A letter avatar for a performer the source has no picture for: a coloured
- * gradient with the first character, as a data URI.
- */
-export function letterAvatar(name: string | null | undefined): string {
-  const palettes = [
-    ["#1a2a3a", "#2d4a66"],
-    ["#2a1a2e", "#533558"],
-    ["#122a24", "#2c5546"],
-    ["#301a1a", "#663535"],
-    ["#1f1a2e", "#3f3566"],
-    ["#2e2a14", "#5c5330"],
-  ];
-  let hash = 0;
-  const text = String(name || "?");
-  for (let i = 0; i < text.length; i++) {
-    hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
-  }
-  const palette = palettes[hash % palettes.length] ?? palettes[0]!;
-  const initial = text.trim().charAt(0) || "?";
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">\
-<defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1">\
-<stop offset="0" stop-color="${palette[1]}"/><stop offset="1" stop-color="${palette[0]}"/></linearGradient></defs>\
-<rect width="96" height="96" fill="url(#a)"/>\
-<circle cx="48" cy="38" r="17" fill="#fff" fill-opacity=".55"/>\
-<path d="M18 88c4-19 14-28 30-28s26 9 30 28z" fill="#fff" fill-opacity=".55"/>\
-<text x="48" y="58" font-family="Segoe UI,sans-serif" font-size="28" font-weight="700" fill="#fff" fill-opacity=".9" text-anchor="middle">\
-${initial.replace(/[<>&]/g, "")}</text></svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-}
-
-/**
  * "today" / "in 3d" — short on purpose: the badge sits on a card cover, and
  * "in 3 days" took a quarter of a 217px cover.
  */

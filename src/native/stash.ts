@@ -172,6 +172,7 @@ export const faFlask = iconDefinition("faFlask");
 export const faVenus = iconDefinition("faVenus");
 export const faHouse = iconDefinition("faHouse");
 export const faHeart = iconDefinition("faHeart");
+export const faPlayCircle = iconDefinition("faPlayCircle");
 export const faHeartCircleMinus = iconDefinition("faHeartCircleMinus");
 export const faClock = iconDefinition("faClock");
 export const faFire = iconDefinition("faFire");

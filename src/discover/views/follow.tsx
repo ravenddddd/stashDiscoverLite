@@ -27,7 +27,8 @@ import {
   faHeartCircleMinus,
   Icon,
 } from "@/native/stash";
-import { itemHaystack, letterAvatar } from "../ui/dom";
+import { defaultPerformerImage } from "@/lib/default-performer-image";
+import { itemHaystack } from "../ui/dom";
 import { errText, StateBox } from "../ui/status";
 
 interface FollowItem {
@@ -176,13 +177,10 @@ function FollowRow(props: {
         <img
           loading="lazy"
           alt={entry.name || ""}
-          src={
-            entry.image || group?.performer.image || letterAvatar(entry.name)
-          }
+          src={entry.image || group?.performer.image || defaultPerformerImage()}
           onError={(event: Event) => {
-            (event.currentTarget as HTMLImageElement).src = letterAvatar(
-              entry.name
-            );
+            (event.currentTarget as HTMLImageElement).src =
+              defaultPerformerImage();
           }}
         />
         <div className="sdr-dp-fgrp-info">

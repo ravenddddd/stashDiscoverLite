@@ -15,7 +15,7 @@ const CLASSNAME_TOOLTIP = `${CLASSNAME}-tooltip`;
 export const TruncatedText = PatchComponent(
   "TruncatedText",
   (props: {
-    text?: string | null;
+    text?: unknown;
     lineCount?: number;
     placement?: "top" | "bottom";
     delay?: number;

@@ -118,6 +118,25 @@ fs.copyFileSync(path.join(ROOT, ENTRY), path.join(DIST, ENTRY));
 // The stylesheet is ours now; legacy/ keeps the untouched upstream copy.
 fs.copyFileSync(STYLES_SRC, path.join(DIST, STYLES));
 
+/**
+ * Static assets (the performer placeholders copied from Stash). They sit on
+ * the same `assets/` path the lazy page module is served from, so the card
+ * can reference them as `/plugin/<id>/assets/performer/...`.
+ */
+function copyAssets(from, to) {
+  fs.mkdirSync(to, { recursive: true });
+  for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
+    const source = path.join(from, entry.name);
+    const target = path.join(to, entry.name);
+    if (entry.isDirectory()) copyAssets(source, target);
+    else fs.copyFileSync(source, target);
+  }
+}
+const ASSETS = path.join(ROOT, "assets");
+if (fs.existsSync(ASSETS)) {
+  copyAssets(ASSETS, path.join(DIST, "assets"));
+}
+
 const readme = path.join(ROOT, "README.md");
 if (fs.existsSync(readme)) {
   fs.copyFileSync(readme, path.join(DIST, "README.md"));

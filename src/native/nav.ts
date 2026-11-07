@@ -36,6 +36,19 @@ export function performerScenesUrl(id: string, name: string): string {
   return `/scenes?c=${encodeCriterion(criterion)}`;
 }
 
+/** `makePerformerImagesUrl` for the image count in a card popover. */
+export function performerImagesUrl(id: string, name: string): string {
+  const criterion = {
+    type: "performers",
+    modifier: INCLUDES_ALL,
+    value: {
+      items: [{ id, label: name || `Performer ${id}` }],
+      excluded: [],
+    },
+  };
+  return `/images?c=${encodeCriterion(criterion)}`;
+}
+
 /** `makeTagScenesUrl` for the tag chips in a card popover. */
 export function tagScenesUrl(id: string, name: string): string {
   const criterion = {

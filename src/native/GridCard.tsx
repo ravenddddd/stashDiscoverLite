@@ -18,7 +18,7 @@ export interface GridCardProps {
   linkClassName?: string;
   thumbnailSectionClassName?: string;
   url: string;
-  title: string;
+  title: unknown;
   /** Shown before the title, e.g. the performer's gender icon. */
   pretitleIcon?: unknown;
   image: unknown;

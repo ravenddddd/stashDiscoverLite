@@ -4,7 +4,6 @@ import { setLocale } from "@/lib/i18n";
 import {
   daysUntilText,
   itemHaystack,
-  letterAvatar,
   relTime,
   sortItems,
 } from "@/discover/ui/dom";
@@ -54,23 +53,6 @@ describe("daysUntilText", () => {
 
   it("counts the days ahead", () => {
     expect(daysUntilText("2026-11-10")).toBe("in 3d");
-  });
-});
-
-describe("letterAvatar", () => {
-  it("returns an svg data URI carrying the initial", () => {
-    const uri = letterAvatar("Yua");
-    expect(uri.startsWith("data:image/svg+xml,")).toBe(true);
-    expect(decodeURIComponent(uri)).toContain(">Y</text>");
-  });
-
-  it("escapes markup in the initial", () => {
-    const uri = letterAvatar("<b>");
-    expect(decodeURIComponent(uri)).not.toContain("><b><");
-  });
-
-  it("falls back to a question mark", () => {
-    expect(decodeURIComponent(letterAvatar(""))).toContain(">?</text>");
   });
 });
 

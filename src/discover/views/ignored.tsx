@@ -18,9 +18,9 @@ import {
   toast,
 } from "../bridge";
 import { pageActions } from "../context";
+import { defaultPerformerImage } from "@/lib/default-performer-image";
 import { dpPrefs, dpSetPrefs, pageState as state, toNum } from "../state";
-import { letterAvatar } from "../ui/dom";
-import { Pager } from "../ui/pager";
+import { Pager, PagerIndex } from "../ui/pager";
 import { Tabs } from "../ui/tabs";
 import { ageFromBirth, GenderGlyph, genderSymbol } from "./perf-head";
 
@@ -600,9 +600,7 @@ function PerformerIgnoredCard(props: {
     );
   }
   if (genderSymbol(row.gender)) {
-    if (genderSymbol(row.gender)) {
-      facts.push(<GenderGlyph key="gender" gender={row.gender} />);
-    }
+    facts.push(<GenderGlyph key="gender" gender={row.gender} />);
   }
   if (age != null) {
     facts.push(<span key="age">{t("dp.ignored.age", { n: age })}</span>);
@@ -623,11 +621,10 @@ function PerformerIgnoredCard(props: {
         <img
           loading="lazy"
           alt={row.name || ""}
-          src={row.image || letterAvatar(row.name)}
+          src={row.image || defaultPerformerImage()}
           onError={(event: Event) => {
-            (event.currentTarget as HTMLImageElement).src = letterAvatar(
-              row.name
-            );
+            (event.currentTarget as HTMLImageElement).src =
+              defaultPerformerImage();
           }}
         />
       </div>
@@ -838,6 +835,7 @@ export function IgnoredView(): unknown {
         </>
       ) : (
         <>
+          <PagerIndex total={rows.length} perPage={perPage} />
           <div
             className={
               isScene
@@ -861,12 +859,7 @@ export function IgnoredView(): unknown {
                   />
                 ))}
           </div>
-          <Pager
-            plain
-            total={rows.length}
-            totalPages={totalPages}
-            perPage={perPage}
-          />
+          <Pager total={rows.length} perPage={perPage} />
         </>
       )}
 

@@ -1,89 +1,61 @@
 /**
- * The small performer card the overview and the follow view both use: an
- * avatar with the followed heart, a name and a subtitle, and an optional badge.
+ * The discover performer card: Stash's native performer card with the page's
+ * three extras — a badge over the portrait, the "newest / with X / N scenes"
+ * line, and a followed heart.
  *
- * It also carries the performer's selection item, so a mixed selection in the
- * overview shares one set with the scene cards.
+ * The portrait is Stash's `performer-card` grid card (see
+ * `native/PerformerCard.tsx`); the letter avatar is the image fallback for a
+ * source performer without a picture.
  */
-import { t } from "@/lib/i18n";
+import { PerformerCard } from "@/native/PerformerCard";
+// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
-import { cacheImage } from "../bridge";
-import { faHeart, Icon } from "@/native/stash";
-import { letterAvatar } from "./dom";
 import { useRowTrim } from "./row-trim";
 
 export interface MiniCardOptions {
   name?: string;
   image?: string;
+  gender?: string | null;
+  birthDate?: string | null;
+  country?: string | null;
   stashId?: string;
-  endpoint?: string;
-  aliases?: string[];
-  localId?: string | null;
   /** A plain line, or a composed node ("newest <date>"). */
   sub?: unknown;
+  /** A short label for the line under the name. */
   badge?: string;
-  badgeKind?: string;
-  badgeTitle?: string;
   heart?: boolean;
-  onClick?: (event: Event, card: HTMLElement) => void;
+  /** The performer's scene and image counts, for the native count row. */
+  sceneCount?: number;
+  imageCount?: number;
+  /** The local performer id, for the count row's filtered links. */
+  localId?: string | null;
+  onOpen?: () => void;
 }
 
-/**
- * The avatar image, resolved through the main bundle's image cache: it swaps
- * the URL for a cached file when it has one and falls back to the letter
- * avatar when the box has no picture.
- */
-function MiniAvatar(props: { name?: string; image?: string }): unknown {
-  const ref = React.useRef<HTMLImageElement | null>(null);
-  React.useLayoutEffect(() => {
-    if (ref.current) {
-      cacheImage(ref.current, props.image || "", letterAvatar(props.name));
-    }
-  }, [props.image, props.name]);
-  return <img ref={ref} loading="lazy" alt={props.name || ""} />;
-}
-
-/** The small performer card, as a component. */
 export function MiniPerfCard(props: MiniCardOptions): unknown {
   return (
-    <div
-      className={`sdr-dp-mini${props.heart ? " is-followed" : ""}`}
-      onClick={
-        props.onClick
-          ? (event: Event) =>
-              props.onClick?.(event, event.currentTarget as HTMLElement)
-          : undefined
-      }
-    >
-      <div className="sdr-dp-mini-ava">
-        <MiniAvatar name={props.name} image={props.image} />
-        {props.heart ? (
-          <span className="sdr-mini-heart">
-            <Icon icon={faHeart} />
-          </span>
-        ) : null}
-      </div>
-      <div style={{ minWidth: "0" }}>
-        <div className="sdr-dp-mini-name">
-          {props.name || t("dp.overview.unknown")}
-        </div>
-        {props.sub ? <div className="sdr-dp-mini-sub">{props.sub}</div> : null}
-      </div>
-      {props.badge ? (
-        <span
-          className={`sdr-dp-mini-badge${
-            props.badgeKind ? ` ${props.badgeKind}` : ""
-          }`}
-          title={props.badgeTitle}
-        >
-          {props.badge}
-        </span>
-      ) : null}
-    </div>
+    <PerformerCard
+      performer={{
+        name: props.name,
+        image: props.image,
+        gender: props.gender,
+        birthDate: props.birthDate,
+        country: props.country,
+      }}
+      badge={props.badge}
+      sub={props.sub}
+      followed={!!props.heart}
+      sceneCount={props.sceneCount}
+      imageCount={props.imageCount}
+      localId={props.localId}
+      onOpen={() => {
+        props.onOpen?.();
+      }}
+    />
   );
 }
 
-/** A grid of mini cards; `rows` trims it to the configured height. */
+/** A grid of performer cards; `rows` trims it to the configured height. */
 export function MiniGrid(props: {
   rows?: number | null;
   cards: MiniCardOptions[];

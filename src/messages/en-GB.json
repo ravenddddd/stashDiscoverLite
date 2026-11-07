@@ -168,6 +168,7 @@
   "dp.pager.cacheTitle": "Only the newest {kept} of {seen} scenes fit in the browser cache. Click to refetch.",
   "dp.card.known": "Known",
   "dp.card.knownTitle": "Features a performer in your library",
+  "dp.card.images": "{n} images",
   "dp.state.loading": "Loading…",
   "dp.state.error": "Load failed",
   "dp.state.retry": "Retry",

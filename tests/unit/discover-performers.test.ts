@@ -78,11 +78,11 @@ describe("renderPerformers", () => {
     dpSetPrefs({ perfSrc: "local" });
     pageState.d = { latest, trendingPerf: { performers: [] } };
     const content = renderTree(React.createElement(PerformersView)).container;
-    const card = content.querySelector(".sdr-dp-mini");
+    const card = content.querySelector(".performer-card");
     expect(card).not.toBeNull();
     expect(card?.textContent).toContain("A");
     expect(card?.textContent).toContain("1 new");
-    (card as HTMLElement).click();
+    (card?.querySelector("a") as HTMLElement).click();
     expect(openPerfFilter).toHaveBeenCalled();
   });
 
@@ -91,7 +91,7 @@ describe("renderPerformers", () => {
     pageState.d = { latest, trendingPerf: { performers: [] } };
     pageState.search = "zzz";
     const content = renderTree(React.createElement(PerformersView)).container;
-    expect(content.querySelector(".sdr-dp-mini")).toBeNull();
+    expect(content.querySelector(".performer-card")).toBeNull();
     expect(content.textContent).toContain("No new releases");
   });
 
@@ -119,8 +119,8 @@ describe("renderPerformers", () => {
       trendingPerf: { performers: [] },
     };
     const content = renderTree(React.createElement(PerformersView)).container;
-    const card = content.querySelector(".sdr-dp-mini") as HTMLElement;
-    card.click();
+    const card = content.querySelector(".performer-card") as HTMLElement;
+    (card.querySelector("a") as HTMLElement).click();
     expect(openPerfModal).toHaveBeenCalledWith(
       expect.objectContaining({ src: "co", stashId: "co1" })
     );

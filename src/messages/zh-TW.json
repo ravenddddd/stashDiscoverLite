@@ -168,6 +168,7 @@
   "dp.pager.cacheTitle": "瀏覽器快取只裝得下最新的 {kept} / {seen} 部，點擊重新拉取。",
   "dp.card.known": "庫內演員",
   "dp.card.knownTitle": "這部片裡有你庫內的演員",
+  "dp.card.images": "{n} 張圖片",
   "dp.state.loading": "載入中…",
   "dp.state.error": "載入失敗",
   "dp.state.retry": "重試",

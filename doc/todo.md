@@ -136,6 +136,21 @@ basis that survives the next session.
    screenshot before writing it.
 6. **Bespoke rows and cards.** Keep the structure; align type, spacing and
    badges with native (`Badge`, native type scale).
+
+   **Performer cards — done (2026-11-07).** The overview's actor/performer
+   modules and the performers view use `native/PerformerCard` (Stash's
+   `performer-card` grid card, portrait 2:3) instead of the old horizontal
+   `sdr-dp-mini` row. The card carries three discover extras as optional
+   props: a badge over the portrait, the sub line ("newest …", "with X",
+   "N scenes") and a followed heart; the image falls back to the letter
+   avatar. The grid track sizes the card (`grid-card` margin 0,
+   `performer-card` width auto, image `min-width: 0`), 180px minimum on
+   desktop and 150px at ≤720. The follow rows and ignored cards keep the old
+   `.sdr-dp-mini-name` / `-sub` text classes for now.
+
+   The card's badge ("#1", "Co-star", "N new") is plain text on the line
+   under the name, merged with the sub line. Its designed form — a chip over
+   the portrait was the first attempt — is deferred to a later design pass.
 7. **Then the CSS split** (above): the custom rules will be much smaller.
 
 ### Risks
