@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/discover/context";
+import { disposeAllReact } from "@/discover/render/react-roots";
+import { installReactDom } from "./helpers/react-dom";
 import { dpSetPrefs, pageState } from "@/discover/state";
 import { DRILL, latestSub, renderDrill } from "@/discover/views/drill";
 
@@ -19,7 +21,12 @@ function scene(id: number) {
   };
 }
 
+afterEach(() => {
+  disposeAllReact();
+});
+
 beforeEach(() => {
+  installReactDom();
   localStorage.clear();
   setLocale("");
   vi.clearAllMocks();
@@ -47,15 +54,6 @@ beforeEach(() => {
     callGQL: vi.fn(),
   });
   (window as unknown as { SDR?: unknown }).SDR = {
-    buildSceneCard: () => {
-      const card = document.createElement("div");
-      card.className = "scene-card";
-      const section = document.createElement("div");
-      section.className = "thumbnail-section";
-      card.appendChild(section);
-      return card;
-    },
-    buildSceneTable: () => document.createElement("div"),
     localDateStr: () => "2026-11-07",
     cacheImage: () => undefined,
   };

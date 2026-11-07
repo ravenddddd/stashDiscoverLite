@@ -106,7 +106,6 @@ function collectNav(anchor: Element | null): void {
   if (!anchor?.closest) return;
   const host =
     anchor.closest(".sdr-card-grid") ??
-    anchor.closest(".sdr-scene-table") ??
     anchor.closest("tbody");
   if (!host) return;
 

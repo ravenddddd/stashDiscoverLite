@@ -46,8 +46,6 @@ beforeEach(() => {
     callGQL: vi.fn(),
   });
   (window as unknown as { SDR?: unknown }).SDR = {
-    buildSceneCard: () => document.createElement("div"),
-    buildSceneTable: () => document.createElement("div"),
     localDateStr: () => "2026-11-07",
     cacheImage: () => undefined,
   };

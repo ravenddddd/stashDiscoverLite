@@ -48,9 +48,9 @@ import {
   setUnread,
   switchView,
   syncChrome,
-  syncSourceSelect,
   syncViewFromLocation,
 } from "./page-shell";
+import { disposeAllReact } from "./render/react-roots";
 import { importFavorites } from "./views/follow";
 import { openPerfFilter, openPerfModal } from "./views/perf-panel";
 import {
@@ -89,8 +89,8 @@ interface DiscoverBridge {
     query: string,
     variables?: Record<string, unknown>
   ): Promise<Record<string, unknown>>;
-  getStashBoxes(): BoxLike[];
-  getPluginSettings(): Record<string, unknown>;
+  getStashBoxes(): Promise<BoxLike[]>;
+  getPluginSettings(): Promise<Record<string, unknown>>;
   recentCutoffDate(days: number): string;
   previewCutoffDate(days: number): string;
   boxRateLimiter: { submit<T>(task: () => Promise<T>): Promise<T> };
@@ -222,7 +222,7 @@ function runDiscover(): void {
   setChromeSync(syncChrome);
 
   // The data orchestration repaints through the same render machine.
-  setDataHandlers({ repaint: render, syncSource: syncSourceSelect });
+  setDataHandlers({ repaint: render });
 
   // A preference write is mirrored into the server store by the main bundle.
   setPrefsMirror(storePrefs);
@@ -375,6 +375,7 @@ function runDiscover(): void {
     React.useEffect(() => {
       if (ref.current) mountPage(ref.current);
       return () => {
+        disposeAllReact();
         if (ref.current) ref.current.innerHTML = "";
       };
     }, []);
@@ -429,7 +430,6 @@ function runDiscover(): void {
     const node = detail.el;
     if (node?.classList) {
       node.classList.remove("sdr-card-new");
-      node.classList.remove("sdr-row-new");
     }
     emitUnread();
     paintFollowCounts();

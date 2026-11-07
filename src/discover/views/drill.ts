@@ -193,7 +193,7 @@ export function renderDrill(content: HTMLElement, view: string): void {
     }
   } else {
     content.appendChild(
-      sceneGrid(pageItems as never, { days: config.days, allowList: true })
+      sceneGrid(pageItems as never, { days: config.days })
     );
   }
   const bottomPager = pagerBar(

@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/discover/context";
+import { disposeAllReact } from "@/discover/render/react-roots";
+import { installReactDom } from "./helpers/react-dom";
 import { pageState } from "@/discover/state";
 import {
   closePerfModal,
@@ -32,7 +34,12 @@ const latest = {
   source: { endpoint: "https://javstash.org/graphql", apiKey: "k" },
 };
 
+afterEach(() => {
+  disposeAllReact();
+});
+
 beforeEach(() => {
+  installReactDom();
   localStorage.clear();
   setLocale("");
   vi.clearAllMocks();
@@ -63,15 +70,6 @@ beforeEach(() => {
     callGQL,
   });
   (window as unknown as { SDR?: unknown }).SDR = {
-    buildSceneCard: () => {
-      const card = document.createElement("div");
-      card.className = "scene-card";
-      const section = document.createElement("div");
-      section.className = "thumbnail-section";
-      card.appendChild(section);
-      return card;
-    },
-    buildSceneTable: () => document.createElement("div"),
     localDateStr: () => "2026-11-07",
     cacheImage: (img: HTMLImageElement, url: string) => {
       img.src = url;

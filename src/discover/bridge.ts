@@ -206,6 +206,14 @@ export function localDateStr(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** Opens the scene modal through the main bundle, whose state it carries. */
+export function openSceneModal(item: unknown, anchor: Element | null): void {
+  const sdr = bridge() as
+    | { openModal?(item: unknown, anchor: Element | null): void }
+    | undefined;
+  sdr?.openModal?.(item, anchor);
+}
+
 /** Drops the main bundle's negative image cache (failed cover URLs). */
 export function clearAllImgFail(): void {
   const main = bridge() as { clearAllImgFail?(): void } | undefined;

@@ -6,7 +6,7 @@
  * together. The whole pane is one React tree (`tab-pane.tsx`).
  */
 import { selectionKey } from "@/data/scenes";
-import { buildSceneCardView } from "@/features/tab/data/scene-card-view";
+import { buildSceneCardView } from "@/ui/scene-card-view";
 import {
   getFilteredMissing,
   hiddenIgnoredCount,

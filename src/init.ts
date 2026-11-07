@@ -49,12 +49,8 @@ import { modalBack } from "@/lib/modal-back";
 import { sdrBanButton } from "@/ui/ban-button";
 import { toast } from "@/ui/toast";
 import { showModalNotice, toggleIgnoreScene } from "@/features/tab/actions";
-import {
-  buildSceneCard,
-  buildSceneTable,
-  cacheImage,
-  layoutCardGrid,
-} from "@/ui/scene-dom";
+import { cacheImage } from "@/lib/image-cache";
+import { layoutCardGrid } from "@/ui/card-grid";
 import { loadMissingScenes } from "./features/tab/controller";
 import {
   boxRateLimiter as _boxRateLimiter,
@@ -228,10 +224,10 @@ export function installPlugin(): void {
   // The DOM ignore factory stays for the lazy discover bundle, which reaches
   // it through window.SDR.banButton; it now lives in src/ui/ban-button.ts.
 
-  // ─── Scene rendering (grid / list) ───────────────────────────────────────
-  // Moved to src/ui/scene-dom.ts. The discover page still reaches the three
-  // builders through window.SDR (see the export block below); the performer
-  // tab renders React cards and does not use them.
+  // ─── Scene rendering ─────────────────────────────────────────────────────
+  // The card is the shared React component (src/ui/scene-card.tsx); the zoom
+  // layout the tab's grids follow is src/ui/card-grid.ts. The Discover page
+  // reaches the layout pass through window.SDR.
 
   reconcileImages();
 
@@ -299,10 +295,11 @@ export function installPlugin(): void {
     brandNameForEndpoint: brandNameForEndpoint,
     boxWebBase: boxWebBase,
     BOX_TIMEOUT_MS: BOX_TIMEOUT_MS,
-    // rendering (buildSceneCard/isSceneOwned accept a ctx/keys override)
-    buildSceneCard: buildSceneCard,
-    buildSceneTable: buildSceneTable,
+    // rendering
     layoutCardGrid: layoutCardGrid,
+    // The Discover page's React cards open the scene modal; its state (the
+    // sequence and the back stack) must stay in this bundle.
+    openModal: openModal,
     // The lazy discover bundle reaches the server store through this object;
     // it is a separate script and cannot import these modules.
     store: storeBridge,

@@ -1,0 +1,54 @@
+/**
+ * The zoom layout of the plugin's card grids.
+ *
+ * Native SceneCardGrid sizes its cards with an inline width derived from the
+ * container and the zoom level; the Discover page's grids are CSS grid and are
+ * skipped (their columns come from the stylesheet). Moved out of the deleted
+ * DOM renderer unchanged.
+ */
+// Native SceneCardGrid zoom formula:
+//   maxUsable = containerWidth - 30
+//   cols      = ceil(maxUsable / zoomWidths[zoom])
+//   cardWidth = maxUsable / cols - 10   (cards carry 5px margins → 10px gap)
+const ZOOM_WIDTHS = [280, 340, 480, 640];
+
+/**
+ * Layout every rendered card grid (performer tab + discover page). Each grid
+ * records its own zoom in data-zoom at render time, so one call — including
+ * from the window resize handler — relayouts them all.
+ */
+export function layoutCardGrid(): void {
+  document.querySelectorAll(".sdr-card-grid").forEach((grid) => {
+    const cards = grid.querySelectorAll(".scene-card");
+    // CSS grid containers (discover modules, narrow performer modal) size their
+    // columns by track; clear any stale inline width and skip them.
+    if (getComputedStyle(grid).display === "grid") {
+      cards.forEach((card) => {
+        (card as HTMLElement).style.width = "";
+      });
+      return;
+    }
+    // On a narrow screen the native Stash card is single-column and full width
+    // (measured at ≤576: container − 10px); the old formula subtracted 30px.
+    // Only the performer/studio tab reaches this branch — the discover page
+    // grids are CSS grid and skipped above.
+    const narrowNative =
+      window.innerWidth <= 576 &&
+      !grid.closest(".sdr-dp-page") &&
+      !grid.closest(".sdr-dp-modal-scenes");
+    let zoom = parseInt(grid.getAttribute("data-zoom") || "0", 10);
+    if (Number.isNaN(zoom)) zoom = 0;
+    let cardW = 0;
+    if (narrowNative) {
+      cardW = Math.max(120, grid.clientWidth - 10);
+    } else {
+      const maxUsable = Math.max(120, grid.clientWidth - 30);
+      const baseWidth = ZOOM_WIDTHS[zoom] ?? ZOOM_WIDTHS[0] ?? 280;
+      const cols = Math.max(1, Math.ceil(maxUsable / baseWidth));
+      cardW = maxUsable / cols - 10;
+    }
+    cards.forEach((card) => {
+      (card as HTMLElement).style.width = cardW + "px";
+    });
+  });
+}

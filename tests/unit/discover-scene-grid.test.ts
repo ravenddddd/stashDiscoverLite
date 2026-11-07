@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
+import { installReactDom } from "./helpers/react-dom";
 import { pageState } from "@/discover/state";
 import { setPageActions } from "@/discover/context";
-import { cardCtx, decorateCard, sceneGrid } from "@/discover/render/scene-grid";
+import { disposeAllReact } from "@/discover/render/react-roots";
+import { sceneGrid } from "@/discover/render/scene-grid";
 
 const render = vi.fn();
+const openModal = vi.fn();
 
 function item(id: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -22,29 +25,12 @@ function item(id: string, overrides: Record<string, unknown> = {}) {
   };
 }
 
-/** A stand-in for the main bundle's DOM card builder. */
-function buildSceneCard(): HTMLElement {
-  const card = document.createElement("div");
-  card.className = "scene-card";
-  const section = document.createElement("div");
-  section.className = "thumbnail-section";
-  card.appendChild(section);
-  return card;
-}
-
-function buildSceneTable(): HTMLElement {
-  const wrap = document.createElement("div");
-  wrap.innerHTML =
-    "<table><tbody><tr><td class='cover_image-data'><a>x</a></td></tr></tbody></table>";
-  return wrap;
-}
 
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   setLocale("");
   pageState.view = "overview";
-  pageState.mode = "grid";
   pageState.d = {};
   setPageActions({
     render,
@@ -64,23 +50,34 @@ beforeEach(() => {
     toast: vi.fn(),
     callGQL: vi.fn(),
   });
-  (window as unknown as { SDR?: unknown }).SDR = {
-    buildSceneCard,
-    buildSceneTable,
-    localDateStr: () => "2026-11-07",
-  };
+  installReactDom();
+  (window as unknown as { SDR?: unknown }).SDR = { openModal };
 });
 
-describe("decorateCard", () => {
-  it("shows the countdown instead of the preview pill", () => {
-    const card = decorateCard(
-      buildSceneCard(),
-      item("a", { release_date: "2026-11-10" }),
-      {
-        days: true,
-      }
+afterEach(() => {
+  disposeAllReact();
+});
+
+describe("sceneGrid", () => {
+  it("renders the native card and keeps the item marker for selection", () => {
+    const grid = sceneGrid([item("a"), item("b")]);
+    expect(grid.className).toBe("sdr-card-grid");
+    expect(grid.children).toHaveLength(2);
+    const card = grid.children[0] as HTMLElement;
+    expect(card.classList.contains("sdr-scene-card")).toBe(true);
+    expect(card.classList.contains("grid-card")).toBe(true);
+    expect(card.querySelector(".video-section.thumbnail-section")).not.toBeNull();
+    expect((card as HTMLElement & { __sdrItem?: unknown }).__sdrItem).toBeDefined();
+  });
+
+  it("shows the countdown in place of the preview pill", () => {
+    const grid = sceneGrid(
+      [item("a", { release_date: "2026-11-10" })],
+      { days: true }
     );
+    const card = grid.children[0] as HTMLElement;
     expect(card.querySelector(".sdr-overlay-days")?.textContent).toBe("in 3d");
+    expect(card.querySelector(".sdr-overlay-preview")).toBeNull();
   });
 
   it("marks a scene that features a library performer", () => {
@@ -88,18 +85,18 @@ describe("decorateCard", () => {
       hasLocalPerformer?: boolean;
     };
     entry.hasLocalPerformer = true;
-    const card = decorateCard(buildSceneCard(), entry, { inlib: true });
-    const badge = card.querySelector(".sdr-overlay-inlib");
-    expect(badge?.textContent).toBe("Known");
-    expect((badge as HTMLElement).title).toBe(
-      "Features a performer in your library"
-    );
+    const grid = sceneGrid([entry], { inlib: true });
+    const badge = grid.querySelector(".sdr-overlay-inlib") as HTMLElement;
+    expect(badge.textContent).toBe("Known");
+    expect(badge.title).toBe("Features a performer in your library");
   });
 
-  it("adds the unread border and clears it on click", () => {
-    const card = decorateCard(buildSceneCard(), item("a"), { unread: true });
+  it("adds the unread border and clears it when the card opens", () => {
+    const grid = sceneGrid([item("a")], { unread: true });
+    const card = grid.children[0] as HTMLElement;
     expect(card.classList.contains("sdr-card-new")).toBe(true);
-    card.click();
+    card.querySelector("a")?.click();
+    expect(openModal).toHaveBeenCalledTimes(1);
     expect(card.classList.contains("sdr-card-new")).toBe(false);
     // The overview only comes off; the follow view rebuilds its headers.
     expect(render).not.toHaveBeenCalled();
@@ -107,52 +104,9 @@ describe("decorateCard", () => {
 
   it("rebuilds the follow view, whose group header shows the count", () => {
     pageState.view = "follow";
-    const card = decorateCard(buildSceneCard(), item("a"), { unread: true });
-    card.click();
+    const grid = sceneGrid([item("a")], { unread: true });
+    (grid.children[0] as HTMLElement).querySelector("a")?.click();
     expect(render).toHaveBeenCalledTimes(1);
   });
-});
 
-describe("sceneGrid", () => {
-  it("builds a grid of decorated cards in grid mode", () => {
-    const grid = sceneGrid([item("a"), item("b")]);
-    expect(grid.className).toBe("sdr-card-grid");
-    expect(grid.children).toHaveLength(2);
-    expect(
-      (grid.children[0] as HTMLElement & { __sdrItem?: unknown }).__sdrItem
-    ).toBeDefined();
-  });
-
-  it("builds the table only when the view allows list mode", () => {
-    pageState.mode = "list";
-    const table = sceneGrid([item("a")], { allowList: true });
-    expect(table.querySelector("table")).not.toBeNull();
-    const notAllowed = sceneGrid([item("a")]);
-    expect(notAllowed.className).toBe("sdr-card-grid");
-  });
-});
-
-describe("cardCtx", () => {
-  it("maps the library performers by lowercased source", () => {
-    pageState.d = {
-      latest: {
-        source: { endpoint: "https://JavStash.org/graphql" },
-        linked: [
-          {
-            stashId: "P-1",
-            localId: "1",
-            name: "A",
-            image: null,
-          },
-        ],
-      },
-    };
-    const ctx = cardCtx();
-    expect(ctx.queryBoxes).toEqual([]);
-    expect(
-      ctx.localPerformerMaps["https://javstash.org/graphql"]
-    ).toMatchObject({
-      "p-1": { id: "1", name: "A" },
-    });
-  });
 });

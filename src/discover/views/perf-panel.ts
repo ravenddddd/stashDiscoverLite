@@ -27,6 +27,7 @@ import { dpPrefs, pageState as state, toNum } from "../state";
 import { el, filterItems, icons as I, sortItems } from "../ui/dom";
 import { type PagerContext, pagerBar } from "../ui/pager";
 import { stateBox } from "../ui/status";
+import { disposeReactWithin } from "../render/react-roots";
 import { sceneGrid } from "../render/scene-grid";
 import { buildAvatarPager, buildPerfHead, fillPerfDetail } from "./perf-head";
 import { perfIgnoreButton } from "./perf-ignore";
@@ -91,6 +92,7 @@ let backButtonId = 0;
 
 export function closePerfModal(): void {
   if (modal) {
+    disposeReactWithin(modal);
     modal.remove();
     modal = null;
   }
@@ -206,7 +208,7 @@ export function openPerfModal(payload: PerfModalPayload): void {
   // A co-star card already carries its scenes; a trending card loads the newest.
   if (payload.src === "co" && payload.items?.length) {
     sceneBody.appendChild(
-      sceneGrid(payload.items.slice(0, 6) as never, { allowList: true })
+      sceneGrid(payload.items.slice(0, 6) as never, {})
     );
     layoutCardGrid();
     return;
@@ -224,6 +226,7 @@ export function openPerfModal(payload: PerfModalPayload): void {
   )
     .then((result) => {
       if (!modal) return;
+      disposeReactWithin(sceneBody);
       sceneBody.innerHTML = "";
       const scenes = result?.scenes || [];
       if (!scenes.length) {
@@ -232,14 +235,16 @@ export function openPerfModal(payload: PerfModalPayload): void {
       }
       const source = { name: latest.source.name, endpoint, apiKey, host: "" };
       sceneBody.appendChild(
-        sceneGrid(scenes.map((scene) => shapeBoxItem(source, scene)) as never, {
-          allowList: true,
-        })
+        sceneGrid(
+          scenes.map((scene) => shapeBoxItem(source, scene)) as never,
+          {}
+        )
       );
       layoutCardGrid();
     })
     .catch(() => {
       if (!modal) return;
+      disposeReactWithin(sceneBody);
       sceneBody.innerHTML = "";
       sceneBody.appendChild(stateBox("empty", t("dp.panel.scenesFailed")));
     });
@@ -491,10 +496,7 @@ function renderFilterScenes(
   if (state.page > totalPages) state.page = 1;
   const start = (state.page - 1) * perPage;
   content.appendChild(
-    sceneGrid(all.slice(start, start + perPage) as never, {
-      unread: true,
-      allowList: true,
-    })
+    sceneGrid(all.slice(start, start + perPage) as never, { unread: true })
   );
   if (all.length && totalPages > 1) {
     const pager = pagerBar(

@@ -120,7 +120,7 @@ export function pageSelItems(): SelectableItem[] {
   if (!content) return [];
   const out: SelectableItem[] = [];
   content
-    .querySelectorAll(".scene-card, .sdr-scene-table tbody tr, .sdr-dp-mini")
+    .querySelectorAll(".scene-card, .sdr-dp-mini")
     .forEach((node) => {
       const item = (node as ItemNode).__sdrItem;
       if (item) out.push(item);
@@ -208,11 +208,6 @@ export function applySelMarks(): void {
 
   content.querySelectorAll(".scene-card").forEach((card) => {
     mark(card, card as HTMLElement);
-  });
-  // The list mode has no card to put the tick on, so the tick sits on the
-  // cover cell and the whole row gets a muted background.
-  content.querySelectorAll(".sdr-scene-table tbody tr").forEach((row) => {
-    mark(row, row.querySelector("td"));
   });
   // Performer mini-cards: the tick sits in the top-left corner, over the
   // avatar's edge; the row layout itself does not move.
@@ -414,7 +409,7 @@ export function bindSelInteractions(content: HTMLElement): void {
       const target = event.target as Element | null;
       if (!target?.closest) return;
       const host = target.closest(
-        ".scene-card, .sdr-scene-table tbody tr, .sdr-dp-mini"
+        ".scene-card, .sdr-dp-mini"
       ) as ItemNode | null;
       if (!host?.__sdrItem) return;
       event.preventDefault();

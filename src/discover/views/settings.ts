@@ -141,12 +141,12 @@ export function renderSettings(c: HTMLElement): void {
   // Echo the choice: with data ready use the actual source; while it is
   // not (reloading or failed after a switch) show the stored choice
   // instead of jumping back to the first option.
-  if (dNow && dNow.source)
+  if (dNow?.source)
     srcSel.value = dNow.source.endpoint || dNow.source.name || "";
   else if (prefs.source) {
     // Older versions stored the box name; resolve it to an endpoint here.
     const chosen = resolveSource(state.boxes as BoxLike[], null);
-    srcSel.value = (chosen && chosen.endpoint) || String(prefs.source || "");
+    srcSel.value = chosen?.endpoint || String(prefs.source || "");
   }
   srcSel.addEventListener("change", () => {
     if (!dpSetPrefs({ source: srcSel.value })) {
@@ -369,7 +369,7 @@ export function renderSettings(c: HTMLElement): void {
     row.appendChild(el("span", "sdr-dp-setname", def[1]));
     const sel = document.createElement("select");
     sel.className = "sdr-dp-setsel";
-    for (var i = 1; i <= 10; i++) {
+    for (let i = 1; i <= 10; i++) {
       const op = document.createElement("option");
       op.value = String(i);
       op.textContent = String(i);
@@ -534,8 +534,6 @@ export function renderSettings(c: HTMLElement): void {
     state.d = {};
     state.err = {};
     state.fetchedAt = 0;
-    if (state.refs.sort) state.refs.sort.value = "date-desc";
-    if (state.refs.perPage) state.refs.perPage.value = "24";
     pageActions().ensureViewData();
     pageActions().render();
   });

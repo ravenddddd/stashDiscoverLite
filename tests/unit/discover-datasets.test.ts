@@ -56,8 +56,8 @@ const linked = [
 
 function configure(overrides: Record<string, unknown> = {}) {
   configureDatasets({
-    getStashBoxes: () => [box],
-    getPluginSettings: () => ({ previewDays: 3 }),
+    getStashBoxes: () => Promise.resolve([box]),
+    getPluginSettings: () => Promise.resolve({ previewDays: 3 }),
     recentCutoffDate: (days: number) => `since-${days}`,
     previewCutoffDate: (days: number) => `preview-${days}`,
     ignore: () => null,
@@ -90,7 +90,7 @@ describe("resolveBase", () => {
   });
 
   it("reports a missing source as a typed failure", async () => {
-    configure({ getStashBoxes: () => [] });
+    configure({ getStashBoxes: () => Promise.resolve([]) });
     await expect(resolveBase()).rejects.toMatchObject({ sdrKind: "no-box" });
   });
 });

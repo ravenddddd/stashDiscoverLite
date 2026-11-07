@@ -12,23 +12,19 @@ import {
   appUrl,
   brandNameWith,
   layoutCardGrid,
-  pollFollowed,
   syncStickyEnv,
   toast,
 } from "./bridge";
 import { sweepOrphanCaches } from "./data/cache";
+import { disposeAllReact } from "./render/react-roots";
 import { doRefresh, ensureData, viewDataKeys } from "./page-data";
 import {
   applySelMarks,
-  batchFollowSelected,
-  batchIgnoreSelected,
   bindSelInteractions,
-  enterSel,
   exitSel,
-  selAllPage,
   syncSelBar,
 } from "./selection";
-import { dpPrefs, dpSetPrefs, pageState as _dp, toNum } from "./state";
+import { dpPrefs, pageState as _dp, toNum } from "./state";
 import { emitUnread } from "./stores";
 import { applyBadgePrefs } from "./ui/badges";
 import { el, icons as I, relTime } from "./ui/dom";
@@ -55,6 +51,7 @@ export function setUnread(count: number): void {
 
 // ═══ 页面挂载 + 渲染机（chrome 一次构建；内容区按状态重建）════════════════
 export function mountPage(root: HTMLElement): void {
+  disposeAllReact();
   root.innerHTML = "";
   const refs = _dp.refs;
   // 贴顶 offset 每次挂载重算：--sdr-stick-top 若在插件脚本早期量到 0，
@@ -76,7 +73,6 @@ export function mountPage(root: HTMLElement): void {
   // 初始状态：持久化偏好回填（先于工具栏构建，保证 select 初值正确）
   const prefs = dpPrefs();
   if (prefs.sort) _dp.sort = String(prefs.sort);
-  if (prefs.mode === "list" || prefs.mode === "grid") _dp.mode = prefs.mode;
   const cs = toNum(prefs.csize, 1);
   _dp.csize = cs >= 0 && cs <= 2 ? cs : 1;
   refs.page = root;
@@ -172,215 +168,8 @@ export function mountPage(root: HTMLElement): void {
   tabs.appendChild(setBtn);
   root.appendChild(refs.tabs);
 
-  // ── 筛选行（§3.1.3 贯穿所有视图；搜索框限宽 + 居中 — 用户 2026-10-23 确认）──
-  // 布局见 stashDiscover-ravend.css：单行优先（nowrap，搜索框先缩），真放不下时由
-  // syncToolbar 打 .is-collapsed，收成「搜索框 + 更多按钮」（用户 2026-10-28）
-  const bar = el("div", "sdr-dp-toolbar");
-  refs.bar = bar;
-  const search = document.createElement("input");
-  refs.search = search;
-  search.type = "search";
-  search.className = "grow";
-  search.placeholder = t("dp.shell.search");
-  search.value = _dp.search;
-  let debounceT: ReturnType<typeof setTimeout> | undefined;
-  search.addEventListener("input", () => {
-    clearTimeout(debounceT);
-    debounceT = setTimeout(() => {
-      _dp.search = search.value;
-      _dp.page = 1;
-      render();
-    }, 250);
-  });
-  bar.appendChild(refs.search);
-
-  // ── 多选工具栏（§13.3）：同一个 .sdr-dp-toolbar 原地变身 ──
-  // 不新增固定条：进入多选后搜索框 / 排序 / 数据源 / 每页 / 卡片大小全部收掉
-  // （它们都会换掉当前页的数据集合或顺序），只剩这组按钮 + 视图切换。
-  const selbar = el("div", "sdr-dp-selbar");
-  refs.selbar = selbar;
-  const selExit = el<HTMLButtonElement>("button", "sdr-dp-selicon", I.close);
-  selExit.type = "button";
-  selExit.title = t("dp.shell.selExit");
-  selExit.setAttribute("aria-label", selExit.title);
-  selExit.addEventListener("click", () => {
-    exitSel();
-  });
-  selbar.appendChild(selExit);
-  refs.selCount = el("span", "sdr-dp-selcount");
-  selbar.appendChild(refs.selCount);
-  refs.selAll = el<HTMLButtonElement>("button", "sdr-dp-selicon", I.select);
-  refs.selAll.type = "button";
-  refs.selAll.title = t("dp.sel.selectPage");
-  refs.selAll.setAttribute("aria-label", refs.selAll.title);
-  refs.selAll.addEventListener("click", () => {
-    selAllPage();
-  });
-  selbar.appendChild(refs.selAll);
-  // 关注（用户 2026-10-29）：只对选中的演员生效，全是场景时置灰
-  refs.selFollow = el<HTMLButtonElement>(
-    "button",
-    "sdr-dp-selact",
-    t("dp.shell.follow")
-  );
-  refs.selFollow.type = "button";
-  refs.selFollow.title = t("dp.shell.followSelected");
-  refs.selFollow.addEventListener("click", () => {
-    batchFollowSelected();
-  });
-  selbar.appendChild(refs.selFollow);
-  refs.selIgnore = el<HTMLButtonElement>(
-    "button",
-    "sdr-dp-selact",
-    t("dp.shell.ignore")
-  );
-  refs.selIgnore.type = "button";
-  refs.selIgnore.addEventListener("click", () => {
-    batchIgnoreSelected();
-  });
-  selbar.appendChild(refs.selIgnore);
-  bar.appendChild(selbar);
-
-  const tools = el("div", "sdr-dp-tools");
-  refs.tools = tools;
-  // 删掉三个下拉前的文字标签（§13.4）：768 竖屏下「标签 470px + 搜索框 180px」
-  // 再加多选按钮就会掉进收起态，删文字后余量 125px+。配套不能省：下拉的
-  // 当前值本身就是标签（「发布日期 ↓」= 排序，「StashDB」= 数据源），但要补
-  // aria-label/title 给读屏与 hover —— 否则删了就是信息空洞。
-  const sort = document.createElement("select");
-  refs.sort = sort;
-  sort.title = t("dp.shell.sort");
-  sort.setAttribute("aria-label", t("dp.shell.sort"));
-  (
-    [
-      ["date-desc", t("dp.shell.sortDateDesc")],
-      ["date-asc", t("dp.shell.sortDateAsc")],
-      ["title", t("dp.shell.sortTitle")],
-      ["hot", t("dp.shell.sortList")],
-    ] as Array<[string, string]>
-  ).forEach((o) => {
-    const op = document.createElement("option");
-    op.value = o[0];
-    op.textContent = o[1];
-    sort.appendChild(op);
-  });
-  sort.value = _dp.sort || "date-desc";
-  sort.addEventListener("change", () => {
-    _dp.sort = sort.value;
-    _dp.page = 1;
-    dpSetPrefs({ sort: _dp.sort });
-    render();
-  });
-  tools.appendChild(refs.sort);
-
-  const perPage = document.createElement("select");
-  refs.perPage = perPage;
-  perPage.title = t("dp.shell.perPage");
-  perPage.setAttribute("aria-label", t("dp.shell.perPage"));
-  [24, 48, 96].forEach((n) => {
-    const op = document.createElement("option");
-    op.value = String(n);
-    // 带单位：这个 select 实测只有 31px 宽，孤零零一个「24」看不出是什么
-    op.textContent = t("dp.shell.perPageOption", { n });
-    perPage.appendChild(op);
-  });
-  perPage.value = String(toNum(dpPrefs().perPage, 24));
-  perPage.addEventListener("change", () => {
-    dpSetPrefs({ perPage: parseInt(perPage.value, 10) });
-    _dp.page = 1;
-    render();
-  });
-  tools.appendChild(refs.perPage);
-
-  // 多选入口（§13.4 删掉文字标签后余 145px，这个 34px 图标按钮放得下）。
-  // 位置用户 2026-10-30 定：紧跟「24 / 页」右侧 —— 两者都是「这一屏怎么展示」，
-  // 而右边那颗视图切换是同一语义的延续。原先排在排序下拉之前，离得远且和
-  // 排序/分页两种语义混在一起。进多选后它自己也被隐藏 —— 退出走工具栏里的 ×
-  refs.selBtn = el<HTMLButtonElement>("button", "sdr-dp-selbtn", I.selToggle);
-  refs.selBtn.type = "button";
-  refs.selBtn.title = t("dp.shell.select");
-  refs.selBtn.setAttribute("aria-label", t("dp.shell.select"));
-  refs.selBtn.addEventListener("click", () => {
-    enterSel();
-  });
-  tools.appendChild(refs.selBtn);
-
-  const vt = el("div", "sdr-dp-viewtoggle");
-  const gBtn = el<HTMLButtonElement>("button", null, I.grid),
-    lBtn = el<HTMLButtonElement>("button", null, I.list);
-  gBtn.type = "button";
-  lBtn.type = "button";
-  gBtn.title = t("dp.shell.grid");
-  lBtn.title = t("dp.shell.list");
-  refs.gridBtn = gBtn;
-  refs.listBtn = lBtn;
-  gBtn.addEventListener("click", () => {
-    _dp.mode = "grid";
-    dpSetPrefs({ mode: "grid" });
-    render();
-  });
-  lBtn.addEventListener("click", () => {
-    _dp.mode = "list";
-    dpSetPrefs({ mode: "list" });
-    render();
-  });
-  vt.appendChild(gBtn);
-  vt.appendChild(lBtn);
-  tools.appendChild(vt);
-
-  refs.srcWrap = el("span", "sdr-dp-srcwrap");
-  tools.appendChild(refs.srcWrap);
-
-  // ── 场景卡档位滑块（用户 2026-10-28）：位于筛选行最右，只控制场景卡；
-  //    演员迷你卡是另一套网格（.sdr-dp-grid.mini），不读这个变量 ──
-  refs.csizeWrap = el("div", "sdr-dp-csize");
-  refs.csize = document.createElement("input");
-  refs.csize.type = "range";
-  refs.csize.min = "0";
-  refs.csize.max = "2";
-  refs.csize.step = "1";
-  refs.csize.className = "sdr-dp-range";
-  refs.csize.value = String(_dp.csize);
-  refs.csize.title = t("dp.shell.cardSize");
-  refs.csize.setAttribute("aria-label", t("dp.shell.cardSize"));
-  refs.csize.addEventListener("input", function () {
-    // 拖动中只改 CSS 变量：auto-fill 自行调列数，零重排、即时可见
-    _dp.csize = toNum(this.value, 1);
-    applyCardSize();
-  });
-  refs.csize.addEventListener("change", () => {
-    // 模块卡片数是按「首行列数 × 行数」裁剪的（trimRows），列数变了不重渲染
-    // 会有模块只剩半行；松手后补一次（用户 2026-10-28）
-    dpSetPrefs({ csize: _dp.csize });
-    clearTimeout(_csizeT);
-    _csizeT = setTimeout(() => {
-      render();
-    }, 180);
-  });
-  refs.csizeWrap.appendChild(refs.csize);
-  tools.appendChild(refs.csizeWrap);
-
-  bar.appendChild(tools);
-
-  // 「更多筛选」按钮：仅在 .is-collapsed 下显示（点开/收起的逻辑见下方
-  // syncToolbar / setToolsOpen）。放在 tools 之后，展开时 tools 用 order:3
-  // 落回第二行，DOM 顺序与视觉顺序一致，键盘 Tab 不会跳序。
-  refs.more = el<HTMLButtonElement>("button", "sdr-dp-more", I.filter);
-  refs.more.type = "button";
-  refs.more.title = t("dp.shell.more");
-  refs.more.setAttribute("aria-label", t("dp.shell.more"));
-  refs.more.setAttribute("aria-expanded", "false");
-  refs.more.addEventListener("click", () => {
-    setToolsOpen(!bar.classList.contains("is-open"));
-  });
-  bar.appendChild(refs.more);
-
-  root.appendChild(bar);
-  bindToolbarDismiss();
-  syncSourceSelect();
   applyCardSize();
   applyBadgePrefs();
-  syncToolbar();
 
   // ── 内容区 ──
   refs.content = el("div", "sdr-dp-content");
@@ -411,8 +200,6 @@ function bindResize() {
     lastW = w;
     clearTimeout(t);
     t = setTimeout(() => {
-      // 先定筛选行状态（可能改变工具栏高度），再按新布局重排模块
-      syncToolbar();
       if (_dp.refs.content?.isConnected && _dp.view === "overview") render();
     }, 200);
   });
@@ -460,65 +247,9 @@ export function switchView(view: string): void {
   } catch (_) {}
 }
 
-export function syncSourceSelect() {
-  const refs = _dp.refs;
-  if (!refs.srcWrap) return;
-  // 数据源下拉（§4.5：仅多源时显示；与设置弹窗同一持久化值）
-  if ((_dp.boxes || []).length < 2) {
-    refs.srcWrap.innerHTML = "";
-    return;
-  }
-  const d = _dp.d.latest as { source: { name: string } } | null;
-  const cur = d ? d.source.name : "";
-  if (!refs.srcWrap.firstChild) {
-    const sel = document.createElement("select");
-    // 同 §13.4：不占文字标签，当前源名自己就是标签，补无障碍文案
-    sel.title = "Source";
-    sel.setAttribute("aria-label", "Source");
-    sel.addEventListener("change", () => {
-      dpSetPrefs({ source: sel.value });
-      _dp.d = {};
-      _dp.err = {};
-      _dp.fetchedAt = 0;
-      _dp.page = 1;
-      // 角标按当前数据源统计（单源口径），切源后立即重算一次
-      pollFollowed(true);
-      ensureData(viewDataKeys(_dp.view));
-      render();
-    });
-    refs.srcWrap.appendChild(sel);
-    refs.srcSel = sel;
-  }
-  const boxSelect = refs.srcSel;
-  if (boxSelect && boxSelect.options.length !== _dp.boxes.length) {
-    const target = boxSelect;
-    target.innerHTML = "";
-    (_dp.boxes as Array<{ name: string; endpoint: string }>).forEach((b) => {
-      const op = document.createElement("option");
-      op.value = b.name;
-      op.textContent = brandNameWith(b.endpoint, b.name);
-      target.appendChild(op);
-    });
-  }
-  if (boxSelect && cur && boxSelect.value !== cur) boxSelect.value = cur;
-}
-
-// ── 渲染机：syncChrome（页头/开关/工具栏状态）+ renderContent（按视图）──
-// 场景卡档位：滑块只切 .sdr-dp-page 的 data-csize，列宽由 CSS 变量
-// --sdr-card-min 接管（160/210/300；≤480 重映射 100/155/265）。
-let _csizeT: ReturnType<typeof setTimeout> | undefined;
-// 有场景网格（sceneGrid → .sdr-card-grid）的视图；演员迷你卡视图（performers）
-// 与设置页不显示滑块。perfFilter / studioFilter 里也是 sceneGrid。
-const SCENE_GRID_VIEWS: Record<string, number> = {
-  overview: 1,
-  follow: 1,
-  latest: 1,
-  trending: 1,
-  preview: 1,
-  studios: 1,
-  perfFilter: 1,
-  studioFilter: 1,
-};
+// ── 渲染机：syncChrome（页头/开关状态）+ renderContent（按视图）──
+// 场景卡档位写 .sdr-dp-page 的 data-csize，列宽由 CSS 变量 --sdr-card-min
+// 接管（160/210/300；≤480 重映射 100/155/265）。
 function applyCardSize() {
   const p = _dp.refs.page;
   if (p) p.setAttribute("data-csize", String(_dp.csize));
@@ -535,99 +266,6 @@ function applyCardSize() {
 // 「发现」tab 不经过这些选择器，保持原样。
 // "tr" 右上（默认）/ "tl" 左上 / "none" 隐藏。布尔值是上一版未发版实现的残留，
 // 顺手归一以免旧 localStorage 让下拉落到空值。
-// ── 筛选行收起 / 展开（用户 2026-10-28）───────────────────────────────
-// 判定不用媒体查询：控件组宽度随「数据源下拉」是否出现（多源才显示）变化，
-// 写死断点会让单源用户提前收起。改用量实际内容宽：
-//   单行需要 = 搜索框最小宽(180) + gap + 控件组自然宽
-// 收起的 tools 是 display:none，量不到宽，故临时改成 absolute + max-content
-// 量一次再还原——读写都在同一个 task 内完成，浏览器不会绘制中间态。
-const TB_SEARCH_MIN = 180;
-function toolsNaturalWidth() {
-  const t = _dp.refs.tools;
-  if (!t) return 0;
-  const s = t.style;
-  const old = [
-    s.display,
-    s.position,
-    s.width,
-    s.visibility,
-    s.pointerEvents,
-  ] as const;
-  s.display = "flex";
-  s.position = "absolute";
-  s.width = "max-content";
-  s.visibility = "hidden";
-  s.pointerEvents = "none";
-  const w = t.getBoundingClientRect().width;
-  s.display = old[0];
-  s.position = old[1];
-  s.width = old[2];
-  s.visibility = old[3];
-  s.pointerEvents = old[4];
-  return w;
-}
-function setToolsOpen(on: boolean): void {
-  const bar = _dp.refs.bar;
-  if (!bar) return;
-  bar.classList.toggle("is-open", !!on);
-  if (_dp.refs.more)
-    _dp.refs.more.setAttribute("aria-expanded", on ? "true" : "false");
-}
-function syncToolbar() {
-  const bar = _dp.refs.bar,
-    t = _dp.refs.tools;
-  if (!bar || !t || !bar.isConnected) return;
-  // 多选态不算宽度：那是另一套内容（宽度更小），按常态判定会把
-  // is-collapsed 留在行上，退出多选后还挂着「更多」面板
-  if (_dp.sel.on) return;
-  // 还没进布局（宽 0）时别判定：会把可用宽算成负数、误收起
-  if (bar.clientWidth < 1) return;
-  const cs = getComputedStyle(bar);
-  const padX =
-    (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-  let gap = parseFloat(cs.columnGap);
-  if (Number.isNaN(gap)) gap = 0;
-  const avail = bar.clientWidth - padX;
-  const need = TB_SEARCH_MIN + gap + toolsNaturalWidth();
-  const collapse = need > avail + 0.5;
-  if (collapse === bar.classList.contains("is-collapsed")) {
-    // 展开态只在收起态下有意义：万一状态残留（宽度刚变过），这里兜一下
-    if (!collapse) setToolsOpen(false);
-    return;
-  }
-  bar.classList.toggle("is-collapsed", collapse);
-  // 变宽到能放下了：顺手把面板收回，避免「已经全在行内了还挂着一个空面板」
-  if (!collapse) setToolsOpen(false);
-}
-// 点筛选区以外任意位置收回（用户 2026-10-28）。document 上只绑一次，
-// 监听里按 isConnected 取当前 bar —— 页面重挂载后不会累积监听。
-let _tbDismissBound = false;
-function bindToolbarDismiss() {
-  if (_tbDismissBound) return;
-  _tbDismissBound = true;
-  document.addEventListener(
-    "pointerdown",
-    (e) => {
-      const bar = _dp.refs.bar;
-      if (!bar?.isConnected || !bar.classList.contains("is-open")) return;
-      if (bar.contains(e.target as Node)) return;
-      setToolsOpen(false);
-    },
-    true
-  );
-  document.addEventListener("keydown", (e) => {
-    const bar = _dp.refs.bar;
-    if (e.key !== "Escape" || !bar || !bar.isConnected) return;
-    if (!bar.classList.contains("is-open")) return;
-    setToolsOpen(false);
-  });
-  // Esc 退出多选（§8）；入库进行中不响应，否则用户会以为任务被取消了
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || !_dp.sel.on || _dp.sel.busy) return;
-    exitSel();
-  });
-}
-
 export function render() {
   const refs = _dp.refs;
   if (!refs.content) return;
@@ -717,35 +355,15 @@ export function syncChrome() {
     });
     syncTabDot();
   }
-  if (refs.gridBtn && refs.listBtn) {
-    refs.gridBtn.classList.toggle("on", _dp.mode !== "list");
-    refs.listBtn.classList.toggle("on", _dp.mode === "list");
-  }
-  // 档位滑块只对「有场景网格 + 网格模式」的视图可见（列表模式无卡片可缩放）
-  if (refs.csizeWrap) {
-    const showSize = _dp.mode !== "list" && !!SCENE_GRID_VIEWS[_dp.view];
-    refs.csizeWrap.style.display = showSize ? "" : "none";
-  }
-  // 管理页有自己的搜索行（§7.1），全局筛选栏在这里只会误导 —— 它过滤的是
-  // 发现页的 _dp.q，对已忽略记录无效。整行收掉，别让用户在里面白搜。
-  if (refs.bar) {
-    refs.bar.style.display = _dp.view === "ignored" ? "none" : "";
-    // 多选态：同一行原地变身（§13.3）。选择模式里没有「收进更多」的概念，
-    // 一律摊平，否则窄屏会连多选按钮组一起收进面板
-    refs.bar.classList.toggle("is-selecting", !!_dp.sel.on);
-    if (_dp.sel.on) {
-      refs.bar.classList.remove("is-collapsed");
-      setToolsOpen(false);
-      syncSelBar();
-    }
-  }
-  // 控件组的显隐（滑块/数据源）会改宽度 → 重新判定筛选行要不要收起
-  syncToolbar();
+  // The selection bar needs the same repaint when selection is on; it is
+  // currently not mounted (see doc/todo.md), so this is a no-op until it is.
+  if (_dp.sel.on) syncSelBar();
 }
 
 function renderContent() {
   const c = _dp.refs.content;
   if (!c) return;
+  disposeAllReact();
   c.innerHTML = "";
   ensureData(viewDataKeys(_dp.view));
   // 没配 stash-box 是全局状态：原先 6 个模块各挂一条「未配置」+ 重试，一屏

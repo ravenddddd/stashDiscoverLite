@@ -33,22 +33,58 @@ as the rest of the repository, and all of the page's interface text is keyed
 
 Left:
 
-- **`window.SDR` still exports values the page reads.** It shrank to the 32
-  keys the page actually touches (the unused stateless ones are gone). The
-  optional next step is the one the plan describes: replace the remaining
-  stateless reads (`appUrl`, `brandNameForEndpoint`, `localDateStr`, `callGQL`,
-  `layoutCardGrid`) with ordinary imports in the lazy bundle, leaving only what
-  must be a single instance — the store bridge, the image cache, the ignore
-  records, the modal back stack, the rate limiter and follow polling.
-  Duplicating code is free; duplicating state is not. `catalogSync` and
-  `cacheImages` stay for now: they are the manual console entry points.
-- **The three verbatim main-bundle modules** still carry `@ts-nocheck` and a
-  biome exception: `src/ui/scene-dom.ts`, `src/features/discover/nav.ts`,
-  `src/features/settings/test-button.ts`.
+- **`window.SDR` — the last narrowing, parked (2026-11-07).** The namespace
+  now carries the 32 keys the page actually reads; the dead exports are gone.
+  What is left is the step the plan describes: make the stateless reads
+  ordinary imports inside the lazy bundle, so the namespace holds only what
+  must be a single instance.
+
+  Move to imports: `appUrl`, `brandNameForEndpoint`, `localDateStr`,
+  `callGQL`, `layoutCardGrid` (and the `t` they imply). Keep exported:
+  `cacheImage` / `cacheImages` (the page's covers resolve through the main
+  bundle's image map), `dpIgnore` and `store`, `modalBack` /
+  `bindOverlayClose` / `guardScrollChain` / `banButton` (the scene modal and
+  its back stack), `boxRateLimiter` and the three box calls, `pollFollowed`,
+  `syncStickyEnv`, `toast`, `discoverMount`, `version`, `SCENE_SAVED_EVENT`.
+  `catalogSync` and `cacheImages` also stay as the manual console entries.
+
+  Why it is parked: `src/discover/bridge.ts` already turns every read into a
+  typed function, so the payoff is mostly cosmetic; the risk is pulling a
+  module that holds state (the image cache, the toast container, the ignore
+  memo) into the lazy bundle as a second copy. Do it only with the page's E2E
+  suite and with each moved module checked to be state-free — duplicating
+  code is free, duplicating state is not.
+- **No `@ts-nocheck` is left.** The last three verbatim modules (`ui/scene-dom`,
+  `features/discover/nav`, `features/settings/test-button`) are typed and
+  linted; the only biome override left is the stylesheet's `!important`-style
+  rules, which are deliberate.
 - **Catalog or cache** for the box data. The page fetches from stash-box with
   its own SWR cache; it cannot move wholesale to the server catalog, because
   the catalog holds no trending-performer or co-star data.
 
+
+## Discover page chrome (parked 2026-11-07)
+
+The filter row is gone. The page is now: header (title, meta chips, refresh),
+tabs, content. Removed with the row: in-page search, sort, page size, the card-
+size slider, the source select, and the multi-select entry button with its bar
+(exit / count / select-all / follow / ignore).
+
+What still exists underneath:
+
+- `dpPrefs().sort`, `.perPage`, `.csize` and `.source` are still read by the
+  views, and the settings view still writes `.source`, so changing the source
+  happens there now; the others fall back to their defaults.
+- `src/discover/selection.ts` keeps the whole selection model, the batch
+  ignore/follow actions and `applySelMarks`, but nothing mounts a bar, so the
+  mode is unreachable; the `dp.sel.*` keys stay for it.
+- The toolbar and selection-bar stylesheet rules were deleted with the markup.
+
+When rebuilding, prefer the tab's native components — `ClearableInput`,
+`SortBySelect`, `PageSizeSelector`, `ZoomSlider` and `Button`/`ButtonGroup` —
+over the hand-rolled row, and give the selection bar a home (a compact header
+group or a floating bar). Two things to restore with it: the E2E spec that
+walked the selection seam (removed with the button) and the stylesheet rules.
 
 ## State: zustand or a plain module
 

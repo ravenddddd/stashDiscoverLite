@@ -28,8 +28,6 @@ export interface PageState {
   fetchedAt: number;
   search: string;
   page: number;
-  /** "grid" | "list" — the scene list's display mode. */
-  mode: string;
   /** The drill view's sort key, from the toolbar. */
   sort: string;
   /** The configured stash-boxes, for the source select. */
@@ -66,24 +64,10 @@ export interface PageRefs {
   updated: HTMLElement | null;
   refresh: HTMLButtonElement | null;
   tabs: HTMLElement | null;
-  bar: HTMLElement | null;
-  search: HTMLInputElement | null;
-  selbar: HTMLElement | null;
   selCount: HTMLElement | null;
   selAll: HTMLButtonElement | null;
   selFollow: HTMLButtonElement | null;
   selIgnore: HTMLButtonElement | null;
-  tools: HTMLElement | null;
-  sort: HTMLSelectElement | null;
-  perPage: HTMLSelectElement | null;
-  selBtn: HTMLButtonElement | null;
-  gridBtn: HTMLButtonElement | null;
-  listBtn: HTMLButtonElement | null;
-  srcWrap: HTMLElement | null;
-  srcSel: HTMLSelectElement | null;
-  csizeWrap: HTMLElement | null;
-  csize: HTMLInputElement | null;
-  more: HTMLButtonElement | null;
   content: HTMLElement | null;
 }
 
@@ -96,7 +80,6 @@ export const pageState: PageState = {
   fetchedAt: 0,
   search: "",
   page: 1,
-  mode: "grid",
   sort: "date-desc",
   boxes: [],
   refreshing: false,
@@ -113,24 +96,10 @@ export const pageState: PageState = {
     updated: null,
     refresh: null,
     tabs: null,
-    bar: null,
-    search: null,
-    selbar: null,
     selCount: null,
     selAll: null,
     selFollow: null,
     selIgnore: null,
-    tools: null,
-    sort: null,
-    perPage: null,
-    selBtn: null,
-    gridBtn: null,
-    listBtn: null,
-    srcWrap: null,
-    srcSel: null,
-    csizeWrap: null,
-    csize: null,
-    more: null,
     content: null,
   },
 };

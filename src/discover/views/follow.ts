@@ -337,7 +337,7 @@ function renderRow(
       : group.items;
     const limit = toNum(dpPrefs().perPage, 24);
     body.appendChild(
-      sceneGrid(items.slice(0, limit), { unread: true, allowList: true })
+      sceneGrid(items.slice(0, limit), { unread: true })
     );
     row.appendChild(body);
   }

@@ -36,6 +36,12 @@ export interface ReactLike {
   ): T;
 }
 
+export interface ReactDOMLike {
+  createPortal(node: unknown, container: Element): unknown;
+  /** Present on React 18; used to commit a root synchronously. */
+  flushSync?(callback: () => void): void;
+}
+
 export interface ReactDOMClientLike {
   createRoot(container: Element): {
     render(node: unknown): void;
@@ -45,6 +51,7 @@ export interface ReactDOMClientLike {
 
 interface PluginApiLike {
   React?: ReactLike;
+  ReactDOM?: ReactDOMLike;
   ReactDOMClient?: ReactDOMClientLike;
 }
 
@@ -59,6 +66,11 @@ export function hasReact(): boolean {
 
 export function getReactDOMClient(): ReactDOMClientLike | undefined {
   return pluginApi()?.ReactDOMClient;
+}
+
+/** The legacy react-dom module, for `flushSync`. */
+export function getReactDOM(): ReactDOMLike | undefined {
+  return pluginApi()?.ReactDOM;
 }
 
 /**

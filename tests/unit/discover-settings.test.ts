@@ -10,8 +10,6 @@ beforeEach(() => {
   pageState.d = {};
   pageState.err = {};
   pageState.boxes = [];
-  pageState.refs.sort = null;
-  pageState.refs.perPage = null;
   (window as unknown as { SDR?: unknown }).SDR = {
     dpIgnore: {
       count: () => ({ scenes: 0, performers: 0 }),

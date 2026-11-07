@@ -37,8 +37,8 @@ import {
 import { LS_PREFIX } from "../state";
 
 export interface DatasetDeps {
-  getStashBoxes(): BoxLike[];
-  getPluginSettings(): Record<string, unknown>;
+  getStashBoxes(): Promise<BoxLike[]>;
+  getPluginSettings(): Promise<Record<string, unknown>>;
   recentCutoffDate(days: number): string | null;
   previewCutoffDate(days: number): string | null;
   ignore(): {

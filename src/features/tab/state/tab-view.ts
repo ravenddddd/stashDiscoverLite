@@ -6,7 +6,7 @@
  * the slice they draw, so a toolbar change does not re-render the grid.
  */
 import { create } from "zustand";
-import type { SceneCardView } from "@/features/tab/data/scene-card-view";
+import type { SceneCardView } from "@/ui/scene-card-view";
 
 export type SortDirection = "ASC" | "DESC";
 

@@ -484,7 +484,7 @@ function importIgnored(): void {
   inp.accept = "application/json,.json";
   inp.style.display = "none";
   inp.addEventListener("change", () => {
-    const f = inp.files && inp.files[0];
+    const f = inp.files?.[0];
     inp.remove();
     if (!f) return;
     const rd = new FileReader();

@@ -46,15 +46,6 @@ beforeEach(() => {
     cacheImage: (img: HTMLImageElement) => {
       img.src = "x";
     },
-    buildSceneCard: () => {
-      const card = document.createElement("div");
-      card.className = "scene-card";
-      const section = document.createElement("div");
-      section.className = "thumbnail-section";
-      card.appendChild(section);
-      return card;
-    },
-    buildSceneTable: () => document.createElement("div"),
     localDateStr: () => "2026-11-07",
   };
 });
