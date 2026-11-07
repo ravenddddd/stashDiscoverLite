@@ -15,24 +15,20 @@ import {
   faSquare,
   faTimes,
 } from "@/native/stash";
+// biome-ignore lint/correctness/noUnusedImports: JSX uses it (classic transform)
 import { React } from "@/ui/react";
 import {
-  getSelectionRevision,
   selectionAll,
   selectionBarModel,
   selectionExit,
   selectionIgnore,
-  subscribeSelection,
+  useSelection,
 } from "../selection";
-import { getTabView, subscribeTabView } from "../state/tab-view";
+import { useTabView } from "../state/tab-view";
 
 export function SelectionBar(): unknown {
-  React.useSyncExternalStore(
-    subscribeSelection,
-    getSelectionRevision,
-    getSelectionRevision
-  );
-  React.useSyncExternalStore(subscribeTabView, getTabView, getTabView);
+  useSelection((state) => state);
+  useTabView((view) => view.revision);
 
   const model = selectionBarModel();
   const canAct = model.count > 0 && !model.busy;

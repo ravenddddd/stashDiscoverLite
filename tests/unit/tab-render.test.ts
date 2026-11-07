@@ -18,8 +18,7 @@ import { dpIgnore } from "@/stores/ignore";
 import * as React from "react";
 // @ts-expect-error -- untyped on purpose
 import { createRoot } from "react-dom/client";
-// @ts-expect-error -- untyped on purpose
-import { act } from "react-dom/test-utils";
+import { cleanup, render } from "@testing-library/react";
 
 const setIgnoredShown = vi.fn();
 const retryLoad = vi.fn();
@@ -65,14 +64,15 @@ function item(overrides: Partial<BoxScene> = {}): MissingSceneItem {
   };
 }
 
-type Root = { render(node: unknown): void; unmount(): void };
 let container: HTMLElement;
-let root: Root;
+let view: ReturnType<typeof render> | null = null;
 
 function renderUI(element: unknown): void {
-  act(() => {
-    root.render(element);
-  });
+  if (view) view.rerender(element);
+  else {
+    view = render(element);
+    container = view.container;
+  }
 }
 
 function mountPane(): void {
@@ -123,16 +123,11 @@ beforeEach(() => {
   client.ReactDOMClient = {
     createRoot: (element: Element) => createRoot(element),
   };
-
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
 });
 
 afterEach(() => {
-  act(() => {
-    root.unmount();
-  });
+  cleanup();
+  view = null;
 });
 
 describe("publishing", () => {

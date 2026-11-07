@@ -20,12 +20,7 @@ import { sessionState } from "@/features/tab/state/session";
 import { dedupeUrls } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { localImage, prefetchImages } from "@/lib/image-cache";
-import {
-  carouselState,
-  resetCarousel,
-  setCarouselImages,
-  setCarouselShots,
-} from "./carousel-state";
+import { useCarousel } from "./carousel-state";
 import {
   openModalSearch,
   requestModalSearch,
@@ -172,14 +167,16 @@ export function openModal(
   // The cover uses the cached file when the last sync downloaded one, and the
   // source URL otherwise; the sync prefetch fills the rest in the background.
   const initial = list[0] ?? "";
-  resetCarousel(initial ? [initial] : []);
+  useCarousel.getState().reset(initial ? [initial] : []);
   // The backend records "none" (queried, empty) and "nosource" (nothing it
   // can query) on the row. Either is a known "no screenshots", so the badge
   // is part of the first frame; otherwise the store call decides.
   const cachedShots = item.shotsStatus ?? "";
-  setCarouselShots(
-    cachedShots === "none" || cachedShots === "nosource" ? "none" : "unknown"
-  );
+  useCarousel
+    .getState()
+    .setShots(
+      cachedShots === "none" || cachedShots === "nosource" ? "none" : "unknown"
+    );
   keep = list.slice();
 
   // The body renders these stores directly; seed them before the frame opens
@@ -244,8 +241,8 @@ function recomputeImages(): void {
   if (!sessionState.modal) return;
   const merged = dedupeUrls(keep.concat(extra));
   if (!merged.length) return;
-  if (merged.join("|") === carouselState.images.join("|")) return;
-  setCarouselImages(merged);
+  if (merged.join("|") === useCarousel.getState().images.join("|")) return;
+  useCarousel.getState().setImages(merged);
   preloadImages(merged);
 }
 
@@ -291,9 +288,9 @@ function probeGallery(item: ModalItem): void {
       const urls = result?.urls ?? [];
       if (urls.length) {
         extra = dedupeUrls(extra.concat(urls));
-        setCarouselShots("found");
+        useCarousel.getState().setShots("found");
       } else if (result?.status === "none") {
-        setCarouselShots("none");
+        useCarousel.getState().setShots("none");
       }
       flush();
     })
@@ -373,9 +370,15 @@ async function refreshCurrentScene(): Promise<void> {
         if (shots?.status) item.shotsStatus = shots.status;
         const urls = shots?.urls ?? [];
         extra = dedupeUrls(urls);
-        setCarouselShots(
-          urls.length ? "found" : shots?.status === "none" ? "none" : "unknown"
-        );
+        useCarousel
+          .getState()
+          .setShots(
+            urls.length
+              ? "found"
+              : shots?.status === "none"
+                ? "none"
+                : "unknown"
+          );
         recomputeImages();
       }
     } catch (error) {

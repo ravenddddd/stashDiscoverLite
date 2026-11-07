@@ -15,19 +15,8 @@
     }
   },
   //
-  // `src/main.ts` and `src/discover/index.ts` are the same upstream code with
-  // their IIFEs removed, and are still upstream's to write. They are excluded
-  // until their last sections have been moved into typed modules; the discover
-  // page's extracted modules are checked like any other file.
   "files": {
-    "includes": [
-      "**",
-      "!**/legacy",
-      "!**/dist",
-      "!**/assets",
-      "!src/main.ts",
-      "!src/discover/index.ts"
-    ]
+    "includes": ["**", "!**/legacy", "!**/dist", "!**/assets"]
   },
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "formatter": {
@@ -91,7 +80,7 @@
           "suspicious": { "noDuplicateProperties": "off" }
         }
       }
-    }
+    },
   ],
   "assist": {
     "enabled": true,

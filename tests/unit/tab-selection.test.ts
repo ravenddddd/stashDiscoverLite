@@ -1,15 +1,14 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  getSelectionRevision,
+  getSelection,
   selectionAll,
   selectionBarModel,
   selectionEnter,
   selectionIgnore,
-  selectionState,
   selectionToggle,
   setSelectionHandlers,
-  subscribeSelection,
+  useSelection,
 } from "@/features/tab/selection";
 import {
   type CardEntry,
@@ -53,11 +52,13 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   dpIgnore.reload();
-  selectionState.on = false;
-  selectionState.keys = {};
-  selectionState.items = [];
-  selectionState.busy = false;
-  selectionState.prog = "";
+  useSelection.setState({
+    on: false,
+    keys: {},
+    items: [],
+    busy: false,
+    prog: "",
+  });
   publishTabView({
     cards: { visible: false, cards: [], zoom: 1, revision: 0 },
   });
@@ -72,38 +73,40 @@ beforeEach(() => {
 describe("selection state", () => {
   it("toggles an item", () => {
     selectionToggle(item("a"));
-    expect(selectionState.items).toHaveLength(1);
+    expect(getSelection().items).toHaveLength(1);
     selectionToggle(item("a"));
-    expect(selectionState.items).toHaveLength(0);
+    expect(getSelection().items).toHaveLength(0);
   });
 
   it("leaves selection mode when the last item is cleared", () => {
     publishPage([item("a")]);
     selectionEnter();
-    expect(selectionState.on).toBe(true);
+    expect(getSelection().on).toBe(true);
     selectionToggle(item("a"));
     selectionToggle(item("a"));
-    expect(selectionState.on).toBe(false);
-    expect(selectionState.items).toHaveLength(0);
+    expect(getSelection().on).toBe(false);
+    expect(getSelection().items).toHaveLength(0);
     expect(render).toHaveBeenCalled();
   });
 
   it("selects the page as a unit and keeps other pages' picks", () => {
     publishPage([item("a"), item("b")]);
     const other = item("z");
-    selectionState.items = [other];
-    selectionState.keys = { "https://stashdb.org/graphql:z": 1 };
-    selectionState.on = true;
+    useSelection.setState({
+      items: [other],
+      keys: { "https://stashdb.org/graphql:z": 1 },
+      on: true,
+    });
 
     selectionAll();
-    expect(selectionState.items.map((entry) => entry.scene.id)).toEqual([
+    expect(getSelection().items.map((entry) => entry.scene.id)).toEqual([
       "z",
       "a",
       "b",
     ]);
 
     selectionAll();
-    expect(selectionState.items.map((entry) => entry.scene.id)).toEqual(["z"]);
+    expect(getSelection().items.map((entry) => entry.scene.id)).toEqual(["z"]);
   });
 
   it("publishes what the bar renders", () => {
@@ -130,12 +133,10 @@ describe("selection state", () => {
 
   it("notifies subscribers on every pick", () => {
     const listener = vi.fn();
-    const unsubscribe = subscribeSelection(listener);
-    const before = getSelectionRevision();
+    const unsubscribe = useSelection.subscribe(listener);
 
     selectionToggle(item("a"));
-    expect(listener).toHaveBeenCalled();
-    expect(getSelectionRevision()).toBeGreaterThan(before);
+    expect(listener).toHaveBeenCalledTimes(1);
 
     unsubscribe();
     selectionToggle(item("a"));
@@ -148,11 +149,11 @@ describe("batch ignore", () => {
     const entry = item("a");
     dpIgnore.ignoreScene(entry);
 
-    selectionState.on = true;
+    getSelection().on = true;
     selectionToggle(entry);
     selectionIgnore();
 
-    expect(selectionState.items).toHaveLength(0);
+    expect(getSelection().items).toHaveLength(0);
     expect(toast).toHaveBeenCalledTimes(1);
     expect(toast.mock.calls[0]?.[0]).toContain("already ignored");
     // The existing record is untouched.
@@ -160,7 +161,7 @@ describe("batch ignore", () => {
   });
 
   it("ignores new items and offers an undo that rescans", () => {
-    selectionState.on = true;
+    getSelection().on = true;
     selectionToggle(item("a"));
     selectionIgnore();
 
@@ -180,11 +181,11 @@ describe("batch ignore", () => {
 describe("ignore failures", () => {
   it("reports a storage failure instead of offering undo", () => {
     const broken = { endpoint: "", scene: { id: "" } };
-    selectionState.on = true;
-    selectionState.items = [broken];
+    getSelection().on = true;
+    getSelection().items = [broken];
     selectionIgnore();
 
     expect(toast).not.toHaveBeenCalled();
-    expect(selectionState.on).toBe(false);
+    expect(getSelection().on).toBe(false);
   });
 });

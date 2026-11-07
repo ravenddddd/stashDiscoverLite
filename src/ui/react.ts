@@ -14,6 +14,9 @@ export interface ReactLike {
     ...children: unknown[]
   ): unknown;
   Fragment: unknown;
+  Children: {
+    toArray(children: unknown): Array<Record<string, unknown>>;
+  };
   useState<T>(
     initial: T | (() => T)
   ): [T, (next: T | ((previous: T) => T)) => void];
@@ -69,3 +72,10 @@ export const React: ReactLike = new Proxy({} as ReactLike, {
     return (api as unknown as Record<string, unknown>)[property];
   },
 });
+
+/**
+ * The same object as a default export: third-party code that does
+ * `import React from "react"` (zustand's React entry) resolves to the bundle's
+ * alias, which points here.
+ */
+export default React;

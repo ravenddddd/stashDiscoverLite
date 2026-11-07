@@ -12,7 +12,7 @@ import {
   hiddenIgnoredCount,
   isItemIgnored,
 } from "@/features/tab/data/sources";
-import { selectionHas, selectionState } from "@/features/tab/selection";
+import { getSelection, selectionHas } from "@/features/tab/selection";
 import { sessionState as _state } from "@/features/tab/state/session";
 import { publishTabView } from "@/features/tab/state/tab-view";
 
@@ -26,7 +26,7 @@ export function renderTabContent(): void {
   const pane = document.querySelector<HTMLElement>(".sdr-tab-pane");
   if (!pane) return;
   // Selection scopes card positioning and row highlighting.
-  pane.classList.toggle("is-selecting", !!selectionState.on);
+  pane.classList.toggle("is-selecting", !!getSelection().on);
 
   const filtered = getFilteredMissing();
 
@@ -71,7 +71,7 @@ export function renderTabContent(): void {
       sortDir: _state.sortDir,
       perPage: _state.perPage,
       zoom: _state.zoom,
-      selecting: !!selectionState.on,
+      selecting: !!getSelection().on,
     },
     footer: {
       visible: true,

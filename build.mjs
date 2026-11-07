@@ -75,7 +75,9 @@ const common = {
   logLevel: "warning",
   // `@/x` -> src/x, matching tsconfig's paths. Scoped packages (`@scope/pkg`)
   // are not affected: the alias matches `@` and `@/...` only.
-  alias: { "@": SRC },
+  // `react` resolves to the PluginApi shim: the bundle must never carry its
+  // own React, and libraries (zustand) import React by name.
+  alias: { "@": SRC, react: path.join(SRC, "ui", "react.ts") },
   // The same tsconfig the type-checker reads, so both agree on the target.
   tsconfig: path.join(ROOT, "tsconfig.json"),
 };

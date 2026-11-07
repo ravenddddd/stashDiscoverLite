@@ -18,45 +18,64 @@ src/styles/
 
 esbuild inlines `@import`, so the output stays one stylesheet.
 
-**Blocked by:** the discover-page rules and the tab rules interleave in 47
-runs. Concatenating them as separate partials reorders the cascade and can
-flip same-specificity overrides. Do this as part of the discover-page
-migration (below), when the rules can be separated by owner for real.
+**No longer blocked by:** the discover-page migration (below) is done,
+so the rules can be separated by owner. Keep `index.css` as the only entry,
+compare the built CSS (rule count and bytes) before and after, and re-run the
+E2E suite.
 
-**When doing it:** keep `index.css` as the only entry, compare the built CSS
-(rule count and bytes) before and after, and re-run the E2E suite.
+## Discover page — what remains
 
-## Discover page migration (phase 4)
+The page has been split: `src/discover/index.ts` is a typed entry point that
+composes the shell, the data orchestrator, the selection module and the views.
+Every module under `src/discover/` is type-checked and linted by the same rules
+as the rest of the repository, and all of the page's interface text is keyed
+(`dp.shell.*`, `dp.sel.*`, `dp.ignored.*`, `dp.settings.*`).
 
-The page is now built from `src/discover/index.ts` (esbuild), so it can be
-split module by module. `theme.ts` is out; `index.ts` still holds the rest —
-its own cache, its own list mode, and the biggest CSS block. Each extracted
-module replaces one `window.SDR` read with an import. Finishing this unblocks
-the CSS split and retires `SDR.buildSceneCard` / `SDR.buildSceneTable` /
-`SDR.layoutCardGrid`.
+Left:
 
-**i18n goes with it, not before.** The page is English-only today: about 120
-hardcoded strings, plus 24 zh/en pairs that are already dead (`errText` always
-returns English, the nav reads `.en`, `lookbackText`'s `zh` argument is never
-true). Translating the blob now means touching every one of those lines twice,
-in a file with no tests; keying each screen as its module is extracted touches
-them once, at the moment the key namespace is clear. Checklist per extracted
-module:
+- **`window.SDR` still exports values the page reads.** It shrank to the 32
+  keys the page actually touches (the unused stateless ones are gone). The
+  optional next step is the one the plan describes: replace the remaining
+  stateless reads (`appUrl`, `brandNameForEndpoint`, `localDateStr`, `callGQL`,
+  `layoutCardGrid`) with ordinary imports in the lazy bundle, leaving only what
+  must be a single instance — the store bridge, the image cache, the ignore
+  records, the modal back stack, the rate limiter and follow polling.
+  Duplicating code is free; duplicating state is not. `catalogSync` and
+  `cacheImages` stay for now: they are the manual console entry points.
+- **The three verbatim main-bundle modules** still carry `@ts-nocheck` and a
+  biome exception: `src/ui/scene-dom.ts`, `src/features/discover/nav.ts`,
+  `src/features/settings/test-button.ts`.
+- **Catalog or cache** for the box data. The page fetches from stash-box with
+  its own SWR cache; it cannot move wholesale to the server catalog, because
+  the catalog holds no trending-performer or co-star data.
 
-- every string goes through `t("dp.<screen>.<name>")`, concatenations become
-  `{params}`, and the four catalogs gain the keys;
-- delete the dead `{zh, en}` / `[zh, en]` pairs rather than translating them;
-- log lines stay English (`console.warn("[SDR] …")`), and Chinese comments are
-  translated as part of the move;
-- once the whole file is split, `tests/unit/no-inline-chinese.test.ts` drops
-  `src/discover/index.ts` from its allowlist (the test arrives with the first
-  translated module).
 
-Two things the page needs that the tab already has: a locale across the bundle
-boundary (the lazy bundle gets its own copy of `lib/i18n`, so `setLocale` in
-the main bundle does not reach it — persist the locale in `sessionStorage` and
-read it at startup), and native labels via `tn()` for anything Stash already
-names (the scene-list column headers are the first case).
+## State: zustand or a plain module
+
+The reactive UI state is on zustand — one `create()` per store, actions on the
+store, `getState()` outside React, selectors inside: the carousel, the tab
+view, the modal's search slice, the selection set and the modal details.
+
+Four kinds of state deliberately stay plain modules, and the difference is what
+their subscribers are, not a matter of taste:
+
+- **persistent records** (`stores/ignore.ts`): a localStorage record with a
+  memo, caps and a server mirror. Nothing subscribes to it — callers ask
+  `isSceneIgnored` — and the discover page reaches it across the bundle
+  boundary, where a store instance would not travel.
+- **the server bridge** (`stores/server-store.ts`): an async hydrate/flush with
+  a `whenStoreReady()` promise, not UI state.
+- **polling and aggregation** (`stores/follow-poll.ts`): it announces results
+  with `sdr:unread-changed`, which both bundles can hear; a store cannot cross
+  the bundle boundary, so the event stays either way.
+- **session facts** (`features/tab/state/session.ts`): read synchronously on
+  the request path, rendered by nobody.
+
+A store would add a wrapper around `getState()` with no selector to serve, and
+migrating `ignore` in particular risks the storage format and the caps that
+protect user decisions. If a component ever needs to re-render on one of these
+(for example an "ignored" count in the UI chrome), wrap that one piece in a
+store then — the event and the module stay the source of truth.
 
 ## DMM trailer (preview video)
 

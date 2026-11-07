@@ -9,13 +9,9 @@
 import { localImage } from "@/lib/image-cache";
 import { t } from "@/lib/i18n";
 import { Carousel, CarouselItem } from "@/native/stash";
+// biome-ignore lint/correctness/noUnusedImports: JSX uses it (classic transform)
 import { React } from "@/ui/react";
-import {
-  carouselState,
-  getCarouselRevision,
-  publishCarousel,
-  subscribeCarousel,
-} from "../carousel-state";
+import { useCarousel } from "../carousel-state";
 
 /**
  * The image inside one slide: the cached file when the last sync downloaded
@@ -29,19 +25,11 @@ function SlideImage(props: { url: string }): unknown {
   return <img className="sdr-carousel-img" src={src} alt="" />;
 }
 
-function select(index: number): void {
-  if (index === carouselState.index) return;
-  carouselState.index = index;
-  publishCarousel();
-}
-
 export function SceneCarousel(): unknown {
-  React.useSyncExternalStore(
-    subscribeCarousel,
-    getCarouselRevision,
-    getCarouselRevision
-  );
-  const { images, index, shots } = carouselState;
+  const images = useCarousel((state) => state.images);
+  const index = useCarousel((state) => state.index);
+  const shots = useCarousel((state) => state.shots);
+  const select = useCarousel((state) => state.select);
   const total = images.length;
   // A lone cover gets neither arrows nor a single-element indicator strip.
   const many = total > 1;

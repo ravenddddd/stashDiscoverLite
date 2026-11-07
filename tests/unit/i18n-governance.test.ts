@@ -5,16 +5,12 @@ import enCatalog from "../../src/messages/en-GB.json";
 
 /**
  * The rule the catalogs exist for: moved modules ask for keys, they never
- * carry text. `src/main.ts` and the discover page body are still English-only
- * and are excluded until they move to keys.
+ * carry text. `src/main.ts` is the last file that still carries its own
+ * English, and is excluded until it moves.
  */
 
 const SRC = path.join(process.cwd(), "src");
-const EXCLUDED = new Set([
-  path.join(SRC, "main.ts"),
-  // The upstream discover page body, still to be split (phase 4).
-  path.join(SRC, "discover", "index.ts"),
-]);
+const EXCLUDED = new Set([path.join(SRC, "main.ts")]);
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

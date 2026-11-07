@@ -17,6 +17,7 @@ import { groupSceneUrls } from "../link-groups";
 import { PerformerCard } from "@/native/PerformerCard";
 import { Icon, faCloud } from "@/native/stash";
 import { React } from "@/ui/react";
+import { create } from "zustand";
 
 export interface DetailPerformer {
   id?: string | number;
@@ -80,32 +81,37 @@ export interface DetailsHandlers {
   toast(text: string): void;
 }
 
-let state: DetailsState = { item: {}, scene: {}, revision: 0 };
+interface DetailsStore extends DetailsState {
+  publish(item: unknown, scene: unknown): void;
+}
+
+const useDetails = create<DetailsStore>((set, get) => ({
+  item: {},
+  scene: {},
+  revision: 0,
+  publish(item, scene) {
+    set({
+      item: (item ?? {}) as DetailItem,
+      scene: (scene ?? {}) as DetailScene,
+      revision: get().revision + 1,
+    });
+  },
+}));
+
 let handlers: DetailsHandlers | null = null;
-const listeners = new Set<() => void>();
 
 export function setModalDetailsHandlers(next: DetailsHandlers): void {
   handlers = next;
 }
 
 export function getModalDetails(): DetailsState {
-  return state;
+  return useDetails.getState();
 }
 
-export function subscribeModalDetails(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeModalDetails = useDetails.subscribe;
 
 export function setModalDetails(item: unknown, scene: unknown): void {
-  state = {
-    item: (item ?? {}) as DetailItem,
-    scene: (scene ?? {}) as DetailScene,
-    revision: state.revision + 1,
-  };
-  for (const listener of listeners) listener();
+  useDetails.getState().publish(item, scene);
 }
 
 /**
@@ -247,11 +253,7 @@ function Row(props: { label: string; children: unknown }): unknown {
 }
 
 export function ModalDetails(): unknown {
-  const current = React.useSyncExternalStore(
-    subscribeModalDetails,
-    getModalDetails,
-    getModalDetails
-  );
+  const current = useDetails((state) => state);
   const [copied, setCopied] = React.useState(false);
   const [localLinks, setLocalLinks] = React.useState<{
     endpoint: string;

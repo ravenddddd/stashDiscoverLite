@@ -11,7 +11,7 @@ import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { hiddenIgnoredCount } from "../data/sources";
 import { retryLoad, setIgnoredShown } from "../controller";
 import { sessionState as _state } from "../state/session";
-import { getTabView, subscribeTabView } from "../state/tab-view";
+import { useTabView } from "../state/tab-view";
 import { TabFooter } from "./footer";
 import { SceneGrid } from "./scene-card";
 import { TabToolbar } from "./toolbar";
@@ -47,11 +47,7 @@ function SmallButton(props: {
  */
 function ContentHeader(): unknown {
   // Re-render on every publish; the fields come straight from sessionState.
-  const view = React.useSyncExternalStore(
-    subscribeTabView,
-    getTabView,
-    getTabView
-  );
+  const view = useTabView((state) => state);
 
   const hiddenIgnored = _state.showIgnored ? 0 : hiddenIgnoredCount();
   if (!view.errorText && !_state.showIgnored && hiddenIgnored === 0)

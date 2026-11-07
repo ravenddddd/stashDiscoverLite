@@ -56,10 +56,9 @@ import {
   type SearchNotice,
   type SearchPayload,
   type SearchResource,
-  getModalSearchState,
   pushSearchNotice,
   setSearchLoading,
-  subscribeModalSearch,
+  useModalSearch,
 } from "../search-state";
 
 interface SearchResults {
@@ -390,11 +389,7 @@ function Notices(props: { notices: SearchNotice[] }): unknown {
 }
 
 export function SearchPanel(): unknown {
-  const store = React.useSyncExternalStore(
-    subscribeModalSearch,
-    getModalSearchState,
-    getModalSearchState
-  );
+  const store = useModalSearch();
 
   const [input, setInput] = React.useState("");
   const [candidates, setCandidates] = React.useState<SearchQuery[]>([]);

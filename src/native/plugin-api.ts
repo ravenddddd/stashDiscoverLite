@@ -1,0 +1,48 @@
+/**
+ * The pieces of Stash's `PluginApi` the main bundle touches.
+ *
+ * One typed accessor instead of a `window as Window & {...}` cast per module.
+ * Everything is optional because a plugin script can run before Stash assigns
+ * the object, and an older Stash may miss a key: the callers check.
+ */
+import type { ReactLike } from "../ui/react";
+
+export interface ReactDOMLike {
+  createPortal(node: unknown, container: Element): unknown;
+}
+
+export interface LibrariesLike {
+  Bootstrap?: Record<string, unknown>;
+  ReactRouterDOM?: Record<string, unknown>;
+  ReactFontAwesome?: { FontAwesomeIcon?: unknown };
+  FontAwesomeSolid?: Record<string, unknown>;
+}
+
+/** The patch hooks: an "after" hook sees the props, the context and the render. */
+export interface PatchLike {
+  after(
+    component: string,
+    hook: (props: unknown, context: unknown, original: unknown) => unknown
+  ): void;
+  before?(component: string, hook: (props: unknown) => unknown): void;
+}
+
+/** The GraphQL hooks Stash exposes to plugin components. */
+export interface GqlLike {
+  useConfigurationQuery?: () => { data?: unknown };
+}
+
+export interface PluginApiLike {
+  React?: ReactLike;
+  ReactDOM?: ReactDOMLike;
+  patch?: PatchLike;
+  register?: { route?: unknown };
+  GQL?: GqlLike;
+  libraries?: LibrariesLike;
+  components?: Record<string, unknown>;
+}
+
+export function pluginApi(): PluginApiLike | undefined {
+  if (typeof window === "undefined") return undefined;
+  return (window as Window & { PluginApi?: PluginApiLike }).PluginApi;
+}

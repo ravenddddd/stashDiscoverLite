@@ -24,14 +24,9 @@ import { setNativeFormatter } from "@/lib/i18n";
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
-// @ts-expect-error -- untyped on purpose
-import { createRoot } from "react-dom/client";
-// @ts-expect-error -- untyped on purpose
-import { act } from "react-dom/test-utils";
+import { act, cleanup, render } from "@testing-library/react";
 
-type Root = { render(node: unknown): void; unmount(): void };
 let container: HTMLElement;
-let root: Root;
 const onPerformer = vi.fn();
 const toast = vi.fn();
 
@@ -71,18 +66,11 @@ beforeEach(() => {
     globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
   setModalDetailsHandlers({ onPerformer, toast });
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
-  act(() => {
-    root.render(React.createElement(ModalDetails, null));
-  });
+  container = render(React.createElement(ModalDetails, null)).container;
 });
 
 afterEach(() => {
-  act(() => {
-    root.unmount();
-  });
+  cleanup();
   setNativeFormatter(null);
   vi.useRealTimers();
 });

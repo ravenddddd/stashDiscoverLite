@@ -66,19 +66,19 @@ export interface IgnoreSceneResult extends IgnoreWriteResult {
 }
 
 interface BoxSceneLike {
-  id?: string;
-  title?: string;
-  code?: string;
-  release_date?: string;
-  studio?: { name?: string };
-  performers?: Array<{ performer?: { name?: string } }>;
-  images?: Array<{ url?: string }>;
+  id?: string | number | null;
+  title?: string | null;
+  code?: string | null;
+  release_date?: string | null;
+  studio?: { name?: string | null } | null;
+  performers?: Array<{ performer?: { name?: string | null } | null } | null>;
+  images?: Array<{ url?: string | null } | null>;
 }
 
-interface IgnoreSceneInput {
+export interface IgnoreSceneInput {
   scene?: BoxSceneLike;
-  endpoint?: string;
-  images?: Array<{ url?: string }>;
+  endpoint?: string | null;
+  images?: Array<{ url?: string | null } | null> | null;
 }
 
 interface IgnorePerformerInput {
@@ -267,7 +267,7 @@ export function ignoreScene(item: IgnoreSceneInput): IgnoreSceneResult {
   if (!endpoint || !scene.id) return { ok: false, dropped: 0, error: "no key" };
 
   const record = ignoreStore();
-  const key = ignoreKey(endpoint, scene.id);
+  const key = ignoreKey(endpoint, String(scene.id));
   if (!record.scenes[key]) {
     const images = item.images?.length ? item.images : scene.images || [];
     const names: string[] = [];

@@ -3,9 +3,10 @@
  * the action row hands to the panel, and the notices both of them show.
  *
  * The panel owns the results (they are its local state, and a rebuild of the
- * body is meant to drop them); this module is only the channel between the two
+ * body is meant to drop them); this store is only the channel between the two
  * React roots plus the "search is running" flag the action row's button needs.
  */
+import { create } from "zustand";
 import type { QueryScene } from "./search-query";
 
 export interface SearchResource {
@@ -45,7 +46,7 @@ export interface SearchNotice {
   type: "info" | "error";
 }
 
-interface ModalSearchState {
+export interface ModalSearchState {
   target: { item: unknown; scene: QueryScene } | null;
   request: SearchRequest | null;
   loading: boolean;
@@ -55,35 +56,26 @@ interface ModalSearchState {
 const NOTICE_MS = 5000;
 const NOTICE_MAX = 3;
 
-let state: ModalSearchState = {
+let nextSeq = 0;
+let nextNoticeId = 1;
+
+export const useModalSearch = create<ModalSearchState>(() => ({
   target: null,
   request: null,
   loading: false,
   notices: [],
-};
-let nextSeq = 0;
-let nextNoticeId = 1;
-const listeners = new Set<() => void>();
+}));
 
-function publish(next: Partial<ModalSearchState>): void {
-  state = { ...state, ...next };
-  for (const listener of listeners) listener();
-}
-
+/** The state itself, for code that is not a component. */
 export function getModalSearchState(): ModalSearchState {
-  return state;
+  return useModalSearch.getState();
 }
 
-export function subscribeModalSearch(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeModalSearch = useModalSearch.subscribe;
 
 /** Back to the state before any scene: used by tests, never by the modal. */
 export function resetModalSearch(): void {
-  publish({
+  useModalSearch.setState({
     target: null,
     request: null,
     loading: false,
@@ -93,7 +85,7 @@ export function resetModalSearch(): void {
 
 /** A new scene: forget the previous results, request and notices. */
 export function openModalSearch(item: unknown, scene: QueryScene): void {
-  publish({
+  useModalSearch.setState({
     target: { item, scene },
     request: null,
     loading: false,
@@ -103,26 +95,31 @@ export function openModalSearch(item: unknown, scene: QueryScene): void {
 
 /** The detail arrived; queries now see its performers and dates. */
 export function updateModalSearchScene(scene: QueryScene): void {
+  const state = useModalSearch.getState();
   if (!state.target) return;
-  publish({ target: { item: state.target.item, scene } });
+  useModalSearch.setState({
+    target: { item: state.target.item, scene },
+  });
 }
 
 /** The "Search Resources" action. The panel picks the query up from here. */
 export function requestModalSearch(query: string | null = null): void {
   nextSeq += 1;
-  publish({
+  useModalSearch.setState({
     request: { seq: nextSeq, query: query?.trim() ? query : null },
     loading: true,
   });
 }
 
 export function setSearchLoading(loading: boolean): void {
-  if (state.loading === loading) return;
-  publish({ loading });
+  if (useModalSearch.getState().loading === loading) return;
+  useModalSearch.setState({ loading });
 }
 
 export function dismissSearchNotice(id: number): void {
-  publish({ notices: state.notices.filter((notice) => notice.id !== id) });
+  useModalSearch.setState((state) => ({
+    notices: state.notices.filter((notice) => notice.id !== id),
+  }));
 }
 
 /** A transient line above the results (a failure, mostly). */
@@ -131,6 +128,8 @@ export function pushSearchNotice(
   type: SearchNotice["type"] = "info"
 ): void {
   const notice: SearchNotice = { id: nextNoticeId++, text, type };
-  publish({ notices: [...state.notices, notice].slice(-NOTICE_MAX) });
+  useModalSearch.setState((state) => ({
+    notices: [...state.notices, notice].slice(-NOTICE_MAX),
+  }));
   setTimeout(() => dismissSearchNotice(notice.id), NOTICE_MS);
 }

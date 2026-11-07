@@ -7,7 +7,7 @@
  * `tab-controls`; the selection bar is a React child of the toolbar.
  */
 import { tn } from "@/lib/i18n";
-import { getTabView, subscribeTabView } from "@/features/tab/state/tab-view";
+import { useTabView } from "@/features/tab/state/tab-view";
 import { React } from "@/ui/react";
 import { useZoomKeybinds, ZoomSelect } from "@/native/ZoomSlider";
 import { ClearableInput } from "@/native/ClearableInput";
@@ -20,11 +20,7 @@ import { changePerPage, changeSort } from "../controller";
 const SEARCH_DEBOUNCE_MS = 250;
 
 export function TabToolbar(): unknown {
-  const state = React.useSyncExternalStore(
-    subscribeTabView,
-    getTabView,
-    getTabView
-  ).toolbar;
+  const state = useTabView((view) => view.toolbar);
   const [draft, setDraft] = React.useState(state.searchQuery);
   const [composing, setComposing] = React.useState(false);
 

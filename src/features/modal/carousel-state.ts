@@ -2,63 +2,54 @@
  * The scene modal's carousel state: the visible image list and the viewed
  * index.
  *
+ * A zustand store, which is the standard shape the rest of the plugin's new
+ * stores follow: one module per store, actions on the store, and a selector
+ * for React. `useCarousel.getState()` is how non-React code (the controller)
+ * reads and writes it, so nothing mutates the object directly.
+ *
  * The image list is assembled in `features/modal/controller.ts` (catalog
- * images, then the r18 shots the backend returns); it mutates this object and
- * calls `publishCarousel`, and the React carousel reads it.
+ * images, then the r18 shots the backend returns).
  */
+import { create } from "zustand";
 
 /** Whether the backend found an r18 shot gallery for this scene. */
 export type ShotsState = "unknown" | "none" | "found";
 
-export interface CarouselState {
+interface CarouselStore {
   images: string[];
   index: number;
   shots: ShotsState;
+  /** A fresh scene: one provisional image, no shot knowledge yet. */
+  reset(images: string[]): void;
+  /** The backend answered: "none" drives the corner label. */
+  setShots(state: ShotsState): void;
+  /** Replaces the list, keeping the viewed image when it still exists. */
+  setImages(images: string[]): void;
+  /** Moves to a slide; a no-op when it is already there. */
+  select(index: number): void;
 }
 
-export const carouselState: CarouselState = {
+export const useCarousel = create<CarouselStore>((set, get) => ({
   images: [],
   index: 0,
   shots: "unknown",
-};
 
-let revision = 0;
-const listeners = new Set<() => void>();
+  reset(images) {
+    set({ images, index: 0, shots: "unknown" });
+  },
 
-export function getCarouselRevision(): number {
-  return revision;
-}
+  setShots(shots) {
+    if (get().shots !== shots) set({ shots });
+  },
 
-export function subscribeCarousel(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+  setImages(images) {
+    set((state) => ({
+      images,
+      index: state.index >= images.length ? 0 : state.index,
+    }));
+  },
 
-export function publishCarousel(): void {
-  revision++;
-  for (const listener of listeners) listener();
-}
-
-/** A fresh scene: one provisional image, no shot knowledge yet. */
-export function resetCarousel(images: string[]): void {
-  carouselState.images = images;
-  carouselState.index = 0;
-  carouselState.shots = "unknown";
-  publishCarousel();
-}
-
-/** The backend answered: "none" drives the corner label. */
-export function setCarouselShots(state: ShotsState): void {
-  if (carouselState.shots === state) return;
-  carouselState.shots = state;
-  publishCarousel();
-}
-
-/** Replaces the list, keeping the viewed image when it still exists. */
-export function setCarouselImages(images: string[]): void {
-  carouselState.images = images;
-  if (carouselState.index >= images.length) carouselState.index = 0;
-  publishCarousel();
-}
+  select(index) {
+    if (get().index !== index) set({ index });
+  },
+}));

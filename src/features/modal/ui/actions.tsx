@@ -15,7 +15,7 @@ import {
   faRotate,
 } from "@/native/stash";
 import { React } from "@/ui/react";
-import { getModalSearchState, subscribeModalSearch } from "../search-state";
+import { useModalSearch } from "../search-state";
 
 export interface SceneActionTarget {
   /** The fixed brand label, e.g. "StashDB". */
@@ -71,12 +71,7 @@ function IgnoreButton(): unknown {
 }
 
 export function SceneActions(props: { target: SceneActionTarget }): unknown {
-  const store = React.useSyncExternalStore(
-    subscribeModalSearch,
-    getModalSearchState,
-    getModalSearchState
-  );
-  const searching = store.loading;
+  const searching = useModalSearch((state) => state.loading);
   const [refreshing, setRefreshing] = React.useState(false);
 
   const refresh = () => {

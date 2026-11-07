@@ -4,15 +4,14 @@
  * This is the same interaction the discover page has (checkbox in the corner of
  * each card, select-all, ignore, import), but the tab is a native Stash grid
  * with a different style scope, so it keeps its own state and the checkbox
- * painting. The bar is a React component (`ui/selection-bar.tsx`) that
- * subscribes to the revision published here. The three actions that belong to
- * other subsystems — re-rendering, the import pipeline and the toast — are
- * registered by `main.ts`, the same way `state/tab-cards.ts` receives its
- * handlers.
+ * painting. The bar is a React component (`ui/selection-bar.tsx`) that reads
+ * the store; the three actions that belong to other subsystems — re-rendering,
+ * the import pipeline and the toast — are registered by `src/init.ts`.
  *
  * Decisions still go through `dpIgnore`, so the tab and the discover page share
  * one ignore store.
  */
+import { create } from "zustand";
 import { type SceneItemLike, selectionKey } from "@/data/scenes";
 import { t } from "@/lib/i18n";
 import { dpIgnore } from "@/stores/ignore";
@@ -39,23 +38,28 @@ export interface ToastOptions {
 }
 
 export interface SelectionHandlers {
-  /** Repaint the tab (main.ts: renderTabContent). */
+  /** Repaint the tab (init: renderTabContent). */
   render(): void;
-  /** Rescan the current entity (main.ts: loadMissingScenes). */
+  /** Rescan the current entity (init: loadMissingScenes). */
   loadMissing(): void;
-  /** The scene modal's notice strip (main.ts: showModalNotice). */
+  /** The scene modal's notice strip (init: showModalNotice). */
   notice(text: string, kind: "error" | "warning" | "info"): void;
-  /** The transient toast (main.ts: dpToast). */
+  /** The transient toast (init: toast). */
   toast(text: string, options?: ToastOptions): void;
 }
 
-export const selectionState: SelectionState = {
+export const useSelection = create<SelectionState>(() => ({
   on: false,
   keys: {},
   items: [],
   busy: false,
   prog: "",
-};
+}));
+
+/** The state itself, for code that is not a component. */
+export function getSelection(): SelectionState {
+  return useSelection.getState();
+}
 
 let handlers: SelectionHandlers | null = null;
 
@@ -67,42 +71,21 @@ function selectionRender(): void {
   handlers?.render();
 }
 
-// The selection bar is React-owned; it subscribes to this revision. Paging
-// changes the page count without changing the selection, which is why the bar
-// also subscribes to `tab-cards`.
-let revision = 0;
-const subscribers = new Set<() => void>();
-
-export function subscribeSelection(listener: () => void): () => void {
-  subscribers.add(listener);
-  return () => {
-    subscribers.delete(listener);
-  };
-}
-
-export function getSelectionRevision(): number {
-  return revision;
-}
-
-function selectionChanged(): void {
-  revision++;
-  for (const listener of subscribers) listener();
-}
-
 /** Clears the set when the tab switches entity: the old keys are meaningless. */
 export function resetSelection(): void {
-  selectionState.on = false;
-  selectionState.keys = {};
-  selectionState.items = [];
-  selectionState.busy = false;
-  selectionState.prog = "";
-  selectionChanged();
+  useSelection.setState({
+    on: false,
+    keys: {},
+    items: [],
+    busy: false,
+    prog: "",
+  });
 }
 
 // ─── State ────────────────────────────────────────────────────────────────
 
 export function selectionHas(item: SelectionItem): boolean {
-  return !!selectionState.keys[selectionKey(item)];
+  return !!useSelection.getState().keys[selectionKey(item)];
 }
 
 /** The items the current page shows. */
@@ -125,72 +108,71 @@ export interface SelectionBarModel {
 
 /** Everything the bar renders; pure so it can be tested without React. */
 export function selectionBarModel(): SelectionBarModel {
-  const count = selectionState.items.length;
+  const state = useSelection.getState();
+  const count = state.items.length;
   const pageCount = selectionPageCount();
   return {
     count,
     pageCount,
     allOn: pageCount > 0 && count >= pageCount,
-    busy: selectionState.busy,
-    progress: selectionState.prog || "…",
+    busy: state.busy,
+    progress: state.prog || "…",
   };
 }
 
 export function selectionProgress(text: string): void {
-  selectionState.prog = text;
-  selectionChanged();
+  useSelection.setState({ prog: text });
 }
 
 export function selectionToggle(item: SelectionItem | null | undefined): void {
   if (!item) return;
+  const state = useSelection.getState();
   const key = selectionKey(item);
-  if (selectionState.keys[key]) {
-    delete selectionState.keys[key];
-    selectionState.items = selectionState.items.filter(
-      (entry) => selectionKey(entry) !== key
-    );
+  if (state.keys[key]) {
+    const keys = { ...state.keys };
+    delete keys[key];
+    useSelection.setState({
+      keys,
+      items: state.items.filter((entry) => selectionKey(entry) !== key),
+    });
   } else {
-    selectionState.keys[key] = 1;
-    selectionState.items.push(item);
+    useSelection.setState({
+      keys: { ...state.keys, [key]: 1 },
+      items: [...state.items, item],
+    });
   }
   // Native leaves selection mode when the last item is cleared.
-  if (selectionState.on && selectionState.items.length === 0) {
+  if (state.on && useSelection.getState().items.length === 0) {
     selectionExit();
-    return;
   }
-  // The card's own `selected` prop repaints with the next view publish; the
-  // bar listens to the revision.
-  selectionChanged();
 }
 
 /** Toggles the current page as a unit; selections on other pages survive. */
 export function selectionAll(): void {
   const page = pageItems();
   if (!page.length) return;
+  const state = useSelection.getState();
   const allOn = page.every(selectionHas);
-  const keep = selectionState.items.filter((item) => !page.includes(item));
-  selectionState.items = keep.slice();
-  selectionState.keys = {};
-  for (const item of keep) selectionState.keys[selectionKey(item)] = 1;
+  const keep = state.items.filter((item) => !page.includes(item));
+  const items = keep.slice();
+  const keys: Record<string, number> = {};
+  for (const item of keep) keys[selectionKey(item)] = 1;
   if (!allOn) {
     for (const item of page) {
-      selectionState.keys[selectionKey(item)] = 1;
-      selectionState.items.push(item);
+      keys[selectionKey(item)] = 1;
+      items.push(item);
     }
   }
+  useSelection.setState({ items, keys });
   selectionRender();
-  selectionChanged();
 }
 
 export function selectionEnter(): void {
-  if (selectionState.busy || selectionState.on) return;
-  selectionState.on = true;
-  selectionState.keys = {};
-  selectionState.items = [];
-  selectionState.prog = "";
+  const state = useSelection.getState();
+  if (state.busy || state.on) return;
+  useSelection.setState({ on: true, keys: {}, items: [], prog: "" });
   bindSelectionEscape();
   selectionRender();
-  selectionChanged();
 }
 
 let escapeBound = false;
@@ -200,7 +182,8 @@ function bindSelectionEscape(): void {
   if (escapeBound) return;
   escapeBound = true;
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !selectionState.on || selectionState.busy) {
+    const state = useSelection.getState();
+    if (event.key !== "Escape" || !state.on || state.busy) {
       return;
     }
     if (document.querySelector(".sdr-scene-modal")) return;
@@ -209,13 +192,10 @@ function bindSelectionEscape(): void {
 }
 
 export function selectionExit(): void {
-  if (!selectionState.on || selectionState.busy) return;
-  selectionState.on = false;
-  selectionState.keys = {};
-  selectionState.items = [];
-  selectionState.prog = "";
+  const state = useSelection.getState();
+  if (!state.on || state.busy) return;
+  useSelection.setState({ on: false, keys: {}, items: [], prog: "" });
   selectionRender();
-  selectionChanged();
 }
 
 // ─── Batch actions ────────────────────────────────────────────────────────
@@ -227,8 +207,9 @@ export function selectionExit(): void {
  * the record still existed — two lists that disagree.
  */
 export function selectionIgnore(): void {
-  if (selectionState.busy) return;
-  const items = selectionState.items.slice();
+  const state = useSelection.getState();
+  if (state.busy) return;
+  const items = state.items.slice();
   if (!items.length) return;
   const keys: string[] = [];
   let dropped = 0;
@@ -253,9 +234,7 @@ export function selectionIgnore(): void {
     }
   }
 
-  selectionState.on = false;
-  selectionState.keys = {};
-  selectionState.items = [];
+  useSelection.setState({ on: false, keys: {}, items: [] });
   selectionRender();
 
   if (!keys.length) {

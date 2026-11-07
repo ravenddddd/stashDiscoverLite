@@ -2,9 +2,10 @@
  * Everything the tab pane renders, in one store.
  *
  * The renderer publishes one view model per pass — toolbar, footer, card page,
- * notice — instead of writing to four separate stores. The components are few
- * and shallow, so a single subscription each is cheaper than the plumbing.
+ * notice — instead of writing to four separate stores. Components subscribe to
+ * the slice they draw, so a toolbar change does not re-render the grid.
  */
+import { create } from "zustand";
 import type { SceneCardView } from "@/features/tab/data/scene-card-view";
 
 export type SortDirection = "ASC" | "DESC";
@@ -57,6 +58,11 @@ export interface TabViewState {
   revision: number;
 }
 
+interface TabViewStore extends TabViewState {
+  /** The renderer's one write per pass. */
+  publish(patch: Partial<Omit<TabViewState, "revision">>): void;
+}
+
 const EMPTY_FOOTER: FooterView = {
   visible: false,
   page: 1,
@@ -70,7 +76,7 @@ const EMPTY_FOOTER: FooterView = {
   allLoaded: true,
 };
 
-let state: TabViewState = {
+export const useTabView = create<TabViewStore>((set) => ({
   toolbar: {
     visible: false,
     searchQuery: "",
@@ -83,27 +89,24 @@ let state: TabViewState = {
   cards: { visible: false, cards: [], zoom: 1, revision: 0 },
   errorText: "",
   revision: 0,
-};
 
-const listeners = new Set<() => void>();
+  publish(patch) {
+    set((state) => ({ ...state, ...patch, revision: state.revision + 1 }));
+  },
+}));
 
+/** The whole state, for code that is not a component. */
 export function getTabView(): TabViewState {
-  return state;
+  return useTabView.getState();
 }
 
-export function subscribeTabView(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const subscribeTabView = useTabView.subscribe;
 
-/** The renderer's one write per pass. */
+/** Named for the renderer: one call publishes one pass. */
 export function publishTabView(
   patch: Partial<Omit<TabViewState, "revision">>
 ): void {
-  state = { ...state, ...patch, revision: state.revision + 1 };
-  for (const listener of listeners) listener();
+  useTabView.getState().publish(patch);
 }
 
 // ─── Handlers the DOM side still owns ─────────────────────────────────────

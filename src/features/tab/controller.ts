@@ -9,7 +9,7 @@ import { type StashBox, getStashBoxes } from "@/config/boxes";
 import { type PluginSettings, getPluginSettings } from "@/config/settings";
 import { t } from "@/lib/i18n";
 import { whenStoreReady } from "@/stores/server-store";
-import { selectionState } from "@/features/tab/selection";
+import { useSelection } from "@/features/tab/selection";
 import { sessionState as _state } from "@/features/tab/state/session";
 import {
   type LocalEntity,
@@ -54,10 +54,7 @@ export async function loadMissingScenes(): Promise<void> {
   _state.showIgnored = false;
 
   // Switching entity invalidates the selection: the keys no longer match.
-  selectionState.on = false;
-  selectionState.keys = {};
-  selectionState.items = [];
-  selectionState.prog = "";
+  useSelection.setState({ on: false, keys: {}, items: [], prog: "" });
   requestTabRepaint();
 
   const isStudio = _state.entityType === "studio";

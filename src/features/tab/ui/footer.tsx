@@ -8,15 +8,12 @@
 import { t } from "@/lib/i18n";
 import { Pagination, PaginationIndex } from "@/native/Pagination";
 import { goToPage } from "../controller";
-import { getTabView, subscribeTabView } from "../state/tab-view";
+import { useTabView } from "../state/tab-view";
+// biome-ignore lint/correctness/noUnusedImports: JSX uses it (classic transform)
 import { React } from "@/ui/react";
 
 export function TabFooter({ part }: { part: "index" | "pager" }): unknown {
-  const state = React.useSyncExternalStore(
-    subscribeTabView,
-    getTabView,
-    getTabView
-  ).footer;
+  const state = useTabView((view) => view.footer);
   if (!state.visible) return null;
 
   if (part === "index") {

@@ -14,10 +14,8 @@ import { localImage } from "@/lib/image-cache";
 import { appUrl } from "@/lib/url";
 import {
   type CardEntry,
-  type CardsView,
-  getTabView,
   getTabViewHandlers,
-  subscribeTabView,
+  useTabView,
 } from "@/features/tab/state/tab-view";
 import { React } from "@/ui/react";
 import { HoverPopover } from "@/native/HoverPopover";
@@ -307,11 +305,7 @@ function SceneCard({ entry }: { entry: CardEntry }): unknown {
 }
 
 export function SceneGrid(): unknown {
-  const state: CardsView = React.useSyncExternalStore(
-    subscribeTabView,
-    getTabView,
-    getTabView
-  ).cards;
+  const state = useTabView((view) => view.cards);
   const gridRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {

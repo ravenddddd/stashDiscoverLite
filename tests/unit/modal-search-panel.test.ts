@@ -21,19 +21,10 @@ import {
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
-// @ts-expect-error -- untyped on purpose
-import { createRoot } from "react-dom/client";
-// @ts-expect-error -- untyped on purpose
-import { act } from "react-dom/test-utils";
-
-type Root = { render(node: unknown): void; unmount(): void };
-let container: HTMLElement;
-let root: Root;
+import { act, cleanup, render } from "@testing-library/react";
 
 function mount(): void {
-  act(() => {
-    root.render(React.createElement(SearchPanel, null));
-  });
+  render(React.createElement(SearchPanel, null));
 }
 
 async function startSearch(item: unknown, scene: QueryScene): Promise<void> {
@@ -178,16 +169,11 @@ beforeEach(() => {
     globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
   document.body.innerHTML = "";
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
   mount();
 });
 
 afterEach(() => {
-  act(() => {
-    root.unmount();
-  });
+  cleanup();
 });
 
 describe("the search panel", () => {
