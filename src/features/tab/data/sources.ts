@@ -61,8 +61,15 @@ export async function loadTabFromCatalog(): Promise<boolean> {
   }
 }
 
-/** True when the scene is on the ignore list. */
+/**
+ * True when the scene is on the ignore list.
+ *
+ * The store answers this per film now (`state`), which is also what makes an
+ * ignore written on one source hide the film on the others. The local mirror
+ * is the fallback for an item that came from somewhere else.
+ */
 export function isItemIgnored(item: MissingSceneItem): boolean {
+  if (item.state) return item.state === "ignored";
   const endpoint = item.endpoint ?? item.box?.endpoint;
   return dpIgnore.isSceneIgnored(
     String(endpoint ?? ""),

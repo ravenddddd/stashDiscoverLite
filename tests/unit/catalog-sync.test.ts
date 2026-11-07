@@ -3,11 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   callBoxSceneList: vi.fn(),
+  captureRanks: vi.fn(),
   catalogUpsert: vi.fn(),
   replaceOwnedKeys: vi.fn(),
   syncNext: vi.fn(),
   syncReport: vi.fn(),
   syncTargets: vi.fn(),
+  subscriptionsList: vi.fn(),
   callGQL: vi.fn(),
   getStashBoxes: vi.fn(),
   getPluginSettings: vi.fn(),
@@ -17,11 +19,13 @@ vi.mock("../../src/api/boxes", () => ({
   callBoxSceneList: mocks.callBoxSceneList,
 }));
 vi.mock("../../src/api/catalog", () => ({
+  captureRanks: mocks.captureRanks,
   catalogUpsert: mocks.catalogUpsert,
   replaceOwnedKeys: mocks.replaceOwnedKeys,
   syncNext: mocks.syncNext,
   syncReport: mocks.syncReport,
   syncTargets: mocks.syncTargets,
+  subscriptionsList: mocks.subscriptionsList,
 }));
 vi.mock("../../src/api/stash", () => ({ callGQL: mocks.callGQL }));
 vi.mock("../../src/config/boxes", () => ({
@@ -37,27 +41,6 @@ const BOX = "https://box/graphql";
 
 function wireQueries(): void {
   mocks.callGQL.mockImplementation(async (query: string) => {
-    if (query.includes("findPerformers")) {
-      return {
-        findPerformers: {
-          performers: [
-            {
-              id: "1",
-              stash_ids: [{ endpoint: BOX, stash_id: "P1" }],
-            },
-          ],
-        },
-      };
-    }
-    if (query.includes("findStudios")) {
-      return {
-        findStudios: {
-          studios: [
-            { id: "s1", stash_ids: [{ endpoint: BOX, stash_id: "S1" }] },
-          ],
-        },
-      };
-    }
     if (query.includes("findScenes")) {
       return {
         findScenes: {
@@ -81,6 +64,11 @@ beforeEach(() => {
   mocks.getStashBoxes.mockResolvedValue([{ name: "Box", endpoint: BOX }]);
   mocks.getPluginSettings.mockResolvedValue({ recentDays: "30" });
   mocks.syncTargets.mockResolvedValue({ added: 3, total: 3 });
+  // The targets come from the subscriptions, not from the library.
+  mocks.subscriptionsList.mockResolvedValue([
+    { entityType: "performer", localId: "1", endpoint: BOX, stashId: "P1" },
+    { entityType: "studio", localId: "s1", endpoint: BOX, stashId: "S1" },
+  ]);
   mocks.replaceOwnedKeys.mockResolvedValue({ count: 2 });
   mocks.catalogUpsert.mockResolvedValue({
     upserted: 1,
@@ -142,6 +130,40 @@ describe("runCatalogSync", () => {
       upserted: 1,
       errors: [],
     });
+  });
+
+  it("captures a trending page as a ranking and stops after it", async () => {
+    mocks.syncNext
+      .mockResolvedValueOnce({
+        endpoint: BOX,
+        kind: "trending",
+        target_id: "",
+        cursor_page: 1,
+      })
+      .mockResolvedValueOnce(null);
+    mocks.callBoxSceneList.mockResolvedValue({
+      count: 3,
+      scenes: [{ id: "a" }, { id: "b" }, { id: "c" }],
+      hasMore: true,
+    });
+
+    await runCatalogSync({ maxPages: 3 });
+
+    // The order is the information: the page arrives in rank order.
+    expect(mocks.captureRanks).toHaveBeenCalledWith(BOX, "trending", [
+      { id: "a", rank: 1 },
+      { id: "b", rank: 2 },
+      { id: "c", rank: 3 },
+    ]);
+    expect(mocks.callBoxSceneList).toHaveBeenCalledWith(
+      expect.objectContaining({ endpoint: BOX }),
+      expect.objectContaining({ sort: "TRENDING", page: 1 })
+    );
+    // One page and the target is done, whatever `hasMore` says.
+    expect(mocks.syncReport).toHaveBeenCalledTimes(1);
+    expect(mocks.syncReport).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "done", cursorPage: 1 })
+    );
   });
 
   it("reports a source failure and keeps the cursor", async () => {

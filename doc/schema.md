@@ -106,9 +106,15 @@ One `runPluginOperation` call, `mode: "store"`, with `op` and `payload`:
 | `catalog.replace_owned` | `{"keys": [...]}` | `{"count", "urls"}` |
 | `decisions.set` / `decisions.clear` | `{"kind": "wanted"|"ignored", "endpoint", "scene_id"}` | `{"kind", "keys"}` |
 | `decisions.list` | optional `kind` | `{"decisions": [{"kind", "key_kind", "key", "raw_url", "created_at"}]}` |
+| `subscriptions.set` | `{"entity_type", "local_id", "endpoint", "stash_id"}` | `{"entity_type", "local_id", "subscribed"}` |
+| `subscriptions.clear` | `{"entity_type", "local_id"}` | `{"entity_type", "local_id", "subscribed": false}` |
+| `subscriptions.list` | optional `entity_type` | `{"subscriptions": [...]}` |
 | `catalog.clear` | — | `{"ok": true}` (catalog only; decisions stay) |
+| `ranks.capture` | `{"endpoint", "list", "scenes": [{"id", "rank"?}]}` | `{"captured", "snapshot_id", "list", "count"}` |
+| `ranks.latest` | `{"endpoint", "list"}` | `{"snapshot", "rows": [{"id", "rank"}]}` |
 | `sync.targets` | `{"targets": [...]}` | `{"added", "total"}` |
 | `sync.next` | optional `endpoint` | `{"target": {...} \| null}` |
+| `sync.status` | optional `endpoint` | `{"targets": [{endpoint, kind, target_id, cursor_page, last_synced_at, status, error}]}` |
 | `sync.report` | target, cursor, status, counters | `{"ok": true}` |
 
 `patch` runs in one transaction. Each op is applied independently; a bad op is
@@ -251,8 +257,16 @@ sync_state(endpoint, recent_window_days, recent_cursor_page,
            recent_cursor_date, recent_last_at, last_error);
 ```
 
-Targets: every library performer and studio with an id on that box, every
-followed performer, plus one `recent` target per box. A run walks pages in
+Targets: every subscribed entity (v14), plus one `recent` and one `trending`
+target per box (v15). `recent` and `trending` are keyed by their source alone,
+so their empty `target_id` is the correct value — a non-empty rule there
+silently dropped both kinds until the queue was inspected. A
+library entity that is not subscribed is not queued — it stays browsable, and
+a refresh is something the reader asks for. `sync.targets` is a replace for
+the endpoints it is given: a target no longer listed (unsubscribed, or an
+entity that lost its box link) is deleted, so the queue cannot crawl anything
+nobody follows. `recent` is keyed by its source alone, so its empty id is the
+correct value, not a bad payload. A run walks pages in
 date-descending order and stops at the first page whose ids are all known,
 unless `last_full_at` is older than 30 days. `cursor_page` makes an overnight
 run resumable; each page is one transaction and upserts are idempotent.
@@ -266,6 +280,14 @@ The pass itself lives in `src/sync/`. One invocation:
    `sync.report`. Each page is reported before the next target is picked, so a
    closed tab loses at most one page. The freshest target goes to the back of
    the queue, which spreads a long filmography over many passes.
+
+A pass is triggered by the settings in the manifest: one when a plugin page
+opens (rate-limited to one per ten minutes), and one every
+`syncIntervalMinutes` while any Stash page is open — skipped on a hidden tab
+unless `syncIdleOnly` is off. Every trigger goes through one guard, so two
+passes never overlap; a due interval that fires mid-pass is dropped, not
+queued. `syncPagesPerPass` bounds each pass and the queue resumes at the
+stored cursor.
 
 A page ends a target when it is short, when every id on it was already in the
 catalog (`known === sceneCount`), or when a `recent` walk crosses the date
@@ -374,6 +396,55 @@ decisions(kind, key_kind, key, raw_url, created_at,
   snapshot face of the same decision and is what the ignore manager renders
   without a query. `ignore_scene.set`/`del` write both, so the two cannot
   drift; the table goes when the manager reads `films` instead.
+
+## v14 — subscriptions
+
+What the background crawler follows.
+
+```sql
+subscriptions(entity_type, local_id, endpoint, stash_id, created_at,
+              PRIMARY KEY (entity_type, local_id));
+```
+
+- A subscription is the plugin's own flag on a library entity, not Stash's
+  favourite: favouriting is a library decision the user makes for their own
+  reasons, and following is a choice about this plugin's traffic.
+- The library entry is the prerequisite. The tab only exists on an entity
+  page, and the box link a sync target needs comes from that page's
+  `stash_ids`, so an entity the library does not hold cannot be followed —
+  nor browsed, since there is no page to open.
+- `entity_type` is `performer` or `studio`; the two share a local id space, so
+  the pair is the key.
+- Subscribing does not mean the entity is fetched on demand or kept
+  up to date by itself: it puts the entity's filmography in the background
+  queue. An unsubscribed entity can still be browsed and refreshed by hand.
+- The link columns are a point-in-time copy. A different source can be chosen
+  later; the target list re-reads the entity's `stash_ids` when it runs.
+
+## v15 — ranking snapshots
+
+A ranking is an observation, not a fact: the same film moves, entries appear
+and vanish, and a stored list without its capture time claims to be true
+forever. So a capture is a snapshot.
+
+```sql
+rank_snapshots(id, endpoint, list, captured_at, content_hash,
+               UNIQUE (endpoint, list, content_hash));
+rank_rows(snapshot_id, box_scene_id, rank, PRIMARY KEY (snapshot_id, box_scene_id));
+```
+
+- The sync's `trending` target fetches the source's top page (`sort:
+  TRENDING`) and calls `ranks.capture` with the scenes in the order they
+  arrived; the target is done after that one page — the order is the
+  information, and a second page is a different list.
+- A capture whose content matches the newest snapshot of that list is not
+  stored again: the source's ordering often holds for hours, and repeating it
+  every pass would grow the table for no information. The hash covers
+  `id:rank` pairs, so a moved entry is a new snapshot.
+- Rows keep the source's scene ids, not catalog keys: a trending list can name
+  a film the catalog has never crawled, and the join happens when a view asks.
+- Retention is not implemented yet; the plan is to keep the newest snapshot
+  and prune older ones on capture.
 
 ## Python requirement
 

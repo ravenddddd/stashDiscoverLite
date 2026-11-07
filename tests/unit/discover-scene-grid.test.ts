@@ -85,7 +85,16 @@ describe("sceneGrid", () => {
   });
 
   it("shows the countdown in place of the preview pill", () => {
-    const grid = sceneGrid([item("a", { release_date: "2026-11-10" })], {
+    // Relative to today: a fixed date turns this test into a calendar.
+    const release = new Date();
+    release.setDate(release.getDate() + 3);
+    const pad = (value: number) => String(value).padStart(2, "0");
+    const date = [
+      release.getFullYear(),
+      pad(release.getMonth() + 1),
+      pad(release.getDate()),
+    ].join("-");
+    const grid = sceneGrid([item("a", { release_date: date })], {
       days: true,
     });
     const card = grid.querySelectorAll(".sdr-scene-card")[0] as HTMLElement;

@@ -19,9 +19,9 @@ vi.mock("../../src/api/boxes", () => ({
   callBoxGQL: (...args: unknown[]) => callBoxGQL(...args),
 }));
 
-const catalogQuery = vi.fn();
+const catalogFilms = vi.fn();
 vi.mock("../../src/api/catalog", () => ({
-  catalogQuery: (...args: unknown[]) => catalogQuery(...args),
+  catalogFilms: (...args: unknown[]) => catalogFilms(...args),
 }));
 
 const getStashBoxes = vi.fn();
@@ -260,6 +260,14 @@ describe("paging", () => {
     images: [],
   };
 
+  /** One film as `catalog.films` answers: the card, state and sources. */
+  const film = (scene: typeof row, state = "none") => ({
+    key: `${BOX.endpoint}:${scene.id}`,
+    state,
+    sources: [{ endpoint: BOX.endpoint, id: scene.id }],
+    scene,
+  });
+
   it("loads from the catalog when it has rows", async () => {
     callGQL.mockImplementation(routeGQL);
     getStashBoxes.mockResolvedValue([BOX]);
@@ -267,7 +275,7 @@ describe("paging", () => {
       recentDays: "180",
       previewDays: "7",
     });
-    catalogQuery.mockResolvedValue({ scenes: [row], count: 1 });
+    catalogFilms.mockResolvedValue({ films: [film(row)], count: 1 });
 
     await loadMissingScenes();
 
@@ -283,7 +291,7 @@ describe("paging", () => {
     callGQL.mockImplementation(routeGQL);
     getStashBoxes.mockResolvedValue([BOX]);
     getPluginSettings.mockResolvedValue({});
-    catalogQuery.mockResolvedValue({ scenes: [] });
+    catalogFilms.mockResolvedValue({ films: [], count: 0 });
 
     await loadMissingScenes();
 
@@ -358,7 +366,7 @@ describe("paging", () => {
 
 describe("catalog failures", () => {
   it("returns false when the catalog read throws", async () => {
-    catalogQuery.mockRejectedValue(new Error("plugin not installed"));
+    catalogFilms.mockRejectedValue(new Error("plugin not installed"));
     sessionState.queryBoxes = [BOX];
     sessionState.boxStashIds = { [BOX.endpoint]: "box-1" };
 
@@ -426,26 +434,26 @@ describe("preferred source", () => {
     callGQL.mockImplementation(routeWithTwoSources);
     getStashBoxes.mockResolvedValue([BOX, OTHER]);
     getPluginSettings.mockResolvedValue({ preferredBox: "stashdb" });
-    catalogQuery.mockResolvedValue({ scenes: [] });
+    catalogFilms.mockResolvedValue({ films: [], count: 0 });
 
     await loadMissingScenes();
 
     expect(sessionState.queryBoxes.map((box) => box.endpoint)).toEqual([
       BOX.endpoint,
     ]);
-    expect(catalogQuery).toHaveBeenCalledTimes(1);
+    expect(catalogFilms).toHaveBeenCalledTimes(1);
   });
 
   it("falls back to every linked box when the preferred one has no id", async () => {
     callGQL.mockImplementation(routeWithTwoSources);
     getStashBoxes.mockResolvedValue([BOX, OTHER]);
     getPluginSettings.mockResolvedValue({ preferredBox: "pmvstash" });
-    catalogQuery.mockResolvedValue({ scenes: [] });
+    catalogFilms.mockResolvedValue({ films: [], count: 0 });
 
     await loadMissingScenes();
 
     expect(sessionState.queryBoxes).toHaveLength(2);
-    expect(catalogQuery).toHaveBeenCalledTimes(2);
+    expect(catalogFilms).toHaveBeenCalledTimes(2);
   });
 
   it("reports a fatal read when the performer is gone", async () => {

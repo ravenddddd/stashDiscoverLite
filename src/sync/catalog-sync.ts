@@ -10,12 +10,15 @@
  * (the freshest target goes to the back of the queue), which spreads a long
  * filmography across many passes instead of blocking on it.
  */
+import { CATALOG_SYNCED_EVENT } from "@/constants";
 import { callBoxSceneList } from "@/api/boxes";
 import { prefetchImages } from "@/lib/image-cache";
 import type { BoxScenePage } from "@/api/box-types";
 import {
+  captureRanks,
   catalogUpsert,
   replaceOwnedKeys,
+  subscriptionsList,
   syncNext,
   syncReport,
   syncTargets,
@@ -26,17 +29,11 @@ import { getPluginSettings } from "@/config/settings";
 import { isBoxPageOutOfWindow } from "@/data/scenes";
 import { recentCutoffDate } from "@/lib/dates";
 import { planAfterPage } from "./pages";
-import {
-  type FollowedRef,
-  type LocalEntity,
-  type SyncTargetKind,
-  buildSyncTargets,
-} from "./targets";
+import { type SyncTargetKind, buildSyncTargets } from "./targets";
 
 const DEFAULT_PER_PAGE = 100;
 const DEFAULT_MAX_PAGES = 20;
 const OWNED_PAGE_SIZE = 1000;
-const FOLLOW_KEY = "SDR:dp:follow.v1";
 
 export interface SyncOptions {
   maxPages?: number;
@@ -84,24 +81,8 @@ export async function runCatalogSync(
   const parsedDays = Number.parseInt(String(settings.recentDays ?? ""), 10);
   const recentDays = Number.isFinite(parsedDays) ? parsedDays : 180;
 
-  const [performers, studios] = await Promise.all([
-    loadEntities(
-      "query{findPerformers(filter:{per_page:-1}){performers{id stash_ids{endpoint stash_id}}}}",
-      "findPerformers",
-      "performers"
-    ),
-    loadEntities(
-      "query{findStudios(filter:{per_page:-1}){studios{id stash_ids{endpoint stash_id}}}}",
-      "findStudios",
-      "studios"
-    ),
-  ]);
-  const targets = buildSyncTargets({
-    boxes,
-    performers,
-    studios,
-    followed: readFollowed(),
-  });
+  const subscriptions = await subscriptionsList();
+  const targets = buildSyncTargets({ boxes, subscriptions });
   const targetState = await syncTargets(targets);
   await replaceOwnedKeys(await loadOwnedKeys());
 
@@ -190,14 +171,30 @@ export async function runCatalogSync(
         }
       );
 
-    const plan = planAfterPage({
-      sceneCount: scenes.length,
-      knownCount: upsert.known,
-      hasMore: result?.hasMore,
-      perPage,
-      page,
-      windowDone,
-    });
+    // A ranking is one page: the order is the information, and the source's
+    // top hundred is the list.
+    if (target.kind === "trending") {
+      await captureRanks(
+        box.endpoint,
+        "trending",
+        scenes.map((scene, index) => ({
+          id: String((scene as { id?: unknown }).id ?? ""),
+          rank: index + 1,
+        }))
+      );
+    }
+
+    const plan =
+      target.kind === "trending"
+        ? { done: true, nextCursor: 1, full: true }
+        : planAfterPage({
+            sceneCount: scenes.length,
+            knownCount: upsert.known,
+            hasMore: result?.hasMore,
+            perPage,
+            page,
+            windowDone,
+          });
 
     const now = Date.now();
     await syncReport({
@@ -223,6 +220,9 @@ export async function runCatalogSync(
     });
   }
 
+  // The tab and the page both read the catalog; a pass that changed it should
+  // show up without waiting for the next visit.
+  window.dispatchEvent(new CustomEvent(CATALOG_SYNCED_EVENT));
   return summary;
 }
 
@@ -244,38 +244,15 @@ function buildBoxInput(
     if (cutoff) input.date = { value: cutoff, modifier: "GREATER_THAN" };
     return input;
   }
+  if (kind === "trending") {
+    input.sort = "TRENDING";
+    return input;
+  }
   input[kind === "studio" ? "studios" : "performers"] = {
     value: [targetId],
     modifier: "INCLUDES",
   };
   return input;
-}
-
-async function loadEntities(
-  query: string,
-  field: string,
-  collection: string
-): Promise<LocalEntity[]> {
-  const data =
-    await callGQL<Record<string, Record<string, LocalEntity[]>>>(query);
-  return data?.[field]?.[collection] ?? [];
-}
-
-function readFollowed(): FollowedRef[] {
-  try {
-    const raw = localStorage.getItem(FOLLOW_KEY);
-    const parsed = raw
-      ? (JSON.parse(raw) as {
-          performers?: Record<string, { endpoint?: string; stashId?: string }>;
-        })
-      : null;
-    return Object.values(parsed?.performers ?? {}).map((entry) => ({
-      endpoint: entry?.endpoint,
-      stashId: entry?.stashId,
-    }));
-  } catch {
-    return [];
-  }
 }
 
 async function loadOwnedKeys(): Promise<string[]> {

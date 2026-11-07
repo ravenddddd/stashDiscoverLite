@@ -53,7 +53,7 @@ class StoreTest(unittest.TestCase):
 
     def test_empty_load_has_the_expected_shape(self):
         data = self.run_op("load")
-        self.assertEqual(data["version"], 13)
+        self.assertEqual(data["version"], 15)
         self.assertEqual(data["ignore_scenes"], [])
         self.assertEqual(data["ignore_performers"], [])
         self.assertEqual(data["followed"], [])
@@ -66,7 +66,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 13)
+        self.assertEqual(version, 15)
 
     def test_ignore_roundtrip_and_delete(self):
         result = self.patch(
@@ -333,7 +333,7 @@ class CatalogTest(unittest.TestCase):
         key = conn.execute("SELECT stash_key FROM scenes").fetchone()[0]
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         self.assertEqual(key, self.endpoint + ":old-1")
-        self.assertEqual(version, 13)
+        self.assertEqual(version, 15)
 
     def url_keys(self, scene_id):
         conn = self.store.connect(self.store.db_path(self.dir))
@@ -719,6 +719,69 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual([s["id"] for s in page["scenes"]], ["3", "2"])
 
 
+class SubscriptionsTest(unittest.TestCase):
+    """The plugin's own follow flag on a library entity."""
+
+    def setUp(self):
+        self.store = load_store()
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+
+    def run_op(self, op, payload=None):
+        return self.store.run(op, payload or {}, self.dir)
+
+    def set(self, **payload):
+        return self.run_op("subscriptions.set", payload)
+
+    def listed(self, **payload):
+        return self.run_op("subscriptions.list", payload)["subscriptions"]
+
+    def test_roundtrip(self):
+        result = self.set(
+            entity_type="Performer",
+            local_id="7",
+            endpoint="https://E/graphql",
+            stash_id="P-1",
+        )
+        self.assertEqual(result["subscribed"], True)
+        [row] = self.listed()
+        self.assertEqual(row["entity_type"], "performer")
+        self.assertEqual(row["local_id"], "7")
+        self.assertEqual(row["endpoint"], "https://e/graphql")
+        self.assertEqual(row["stash_id"], "p-1")
+
+    def test_a_performer_and_a_studio_can_share_an_id(self):
+        self.set(entity_type="performer", local_id="7")
+        self.set(entity_type="studio", local_id="7")
+        self.assertEqual(len(self.listed()), 2)
+
+    def test_setting_twice_updates_the_link(self):
+        self.set(entity_type="performer", local_id="7", stash_id="old")
+        self.set(entity_type="performer", local_id="7", stash_id="new")
+        [row] = self.listed()
+        self.assertEqual(row["stash_id"], "new")
+
+    def test_clear(self):
+        self.set(entity_type="studio", local_id="3", stash_id="S-1")
+        result = self.run_op(
+            "subscriptions.clear", {"entity_type": "studio", "local_id": "3"}
+        )
+        self.assertEqual(result["subscribed"], False)
+        self.assertEqual(self.listed(), [])
+
+    def test_filters_by_entity_type(self):
+        self.set(entity_type="performer", local_id="1")
+        self.set(entity_type="studio", local_id="2")
+        self.assertEqual(
+            [row["local_id"] for row in self.listed(entity_type="studio")], ["2"]
+        )
+
+    def test_rejects_an_unknown_entity_type(self):
+        with self.assertRaises(ValueError):
+            self.set(entity_type="tag", local_id="1")
+
+
 class DecisionsTest(unittest.TestCase):
     """Wanted and ignored: one decision per film, keyed by its pages."""
 
@@ -1057,6 +1120,76 @@ class FilmsTest(unittest.TestCase):
         )
         self.assertEqual(self.films()["count"], 2)
 
+class RanksTest(unittest.TestCase):
+    """Ranking snapshots: an observation with a time, stored once."""
+
+    def setUp(self):
+        self.store = load_store()
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+        self.endpoint = "https://e/graphql"
+
+    def run_op(self, op, payload=None):
+        return self.store.run(op, payload or {}, self.dir)
+
+    def capture(self, scenes):
+        return self.run_op(
+            "ranks.capture",
+            {"endpoint": self.endpoint, "list": "trending", "scenes": scenes},
+        )
+
+    def latest(self):
+        return self.run_op(
+            "ranks.latest", {"endpoint": self.endpoint, "list": "trending"}
+        )
+
+    def test_a_capture_keeps_the_order(self):
+        result = self.capture([{"id": "a"}, {"id": "b"}, {"id": "c"}])
+        self.assertEqual(result["captured"], True)
+        self.assertEqual(result["count"], 3)
+        latest = self.latest()
+        self.assertEqual(
+            [(row["id"], row["rank"]) for row in latest["rows"]],
+            [("a", 1), ("b", 2), ("c", 3)],
+        )
+        self.assertEqual(latest["snapshot"]["list"], "trending")
+
+    def test_an_unchanged_list_is_not_stored_again(self):
+        self.capture([{"id": "a"}, {"id": "b"}])
+        again = self.capture([{"id": "a"}, {"id": "b"}])
+        self.assertEqual(again["captured"], False)
+        conn = self.store.connect(self.store.db_path(self.dir))
+        try:
+            count = conn.execute("SELECT COUNT(*) FROM rank_snapshots").fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(count, 1)
+
+    def test_a_changed_order_is_a_new_snapshot(self):
+        self.capture([{"id": "a"}, {"id": "b"}])
+        changed = self.capture([{"id": "b"}, {"id": "a"}])
+        self.assertEqual(changed["captured"], True)
+        self.assertEqual([row["id"] for row in self.latest()["rows"]], ["b", "a"])
+
+    def test_an_explicit_rank_wins_over_the_position(self):
+        self.capture([{"id": "a", "rank": 10}, {"id": "b", "rank": 2}])
+        self.assertEqual(
+            [(row["id"], row["rank"]) for row in self.latest()["rows"]],
+            [("b", 2), ("a", 10)],
+        )
+
+    def test_an_empty_list_has_no_snapshot(self):
+        self.assertEqual(self.latest(), {"snapshot": None, "rows": []})
+
+    def test_unknown_list_is_rejected(self):
+        with self.assertRaises(ValueError):
+            self.run_op(
+                "ranks.capture",
+                {"endpoint": self.endpoint, "list": "weekly", "scenes": []},
+            )
+
+
 class SyncTest(unittest.TestCase):
     def setUp(self):
         self.store = load_store()
@@ -1081,9 +1214,84 @@ class SyncTest(unittest.TestCase):
     def test_targets_are_idempotent(self):
         first = self.targets(("performer", "P1"), ("studio", "S1"))
         self.assertEqual(first, {"added": 2, "total": 2, "at": first["at"]})
-        second = self.targets(("performer", "p1"))
+        second = self.targets(("performer", "p1"), ("studio", "s1"))
         self.assertEqual(second["added"], 0)
         self.assertEqual(second["total"], 2)
+
+    def test_a_recent_target_has_an_empty_id_and_is_still_queued(self):
+        # `recent` is keyed by its source alone. Treating the empty id as a bad
+        # payload used to drop every recent target without a word.
+        result = self.run_op(
+            "sync.targets",
+            {"targets": [{"endpoint": "e", "kind": "recent", "target_id": ""}]},
+        )
+        self.assertEqual(result["total"], 1)
+        target = self.run_op("sync.next")["target"]
+        self.assertEqual(target["kind"], "recent")
+        self.assertEqual(target["target_id"], "")
+
+    def test_a_recent_target_reports_its_progress(self):
+        self.run_op(
+            "sync.targets",
+            {"targets": [{"endpoint": "e", "kind": "recent", "target_id": ""}]},
+        )
+        self.run_op(
+            "sync.report",
+            {
+                "endpoint": "e",
+                "kind": "recent",
+                "target_id": "",
+                "cursor_page": 2,
+                "status": "done",
+                "pages": 1,
+                "upserts": 100,
+            },
+        )
+        target = self.run_op("sync.next")["target"]
+        self.assertEqual(target["cursor_page"], 2)
+
+    def test_a_trending_target_has_an_empty_id_too(self):
+        result = self.run_op(
+            "sync.targets",
+            {"targets": [{"endpoint": "e", "kind": "trending", "target_id": ""}]},
+        )
+        self.assertEqual(result["total"], 1)
+        self.run_op(
+            "sync.report",
+            {
+                "endpoint": "e",
+                "kind": "trending",
+                "target_id": "",
+                "cursor_page": 1,
+                "status": "done",
+                "pages": 1,
+                "upserts": 100,
+            },
+        )
+        target = self.run_op("sync.next")["target"]
+        self.assertEqual(target["kind"], "trending")
+
+    def test_a_target_no_longer_listed_is_dropped(self):
+        # The target list is derived from the subscriptions, so it is also the
+        # answer to what to forget: an unsubscribed entity must stop crawling.
+        self.targets(("performer", "p1"), ("studio", "s1"))
+        self.run_op(
+            "sync.report",
+            {
+                "endpoint": "e",
+                "kind": "performer",
+                "target_id": "p1",
+                "cursor_page": 3,
+                "pages": 2,
+                "upserts": 10,
+            },
+        )
+        result = self.targets(("performer", "p1"))
+        self.assertEqual(result["total"], 1)
+        # The kept target keeps its cursor; pruning does not restart it.
+        target = self.run_op("sync.next")["target"]
+        self.assertEqual(target["target_id"], "p1")
+        self.assertEqual(target["cursor_page"], 3)
 
     def test_next_walks_unseen_targets_first(self):
         self.targets(("performer", "p1"), ("performer", "p2"))

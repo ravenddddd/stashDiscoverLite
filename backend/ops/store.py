@@ -6,7 +6,7 @@ the full surface is one readable list, and a test can assert that every op the
 frontend calls is in it.
 """
 
-from ..store import catalog, db, decisions, images, schema, shots, sync
+from ..store import catalog, db, decisions, images, ranks, schema, shots, sync
 
 OPS = {
     "load": decisions.load,
@@ -20,12 +20,18 @@ OPS = {
     "decisions.set": decisions.set_op,
     "decisions.clear": decisions.clear_op,
     "decisions.list": decisions.list_op,
+    "subscriptions.set": decisions.set_subscription,
+    "subscriptions.clear": decisions.clear_subscription,
+    "subscriptions.list": decisions.list_subscriptions,
     "catalog.replace_owned": catalog.replace_owned,
     "shots.fetch": shots.fetch,
     "image.ensure": images.ensure,
     "image.reconcile": images.reconcile,
+    "ranks.capture": ranks.capture,
+    "ranks.latest": ranks.latest,
     "sync.targets": sync.targets,
     "sync.next": sync.next_target,
+    "sync.status": sync.status,
     "sync.report": sync.report,
 }
 

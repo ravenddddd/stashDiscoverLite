@@ -7,25 +7,17 @@ const BOXES = [
 ];
 
 describe("buildSyncTargets", () => {
-  it("takes performers, studios and followed from configured sources only", () => {
+  it("takes subscriptions and adds the source-wide streams", () => {
     const targets = buildSyncTargets({
       boxes: BOXES,
-      performers: [
+      subscriptions: [
         {
-          id: "1",
-          stash_ids: [
-            { endpoint: "https://stashdb.org/graphql", stash_id: "P1" },
-            { endpoint: "https://unknown/graphql", stash_id: "ignored" },
-          ],
+          entityType: "performer",
+          endpoint: "https://stashdb.org/graphql",
+          stashId: "P1",
         },
+        { entityType: "studio", endpoint: "https://j/graphql", stashId: "S1" },
       ],
-      studios: [
-        {
-          id: "s1",
-          stash_ids: [{ endpoint: "https://j/graphql", stash_id: "S1" }],
-        },
-      ],
-      followed: [{ endpoint: "https://j/graphql", stashId: "PF" }],
     });
 
     expect(targets).toEqual([
@@ -35,51 +27,67 @@ describe("buildSyncTargets", () => {
         targetId: "p1",
       },
       { endpoint: "https://j/graphql", kind: "studio", targetId: "s1" },
-      { endpoint: "https://j/graphql", kind: "performer", targetId: "pf" },
       { endpoint: "https://stashdb.org/graphql", kind: "recent", targetId: "" },
+      {
+        endpoint: "https://stashdb.org/graphql",
+        kind: "trending",
+        targetId: "",
+      },
       { endpoint: "https://j/graphql", kind: "recent", targetId: "" },
+      { endpoint: "https://j/graphql", kind: "trending", targetId: "" },
     ]);
   });
 
-  it("dedupes the same entity reached through several rows", () => {
+  it("crawls only what is subscribed, not the whole library", () => {
+    // The library holding an entity makes it browsable; it does not queue it.
+    const targets = buildSyncTargets({ boxes: BOXES, subscriptions: [] });
+    expect(targets.map((target) => target.kind)).toEqual([
+      "recent",
+      "trending",
+      "recent",
+      "trending",
+    ]);
+  });
+
+  it("dedupes the same entity subscribed twice", () => {
     const targets = buildSyncTargets({
       boxes: BOXES,
-      performers: [
+      subscriptions: [
         {
-          id: "1",
-          stash_ids: [
-            { endpoint: "https://stashdb.org/graphql", stash_id: "P1" },
-          ],
+          entityType: "performer",
+          endpoint: "https://stashdb.org/graphql",
+          stashId: "P1",
         },
         {
-          id: "2",
-          stash_ids: [
-            { endpoint: "https://STASHDB.org/graphql", stash_id: "p1" },
-          ],
+          entityType: "performer",
+          endpoint: "https://STASHDB.org/graphql",
+          stashId: "p1",
         },
       ],
-      studios: [],
     });
-
     expect(
       targets.filter((target) => target.kind === "performer")
     ).toHaveLength(1);
   });
 
-  it("ignores entities with no ids and unknown sources", () => {
+  it("ignores unknown sources, missing links and unknown entity types", () => {
     const targets = buildSyncTargets({
       boxes: BOXES,
-      performers: [
-        { id: "1", stash_ids: [] },
+      subscriptions: [
         {
-          id: "2",
-          stash_ids: [{ endpoint: "https://unknown/graphql", stash_id: "X" }],
+          entityType: "performer",
+          endpoint: "https://unknown/graphql",
+          stashId: "X",
         },
+        { entityType: "performer", endpoint: "https://j/graphql", stashId: "" },
+        { entityType: "tag", endpoint: "https://j/graphql", stashId: "T" },
       ],
-      studios: [],
-      followed: [{ endpoint: "https://unknown/graphql", stashId: "Y" }],
     });
-
-    expect(targets.map((target) => target.kind)).toEqual(["recent", "recent"]);
+    expect(targets.map((target) => target.kind)).toEqual([
+      "recent",
+      "trending",
+      "recent",
+      "trending",
+    ]);
   });
 });

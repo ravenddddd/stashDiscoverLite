@@ -12,7 +12,7 @@
  * paint. The card's duration and co-performers are stored, so nothing has to be
  * fetched until the modal asks for detail.
  */
-import { catalogQuery } from "@/api/catalog";
+import { catalogFilms } from "@/api/catalog";
 import type { BoxScene } from "@/api/box-types";
 import { noteImage } from "@/lib/image-cache";
 import type { StashBox } from "@/config/boxes";
@@ -28,6 +28,10 @@ export interface MissingSceneItem {
   images: Array<{ url: string; type: string }>;
   /** The cached r18 shot verdict, so the modal's badge is instant. */
   shotsStatus?: string;
+  /** owned | wanted | ignored | none, from the store's own state (v13). */
+  state?: string;
+  /** Every source this film appears on; the item itself is the first one. */
+  sources?: Array<{ endpoint: string; id: string }>;
 }
 
 export type CatalogTabItem = MissingSceneItem;
@@ -128,7 +132,9 @@ export async function loadCatalogTab(input: {
     const stashId = input.boxStashIds[box.endpoint];
     if (!stashId) continue;
 
-    const result = await catalogQuery({
+    // Films, not rows: a release carried by several sources is one entry with
+    // its sources attached, and the store's state travels with it.
+    const result = await catalogFilms({
       endpoint: box.endpoint,
       ...(input.entityType === "studio"
         ? { studio: stashId }
@@ -137,12 +143,13 @@ export async function loadCatalogTab(input: {
       limit,
     });
 
-    const rows = Array.isArray(result?.scenes) ? result.scenes : [];
+    const films = Array.isArray(result?.films) ? result.films : [];
     const boxCount =
-      typeof result?.count === "number" ? result.count : rows.length;
+      typeof result?.count === "number" ? result.count : films.length;
     perBox[box.endpoint] = boxCount;
     count += boxCount;
-    for (const row of rows) {
+    for (const film of films) {
+      const row = film.scene;
       items.push({
         box,
         boxName: box.name || box.endpoint,
@@ -150,6 +157,8 @@ export async function loadCatalogTab(input: {
         scene: catalogRowToScene(row),
         images: (row.images ?? []).map((url) => ({ url, type: "image" })),
         shotsStatus: row.shots_status ?? "",
+        state: film.state,
+        sources: film.sources,
       });
     }
   }

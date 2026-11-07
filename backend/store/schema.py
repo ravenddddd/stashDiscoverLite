@@ -14,7 +14,7 @@ from ..services import r18
 from ..services import urls as url_service
 from . import fields
 
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 15
 
 # v1 holds decisions only: what the browser used to keep in localStorage.
 _SCHEMA_V1 = """
@@ -390,6 +390,57 @@ CREATE INDEX IF NOT EXISTS decisions_by_key ON decisions(key);
 
 def _migrate_v13(conn):
     conn.executescript(_SCHEMA_V13)
+
+
+# v14: what the background crawler follows. A subscription is the plugin's own
+# flag on a library entity — not Stash's favourite — and it is what decides
+# whether an entity's filmography is refreshed without being asked.
+_SCHEMA_V14 = """
+CREATE TABLE IF NOT EXISTS subscriptions (
+  entity_type TEXT NOT NULL,
+  local_id TEXT NOT NULL,
+  endpoint TEXT NOT NULL DEFAULT '',
+  stash_id TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (entity_type, local_id)
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS subscriptions_by_target
+  ON subscriptions(endpoint, entity_type, stash_id);
+"""
+
+
+def _migrate_v14(conn):
+    conn.executescript(_SCHEMA_V14)
+
+
+# v15: what a source said was hot, and when it said it. A ranking is an
+# observation, not a fact: the same film moves, and "trending" without a
+# timestamp is a claim about forever. One snapshot per distinct ordering — a
+# repeated capture that changes nothing is not stored twice.
+_SCHEMA_V15 = """
+CREATE TABLE IF NOT EXISTS rank_snapshots (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  endpoint TEXT NOT NULL,
+  list TEXT NOT NULL,
+  captured_at INTEGER NOT NULL,
+  content_hash TEXT NOT NULL,
+  UNIQUE (endpoint, list, content_hash)
+);
+
+CREATE TABLE IF NOT EXISTS rank_rows (
+  snapshot_id INTEGER NOT NULL,
+  box_scene_id TEXT NOT NULL,
+  rank INTEGER NOT NULL,
+  PRIMARY KEY (snapshot_id, box_scene_id),
+  FOREIGN KEY (snapshot_id)
+    REFERENCES rank_snapshots(id) ON DELETE CASCADE
+) WITHOUT ROWID;
+"""
+
+
+def _migrate_v15(conn):
+    conn.executescript(_SCHEMA_V15)
     # v12 kept the hub cache in app_state, which `load` returns to the client.
     conn.execute("DELETE FROM app_state WHERE key = 'url_hubs'")
 
@@ -408,6 +459,8 @@ MIGRATIONS = (
     (11, _migrate_v11),
     (12, _migrate_v12),
     (13, _migrate_v13),
+    (14, _migrate_v14),
+    (15, _migrate_v15),
 )
 
 

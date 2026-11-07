@@ -17,6 +17,7 @@ import {
   loadLocalStudio,
 } from "./data/local";
 import { requestTabRepaint } from "./data/runtime";
+import { syncOnPageOpen } from "@/sync/schedule";
 import {
   getFilteredMissing,
   loadTabFromCatalog,
@@ -47,6 +48,8 @@ export async function loadMissingScenes(): Promise<void> {
     return;
   }
 
+  // Opening the tab asks for fresh data; the scheduler rate-limits it.
+  syncOnPageOpen();
   _state.loadInitiated = true;
   _state.loadError = "";
   _state.currentPage = 1;

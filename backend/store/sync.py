@@ -7,6 +7,8 @@ resumes instead of starting over.
 from . import db, fields
 
 MAX_TARGETS = fields.MAX_OPS
+# Kinds keyed by their source alone: no entity, so an empty id is correct.
+IDLESS_KINDS = ("recent", "trending")
 
 
 def targets(conn, payload, _plugin_dir=None):
@@ -15,6 +17,7 @@ def targets(conn, payload, _plugin_dir=None):
         raise ValueError("sync.targets needs a targets list")
     now = db.now_ms()
     added = 0
+    keep = {}
     with conn:
         for target in targets_in[:MAX_TARGETS]:
             if not isinstance(target, dict):
@@ -22,9 +25,16 @@ def targets(conn, payload, _plugin_dir=None):
             try:
                 endpoint = fields.part(target, "endpoint")
                 kind = fields.text(target, "kind").strip().lower()
-                target_id = fields.text(target, "target_id").strip().lower()
+                # `recent` and `trending` have no entity id; their key is the
+                # endpoint alone, so an empty id is the correct value rather
+                # than a bad payload.
+                if kind in IDLESS_KINDS:
+                    target_id = ""
+                else:
+                    target_id = fields.text(target, "target_id").strip().lower()
             except ValueError:
                 continue
+            keep.setdefault(endpoint, set()).add((kind, target_id))
             cursor = conn.execute(
                 "INSERT OR IGNORE INTO sync_targets"
                 "(endpoint, kind, target_id, cursor_page, status)"
@@ -32,8 +42,53 @@ def targets(conn, payload, _plugin_dir=None):
                 (endpoint, kind, target_id),
             )
             added += cursor.rowcount if cursor.rowcount > 0 else 0
+        # The list is derived, so it is also the answer to what to forget: a
+        # target on a configured source that is no longer listed is a stale
+        # subscription (or an entity that lost its box link), and leaving it
+        # queued would crawl something nobody follows.
+        for endpoint, wanted in keep.items():
+            for kind, target_id in conn.execute(
+                "SELECT kind, target_id FROM sync_targets WHERE endpoint = ?",
+                (endpoint,),
+            ).fetchall():
+                if (kind, target_id) not in wanted:
+                    conn.execute(
+                        "DELETE FROM sync_targets"
+                        " WHERE endpoint = ? AND kind = ? AND target_id = ?",
+                        (endpoint, kind, target_id),
+                    )
     total = conn.execute("SELECT COUNT(*) FROM sync_targets").fetchone()[0]
     return {"added": added, "total": total, "at": now}
+
+
+def status(conn, payload, _plugin_dir=None):
+    """The queue as it stands: what is waited on, what failed, where it is."""
+    endpoint = fields.optional_text(payload.get("endpoint"), 500).strip().lower()
+    sql = (
+        "SELECT endpoint, kind, target_id, cursor_page, last_synced_at,"
+        " last_full_at, status, error FROM sync_targets"
+    )
+    params = []
+    if endpoint:
+        sql += " WHERE endpoint = ?"
+        params.append(endpoint)
+    return {
+        "targets": [
+            {
+                "endpoint": row[0],
+                "kind": row[1],
+                "target_id": row[2],
+                "cursor_page": row[3],
+                "last_synced_at": row[4],
+                "last_full_at": row[5],
+                "status": row[6],
+                "error": row[7],
+            }
+            for row in conn.execute(
+                sql + " ORDER BY endpoint, kind, target_id", params
+            )
+        ]
+    }
 
 
 def next_target(conn, payload, _plugin_dir=None):
@@ -70,7 +125,11 @@ def next_target(conn, payload, _plugin_dir=None):
 def report(conn, payload, _plugin_dir=None):
     endpoint = fields.part(payload, "endpoint")
     kind = fields.text(payload, "kind").strip().lower()
-    target_id = fields.text(payload, "target_id").strip().lower()
+    # Same rule as `targets`: these kinds are keyed by their source alone.
+    if kind in IDLESS_KINDS:
+        target_id = ""
+    else:
+        target_id = fields.text(payload, "target_id").strip().lower()
     now = db.now_ms()
     cursor = payload.get("cursor_page", 1)
     if not isinstance(cursor, int) or cursor < 1:

@@ -38,6 +38,7 @@ import { clearAllImgFail } from "./stores/image-fail";
 import { callGQL } from "./api/stash";
 import { callBoxPerformerList, callBoxSceneList } from "./api/boxes";
 import { runCatalogSync } from "./sync/catalog-sync";
+import { startSyncScheduler, syncOnPageOpen } from "./sync/schedule";
 import { brandNameForEndpoint } from "./features/tab/data/sources";
 import { boxSceneUrl, boxWebBase } from "@/lib/box-url";
 import { bindOverlayClose, guardScrollChain } from "@/lib/overlay";
@@ -103,6 +104,9 @@ export function installPlugin(): void {
   // now, before any tab is injected; if Python is missing it resolves as
   // "unavailable" and the plugin stays on localStorage.
   installStoreSync();
+  // The queue is browser-driven: this is the only thing that makes it move
+  // without someone asking.
+  startSyncScheduler();
   let _storeHydrated = false;
   whenStoreReady().then(() => {
     _storeHydrated = true;
@@ -303,9 +307,10 @@ export function installPlugin(): void {
     // The lazy discover bundle reaches the server store through this object;
     // it is a separate script and cannot import these modules.
     store: storeBridge,
-    // Manual entry point for the catalog pass; the UI trigger lands with
-    // Phase 3.
+    // Manual entry point for the catalog pass.
     catalogSync: runCatalogSync,
+    // A plugin page opening is a request for fresh data (rate-limited inside).
+    syncOnOpen: syncOnPageOpen,
     // UI atoms
     // events
     SCENE_SAVED_EVENT: SCENE_SAVED_EVENT,

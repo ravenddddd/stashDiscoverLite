@@ -1,29 +1,25 @@
 /**
  * What the catalog should crawl.
  *
- * Targets are derived from the library, never stored as the source of truth:
- * every performer and studio that carries a stash-box id on a configured
- * source, every followed performer, and one `recent` target per source. The
- * server keeps the cursor for each; this function only decides the list.
+ * Three things: every subscribed entity, and one `recent` and one `trending`
+ * target per source (the exploration views need the source's own streams).
+ * Nothing else is crawled without being asked — the library holding an entity
+ * is what makes it browsable, not what makes it fetched, so a large library
+ * no longer queues every filmography it knows about.
+ *
+ * The subscription carries the box link it was made with. The server keeps the
+ * cursor for each target; this function only decides the list.
  */
 import type { StashBox } from "@/config/boxes";
 
-export interface StashIdRow {
+export interface SubscriptionRef {
+  /** "performer" or "studio"; the pair with the id is the subscription. */
+  entityType?: string | null;
   endpoint?: string | null;
-  stash_id?: string | null;
+  stashId?: string | null;
 }
 
-export interface LocalEntity {
-  id?: string;
-  stash_ids?: StashIdRow[] | null;
-}
-
-export interface FollowedRef {
-  endpoint?: string;
-  stashId?: string;
-}
-
-export type SyncTargetKind = "performer" | "studio" | "recent";
+export type SyncTargetKind = "performer" | "studio" | "recent" | "trending";
 
 export interface SyncTargetInput {
   endpoint: string;
@@ -33,9 +29,7 @@ export interface SyncTargetInput {
 
 export function buildSyncTargets(input: {
   boxes: readonly StashBox[];
-  performers: readonly LocalEntity[];
-  studios: readonly LocalEntity[];
-  followed?: readonly FollowedRef[];
+  subscriptions: readonly SubscriptionRef[];
 }): SyncTargetInput[] {
   const endpoints = new Set(
     input.boxes.map((box) => String(box.endpoint ?? "").toLowerCase())
@@ -55,29 +49,28 @@ export function buildSyncTargets(input: {
     out.push({ endpoint: ep, kind, targetId: id });
   };
 
-  for (const performer of input.performers) {
-    for (const link of performer.stash_ids ?? []) {
-      if (link?.endpoint && link.stash_id) {
-        add(link.endpoint, "performer", String(link.stash_id));
-      }
-    }
+  for (const subscription of input.subscriptions) {
+    const kind = targetKind(subscription.entityType);
+    if (!kind) continue;
+    if (!subscription.endpoint || !subscription.stashId) continue;
+    add(subscription.endpoint, kind, subscription.stashId);
   }
-  for (const studio of input.studios) {
-    for (const link of studio.stash_ids ?? []) {
-      if (link?.endpoint && link.stash_id) {
-        add(link.endpoint, "studio", String(link.stash_id));
-      }
-    }
-  }
-  for (const followed of input.followed ?? []) {
-    if (followed?.endpoint && followed.stashId) {
-      add(followed.endpoint, "performer", followed.stashId);
-    }
-  }
-  // `recent` has no entity id; its key is the endpoint alone.
+  // `recent` and `trending` have no entity id; their key is the endpoint.
   for (const endpoint of endpoints) {
     add(endpoint, "recent", "");
+    add(endpoint, "trending", "");
   }
 
   return out;
+}
+
+/** The target kind a subscription names, or null when it names neither. */
+function targetKind(
+  entityType: string | null | undefined
+): SyncTargetKind | null {
+  const value = String(entityType ?? "")
+    .trim()
+    .toLowerCase();
+  if (value === "performer" || value === "studio") return value;
+  return null;
 }

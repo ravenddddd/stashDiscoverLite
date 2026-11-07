@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../src/api/catalog", () => ({ catalogQuery: vi.fn() }));
+vi.mock("../../src/api/catalog", () => ({ catalogFilms: vi.fn() }));
 
-import { catalogQuery } from "@/api/catalog";
+import { catalogFilms } from "@/api/catalog";
 import {
   catalogDetailToScene,
   catalogRowToScene,
@@ -10,7 +10,7 @@ import {
 } from "@/features/tab/data/catalog-tab";
 import type { CatalogListRow, CatalogSceneRow } from "@/data/catalog-rows";
 
-const mockQuery = vi.mocked(catalogQuery);
+const mockFilms = vi.mocked(catalogFilms);
 
 /** The card projection: what `catalog.query` sends. */
 function listRow(overrides: Partial<CatalogListRow> = {}): CatalogListRow {
@@ -50,7 +50,7 @@ function row(overrides: Partial<CatalogSceneRow> = {}): CatalogSceneRow {
   };
 }
 
-beforeEach(() => mockQuery.mockReset());
+beforeEach(() => mockFilms.mockReset());
 
 describe("catalogRowToScene", () => {
   it("maps a card row to the shape the card uses", () => {
@@ -107,6 +107,20 @@ describe("catalogDetailToScene", () => {
   });
 });
 
+/** One film as `catalog.films` answers: the card plus its state and sources. */
+function film(
+  overrides: Partial<CatalogListRow> = {},
+  state = "none",
+  sources = [{ endpoint: "https://a/graphql", id: "s1" }]
+) {
+  return {
+    key: `https://a/graphql:${overrides.id ?? "s1"}`,
+    state,
+    sources,
+    scene: listRow(overrides),
+  };
+}
+
 describe("loadCatalogTab", () => {
   const boxes = [
     { name: "StashDB", endpoint: "https://a/graphql" },
@@ -114,7 +128,7 @@ describe("loadCatalogTab", () => {
   ];
 
   it("queries only sources linked to the entity and filters missing", async () => {
-    mockQuery.mockResolvedValue({ count: 1, scenes: [row()] });
+    mockFilms.mockResolvedValue({ count: 1, films: [film()] });
 
     const result = await loadCatalogTab({
       entityType: "performer",
@@ -122,7 +136,7 @@ describe("loadCatalogTab", () => {
       boxStashIds: { "https://a/graphql": "P1" },
     });
 
-    expect(mockQuery).toHaveBeenCalledWith({
+    expect(mockFilms).toHaveBeenCalledWith({
       endpoint: "https://a/graphql",
       performer: "P1",
       missingOnly: true,
@@ -135,10 +149,15 @@ describe("loadCatalogTab", () => {
     expect(result.items[0]?.images).toEqual([
       { url: "https://img/1.jpg", type: "image" },
     ]);
+    // The film's own state and sources travel with the item.
+    expect(result.items[0]?.state).toBe("none");
+    expect(result.items[0]?.sources).toEqual([
+      { endpoint: "https://a/graphql", id: "s1" },
+    ]);
   });
 
   it("uses the studio criterion for a studio page", async () => {
-    mockQuery.mockResolvedValue({ count: 0, scenes: [] });
+    mockFilms.mockResolvedValue({ count: 0, films: [] });
 
     await loadCatalogTab({
       entityType: "studio",
@@ -146,15 +165,21 @@ describe("loadCatalogTab", () => {
       boxStashIds: { "https://a/graphql": "S1" },
     });
 
-    expect(mockQuery).toHaveBeenCalledWith(
+    expect(mockFilms).toHaveBeenCalledWith(
       expect.objectContaining({ studio: "S1" })
     );
   });
 
   it("merges several sources", async () => {
-    mockQuery
-      .mockResolvedValueOnce({ count: 2, scenes: [row(), row({ id: "s2" })] })
-      .mockResolvedValueOnce({ count: 1, scenes: [row({ id: "s3" })] });
+    mockFilms
+      .mockResolvedValueOnce({
+        count: 2,
+        films: [film(), film({ id: "s2" })],
+      })
+      .mockResolvedValueOnce({
+        count: 1,
+        films: [film({ id: "s3" })],
+      });
 
     const result = await loadCatalogTab({
       entityType: "performer",
@@ -165,7 +190,7 @@ describe("loadCatalogTab", () => {
       },
     });
 
-    expect(mockQuery).toHaveBeenCalledTimes(2);
+    expect(mockFilms).toHaveBeenCalledTimes(2);
     expect(result.count).toBe(3);
     expect(result.items.map((item) => item.scene.id)).toEqual([
       "s1",
@@ -181,6 +206,6 @@ describe("loadCatalogTab", () => {
       boxStashIds: {},
     });
     expect(result.items).toEqual([]);
-    expect(mockQuery).not.toHaveBeenCalled();
+    expect(mockFilms).not.toHaveBeenCalled();
   });
 });

@@ -31,7 +31,7 @@ export interface CatalogResult {
 
 export interface SyncTarget {
   endpoint: string;
-  kind: "performer" | "studio" | "recent";
+  kind: "performer" | "studio" | "recent" | "trending";
   targetId: string;
   cursorPage?: number;
   status?: string;
@@ -65,6 +65,50 @@ export async function catalogQuery(
   return runPluginOp({
     mode: "store",
     op: "catalog.query",
+    payload: {
+      endpoint: query.endpoint,
+      performer: query.performer,
+      studio: query.studio,
+      since: query.since,
+      missing_only: query.missingOnly === true,
+      limit: query.limit,
+      offset: query.offset,
+    },
+  });
+}
+
+export interface FilmSource {
+  endpoint: string;
+  id: string;
+}
+
+export interface CatalogFilm {
+  key: string;
+  /** owned | wanted | ignored | none (doc/schema.md, v13). */
+  state: string;
+  /** Every row of this film, the card being the first. */
+  sources: FilmSource[];
+  scene: CatalogListRow;
+}
+
+export interface FilmsResult {
+  count: number;
+  films: CatalogFilm[];
+  /** The server capped its candidate set; `count` is the count within it. */
+  truncated?: boolean;
+}
+
+/**
+ * The same list, one entry per film.
+ *
+ * Rows that share a URL are one release on several sources; the server groups
+ * them (doc/schema.md, v11) and reports the four states. This is the read the
+ * tab uses: a film appears once, with its sources attached.
+ */
+export async function catalogFilms(query: CatalogQuery): Promise<FilmsResult> {
+  return runPluginOp({
+    mode: "store",
+    op: "catalog.films",
     payload: {
       endpoint: query.endpoint,
       performer: query.performer,
@@ -130,6 +174,49 @@ export async function replaceOwnedKeys(
     mode: "store",
     op: "catalog.replace_owned",
     payload: { keys },
+  });
+}
+
+/** The entities this plugin follows; the sync's auto-fetch list. */
+export async function subscriptionsList(): Promise<
+  Array<{
+    entityType: string;
+    localId: string;
+    endpoint: string;
+    stashId: string;
+  }>
+> {
+  const result = await runPluginOp<{
+    subscriptions?: Array<{
+      entity_type?: string;
+      local_id?: string;
+      endpoint?: string;
+      stash_id?: string;
+    }>;
+  }>({ mode: "store", op: "subscriptions.list", payload: {} });
+  return (result?.subscriptions ?? []).map((row) => ({
+    entityType: String(row.entity_type ?? ""),
+    localId: String(row.local_id ?? ""),
+    endpoint: String(row.endpoint ?? ""),
+    stashId: String(row.stash_id ?? ""),
+  }));
+}
+
+/**
+ * Record one observation of a ranked list.
+ *
+ * The order is the information, so the caller sends it as it arrived; the
+ * store skips the write when the list is unchanged.
+ */
+export async function captureRanks(
+  endpoint: string,
+  list: string,
+  scenes: ReadonlyArray<{ id: string; rank: number }>
+): Promise<{ captured: boolean; count: number }> {
+  return runPluginOp({
+    mode: "store",
+    op: "ranks.capture",
+    payload: { endpoint, list, scenes },
   });
 }
 
