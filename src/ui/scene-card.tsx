@@ -286,10 +286,7 @@ export function SceneCard(props: SceneCardProps): unknown {
             <span className="sdr-overlay-preview">{t("card.preview")}</span>
           ) : null}
           {props.inLib ? (
-            <span
-              className="sdr-overlay-inlib"
-              title={t("dp.card.knownTitle")}
-            >
+            <span className="sdr-overlay-inlib" title={t("dp.card.knownTitle")}>
               {t("dp.card.known")}
             </span>
           ) : null}

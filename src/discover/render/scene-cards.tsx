@@ -12,8 +12,25 @@ import { buildSceneCardView } from "@/ui/scene-card-view";
 import { openSceneModal } from "../bridge";
 import { localDateStr } from "@/lib/dates";
 import { daysUntilText } from "../ui/dom";
-import { mountReact } from "./react-roots";
-import type { GridOptions, SceneItem } from "./scene-grid";
+
+/** One row of a grid: a box scene plus the source it came from. */
+export interface SceneItem {
+  endpoint: string;
+  scene: {
+    id: string | number;
+    release_date?: string | null;
+    [key: string]: unknown;
+  };
+  hasLocalPerformer?: boolean;
+  [key: string]: unknown;
+}
+
+export interface GridOptions {
+  /** Show the countdown badge instead of the preview pill. */
+  days?: boolean;
+  /** Mark scenes whose performer is in the library. */
+  inlib?: boolean;
+}
 
 function viewFor(item: SceneItem, options: GridOptions) {
   const view = buildSceneCardView(
@@ -64,20 +81,31 @@ function DiscoverSceneCard({
   );
 }
 
-/** Mounts `items` into `container`; the caller owns the root's disposal. */
-export function mountSceneGrid(
-  container: HTMLElement,
-  items: SceneItem[],
-  options: GridOptions
-): void {
-  mountReact(
-    container,
-    items.map((item) => (
-      <DiscoverSceneCard
-        key={`${item.endpoint}:${String(item.scene?.id)}`}
-        item={item}
-        options={options}
-      />
-    ))
+/** The cards, without their grid element (the vanilla views supply one). */
+function cardsOf(items: SceneItem[], options: GridOptions): unknown[] {
+  return items.map((item) => (
+    <DiscoverSceneCard
+      key={`${item.endpoint}:${String(item.scene?.id)}`}
+      item={item}
+      options={options}
+    />
+  ));
+}
+
+/** The whole grid as one component (the page's React tree renders this). */
+export function SceneGrid(props: {
+  items: SceneItem[];
+  options?: GridOptions;
+  className?: string;
+  gridRef?: { current: HTMLDivElement | null };
+}): unknown {
+  return (
+    <div
+      className={`sdr-card-grid${props.className ? ` ${props.className}` : ""}`}
+      data-zoom="0"
+      ref={props.gridRef}
+    >
+      {cardsOf(props.items, props.options ?? {})}
+    </div>
   );
 }

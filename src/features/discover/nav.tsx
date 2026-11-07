@@ -49,12 +49,11 @@ export function installDiscoverEntry(): void {
   const React = Api.React;
   const NotRendered: AnyComponent = () => null;
   const Nav =
-    ((Api.libraries.Bootstrap.Nav as { Link?: AnyComponent } | undefined)?.Link ??
-    NotRendered);
+    (Api.libraries.Bootstrap.Nav as { Link?: AnyComponent } | undefined)
+      ?.Link ?? NotRendered;
   const NavLink =
     (Api.libraries.ReactRouterDOM.NavLink as AnyComponent | undefined) ??
     NotRendered;
-
 
   // ── The native "menu item" switch (2026-10-30, following binge) ─────
   // Stash's MainNavbar only renders the *built-in* entries listed in

@@ -171,6 +171,7 @@
   "dp.state.loading": "加载中…",
   "dp.state.error": "加载失败",
   "dp.state.retry": "重试",
+  "dp.state.openSettings": "打开设置",
   "dp.state.empty": "暂时没有内容",
   "dp.loading.batches": "加载中… {done}/{total} 批",
   "dp.error.timeout": "请求超时：源响应太慢或被中断",

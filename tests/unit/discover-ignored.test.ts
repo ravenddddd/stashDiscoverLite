@@ -1,8 +1,17 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render as renderTree,
+} from "@testing-library/react";
+import { installReactDom } from "./helpers/react-dom";
 import { setPageActions } from "@/discover/context";
 import { dpPrefs, LS_PREFIX, pageState } from "@/discover/state";
-import { renderIgnored } from "@/discover/views/ignored";
+import { IgnoredView } from "@/discover/views/ignored";
 
 const performerRow = {
   at: 1_700_000_000_000,
@@ -50,12 +59,15 @@ beforeEach(() => {
     toast: vi.fn(),
     callGQL: vi.fn(),
   });
+  installReactDom();
+});
+
+afterEach(() => {
+  cleanup();
 });
 
 function render(): HTMLElement {
-  const content = document.createElement("div");
-  renderIgnored(content);
-  return content;
+  return renderTree(React.createElement(IgnoredView)).container;
 }
 
 describe("renderIgnored", () => {
@@ -76,11 +88,8 @@ describe("renderIgnored", () => {
 
   it("writes the page size into the preferences", () => {
     const content = render();
-    const select = content.querySelector(
-      ".sdr-dp-ignpp"
-    ) as HTMLSelectElement;
-    select.value = "48";
-    select.dispatchEvent(new Event("change"));
+    const select = content.querySelector(".sdr-dp-ignpp") as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: "48" } });
     expect(dpPrefs().perPage).toBe(48);
     expect(localStorage.getItem(`${LS_PREFIX}prefs`)).toContain("48");
   });

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import {
   daysUntilText,
-  el,
   itemHaystack,
   letterAvatar,
   relTime,
@@ -14,21 +13,6 @@ beforeEach(() => setLocale(""));
 afterEach(() => {
   vi.useRealTimers();
   setLocale("");
-});
-
-describe("el", () => {
-  it("sets the tag, class and inner HTML", () => {
-    const node = el("div", "a b", "<i>x</i>");
-    expect(node.tagName).toBe("DIV");
-    expect(node.className).toBe("a b");
-    expect(node.innerHTML).toBe("<i>x</i>");
-  });
-
-  it("leaves both optional parts alone", () => {
-    const node = el("span");
-    expect(node.className).toBe("");
-    expect(node.innerHTML).toBe("");
-  });
 });
 
 describe("relTime", () => {

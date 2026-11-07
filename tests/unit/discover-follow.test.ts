@@ -1,10 +1,15 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
+import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
+import { installReactDom } from "./helpers/react-dom";
 import { setPageActions } from "@/discover/context";
 import { pageState } from "@/discover/state";
 import { FOLLOW_KEY } from "@/discover/stores";
-import { renderFollow } from "@/discover/views/follow";
+import { FollowView } from "@/discover/views/follow";
 
 const switchView = vi.fn();
 
@@ -73,19 +78,22 @@ beforeEach(() => {
     localDateStr: () => "2026-11-07",
     cacheImage: () => undefined,
   };
+  installReactDom();
+});
+
+afterEach(() => {
+  cleanup();
 });
 
 describe("renderFollow", () => {
   it("shows the loading panel without a dataset", () => {
-    const content = document.createElement("div");
-    renderFollow(content);
+    const content = renderTree(React.createElement(FollowView)).container;
     expect(content.querySelector(".sdr-dp-loading-dots")).not.toBeNull();
   });
 
   it("says what to do when nothing is followed", () => {
     pageState.d = { latest };
-    const content = document.createElement("div");
-    renderFollow(content);
+    const content = renderTree(React.createElement(FollowView)).container;
     expect(content.textContent).toContain("Not following anyone yet");
     // The empty state carries the import button.
     expect(content.querySelector(".sdr-dp-btn.ghost")).not.toBeNull();
@@ -100,7 +108,7 @@ describe("renderFollow", () => {
     setPageActions({
       ...({
         render: vi.fn(),
-            refresh: vi.fn(),
+        refresh: vi.fn(),
         switchView,
         ensureData: vi.fn(),
         ensureViewData: vi.fn(),
@@ -117,8 +125,7 @@ describe("renderFollow", () => {
       ignoredPerformers: () => ({ "https://javstash.org/graphql:p1": true }),
     });
 
-    const content = document.createElement("div");
-    renderFollow(content);
+    const content = renderTree(React.createElement(FollowView)).container;
     expect(content.querySelector(".sdr-dp-ignbar")?.textContent).toContain(
       "1 followed performer ignored"
     );
@@ -136,8 +143,7 @@ describe("renderFollow", () => {
       })
     );
     pageState.d = { latest };
-    const content = document.createElement("div");
-    renderFollow(content);
+    const content = renderTree(React.createElement(FollowView)).container;
     const rows = content.querySelectorAll(".sdr-dp-fgrp");
     expect(rows).toHaveLength(2);
     expect(content.querySelector(".sdr-dp-pcount")?.textContent).toBe(
@@ -155,8 +161,7 @@ describe("renderFollow", () => {
     );
     pageState.d = { latest };
     pageState.search = "b";
-    const content = document.createElement("div");
-    renderFollow(content);
+    const content = renderTree(React.createElement(FollowView)).container;
     expect(content.querySelectorAll(".sdr-dp-fgrp")).toHaveLength(1);
     expect(content.textContent).toContain("B");
   });
@@ -167,8 +172,7 @@ describe("renderFollow", () => {
       JSON.stringify({ performers: { p1: follow("p1", "A") } })
     );
     pageState.d = { latest };
-    const content = document.createElement("div");
-    renderFollow(content);
+    const content = renderTree(React.createElement(FollowView)).container;
     (content.querySelector(".sdr-dp-fgrp-head") as HTMLElement).click();
     expect(pageState.followOpenKey).toBe("p1");
   });

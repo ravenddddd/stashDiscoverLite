@@ -103,9 +103,7 @@ function itemOf(node: Element): ModalItem | null {
 function collectNav(anchor: Element | null): void {
   nav = { list: [], idx: -1 };
   if (!anchor?.closest) return;
-  const host =
-    anchor.closest(".sdr-card-grid") ??
-    anchor.closest("tbody");
+  const host = anchor.closest(".sdr-card-grid") ?? anchor.closest("tbody");
   if (!host) return;
 
   const nodes = host.querySelectorAll(".sdr-scene-card, tr");

@@ -80,7 +80,7 @@
           "suspicious": { "noDuplicateProperties": "off" }
         }
       }
-    },
+    }
   ],
   "assist": {
     "enabled": true,

@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
+import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
+import { installReactDom } from "./helpers/react-dom";
 import { setPageActions } from "@/discover/context";
 import { dpSetPrefs, pageState } from "@/discover/state";
 import {
@@ -13,7 +18,7 @@ import {
   moduleShown,
   moveModule,
   overviewRows,
-  renderOverview,
+  OverviewView,
 } from "@/discover/views/overview";
 
 const render = vi.fn();
@@ -47,6 +52,11 @@ beforeEach(() => {
     },
     localDateStr: () => "2026-11-07",
   };
+  installReactDom();
+});
+
+afterEach(() => {
+  cleanup();
 });
 
 describe("module order", () => {
@@ -103,24 +113,21 @@ describe("renderOverview", () => {
     dpSetPrefs({
       modules: Object.fromEntries(MODULE_DEFS.map((def) => [def.id, false])),
     });
-    const content = document.createElement("div");
-    renderOverview(content);
+    const content = renderTree(React.createElement(OverviewView)).container;
     expect(content.querySelector(".sdr-dp-state")?.textContent).toContain(
       "All modules are hidden"
     );
   });
 
   it("renders a section per shown module with its loading state", () => {
-    const content = document.createElement("div");
-    renderOverview(content);
+    const content = renderTree(React.createElement(OverviewView)).container;
     const sections = content.querySelectorAll(".sdr-dp-sec");
     expect(sections.length).toBeGreaterThan(3);
     expect(content.querySelector(".sdr-dp-loading-dots")).not.toBeNull();
   });
 
   it("pairs trending and upcoming in one row", () => {
-    const content = document.createElement("div");
-    renderOverview(content);
+    const content = renderTree(React.createElement(OverviewView)).container;
     expect(content.querySelector(".sdr-dp-duo")).not.toBeNull();
   });
 });

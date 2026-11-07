@@ -171,6 +171,7 @@
   "dp.state.loading": "載入中…",
   "dp.state.error": "載入失敗",
   "dp.state.retry": "重試",
+  "dp.state.openSettings": "開啟設定",
   "dp.state.empty": "暫時沒有內容",
   "dp.loading.batches": "載入中… {done}/{total} 批",
   "dp.error.timeout": "請求逾時：來源回應太慢或被中斷",

@@ -1,9 +1,8 @@
 /**
  * The Discover page's small DOM helpers.
  *
- * Everything here is page-local: `el` is the one element builder the page
- * uses, and the rest are pure functions over its item shape. They lived at the
- * bottom of the 5,000-line page module; this is the first piece to leave it.
+ * Everything here is page-local and pure over the item shape, except the icon
+ * markup that the shell and the cards pass through `StaticMarkup`.
  */
 import { localDateStr } from "@/lib/dates";
 import { t } from "@/lib/i18n";
@@ -24,22 +23,6 @@ export interface DiscoverSceneLike {
 export interface DiscoverItemLike {
   scene?: DiscoverSceneLike | null;
   boxName?: string | null;
-}
-
-/**
- * The one element builder: a tag, optional classes, optional inner HTML.
- * The type parameter follows the variable it is assigned to, so a button stays
- * a button for the code that sets `.type` and `.disabled` on it.
- */
-export function el<T extends HTMLElement = HTMLElement>(
-  tag: string,
-  cls?: string | null,
-  html?: string | null
-): T {
-  const node = document.createElement(tag) as T;
-  if (cls) node.className = cls;
-  if (html != null) node.innerHTML = html;
-  return node;
 }
 
 /** "updated 3 min ago", in the reader's language. */

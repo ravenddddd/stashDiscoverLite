@@ -10,7 +10,6 @@
  */
 import { storedLocale, setLocale } from "@/lib/i18n";
 import { applyBadgePrefs } from "./ui/badges";
-import { relTime } from "./ui/dom";
 import { suiteTheme } from "./theme";
 import {
   type Box,
@@ -41,19 +40,14 @@ import {
   setDataHandlers,
   viewDataKeys,
 } from "./page-data";
-import {
-  mountPage,
-  render,
-  switchView,
-  syncViewFromLocation,
-} from "./page-shell";
-import { disposeAllReact } from "./render/react-roots";
+import { Page, switchView, syncViewFromLocation } from "./page";
 import { importFavorites } from "./views/follow";
 import { openPerfFilter, openPerfModal } from "./views/perf-panel";
 import { followList, followToggle, storePrefs } from "./stores";
 import {
   dpPrefs,
   migratePreviewPref,
+  notifyPage,
   pageState as _dp,
   setPrefsMirror,
 } from "./state";
@@ -99,10 +93,9 @@ interface DiscoverBridge {
 }
 
 /** The slice of React this page uses; the real one comes from Stash. */
+/** The slice of React this entry probes for; the page reads it lazily. */
 interface ReactLike {
-  useRef<T>(value: T): { current: T };
-  useEffect(effect: () => (() => void) | undefined, deps: unknown[]): void;
-  createElement(type: string, props: Record<string, unknown>): unknown;
+  createElement: unknown;
 }
 
 function runDiscover(): void {
@@ -119,7 +112,7 @@ function runDiscover(): void {
     return;
   }
   const SDR: DiscoverBridge = maybeSDR;
-  // The React this page mounts with comes from Stash, never from a bundle.
+  // The React this page renders with comes from Stash, never from a bundle.
   const pluginApi = (window as Window & { PluginApi?: { React?: ReactLike } })
     .PluginApi;
   if (!pluginApi?.React) {
@@ -128,7 +121,6 @@ function runDiscover(): void {
     );
     return;
   }
-  const React = pluginApi.React;
 
   // Theme tokens: sampled from whatever theme Stash is showing, so the page
   // blends into dark, light and custom CSS; Flexoki, when present, uses its
@@ -144,9 +136,7 @@ function runDiscover(): void {
   // The actions a view may take; the functions themselves live in the shell,
   // the data module and the views.
   setPageActions({
-    render: () => {
-      render();
-    },
+    render: notifyPage,
     refresh: () => {
       doRefresh();
     },
@@ -199,8 +189,8 @@ function runDiscover(): void {
       SDR.callGQL(query, variables) as Promise<never>,
   });
 
-  // The data orchestration repaints through the same render machine.
-  setDataHandlers({ repaint: render });
+  // The data orchestration repaints through the same change signal.
+  setDataHandlers({ repaint: notifyPage });
 
   // A preference write is mirrored into the server store by the main bundle.
   setPrefsMirror(storePrefs);
@@ -279,7 +269,7 @@ function runDiscover(): void {
     _dp.d = {};
     _dp.err = {};
     ensureData(viewDataKeys(_dp.view));
-    render();
+    notifyPage();
   });
 
   // Performer snapshots finished backfilling in the main bundle: repaint only
@@ -291,29 +281,15 @@ function runDiscover(): void {
     clearTimeout(ignEnrichTimer);
     ignEnrichTimer = setTimeout(() => {
       try {
-        render();
+        notifyPage();
       } catch {
         /* the manager keeps what it shows */
       }
     }, 60);
   });
 
-  // The React shell: a ref is mounted once and the vanilla renderer owns the
-  // subtree from then on.
-  function DiscoverPage(): unknown {
-    const ref = React.useRef<HTMLElement | null>(null);
-    React.useEffect(() => {
-      if (ref.current) mountPage(ref.current);
-      return () => {
-        disposeAllReact();
-        if (ref.current) ref.current.innerHTML = "";
-      };
-    }, []);
-    return React.createElement("div", { ref, className: "sdr-dp-page" });
-  }
-
-  // The main bundle's route shell renders this and waits for the event.
-  SDR.discoverMount = DiscoverPage;
+  // The main bundle's route shell renders this and waits for the signal.
+  SDR.discoverMount = Page;
   try {
     SDR.markDiscoverReady?.();
   } catch {
@@ -356,12 +332,6 @@ function runDiscover(): void {
     // The nav badge links to ?view=follow; React Router does not remount the
     // page for a search-only change, so poll the location once a second.
     setInterval(syncViewFromLocation, 1000);
-    // The relative time refreshes itself every minute.
-    setInterval(() => {
-      if (_dp.refs.updated) {
-        _dp.refs.updated.textContent = relTime(_dp.fetchedAt);
-      }
-    }, 60_000);
   }
 
   if (document.readyState === "loading") {

@@ -110,4 +110,3 @@ export function followToggle(meta: {
   else storeFollowDel(meta.endpoint || "", key);
   return !!entry;
 }
-

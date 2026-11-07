@@ -1,14 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { pageState } from "@/discover/state";
 import {
   errText,
   loadingText,
   prefetchLimit,
-  stateBox,
-  trimRows,
+  StateBox,
 } from "@/discover/ui/status";
+import { useRowTrim } from "@/discover/ui/row-trim";
 
 beforeEach(() => {
   setLocale("");
@@ -16,34 +20,42 @@ beforeEach(() => {
   pageState.refs.content = null;
 });
 
-afterEach(() => setLocale(""));
+afterEach(() => {
+  cleanup();
+  setLocale("");
+});
 
-describe("stateBox", () => {
+function mountBox(props: Record<string, unknown>): HTMLElement {
+  return render(React.createElement(StateBox, props)).container;
+}
+
+describe("StateBox", () => {
   it("shows loading dots and the default words", () => {
-    const box = stateBox("loading");
+    const box = mountBox({ kind: "loading" });
     expect(box.querySelector(".sdr-dp-loading-dots")).not.toBeNull();
     expect(box.textContent).toContain("Loading…");
   });
 
   it("shows an error and runs the retry", () => {
     const retry = vi.fn();
-    const box = stateBox("error", "boom", retry);
+    const box = mountBox({ kind: "error", message: "boom", retry });
     expect(box.textContent).toContain("boom");
-    (box.querySelector(".sdr-dp-retry") as HTMLButtonElement).click();
+    fireEvent.click(box.querySelector(".sdr-dp-retry") as Element);
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
   it("has words for an empty state, and a message overrides them", () => {
-    expect(stateBox("empty").textContent).toBe("Nothing here yet");
-    expect(stateBox("empty", "No unowned new scenes").textContent).toBe(
-      "No unowned new scenes"
-    );
+    expect(mountBox({ kind: "empty" }).textContent).toBe("Nothing here yet");
+    expect(
+      mountBox({ kind: "empty", message: "No unowned new scenes" }).textContent
+    ).toBe("No unowned new scenes");
   });
 
   it("follows the UI language", () => {
     setLocale("zh-CN");
-    expect(stateBox("error").textContent).toContain("加载失败");
-    expect(stateBox("error").textContent).toContain("重试");
+    const box = mountBox({ kind: "error" });
+    expect(box.textContent).toContain("加载失败");
+    expect(box.textContent).toContain("重试");
   });
 });
 
@@ -99,27 +111,56 @@ describe("prefetchLimit", () => {
   });
 });
 
-describe("trimRows", () => {
-  function grid(offsets: number[]): HTMLElement {
-    const node = document.createElement("div");
-    for (const offset of offsets) {
-      const child = document.createElement("div");
-      Object.defineProperty(child, "offsetTop", { value: offset });
-      node.appendChild(child);
-    }
-    return node;
+describe("useRowTrim", () => {
+  /** jsdom has no layout: `offsetTop` reads the attribute instead. */
+  function Trimmed(props: { rows: number }): unknown {
+    const ref = useRowTrim(props.rows);
+    return React.createElement(
+      "div",
+      { ref },
+      [0, 0, 0, 10, 10, 10, 20, 20, 20].map((top, index) =>
+        React.createElement("div", {
+          key: index,
+          "data-top": String(top),
+        })
+      )
+    );
   }
 
+  beforeEach(() => {
+    Object.defineProperty(HTMLElement.prototype, "offsetTop", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return Number(this.getAttribute("data-top") || 0);
+      },
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, "offsetTop");
+  });
+
   it("keeps the requested number of layout rows", () => {
-    const node = grid([0, 0, 0, 10, 10, 10, 20, 20, 20]);
-    trimRows(node, 2);
-    expect(node.children).toHaveLength(6);
+    const container = render(
+      React.createElement(Trimmed, { rows: 2 })
+    ).container;
+    const children = [
+      ...container.firstElementChild!.children,
+    ] as HTMLElement[];
+    expect(
+      children.filter((child) => child.style.display !== "none")
+    ).toHaveLength(6);
   });
 
   it("leaves a grid that already fits", () => {
-    const node = grid([0, 0]);
-    trimRows(node, 3);
-    expect(node.children).toHaveLength(2);
-    trimRows(null, 1);
+    const container = render(
+      React.createElement(Trimmed, { rows: 3 })
+    ).container;
+    const children = [
+      ...container.firstElementChild!.children,
+    ] as HTMLElement[];
+    expect(children.every((child) => child.style.display !== "none")).toBe(
+      true
+    );
   });
 });

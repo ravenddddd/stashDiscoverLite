@@ -171,6 +171,7 @@
   "dp.state.loading": "Loading…",
   "dp.state.error": "Load failed",
   "dp.state.retry": "Retry",
+  "dp.state.openSettings": "Open settings",
   "dp.state.empty": "Nothing here yet",
   "dp.loading.batches": "Loading… {done}/{total} batches",
   "dp.error.timeout": "Timed out — the source did not respond in time",

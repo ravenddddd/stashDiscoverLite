@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
+import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/discover/context";
-import { disposeAllReact } from "@/discover/render/react-roots";
 import { installReactDom } from "./helpers/react-dom";
 import { dpSetPrefs, pageState } from "@/discover/state";
-import { DRILL, latestSub, renderDrill } from "@/discover/views/drill";
+import { DRILL, DrillView, latestSub } from "@/discover/views/drill";
 
 const render = vi.fn();
 
@@ -22,7 +25,7 @@ function scene(id: number) {
 }
 
 afterEach(() => {
-  disposeAllReact();
+  cleanup();
 });
 
 beforeEach(() => {
@@ -60,15 +63,17 @@ beforeEach(() => {
 
 describe("the drill view", () => {
   it("shows the loading panel without its dataset", () => {
-    const content = document.createElement("div");
-    renderDrill(content, "latest");
+    const content = renderTree(
+      React.createElement(DrillView, { view: "latest" })
+    ).container;
     expect(content.querySelector(".sdr-dp-loading-dots")).not.toBeNull();
   });
 
   it("offers the two sub-tabs on latest and remembers the choice", () => {
     pageState.d = { latest: { latest: [scene(1)], preview: [scene(2)] } };
-    const content = document.createElement("div");
-    renderDrill(content, "latest");
+    const content = renderTree(
+      React.createElement(DrillView, { view: "latest" })
+    ).container;
 
     const tabs = [...content.querySelectorAll(".sdr-dp-subtabs .sdr-dp-tab")];
     expect(tabs.map((tab) => tab.textContent)).toEqual([
@@ -87,8 +92,9 @@ describe("the drill view", () => {
     const upcoming = scene(2);
     upcoming.scene.release_date = "2027-01-05";
     pageState.d = { latest: { latest: [scene(1)], preview: [upcoming] } };
-    const content = document.createElement("div");
-    renderDrill(content, "latest");
+    const content = renderTree(
+      React.createElement(DrillView, { view: "latest" })
+    ).container;
     expect(DRILL.preview?.days).toBe(true);
     expect(content.querySelector(".sdr-overlay-days")).not.toBeNull();
   });
@@ -96,8 +102,9 @@ describe("the drill view", () => {
   it("pages the list", () => {
     dpSetPrefs({ perPage: 2 });
     pageState.d = { latest: { latest: [scene(1), scene(2), scene(3)] } };
-    const content = document.createElement("div");
-    renderDrill(content, "latest");
+    const content = renderTree(
+      React.createElement(DrillView, { view: "latest" })
+    ).container;
     expect(content.querySelectorAll(".scene-card")).toHaveLength(2);
     expect(content.querySelector(".sdr-dp-pager")).not.toBeNull();
   });
@@ -105,21 +112,24 @@ describe("the drill view", () => {
   it("reports an empty search, and an empty window differently", () => {
     pageState.d = { latest: { latest: [scene(1)] } };
     pageState.search = "nothing-matches";
-    const searched = document.createElement("div");
-    renderDrill(searched, "latest");
+    const searched = renderTree(
+      React.createElement(DrillView, { view: "latest" })
+    ).container;
     expect(searched.textContent).toContain("No matching scenes");
 
     pageState.search = "";
     pageState.d = { latest: { latest: [] } };
-    const empty = document.createElement("div");
-    renderDrill(empty, "latest");
+    const empty = renderTree(
+      React.createElement(DrillView, { view: "latest" })
+    ).container;
     expect(empty.textContent).toContain("Nothing here yet");
   });
 
   it("points at Stash when no studio is favourited", () => {
     pageState.d = { studios: { items: [], studioCount: 0 } };
-    const content = document.createElement("div");
-    renderDrill(content, "studios");
+    const content = renderTree(
+      React.createElement(DrillView, { view: "studios" })
+    ).container;
     expect(content.textContent).toContain("No favorited studios yet");
     expect(content.querySelector(".sdr-dp-btn.primary")).not.toBeNull();
   });
@@ -132,8 +142,9 @@ describe("the drill view", () => {
         groups: [{ studio: { name: "DAHLIA" }, items: [scene(1)] }],
       },
     };
-    const content = document.createElement("div");
-    renderDrill(content, "studios");
+    const content = renderTree(
+      React.createElement(DrillView, { view: "studios" })
+    ).container;
     expect(content.querySelector(".sdr-dp-grpchip")?.textContent).toBe(
       "DAHLIA · 1"
     );

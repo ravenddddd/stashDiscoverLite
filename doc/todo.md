@@ -33,6 +33,14 @@ as the rest of the repository, and all of the page's interface text is keyed
 
 Left:
 
+- **React migration, in progress (2026-11-07).** The shell is React:
+  `page.tsx` renders the header, the tabs and a content container, and reads
+  `pageState` through `useSyncExternalStore` (`notifyPage()` replaced the old
+  `render()`). The view renderers still paint into that container one at a
+  time (`views/paint.ts`). Remaining: convert the views to components, then
+  delete `el()`, `stateBox()`, `miniPerfCard()`, `pagerBar()`,
+  `render/react-roots.ts` and `pageState.refs`. The row trim moves to a layout
+  effect plus `ResizeObserver` at the same time.
 - **`window.SDR` — the last narrowing, parked (2026-11-07).** The namespace
   now carries the 32 keys the page actually reads; the dead exports are gone.
   What is left is the step the plan describes: make the stateless reads

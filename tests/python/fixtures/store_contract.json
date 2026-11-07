@@ -14,9 +14,7 @@
     "op": "patch.mixed",
     "result": {
       "applied": 6,
-      "errors": [
-        "op 5: unknown op: bogus.action"
-      ]
+      "errors": ["op 5: unknown op: bogus.action"]
     }
   },
   {
@@ -97,9 +95,7 @@
             "name": "Studio One"
           },
           "details": "Details A",
-          "images": [
-            "https://img.test/a.jpg"
-          ],
+          "images": ["https://img.test/a.jpg"],
           "tags": [
             {
               "id": "T-1",
@@ -157,9 +153,7 @@
             "name": "Studio One"
           },
           "details": "Details A",
-          "images": [
-            "https://img.test/a.jpg"
-          ],
+          "images": ["https://img.test/a.jpg"],
           "tags": [
             {
               "id": "T-1",
@@ -231,9 +225,7 @@
             "name": "Studio One"
           },
           "details": "Details A",
-          "images": [
-            "https://img.test/a.jpg"
-          ],
+          "images": ["https://img.test/a.jpg"],
           "tags": [
             {
               "id": "T-1",
@@ -299,9 +291,7 @@
             "name": "Studio One"
           },
           "details": "Details A",
-          "images": [
-            "https://img.test/a.jpg"
-          ],
+          "images": ["https://img.test/a.jpg"],
           "tags": [
             {
               "id": "T-1",
@@ -361,9 +351,7 @@
         "details": "Details A",
         "production_date": "2026-01-01",
         "director": "Dir",
-        "images": [
-          "https://img.test/a.jpg"
-        ],
+        "images": ["https://img.test/a.jpg"],
         "urls": [
           {
             "url": "https://r18.dev/videos/vod/movies/detail/-/id=abc001/",
@@ -461,10 +449,7 @@
     "op": "shots.cached",
     "result": {
       "json_url": "https://r18.dev/videos/vod/movies/detail/-/combined=abc001/json",
-      "urls": [
-        "https://img.test/shot1.jpg",
-        "https://img.test/shot2.jpg"
-      ],
+      "urls": ["https://img.test/shot1.jpg", "https://img.test/shot2.jpg"],
       "status": "ok",
       "fetched_at": 1700000010000,
       "cached": false,
@@ -475,10 +460,7 @@
     "op": "shots.force",
     "result": {
       "json_url": "https://r18.dev/videos/vod/movies/detail/-/combined=abc001/json",
-      "urls": [
-        "https://img.test/shot1.jpg",
-        "https://img.test/shot2.jpg"
-      ],
+      "urls": ["https://img.test/shot1.jpg", "https://img.test/shot2.jpg"],
       "status": "ok",
       "fetched_at": 1700000011000,
       "cached": false,
@@ -603,9 +585,7 @@
             "name": "Studio One"
           },
           "details": "Details A",
-          "images": [
-            "https://img.test/a.jpg"
-          ],
+          "images": ["https://img.test/a.jpg"],
           "tags": [
             {
               "id": "T-1",

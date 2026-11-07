@@ -5,10 +5,16 @@
  * matching view, and a body that is either a panel (loading / error / empty) or
  * a grid of cards. Trending and Upcoming can be paired into one row; pairing
  * shares the row count and keeps the two adjacent in the order.
+ *
+ * Only the grid's visible rows are trimmed: `prefetchLimit` builds enough
+ * cards for the widest plausible layout, and `useRowTrim` hides the rest once
+ * the real column count is known.
  */
 import { t } from "@/lib/i18n";
+// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
+import { React } from "@/ui/react";
 import { pageActions } from "../context";
-import { sceneGrid } from "../render/scene-grid";
+import { SceneGrid, type SceneItem } from "../render/scene-cards";
 import {
   capPerActor,
   capPerStudio,
@@ -20,15 +26,11 @@ import {
   pageState as state,
 } from "../state";
 import { followHas } from "../stores";
-import { el, icons as I } from "../ui/dom";
-import { miniPerfCard } from "../ui/mini-card";
-import {
-  errText,
-  loadingText,
-  prefetchLimit,
-  stateBox,
-  trimRows,
-} from "../ui/status";
+import { icons as I } from "../ui/dom";
+import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
+import { StaticMarkup } from "../ui/raw";
+import { useRowTrim } from "../ui/row-trim";
+import { errText, loadingText, prefetchLimit, StateBox } from "../ui/status";
 
 // ─── Module order and row counts (also used by the settings view) ─────────
 
@@ -150,93 +152,65 @@ export function subLatest(day: string): string {
   return `${t("dp.overview.newest")} <span class="sdr-dp-nw">${value}</span>`;
 }
 
-interface SectionOptions {
-  mod?: string;
+function Section(props: {
+  mod: string;
   icon?: string;
   title: string;
   count?: string;
   more?: () => void;
-}
-
-function section(parent: HTMLElement, options: SectionOptions): HTMLElement {
-  const node = el("section", "sdr-dp-sec");
-  if (options.mod) node.setAttribute("data-mod", options.mod);
-  const head = el("div", "sdr-dp-sec-head");
-  head.appendChild(
-    el(
-      "h2",
-      "sdr-dp-sec-title",
-      `${options.icon || ""}<span>${options.title}</span>`
-    )
+  children?: unknown;
+}): unknown {
+  return (
+    <section className="sdr-dp-sec" data-mod={props.mod}>
+      <div className="sdr-dp-sec-head">
+        <h2 className="sdr-dp-sec-title">
+          <StaticMarkup html={props.icon || ""} />
+          <span>{props.title}</span>
+        </h2>
+        {props.count ? (
+          <span className="sdr-dp-sec-count">{props.count}</span>
+        ) : null}
+        {props.more ? (
+          <button
+            type="button"
+            className="sdr-dp-sec-more"
+            onClick={props.more}
+          >
+            {t("dp.overview.more")}
+          </button>
+        ) : null}
+      </div>
+      {props.children}
+    </section>
   );
-  if (options.count)
-    head.appendChild(el("span", "sdr-dp-sec-count", options.count));
-  if (options.more) {
-    const more = el(
-      "button",
-      "sdr-dp-sec-more",
-      t("dp.overview.more")
-    ) as HTMLButtonElement;
-    more.type = "button";
-    more.addEventListener("click", options.more);
-    head.appendChild(more);
-  }
-  node.appendChild(head);
-  parent.appendChild(node);
-  return node;
 }
 
-function sectionBody(
-  sectionNode: HTMLElement,
-  kind: "loading" | "error" | null | undefined,
-  message?: string | null,
-  retry?: (() => void) | null
-): HTMLElement | null {
-  if (kind) {
-    sectionNode.appendChild(stateBox(kind, message, retry));
-    return null;
-  }
-  const body = el("div");
-  sectionNode.appendChild(body);
-  return body;
+/** The dataset this module draws from, or the panel that stands in for it. */
+function MissingData(props: {
+  error: unknown;
+  loading: string | null;
+  retry: () => void;
+}): unknown {
+  return props.error ? (
+    <StateBox kind="error" message={errText(props.error)} retry={props.retry} />
+  ) : (
+    <StateBox kind="loading" message={props.loading} />
+  );
+}
+
+function EmptyBody(props: { message: string }): unknown {
+  return (
+    <div>
+      <StateBox kind="empty" message={props.message} />
+    </div>
+  );
 }
 
 // ─── The view ─────────────────────────────────────────────────────────────
 
-export function renderOverview(content: HTMLElement): void {
-  const rows = overviewRows();
-  const order = moduleOrder().filter(moduleShown);
-  let index = 0;
-  while (index < order.length) {
-    const id = order[index] as string;
-    const next = order[index + 1];
-    // Paired modules sit in one duo row. The row goes into the document first,
-    // because the trim needs real layout to count columns.
-    if (
-      mergeTrendPreview() &&
-      ((id === "trending" && next === "preview") ||
-        (id === "preview" && next === "trending"))
-    ) {
-      const duo = el("div", "sdr-dp-duo");
-      content.appendChild(duo);
-      renderModule(id, duo, rows);
-      renderModule(next as string, duo, rows);
-      index += 2;
-    } else {
-      renderModule(id, content, rows);
-      index++;
-    }
-  }
-  if (!order.length) {
-    content.appendChild(stateBox("empty", t("dp.overview.empty.allHidden")));
-  }
-}
-
-export function renderModule(
-  id: string,
-  parent: HTMLElement,
-  rows: Record<string, number>
-): void {
+function Module(props: { id: string; rows: Record<string, number> }): unknown {
+  const rows = props.rows;
+  const trim = useRowTrim(rows[props.id]);
   const latest = state.d.latest as
     | {
         actorsWithNew?: Array<{
@@ -254,17 +228,14 @@ export function renderModule(
     | { items?: Array<{ hasLocalPerformer?: boolean }> }
     | undefined;
   const studios = state.d.studios as
-    | {
-        items?: unknown[];
-        studioCount?: number;
-      }
+    | { items?: unknown[]; studioCount?: number }
     | undefined;
   const trendingPerf = state.d.trendingPerf as
     | { performers?: unknown[]; degraded?: boolean }
     | undefined;
   const errors = state.err as Record<string, unknown>;
 
-  if (id === "actors") {
+  if (props.id === "actors") {
     // Only performers with releases that count as new: with preview alerts
     // muted, a performer with previews alone drops out.
     const groups = (latest?.actorsWithNew || []).filter(
@@ -274,48 +245,34 @@ export function renderModule(
       (total, group) => total + notifyItems(group).length,
       0
     );
-    const sectionNode = section(parent, {
-      icon: I.star,
-      title: t("dp.overview.mod.actors"),
-      mod: "actors",
-      count: latest
-        ? t("dp.overview.count.actors", {
-            performers: groups.length,
-            scenes: sceneCount,
-            lookback: lookbackText(latest.recentDays ?? 0),
-          })
-        : "",
-      more: () => {
-        dpSetPrefs({ perfSrc: "local" });
-        pageActions().switchView("performers");
-      },
-    });
+    let body: unknown;
     if (!latest) {
-      sectionBody(
-        sectionNode,
-        errors.latest ? "error" : "loading",
-        errors.latest ? errText(errors.latest) : loadingText(),
-        () => retryDataset("latest")
+      body = (
+        <MissingData
+          error={errors.latest}
+          loading={loadingText()}
+          retry={() => retryDataset("latest")}
+        />
       );
     } else if (!groups.length) {
       const noLinked = !(latest.linked || []).length;
-      const body = sectionBody(sectionNode, null);
-      body?.appendChild(
-        stateBox(
-          "empty",
-          noLinked
-            ? t("dp.overview.empty.noLinked")
-            : (latest.actorsWithNew || []).length
-              ? t("dp.overview.empty.previewMuted")
-              : t("dp.overview.empty.noNew")
-        )
+      body = (
+        <EmptyBody
+          message={
+            noLinked
+              ? t("dp.overview.empty.noLinked")
+              : (latest.actorsWithNew || []).length
+                ? t("dp.overview.empty.previewMuted")
+                : t("dp.overview.empty.noNew")
+          }
+        />
       );
     } else {
-      const grid = el("div", "sdr-dp-grid mini");
-      for (const group of groups.slice(0, (rows.actors as number) * 12)) {
-        const count = notifyItems(group).length;
-        grid.appendChild(
-          miniPerfCard({
+      const cards: MiniCardOptions[] = groups
+        .slice(0, (rows.actors as number) * 12)
+        .map((group) => {
+          const count = notifyItems(group).length;
+          return {
             name: group.performer.name,
             image: group.performer.image,
             stashId: group.performer.stashId,
@@ -323,237 +280,303 @@ export function renderModule(
             badge: t("dp.overview.new", { n: count }),
             badgeTitle: t("dp.overview.new", { n: count }),
             heart: followHas(group.performer.stashId),
-            onClick: () => pageActions().openPerfFilter(group),
-          })
-        );
-      }
-      sectionNode.appendChild(grid);
-      trimRows(grid, rows.actors as number);
+            onClick: () => {
+              pageActions().openPerfFilter(group);
+            },
+          };
+        });
+      body = <MiniGrid rows={rows.actors as number} cards={cards} />;
     }
-    return;
-  }
-
-  if (id === "latest") {
-    const sectionNode = section(parent, {
-      icon: I.latest,
-      title: t("dp.overview.mod.latest"),
-      mod: "latest",
-      count: latest
-        ? t("dp.overview.count.latest", {
-            n: (latest.latest || []).length,
-            cap: capPerActor(),
-          })
-        : "",
-      more: () => pageActions().switchView("latest"),
-    });
-    if (!latest) {
-      sectionBody(
-        sectionNode,
-        errors.latest ? "error" : "loading",
-        errors.latest ? errText(errors.latest) : loadingText(),
-        () => retryDataset("latest")
-      );
-      return;
-    }
-    if (!(latest.latest || []).length) {
-      sectionBody(sectionNode, null)?.appendChild(
-        stateBox("empty", t("dp.overview.empty.noUnowned"))
-      );
-      return;
-    }
-    const grid = sceneGrid(
-      (latest.latest || []).slice(
-        0,
-        prefetchLimit(rows.latest as number)
-      ) as never
+    return (
+      <Section
+        mod="actors"
+        icon={I.star}
+        title={t("dp.overview.mod.actors")}
+        count={
+          latest
+            ? t("dp.overview.count.actors", {
+                performers: groups.length,
+                scenes: sceneCount,
+                lookback: lookbackText(latest.recentDays ?? 0),
+              })
+            : ""
+        }
+        more={() => {
+          dpSetPrefs({ perfSrc: "local" });
+          pageActions().switchView("performers");
+        }}
+      >
+        {body}
+      </Section>
     );
-    grid.classList.add("sdr-dp-grid");
-    sectionNode.appendChild(grid);
-    trimRows(grid, rows.latest as number);
-    return;
   }
 
-  if (id === "trending") {
-    const sectionNode = section(parent, {
-      icon: I.trending,
-      title: t("dp.overview.mod.trending"),
-      mod: "trending",
-      count: trending ? t("dp.overview.count.trending") : "",
-      more: () => pageActions().switchView("trending"),
-    });
-    if (!trending) {
-      sectionBody(
-        sectionNode,
-        errors.trending ? "error" : "loading",
-        errors.trending ? errText(errors.trending) : null,
-        () => retryDataset("trending")
-      );
-      return;
-    }
-    if (!(trending.items || []).length) {
-      sectionBody(sectionNode, null)?.appendChild(
-        stateBox("empty", t("dp.overview.empty.emptyList"))
-      );
-      return;
-    }
-    const grid = sceneGrid(
-      (trending.items || []).slice(
-        0,
-        prefetchLimit(rows.trending as number)
-      ) as never,
-      { inlib: true }
+  if (props.id === "latest") {
+    const items = (latest?.latest || []).slice(
+      0,
+      prefetchLimit(rows.latest as number)
     );
-    grid.classList.add("sdr-dp-grid");
-    sectionNode.appendChild(grid);
-    trimRows(grid, rows.trending as number);
-    return;
-  }
-
-  if (id === "preview") {
-    const sectionNode = section(parent, {
-      icon: I.preview,
-      title: t("dp.overview.mod.preview"),
-      mod: "preview",
-      count: latest
-        ? t("dp.overview.count.preview", {
-            days: latest.previewDays ?? 0,
-            n: (latest.preview || []).length,
-          })
-        : "",
-      more: () => {
-        dpSetPrefs({ latestSub: "preview" });
-        pageActions().switchView("latest");
-      },
-    });
-    if (!latest) {
-      sectionBody(
-        sectionNode,
-        errors.latest ? "error" : "loading",
-        errors.latest ? errText(errors.latest) : loadingText(),
-        () => retryDataset("latest")
-      );
-      return;
-    }
-    if (!(latest.preview || []).length) {
-      sectionBody(sectionNode, null)?.appendChild(
-        stateBox("empty", t("dp.overview.empty.noUpcoming"))
-      );
-      return;
-    }
-    const grid = sceneGrid(
-      (latest.preview || []).slice(
-        0,
-        prefetchLimit(rows.preview as number)
-      ) as never,
-      { days: true }
+    return (
+      <Section
+        mod="latest"
+        icon={I.latest}
+        title={t("dp.overview.mod.latest")}
+        count={
+          latest
+            ? t("dp.overview.count.latest", {
+                n: (latest.latest || []).length,
+                cap: capPerActor(),
+              })
+            : ""
+        }
+        more={() => {
+          pageActions().switchView("latest");
+        }}
+      >
+        {!latest ? (
+          <MissingData
+            error={errors.latest}
+            loading={loadingText()}
+            retry={() => retryDataset("latest")}
+          />
+        ) : !items.length ? (
+          <EmptyBody message={t("dp.overview.empty.noUnowned")} />
+        ) : (
+          <SceneGrid
+            className="sdr-dp-grid"
+            items={items as unknown as SceneItem[]}
+            gridRef={trim}
+          />
+        )}
+      </Section>
     );
-    grid.classList.add("sdr-dp-grid");
-    sectionNode.appendChild(grid);
-    trimRows(grid, rows.preview as number);
-    return;
   }
 
-  if (id === "studios") {
-    const sectionNode = section(parent, {
-      icon: I.studios,
-      title: t("dp.overview.mod.studios"),
-      mod: "studios",
-      count: studios
-        ? t("dp.overview.count.studios", {
-            n: studios.studioCount || 0,
-            cap: capPerStudio(),
-          })
-        : "",
-      more: () => pageActions().switchView("studios"),
-    });
-    if (!studios) {
-      sectionBody(
-        sectionNode,
-        errors.studios ? "error" : "loading",
-        errors.studios ? errText(errors.studios) : null,
-        () => retryDataset("studios")
-      );
-      return;
-    }
-    if (!(studios.items || []).length) {
-      sectionBody(sectionNode, null)?.appendChild(
-        stateBox(
-          "empty",
-          !studios.studioCount
-            ? t("dp.overview.empty.noFavorites")
-            : t("dp.overview.empty.noStudioNew")
-        )
-      );
-      return;
-    }
-    const grid = sceneGrid(
-      (studios.items || []).slice(
-        0,
-        prefetchLimit(rows.studios as number)
-      ) as never
+  if (props.id === "trending") {
+    const items = (trending?.items || []).slice(
+      0,
+      prefetchLimit(rows.trending as number)
     );
-    grid.classList.add("sdr-dp-grid");
-    sectionNode.appendChild(grid);
-    trimRows(grid, rows.studios as number);
-    return;
+    return (
+      <Section
+        mod="trending"
+        icon={I.trending}
+        title={t("dp.overview.mod.trending")}
+        count={trending ? t("dp.overview.count.trending") : ""}
+        more={() => {
+          pageActions().switchView("trending");
+        }}
+      >
+        {!trending ? (
+          <MissingData
+            error={errors.trending}
+            loading={null}
+            retry={() => retryDataset("trending")}
+          />
+        ) : !items.length ? (
+          <EmptyBody message={t("dp.overview.empty.emptyList")} />
+        ) : (
+          <SceneGrid
+            className="sdr-dp-grid"
+            items={items as unknown as SceneItem[]}
+            options={{ inlib: true }}
+            gridRef={trim}
+          />
+        )}
+      </Section>
+    );
   }
 
-  if (id === "performers") {
-    const sectionNode = section(parent, {
-      icon: I.performers,
-      title: t("dp.overview.mod.performers"),
-      mod: "performers",
-      count: t("dp.overview.count.performers"),
-      more: () => pageActions().switchView("performers"),
-    });
-    if (!latest || !trendingPerf) {
-      sectionBody(sectionNode, "loading", null);
-      return;
-    }
-    const grid = el("div", "sdr-dp-grid mini");
+  if (props.id === "preview") {
+    const items = (latest?.preview || []).slice(
+      0,
+      prefetchLimit(rows.preview as number)
+    );
+    return (
+      <Section
+        mod="preview"
+        icon={I.preview}
+        title={t("dp.overview.mod.preview")}
+        count={
+          latest
+            ? t("dp.overview.count.preview", {
+                days: latest.previewDays ?? 0,
+                n: (latest.preview || []).length,
+              })
+            : ""
+        }
+        more={() => {
+          dpSetPrefs({ latestSub: "preview" });
+          pageActions().switchView("latest");
+        }}
+      >
+        {!latest ? (
+          <MissingData
+            error={errors.latest}
+            loading={loadingText()}
+            retry={() => retryDataset("latest")}
+          />
+        ) : !items.length ? (
+          <EmptyBody message={t("dp.overview.empty.noUpcoming")} />
+        ) : (
+          <SceneGrid
+            className="sdr-dp-grid"
+            items={items as unknown as SceneItem[]}
+            options={{ days: true }}
+            gridRef={trim}
+          />
+        )}
+      </Section>
+    );
+  }
+
+  if (props.id === "studios") {
+    const items = (studios?.items || []).slice(
+      0,
+      prefetchLimit(rows.studios as number)
+    );
+    return (
+      <Section
+        mod="studios"
+        icon={I.studios}
+        title={t("dp.overview.mod.studios")}
+        count={
+          studios
+            ? t("dp.overview.count.studios", {
+                n: studios.studioCount || 0,
+                cap: capPerStudio(),
+              })
+            : ""
+        }
+        more={() => {
+          pageActions().switchView("studios");
+        }}
+      >
+        {!studios ? (
+          <MissingData
+            error={errors.studios}
+            loading={null}
+            retry={() => retryDataset("studios")}
+          />
+        ) : !items.length ? (
+          <EmptyBody
+            message={
+              !studios.studioCount
+                ? t("dp.overview.empty.noFavorites")
+                : t("dp.overview.empty.noStudioNew")
+            }
+          />
+        ) : (
+          <SceneGrid
+            className="sdr-dp-grid"
+            items={items as unknown as SceneItem[]}
+            gridRef={trim}
+          />
+        )}
+      </Section>
+    );
+  }
+
+  // performers
+  let body: unknown;
+  if (!latest || !trendingPerf) {
+    body = <StateBox kind="loading" />;
+  } else {
     const limit = (rows.performers as number) * 12;
-    for (const coStar of buildCoStars().slice(0, limit)) {
-      grid.appendChild(
-        miniPerfCard({
-          name: coStar.meta.name,
-          image: coStar.meta.image,
-          stashId: coStar.meta.stashId,
-          sub: coSub(coStar),
-          badge: t("dp.overview.coStar"),
-          badgeKind: "co",
-          onClick: () =>
-            pageActions().openPerfModal({
-              src: "co",
-              stashId: coStar.meta.stashId,
-              name: coStar.meta.name,
-              image: coStar.meta.image,
-              scenes: coStar.scenes,
-              items: coStar.items,
-              coWith: coStar.coWith,
-            }),
-        })
-      );
-    }
-    for (const card of trendingPerfMinis({
-      limit: Math.max(0, limit - grid.children.length),
-    })) {
-      grid.appendChild(card);
-    }
-    if (!grid.children.length) {
-      sectionNode.appendChild(
-        stateBox(
-          "empty",
+    const cards: MiniCardOptions[] = buildCoStars()
+      .slice(0, limit)
+      .map((coStar) => ({
+        name: coStar.meta.name,
+        image: coStar.meta.image,
+        stashId: coStar.meta.stashId,
+        sub: coSub(coStar),
+        badge: t("dp.overview.coStar"),
+        badgeKind: "co",
+        onClick: () => {
+          pageActions().openPerfModal({
+            src: "co",
+            stashId: coStar.meta.stashId,
+            name: coStar.meta.name,
+            image: coStar.meta.image,
+            scenes: coStar.scenes,
+            items: coStar.items,
+            coWith: coStar.coWith,
+          });
+        },
+      }));
+    cards.push(
+      ...trendingPerfCards({
+        limit: Math.max(0, limit - cards.length),
+      })
+    );
+    body = cards.length ? (
+      <MiniGrid rows={rows.performers as number} cards={cards} />
+    ) : (
+      <StateBox
+        kind="empty"
+        message={
           trendingPerf.degraded
             ? t("dp.overview.empty.noPerformersHot")
             : t("dp.overview.empty.noPerformers")
-        )
+        }
+      />
+    );
+  }
+  return (
+    <Section
+      mod="performers"
+      icon={I.performers}
+      title={t("dp.overview.mod.performers")}
+      count={t("dp.overview.count.performers")}
+      more={() => {
+        pageActions().switchView("performers");
+      }}
+    >
+      {body}
+    </Section>
+  );
+}
+
+/** The overview, as one component. */
+export function OverviewView(): unknown {
+  const rows = overviewRows();
+  const order = moduleOrder().filter(moduleShown);
+  const body: unknown[] = [];
+  let index = 0;
+  while (index < order.length) {
+    const id = order[index] as string;
+    const next = order[index + 1];
+    // Paired modules sit in one duo row.
+    if (
+      mergeTrendPreview() &&
+      ((id === "trending" && next === "preview") ||
+        (id === "preview" && next === "trending"))
+    ) {
+      body.push(
+        <div className="sdr-dp-duo" key={`${id}:${next}`}>
+          <Module id={id} rows={rows} />
+          <Module id={next as string} rows={rows} />
+        </div>
       );
+      index += 2;
     } else {
-      sectionNode.appendChild(grid);
-      trimRows(grid, rows.performers as number);
+      body.push(<Module key={id} id={id} rows={rows} />);
+      index++;
     }
   }
+  if (!order.length) {
+    body.push(
+      <StateBox
+        key="empty"
+        kind="empty"
+        message={t("dp.overview.empty.allHidden")}
+      />
+    );
+  }
+  return <>{body}</>;
 }
+
+/** Mounts the overview into `container` (the content area, or a test). */
 
 /** Clears one dataset's error and asks for a refetch. */
 function retryDataset(key: string): void {
@@ -679,10 +702,10 @@ export function coStat(coStar: {
   return t("dp.overview.statOne", { name, n: scenes });
 }
 
-/** The trending list, minus anyone already in the library. */
-export function trendingPerfMinis(options: {
+/** The trending performers the library does not have, as card props. */
+export function trendingPerfCards(options: {
   limit?: number | null;
-}): HTMLElement[] {
+}): MiniCardOptions[] {
   const latest = state.d.latest as
     | { linked?: Array<{ stashId: string }> }
     | undefined;
@@ -701,35 +724,34 @@ export function trendingPerfMinis(options: {
   for (const performer of latest.linked || []) {
     library[String(performer.stashId)] = true;
   }
-  const out: HTMLElement[] = [];
+  const out: MiniCardOptions[] = [];
   let rank = 0;
   for (const performer of trendingPerf.performers || []) {
     if (library[String(performer.stashId)]) continue;
     rank++;
     if (options.limit != null && out.length >= options.limit) continue;
     if (options.limit != null && rank > options.limit * 3) continue;
-    out.push(
-      miniPerfCard({
-        name: performer.name,
-        image: performer.image,
-        stashId: performer.stashId,
-        // Only the scene count fits: "· recently active" is always ellipsised
-        // on a 168px card.
-        sub: t("dp.overview.scenes", { n: performer.sceneCount || 0 }),
-        badge: t("dp.overview.rank", { rank }),
-        badgeKind: "hot",
-        badgeTitle: t("dp.overview.rankTitle", { rank }),
-        onClick: () =>
-          pageActions().openPerfModal({
-            src: "hot",
-            stashId: performer.stashId,
-            name: performer.name,
-            image: performer.image,
-            sceneCount: performer.sceneCount,
-            rank,
-          }),
-      })
-    );
+    out.push({
+      name: performer.name,
+      image: performer.image,
+      stashId: performer.stashId,
+      // Only the scene count fits: "· recently active" is always ellipsised
+      // on a 168px card.
+      sub: t("dp.overview.scenes", { n: performer.sceneCount || 0 }),
+      badge: t("dp.overview.rank", { rank }),
+      badgeKind: "hot",
+      badgeTitle: t("dp.overview.rankTitle", { rank }),
+      onClick: () => {
+        pageActions().openPerfModal({
+          src: "hot",
+          stashId: performer.stashId,
+          name: performer.name,
+          image: performer.image,
+          sceneCount: performer.sceneCount,
+          rank,
+        });
+      },
+    });
   }
   return out;
 }

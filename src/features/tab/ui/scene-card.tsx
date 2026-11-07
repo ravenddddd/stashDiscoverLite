@@ -21,9 +21,7 @@ function TabSceneCard({ entry }: { entry: CardEntry }): unknown {
       )}
       durationSeconds={Number(item?.scene?.duration) || 0}
       selected={entry.selected}
-      onClick={() =>
-        getTabViewHandlers().onCard?.(entry.item, cardRef.current)
-      }
+      onClick={() => getTabViewHandlers().onCard?.(entry.item, cardRef.current)}
       onSelectedChanged={(selected, shiftKey) =>
         getTabViewHandlers().onSelectedChanged?.(entry.item, selected, shiftKey)
       }

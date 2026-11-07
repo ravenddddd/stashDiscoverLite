@@ -53,8 +53,7 @@ export function installSettingsTestButton(): void {
   // 这个位置，在本版本拿到 undefined，按钮就静默不出现）—— 按钮在 Bootstrap 里。
   const Bootstrap = Api.libraries.Bootstrap;
   const Button = Bootstrap.Button ?? Api.components?.Button;
-  if (!Button || typeof ReactDOM.createPortal !== "function")
-    return;
+  if (!Button || typeof ReactDOM.createPortal !== "function") return;
 
   // 在 React 元素树里找第一个满足 predicate 的节点，按 position 插入。
   // 跟 External Player Launcher 同一套写法：Stash 的设置卡片没有可用的

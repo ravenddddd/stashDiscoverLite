@@ -43,20 +43,17 @@ export interface PageState {
   perfFrom: string | null;
   /** Studio-filter view: the studio group it came from. */
   studioGroup: unknown;
+  /** The floating performer modal's payload; null when closed. */
+  perfModal: unknown;
   /** Card size: 0 compact, 1 standard, 2 large (scene grids only). */
   csize: number;
-  /** Chrome element references (head/tabs/toolbar/content). */
+  /** The React shell's root and the container the current view paints into. */
   refs: PageRefs;
 }
 
-/** The chrome the page builds once at mount; the render machine repaints it. */
+/** The two elements the non-React seams still reach for. */
 export interface PageRefs {
   page: HTMLElement | null;
-  title: HTMLElement | null;
-  chips: HTMLElement | null;
-  updated: HTMLElement | null;
-  refresh: HTMLButtonElement | null;
-  tabs: HTMLElement | null;
   content: HTMLElement | null;
 }
 
@@ -76,17 +73,39 @@ export const pageState: PageState = {
   perfGroup: null,
   perfFrom: null,
   studioGroup: null,
+  perfModal: null,
   csize: 1,
   refs: {
     page: null,
-    title: null,
-    chips: null,
-    updated: null,
-    refresh: null,
-    tabs: null,
     content: null,
   },
 };
+
+// ─── The page's change signal ─────────────────────────────────────────────
+// The data layer writes this object directly, so React cannot own it as
+// component state. A version counter plus a listener set is enough for
+// `useSyncExternalStore`: every write the page must paint ends with
+// `notifyPage()`, and the shell re-renders.
+let version = 0;
+const listeners = new Set<() => void>();
+
+/** The current version; a change here is what React subscribes to. */
+export function pageVersion(): number {
+  return version;
+}
+
+export function subscribePage(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Tells the shell that a value it renders has changed. */
+export function notifyPage(): void {
+  version++;
+  for (const listener of listeners) listener();
+}
 
 export type Prefs = Record<string, unknown>;
 

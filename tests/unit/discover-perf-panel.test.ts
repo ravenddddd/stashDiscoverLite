@@ -1,15 +1,20 @@
 // @vitest-environment jsdom
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/discover/context";
-import { disposeAllReact } from "@/discover/render/react-roots";
 import { installReactDom } from "./helpers/react-dom";
 import { pageState } from "@/discover/state";
 import {
   closePerfModal,
   openPerfModal,
-  renderPerfFilter,
-  renderStudioFilter,
+  PerfFilterView,
+  PerfModal,
+  StudioFilterView,
+  type PerfModalPayload,
 } from "@/discover/views/perf-panel";
 
 const render = vi.fn();
@@ -35,7 +40,7 @@ const latest = {
 };
 
 afterEach(() => {
-  disposeAllReact();
+  cleanup();
 });
 
 beforeEach(() => {
@@ -94,16 +99,14 @@ beforeEach(() => {
 
 describe("renderPerfFilter", () => {
   it("asks to be opened from a card when there is no group", () => {
-    const content = document.createElement("div");
-    renderPerfFilter(content);
+    const content = renderTree(React.createElement(PerfFilterView)).container;
     expect(content.textContent).toContain("Open from a performer card");
   });
 
   it("renders the head, the actions and the scenes", () => {
     pageState.perfGroup = performerGroup();
     pageState.perfFrom = "follow";
-    const content = document.createElement("div");
-    renderPerfFilter(content);
+    const content = renderTree(React.createElement(PerfFilterView)).container;
     expect(content.querySelector(".sdr-dp-pfhead.has-back")).not.toBeNull();
     expect(content.querySelector(".sdr-dp-pfname")?.textContent).toBe("A");
     expect(content.textContent).toContain("1 new · newest 2026-01-02");
@@ -118,8 +121,7 @@ describe("renderPerfFilter", () => {
   it("offers a restore when the performer is ignored", () => {
     ignored = true;
     pageState.perfGroup = performerGroup();
-    const content = document.createElement("div");
-    renderPerfFilter(content);
+    const content = renderTree(React.createElement(PerfFilterView)).container;
     expect(content.textContent).toContain("This performer is ignored");
     expect(content.querySelector(".sdr-dp-ignbox .sdr-dp-btn")).not.toBeNull();
   });
@@ -127,8 +129,7 @@ describe("renderPerfFilter", () => {
 
 describe("renderStudioFilter", () => {
   it("asks to be opened from a studio card when there is no group", () => {
-    const content = document.createElement("div");
-    renderStudioFilter(content);
+    const content = renderTree(React.createElement(StudioFilterView)).container;
     expect(content.textContent).toContain("Open from a studio card");
   });
 
@@ -147,8 +148,7 @@ describe("renderStudioFilter", () => {
         },
       ],
     };
-    const content = document.createElement("div");
-    renderStudioFilter(content);
+    const content = renderTree(React.createElement(StudioFilterView)).container;
     expect(content.querySelector(".sdr-dp-pfname")?.textContent).toBe("DAHLIA");
     expect(content.textContent).toContain("favorited");
     expect(content.textContent).toContain("Studio page");
@@ -157,7 +157,7 @@ describe("renderStudioFilter", () => {
 });
 
 describe("openPerfModal", () => {
-  it("shows the head and the related scenes, and closes", async () => {
+  it("renders the head and the related scenes, and closes", async () => {
     await openPerfModal({
       src: "co",
       stashId: "p1",
@@ -169,14 +169,20 @@ describe("openPerfModal", () => {
         },
       ],
     });
-    const overlay = document.querySelector(".sdr-dp-modal-overlay");
+    const content = renderTree(
+      React.createElement(PerfModal, {
+        payload: pageState.perfModal as PerfModalPayload,
+      })
+    ).container;
+    const overlay = content.querySelector(".sdr-dp-modal-overlay");
     expect(overlay).not.toBeNull();
     expect(overlay?.querySelector(".sdr-dp-pfname")?.textContent).toBe("A");
     expect(overlay?.textContent).toContain("Related scenes");
     expect(overlay?.querySelectorAll(".scene-card")).toHaveLength(1);
 
-    (overlay?.querySelector(".sdr-dp-modal-close") as HTMLElement).click();
-    closePerfModal();
-    expect(document.querySelector(".sdr-dp-modal-overlay")).toBeNull();
+    await act(async () => {
+      closePerfModal();
+    });
+    expect(pageState.perfModal).toBeNull();
   });
 });

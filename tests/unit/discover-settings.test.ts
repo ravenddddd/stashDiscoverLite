@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
+import { cleanup, render as renderTree } from "@testing-library/react";
+import { installReactDom } from "./helpers/react-dom";
 import { setPageActions } from "@/discover/context";
 import { LS_PREFIX, pageState } from "@/discover/state";
-import { renderSettings } from "@/discover/views/settings";
+import { SettingsView } from "@/discover/views/settings";
 
 beforeEach(() => {
   localStorage.clear();
@@ -17,6 +22,7 @@ beforeEach(() => {
       scenes: () => ({}),
     },
   };
+  installReactDom();
   setPageActions({
     render: vi.fn(),
     refresh: vi.fn(),
@@ -36,10 +42,12 @@ beforeEach(() => {
   });
 });
 
+afterEach(() => {
+  cleanup();
+});
+
 function render(): HTMLElement {
-  const content = document.createElement("div");
-  renderSettings(content);
-  return content;
+  return renderTree(React.createElement(SettingsView)).container;
 }
 
 describe("renderSettings", () => {

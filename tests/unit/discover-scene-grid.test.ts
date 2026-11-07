@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
+import { cleanup, render } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 import { pageState } from "@/discover/state";
 import { setPageActions } from "@/discover/context";
-import { disposeAllReact } from "@/discover/render/react-roots";
-import { sceneGrid } from "@/discover/render/scene-grid";
+import { SceneGrid } from "@/discover/render/scene-cards";
 
-const render = vi.fn();
+const repaint = vi.fn();
 const openModal = vi.fn();
 
 function item(id: string, overrides: Record<string, unknown> = {}) {
@@ -25,7 +28,6 @@ function item(id: string, overrides: Record<string, unknown> = {}) {
   };
 }
 
-
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
@@ -33,7 +35,7 @@ beforeEach(() => {
   pageState.view = "overview";
   pageState.d = {};
   setPageActions({
-    render,
+    render: repaint,
     refresh: vi.fn(),
     switchView: vi.fn(),
     ensureData: vi.fn(),
@@ -54,27 +56,39 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  disposeAllReact();
+  cleanup();
 });
+
+function sceneGrid(
+  items: Array<ReturnType<typeof item>>,
+  options: Record<string, unknown> = {}
+): HTMLElement {
+  return render(React.createElement(SceneGrid, { items, options })).container;
+}
 
 describe("sceneGrid", () => {
   it("renders the native card and keeps the item marker for selection", () => {
     const grid = sceneGrid([item("a"), item("b")]);
-    expect(grid.className).toBe("sdr-card-grid");
-    expect(grid.children).toHaveLength(2);
-    const card = grid.children[0] as HTMLElement;
+    expect((grid.firstElementChild as HTMLElement).className).toBe(
+      "sdr-card-grid"
+    );
+    expect(grid.querySelectorAll(".sdr-scene-card")).toHaveLength(2);
+    const card = grid.querySelectorAll(".sdr-scene-card")[0] as HTMLElement;
     expect(card.classList.contains("sdr-scene-card")).toBe(true);
     expect(card.classList.contains("grid-card")).toBe(true);
-    expect(card.querySelector(".video-section.thumbnail-section")).not.toBeNull();
-    expect((card as HTMLElement & { __sdrItem?: unknown }).__sdrItem).toBeDefined();
+    expect(
+      card.querySelector(".video-section.thumbnail-section")
+    ).not.toBeNull();
+    expect(
+      (card as HTMLElement & { __sdrItem?: unknown }).__sdrItem
+    ).toBeDefined();
   });
 
   it("shows the countdown in place of the preview pill", () => {
-    const grid = sceneGrid(
-      [item("a", { release_date: "2026-11-10" })],
-      { days: true }
-    );
-    const card = grid.children[0] as HTMLElement;
+    const grid = sceneGrid([item("a", { release_date: "2026-11-10" })], {
+      days: true,
+    });
+    const card = grid.querySelectorAll(".sdr-scene-card")[0] as HTMLElement;
     expect(card.querySelector(".sdr-overlay-days")?.textContent).toBe("in 3d");
     expect(card.querySelector(".sdr-overlay-preview")).toBeNull();
   });
@@ -89,5 +103,4 @@ describe("sceneGrid", () => {
     expect(badge.textContent).toBe("Known");
     expect(badge.title).toBe("Features a performer in your library");
   });
-
 });

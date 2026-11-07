@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
+import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
+import { installReactDom } from "./helpers/react-dom";
 import { setPageActions } from "@/discover/context";
 import { dpSetPrefs, pageState } from "@/discover/state";
-import { renderPerformers } from "@/discover/views/performers";
+import { PerformersView } from "@/discover/views/performers";
 
 const render = vi.fn();
 const openPerfFilter = vi.fn();
@@ -48,13 +53,17 @@ beforeEach(() => {
     localDateStr: () => "2026-11-07",
     cacheImage: () => undefined,
   };
+  installReactDom();
+});
+
+afterEach(() => {
+  cleanup();
 });
 
 describe("renderPerformers", () => {
   it("offers the three sources and remembers the choice", () => {
     pageState.d = { latest, trendingPerf: { performers: [] } };
-    const content = document.createElement("div");
-    renderPerformers(content);
+    const content = renderTree(React.createElement(PerformersView)).container;
     const tabs = [...content.querySelectorAll(".sdr-dp-subtabs .sdr-dp-tab")];
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Local",
@@ -68,8 +77,7 @@ describe("renderPerformers", () => {
   it("lists the local performers with new releases", () => {
     dpSetPrefs({ perfSrc: "local" });
     pageState.d = { latest, trendingPerf: { performers: [] } };
-    const content = document.createElement("div");
-    renderPerformers(content);
+    const content = renderTree(React.createElement(PerformersView)).container;
     const card = content.querySelector(".sdr-dp-mini");
     expect(card).not.toBeNull();
     expect(card?.textContent).toContain("A");
@@ -82,8 +90,7 @@ describe("renderPerformers", () => {
     dpSetPrefs({ perfSrc: "local" });
     pageState.d = { latest, trendingPerf: { performers: [] } };
     pageState.search = "zzz";
-    const content = document.createElement("div");
-    renderPerformers(content);
+    const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.querySelector(".sdr-dp-mini")).toBeNull();
     expect(content.textContent).toContain("No new releases");
   });
@@ -111,8 +118,7 @@ describe("renderPerformers", () => {
       },
       trendingPerf: { performers: [] },
     };
-    const content = document.createElement("div");
-    renderPerformers(content);
+    const content = renderTree(React.createElement(PerformersView)).container;
     const card = content.querySelector(".sdr-dp-mini") as HTMLElement;
     card.click();
     expect(openPerfModal).toHaveBeenCalledWith(
@@ -123,16 +129,14 @@ describe("renderPerformers", () => {
   it("explains a source with no trending list", () => {
     dpSetPrefs({ perfSrc: "hot" });
     pageState.d = { latest, trendingPerf: { performers: [], degraded: true } };
-    const content = document.createElement("div");
-    renderPerformers(content);
+    const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.textContent).toContain("no trending performers list");
   });
 
   it("shows the loading panel while a needed dataset is missing", () => {
     dpSetPrefs({ perfSrc: "hot" });
     pageState.d = { latest };
-    const content = document.createElement("div");
-    renderPerformers(content);
+    const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.querySelector(".sdr-dp-loading-dots")).not.toBeNull();
   });
 });

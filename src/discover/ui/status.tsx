@@ -4,37 +4,47 @@
  * source failure.
  */
 import { t } from "@/lib/i18n";
+// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
+import { React } from "@/ui/react";
 import { pageState } from "../state";
-import { el } from "./dom";
 
 export type StateKind = "loading" | "error" | "empty" | null | undefined;
 
 /** The panel a view shows instead of its content. */
-export function stateBox(
-  kind: StateKind,
-  message?: string | null,
-  retry?: (() => void) | null
-): HTMLElement {
-  const box = el("div", "sdr-dp-state");
-  if (kind === "loading") {
-    box.innerHTML =
-      '<span class="sdr-dp-loading-dots"><i></i><i></i><i></i></span><div>' +
-      (message || t("dp.state.loading")) +
-      "</div>";
-  } else if (kind === "error") {
-    box.innerHTML = message || t("dp.state.error");
-    const button = el(
-      "button",
-      "sdr-dp-retry",
-      t("dp.state.retry")
-    ) as HTMLButtonElement;
-    button.type = "button";
-    button.onclick = () => retry?.();
-    box.appendChild(button);
-  } else {
-    box.innerHTML = message || t("dp.state.empty");
+export function StateBox(props: {
+  kind: StateKind;
+  message?: string | null;
+  retry?: (() => void) | null;
+}): unknown {
+  if (props.kind === "loading") {
+    return (
+      <div className="sdr-dp-state">
+        <span className="sdr-dp-loading-dots">
+          <i />
+          <i />
+          <i />
+        </span>
+        <div>{props.message || t("dp.state.loading")}</div>
+      </div>
+    );
   }
-  return box;
+  if (props.kind === "error") {
+    return (
+      <div className="sdr-dp-state">
+        {props.message || t("dp.state.error")}
+        <button
+          type="button"
+          className="sdr-dp-retry"
+          onClick={() => props.retry?.()}
+        >
+          {t("dp.state.retry")}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="sdr-dp-state">{props.message || t("dp.state.empty")}</div>
+  );
 }
 
 /**
@@ -45,26 +55,12 @@ export function stateBox(
  * The real row count comes from `trimRows` after layout.
  */
 export function prefetchLimit(rows: number): number {
-  const width = pageState.refs.content?.clientWidth ?? 1200;
+  const width =
+    pageState.refs.content?.clientWidth ??
+    pageState.refs.page?.clientWidth ??
+    1200;
   const columns = Math.max(1, Math.ceil(width / 180));
   return rows * columns + 2;
-}
-
-/** Keeps `rows` visual rows: counts the first row's cards, then trims. */
-export function trimRows(grid: HTMLElement | null, rows: number): void {
-  if (!grid?.children.length) return;
-  const children = Array.prototype.slice.call(grid.children) as HTMLElement[];
-  const top = children[0]?.offsetTop ?? 0;
-  let columns = 0;
-  for (const child of children) {
-    if (child.offsetTop === top) columns++;
-    else break;
-  }
-  if (columns < 1) columns = 1;
-  const keep = columns * rows;
-  if (children.length > keep) {
-    for (const child of children.slice(keep)) child.remove();
-  }
 }
 
 /** The batch progress line, or null when there is nothing to say. */

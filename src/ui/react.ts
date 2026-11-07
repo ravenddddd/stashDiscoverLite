@@ -29,6 +29,10 @@ export interface ReactLike {
     effect: () => undefined | (() => void),
     deps?: readonly unknown[]
   ): void;
+  useLayoutEffect(
+    effect: () => undefined | (() => void),
+    deps?: readonly unknown[]
+  ): void;
   useSyncExternalStore<T>(
     subscribe: (onChange: () => void) => () => void,
     getSnapshot: () => T,
