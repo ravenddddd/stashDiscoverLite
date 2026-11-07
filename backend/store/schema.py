@@ -11,9 +11,10 @@ import json
 import sqlite3
 
 from ..services import r18
+from ..services import urls as url_service
 from . import fields
 
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 13
 
 # v1 holds decisions only: what the browser used to keep in localStorage.
 _SCHEMA_V1 = """
@@ -310,6 +311,89 @@ def _migrate_v10(conn):
     conn.execute("DROP TABLE IF EXISTS read_marks")
 
 
+# v11: a film's identity is the set of pages it points at, not its row.
+# `scene_urls` holds one row per (scene, normalized URL); two rows are the same
+# film when their keys intersect. `dedupe_key` stays for display and for rows
+# that carry no URL. See doc/schema.md.
+_SCHEMA_V11 = """
+CREATE TABLE IF NOT EXISTS scene_urls (
+  endpoint TEXT NOT NULL,
+  box_scene_id TEXT NOT NULL,
+  url_key TEXT NOT NULL,
+  PRIMARY KEY (endpoint, box_scene_id, url_key),
+  FOREIGN KEY (endpoint, box_scene_id)
+    REFERENCES scenes(endpoint, box_scene_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS scene_urls_by_key ON scene_urls(url_key);
+"""
+
+
+def _migrate_v11(conn):
+    conn.executescript(_SCHEMA_V11)
+    # Backfill: every stored row's listed URLs plus its own source page.
+    rows = conn.execute(
+        "SELECT endpoint, box_scene_id, urls_json FROM scenes"
+    ).fetchall()
+    for endpoint, scene_id, urls_json in rows:
+        try:
+            listed = json.loads(urls_json or "[]")
+        except ValueError:
+            listed = []
+        for key in url_service.scene_keys(endpoint, scene_id, listed):
+            conn.execute(
+                "INSERT OR IGNORE INTO scene_urls"
+                "(endpoint, box_scene_id, url_key) VALUES(?, ?, ?)",
+                (endpoint, scene_id, key),
+            )
+
+
+# v12: the library side of the same identity. `owned_keys` says which scenes
+# are in the library; `owned_urls` says which *pages* are, derived from the
+# catalog rows those keys point at. No client change: the keys already arrive,
+# and the URLs of the row they name are already stored.
+_SCHEMA_V12 = """
+CREATE TABLE IF NOT EXISTS owned_urls (
+  url_key TEXT PRIMARY KEY,
+  scene_id TEXT NOT NULL DEFAULT '',
+  updated_at INTEGER NOT NULL
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS owned_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+) WITHOUT ROWID;
+"""
+
+
+def _migrate_v12(conn):
+    conn.executescript(_SCHEMA_V12)
+
+
+# v13: wanted and ignored as one decision per film, keyed the same way identity
+# is: by every page the film carries. `key_kind='row'` exists for a decision
+# made before the row was ever synced; `catalog.upsert` expands it into pages
+# as soon as the row arrives.
+_SCHEMA_V13 = """
+CREATE TABLE IF NOT EXISTS decisions (
+  kind TEXT NOT NULL,
+  key_kind TEXT NOT NULL,
+  key TEXT NOT NULL,
+  raw_url TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (kind, key_kind, key)
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS decisions_by_key ON decisions(key);
+"""
+
+
+def _migrate_v13(conn):
+    conn.executescript(_SCHEMA_V13)
+    # v12 kept the hub cache in app_state, which `load` returns to the client.
+    conn.execute("DELETE FROM app_state WHERE key = 'url_hubs'")
+
+
 MIGRATIONS = (
     (1, _migrate_v1),
     (2, _migrate_v2),
@@ -321,6 +405,9 @@ MIGRATIONS = (
     (8, _migrate_v8),
     (9, _migrate_v9),
     (10, _migrate_v10),
+    (11, _migrate_v11),
+    (12, _migrate_v12),
+    (13, _migrate_v13),
 )
 
 

@@ -2,7 +2,7 @@
   {
     "op": "load.empty",
     "result": {
-      "version": 10,
+      "version": 13,
       "ignore_scenes": [],
       "ignore_performers": [],
       "followed": [],
@@ -20,7 +20,7 @@
   {
     "op": "load.filled",
     "result": {
-      "version": 10,
+      "version": 13,
       "ignore_scenes": [
         {
           "endpoint": "https://box.test/graphql",
@@ -407,7 +407,8 @@
   {
     "op": "catalog.replace_owned",
     "result": {
-      "count": 2
+      "count": 2,
+      "urls": 3
     }
   },
   {

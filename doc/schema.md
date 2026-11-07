@@ -102,7 +102,10 @@ One `runPluginOperation` call, `mode: "store"`, with `op` and `payload`:
 | `patch` | `{"ops": [...]}` | `{"applied": n, "errors": [...]}` |
 | `catalog.upsert` | `{"endpoint", "scenes": [...]}` | `{"upserted", "known", "errors"}` |
 | `catalog.query` | filters (`endpoint`, `performer`, `studio`, `since`, `missing_only`, `limit`, `offset`) | `{"count", "scenes"}` |
-| `catalog.replace_owned` | `{"keys": [...]}` | `{"count"}` |
+| `catalog.films` | the same filters | `{"count", "films": [{"key", "state", "sources", "scene"}], "truncated"}` |
+| `catalog.replace_owned` | `{"keys": [...]}` | `{"count", "urls"}` |
+| `decisions.set` / `decisions.clear` | `{"kind": "wanted"|"ignored", "endpoint", "scene_id"}` | `{"kind", "keys"}` |
+| `decisions.list` | optional `kind` | `{"decisions": [{"kind", "key_kind", "key", "raw_url", "created_at"}]}` |
 | `catalog.clear` | — | `{"ok": true}` (catalog only; decisions stay) |
 | `sync.targets` | `{"targets": [...]}` | `{"added", "total"}` |
 | `sync.next` | optional `endpoint` | `{"target": {...} \| null}` |
@@ -138,6 +141,7 @@ scenes(endpoint, box_scene_id, code, dedupe_key, title, release_date,
 scene_performers(endpoint, box_scene_id, box_performer_id);   -- co-performers
 box_performers(endpoint, box_performer_id, name, image, gender, aliases_json);
 box_studios(endpoint, box_studio_id, name, image);
+scene_urls(endpoint, box_scene_id, url_key);   -- v11: identity keys
 
 owned_keys(key, updated_at);    -- replaced wholesale on each page load
 ```
@@ -268,6 +272,108 @@ catalog (`known === sceneCount`), or when a `recent` walk crosses the date
 window. Only a full walk sets `last_full_at`; stopping at a known page is the
 normal incremental case. There is no UI trigger yet: the pass is exposed as
 `window.SDR.catalogSync({maxPages})` for Phase 3 to call.
+
+## v11 — URL identity keys
+
+A film is not its row. The same release is one row per source, and a performer
+or studio may carry one, two or three source ids, so "the same film" has to be
+decided from something the sources share: the pages a release points at.
+
+```sql
+scene_urls(endpoint, box_scene_id, url_key,
+           PRIMARY KEY (endpoint, box_scene_id, url_key));
+CREATE INDEX scene_urls_by_key ON scene_urls(url_key);
+```
+
+- `url_key` is a normalized URL, not a raw one: scheme dropped, host
+  lower-cased with `www.` and default ports removed, path lower-cased with its
+  trailing slash removed, query and fragment dropped. The rules live in
+  `backend/services/urls.py`; the raw URLs stay in `urls_json` for display.
+- A row's keys are the URLs it lists **plus its own source page**
+  (`<web base>/scenes/<id>`). The second one matters across boxes: StashDB's
+  record for a film may list `theporndb.net/scenes/<uuid>` while ThePornDB's
+  own row lists nothing, and the derived page is then the only bridge. One
+  side carrying the key is enough.
+- Two rows are the same film when their key sets intersect. That relation is
+  transitive — A{a,b} ~ B{b,c} ~ C{c,d} is one film — so grouping is the
+  connected component the keys form. `url_key` is an edge, never a group id:
+  one key may belong to many rows, which is why hub keys are excluded.
+- `catalog.films` returns the list as films: the same filters as
+  `catalog.query`, grouped by `backend/services/films.py`, with the group's
+  first row in the list's order as the card and the rest as `sources`.
+  `count` and paging are over films.
+- Hub keys: a key carried by more than `HUB_MIN_ROWS` (5) rows is a landing
+  page, not an identity — a series or studio page linked from hundreds of
+  releases. Hub keys are skipped when building the graph, so a shared link
+  cannot merge half a library. A row that carries only hub keys is a film of
+  its own. The set is recomputed at most every ten minutes and cached in
+  `app_state`.
+- Grouping has to see every matching row before it can page over films, so the
+  candidate set is capped at `MAX_FILM_ROWS` (5000); `truncated` says when the
+  cap was hit and `count` is then the count within the cap.
+- Keys are replaced on every upsert, not merged: a URL the source dropped must
+  stop matching, or a stale key silently merges films.
+- `dedupe_key` stays for display and for rows that carry no URL; it is no
+  longer the identity rule.
+- The backfill runs once with the migration: every stored row's `urls_json`
+  plus its own source page.
+
+## v12 — the library side of the identity
+
+`owned_keys` says which library scenes have a stash-box link; `owned_urls` says
+which *pages* those scenes have. The second is derived from the first and from
+the catalog, never uploaded: the keys already arrive with every sync pass, and
+the rows they name already carry their URL keys, so a browser upload of every
+library URL would be megabytes for an answer the store can compute.
+
+```sql
+owned_urls(url_key PRIMARY KEY, scene_id, updated_at) WITHOUT ROWID;
+owned_meta(key PRIMARY KEY, value) WITHOUT ROWID;
+```
+
+- `catalog.replace_owned` replaces `owned_keys`, then re-derives `owned_urls`
+  by joining the named rows to `scene_urls`. `owned_meta` records how many
+  keys and URLs the last pass wrote, and when.
+- Hub keys are dropped here exactly as in grouping. Without that, an owned row
+  that lists its series page marks every other release on that page as owned —
+  measured on the test library: one owned scene, 191 unrelated films claimed.
+- `catalog.films` now returns `state`: `owned` when any of the film's rows has
+  a page the library holds, `none` otherwise. This is the same mirror the
+  ownership filter uses, just keyed by page instead of by row.
+- A library scene that carries a page but no stash id is not in the mirror:
+  nothing names its catalog row. Keeping those would require the upload the
+  derivation avoids; the import path is where that can be added per scene.
+
+## v13 — decisions on the film, not the row
+
+A row is one source's copy of a film; "I want this" and "I never want this"
+are about the film. They are stored per page, the same way identity and
+ownership are.
+
+```sql
+decisions(kind, key_kind, key, raw_url, created_at,
+          PRIMARY KEY (kind, key_kind, key));
+```
+
+- `kind` is `wanted` or `ignored`; setting one deletes the other on the same
+  keys, because they answer the same question. `owned` is not a decision: it
+  is a fact, mirrored in `owned_urls`, and it outranks both.
+- `key_kind='url'` with a normalized key is the normal case. A decision
+  written by `decisions.set` goes onto the whole URL closure of the row —
+  breadth-first over `scene_urls`, bounded at 200 keys, hub keys skipped — so
+  the film answers from whichever source it is opened on.
+- `key_kind='row'` holds a decision made before the row was ever synced (the
+  tab can ignore something the catalog has not crawled yet). `catalog.upsert`
+  expands it into page keys as soon as the row arrives and deletes the row
+  record.
+- `raw_url` keeps the page the reader actually clicked, for repair and for the
+  management list; it is not used for matching.
+- `catalog.films` reports the four states in the only order that makes sense:
+  `owned` (a fact), then `ignored`, then `wanted`, then `none`.
+- The existing `ignore_scenes` table stays for now: it is the client's
+  snapshot face of the same decision and is what the ignore manager renders
+  without a query. `ignore_scene.set`/`del` write both, so the two cannot
+  drift; the table goes when the manager reads `films` instead.
 
 ## Python requirement
 

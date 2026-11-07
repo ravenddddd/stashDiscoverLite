@@ -6,8 +6,10 @@ the source and id), so the same release on two boxes stays two rows here.
 
 import json
 
+from ..services import films as film_service
 from ..services import r18
-from . import db, fields
+from ..services import urls as url_service
+from . import db, fields, urls_store
 
 DETAIL_CLIP_CHARS = 4000
 MAX_PAGE_SCENES = 500
@@ -146,6 +148,43 @@ def _upsert_scene(conn, endpoint, scene, now):
             images[0] if images else "",
         ),
     )
+
+    # Identity keys: one row per page this scene points at, plus its own source
+    # page. Replaced on every upsert — a URL the source dropped must stop
+    # matching, and a stale key would merge films that are no longer linked.
+    conn.execute(
+        "DELETE FROM scene_urls WHERE endpoint=? AND box_scene_id=?",
+        (endpoint, scene_id),
+    )
+    keys = url_service.scene_keys(endpoint, scene_id, urls)
+    conn.executemany(
+        "INSERT OR IGNORE INTO scene_urls"
+        "(endpoint, box_scene_id, url_key) VALUES(?, ?, ?)",
+        [(endpoint, scene_id, key) for key in keys],
+    )
+
+    # A decision made before this row was ever synced is held by row key;
+    # now that the pages are known, it can answer for the whole film.
+    row_key = fields.stash_key(endpoint, scene_id)
+    pending = [
+        row[0]
+        for row in conn.execute(
+            "SELECT DISTINCT kind FROM decisions"
+            " WHERE key_kind='row' AND key=?",
+            (row_key,),
+        )
+    ]
+    for kind in pending:
+        conn.executemany(
+            "INSERT OR IGNORE INTO decisions"
+            "(kind, key_kind, key, raw_url, created_at)"
+            " VALUES(?, 'url', ?, '', ?)",
+            [(kind, key, now) for key in keys],
+        )
+        conn.execute(
+            "DELETE FROM decisions WHERE key_kind='row' AND kind=? AND key=?",
+            (kind, row_key),
+        )
 
     # No usable source means no gallery, ever: record that on the row so the
     # UI knows before asking. A scene that gains a link goes back to "unknown".
@@ -434,6 +473,150 @@ def query(conn, payload, _plugin_dir=None):
     }
 
 
+# ─── films: the same list, one card per release ───────────────────────────
+# Grouping has to see every matching row before it can page over films, so the
+# candidate set is capped. `truncated` in the response says when it was hit.
+MAX_FILM_ROWS = 5000
+FILM_LIMIT_MAX = 200
+
+
+def _row_pairs(conn, sql, rows):
+    """Run `sql` over (endpoint, id) pairs in chunks; yields the result rows."""
+    for start in range(0, len(rows), _BATCH):
+        chunk = rows[start:start + _BATCH]
+        conditions = " OR ".join(
+            "(endpoint=? AND box_scene_id=?)" for _ in chunk
+        )
+        params = [value for row in chunk for value in row]
+        for result in conn.execute(sql + conditions, params):
+            yield result
+
+
+def _keys_by_row(conn, rows):
+    """Each row's URL keys, in the order the rows were given."""
+    found = {}
+    for endpoint, scene_id, url_key in _row_pairs(
+        conn,
+        "SELECT endpoint, box_scene_id, url_key FROM scene_urls WHERE ",
+        rows,
+    ):
+        found.setdefault((endpoint, scene_id), []).append(url_key)
+    return [found.get((endpoint, scene_id), []) for endpoint, scene_id in rows]
+
+
+def _cards_for(conn, pairs):
+    """The card projection for these rows, keyed by (endpoint, id)."""
+    found = {}
+    for start in range(0, len(pairs), _BATCH):
+        chunk = pairs[start:start + _BATCH]
+        conditions = " OR ".join(
+            "(s.endpoint=? AND s.box_scene_id=?)" for _ in chunk
+        )
+        params = [value for row in chunk for value in row]
+        for row in conn.execute(_SELECT + " WHERE " + conditions, params):
+            found[(row[0], row[1])] = row
+    rows = [found[pair] for pair in pairs if pair in found]
+    cards = _list_rows(conn, rows)
+    return {
+        (row[0], row[1]): card for row, card in zip(rows, cards)
+    }
+
+
+def _state(members, owned, decided):
+    """The four answers, in order: the library wins, then the decisions.
+
+    Owned is a fact and outranks an intention; wanted and ignored are answers
+    to the same question and never coexist on one key.
+    """
+    if any(member in owned for member in members):
+        return "owned"
+    kinds = set()
+    for member in members:
+        kinds |= decided.get(member, set())
+    if "ignored" in kinds:
+        return "ignored"
+    if "wanted" in kinds:
+        return "wanted"
+    return "none"
+
+
+def _owned_rows(conn, rows, hubs):
+    """The candidate rows whose pages the library already owns.
+
+    Hub keys are ignored here too: the derivation already leaves them out, and
+    a key can turn into a hub between one pass and the next.
+    """
+    owned = set()
+    for endpoint, scene_id, url_key in _row_pairs(
+        conn,
+        "SELECT su.endpoint, su.box_scene_id, su.url_key FROM scene_urls su"
+        " JOIN owned_urls o ON o.url_key = su.url_key WHERE ",
+        rows,
+    ):
+        if url_key not in hubs:
+            owned.add((endpoint, scene_id))
+    return owned
+
+
+def films(conn, payload, _plugin_dir=None):
+    """The list grouped into films: rows that share a URL are one card.
+
+    The card is the group's first row in the list's own order (release date,
+    then id), so the same data always renders the same card; the other rows
+    come back as `sources`. Paging and `count` are over films, not rows.
+
+    `state` is `owned` when any of the film's rows has a page the library
+    holds; wanted and ignored join it once their decisions exist.
+    """
+    clauses, params = _where(payload)
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+
+    limit = payload.get("limit", 100)
+    if not isinstance(limit, int) or limit <= 0:
+        limit = 100
+    limit = min(limit, FILM_LIMIT_MAX)
+    offset = payload.get("offset", 0)
+    if not isinstance(offset, int) or offset < 0:
+        offset = 0
+
+    rows = conn.execute(
+        "SELECT s.endpoint, s.box_scene_id FROM scenes s" + where +
+        " ORDER BY s.release_date DESC, s.box_scene_id LIMIT ?",
+        params + [MAX_FILM_ROWS + 1],
+    ).fetchall()
+    truncated = len(rows) > MAX_FILM_ROWS
+    rows = rows[:MAX_FILM_ROWS]
+
+    hubs = urls_store.hub_keys(conn) if rows else set()
+    groups = film_service.group_rows(_keys_by_row(conn, rows), hubs)
+    page = groups[offset:offset + limit]
+    representatives = [rows[group[0]] for group in page]
+    cards = _cards_for(conn, representatives)
+    owned = _owned_rows(conn, rows, hubs) if rows else set()
+    decided = urls_store.decision_kinds(conn, rows, hubs) if rows else {}
+
+    out = []
+    for group, pair in zip(page, representatives):
+        card = cards.get(pair)
+        if card is None:  # removed between the two reads
+            continue
+        members = [rows[index] for index in group]
+        out.append({
+            "key": "{}:{}".format(pair[0], pair[1]),
+            "state": _state(members, owned, decided),
+            "sources": [
+                {"endpoint": endpoint, "id": scene_id}
+                for endpoint, scene_id in members
+            ],
+            "scene": card,
+        })
+    return {
+        "count": len(groups),
+        "films": out,
+        "truncated": truncated,
+    }
+
+
 def scene(conn, payload, _plugin_dir=None):
     """One scene with everything the modal shows, for a catalog-only open."""
     endpoint = fields.part(payload, "endpoint")
@@ -481,16 +664,27 @@ def clear(conn, _payload=None, _plugin_dir=None):
     with conn:
         for table in (
             "scene_performers",
+            "scene_urls",
             "scenes",
             "box_performers",
             "box_studios",
             "owned_keys",
+            "owned_urls",
+            "owned_meta",
             "sync_targets",
             "sync_runs",
             "sync_state",
         ):
             conn.execute("DELETE FROM {}".format(table))
     return {"ok": True}
+
+
+def _set_owned_meta(conn, key, value):
+    conn.execute(
+        "INSERT INTO owned_meta(key, value) VALUES(?, ?)"
+        " ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (key, str(value)),
+    )
 
 
 def replace_owned(conn, payload, _plugin_dir=None):
@@ -512,4 +706,39 @@ def replace_owned(conn, payload, _plugin_dir=None):
         conn.executemany(
             "INSERT INTO owned_keys(key, updated_at) VALUES(?, ?)", cleaned
         )
-    return {"count": len(cleaned)}
+        # The library side of the identity, derived instead of sent: the keys
+        # name catalog rows, and those rows already carry their URL keys. A
+        # browser upload of every library URL would be megabytes for the same
+        # answer.
+        #
+        # Hub keys are dropped here as well as in grouping: an owned row that
+        # lists its series page would otherwise mark every other release on
+        # that page as owned (measured on a real library: one owned scene and
+        # 191 unrelated films marked).
+        conn.execute("DELETE FROM owned_urls")
+        hubs = urls_store.hub_keys(conn, now)
+        found = conn.execute(
+            "SELECT su.url_key, s.box_scene_id"
+            " FROM scenes s"
+            " JOIN scene_urls su"
+            "   ON su.endpoint = s.endpoint"
+            "  AND su.box_scene_id = s.box_scene_id"
+            " WHERE s.stash_key IN (SELECT key FROM owned_keys)"
+            "    OR s.dedupe_key IN (SELECT key FROM owned_keys)"
+        ).fetchall()
+        conn.executemany(
+            "INSERT OR IGNORE INTO owned_urls(url_key, scene_id, updated_at)"
+            " VALUES(?, ?, ?)",
+            [
+                (url_key, scene_id, now)
+                for url_key, scene_id in found
+                if url_key not in hubs
+            ],
+        )
+        url_count = conn.execute(
+            "SELECT COUNT(*) FROM owned_urls"
+        ).fetchone()[0]
+        _set_owned_meta(conn, "keys", len(cleaned))
+        _set_owned_meta(conn, "urls", url_count)
+        _set_owned_meta(conn, "updated_at", now)
+    return {"count": len(cleaned), "urls": url_count}

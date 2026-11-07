@@ -4,7 +4,10 @@ Writes arrive as a list of small per-record operations, so one ignore click is
 one row write rather than a rewrite of a megabyte-sized JSON blob.
 """
 
-from . import db, fields, schema
+from . import db, fields, schema, urls_store
+
+# The two answers a reader can give about a missing scene.
+KINDS = ("wanted", "ignored")
 
 def load(conn, _payload=None, _plugin_dir=None):
     ignore_scenes = [
@@ -48,6 +51,110 @@ def load(conn, _payload=None, _plugin_dir=None):
     }
 
 
+def _kind(payload):
+    kind = fields.text(payload, "kind").strip().lower()
+    if kind not in KINDS:
+        raise ValueError("kind must be wanted or ignored")
+    return kind
+
+
+def set_decision(conn, kind, endpoint, scene_id, raw_url="", now=None):
+    """Write one decision onto every page the film carries.
+
+    The film is the URL closure around the row, so the same decision answers
+    from whichever source the film is opened on. A row that has never been
+    synced has no pages: it is remembered by row key and expanded by the next
+    upsert (`catalog._upsert_scene`).
+    """
+    now = db.now_ms() if now is None else now
+    keys = urls_store.film_keys(conn, endpoint, scene_id, now=now)
+    if not keys:
+        conn.execute(
+            "INSERT OR IGNORE INTO decisions"
+            "(kind, key_kind, key, raw_url, created_at)"
+            " VALUES(?, 'row', ?, ?, ?)",
+            (kind, fields.stash_key(endpoint, scene_id), raw_url, now),
+        )
+        return 0
+    conn.executemany(
+        "INSERT OR IGNORE INTO decisions(kind, key_kind, key, raw_url, created_at)"
+        " VALUES(?, 'url', ?, ?, ?)",
+        [(kind, key, raw_url, now) for key in keys],
+    )
+    # Wanted and ignored answer the same question: the later one wins.
+    other = "wanted" if kind == "ignored" else "ignored"
+    for start in range(0, len(keys), 400):
+        chunk = keys[start:start + 400]
+        marks = ",".join("?" for _ in chunk)
+        conn.execute(
+            "DELETE FROM decisions WHERE kind=? AND key_kind='url'"
+            " AND key IN ({})".format(marks),
+            [other] + chunk,
+        )
+    return len(keys)
+
+
+def clear_decision(conn, kind, endpoint, scene_id, now=None):
+    """Remove a decision from every page the film carries."""
+    keys = urls_store.film_keys(conn, endpoint, scene_id, now=now)
+    for start in range(0, len(keys), 400):
+        chunk = keys[start:start + 400]
+        marks = ",".join("?" for _ in chunk)
+        conn.execute(
+            "DELETE FROM decisions WHERE kind=? AND key_kind='url'"
+            " AND key IN ({})".format(marks),
+            [kind] + chunk,
+        )
+    conn.execute(
+        "DELETE FROM decisions WHERE kind=? AND key_kind='row' AND key=?",
+        (kind, fields.stash_key(endpoint, scene_id)),
+    )
+    return len(keys)
+
+
+def set_op(conn, payload, _plugin_dir=None):
+    kind = _kind(payload)
+    endpoint = fields.part(payload, "endpoint")
+    scene_id = fields.text(payload, "scene_id").strip()
+    raw_url = fields.optional_text(payload.get("raw_url"), 2000)
+    with conn:
+        count = set_decision(conn, kind, endpoint, scene_id, raw_url)
+    return {"kind": kind, "keys": count}
+
+
+def clear_op(conn, payload, _plugin_dir=None):
+    kind = _kind(payload)
+    endpoint = fields.part(payload, "endpoint")
+    scene_id = fields.text(payload, "scene_id").strip()
+    with conn:
+        count = clear_decision(conn, kind, endpoint, scene_id)
+    return {"kind": kind, "keys": count}
+
+
+def list_op(conn, payload, _plugin_dir=None):
+    kind = payload.get("kind")
+    kind = kind.strip().lower() if isinstance(kind, str) else ""
+    sql = (
+        "SELECT kind, key_kind, key, raw_url, created_at FROM decisions"
+    )
+    params = []
+    if kind:
+        sql += " WHERE kind = ?"
+        params.append(kind)
+    return {
+        "decisions": [
+            {
+                "kind": row[0],
+                "key_kind": row[1],
+                "key": row[2],
+                "raw_url": row[3],
+                "created_at": row[4],
+            }
+            for row in conn.execute(sql + " ORDER BY created_at, key", params)
+        ]
+    }
+
+
 def apply_op(conn, op):
     if not isinstance(op, dict):
         raise ValueError("op must be an object")
@@ -68,12 +175,16 @@ def apply_op(conn, op):
                 " snapshot=excluded.snapshot",
                 (endpoint, scene_id, fields.text(op, "snapshot"), stamp),
             )
+            # The snapshot is the old client face of this decision; the URL
+            # decisions are what a film's state reads.
+            set_decision(conn, "ignored", endpoint, scene_id, now=stamp)
             return
         if action == "del":
             conn.execute(
                 "DELETE FROM ignore_scenes WHERE endpoint=? AND scene_id=?",
                 (endpoint, scene_id),
             )
+            clear_decision(conn, "ignored", endpoint, scene_id, now=stamp)
             return
 
     if kind == "ignore_performer":
