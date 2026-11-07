@@ -9,7 +9,6 @@
  */
 import { installIntlBridge } from "./lib/i18n";
 import { cacheMissingImages, reconcileImages } from "./lib/image-cache";
-import { BOX_TIMEOUT_MS } from "./lib/http";
 import { localDateStr, recentCutoffDate } from "./lib/dates";
 import { appUrl } from "./lib/url";
 import {
@@ -35,8 +34,8 @@ import {
   whenStoreReady,
 } from "./stores/server-store";
 import { clearAllImgFail } from "./stores/image-fail";
+import { installSubscriptionUI } from "./features/entity/subscribe";
 import { callGQL } from "./api/stash";
-import { callBoxPerformerList, callBoxSceneList } from "./api/boxes";
 import { brandNameForEndpoint } from "./features/tab/data/sources";
 import { boxSceneUrl, boxWebBase } from "@/lib/box-url";
 import { bindOverlayClose, guardScrollChain } from "@/lib/overlay";
@@ -52,10 +51,7 @@ import { showModalNotice, toggleIgnoreScene } from "@/features/tab/actions";
 import { cacheImage } from "@/lib/image-cache";
 import { layoutCardGrid } from "@/ui/card-grid";
 import { loadMissingScenes } from "./features/tab/controller";
-import {
-  boxRateLimiter as _boxRateLimiter,
-  setTabDataRenderer,
-} from "./features/tab/data/runtime";
+import { setTabDataRenderer } from "./features/tab/data/runtime";
 import { ensureTabInjected } from "@/features/tab/ui/inject";
 import { renderTabContent } from "@/features/tab/ui/render";
 import { setTabViewHandlers } from "@/features/tab/state/tab-view";
@@ -85,7 +81,6 @@ import {
  *   - recentDays: 0=unlimited, N=only scenes released within last N days
  */
 
-import { boxPerfDetail } from "@/api/box-perf-detail";
 import { runPluginOp } from "@/api/plugin-op";
 
 /**
@@ -119,6 +114,9 @@ export function installPlugin(): void {
   // now, before any tab is injected; if Python is missing it resolves as
   // "unavailable" and the plugin stays on localStorage.
   installStoreSync();
+  // The subscription switch on Stash's own performer and studio pages.
+  installSubscriptionUI();
+
   // The crawl runs in a resident worker, not here. All this does is make sure
   // that worker is alive when the plugin loads; it starts nothing else.
   ensureSyncDaemon();
@@ -199,23 +197,19 @@ export function installPlugin(): void {
     toast: (text, options) => toast(text, options),
   });
 
-  // ─── Box failures and 429 handling ───────────────────────────────────────
-  // Moved to src/lib/errors.ts and src/lib/http.ts.
+  // ─── Error classification ────────────────────────────────────────────────
+  // Moved to src/lib/errors.ts. The request retries and 429 handling the
+  // browser used to do live in backend/services/box.py now: the page talks to
+  // no source.
 
   // ─── Base URL (sub-path deployments) ─────────────────────────────────────
   // Moved to src/lib/url.ts.
 
   // ─── GraphQL helpers ─────────────────────────────────────────────────────
-  // Moved to src/api/stash.ts and src/api/boxes.ts.
-
-  // ─── ThePornDB REST adapter ──────────────────────────────────────────────
-  // The box list functions live in src/api/boxes.ts.
+  // Moved to src/api/stash.ts (Stash's own GraphQL).
 
   // ─── Config ───────────────────────────────────────────────────────────────
   // Moved to src/config/boxes.ts and src/config/settings.ts.
-
-  // ─── Rate limiter (box queries) ──────────────────────────────────────────
-  // Moved to src/features/tab/data/runtime.ts (boxRateLimiter).
 
   // ─── Date helpers (local calendar date, not UTC) ────────────────────────
   // Moved to src/lib/dates.ts.
@@ -295,10 +289,6 @@ export function installPlugin(): void {
     // internal URL builder (respects sub-path deployments — see appUrl)
     appUrl: appUrl,
     // box 演员详情：弹层与入库共用一次请求（见 BOX_PERF_DETAIL_QUERY 处注释）
-    boxPerfDetail: boxPerfDetail,
-    callBoxSceneList: callBoxSceneList,
-    callBoxPerformerList: callBoxPerformerList,
-    boxRateLimiter: _boxRateLimiter,
     // config
     getStashBoxes: getStashBoxes,
     getPluginSettings: getPluginSettings,
@@ -310,7 +300,6 @@ export function installPlugin(): void {
     // boxes
     brandNameForEndpoint: brandNameForEndpoint,
     boxWebBase: boxWebBase,
-    BOX_TIMEOUT_MS: BOX_TIMEOUT_MS,
     // rendering
     layoutCardGrid: layoutCardGrid,
     // The lazy page settles the route shell's readiness promise through this.

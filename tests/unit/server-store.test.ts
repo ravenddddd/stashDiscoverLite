@@ -11,7 +11,6 @@ const EMPTY = {
   version: 1,
   ignore_scenes: [],
   ignore_performers: [],
-  followed: [],
   prefs: {},
 };
 
@@ -39,19 +38,6 @@ describe("hydration", () => {
         trimmed: 0,
       })
     );
-    localStorage.setItem(
-      "SDR:dp:follow.v1",
-      JSON.stringify({
-        performers: {
-          p1: {
-            stashId: "p1",
-            endpoint: "https://e/graphql",
-            name: "A",
-            addedAt: 2,
-          },
-        },
-      })
-    );
     localStorage.setItem("SDR:dp:prefs", '{"recentDays":30}');
 
     mockRun.mockResolvedValueOnce(EMPTY);
@@ -73,7 +59,6 @@ describe("hydration", () => {
           endpoint: "https://e/graphql",
           id: "s1",
         }),
-        expect.objectContaining({ op: "follow.set", id: "p1" }),
         expect.objectContaining({ op: "pref.set", key: "discover" }),
       ])
     );
@@ -91,14 +76,6 @@ describe("hydration", () => {
         },
       ],
       ignore_performers: [],
-      followed: [
-        {
-          endpoint: "https://e/graphql",
-          id: "p1",
-          meta: '{"name":"A","endpoint":"https://E/graphql"}',
-          created_at: 2,
-        },
-      ],
       prefs: { discover: '{"recentDays":7}' },
     });
 
@@ -111,15 +88,6 @@ describe("hydration", () => {
       performers: {},
       trimmed: 0,
     });
-    expect(JSON.parse(localStorage.getItem("SDR:dp:follow.v1") ?? "")).toEqual({
-      performers: {
-        p1: {
-          name: "A",
-          endpoint: "https://E/graphql",
-          stashId: "p1",
-        },
-      },
-    });
     expect(localStorage.getItem("SDR:dp:read.v1")).toBeNull();
     expect(localStorage.getItem("SDR:dp:prefs")).toBe('{"recentDays":7}');
     expect(localStorage.getItem("SDR:dp:notify")).toBeNull();
@@ -131,7 +99,7 @@ describe("hydration", () => {
 
     const store = await freshStore();
     await store.whenStoreReady();
-    store.storeBridge.followSet({ stashId: "p1", endpoint: "e" });
+    store.storeBridge.prefs('{"recentDays":30}');
     await sleep(80);
 
     expect(mockRun).toHaveBeenCalledTimes(1);
@@ -140,20 +108,13 @@ describe("hydration", () => {
 });
 
 describe("write-through", () => {
-  it("sends follow and prefs ops in one patch", async () => {
+  it("sends a preference as one op", async () => {
     mockRun.mockResolvedValueOnce(EMPTY);
     const store = await freshStore();
     await store.whenStoreReady();
     mockRun.mockClear();
-    mockRun.mockResolvedValue({ applied: 3, errors: [] });
+    mockRun.mockResolvedValue({ applied: 1, errors: [] });
 
-    store.storeBridge.followSet({
-      stashId: "P1",
-      endpoint: "https://E/graphql",
-      name: "A",
-      addedAt: 5,
-    });
-    store.storeBridge.followDel("https://E/graphql", "P1");
     store.storeBridge.prefs('{"a":1}');
     await sleep(80);
 
@@ -161,20 +122,6 @@ describe("write-through", () => {
       payload: { ops: Array<Record<string, unknown>> };
     };
     expect(patch.payload.ops).toEqual([
-      {
-        op: "follow.set",
-        endpoint: "https://e/graphql",
-        id: "p1",
-        meta: JSON.stringify({
-          name: "A",
-          image: null,
-          localId: null,
-          addedAt: 5,
-          endpoint: "https://E/graphql",
-        }),
-        created_at: 5,
-      },
-      { op: "follow.del", endpoint: "https://e/graphql", id: "p1" },
       { op: "pref.set", key: "discover", value: '{"a":1}' },
     ]);
   });

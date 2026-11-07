@@ -178,14 +178,14 @@ describe("housekeeping", () => {
       `${LS_PREFIX}${host}:newScenes.v1`,
       JSON.stringify({ scenes: [] })
     );
-    localStorage.setItem(`${LS_PREFIX}${host}:follow.v1`, "{}");
+    localStorage.setItem(`${LS_PREFIX}${host}:legacy.v1`, "{}");
     localStorage.setItem(`${LS_PREFIX}${host}:read.v1`, "{}");
 
     const result = sweepOrphanCaches();
     expect(result.removed).toBe(2);
     expect(localStorage.getItem(`${LS_PREFIX}${host}:newScenes.v2`)).toBeNull();
     expect(localStorage.getItem(cacheKey(host, "newScenes"))).not.toBeNull();
-    expect(localStorage.getItem(`${LS_PREFIX}${host}:follow.v1`)).toBe("{}");
+    expect(localStorage.getItem(`${LS_PREFIX}${host}:legacy.v1`)).toBe("{}");
     expect(localStorage.getItem(`${LS_PREFIX}${host}:read.v1`)).toBe("{}");
   });
 });

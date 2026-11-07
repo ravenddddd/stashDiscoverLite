@@ -31,7 +31,6 @@ import { relTime } from "./ui/dom";
 import { Tabs } from "./ui/tabs";
 import { EXTRA_VIEWS, VIEWS } from "./views/nav";
 import { DrillView } from "./views/drill";
-import { FollowView } from "./views/follow";
 import { IgnoredView } from "./views/ignored";
 import { OverviewView } from "./views/overview";
 import {
@@ -87,6 +86,7 @@ function Chips(): unknown {
     | {
         latest?: unknown[];
         linkedCount?: number;
+        mixed?: boolean;
         source: { endpoint: string; name?: string };
       }
     | null
@@ -103,7 +103,11 @@ function Chips(): unknown {
       </span>
       <span className="sdr-dp-chip">
         {t("dp.shell.chipSource")}{" "}
-        <b>{brandNameWith(data.source.endpoint, data.source.name)}</b>
+        <b>
+          {data.mixed
+            ? t("dp.shell.chipAllSources")
+            : brandNameWith(data.source.endpoint, data.source.name)}
+        </b>
       </span>
     </span>
   );
@@ -230,7 +234,6 @@ const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
   latest: DrillView,
   trending: DrillView,
   performers: PerformersView,
-  follow: FollowView,
   perfFilter: PerfFilterView,
   settings: SettingsView,
   ignored: IgnoredView,
@@ -274,7 +277,7 @@ function PerfModalPortal(): unknown {
 
 // ─── Page start and navigation ────────────────────────────────────────────
 
-/** URL ?view=xxx is read on first mount (a nav badge links to follow). */
+/** URL ?view=xxx is read on first mount (a nav badge can name a view). */
 let locSearchSeen: string | null = null;
 
 function viewFromSearch(search: string): string | null {
@@ -321,8 +324,8 @@ export function switchView(view: string): void {
 }
 
 /**
- * React Router changes only the search string when a nav badge links to
- * `?view=follow`, so the page is not remounted; the entry polls this.
+ * React Router changes only the search string when a nav badge links to a
+ * view, so the page is not remounted; the entry polls this.
  */
 export function syncViewFromLocation(): void {
   let search = "";

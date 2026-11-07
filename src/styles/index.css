@@ -1539,23 +1539,6 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   letter-spacing: 0.04em;
   margin: 14px 0 8px;
 }
-.sdr-dp-followbar {
-  display: flex;
-  align-items: center;
-  /* 左：统计；右：按钮组靠 margin-left:auto 顶到最右。
-     原 space-between 在 3 个子元素时会把中间按钮推到页面正中（用户 2026-10-27） */
-  justify-content: flex-start;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-}
-.sdr-dp-followbar-acts {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  flex-wrap: wrap;
-}
 .sdr-dp-ignbar {
   display: flex;
   align-items: center;
@@ -2352,3 +2335,20 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 .sdr-card-grid .scene-card.sdr-scene-card > hr {
   display: block !important;
 }
+
+/* The subscription switch beside Stash's own name icons.
+   Drawn the way Stash draws its organized button, which sits in the same row on
+   a studio page: one `minimal` button, the on colour left to `button.minimal`,
+   and hover/focus left to it too — so the glyph brightens and takes the chip
+   on hover exactly as every other minimal button does. The one rule is the off
+   colour, written with one more class than `.organized-button.not-organized`
+   so it outranks Bootstrap's `.btn-secondary:focus` — the rule that otherwise
+   turns the glyph white the moment it is clicked — while Stash's
+   `button.minimal:hover` still outranks it.
+   The two spans the buttons are mounted into carry no styling of ours. They
+   exist because React needs a container it owns inside a row it does not, and
+   a plain span lays the button out exactly as the heart beside it: styling
+   `inline-flex` on the title row's span put the glyph a pixel and a half below
+   the heart. */
+button.sdr-sub-switch.is-off { color: rgba(191, 204, 214, 0.5); }
+

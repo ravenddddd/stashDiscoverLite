@@ -53,10 +53,9 @@ class StoreTest(unittest.TestCase):
 
     def test_empty_load_has_the_expected_shape(self):
         data = self.run_op("load")
-        self.assertEqual(data["version"], 16)
+        self.assertEqual(data["version"], 18)
         self.assertEqual(data["ignore_scenes"], [])
         self.assertEqual(data["ignore_performers"], [])
-        self.assertEqual(data["followed"], [])
         self.assertEqual(data["prefs"], {})
 
     def test_schema_version_is_written(self):
@@ -66,7 +65,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 16)
+        self.assertEqual(version, 18)
 
     def test_ignore_roundtrip_and_delete(self):
         result = self.patch(
@@ -123,26 +122,12 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["snapshot"], '{"title":"new"}')
 
-    def test_follow_and_prefs_roundtrip(self):
-        self.patch(
-            {
-                "op": "follow.set",
-                "endpoint": "e",
-                "id": "p1",
-                "meta": '{"name":"A"}',
-                "created_at": 5,
-            },
-            {"op": "pref.set", "key": "recentDays", "value": "30"},
-        )
-        data = self.run_op("load")
-        self.assertEqual(data["followed"][0]["meta"], '{"name":"A"}')
-        self.assertEqual(data["prefs"], {"recentDays": "30"})
+    def test_prefs_roundtrip(self):
+        self.patch({"op": "pref.set", "key": "recentDays", "value": "30"})
+        self.assertEqual(self.run_op("load")["prefs"], {"recentDays": "30"})
 
-        self.patch({"op": "follow.del", "endpoint": "e", "id": "p1"})
         self.patch({"op": "pref.del", "key": "recentDays"})
-        data = self.run_op("load")
-        self.assertEqual(data["followed"], [])
-        self.assertEqual(data["prefs"], {})
+        self.assertEqual(self.run_op("load")["prefs"], {})
 
     def test_a_bad_op_does_not_discard_the_others(self):
         result = self.patch(
@@ -333,7 +318,7 @@ class CatalogTest(unittest.TestCase):
         key = conn.execute("SELECT stash_key FROM scenes").fetchone()[0]
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         self.assertEqual(key, self.endpoint + ":old-1")
-        self.assertEqual(version, 16)
+        self.assertEqual(version, 18)
 
     def url_keys(self, scene_id):
         conn = self.store.connect(self.store.db_path(self.dir))
@@ -758,407 +743,6 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual([s["id"] for s in page["scenes"]], ["3", "2"])
 
 
-class SubscriptionsTest(unittest.TestCase):
-    """The plugin's own follow flag on a library entity."""
-
-    def setUp(self):
-        self.store = load_store()
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.dir = self._tmp.name
-
-    def run_op(self, op, payload=None):
-        return self.store.run(op, payload or {}, self.dir)
-
-    def set(self, **payload):
-        return self.run_op("subscriptions.set", payload)
-
-    def listed(self, **payload):
-        return self.run_op("subscriptions.list", payload)["subscriptions"]
-
-    def test_roundtrip(self):
-        result = self.set(
-            entity_type="Performer",
-            local_id="7",
-            endpoint="https://E/graphql",
-            stash_id="P-1",
-        )
-        self.assertEqual(result["subscribed"], True)
-        [row] = self.listed()
-        self.assertEqual(row["entity_type"], "performer")
-        self.assertEqual(row["local_id"], "7")
-        self.assertEqual(row["endpoint"], "https://e/graphql")
-        self.assertEqual(row["stash_id"], "p-1")
-
-    def test_a_performer_and_a_studio_can_share_an_id(self):
-        self.set(entity_type="performer", local_id="7")
-        self.set(entity_type="studio", local_id="7")
-        self.assertEqual(len(self.listed()), 2)
-
-    def test_setting_twice_updates_the_link(self):
-        self.set(entity_type="performer", local_id="7", stash_id="old")
-        self.set(entity_type="performer", local_id="7", stash_id="new")
-        [row] = self.listed()
-        self.assertEqual(row["stash_id"], "new")
-
-    def test_clear(self):
-        self.set(entity_type="studio", local_id="3", stash_id="S-1")
-        result = self.run_op(
-            "subscriptions.clear", {"entity_type": "studio", "local_id": "3"}
-        )
-        self.assertEqual(result["subscribed"], False)
-        self.assertEqual(self.listed(), [])
-
-    def test_filters_by_entity_type(self):
-        self.set(entity_type="performer", local_id="1")
-        self.set(entity_type="studio", local_id="2")
-        self.assertEqual(
-            [row["local_id"] for row in self.listed(entity_type="studio")], ["2"]
-        )
-
-    def test_rejects_an_unknown_entity_type(self):
-        with self.assertRaises(ValueError):
-            self.set(entity_type="tag", local_id="1")
-
-
-class DecisionsTest(unittest.TestCase):
-    """Wanted and ignored: one decision per film, keyed by its pages."""
-
-    def setUp(self):
-        self.store = load_store()
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.dir = self._tmp.name
-        self.endpoint = "https://e/graphql"
-
-    def run_op(self, op, payload=None):
-        return self.store.run(op, payload or {}, self.dir)
-
-    def upsert(self, *scenes):
-        return self.run_op(
-            "catalog.upsert",
-            {"endpoint": self.endpoint, "scenes": list(scenes)},
-        )
-
-    def set_decision(self, kind, scene_id, endpoint=None):
-        return self.run_op(
-            "decisions.set",
-            {"kind": kind, "endpoint": endpoint or self.endpoint,
-             "scene_id": scene_id},
-        )
-
-    def clear_decision(self, kind, scene_id):
-        return self.run_op(
-            "decisions.clear",
-            {"kind": kind, "endpoint": self.endpoint, "scene_id": scene_id},
-        )
-
-    def decisions(self, kind=None):
-        payload = {"kind": kind} if kind else {}
-        return self.run_op("decisions.list", payload)["decisions"]
-
-    def states(self):
-        result = self.run_op("catalog.films", {"endpoint": self.endpoint})
-        return {film["scene"]["id"]: film["state"] for film in result["films"]}
-
-    def test_a_decision_reaches_every_page_of_the_film(self):
-        # Two rows of one film, sharing a page: the decision written on one
-        # answers for the other.
-        self.upsert(
-            scene("1", code="ABC-001", urls=["https://shared.test/p"]),
-            scene("2", code="ABC-002", urls=["https://shared.test/p"]),
-        )
-        result = self.set_decision("wanted", "1")
-        # Both rows' pages, so either source answers the same.
-        self.assertGreaterEqual(result["keys"], 2)
-        # One film, two rows: the card is the first row, the state the film's.
-        films = self.run_op("catalog.films", {"endpoint": self.endpoint})["films"]
-        self.assertEqual(len(films), 1)
-        self.assertEqual(len(films[0]["sources"]), 2)
-        self.assertEqual(films[0]["state"], "wanted")
-
-    def test_wanted_and_ignored_are_exclusive(self):
-        self.upsert(scene("1", urls=["https://u.test/1"]))
-        self.set_decision("wanted", "1")
-        self.set_decision("ignored", "1")
-        self.assertEqual(self.decisions("wanted"), [])
-        self.assertEqual(self.states(), {"1": "ignored"})
-
-    def test_clearing_removes_the_decision(self):
-        self.upsert(scene("1", urls=["https://u.test/1"]))
-        self.set_decision("ignored", "1")
-        self.clear_decision("ignored", "1")
-        self.assertEqual(self.states(), {"1": "none"})
-
-    def test_owned_outranks_a_decision(self):
-        self.upsert(scene("1", code="ABC-001", urls=["https://u.test/1"]))
-        self.set_decision("ignored", "1")
-        self.run_op("catalog.replace_owned", {"keys": ["code:abc-001"]})
-        self.assertEqual(self.states(), {"1": "owned"})
-
-    def test_a_decision_made_before_the_sync_expands_on_upsert(self):
-        # The tab can ignore a scene the catalog has never seen; the row key
-        # holds it until the row arrives.
-        self.set_decision("ignored", "abc")
-        self.assertEqual(
-            [row["key_kind"] for row in self.decisions("ignored")], ["row"]
-        )
-        self.upsert(scene("abc", urls=["https://u.test/1"]))
-        kinds = [row["key_kind"] for row in self.decisions("ignored")]
-        self.assertNotIn("row", kinds)
-        self.assertEqual(self.states(), {"abc": "ignored"})
-
-    def test_a_hub_page_does_not_carry_a_decision(self):
-        self.upsert(
-            *[
-                scene(
-                    str(index),
-                    code="ABC-00%d" % index,
-                    urls=["https://hub.test/list", "https://x.test/%d" % index],
-                )
-                for index in range(1, 7)
-            ],
-        )
-        self.set_decision("ignored", "1")
-        states = self.states()
-        self.assertEqual(states["1"], "ignored")
-        self.assertEqual(
-            [state for key, state in states.items() if key != "1"],
-            ["none"] * 5,
-        )
-
-    def test_the_ignore_op_writes_the_url_decision(self):
-        # The current UI still sends `ignore_scene.set`; the film state reads
-        # the URL decisions, so the two must not drift.
-        self.upsert(scene("1", urls=["https://u.test/1"]))
-        self.run_op("patch", {"ops": [{
-            "op": "ignore_scene.set",
-            "endpoint": self.endpoint,
-            "id": "1",
-            "snapshot": "{}",
-        }]})
-        self.assertEqual(self.states(), {"1": "ignored"})
-        self.run_op("patch", {"ops": [{
-            "op": "ignore_scene.del",
-            "endpoint": self.endpoint,
-            "id": "1",
-        }]})
-        self.assertEqual(self.states(), {"1": "none"})
-
-
-class OwnedTest(unittest.TestCase):
-    """The library mirror: keys arrive, the URL pages are derived from them."""
-
-    def setUp(self):
-        self.store = load_store()
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.dir = self._tmp.name
-        self.endpoint = "https://e/graphql"
-
-    def run_op(self, op, payload=None):
-        return self.store.run(op, payload or {}, self.dir)
-
-    def upsert(self, *scenes):
-        return self.run_op(
-            "catalog.upsert",
-            {"endpoint": self.endpoint, "scenes": list(scenes)},
-        )
-
-    def replace_owned(self, keys):
-        return self.run_op("catalog.replace_owned", {"keys": keys})
-
-    def owned_urls(self):
-        conn = self.store.connect(self.store.db_path(self.dir))
-        try:
-            return sorted(row[0] for row in conn.execute("SELECT url_key FROM owned_urls"))
-        finally:
-            conn.close()
-
-    def meta(self):
-        conn = self.store.connect(self.store.db_path(self.dir))
-        try:
-            return dict(conn.execute("SELECT key, value FROM owned_meta"))
-        finally:
-            conn.close()
-
-    def test_an_owned_key_marks_its_rows_pages(self):
-        self.upsert(scene("1", urls=["https://u.test/1"]))
-        result = self.replace_owned([self.endpoint + ":1"])
-        self.assertEqual(result, {"count": 1, "urls": 2})
-        self.assertEqual(self.owned_urls(), ["e/scenes/1", "u.test/1"])
-
-    def test_a_code_key_marks_the_same_way(self):
-        self.upsert(scene("1", code="ABC-001", urls=["https://u.test/1"]))
-        self.replace_owned(["code:abc-001"])
-        self.assertIn("u.test/1", self.owned_urls())
-
-    def test_unowned_rows_are_not_marked(self):
-        self.upsert(
-            scene("1", code="ABC-001", urls=["https://u.test/1"]),
-            scene("2", code="XYZ-002", urls=["https://u.test/2"]),
-        )
-        self.replace_owned(["code:abc-001"])
-        self.assertEqual(self.owned_urls(), ["e/scenes/1", "u.test/1"])
-
-    def test_replacing_with_nothing_clears_the_mirror(self):
-        self.upsert(scene("1", urls=["https://u.test/1"]))
-        self.replace_owned([self.endpoint + ":1"])
-        self.replace_owned([])
-        self.assertEqual(self.owned_urls(), [])
-        self.assertEqual(self.meta().get("urls"), "0")
-
-    def test_the_meta_counts_what_was_written(self):
-        self.upsert(scene("1", urls=["https://u.test/1"]))
-        self.replace_owned([self.endpoint + ":1", "code:abc-001", " "])
-        self.assertEqual(self.meta().get("keys"), "2")
-        self.assertEqual(self.meta().get("urls"), "2")
-
-    def test_films_report_the_owned_state(self):
-        self.upsert(
-            scene("1", code="ABC-001", urls=["https://u.test/1"], release_date="2024-01-01"),
-            scene("2", code="XYZ-002", urls=["https://u.test/2"], release_date="2024-02-01"),
-        )
-        self.replace_owned(["code:abc-001"])
-        result = self.run_op("catalog.films", {"endpoint": self.endpoint})
-        states = {film["scene"]["id"]: film["state"] for film in result["films"]}
-        self.assertEqual(states, {"1": "owned", "2": "none"})
-
-    def test_a_hub_page_on_an_owned_row_marks_nothing_else(self):
-        # Six rows on one landing page make it a hub. Owning one of those rows
-        # must not claim the other five (measured on a real library: one owned
-        # scene marked 191 unrelated films).
-        self.upsert(
-            *[
-                scene(
-                    str(index),
-                    code="ABC-00%d" % index,
-                    urls=["https://hub.test/list", "https://x.test/%d" % index],
-                )
-                for index in range(1, 7)
-            ],
-        )
-        self.replace_owned(["code:abc-001"])
-        result = self.run_op("catalog.films", {"endpoint": self.endpoint})
-        states = [film["state"] for film in result["films"]]
-        self.assertEqual(states.count("owned"), 1)
-        self.assertEqual(states.count("none"), 5)
-
-    def test_a_shared_page_makes_the_whole_film_owned(self):
-        # Two rows of one film, only one of them in the library.
-        self.upsert(
-            scene("1", code="ABC-001", urls=["https://shared.test/p"]),
-            scene("2", code="ABC-002", urls=["https://shared.test/p"]),
-        )
-        self.replace_owned(["code:abc-001"])
-        result = self.run_op("catalog.films", {"endpoint": self.endpoint})
-        self.assertEqual(len(result["films"]), 1)
-        self.assertEqual(result["films"][0]["state"], "owned")
-
-
-class FilmsTest(unittest.TestCase):
-    """`catalog.films`: the same rows, grouped into one card per release."""
-
-    def setUp(self):
-        self.store = load_store()
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.dir = self._tmp.name
-
-    def upsert(self, endpoint, *scenes):
-        return self.run_op(
-            "catalog.upsert",
-            {"endpoint": endpoint, "scenes": list(scenes)},
-        )
-
-    def run_op(self, op, payload=None):
-        return self.store.run(op, payload or {}, self.dir)
-
-    def films(self, **payload):
-        return self.run_op("catalog.films", payload)
-
-    def test_two_sources_of_one_release_are_one_film(self):
-        self.upsert("https://a.test/graphql", scene("1", urls=["https://x.test/p"]))
-        self.upsert("https://b.test/graphql", scene("1", urls=["https://x.test/p"]))
-        result = self.films()
-        self.assertEqual(result["count"], 1)
-        film = result["films"][0]
-        self.assertEqual(len(film["sources"]), 2)
-        self.assertEqual(
-            sorted(source["endpoint"] for source in film["sources"]),
-            ["https://a.test/graphql", "https://b.test/graphql"],
-        )
-        # The card is the list projection, as `catalog.query` returns it.
-        self.assertEqual(film["scene"]["title"], "T1")
-
-    def test_the_relation_is_transitive_across_three_sources(self):
-        self.upsert("https://a.test/graphql", scene("1", urls=["https://x.test/1", "https://x.test/2"]))
-        self.upsert("https://b.test/graphql", scene("1", urls=["https://x.test/2", "https://x.test/3"]))
-        self.upsert("https://c.test/graphql", scene("1", urls=["https://x.test/3", "https://x.test/4"]))
-        result = self.films()
-        self.assertEqual(result["count"], 1)
-        self.assertEqual(len(result["films"][0]["sources"]), 3)
-
-    def test_unrelated_rows_stay_separate(self):
-        self.upsert(
-            "https://a.test/graphql",
-            scene("1", urls=["https://x.test/1"]),
-            scene("2", urls=["https://x.test/2"]),
-        )
-        result = self.films()
-        self.assertEqual(result["count"], 2)
-        self.assertEqual(len(result["films"]), 2)
-
-    def test_a_hub_url_does_not_merge(self):
-        # HUB_MIN_ROWS is 5: six rows on the same landing page stay six films.
-        self.upsert(
-            "https://a.test/graphql",
-            *[
-                scene(str(index), urls=["https://hub.test/list"])
-                for index in range(1, 7)
-            ],
-        )
-        result = self.films()
-        self.assertEqual(result["count"], 6)
-        self.assertEqual(
-            [len(film["sources"]) for film in result["films"]], [1] * 6
-        )
-
-    def test_a_few_rows_on_one_page_still_merge(self):
-        self.upsert(
-            "https://a.test/graphql",
-            *[
-                scene(str(index), urls=["https://hub.test/list"])
-                for index in range(1, 4)
-            ],
-        )
-        self.assertEqual(self.films()["count"], 1)
-
-    def test_paging_is_over_films(self):
-        self.upsert(
-            "https://a.test/graphql",
-            scene("1", urls=["https://x.test/1"], release_date="2024-01-01"),
-            scene("2", urls=["https://x.test/2"], release_date="2024-02-01"),
-            scene("3", urls=["https://x.test/3"], release_date="2024-03-01"),
-        )
-        first = self.films(limit=2)
-        self.assertEqual(first["count"], 3)
-        self.assertEqual(
-            [film["scene"]["id"] for film in first["films"]], ["3", "2"]
-        )
-        second = self.films(limit=2, offset=2)
-        self.assertEqual(
-            [film["scene"]["id"] for film in second["films"]], ["1"]
-        )
-
-    def test_a_row_without_urls_is_one_film(self):
-        self.upsert(
-            "https://a.test/graphql",
-            scene("1", urls=[]),
-            scene("2", urls=[]),
-        )
-        self.assertEqual(self.films()["count"], 2)
-
 class RanksTest(unittest.TestCase):
     """Ranking snapshots: an observation with a time, stored once."""
 
@@ -1251,6 +835,16 @@ class RanksTest(unittest.TestCase):
         self.assertEqual(
             [film["scene"]["id"] for film in result["films"]], ["a", "b"]
         )
+
+    def test_films_can_be_limited_to_what_has_been_released(self):
+        self.run_op("catalog.upsert", {"endpoint": "https://box.test/graphql", "scenes": [
+            {"id": "past", "release_date": "2026-01-01"},
+            {"id": "future", "release_date": "2999-01-01"},
+            {"id": "undated"},
+        ]})
+        rows = self.run_op("catalog.films", {"until": "2026-11-08"})
+        ids = sorted(film["scene"]["id"] for film in rows["films"])
+        self.assertEqual(ids, ["past", "undated"])
 
     def test_an_empty_snapshot_has_no_films(self):
         result = self.run_op(

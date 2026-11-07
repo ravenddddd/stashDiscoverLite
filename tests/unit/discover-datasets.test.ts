@@ -102,11 +102,13 @@ describe("getDiscoverData", () => {
 
     const result = await getDiscoverData({});
 
+    // Every source, not the picked one: the feed is mixed.
     expect(catalogFilms).toHaveBeenCalledWith({
-      endpoint: "https://javstash.org/graphql",
       since: "since-30",
+      until: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       limit: 200,
     });
+    expect(result.mixed).toBe(true);
     expect(result.fromCache).toBe("store");
     expect(result.linked).toHaveLength(1);
     expect(result.linkedCount).toBe(1);

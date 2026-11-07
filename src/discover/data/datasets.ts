@@ -8,12 +8,18 @@
  * session reads they were.
  */
 import { catalogFilms, ranksFilms, ranksPerformers } from "@/api/catalog";
+import { localDateStr } from "@/lib/dates";
 import { dpPrefs, dpRecentDays } from "../state";
 import type { CatalogItem } from "./catalog";
-import { catalogRowToScene, catalogSceneItem } from "./catalog";
-import { filterPipeline } from "./pipeline";
+import {
+  catalogFilmItem,
+  catalogRowToScene,
+  catalogSceneItem,
+} from "./catalog";
+import { filterPipeline, type PipelineScene } from "./pipeline";
 import {
   type BoxLike,
+  boxesOf,
   type LinkedPerformer,
   localMemosDirty,
   markLocalMemosFresh,
@@ -35,7 +41,7 @@ export interface DatasetDeps {
     scenes(): Record<string, unknown>;
     performers(): Record<string, unknown>;
   } | null;
-  loadLinked(endpoint: string): Promise<LinkedPerformer[]>;
+  loadLinked(endpoints: readonly string[] | null): Promise<LinkedPerformer[]>;
   loadOwned(): Promise<Record<string, true>>;
 }
 
@@ -86,6 +92,8 @@ export interface DiscoverResult {
   linked: LinkedPerformer[];
   latest: unknown[];
   actorsWithNew: unknown[];
+  /** The feed reads every configured source, not just `source`. */
+  mixed?: boolean;
 }
 
 export interface TrendingResult {
@@ -156,7 +164,7 @@ function cacheWriteLinkedOwned(
 
 function loadLinkedOwned(
   host: string,
-  endpoint: string
+  endpoints: readonly string[] | null
 ): Promise<LocalSnapshot> {
   if (!localMemosDirty()) {
     try {
@@ -185,7 +193,7 @@ function loadLinkedOwned(
     } catch (_) {}
   }
   return Promise.all([
-    requireDeps().loadLinked(endpoint),
+    requireDeps().loadLinked(endpoints),
     requireDeps().loadOwned(),
   ]).then((r) => {
     cacheWriteLinkedOwned(host, r[0], r[1]);
@@ -198,17 +206,19 @@ function buildResult(
   base: DiscoverBase,
   linked: LinkedPerformer[],
   ownedKeys: Record<string, true>,
-  films: Array<{ scene: Parameters<typeof catalogRowToScene>[0] }>
+  films: Parameters<typeof catalogFilmItem>[1][]
 ): DiscoverResult {
-  const box = {
-    name: base.source.name,
-    endpoint: base.source.endpoint,
-    apiKey: base.source.apiKey,
-    host: base.source.host,
-  };
+  const scenes: PipelineScene[] = films.map((film) => ({
+    scene: catalogRowToScene(film.scene),
+    // The card's own row names the source: a film can be carried by several,
+    // and the item's box, its ignore key and its deep link are per source.
+    endpoint: String(
+      film.sources?.[0]?.endpoint ?? base.source.endpoint
+    ).toLowerCase(),
+  }));
   const filtered = filterPipeline({
-    scenes: films.map((film) => catalogRowToScene(film.scene)),
-    box: box,
+    scenes: scenes,
+    boxes: boxesOf(base.boxes),
     ownedKeys: ownedKeys,
     linked: linked,
     ignore: requireDeps().ignore(),
@@ -220,9 +230,10 @@ function buildResult(
     recentDays: base.recentDays,
     fetchedAt: Date.now(),
     fromCache: "store",
+    mixed: true,
     linkedCount: linked.length,
     cacheTrim: null,
-    // `linked` travels with the result: the co-star derivation, the follow
+    // `linked` travels with the result: the co-star derivation and the
     // view's avatars and the cards' local performer mapping all need it.
     linked: linked,
     latest: filtered.latest,
@@ -238,10 +249,12 @@ export function getDiscoverData(
   opts = opts || {};
   return resolveBase().then((base) => {
     const host = base.source.host;
-    return loadLinkedOwned(host, base.source.endpoint).then((lo) =>
+    return loadLinkedOwned(host, null).then((lo) =>
       catalogFilms({
-        endpoint: base.source.endpoint,
         since: base.since ?? undefined,
+        // Released only: a page ordered newest-first is pre-orders on a source
+        // that lists them, and the feed would come back empty.
+        until: localDateStr(new Date()),
         limit: DISCOVER_FILM_LIMIT,
       }).then((result) => {
         opts.onProgress?.(1, 1);
@@ -263,7 +276,7 @@ export function getTrendingData(
   return resolveBase().then((base) => {
     const source = base.source;
     return Promise.all([
-      requireDeps().loadLinked(source.endpoint),
+      requireDeps().loadLinked([source.endpoint]),
       ranksFilms(source.endpoint, "trending", limit),
     ]).then(([linked, result]) => {
       const library: Record<string, true> = {};

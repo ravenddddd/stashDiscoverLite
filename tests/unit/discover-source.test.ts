@@ -85,13 +85,14 @@ describe("local queries", () => {
       },
     });
     const linked = await loadLinkedPerformers(
-      "https://javstash.org/graphql",
+      ["https://javstash.org/graphql"],
       call
     );
     expect(linked).toEqual([
       {
         localId: "1",
         stashId: "s1",
+        endpoint: "https://javstash.org/graphql",
         name: "Yua",
         image: "/p1.jpg",
         favorite: true,
@@ -99,15 +100,35 @@ describe("local queries", () => {
     ]);
   });
 
+  it("returns every link when it is asked for all sources", async () => {
+    const call = graphql({
+      findPerformers: {
+        performers: [
+          {
+            id: 1,
+            name: "Yua",
+            stash_ids: [
+              { endpoint: "https://javstash.org/graphql", stash_id: "s1" },
+              { endpoint: "https://stashdb.org/graphql", stash_id: "t1" },
+            ],
+          },
+        ],
+      },
+    });
+    const linked = await loadLinkedPerformers(null, call);
+    expect(linked.map((entry) => entry.stashId)).toEqual(["s1", "t1"]);
+    expect(linked.every((entry) => entry.localId === "1")).toBe(true);
+  });
+
   it("memoises per source until invalidation", async () => {
     const call = graphql({ findPerformers: { performers: [] } });
-    await loadLinkedPerformers("https://javstash.org/graphql", call);
-    await loadLinkedPerformers("https://javstash.org/graphql", call);
+    await loadLinkedPerformers(["https://javstash.org/graphql"], call);
+    await loadLinkedPerformers(["https://javstash.org/graphql"], call);
     expect(call).toHaveBeenCalledTimes(1);
 
     invalidateLocalMemos();
     expect(localMemosDirty()).toBe(true);
-    await loadLinkedPerformers("https://javstash.org/graphql", call);
+    await loadLinkedPerformers(["https://javstash.org/graphql"], call);
     expect(call).toHaveBeenCalledTimes(2);
   });
 

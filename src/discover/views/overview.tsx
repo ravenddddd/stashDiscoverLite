@@ -17,7 +17,6 @@ import { React } from "@/ui/react";
 import { pageActions } from "../context";
 import { SceneGrid, type SceneItem } from "../render/scene-cards";
 import { dpSetPrefs, lookbackText, pageState as state } from "../state";
-import { followHas } from "../stores";
 
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
 import { useRowTrim } from "../ui/row-trim";
@@ -190,7 +189,6 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
             country: group.performer.country,
             sub: subLatest(group.newest || ""),
             badge: t("dp.overview.new", { n: count }),
-            heart: followHas(group.performer.stashId),
             sceneCount: group.performer.sceneCount,
             imageCount: group.performer.imageCount,
             localId: group.performer.localId,
@@ -321,6 +319,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
         onOpen: () => {
           pageActions().openPerfModal({
             src: "co",
+            endpoint: coStar.meta.endpoint,
             stashId: coStar.meta.stashId,
             name: coStar.meta.name,
             image: coStar.meta.image,
@@ -388,6 +387,8 @@ function retryDataset(key: string): void {
 export interface CoStar {
   meta: {
     stashId: string;
+    /** The source that id belongs to (lower-cased endpoint). */
+    endpoint?: string;
     name: string;
     image: string;
     gender?: string | null;
@@ -399,7 +400,7 @@ export interface CoStar {
   coWith: Array<{ name: string; n: number }>;
 }
 
-/** Performers in the followed performers' scenes who are not in the library. */
+/** Performers in the subscribed performers' scenes who are not in the library. */
 export function buildCoStars(): CoStar[] {
   const latest = state.d.latest as
     | {
@@ -407,6 +408,7 @@ export function buildCoStars(): CoStar[] {
         actorsWithNew?: Array<{
           performer?: { stashId?: string; name?: string };
           items?: Array<{
+            endpoint?: string;
             scene?: {
               performers?: Array<{
                 performer?: {
@@ -448,6 +450,7 @@ export function buildCoStars(): CoStar[] {
         if (!meta[id]) {
           meta[id] = {
             stashId: id,
+            endpoint: item.endpoint,
             name: performer.name || "",
             image: performer.images?.[0]?.url || "",
             gender: performer.gender,
@@ -523,6 +526,7 @@ export function trendingPerfCards(options: {
     | undefined;
   const trendingPerf = state.d.trendingPerf as
     | {
+        source?: { endpoint?: string };
         performers?: Array<{
           stashId: string;
           name?: string;
@@ -556,6 +560,7 @@ export function trendingPerfCards(options: {
       onOpen: () => {
         pageActions().openPerfModal({
           src: "hot",
+          endpoint: trendingPerf.source?.endpoint,
           stashId: performer.stashId,
           name: performer.name,
           image: performer.image,

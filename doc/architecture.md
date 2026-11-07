@@ -78,6 +78,12 @@ and expanded by the next upsert.
 `endpoint:stash_id` and `code:` keys, and the store joins them to the catalog
 rows those keys name. Two short strings per scene instead of every URL.
 
+A subscription is **not** stored here. It is the custom field
+`plugin.stashDiscoverLite.subscribed` on the performer or studio — Stash's
+own record, read by the sync and written by the page through Stash's
+GraphQL. One source of truth, visible in Stash's UI, and nothing to
+reconcile (see doc/schema.md, v17).
+
 ## 5. What is stored
 
 ```
@@ -86,7 +92,6 @@ scene_urls             the identity keys (v11)
 scene_performers       co-performers; box_performers carries their profile
 owned_keys / owned_urls / owned_meta   the library mirror (v12)
 decisions              wanted / ignored per key (v13)
-subscriptions          who to follow, per source (v14)
 sync_targets           the queue rows the walks report on
 sync_jobs              the job queue (v16)
 sync_heartbeat / sync_schedule          liveness and "did today run?"
@@ -147,6 +152,17 @@ A dead worker leaves the queue untouched; the next `ensure` (any page load, or
 the settings button) starts a new one.
 
 ## 7. Reading
+
+The pages read the catalog **across sources**. The store holds every configured
+source's rows, and `catalog.films` is asked for them together, so a film carried
+by two sources is one card and the feed is one list. Which source a card came
+from is a property of the row — its `sources[0].endpoint` — and follows the
+item into its box wrapper, its ignore key and its deep link.
+
+The source selector therefore means one thing: **trending**. A ranking is per
+source (it is that site's order, not a fact about the film), so the trending
+lists still ask for the picked source, and the page says "all sources" where the
+feed is mixed.
 
 | Surface | Call |
 |---|---|

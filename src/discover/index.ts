@@ -32,9 +32,8 @@ import {
   viewDataKeys,
 } from "./page-data";
 import { Page, switchView, syncViewFromLocation } from "./page";
-import { importFavorites } from "./views/follow";
 import { openPerfFilter, openPerfModal } from "./views/perf-panel";
-import { followList, followToggle, storePrefs } from "./stores";
+import { storePrefs } from "./prefs";
 import { dpPrefs, notifyPage, pageState as _dp, setPrefsMirror } from "./state";
 
 /** The main bundle's surface as this page uses it. */
@@ -51,7 +50,6 @@ interface DiscoverBridge {
     remove(kind: string, key: string): { ok: boolean };
     reload(): void;
   };
-  pollFollowed?(force: boolean): void;
   layoutCardGrid(): void;
   toast(text: string, options?: Record<string, unknown>): void;
   callGQL(
@@ -130,9 +128,6 @@ function runDiscover(): void {
         return {};
       }
     },
-    pollFollows: (force) => {
-      SDR.pollFollowed?.(!!force);
-    },
     layoutCards: () => {
       SDR.layoutCardGrid();
     },
@@ -170,8 +165,8 @@ function runDiscover(): void {
   // preferences (written by the modal) cover the rest. The local queries take
   // the GraphQL client as an argument so the source module stays free of the
   // SDR bridge.
-  function loadLinkedPerformers(endpoint: string) {
-    return loadLinkedPerformersFor(endpoint, SDR.callGQL);
+  function loadLinkedPerformers(endpoints: readonly string[] | null) {
+    return loadLinkedPerformersFor(endpoints, SDR.callGQL);
   }
   function loadOwnedKeys() {
     return loadOwnedKeysFor(SDR.callGQL);
@@ -262,11 +257,6 @@ function runDiscover(): void {
     }, 400);
   });
 
-  // Console access for the stores (P4.7/P5).
-  SDR.dp.followList = followList;
-  SDR.dp.followToggle = followToggle;
-  SDR.dp.importFavorites = importFavorites;
-
   function init(): void {
     console.log("[SDR] discover.js v" + (SDR.version || "?") + " loaded");
     // The old "do not notify about previews" switch became "count previews
@@ -280,8 +270,8 @@ function runDiscover(): void {
     } catch {
       /* storage unavailable: nothing to clean */
     }
-    // The nav badge links to ?view=follow; React Router does not remount the
-    // page for a search-only change, so poll the location once a second.
+    // A nav badge can link straight to a view; React Router does not remount
+    // the page for a search-only change, so poll the location once a second.
     setInterval(syncViewFromLocation, 1000);
   }
 

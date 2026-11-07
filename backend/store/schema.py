@@ -14,7 +14,7 @@ from ..services import r18
 from ..services import urls as url_service
 from . import fields
 
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 18
 
 # v1 holds decisions only: what the browser used to keep in localStorage.
 _SCHEMA_V1 = """
@@ -30,14 +30,6 @@ CREATE TABLE IF NOT EXISTS ignore_performers (
   endpoint TEXT NOT NULL,
   performer_id TEXT NOT NULL,
   snapshot TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  PRIMARY KEY (endpoint, performer_id)
-) WITHOUT ROWID;
-
-CREATE TABLE IF NOT EXISTS followed (
-  endpoint TEXT NOT NULL,
-  performer_id TEXT NOT NULL,
-  meta TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   PRIMARY KEY (endpoint, performer_id)
 ) WITHOUT ROWID;
@@ -483,8 +475,28 @@ CREATE TABLE IF NOT EXISTS sync_schedule (
 
 def _migrate_v16(conn):
     conn.executescript(_SCHEMA_V16)
+
+
+def _migrate_v17(conn):
+    """Subscriptions moved onto the entity as a Stash custom field.
+
+    The table was a second source of truth for a flag Stash can hold itself;
+    with the flag on the performer or studio, the sync asks Stash and nothing
+    has to be reconciled.
+    """
+    conn.execute("DROP TABLE IF EXISTS subscriptions")
     # v12 kept the hub cache in app_state, which `load` returns to the client.
     conn.execute("DELETE FROM app_state WHERE key = 'url_hubs'")
+
+
+def _migrate_v18(conn):
+    """The follow list is gone; a subscription is Stash's own field.
+
+    The Following view and the performer panel's follow button were the only
+    writers, and the sync never read a row of this table — it asks Stash for
+    the custom field instead (v17, doc/schema.md).
+    """
+    conn.execute("DROP TABLE IF EXISTS followed")
 
 
 MIGRATIONS = (
@@ -504,6 +516,8 @@ MIGRATIONS = (
     (14, _migrate_v14),
     (15, _migrate_v15),
     (16, _migrate_v16),
+    (17, _migrate_v17),
+    (18, _migrate_v18),
 )
 
 

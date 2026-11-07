@@ -14,8 +14,6 @@
  *    with no tags, urls, rating, o_counter or local id.
  *  - No router context (see `lib/native-nav` in the tab): the card's link is
  *    `#` and `onOpen` handles the click.
- *  - No Apollo update: the favourite heart marks a followed performer and does
- *    not toggle (there is no local record to write).
  *  - The popover count buttons link to the library's filtered lists; a
  *    source-only performer has no such page, so the row is a plain button.
  *  - Discover extras, all optional: a badge and a sub line, both plain text on
@@ -35,7 +33,6 @@ import {
   Icon,
   React,
   faCloud,
-  faHeart,
   faMars,
   faNonBinary,
   faTransgenderAlt,
@@ -118,8 +115,6 @@ export function PerformerCard(props: {
   badge?: string | null;
   /** The line under the name; the age line when absent. */
   sub?: unknown;
-  /** A static heart for a followed performer. */
-  followed?: boolean;
   /** The performer's scene and image counts, shown in the native count row. */
   sceneCount?: number;
   imageCount?: number;
@@ -163,27 +158,14 @@ export function PerformerCard(props: {
         pretitleIcon={<PerformerCardGender gender={gender} />}
         image={<PerformerCardImage name={name} src={imageSrc} />}
         overlays={
-          <>
-            {props.followed ? (
-              <button
-                type="button"
-                className="btn minimal mousetrap favorite-button hide-not-favorite favorite"
-                onClick={(event: Event) => event.stopPropagation()}
-              >
-                <Icon icon={faHeart} size="2x" />
-              </button>
-            ) : null}
-            {country ? (
-              <span className="sdr-performer-country">
-                <span
-                  className={`performer-card__country-flag fi fi-${country.toLowerCase()}`}
-                />
-                <span className="performer-card__country-string">
-                  {country}
-                </span>
-              </span>
-            ) : null}
-          </>
+          country ? (
+            <span className="sdr-performer-country">
+              <span
+                className={`performer-card__country-flag fi fi-${country.toLowerCase()}`}
+              />
+              <span className="performer-card__country-string">{country}</span>
+            </span>
+          ) : null
         }
         details={
           props.badge || props.sub ? (

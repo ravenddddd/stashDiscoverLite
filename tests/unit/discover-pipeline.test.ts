@@ -52,8 +52,11 @@ function run(
   } = {}
 ) {
   return filterPipeline({
-    scenes,
-    box,
+    scenes: scenes.map((scene) => ({
+      scene: scene as Record<string, unknown>,
+      endpoint: box.endpoint,
+    })),
+    boxes: [box],
     ownedKeys: options.owned ?? {},
     linked,
     ignore: options.ignore ?? null,
@@ -154,5 +157,74 @@ describe("actor groups", () => {
     const first = result.actorsWithNew[0]!;
     expect(first.items).toHaveLength(2);
     expect(first.newest).toBe("2026-03-01");
+  });
+});
+
+describe("a mixed feed", () => {
+  const other = {
+    endpoint: "https://stashdb.org/graphql",
+    name: "StashDB",
+    host: "stashdb.org",
+    apiKey: "k2",
+  };
+
+  function runMixed(
+    rows: Array<{ scene: Record<string, unknown>; endpoint: string }>,
+    options: {
+      ignore?: {
+        scenes(): Record<string, unknown>;
+        performers(): Record<string, unknown>;
+      };
+    } = {}
+  ) {
+    return filterPipeline({
+      scenes: rows,
+      boxes: [box, other],
+      ownedKeys: {},
+      linked,
+      ignore: options.ignore ?? null,
+      today: "2026-11-07",
+    });
+  }
+
+  it("gives every item its own source", () => {
+    const result = runMixed([
+      { scene: scene("a"), endpoint: box.endpoint },
+      {
+        scene: scene("b", { code: "B-1" }),
+        endpoint: other.endpoint,
+      },
+    ]);
+    const byId = Object.fromEntries(
+      result.latest.map((item) => [item.scene.id, item])
+    );
+    expect(byId.a?.endpoint).toBe(box.endpoint);
+    expect(byId.a?.boxName).toBe("JavStash");
+    expect(byId.b?.endpoint).toBe(other.endpoint);
+    expect(byId.b?.boxName).toBe("StashDB");
+  });
+
+  it("reads an ignore record against the row's own source", () => {
+    const ignore = (keys: string[]) => ({
+      scenes: () => Object.fromEntries(keys.map((key) => [key, true])),
+      performers: () => ({}),
+    });
+    // Same id on two sources: the record on the other source must not hide it.
+    const result = runMixed(
+      [
+        { scene: scene("x"), endpoint: box.endpoint },
+        { scene: scene("x", { code: "X-2" }), endpoint: other.endpoint },
+      ],
+      { ignore: ignore([`${other.endpoint}:x`]) }
+    );
+    expect(result.latest.map((item) => item.endpoint)).toEqual([box.endpoint]);
+  });
+
+  it("keeps one card per code across sources", () => {
+    const result = runMixed([
+      { scene: scene("a", { code: "ABC-1" }), endpoint: box.endpoint },
+      { scene: scene("b", { code: "ABC-1" }), endpoint: other.endpoint },
+    ]);
+    expect(result.latest).toHaveLength(1);
   });
 });

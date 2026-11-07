@@ -41,7 +41,6 @@ beforeEach(() => {
     openPerfFilter,
     openPerfModal,
     ignoredPerformers: () => ({}),
-    pollFollows: vi.fn(),
     layoutCards: vi.fn(),
     isPerformerIgnored: () => false,
     restoreIgnore: () => true,

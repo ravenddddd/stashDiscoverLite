@@ -1,80 +1,24 @@
 /**
- * The catalog half of the server-side store.
+ * The catalog half of the server-side store: the reads a page makes.
  *
- * The browser owns the box requests (it already has the rate limiter and the
- * 429 handling); Python owns the rows. These wrappers are the seam: a page is
- * fetched with `callBoxSceneList`, mapped by `toCatalogRows`, then upserted.
+ * Everything that talks to a source happens in Python (doc/architecture.md,
+ * invariant 1), so there is no "fetch a page, then upsert it" half left here —
+ * the sync writes the rows, and this module only asks the store for them.
  */
 import { runPluginOp } from "./plugin-op";
-import type { BoxScenePage } from "./box-types";
-import {
-  type CatalogListRow,
-  type CatalogSceneRow,
-  toCatalogRows,
-} from "@/data/catalog-rows";
+import type { CatalogListRow, CatalogSceneRow } from "@/data/catalog-rows";
 
 export interface CatalogQuery {
   endpoint?: string;
   performer?: string;
   studio?: string;
   since?: string;
+  /** Hide releases dated after this day; a feed ordered newest-first is
+   * otherwise all pre-orders. */
+  until?: string;
   missingOnly?: boolean;
   limit?: number;
   offset?: number;
-}
-
-export interface CatalogResult {
-  count: number;
-  /** Card projection; `catalogScene` reads the full row for the modal. */
-  scenes: CatalogListRow[];
-}
-
-export interface SyncTarget {
-  endpoint: string;
-  kind: "performer" | "studio" | "recent" | "trending";
-  targetId: string;
-  cursorPage?: number;
-  status?: string;
-}
-
-export interface SyncReport extends SyncTarget {
-  cursorPage: number;
-  status: "done" | "error" | "partial";
-  error?: string;
-  pages?: number;
-  upserts?: number;
-  lastSyncedAt?: number;
-  lastFullAt?: number;
-  startedAt?: number;
-}
-
-export async function catalogUpsert(
-  endpoint: string,
-  page: BoxScenePage | null | undefined
-): Promise<{ upserted: number; known: number; errors: string[] }> {
-  return runPluginOp({
-    mode: "store",
-    op: "catalog.upsert",
-    payload: { endpoint, scenes: toCatalogRows(page) },
-  });
-}
-
-export async function catalogQuery(
-  query: CatalogQuery
-): Promise<CatalogResult> {
-  return runPluginOp({
-    mode: "store",
-    op: "catalog.query",
-    payload: {
-      endpoint: query.endpoint,
-      performer: query.performer,
-      studio: query.studio,
-      since: query.since,
-      missing_only: query.missingOnly === true,
-      limit: query.limit,
-      offset: query.offset,
-    },
-  });
 }
 
 export interface FilmSource {
@@ -114,6 +58,7 @@ export async function catalogFilms(query: CatalogQuery): Promise<FilmsResult> {
       performer: query.performer,
       studio: query.studio,
       since: query.since,
+      until: query.until,
       missing_only: query.missingOnly === true,
       limit: query.limit,
       offset: query.offset,
@@ -279,147 +224,5 @@ export async function sceneShots(
     mode: "store",
     op: "shots.fetch",
     payload: { endpoint, scene_id: sceneId, force },
-  });
-}
-
-/** Replace the library snapshot the catalog filters against. */
-export async function replaceOwnedKeys(
-  keys: readonly string[]
-): Promise<{ count: number }> {
-  return runPluginOp({
-    mode: "store",
-    op: "catalog.replace_owned",
-    payload: { keys },
-  });
-}
-
-/** The entities this plugin follows; the sync's auto-fetch list. */
-export async function subscriptionsList(): Promise<
-  Array<{
-    entityType: string;
-    localId: string;
-    endpoint: string;
-    stashId: string;
-  }>
-> {
-  const result = await runPluginOp<{
-    subscriptions?: Array<{
-      entity_type?: string;
-      local_id?: string;
-      endpoint?: string;
-      stash_id?: string;
-    }>;
-  }>({ mode: "store", op: "subscriptions.list", payload: {} });
-  return (result?.subscriptions ?? []).map((row) => ({
-    entityType: String(row.entity_type ?? ""),
-    localId: String(row.local_id ?? ""),
-    endpoint: String(row.endpoint ?? ""),
-    stashId: String(row.stash_id ?? ""),
-  }));
-}
-
-/**
- * Record one observation of a ranked list.
- *
- * The order is the information, so the caller sends it as it arrived; the
- * store skips the write when the list is unchanged.
- */
-export async function captureRanks(
-  endpoint: string,
-  list: string,
-  scenes: ReadonlyArray<{ id: string; rank: number }>
-): Promise<{ captured: boolean; count: number }> {
-  return runPluginOp({
-    mode: "store",
-    op: "ranks.capture",
-    payload: { endpoint, list, scenes },
-  });
-}
-
-export interface SyncPassResult {
-  targets: number;
-  pages: number;
-  upserted: number;
-  images: number;
-  errors: string[];
-}
-
-/**
- * Ask the host to crawl.
- *
- * The pass runs in Python and reads everything it needs itself — Stash's
- * configured sources, the library, the subscriptions — so this carries no
- * credentials and the page makes no box requests at all.
- */
-export async function runSyncPass(
-  input: {
-    maxPages?: number;
-    perPage?: number;
-    recentDays?: number;
-    maxImages?: number;
-  } = {}
-): Promise<SyncPassResult> {
-  return runPluginOp({
-    mode: "store",
-    op: "sync.run",
-    payload: {
-      max_pages: input.maxPages,
-      per_page: input.perPage,
-      recent_days: input.recentDays,
-      max_images: input.maxImages,
-    },
-  });
-}
-
-export async function syncTargets(
-  targets: readonly SyncTarget[]
-): Promise<{ added: number; total: number }> {
-  return runPluginOp({
-    mode: "store",
-    op: "sync.targets",
-    payload: {
-      targets: targets.map((target) => ({
-        endpoint: target.endpoint,
-        kind: target.kind,
-        target_id: target.targetId,
-      })),
-    },
-  });
-}
-
-export async function syncNext(endpoint?: string): Promise<{
-  endpoint: string;
-  kind: string;
-  target_id: string;
-  cursor_page: number;
-} | null> {
-  const result = await runPluginOp<{
-    target: {
-      endpoint: string;
-      kind: string;
-      target_id: string;
-      cursor_page: number;
-    } | null;
-  }>({ mode: "store", op: "sync.next", payload: { endpoint } });
-  return result?.target ?? null;
-}
-
-export async function syncReport(report: SyncReport): Promise<void> {
-  await runPluginOp({
-    mode: "store",
-    op: "sync.report",
-    payload: {
-      endpoint: report.endpoint,
-      kind: report.kind,
-      target_id: report.targetId,
-      cursor_page: report.cursorPage,
-      last_synced_at: report.lastSyncedAt,
-      last_full_at: report.lastFullAt,
-      started_at: report.startedAt,
-      pages: report.pages,
-      upserts: report.upserts,
-      status: report.status,
-      error: report.error ?? "",
-    },
   });
 }

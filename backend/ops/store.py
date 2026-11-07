@@ -22,9 +22,6 @@ OPS = {
     "decisions.set": decisions.set_op,
     "decisions.clear": decisions.clear_op,
     "decisions.list": decisions.list_op,
-    "subscriptions.set": decisions.set_subscription,
-    "subscriptions.clear": decisions.clear_subscription,
-    "subscriptions.list": decisions.list_subscriptions,
     "catalog.replace_owned": catalog.replace_owned,
     "shots.fetch": shots.fetch,
     "image.ensure": images.ensure,
@@ -63,10 +60,15 @@ def run(op, payload, plugin_dir, stash=None):
         handler = OPS.get(op)
         if handler is None:
             raise ValueError("unknown store op: {}".format(op))
-        if op in ("sync.run", "sync.tick", "sync.refresh", "sync.daemon"):
-            # These two talk to Stash themselves: the pass reads its
-            # configuration and library, the daemon resolves an API key for a
-            # process that will outlive this one.
+        if op in (
+            "sync.run",
+            "sync.tick",
+            "sync.refresh",
+            "sync.daemon",
+        ):
+            # These talk to Stash themselves: the pass reads its configuration
+            # and library, the daemon resolves an API key for a process that
+            # will outlive this one.
             return handler(conn, payload, plugin_dir, stash=stash)
         return handler(conn, payload, plugin_dir)
     finally:

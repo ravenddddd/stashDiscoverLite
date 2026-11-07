@@ -1,6 +1,6 @@
 /**
  * The Discover performers view: local performers with new releases, co-stars
- * of the performers the reader follows, or the source's trending list.
+ * of the performers the reader subscribes to, or the source's trending list.
  *
  * It is a grid of the same mini cards the overview uses; a search box narrows
  * by name. Opening one goes to the performer filter (local) or the floating
@@ -10,7 +10,6 @@ import { t } from "@/lib/i18n";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
-import { followHas } from "../stores";
 import { dpPrefs, dpSetPrefs, pageState as state } from "../state";
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
 import { errText, loadingText, StateBox } from "../ui/status";
@@ -115,7 +114,7 @@ export function PerformersView(): unknown {
   let emptyMessage = t("dp.performers.empty.none");
 
   if (source === "local") {
-    emptyMessage = t("dp.follow.noNew");
+    emptyMessage = t("dp.performers.empty.new");
     for (const group of latest.actorsWithNew || []) {
       const name = group.performer.name || "";
       if (query && !name.toLowerCase().includes(query)) continue;
@@ -128,7 +127,6 @@ export function PerformersView(): unknown {
         country: group.performer.country,
         sub: subLatest(group.newest || ""),
         badge: t("dp.overview.new", { n: group.items.length }),
-        heart: followHas(group.performer.stashId),
         sceneCount: group.performer.sceneCount,
         imageCount: group.performer.imageCount,
         localId: group.performer.localId,

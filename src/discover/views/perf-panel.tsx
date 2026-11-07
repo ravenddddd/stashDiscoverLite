@@ -21,7 +21,6 @@ import {
 import { pageActions } from "../context";
 import { catalogFilmItem } from "../data/catalog";
 import { SceneGrid, type SceneItem } from "../render/scene-cards";
-import { followHas, followToggle } from "../stores";
 import { dpPrefs, pageState as state, notifyPage, toNum } from "../state";
 import { faArrowLeft, faArrowUpRightFromSquare, Icon } from "@/native/stash";
 import { filterItems, sortItems } from "../ui/dom";
@@ -44,6 +43,8 @@ interface PanelPerformer {
 
 export interface PerfModalPayload extends PanelPerformer {
   src: "co" | "hot";
+  /** The source the performer's id belongs to; ids are per source. */
+  endpoint?: string;
   scenes?: number;
   items?: unknown[];
   coWith?: Array<{ name: string }>;
@@ -178,7 +179,9 @@ export function PerfModal(props: { payload: PerfModalPayload }): unknown {
   const source = currentSource();
   const overlay = React.useRef<HTMLDivElement | null>(null);
   const [detail, setDetail] = React.useState<PerformerDetail | null>(null);
-  const endpoint = source?.endpoint || "";
+  // A box performer id means nothing without its source: the same id can name
+  // two different people on two sources, so the payload wins over the picker.
+  const endpoint = payload.endpoint || source?.endpoint || "";
   const apiKey = source?.apiKey || "";
   const backId = React.useRef(0);
 
@@ -308,9 +311,6 @@ export function PerfFilterView(): unknown {
   const performer = group?.performer;
   const localId = performer?.localId;
   const [detail, setDetail] = React.useState<PerformerDetail | null>(null);
-  const [followed, setFollowed] = React.useState(
-    () => !!performer && followHas(performer.stashId)
-  );
 
   React.useEffect(() => {
     if (!localId) return;
@@ -363,23 +363,6 @@ export function PerfFilterView(): unknown {
       <div className="sdr-dp-pfactions">
         <button
           type="button"
-          className={`btn ${followed ? "btn-primary" : "btn-outline-secondary"}`}
-          onClick={() => {
-            setFollowed(
-              followToggle({
-                stashId: performer.stashId,
-                endpoint,
-                name: performer.name,
-                image: performer.image,
-                localId: performer.localId,
-              })
-            );
-          }}
-        >
-          <span>{t(followed ? "dp.panel.following" : "dp.panel.follow")}</span>
-        </button>
-        <button
-          type="button"
           className="btn btn-outline-secondary"
           title={t("dp.panel.discoverTabTitle")}
           onClick={() => {
@@ -407,8 +390,8 @@ export function PerfFilterView(): unknown {
         />
       </div>
 
-      {/* A performer reached from the follow view may already be ignored; the
-          list would be empty, so offer the way back instead. */}
+      {/* A performer reached from a performer list may already be ignored;
+          the list would be empty, so offer the way back instead. */}
       {ignored ? (
         <div className="sdr-dp-ignbox">
           <div className="sdr-dp-ignbox-text">{t("dp.ignored.perfHidden")}</div>

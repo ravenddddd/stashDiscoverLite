@@ -36,14 +36,41 @@ def scene(scene_id, **overrides):
 
 
 class FakeStash:
-    def __init__(self, config=None):
+    def __init__(self, config=None, subscribed=None):
         self._config = config or {}
+        self._subscribed = subscribed or []
 
     def config(self):
         return self._config
 
     def stash_boxes(self):
         return BOXES
+
+    def subscribed(self):
+        return self._subscribed
+
+    def graphql(self, query, variables=None):
+        # The subscription service reads through the same client; rebuild the
+        # box entities from the flat rows the tests set up.
+        if "findPerformers" in query:
+            return {"findPerformers": {"performers": self._entities("performer")}}
+        if "findStudios" in query:
+            return {"findStudios": {"studios": self._entities("studio")}}
+        return {}
+
+    def _entities(self, kind):
+        out = {}
+        for row in self._subscribed:
+            if row["entity_type"] != kind:
+                continue
+            item = out.setdefault(
+                row["local_id"],
+                {"id": row["local_id"], "name": "", "stash_ids": []},
+            )
+            item["stash_ids"].append(
+                {"endpoint": row["endpoint"], "stash_id": row["stash_id"]}
+            )
+        return list(out.values())
 
     def library_keys(self):
         return []
@@ -62,21 +89,23 @@ class Base(unittest.TestCase):
         )
         self.images.start()
         self.addCleanup(self.images.stop)
+        self.subs = []
 
     def subscribe(self, entity_type="performer", stash_id="p1", endpoint=ENDPOINT):
-        self.conn.execute(
-            "INSERT INTO subscriptions"
-            "(entity_type, local_id, endpoint, stash_id, created_at)"
-            " VALUES(?, ?, ?, ?, 1)",
-            (entity_type, stash_id, endpoint, stash_id),
+        self.subs.append(
+            {
+                "entity_type": entity_type,
+                "local_id": stash_id,
+                "endpoint": endpoint,
+                "stash_id": stash_id,
+            }
         )
-        self.conn.commit()
 
     def queue_targets(self):
         boxes = sync_run._boxes({"boxes": BOXES}, None)
         sync_run.queue.targets(
             self.conn,
-            {"targets": sync_run.build_targets(boxes, sync_run._subscriptions(self.conn))},
+            {"targets": sync_run.build_targets(boxes, self.subs)},
         )
 
     def run_job(self, job, pages):
@@ -88,7 +117,7 @@ class Base(unittest.TestCase):
         ) as scene_page:
             summary = sync_run.execute_job(
                 self.conn, job, sync_run._boxes({"boxes": BOXES}, None),
-                100, "2025-01-01", 20,
+                100, "2025-01-01", 20, self.subs,
             )
         return summary, [call[0][1] for call in scene_page.call_args_list]
 
@@ -244,7 +273,7 @@ class TickTest(Base):
             self.conn,
             {"boxes": BOXES, **(payload or {})},
             self.dir,
-            FakeStash(config),
+            FakeStash(config, subscribed=self.subs),
         )
 
     def test_the_heartbeat_is_updated(self):

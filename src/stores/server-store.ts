@@ -18,7 +18,6 @@ import {
 } from "./ignore";
 
 const IGNORE_KEY = "SDR:dp:ignore.v1";
-const FOLLOW_KEY = "SDR:dp:follow.v1";
 const PREFS_KEY = "SDR:dp:prefs";
 const IMPORT_KEY = "SDR:dp:import.v1";
 
@@ -34,32 +33,15 @@ interface IgnoreRow {
   created_at: number;
 }
 
-interface FollowRow {
-  endpoint: string;
-  id: string;
-  meta: string;
-  created_at: number;
-}
-
 interface StoreLoad {
   version?: number;
   ignore_scenes?: IgnoreRow[];
   ignore_performers?: IgnoreRow[];
-  followed?: FollowRow[];
   prefs?: Record<string, string>;
   app_state?: Record<string, string>;
 }
 
 type StoreOp = Record<string, unknown>;
-
-export interface FollowEntry {
-  stashId: string;
-  endpoint?: string;
-  name?: string;
-  image?: string | null;
-  localId?: string | null;
-  addedAt?: number;
-}
 
 type Status = "unknown" | "ready" | "unavailable";
 
@@ -108,10 +90,6 @@ function splitKey(key: string): { endpoint: string; id: string } {
   const at = key.lastIndexOf(":");
   if (at <= 0) return { endpoint: "", id: key };
   return { endpoint: key.slice(0, at), id: key.slice(at + 1) };
-}
-
-function lower(value: unknown): string {
-  return String(value ?? "").toLowerCase();
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
@@ -183,7 +161,6 @@ function looksEmpty(data: StoreLoad): boolean {
   return (
     (data.ignore_scenes?.length ?? 0) === 0 &&
     (data.ignore_performers?.length ?? 0) === 0 &&
-    (data.followed?.length ?? 0) === 0 &&
     Object.keys(data.prefs ?? {}).length === 0
   );
 }
@@ -217,17 +194,6 @@ function applyServer(data: StoreLoad): void {
     trimmed: localIgnore?.trimmed ?? 0,
   });
   resetIgnoreMemo();
-
-  const followed: Record<string, unknown> = {};
-  for (const row of data.followed ?? []) {
-    const meta = (parseSnapshot(row.meta) ?? {}) as Record<string, unknown>;
-    followed[row.id] = {
-      ...meta,
-      stashId: row.id,
-      endpoint: meta.endpoint ?? row.endpoint,
-    };
-  }
-  writeJson(FOLLOW_KEY, { performers: followed });
 
   const prefs = data.prefs ?? {};
   if (typeof prefs.discover === "string") {
@@ -275,13 +241,6 @@ async function uploadLocal(): Promise<void> {
     });
   }
 
-  const follow = readJson<{ performers?: Record<string, FollowEntry> }>(
-    FOLLOW_KEY
-  );
-  for (const entry of Object.values(follow?.performers ?? {})) {
-    ops.push(followSetOp(entry));
-  }
-
   const prefs = localStorage.getItem(PREFS_KEY);
   if (prefs) ops.push({ op: "pref.set", key: "discover", value: prefs });
   const importPrefs = localStorage.getItem(IMPORT_KEY);
@@ -324,23 +283,6 @@ async function flush(): Promise<void> {
   } catch (error) {
     markUnavailable(error);
   }
-}
-
-function followSetOp(entry: FollowEntry): StoreOp {
-  const meta = JSON.stringify({
-    name: entry.name ?? "",
-    image: entry.image ?? null,
-    localId: entry.localId ?? null,
-    addedAt: entry.addedAt ?? Date.now(),
-    endpoint: entry.endpoint ?? "",
-  });
-  return {
-    op: "follow.set",
-    endpoint: lower(entry.endpoint),
-    id: lower(entry.stashId),
-    meta,
-    created_at: entry.addedAt ?? Date.now(),
-  };
 }
 
 /**
@@ -414,14 +356,6 @@ function syncImportPrefs(raw: string): void {
 export const storeBridge = {
   ready: whenStoreReady,
   patch: submit,
-  followSet(entry: FollowEntry): void {
-    submit([followSetOp(entry)]);
-  },
-  followDel(endpoint: string, stashId: string): void {
-    submit([
-      { op: "follow.del", endpoint: lower(endpoint), id: lower(stashId) },
-    ]);
-  },
   prefs: syncDiscoverPrefs,
   prefsReset(): void {
     submit([{ op: "pref.del", key: "discover" }]);

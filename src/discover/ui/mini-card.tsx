@@ -1,7 +1,7 @@
 /**
  * The discover performer card: Stash's native performer card with the page's
- * three extras — a badge over the portrait, the "newest / with X / N scenes"
- * line, and a followed heart.
+ * two extras — a badge over the portrait and the "newest / with X / N scenes"
+ * line.
  *
  * The portrait is Stash's `performer-card` grid card (see
  * `native/PerformerCard.tsx`); the letter avatar is the image fallback for a
@@ -23,7 +23,6 @@ export interface MiniCardOptions {
   sub?: unknown;
   /** A short label for the line under the name. */
   badge?: string;
-  heart?: boolean;
   /** The performer's scene and image counts, for the native count row. */
   sceneCount?: number;
   imageCount?: number;
@@ -44,7 +43,6 @@ export function MiniPerfCard(props: MiniCardOptions): unknown {
       }}
       badge={props.badge}
       sub={props.sub}
-      followed={!!props.heart}
       sceneCount={props.sceneCount}
       imageCount={props.imageCount}
       localId={props.localId}

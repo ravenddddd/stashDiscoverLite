@@ -3,7 +3,7 @@
  *
  * Views read the state module directly; what they must not do is reach into the
  * render machine, so the handful of actions they need — repaint, switch view,
- * fetch a dataset, refresh, repaint the follow counts — arrive through this one
+ * fetch a dataset, refresh, repaint the chrome — arrive through this one
  * registry. The page installs it after the functions exist.
  */
 export interface PageActions {
@@ -17,14 +17,12 @@ export interface PageActions {
   ensureData(keys: string[]): void;
   /** Start loading whatever the current view needs. */
   ensureViewData(): void;
-  /** Open the performer-filter view for a follow group. */
+  /** Open the performer-filter view for a group of new releases. */
   openPerfFilter(group: unknown): void;
   /** Open the floating performer modal (co-star or trending card). */
   openPerfModal(payload: unknown): void;
   /** The ignore records, as the main bundle keeps them. */
   ignoredPerformers(): Record<string, unknown>;
-  /** The main bundle's follow poll; `force` bypasses its 6h throttle. */
-  pollFollows(force?: boolean): void;
   /** Re-run the main bundle's card-grid layout pass. */
   layoutCards(): void;
   /** Write the badge preferences onto nodes that are not in the page yet. */

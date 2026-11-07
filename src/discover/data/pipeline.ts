@@ -1,14 +1,14 @@
 /**
  * The one place a source scene is dropped or kept.
  *
- * Every view — the overview, follows, studios — reads the
+ * Every view — the overview, latest, trending, performers — reads the
  * same output, so the rules live here once: owned by either key, ignored by a
  * scene or by every one of its library performers, duplicate codes across
  * sources.
  */
 import { localDateStr } from "@/lib/dates";
 import { type Box, shapeBoxItem } from "./box";
-import type { LinkedPerformer } from "./source";
+import { hostOf, type LinkedPerformer } from "./source";
 
 export interface PipelineItem {
   endpoint: string;
@@ -36,9 +36,24 @@ export interface IgnoreSource {
   performers(): Record<string, unknown>;
 }
 
+/**
+ * One catalog row and the source it came from.
+ *
+ * The feed is mixed now: the store holds every configured source's rows and
+ * the page reads them together, so the source is a property of the row, not of
+ * the page. Everything that is keyed by source — the ignore records, the
+ * owned mirror, the item's own box — asks the row, not the selection.
+ */
+export interface PipelineScene {
+  scene: Record<string, unknown>;
+  /** The row's own source (lower-cased endpoint). */
+  endpoint: string;
+}
+
 export interface PipelineInput {
-  scenes: unknown[];
-  box: Box;
+  scenes: PipelineScene[];
+  /** Every configured source, for the items' box wrappers. */
+  boxes: Box[];
   ownedKeys: Record<string, true>;
   linked: LinkedPerformer[];
   ignore?: IgnoreSource | null;
@@ -46,8 +61,21 @@ export interface PipelineInput {
   today?: string;
 }
 
+function boxByEndpoint(boxes: readonly Box[]): (endpoint: string) => Box {
+  const known = new Map<string, Box>();
+  for (const box of boxes) {
+    known.set(String(box.endpoint).toLowerCase(), box);
+  }
+  return (endpoint) =>
+    known.get(endpoint) ?? { endpoint, host: hostOf(endpoint) };
+}
+
 export function filterPipeline(input: PipelineInput): PipelineResult {
-  const { box, ownedKeys, linked } = input;
+  const { boxFor, ownedKeys, linked } = {
+    boxFor: boxByEndpoint(input.boxes ?? []),
+    ownedKeys: input.ownedKeys,
+    linked: input.linked,
+  };
   const linkedByStashId: Record<string, LinkedPerformer> = {};
   for (const performer of linked)
     linkedByStashId[performer.stashId] = performer;
@@ -64,11 +92,12 @@ export function filterPipeline(input: PipelineInput): PipelineResult {
   } catch {
     /* an unavailable ignore store only means nothing is hidden */
   }
-  const endpointPrefix = `${String(box.endpoint).toLowerCase()}:`;
 
-  for (const raw of input.scenes) {
-    if (!raw || typeof raw !== "object") continue;
-    const scene = raw as Record<string, unknown>;
+  for (const row of input.scenes) {
+    if (!row?.scene) continue;
+    const scene = row.scene;
+    const endpoint = String(row.endpoint ?? "").toLowerCase();
+    const endpointPrefix = `${endpoint}:`;
     const endpointKey = endpointPrefix + String(scene.id).toLowerCase();
     if (ignoreScenes[endpointKey]) continue;
     if (ownedKeys[endpointKey]) continue;
@@ -101,7 +130,7 @@ export function filterPipeline(input: PipelineInput): PipelineResult {
     }
     if (libraryCount && ignoredCount === libraryCount) continue;
 
-    const item = shapeBoxItem(box, scene) as PipelineItem;
+    const item = shapeBoxItem(boxFor(endpoint), scene) as PipelineItem;
     // A scene dated in the future is not released yet; the feed lists
     // what is out, and the entity tabs show the rest with a countdown.
     if (typeof scene.release_date === "string" && scene.release_date > today) {

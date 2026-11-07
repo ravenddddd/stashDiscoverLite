@@ -107,8 +107,10 @@ def contract(adapter, plugin_dir):
                  "snapshot": '{"x":1}', "created_at": BASE_MS - 5000},
                 {"op": "ignore_performer.set", "endpoint": ENDPOINT, "id": "P-1",
                  "snapshot": '{"n":"A"}'},
-                {"op": "follow.set", "endpoint": ENDPOINT, "id": "P-1",
-                 "meta": '{"name":"A"}'},
+                # A no-op that changes nothing: the scripted session's clock
+                # advances once per op, so the count is part of the contract.
+                {"op": "ignore_performer.del", "endpoint": ENDPOINT,
+                 "id": "not-there"},
                 {"op": "pref.set", "key": "theme", "value": "dark"},
                 {"op": "state.set", "key": "lastTab", "value": "all"},
                 {"op": "bogus.action", "id": "x"},

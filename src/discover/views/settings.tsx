@@ -27,8 +27,7 @@ import {
   LS_PREFIX,
   pageState as state,
 } from "../state";
-import { storePrefsReset } from "../stores";
-import { ImportButton } from "./follow";
+import { storePrefsReset } from "../prefs";
 
 /** The part of the ignore store the settings card reads. */
 interface IgnoreCounter {
@@ -496,9 +495,6 @@ export function SettingsView(): unknown {
           sub={t("dp.settings.lookbackHint")}
         >
           <LookbackInput />
-        </Setting>
-        <Setting>
-          <ImportButton />
         </Setting>
       </SettingSection>
 

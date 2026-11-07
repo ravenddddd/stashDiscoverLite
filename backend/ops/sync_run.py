@@ -21,6 +21,7 @@ import json
 
 from .. import settings as settings_service
 from ..services import box as box_service
+from ..services import subscriptions as subscriptions_service
 from ..store import catalog, db, jobs, ranks
 from ..store import images as images_store
 from ..store import sync as queue
@@ -223,18 +224,14 @@ def build_targets(boxes, subscriptions):
     return out
 
 
-def _subscriptions(conn):
-    return [
-        {"entity_type": row[0], "endpoint": row[1], "stash_id": row[2]}
-        for row in conn.execute(
-            "SELECT entity_type, endpoint, stash_id FROM subscriptions"
-        )
-    ]
+def _subscriptions(stash):
+    """The subscribed entities, as Stash reports them (see services/subscriptions)."""
+    return subscriptions_service.subscribed(stash) if stash is not None else []
 
 
-def _ids_by_group(conn):
+def _ids_by_group(subscriptions):
     out = {}
-    for row in _subscriptions(conn):
+    for row in subscriptions:
         out.setdefault((row["endpoint"], row["entity_type"]), []).append(
             row["stash_id"]
         )
@@ -371,12 +368,12 @@ def _ensure_target(conn, endpoint, kind, target_id):
     conn.commit()
 
 
-def execute_job(conn, job, boxes, per_page, cutoff, page_budget):
+def execute_job(conn, job, boxes, per_page, cutoff, page_budget, subscriptions):
     """Run one job and return what it did."""
     kind = job["kind"]
     limit = job.get("scenes_limit") or 0
     summary = {"pages": 0, "upserted": 0, "errors": [], "entities": 0}
-    ids_by_group = _ids_by_group(conn)
+    ids_by_group = _ids_by_group(subscriptions)
 
     if kind in ("entity", "entities"):
         if kind == "entity":
@@ -385,7 +382,7 @@ def execute_job(conn, job, boxes, per_page, cutoff, page_budget):
         else:
             wanted = [
                 (row["endpoint"], row["entity_type"], row["stash_id"])
-                for row in _subscriptions(conn)
+                for row in subscriptions
             ]
         for endpoint, entity_type, stash_id in wanted:
             if (
@@ -561,7 +558,7 @@ def tick(conn, payload, plugin_dir=None, stash=None):
     enqueued = []
     if boxes:
         queue.targets(
-            conn, {"targets": build_targets(boxes, _subscriptions(conn))}
+            conn, {"targets": build_targets(boxes, _subscriptions(stash))}
         )
         if _truthy(cfg.get("syncEnabled")):
             freshness = _minutes(
@@ -582,7 +579,9 @@ def tick(conn, payload, plugin_dir=None, stash=None):
         return {"status": why, "enqueued": enqueued, "job": None}
 
     try:
-        summary = execute_job(conn, job, boxes, per_page, cutoff, page_budget)
+        summary = execute_job(
+            conn, job, boxes, per_page, cutoff, page_budget, _subscriptions(stash)
+        )
         jobs.finish(conn, job["id"], "done", result=json.dumps(summary))
         return {
             "status": "done",
@@ -667,7 +666,8 @@ def refresh(conn, payload, plugin_dir=None, stash=None):
         return {"refreshed": False, "reason": "busy"}
     try:
         summary = execute_job(
-            conn, claimed, boxes, DEFAULT_PER_PAGE, cutoff, page_budget
+            conn, claimed, boxes, DEFAULT_PER_PAGE, cutoff, page_budget,
+            _subscriptions(stash),
         )
         jobs.finish(conn, claimed["id"], "done", result=json.dumps(summary))
         return {"refreshed": True, "summary": summary}
@@ -690,14 +690,18 @@ def run(conn, payload, plugin_dir=None, stash=None):
     if stash is not None and payload.get("refresh_snapshot", True) is not False:
         known = catalog.replace_owned(conn, {"keys": stash.library_keys()})
         owned = {"keys": known["count"], "urls": known["urls"]}
-    queue.targets(conn, {"targets": build_targets(boxes, _subscriptions(conn))})
+    queue.targets(
+        conn, {"targets": build_targets(boxes, _subscriptions(stash))}
+    )
 
     summary = {"pages": 0, "upserted": 0, "errors": [], "entities": 0}
     for job in (
         {"kind": "recent", "scope": "", "scenes_limit": 0},
         {"kind": "trending", "scope": _preferred_endpoint(boxes, {}), "scenes_limit": 0},
     ):
-        part = execute_job(conn, job, boxes, per_page, cutoff, max_pages)
+        part = execute_job(
+            conn, job, boxes, per_page, cutoff, max_pages, _subscriptions(stash)
+        )
         summary["pages"] += part["pages"]
         summary["upserted"] += part["upserted"]
         summary["errors"].extend(part["errors"])

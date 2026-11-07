@@ -1,8 +1,8 @@
 /**
  * The ignored records manager.
  *
- * It has no navigation tab of its own: the settings card, the follow view's
- * notice bar and the undo toast all open it. Every row comes from the local
+ * It has no navigation tab of its own: the settings card and the undo toast
+ * all open it. Every row comes from the local
  * snapshot — an ignored scene may have been delisted from the source, so a
  * lookup would fail by design.
  */

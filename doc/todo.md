@@ -437,3 +437,27 @@ Options, cheapest first:
   reduced to the catalog view and the import flow was removed.
 - `session.ts` still carries fields for the removed panels/find flow
   (`findOpen`, `editWatching`, `boxStatus`, …); prune once nothing reads them.
+## Rename the plugin to stashDiscoverLite
+
+Decided 2026-11-08: the name is no longer right (the plugin is not a "ravend"
+fork of anything the reader sees), and the subscription field already carries
+the new name (`plugin.stashDiscoverLite.subscribed`), so the codebase would
+otherwise run two names indefinitely.
+
+The plugin ID comes from the manifest's file name, and it is structural
+everywhere else: the plugin directory, the settings namespace, the route
+(`/plugins/<id>`), the asset path, the localStorage prefix (`SDR:dp:`), the
+event names (`sdr:*`), the `window.SDR` bridge, and the `sdr-` CSS class
+prefix. Roughly 900 occurrences (137 `SDR`, 676 `sdr-` in the stylesheet, 94
+`stashDiscover-ravend`) plus the repository name, the GitHub repo, the
+`stash-plugin-repo` source entry and the E2E configuration.
+
+Do it as one mechanical pass, not piecemeal: a half-renamed plugin (new ID,
+old storage prefix) is worse than either name. The artifact tests already
+guard the manifest, the bundles, the stylesheet and stray old prefixes, and
+the test instance's database may be discarded, so the risk is in the sweep
+being incomplete rather than in migration.
+
+Open choices when it is done: the new prefix (`SDL:` / `sdl-` / `sdl:*`),
+whether the repository is renamed with the ID, and whether the version resets
+(currently 3.31.x) or continues.

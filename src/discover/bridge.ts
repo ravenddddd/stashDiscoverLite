@@ -9,17 +9,6 @@ interface BridgeShape {
   cacheImage?(img: HTMLImageElement, url: string, fallback: string): void;
   brandNameForEndpoint?(endpoint: string, name?: string): string;
   boxWebBase?(endpoint: string): string;
-  boxPerfDetail?(
-    endpoint: string,
-    apiKey: string,
-    stashId: string,
-    timeout: number
-  ): Promise<Record<string, unknown> | null>;
-  callBoxSceneList?(
-    box: { endpoint: string; api_key?: string; apiKey?: string },
-    input: Record<string, unknown>,
-    timeout: number
-  ): Promise<{ scenes?: unknown[] } | null>;
   bindOverlayClose?(overlay: HTMLElement, close: () => void): void;
   guardScrollChain?(overlay: HTMLElement): void;
   modalBack?: {
@@ -32,7 +21,6 @@ interface BridgeShape {
   layoutCardGrid?(): void;
   appUrl?(path: string): string;
   syncStickyEnv?(): void;
-  BOX_TIMEOUT_MS?: number;
   localDateStr?(date: Date): string;
 }
 
@@ -69,28 +57,6 @@ export function storeNotify(value: string): void {
 
 export function boxWebBase(endpoint: string): string {
   return bridge()?.boxWebBase?.(endpoint) ?? endpoint;
-}
-
-export function boxPerfDetail(
-  endpoint: string,
-  apiKey: string,
-  stashId: string,
-  timeout: number
-): Promise<Record<string, unknown> | null> {
-  return (
-    bridge()?.boxPerfDetail?.(endpoint, apiKey, stashId, timeout) ??
-    Promise.resolve(null)
-  );
-}
-
-export function callBoxSceneList(
-  box: { endpoint: string; api_key?: string; apiKey?: string },
-  input: Record<string, unknown>,
-  timeout: number
-): Promise<{ scenes?: unknown[] } | null> {
-  return (
-    bridge()?.callBoxSceneList?.(box, input, timeout) ?? Promise.resolve(null)
-  );
 }
 
 export function bindOverlayClose(
@@ -140,11 +106,6 @@ export function syncStickyEnv(): void {
   } catch {
     /* the selection bar simply keeps the old offset */
   }
-}
-
-/** The main bundle's request timeout for box calls. */
-export function boxTimeout(): number {
-  return bridge()?.BOX_TIMEOUT_MS || 25_000;
 }
 
 /** The ignore store's whole surface, as the ignored view uses it. */

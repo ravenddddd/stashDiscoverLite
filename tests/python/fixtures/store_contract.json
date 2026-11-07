@@ -2,10 +2,9 @@
   {
     "op": "load.empty",
     "result": {
-      "version": 16,
+      "version": 18,
       "ignore_scenes": [],
       "ignore_performers": [],
-      "followed": [],
       "prefs": {},
       "app_state": {}
     }
@@ -20,7 +19,7 @@
   {
     "op": "load.filled",
     "result": {
-      "version": 16,
+      "version": 18,
       "ignore_scenes": [
         {
           "endpoint": "https://box.test/graphql",
@@ -35,14 +34,6 @@
           "id": "p-1",
           "snapshot": "{\"n\":\"A\"}",
           "created_at": 1700000000000
-        }
-      ],
-      "followed": [
-        {
-          "endpoint": "https://box.test/graphql",
-          "id": "p-1",
-          "meta": "{\"name\":\"A\"}",
-          "created_at": 1700000001000
         }
       ],
       "prefs": {

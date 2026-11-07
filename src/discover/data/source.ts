@@ -7,6 +7,7 @@
  * exactly what a save changes.
  */
 import { dpPrefs } from "../state";
+import type { Box } from "./box";
 
 export interface BoxLike {
   name?: string;
@@ -58,6 +59,8 @@ export function resolveSource(
 export interface LinkedPerformer {
   localId: string;
   stashId: string;
+  /** The source this link belongs to (lower-cased), when the loader had one. */
+  endpoint?: string;
   name: string;
   image: string | null;
   favorite: boolean;
@@ -95,12 +98,27 @@ export function markLocalMemosFresh(): void {
   localDirty = false;
 }
 
-/** Performers in the library that carry this source's stash id. */
+/**
+ * Performers in the library that carry one of these sources' stash ids.
+ *
+ * `null` means every link the library holds, which is what the mixed feed
+ * needs: a performer linked to the source whose scene the feed is showing has
+ * to be found, whichever source that is. A list means "only these" — trending
+ * still answers for one source.
+ */
 export function loadLinkedPerformers(
-  endpoint: string,
+  endpoints: readonly string[] | null,
   callGQL: (query: string) => Promise<Record<string, unknown>>
 ): Promise<LinkedPerformer[]> {
-  const cached = memo.linked[endpoint];
+  const key =
+    endpoints === null
+      ? "*"
+      : [...endpoints]
+          .map((e) => e.toLowerCase())
+          .sort()
+          .join("|");
+  const wanted = endpoints === null ? null : new Set(key.split("|"));
+  const cached = memo.linked[key];
   if (cached) return cached;
   const request = callGQL(
     "query{findPerformers(filter:{per_page:-1}){performers{id name favorite image_path scene_count image_count gender birthdate country stash_ids{endpoint stash_id}}}}"
@@ -122,30 +140,46 @@ export function loadLinkedPerformers(
     };
     for (const performer of block.performers ?? []) {
       for (const link of performer.stash_ids ?? []) {
-        if (link.endpoint === endpoint && link.stash_id) {
-          out.push({
-            localId: String(performer.id),
-            stashId: String(link.stash_id),
-            name: performer.name || "",
-            image: performer.image_path || null,
-            favorite: !!performer.favorite,
-            sceneCount: performer.scene_count,
-            imageCount: performer.image_count,
-            gender: performer.gender,
-            birthDate: performer.birthdate,
-            country: performer.country,
-          });
-          break;
-        }
+        const endpoint = String(link.endpoint ?? "").toLowerCase();
+        if (!link.stash_id) continue;
+        if (wanted && !wanted.has(endpoint)) continue;
+        out.push({
+          localId: String(performer.id),
+          stashId: String(link.stash_id),
+          endpoint,
+          name: performer.name || "",
+          image: performer.image_path || null,
+          favorite: !!performer.favorite,
+          sceneCount: performer.scene_count,
+          imageCount: performer.image_count,
+          gender: performer.gender,
+          birthDate: performer.birthdate,
+          country: performer.country,
+        });
+        // One entry per performer per source, as before; every link when the
+        // caller asked for all of them.
+        if (wanted) break;
       }
     }
     return out;
   });
-  memo.linked[endpoint] = request;
+  memo.linked[key] = request;
   request.catch(() => {
-    if (memo.linked[endpoint] === request) memo.linked[endpoint] = null;
+    if (memo.linked[key] === request) memo.linked[key] = null;
   });
   return request;
+}
+
+/** The configured sources as the item wrapper wants them. */
+export function boxesOf(boxes: readonly BoxLike[]): Box[] {
+  return boxes
+    .filter((box) => box?.endpoint)
+    .map((box) => ({
+      endpoint: box.endpoint,
+      name: box.name,
+      apiKey: box.api_key || "",
+      host: hostOf(box.endpoint),
+    }));
 }
 
 /**

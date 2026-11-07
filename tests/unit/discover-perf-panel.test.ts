@@ -85,7 +85,6 @@ beforeEach(() => {
     openPerfFilter: vi.fn(),
     openPerfModal: vi.fn(),
     ignoredPerformers: () => ({}),
-    pollFollows: vi.fn(),
     layoutCards: vi.fn(),
     isPerformerIgnored: () => ignored,
     restoreIgnore: () => true,
@@ -143,17 +142,16 @@ describe("renderPerfFilter", () => {
 
   it("renders the head, the actions and the scenes", () => {
     pageState.perfGroup = performerGroup();
-    pageState.perfFrom = "follow";
+    pageState.perfFrom = "performers";
     const content = renderTree(React.createElement(PerfFilterView)).container;
     expect(content.querySelector(".sdr-dp-pfhead.has-back")).not.toBeNull();
     expect(content.querySelector(".sdr-dp-pfname")?.textContent).toBe("A");
     expect(content.textContent).toContain("1 new · newest 2026-01-02");
-    expect(content.textContent).toContain("Follow");
     expect(content.textContent).toContain("Discover tab");
     expect(content.querySelectorAll(".scene-card")).toHaveLength(1);
 
     (content.querySelector(".sdr-dp-extbtn") as HTMLElement).click();
-    expect(switchView).toHaveBeenCalledWith("follow");
+    expect(switchView).toHaveBeenCalledWith("performers");
   });
 
   it("offers a restore when the performer is ignored", () => {

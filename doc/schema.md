@@ -5,7 +5,7 @@ database, it is never opened by Stash, and nothing in it is derived from Stash's
 schema beyond the ids the plugin already reads over GraphQL.
 
 The reason it exists: `localStorage` is per browser and disappears in a private
-window. An ignore decision, a follow or a read mark is not a cache — losing it
+window. An ignore decision or a read mark is not a cache — losing it
 means losing work — so it has to live on the server. Scene *caches* stay in the
 browser; only decisions and the catalog live here.
 
@@ -57,14 +57,6 @@ CREATE TABLE ignore_performers (
   PRIMARY KEY (endpoint, performer_id)
 ) WITHOUT ROWID;
 
-CREATE TABLE followed (
-  endpoint TEXT NOT NULL,
-  performer_id TEXT NOT NULL,
-  meta TEXT NOT NULL,             -- JSON: name/image/localId/addedAt
-  created_at INTEGER NOT NULL,
-  PRIMARY KEY (endpoint, performer_id)
-) WITHOUT ROWID;
-
 CREATE TABLE prefs (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,            -- JSON
@@ -101,14 +93,11 @@ One `runPluginOperation` call, `mode: "store"`, with `op` and `payload`:
 | `load` | — | every row, shaped for the client |
 | `patch` | `{"ops": [...]}` | `{"applied": n, "errors": [...]}` |
 | `catalog.upsert` | `{"endpoint", "scenes": [...]}` | `{"upserted", "known", "errors"}` |
-| `catalog.query` | filters (`endpoint`, `performer`, `studio`, `since`, `missing_only`, `limit`, `offset`) | `{"count", "scenes"}` |
+| `catalog.query` | filters (`endpoint`, `performer`, `studio`, `since`, `until`, `missing_only`, `limit`, `offset`) | `{"count", "scenes"}` |
 | `catalog.films` | the same filters | `{"count", "films": [{"key", "state", "sources", "scene"}], "truncated"}` |
 | `catalog.replace_owned` | `{"keys": [...]}` | `{"count", "urls"}` |
 | `decisions.set` / `decisions.clear` | `{"kind": "wanted"|"ignored", "endpoint", "scene_id"}` | `{"kind", "keys"}` |
 | `decisions.list` | optional `kind` | `{"decisions": [{"kind", "key_kind", "key", "raw_url", "created_at"}]}` |
-| `subscriptions.set` | `{"entity_type", "local_id", "endpoint", "stash_id"}` | `{"entity_type", "local_id", "subscribed"}` |
-| `subscriptions.clear` | `{"entity_type", "local_id"}` | `{"entity_type", "local_id", "subscribed": false}` |
-| `subscriptions.list` | optional `entity_type` | `{"subscriptions": [...]}` |
 | `catalog.clear` | — | `{"ok": true}` (catalog only; decisions stay) |
 | `ranks.capture` | `{"endpoint", "list", "scenes": [{"id", "rank"?}]}` | `{"captured", "snapshot_id", "list", "count"}` |
 | `ranks.latest` | `{"endpoint", "list"}` | `{"snapshot", "rows": [{"id", "rank"}]}` |
@@ -125,8 +114,6 @@ ignore_scene.set      endpoint, id, snapshot, created_at
 ignore_scene.del      endpoint, id
 ignore_performer.set  endpoint, id, snapshot, created_at
 ignore_performer.del  endpoint, id
-follow.set            endpoint, id, meta, created_at
-follow.del            endpoint, id
 pref.set              key, value
 pref.del              key
 state.set             key, value
@@ -420,6 +407,8 @@ subscriptions(entity_type, local_id, endpoint, stash_id, created_at,
   queue. An unsubscribed entity can still be browsed and refreshed by hand.
 - The link columns are a point-in-time copy. A different source can be chosen
   later; the target list re-reads the entity's `stash_ids` when it runs.
+- **Superseded by v17**: the flag is a custom field on the entity, and none of
+  this table remains.
 
 ## v15 — ranking snapshots
 
@@ -474,6 +463,45 @@ that runs out of budget stops without remembering where it was; the next one
 starts over. The cost is paid only by entities larger than the budget, which
 are what an unlimited ("full") run is for.
 
+## v17 — the subscription is Stash's own field
+
+The v14 table mirrored a flag Stash could hold itself, and only one of the two
+copies could be right. A subscription is now the custom field
+`plugin.stashDiscoverLite.subscribed` on the performer or studio — written as
+`"true"`, absent when the entity is not subscribed — and the table is dropped.
+
+- **One source of truth.** The flag sits on the entity, in Stash's own custom
+  fields: it is visible and editable there, survives anything this plugin does,
+  and cannot drift from the entity it belongs to.
+- **Presence, not a value.** The key existing *is* the flag, so the sync asks
+  for it with `custom_fields: [{field, value: [".+"], modifier:
+  MATCHES_REGEX}]` and a hand-edited `yes` counts. Clearing removes the key
+  rather than storing `"false"`.
+- **One key per write.** Stash's update inputs take `custom_fields:
+  {partial: {...}}` and `{remove: [...]}`, so a write names only this field —
+  no read-modify-write of the map, and no other field of the entity is touched.
+- **Written from the page, read by the sync.** The switch and the card marks go
+  through Stash's GraphQL with the page's own session (the mutation asks for
+  nothing but the id, so Apollo's cache is left alone); the sync reads the flag
+  and resolves the box links from the entity's `stash_ids` when it builds the
+  target. `subscriptions.*` is not an operation of this plugin.
+
+## v18 — the follow list goes
+
+The Following view and the performer panel's follow button were the last
+writers of the `followed` table, and neither survives the subscription moving
+onto the entity (v17). The table is dropped.
+
+- A follow was keyed by `(endpoint, stash-box performer id)`, so it could name
+  an entity the library did not hold — and the sync, which reads the custom
+  field, could not see it. The two lists drifted the moment v17 landed: a
+  performer followed in the panel was invisible to the crawler, and a
+  performer subscribed from their Stash page was invisible to the page.
+- What is left is one way to subscribe (the switch beside the name icons and
+  the mark on the cards) and one source of truth (the field on the entity).
+- `localStorage`'s `SDR:dp:follow.v1` is no longer read or written; a stale
+  copy is harmless and is left for the browser to expire.
+
 ## Python requirement
 
 The store is reached through the plugin's Python entry point. Without a Python
@@ -487,6 +515,6 @@ removal. A configuration that is *not* data stays in Stash's plugin settings
 - No image binaries, no Stash-owned rows, no per-browser data.
 - No `localStorage` in the end state: sessionStorage and in-memory state cover
   the few facts that are genuinely per-session.
-- No full-site mirror: the catalog holds what the library and followed list can
+- No full-site mirror: the catalog holds what the library and subscriptions can
   reach, plus a bounded recent window.
 - No FTS index initially; browsing is by performer, studio and date.

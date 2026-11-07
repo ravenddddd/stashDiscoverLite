@@ -11,14 +11,6 @@ vi.mock("../../src/api/stash", () => ({
   callGQL: (...args: unknown[]) => callGQL(...args),
 }));
 
-const callBoxSceneList = vi.fn();
-const callBoxGQL = vi.fn();
-vi.mock("../../src/api/boxes", () => ({
-  boxRateLimiter: { submit: (run: () => Promise<unknown>) => run() },
-  callBoxSceneList: (...args: unknown[]) => callBoxSceneList(...args),
-  callBoxGQL: (...args: unknown[]) => callBoxGQL(...args),
-}));
-
 const catalogFilms = vi.fn();
 vi.mock("../../src/api/catalog", () => ({
   catalogFilms: (...args: unknown[]) => catalogFilms(...args),
@@ -284,7 +276,6 @@ describe("paging", () => {
     expect(sessionState.cachedMissing[0]?.scene.title).toBe("Catalog Scene");
     expect(sessionState.viewState).toBe("content");
     expect(repaint).toHaveBeenCalled();
-    expect(callBoxSceneList).not.toHaveBeenCalled();
   });
 
   it("shows an empty catalog as content, never a live query", async () => {
@@ -295,7 +286,6 @@ describe("paging", () => {
 
     await loadMissingScenes();
 
-    expect(callBoxSceneList).not.toHaveBeenCalled();
     expect(sessionState.cachedMissing).toEqual([]);
     expect(sessionState.viewState).toBe("content");
   });
@@ -350,7 +340,6 @@ describe("paging", () => {
     changeSort("ASC");
     expect(sessionState.sortDir).toBe("ASC");
     expect(repaint).toHaveBeenCalled();
-    expect(callBoxSceneList).not.toHaveBeenCalled();
   });
 
   it("keeps the cache when the page size changes", () => {

@@ -376,9 +376,9 @@ export function cacheInvalidate(host: string): void {
  * `.v2` entry was 410KB, and all orphans together were 83% of the plugin's
  * storage.
  *
- * Only keys shaped `<host>:<family>.v<N>` are candidates — `local.v1`,
- * `follow.v1` and friends carry their own version numbers, and
- * deleting "anything ending in .v1" would delete user data. The host may
+ * Only keys shaped `<host>:<family>.v<N>` are candidates — `local.v1` and the
+ * like carry their own version numbers, and deleting "anything ending in .v1"
+ * would delete user data. The host may
  * contain a port, so the pattern allows any prefix before the family name.
  *
  * `studios` stays in the pattern although no code writes it any more: the

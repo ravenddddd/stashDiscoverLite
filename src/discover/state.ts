@@ -14,7 +14,7 @@ export const DP_LOOKBACK_DEFAULT = 30;
 
 /** The dataset cache, errors and loading marks live in `pageState`. */
 export interface PageState {
-  /** overview|follow|latest|trending|performers|settings|perfFilter */
+  /** overview|latest|trending|performers|settings|perfFilter */
   view: string;
   /** Dataset cache: latest, trending, trendingPerf. */
   d: Record<string, unknown>;
@@ -34,8 +34,6 @@ export interface PageState {
   refreshing: boolean;
   /** When the last manual refresh started, for the double-tap guard. */
   lastRefreshAt?: number;
-  /** Which follow group is open (accordion: at most one). */
-  followOpenKey: string | null;
   /** Performer-filter view: the actorsWithNew group it came from. */
   perfGroup: unknown;
   /** The view the performer filter came from, for its back button. */
@@ -66,7 +64,6 @@ export const pageState: PageState = {
   sort: "date-desc",
   boxes: [],
   refreshing: false,
-  followOpenKey: null,
   perfGroup: null,
   perfFrom: null,
   perfModal: null,

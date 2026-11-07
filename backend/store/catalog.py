@@ -295,6 +295,16 @@ def _where(payload):
     if isinstance(since, str) and since:
         clauses.append("s.release_date >= ?")
         params.append(since)
+    # `until` is "what has been released". A page ordered newest-first is all
+    # pre-orders on a source that lists them, and the feed would come back
+    # empty; the filter belongs here, where it still leaves a full page.
+    until = payload.get("until")
+    if isinstance(until, str) and until:
+        clauses.append(
+            "(s.release_date IS NULL OR s.release_date = ''"
+            " OR s.release_date <= ?)"
+        )
+        params.append(until)
     if payload.get("missing_only") is True:
         clauses.append(
             "NOT EXISTS (SELECT 1 FROM owned_keys o WHERE o.key = s.stash_key)"
