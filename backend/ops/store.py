@@ -36,6 +36,10 @@ OPS = {
     "box.refresh_scene": box_scene.refresh_scene,
     "sync.run": sync_run.run,
     "sync.tick": sync_run.tick,
+    "sync.refresh": sync_run.refresh,
+    "sync.enqueue": jobs.enqueue_op,
+    "sync.jobs": jobs.list_jobs,
+    "sync.reset": jobs.cancel_running,
     "sync.daemon": sync_daemon.action,
     "sync.targets": sync.targets,
     "sync.next": sync.next_target,
@@ -59,7 +63,7 @@ def run(op, payload, plugin_dir, stash=None):
         handler = OPS.get(op)
         if handler is None:
             raise ValueError("unknown store op: {}".format(op))
-        if op in ("sync.run", "sync.tick", "sync.daemon"):
+        if op in ("sync.run", "sync.tick", "sync.refresh", "sync.daemon"):
             # These two talk to Stash themselves: the pass reads its
             # configuration and library, the daemon resolves an API key for a
             # process that will outlive this one.

@@ -2,17 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import {
-  capPerActor,
   DP_LOOKBACK_DEFAULT,
   dpPrefs,
   dpRecentDays,
   dpSetPrefs,
   LS_PREFIX,
   lookbackText,
-  migratePreviewPref,
-  notifyItems,
-  notifyNewest,
-  notifyPreviewScenes,
   setPrefsMirror,
   toNum,
 } from "@/discover/state";
@@ -47,9 +42,9 @@ describe("preferences", () => {
   });
 
   it("merge instead of replacing", () => {
-    dpSetPrefs({ capPerActor: 3 });
     dpSetPrefs({ recentDays: 5 });
-    expect(dpPrefs()).toMatchObject({ capPerActor: 3, recentDays: 5 });
+    dpSetPrefs({ perPage: 40 });
+    expect(dpPrefs()).toMatchObject({ recentDays: 5, perPage: 40 });
   });
 
   it("report a failed write instead of pretending", () => {
@@ -72,11 +67,6 @@ describe("numbers", () => {
     expect(toNum(null, 2)).toBe(2);
   });
 
-  it("clamps the per-actor cap at one", () => {
-    dpSetPrefs({ capPerActor: 0 });
-    expect(capPerActor()).toBe(1);
-  });
-
   it("defaults the lookback window and rejects negatives", () => {
     dpSetPrefs({ recentDays: -1 });
     expect(dpRecentDays()).toBe(DP_LOOKBACK_DEFAULT);
@@ -94,49 +84,5 @@ describe("lookbackText", () => {
   it("follows the UI language", () => {
     setLocale("zh-CN");
     expect(lookbackText(30)).toBe("回看 30 天");
-  });
-});
-
-describe("the preview rule", () => {
-  const group = {
-    items: [
-      { scene: { release_date: "2020-01-01" } },
-      { scene: { release_date: "2999-01-01" } },
-    ],
-  };
-
-  it("excludes previews by default", () => {
-    expect(notifyPreviewScenes()).toBe(false);
-    expect(notifyItems(group)).toHaveLength(1);
-    expect(notifyNewest(group)).toBe("2020-01-01");
-  });
-
-  it("counts them once the switch is on", () => {
-    dpSetPrefs({ notifyPreviewScenes: true });
-    expect(notifyItems(group)).toHaveLength(2);
-    expect(notifyNewest(group)).toBe("2999-01-01");
-  });
-});
-
-describe("migratePreviewPref", () => {
-  it("maps an explicit old 'false' to the new switch", () => {
-    localStorage.setItem(
-      prefsKey,
-      JSON.stringify({ skipPreviewNotify: false, recentDays: 9 })
-    );
-    migratePreviewPref();
-    expect(dpPrefs()).toEqual({ recentDays: 9, notifyPreviewScenes: true });
-  });
-
-  it("leaves an old 'true' as the equivalent default", () => {
-    localStorage.setItem(prefsKey, JSON.stringify({ skipPreviewNotify: true }));
-    migratePreviewPref();
-    expect(dpPrefs()).toEqual({});
-  });
-
-  it("does nothing without the old key", () => {
-    localStorage.setItem(prefsKey, JSON.stringify({ recentDays: 3 }));
-    migratePreviewPref();
-    expect(dpPrefs()).toEqual({ recentDays: 3 });
   });
 });

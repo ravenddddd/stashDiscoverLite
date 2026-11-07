@@ -16,7 +16,7 @@ from . import db, fields
 # A running job refreshes its lease between pages. Thirty minutes is longer
 # than any single page and shorter than "the user gave up waiting".
 LEASE_MS = 30 * 60 * 1000
-KINDS = ("entities", "entity", "streams")
+KINDS = ("entities", "entity", "recent", "trending")
 
 
 def _clamp_limit(value, default=0, hi=100000):
@@ -117,6 +117,21 @@ def expire_stale(conn, now=None):
             (now, now - LEASE_MS),
         )
     return cursor.rowcount
+
+
+def cancel_running(conn, payload=None, _plugin_dir=None):
+    """Fail whatever is running, so a stuck job cannot block the queue."""
+    payload = payload if isinstance(payload, dict) else {}
+    reason = fields.optional_text(payload.get("reason"), 200)
+    reason = reason or "cancelled by the reader"
+    now = db.now_ms()
+    with conn:
+        cursor = conn.execute(
+            "UPDATE sync_jobs SET status='error', finished_at=?, error=?"
+            " WHERE status='running'",
+            (now, reason),
+        )
+    return {"cancelled": cursor.rowcount}
 
 
 def claim_next(conn, now=None):

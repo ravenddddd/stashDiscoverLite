@@ -1,10 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  localDateStr,
-  pad,
-  previewCutoffDate,
-  recentCutoffDate,
-} from "@/lib/dates";
+import { localDateStr, pad, recentCutoffDate } from "@/lib/dates";
 
 /** Fixes "now" to a known local date so the windows are deterministic. */
 beforeEach(() => {
@@ -40,21 +35,5 @@ describe("recentCutoffDate", () => {
   it("counts back whole days", () => {
     expect(recentCutoffDate(30)).toBe("2026-10-06");
     expect(recentCutoffDate(1)).toBe("2026-11-04");
-  });
-});
-
-describe("previewCutoffDate", () => {
-  it("treats zero and missing as unlimited", () => {
-    expect(previewCutoffDate(0)).toBeNull();
-    expect(previewCutoffDate(null)).toBeNull();
-    expect(previewCutoffDate(undefined)).toBeNull();
-  });
-
-  it("hides every future scene for -1", () => {
-    expect(previewCutoffDate(-1)).toBe("2026-11-05");
-  });
-
-  it("counts forward whole days", () => {
-    expect(previewCutoffDate(7)).toBe("2026-11-12");
   });
 });

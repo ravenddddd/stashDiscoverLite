@@ -7,7 +7,6 @@
  * prefix, and a write is mirrored to the server store through a handler the
  * page registers (the store bridge belongs to the main bundle).
  */
-import { localDateStr } from "@/lib/dates";
 import { t } from "@/lib/i18n";
 
 export const LS_PREFIX = "SDR:dp:";
@@ -15,7 +14,7 @@ export const DP_LOOKBACK_DEFAULT = 30;
 
 /** The dataset cache, errors and loading marks live in `pageState`. */
 export interface PageState {
-  /** overview|follow|latest|trending|preview|performers|settings|perfFilter */
+  /** overview|follow|latest|trending|performers|settings|perfFilter */
   view: string;
   /** Dataset cache: latest, trending, trendingPerf. */
   d: Record<string, unknown>;
@@ -136,56 +135,6 @@ export function lookbackText(days: number): string {
     : t("dp.lookback.unlimited");
 }
 
-/** "Count preview releases too": off by default, and independent of the alerts switch. */
-export function notifyPreviewScenes(): boolean {
-  return dpPrefs().notifyPreviewScenes === true;
-}
-
-export function isPreviewScene(
-  scene:
-    | {
-        release_date?: string | null;
-      }
-    | null
-    | undefined
-): boolean {
-  return !!(
-    scene?.release_date && scene.release_date > localDateStr(new Date())
-  );
-}
-
-interface SceneDated {
-  scene?: { id?: string | number; release_date?: string | null } | null;
-}
-
-/**
- * The scene set every count uses: previews are excluded unless the switch is
- * on. Generic so a caller keeps its own item type.
- */
-export function notifyItems<T extends SceneDated>(
-  group: { items?: T[] } | null | undefined
-): T[] {
-  const items = group?.items ?? [];
-  if (notifyPreviewScenes()) return items;
-  return items.filter((item) => !isPreviewScene(item.scene));
-}
-
-/** The newest release date in the group, under `notifyItems`' rule. */
-export function notifyNewest(
-  group: { items?: SceneDated[] } | null | undefined
-): string {
-  let best = "";
-  for (const item of notifyItems(group)) {
-    const date = item.scene?.release_date || "";
-    if (date > best) best = date;
-  }
-  return best;
-}
-
-export function capPerActor(): number {
-  return Math.max(1, toNum(dpPrefs().capPerActor, 2));
-}
-
 /** Set by the page: mirrors a preferences write into the server store. */
 let prefsMirror: ((raw: string) => void) | null = null;
 
@@ -207,26 +156,4 @@ export function dpSetPrefs(patch: Prefs): boolean {
     console.warn("[SDR] prefs write failed:", error);
     return false;
   }
-}
-
-/**
- * One-time migration: the old `skipPreviewNotify` ("do not notify about
- * previews", default on) became `notifyPreviewScenes` ("count previews too",
- * default off). The defaults are equivalent, so only a user who explicitly
- * asked to be notified about previews (old value false) needs the new key set.
- */
-export function migratePreviewPref(): void {
-  const prefs = dpPrefs();
-  // `in` is enough: the object comes from JSON, so no inherited keys.
-  if (!("skipPreviewNotify" in prefs)) {
-    return;
-  }
-  if (prefs.skipPreviewNotify === false) prefs.notifyPreviewScenes = true;
-  delete prefs.skipPreviewNotify;
-  try {
-    localStorage.setItem(`${LS_PREFIX}prefs`, JSON.stringify(prefs));
-  } catch {
-    /* the mirror below still carries it to the server */
-  }
-  prefsMirror?.(JSON.stringify(prefs));
 }

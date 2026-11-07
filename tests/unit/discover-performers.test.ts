@@ -43,7 +43,6 @@ beforeEach(() => {
     ignoredPerformers: () => ({}),
     pollFollows: vi.fn(),
     layoutCards: vi.fn(),
-    applyBadgePrefs: vi.fn(),
     isPerformerIgnored: () => false,
     restoreIgnore: () => true,
     toast: vi.fn(),

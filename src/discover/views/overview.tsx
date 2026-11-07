@@ -11,20 +11,12 @@
  * the real column count is known.
  */
 import { t } from "@/lib/i18n";
-import { faClock, faFire, faPlay, faStar, faUsers, Icon } from "@/native/stash";
+import { faClock, faFire, faStar, faUsers, Icon } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
 import { SceneGrid, type SceneItem } from "../render/scene-cards";
-import {
-  capPerActor,
-  dpPrefs,
-  dpSetPrefs,
-  lookbackText,
-  notifyItems,
-  notifyNewest,
-  pageState as state,
-} from "../state";
+import { dpSetPrefs, lookbackText, pageState as state } from "../state";
 import { followHas } from "../stores";
 
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
@@ -42,7 +34,6 @@ export const MODULE_DEFS: ModuleDef[] = [
   { id: "actors", label: "dp.overview.mod.actors" },
   { id: "latest", label: "dp.overview.mod.latest" },
   { id: "trending", label: "dp.overview.mod.trending" },
-  { id: "preview", label: "dp.overview.mod.preview" },
   { id: "performers", label: "dp.overview.mod.performers" },
 ];
 
@@ -50,93 +41,8 @@ const DEFAULT_ROWS: Record<string, number> = {
   actors: 1,
   latest: 2,
   trending: 1,
-  preview: 1,
   performers: 1,
 };
-
-/** The stored order, with missing modules appended and unknown ids dropped. */
-export function moduleOrder(): string[] {
-  const prefs = dpPrefs();
-  const order = Array.isArray(prefs.order)
-    ? (prefs.order as string[]).slice()
-    : [];
-  for (const def of MODULE_DEFS) {
-    if (!order.includes(def.id)) order.push(def.id);
-  }
-  const known: Record<string, true> = {};
-  for (const def of MODULE_DEFS) known[def.id] = true;
-  return order.filter((id) => known[id]);
-}
-
-export function moduleShown(id: string): boolean {
-  const modules = dpPrefs().modules as Record<string, unknown> | undefined;
-  return !(modules && modules[id] === false);
-}
-
-export function overviewRows(): Record<string, number> {
-  const prefs = dpPrefs();
-  const rows: Record<string, number> = { ...DEFAULT_ROWS };
-  if (prefs.rows && typeof prefs.rows === "object") {
-    const stored = prefs.rows as Record<string, unknown>;
-    for (const key of Object.keys(rows)) {
-      const value = Number.parseInt(String(stored[key] ?? ""), 10);
-      if (value >= 1 && value <= 3) rows[key] = value;
-    }
-  }
-  // Paired modules share one row count.
-  if (mergeTrendPreview()) rows.preview = rows.trending as number;
-  return rows;
-}
-
-export function moveModule(id: string, direction: number): void {
-  const order = moduleOrder();
-  const from = order.indexOf(id);
-  const to = from + direction;
-  if (from < 0 || to < 0 || to >= order.length) return;
-  const swapped = order[from];
-  order[from] = order[to] as string;
-  order[to] = swapped as string;
-  dpSetPrefs({ order });
-  pageActions().render();
-}
-
-/** Trending and Upcoming move as one unit when they are paired. */
-export function pairAdjacentOrder(a: string, b: string): string[] {
-  const order = moduleOrder();
-  const ia = order.indexOf(a);
-  const ib = order.indexOf(b);
-  if (ia < 0 || ib < 0 || Math.abs(ia - ib) === 1) return order;
-  const first = ia < ib ? a : b;
-  const second = first === a ? b : a;
-  const rest = order.filter((id) => id !== second);
-  rest.splice(rest.indexOf(first) + 1, 0, second);
-  return rest;
-}
-
-export function moveModulePair(a: string, b: string, direction: number): void {
-  const order = pairAdjacentOrder(a, b);
-  const ia = order.indexOf(a);
-  const ib = order.indexOf(b);
-  if (ia < 0 || ib < 0) return;
-  const start = Math.min(ia, ib);
-  const end = Math.max(ia, ib);
-  if (direction < 0) {
-    if (start <= 0) return;
-    const previous = order.splice(start - 1, 1)[0];
-    if (previous) order.splice(end, 0, previous);
-  } else {
-    if (end >= order.length - 1) return;
-    const next = order.splice(end + 1, 1)[0];
-    if (next) order.splice(start, 0, next);
-  }
-  dpSetPrefs({ order });
-  pageActions().render();
-}
-
-/** Whether trending and upcoming share a row (a setting; on by default). */
-export function mergeTrendPreview(): boolean {
-  return dpPrefs().mergeTrendPreview !== false;
-}
 
 // ─── Small pieces ─────────────────────────────────────────────────────────
 
@@ -227,11 +133,10 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
             country?: string | null;
           };
           items: Array<{ scene?: { release_date?: string | null } }>;
+          newest?: string;
         }>;
         linked?: Array<{ stashId: string }>;
         latest?: Array<{ scene: { performers?: unknown[] } }>;
-        preview?: unknown[];
-        previewDays?: number;
         recentDays?: number;
       }
     | undefined;
@@ -244,13 +149,11 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
   const errors = state.err as Record<string, unknown>;
 
   if (props.id === "actors") {
-    // Only performers with releases that count as new: with preview alerts
-    // muted, a performer with previews alone drops out.
     const groups = (latest?.actorsWithNew || []).filter(
-      (group) => notifyItems(group).length > 0
+      (group) => group.items.length > 0
     );
     const sceneCount = groups.reduce(
-      (total, group) => total + notifyItems(group).length,
+      (total, group) => total + group.items.length,
       0
     );
     let body: unknown;
@@ -269,9 +172,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
           message={
             noLinked
               ? t("dp.overview.empty.noLinked")
-              : (latest.actorsWithNew || []).length
-                ? t("dp.overview.empty.previewMuted")
-                : t("dp.overview.empty.noNew")
+              : t("dp.overview.empty.noNew")
           }
         />
       );
@@ -279,7 +180,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
       const cards: MiniCardOptions[] = groups
         .slice(0, (rows.actors as number) * 12)
         .map((group) => {
-          const count = notifyItems(group).length;
+          const count = group.items.length;
           return {
             name: group.performer.name,
             image: group.performer.image,
@@ -287,7 +188,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
             gender: group.performer.gender,
             birthDate: group.performer.birthDate,
             country: group.performer.country,
-            sub: subLatest(notifyNewest(group)),
+            sub: subLatest(group.newest || ""),
             badge: t("dp.overview.new", { n: count }),
             heart: followHas(group.performer.stashId),
             sceneCount: group.performer.sceneCount,
@@ -338,7 +239,6 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
           latest
             ? t("dp.overview.count.latest", {
                 n: (latest.latest || []).length,
-                cap: capPerActor(),
               })
             : ""
         }
@@ -393,49 +293,6 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
             className="sdr-dp-grid"
             items={items as unknown as SceneItem[]}
             options={{ inlib: true }}
-            gridRef={trim}
-          />
-        )}
-      </Section>
-    );
-  }
-
-  if (props.id === "preview") {
-    const items = (latest?.preview || []).slice(
-      0,
-      prefetchLimit(rows.preview as number)
-    );
-    return (
-      <Section
-        mod="preview"
-        icon={faPlay}
-        title={t("dp.overview.mod.preview")}
-        count={
-          latest
-            ? t("dp.overview.count.preview", {
-                days: latest.previewDays ?? 0,
-                n: (latest.preview || []).length,
-              })
-            : ""
-        }
-        more={() => {
-          dpSetPrefs({ latestSub: "preview" });
-          pageActions().switchView("latest");
-        }}
-      >
-        {!latest ? (
-          <MissingData
-            error={errors.latest}
-            loading={loadingText()}
-            retry={() => retryDataset("latest")}
-          />
-        ) : !items.length ? (
-          <EmptyBody message={t("dp.overview.empty.noUpcoming")} />
-        ) : (
-          <SceneGrid
-            className="sdr-dp-grid"
-            items={items as unknown as SceneItem[]}
-            options={{ days: true }}
             gridRef={trim}
           />
         )}
@@ -508,40 +365,13 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
 
 /** The overview, as one component. */
 export function OverviewView(): unknown {
-  const rows = overviewRows();
-  const order = moduleOrder().filter(moduleShown);
-  const body: unknown[] = [];
-  let index = 0;
-  while (index < order.length) {
-    const id = order[index] as string;
-    const next = order[index + 1];
-    // Paired modules sit in one duo row.
-    if (
-      mergeTrendPreview() &&
-      ((id === "trending" && next === "preview") ||
-        (id === "preview" && next === "trending"))
-    ) {
-      body.push(
-        <div className="sdr-dp-duo" key={`${id}:${next}`}>
-          <Module id={id} rows={rows} />
-          <Module id={next as string} rows={rows} />
-        </div>
-      );
-      index += 2;
-    } else {
-      body.push(<Module key={id} id={id} rows={rows} />);
-      index++;
-    }
-  }
-  if (!order.length) {
-    body.push(
-      <StateBox
-        key="empty"
-        kind="empty"
-        message={t("dp.overview.empty.allHidden")}
-      />
-    );
-  }
+  // Fixed: the module order, visibility and row counts no longer have a
+  // setting behind them; the defaults are the page.
+  const rows: Record<string, number> = { ...DEFAULT_ROWS };
+  const order = MODULE_DEFS.map((def) => def.id);
+  const body: unknown[] = order.map((id) => (
+    <Module key={id} id={id} rows={rows} />
+  ));
   return <>{body}</>;
 }
 

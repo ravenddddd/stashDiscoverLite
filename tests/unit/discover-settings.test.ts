@@ -87,7 +87,6 @@ beforeEach(() => {
     ignoredPerformers: () => ({}),
     pollFollows: vi.fn(),
     layoutCards: vi.fn(),
-    applyBadgePrefs: vi.fn(),
     isPerformerIgnored: () => false,
     restoreIgnore: () => true,
     toast: vi.fn(),
@@ -108,10 +107,9 @@ describe("renderSettings", () => {
     const content = render();
     const text = content.textContent || "";
     expect(text).toContain("General");
-    expect(text).toContain("Scene card badges");
-    expect(text).toContain("Display limits");
+    expect(text).toContain("Background sync");
     // The module labels come from the catalog, not from a missing `en` field.
-    expect(text).toContain("Performers with releases");
+    expect(text).toContain("Clear stuck job");
   });
 
   it("clears the stored preferences on reset", () => {

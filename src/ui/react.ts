@@ -22,6 +22,10 @@ export interface ReactLike {
   ): [T, (next: T | ((previous: T) => T)) => void];
   useRef<T>(initial: T): { current: T };
   useMemo<T>(factory: () => T, deps: readonly unknown[]): T;
+  useCallback<T extends (...args: never[]) => unknown>(
+    callback: T,
+    deps: readonly unknown[]
+  ): T;
   forwardRef(
     render: (props: Record<string, unknown>, ref: unknown) => unknown
   ): unknown;

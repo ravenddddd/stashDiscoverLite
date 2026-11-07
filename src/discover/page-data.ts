@@ -57,7 +57,6 @@ export function viewDataKeys(view: string): string[] {
     case "overview":
       return ["latest", "trending", "trendingPerf"];
     case "latest":
-    case "preview":
     case "follow":
       return ["latest"];
     case "trending":

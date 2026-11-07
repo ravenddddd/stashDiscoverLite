@@ -23,7 +23,6 @@ import { catalogFilmItem } from "../data/catalog";
 import { SceneGrid, type SceneItem } from "../render/scene-cards";
 import { followHas, followToggle } from "../stores";
 import { dpPrefs, pageState as state, notifyPage, toNum } from "../state";
-import { dpBadgePos, dpDurBadge, dpStudioBadge } from "../ui/badges";
 import { faArrowLeft, faArrowUpRightFromSquare, Icon } from "@/native/stash";
 import { filterItems, sortItems } from "../ui/dom";
 import { Pager, PagerIndex } from "../ui/pager";
@@ -228,13 +227,7 @@ export function PerfModal(props: { payload: PerfModalPayload }): unknown {
           n: payload.sceneCount || 0,
         });
   const scenes = (
-    <div
-      className="sdr-dp-modal-scenes"
-      data-csize={String(state.csize)}
-      data-studio-badge={dpStudioBadge()}
-      data-dur-badge={dpDurBadge()}
-      data-badge-pos={dpBadgePos()}
-    >
+    <div className="sdr-dp-modal-scenes" data-csize={String(state.csize)}>
       <h4 className="sdr-dp-pfsect">{t("dp.panel.relatedScenes")}</h4>
       <div>
         <ModalSceneList

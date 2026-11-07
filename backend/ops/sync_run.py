@@ -407,26 +407,52 @@ def execute_job(conn, job, boxes, per_page, cutoff, page_budget):
                 break
         return summary
 
-    # streams: the recent groups, then trending
-    targets = conn.execute(
-        "SELECT endpoint, kind, target_id FROM sync_targets"
-        " WHERE kind IN ('recent', 'trending') ORDER BY kind, endpoint"
-    ).fetchall()
-    for endpoint, target_kind, target_id in targets:
-        # A recent target's `target_id` names its group ("performer"/"studio");
-        # that is also the key the subscription ids are stored under.
-        ids = ids_by_group.get((endpoint, target_id)) if target_kind == "recent" else None
-        if target_kind == "recent" and not ids:
-            continue
-        walked = walk_entity(
-            conn, boxes, endpoint, target_kind, target_id, ids,
-            per_page, cutoff, 0, page_budget,
-        )
-        summary["pages"] += walked["pages"]
-        summary["upserted"] += walked["upserted"]
-        summary["errors"].extend(walked["errors"])
-        if summary["pages"] >= page_budget:
-            break
+    if kind == "recent":
+        # Every source's recent groups, in one job: the page shows them
+        # merged, so they are refreshed together.
+        targets = conn.execute(
+            "SELECT endpoint, target_id FROM sync_targets"
+            " WHERE kind = 'recent' ORDER BY endpoint, target_id"
+        ).fetchall()
+        for endpoint, group in targets:
+            ids = ids_by_group.get((endpoint, group))
+            if not ids:
+                continue
+            walked = walk_entity(
+                conn, boxes, endpoint, "recent", group, ids,
+                per_page, cutoff, 0, page_budget,
+            )
+            summary["pages"] += walked["pages"]
+            summary["upserted"] += walked["upserted"]
+            summary["errors"].extend(walked["errors"])
+            if summary["pages"] >= page_budget:
+                break
+        jobs.mark_scheduled(conn, "recent")
+        return summary
+
+    if kind == "trending":
+        # One source: the page shows one ranking at a time.
+        endpoint = str(job.get("scope") or "").strip().lower()
+        if endpoint and endpoint not in boxes:
+            return summary
+        targets = conn.execute(
+            "SELECT endpoint FROM sync_targets WHERE kind = 'trending'"
+            + (" AND endpoint = ?" if endpoint else "")
+            + " ORDER BY endpoint",
+            (endpoint,) if endpoint else (),
+        ).fetchall()
+        for (target_endpoint,) in targets:
+            walked = walk_entity(
+                conn, boxes, target_endpoint, "trending", "",
+                None, per_page, cutoff, 0, page_budget,
+            )
+            summary["pages"] += walked["pages"]
+            summary["upserted"] += walked["upserted"]
+            summary["errors"].extend(walked["errors"])
+            if summary["pages"] >= page_budget:
+                break
+        return summary
+
     return summary
 
 
@@ -550,10 +576,6 @@ def tick(conn, payload, plugin_dir=None, stash=None):
                         cfg.get("entityLimit"), DEFAULT_ENTITY_LIMIT
                     ),
                 }))
-        if _truthy(cfg.get("streamsEnabled")):
-            if _streams_due(conn, cfg.get("streamsAt"), now):
-                enqueued.append(jobs.enqueue(conn, {"kind": "streams"}))
-                jobs.mark_scheduled(conn, "streams", now)
 
     job, why = jobs.claim_next(conn, now)
     if job is None:
@@ -578,6 +600,82 @@ def tick(conn, payload, plugin_dir=None, stash=None):
         }
 
 
+def _preferred_endpoint(boxes, cfg):
+    """The source the page shows when it has no explicit selection."""
+    preferred = str(cfg.get("preferredBox") or "").strip().lower()
+    if preferred:
+        for endpoint in boxes:
+            if preferred in endpoint:
+                return endpoint
+    return next(iter(boxes)) if boxes else ""
+
+
+def refresh(conn, payload, plugin_dir=None, stash=None):
+    """Refresh what a page is about to show, if its cooldown has passed.
+
+    This is the one path that runs because someone is looking: a ranking is one
+    request and the feed is a few, so waiting for a daily schedule would show
+    yesterday's data for no saving. It still goes through the queue, so it can
+    never run beside the background job.
+    """
+    what = str(payload.get("what") or "").strip().lower()
+    cfg = stash.config() if stash is not None else {}
+    boxes = _boxes(payload, stash)
+    if not boxes:
+        return {"refreshed": False, "reason": "no-source"}
+    now = db.now_ms()
+    recent_days = _int({"v": cfg.get("recentDays")}, "v", 180, 0, 3650)
+    cutoff = settings_service.cutoff_date(recent_days)
+    page_budget = _int(
+        {"v": cfg.get("syncPagesPerPass")}, "v", DEFAULT_MAX_PAGES, 1, MAX_MAX_PAGES
+    )
+
+    if what == "trending":
+        endpoint = str(payload.get("endpoint") or "").strip().lower()
+        endpoint = endpoint or _preferred_endpoint(boxes, cfg)
+        if endpoint not in boxes:
+            return {"refreshed": False, "reason": "unknown-source"}
+        minutes = _minutes(cfg.get("trendingRefreshMinutes"), 30)
+        row = conn.execute(
+            "SELECT MAX(captured_at) FROM rank_snapshots"
+            " WHERE endpoint = ? AND list = 'trending'",
+            (endpoint,),
+        ).fetchone()
+        last = (row[0] if row else 0) or 0
+        if payload.get("force") is not True and now - last < minutes * 60_000:
+            return {"refreshed": False, "reason": "fresh", "age_ms": now - last}
+        job = {"kind": "trending", "scope": endpoint, "scenes_limit": 0}
+    elif what == "recent":
+        minutes = _minutes(cfg.get("recentRefreshMinutes"), 720)
+        due, last = jobs.scheduled(conn, "recent", minutes * 60_000, now)
+        if payload.get("force") is not True and not due:
+            return {"refreshed": False, "reason": "fresh", "age_ms": now - last}
+        job = {"kind": "recent", "scope": "", "scenes_limit": 0}
+    else:
+        raise ValueError("what must be trending or recent")
+
+    queued = jobs.enqueue(conn, {
+        "kind": job["kind"],
+        "scope": job["scope"],
+        "manual": True,
+    })
+    claimed, why = jobs.claim_next(conn, now)
+    if claimed is None:
+        return {"refreshed": False, "reason": why}
+    if claimed["id"] != queued["id"]:
+        # Someone else's job got the turn; ours waits in the queue.
+        return {"refreshed": False, "reason": "busy"}
+    try:
+        summary = execute_job(
+            conn, claimed, boxes, DEFAULT_PER_PAGE, cutoff, page_budget
+        )
+        jobs.finish(conn, claimed["id"], "done", result=json.dumps(summary))
+        return {"refreshed": True, "summary": summary}
+    except Exception as error:
+        jobs.finish(conn, claimed["id"], "error", error=str(error))
+        return {"refreshed": False, "reason": "error", "error": str(error)}
+
+
 def run(conn, payload, plugin_dir=None, stash=None):
     """Refresh the snapshot, rebuild the queue and run the streams job."""
     boxes = _boxes(payload, stash)
@@ -594,8 +692,15 @@ def run(conn, payload, plugin_dir=None, stash=None):
         owned = {"keys": known["count"], "urls": known["urls"]}
     queue.targets(conn, {"targets": build_targets(boxes, _subscriptions(conn))})
 
-    job = {"kind": "streams", "scope": "", "scenes_limit": 0}
-    summary = execute_job(conn, job, boxes, per_page, cutoff, max_pages)
+    summary = {"pages": 0, "upserted": 0, "errors": [], "entities": 0}
+    for job in (
+        {"kind": "recent", "scope": "", "scenes_limit": 0},
+        {"kind": "trending", "scope": _preferred_endpoint(boxes, {}), "scenes_limit": 0},
+    ):
+        part = execute_job(conn, job, boxes, per_page, cutoff, max_pages)
+        summary["pages"] += part["pages"]
+        summary["upserted"] += part["upserted"]
+        summary["errors"].extend(part["errors"])
     summary["owned"] = owned
     summary["images"] = _fetch_images(conn, plugin_dir)
     jobs.heartbeat(conn, source="sync.run")

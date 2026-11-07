@@ -33,20 +33,3 @@ export function recentCutoffDate(
   if (!recentDays || recentDays <= 0) return null;
   return localDateStr(new Date(Date.now() - recentDays * 86_400_000));
 }
-
-/**
- * The latest date a future scene may have to still be shown, or null for "no
- * limit".
- *
- * `-1` hides every future scene (the cutoff is today), `0` and a missing value
- * mean unlimited, and `N` allows N days ahead.
- */
-export function previewCutoffDate(
-  previewDays: number | null | undefined
-): string | null {
-  if (previewDays === 0 || previewDays === null || previewDays === undefined) {
-    return null;
-  }
-  if (previewDays === -1) return localDateStr(new Date());
-  return localDateStr(new Date(Date.now() + previewDays * 86_400_000));
-}

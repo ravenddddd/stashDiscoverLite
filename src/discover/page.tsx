@@ -16,6 +16,7 @@ import { Button, faRotate, faSatelliteDish, Icon } from "@/native/stash";
 import { getReactDOM, React } from "@/ui/react";
 import { appUrl, brandNameWith, syncStickyEnv } from "./bridge";
 import { sweepOrphanCaches } from "./data/cache";
+import { refreshStreams } from "./data/live";
 import { ensureData, doRefresh, viewDataKeys } from "./page-data";
 import {
   dpPrefs,
@@ -25,7 +26,6 @@ import {
   subscribePage,
   toNum,
 } from "./state";
-import { applyBadgePrefs } from "./ui/badges";
 import { StateBox, errText } from "./ui/status";
 import { relTime } from "./ui/dom";
 import { Tabs } from "./ui/tabs";
@@ -41,6 +41,15 @@ import {
 } from "./views/perf-panel";
 import { PerformersView } from "./views/performers";
 import { SettingsView } from "./views/settings";
+
+/** The source the page is showing, once a dataset has told us. */
+function sourceEndpoint(): string | undefined {
+  const latest = _dp.d.latest as
+    | { source?: { endpoint?: string } }
+    | null
+    | undefined;
+  return latest?.source?.endpoint;
+}
 
 /** Re-renders the shell whenever `pageState` changes. */
 function usePageVersion(): number {
@@ -77,14 +86,13 @@ function Chips(): unknown {
   const data = _dp.d.latest as
     | {
         latest?: unknown[];
-        preview?: unknown[];
         linkedCount?: number;
         source: { endpoint: string; name?: string };
       }
     | null
     | undefined;
   if (!data) return null;
-  const scenes = (data.latest || []).length + (data.preview || []).length;
+  const scenes = (data.latest || []).length;
   return (
     <span className="sdr-dp-chips">
       <span className="sdr-dp-chip">
@@ -220,7 +228,6 @@ function NoBoxNotice(): unknown {
 const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
   overview: OverviewView,
   latest: DrillView,
-  preview: DrillView,
   trending: DrillView,
   performers: PerformersView,
   follow: FollowView,
@@ -346,11 +353,21 @@ export function Page(): unknown {
     // Measured after mount, so the sticky offset uses a laid-out Stash header.
     syncStickyEnv();
     applyCardSize();
-    applyBadgePrefs();
     // A converted view does not go through `paintView`, which is where the
     // other views ask for their data; the first load is started here. A later
     // view switch starts its own (`switchView`).
     ensureData(viewDataKeys(_dp.view));
+    // What this page is about to show: the feed and the ranking refresh
+    // themselves when they are older than their cooldowns. The work is a
+    // server-side job, so the first paint does not wait for it.
+    void refreshStreams(sourceEndpoint()).then((changed) => {
+      if (!changed || !_dp.refs.content?.isConnected) return;
+      _dp.d = {};
+      _dp.err = {};
+      _dp.fetchedAt = 0;
+      ensureData(viewDataKeys(_dp.view));
+      notifyPage();
+    });
   }, []);
 
   // Width changes only: the overview's row trim needs a real layout width. The

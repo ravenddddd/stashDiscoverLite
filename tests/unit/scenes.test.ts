@@ -52,7 +52,7 @@ describe("sortMissingScenes", () => {
 });
 
 describe("isBoxPageOutOfWindow", () => {
-  const direction = { recentCutoff: "2024-01-01", previewCutoff: "2026-12-31" };
+  const direction = { recentCutoff: "2024-01-01" };
 
   it("stops a descending page whose oldest item is past the recent cutoff", () => {
     expect(
@@ -72,21 +72,11 @@ describe("isBoxPageOutOfWindow", () => {
     ).toBe(false);
   });
 
-  it("stops an ascending page past the preview cutoff", () => {
-    expect(
-      isBoxPageOutOfWindow([item("a", "2027-06-01")], {
-        sortDir: "ASC",
-        ...direction,
-      })
-    ).toBe(true);
-  });
-
   it("is false when the limit is unlimited or the page has no dates", () => {
     expect(
       isBoxPageOutOfWindow([item("a", "1900-01-01")], {
         sortDir: "DESC",
         recentCutoff: null,
-        previewCutoff: null,
       })
     ).toBe(false);
     expect(

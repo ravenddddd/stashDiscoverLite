@@ -13,7 +13,7 @@ import { React } from "@/ui/react";
 import { pageActions } from "../context";
 import { resolveBase } from "../data/datasets";
 import { SceneGrid, type SceneItem } from "../render/scene-cards";
-import { dpPrefs, notifyItems, pageState as state, toNum } from "../state";
+import { dpPrefs, pageState as state, toNum } from "../state";
 import {
   FOLLOW_KEY,
   type FollowEntry,
@@ -161,12 +161,9 @@ function FollowRow(props: {
     pageActions().render();
   };
 
-  const previewOnly = !!(group?.items.length && !notifyItems(group).length);
   const sub = !group?.items.length
     ? t("dp.follow.noNew")
-    : previewOnly
-      ? t("dp.follow.previewOnly", { n: group.items.length })
-      : t("dp.follow.newCount", { n: group.items.length });
+    : t("dp.follow.newCount", { n: group.items.length });
 
   return (
     <div className="sdr-dp-fgrp" data-stash-id={stashId}>
@@ -324,7 +321,7 @@ export function FollowView(): unknown {
   /** Performers with something new first; by name within a tier. */
   function tier(group: FollowGroup | undefined): number {
     if (!group) return 1;
-    return notifyItems(group).length ? 0 : 1;
+    return group.items.length ? 0 : 1;
   }
   if (!emptyKind) {
     followed = followed.slice().sort((a, b) => {

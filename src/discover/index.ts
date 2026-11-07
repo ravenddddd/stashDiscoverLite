@@ -9,7 +9,6 @@
  * the readiness signal) and everything the page renders.
  */
 import { storedLocale, setLocale } from "@/lib/i18n";
-import { applyBadgePrefs } from "./ui/badges";
 import { suiteTheme } from "./theme";
 import { sweepOrphanCaches } from "./data/cache";
 import {
@@ -36,13 +35,7 @@ import { Page, switchView, syncViewFromLocation } from "./page";
 import { importFavorites } from "./views/follow";
 import { openPerfFilter, openPerfModal } from "./views/perf-panel";
 import { followList, followToggle, storePrefs } from "./stores";
-import {
-  dpPrefs,
-  migratePreviewPref,
-  notifyPage,
-  pageState as _dp,
-  setPrefsMirror,
-} from "./state";
+import { dpPrefs, notifyPage, pageState as _dp, setPrefsMirror } from "./state";
 
 /** The main bundle's surface as this page uses it. */
 interface DiscoverBridge {
@@ -68,7 +61,6 @@ interface DiscoverBridge {
   getStashBoxes(): Promise<BoxLike[]>;
   getPluginSettings(): Promise<Record<string, unknown>>;
   recentCutoffDate(days: number): string;
-  previewCutoffDate(days: number): string;
   SCENE_SAVED_EVENT: string;
 }
 
@@ -144,7 +136,6 @@ function runDiscover(): void {
     layoutCards: () => {
       SDR.layoutCardGrid();
     },
-    applyBadgePrefs,
     isPerformerIgnored: (endpoint, stashId) => {
       try {
         return SDR.dpIgnore
@@ -192,7 +183,6 @@ function runDiscover(): void {
     getStashBoxes: () => SDR.getStashBoxes(),
     getPluginSettings: () => SDR.getPluginSettings(),
     recentCutoffDate: (days: number) => SDR.recentCutoffDate(days),
-    previewCutoffDate: (days: number) => SDR.previewCutoffDate(days),
     ignore: () => {
       const ignore = SDR.dpIgnore;
       if (!ignore) return null;
@@ -281,7 +271,6 @@ function runDiscover(): void {
     console.log("[SDR] discover.js v" + (SDR.version || "?") + " loaded");
     // The old "do not notify about previews" switch became "count previews
     // too"; the defaults mean only an explicit opt-in needs migrating.
-    migratePreviewPref();
     THEME.start();
     // The read/unread records are gone; drop the keys a previous version left.
     try {

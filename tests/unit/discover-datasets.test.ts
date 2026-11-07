@@ -62,9 +62,8 @@ function film(scene = sceneRow, state = "none") {
 function configure(overrides: Record<string, unknown> = {}) {
   configureDatasets({
     getStashBoxes: () => Promise.resolve([box]),
-    getPluginSettings: () => Promise.resolve({ previewDays: 3 }),
+    getPluginSettings: () => Promise.resolve({}),
     recentCutoffDate: (days: number) => `since-${days}`,
-    previewCutoffDate: (days: number) => `preview-${days}`,
     ignore: () => null,
     loadLinked: () => Promise.resolve(linked),
     loadOwned: () => Promise.resolve({}),
@@ -83,8 +82,6 @@ describe("resolveBase", () => {
     const base = await resolveBase();
     expect(base.source.endpoint).toBe("https://javstash.org/graphql");
     expect(base.since).toBe("since-30");
-    expect(base.previewDays).toBe(3);
-    expect(base.previewCutoff).toBe("preview-3");
   });
 
   it("has no date window when the lookback is unlimited", async () => {
@@ -126,7 +123,6 @@ describe("getDiscoverData", () => {
     const result = await getDiscoverData({});
 
     expect(result.latest).toHaveLength(0);
-    expect(result.preview).toHaveLength(1);
   });
 
   it("propagates a store failure", async () => {

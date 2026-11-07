@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from "vitest";
-import { dpSetPrefs } from "@/discover/state";
 import { filterPipeline } from "@/discover/data/pipeline";
 import type { LinkedPerformer } from "@/discover/data/source";
 
@@ -122,62 +121,25 @@ describe("dedupe and windows", () => {
     expect(result.latest).toHaveLength(1);
   });
 
-  it("splits future releases into preview", () => {
+  it("leaves future releases out of the feed", () => {
     const result = run([
       scene("past", { release_date: "2026-01-01" }),
       scene("future", { release_date: "2026-12-01" }),
     ]);
     expect(result.latest.map((item) => item.scene.id)).toEqual(["past"]);
-    expect(result.preview.map((item) => item.scene.id)).toEqual(["future"]);
   });
 
-  it("sorts latest newest-first and preview soonest-first", () => {
+  it("sorts latest newest-first", () => {
     const result = run([
       scene("old", { release_date: "2026-01-01" }),
       scene("new", { release_date: "2026-02-01" }),
-      scene("soon", { release_date: "2026-12-01" }),
-      scene("later", { release_date: "2027-01-01" }),
     ]);
     expect(result.latest.map((item) => item.scene.id)).toEqual(["new", "old"]);
-    expect(result.preview.map((item) => item.scene.id)).toEqual([
-      "soon",
-      "later",
-    ]);
-  });
-});
-
-describe("the per-performer cap", () => {
-  it("keeps at most two scenes per performer by default", () => {
-    const result = run([
-      scene("a", { release_date: "2026-03-01" }),
-      scene("b", { release_date: "2026-02-01" }),
-      scene("c", { release_date: "2026-01-01" }),
-    ]);
-    expect(result.latest.map((item) => item.scene.id)).toEqual(["a", "b"]);
-  });
-
-  it("follows the preference", () => {
-    dpSetPrefs({ capPerActor: 1 });
-    const result = run([
-      scene("a", { release_date: "2026-03-01" }),
-      scene("b", { release_date: "2026-02-01" }),
-    ]);
-    expect(result.latest.map((item) => item.scene.id)).toEqual(["a"]);
-    dpSetPrefs({ capPerActor: 2 });
-  });
-
-  it("keeps a scene with no library performer", () => {
-    const result = run([
-      scene("a"),
-      scene("b"),
-      scene("c", { performers: [{ performer: { id: "x", name: "X" } }] }),
-    ]);
-    expect(result.latest.map((item) => item.scene.id)).toContain("c");
   });
 });
 
 describe("actor groups", () => {
-  it("counts before the cap and sorts by count then recency", () => {
+  it("sorts actor groups by count then recency", () => {
     const result = run([
       scene("a", { release_date: "2026-03-01" }),
       scene("b", { release_date: "2026-02-01" }),

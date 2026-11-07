@@ -8,7 +8,7 @@ import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/discover/context";
 import { installReactDom } from "./helpers/react-dom";
 import { dpSetPrefs, pageState } from "@/discover/state";
-import { DRILL, DrillView, latestSub } from "@/discover/views/drill";
+import { DrillView } from "@/discover/views/drill";
 
 const render = vi.fn();
 
@@ -65,7 +65,6 @@ beforeEach(() => {
     ignoredPerformers: () => ({}),
     pollFollows: vi.fn(),
     layoutCards: vi.fn(),
-    applyBadgePrefs: vi.fn(),
     isPerformerIgnored: () => false,
     restoreIgnore: () => true,
     toast: vi.fn(),
@@ -83,36 +82,6 @@ describe("the drill view", () => {
       React.createElement(DrillView, { view: "latest" })
     ).container;
     expect(content.querySelector(".sdr-dp-state")).not.toBeNull();
-  });
-
-  it("offers the two sub-tabs on latest and remembers the choice", () => {
-    pageState.d = { latest: { latest: [scene(1)], preview: [scene(2)] } };
-    const content = renderTree(
-      React.createElement(DrillView, { view: "latest" })
-    ).container;
-
-    const tabs = [...content.querySelectorAll(".sdr-dp-subtabs .sdr-dp-tab")];
-    expect(tabs.map((tab) => tab.textContent)).toEqual([
-      "Released · 1",
-      "Upcoming · 1",
-    ]);
-    (tabs[1] as HTMLButtonElement).click();
-    expect(latestSub()).toBe("preview");
-    expect(pageState.page).toBe(1);
-    expect(render).toHaveBeenCalled();
-  });
-
-  it("switches to the preview configuration", () => {
-    dpSetPrefs({ latestSub: "preview" });
-    // The countdown badge only appears for a date still ahead of today.
-    const upcoming = scene(2);
-    upcoming.scene.release_date = "2027-01-05";
-    pageState.d = { latest: { latest: [scene(1)], preview: [upcoming] } };
-    const content = renderTree(
-      React.createElement(DrillView, { view: "latest" })
-    ).container;
-    expect(DRILL.preview?.days).toBe(true);
-    expect(content.querySelector(".sdr-overlay-days")).not.toBeNull();
   });
 
   it("pages the list", () => {

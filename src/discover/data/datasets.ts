@@ -8,7 +8,7 @@
  * session reads they were.
  */
 import { catalogFilms, ranksFilms, ranksPerformers } from "@/api/catalog";
-import { dpPrefs, dpRecentDays, toNum } from "../state";
+import { dpPrefs, dpRecentDays } from "../state";
 import type { CatalogItem } from "./catalog";
 import { catalogRowToScene, catalogSceneItem } from "./catalog";
 import { filterPipeline } from "./pipeline";
@@ -31,7 +31,6 @@ export interface DatasetDeps {
   getStashBoxes(): Promise<BoxLike[]>;
   getPluginSettings(): Promise<Record<string, unknown>>;
   recentCutoffDate(days: number): string | null;
-  previewCutoffDate(days: number): string | null;
   ignore(): {
     scenes(): Record<string, unknown>;
     performers(): Record<string, unknown>;
@@ -57,9 +56,7 @@ interface DiscoverBase {
   yml: Record<string, unknown>;
   source: Source;
   since: string | null;
-  previewCutoff: string | null;
   recentDays: number;
-  previewDays: number;
 }
 
 /** What a caller may pass to any dataset entry point. */
@@ -81,16 +78,13 @@ export interface DiscoverResult {
   source: Source;
   boxes: BoxLike[];
   since: string | null;
-  previewCutoff: string | null;
   recentDays: number;
-  previewDays: number;
   fetchedAt?: number;
   fromCache: string;
   linkedCount: number;
   cacheTrim: { kept: number; seen: number } | null;
   linked: LinkedPerformer[];
   latest: unknown[];
-  preview: unknown[];
   actorsWithNew: unknown[];
 }
 
@@ -130,16 +124,12 @@ export function resolveBase(): Promise<DiscoverBase> {
     const recentDays = dpRecentDays();
     const since =
       recentDays > 0 ? requireDeps().recentCutoffDate(recentDays) : null;
-    const previewDays = toNum(yml.previewDays, 7);
-    const previewCutoff = requireDeps().previewCutoffDate(previewDays);
     return {
       boxes: boxes,
       yml: yml,
       source: src,
       since: since,
-      previewCutoff: previewCutoff,
       recentDays: recentDays,
-      previewDays: previewDays,
     };
   });
 }
@@ -227,9 +217,7 @@ function buildResult(
     source: base.source,
     boxes: base.boxes,
     since: base.since,
-    previewCutoff: base.previewCutoff,
     recentDays: base.recentDays,
-    previewDays: base.previewDays,
     fetchedAt: Date.now(),
     fromCache: "store",
     linkedCount: linked.length,
@@ -238,7 +226,6 @@ function buildResult(
     // view's avatars and the cards' local performer mapping all need it.
     linked: linked,
     latest: filtered.latest,
-    preview: filtered.preview,
     actorsWithNew: filtered.actorsWithNew,
   };
 }

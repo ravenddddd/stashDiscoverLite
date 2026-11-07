@@ -52,14 +52,12 @@ export function isBoxPageOutOfWindow(
   options: {
     sortDir: SceneSortDirection;
     recentCutoff: string | null;
-    previewCutoff: string | null;
   }
 ): boolean {
   for (let i = scenes.length - 1; i >= 0; i--) {
     const releaseDate = scenes[i]?.scene.release_date;
     if (!releaseDate) continue;
     if (options.sortDir === "ASC") {
-      return !!options.previewCutoff && releaseDate > options.previewCutoff;
     }
     return !!options.recentCutoff && releaseDate < options.recentCutoff;
   }

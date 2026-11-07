@@ -28,7 +28,6 @@ export interface PageActions {
   /** Re-run the main bundle's card-grid layout pass. */
   layoutCards(): void;
   /** Write the badge preferences onto nodes that are not in the page yet. */
-  applyBadgePrefs(nodes?: HTMLElement[]): void;
   /** Whether the performer is on the ignore list for this source. */
   isPerformerIgnored(endpoint: string, stashId: string): boolean;
   /** Removes an ignore record; false when the write failed. */

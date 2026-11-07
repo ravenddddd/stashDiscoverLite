@@ -148,7 +148,7 @@ class SceneInputTest(unittest.TestCase):
         )
 
 
-class StreamsJobTest(Base):
+class RecentJobTest(Base):
     def test_streams_walk_the_recent_groups_and_trending(self):
         self.subscribe("performer", "p1")
         self.subscribe("studio", "s1")
@@ -158,35 +158,30 @@ class StreamsJobTest(Base):
             return {"count": 1, "scenes": [scene("a")], "hasMore": False}
 
         summary, sent = self.run_job_side_effect(
-            {"kind": "streams", "scenes_limit": 0}, short
+            {"kind": "recent", "scenes_limit": 0}, short
         )
-        # One request per stream: two recent groups and trending.
-        self.assertEqual(len(sent), 3)
+        # One request per recent group.
+        self.assertEqual(len(sent), 2)
         performers = [item for item in sent if "performers" in item]
         studios = [item for item in sent if "studios" in item]
         self.assertEqual(performers[0]["performers"]["value"], ["p1"])
         self.assertEqual(studios[0]["studios"]["value"], ["s1"])
-        self.assertEqual(sent[-1]["sort"], "TRENDING")
-        self.assertEqual(summary["pages"], 3)
-        latest = sync_run.ranks.latest(
-            self.conn, {"endpoint": ENDPOINT, "list": "trending"}
-        )
-        self.assertTrue(latest["rows"])
+        self.assertEqual(summary["pages"], 2)
 
     def test_a_recent_walk_stops_at_the_window(self):
         self.subscribe("performer", "p1")
         self.queue_targets()
         old = scene("old", release_date="2020-01-01")
         summary, sent = self.run_job(
-            {"kind": "streams", "scenes_limit": 0},
+            {"kind": "recent", "scenes_limit": 0},
             [
                 {"count": 1, "scenes": [old], "hasMore": True},
                 {"count": 1, "scenes": [scene("t")], "hasMore": False},
             ],
         )
-        # The recent walk stopped at the window; trending took its own page.
-        self.assertEqual(len(sent), 2)
-        self.assertEqual(summary["pages"], 2)
+        # The walk stopped at the window: one page, one group.
+        self.assertEqual(len(sent), 1)
+        self.assertEqual(summary["pages"], 1)
         row = self.conn.execute(
             "SELECT status FROM sync_targets WHERE kind='recent'"
         ).fetchone()
@@ -282,7 +277,7 @@ class TickTest(Base):
         self.assertEqual(again["enqueued"], [])
 
     def test_a_running_job_makes_the_tick_busy(self):
-        jobs.enqueue(self.conn, {"kind": "streams"})
+        jobs.enqueue(self.conn, {"kind": "recent"})
         jobs.claim_next(self.conn)
         result = self.tick({})
         self.assertEqual(result["status"], "busy")

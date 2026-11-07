@@ -7,17 +7,11 @@ import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 import { setPageActions } from "@/discover/context";
-import { dpSetPrefs, pageState } from "@/discover/state";
+import { pageState } from "@/discover/state";
 import {
   buildCoStars,
   coStat,
   coSub,
-  MODULE_DEFS,
-  mergeTrendPreview,
-  moduleOrder,
-  moduleShown,
-  moveModule,
-  overviewRows,
   OverviewView,
 } from "@/discover/views/overview";
 
@@ -40,7 +34,6 @@ beforeEach(() => {
     ignoredPerformers: () => ({}),
     pollFollows: vi.fn(),
     layoutCards: vi.fn(),
-    applyBadgePrefs: vi.fn(),
     isPerformerIgnored: () => false,
     restoreIgnore: () => true,
     toast: vi.fn(),
@@ -59,75 +52,12 @@ afterEach(() => {
   cleanup();
 });
 
-describe("module order", () => {
-  it("starts with every module in the default order", () => {
-    expect(moduleOrder()).toEqual(MODULE_DEFS.map((def) => def.id));
-  });
-
-  it("appends missing modules and drops unknown ids", () => {
-    dpSetPrefs({ order: ["latest", "ghost", "actors"] });
-    expect(moduleOrder()).toEqual([
-      "latest",
-      "actors",
-      "trending",
-      "preview",
-      "performers",
-    ]);
-  });
-
-  it("moves a module one place and stops at the ends", () => {
-    moveModule("trending", -1);
-    expect(moduleOrder()[1]).toBe("trending");
-    expect(render).toHaveBeenCalled();
-
-    dpSetPrefs({ order: ["actors", "latest"] });
-    moveModule("actors", -1);
-    expect(moduleOrder()[0]).toBe("actors");
-  });
-
-  it("reads visibility and rows from the preferences", () => {
-    expect(moduleShown("actors")).toBe(true);
-    dpSetPrefs({ modules: { actors: false } });
-    expect(moduleShown("actors")).toBe(false);
-
-    expect(overviewRows().latest).toBe(2);
-    dpSetPrefs({ rows: { latest: 3 } });
-    expect(overviewRows().latest).toBe(3);
-    dpSetPrefs({ rows: { latest: 9 } });
-    expect(overviewRows().latest).toBe(2);
-  });
-
-  it("shares the row count of the pair when they are merged", () => {
-    expect(mergeTrendPreview()).toBe(true);
-    dpSetPrefs({ rows: { trending: 3, preview: 1 } });
-    expect(overviewRows().preview).toBe(3);
-
-    dpSetPrefs({ mergeTrendPreview: false });
-    expect(overviewRows().preview).toBe(1);
-  });
-});
-
 describe("renderOverview", () => {
-  it("shows the hidden-modules panel when nothing is enabled", () => {
-    dpSetPrefs({
-      modules: Object.fromEntries(MODULE_DEFS.map((def) => [def.id, false])),
-    });
-    const content = renderTree(React.createElement(OverviewView)).container;
-    expect(content.querySelector(".sdr-dp-state")?.textContent).toContain(
-      "All modules are hidden"
-    );
-  });
-
   it("renders a section per shown module with its loading state", () => {
     const content = renderTree(React.createElement(OverviewView)).container;
     const sections = content.querySelectorAll(".sdr-dp-sec");
     expect(sections.length).toBeGreaterThan(3);
     expect(content.querySelector(".sdr-dp-state")).not.toBeNull();
-  });
-
-  it("pairs trending and upcoming in one row", () => {
-    const content = renderTree(React.createElement(OverviewView)).container;
-    expect(content.querySelector(".sdr-dp-duo")).not.toBeNull();
   });
 });
 

@@ -248,33 +248,10 @@
   max-width: calc(100% - 12px);
   pointer-events: none;
 }
-.sdr-dp-page[data-badge-pos="bl"] .sdr-badges,
-.sdr-dp-modal-scenes[data-badge-pos="bl"] .sdr-badges {
-  top: auto;
-  bottom: 6px;
-}
 .sdr-dp-page .sdr-badges > *,
 .sdr-dp-modal-scenes .sdr-badges > * {
   position: static;
   max-width: 100%;
-}
-.sdr-dp-page[data-studio-badge="none"] .studio-overlay,
-.sdr-dp-modal-scenes[data-studio-badge="none"] .studio-overlay { display: none; }
-.sdr-dp-page[data-studio-badge="tl"] .sdr-card-grid .studio-overlay,
-.sdr-dp-modal-scenes[data-studio-badge="tl"] .sdr-card-grid .studio-overlay {
-  left: 6px;
-  right: auto;
-  text-align: left;
-}
-.sdr-dp-page[data-dur-badge="none"] .scene-specs-overlay,
-.sdr-dp-modal-scenes[data-dur-badge="none"] .scene-specs-overlay { display: none; }
-.sdr-dp-page[data-dur-badge="badge"] .scene-specs-overlay,
-.sdr-dp-modal-scenes[data-dur-badge="badge"] .scene-specs-overlay {
-  padding: 1px 6px;
-  border-radius: 4px;
-  background-color: rgba(0, 0, 0, 0.55);
-  text-shadow: none;
-  line-height: 1.35;
 }
 .sdr-dp-page[data-csize="2"] .sdr-card-grid .studio-overlay,
 .sdr-dp-modal-scenes[data-csize="2"] .sdr-card-grid .studio-overlay {
@@ -292,11 +269,6 @@
 .sdr-dp-modal-scenes[data-csize="2"] .sdr-card-grid .scene-specs-overlay .overlay-duration {
   font-size: 14px;
 }
-.sdr-dp-page[data-csize="2"][data-studio-badge="tl"] .sdr-card-grid .studio-overlay,
-.sdr-dp-modal-scenes[data-csize="2"][data-studio-badge="tl"] .sdr-card-grid .studio-overlay {
-  left: 8px;
-  right: auto;
-}
 .sdr-dp-page[data-csize="2"] .sdr-overlay-preview,
 .sdr-dp-modal-scenes[data-csize="2"] .sdr-overlay-preview,
 .sdr-dp-page[data-csize="2"] .sdr-overlay-days,
@@ -312,11 +284,6 @@
 .sdr-dp-modal-scenes[data-csize="2"] .sdr-badges {
   top: 8px;
   left: 8px;
-}
-.sdr-dp-page[data-csize="2"][data-badge-pos="bl"] .sdr-badges,
-.sdr-dp-modal-scenes[data-csize="2"][data-badge-pos="bl"] .sdr-badges {
-  top: auto;
-  bottom: 8px;
 }
 .sdr-overlay-box {
   position: absolute;
@@ -1151,8 +1118,6 @@
   margin-bottom: 2.1rem;
 }
 .sdr-dp-sec:last-child { margin-bottom: 0; }
-.sdr-dp-duo { margin-bottom: 2.1rem; }
-.sdr-dp-duo > .sdr-dp-sec { margin-bottom: 0; }
 .sdr-dp-sec-head {
   display: flex;
   align-items: baseline;
@@ -1193,14 +1158,6 @@
   transition: color 0.15s, background 0.15s;
 }
 .sdr-dp-sec-more:hover { color: var(--sdr-sx-hi); background: color-mix(in srgb, var(--sdr-sx-acc) 12%, transparent); }
-.sdr-dp-duo {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 1.1rem;
-}
-@media (max-width: 900px) {.sdr-dp-duo { grid-template-columns: minmax(0, 1fr); row-gap: 2.1rem; }}
-.sdr-dp-duo > .sdr-dp-sec > div:last-child:not(.sdr-dp-grid) { flex: 1 1 auto; display: flex; }
-.sdr-dp-duo > .sdr-dp-sec > div:last-child:not(.sdr-dp-grid) > .sdr-dp-state { flex: 1 1 auto; justify-content: flex-start; }
 /* The panels themselves are Stash's `LoadingIndicator` / `ErrorMessage`; the
    wrapper only centres them and gives the E2E suite a stable hook. Copied
    from Shared/styles.scss because the plugin does not receive that chunk. */
@@ -1278,9 +1235,7 @@
   margin-left: calc(-1 * var(--sdr-grid-pad));
   margin-right: calc(-1 * var(--sdr-grid-pad));
 }
-.sdr-dp-duo .sdr-card-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(var(--sdr-card-min, 210px), 265px), 1fr));
-}
+
 .sdr-dp-page .sdr-card-grid .scene-card { margin: 0; }
 .sdr-dp-sec > .sdr-dp-grid { width: 100%; }
 .sdr-dp-grid { margin-top: 4px; }
@@ -2015,6 +1970,9 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 }
 .setting-section .setting > div:last-child .btn { margin: 0.25rem; }
 .setting-section .setting:not(:last-child) { border-bottom: 1px solid #000; }
+/* The sync status line: a value, not a control. */
+.sdr-dp-syncstate { font-size: 12px; color: var(--sdr-sx-tx2); }
+
 .sdr-dp-setting-controls {
   display: inline-flex;
   align-items: center;
@@ -2167,12 +2125,6 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
     line-height: 1.15;
     text-align: right;
   }
-.sdr-dp-page[data-studio-badge="tl"] .sdr-card-grid .studio-overlay,
-  .sdr-dp-modal-scenes[data-studio-badge="tl"] .sdr-card-grid .studio-overlay {
-    left: 4px;
-    right: auto;
-    text-align: left;
-  }
 .sdr-dp-page .sdr-card-grid .scene-specs-overlay,
   .sdr-dp-modal-scenes .sdr-card-grid .scene-specs-overlay {
     bottom: 4px;
@@ -2188,11 +2140,6 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   .sdr-dp-modal-scenes .sdr-badges {
     top: 4px;
     left: 4px;
-  }
-.sdr-dp-page[data-badge-pos="bl"] .sdr-badges,
-  .sdr-dp-modal-scenes[data-badge-pos="bl"] .sdr-badges {
-    top: auto;
-    bottom: 4px;
   }
 .sdr-dp-page .sdr-badges > *,
   .sdr-dp-modal-scenes .sdr-badges > * {

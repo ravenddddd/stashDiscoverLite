@@ -22,7 +22,7 @@ class JobsTest(unittest.TestCase):
         schema.ensure_schema(self.conn)
 
     def test_a_manual_job_goes_first(self):
-        jobs.enqueue(self.conn, {"kind": "streams"})
+        jobs.enqueue(self.conn, {"kind": "recent"})
         jobs.enqueue(self.conn, {"kind": "entities"})
         manual = jobs.enqueue(self.conn, {"kind": "entities", "manual": True})
         job, why = jobs.claim_next(self.conn)
@@ -30,7 +30,7 @@ class JobsTest(unittest.TestCase):
         self.assertEqual(job["id"], manual["id"])
 
     def test_one_job_at_a_time(self):
-        jobs.enqueue(self.conn, {"kind": "streams"})
+        jobs.enqueue(self.conn, {"kind": "recent"})
         first, _ = jobs.claim_next(self.conn)
         self.assertIsNotNone(first)
         second, why = jobs.claim_next(self.conn)
@@ -38,7 +38,7 @@ class JobsTest(unittest.TestCase):
         self.assertEqual(why, "busy")
 
     def test_a_finished_job_frees_the_queue(self):
-        jobs.enqueue(self.conn, {"kind": "streams"})
+        jobs.enqueue(self.conn, {"kind": "recent"})
         job, _ = jobs.claim_next(self.conn)
         jobs.finish(self.conn, job["id"], "done", result="{}")
         again, why = jobs.claim_next(self.conn)
@@ -46,7 +46,7 @@ class JobsTest(unittest.TestCase):
         self.assertEqual(why, "idle")
 
     def test_a_stale_lease_is_failed_not_honoured(self):
-        jobs.enqueue(self.conn, {"kind": "streams"})
+        jobs.enqueue(self.conn, {"kind": "recent"})
         job, _ = jobs.claim_next(self.conn)
         # Pretend the worker died: its lease stopped being refreshed.
         self.conn.execute(
@@ -94,7 +94,7 @@ class JobsTest(unittest.TestCase):
         self.assertFalse(due)
 
     def test_listing_reports_newest_first(self):
-        jobs.enqueue(self.conn, {"kind": "streams"})
+        jobs.enqueue(self.conn, {"kind": "recent"})
         second = jobs.enqueue(self.conn, {"kind": "entities"})
         listed = jobs.list_jobs(self.conn, {"limit": 5})["jobs"]
         self.assertEqual(listed[0]["id"], second["id"])

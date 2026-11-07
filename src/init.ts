@@ -10,7 +10,7 @@
 import { installIntlBridge } from "./lib/i18n";
 import { cacheMissingImages, reconcileImages } from "./lib/image-cache";
 import { BOX_TIMEOUT_MS } from "./lib/http";
-import { localDateStr, previewCutoffDate, recentCutoffDate } from "./lib/dates";
+import { localDateStr, recentCutoffDate } from "./lib/dates";
 import { appUrl } from "./lib/url";
 import {
   CATALOG_SYNCED_EVENT,
@@ -83,7 +83,6 @@ import {
  *
  * Release windows:
  *   - recentDays: 0=unlimited, N=only scenes released within last N days
- *   - previewDays: -1=hide all future, 0=unlimited, N=only future within N days
  */
 
 import { boxPerfDetail } from "@/api/box-perf-detail";
@@ -308,7 +307,6 @@ export function installPlugin(): void {
     cacheImages: cacheMissingImages,
     localDateStr: localDateStr,
     recentCutoffDate: recentCutoffDate,
-    previewCutoffDate: previewCutoffDate,
     // boxes
     brandNameForEndpoint: brandNameForEndpoint,
     boxWebBase: boxWebBase,
