@@ -19,7 +19,14 @@ import {
 const render = vi.fn();
 const switchView = vi.fn();
 const callGQL = vi.fn();
+const catalogFilms = vi.fn();
+const catalogPerformer = vi.fn();
 let ignored = false;
+
+vi.mock("@/api/catalog", () => ({
+  catalogFilms: (...args: unknown[]) => catalogFilms(...args),
+  catalogPerformer: (...args: unknown[]) => catalogPerformer(...args),
+}));
 
 function performerGroup() {
   return {
@@ -36,6 +43,21 @@ function performerGroup() {
 
 const latest = {
   source: { endpoint: "https://javstash.org/graphql", apiKey: "k" },
+};
+
+const filmScene = {
+  id: "s9",
+  code: "",
+  title: "S9",
+  release_date: "2026-01-01",
+  duration: 0,
+  studio: null,
+  details: "",
+  images: [],
+  tags: [],
+  performers: [],
+  cover_local: "",
+  shots_status: "",
 };
 
 afterEach(() => {
@@ -79,9 +101,6 @@ beforeEach(() => {
     bindOverlayClose: () => undefined,
     guardScrollChain: () => undefined,
     modalBack: { hold: () => 1, release: () => undefined },
-    boxPerfDetail: () => Promise.resolve({ gender: "FEMALE" }),
-    callBoxSceneList: () =>
-      Promise.resolve({ scenes: [{ id: "s9", release_date: "2026-01-01" }] }),
     brandNameForEndpoint: () => "JavStash",
     boxWebBase: () => "https://javstash.org",
     layoutCardGrid: () => undefined,
@@ -93,6 +112,28 @@ beforeEach(() => {
     toast: () => undefined,
   };
   callGQL.mockResolvedValue({ findPerformer: { gender: "FEMALE" } });
+  catalogFilms.mockResolvedValue({
+    count: 1,
+    films: [
+      {
+        key: "https://javstash.org/graphql:s9",
+        state: "none",
+        sources: [{ endpoint: "https://javstash.org/graphql", id: "s9" }],
+        scene: filmScene,
+      },
+    ],
+  });
+  catalogPerformer.mockResolvedValue({
+    performer: {
+      id: "p1",
+      name: "A",
+      image: "",
+      gender: "FEMALE",
+      birth_date: "",
+      country: "",
+      aliases: [],
+    },
+  });
 });
 
 describe("renderPerfFilter", () => {
@@ -153,5 +194,29 @@ describe("openPerfModal", () => {
       closePerfModal();
     });
     expect(pageState.perfModal).toBeNull();
+  });
+
+  it("loads the related scenes from the catalog, not the source", async () => {
+    openPerfModal({ src: "hot", stashId: "p1", name: "A" });
+    let content: HTMLElement | null = null;
+    await act(async () => {
+      content = renderTree(
+        React.createElement(PerfModal, {
+          payload: pageState.perfModal as PerfModalPayload,
+        })
+      ).container;
+      await Promise.resolve();
+    });
+
+    expect(catalogFilms).toHaveBeenCalledWith({
+      endpoint: "https://javstash.org/graphql",
+      performer: "p1",
+      limit: 6,
+    });
+    expect(catalogPerformer).toHaveBeenCalledWith(
+      "https://javstash.org/graphql",
+      "p1"
+    );
+    expect(content!.querySelectorAll(".scene-card")).toHaveLength(1);
   });
 });

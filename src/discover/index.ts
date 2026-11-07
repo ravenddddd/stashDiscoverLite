@@ -11,12 +11,6 @@
 import { storedLocale, setLocale } from "@/lib/i18n";
 import { applyBadgePrefs } from "./ui/badges";
 import { suiteTheme } from "./theme";
-import {
-  type Box,
-  configureBoxClient,
-  type PerformerPage,
-  type ScenePage,
-} from "./data/box";
 import { sweepOrphanCaches } from "./data/cache";
 import {
   configureDatasets,
@@ -75,18 +69,6 @@ interface DiscoverBridge {
   getPluginSettings(): Promise<Record<string, unknown>>;
   recentCutoffDate(days: number): string;
   previewCutoffDate(days: number): string;
-  boxRateLimiter: { submit<T>(task: () => Promise<T>): Promise<T> };
-  callBoxSceneList(
-    box: Box,
-    input: Record<string, unknown>,
-    timeout: number
-  ): Promise<ScenePage | null>;
-  callBoxPerformerList(
-    box: Box,
-    input: Record<string, unknown>,
-    timeout: number
-  ): Promise<PerformerPage | null>;
-  BOX_TIMEOUT_MS?: number;
   SCENE_SAVED_EVENT: string;
 }
 
@@ -192,18 +174,6 @@ function runDiscover(): void {
 
   // A preference write is mirrored into the server store by the main bundle.
   setPrefsMirror(storePrefs);
-
-  // The box queries live in data/box.ts; they reach the source through this
-  // client, which carries the main bundle's rate limiter and list calls.
-  const BOX_TIMEOUT = SDR.BOX_TIMEOUT_MS || 25_000;
-  configureBoxClient({
-    rateLimit: <T>(task: () => Promise<T>) => SDR.boxRateLimiter.submit(task),
-    listScenes: (box, input, timeout) =>
-      SDR.callBoxSceneList(box, input, timeout),
-    listPerformers: (box, input, timeout) =>
-      SDR.callBoxPerformerList(box, input, timeout),
-    timeoutMs: BOX_TIMEOUT,
-  });
 
   // yml settings (server side) cover the low-frequency items; localStorage
   // preferences (written by the modal) cover the rest. The local queries take

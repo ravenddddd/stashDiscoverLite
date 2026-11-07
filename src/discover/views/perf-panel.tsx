@@ -8,20 +8,18 @@
  */
 import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
+import { catalogFilms, catalogPerformer } from "@/api/catalog";
 import { React } from "@/ui/react";
 import {
   bindOverlayClose,
-  boxPerfDetail,
-  boxTimeout,
   boxWebBase,
   brandName,
-  callBoxSceneList,
   guardScrollChain,
   holdBackButton,
   releaseBackButton,
 } from "../bridge";
 import { pageActions } from "../context";
-import { shapeBoxItem } from "../data/box";
+import { catalogFilmItem } from "../data/catalog";
 import { SceneGrid, type SceneItem } from "../render/scene-cards";
 import { followHas, followToggle } from "../stores";
 import { dpPrefs, pageState as state, notifyPage, toNum } from "../state";
@@ -132,20 +130,15 @@ function ModalSceneList(props: {
   React.useEffect(() => {
     if (coStarItems) return;
     let live = true;
-    callBoxSceneList(
-      { endpoint: props.endpoint, api_key: props.apiKey },
-      {
-        performers: { value: [payload.stashId], modifier: "INCLUDES" },
-        sort: "DATE",
-        direction: "DESC",
-        per_page: 6,
-      },
-      boxTimeout()
-    )
+    catalogFilms({
+      endpoint: props.endpoint,
+      performer: payload.stashId,
+      limit: 6,
+    })
       .then((result) => {
         if (!live) return;
-        const rows = (result?.scenes || []) as unknown[];
-        if (!rows.length) {
+        const films = result?.films ?? [];
+        if (!films.length) {
           setEmpty(true);
           return;
         }
@@ -153,11 +146,10 @@ function ModalSceneList(props: {
           name: props.sourceName,
           endpoint: props.endpoint,
           apiKey: props.apiKey,
-          host: "",
         };
         setScenes(
-          rows.map((scene) =>
-            shapeBoxItem(source, scene)
+          films.map((film) =>
+            catalogFilmItem(source, film)
           ) as unknown as SceneItem[]
         );
       })
@@ -167,7 +159,13 @@ function ModalSceneList(props: {
     return () => {
       live = false;
     };
-  }, [coStarItems, payload.stashId, props.endpoint, props.apiKey]);
+  }, [
+    coStarItems,
+    payload.stashId,
+    props.endpoint,
+    props.apiKey,
+    props.sourceName,
+  ]);
 
   if (empty) {
     return <StateBox kind="empty" message={t("dp.panel.noScenes")} />;
@@ -210,8 +208,8 @@ export function PerfModal(props: { payload: PerfModalPayload }): unknown {
   React.useEffect(() => {
     if (!endpoint) return;
     let live = true;
-    // The profile also feeds the import dialog, so one request serves both.
-    boxPerfDetail(endpoint, apiKey, payload.stashId, boxTimeout())
+    // The profile is part of the synced row now, so no source request.
+    catalogPerformer(endpoint, payload.stashId)
       .then((profile) => {
         if (live && profile) setDetail(profile as PerformerDetail);
       })
@@ -219,7 +217,7 @@ export function PerfModal(props: { payload: PerfModalPayload }): unknown {
     return () => {
       live = false;
     };
-  }, [endpoint, apiKey, payload.stashId]);
+  }, [endpoint, payload.stashId]);
 
   if (!source) return null;
   const stat =

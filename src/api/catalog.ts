@@ -139,6 +139,122 @@ export async function catalogScene(
   return result?.scene ?? null;
 }
 
+/** One box performer's profile, as the sync stored it. */
+export interface CatalogPerformer {
+  id: string;
+  name: string;
+  image: string;
+  gender: string;
+  birth_date: string;
+  country: string;
+  aliases: string[];
+}
+
+/**
+ * The performer's profile fields from `box_performers`.
+ *
+ * Null means the catalog has never synced this performer; the caller keeps
+ * whatever the card already carries.
+ */
+export async function catalogPerformer(
+  endpoint: string,
+  performerId: string
+): Promise<CatalogPerformer | null> {
+  const result = await runPluginOp<{
+    performer: CatalogPerformer | null;
+  }>({
+    mode: "store",
+    op: "catalog.performer",
+    payload: { endpoint, performer_id: performerId },
+  });
+  return result?.performer ?? null;
+}
+
+/**
+ * Re-read one scene from its source through the server.
+ *
+ * The server fetches the detail, maps it with the sync's own row mapper and
+ * writes it to the catalog; the caller gets the refreshed card row back.
+ */
+export async function refreshBoxScene(input: {
+  endpoint: string;
+  apiKey?: string;
+  sceneId: string;
+}): Promise<CatalogListRow | null> {
+  const result = await runPluginOp<{ scene: CatalogListRow | null }>({
+    mode: "store",
+    op: "box.refresh_scene",
+    payload: {
+      endpoint: input.endpoint,
+      api_key: input.apiKey ?? "",
+      scene_id: input.sceneId,
+    },
+  });
+  return result?.scene ?? null;
+}
+
+export interface RankedFilm {
+  rank: number;
+  scene: CatalogListRow;
+}
+
+export interface RankSnapshot {
+  id: number;
+  endpoint: string;
+  list: string;
+  captured_at: number;
+}
+
+export interface RanksFilmsResult {
+  snapshot: RankSnapshot | null;
+  count: number;
+  films: RankedFilm[];
+}
+
+/** The newest ranked list as card rows, in the source's order. */
+export async function ranksFilms(
+  endpoint: string,
+  list = "trending",
+  limit?: number
+): Promise<RanksFilmsResult> {
+  return runPluginOp({
+    mode: "store",
+    op: "ranks.films",
+    payload: { endpoint, list, limit },
+  });
+}
+
+export interface RankPerformer {
+  id: string;
+  name: string;
+  image: string;
+  gender: string;
+  birth_date: string;
+  country: string;
+  /** How many of the snapshot's scenes the performer appears in. */
+  scene_count: number;
+}
+
+export interface RanksPerformersResult {
+  snapshot: RankSnapshot | null;
+  count: number;
+  performers: RankPerformer[];
+}
+
+/** The performers in the newest ranked list, in first-seen rank order. */
+export async function ranksPerformers(
+  endpoint: string,
+  list = "trending",
+  genders: string[] = [],
+  limit?: number
+): Promise<RanksPerformersResult> {
+  return runPluginOp({
+    mode: "store",
+    op: "ranks.performers",
+    payload: { endpoint, list, genders, limit },
+  });
+}
+
 export interface SceneShots {
   /** The r18.dev JSON endpoint the scene's page URL was mapped to. */
   json_url: string;
@@ -217,6 +333,41 @@ export async function captureRanks(
     mode: "store",
     op: "ranks.capture",
     payload: { endpoint, list, scenes },
+  });
+}
+
+export interface SyncPassResult {
+  targets: number;
+  pages: number;
+  upserted: number;
+  images: number;
+  errors: string[];
+}
+
+/**
+ * Ask the host to crawl.
+ *
+ * The pass runs in Python and reads everything it needs itself — Stash's
+ * configured sources, the library, the subscriptions — so this carries no
+ * credentials and the page makes no box requests at all.
+ */
+export async function runSyncPass(
+  input: {
+    maxPages?: number;
+    perPage?: number;
+    recentDays?: number;
+    maxImages?: number;
+  } = {}
+): Promise<SyncPassResult> {
+  return runPluginOp({
+    mode: "store",
+    op: "sync.run",
+    payload: {
+      max_pages: input.maxPages,
+      per_page: input.perPage,
+      recent_days: input.recentDays,
+      max_images: input.maxImages,
+    },
   });
 }
 

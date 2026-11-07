@@ -55,6 +55,64 @@ class StashApi:
             raise RuntimeError(f"GQL error: {body['errors']}")
         return body.get("data", {})
 
+    def stash_boxes(self):
+        """The stash-box sources Stash is configured with.
+
+        The same list the page reads for its own panels; the crawl needs it for
+        the endpoint and the API key, and reading it here means the page never
+        has to hand a key over.
+        """
+        data = self.graphql(
+            "query{configuration{general{stashBoxes{name endpoint api_key}}}}"
+        )
+        boxes = (
+            ((data.get("configuration") or {}).get("general") or {}).get(
+                "stashBoxes"
+            )
+            or []
+        )
+        return [
+            {
+                "name": box.get("name") or "",
+                "endpoint": str(box.get("endpoint") or "").strip(),
+                "api_key": str(box.get("api_key") or "").strip(),
+            }
+            for box in boxes
+            if box.get("endpoint")
+        ]
+
+    def library_keys(self, page_size=1000):
+        """Every key the library can be recognised by, for the owned mirror.
+
+        Two per scene: the source link (`endpoint:stash_id`) and the code. The
+        store derives the pages from the catalog rows those keys name, so URLs
+        never travel between processes.
+        """
+        keys = set()
+        page = 1
+        while True:
+            data = self.graphql(
+                "query($f:FindFilterType!){findScenes(filter:$f){count"
+                " scenes{code stash_ids{endpoint stash_id}}}}",
+                {"f": {"page": page, "per_page": page_size}},
+            )
+            block = data.get("findScenes") or {}
+            scenes = block.get("scenes") or []
+            for scene in scenes:
+                for link in scene.get("stash_ids") or []:
+                    endpoint = str(link.get("endpoint") or "").lower()
+                    stash_id = str(link.get("stash_id") or "").lower()
+                    if endpoint and stash_id:
+                        keys.add("{}:{}".format(endpoint, stash_id))
+                code = str(scene.get("code") or "").strip().lower()
+                if code:
+                    keys.add("code:" + code)
+            total = block.get("count") or 0
+            if not scenes or page * page_size >= total:
+                break
+            page += 1
+        return sorted(keys)
+
     def config(self):
         # configuration.plugins is a PluginConfigMap (a JSON object keyed by
         # plugin id), not a typed object with subfields.

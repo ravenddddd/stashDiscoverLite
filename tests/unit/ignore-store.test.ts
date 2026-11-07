@@ -1,9 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const catalogPerformer = vi.fn();
+const getStashBoxes = vi.fn();
+vi.mock("@/api/catalog", () => ({
+  catalogPerformer: (...args: unknown[]) => catalogPerformer(...args),
+}));
+vi.mock("@/config/boxes", () => ({
+  getStashBoxes: (...args: unknown[]) => getStashBoxes(...args),
+}));
+
 import {
   DP_IGNORE_KEY,
+  backfillIgnoredPerformers,
   dpIgnore,
   ignClip,
   ignoreKey,
+  ignorePerformer,
   ignoreScene,
   ignoreStore,
   ignoreWrite,
@@ -253,5 +265,58 @@ describe("ignClip", () => {
     expect(ignClip("  padded  ", 10)).toBe("padded");
     expect(ignClip("abcdef", 3)).toBe("abc");
     expect(ignClip(null, 3)).toBe("");
+  });
+});
+
+describe("backfillIgnoredPerformers", () => {
+  it("fills the profile from the store, not from the source", async () => {
+    getStashBoxes.mockResolvedValue([
+      { name: "StashDB", endpoint: "https://stashdb.org/graphql" },
+    ]);
+    catalogPerformer.mockResolvedValue({
+      id: "p1",
+      name: "A",
+      image: "",
+      gender: "FEMALE",
+      birth_date: "1990-01-02",
+      country: "JP",
+      aliases: ["B"],
+    });
+    ignorePerformer({
+      endpoint: "https://stashdb.org/graphql",
+      stashId: "p1",
+      name: "A",
+    });
+
+    await expect(backfillIgnoredPerformers(5)).resolves.toBe(1);
+
+    expect(catalogPerformer).toHaveBeenCalledWith(
+      "https://stashdb.org/graphql",
+      "p1"
+    );
+    const record = ignoreStore().performers["https://stashdb.org/graphql:p1"];
+    expect(record).toMatchObject({
+      country: "JP",
+      birthdate: "1990-01-02",
+      gender: "FEMALE",
+    });
+    expect(record?.alias_list).toEqual(["B"]);
+  });
+
+  it("leaves a record alone when the store has no profile", async () => {
+    getStashBoxes.mockResolvedValue([
+      { name: "StashDB", endpoint: "https://stashdb.org/graphql" },
+    ]);
+    catalogPerformer.mockResolvedValue(null);
+    ignorePerformer({
+      endpoint: "https://stashdb.org/graphql",
+      stashId: "p2",
+      name: "B",
+    });
+
+    await expect(backfillIgnoredPerformers(5)).resolves.toBe(0);
+    expect(
+      ignoreStore().performers["https://stashdb.org/graphql:p2"]?.gender
+    ).toBeUndefined();
   });
 });

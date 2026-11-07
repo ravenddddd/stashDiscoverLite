@@ -6,7 +6,8 @@ the full surface is one readable list, and a test can assert that every op the
 frontend calls is in it.
 """
 
-from ..store import catalog, db, decisions, images, ranks, schema, shots, sync
+from ..store import catalog, db, decisions, images, jobs, ranks, schema, shots, sync
+from . import box_scene, sync_daemon, sync_run
 
 OPS = {
     "load": decisions.load,
@@ -15,6 +16,7 @@ OPS = {
     "catalog.query": catalog.query,
     "catalog.films": catalog.films,
     "catalog.scene": catalog.scene,
+    "catalog.performer": catalog.performer,
     "catalog.remove": catalog.remove,
     "catalog.clear": catalog.clear,
     "decisions.set": decisions.set_op,
@@ -29,6 +31,12 @@ OPS = {
     "image.reconcile": images.reconcile,
     "ranks.capture": ranks.capture,
     "ranks.latest": ranks.latest,
+    "ranks.films": ranks.films,
+    "ranks.performers": ranks.performers,
+    "box.refresh_scene": box_scene.refresh_scene,
+    "sync.run": sync_run.run,
+    "sync.tick": sync_run.tick,
+    "sync.daemon": sync_daemon.action,
     "sync.targets": sync.targets,
     "sync.next": sync.next_target,
     "sync.status": sync.status,
@@ -36,7 +44,7 @@ OPS = {
 }
 
 
-def run(op, payload, plugin_dir):
+def run(op, payload, plugin_dir, stash=None):
     """Entry point used by the mode dispatcher.
 
     Raises on an unknown op or an unreadable database; `backend.main` turns the
@@ -51,6 +59,11 @@ def run(op, payload, plugin_dir):
         handler = OPS.get(op)
         if handler is None:
             raise ValueError("unknown store op: {}".format(op))
+        if op in ("sync.run", "sync.tick", "sync.daemon"):
+            # These two talk to Stash themselves: the pass reads its
+            # configuration and library, the daemon resolves an API key for a
+            # process that will outlive this one.
+            return handler(conn, payload, plugin_dir, stash=stash)
         return handler(conn, payload, plugin_dir)
     finally:
         conn.close()

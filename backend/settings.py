@@ -6,6 +6,25 @@ told apart from a real value).
 """
 
 
+import datetime
+
+
+def cutoff_date(days):
+    """The date `days` ago, as the source's date filter wants it, or None.
+
+    Local time on purpose: the reader's "last 30 days" is their calendar, not
+    UTC's.
+    """
+    try:
+        days = int(days)
+    except (TypeError, ValueError):
+        return None
+    if days <= 0:
+        return None
+    moment = datetime.date.today() - datetime.timedelta(days=days)
+    return moment.isoformat()
+
+
 def text(cfg, key, default=""):
     return str(cfg.get(key) or "").strip() or default
 

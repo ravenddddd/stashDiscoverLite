@@ -446,6 +446,34 @@ rank_rows(snapshot_id, box_scene_id, rank, PRIMARY KEY (snapshot_id, box_scene_i
 - Retention is not implemented yet; the plan is to keep the newest snapshot
   and prune older ones on capture.
 
+## v16 — the sync runs as jobs
+
+A pass used to happen because a page was open. It happens because a job was
+asked for, and the queue's only invariant is that one job runs at a time.
+
+```sql
+sync_jobs(id, kind, scope, scenes_limit, ignore_freshness, priority,
+          status, created_at, started_at, finished_at, lease_at, error, result);
+sync_heartbeat(id=1, at, source, note);
+sync_schedule(key, last_run_at);
+```
+
+- `kind` is `entity` (one performer or studio, subscribed or not — a manual
+  request), `entities` (every subscription — a manual "sync everything"), or
+  `streams` (the `recent` groups and `trending`).
+- Manual jobs carry `priority = 1`, so they sort ahead of scheduled work.
+- A claimed job holds a lease that the worker refreshes; a lease older than
+  thirty minutes is failed, not honoured, so a crashed process cannot block
+  the queue.
+- `sync_schedule` makes "is today's run due?" survive a restart; `sync_heartbeat`
+  is the one row a status view reads to say whether the worker is alive.
+
+**No cursors.** Every entity walk starts at page 1: "the newest N" is what an
+entity means, and a scene inserted in the middle must not be skipped. A walk
+that runs out of budget stops without remembering where it was; the next one
+starts over. The cost is paid only by entities larger than the budget, which
+are what an unlimited ("full") run is for.
+
 ## Python requirement
 
 The store is reached through the plugin's Python entry point. Without a Python

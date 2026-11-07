@@ -7,8 +7,9 @@ resumes instead of starting over.
 from . import db, fields
 
 MAX_TARGETS = fields.MAX_OPS
-# Kinds keyed by their source alone: no entity, so an empty id is correct.
-IDLESS_KINDS = ("recent", "trending")
+# Kinds keyed by their source alone: `trending` has no entity. `recent` does
+# carry a group name ("performer"/"studio"), so it must keep its id.
+IDLESS_KINDS = ("trending",)
 
 
 def targets(conn, payload, _plugin_dir=None):

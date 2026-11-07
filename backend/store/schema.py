@@ -14,7 +14,7 @@ from ..services import r18
 from ..services import urls as url_service
 from . import fields
 
-SCHEMA_VERSION = 15
+SCHEMA_VERSION = 16
 
 # v1 holds decisions only: what the browser used to keep in localStorage.
 _SCHEMA_V1 = """
@@ -441,6 +441,48 @@ CREATE TABLE IF NOT EXISTS rank_rows (
 
 def _migrate_v15(conn):
     conn.executescript(_SCHEMA_V15)
+
+
+# v16: the sync runs as jobs, not as whatever page happens to be open.
+# One job runs at a time — claimed by a lease, so a crashed process cannot
+# block the queue forever — and the schedules are stored beside it, because
+# "did today's run happen?" has to survive a restart.
+_SCHEMA_V16 = """
+CREATE TABLE IF NOT EXISTS sync_jobs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  scope TEXT NOT NULL DEFAULT '',
+  scenes_limit INTEGER NOT NULL DEFAULT 0,
+  ignore_freshness INTEGER NOT NULL DEFAULT 0,
+  priority INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'queued',
+  created_at INTEGER NOT NULL,
+  started_at INTEGER,
+  finished_at INTEGER,
+  lease_at INTEGER,
+  error TEXT,
+  result TEXT
+);
+
+CREATE INDEX IF NOT EXISTS sync_jobs_queue
+  ON sync_jobs(status, priority DESC, created_at);
+
+CREATE TABLE IF NOT EXISTS sync_heartbeat (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  at INTEGER NOT NULL,
+  source TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT ''
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS sync_schedule (
+  key TEXT PRIMARY KEY,
+  last_run_at INTEGER NOT NULL DEFAULT 0
+) WITHOUT ROWID;
+"""
+
+
+def _migrate_v16(conn):
+    conn.executescript(_SCHEMA_V16)
     # v12 kept the hub cache in app_state, which `load` returns to the client.
     conn.execute("DELETE FROM app_state WHERE key = 'url_hubs'")
 
@@ -461,6 +503,7 @@ MIGRATIONS = (
     (13, _migrate_v13),
     (14, _migrate_v14),
     (15, _migrate_v15),
+    (16, _migrate_v16),
 )
 
 

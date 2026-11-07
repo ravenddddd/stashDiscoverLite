@@ -1,6 +1,5 @@
-import { callBoxGQL } from "@/api/boxes";
-import { type StashBox, boxKey, getStashBoxes } from "@/config/boxes";
-import { BOX_TIMEOUT_MS } from "@/lib/http";
+import { catalogPerformer } from "@/api/catalog";
+import { type StashBox, getStashBoxes } from "@/config/boxes";
 import { t } from "@/lib/i18n";
 
 /**
@@ -390,21 +389,9 @@ export async function backfillIgnoredPerformers(limit = 12): Promise<number> {
       if (!box || !id) continue;
 
       try {
-        const result = await callBoxGQL<{
-          findPerformer?: {
-            country?: string;
-            birth_date?: string;
-            gender?: string;
-            aliases?: string[];
-          };
-        }>(
-          box.endpoint,
-          boxKey(box),
-          "query($id:ID!){findPerformer(id:$id){id gender birth_date country aliases}}",
-          { id },
-          BOX_TIMEOUT_MS
-        );
-        const performer = result?.findPerformer;
+        // The profile is part of the synced catalog now, so this is a store
+        // read; a performer the sync has not stored simply stays unenriched.
+        const performer = await catalogPerformer(box.endpoint, id);
         if (!performer) continue;
 
         const current = ignoreStore().performers[key];

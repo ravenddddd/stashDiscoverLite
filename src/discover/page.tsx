@@ -14,12 +14,7 @@
 import { t } from "@/lib/i18n";
 import { Button, faRotate, faSatelliteDish, Icon } from "@/native/stash";
 import { getReactDOM, React } from "@/ui/react";
-import {
-  appUrl,
-  brandNameWith,
-  requestSyncOnOpen,
-  syncStickyEnv,
-} from "./bridge";
+import { appUrl, brandNameWith, syncStickyEnv } from "./bridge";
 import { sweepOrphanCaches } from "./data/cache";
 import { ensureData, doRefresh, viewDataKeys } from "./page-data";
 import {
@@ -356,9 +351,6 @@ export function Page(): unknown {
     // other views ask for their data; the first load is started here. A later
     // view switch starts its own (`switchView`).
     ensureData(viewDataKeys(_dp.view));
-    // Opening the page is a request for fresh data; the main bundle decides
-    // whether that setting is on and how often it may actually run.
-    requestSyncOnOpen();
   }, []);
 
   // Width changes only: the overview's row trim needs a real layout width. The

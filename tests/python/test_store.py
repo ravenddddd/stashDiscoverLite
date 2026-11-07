@@ -53,7 +53,7 @@ class StoreTest(unittest.TestCase):
 
     def test_empty_load_has_the_expected_shape(self):
         data = self.run_op("load")
-        self.assertEqual(data["version"], 15)
+        self.assertEqual(data["version"], 16)
         self.assertEqual(data["ignore_scenes"], [])
         self.assertEqual(data["ignore_performers"], [])
         self.assertEqual(data["followed"], [])
@@ -66,7 +66,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 15)
+        self.assertEqual(version, 16)
 
     def test_ignore_roundtrip_and_delete(self):
         result = self.patch(
@@ -333,7 +333,7 @@ class CatalogTest(unittest.TestCase):
         key = conn.execute("SELECT stash_key FROM scenes").fetchone()[0]
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         self.assertEqual(key, self.endpoint + ":old-1")
-        self.assertEqual(version, 15)
+        self.assertEqual(version, 16)
 
     def url_keys(self, scene_id):
         conn = self.store.connect(self.store.db_path(self.dir))
@@ -657,6 +657,45 @@ class CatalogTest(unittest.TestCase):
             "catalog.scene", {"endpoint": self.endpoint, "scene_id": "nope"}
         )
         self.assertIsNone(missing["scene"])
+
+    def test_the_performer_profile_reads_the_stored_fields(self):
+        self.upsert(
+            scene(
+                "1",
+                performers=[
+                    {
+                        "id": "p-1",
+                        "name": "A",
+                        "image": "https://p/a.jpg",
+                        "gender": "FEMALE",
+                        "birth_date": "1990-01-02",
+                        "country": "JP",
+                        "aliases": ["B", "C"],
+                    }
+                ],
+            )
+        )
+        result = self.run_op(
+            "catalog.performer",
+            {"endpoint": self.endpoint, "performer_id": "p-1"},
+        )
+        self.assertEqual(
+            result["performer"],
+            {
+                "id": "p-1",
+                "name": "A",
+                "image": "https://p/a.jpg",
+                "gender": "FEMALE",
+                "birth_date": "1990-01-02",
+                "country": "JP",
+                "aliases": ["B", "C"],
+            },
+        )
+        missing = self.run_op(
+            "catalog.performer",
+            {"endpoint": self.endpoint, "performer_id": "nope"},
+        )
+        self.assertIsNone(missing["performer"])
 
     def test_query_by_performer_and_studio(self):
         self.upsert(scene("1"), scene("2", performers=[{"id": "p9", "name": "Z"}]))
@@ -1139,6 +1178,12 @@ class RanksTest(unittest.TestCase):
             {"endpoint": self.endpoint, "list": "trending", "scenes": scenes},
         )
 
+    def upsert(self, *scenes):
+        return self.run_op(
+            "catalog.upsert",
+            {"endpoint": self.endpoint, "scenes": list(scenes)},
+        )
+
     def latest(self):
         return self.run_op(
             "ranks.latest", {"endpoint": self.endpoint, "list": "trending"}
@@ -1182,6 +1227,94 @@ class RanksTest(unittest.TestCase):
     def test_an_empty_list_has_no_snapshot(self):
         self.assertEqual(self.latest(), {"snapshot": None, "rows": []})
 
+    def test_films_join_the_snapshot_to_the_catalog(self):
+        self.upsert(scene("a"), scene("b"), scene("c"))
+        self.capture([{"id": "c"}, {"id": "a"}, {"id": "missing"}])
+        result = self.run_op(
+            "ranks.films", {"endpoint": self.endpoint, "list": "trending"}
+        )
+        # The order is the source's, and a row the catalog lacks is skipped.
+        self.assertEqual(
+            [film["scene"]["id"] for film in result["films"]], ["c", "a"]
+        )
+        self.assertEqual([film["rank"] for film in result["films"]], [1, 2])
+        self.assertEqual(result["snapshot"]["list"], "trending")
+        self.assertEqual(result["count"], 2)
+
+    def test_films_honour_the_limit(self):
+        self.upsert(scene("a"), scene("b"), scene("c"))
+        self.capture([{"id": "a"}, {"id": "b"}, {"id": "c"}])
+        result = self.run_op(
+            "ranks.films",
+            {"endpoint": self.endpoint, "list": "trending", "limit": 2},
+        )
+        self.assertEqual(
+            [film["scene"]["id"] for film in result["films"]], ["a", "b"]
+        )
+
+    def test_an_empty_snapshot_has_no_films(self):
+        result = self.run_op(
+            "ranks.films", {"endpoint": self.endpoint, "list": "trending"}
+        )
+        self.assertEqual(result, {"snapshot": None, "count": 0, "films": []})
+
+    def test_performers_come_from_the_snapshot_in_rank_order(self):
+        self.upsert(
+            scene(
+                "a",
+                performers=[
+                    {"id": "p1", "name": "A", "gender": "FEMALE"},
+                    {"id": "p2", "name": "B", "gender": "MALE"},
+                ],
+            ),
+            scene(
+                "b",
+                performers=[
+                    {"id": "p1", "name": "A", "gender": "FEMALE"},
+                    {"id": "p3", "name": "C", "gender": "FEMALE"},
+                ],
+            ),
+        )
+        self.capture([{"id": "b"}, {"id": "a"}])
+        result = self.run_op(
+            "ranks.performers",
+            {
+                "endpoint": self.endpoint,
+                "list": "trending",
+                "genders": ["FEMALE"],
+            },
+        )
+        self.assertEqual(
+            [performer["id"] for performer in result["performers"]],
+            ["p1", "p3"],
+        )
+        self.assertEqual(
+            {
+                performer["id"]: performer["scene_count"]
+                for performer in result["performers"]
+            },
+            {"p1": 2, "p3": 1},
+        )
+
+    def test_a_missing_gender_filter_keeps_everyone(self):
+        self.upsert(
+            scene(
+                "a",
+                performers=[
+                    {"id": "p1", "name": "A", "gender": "FEMALE"},
+                    {"id": "p2", "name": "B", "gender": "MALE"},
+                ],
+            )
+        )
+        self.capture([{"id": "a"}])
+        result = self.run_op(
+            "ranks.performers", {"endpoint": self.endpoint, "list": "trending"}
+        )
+        self.assertEqual(
+            [performer["id"] for performer in result["performers"]],
+            ["p1", "p2"],
+        )
+
     def test_unknown_list_is_rejected(self):
         with self.assertRaises(ValueError):
             self.run_op(
@@ -1218,29 +1351,35 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(second["added"], 0)
         self.assertEqual(second["total"], 2)
 
-    def test_a_recent_target_has_an_empty_id_and_is_still_queued(self):
-        # `recent` is keyed by its source alone. Treating the empty id as a bad
-        # payload used to drop every recent target without a word.
+    def test_a_recent_target_carries_its_group(self):
+        # `recent` is one query per subscription group ("performer"/"studio"),
+        # so the group name is the id; an empty one would mean "the whole
+        # source", which is not a target anyone asked for.
         result = self.run_op(
             "sync.targets",
-            {"targets": [{"endpoint": "e", "kind": "recent", "target_id": ""}]},
+            {"targets": [{"endpoint": "e", "kind": "recent", "target_id": "performer"}]},
         )
         self.assertEqual(result["total"], 1)
         target = self.run_op("sync.next")["target"]
         self.assertEqual(target["kind"], "recent")
-        self.assertEqual(target["target_id"], "")
+        self.assertEqual(target["target_id"], "performer")
+        empty = self.run_op(
+            "sync.targets",
+            {"targets": [{"endpoint": "e", "kind": "recent", "target_id": ""}]},
+        )
+        self.assertEqual(empty["total"], 1)
 
     def test_a_recent_target_reports_its_progress(self):
         self.run_op(
             "sync.targets",
-            {"targets": [{"endpoint": "e", "kind": "recent", "target_id": ""}]},
+            {"targets": [{"endpoint": "e", "kind": "recent", "target_id": "studio"}]},
         )
         self.run_op(
             "sync.report",
             {
                 "endpoint": "e",
                 "kind": "recent",
-                "target_id": "",
+                "target_id": "studio",
                 "cursor_page": 2,
                 "status": "done",
                 "pages": 1,
@@ -1249,6 +1388,7 @@ class SyncTest(unittest.TestCase):
         )
         target = self.run_op("sync.next")["target"]
         self.assertEqual(target["cursor_page"], 2)
+        self.assertEqual(target["target_id"], "studio")
 
     def test_a_trending_target_has_an_empty_id_too(self):
         result = self.run_op(

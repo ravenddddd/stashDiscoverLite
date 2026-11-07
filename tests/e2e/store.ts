@@ -51,10 +51,11 @@ export interface SeedScene {
 
 export async function seedCatalog(
   page: Page,
-  scenes: SeedScene[]
+  scenes: SeedScene[],
+  endpoint = BOX
 ): Promise<void> {
   await store(page, "catalog.upsert", {
-    endpoint: BOX,
+    endpoint,
     scenes: scenes.map((scene) => ({
       ...scene,
       studio: scene.studio ?? null,
@@ -91,7 +92,8 @@ export async function replaceOwned(page: Page, keys: string[]): Promise<void> {
  */
 export async function removeCatalogScenes(
   page: Page,
-  ids: string[]
+  ids: string[],
+  endpoint = BOX
 ): Promise<void> {
-  await store(page, "catalog.remove", { endpoint: BOX, scenes: ids });
+  await store(page, "catalog.remove", { endpoint, scenes: ids });
 }

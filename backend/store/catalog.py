@@ -55,11 +55,13 @@ def _upsert_box_performer(conn, endpoint, performer, now):
     gender = fields.optional_text(performer.get("gender"), 40)
     birth_date = fields.optional_text(performer.get("birth_date"), 20)
     country = fields.optional_text(performer.get("country"), 8)
+    aliases = fields.string_list(performer.get("aliases"), 20)
+    aliases_json = json.dumps(aliases, ensure_ascii=False)
     conn.execute(
         "INSERT INTO box_performers"
         "(endpoint, box_performer_id, name, image, gender, birth_date,"
-        " country, updated_at)"
-        " VALUES(?, ?, ?, ?, ?, ?, ?, ?)"
+        " country, aliases_json, updated_at)"
+        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT(endpoint, box_performer_id) DO UPDATE SET"
         " name=CASE WHEN excluded.name!='' THEN excluded.name"
         "      ELSE box_performers.name END,"
@@ -71,8 +73,20 @@ def _upsert_box_performer(conn, endpoint, performer, now):
         "      ELSE box_performers.birth_date END,"
         " country=CASE WHEN excluded.country!='' THEN excluded.country"
         "      ELSE box_performers.country END,"
+        " aliases_json=CASE WHEN excluded.aliases_json!='[]'"
+        "      THEN excluded.aliases_json ELSE box_performers.aliases_json END,"
         " updated_at=excluded.updated_at",
-        (endpoint, performer_id, name, image, gender, birth_date, country, now),
+        (
+            endpoint,
+            performer_id,
+            name,
+            image,
+            gender,
+            birth_date,
+            country,
+            aliases_json,
+            now,
+        ),
     )
 
 
@@ -626,6 +640,61 @@ def scene(conn, payload, _plugin_dir=None):
         (endpoint, scene_id),
     ).fetchone()
     return {"scene": (_scene_rows(conn, [row])[0] if row else None)}
+
+
+def card(conn, endpoint, scene_id):
+    """The list projection for one stored row, or None.
+
+    Used by the modal's refresh path: the detail read writes the row and the
+    caller gets back exactly what a page would have carried.
+    """
+    endpoint = (endpoint or "").strip().lower()
+    scene_id = (scene_id or "").strip()
+    row = conn.execute(
+        _SELECT + " WHERE s.endpoint=? AND s.box_scene_id=?",
+        (endpoint, scene_id),
+    ).fetchone()
+    return _list_rows(conn, [row])[0] if row else None
+
+
+def cards_for(conn, pairs):
+    """The card projection for `(endpoint, id)` pairs, keyed by pair."""
+    return _cards_for(conn, pairs)
+
+
+def performer(conn, payload, _plugin_dir=None):
+    """One box performer's profile fields, as the sync stored them.
+
+    The panel and the ignore list used to ask the source per performer; these
+    are the fields the source answered with, so the read is local now.
+    """
+    endpoint = fields.part(payload, "endpoint")
+    performer_id = fields.text(payload, "performer_id").strip().lower()
+    row = conn.execute(
+        "SELECT box_performer_id, name, image, gender, birth_date, country,"
+        " aliases_json FROM box_performers"
+        " WHERE endpoint=? AND box_performer_id=?",
+        (endpoint, performer_id),
+    ).fetchone()
+    if not row:
+        return {"performer": None}
+    try:
+        aliases = json.loads(row[6] or "[]")
+    except ValueError:
+        aliases = []
+    if not isinstance(aliases, list):
+        aliases = []
+    return {
+        "performer": {
+            "id": row[0],
+            "name": row[1] or "",
+            "image": row[2] or "",
+            "gender": row[3] or "",
+            "birth_date": row[4] or "",
+            "country": row[5] or "",
+            "aliases": [str(alias) for alias in aliases if alias],
+        }
+    }
 
 
 def remove(conn, payload, _plugin_dir=None):

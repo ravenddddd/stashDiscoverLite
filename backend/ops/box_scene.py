@@ -1,0 +1,38 @@
+"""One scene re-read from its source, for the modal's refresh button.
+
+The modal used to fetch the detail in the browser and send it back as a
+catalog row. The source call and the row mapping both live on the server now,
+so the browser makes no request to a source and only receives the card row the
+refresh needs.
+"""
+
+from ..services import box as box_service
+from ..store import catalog
+from .sync_run import catalog_rows
+
+
+def refresh_scene(conn, payload, _plugin_dir=None):
+    """Re-read one scene from its source, store it, and return its card row."""
+    endpoint = str(payload.get("endpoint") or "").strip()
+    if not endpoint:
+        raise ValueError("box.refresh_scene needs an endpoint")
+    scene_id = str(payload.get("scene_id") or "").strip()
+    if not scene_id:
+        raise ValueError("box.refresh_scene needs a scene id")
+    api_key = str(payload.get("api_key") or "").strip()
+
+    detail = box_service.scene_detail(
+        {"endpoint": endpoint, "api_key": api_key}, scene_id
+    )
+    if not detail:
+        raise ValueError("scene not found on the source")
+
+    rows = catalog_rows({"scenes": [detail]})
+    if not rows:
+        raise ValueError("scene not found on the source")
+    result = catalog.upsert(conn, {"endpoint": endpoint, "scenes": rows})
+    if not result.get("upserted"):
+        errors = result.get("errors") or []
+        raise ValueError(errors[0] if errors else "scene was not stored")
+
+    return {"scene": catalog.card(conn, endpoint, rows[0]["id"])}

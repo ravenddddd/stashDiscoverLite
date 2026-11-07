@@ -1,28 +1,16 @@
 /**
- * The three datasets the page shows, and how each one is cached.
+ * The three datasets the page shows, read from the server store.
  *
- * Every entry point answers the same way: a fresh cache hit is used directly, a
- * stale one is shown while a refresh runs in the background, and a miss goes to
- * the source. Anything the page must supply — the boxes, the settings, the
- * local library queries, the ignore records — arrives through `configureDatasets`,
- * so this module knows neither the SDR bridge nor the page state.
+ * The sync keeps the catalog and the ranking snapshots on the host, so none of
+ * these entry points talks to a source. Each answers from `catalog.films` or
+ * `ranks.*` and then runs the same filter pipeline the page always used; the
+ * library lookups (linked performers, owned keys) are still the little Stash
+ * session reads they were.
  */
+import { catalogFilms, ranksFilms, ranksPerformers } from "@/api/catalog";
 import { dpPrefs, dpRecentDays, toNum } from "../state";
-import {
-  type BoxItem,
-  fetchNewScenesForPerformers,
-  fetchTrendingPerformers,
-  fetchTrendingScenes,
-  shapeBoxItem,
-  type TrendingPerformer,
-} from "./box";
-import {
-  cacheRead,
-  cacheReadStale,
-  type CacheEntry,
-  cacheWrite,
-  TRENDING_PERF_CACHE_TTL_MS,
-} from "./cache";
+import type { CatalogItem } from "./catalog";
+import { catalogRowToScene, catalogSceneItem } from "./catalog";
 import { filterPipeline } from "./pipeline";
 import {
   type BoxLike,
@@ -33,6 +21,11 @@ import {
   type Source,
 } from "./source";
 import { LS_PREFIX } from "../state";
+
+/** The server caps a film page at 200; the newest page is what the page shows. */
+export const DISCOVER_FILM_LIMIT = 200;
+/** The source's trending page is one page of thirty. */
+export const TRENDING_LIMIT = 30;
 
 export interface DatasetDeps {
   getStashBoxes(): Promise<BoxLike[]>;
@@ -58,15 +51,6 @@ function requireDeps(): DatasetDeps {
   return deps;
 }
 
-/** A scene as stash-box returns it, before `shapeBoxItem` wraps it. */
-export interface SceneRecord {
-  id?: string | number;
-  code?: string | null;
-  release_date?: string | null;
-  studio?: { id?: string | number; name?: string | null } | null;
-  performers?: Array<{ performer?: { id?: string | number } | null } | null>;
-}
-
 /** The resolved source and the windows every dataset is fetched with. */
 interface DiscoverBase {
   boxes: BoxLike[];
@@ -86,7 +70,7 @@ export interface DatasetOptions {
   perPage?: number;
 }
 
-/** The local library snapshot, cached apart from the scene cache. */
+/** The local library snapshot, kept apart from the store reads. */
 interface LocalSnapshot {
   linked: LinkedPerformer[];
   ownedKeys: Record<string, true>;
@@ -114,25 +98,26 @@ export interface TrendingResult {
   source: Source;
   fetchedAt?: number;
   fromCache: string;
-  items: Array<BoxItem<SceneRecord>>;
+  items: CatalogItem[];
   cacheTrim: { kept: number; seen: number } | null;
 }
 
 export interface TrendingPerformersView {
   source: Source;
   fromCache: string;
-  performers: TrendingPerformer[];
+  performers: Array<{
+    stashId: string;
+    name?: string;
+    gender: string | null;
+    birthDate: string | null;
+    sceneCount: number;
+    image: string | null;
+  }>;
   degraded?: boolean;
 }
 
-/** A cache entry or a just-fetched page set, as the builders read it. */
-interface BuildEntry extends CacheEntry {
-  linked?: LinkedPerformer[];
-  ownedKeys?: Record<string, true>;
-}
-
-// ── 聚合入口（P3/P4 消费；暴露到 SDR.dp 供控制台验证）────────────────────
-// resolveBase(): 源 + 窗口参数（yml recentDays/previewDays）
+// The aggregation entry points (P3/P4); also exposed on `SDR.dp` for the
+// console. resolveBase: the source and the two windows from the settings.
 export function resolveBase(): Promise<DiscoverBase> {
   return Promise.all([
     requireDeps().getStashBoxes(),
@@ -159,8 +144,9 @@ export function resolveBase(): Promise<DiscoverBase> {
   });
 }
 
-// linked + ownedKeys 不随场景缓存轮转：单独 key、无 TTL（本地查询，便宜且稳定）。
-// 读路径：缓存命中 → 否则会话 memo → 否则现场查。
+// linked + ownedKeys get their own key and no rotation: the reads are local
+// and cheap, and the page's scene data no longer touches this snapshot.
+// Read path: the local cache, then the session memo, then the library query.
 function cacheWriteLinkedOwned(
   host: string,
   linked: LinkedPerformer[],
@@ -191,9 +177,10 @@ function loadLinkedOwned(
           linked?: LinkedPerformer[];
           ownedKeys?: Record<string, true>;
         } | null;
-        // 10 分钟 TTL：这份快照原先「无 TTL」，入库只改数据库不改它，于是
-        // 关掉页面再回来，已入库的片还挂在最新里（得等缓存整体过期）。
-        // 本地查询本身很便宜，过期重算的成本可以忽略。
+        // A ten-minute TTL: this snapshot used to have none, and an import
+        // only changed the library, so a scene already owned stayed in Latest
+        // until the whole cache expired. The local queries are cheap enough to
+        // recompute.
         const fresh = e && Date.now() - (e.fetchedAt || 0) < 10 * 60 * 1000;
         if (
           e &&
@@ -217,80 +204,22 @@ function loadLinkedOwned(
   });
 }
 
-// 演员侧全量：SWR（stale 先出 + 后台刷新）→ 12h fresh 命中直接用
-export function getDiscoverData(
-  opts: DatasetOptions = {}
-): Promise<DiscoverResult> {
-  opts = opts || {};
-  return resolveBase().then((base) => {
-    const host = base.source.host;
-    if (!opts.force) {
-      const fresh = cacheRead(host, "newScenes", base.since);
-      if (fresh) {
-        const freshEntry = fresh;
-        return loadLinkedOwned(host, base.source.endpoint).then((lo) =>
-          buildResult(
-            base,
-            {
-              scenes: freshEntry.scenes,
-              totalSeen: freshEntry.totalSeen,
-              fetchedAt: freshEntry.fetchedAt,
-              linked: lo.linked,
-              ownedKeys: lo.ownedKeys,
-            },
-            "fresh"
-          )
-        );
-      }
-    }
-    // SWR：陈旧缓存立刻出，后台静默刷新（不等待）
-    if (!opts.force && !opts.noStale) {
-      const stale = cacheReadStale(host, "newScenes");
-      if (stale) {
-        const staleEntry = stale;
-        refreshDiscover(base, opts);
-        return loadLinkedOwned(host, base.source.endpoint).then((lo) =>
-          buildResult(
-            base,
-            {
-              scenes: staleEntry.scenes,
-              totalSeen: staleEntry.totalSeen,
-              fetchedAt: staleEntry.fetchedAt,
-              linked: lo.linked,
-              ownedKeys: lo.ownedKeys,
-            },
-            "stale"
-          )
-        );
-      }
-    }
-    return refreshDiscover(base, opts);
-  });
-}
-
-// 缓存被裁（预算递减 / 4000 上限）时，读到的条数少于写入时的条数。
-// 用户看到的会是「最新只到某天」而毫无提示 —— 所以计数旁要挂一句。
-// 老条目没有 totalSeen → 当作完整（不升 fmt 的代价，只需接受这一种模糊）。
-function cacheTrimOf(
-  entry: BuildEntry | null | undefined
-): { kept: number; seen: number } | null {
-  const seen = entry?.totalSeen;
-  const entryScenes = entry?.scenes;
-  const kept = Array.isArray(entryScenes) ? entryScenes.length : 0;
-  if (typeof seen !== "number" || seen <= kept) return null;
-  return { kept: kept, seen: seen };
-}
-
 function buildResult(
   base: DiscoverBase,
-  entry: BuildEntry,
-  fromCache: string
+  linked: LinkedPerformer[],
+  ownedKeys: Record<string, true>,
+  films: Array<{ scene: Parameters<typeof catalogRowToScene>[0] }>
 ): DiscoverResult {
-  const linked = entry.linked || [];
+  const box = {
+    name: base.source.name,
+    endpoint: base.source.endpoint,
+    apiKey: base.source.apiKey,
+    host: base.source.host,
+  };
   const filtered = filterPipeline({
-    scenes: entry.scenes || [],
-    box: base.source,
-    ownedKeys: entry.ownedKeys || {},
+    scenes: films.map((film) => catalogRowToScene(film.scene)),
+    box: box,
+    ownedKeys: ownedKeys,
     linked: linked,
     ignore: requireDeps().ignore(),
   });
@@ -301,12 +230,12 @@ function buildResult(
     previewCutoff: base.previewCutoff,
     recentDays: base.recentDays,
     previewDays: base.previewDays,
-    fetchedAt: entry.fetchedAt,
-    fromCache: fromCache,
+    fetchedAt: Date.now(),
+    fromCache: "store",
     linkedCount: linked.length,
-    cacheTrim: fromCache === "network" ? null : cacheTrimOf(entry),
-    // linked 一并暴露：发现演员"共同出演"排除在库演员（§3.5）、关注视图
-    // 头像渲染、场景卡 popover 的本地演员映射（§8.1）都依赖完整列表。
+    cacheTrim: null,
+    // `linked` travels with the result: the co-star derivation, the follow
+    // view's avatars and the cards' local performer mapping all need it.
     linked: linked,
     latest: filtered.latest,
     preview: filtered.preview,
@@ -314,209 +243,98 @@ function buildResult(
   };
 }
 
-function refreshDiscover(
-  base: DiscoverBase,
-  opts: DatasetOptions
+// The performer side: the local library snapshot plus this window's catalog
+// films.
+export function getDiscoverData(
+  opts: DatasetOptions = {}
 ): Promise<DiscoverResult> {
-  const host = base.source.host;
-  const box = {
-    name: base.source.name,
-    endpoint: base.source.endpoint,
-    apiKey: base.source.apiKey,
-    host: host,
-  };
-  // 先取库内演员（分批查询的输入依赖它），再并行取 owned keys + box 场景
-  return requireDeps()
-    .loadLinked(base.source.endpoint)
-    .then((linked) => {
-      let ids = linked.map((p) => p.stashId);
-      // 忽略演员（§6.1 主生效点）：直接从查询输入里摘掉 —— 真不查、省流量。
-      // 缓存路径由 filterPipeline 的「库内演员全部被忽略才跳过」兜底（§6.2）
-      try {
-        const ignoreStore = requireDeps().ignore();
-        if (ignoreStore) {
-          const ig = ignoreStore.performers();
-          const ep = String(base.source.endpoint).toLowerCase() + ":";
-          ids = ids.filter((id) => !ig[ep + String(id).toLowerCase()]);
-        }
-      } catch (_) {}
-      return Promise.all([
-        requireDeps().loadOwned(),
-        fetchNewScenesForPerformers(
-          box,
-          ids,
-          base.since,
-          opts.onProgress ?? undefined
-        ),
-      ]).then((r) => {
-        const ownedKeys = r[0];
-        const scenes = r[1];
-        if (scenes == null)
-          throw { sdrKind: "box", message: "partial fetch failure" };
-        cacheWrite(
-          host,
-          "newScenes",
-          base.since,
-          scenes as Array<Record<string, unknown> | null>
-        );
-        cacheWriteLinkedOwned(host, linked, ownedKeys);
-        return buildResult(
-          base,
-          {
-            sinceIsoDate: base.since,
-            fetchedAt: Date.now(),
-            scenes: scenes as Array<Record<string, unknown> | null>,
-            linked: linked,
-            ownedKeys: ownedKeys,
-          },
-          "network"
-        );
-      });
-    });
+  opts = opts || {};
+  return resolveBase().then((base) => {
+    const host = base.source.host;
+    return loadLinkedOwned(host, base.source.endpoint).then((lo) =>
+      catalogFilms({
+        endpoint: base.source.endpoint,
+        since: base.since ?? undefined,
+        limit: DISCOVER_FILM_LIMIT,
+      }).then((result) => {
+        opts.onProgress?.(1, 1);
+        return buildResult(base, lo.linked, lo.ownedKeys, result?.films ?? []);
+      })
+    );
+  });
 }
 
-// §5 热门榜（TRENDING 原样 + 库内演员角标标记）
+// The trending drill: the store's ranking snapshot, plus the library badge.
 export function getTrendingData(
   opts: DatasetOptions = {}
 ): Promise<TrendingResult> {
   opts = opts || {};
+  const limit =
+    opts.perPage && opts.perPage > TRENDING_LIMIT
+      ? opts.perPage
+      : TRENDING_LIMIT;
   return resolveBase().then((base) => {
-    const host = base.source.host;
-    if (!opts.force) {
-      const fresh = cacheRead(host, "trending", null);
-      if (fresh) return buildTrending(base, fresh, "fresh");
-    }
-    const box = {
-      name: base.source.name,
-      endpoint: base.source.endpoint,
-      apiKey: base.source.apiKey,
-      host: host,
-    };
-    return fetchTrendingScenes(box).then((scenes) => {
-      if (scenes == null)
-        throw { sdrKind: "box", message: "trending fetch failed" };
-      cacheWrite(
-        host,
-        "trending",
-        null,
-        scenes as Array<Record<string, unknown> | null>
-      );
-      return buildTrending(
-        base,
-        {
-          fetchedAt: Date.now(),
-          scenes: scenes as Array<Record<string, unknown> | null>,
-        },
-        "network"
-      );
-    });
-  });
-}
-
-function buildTrending(
-  base: DiscoverBase,
-  entry: BuildEntry,
-  fromCache: string
-): Promise<TrendingResult> {
-  const box = {
-    name: base.source.name,
-    endpoint: base.source.endpoint,
-    apiKey: base.source.apiKey,
-    host: base.source.host,
-  };
-  const linkedSet: Record<string, true> = {};
-  const linkedPromise = requireDeps().loadLinked(base.source.endpoint);
-  return linkedPromise.then((linked) => {
-    linked.forEach((p) => {
-      linkedSet[p.stashId] = true;
-    });
-    const items = ((entry.scenes || []) as unknown as SceneRecord[]).map(
-      (sc) => {
-        const item = shapeBoxItem<SceneRecord>(box, sc);
-        let hasLocal = false;
-        const perfs = sc.performers || [];
-        for (const perf of perfs) {
-          const pf = perf?.performer;
-          if (pf && linkedSet[String(pf.id)]) {
-            hasLocal = true;
-            break;
-          }
-        }
-        item.hasLocalPerformer = hasLocal; // §5 角标标记
+    const source = base.source;
+    return Promise.all([
+      requireDeps().loadLinked(source.endpoint),
+      ranksFilms(source.endpoint, "trending", limit),
+    ]).then(([linked, result]) => {
+      const library: Record<string, true> = {};
+      for (const performer of linked) library[performer.stashId] = true;
+      const items = (result?.films ?? []).map(({ scene }) => {
+        const item = catalogSceneItem(source, scene);
+        const performers =
+          (
+            item.scene as {
+              performers?: Array<{ performer?: { id?: string } }>;
+            }
+          ).performers ?? [];
+        item.hasLocalPerformer = performers.some((entry) => {
+          const id = entry.performer?.id;
+          return !!id && !!library[id];
+        });
         return item;
-      }
-    );
-    return {
-      source: base.source,
-      fetchedAt: entry.fetchedAt,
-      fromCache: fromCache,
-      items: items,
-      cacheTrim: fromCache === "network" ? null : cacheTrimOf(entry),
-    };
+      });
+      return {
+        source: source,
+        fetchedAt: Date.now(),
+        fromCache: "store",
+        items: items,
+        cacheTrim: null,
+      };
+    });
   });
 }
 
-// 发现演员·热门演员榜（§3.5 子源 2；共同出演子源在 P4 由 latest 数据派生）
+// Discover performers, hot tab: the snapshot's performers. The co-star source
+// is derived from the latest data instead.
 export function getTrendingPerformers(
   opts: DatasetOptions = {}
 ): Promise<TrendingPerformersView> {
   opts = opts || {};
   return resolveBase().then((base) => {
-    const host = base.source.host;
     const prefs = dpPrefs();
     const genders =
       Array.isArray(prefs.genderFilter) && prefs.genderFilter.length
         ? (prefs.genderFilter as string[])
         : ["FEMALE", "TRANSGENDER_FEMALE"];
-    if (!opts.force) {
-      try {
-        const raw = localStorage.getItem(LS_PREFIX + host + ":trendingPerf.v1");
-        if (raw) {
-          const e = JSON.parse(raw) as {
-            fetchedAt?: number;
-            performers?: TrendingPerformer[];
-            degraded?: boolean;
-          } | null;
-          if (
-            e &&
-            Date.now() - (e.fetchedAt || 0) < TRENDING_PERF_CACHE_TTL_MS &&
-            Array.isArray(e.performers)
-          ) {
-            return {
-              source: base.source,
-              fromCache: "fresh",
-              performers: e.performers,
-              degraded: e.degraded,
-            };
-          }
-        }
-      } catch (_) {}
-    }
-    const box = {
-      name: base.source.name,
-      endpoint: base.source.endpoint,
-      apiKey: base.source.apiKey,
-      host: host,
-    };
-    return fetchTrendingPerformers(box, opts.perPage || 24, genders).then(
-      (r) => {
-        try {
-          localStorage.setItem(
-            LS_PREFIX + host + ":trendingPerf.v1",
-            JSON.stringify({
-              fetchedAt: Date.now(),
-              performers: r.performers,
-              degraded: r.degraded,
-            })
-          );
-        } catch (_) {}
-        return {
-          source: base.source,
-          fromCache: "network",
-          performers: r.performers,
-          degraded: r.degraded,
-        };
-      }
-    );
+    return ranksPerformers(
+      base.source.endpoint,
+      "trending",
+      genders,
+      opts.perPage || 24
+    ).then((result) => ({
+      source: base.source,
+      fromCache: "store",
+      performers: (result?.performers ?? []).map((performer) => ({
+        stashId: performer.id,
+        name: performer.name,
+        gender: performer.gender || null,
+        birthDate: performer.birth_date || null,
+        sceneCount: performer.scene_count || 0,
+        image: performer.image || null,
+      })),
+      degraded: false,
+    }));
   });
 }

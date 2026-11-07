@@ -194,23 +194,6 @@ export function localDateStr(date: Date): string {
 }
 
 /** Opens the scene modal through the main bundle, whose state it carries. */
-/**
- * Ask the main bundle for a sync pass, if the reader has that setting on.
- *
- * The queue lives in the main bundle (it owns the box client and the rate
- * limiter), so the page can only ask through the bridge. The call is
- * rate-limited there, and this is deliberately fire-and-forget: a page that
- * waits for a crawl would paint nothing.
- */
-export function requestSyncOnOpen(): void {
-  const sdr = bridge() as { syncOnOpen?(): void } | undefined;
-  try {
-    sdr?.syncOnOpen?.();
-  } catch {
-    /* the page still loads from whatever the store holds */
-  }
-}
-
 export function openSceneModal(item: unknown, anchor: Element | null): void {
   const sdr = bridge() as
     | { openModal?(item: unknown, anchor: Element | null): void }

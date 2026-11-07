@@ -9,7 +9,7 @@
 # different route, so both can be installed without sharing any state.
 name: stashDiscover-ravend
 description: Finds scenes on your stash-box instances that your library doesn't own yet — a Discover tab on performer and studio pages, plus a Discover page for new releases from the performers and studios you follow. Browse, save, and look for download sources.
-version: 3.31.250
+version: 3.31.259
 url: https://github.com/ravenddddd/stashDiscover-ravend
 errLog: info
 
@@ -54,21 +54,33 @@ settings:
     displayName: "Preferred stash-box"
     description: "Endpoint substring to prefer when several boxes are configured, e.g. javstash.org. Empty = query all."
     type: STRING
-  syncOnOpen:
-    displayName: "Sync when a plugin page opens"
-    description: "Run one bounded crawl pass when the Discover page or a Discover tab opens. Repeat opens within ten minutes do not run another pass."
+  syncEnabled:
+    displayName: "Background sync"
+    description: "Let the resident worker keep the catalog current. Off until you enable it; the first run is always a manual one."
     type: BOOLEAN
-  syncIntervalMinutes:
-    displayName: "Background sync interval (minutes)"
-    description: "While any Stash page is open, run a pass this often. 0 = off. The crawl runs in the browser, so nothing is fetched while Stash is closed."
+  daemonAutoStart:
+    displayName: "Start the sync worker with the plugin"
+    description: "Bring the resident worker up when the plugin loads. It only schedules - nothing is crawled until background sync is on."
+    type: BOOLEAN
+  entityLimit:
+    displayName: "Scenes per entity sync"
+    description: "How many of the newest scenes one entity sync fetches. 0 = no limit."
     type: NUMBER
-  syncIdleOnly:
-    displayName: "Only sync while the tab is visible"
-    description: "Skip the interval pass when the browser tab is hidden. On by default: an idle tab should not spend the source's rate limit."
+  freshnessMinutes:
+    displayName: "Entity freshness (minutes)"
+    description: "How long a performer or studio counts as current. 1440 = one day."
+    type: NUMBER
+  streamsEnabled:
+    displayName: "Daily recent and trending sync"
+    description: "Refresh the subscription-filtered recent feed and the trending snapshot once a day."
     type: BOOLEAN
+  streamsAt:
+    displayName: "Daily stream time (HH:MM)"
+    description: "Local time for the daily streams run. Leave empty to use the time background sync was first enabled."
+    type: STRING
   syncPagesPerPass:
-    displayName: "Pages per sync pass"
-    description: "How many source pages one pass may fetch; the queue resumes where it stopped. Leave empty for the default (20), max 200."
+    displayName: "Pages per sync job"
+    description: "How many source pages one job may fetch. Leave empty for the default (20), max 200."
     type: NUMBER
   enableDiscoverPage:
     displayName: "Discover page"

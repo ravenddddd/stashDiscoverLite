@@ -10,9 +10,9 @@
  * footer performs — they touch the tab and the ignore store, and are handed in
  * by `installModalController`.
  */
-import { callBoxSceneDetail } from "@/api/boxes";
-import { catalogScene, catalogUpsert, sceneShots } from "@/api/catalog";
-import { getStashBoxes } from "@/config/boxes";
+import { refreshBoxScene, catalogScene, sceneShots } from "@/api/catalog";
+import { pluginErrorMessage } from "@/api/plugin-op";
+import { boxKey, getStashBoxes } from "@/config/boxes";
 import { catalogDetailToScene } from "@/features/tab/data/catalog-tab";
 import { brandNameForEndpoint } from "@/features/tab/data/sources";
 import { sessionState } from "@/features/tab/state/session";
@@ -309,30 +309,27 @@ async function refreshCurrentScene(): Promise<void> {
     );
     if (!box) throw new Error("source is not configured");
 
-    const scene = await callBoxSceneDetail(box, String(sceneId));
-    if (!scene) throw new Error("scene not found on the source");
-
-    await catalogUpsert(box.endpoint, {
-      count: 1,
-      scenes: [scene],
-      hasMore: false,
+    const card = await refreshBoxScene({
+      endpoint: box.endpoint,
+      apiKey: boxKey(box),
+      sceneId: String(sceneId),
     });
-
-    const imageUrls: string[] = [];
-    const cover = scene.images?.[0]?.url;
-    if (cover) imageUrls.push(cover);
-    for (const entry of scene.performers ?? []) {
-      const photo = entry?.performer?.images?.[0]?.url;
-      if (photo) imageUrls.push(photo);
-    }
-    for (const entry of scene.urls ?? []) {
-      const icon = entry?.site?.icon;
-      if (icon) imageUrls.push(icon);
-    }
-    prefetchImages(imageUrls);
+    if (!card) throw new Error("scene not found on the source");
 
     const row = await catalogScene(box.endpoint, String(sceneId));
     if (!row) throw new Error("catalog row is missing");
+
+    const imageUrls: string[] = [];
+    for (const url of row.images ?? []) {
+      if (url) imageUrls.push(url);
+    }
+    for (const entry of row.performers ?? []) {
+      if (entry.image) imageUrls.push(entry.image);
+    }
+    for (const entry of row.urls ?? []) {
+      if (entry.icon) imageUrls.push(entry.icon);
+    }
+    prefetchImages(imageUrls);
     const updated = catalogDetailToScene(row) as unknown as ModalScene;
     sessionState.modalDetail = {
       scene: updated,
@@ -375,7 +372,7 @@ async function refreshCurrentScene(): Promise<void> {
   } catch (error) {
     actions?.toast(
       t("modal.refreshFailed", {
-        message: (error as Error)?.message ?? String(error),
+        message: pluginErrorMessage(error),
       })
     );
   }

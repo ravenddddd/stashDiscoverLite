@@ -19,7 +19,7 @@ from .ops import diagnostics, jackett_ops, push, search, store
 def _store(ctx):
     """Both `store` and `image` modes reach the same op registry."""
     op = ctx.arg("op", "load") or "load"
-    return store.run(op, ctx.raw_arg("payload", {}), ctx.plugin_dir)
+    return store.run(op, ctx.raw_arg("payload", {}), ctx.plugin_dir, ctx.stash)
 
 
 MODES = {

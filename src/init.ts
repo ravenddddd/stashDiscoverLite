@@ -37,8 +37,6 @@ import {
 import { clearAllImgFail } from "./stores/image-fail";
 import { callGQL } from "./api/stash";
 import { callBoxPerformerList, callBoxSceneList } from "./api/boxes";
-import { runCatalogSync } from "./sync/catalog-sync";
-import { startSyncScheduler, syncOnPageOpen } from "./sync/schedule";
 import { brandNameForEndpoint } from "./features/tab/data/sources";
 import { boxSceneUrl, boxWebBase } from "@/lib/box-url";
 import { bindOverlayClose, guardScrollChain } from "@/lib/overlay";
@@ -89,6 +87,24 @@ import {
  */
 
 import { boxPerfDetail } from "@/api/box-perf-detail";
+import { runPluginOp } from "@/api/plugin-op";
+
+/**
+ * Make sure the resident sync worker is running.
+ *
+ * The worker is a detached process (see `backend/ops/sync_daemon.py`): it does
+ * the scheduling and the crawling, so this call must not start any sync — it
+ * only asks the host to bring the process up if it is not already there.
+ */
+function ensureSyncDaemon(): void {
+  void runPluginOp({
+    mode: "store",
+    op: "sync.daemon",
+    payload: { action: "ensure" },
+  }).catch(() => {
+    /* no store (Python missing): the plugin still works, without background sync */
+  });
+}
 
 export function installPlugin(): void {
   // The plugin's identity and its events live in src/constants.ts.
@@ -104,9 +120,9 @@ export function installPlugin(): void {
   // now, before any tab is injected; if Python is missing it resolves as
   // "unavailable" and the plugin stays on localStorage.
   installStoreSync();
-  // The queue is browser-driven: this is the only thing that makes it move
-  // without someone asking.
-  startSyncScheduler();
+  // The crawl runs in a resident worker, not here. All this does is make sure
+  // that worker is alive when the plugin loads; it starts nothing else.
+  ensureSyncDaemon();
   let _storeHydrated = false;
   whenStoreReady().then(() => {
     _storeHydrated = true;
@@ -307,10 +323,14 @@ export function installPlugin(): void {
     // The lazy discover bundle reaches the server store through this object;
     // it is a separate script and cannot import these modules.
     store: storeBridge,
-    // Manual entry point for the catalog pass.
-    catalogSync: runCatalogSync,
-    // A plugin page opening is a request for fresh data (rate-limited inside).
-    syncOnOpen: syncOnPageOpen,
+    // Manual entry point for one pass, for the console. The UI uses
+    // `sync.tick` through its own buttons; this is only a convenience.
+    catalogSync: () =>
+      runPluginOp({
+        mode: "store",
+        op: "sync.tick",
+        payload: { source: "console" },
+      }),
     // UI atoms
     // events
     SCENE_SAVED_EVENT: SCENE_SAVED_EVENT,
