@@ -29,6 +29,22 @@ afterEach(() => {
 });
 
 beforeEach(() => {
+  // The empty state's action is a native Button; jsdom has no Bootstrap.
+  (window as unknown as { PluginApi?: Record<string, unknown> }).PluginApi = {
+    React,
+    libraries: {
+      Bootstrap: {
+        Button: (props: Record<string, unknown>) =>
+          React.createElement("button", { type: "button" }, props.children),
+        Spinner: () =>
+          React.createElement("span", { className: "spinner-border" }),
+        Alert: (props: Record<string, unknown>) =>
+          React.createElement("div", null, props.children),
+        AlertHeading: (props: Record<string, unknown>) =>
+          React.createElement("div", null, props.children),
+      },
+    },
+  };
   installReactDom();
   localStorage.clear();
   setLocale("");
@@ -66,7 +82,7 @@ describe("the drill view", () => {
     const content = renderTree(
       React.createElement(DrillView, { view: "latest" })
     ).container;
-    expect(content.querySelector(".sdr-dp-loading-dots")).not.toBeNull();
+    expect(content.querySelector(".sdr-dp-state")).not.toBeNull();
   });
 
   it("offers the two sub-tabs on latest and remembers the choice", () => {
@@ -125,30 +141,5 @@ describe("the drill view", () => {
       React.createElement(DrillView, { view: "latest" })
     ).container;
     expect(empty.textContent).toContain("Nothing here yet");
-  });
-
-  it("points at Stash when no studio is favourited", () => {
-    pageState.d = { studios: { items: [], studioCount: 0 } };
-    const content = renderTree(
-      React.createElement(DrillView, { view: "studios" })
-    ).container;
-    expect(content.textContent).toContain("No favorited studios yet");
-    expect(content.querySelector(".btn.btn-primary")).not.toBeNull();
-  });
-
-  it("renders the studio chips", () => {
-    pageState.d = {
-      studios: {
-        items: [scene(1)],
-        studioCount: 1,
-        groups: [{ studio: { name: "DAHLIA" }, items: [scene(1)] }],
-      },
-    };
-    const content = renderTree(
-      React.createElement(DrillView, { view: "studios" })
-    ).container;
-    expect(content.querySelector(".sdr-dp-grpchip")?.textContent).toBe(
-      "DAHLIA · 1"
-    );
   });
 });

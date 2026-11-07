@@ -4,7 +4,6 @@ import {
   configureBoxClient,
   fetchNewScenesForPerformers,
   fetchScenesBatch,
-  fetchStudioScenes,
   fetchTrendingPerformers,
   fetchTrendingScenes,
   type Box,
@@ -154,24 +153,12 @@ describe("fetchNewScenesForPerformers", () => {
   });
 });
 
-describe("trending and studios", () => {
+describe("trending", () => {
   it("returns null when the trending query fails", async () => {
     configureBoxClient(
       client({ listScenes: vi.fn(() => Promise.resolve(null)) })
     );
     expect(await fetchTrendingScenes(box)).toBeNull();
-  });
-
-  it("pages studio releases by count", async () => {
-    const listScenes = vi
-      .fn()
-      .mockResolvedValueOnce({ scenes: [{ id: "a" }], count: 2 })
-      .mockResolvedValueOnce({ scenes: [{ id: "b" }], count: 2 });
-    configureBoxClient(client({ listScenes }));
-    expect(await fetchStudioScenes(box, ["st1"], "2026-01-01")).toEqual([
-      { id: "a" },
-      { id: "b" },
-    ]);
   });
 
   it("interleaves genders on the wide path", async () => {

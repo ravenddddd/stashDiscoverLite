@@ -12,7 +12,7 @@
  * refresh state or a fetched dataset is one render pass.
  */
 import { t } from "@/lib/i18n";
-import { faRotate, faSatelliteDish, Icon } from "@/native/stash";
+import { Button, faRotate, faSatelliteDish, Icon } from "@/native/stash";
 import { getReactDOM, React } from "@/ui/react";
 import { appUrl, brandNameWith, syncStickyEnv } from "./bridge";
 import { sweepOrphanCaches } from "./data/cache";
@@ -26,7 +26,7 @@ import {
   toNum,
 } from "./state";
 import { applyBadgePrefs } from "./ui/badges";
-import { errText } from "./ui/status";
+import { StateBox, errText } from "./ui/status";
 import { relTime } from "./ui/dom";
 import { Tabs } from "./ui/tabs";
 import { EXTRA_VIEWS, VIEWS } from "./views/nav";
@@ -38,7 +38,6 @@ import {
   PerfFilterView,
   PerfModal,
   type PerfModalPayload,
-  StudioFilterView,
 } from "./views/perf-panel";
 import { PerformersView } from "./views/performers";
 import { SettingsView } from "./views/settings";
@@ -193,30 +192,24 @@ function PageTabs(): unknown {
 /** A missing stash-box is one whole-page notice, not one per module. */
 function NoBoxNotice(): unknown {
   return (
-    <div className="sdr-dp-state">
-      {errText(_dp.err.latest)}
-      <div className="sdr-dp-state-acts">
-        <button
-          type="button"
-          className="sdr-dp-retry"
-          onClick={() => {
-            _dp.err.latest = null;
-            ensureData(viewDataKeys(_dp.view), true);
-          }}
-        >
-          {t("dp.state.retry")}
-        </button>
-        <button
-          type="button"
-          className="sdr-dp-retry ghost"
-          onClick={() => {
-            window.open(appUrl("/settings"), "_blank", "noopener,noreferrer");
-          }}
-        >
-          {t("dp.state.openSettings")}
-        </button>
-      </div>
-    </div>
+    <StateBox
+      kind="error"
+      message={errText(_dp.err.latest)}
+      retry={() => {
+        _dp.err.latest = null;
+        ensureData(viewDataKeys(_dp.view), true);
+      }}
+    >
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={() => {
+          window.open(appUrl("/settings"), "_blank", "noopener,noreferrer");
+        }}
+      >
+        {t("dp.state.openSettings")}
+      </Button>
+    </StateBox>
   );
 }
 
@@ -229,11 +222,9 @@ const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
   latest: DrillView,
   preview: DrillView,
   trending: DrillView,
-  studios: DrillView,
   performers: PerformersView,
   follow: FollowView,
   perfFilter: PerfFilterView,
-  studioFilter: StudioFilterView,
   settings: SettingsView,
   ignored: IgnoredView,
 };

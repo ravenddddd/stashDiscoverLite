@@ -1,5 +1,5 @@
 /**
- * The overview: six modules in an order the reader controls.
+ * The overview: five modules in an order the reader controls.
  *
  * Each module is a section with a count, an optional "more" that opens the
  * matching view, and a body that is either a panel (loading / error / empty) or
@@ -11,22 +11,13 @@
  * the real column count is known.
  */
 import { t } from "@/lib/i18n";
-import {
-  faClock,
-  faFire,
-  faPlay,
-  faStar,
-  faThLarge,
-  faUsers,
-  Icon,
-} from "@/native/stash";
+import { faClock, faFire, faPlay, faStar, faUsers, Icon } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
 import { SceneGrid, type SceneItem } from "../render/scene-cards";
 import {
   capPerActor,
-  capPerStudio,
   dpPrefs,
   dpSetPrefs,
   lookbackText,
@@ -52,7 +43,6 @@ export const MODULE_DEFS: ModuleDef[] = [
   { id: "latest", label: "dp.overview.mod.latest" },
   { id: "trending", label: "dp.overview.mod.trending" },
   { id: "preview", label: "dp.overview.mod.preview" },
-  { id: "studios", label: "dp.overview.mod.studios" },
   { id: "performers", label: "dp.overview.mod.performers" },
 ];
 
@@ -61,7 +51,6 @@ const DEFAULT_ROWS: Record<string, number> = {
   latest: 2,
   trending: 1,
   preview: 1,
-  studios: 1,
   performers: 1,
 };
 
@@ -248,9 +237,6 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
     | undefined;
   const trending = state.d.trending as
     | { items?: Array<{ hasLocalPerformer?: boolean }> }
-    | undefined;
-  const studios = state.d.studios as
-    | { items?: unknown[]; studioCount?: number }
     | undefined;
   const trendingPerf = state.d.trendingPerf as
     | { performers?: unknown[]; degraded?: boolean }
@@ -450,53 +436,6 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
             className="sdr-dp-grid"
             items={items as unknown as SceneItem[]}
             options={{ days: true }}
-            gridRef={trim}
-          />
-        )}
-      </Section>
-    );
-  }
-
-  if (props.id === "studios") {
-    const items = (studios?.items || []).slice(
-      0,
-      prefetchLimit(rows.studios as number)
-    );
-    return (
-      <Section
-        mod="studios"
-        icon={faThLarge}
-        title={t("dp.overview.mod.studios")}
-        count={
-          studios
-            ? t("dp.overview.count.studios", {
-                n: studios.studioCount || 0,
-                cap: capPerStudio(),
-              })
-            : ""
-        }
-        more={() => {
-          pageActions().switchView("studios");
-        }}
-      >
-        {!studios ? (
-          <MissingData
-            error={errors.studios}
-            loading={null}
-            retry={() => retryDataset("studios")}
-          />
-        ) : !items.length ? (
-          <EmptyBody
-            message={
-              !studios.studioCount
-                ? t("dp.overview.empty.noFavorites")
-                : t("dp.overview.empty.noStudioNew")
-            }
-          />
-        ) : (
-          <SceneGrid
-            className="sdr-dp-grid"
-            items={items as unknown as SceneItem[]}
             gridRef={trim}
           />
         )}

@@ -1,5 +1,5 @@
 /**
- * The four datasets the page shows, and how each one is cached.
+ * The three datasets the page shows, and how each one is cached.
  *
  * Every entry point answers the same way: a fresh cache hit is used directly, a
  * stale one is shown while a refresh runs in the background, and a miss goes to
@@ -7,11 +7,10 @@
  * local library queries, the ignore records — arrives through `configureDatasets`,
  * so this module knows neither the SDR bridge nor the page state.
  */
-import { capPerStudio, dpPrefs, dpRecentDays, toNum } from "../state";
+import { dpPrefs, dpRecentDays, toNum } from "../state";
 import {
   type BoxItem,
   fetchNewScenesForPerformers,
-  fetchStudioScenes,
   fetchTrendingPerformers,
   fetchTrendingScenes,
   shapeBoxItem,
@@ -28,7 +27,6 @@ import { filterPipeline } from "./pipeline";
 import {
   type BoxLike,
   type LinkedPerformer,
-  type LocalStudio,
   localMemosDirty,
   markLocalMemosFresh,
   resolveSource,
@@ -47,7 +45,6 @@ export interface DatasetDeps {
   } | null;
   loadLinked(endpoint: string): Promise<LinkedPerformer[]>;
   loadOwned(): Promise<Record<string, true>>;
-  loadStudios(endpoint: string): Promise<LocalStudio[]>;
 }
 
 let deps: DatasetDeps | null = null;
@@ -95,7 +92,7 @@ interface LocalSnapshot {
   ownedKeys: Record<string, true>;
 }
 
-/** The shapes the four entry points answer with. */
+/** The shapes the three entry points answer with. */
 export interface DiscoverResult {
   source: Source;
   boxes: BoxLike[];
@@ -121,27 +118,6 @@ export interface TrendingResult {
   cacheTrim: { kept: number; seen: number } | null;
 }
 
-export interface StudioGroup {
-  studio: {
-    name?: string | null;
-    stashId: string;
-    localId?: string;
-    image?: string | null;
-  };
-  items: Array<BoxItem<SceneRecord>>;
-  newest: string;
-}
-
-export interface StudioResult {
-  source: Source;
-  fetchedAt?: number;
-  fromCache: string;
-  studioCount: number;
-  items: Array<BoxItem<SceneRecord>>;
-  groups: StudioGroup[];
-  cacheTrim: { kept: number; seen: number } | null;
-}
-
 export interface TrendingPerformersView {
   source: Source;
   fromCache: string;
@@ -153,7 +129,6 @@ export interface TrendingPerformersView {
 interface BuildEntry extends CacheEntry {
   linked?: LinkedPerformer[];
   ownedKeys?: Record<string, true>;
-  studios?: LocalStudio[];
 }
 
 // ── 聚合入口（P3/P4 消费；暴露到 SDR.dp 供控制台验证）────────────────────
@@ -476,173 +451,6 @@ function buildTrending(
       fetchedAt: entry.fetchedAt,
       fromCache: fromCache,
       items: items,
-      cacheTrim: fromCache === "network" ? null : cacheTrimOf(entry),
-    };
-  });
-}
-
-// §4.6 工作室管线
-export function getStudioData(
-  opts: DatasetOptions = {}
-): Promise<StudioResult> {
-  opts = opts || {};
-  return resolveBase().then((base) => {
-    const host = base.source.host;
-    if (!opts.force) {
-      const fresh = cacheRead(host, "studios", base.since);
-      if (fresh) return buildStudio(base, fresh, "fresh");
-    }
-    const box = {
-      name: base.source.name,
-      endpoint: base.source.endpoint,
-      apiKey: base.source.apiKey,
-      host: host,
-    };
-    return Promise.all([
-      requireDeps().loadStudios(base.source.endpoint),
-      requireDeps().loadOwned(),
-    ]).then((r) => {
-      const studios = r[0];
-      const ownedKeys = r[1];
-      if (!studios.length) {
-        const emptyEntry = {
-          sinceIsoDate: base.since,
-          fetchedAt: Date.now(),
-          scenes: [],
-        };
-        cacheWrite(host, "studios", base.since, []);
-        return buildStudio(base, emptyEntry, "network");
-      }
-      const ids = studios.map((s) => s.stashId);
-      return fetchStudioScenes(box, ids, base.since).then((scenes) => {
-        if (scenes == null)
-          throw { sdrKind: "box", message: "studio fetch failed" };
-        cacheWrite(
-          host,
-          "studios",
-          base.since,
-          scenes as Array<Record<string, unknown> | null>
-        );
-        return buildStudio(
-          base,
-          {
-            sinceIsoDate: base.since,
-            fetchedAt: Date.now(),
-            scenes: scenes as Array<Record<string, unknown> | null>,
-            ownedKeys: ownedKeys,
-            studios: studios,
-          },
-          "network"
-        );
-      });
-    });
-  });
-}
-
-function buildStudio(
-  base: DiscoverBase,
-  entry: BuildEntry,
-  fromCache: string
-): Promise<StudioResult> {
-  const box = {
-    name: base.source.name,
-    endpoint: base.source.endpoint,
-    apiKey: base.source.apiKey,
-    host: base.source.host,
-  };
-  const studioByStashId: Record<string, LocalStudio> = {};
-  return Promise.all([
-    requireDeps().loadStudios(base.source.endpoint),
-    requireDeps().loadOwned(),
-  ]).then((r) => {
-    const studios = r[0];
-    const ownedKeys = r[1] || entry.ownedKeys || {};
-    // stash_id 大小写两端不保证一致（stash_ids 端点数据 vs 场景 studio.id），
-    // 键统一小写防止 localId/image 丢失
-    studios.forEach((s) => {
-      studioByStashId[String(s.stashId).toLowerCase()] = s;
-    });
-    const seenCode: Record<string, true> = {},
-      items: Array<BoxItem<SceneRecord>> = [],
-      byStudio: Record<
-        string,
-        {
-          studio: {
-            name?: string | null;
-            stashId: string;
-            localId?: string;
-            image?: string | null;
-          };
-          items: Array<BoxItem<SceneRecord>>;
-          newest: string;
-        }
-      > = {};
-    ((entry.scenes || []) as unknown as SceneRecord[]).forEach((sc) => {
-      if (!sc?.studio) return;
-      const epKey =
-        box.endpoint.toLowerCase() + ":" + String(sc.id).toLowerCase();
-      if (ownedKeys[epKey]) return;
-      if (sc.code) {
-        const ck = "code:" + String(sc.code).trim().toLowerCase();
-        if (ownedKeys[ck] || seenCode[ck]) return;
-        seenCode[ck] = true;
-      }
-      const item = shapeBoxItem<SceneRecord>(box, sc);
-      items.push(item);
-      const stId = String(sc.studio.id);
-      let g = byStudio[stId];
-      if (!g) {
-        g = {
-          studio: studioByStashId[stId.toLowerCase()] || {
-            name: sc.studio.name,
-            stashId: stId,
-          },
-          items: [],
-          newest: "",
-        };
-        byStudio[stId] = g;
-      }
-      g.items.push(item);
-      if (sc.release_date && sc.release_date > g.newest)
-        g.newest = sc.release_date;
-    });
-    items.sort((a, b) =>
-      String(b.scene.release_date || "").localeCompare(
-        String(a.scene.release_date || "")
-      )
-    );
-    const groups: StudioGroup[] = [];
-    Object.keys(byStudio).forEach((k) => {
-      const g = byStudio[k];
-      if (!g) return;
-      g.items.sort((a, b) =>
-        String(b.scene.release_date || "").localeCompare(
-          String(a.scene.release_date || "")
-        )
-      );
-      groups.push(g);
-    });
-    groups.sort((a, b) => {
-      if (b.items.length !== a.items.length)
-        return b.items.length - a.items.length;
-      return String(b.newest).localeCompare(String(a.newest));
-    });
-    // §4.6 每工作室上限 2（总览模块 + 钻取均保留；分组计数不受限）
-    const n: Record<string, number> = {};
-    const capped = items.filter((it) => {
-      const stId2 = it.scene.studio ? String(it.scene.studio.id) : "";
-      if (!stId2) return true;
-      if ((n[stId2] || 0) >= capPerStudio()) return false;
-      n[stId2] = (n[stId2] || 0) + 1;
-      return true;
-    });
-    return {
-      source: base.source,
-      fetchedAt: entry.fetchedAt,
-      fromCache: fromCache,
-      studioCount: studios.length,
-      items: capped,
-      groups: groups,
       cacheTrim: fromCache === "network" ? null : cacheTrimOf(entry),
     };
   });

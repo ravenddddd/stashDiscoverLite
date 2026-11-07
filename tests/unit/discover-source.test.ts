@@ -4,7 +4,6 @@ import { dpSetPrefs } from "@/discover/state";
 import {
   hostOf,
   invalidateLocalMemos,
-  loadFavoriteStudios,
   loadLinkedPerformers,
   loadOwnedKeys,
   localMemosDirty,
@@ -129,25 +128,5 @@ describe("local queries", () => {
     const keys = await loadOwnedKeys(call);
     expect(keys["https://javstash.org/graphql:abc"]).toBe(true);
     expect(keys["code:abc-123"]).toBe(true);
-  });
-
-  it("maps favourite studios linked to this source", async () => {
-    const call = graphql({
-      findStudios: {
-        studios: [
-          {
-            id: 9,
-            name: "DAHLIA",
-            image_path: null,
-            stash_ids: [
-              { endpoint: "https://javstash.org/graphql", stash_id: "st1" },
-            ],
-          },
-        ],
-      },
-    });
-    expect(
-      await loadFavoriteStudios("https://javstash.org/graphql", call)
-    ).toEqual([{ localId: "9", stashId: "st1", name: "DAHLIA", image: null }]);
   });
 });

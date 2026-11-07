@@ -13,7 +13,6 @@ import {
   openPerfModal,
   PerfFilterView,
   PerfModal,
-  StudioFilterView,
   type PerfModalPayload,
 } from "@/discover/views/perf-panel";
 
@@ -54,7 +53,6 @@ beforeEach(() => {
   pageState.err = {};
   pageState.perfGroup = null;
   pageState.perfFrom = null;
-  pageState.studioGroup = null;
   pageState.search = "";
   setPageActions({
     render,
@@ -124,35 +122,6 @@ describe("renderPerfFilter", () => {
     const content = renderTree(React.createElement(PerfFilterView)).container;
     expect(content.textContent).toContain("This performer is ignored");
     expect(content.querySelector(".sdr-dp-ignbox .btn")).not.toBeNull();
-  });
-});
-
-describe("renderStudioFilter", () => {
-  it("asks to be opened from a studio card when there is no group", () => {
-    const content = renderTree(React.createElement(StudioFilterView)).container;
-    expect(content.textContent).toContain("Open from a studio card");
-  });
-
-  it("renders the studio head and its scenes", () => {
-    pageState.d = {
-      latest,
-      studios: { source: { endpoint: "https://javstash.org/graphql" } },
-    };
-    pageState.studioGroup = {
-      studio: { name: "DAHLIA", stashId: "st1", localId: "3" },
-      newest: "2026-01-02",
-      items: [
-        {
-          endpoint: "https://javstash.org/graphql",
-          scene: { id: "s1", release_date: "2026-01-01" },
-        },
-      ],
-    };
-    const content = renderTree(React.createElement(StudioFilterView)).container;
-    expect(content.querySelector(".sdr-dp-pfname")?.textContent).toBe("DAHLIA");
-    expect(content.textContent).toContain("favorited");
-    expect(content.textContent).toContain("Studio page");
-    expect(content.querySelectorAll(".scene-card")).toHaveLength(1);
   });
 });
 

@@ -1,10 +1,10 @@
 /**
- * The performer panel: the floating performer modal and the two full-page
- * filter views (performer and studio) that the cards open into.
+ * The performer panel: the floating performer modal and the full-page
+ * performer filter view that the cards open into.
  *
- * All three are the same head plus an action row plus a scene list; the modal
- * adds an overlay, a back-button layer and an Escape handler, and the filter
- * views add a back button to the view they came from.
+ * Both are the same head plus an action row plus a scene list; the modal adds
+ * an overlay, a back-button layer and an Escape handler, and the filter view
+ * adds a back button to the view it came from.
  */
 import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
@@ -73,17 +73,6 @@ interface SceneItemLike {
 
 interface PerfGroup {
   performer: PanelPerformer;
-  items: SceneItemLike[];
-  newest?: string;
-}
-
-interface StudioGroup {
-  studio: {
-    name?: string;
-    image?: string;
-    stashId?: string;
-    localId?: string | null;
-  };
   items: SceneItemLike[];
   newest?: string;
 }
@@ -465,78 +454,6 @@ export function PerfFilterView(): unknown {
   );
 }
 
-export function StudioFilterView(): unknown {
-  const group = state.studioGroup as StudioGroup | null;
-  const source = currentSource();
-  if (!group || !source) {
-    return <StateBox kind="empty" message={t("dp.panel.openFromStudio")} />;
-  }
-  const endpoint = source.endpoint;
-  const studio = group.studio || {};
-
-  return (
-    <>
-      <div className="sdr-dp-pfhead has-back">
-        <StudioPicture name={studio.name} image={studio.image} />
-        <div className="sdr-dp-pfinfo">
-          <div className="sdr-dp-pfname">{studio.name || ""}</div>
-          <div className="sdr-dp-pfmeta">
-            {t("dp.panel.newStatFav", {
-              n: group.items.length,
-              date: group.newest || "—",
-            })}
-          </div>
-        </div>
-        <BackButton
-          title={t("dp.panel.backToStudios")}
-          onClick={() => pageActions().switchView("studios")}
-        />
-      </div>
-
-      <div className="sdr-dp-pfactions">
-        {studio.localId ? (
-          <button
-            type="button"
-            className="btn btn-outline-secondary"
-            onClick={() => {
-              window.location.assign(appUrl(`/studios/${studio.localId}`));
-            }}
-          >
-            {t("dp.panel.studioPage")}
-          </button>
-        ) : null}
-        <BoxLink
-          endpoint={endpoint}
-          href={`${boxWebBase(endpoint)}/studios/${studio.stashId}`}
-        />
-      </div>
-
-      <FilterScenes items={group.items} />
-    </>
-  );
-}
-
-/**
- * The studio logo: `contain` keeps a wide logo uncropped, and the blurred copy
- * behind it fills the frame. Both come from the same source.
- */
-function StudioPicture(props: { name?: string; image?: string }): unknown {
-  const [src, setSrc] = React.useState(props.image || "");
-  return (
-    <div
-      className="sdr-dp-studiopic"
-      style={{ "--sdr-studio-bg": `url("${src.replace(/"/g, "%22")}")` }}
-    >
-      <img
-        className="sdr-dp-pfavatar sdr-dp-pfavatar--studio"
-        alt={props.name || ""}
-        src={src}
-        onError={() => setSrc("")}
-      />
-    </div>
-  );
-}
-
 /** The paginated scene list both filter views end with. */
 function FilterScenes(props: { items: SceneItemLike[] }): unknown {
   const all = sortItems(
@@ -560,7 +477,5 @@ function FilterScenes(props: { items: SceneItemLike[] }): unknown {
 }
 
 /** Mounts the performer filter view into `container`. */
-
-/** Mounts the studio filter view into `container`. */
 
 /** The modal is rendered by the page; this is the portal-less entry tests use. */

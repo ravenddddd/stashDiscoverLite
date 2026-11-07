@@ -34,7 +34,7 @@ export const CACHE_DETAILS_CHARS = 400;
  */
 export const CACHE_BUDGET_CHARS = 3_600_000;
 
-export type Family = "newScenes" | "trending" | "studios";
+export type Family = "newScenes" | "trending";
 
 export function cacheKey(host: string, family: Family): string {
   return `${LS_PREFIX}${host}:${family}.v${CACHE_FMT}`;
@@ -380,8 +380,13 @@ export function cacheInvalidate(host: string): void {
  * `follow.v1` and friends carry their own version numbers, and
  * deleting "anything ending in .v1" would delete user data. The host may
  * contain a port, so the pattern allows any prefix before the family name.
+ *
+ * `studios` stays in the pattern although no code writes it any more: the
+ * view it cached is gone, and its keys would otherwise sit at the current
+ * format version and never be swept.
  */
 const CACHE_KEY_TAIL_RE = /^(.*):(newScenes|trending|studios)\.v(\d+)$/;
+const RETIRED_FAMILIES: Record<string, true> = { studios: true };
 
 export function sweepOrphanCaches(): { removed: number; chars: number } {
   let removed = 0;
@@ -392,7 +397,14 @@ export function sweepOrphanCaches(): { removed: number; chars: number } {
       const key = localStorage.key(i);
       if (key?.indexOf(LS_PREFIX) !== 0) continue;
       const match = CACHE_KEY_TAIL_RE.exec(key.slice(LS_PREFIX.length));
-      if (!match || Number(match[3]) === CACHE_FMT) continue;
+      if (!match) continue;
+      // A retired family is stale whatever its version; the others only when
+      // they predate the current format.
+      if (
+        !RETIRED_FAMILIES[match[2] as string] &&
+        Number(match[3]) === CACHE_FMT
+      )
+        continue;
       stale.push(key);
     }
     for (const key of stale) {

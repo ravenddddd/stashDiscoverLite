@@ -16,9 +16,12 @@ import { callGQL } from "@/api/stash";
 import { t } from "@/lib/i18n";
 import { type PluginApiLike, pluginApi } from "@/native/plugin-api";
 import {
+  Alert,
+  Button,
   faSatelliteDish,
   Icon,
   NavLink as NativeNavLink,
+  Spinner,
 } from "@/native/stash";
 import {
   discoverCachedOn,
@@ -262,11 +265,15 @@ export function installDiscoverEntry(): void {
       };
       return (
         <div className="sdr-dp-page">
-          <div className="sdr-dp-state">
-            {t("dp.route.loadFailed")}
-            <button type="button" className="sdr-dp-retry" onClick={retry}>
-              {t("dp.state.retry")}
-            </button>
+          <div className="ErrorMessage-container sdr-dp-state">
+            <Alert variant="danger" className="ErrorMessage">
+              <div>
+                {t("dp.route.loadFailed")}
+                <Button variant="secondary" size="sm" onClick={retry}>
+                  {t("dp.state.retry")}
+                </Button>
+              </div>
+            </Alert>
           </div>
         </div>
       );
@@ -281,12 +288,10 @@ export function installDiscoverEntry(): void {
     if (status === "ready" && Mount) return <Mount />;
     return (
       <div className="sdr-dp-page">
-        <div className="sdr-dp-state">
-          <span className="sdr-dp-loading-dots">
-            <i />
-            <i />
-            <i />
-          </span>
+        <div className="LoadingIndicator sdr-dp-state">
+          <Spinner animation="border" role="status">
+            <span className="sr-only">{t("dp.state.loading")}</span>
+          </Spinner>
         </div>
       </div>
     );

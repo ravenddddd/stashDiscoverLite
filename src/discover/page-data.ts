@@ -10,7 +10,6 @@ import { clearAllImgFail } from "./bridge";
 import { cacheInvalidate } from "./data/cache";
 import {
   getDiscoverData,
-  getStudioData,
   getTrendingData,
   getTrendingPerformers,
   resolveBase,
@@ -36,8 +35,6 @@ const DATASETS: Record<string, Dataset> = {
     getDiscoverData(options) as unknown as Promise<DatasetResult>,
   trending: (options) =>
     getTrendingData(options) as unknown as Promise<DatasetResult>,
-  studios: (options) =>
-    getStudioData(options) as unknown as Promise<DatasetResult>,
   trendingPerf: (options) =>
     getTrendingPerformers(options) as unknown as Promise<DatasetResult>,
 };
@@ -58,21 +55,17 @@ export function setDataHandlers(handlers: {
 export function viewDataKeys(view: string): string[] {
   switch (view) {
     case "overview":
-      return ["latest", "trending", "studios", "trendingPerf"];
+      return ["latest", "trending", "trendingPerf"];
     case "latest":
     case "preview":
     case "follow":
       return ["latest"];
     case "trending":
       return ["trending"];
-    case "studios":
-      return ["studios"];
     case "performers":
       return ["latest", "trendingPerf"];
     case "perfFilter":
       return ["latest"];
-    case "studioFilter":
-      return ["studios"];
     default:
       return [];
   }

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import {
   capPerActor,
-  capPerStudio,
   DP_LOOKBACK_DEFAULT,
   dpPrefs,
   dpRecentDays,
@@ -49,8 +48,8 @@ describe("preferences", () => {
 
   it("merge instead of replacing", () => {
     dpSetPrefs({ capPerActor: 3 });
-    dpSetPrefs({ capPerStudio: 5 });
-    expect(dpPrefs()).toMatchObject({ capPerActor: 3, capPerStudio: 5 });
+    dpSetPrefs({ recentDays: 5 });
+    expect(dpPrefs()).toMatchObject({ capPerActor: 3, recentDays: 5 });
   });
 
   it("report a failed write instead of pretending", () => {
@@ -73,10 +72,8 @@ describe("numbers", () => {
     expect(toNum(null, 2)).toBe(2);
   });
 
-  it("clamps the per-actor and per-studio caps at one", () => {
-    dpSetPrefs({ capPerActor: 0, capPerStudio: -3 });
-    expect(capPerActor()).toBe(1);
-    expect(capPerStudio()).toBe(1);
+  it("clamps the per-actor cap at one", () => {
+    dpSetPrefs({ capPerActor: 0 });
     expect(capPerActor()).toBe(1);
   });
 

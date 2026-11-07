@@ -5,8 +5,9 @@ from k6cc's `stash-jav-tools` monorepo.
 
 It finds scenes on your configured stash-box instances that your library does
 not own yet: a **Discover** tab on performer and studio pages, and a **Discover**
-page for new releases from the performers and studios you follow. Scenes can be
-browsed, saved to the library, and searched for download sources through Jackett.
+page for new releases from the performers you follow and what is trending.
+Scenes can be browsed, saved to the library, and searched for download sources
+through Jackett.
 
 ## This fork
 

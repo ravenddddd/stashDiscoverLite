@@ -69,21 +69,13 @@ export interface LinkedPerformer {
   country?: string | null;
 }
 
-export interface LocalStudio {
-  localId: string;
-  stashId: string;
-  name: string;
-  image: string | null;
-}
-
-/** Local performers/studios linked to this source, and every owned key. */
+/** Local performers linked to this source, and every owned key. */
 interface LocalMemo {
   linked: Record<string, Promise<LinkedPerformer[]> | null>;
   owned: Promise<Record<string, true>> | null;
-  studios: Promise<LocalStudio[]> | null;
 }
 
-let memo: LocalMemo = { linked: {}, owned: null, studios: null };
+let memo: LocalMemo = { linked: {}, owned: null };
 /**
  * A save changes `ownedKeys`; the browser snapshot under `local.v1` has no TTL
  * of its own, so the flag makes the next read bypass it.
@@ -91,7 +83,7 @@ let memo: LocalMemo = { linked: {}, owned: null, studios: null };
 let localDirty = false;
 
 export function invalidateLocalMemos(): void {
-  memo = { linked: {}, owned: null, studios: null };
+  memo = { linked: {}, owned: null };
   localDirty = true;
 }
 
@@ -191,46 +183,6 @@ export function loadOwnedKeys(
   memo.owned = request;
   request.catch(() => {
     if (memo.owned === request) memo.owned = null;
-  });
-  return request;
-}
-
-/** Favourited studios that carry this source's stash id. */
-export function loadFavoriteStudios(
-  endpoint: string,
-  callGQL: (query: string) => Promise<Record<string, unknown>>
-): Promise<LocalStudio[]> {
-  if (memo.studios) return memo.studios;
-  const request = callGQL(
-    "query{findStudios(studio_filter:{favorite:true},filter:{per_page:-1}){studios{id name image_path stash_ids{endpoint stash_id}}}}"
-  ).then((data) => {
-    const out: LocalStudio[] = [];
-    const block = (data?.findStudios ?? {}) as {
-      studios?: Array<{
-        id: unknown;
-        name?: string;
-        image_path?: string | null;
-        stash_ids?: Array<{ endpoint?: string; stash_id?: string }>;
-      }>;
-    };
-    for (const studio of block.studios ?? []) {
-      for (const link of studio.stash_ids ?? []) {
-        if (link.endpoint === endpoint && link.stash_id) {
-          out.push({
-            localId: String(studio.id),
-            stashId: String(link.stash_id),
-            name: studio.name || "",
-            image: studio.image_path || null,
-          });
-          break;
-        }
-      }
-    }
-    return out;
-  });
-  memo.studios = request;
-  request.catch(() => {
-    if (memo.studios === request) memo.studios = null;
   });
   return request;
 }

@@ -9,6 +9,48 @@ import { setPageActions } from "@/discover/context";
 import { LS_PREFIX, pageState } from "@/discover/state";
 import { SettingsView } from "@/discover/views/settings";
 
+/**
+ * The page is native-Bootstrap markup now, and jsdom has no Bootstrap
+ * namespace; these stubs are the few components the page renders. The real
+ * markup is covered by the browser.
+ */
+function StubCard(props: Record<string, unknown>): unknown {
+  return React.createElement("div", { className: "card" }, props.children);
+}
+
+function StubButton(props: Record<string, unknown>): unknown {
+  return React.createElement(
+    "button",
+    { type: "button", onClick: props.onClick, disabled: props.disabled },
+    props.children
+  );
+}
+
+function StubControl(props: Record<string, unknown>): unknown {
+  const type = props.as === "select" ? "select" : props.type || "text";
+  return React.createElement(
+    type,
+    {
+      className: props.className,
+      value: props.value,
+      onChange: props.onChange,
+      onBlur: props.onBlur,
+      min: props.min,
+      max: props.max,
+      step: props.step,
+    },
+    props.children
+  );
+}
+
+function StubSwitch(props: Record<string, unknown>): unknown {
+  return React.createElement("input", {
+    type: "checkbox",
+    checked: props.checked,
+    onChange: props.onChange,
+  });
+}
+
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
@@ -20,6 +62,17 @@ beforeEach(() => {
       count: () => ({ scenes: 0, performers: 0 }),
       performers: () => ({}),
       scenes: () => ({}),
+    },
+  };
+  (window as unknown as { PluginApi?: Record<string, unknown> }).PluginApi = {
+    React,
+    libraries: {
+      Bootstrap: {
+        Card: StubCard,
+        Button: StubButton,
+        Alert: StubCard,
+        Form: { Control: StubControl, Switch: StubSwitch },
+      },
     },
   };
   installReactDom();
@@ -59,7 +112,6 @@ describe("renderSettings", () => {
     expect(text).toContain("Display limits");
     // The module labels come from the catalog, not from a missing `en` field.
     expect(text).toContain("Performers with releases");
-    expect(text).toContain("Studio releases");
   });
 
   it("clears the stored preferences on reset", () => {

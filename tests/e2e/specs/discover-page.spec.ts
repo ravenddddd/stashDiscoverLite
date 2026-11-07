@@ -46,27 +46,3 @@ test("the overview renders modules instead of a load error", async ({
     expect(text).not.toMatch(/load failed|加载失败|読み込みに失敗/i);
   }
 });
-
-/**
- * The studios view builds its groups in the data layer; a missing free
- * identifier there surfaced as "unknown error" only after the tab was opened,
- * because the dataset's rejection is what paints it.
- */
-test("the studios view renders without a load error", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-
-  await page.goto("/plugins/stashDiscover-ravend");
-  await expect(page.locator(".sdr-dp-page")).toBeVisible({ timeout: 20_000 });
-  await page
-    .locator(".sdr-dp-tab", { hasText: /Studios|工作室/ })
-    .first()
-    .click();
-
-  await expect(page.locator(".sdr-dp-content")).toBeVisible();
-  const states = await page.locator(".sdr-dp-state").allInnerTexts();
-  for (const text of states) {
-    expect(text).not.toMatch(/failed|exception|未知|unknown error/i);
-  }
-  expect(errors).toEqual([]);
-});

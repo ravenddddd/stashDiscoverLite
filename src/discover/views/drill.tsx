@@ -1,13 +1,15 @@
 /**
- * The drill pages: Latest (with its Released / Upcoming sub-tab), Trending and
- * Studio releases.
+ * The drill pages: Latest (with its Released / Upcoming sub-tab) and Trending.
  *
- * The three share their shape: a header row with the sub-tab and the top pager,
- * an optional strip of studio chips, the grid and the bottom pager. What differs
- * is where the items come from and how they sort.
+ * Both share their shape: a header row with the sub-tab and the top pager, the
+ * grid and the bottom pager. What differs is where the items come from and how
+ * they sort.
+ *
+ * Studio releases used to be a third drill page. It duplicated the Discover tab
+ * on a local studio page — same question ("which of this studio's scenes am I
+ * missing?"), different window — so it now lives only on the studio page.
  */
 import { t } from "@/lib/i18n";
-import { appUrl } from "@/lib/url";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
@@ -22,8 +24,6 @@ interface DrillData {
   latest?: unknown[];
   preview?: unknown[];
   items?: unknown[];
-  groups?: Array<{ studio?: { name?: string }; items: unknown[] }>;
-  studioCount?: number;
   cacheTrim?: { kept: number; seen: number } | null;
 }
 
@@ -36,7 +36,7 @@ interface DrillConfig {
   inlib?: boolean;
 }
 
-/** The four drill configurations; the chrome uses the titles. */
+/** The drill configurations; the chrome uses the titles. */
 export const DRILL: Record<string, DrillConfig> = {
   latest: {
     title: "Latest",
@@ -57,12 +57,6 @@ export const DRILL: Record<string, DrillConfig> = {
     items: (data) => data.items || [],
     sort: "hot",
     inlib: true,
-  },
-  studios: {
-    title: "Studio releases",
-    key: "studios",
-    items: (data) => data.items || [],
-    sort: "date-desc",
   },
 };
 
@@ -157,49 +151,13 @@ export function DrillView(props: { view: string }): unknown {
     <>
       {subRow ? <div className="sdr-dp-headrow">{subRow}</div> : null}
 
-      {/* Entry points into the studio-filter view; they can fill a row on
-          their own, so they stay out of the header row. */}
-      {view === "studios" && data.groups?.length ? (
-        <div className="sdr-dp-grpstrip">
-          {data.groups.map((group, index) => (
-            <button
-              key={`${group.studio?.name || "?"}:${index}`}
-              type="button"
-              className="sdr-dp-grpchip"
-              onClick={() => {
-                state.studioGroup = group;
-                pageActions().switchView("studioFilter");
-              }}
-            >
-              {`${group.studio?.name || "?"} · ${group.items.length}`}
-            </button>
-          ))}
-        </div>
-      ) : null}
-
       <PagerIndex total={all.length} perPage={perPage} byline={trimNote} />
 
       {!all.length ? (
-        // No favourites at all is a different answer from "no new releases".
-        view === "studios" && !data.studioCount ? (
-          <div className="sdr-dp-state">
-            {t("dp.drill.emptyStudios")}
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                window.location.assign(appUrl("/studios"));
-              }}
-            >
-              {t("dp.drill.openStudios")}
-            </button>
-          </div>
-        ) : (
-          <StateBox
-            kind="empty"
-            message={state.search ? t("dp.drill.noMatch") : t("dp.state.empty")}
-          />
-        )
+        <StateBox
+          kind="empty"
+          message={state.search ? t("dp.drill.noMatch") : t("dp.state.empty")}
+        />
       ) : (
         <SceneGrid
           items={pageItems as unknown as SceneItem[]}

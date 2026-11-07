@@ -362,14 +362,18 @@ export function FollowView(): unknown {
       {emptyKind === "search" ? (
         <StateBox kind="empty" message={t("dp.follow.emptySearch")} />
       ) : emptyKind === "none" ? (
-        <div className="sdr-dp-state">
-          {ignored.length
-            ? t("dp.follow.emptyAllIgnored")
-            : allFollow.length
-              ? t("dp.follow.emptyOtherSource")
-              : t("dp.follow.emptyNone")}
+        <StateBox
+          kind="empty"
+          message={
+            ignored.length
+              ? t("dp.follow.emptyAllIgnored")
+              : allFollow.length
+                ? t("dp.follow.emptyOtherSource")
+                : t("dp.follow.emptyNone")
+          }
+        >
           <ImportButton />
-        </div>
+        </StateBox>
       ) : (
         <>
           <div className="sdr-dp-followbar">

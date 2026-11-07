@@ -6,44 +6,74 @@
 import { t } from "@/lib/i18n";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
+import {
+  Alert,
+  AlertHeading,
+  Button,
+  Icon,
+  Spinner,
+  faWarning,
+} from "@/native/stash";
 import { pageState } from "../state";
 
 export type StateKind = "loading" | "error" | "empty" | null | undefined;
 
-/** The panel a view shows instead of its content. */
+/**
+ * The panel a view shows instead of its content, copied from Stash:
+ * `LoadingIndicator` (a Bootstrap Spinner over a message) and `ErrorMessage`
+ * (a danger Alert with the warning icon). The wrapper keeps the
+ * `sdr-dp-state` hook the views and the E2E suite look for.
+ */
 export function StateBox(props: {
   kind: StateKind;
   message?: string | null;
   retry?: (() => void) | null;
+  /** Extra actions (a way to open settings, import, clear the search). */
+  children?: unknown;
 }): unknown {
   if (props.kind === "loading") {
     return (
-      <div className="sdr-dp-state">
-        <span className="sdr-dp-loading-dots">
-          <i />
-          <i />
-          <i />
-        </span>
-        <div>{props.message || t("dp.state.loading")}</div>
+      <div className="LoadingIndicator sdr-dp-state">
+        <Spinner animation="border" role="status">
+          <span className="sr-only">{t("dp.state.loading")}</span>
+        </Spinner>
+        <h4 className="LoadingIndicator-message">
+          {props.message || t("dp.state.loading")}
+        </h4>
       </div>
     );
   }
   if (props.kind === "error") {
     return (
-      <div className="sdr-dp-state">
-        {props.message || t("dp.state.error")}
-        <button
-          type="button"
-          className="sdr-dp-retry"
-          onClick={() => props.retry?.()}
-        >
-          {t("dp.state.retry")}
-        </button>
+      <div className="ErrorMessage-container sdr-dp-state">
+        <Alert variant="danger" className="ErrorMessage">
+          <AlertHeading className="ErrorMessage-header">
+            <Icon icon={faWarning} />
+            {props.message || t("dp.state.error")}
+          </AlertHeading>
+          {props.retry || props.children ? (
+            <div>
+              {props.retry ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => props.retry?.()}
+                >
+                  {t("dp.state.retry")}
+                </Button>
+              ) : null}
+              {props.children}
+            </div>
+          ) : null}
+        </Alert>
       </div>
     );
   }
   return (
-    <div className="sdr-dp-state">{props.message || t("dp.state.empty")}</div>
+    <div className="sdr-dp-state">
+      <div>{props.message || t("dp.state.empty")}</div>
+      {props.children ? <div>{props.children}</div> : null}
+    </div>
   );
 }
 

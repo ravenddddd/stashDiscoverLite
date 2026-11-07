@@ -88,7 +88,7 @@ afterEach(() => {
 describe("renderFollow", () => {
   it("shows the loading panel without a dataset", () => {
     const content = renderTree(React.createElement(FollowView)).container;
-    expect(content.querySelector(".sdr-dp-loading-dots")).not.toBeNull();
+    expect(content.querySelector(".sdr-dp-state")).not.toBeNull();
   });
 
   it("says what to do when nothing is followed", () => {

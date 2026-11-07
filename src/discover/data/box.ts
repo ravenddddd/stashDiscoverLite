@@ -58,7 +58,6 @@ export const BOX_PAGE_SIZE = 1000;
 /** A hard stop, so a source that silently lowers `per_page` cannot page forever. */
 export const BOX_MAX_PAGES = 50;
 export const TRENDING_PER_PAGE = 30;
-export const STUDIO_PAGE_SIZE = 100;
 
 let client: BoxClient | null = null;
 
@@ -235,48 +234,6 @@ export function fetchTrendingScenes(box: Box): Promise<unknown[] | null> {
       )
     )
     .then((page) => page?.scenes || null);
-}
-
-/** Favourite studios' new releases: one query, `studios INCLUDES`, paged lazily. */
-export function fetchStudioScenes(
-  box: Box,
-  studioStashIds: string[],
-  sinceIsoDate: string | null
-): Promise<unknown[] | null> {
-  const api = requireClient();
-  const out: unknown[] = [];
-  let page = 1;
-
-  function one() {
-    return api.rateLimit(() =>
-      api.listScenes(
-        box,
-        {
-          date: { value: sinceIsoDate, modifier: "GREATER_THAN" },
-          studios: { value: studioStashIds, modifier: "INCLUDES" },
-          sort: "DATE",
-          direction: "DESC",
-          page,
-          per_page: STUDIO_PAGE_SIZE,
-        },
-        api.timeoutMs
-      )
-    );
-  }
-
-  function next(
-    pageResult: ScenePage | null
-  ): Promise<unknown[] | null> | unknown[] | null {
-    if (!pageResult?.scenes) return null;
-    for (const scene of pageResult.scenes) out.push(scene);
-    if (pageResult.count != null && out.length >= pageResult.count) return out;
-    if (pageResult.scenes.length === 0 || pageResult.hasMore === false)
-      return out;
-    page++;
-    return one().then(next);
-  }
-
-  return Promise.resolve(one()).then(next) as Promise<unknown[] | null>;
 }
 
 export interface TrendingPerformer {

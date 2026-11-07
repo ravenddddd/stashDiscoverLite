@@ -59,6 +59,10 @@ export const NavLink = bootstrapChild("Nav", "Link");
  * `Modal.Header` and friends are properties of the component, not separate
  * exports of the library, so the child lookup has to go through the namespace.
  */
+export const Card = bootstrapComponent("Card");
+export const Alert = bootstrapComponent("Alert");
+export const AlertHeading = bootstrapChild("Alert", "Heading");
+export const FormSwitch = bootstrapChild("Form", "Switch");
 export const Modal = bootstrapComponent("Modal");
 export const ModalHeader = bootstrapChild("Modal", "Header");
 export const ModalBody = bootstrapChild("Modal", "Body");
@@ -169,6 +173,7 @@ export const faImage = iconDefinition("faImage");
 export const faCloud = iconDefinition("faCloud");
 export const faSatelliteDish = iconDefinition("faSatelliteDish");
 export const faFlask = iconDefinition("faFlask");
+export const faWarning = iconDefinition("faWarning");
 export const faVenus = iconDefinition("faVenus");
 export const faHouse = iconDefinition("faHouse");
 export const faHeart = iconDefinition("faHeart");

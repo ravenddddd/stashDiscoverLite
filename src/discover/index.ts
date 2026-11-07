@@ -21,13 +21,11 @@ import { sweepOrphanCaches } from "./data/cache";
 import {
   configureDatasets,
   getDiscoverData,
-  getStudioData,
   getTrendingData,
   getTrendingPerformers,
 } from "./data/datasets";
 import {
   invalidateLocalMemos,
-  loadFavoriteStudios as loadFavoriteStudiosFor,
   loadLinkedPerformers as loadLinkedPerformersFor,
   loadOwnedKeys as loadOwnedKeysFor,
 } from "./data/source";
@@ -217,9 +215,6 @@ function runDiscover(): void {
   function loadOwnedKeys() {
     return loadOwnedKeysFor(SDR.callGQL);
   }
-  function loadFavoriteStudios(endpoint: string) {
-    return loadFavoriteStudiosFor(endpoint, SDR.callGQL);
-  }
 
   // The dataset entry points live in data/datasets.ts; everything they need
   // from this bundle arrives through one configuration object.
@@ -238,14 +233,12 @@ function runDiscover(): void {
     },
     loadLinked: loadLinkedPerformers,
     loadOwned: loadOwnedKeys,
-    loadStudios: loadFavoriteStudios,
   });
 
   // Console access for verifying the data layer (P2) and the stores (P4/P5).
   SDR.dp = {
     getDiscoverData,
     getTrendingData,
-    getStudioData,
     getTrendingPerformers,
     refreshAll,
     invalidateLocalMemos,
@@ -296,17 +289,16 @@ function runDiscover(): void {
     /* the shell's loading dots simply stay a moment longer */
   }
 
-  // After an import the local memos are stale: rebuild latest/studios (the
-  // cache stays; buildResult re-filters with the new ownedKeys) and mark the
-  // saved scene read.
+  // After an import the local memos are stale: rebuild the latest dataset
+  // (the cache stays; buildResult re-filters with the new ownedKeys) and mark
+  // the saved scene read.
   let savedDebounce: ReturnType<typeof setTimeout> | undefined;
   window.addEventListener(SDR.SCENE_SAVED_EVENT, () => {
     clearTimeout(savedDebounce);
     savedDebounce = setTimeout(() => {
       if (!_dp.refs.content) return;
       _dp.d.latest = null;
-      _dp.d.studios = null;
-      ensureData(["latest", "studios"]);
+      ensureData(["latest"]);
     }, 400);
   });
 

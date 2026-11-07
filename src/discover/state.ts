@@ -15,9 +15,9 @@ export const DP_LOOKBACK_DEFAULT = 30;
 
 /** The dataset cache, errors and loading marks live in `pageState`. */
 export interface PageState {
-  /** overview|follow|latest|trending|preview|performers|studios|settings|perfFilter|studioFilter */
+  /** overview|follow|latest|trending|preview|performers|settings|perfFilter */
   view: string;
-  /** Dataset cache: latest, trending, studios, trendingPerf. */
+  /** Dataset cache: latest, trending, trendingPerf. */
   d: Record<string, unknown>;
   /** Per-dataset failures; a retry clears the entry. */
   err: Record<string, unknown>;
@@ -41,8 +41,6 @@ export interface PageState {
   perfGroup: unknown;
   /** The view the performer filter came from, for its back button. */
   perfFrom: string | null;
-  /** Studio-filter view: the studio group it came from. */
-  studioGroup: unknown;
   /** The floating performer modal's payload; null when closed. */
   perfModal: unknown;
   /** Card size: 0 compact, 1 standard, 2 large (scene grids only). */
@@ -72,7 +70,6 @@ export const pageState: PageState = {
   followOpenKey: null,
   perfGroup: null,
   perfFrom: null,
-  studioGroup: null,
   perfModal: null,
   csize: 1,
   refs: {
@@ -187,10 +184,6 @@ export function notifyNewest(
 
 export function capPerActor(): number {
   return Math.max(1, toNum(dpPrefs().capPerActor, 2));
-}
-
-export function capPerStudio(): number {
-  return Math.max(1, toNum(dpPrefs().capPerStudio, 2));
 }
 
 /** Set by the page: mirrors a preferences write into the server store. */

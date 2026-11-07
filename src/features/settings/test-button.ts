@@ -16,7 +16,7 @@ import {
 import { PLUGIN_ID } from "@/constants";
 import { t } from "@/lib/i18n";
 import { type PluginApiLike, pluginApi } from "@/native/plugin-api";
-import { faFlask, Icon } from "@/native/stash";
+import { faFlask, Icon, Spinner } from "@/native/stash";
 
 /** A React element as the patch code walks it: only props and type matter. */
 interface TreeElement {
@@ -165,13 +165,7 @@ export function installSettingsTestButton(): void {
       body = React.createElement(
         "div",
         { className: "sdr-test-wait" },
-        React.createElement(
-          "span",
-          { className: "sdr-dp-loading-dots" },
-          React.createElement("i"),
-          React.createElement("i"),
-          React.createElement("i")
-        ),
+        React.createElement(Spinner, { animation: "border", size: "sm" }),
         React.createElement("span", null, t("test.testing"))
       );
     } else if (st.error) {

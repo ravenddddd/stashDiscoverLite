@@ -6,7 +6,6 @@ const cacheRead = vi.fn();
 const cacheReadStale = vi.fn();
 const cacheWrite = vi.fn();
 const fetchNewScenesForPerformers = vi.fn();
-const fetchStudioScenes = vi.fn();
 const fetchTrendingScenes = vi.fn();
 
 vi.mock("@/discover/data/cache", async (importOriginal) => {
@@ -25,7 +24,6 @@ vi.mock("@/discover/data/box", async (importOriginal) => {
     ...actual,
     fetchNewScenesForPerformers: (...args: unknown[]) =>
       fetchNewScenesForPerformers(...args),
-    fetchStudioScenes: (...args: unknown[]) => fetchStudioScenes(...args),
     fetchTrendingScenes: (...args: unknown[]) => fetchTrendingScenes(...args),
   };
 });
@@ -33,7 +31,6 @@ vi.mock("@/discover/data/box", async (importOriginal) => {
 import {
   configureDatasets,
   getDiscoverData,
-  getStudioData,
   getTrendingData,
   resolveBase,
 } from "@/discover/data/datasets";
@@ -63,7 +60,6 @@ function configure(overrides: Record<string, unknown> = {}) {
     ignore: () => null,
     loadLinked: () => Promise.resolve(linked),
     loadOwned: () => Promise.resolve({}),
-    loadStudios: () => Promise.resolve([]),
     ...overrides,
   });
 }
@@ -168,35 +164,5 @@ describe("getTrendingData", () => {
         (item: { hasLocalPerformer?: boolean }) => item.hasLocalPerformer
       )
     ).toEqual([true, false]);
-  });
-});
-
-describe("getStudioData", () => {
-  const studio = { stashId: "st1", name: "S", localId: "9", image: null };
-  const scene = (id: string) => ({
-    id,
-    release_date: "2026-01-01",
-    studio: { id: "st1", name: "S" },
-    performers: [],
-  });
-
-  function withStudios(): void {
-    cacheRead.mockReturnValue(null);
-    cacheReadStale.mockReturnValue(null);
-    configure({
-      loadStudios: () => Promise.resolve([studio]),
-      loadOwned: () => Promise.resolve({}),
-    });
-  }
-
-  it("caps the scenes per studio from the preference", async () => {
-    withStudios();
-    dpSetPrefs({ capPerStudio: 2 });
-    fetchStudioScenes.mockResolvedValue([scene("a"), scene("b"), scene("c")]);
-    const result = await getStudioData({});
-    expect(result.items).toHaveLength(2);
-    expect(result.groups).toHaveLength(1);
-    // The group keeps its full count; the cap only trims the flat list.
-    expect(result.groups[0]?.items).toHaveLength(3);
   });
 });

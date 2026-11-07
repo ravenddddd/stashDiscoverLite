@@ -14,8 +14,38 @@ import {
 } from "@/discover/ui/status";
 import { useRowTrim } from "@/discover/ui/row-trim";
 
+function StubSpinner(): unknown {
+  return React.createElement("span", { className: "spinner-border" });
+}
+
+function StubAlert(props: Record<string, unknown>): unknown {
+  return React.createElement("div", { className: "alert" }, props.children);
+}
+
+function StubAlertHeading(props: Record<string, unknown>): unknown {
+  return React.createElement("div", null, props.children);
+}
+
+function StubButton(props: Record<string, unknown>): unknown {
+  return React.createElement(
+    "button",
+    { type: "button", onClick: props.onClick },
+    props.children
+  );
+}
+
 beforeEach(() => {
   setLocale("");
+  (window as unknown as { PluginApi?: Record<string, unknown> }).PluginApi = {
+    React,
+    libraries: {
+      Bootstrap: {
+        Spinner: StubSpinner,
+        Alert: Object.assign(StubAlert, { Heading: StubAlertHeading }),
+        Button: StubButton,
+      },
+    },
+  };
   pageState.progress = null;
   pageState.refs.content = null;
 });
@@ -32,7 +62,7 @@ function mountBox(props: Record<string, unknown>): HTMLElement {
 describe("StateBox", () => {
   it("shows loading dots and the default words", () => {
     const box = mountBox({ kind: "loading" });
-    expect(box.querySelector(".sdr-dp-loading-dots")).not.toBeNull();
+    expect(box.querySelector(".LoadingIndicator")).not.toBeNull();
     expect(box.textContent).toContain("Loading…");
   });
 
@@ -40,7 +70,7 @@ describe("StateBox", () => {
     const retry = vi.fn();
     const box = mountBox({ kind: "error", message: "boom", retry });
     expect(box.textContent).toContain("boom");
-    fireEvent.click(box.querySelector(".sdr-dp-retry") as Element);
+    fireEvent.click(box.querySelector("button") as Element);
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
@@ -53,7 +83,7 @@ describe("StateBox", () => {
 
   it("follows the UI language", () => {
     setLocale("zh-CN");
-    const box = mountBox({ kind: "error" });
+    const box = mountBox({ kind: "error", retry: () => undefined });
     expect(box.textContent).toContain("加载失败");
     expect(box.textContent).toContain("重试");
   });

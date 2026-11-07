@@ -71,7 +71,6 @@ describe("module order", () => {
       "actors",
       "trending",
       "preview",
-      "studios",
       "performers",
     ]);
   });
@@ -123,7 +122,7 @@ describe("renderOverview", () => {
     const content = renderTree(React.createElement(OverviewView)).container;
     const sections = content.querySelectorAll(".sdr-dp-sec");
     expect(sections.length).toBeGreaterThan(3);
-    expect(content.querySelector(".sdr-dp-loading-dots")).not.toBeNull();
+    expect(content.querySelector(".sdr-dp-state")).not.toBeNull();
   });
 
   it("pairs trending and upcoming in one row", () => {

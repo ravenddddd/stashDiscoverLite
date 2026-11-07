@@ -18,9 +18,11 @@ import {
   toast,
 } from "../bridge";
 import { pageActions } from "../context";
+import { Button } from "@/native/stash";
 import { defaultPerformerImage } from "@/lib/default-performer-image";
 import { dpPrefs, dpSetPrefs, pageState as state, toNum } from "../state";
 import { Pager, PagerIndex } from "../ui/pager";
+import { StateBox } from "../ui/status";
 import { Tabs } from "../ui/tabs";
 import { ageFromBirth, GenderGlyph, genderSymbol } from "./perf-head";
 
@@ -808,31 +810,31 @@ export function IgnoredView(): unknown {
       ) : null}
 
       {!rows.length ? (
-        <>
-          <div className="sdr-dp-state">
-            {_ignQ
+        <StateBox
+          kind="empty"
+          message={
+            _ignQ
               ? t("dp.ignored.emptySearch", { q: _ignQ })
               : isScene
                 ? t("dp.ignored.emptyScenes")
-                : t("dp.ignored.emptyPerformers")}
-          </div>
+                : t("dp.ignored.emptyPerformers")
+          }
+        >
           {_ignQ ? (
-            <div className="sdr-dp-state-acts">
-              <button
-                type="button"
-                className="sdr-dp-retry"
-                onClick={() => {
-                  _ignQ = "";
-                  setTyped("");
-                  state.page = 1;
-                  pageActions().render();
-                }}
-              >
-                {t("dp.ignored.clearSearch")}
-              </button>
-            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                _ignQ = "";
+                setTyped("");
+                state.page = 1;
+                pageActions().render();
+              }}
+            >
+              {t("dp.ignored.clearSearch")}
+            </Button>
           ) : null}
-        </>
+        </StateBox>
       ) : (
         <>
           <PagerIndex total={rows.length} perPage={perPage} />

@@ -137,6 +137,6 @@ describe("renderPerformers", () => {
     dpSetPrefs({ perfSrc: "hot" });
     pageState.d = { latest };
     const content = renderTree(React.createElement(PerformersView)).container;
-    expect(content.querySelector(".sdr-dp-loading-dots")).not.toBeNull();
+    expect(content.querySelector(".sdr-dp-state")).not.toBeNull();
   });
 });
