@@ -4,7 +4,7 @@
  * the overview module order. Every change applies immediately and is stored in
  * the page's preferences.
  */
-import { brandNameWith, ignoreStore, storeNotify } from "../bridge";
+import { brandNameWith, ignoreStore } from "../bridge";
 import { t } from "@/lib/i18n";
 import { pageActions } from "../context";
 import {
@@ -19,7 +19,7 @@ import {
   pageState as state,
 } from "../state";
 
-import { emitUnread, storePrefsReset } from "../stores";
+import { storePrefsReset } from "../stores";
 import { type BoxLike, resolveSource } from "../data/source";
 import { el } from "../ui/dom";
 import { dpBadgePos, dpDurBadge, dpStudioBadge } from "../ui/badges";
@@ -157,7 +157,6 @@ export function renderSettings(c: HTMLElement): void {
     state.fetchedAt = 0;
     state.page = 1;
     // The badge counts per source; recompute right after switching.
-    pageActions().pollFollows(true);
     pageActions().ensureViewData();
     pageActions().render();
   });
@@ -185,45 +184,16 @@ export function renderSettings(c: HTMLElement): void {
     state.err = {};
     state.fetchedAt = 0;
     state.page = 1;
-    pageActions().pollFollows(true);
     pageActions().ensureViewData();
     pageActions().render();
   });
   rowW.appendChild(inpW);
   secG.appendChild(rowW);
   secG.appendChild(el("div", "sdr-dp-sethint", t("dp.settings.lookbackHint")));
-  // The notification switch (its own key, SDR:dp:notify, read by the main
-  // bundle's poll and the nav badge; §6.4). A switch on the right
-  // (2026-10-26: a checkbox looked wrong).
-  const notifyLabel = t("dp.settings.notify");
-  const rowN = el("div", "sdr-dp-setrow");
-  rowN.appendChild(el("span", "sdr-dp-setname", notifyLabel));
-  let notifyOn = true;
-  try {
-    notifyOn = localStorage.getItem("SDR:dp:notify") !== "0";
-  } catch (_) {}
-  const swN = switchToggle(
-    notifyOn,
-    (on) => {
-      try {
-        localStorage.setItem("SDR:dp:notify", on ? "1" : "0");
-      } catch (_) {}
-      storeNotify(on ? "1" : "0");
-      try {
-        window.dispatchEvent(new CustomEvent("sdr:notify-changed"));
-      } catch (_) {}
-    },
-    notifyLabel
-  );
-  rowN.appendChild(swN);
-  secG.appendChild(rowN);
-
-  // Whether previews count toward alerts (semantics flipped 2026-10-27,
-  // off by default): off means previews do not count as unread, do not
-  // enter the nav badge, do not get the red border and do not take a slot
-  // in "performers with new releases"; opening a performer still shows
-  // them. Independent of the master switch above; neither overrides the
-  // other.
+  // Whether previews count toward the follow list's totals (semantics
+  // flipped 2026-10-27, off by default): off means an upcoming scene does not
+  // take a slot in "performers with new releases"; opening a performer still
+  // shows them.
   const prevLabel = t("dp.settings.preview");
   const rowP = el("div", "sdr-dp-setrow");
   rowP.appendChild(el("span", "sdr-dp-setname", prevLabel));
@@ -232,8 +202,6 @@ export function renderSettings(c: HTMLElement): void {
       notifyPreviewScenes(),
       (on) => {
         dpSetPrefs({ notifyPreviewScenes: !!on });
-        emitUnread();
-        pageActions().pollFollows(true); // the badge recomputes at once
         pageActions().render();
       },
       prevLabel

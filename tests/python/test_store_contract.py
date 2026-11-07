@@ -109,10 +109,8 @@ def contract(adapter, plugin_dir):
                  "snapshot": '{"n":"A"}'},
                 {"op": "follow.set", "endpoint": ENDPOINT, "id": "P-1",
                  "meta": '{"name":"A"}'},
-                {"op": "read.set", "key": ENDPOINT + ":Scene-A", "at": BASE_MS + 5000},
                 {"op": "pref.set", "key": "theme", "value": "dark"},
                 {"op": "state.set", "key": "lastTab", "value": "all"},
-                {"op": "read.set", "key": "k2"},
                 {"op": "bogus.action", "id": "x"},
                 {"op": "ignore_scene.del", "endpoint": ENDPOINT, "id": "not-there"},
             ]
@@ -120,8 +118,6 @@ def contract(adapter, plugin_dir):
     )
     step("load.filled", "load")
     step("patch.no_ops", "patch", {})
-    step("prune_read", "prune_read", {"before": BASE_MS + 1000})
-    step("load.pruned", "load")
     step("catalog.upsert", "catalog.upsert", {"endpoint": ENDPOINT, "scenes": SCENES})
     step("catalog.upsert.again", "catalog.upsert", {"endpoint": ENDPOINT, "scenes": SCENES[:1]})
     step("catalog.upsert.bad", "catalog.upsert", {"endpoint": ENDPOINT})

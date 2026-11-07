@@ -5,11 +5,10 @@
  *
  * This is a separate script from the main bundle and reaches it through
  * `window.SDR` only. The navigation entry and the route shell belong to the
- * main bundle; this file provides the page component (`SDR.discoverMount` plus
- * the `sdr:discover-ready` event) and everything the page renders.
+ * main bundle; this file provides the page component (`SDR.discoverMount`, then
+ * the readiness signal) and everything the page renders.
  */
 import { storedLocale, setLocale } from "@/lib/i18n";
-import { setChromeSync } from "./selection";
 import { applyBadgePrefs } from "./ui/badges";
 import { relTime } from "./ui/dom";
 import { suiteTheme } from "./theme";
@@ -45,27 +44,16 @@ import {
 import {
   mountPage,
   render,
-  setUnread,
   switchView,
-  syncChrome,
   syncViewFromLocation,
 } from "./page-shell";
 import { disposeAllReact } from "./render/react-roots";
 import { importFavorites } from "./views/follow";
 import { openPerfFilter, openPerfModal } from "./views/perf-panel";
-import {
-  computeUnread,
-  emitUnread,
-  followList,
-  followToggle,
-  readIs,
-  readMark,
-  storePrefs,
-} from "./stores";
+import { followList, followToggle, storePrefs } from "./stores";
 import {
   dpPrefs,
   migratePreviewPref,
-  notifyItems,
   pageState as _dp,
   setPrefsMirror,
 } from "./state";
@@ -74,6 +62,8 @@ import {
 interface DiscoverBridge {
   version?: string;
   discoverMount?: unknown;
+  /** Resolves the route shell's readiness promise. */
+  markDiscoverReady?(): void;
   dp: Record<string, unknown>;
   dpIgnore?: {
     performers(): Record<string, unknown>;
@@ -113,12 +103,6 @@ interface ReactLike {
   useRef<T>(value: T): { current: T };
   useEffect(effect: () => (() => void) | undefined, deps: unknown[]): void;
   createElement(type: string, props: Record<string, unknown>): unknown;
-}
-
-/** A follow group as the latest dataset builds it. */
-interface FollowGroup {
-  performer: { stashId: string | number };
-  items: Array<{ endpoint: string; scene: { id: string | number } }>;
 }
 
 function runDiscover(): void {
@@ -162,9 +146,6 @@ function runDiscover(): void {
   setPageActions({
     render: () => {
       render();
-    },
-    paintFollowCounts: () => {
-      paintFollowCounts();
     },
     refresh: () => {
       doRefresh();
@@ -217,9 +198,6 @@ function runDiscover(): void {
     callGQL: (query, variables) =>
       SDR.callGQL(query, variables) as Promise<never>,
   });
-
-  // Selection repaints the chrome through the shell; the shell owns that.
-  setChromeSync(syncChrome);
 
   // The data orchestration repaints through the same render machine.
   setDataHandlers({ repaint: render });
@@ -320,54 +298,6 @@ function runDiscover(): void {
     }, 60);
   });
 
-  // The follow view's two unread counters, refreshed in place (2026-11-01):
-  // the header's "N followed · N unread" and each group's "N new · N unread".
-  // Only used while paging through the scene modal, when render() is not
-  // allowed — it would replace the cards the arrows and gestures point at.
-  // Text only, no reordering: a fully read group should sink, but moving the
-  // DOM mid-paging would change the order under the pager; the next full
-  // render lines it up.
-  function paintFollowCounts(): void {
-    const host = _dp.refs.content;
-    if (!host || _dp.view !== "follow") return;
-    const data = _dp.d.latest as { actorsWithNew?: FollowGroup[] } | null;
-    if (!data) return;
-    const byStash: Record<string, FollowGroup> = {};
-    for (const group of data.actorsWithNew || []) {
-      byStash[String(group.performer.stashId)] = group;
-    }
-    const groups = host.querySelectorAll(".sdr-dp-fgrp");
-    if (!groups.length) return;
-    let unreadTotal = 0;
-    groups.forEach((node) => {
-      const group = byStash[node.getAttribute("data-stash-id") || ""];
-      if (!group) return;
-      const items = notifyItems(group);
-      let unread = 0;
-      for (const item of items) {
-        if (!readIs(item.endpoint, item.scene.id)) unread++;
-      }
-      unreadTotal += unread;
-      const sub = node.querySelector(".sdr-dp-mini-sub");
-      if (!sub) return;
-      // All-preview groups have their own line ("N preview only"); keep it.
-      if (!items.length && group.items.length) return;
-      sub.textContent =
-        group.items.length +
-        " new · " +
-        (unread ? unread + " unread" : "all read");
-      if (unread) sub.classList.add("has-unread");
-      else sub.classList.remove("has-unread");
-    });
-    // Every followed performer has a group (one with no new releases still
-    // exists), so the group count is the header's "followed" number.
-    const count = host.querySelector(".sdr-dp-pcount");
-    if (count) {
-      count.textContent =
-        groups.length + " followed · " + unreadTotal + " unread";
-    }
-  }
-
   // The React shell: a ref is mounted once and the vanilla renderer owns the
   // subtree from then on.
   function DiscoverPage(): unknown {
@@ -385,7 +315,7 @@ function runDiscover(): void {
   // The main bundle's route shell renders this and waits for the event.
   SDR.discoverMount = DiscoverPage;
   try {
-    window.dispatchEvent(new CustomEvent("sdr:discover-ready"));
+    SDR.markDiscoverReady?.();
   } catch {
     /* the shell's loading dots simply stay a moment longer */
   }
@@ -394,15 +324,7 @@ function runDiscover(): void {
   // cache stays; buildResult re-filters with the new ownedKeys) and mark the
   // saved scene read.
   let savedDebounce: ReturnType<typeof setTimeout> | undefined;
-  window.addEventListener(SDR.SCENE_SAVED_EVENT, (event) => {
-    const detail = (
-      event as CustomEvent<{
-        item?: { endpoint?: string; scene?: { id: string | number } };
-      }>
-    ).detail;
-    const item = detail?.item;
-    if (item?.endpoint && item.scene) readMark(item.endpoint, item.scene.id);
-    emitUnread();
+  window.addEventListener(SDR.SCENE_SAVED_EVENT, () => {
     clearTimeout(savedDebounce);
     savedDebounce = setTimeout(() => {
       if (!_dp.refs.content) return;
@@ -412,35 +334,9 @@ function runDiscover(): void {
     }, 400);
   });
 
-  // Paging to a scene in the modal (arrows, swipe, keyboard — 2026-11-01):
-  // mark it read and drop the unread border. The card-click path already does
-  // this; this covers "navigated past it". No render(): rebuilding the group
-  // would replace the nodes the pager points at, so the headers catch up on
-  // the next full render.
-  window.addEventListener("sdr:scene-viewed", (event) => {
-    const detail = (
-      event as CustomEvent<{
-        item?: { endpoint?: string; scene?: { id: string | number } };
-        el?: HTMLElement;
-      }>
-    ).detail;
-    const item = detail?.item;
-    if (!item?.endpoint || !item.scene) return;
-    readMark(item.endpoint, item.scene.id);
-    const node = detail.el;
-    if (node?.classList) {
-      node.classList.remove("sdr-card-new");
-    }
-    emitUnread();
-    paintFollowCounts();
-  });
-
   // Console access for the stores (P4.7/P5).
   SDR.dp.followList = followList;
   SDR.dp.followToggle = followToggle;
-  SDR.dp.readIs = readIs;
-  SDR.dp.readMark = readMark;
-  SDR.dp.computeUnread = computeUnread;
   SDR.dp.importFavorites = importFavorites;
 
   function init(): void {
@@ -449,21 +345,14 @@ function runDiscover(): void {
     // too"; the defaults mean only an explicit opt-in needs migrating.
     migratePreviewPref();
     THEME.start();
-    // The follow tab's dot follows the same event stream as the nav badge
-    // (§10, poll driven). Start from the value the main bundle stored, since
-    // on a hard refresh the event can arrive before this page mounts.
+    // The read/unread records are gone; drop the keys a previous version left.
     try {
-      const stored = JSON.parse(
-        localStorage.getItem("SDR:dp:unread.v1") || "null"
-      ) as { n?: unknown } | null;
-      if (stored && typeof stored.n === "number") setUnread(stored.n);
+      localStorage.removeItem("SDR:dp:read.v1");
+      localStorage.removeItem("SDR:dp:unread.v1");
+      localStorage.removeItem("SDR:dp:notify");
     } catch {
-      /* the badge starts at zero */
+      /* storage unavailable: nothing to clean */
     }
-    window.addEventListener("sdr:unread-changed", (event) => {
-      const detail = (event as CustomEvent<number>).detail;
-      setUnread(detail || 0);
-    });
     // The nav badge links to ?view=follow; React Router does not remount the
     // page for a search-only change, so poll the location once a second.
     setInterval(syncViewFromLocation, 1000);

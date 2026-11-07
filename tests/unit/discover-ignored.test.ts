@@ -35,7 +35,6 @@ beforeEach(() => {
   };
   setPageActions({
     render: vi.fn(),
-    paintFollowCounts: vi.fn(),
     refresh: vi.fn(),
     switchView: vi.fn(),
     ensureData: vi.fn(),

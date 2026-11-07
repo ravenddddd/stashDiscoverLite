@@ -194,12 +194,6 @@ export const icons = {
   ),
   back: sv('<path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/>'),
   refresh: sv('<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/>'),
-  grid: sv(
-    '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'
-  ),
-  list: sv(
-    '<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>'
-  ),
   heartFill: sv(
     '<path d="M12 20s-7-4.5-9-9c-1.5-3.5 1-7 4.5-7 2 0 3.5 1 4.5 2.5C13 5 14.5 4 16.5 4 20 4 22.5 7.5 21 11c-2 4.5-9 9-9 9z"/>',
     "currentColor"
@@ -209,20 +203,5 @@ export const icons = {
   heartOff: sv(
     '<path d="M12 20s-7-4.5-9-9c-1.5-3.5 1-7 4.5-7 2 0 3.5 1 4.5 2.5C13 5 14.5 4 16.5 4 20 4 22.5 7.5 21 11c-2 4.5-9 9-9 9z"/><path d="M4 4l16 16" stroke-width="2.6"/>'
   ),
-  // "More filters": two sliders, which reads as several adjustable options.
-  filter: sv(
-    '<circle cx="9" cy="7" r="2.5"/><path d="M3 7h3.5M11.5 7H21"/><circle cx="15" cy="17" r="2.5"/><path d="M3 17h9.5M17.5 17H21"/>'
-  ),
   check: sv('<path d="M20 6L9 17l-5-5"/>'),
-  // Two shapes for selection: the entry is "a box with a pen" (the capability),
-  // select-all is an empty and a ticked box (its state). A checkbox entry reads
-  // as already selected, and three ticked rows collide with the list view.
-  select: sv('<rect x="3" y="3" width="18" height="18" rx="3.5"/>'),
-  selectOn: sv(
-    '<rect x="3" y="3" width="18" height="18" rx="3.5"/><path d="M7.5 12.3l3.2 3.2 5.8-6.4"/>'
-  ),
-  selToggle: sv(
-    '<path d="M12.5 3H5.5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-6.5"/><path d="M17.6 3.6l2.8 2.8L11.6 15l-3.7.9.9-3.7z"/>'
-  ),
-  close: sv('<path d="M4.5 4.5l15 15M19.5 4.5l-15 15"/>'),
 };

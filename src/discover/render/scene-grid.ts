@@ -24,8 +24,6 @@ export interface DecorateOptions {
   days?: boolean;
   /** Mark scenes whose performer is in the library. */
   inlib?: boolean;
-  /** Track the unread border and clear it on open. */
-  unread?: boolean;
 }
 
 export type GridOptions = DecorateOptions;

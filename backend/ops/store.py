@@ -11,7 +11,6 @@ from ..store import catalog, db, decisions, images, schema, shots, sync
 OPS = {
     "load": decisions.load,
     "patch": decisions.patch,
-    "prune_read": decisions.prune_read,
     "catalog.upsert": catalog.upsert,
     "catalog.query": catalog.query,
     "catalog.scene": catalog.scene,

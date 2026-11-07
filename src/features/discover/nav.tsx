@@ -8,16 +8,19 @@
  * same wave as every other plugin's patches — because the lazy page module
  * loads a settings fetch later and would lose that race.
  *
- * The route shell renders the page once `window.SDR.discoverMount` exists; the
- * page module signals readiness with "sdr:discover-ready" and the shell also
- * polls, because React's passive effects can run after that event fired.
+ * The route shell renders the page once `window.SDR.discoverMount` exists. The
+ * page module settles one readiness promise (`loader.discoverSignal`); awaiting
+ * it has no event/listener race and needs no polling.
  */
 import { callGQL } from "@/api/stash";
 import { t } from "@/lib/i18n";
 import { type PluginApiLike, pluginApi } from "@/native/plugin-api";
 import { faSatelliteDish, Icon } from "@/native/stash";
-import { dpCachedUnread, notifyMuted } from "@/stores/follow-poll";
-import { discoverCachedOn, injectDiscoverScript } from "./loader";
+import {
+  discoverCachedOn,
+  discoverSignal,
+  injectDiscoverScript,
+} from "./loader";
 
 /** The props the two patches carry; both arrive from Stash's own render. */
 interface PatchProps {
@@ -175,47 +178,28 @@ export function installDiscoverEntry(): void {
     return items.indexOf(NAV_ID) !== -1 || forceNav;
   }
 
-  let navUnread = dpCachedUnread(); // §10: restore the badge from the poll cache on hard refresh
-
   function navIcon(className: string): unknown {
     return <Icon icon={faSatelliteDish} className={className} />;
   }
 
-  // Nav item with unread badge; hides itself on "sdr:discover-disabled"
-  // (stale localStorage cache said on, settings fetch corrected to off);
-  // re-renders on "sdr:locale-changed" (first paint may precede locale init)
-  // and "sdr:notify-changed" (§6.4 mute toggle hides the badge instantly).
+  // The nav item hides itself on "sdr:discover-disabled" (a stale
+  // localStorage cache said on, the settings fetch corrected it to off) and
+  // re-renders on "sdr:locale-changed" (the first paint may precede locale
+  // init).
   function DiscoverNavItem(): unknown {
-    const s = React.useState(navUnread);
-    const lc = React.useState(0); // bump to re-render after locale/mute init
+    const [hidden, setHidden] = React.useState(false);
+    const lc = React.useState(0);
     React.useEffect(() => {
-      const h = (e: Event) => {
-        navUnread = (e as CustomEvent<number>).detail || 0;
-        s[1](navUnread);
-      };
-      const off = () => {
-        s[1](-1);
-      };
-      const loc = () => {
-        lc[1]((value) => value + 1);
-      }; // functional bump: the closure's lc[0] goes stale after the first fire
-      window.addEventListener("sdr:unread-changed", h);
+      const off = () => setHidden(true);
+      const loc = () => lc[1]((value) => value + 1);
       window.addEventListener("sdr:discover-disabled", off);
       window.addEventListener("sdr:locale-changed", loc);
-      window.addEventListener("sdr:notify-changed", loc);
       return () => {
-        window.removeEventListener("sdr:unread-changed", h);
         window.removeEventListener("sdr:discover-disabled", off);
         window.removeEventListener("sdr:locale-changed", loc);
-        window.removeEventListener("sdr:notify-changed", loc);
       };
     }, []);
-    const unread = s[0];
-    if (unread < 0) return null; // disabled mid-session
-    const muted = notifyMuted();
-    const showBadge = unread > 0 && !muted;
-    const to =
-      "/plugins/stashDiscover-ravend" + (showBadge ? "?view=follow" : "");
+    if (hidden) return null;
     return (
       <Nav
         as="div"
@@ -224,101 +208,87 @@ export function installDiscoverEntry(): void {
       >
         <NavLink
           exact
-          to={to}
+          to="/plugins/stashDiscover-ravend"
           activeClassName="active"
           className="minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center btn btn-primary sdr-nav-item"
         >
           {navIcon("nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0")}
           <span>{t("dp.shell.title")}</span>
-          {showBadge ? (
-            <span className="sdr-nav-badge">
-              {unread > 99 ? "99+" : String(unread)}
-            </span>
-          ) : null}
         </NavLink>
       </Nav>
     );
   }
 
-  // Route shell: renders the real page from window.SDR.discoverMount once
-  // discover.js signals ready; loading dots before that; a note if the
-  // setting turned out to be off. Readiness has TWO channels: the
-  // "sdr:discover-ready" event (fast path) and a direct flag poll (safety
-  // net) — React runs passive effects after commit, so on a hard refresh
-  // the event can fire in that gap, before the listener attaches, and the
-  // shell would wait forever. The poll also degrades to an error + retry
-  // if the module never arrives (~30s) and keeps watching, so a retry
-  // that lands still flips the page.
+  // Route shell: renders the real page from window.SDR.discoverMount once the
+  // page module has mounted; loading dots before that; a note if the setting
+  // turned out to be off. The page is a separate script, so readiness is one
+  // promise the loader settles (see loader.discoverSignal): awaiting it has no
+  // event/listener race, and no polling. The disabled event still arrives on
+  // its own, because the settings check can land after the page mounted.
   function DiscoverRouteShell(): unknown {
-    const s = React.useState(window.SDR?.discoverMount ? 1 : 0);
-    const att = React.useState(0); // retry counter: re-arms the poll
+    const [status, setStatus] = React.useState<
+      "loading" | "ready" | "disabled" | "failed"
+    >(window.SDR?.discoverMount ? "ready" : "loading");
+    const [attempt, setAttempt] = React.useState(0);
+
     React.useEffect(() => {
-      const ready = () => {
-        s[1](window.SDR?.discoverMount ? 1 : 0);
-      };
-      const off = () => {
-        s[1](-1);
-      };
-      window.addEventListener("sdr:discover-ready", ready);
-      window.addEventListener("sdr:discover-disabled", off);
-      let ticks = 0;
-      const poll = setInterval(() => {
-        if (window.SDR?.discoverMount) {
-          s[1](1);
-          return;
+      let live = true;
+      const timer = setTimeout(() => {
+        if (live) {
+          setStatus((current) => (current === "loading" ? "failed" : current));
         }
-        // 30s (150 × 200ms) before declaring failure. It used to be 20s: on
-        // a busy Stash the injected page can take longer than that to be ready,
-        // Stuck on "module failed to load"; a refresh fixed it (forum
-        // report 2026-10-29). Wait this once — no second extension.
-        if (++ticks > 150) s[1]((value) => (value === -1 ? value : -2)); // never downgrade the "disabled" note
-      }, 200);
+      }, 30_000);
+      const off = () => {
+        setStatus("disabled");
+      };
+      window.addEventListener("sdr:discover-disabled", off);
+      void discoverSignal().then((state) => {
+        if (live) setStatus(state);
+      });
       return () => {
-        clearInterval(poll);
-        window.removeEventListener("sdr:discover-ready", ready);
+        live = false;
+        clearTimeout(timer);
         window.removeEventListener("sdr:discover-disabled", off);
       };
-    }, [att[0]]);
-    const st = s[0];
-    if (st < 0) {
-      if (st === -2 && !window.SDR?.discoverMount) {
-        const retry = () => {
-          s[1](0);
-          att[1]((value) => value + 1);
-          injectDiscoverScript(true);
-        };
-        return (
-          <div className="sdr-dp-page">
-            <div className="sdr-dp-state">
-              {t("dp.route.loadFailed")}
-              <button type="button" className="sdr-dp-retry" onClick={retry}>
-                {t("dp.state.retry")}
-              </button>
-            </div>
+    }, [attempt]);
+
+    const Mount = window.SDR?.discoverMount as AnyComponent | undefined;
+    if (status === "failed" || (status === "ready" && !Mount)) {
+      const retry = () => {
+        setStatus("loading");
+        setAttempt((value) => value + 1);
+        injectDiscoverScript(true);
+      };
+      return (
+        <div className="sdr-dp-page">
+          <div className="sdr-dp-state">
+            {t("dp.route.loadFailed")}
+            <button type="button" className="sdr-dp-retry" onClick={retry}>
+              {t("dp.state.retry")}
+            </button>
           </div>
-        );
-      }
+        </div>
+      );
+    }
+    if (status === "disabled") {
       return (
         <div className="sdr-dp-page">
           <div className="sdr-dp-state">{t("dp.route.disabled")}</div>
         </div>
       );
     }
-    if (st === 0 || !window.SDR?.discoverMount) {
-      return (
-        <div className="sdr-dp-page">
-          <div className="sdr-dp-state">
-            <span className="sdr-dp-loading-dots">
-              <i />
-              <i />
-              <i />
-            </span>
-          </div>
+    if (status === "ready" && Mount) return <Mount />;
+    return (
+      <div className="sdr-dp-page">
+        <div className="sdr-dp-state">
+          <span className="sdr-dp-loading-dots">
+            <i />
+            <i />
+            <i />
+          </span>
         </div>
-      );
-    }
-    const Mount = window.SDR?.discoverMount as AnyComponent | undefined;
-    return Mount ? <Mount /> : null;
+      </div>
+    );
   }
 
   try {

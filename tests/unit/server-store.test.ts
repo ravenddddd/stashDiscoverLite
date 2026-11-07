@@ -12,7 +12,6 @@ const EMPTY = {
   ignore_scenes: [],
   ignore_performers: [],
   followed: [],
-  read_marks: {},
   prefs: {},
 };
 
@@ -53,15 +52,10 @@ describe("hydration", () => {
         },
       })
     );
-    localStorage.setItem(
-      "SDR:dp:read.v1",
-      JSON.stringify({ marks: { "https://e/graphql:s2": 3 } })
-    );
     localStorage.setItem("SDR:dp:prefs", '{"recentDays":30}');
-    localStorage.setItem("SDR:dp:notify", "0");
 
     mockRun.mockResolvedValueOnce(EMPTY);
-    mockRun.mockResolvedValueOnce({ applied: 4, errors: [] });
+    mockRun.mockResolvedValueOnce({ applied: 3, errors: [] });
 
     const store = await freshStore();
     await store.whenStoreReady();
@@ -80,12 +74,7 @@ describe("hydration", () => {
           id: "s1",
         }),
         expect.objectContaining({ op: "follow.set", id: "p1" }),
-        expect.objectContaining({
-          op: "read.set",
-          key: "https://e/graphql:s2",
-        }),
         expect.objectContaining({ op: "pref.set", key: "discover" }),
-        expect.objectContaining({ op: "pref.set", key: "notify" }),
       ])
     );
   });
@@ -110,8 +99,7 @@ describe("hydration", () => {
           created_at: 2,
         },
       ],
-      read_marks: { "https://e/graphql:s2": 3 },
-      prefs: { discover: '{"recentDays":7}', notify: "0" },
+      prefs: { discover: '{"recentDays":7}' },
     });
 
     const store = await freshStore();
@@ -132,11 +120,9 @@ describe("hydration", () => {
         },
       },
     });
-    expect(JSON.parse(localStorage.getItem("SDR:dp:read.v1") ?? "")).toEqual({
-      marks: { "https://e/graphql:s2": 3 },
-    });
+    expect(localStorage.getItem("SDR:dp:read.v1")).toBeNull();
     expect(localStorage.getItem("SDR:dp:prefs")).toBe('{"recentDays":7}');
-    expect(localStorage.getItem("SDR:dp:notify")).toBe("0");
+    expect(localStorage.getItem("SDR:dp:notify")).toBeNull();
   });
 
   it("stays on localStorage when the backend is unavailable", async () => {
@@ -145,7 +131,7 @@ describe("hydration", () => {
 
     const store = await freshStore();
     await store.whenStoreReady();
-    store.storeBridge.readMark("e:1", 1);
+    store.storeBridge.followSet({ stashId: "p1", endpoint: "e" });
     await sleep(80);
 
     expect(mockRun).toHaveBeenCalledTimes(1);
@@ -154,12 +140,12 @@ describe("hydration", () => {
 });
 
 describe("write-through", () => {
-  it("sends follow, read, prefs and notify ops in one patch", async () => {
+  it("sends follow and prefs ops in one patch", async () => {
     mockRun.mockResolvedValueOnce(EMPTY);
     const store = await freshStore();
     await store.whenStoreReady();
     mockRun.mockClear();
-    mockRun.mockResolvedValue({ applied: 5, errors: [] });
+    mockRun.mockResolvedValue({ applied: 3, errors: [] });
 
     store.storeBridge.followSet({
       stashId: "P1",
@@ -168,9 +154,7 @@ describe("write-through", () => {
       addedAt: 5,
     });
     store.storeBridge.followDel("https://E/graphql", "P1");
-    store.storeBridge.readMark("E:1", 9);
     store.storeBridge.prefs('{"a":1}');
-    store.storeBridge.notify("0");
     await sleep(80);
 
     const patch = mockRun.mock.calls[0]?.[0] as {
@@ -191,9 +175,7 @@ describe("write-through", () => {
         created_at: 5,
       },
       { op: "follow.del", endpoint: "https://e/graphql", id: "p1" },
-      { op: "read.set", key: "e:1", at: 9 },
       { op: "pref.set", key: "discover", value: '{"a":1}' },
-      { op: "pref.set", key: "notify", value: "0" },
     ]);
   });
 

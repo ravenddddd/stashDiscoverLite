@@ -22,7 +22,10 @@ import { getPluginSettings } from "./config/settings";
 import { installDiscoverEntry } from "./features/discover/nav";
 import { setupObservers } from "./features/tab/watch";
 import { installSettingsTestButton } from "./features/settings/test-button";
-import { maybeLoadDiscover } from "./features/discover/loader";
+import {
+  maybeLoadDiscover,
+  markDiscoverReady,
+} from "./features/discover/loader";
 import { syncStickyEnv } from "./features/discover/sticky";
 import { sessionState as _state } from "./features/tab/state/session";
 import { dpIgnore } from "./stores/ignore";
@@ -31,7 +34,6 @@ import {
   storeBridge,
   whenStoreReady,
 } from "./stores/server-store";
-import { dpPollFollowed } from "./stores/follow-poll";
 import { clearAllImgFail } from "./stores/image-fail";
 import { callGQL } from "./api/stash";
 import { callBoxPerformerList, callBoxSceneList } from "./api/boxes";
@@ -297,6 +299,8 @@ export function installPlugin(): void {
     BOX_TIMEOUT_MS: BOX_TIMEOUT_MS,
     // rendering
     layoutCardGrid: layoutCardGrid,
+    // The lazy page settles the route shell's readiness promise through this.
+    markDiscoverReady: markDiscoverReady,
     // The Discover page's React cards open the scene modal; its state (the
     // sequence and the back stack) must stay in this bundle.
     openModal: openModal,
@@ -321,8 +325,6 @@ export function installPlugin(): void {
     // 贴顶环境（顶栏高度 / 页面底色）：发现页挂载时再量一次，防止插件脚本
     // 早于 Stash 顶栏就绪时量到 0
     syncStickyEnv: syncStickyEnv,
-    // follow polling (force = bypass the 6h throttle; used after favorites import)
-    pollFollowed: dpPollFollowed,
     // 返回键先关弹窗（discover.js 的四个弹窗复用同一套垫片）
     modalBack: modalBack,
     // 弹层滚到边界别把背后页面带走（场景详情弹窗与 discover.js 的弹层共用）
@@ -367,7 +369,6 @@ export function installPlugin(): void {
       setTimeout(ensureTabInjected, 1000);
     }
     maybeLoadDiscover();
-    dpPollFollowed(); // §6.4: follow-up check on Stash open, 6h-throttled inside
   }
 
   if (document.readyState === "loading") {

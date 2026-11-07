@@ -45,13 +45,6 @@ export interface PageState {
   studioGroup: unknown;
   /** Card size: 0 compact, 1 standard, 2 large (scene grids only). */
   csize: number;
-  /** Selection: items keep click order; keys are "endpoint:id". */
-  sel: {
-    on: boolean;
-    keys: Record<string, number>;
-    items: unknown[];
-    busy: boolean;
-  };
   /** Chrome element references (head/tabs/toolbar/content). */
   refs: PageRefs;
 }
@@ -64,10 +57,6 @@ export interface PageRefs {
   updated: HTMLElement | null;
   refresh: HTMLButtonElement | null;
   tabs: HTMLElement | null;
-  selCount: HTMLElement | null;
-  selAll: HTMLButtonElement | null;
-  selFollow: HTMLButtonElement | null;
-  selIgnore: HTMLButtonElement | null;
   content: HTMLElement | null;
 }
 
@@ -88,7 +77,6 @@ export const pageState: PageState = {
   perfFrom: null,
   studioGroup: null,
   csize: 1,
-  sel: { on: false, keys: {}, items: [], busy: false },
   refs: {
     page: null,
     title: null,
@@ -96,10 +84,6 @@ export const pageState: PageState = {
     updated: null,
     refresh: null,
     tabs: null,
-    selCount: null,
-    selAll: null,
-    selFollow: null,
-    selIgnore: null,
     content: null,
   },
 };

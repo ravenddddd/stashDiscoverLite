@@ -13,6 +13,44 @@ import { appUrl } from "@/lib/url";
 
 const DISCOVER_CACHE_KEY = "SDR:discoverOn";
 
+/** How the readiness handshake ends: the page mounted, or the switch is off. */
+export type DiscoverSignal = "ready" | "disabled";
+
+let settle: ((state: DiscoverSignal) => void) | null = null;
+let settled: DiscoverSignal | null = null;
+const signal = new Promise<DiscoverSignal>((resolve) => {
+  settle = resolve;
+});
+
+/**
+ * One promise for the route shell to await.
+ *
+ * The page module is a separate script; it resolves this right after it
+ * publishes `discoverMount`. The shell needs no polling: awaiting beats
+ * racing an event against React's effect timing.
+ */
+export function discoverSignal(): Promise<DiscoverSignal> {
+  return signal;
+}
+
+/** The page module calls this through `window.SDR` once it has mounted. */
+export function markDiscoverReady(): void {
+  if (settled) return;
+  settled = "ready";
+  settle?.("ready");
+}
+
+/** The cached flag said on but the real setting says off. */
+export function markDiscoverDisabled(): void {
+  if (!settled) {
+    settled = "disabled";
+    settle?.("disabled");
+  }
+  // The event is how a nav item (and a shell mounted before the settings
+  // fetch finished) hides immediately; the promise is only read once.
+  window.dispatchEvent(new CustomEvent("sdr:discover-disabled"));
+}
+
 export function discoverCachedOn(): boolean {
   try {
     return localStorage.getItem(DISCOVER_CACHE_KEY) !== "0";
@@ -60,7 +98,7 @@ export function maybeLoadDiscover(): void {
       } else if (cachedOn) {
         // The cached flag said on but the switch is off: hide the entry now;
         // the next load skips registration entirely.
-        window.dispatchEvent(new CustomEvent("sdr:discover-disabled"));
+        markDiscoverDisabled();
       }
     })
     .catch((error: unknown) => {

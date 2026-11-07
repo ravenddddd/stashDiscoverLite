@@ -65,12 +65,6 @@ CREATE TABLE followed (
   PRIMARY KEY (endpoint, performer_id)
 ) WITHOUT ROWID;
 
-CREATE TABLE read_marks (
-  scene_key TEXT PRIMARY KEY,     -- endpoint:scene_id, lower-cased
-  marked_at INTEGER NOT NULL
-);
-CREATE INDEX read_marks_at ON read_marks(marked_at);
-
 CREATE TABLE prefs (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL,            -- JSON
@@ -88,16 +82,15 @@ CREATE TABLE app_state (
 already normalises them that way, and the primary key is what dedupes writes
 from two browsers.
 
-`read_marks` expires after seven days, matching the browser's own rule. `load`
-prunes expired rows before returning.
+A v10 migration drops the `read_marks` table an earlier version created: the
+read/unread records are gone.
 
-`prefs` holds the Discover page's settings blob (`discover`) and the
-notification switch (`notify`). The `import` blob is no longer written (the
-import flow was removed) but old rows may still exist.
+`prefs` holds the Discover page's settings blob (`discover`). The `import` blob
+is no longer written (the import flow was removed) but old rows may still
+exist.
 
-`app_state` holds derived values (unread badge, last poll time). It is created
-in v1 but not synchronised yet: losing it costs one badge refresh, not a
-decision.
+`app_state` holds derived values. It is created in v1 but not synchronised
+yet: losing it costs a refresh, not a decision.
 
 ## Operations
 
@@ -107,7 +100,6 @@ One `runPluginOperation` call, `mode: "store"`, with `op` and `payload`:
 |---|---|---|
 | `load` | — | every row, shaped for the client |
 | `patch` | `{"ops": [...]}` | `{"applied": n, "errors": [...]}` |
-| `prune_read` | `{"before": ms}` | `{"deleted": n}` |
 | `catalog.upsert` | `{"endpoint", "scenes": [...]}` | `{"upserted", "known", "errors"}` |
 | `catalog.query` | filters (`endpoint`, `performer`, `studio`, `since`, `missing_only`, `limit`, `offset`) | `{"count", "scenes"}` |
 | `catalog.replace_owned` | `{"keys": [...]}` | `{"count"}` |
@@ -126,8 +118,6 @@ ignore_performer.set  endpoint, id, snapshot, created_at
 ignore_performer.del  endpoint, id
 follow.set            endpoint, id, meta, created_at
 follow.del            endpoint, id
-read.set              key, at
-read.del              key
 pref.set              key, value
 pref.del              key
 state.set             key, value

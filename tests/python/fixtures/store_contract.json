@@ -2,11 +2,10 @@
   {
     "op": "load.empty",
     "result": {
-      "version": 9,
+      "version": 10,
       "ignore_scenes": [],
       "ignore_performers": [],
       "followed": [],
-      "read_marks": {},
       "prefs": {},
       "app_state": {}
     }
@@ -14,14 +13,16 @@
   {
     "op": "patch.mixed",
     "result": {
-      "applied": 8,
-      "errors": ["op 7: unknown op: bogus.action"]
+      "applied": 6,
+      "errors": [
+        "op 5: unknown op: bogus.action"
+      ]
     }
   },
   {
     "op": "load.filled",
     "result": {
-      "version": 9,
+      "version": 10,
       "ignore_scenes": [
         {
           "endpoint": "https://box.test/graphql",
@@ -35,7 +36,7 @@
           "endpoint": "https://box.test/graphql",
           "id": "p-1",
           "snapshot": "{\"n\":\"A\"}",
-          "created_at": 1700000001000
+          "created_at": 1700000000000
         }
       ],
       "followed": [
@@ -43,13 +44,9 @@
           "endpoint": "https://box.test/graphql",
           "id": "p-1",
           "meta": "{\"name\":\"A\"}",
-          "created_at": 1700000002000
+          "created_at": 1700000001000
         }
       ],
-      "read_marks": {
-        "https://box.test/graphql:scene-a": 1700000005000,
-        "k2": 1700000006000
-      },
       "prefs": {
         "theme": "dark"
       },
@@ -62,52 +59,6 @@
     "op": "patch.no_ops",
     "error": "ValueError",
     "message": "patch payload must contain an ops list"
-  },
-  {
-    "op": "prune_read",
-    "result": {
-      "deleted": 0
-    }
-  },
-  {
-    "op": "load.pruned",
-    "result": {
-      "version": 9,
-      "ignore_scenes": [
-        {
-          "endpoint": "https://box.test/graphql",
-          "id": "scene-a",
-          "snapshot": "{\"x\":1}",
-          "created_at": 1699999995000
-        }
-      ],
-      "ignore_performers": [
-        {
-          "endpoint": "https://box.test/graphql",
-          "id": "p-1",
-          "snapshot": "{\"n\":\"A\"}",
-          "created_at": 1700000001000
-        }
-      ],
-      "followed": [
-        {
-          "endpoint": "https://box.test/graphql",
-          "id": "p-1",
-          "meta": "{\"name\":\"A\"}",
-          "created_at": 1700000002000
-        }
-      ],
-      "read_marks": {
-        "https://box.test/graphql:scene-a": 1700000005000,
-        "k2": 1700000006000
-      },
-      "prefs": {
-        "theme": "dark"
-      },
-      "app_state": {
-        "lastTab": "all"
-      }
-    }
   },
   {
     "op": "catalog.upsert",
@@ -136,10 +87,8 @@
       "count": 2,
       "scenes": [
         {
-          "endpoint": "https://box.test/graphql",
           "id": "Scene-A",
           "code": "ABC-123",
-          "dedupe_key": "code:abc-123",
           "title": "Title A",
           "release_date": "2026-01-02",
           "duration": 5400,
@@ -148,26 +97,8 @@
             "name": "Studio One"
           },
           "details": "Details A",
-          "production_date": "2026-01-01",
-          "director": "Dir",
-          "images": ["https://img.test/a.jpg"],
-          "urls": [
-            {
-              "url": "https://r18.dev/videos/vod/movies/detail/-/id=abc001/",
-              "site": "Site One",
-              "icon": "https://img.test/icon.png",
-              "category": "Streaming",
-              "category_order": 2,
-              "icon_local": ""
-            },
-            {
-              "url": "https://other.test/x",
-              "site": "Other",
-              "icon": "",
-              "category": "",
-              "category_order": 0,
-              "icon_local": ""
-            }
+          "images": [
+            "https://img.test/a.jpg"
           ],
           "tags": [
             {
@@ -179,8 +110,6 @@
               "name": "plain"
             }
           ],
-          "first_seen_at": 1700000011000,
-          "last_seen_at": 1700000012000,
           "shots_status": "",
           "cover_local": "",
           "performers": [
@@ -188,18 +117,13 @@
               "id": "P-1",
               "name": "Perf One",
               "image": "https://img.test/p.jpg",
-              "gender": "Female",
-              "birth_date": "1990-01-01",
-              "country": "JP",
               "image_local": ""
             }
           ]
         },
         {
-          "endpoint": "https://box.test/graphql",
           "id": "Scene-B",
           "code": "",
-          "dedupe_key": "id:https://box.test/graphql:scene-b",
           "title": "No code",
           "release_date": "",
           "duration": 0,
@@ -208,13 +132,8 @@
             "name": ""
           },
           "details": "",
-          "production_date": "",
-          "director": "",
           "images": [],
-          "urls": [],
           "tags": [],
-          "first_seen_at": 1700000011000,
-          "last_seen_at": 1700000011000,
           "shots_status": "nosource",
           "cover_local": "",
           "performers": []
@@ -228,10 +147,8 @@
       "count": 2,
       "scenes": [
         {
-          "endpoint": "https://box.test/graphql",
           "id": "Scene-A",
           "code": "ABC-123",
-          "dedupe_key": "code:abc-123",
           "title": "Title A",
           "release_date": "2026-01-02",
           "duration": 5400,
@@ -240,26 +157,8 @@
             "name": "Studio One"
           },
           "details": "Details A",
-          "production_date": "2026-01-01",
-          "director": "Dir",
-          "images": ["https://img.test/a.jpg"],
-          "urls": [
-            {
-              "url": "https://r18.dev/videos/vod/movies/detail/-/id=abc001/",
-              "site": "Site One",
-              "icon": "https://img.test/icon.png",
-              "category": "Streaming",
-              "category_order": 2,
-              "icon_local": ""
-            },
-            {
-              "url": "https://other.test/x",
-              "site": "Other",
-              "icon": "",
-              "category": "",
-              "category_order": 0,
-              "icon_local": ""
-            }
+          "images": [
+            "https://img.test/a.jpg"
           ],
           "tags": [
             {
@@ -271,8 +170,6 @@
               "name": "plain"
             }
           ],
-          "first_seen_at": 1700000011000,
-          "last_seen_at": 1700000012000,
           "shots_status": "",
           "cover_local": "",
           "performers": [
@@ -280,18 +177,13 @@
               "id": "P-1",
               "name": "Perf One",
               "image": "https://img.test/p.jpg",
-              "gender": "Female",
-              "birth_date": "1990-01-01",
-              "country": "JP",
               "image_local": ""
             }
           ]
         },
         {
-          "endpoint": "https://box.test/graphql",
           "id": "Scene-B",
           "code": "",
-          "dedupe_key": "id:https://box.test/graphql:scene-b",
           "title": "No code",
           "release_date": "",
           "duration": 0,
@@ -300,13 +192,8 @@
             "name": ""
           },
           "details": "",
-          "production_date": "",
-          "director": "",
           "images": [],
-          "urls": [],
           "tags": [],
-          "first_seen_at": 1700000011000,
-          "last_seen_at": 1700000011000,
           "shots_status": "nosource",
           "cover_local": "",
           "performers": []
@@ -334,10 +221,8 @@
       "count": 1,
       "scenes": [
         {
-          "endpoint": "https://box.test/graphql",
           "id": "Scene-A",
           "code": "ABC-123",
-          "dedupe_key": "code:abc-123",
           "title": "Title A",
           "release_date": "2026-01-02",
           "duration": 5400,
@@ -346,26 +231,8 @@
             "name": "Studio One"
           },
           "details": "Details A",
-          "production_date": "2026-01-01",
-          "director": "Dir",
-          "images": ["https://img.test/a.jpg"],
-          "urls": [
-            {
-              "url": "https://r18.dev/videos/vod/movies/detail/-/id=abc001/",
-              "site": "Site One",
-              "icon": "https://img.test/icon.png",
-              "category": "Streaming",
-              "category_order": 2,
-              "icon_local": ""
-            },
-            {
-              "url": "https://other.test/x",
-              "site": "Other",
-              "icon": "",
-              "category": "",
-              "category_order": 0,
-              "icon_local": ""
-            }
+          "images": [
+            "https://img.test/a.jpg"
           ],
           "tags": [
             {
@@ -377,8 +244,6 @@
               "name": "plain"
             }
           ],
-          "first_seen_at": 1700000011000,
-          "last_seen_at": 1700000012000,
           "shots_status": "",
           "cover_local": "",
           "performers": [
@@ -386,9 +251,6 @@
               "id": "P-1",
               "name": "Perf One",
               "image": "https://img.test/p.jpg",
-              "gender": "Female",
-              "birth_date": "1990-01-01",
-              "country": "JP",
               "image_local": ""
             }
           ]
@@ -402,10 +264,8 @@
       "count": 2,
       "scenes": [
         {
-          "endpoint": "https://box.test/graphql",
           "id": "Scene-B",
           "code": "",
-          "dedupe_key": "id:https://box.test/graphql:scene-b",
           "title": "No code",
           "release_date": "",
           "duration": 0,
@@ -414,13 +274,8 @@
             "name": ""
           },
           "details": "",
-          "production_date": "",
-          "director": "",
           "images": [],
-          "urls": [],
           "tags": [],
-          "first_seen_at": 1700000011000,
-          "last_seen_at": 1700000011000,
           "shots_status": "nosource",
           "cover_local": "",
           "performers": []
@@ -434,10 +289,8 @@
       "count": 2,
       "scenes": [
         {
-          "endpoint": "https://box.test/graphql",
           "id": "Scene-A",
           "code": "ABC-123",
-          "dedupe_key": "code:abc-123",
           "title": "Title A",
           "release_date": "2026-01-02",
           "duration": 5400,
@@ -446,26 +299,8 @@
             "name": "Studio One"
           },
           "details": "Details A",
-          "production_date": "2026-01-01",
-          "director": "Dir",
-          "images": ["https://img.test/a.jpg"],
-          "urls": [
-            {
-              "url": "https://r18.dev/videos/vod/movies/detail/-/id=abc001/",
-              "site": "Site One",
-              "icon": "https://img.test/icon.png",
-              "category": "Streaming",
-              "category_order": 2,
-              "icon_local": ""
-            },
-            {
-              "url": "https://other.test/x",
-              "site": "Other",
-              "icon": "",
-              "category": "",
-              "category_order": 0,
-              "icon_local": ""
-            }
+          "images": [
+            "https://img.test/a.jpg"
           ],
           "tags": [
             {
@@ -477,8 +312,6 @@
               "name": "plain"
             }
           ],
-          "first_seen_at": 1700000011000,
-          "last_seen_at": 1700000012000,
           "shots_status": "",
           "cover_local": "",
           "performers": [
@@ -486,18 +319,13 @@
               "id": "P-1",
               "name": "Perf One",
               "image": "https://img.test/p.jpg",
-              "gender": "Female",
-              "birth_date": "1990-01-01",
-              "country": "JP",
               "image_local": ""
             }
           ]
         },
         {
-          "endpoint": "https://box.test/graphql",
           "id": "Scene-B",
           "code": "",
-          "dedupe_key": "id:https://box.test/graphql:scene-b",
           "title": "No code",
           "release_date": "",
           "duration": 0,
@@ -506,13 +334,8 @@
             "name": ""
           },
           "details": "",
-          "production_date": "",
-          "director": "",
           "images": [],
-          "urls": [],
           "tags": [],
-          "first_seen_at": 1700000011000,
-          "last_seen_at": 1700000011000,
           "shots_status": "nosource",
           "cover_local": "",
           "performers": []
@@ -538,7 +361,9 @@
         "details": "Details A",
         "production_date": "2026-01-01",
         "director": "Dir",
-        "images": ["https://img.test/a.jpg"],
+        "images": [
+          "https://img.test/a.jpg"
+        ],
         "urls": [
           {
             "url": "https://r18.dev/videos/vod/movies/detail/-/id=abc001/",
@@ -567,8 +392,8 @@
             "name": "plain"
           }
         ],
-        "first_seen_at": 1700000011000,
-        "last_seen_at": 1700000012000,
+        "first_seen_at": 1700000006000,
+        "last_seen_at": 1700000007000,
         "shots_status": "",
         "cover_local": "",
         "performers": [
@@ -603,10 +428,8 @@
       "count": 1,
       "scenes": [
         {
-          "endpoint": "https://box.test/graphql",
           "id": "Scene-B",
           "code": "",
-          "dedupe_key": "id:https://box.test/graphql:scene-b",
           "title": "No code",
           "release_date": "",
           "duration": 0,
@@ -615,13 +438,8 @@
             "name": ""
           },
           "details": "",
-          "production_date": "",
-          "director": "",
           "images": [],
-          "urls": [],
           "tags": [],
-          "first_seen_at": 1700000011000,
-          "last_seen_at": 1700000011000,
           "shots_status": "nosource",
           "cover_local": "",
           "performers": []
@@ -635,7 +453,7 @@
       "json_url": "",
       "urls": [],
       "status": "nosource",
-      "fetched_at": 1700000014000,
+      "fetched_at": 1700000009000,
       "cached": false
     }
   },
@@ -643,9 +461,12 @@
     "op": "shots.cached",
     "result": {
       "json_url": "https://r18.dev/videos/vod/movies/detail/-/combined=abc001/json",
-      "urls": ["https://img.test/shot1.jpg", "https://img.test/shot2.jpg"],
+      "urls": [
+        "https://img.test/shot1.jpg",
+        "https://img.test/shot2.jpg"
+      ],
       "status": "ok",
-      "fetched_at": 1700000015000,
+      "fetched_at": 1700000010000,
       "cached": false,
       "error": ""
     }
@@ -654,9 +475,12 @@
     "op": "shots.force",
     "result": {
       "json_url": "https://r18.dev/videos/vod/movies/detail/-/combined=abc001/json",
-      "urls": ["https://img.test/shot1.jpg", "https://img.test/shot2.jpg"],
+      "urls": [
+        "https://img.test/shot1.jpg",
+        "https://img.test/shot2.jpg"
+      ],
       "status": "ok",
-      "fetched_at": 1700000016000,
+      "fetched_at": 1700000011000,
       "cached": false,
       "error": ""
     }
@@ -676,7 +500,7 @@
     "result": {
       "added": 2,
       "total": 2,
-      "at": 1700000017000
+      "at": 1700000012000
     }
   },
   {
@@ -769,10 +593,8 @@
       "count": 1,
       "scenes": [
         {
-          "endpoint": "https://box.test/graphql",
           "id": "Scene-A",
           "code": "ABC-123",
-          "dedupe_key": "code:abc-123",
           "title": "Title A",
           "release_date": "2026-01-02",
           "duration": 5400,
@@ -781,26 +603,8 @@
             "name": "Studio One"
           },
           "details": "Details A",
-          "production_date": "2026-01-01",
-          "director": "Dir",
-          "images": ["https://img.test/a.jpg"],
-          "urls": [
-            {
-              "url": "https://r18.dev/videos/vod/movies/detail/-/id=abc001/",
-              "site": "Site One",
-              "icon": "https://img.test/icon.png",
-              "category": "Streaming",
-              "category_order": 2,
-              "icon_local": ""
-            },
-            {
-              "url": "https://other.test/x",
-              "site": "Other",
-              "icon": "",
-              "category": "",
-              "category_order": 0,
-              "icon_local": ""
-            }
+          "images": [
+            "https://img.test/a.jpg"
           ],
           "tags": [
             {
@@ -812,8 +616,6 @@
               "name": "plain"
             }
           ],
-          "first_seen_at": 1700000011000,
-          "last_seen_at": 1700000012000,
           "shots_status": "ok",
           "cover_local": "cache/25cddc7df2c26c55de5363c7777507d3112902ca.png",
           "performers": [
@@ -821,9 +623,6 @@
               "id": "P-1",
               "name": "Perf One",
               "image": "https://img.test/p.jpg",
-              "gender": "Female",
-              "birth_date": "1990-01-01",
-              "country": "JP",
               "image_local": "cache/6a0c7d8c58a898d3bd4a66261fa0ca7542885f1b.png"
             }
           ]

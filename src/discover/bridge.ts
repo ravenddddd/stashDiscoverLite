@@ -32,7 +32,6 @@ interface BridgeShape {
   store?: Record<string, unknown>;
   layoutCardGrid?(): void;
   appUrl?(path: string): string;
-  pollFollowed?(force: boolean): void;
   syncStickyEnv?(): void;
   BOX_TIMEOUT_MS?: number;
   localDateStr?(date: Date): string;
@@ -139,11 +138,6 @@ export function layoutCardGrid(): void {
 /** A Stash route under the plugin's own app URL. */
 export function appUrl(path: string): string {
   return bridge()?.appUrl?.(path) ?? path;
-}
-
-/** Asks the main bundle to poll the followed performers now. */
-export function pollFollowed(force: boolean): void {
-  bridge()?.pollFollowed?.(!!force);
 }
 
 /** Recomputes the sticky offsets from the current Stash header. */

@@ -19,14 +19,12 @@ import {
 
 const IGNORE_KEY = "SDR:dp:ignore.v1";
 const FOLLOW_KEY = "SDR:dp:follow.v1";
-const READ_KEY = "SDR:dp:read.v1";
 const PREFS_KEY = "SDR:dp:prefs";
 const IMPORT_KEY = "SDR:dp:import.v1";
-const NOTIFY_KEY = "SDR:dp:notify";
 
 /** A slow backend must not hold the tab hostage. */
 const LOAD_TIMEOUT_MS = 5000;
-/** Coalesce bursts (a "mark all read" is dozens of ops) into one call. */
+/** Coalesce bursts of small operations into one call. */
 const FLUSH_DELAY_MS = 50;
 
 interface IgnoreRow {
@@ -48,7 +46,6 @@ interface StoreLoad {
   ignore_scenes?: IgnoreRow[];
   ignore_performers?: IgnoreRow[];
   followed?: FollowRow[];
-  read_marks?: Record<string, number>;
   prefs?: Record<string, string>;
   app_state?: Record<string, string>;
 }
@@ -187,7 +184,6 @@ function looksEmpty(data: StoreLoad): boolean {
     (data.ignore_scenes?.length ?? 0) === 0 &&
     (data.ignore_performers?.length ?? 0) === 0 &&
     (data.followed?.length ?? 0) === 0 &&
-    Object.keys(data.read_marks ?? {}).length === 0 &&
     Object.keys(data.prefs ?? {}).length === 0
   );
 }
@@ -233,8 +229,6 @@ function applyServer(data: StoreLoad): void {
   }
   writeJson(FOLLOW_KEY, { performers: followed });
 
-  writeJson(READ_KEY, { marks: data.read_marks ?? {} });
-
   const prefs = data.prefs ?? {};
   if (typeof prefs.discover === "string") {
     writeRaw(PREFS_KEY, prefs.discover);
@@ -245,11 +239,6 @@ function applyServer(data: StoreLoad): void {
     writeRaw(IMPORT_KEY, prefs.import);
   } else {
     removeKey(IMPORT_KEY);
-  }
-  if (typeof prefs.notify === "string") {
-    writeRaw(NOTIFY_KEY, prefs.notify);
-  } else {
-    removeKey(NOTIFY_KEY);
   }
 }
 
@@ -293,20 +282,12 @@ async function uploadLocal(): Promise<void> {
     ops.push(followSetOp(entry));
   }
 
-  const read = readJson<{ marks?: Record<string, number> }>(READ_KEY);
-  for (const [key, at] of Object.entries(read?.marks ?? {})) {
-    ops.push({ op: "read.set", key, at });
-  }
-
   const prefs = localStorage.getItem(PREFS_KEY);
   if (prefs) ops.push({ op: "pref.set", key: "discover", value: prefs });
   const importPrefs = localStorage.getItem(IMPORT_KEY);
   if (importPrefs) {
     ops.push({ op: "pref.set", key: "import", value: importPrefs });
   }
-  const notify = localStorage.getItem(NOTIFY_KEY);
-  if (notify) ops.push({ op: "pref.set", key: "notify", value: notify });
-
   if (ops.length) {
     queue.push(...ops);
     await flush();
@@ -441,15 +422,9 @@ export const storeBridge = {
       { op: "follow.del", endpoint: lower(endpoint), id: lower(stashId) },
     ]);
   },
-  readMark(key: string, at: number): void {
-    submit([{ op: "read.set", key: lower(key), at }]);
-  },
   prefs: syncDiscoverPrefs,
   prefsReset(): void {
     submit([{ op: "pref.del", key: "discover" }]);
-  },
-  notify(value: string): void {
-    submit([{ op: "pref.set", key: "notify", value }]);
   },
   importPrefs: syncImportPrefs,
 };

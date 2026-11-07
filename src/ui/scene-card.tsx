@@ -8,7 +8,7 @@
  *
  * The card is prop-driven: each page builds a `SceneCardView`
  * (`features/tab/data/scene-card-view.ts`) and passes the behaviours that are
- * its own — selection in the tab, the unread border and the countdown badge on
+ * its own — selection in the tab, the countdown badge on
  * the Discover page.
  */
 import { lookupPerformers, type LocalPerformer } from "@/data/performer-links";
@@ -34,8 +34,6 @@ export interface SceneCardProps {
   /** Seconds, for the native duration overlay. */
   durationSeconds?: number;
   selected?: boolean;
-  /** The unread border; the Discover page's own mark. */
-  unread?: boolean;
   /**
    * Countdown text shown in place of the preview pill. `undefined` leaves the
    * view's preview pill alone; `null` suppresses it (the Discover page's
@@ -254,8 +252,7 @@ export function SceneCard(props: SceneCardProps): unknown {
   const view = props.view;
   const className =
     `scene-card zoom-${view.zoom} card sdr-scene-card` +
-    (props.selected ? " is-sel" : "") +
-    (props.unread ? " sdr-card-new" : "");
+    (props.selected ? " is-sel" : "");
 
   return (
     <GridCard

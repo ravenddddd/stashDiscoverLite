@@ -34,7 +34,6 @@ beforeEach(() => {
   pageState.d = {};
   setPageActions({
     render,
-    paintFollowCounts: vi.fn(),
     refresh: vi.fn(),
     switchView: vi.fn(),
     ensureData: vi.fn(),
@@ -89,24 +88,6 @@ describe("sceneGrid", () => {
     const badge = grid.querySelector(".sdr-overlay-inlib") as HTMLElement;
     expect(badge.textContent).toBe("Known");
     expect(badge.title).toBe("Features a performer in your library");
-  });
-
-  it("adds the unread border and clears it when the card opens", () => {
-    const grid = sceneGrid([item("a")], { unread: true });
-    const card = grid.children[0] as HTMLElement;
-    expect(card.classList.contains("sdr-card-new")).toBe(true);
-    card.querySelector("a")?.click();
-    expect(openModal).toHaveBeenCalledTimes(1);
-    expect(card.classList.contains("sdr-card-new")).toBe(false);
-    // The overview only comes off; the follow view rebuilds its headers.
-    expect(render).not.toHaveBeenCalled();
-  });
-
-  it("rebuilds the follow view, whose group header shows the count", () => {
-    pageState.view = "follow";
-    const grid = sceneGrid([item("a")], { unread: true });
-    (grid.children[0] as HTMLElement).querySelector("a")?.click();
-    expect(render).toHaveBeenCalledTimes(1);
   });
 
 });

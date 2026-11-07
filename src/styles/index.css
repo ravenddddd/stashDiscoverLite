@@ -253,9 +253,6 @@
   top: auto;
   bottom: 6px;
 }
-.sdr-dp-page.is-selecting:not([data-badge-pos="bl"]) .sdr-badges {
-  top: 38px;
-}
 .sdr-dp-page .sdr-badges > *,
 .sdr-dp-modal-scenes .sdr-badges > * {
   position: static;
@@ -2660,77 +2657,9 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   box-shadow: 0 10px 36px rgba(0, 0, 0, 0.55);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
-.sdr-dp-selprog { font-size: 13px; color: var(--sdr-sx-acc); }
-@media (max-width: 560px) {.sdr-dp-toolbar.is-selecting { flex-wrap: wrap; padding: 6px 8px; }
-.sdr-dp-toolbar.is-selecting .sdr-dp-selbar {
-    flex: 1 1 100%;
-    justify-content: center;
-    gap: 6px;
-  }
-.sdr-dp-toolbar.is-selecting .sdr-dp-tools { display: none; }
-.sdr-dp-selcount-lb,
-  .sdr-dp-selcount i { display: none; }}
-.sdr-dp-page.is-selecting .scene-card { position: relative; cursor: pointer; }
-.sdr-dp-page.is-selecting .scene-card.is-sel::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 13;
-  pointer-events: none;
-  border: 2px solid var(--sdr-sx-acc);
-  border-radius: inherit;
-}
-.sdr-dp-selbox {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  /* 14 高于封面角标(9) 与未读红框(12)：工作室徽章这类角标以前压在这颗勾选圈上面 */
-  z-index: 14;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.9);
-  background: rgba(0, 0, 0, 0.45);
-  color: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
-  pointer-events: none;
-}
-.sdr-dp-selbox svg { width: 13px; height: 13px; stroke-width: 3.2; }
-.scene-card.is-sel .sdr-dp-selbox {
-  background: var(--sdr-sx-acc);
-  border-color: var(--sdr-sx-acc);
-  /* 勾选圈同样吃主色文字口径：浅主色下白勾会看不见 */
-  color: var(--sdr-sx-acc-tx, #fff);
-}
-.sdr-dp-page.is-selecting .sdr-dp-mini { cursor: pointer; }
-.sdr-dp-page.is-selecting .sdr-dp-mini.is-sel::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 13;
-  pointer-events: none;
-  border: 2px solid var(--sdr-sx-acc);
-  border-radius: inherit;
-}
-.sdr-dp-page.is-selecting .sdr-dp-mini .sdr-dp-selbox {
-  top: 4px;
-  left: 4px;
-  width: 20px;
-  height: 20px;
-}
-.sdr-dp-page.is-selecting .sdr-dp-mini .sdr-dp-selbox svg { width: 11px; height: 11px; }
-.sdr-dp-page.is-selecting .sdr-dp-headrow { display: none; }
 .sdr-tab-pane {
   --sdr-sel-acc: #137cbd; /* = 原生 .btn-primary 底色，选中态和按钮同一色系 */
   --sdr-sel-line: rgba(128, 128, 128, 0.4);
-}
-.sdr-tab-pane .sdr-dp-selbox { border-color: #fff; background: rgba(0, 0, 0, 0.45); }
-.sdr-tab-pane .scene-card.is-sel .sdr-dp-selbox {
-  background: var(--sdr-sel-acc);
-  border-color: var(--sdr-sel-acc);
 }
 .sdr-tabsel {
   display: flex;

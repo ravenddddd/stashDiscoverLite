@@ -1,8 +1,8 @@
 """Tests for the plugin's own SQLite store.
 
 The store is the half that survives a private window, so these cover the rules
-the browser cannot enforce on its own: normalization, upserts, deletion,
-independent application of a bad op, and read-mark expiry.
+the browser cannot enforce on its own: normalization, upserts, deletion and
+independent application of a bad op.
 """
 
 import os
@@ -27,14 +27,13 @@ def load_store():
     """The store's public surface, as one object the tests can call into.
 
     The implementation is a package now; this keeps the assertions about
-    `run`, `connect` and the read-mark TTL reading the same as before.
+    `run`, `connect` and the clock reading the same as before.
     """
     return SimpleNamespace(
         run=store_ops.run,
         connect=db.connect,
         db_path=db.db_path,
         now_ms=db.now_ms,
-        READ_MARK_TTL_MS=decisions.READ_MARK_TTL_MS,
         _r18_json_url=r18_service.r18_json_url,
     )
 
@@ -54,11 +53,10 @@ class StoreTest(unittest.TestCase):
 
     def test_empty_load_has_the_expected_shape(self):
         data = self.run_op("load")
-        self.assertEqual(data["version"], 9)
+        self.assertEqual(data["version"], 10)
         self.assertEqual(data["ignore_scenes"], [])
         self.assertEqual(data["ignore_performers"], [])
         self.assertEqual(data["followed"], [])
-        self.assertEqual(data["read_marks"], {})
         self.assertEqual(data["prefs"], {})
 
     def test_schema_version_is_written(self):
@@ -68,7 +66,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 9)
+        self.assertEqual(version, 10)
 
     def test_ignore_roundtrip_and_delete(self):
         result = self.patch(
@@ -145,26 +143,6 @@ class StoreTest(unittest.TestCase):
         data = self.run_op("load")
         self.assertEqual(data["followed"], [])
         self.assertEqual(data["prefs"], {})
-
-    def test_read_marks_roundtrip_and_expire(self):
-        now = self.store.now_ms()
-        self.patch({"op": "read.set", "key": "e:one", "at": now})
-        self.patch(
-            {
-                "op": "read.set",
-                "key": "e:old",
-                "at": now - self.store.READ_MARK_TTL_MS - 1000,
-            }
-        )
-        marks = self.run_op("load")["read_marks"]
-        self.assertIn("e:one", marks)
-        self.assertNotIn("e:old", marks)
-
-    def test_prune_read(self):
-        self.patch({"op": "read.set", "key": "e:one", "at": 1000})
-        result = self.run_op("prune_read", {"before": 2000})
-        self.assertEqual(result["deleted"], 1)
-        self.assertEqual(self.run_op("load")["read_marks"], {})
 
     def test_a_bad_op_does_not_discard_the_others(self):
         result = self.patch(
@@ -355,7 +333,7 @@ class CatalogTest(unittest.TestCase):
         key = conn.execute("SELECT stash_key FROM scenes").fetchone()[0]
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         self.assertEqual(key, self.endpoint + ":old-1")
-        self.assertEqual(version, 9)
+        self.assertEqual(version, 10)
 
     def test_the_list_clips_details_but_the_detail_read_does_not(self):
         long_details = "x" * 1000

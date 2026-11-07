@@ -1,6 +1,5 @@
 /**
- * The page shell: the chrome built once at mount (head, tabs, filter row,
- * selection bar, view toggles, card-size slider, the "more" panel) and the
+ * The page shell: the chrome built once at mount (head and tabs) and the
  * render machine that keeps it in step with the state.
  *
  * `render()` repaints the chrome and then the content: the content area is
@@ -13,19 +12,11 @@ import {
   brandNameWith,
   layoutCardGrid,
   syncStickyEnv,
-  toast,
 } from "./bridge";
 import { sweepOrphanCaches } from "./data/cache";
 import { disposeAllReact } from "./render/react-roots";
 import { doRefresh, ensureData, viewDataKeys } from "./page-data";
-import {
-  applySelMarks,
-  bindSelInteractions,
-  exitSel,
-  syncSelBar,
-} from "./selection";
 import { dpPrefs, pageState as _dp, toNum } from "./state";
-import { emitUnread } from "./stores";
 import { applyBadgePrefs } from "./ui/badges";
 import { el, icons as I, relTime } from "./ui/dom";
 import { errText } from "./ui/status";
@@ -37,17 +28,6 @@ import { renderOverview } from "./views/overview";
 import { renderPerfFilter, renderStudioFilter } from "./views/perf-panel";
 import { renderPerformers } from "./views/performers";
 import { renderSettings } from "./views/settings";
-
-/** The follow tab's badge, driven by the poll and the unread event. */
-let unread = 0;
-/** The dataset the last recompute ran against, so one dataset paints once. */
-let unreadDataRef: unknown = null;
-
-/** The nav badge count arrives from the main bundle through an event. */
-export function setUnread(count: number): void {
-  unread = count;
-  syncTabDot();
-}
 
 // ═══ 页面挂载 + 渲染机（chrome 一次构建；内容区按状态重建）════════════════
 export function mountPage(root: HTMLElement): void {
@@ -173,7 +153,6 @@ export function mountPage(root: HTMLElement): void {
 
   // ── 内容区 ──
   refs.content = el("div", "sdr-dp-content");
-  bindSelInteractions(refs.content);
   root.appendChild(refs.content);
 
   bindResize();
@@ -230,12 +209,6 @@ export function syncViewFromLocation() {
 }
 
 export function switchView(view: string): void {
-  if (_dp.sel.busy) {
-    toast(t("dp.shell.busy"));
-    return;
-  }
-  // 换视图 = 换数据集，选择集必须清掉（§13.3 控件去留的同一判据）
-  if (_dp.sel.on) exitSel();
   _dp.view = view;
   _dp.page = 1;
   ensureData(viewDataKeys(view));
@@ -275,24 +248,6 @@ export function render() {
 
 // follow tab 红点：原实现只在「有事件到达」时挂/摘，页面重建 tabs 或事件
 // 早于挂载时状态就丢了（用户 2026-10-27 修）。改为渲染态驱动，事件只更新数字。
-export function syncTabDot() {
-  const tabs = _dp.refs.tabs;
-  if (!tabs) return;
-  const tab = tabs.querySelector('.sdr-dp-tab[data-view="follow"]');
-  if (!tab) return;
-  let dot = tab.querySelector<HTMLElement>(".sdr-dp-tab-dot");
-  if (unread > 0) {
-    if (!dot) {
-      dot = document.createElement("i");
-      dot.className = "sdr-dp-tab-dot";
-      tab.appendChild(dot);
-    }
-    dot.title = t("dp.shell.unreadTitle", { n: unread });
-  } else if (dot) {
-    dot.remove();
-  }
-}
-
 export function syncChrome() {
   const refs = _dp.refs,
     d = _dp.d.latest as {
@@ -301,12 +256,6 @@ export function syncChrome() {
       linkedCount?: number;
       source: { endpoint: string; name?: string };
     } | null;
-  // 数据换了一批 → 主动按当前关注口径重算一次未读，避免"页内显示 5 部未读、
-  // tab 红点却是 0"（红点原仅由事件驱动，页面刚加载时没有事件 — 用户 2026-10-27）
-  if (d && d !== unreadDataRef) {
-    unreadDataRef = d;
-    setTimeout(emitUnread, 0);
-  }
   // meta chips（§3.1.1）
   if (refs.chips) {
     if (!d) refs.chips.innerHTML = "";
@@ -353,11 +302,7 @@ export function syncChrome() {
         (t as HTMLElement).dataset.view === _dp.view
       );
     });
-    syncTabDot();
   }
-  // The selection bar needs the same repaint when selection is on; it is
-  // currently not mounted (see doc/todo.md), so this is a no-op until it is.
-  if (_dp.sel.on) syncSelBar();
 }
 
 function renderContent() {
@@ -436,7 +381,4 @@ function renderContent() {
       renderOverview(c);
   }
   layoutCardGrid();
-  // 多选态跨渲染保持：切网格/列表、批量入库后列表刷新都要重新打标记
-  applySelMarks();
-  if (_dp.sel.on) syncSelBar();
 }

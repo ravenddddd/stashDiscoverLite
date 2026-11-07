@@ -1,7 +1,7 @@
 /**
  * The one place a source scene is dropped or kept.
  *
- * Every view — the overview, follows, studios, the unread badge — reads the
+ * Every view — the overview, follows, studios — reads the
  * same output, so the rules live here once: owned by either key, ignored by a
  * scene or by every one of its library performers, duplicate codes across
  * sources, and the per-performer cap that keeps one actor from filling a page.

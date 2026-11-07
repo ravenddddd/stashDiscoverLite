@@ -9,8 +9,6 @@
 export interface PageActions {
   /** Rebuild the content area from the current state. */
   render(): void;
-  /** Rewrite only the follow counts in place (no node churn under the cursor). */
-  paintFollowCounts(): void;
   /** The refresh button: clear every cache for the source and reload. */
   refresh(): void;
   /** Switch the visible view, resetting the page number. */

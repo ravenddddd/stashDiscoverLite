@@ -75,10 +75,11 @@ What still exists underneath:
 - `dpPrefs().sort`, `.perPage`, `.csize` and `.source` are still read by the
   views, and the settings view still writes `.source`, so changing the source
   happens there now; the others fall back to their defaults.
-- `src/discover/selection.ts` keeps the whole selection model, the batch
-  ignore/follow actions and `applySelMarks`, but nothing mounts a bar, so the
-  mode is unreachable; the `dp.sel.*` keys stay for it.
-- The toolbar and selection-bar stylesheet rules were deleted with the markup.
+- The selection module went with the bar on 2026-11-07: `selection.ts`, its
+  unit test, the `dp.sel.*` keys, the `state.sel` set and the checkbox /
+  `is-selecting` stylesheet rules. The last commit that still carries it is
+  `959c2e4`; rebuilding the bar means restoring it from there, or writing it
+  again against the native `Button`/`ButtonGroup` controls.
 
 When rebuilding, prefer the tab's native components — `ClearableInput`,
 `SortBySelect`, `PageSizeSelector`, `ZoomSlider` and `Button`/`ButtonGroup` —
@@ -101,9 +102,6 @@ their subscribers are, not a matter of taste:
   boundary, where a store instance would not travel.
 - **the server bridge** (`stores/server-store.ts`): an async hydrate/flush with
   a `whenStoreReady()` promise, not UI state.
-- **polling and aggregation** (`stores/follow-poll.ts`): it announces results
-  with `sdr:unread-changed`, which both bundles can hear; a store cannot cross
-  the bundle boundary, so the event stays either way.
 - **session facts** (`features/tab/state/session.ts`): read synchronously on
   the request path, rendered by nobody.
 

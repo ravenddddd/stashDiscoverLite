@@ -53,7 +53,6 @@ beforeEach(() => {
   pageState.search = "";
   setPageActions({
     render,
-    paintFollowCounts: vi.fn(),
     refresh: vi.fn(),
     switchView,
     ensureData: vi.fn(),

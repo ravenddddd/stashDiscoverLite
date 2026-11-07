@@ -3,16 +3,13 @@
  *
  * The card markup, the popovers and the overlays are the same ones the
  * performer tab renders (`@/ui/scene-card`); this module supplies what is
- * specific to the page: the countdown badge, the library-performer marker, the
- * unread border and the click that opens the scene modal.
+ * specific to the page: the countdown badge, the library-performer marker and
+ * the click that opens the scene modal.
  */
 import { React } from "@/ui/react";
 import { SceneCard } from "@/ui/scene-card";
 import { buildSceneCardView } from "@/ui/scene-card-view";
 import { openSceneModal } from "../bridge";
-import { pageActions } from "../context";
-import { emitUnread, readIs, readMark } from "../stores";
-import { isPreviewScene, notifyPreviewScenes, pageState } from "../state";
 import { localDateStr } from "@/lib/dates";
 import { daysUntilText } from "../ui/dom";
 import { mountReact } from "./react-roots";
@@ -38,10 +35,6 @@ function DiscoverSceneCard({
 }): unknown {
   const cardRef = React.useRef<HTMLDivElement | null>(null);
   const scene = item.scene;
-  const unread =
-    !!options.unread &&
-    !readIs(item.endpoint, scene.id) &&
-    (notifyPreviewScenes() || !isPreviewScene(scene));
   const countdown = options.days
     ? scene.release_date && scene.release_date > localDateStr(new Date())
       ? daysUntilText(scene.release_date)
@@ -50,14 +43,6 @@ function DiscoverSceneCard({
 
   function onOpen(): void {
     openSceneModal(item, cardRef.current);
-    if (!options.unread) return;
-    readMark(item.endpoint, scene.id);
-    cardRef.current?.classList.remove("sdr-card-new");
-    emitUnread();
-    // The follow view's group header carries a count that is not on the card,
-    // so it rebuilds; a drill page would lose its scroll position, so there
-    // only the border comes off.
-    if (pageState.view === "follow") pageActions().render();
   }
 
   return (
@@ -65,7 +50,6 @@ function DiscoverSceneCard({
       view={viewFor(item, options)}
       endpoint={item.endpoint}
       durationSeconds={Number((scene as { duration?: number }).duration) || 0}
-      unread={unread}
       countdown={countdown}
       inLib={!!options.inlib && !!item.hasLocalPerformer}
       onClick={onOpen}

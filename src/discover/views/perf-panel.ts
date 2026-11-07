@@ -22,7 +22,7 @@ import {
 } from "../bridge";
 import { pageActions } from "../context";
 import { shapeBoxItem } from "../data/box";
-import { emitUnread, followHas, followToggle } from "../stores";
+import { followHas, followToggle } from "../stores";
 import { dpPrefs, pageState as state, toNum } from "../state";
 import { el, filterItems, icons as I, sortItems } from "../ui/dom";
 import { type PagerContext, pagerBar } from "../ui/pager";
@@ -313,7 +313,6 @@ export function renderPerfFilter(content: HTMLElement): void {
     });
     heart.className = `sdr-dp-btn${on ? " loved" : ""}`;
     heart.innerHTML = heartHtml(on);
-    emitUnread();
   });
   actions.appendChild(heart);
 
@@ -485,8 +484,6 @@ function renderFilterScenes(
   items: SceneItemLike[],
   view: string
 ): void {
-  // The unread border still applies here: reading scenes from the follow view's
-  // "Details" must mark them read.
   const all = sortItems(
     filterItems(items, state.search),
     state.sort || "date-desc"
@@ -496,7 +493,7 @@ function renderFilterScenes(
   if (state.page > totalPages) state.page = 1;
   const start = (state.page - 1) * perPage;
   content.appendChild(
-    sceneGrid(all.slice(start, start + perPage) as never, { unread: true })
+    sceneGrid(all.slice(start, start + perPage) as never, {})
   );
   if (all.length && totalPages > 1) {
     const pager = pagerBar(

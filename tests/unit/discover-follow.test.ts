@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/discover/context";
 import { pageState } from "@/discover/state";
-import { FOLLOW_KEY, readIs } from "@/discover/stores";
+import { FOLLOW_KEY } from "@/discover/stores";
 import { renderFollow } from "@/discover/views/follow";
 
 const switchView = vi.fn();
@@ -54,7 +54,6 @@ beforeEach(() => {
   pageState.followOpenKey = null;
   setPageActions({
     render: vi.fn(),
-    paintFollowCounts: vi.fn(),
     refresh: vi.fn(),
     switchView,
     ensureData: vi.fn(),
@@ -101,8 +100,7 @@ describe("renderFollow", () => {
     setPageActions({
       ...({
         render: vi.fn(),
-        paintFollowCounts: vi.fn(),
-        refresh: vi.fn(),
+            refresh: vi.fn(),
         switchView,
         ensureData: vi.fn(),
         ensureViewData: vi.fn(),
@@ -130,7 +128,7 @@ describe("renderFollow", () => {
     expect(switchView).toHaveBeenCalledWith("ignored");
   });
 
-  it("lists the follows with their counts, unread first", () => {
+  it("lists the follows with their counts", () => {
     localStorage.setItem(
       FOLLOW_KEY,
       JSON.stringify({
@@ -143,9 +141,9 @@ describe("renderFollow", () => {
     const rows = content.querySelectorAll(".sdr-dp-fgrp");
     expect(rows).toHaveLength(2);
     expect(content.querySelector(".sdr-dp-pcount")?.textContent).toBe(
-      "2 followed · 2 unread"
+      "2 followed"
     );
-    expect(rows[0]?.textContent).toContain("1 new · 1 unread");
+    expect(rows[0]?.textContent).toContain("1 new");
   });
 
   it("filters by the search box", () => {
@@ -161,21 +159,6 @@ describe("renderFollow", () => {
     renderFollow(content);
     expect(content.querySelectorAll(".sdr-dp-fgrp")).toHaveLength(1);
     expect(content.textContent).toContain("B");
-  });
-
-  it("marks everything read", () => {
-    localStorage.setItem(
-      FOLLOW_KEY,
-      JSON.stringify({ performers: { p1: follow("p1", "A") } })
-    );
-    pageState.d = { latest };
-    const content = document.createElement("div");
-    renderFollow(content);
-    const markAll = [...content.querySelectorAll(".sdr-dp-btn.primary")][0] as
-      | HTMLButtonElement
-      | undefined;
-    markAll?.click();
-    expect(readIs("https://javstash.org/graphql", "s1")).toBe(true);
   });
 
   it("opens a row and remembers it", () => {

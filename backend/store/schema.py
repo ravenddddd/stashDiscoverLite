@@ -13,7 +13,7 @@ import sqlite3
 from ..services import r18
 from . import fields
 
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 # v1 holds decisions only: what the browser used to keep in localStorage.
 _SCHEMA_V1 = """
@@ -40,13 +40,6 @@ CREATE TABLE IF NOT EXISTS followed (
   created_at INTEGER NOT NULL,
   PRIMARY KEY (endpoint, performer_id)
 ) WITHOUT ROWID;
-
-CREATE TABLE IF NOT EXISTS read_marks (
-  scene_key TEXT PRIMARY KEY,
-  marked_at INTEGER NOT NULL
-);
-
-CREATE INDEX IF NOT EXISTS read_marks_at ON read_marks(marked_at);
 
 CREATE TABLE IF NOT EXISTS prefs (
   key TEXT PRIMARY KEY,
@@ -312,6 +305,11 @@ def _migrate_v9(conn):
     )
 
 
+def _migrate_v10(conn):
+    # The read/unread records are gone; drop what an earlier version created.
+    conn.execute("DROP TABLE IF EXISTS read_marks")
+
+
 MIGRATIONS = (
     (1, _migrate_v1),
     (2, _migrate_v2),
@@ -322,6 +320,7 @@ MIGRATIONS = (
     (7, _migrate_v7),
     (8, _migrate_v8),
     (9, _migrate_v9),
+    (10, _migrate_v10),
 )
 
 

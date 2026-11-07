@@ -1,4 +1,4 @@
-"""The browser's decisions, moved off localStorage: ignore, follow, read, prefs.
+"""The browser's decisions, moved off localStorage: ignore, follow, prefs.
 
 Writes arrive as a list of small per-record operations, so one ignore click is
 one row write rather than a rewrite of a megabyte-sized JSON blob.
@@ -6,17 +6,7 @@ one row write rather than a rewrite of a megabyte-sized JSON blob.
 
 from . import db, fields, schema
 
-# Read marks expire after seven days, matching the browser's own rule.
-READ_MARK_TTL_MS = 7 * 24 * 3600 * 1000
-
-
 def load(conn, _payload=None, _plugin_dir=None):
-    # Expiry is part of reading: an old mark must not come back just because
-    # the browser was closed before its own prune ran.
-    cutoff = db.now_ms() - READ_MARK_TTL_MS
-    with conn:
-        conn.execute("DELETE FROM read_marks WHERE marked_at < ?", (cutoff,))
-
     ignore_scenes = [
         {"endpoint": row[0], "id": row[1], "snapshot": row[2],
          "created_at": row[3]}
@@ -40,10 +30,6 @@ def load(conn, _payload=None, _plugin_dir=None):
             " FROM followed ORDER BY created_at"
         )
     ]
-    read_marks = {
-        row[0]: row[1]
-        for row in conn.execute("SELECT scene_key, marked_at FROM read_marks")
-    }
     prefs = {
         row[0]: row[1] for row in conn.execute("SELECT key, value FROM prefs")
     }
@@ -57,7 +43,6 @@ def load(conn, _payload=None, _plugin_dir=None):
         "ignore_scenes": ignore_scenes,
         "ignore_performers": ignore_performers,
         "followed": followed,
-        "read_marks": read_marks,
         "prefs": prefs,
         "app_state": app_state,
     }
@@ -133,24 +118,6 @@ def apply_op(conn, op):
             )
             return
 
-    if kind == "read":
-        scene_key = fields.part(op, "key")
-        if action == "set":
-            at = op.get("at")
-            if not isinstance(at, (int, float)) or at <= 0:
-                at = stamp
-            conn.execute(
-                "INSERT INTO read_marks(scene_key, marked_at) VALUES(?, ?)"
-                " ON CONFLICT(scene_key) DO UPDATE SET marked_at=excluded.marked_at",
-                (scene_key, int(at)),
-            )
-            return
-        if action == "del":
-            conn.execute(
-                "DELETE FROM read_marks WHERE scene_key=?", (scene_key,)
-            )
-            return
-
     if kind in ("pref", "state"):
         table = "prefs" if kind == "pref" else "app_state"
         key = fields.text(op, "key")
@@ -186,15 +153,3 @@ def patch(conn, payload, _plugin_dir=None):
     if len(ops) > fields.MAX_OPS:
         errors.append("patch truncated to {} ops".format(fields.MAX_OPS))
     return {"applied": applied, "errors": errors}
-
-
-def prune_read(conn, payload, _plugin_dir=None):
-    before = payload.get("before") if isinstance(payload, dict) else None
-    if not isinstance(before, (int, float)) or before <= 0:
-        before = db.now_ms() - READ_MARK_TTL_MS
-    with conn:
-        cursor = conn.execute(
-            "DELETE FROM read_marks WHERE marked_at < ?", (int(before),)
-        )
-    deleted = cursor.rowcount if cursor.rowcount and cursor.rowcount > 0 else 0
-    return {"deleted": deleted}

@@ -1,10 +1,10 @@
 /**
  * The follow view: one row per followed performer, expanded on demand.
  *
- * A row's subtitle carries the count and the unread number; opening it shows
- * the performer's newest scenes with the unread border. A performer the reader
- * has also ignored is pulled out into a bar at the top rather than vanishing —
- * a silently missing row reads as a bug.
+ * A row's subtitle carries the new-release count; opening it shows the
+ * performer's newest scenes. A performer the reader has also ignored is pulled
+ * out into a bar at the top rather than vanishing — a silently missing row
+ * reads as a bug.
  */
 import { callGQL } from "@/api/stash";
 import { t } from "@/lib/i18n";
@@ -14,14 +14,11 @@ import { resolveBase } from "../data/datasets";
 import { sceneGrid } from "../render/scene-grid";
 import { dpPrefs, notifyItems, pageState as state, toNum } from "../state";
 import {
-  emitUnread,
   FOLLOW_KEY,
   type FollowEntry,
   followList,
   followStore,
   followToggle,
-  readMarkAll,
-  readIs,
 } from "../stores";
 import { el, icons as I, itemHaystack, letterAvatar } from "../ui/dom";
 import { errText, stateBox } from "../ui/status";
@@ -153,12 +150,10 @@ export function renderFollow(content: HTMLElement): void {
     }
   }
 
-  /** Unread first, then read, then nothing new; by name within a tier. */
+  /** Performers with something new first; by name within a tier. */
   function tier(group: FollowGroup | undefined): number {
-    if (!group) return 2;
-    const items = notifyItems(group);
-    if (!items.length) return 2;
-    return items.some((item) => !readIs(item.endpoint, item.scene.id)) ? 0 : 1;
+    if (!group) return 1;
+    return notifyItems(group).length ? 0 : 1;
   }
   followed = followed.slice().sort((a, b) => {
     const tierA = tier(byStash[String(a.stashId)]);
@@ -169,42 +164,15 @@ export function renderFollow(content: HTMLElement): void {
     });
   });
 
-  const allPairs: Array<[string, string | number]> = [];
-  let unreadTotal = 0;
-  for (const entry of followed) {
-    const group = byStash[String(entry.stashId)];
-    if (!group) continue;
-    for (const item of notifyItems(group)) {
-      allPairs.push([item.endpoint, item.scene.id]);
-      if (!readIs(item.endpoint, item.scene.id)) unreadTotal++;
-    }
-  }
-
   const bar = el("div", "sdr-dp-followbar");
   bar.appendChild(
     el(
       "span",
       "sdr-dp-pcount",
-      t("dp.follow.counts", { followed: followed.length, unread: unreadTotal })
+      t("dp.follow.counts", { followed: followed.length })
     )
   );
-  // The action group sits on the right; "mark all read" appears left of the
-  // import button once there is anything to mark.
   const actions = el("div", "sdr-dp-followbar-acts");
-  if (unreadTotal > 0) {
-    const all = el(
-      "button",
-      "sdr-dp-btn primary",
-      `${I.check}<span>${t("dp.follow.markAllRead")}</span>`
-    ) as HTMLButtonElement;
-    all.type = "button";
-    all.addEventListener("click", () => {
-      readMarkAll(allPairs);
-      emitUnread();
-      pageActions().render();
-    });
-    actions.appendChild(all);
-  }
   actions.appendChild(importButton());
   bar.appendChild(actions);
   content.appendChild(bar);
@@ -241,22 +209,13 @@ function renderRow(
   info.appendChild(
     el("div", "sdr-dp-mini-name", entry.name || t("dp.overview.unknown"))
   );
-  let unread = 0;
-  if (group) {
-    for (const item of notifyItems(group)) {
-      if (!readIs(item.endpoint, item.scene.id)) unread++;
-    }
-  }
   const sub = el("div", "sdr-dp-mini-sub");
   const previewOnly = !!(group?.items.length && !notifyItems(group).length);
-  sub.textContent = !group
+  sub.textContent = !group?.items.length
     ? t("dp.follow.noNew")
     : previewOnly
       ? t("dp.follow.previewOnly", { n: group.items.length })
-      : unread
-        ? t("dp.follow.newUnread", { n: group.items.length, u: unread })
-        : t("dp.follow.newAllRead", { n: group.items.length });
-  if (group && unread) sub.classList.add("has-unread");
+      : t("dp.follow.newCount", { n: group.items.length });
   info.appendChild(sub);
   head.appendChild(info);
 
@@ -315,7 +274,6 @@ function renderRow(
   unfollow.addEventListener("click", (event) => {
     event.stopPropagation();
     followToggle(entry);
-    emitUnread();
     pageActions().render();
   });
   right.appendChild(unfollow);
@@ -337,7 +295,7 @@ function renderRow(
       : group.items;
     const limit = toNum(dpPrefs().perPage, 24);
     body.appendChild(
-      sceneGrid(items.slice(0, limit), { unread: true })
+      sceneGrid(items.slice(0, limit), {})
     );
     row.appendChild(body);
   }
@@ -458,11 +416,7 @@ export function importButton(): HTMLElement {
         busy = false;
         button.disabled = false;
         if (result.imported > 0) {
-          // Force the poll so the new follows reach the badge without waiting
-          // for the 6h window.
-          pageActions().pollFollows(true);
           setFace("ok", t("dp.follow.imported", { n: result.imported }));
-          emitUnread();
           resetTimer = setTimeout(() => {
             idle();
             pageActions().render();

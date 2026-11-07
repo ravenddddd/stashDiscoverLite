@@ -354,7 +354,7 @@ export function cacheInvalidate(host: string): void {
  * storage.
  *
  * Only keys shaped `<host>:<family>.v<N>` are candidates — `local.v1`,
- * `follow.v1`, `read.v1` and friends carry their own version numbers, and
+ * `follow.v1` and friends carry their own version numbers, and
  * deleting "anything ending in .v1" would delete user data. The host may
  * contain a port, so the pattern allows any prefix before the family name.
  */

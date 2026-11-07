@@ -16,7 +16,6 @@ import {
   resolveBase,
 } from "./data/datasets";
 import { invalidateLocalMemos } from "./data/source";
-import { emitUnread } from "./stores";
 import { pageState as state } from "./state";
 
 interface DatasetOptions {
@@ -103,7 +102,6 @@ export function ensureData(keys: string[], force?: boolean): void {
           state.boxes = result.boxes || [];
           syncSource();
         }
-        emitUnread();
         repaint();
       })
       .catch((error: unknown) => {

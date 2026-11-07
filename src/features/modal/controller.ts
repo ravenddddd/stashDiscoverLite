@@ -14,7 +14,6 @@ import { callBoxSceneDetail } from "@/api/boxes";
 import { catalogScene, catalogUpsert, sceneShots } from "@/api/catalog";
 import { getStashBoxes } from "@/config/boxes";
 import { catalogDetailToScene } from "@/features/tab/data/catalog-tab";
-import { SCENE_VIEWED_EVENT } from "@/constants";
 import { brandNameForEndpoint } from "@/features/tab/data/sources";
 import { sessionState } from "@/features/tab/state/session";
 import { dedupeUrls } from "@/lib/format";
@@ -131,18 +130,6 @@ export function modalNavStep(delta: number): boolean {
   const entry = nav.list[target];
   if (!entry) return false;
   openModal(entry.item, entry.el);
-  // Flipping past a card counts as viewing it. The click path marks it on
-  // click; this event is what the discover page listens to.
-  try {
-    document.dispatchEvent(
-      new CustomEvent(SCENE_VIEWED_EVENT, {
-        detail: { item: entry.item, el: entry.el },
-        bubbles: true,
-      })
-    );
-  } catch {
-    // Dispatch failures are cosmetic; the modal has already moved.
-  }
   return true;
 }
 
