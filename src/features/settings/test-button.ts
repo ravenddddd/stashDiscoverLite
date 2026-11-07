@@ -16,6 +16,7 @@ import {
 import { PLUGIN_ID } from "@/constants";
 import { t } from "@/lib/i18n";
 import { type PluginApiLike, pluginApi } from "@/native/plugin-api";
+import { faFlask, Icon } from "@/native/stash";
 
 /** A React element as the patch code walks it: only props and type matter. */
 interface TreeElement {
@@ -50,16 +51,10 @@ export function installSettingsTestButton(): void {
   const ReactDOM = Api.ReactDOM;
   // Stash 的 PluginApi.components 里没有 Button（External Player Launcher 取的是
   // 这个位置，在本版本拿到 undefined，按钮就静默不出现）—— 按钮在 Bootstrap 里。
-  const Bootstrap = Api.libraries?.Bootstrap || {};
-  const Button = Bootstrap.Button || Api.components?.Button;
-  if (!Button || !ReactDOM || typeof ReactDOM.createPortal !== "function")
+  const Bootstrap = Api.libraries.Bootstrap;
+  const Button = Bootstrap.Button ?? Api.components?.Button;
+  if (!Button || typeof ReactDOM.createPortal !== "function")
     return;
-  // 图标：Stash 暴露的是 ReactFontAwesome（组件）+ FontAwesomeSolid（图标定义），
-  // 不是 FontAwesome 一个包。缺了就不画图标，按钮照常可用。
-  const FAComp = Api.libraries?.ReactFontAwesome || {};
-  const FASolid = Api.libraries?.FontAwesomeSolid || {};
-  const FaIcon = FAComp.FontAwesomeIcon;
-  const faFlask = FASolid.faFlask;
 
   // 在 React 元素树里找第一个满足 predicate 的节点，按 position 插入。
   // 跟 External Player Launcher 同一套写法：Stash 的设置卡片没有可用的
@@ -295,12 +290,7 @@ export function installSettingsTestButton(): void {
           }
         },
       },
-      FaIcon && faFlask
-        ? React.createElement(FaIcon, {
-            icon: faFlask,
-            className: "sdr-test-ico",
-          })
-        : null,
+      React.createElement(Icon, { icon: faFlask, className: "sdr-test-ico" }),
       t("test.button")
     );
 

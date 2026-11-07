@@ -381,5 +381,7 @@
   "dp.nav.latest": "最新",
   "dp.nav.trending": "熱門",
   "dp.nav.performers": "發現演員",
-  "dp.nav.studios": "工作室"
+  "dp.nav.studios": "工作室",
+  "dp.route.loadFailed": "發現頁模組 30 秒內沒有載入完成——重試通常就能解決。",
+  "dp.route.disabled": "發現頁已在設定中停用；重新整理瀏覽器後入口會消失。"
 }

@@ -12,10 +12,10 @@ export interface ReactDOMLike {
 }
 
 export interface LibrariesLike {
-  Bootstrap?: Record<string, unknown>;
-  ReactRouterDOM?: Record<string, unknown>;
-  ReactFontAwesome?: { FontAwesomeIcon?: unknown };
-  FontAwesomeSolid?: Record<string, unknown>;
+  Bootstrap: Record<string, unknown>;
+  ReactRouterDOM: Record<string, unknown>;
+  ReactFontAwesome: { FontAwesomeIcon: unknown };
+  FontAwesomeSolid: Record<string, unknown>;
 }
 
 /** The patch hooks: an "after" hook sees the props, the context and the render. */
@@ -24,21 +24,21 @@ export interface PatchLike {
     component: string,
     hook: (props: unknown, context: unknown, original: unknown) => unknown
   ): void;
-  before?(component: string, hook: (props: unknown) => unknown): void;
+  before(component: string, hook: (props: unknown) => unknown): unknown;
 }
 
 /** The GraphQL hooks Stash exposes to plugin components. */
 export interface GqlLike {
-  useConfigurationQuery?: () => { data?: unknown };
+  useConfigurationQuery(): { data?: unknown };
 }
 
 export interface PluginApiLike {
-  React?: ReactLike;
-  ReactDOM?: ReactDOMLike;
-  patch?: PatchLike;
-  register?: { route?: unknown };
-  GQL?: GqlLike;
-  libraries?: LibrariesLike;
+  React: ReactLike;
+  ReactDOM: ReactDOMLike;
+  patch: PatchLike;
+  register: { route(path: string, component: unknown): void };
+  GQL: GqlLike;
+  libraries: LibrariesLike;
   components?: Record<string, unknown>;
 }
 

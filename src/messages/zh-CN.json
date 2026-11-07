@@ -381,5 +381,7 @@
   "dp.nav.latest": "最新",
   "dp.nav.trending": "热门",
   "dp.nav.performers": "发现演员",
-  "dp.nav.studios": "工作室"
+  "dp.nav.studios": "工作室",
+  "dp.route.loadFailed": "发现页模块 30 秒内没有加载出来——重试通常就能解决。",
+  "dp.route.disabled": "发现页已在设置中停用；刷新浏览器后入口会消失。"
 }

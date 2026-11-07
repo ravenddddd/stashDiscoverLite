@@ -15,6 +15,7 @@
 import { callGQL } from "@/api/stash";
 import { t } from "@/lib/i18n";
 import { type PluginApiLike, pluginApi } from "@/native/plugin-api";
+import { faSatelliteDish, Icon } from "@/native/stash";
 import { dpCachedUnread, notifyMuted } from "@/stores/follow-poll";
 import { discoverCachedOn, injectDiscoverScript } from "./loader";
 
@@ -25,6 +26,9 @@ interface PatchProps {
   children?: unknown;
   [key: string]: unknown;
 }
+
+/** The shape a Stash component is called through; JSX only needs a callback. */
+type AnyComponent = (props: Record<string, unknown>) => unknown;
 
 /** The configuration query answers this page needs. */
 interface ConfigurationData {
@@ -37,13 +41,17 @@ interface ConfigurationData {
 export function installDiscoverEntry(): void {
   if (!discoverCachedOn()) return;
   const Api: PluginApiLike | undefined = pluginApi();
-  if (!Api || typeof Api.register?.route !== "function" || !Api.React) return;
+  if (!Api?.React) return;
   const api = Api;
   const React = Api.React;
-  const Nav = (Api.libraries?.Bootstrap?.Nav || {}) as Record<string, unknown>;
-  const NavLink = Api.libraries?.ReactRouterDOM?.NavLink;
-  const FontAwesomeIcon = Api.libraries?.ReactFontAwesome?.FontAwesomeIcon;
-  const FAS = Api.libraries?.FontAwesomeSolid || {};
+  const NotRendered: AnyComponent = () => null;
+  const Nav =
+    ((Api.libraries.Bootstrap.Nav as { Link?: AnyComponent } | undefined)?.Link ??
+    NotRendered);
+  const NavLink =
+    (Api.libraries.ReactRouterDOM.NavLink as AnyComponent | undefined) ??
+    NotRendered;
+
 
   // ── The native "menu item" switch (2026-10-30, following binge) ─────
   // Stash's MainNavbar only renders the *built-in* entries listed in
@@ -71,7 +79,7 @@ export function installDiscoverEntry(): void {
   }
 
   try {
-    Api.patch?.before?.("CheckboxGroup", (rawProps) => {
+    Api.patch.before("CheckboxGroup", (rawProps) => {
       const props = rawProps as PatchProps | null | undefined;
       // This runs inside Stash's own render: a throw replaces the whole UI
       // with an error page, settings page included, so always return as-is.
@@ -141,62 +149,8 @@ export function installDiscoverEntry(): void {
       });
   }
 
-  // One-time cleanup after a setting changed from NUMBER to STRING: older
-  // Stash stored an empty NUMBER as 0 — a single save on the settings page
-  // persisted it. After the type change the 0 remains, the settings page
-  // keeps showing it (the misleading value this change removes) and the
-  // backend clamps the Jackett timeout to its 10-second floor. Only a JSON
-  // number 0 is touched: a typed "0" is a string with meaning (Recent
-  // Window: 0 = unlimited) and must be left alone.
-  const LEGACY_ZERO_KEYS = ["recentDays", "jackettTimeout"];
-  const CFG_MIGRATED_KEY = "SDR:cfgMigrated.v2";
-  function dropLegacyZeros(): void {
-    let done = false;
-    try {
-      done = localStorage.getItem(CFG_MIGRATED_KEY) === "1";
-    } catch {
-      /* storage unavailable: seed anyway */
-    }
-    if (done) return;
-    callGQL("query{configuration{plugins}}")
-      .then((data) => {
-        const mine =
-          (data as ConfigurationData | null | undefined)?.configuration
-            ?.plugins?.[NAV_ID] || {};
-        const next: Record<string, unknown> = Object.assign({}, mine);
-        let changed = false;
-        LEGACY_ZERO_KEYS.forEach((key) => {
-          if (typeof next[key] === "number" && next[key] === 0) {
-            delete next[key];
-            changed = true;
-          }
-        });
-        if (!changed) return null;
-        // configurePlugin replaces (as in seedNavOnce): send the full
-        // read-back map.
-        return callGQL(
-          "mutation($id:ID!,$input:Map!){configurePlugin(plugin_id:$id,input:$input)}",
-          { id: NAV_ID, input: next }
-        );
-      })
-      .then(() => {
-        try {
-          localStorage.setItem(CFG_MIGRATED_KEY, "1");
-        } catch {
-          /* the next session tries again */
-        }
-      })
-      .catch((e: unknown) => {
-        // Non-fatal: worst case the settings page keeps showing 0; the
-        // backend already treats it as the default.
-        console.warn("[SDR] legacy setting cleanup skipped:", e);
-      });
-  }
-
-  // Serial: both read plugins and write the whole map back; in parallel
-  // they would overwrite each other.
   try {
-    Promise.resolve(seedNavOnce()).then(dropLegacyZeros, dropLegacyZeros);
+    void seedNavOnce();
   } catch (e) {
     console.warn("[SDR] nav seed skipped:", e);
   }
@@ -208,8 +162,7 @@ export function installDiscoverEntry(): void {
   // inside Stash's own render frame, and changing whether it is called
   // changes the hook count and crashes.
   function navEnabled(): boolean {
-    const hook = api.GQL?.useConfigurationQuery;
-    if (typeof hook !== "function") return true;
+    const hook = api.GQL.useConfigurationQuery;
     let data: unknown = null;
     try {
       data = hook().data;
@@ -222,24 +175,10 @@ export function installDiscoverEntry(): void {
     return items.indexOf(NAV_ID) !== -1 || forceNav;
   }
 
-  // faSatelliteDish inline fallback, path from FA6 solid/satellite-dish.svg
-  const SATELLITE_SVG =
-    '<svg viewBox="0 0 512 512" fill="currentColor" aria-hidden="true" style="width:1em;height:1em;display:inline-block;vertical-align:-0.125em">' +
-    '<path d="M192 32c0-17.7 14.3-32 32-32C383.1 0 512 128.9 512 288c0 17.7-14.3 32-32 32s-32-14.3-32-32C448 164.3 347.7 64 224 64c-17.7 0-32-14.3-32-32zM60.6 220.6L164.7 324.7l28.4-28.4c-.7-2.6-1.1-5.4-1.1-8.3c0-17.7 14.3-32 32-32s32 14.3 32 32s-14.3 32-32 32c-2.9 0-5.6-.4-8.3-1.1l-28.4 28.4L291.4 451.4c14.5 14.5 11.8 38.8-7.3 46.3C260.5 506.9 234.9 512 208 512C93.1 512 0 418.9 0 304c0-26.9 5.1-52.5 14.4-76.1c7.5-19 31.8-21.8 46.3-7.3zM224 96c106 0 192 86 192 192c0 17.7-14.3 32-32 32s-32-14.3-32-32c0-70.7-57.3-128-128-128c-17.7 0-32-14.3-32-32s14.3-32 32-32z"/></svg>';
-
   let navUnread = dpCachedUnread(); // §10: restore the badge from the poll cache on hard refresh
 
   function navIcon(className: string): unknown {
-    if (FAS.faSatelliteDish) {
-      return React.createElement(FontAwesomeIcon, {
-        icon: FAS.faSatelliteDish,
-        className: className,
-      });
-    }
-    return React.createElement("span", {
-      className: "fa-icon nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0",
-      dangerouslySetInnerHTML: { __html: SATELLITE_SVG },
-    });
+    return <Icon icon={faSatelliteDish} className={className} />;
   }
 
   // Nav item with unread badge; hides itself on "sdr:discover-disabled"
@@ -277,32 +216,27 @@ export function installDiscoverEntry(): void {
     const showBadge = unread > 0 && !muted;
     const to =
       "/plugins/stashDiscover-ravend" + (showBadge ? "?view=follow" : "");
-    return React.createElement(
-      Nav.Link,
-      {
-        as: "div",
-        eventKey: "/plugins/stashDiscover-ravend",
-        className: "col-4 col-sm-3 col-md-2 col-lg-auto",
-      },
-      React.createElement(
-        NavLink,
-        {
-          exact: true,
-          to: to,
-          activeClassName: "active",
-          className:
-            "btn minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center sdr-nav-item",
-        },
-        navIcon("fa-icon nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0"),
-        React.createElement("span", null, t("dp.shell.title")),
-        showBadge
-          ? React.createElement(
-              "span",
-              { className: "sdr-nav-badge" },
-              unread > 99 ? "99+" : String(unread)
-            )
-          : null
-      )
+    return (
+      <Nav
+        as="div"
+        eventKey="/plugins/stashDiscover-ravend"
+        className="col-4 col-sm-3 col-md-2 col-lg-auto"
+      >
+        <NavLink
+          exact
+          to={to}
+          activeClassName="active"
+          className="minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center btn btn-primary sdr-nav-item"
+        >
+          {navIcon("nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0")}
+          <span>{t("dp.shell.title")}</span>
+          {showBadge ? (
+            <span className="sdr-nav-badge">
+              {unread > 99 ? "99+" : String(unread)}
+            </span>
+          ) : null}
+        </NavLink>
+      </Nav>
     );
   }
 
@@ -353,45 +287,38 @@ export function installDiscoverEntry(): void {
           att[1]((value) => value + 1);
           injectDiscoverScript(true);
         };
-        return React.createElement(
-          "div",
-          { className: "sdr-dp-page" },
-          React.createElement(
-            "div",
-            { className: "sdr-dp-state" },
-            "The Discover page module did not load within 30 seconds — retrying usually fixes it.",
-            React.createElement(
-              "button",
-              { className: "sdr-dp-retry", onClick: retry },
-              "Retry"
-            )
-          )
+        return (
+          <div className="sdr-dp-page">
+            <div className="sdr-dp-state">
+              {t("dp.route.loadFailed")}
+              <button type="button" className="sdr-dp-retry" onClick={retry}>
+                {t("dp.state.retry")}
+              </button>
+            </div>
+          </div>
         );
       }
-      return React.createElement(
-        "div",
-        { className: "sdr-dp-page" },
-        React.createElement(
-          "div",
-          { className: "sdr-dp-state" },
-          "The Discover page is disabled in settings; the entry disappears after a browser refresh."
-        )
+      return (
+        <div className="sdr-dp-page">
+          <div className="sdr-dp-state">{t("dp.route.disabled")}</div>
+        </div>
       );
     }
     if (st === 0 || !window.SDR?.discoverMount) {
-      return React.createElement(
-        "div",
-        { className: "sdr-dp-page" },
-        React.createElement("div", {
-          className: "sdr-dp-state",
-          dangerouslySetInnerHTML: {
-            __html:
-              '<span class="sdr-dp-loading-dots"><i></i><i></i><i></i></span>',
-          },
-        })
+      return (
+        <div className="sdr-dp-page">
+          <div className="sdr-dp-state">
+            <span className="sdr-dp-loading-dots">
+              <i />
+              <i />
+              <i />
+            </span>
+          </div>
+        </div>
       );
     }
-    return React.createElement(window.SDR?.discoverMount);
+    const Mount = window.SDR?.discoverMount as AnyComponent | undefined;
+    return Mount ? <Mount /> : null;
   }
 
   try {
@@ -401,7 +328,7 @@ export function installDiscoverEntry(): void {
     // under Stash's top error boundary, so a throw is a white screen:
     // everything inside is try/catch and any failure returns the props
     // untouched.
-    Api.patch?.before?.("MainNavBar.MenuItems", (rawProps) => {
+    Api.patch.before("MainNavBar.MenuItems", (rawProps) => {
       const props = rawProps as PatchProps | null | undefined;
       try {
         if (!props) return [props];
@@ -412,16 +339,14 @@ export function installDiscoverEntry(): void {
             (child as { type?: unknown } | null)?.type === DiscoverNavItem
         );
         if (has) return [props];
-        children.push(
-          React.createElement(DiscoverNavItem, { key: "sdr-discover" })
-        );
+        children.push(<DiscoverNavItem key="sdr-discover" />);
         return [Object.assign({}, props, { children: children })];
       } catch (e) {
         console.warn("[SDR] nav patch failed:", e);
         return [props];
       }
     });
-    Api.register.route?.(
+    Api.register.route(
       "/plugins/stashDiscover-ravend",
       DiscoverRouteShell as never
     );

@@ -127,31 +127,20 @@ export function PatchComponent<T>(_name: string, component: T): T {
 }
 
 /**
- * An icon looked up by any of several names, first match wins.
+ * An icon from Stash's Font Awesome namespace, read lazily.
  *
- * Font Awesome renamed a few glyphs between the versions Stash has shipped
- * (`faSearch` → `faMagnifyingGlass`, `faExternalLinkAlt` →
- * `faArrowUpRightFromSquare`), and the namespace Stash exposes is whichever
- * version it bundles. Trying the modern name before the old one keeps the
- * plugin working on either without pinning it to a Stash release.
+ * Names are Font Awesome 6 spellings; the plugin targets the current Stash, so
+ * there is no alias list for older bundles.
  */
-function iconDefinition(...names: string[]): unknown {
-  return new Proxy(
-    {},
-    {
-      get(_target, property: string) {
-        for (const name of names) {
-          const definition = libraries()?.FontAwesomeSolid?.[name] as
-            | Record<string, unknown>
-            | undefined;
-          if (definition && definition[property] !== undefined) {
-            return definition[property];
-          }
-        }
-        return undefined;
-      },
-    }
-  );
+function iconDefinition(name: string): unknown {
+  return new Proxy({} as Record<string, unknown>, {
+    get(_target, property: string) {
+      const definition = libraries()?.FontAwesomeSolid?.[name] as
+        | Record<string, unknown>
+        | undefined;
+      return definition?.[property];
+    },
+  });
 }
 
 export const faCheck = iconDefinition("faCheck");
@@ -166,29 +155,23 @@ export const faList = iconDefinition("faList");
 export const faSquare = iconDefinition("faSquare");
 export const faTags = iconDefinition("faTags");
 export const faThLarge = iconDefinition("faThLarge");
-export const faMagnifyingGlass = iconDefinition(
-  "faMagnifyingGlass",
-  "faSearch"
-);
+export const faMagnifyingGlass = iconDefinition("faMagnifyingGlass");
 export const faArrowUpRightFromSquare = iconDefinition(
-  "faArrowUpRightFromSquare",
-  "faExternalLinkAlt",
-  "faExternalLinkSquareAlt"
+  "faArrowUpRightFromSquare"
 );
 export const faBan = iconDefinition("faBan");
 export const faFilter = iconDefinition("faFilter");
-export const faRotate = iconDefinition("faRotate", "faSyncAlt", "faRefresh");
-export const faLink = iconDefinition("faLink", "faLinkSolid");
-export const faDownload = iconDefinition("faDownload", "faFileDownload");
+export const faRotate = iconDefinition("faRotate");
+export const faLink = iconDefinition("faLink");
+export const faDownload = iconDefinition("faDownload");
 export const faImage = iconDefinition("faImage");
 export const faCloud = iconDefinition("faCloud");
+export const faSatelliteDish = iconDefinition("faSatelliteDish");
+export const faFlask = iconDefinition("faFlask");
 export const faVenus = iconDefinition("faVenus");
 export const faMars = iconDefinition("faMars");
 export const faNonBinary = iconDefinition("faNonBinary");
-export const faTransgenderAlt = iconDefinition(
-  "faTransgenderAlt",
-  "faTransgender"
-);
+export const faTransgenderAlt = iconDefinition("faTransgenderAlt");
 
 export function Icon(props: Record<string, unknown>): unknown {
   const component = libraries()?.ReactFontAwesome?.FontAwesomeIcon;

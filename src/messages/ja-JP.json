@@ -381,5 +381,7 @@
   "dp.nav.latest": "最新",
   "dp.nav.trending": "人気",
   "dp.nav.performers": "出演者",
-  "dp.nav.studios": "スタジオ"
+  "dp.nav.studios": "スタジオ",
+  "dp.route.loadFailed": "発見ページのモジュールが 30 秒以内に読み込まれませんでした — 再試行すると通常は解決します。",
+  "dp.route.disabled": "発見ページは設定で無効になっています。ブラウザーを再読み込みするとエントリーが消えます。"
 }

@@ -381,5 +381,7 @@
   "dp.nav.latest": "Latest",
   "dp.nav.trending": "Trending",
   "dp.nav.performers": "Performers",
-  "dp.nav.studios": "Studios"
+  "dp.nav.studios": "Studios",
+  "dp.route.loadFailed": "The Discover page module did not load within 30 seconds — retrying usually fixes it.",
+  "dp.route.disabled": "The Discover page is disabled in settings; the entry disappears after a browser refresh."
 }
