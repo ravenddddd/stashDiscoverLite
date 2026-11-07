@@ -15,7 +15,10 @@ from . import db, fields
 
 # A running job refreshes its lease between pages. Thirty minutes is longer
 # than any single page and shorter than "the user gave up waiting".
-LEASE_MS = 30 * 60 * 1000
+# Ten minutes, with the worker renewing the lease between pages: a job that
+# dies mid-walk is noticed two ticks later instead of thirty minutes later,
+# which is how long a wedged queue used to last.
+LEASE_MS = 10 * 60 * 1000
 KINDS = ("entities", "entity", "recent", "trending")
 
 
@@ -134,6 +137,57 @@ def cancel_running(conn, payload=None, _plugin_dir=None):
     return {"cancelled": cursor.rowcount}
 
 
+def clear_queued(conn, payload=None, _plugin_dir=None):
+    """Take back the work nobody started.
+
+    The queue is a list of requests, not history, and a request that never ran
+    did not fail: the rows are deleted rather than re-marked. (They were marked
+    `error` first, which made the status page report a screenful of failures
+    that were really the reader's own cancelled clicks.) Finished rows stay;
+    they are the record.
+    """
+    with conn:
+        cursor = conn.execute("DELETE FROM sync_jobs WHERE status = 'queued'")
+        # Reasons that are not the crawl failing: a request taken back, a
+        # worker replaced mid-job, an older version marking both as `error`.
+        # They are cleared with the queue, because a queue that reports six
+        # failures nobody can act on teaches the reader to ignore the line.
+        legacy = conn.execute(
+            "DELETE FROM sync_jobs WHERE status = 'error'"
+            " AND (error = 'cleared before it started'"
+            "      OR error LIKE 'cancelled by the reader%'"
+            "      OR error LIKE 'lease expired%')"
+        )
+    return {"cleared": cursor.rowcount + legacy.rowcount}
+
+
+def claim_id(conn, job_id, now=None):
+    """Claim one specific queued job, if it is still queued.
+
+    What "run now" needs: `claim_next` takes the oldest job, which is somebody
+    else's work whenever the queue has anything in it, and the request the
+    reader just made then waits for a tick.
+    """
+    now = db.now_ms() if now is None else now
+    with conn:
+        cursor = conn.execute(
+            "UPDATE sync_jobs SET status='running', started_at=?, lease_at=?"
+            " WHERE id=? AND status='queued'",
+            (now, now, job_id),
+        )
+    if not cursor.rowcount:
+        return None
+    return _row(conn.execute(_SELECT + " WHERE id=?", (job_id,)).fetchone())
+
+
+def running_count(conn):
+    return int(
+        conn.execute(
+            "SELECT COUNT(*) FROM sync_jobs WHERE status='running'"
+        ).fetchone()[0]
+    )
+
+
 def claim_next(conn, now=None):
     """Take the next queued job, or report why there is none.
 
@@ -192,7 +246,17 @@ def list_jobs(conn, payload=None, _plugin_dir=None):
     rows = conn.execute(
         _SELECT + " ORDER BY id DESC LIMIT ?", (limit,)
     ).fetchall()
-    return {"jobs": [_row(row) for row in rows]}
+    # Counts over the whole table, not over the page: the status line said
+    # "N failed" from the twenty newest rows, so it grew and shrank as older
+    # rows slid in and out of the window.
+    counts = {
+        status: 0 for status in ("queued", "running", "error", "done")
+    }
+    for status, total in conn.execute(
+        "SELECT status, COUNT(*) FROM sync_jobs GROUP BY status"
+    ):
+        counts[str(status)] = int(total)
+    return {"jobs": [_row(row) for row in rows], "counts": counts}
 
 
 def enqueue_op(conn, payload, _plugin_dir=None):

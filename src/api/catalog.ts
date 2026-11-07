@@ -16,6 +16,9 @@ export interface CatalogQuery {
   /** Hide releases dated after this day; a feed ordered newest-first is
    * otherwise all pre-orders. */
   until?: string;
+  /** Hide rows a stream fetched — `trending` for the feed, whose rows exist
+   * only so the ranking has cards. */
+  excludeOrigin?: string;
   missingOnly?: boolean;
   limit?: number;
   offset?: number;
@@ -59,6 +62,7 @@ export async function catalogFilms(query: CatalogQuery): Promise<FilmsResult> {
       studio: query.studio,
       since: query.since,
       until: query.until,
+      exclude_origin: query.excludeOrigin,
       missing_only: query.missingOnly === true,
       limit: query.limit,
       offset: query.offset,

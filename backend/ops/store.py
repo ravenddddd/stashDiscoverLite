@@ -37,6 +37,7 @@ OPS = {
     "sync.enqueue": jobs.enqueue_op,
     "sync.jobs": jobs.list_jobs,
     "sync.reset": jobs.cancel_running,
+    "sync.clear": jobs.clear_queued,
     "sync.daemon": sync_daemon.action,
     "sync.targets": sync.targets,
     "sync.next": sync.next_target,

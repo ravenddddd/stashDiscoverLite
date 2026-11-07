@@ -3,7 +3,7 @@
 import concurrent.futures
 import urllib.parse
 
-from .. import http, logging
+from .. import log, net
 from ..errors import PluginError
 from ..settings import int_setting
 from . import torznab
@@ -28,12 +28,12 @@ def fetch_indexers(cfg):
         f"{jackett_url}{sep}apikey={urllib.parse.quote(jackett_key)}"
         "&t=indexers&configured=true"
     )
-    status, body, _ = http.request(url, timeout=20)
+    status, body, _ = net.request(url, timeout=20)
     if status != 200:
-        logging.warn(f"Jackett indexers: HTTP {status}")
+        log.warn(f"Jackett indexers: HTTP {status}")
         return []
     indexers = torznab.parse_indexers(body)
-    logging.info(f"Jackett indexers: {len(indexers)} configured")
+    log.info(f"Jackett indexers: {len(indexers)} configured")
     return indexers
 
 
@@ -58,9 +58,9 @@ def fetch_caps(cfg, indexers):
         indexer_id, target = item
         sep = "&" if "?" in target else "?"
         url = f"{target}{sep}apikey={urllib.parse.quote(jackett_key)}&t=caps"
-        status, body, _ = http.request(url, timeout=20)
+        status, body, _ = net.request(url, timeout=20)
         if status != 200:
-            logging.warn(f"Jackett caps {indexer_id}: HTTP {status}")
+            log.warn(f"Jackett caps {indexer_id}: HTTP {status}")
             return indexer_id, []
         return indexer_id, torznab.parse_caps(body)
 
@@ -77,7 +77,7 @@ def fetch_caps(cfg, indexers):
             indexer_id, categories = fetch(item)
             caps[indexer_id] = categories
 
-    logging.info(f"Jackett caps: {len(caps)} indexer(s)")
+    log.info(f"Jackett caps: {len(caps)} indexer(s)")
     return caps
 
 
@@ -91,7 +91,7 @@ def search(cfg, query, cat="", indexers=None):
     if not jackett_url or not jackett_key:
         raise PluginError("jackett.notConfigured")
 
-    logging.info(f"Jackett endpoint: {jackett_url}")
+    log.info(f"Jackett endpoint: {jackett_url}")
 
     cat = torznab.sanitize_cat(cat)
     indexers = torznab.sanitize_indexers(indexers)
@@ -114,12 +114,12 @@ def search(cfg, query, cat="", indexers=None):
         for target in targets
     ]
 
-    logging.info(f"Jackett search: {query} ({len(urls)} request(s))")
+    log.info(f"Jackett search: {query} ({len(urls)} request(s))")
     results = []
     failures = []
 
     def fetch(url):
-        return http.request(url, timeout=jackett_timeout)
+        return net.request(url, timeout=jackett_timeout)
 
     # One request per selected indexer; run a few at a time like Jackett's own
     # aggregate search, so ten sites do not add up to ten timeouts.
@@ -138,14 +138,14 @@ def search(cfg, query, cat="", indexers=None):
     if not results and failures:
         raise PluginError("jackett.requestFailed", detail=failures[0])
     if failures:
-        logging.warn(f"Jackett: {len(failures)} of {len(urls)} request(s) failed")
+        log.warn(f"Jackett: {len(failures)} of {len(urls)} request(s) failed")
     results = torznab.dedupe_results(results)
     # count is the total before slicing: the payload is capped at
     # SEARCH_RESULT_LIMIT, and reporting the total as `count` once made the
     # header say 230 results while the list showed a few.
     total = len(results)
     shown = results[: torznab.SEARCH_RESULT_LIMIT]
-    logging.info(f"Jackett returned {total} results (showing {len(shown)})")
+    log.info(f"Jackett returned {total} results (showing {len(shown)})")
     return {
         "mode": "search",
         "query": query,

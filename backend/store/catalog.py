@@ -90,7 +90,7 @@ def _upsert_box_performer(conn, endpoint, performer, now):
     )
 
 
-def _upsert_scene(conn, endpoint, scene, now):
+def _upsert_scene(conn, endpoint, scene, now, origin=""):
     if not isinstance(scene, dict):
         raise ValueError("scene must be an object")
     scene_id = fields.id_text(scene.get("id"), "scene id")
@@ -110,21 +110,22 @@ def _upsert_scene(conn, endpoint, scene, now):
     performers = scene.get("performers")
     performers = performers if isinstance(performers, list) else []
 
-    existed = (
-        conn.execute(
-            "SELECT 1 FROM scenes WHERE endpoint=? AND box_scene_id=?",
-            (endpoint, scene_id),
-        ).fetchone()
-        is not None
-    )
+    row = conn.execute(
+        "SELECT origin FROM scenes WHERE endpoint=? AND box_scene_id=?",
+        (endpoint, scene_id),
+    ).fetchone()
+    existed = row is not None
+    prior = str(row[0] or "") if row else ""
+    if _ORIGIN_RANK.get(prior, 0) > _ORIGIN_RANK.get(origin, 0):
+        origin = prior
 
     conn.execute(
         "INSERT INTO scenes"
         "(endpoint, box_scene_id, code, dedupe_key, stash_key, title,"
         " release_date, duration, studio_id, studio_name, details,"
         " production_date, director, images_json, urls_json, tags_json,"
-        " first_seen_at, last_seen_at, metadata_at, cover_url)"
-        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " first_seen_at, last_seen_at, metadata_at, cover_url, origin)"
+        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT(endpoint, box_scene_id) DO UPDATE SET"
         " code=excluded.code, dedupe_key=excluded.dedupe_key,"
         " stash_key=excluded.stash_key,"
@@ -138,7 +139,7 @@ def _upsert_scene(conn, endpoint, scene, now):
         " urls_json=excluded.urls_json, tags_json=excluded.tags_json,"
         " last_seen_at=excluded.last_seen_at,"
         " metadata_at=excluded.metadata_at,"
-        " cover_url=excluded.cover_url",
+        " cover_url=excluded.cover_url, origin=excluded.origin",
         (
             endpoint,
             scene_id,
@@ -160,6 +161,7 @@ def _upsert_scene(conn, endpoint, scene, now):
             now,
             now,
             images[0] if images else "",
+            origin,
         ),
     )
 
@@ -248,11 +250,20 @@ def _upsert_scene(conn, endpoint, scene, now):
     return existed
 
 
+# Which stream a row came from, strongest first. A row fetched by more than
+# one keeps the strongest: "a subscribed entity has it" outranks "it was in a
+# ranking", and the feed is read as the first.
+_ORIGIN_RANK = {"entity": 3, "recent": 2, "trending": 1, "": 0}
+
+
 def upsert(conn, payload, _plugin_dir=None):
     endpoint = fields.part(payload, "endpoint")
     scenes = payload.get("scenes")
     if not isinstance(scenes, list):
         raise ValueError("catalog.upsert needs a scenes list")
+    origin = fields.optional_text(payload.get("origin"), 20).strip().lower()
+    if origin not in _ORIGIN_RANK:
+        origin = ""
 
     now = db.now_ms()
     upserted = 0
@@ -261,11 +272,15 @@ def upsert(conn, payload, _plugin_dir=None):
     with conn:
         for index, scene in enumerate(scenes[:MAX_PAGE_SCENES]):
             try:
-                if _upsert_scene(conn, endpoint, scene, now):
+                if _upsert_scene(conn, endpoint, scene, now, origin):
                     known += 1
                 upserted += 1
             except Exception as exc:  # one bad row must not lose the page
                 errors.append("scene {}: {}".format(index, exc))
+        if upserted:
+            # New rows can turn a shared URL into a landing page. The hub list
+            # is cached, and a stale one merges those rows into one film.
+            urls_store.invalidate_hubs(conn)
     if len(scenes) > MAX_PAGE_SCENES:
         errors.append("page truncated to {} scenes".format(MAX_PAGE_SCENES))
     return {"upserted": upserted, "known": known, "errors": errors}
@@ -298,6 +313,10 @@ def _where(payload):
     # `until` is "what has been released". A page ordered newest-first is all
     # pre-orders on a source that lists them, and the feed would come back
     # empty; the filter belongs here, where it still leaves a full page.
+    exclude_origin = payload.get("exclude_origin")
+    if isinstance(exclude_origin, str) and exclude_origin.strip():
+        clauses.append("COALESCE(s.origin, '') <> ?")
+        params.append(exclude_origin.strip().lower())
     until = payload.get("until")
     if isinstance(until, str) and until:
         clauses.append(

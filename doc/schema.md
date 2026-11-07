@@ -92,8 +92,8 @@ One `runPluginOperation` call, `mode: "store"`, with `op` and `payload`:
 |---|---|---|
 | `load` | — | every row, shaped for the client |
 | `patch` | `{"ops": [...]}` | `{"applied": n, "errors": [...]}` |
-| `catalog.upsert` | `{"endpoint", "scenes": [...]}` | `{"upserted", "known", "errors"}` |
-| `catalog.query` | filters (`endpoint`, `performer`, `studio`, `since`, `until`, `missing_only`, `limit`, `offset`) | `{"count", "scenes"}` |
+| `catalog.upsert` | `{"endpoint", "scenes": [...], "origin"}` | `{"upserted", "known", "errors"}` |
+| `catalog.query` | filters (`endpoint`, `performer`, `studio`, `since`, `until`, `exclude_origin`, `missing_only`, `limit`, `offset`) | `{"count", "scenes"}` |
 | `catalog.films` | the same filters | `{"count", "films": [{"key", "state", "sources", "scene"}], "truncated"}` |
 | `catalog.replace_owned` | `{"keys": [...]}` | `{"count", "urls"}` |
 | `decisions.set` / `decisions.clear` | `{"kind": "wanted"|"ignored", "endpoint", "scene_id"}` | `{"kind", "keys"}` |
@@ -451,9 +451,9 @@ sync_schedule(key, last_run_at);
   request), `entities` (every subscription — a manual "sync everything"), or
   `streams` (the `recent` groups and `trending`).
 - Manual jobs carry `priority = 1`, so they sort ahead of scheduled work.
-- A claimed job holds a lease that the worker refreshes; a lease older than
-  thirty minutes is failed, not honoured, so a crashed process cannot block
-  the queue.
+- A claimed job holds a lease that the worker refreshes between pages; a lease
+  older than ten minutes is failed, not honoured, so a crashed process cannot
+  block the queue.
 - `sync_schedule` makes "is today's run due?" survive a restart; `sync_heartbeat`
   is the one row a status view reads to say whether the worker is alive.
 
@@ -501,6 +501,29 @@ onto the entity (v17). The table is dropped.
   the mark on the cards) and one source of truth (the field on the entity).
 - `localStorage`'s `SDR:dp:follow.v1` is no longer read or written; a stale
   copy is harmless and is left for the browser to expire.
+
+## v19 — a row remembers which stream fetched it
+
+Two shapes of crawl fill the catalog: the walks that follow a subscription (an
+entity's filmography, and the `recent` group whose query names the subscribed
+ids) and the one source-wide stream, `trending`. The feed is read as "what my
+subscriptions hold", so the one stream that reaches outside them has to be
+tellable apart.
+
+```sql
+ALTER TABLE scenes ADD COLUMN origin TEXT NOT NULL DEFAULT '';
+```
+
+- `origin` is `entity`, `recent`, `trending`, or `""` for a row written before
+  this version. It is set by the walk that fetched the page, not by the row's
+  own contents.
+- A row fetched by more than one stream keeps the strongest: `entity` >
+  `recent` > `trending`. "A subscribed entity has it" outranks "it was in a
+  ranking", and a later weaker walk must not downgrade the row.
+- `catalog.films` takes `exclude_origin`, and the feed sends `trending`: those
+  rows exist only so a ranking has card fields to join, and they are not part
+  of what the subscriptions fetched. The Trending view reads them by snapshot
+  id and is unaffected.
 
 ## Python requirement
 

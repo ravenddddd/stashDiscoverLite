@@ -14,7 +14,7 @@ from ..services import r18
 from ..services import urls as url_service
 from . import fields
 
-SCHEMA_VERSION = 18
+SCHEMA_VERSION = 19
 
 # v1 holds decisions only: what the browser used to keep in localStorage.
 _SCHEMA_V1 = """
@@ -499,6 +499,20 @@ def _migrate_v18(conn):
     conn.execute("DROP TABLE IF EXISTS followed")
 
 
+def _migrate_v19(conn):
+    """A row remembers which stream fetched it.
+
+    The catalog is filled by two shapes of crawl: the walks that follow a
+    subscription (an entity's filmography, the subscription-scoped `recent`
+    group) and the one source-wide stream, `trending`. The page reads the table
+    as "what I subscribed to is here", so a trending row — which exists only so
+    the ranking has card fields to join — has to be tellable apart.
+    """
+    conn.execute(
+        "ALTER TABLE scenes ADD COLUMN origin TEXT NOT NULL DEFAULT ''"
+    )
+
+
 MIGRATIONS = (
     (1, _migrate_v1),
     (2, _migrate_v2),
@@ -518,6 +532,7 @@ MIGRATIONS = (
     (16, _migrate_v16),
     (17, _migrate_v17),
     (18, _migrate_v18),
+    (19, _migrate_v19),
 )
 
 

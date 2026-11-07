@@ -249,6 +249,7 @@ def walk_target(
     cutoff,
     scenes_limit,
     page_budget,
+    job_id=None,
 ):
     """Crawl one target until it is finished, capped, or out of budget."""
     page = 1
@@ -259,6 +260,10 @@ def walk_target(
     full = False
 
     while pages < page_budget:
+        # The lease says "this job is alive". Without this a long walk outlives
+        # its own lease and the next tick fails it as if the worker had died.
+        if job_id:
+            jobs.renew(conn, job_id)
         try:
             result = box_service.scene_page(
                 box,
@@ -271,7 +276,12 @@ def walk_target(
 
         scenes = result.get("scenes") or []
         rows = catalog_rows(result)
-        upsert = catalog.upsert(conn, {"endpoint": endpoint, "scenes": rows})
+        # The entity walks are the subscription; the two streams are named as
+        # they are, and only `trending` reaches outside it.
+        origin = kind if kind in ("recent", "trending") else "entity"
+        upsert = catalog.upsert(
+            conn, {"endpoint": endpoint, "scenes": rows, "origin": origin}
+        )
         upserted += upsert.get("upserted", 0)
         errors.extend(upsert.get("errors") or [])
         pages += 1
@@ -338,7 +348,8 @@ def _report(conn, endpoint, kind, target_id, walked):
 
 
 def walk_entity(
-    conn, boxes, endpoint, kind, stash_id, ids, per_page, cutoff, limit, budget
+    conn, boxes, endpoint, kind, stash_id, ids, per_page, cutoff, limit, budget,
+    job_id=None,
 ):
     box = boxes.get(str(endpoint).lower())
     if box is None:
@@ -352,7 +363,7 @@ def walk_entity(
     else:
         walked = walk_target(
             conn, box, endpoint, kind, stash_id, ids, per_page, cutoff,
-            limit, budget,
+            limit, budget, job_id,
         )
     _report(conn, endpoint, kind, stash_id, walked)
     return walked
@@ -394,7 +405,7 @@ def execute_job(conn, job, boxes, per_page, cutoff, page_budget, subscriptions):
             _ensure_target(conn, endpoint, entity_type, stash_id)
             walked = walk_entity(
                 conn, boxes, endpoint, entity_type, stash_id, None,
-                per_page, cutoff, limit, page_budget,
+                per_page, cutoff, limit, page_budget, job.get("id"),
             )
             summary["pages"] += walked["pages"]
             summary["upserted"] += walked["upserted"]
@@ -417,7 +428,7 @@ def execute_job(conn, job, boxes, per_page, cutoff, page_budget, subscriptions):
                 continue
             walked = walk_entity(
                 conn, boxes, endpoint, "recent", group, ids,
-                per_page, cutoff, 0, page_budget,
+                per_page, cutoff, 0, page_budget, job.get("id"),
             )
             summary["pages"] += walked["pages"]
             summary["upserted"] += walked["upserted"]
@@ -441,7 +452,7 @@ def execute_job(conn, job, boxes, per_page, cutoff, page_budget, subscriptions):
         for (target_endpoint,) in targets:
             walked = walk_entity(
                 conn, boxes, target_endpoint, "trending", "",
-                None, per_page, cutoff, 0, page_budget,
+                None, per_page, cutoff, 0, page_budget, job.get("id"),
             )
             summary["pages"] += walked["pages"]
             summary["upserted"] += walked["upserted"]
@@ -622,6 +633,11 @@ def refresh(conn, payload, plugin_dir=None, stash=None):
     boxes = _boxes(payload, stash)
     if not boxes:
         return {"refreshed": False, "reason": "no-source"}
+    # The targets a job walks live in `sync_targets`, and `catalog.clear`
+    # deletes them with the rest of the bookkeeping. Without this the job the
+    # button runs finds nothing to walk, reports success, and writes no rows —
+    # "刷新热门 → 成功 → 0 部影片". Cheap and idempotent, so it runs every time.
+    queue.targets(conn, {"targets": build_targets(boxes, _subscriptions(stash))})
     now = db.now_ms()
     recent_days = _int({"v": cfg.get("recentDays")}, "v", 180, 0, 3650)
     cutoff = settings_service.cutoff_date(recent_days)
@@ -653,24 +669,44 @@ def refresh(conn, payload, plugin_dir=None, stash=None):
     else:
         raise ValueError("what must be trending or recent")
 
+    # Asking twice for the same stream must not stack two jobs: the answer is
+    # the one already waiting, and leaving it out is what kept the page's own
+    # refresh piling duplicates into a queue it then reported as "busy".
+    pending = conn.execute(
+        "SELECT id FROM sync_jobs WHERE status='queued' AND kind=? AND scope=?"
+        " ORDER BY id LIMIT 1",
+        (job["kind"], job["scope"]),
+    ).fetchone()
+    if pending is not None:
+        return {"refreshed": False, "reason": "queued", "job": pending[0]}
+
     queued = jobs.enqueue(conn, {
         "kind": job["kind"],
         "scope": job["scope"],
         "manual": True,
     })
-    claimed, why = jobs.claim_next(conn, now)
+    if jobs.running_count(conn):
+        # The queue runs one job at a time; ours waits its turn.
+        return {"refreshed": False, "reason": "busy", "job": queued["id"]}
+    claimed = jobs.claim_id(conn, queued["id"], now)
     if claimed is None:
-        return {"refreshed": False, "reason": why}
-    if claimed["id"] != queued["id"]:
-        # Someone else's job got the turn; ours waits in the queue.
-        return {"refreshed": False, "reason": "busy"}
+        return {"refreshed": False, "reason": "busy", "job": queued["id"]}
     try:
         summary = execute_job(
             conn, claimed, boxes, DEFAULT_PER_PAGE, cutoff, page_budget,
             _subscriptions(stash),
         )
         jobs.finish(conn, claimed["id"], "done", result=json.dumps(summary))
-        return {"refreshed": True, "summary": summary}
+        # A job that walked nothing did not refresh anything, whatever the
+        # process did: say so instead of "done".
+        if not summary.get("pages"):
+            return {
+                "refreshed": False,
+                "reason": "empty",
+                "job": claimed,
+                "summary": summary,
+            }
+        return {"refreshed": True, "job": claimed, "summary": summary}
     except Exception as error:
         jobs.finish(conn, claimed["id"], "error", error=str(error))
         return {"refreshed": False, "reason": "error", "error": str(error)}

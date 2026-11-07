@@ -55,6 +55,18 @@ def hub_keys(conn, now=None):
     return set(keys)
 
 
+def invalidate_hubs(conn):
+    """Forget the hub list.
+
+    It is cached for ten minutes because recomputing it scans the URL index,
+    and that cache is what let a page become a hub mid-crawl: the rows arrived,
+    but the answer to "which keys are landing pages" was computed before they
+    did, so the new key grouped every row quoting it into one film. Writes
+    call this; the next read recomputes.
+    """
+    conn.execute("DELETE FROM owned_meta WHERE key = 'hubs'")
+
+
 def resolve_row_id(conn, endpoint, scene_id):
     """The row's id as stored, which may differ in case from the caller's.
 

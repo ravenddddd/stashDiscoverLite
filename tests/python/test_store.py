@@ -53,7 +53,7 @@ class StoreTest(unittest.TestCase):
 
     def test_empty_load_has_the_expected_shape(self):
         data = self.run_op("load")
-        self.assertEqual(data["version"], 18)
+        self.assertEqual(data["version"], 19)
         self.assertEqual(data["ignore_scenes"], [])
         self.assertEqual(data["ignore_performers"], [])
         self.assertEqual(data["prefs"], {})
@@ -65,7 +65,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 18)
+        self.assertEqual(version, 19)
 
     def test_ignore_roundtrip_and_delete(self):
         result = self.patch(
@@ -318,7 +318,7 @@ class CatalogTest(unittest.TestCase):
         key = conn.execute("SELECT stash_key FROM scenes").fetchone()[0]
         version = conn.execute("PRAGMA user_version").fetchone()[0]
         self.assertEqual(key, self.endpoint + ":old-1")
-        self.assertEqual(version, 18)
+        self.assertEqual(version, 19)
 
     def url_keys(self, scene_id):
         conn = self.store.connect(self.store.db_path(self.dir))
@@ -834,6 +834,65 @@ class RanksTest(unittest.TestCase):
         )
         self.assertEqual(
             [film["scene"]["id"] for film in result["films"]], ["a", "b"]
+        )
+
+    def test_a_row_keeps_the_strongest_stream_that_fetched_it(self):
+        scenes = [{"id": "one", "release_date": "2026-01-01"}]
+        self.run_op("catalog.upsert", {"endpoint": "https://box.test/graphql",
+                                       "scenes": scenes, "origin": "trending"})
+        self.run_op("catalog.upsert", {"endpoint": "https://box.test/graphql",
+                                       "scenes": scenes, "origin": "entity"})
+        # And a weaker stream arriving later must not downgrade it.
+        self.run_op("catalog.upsert", {"endpoint": "https://box.test/graphql",
+                                       "scenes": scenes, "origin": "trending"})
+        conn = self.store.connect(self.store.db_path(self.dir))
+        try:
+            origin = conn.execute("SELECT origin FROM scenes").fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(origin, "entity")
+
+    def test_a_key_that_becomes_a_hub_after_the_cache_is_dropped(self):
+        # Five rows quoting the same landing page keep it below the threshold
+        # (a hub is carried by more than five). Two more arrive later: the
+        # cached hub list from before them would merge all seven into one film.
+        def row(i):
+            return {
+                "id": "s{}".format(i),
+                "release_date": "2026-01-01",
+                "urls": [
+                    {"url": "https://landing.test/series/{}".format(i)},
+                    {"url": "https://landing.test/hub"},
+                ],
+            }
+
+        self.run_op("catalog.upsert", {
+            "endpoint": "https://box.test/graphql", "origin": "entity",
+            "scenes": [row(i) for i in range(5)],
+        })
+        # A read caches the hub list, with the key still under the threshold.
+        self.assertEqual(self.run_op("catalog.films", {"limit": 50})["count"], 1)
+
+        self.run_op("catalog.upsert", {
+            "endpoint": "https://box.test/graphql", "origin": "entity",
+            "scenes": [row(i) for i in (5, 6)],
+        })
+        films = self.run_op("catalog.films", {"limit": 50})
+        self.assertEqual(films["count"], 7)
+
+    def test_films_can_hide_a_stream(self):
+        self.run_op("catalog.upsert", {"endpoint": "https://box.test/graphql",
+                                       "scenes": [{"id": "sub", "release_date": "2026-01-01"}],
+                                       "origin": "entity"})
+        self.run_op("catalog.upsert", {"endpoint": "https://box.test/graphql",
+                                       "scenes": [{"id": "hot", "release_date": "2026-01-02"}],
+                                       "origin": "trending"})
+        everything = self.run_op("catalog.films", {})
+        self.assertEqual(everything["count"], 2)
+
+        feed = self.run_op("catalog.films", {"exclude_origin": "trending"})
+        self.assertEqual(
+            [film["scene"]["id"] for film in feed["films"]], ["sub"]
         )
 
     def test_films_can_be_limited_to_what_has_been_released(self):

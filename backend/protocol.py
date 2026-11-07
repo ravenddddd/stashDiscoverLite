@@ -10,7 +10,7 @@ import json
 import os
 import sys
 
-from . import logging
+from . import log
 
 
 class PluginInput:
@@ -73,13 +73,12 @@ def safe_text(value):
 
 
 def emit_result(obj):
-    n = len(obj.get("results") or [])
-    logging.info(
-        "result → {} items".format(n) if n else "result → ok"
-    )
+    """The one line stdout carries. Nothing is logged for it: an operation that
+    succeeds is the normal case, and a page makes several of them per visit —
+    the log is for the ones that did not."""
     print(json.dumps({"output": obj}, ensure_ascii=False), flush=True)
 
 
 def emit_error(msg):
-    logging.warn("error → {}".format(msg[:200]))
+    log.warn("error → {}".format(msg[:200]))
     print(json.dumps({"error": msg}, ensure_ascii=False), flush=True)

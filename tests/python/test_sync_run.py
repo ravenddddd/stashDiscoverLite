@@ -305,6 +305,57 @@ class TickTest(Base):
         self.assertEqual(again["status"], "idle")
         self.assertEqual(again["enqueued"], [])
 
+    def test_asking_for_a_stream_twice_queues_it_once(self):
+        self.queue_targets()
+        stash = FakeStash(subscribed=self.subs, config={})
+        with mock.patch.object(
+            box_service, "scene_page", return_value={"scenes": []}
+        ):
+            first = sync_run.refresh(
+                self.conn, {"what": "recent", "force": True}, stash=stash
+            )
+        # The first call ran the job it queued; ask again with a job already
+        # waiting and it must answer with that one, not add a second.
+        jobs.enqueue(self.conn, {"kind": "recent", "scope": ""})
+        second = sync_run.refresh(
+            self.conn, {"what": "recent", "force": True}, stash=stash
+        )
+        self.assertEqual(second["reason"], "queued")
+        pending = self.conn.execute(
+            "SELECT COUNT(*) FROM sync_jobs WHERE status='queued' AND kind='recent'"
+        ).fetchone()[0]
+        self.assertEqual(pending, 1)
+        self.assertIn("refreshed", first)
+
+    def test_refreshing_runs_its_own_job_not_the_oldest(self):
+        self.queue_targets()
+        old = jobs.enqueue(self.conn, {"kind": "recent", "scope": ""})
+        stash = FakeStash(subscribed=self.subs, config={})
+        with mock.patch.object(
+            box_service, "scene_page", return_value={"scenes": []}
+        ):
+            result = sync_run.refresh(
+                self.conn, {"what": "trending", "force": True}, stash=stash
+            )
+        self.assertTrue(result["refreshed"])
+        self.assertEqual(result["job"]["kind"], "trending")
+        # The job that was already queued keeps its place.
+        status = self.conn.execute(
+            "SELECT status FROM sync_jobs WHERE id=?", (old["id"],)
+        ).fetchone()[0]
+        self.assertEqual(status, "queued")
+
+    def test_clearing_the_queue_does_not_create_failures(self):
+        jobs.enqueue(self.conn, {"kind": "recent"})
+        jobs.enqueue(self.conn, {"kind": "trending", "scope": ENDPOINT})
+        self.assertEqual(jobs.clear_queued(self.conn)["cleared"], 2)
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT COUNT(*) FROM sync_jobs WHERE status='error'"
+            ).fetchone()[0],
+            0,
+        )
+
     def test_a_running_job_makes_the_tick_busy(self):
         jobs.enqueue(self.conn, {"kind": "recent"})
         jobs.claim_next(self.conn)

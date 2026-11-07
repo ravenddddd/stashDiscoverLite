@@ -3,7 +3,7 @@
 import json
 import re
 
-from .. import http, logging
+from .. import log, net
 from ..errors import PluginError
 
 
@@ -31,7 +31,7 @@ def session_cookie(headers):
 
 
 def _login(base_url, username, password):
-    status, body, headers = http.request(
+    status, body, headers = net.request(
         f"{base_url}/api/v2/auth/login",
         method="POST",
         data={"username": username, "password": password},
@@ -58,7 +58,7 @@ def push(base_url, username, password, source, savepath=""):
     if savepath:
         form_data["savepath"] = savepath
 
-    status, body, _ = http.request(
+    status, body, _ = net.request(
         f"{base_url}/api/v2/torrents/add",
         method="POST",
         data=form_data,
@@ -84,4 +84,4 @@ def push(base_url, username, password, source, savepath=""):
         raise PluginError(
             "qb.addFailed", status=status, detail=body[:200]
         )
-    logging.info(f"Pushed to qBittorrent: {source[:60]}...")
+    log.info(f"Pushed to qBittorrent: {source[:60]}...")

@@ -11,7 +11,7 @@ Layers, top to bottom:
     ops         one module per mode; reads the input, calls services
     services    Jackett, qBittorrent, r18 and image downloads (network only)
     store       the plugin's own SQLite database (SQL only)
-    support     protocol, errors, messages, logging, http
+    support     protocol, errors, messages, log, net
 
 Two rules keep the layers apart: a handler returns a value or raises
 `PluginError` (it never prints), and nothing below `ops` knows about the

@@ -20,7 +20,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import backend  # noqa: E402
-from backend import http, main as backend_main  # noqa: E402
+from backend import main as backend_main, net  # noqa: E402
 from backend.errors import PluginError  # noqa: E402
 from backend.ops import push as push_ops  # noqa: E402
 from backend.services import qbittorrent, torznab  # noqa: E402
@@ -139,7 +139,7 @@ class QbittorrentAddTest(unittest.TestCase):
             (200, "Ok.", login_headers),
             (status, body, {}),
         ]
-        with mock.patch.object(http, "request", side_effect=responses):
+        with mock.patch.object(net, "request", side_effect=responses):
             qbittorrent.push("http://qb:8080", "u", "p", "magnet:?xt=abc", "")
 
     def test_a_queued_202_is_a_success(self):
@@ -172,7 +172,7 @@ class QbittorrentAddTest(unittest.TestCase):
         login_headers = Message()
         login_headers["Set-Cookie"] = "QBT_SID_8080=abc; HttpOnly"
         responses = [(204, "", login_headers), (200, "Ok.", {})]
-        with mock.patch.object(http, "request", side_effect=responses):
+        with mock.patch.object(net, "request", side_effect=responses):
             qbittorrent.push("http://qb:8080", "u", "p", "magnet:?xt=abc", "")
 
 
@@ -348,7 +348,7 @@ class ProtocolTest(unittest.TestCase):
         lines = self.lines(output)
         self.assertEqual(len(lines), 1)
         payload = json.loads(lines[0])
-        self.assertEqual(payload["output"]["version"], 18)
+        self.assertEqual(payload["output"]["version"], 19)
 
     def test_an_unknown_mode_answers_with_one_error_line(self):
         output = self.run_main({"args": {"mode": "nope"}})

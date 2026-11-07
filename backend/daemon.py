@@ -17,14 +17,35 @@ import sys
 import time
 import traceback
 
-# Running `python backend/daemon.py` puts `backend/` at the front of sys.path
-# (the script's directory), where `backend/http.py` shadows the standard
-# library's `http` module and every `urllib` import fails. Drop it, then put
-# the plugin directory — the parent — where the package can be imported.
-_HERE = os.path.dirname(os.path.abspath(__file__))
+# Running `python <dir>/backend/daemon.py` puts `backend/` at the front of
+# sys.path, and anything in there that shares a name with a stdlib module can
+# then shadow it: `backend/http.py` did, and every `urllib.request` import in
+# this process died with "'http' is not a package". The module is `net.py` now,
+# but the path entry still has to go: it is the script's directory, not a place
+# to import from.
+#
+# Compared by realpath, and cwd-relative entries included: the launcher passes
+# the plugin directory as it was given to the plugin, which is not always
+# absolute, and an exact-string match misses "backend" — the entry that was
+# breaking the daemon on the test host.
+_HERE = os.path.realpath(os.path.dirname(os.path.abspath(__file__)))
 _PLUGIN_DIR = os.path.dirname(_HERE)
-while _HERE in sys.path:
-    sys.path.remove(_HERE)
+
+
+def _without_script_dir(entries):
+    kept = []
+    for entry in entries:
+        try:
+            here = os.path.realpath(os.path.abspath(entry or os.getcwd()))
+        except OSError:
+            kept.append(entry)
+            continue
+        if here != _HERE:
+            kept.append(entry)
+    return kept
+
+
+sys.path[:] = _without_script_dir(sys.path)
 if _PLUGIN_DIR not in sys.path:
     sys.path.insert(0, _PLUGIN_DIR)
 

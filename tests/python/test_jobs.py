@@ -103,3 +103,27 @@ class JobsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_counts_cover_the_whole_table_not_the_page(self):
+        for _ in range(3):
+            jobs.enqueue(self.conn, {"kind": "recent"})
+        first, _ = jobs.claim_next(self.conn)
+        jobs.finish(self.conn, first["id"], "error", error="boom")
+        page = jobs.list_jobs(self.conn, {"limit": 1})
+        self.assertEqual(len(page["jobs"]), 1)
+        self.assertEqual(page["counts"]["error"], 1)
+        self.assertEqual(page["counts"]["queued"], 2)
+
+    def test_clearing_removes_queued_and_forgets_old_cancellations(self):
+        jobs.enqueue(self.conn, {"kind": "recent"})
+        self.conn.execute(
+            "INSERT INTO sync_jobs(kind, scope, scenes_limit, ignore_freshness,"
+            " priority, status, created_at, finished_at, error)"
+            " VALUES('recent', '', 0, 0, 0, 'error', 1, 2,"
+            " 'cleared before it started')"
+        )
+        self.conn.commit()
+        self.assertEqual(jobs.clear_queued(self.conn)["cleared"], 2)
+        counts = jobs.list_jobs(self.conn, {})["counts"]
+        self.assertEqual(counts["queued"], 0)
+        self.assertEqual(counts["error"], 0)

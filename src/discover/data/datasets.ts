@@ -255,6 +255,9 @@ export function getDiscoverData(
         // Released only: a page ordered newest-first is pre-orders on a source
         // that lists them, and the feed would come back empty.
         until: localDateStr(new Date()),
+        // The feed is what the subscriptions fetched. Trending's rows are in
+        // the same table for the ranking to join, and are not part of it.
+        excludeOrigin: "trending",
         limit: DISCOVER_FILM_LIMIT,
       }).then((result) => {
         opts.onProgress?.(1, 1);

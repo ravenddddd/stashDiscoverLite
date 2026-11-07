@@ -335,5 +335,14 @@
   "sub.switch.off": "订阅",
   "sub.mark.title": "已订阅",
   "dp.performers.empty.new": "回看窗口内没有新作",
-  "dp.shell.chipAllSources": "全部"
+  "dp.shell.chipAllSources": "全部",
+  "dp.sync.state.queued": "已在队列里，进程取到就会执行。",
+  "dp.sync.state.busy": "有作业正在跑，这一轮先排队。",
+  "dp.sync.state.fresh": "还在刷新间隔内，暂时不需要抓取。",
+  "dp.sync.state.no-source": "没有配置任何数据源。",
+  "dp.sync.state.unknown-source": "这个数据源未配置。",
+  "dp.sync.lastError": "上次失败：{msg}",
+  "dp.sync.state.done": "已完成，数据已更新。",
+  "dp.sync.enqueued": "已入队（{n} 条等待），进程取到就会执行。",
+  "dp.sync.state.empty": "数据源没有可抓的内容（没有订阅，或窗口内没有新片）。"
 }

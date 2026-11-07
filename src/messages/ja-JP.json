@@ -335,5 +335,14 @@
   "sub.switch.off": "登録する",
   "sub.mark.title": "登録済み",
   "dp.performers.empty.new": "遡り期間に新作はありません",
-  "dp.shell.chipAllSources": "すべて"
+  "dp.shell.chipAllSources": "すべて",
+  "dp.sync.state.queued": "すでに待機中です。ワーカーが取得すると実行されます。",
+  "dp.sync.state.busy": "別のジョブが実行中です。このジョブは待機します。",
+  "dp.sync.state.fresh": "更新間隔内のため、まだ取得しません。",
+  "dp.sync.state.no-source": "ソースが設定されていません。",
+  "dp.sync.state.unknown-source": "そのソースは設定されていません。",
+  "dp.sync.lastError": "前回の失敗：{msg}",
+  "dp.sync.state.done": "完了しました。データは最新です。",
+  "dp.sync.enqueued": "待機中（{n} 件）。ワーカーが取得すると実行されます。",
+  "dp.sync.state.empty": "取得できる内容がありません（購読がないか、期間内に新着がありません）。"
 }

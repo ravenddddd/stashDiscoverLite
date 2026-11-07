@@ -335,5 +335,14 @@
   "sub.switch.off": "訂閱",
   "sub.mark.title": "已訂閱",
   "dp.performers.empty.new": "回看視窗內沒有新作",
-  "dp.shell.chipAllSources": "全部"
+  "dp.shell.chipAllSources": "全部",
+  "dp.sync.state.queued": "已在佇列中，行程取到就會執行。",
+  "dp.sync.state.busy": "有作業正在執行，這一輪先排隊。",
+  "dp.sync.state.fresh": "還在重新整理間隔內，暫時不需要抓取。",
+  "dp.sync.state.no-source": "沒有設定任何資料來源。",
+  "dp.sync.state.unknown-source": "這個資料來源未設定。",
+  "dp.sync.lastError": "上次失敗：{msg}",
+  "dp.sync.state.done": "已完成，資料已更新。",
+  "dp.sync.enqueued": "已入佇列（{n} 筆等待），行程取到就會執行。",
+  "dp.sync.state.empty": "資料來源沒有可抓取的內容（沒有訂閱，或視窗內沒有新片）。"
 }

@@ -106,9 +106,10 @@ was asked for, and **one job runs at a time**.
 
 - `sync_jobs` holds `entity` (one performer or studio), `entities` (all
   subscriptions) and `recent` / `trending` jobs. Manual jobs sort first.
-- A claimed job holds a **lease** the worker refreshes; a lease older than
-  thirty minutes is failed, not honoured, so a crashed process cannot block
-  the queue.
+- A claimed job holds a **lease** the worker refreshes between pages, and a
+  lease older than ten minutes is failed, not honoured, so a crashed process
+  cannot block the queue for long. (The worker never used to renew it, and
+  thirty minutes of "busy" was how a wedged queue felt.)
 - **No cursors.** Every entity walk starts at page 1: "the newest N" is what
   an entity means, and a scene inserted in the middle must not be skipped. A
   walk that runs out of budget stops without remembering where it was.
@@ -131,7 +132,9 @@ job — a busy queue means the page shows what the store already holds.
 The feed is **subscription-scoped**: one `recent` target per (source,
 subscription kind), an OR query over that group's ids. A source-wide feed was
 33k scenes over 180 days on the two measured sources, and every one of those
-films was already being fetched for a subscribed entity.
+films was already being fetched for a subscribed entity. The one source-wide
+stream is `trending`, and its rows are marked `origin = trending` so the feed
+can leave them out (doc/schema.md, v19).
 
 ### The resident worker
 

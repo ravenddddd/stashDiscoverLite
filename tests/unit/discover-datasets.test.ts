@@ -106,6 +106,7 @@ describe("getDiscoverData", () => {
     expect(catalogFilms).toHaveBeenCalledWith({
       since: "since-30",
       until: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      excludeOrigin: "trending",
       limit: 200,
     });
     expect(result.mixed).toBe(true);

@@ -17,7 +17,7 @@ import json
 import urllib.parse
 import xml.etree.ElementTree as ET
 
-from .. import http, logging
+from .. import log, net
 from ..messages import message
 from ..services import qbittorrent, torznab
 
@@ -44,7 +44,7 @@ def _jackett(cfg):
         return item
     sep = "&" if "?" in url else "?"
     caps = f"{url}{sep}t=caps&apikey={urllib.parse.quote(key)}"
-    status, body, _ = http.request(caps, timeout=15)
+    status, body, _ = net.request(caps, timeout=15)
     host = _host_of(url)
     if status == 200:
         # caps carries no indexer list (Jackett's caps does not), so a 200 only
@@ -89,7 +89,7 @@ def _downloader(cfg):
         item["detail"] = message("downloader.missing")
         return item
     host = _host_of(url)
-    status, body, headers = http.request(
+    status, body, headers = net.request(
         f"{url}/api/v2/auth/login", method="POST",
         data={"username": user, "password": password}, timeout=15,
     )
@@ -114,7 +114,7 @@ def _downloader(cfg):
         item["hint"] = message("qb.noCookieHint")
         return item
     header = {"Cookie": cookie}
-    status, body, _ = http.request(
+    status, body, _ = net.request(
         f"{url}/api/v2/app/version", headers=header, timeout=10
     )
     if status != 200:
@@ -124,7 +124,7 @@ def _downloader(cfg):
     version = body.strip() or "?"
     item["ok"] = True
     item["detail"] = message("qb.ready", host=host, version=version)
-    status2, body2, _ = http.request(
+    status2, body2, _ = net.request(
         f"{url}/api/v2/app/preferences", headers=header, timeout=10
     )
     if status2 == 200:
@@ -200,7 +200,7 @@ def _stashboxes(stash):
 def run(ctx):
     items = [_jackett(ctx.config), _downloader(ctx.config)]
     items.extend(_stashboxes(ctx.stash))
-    logging.info(
+    log.info(
         "connection test → "
         + ", ".join(
             "{}={}".format(item["label"], "ok" if item["ok"] else "fail")

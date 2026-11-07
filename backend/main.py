@@ -10,7 +10,7 @@ import os
 import sys
 import traceback
 
-from . import logging, protocol
+from . import log, protocol
 from .context import Ctx
 from .errors import PluginError
 from .ops import diagnostics, jackett_ops, push, search, store
@@ -46,7 +46,7 @@ def main(plugin_dir, argv=None):
     except PluginError as exc:
         protocol.emit_error(exc.wire())
     except Exception as exc:
-        logging.error("FATAL: {!r}".format(exc))
+        log.error("FATAL: {!r}".format(exc))
         traceback.print_exc(file=sys.stderr)
         # stdout is the only result channel; an exception has to come back
         # through it too or the frontend just waits for a timeout.

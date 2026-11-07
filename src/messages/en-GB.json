@@ -335,5 +335,14 @@
   "sub.switch.off": "Subscribe",
   "sub.mark.title": "Subscribed",
   "dp.performers.empty.new": "No new releases in the lookback window",
-  "dp.shell.chipAllSources": "All sources"
+  "dp.shell.chipAllSources": "All sources",
+  "dp.sync.state.queued": "Already queued — it runs when the worker gets to it.",
+  "dp.sync.state.busy": "Another job is running; this one is queued behind it.",
+  "dp.sync.state.fresh": "Inside its cooldown — nothing to fetch yet.",
+  "dp.sync.state.no-source": "No source is configured.",
+  "dp.sync.state.unknown-source": "That source is not configured.",
+  "dp.sync.lastError": "Last failure: {msg}",
+  "dp.sync.state.done": "Done — the data is up to date.",
+  "dp.sync.enqueued": "Queued ({n} waiting); the worker picks it up.",
+  "dp.sync.state.empty": "The source returned nothing to walk — no subscriptions, or no scenes in the window."
 }

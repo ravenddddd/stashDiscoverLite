@@ -2,7 +2,7 @@
   {
     "op": "load.empty",
     "result": {
-      "version": 18,
+      "version": 19,
       "ignore_scenes": [],
       "ignore_performers": [],
       "prefs": {},
@@ -19,7 +19,7 @@
   {
     "op": "load.filled",
     "result": {
-      "version": 18,
+      "version": 19,
       "ignore_scenes": [
         {
           "endpoint": "https://box.test/graphql",
