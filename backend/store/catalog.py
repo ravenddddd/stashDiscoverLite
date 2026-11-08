@@ -2,8 +2,8 @@
 
 There is no URL identity and no cross-source merge (v20): the same release on
 two sources is two rows, and a decision made on one does not answer for the
-other. `feed` says a subscription crawl wrote the row; `stash_key` is the
-ownership key, computed at write time so "missing only" is an index lookup.
+other. `stash_key` is the ownership key, computed at write time so
+"missing only" is an index lookup.
 
 Every read here is local. The only function that talks to a source is
 `ops/streams.py`, because a source request is an operation, not a table read.
@@ -97,7 +97,7 @@ def _upsert_box_performer(conn, endpoint, performer, now):
     )
 
 
-def _upsert_scene(conn, endpoint, scene, now, feed=False):
+def _upsert_scene(conn, endpoint, scene, now):
     if not isinstance(scene, dict):
         raise ValueError("scene must be an object")
     scene_id = fields.id_text(scene.get("id"), "scene id")
@@ -123,14 +123,12 @@ def _upsert_scene(conn, endpoint, scene, now, feed=False):
     ).fetchone()
     existed = row is not None
 
-    # `feed` never goes back to 0: a row a subscription crawl found stays part
-    # of the feed even when a ranking or a tab scan writes it again.
     conn.execute(
         "INSERT INTO scenes"
         "(endpoint, box_scene_id, code, stash_key, title, release_date,"
         " duration, studio_id, studio_name, details, production_date,"
-        " director, images_json, urls_json, tags_json, cover_url, feed)"
-        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " director, images_json, urls_json, tags_json, cover_url)"
+        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT(endpoint, box_scene_id) DO UPDATE SET"
         " code=excluded.code, stash_key=excluded.stash_key,"
         " title=excluded.title, release_date=excluded.release_date,"
@@ -141,8 +139,7 @@ def _upsert_scene(conn, endpoint, scene, now, feed=False):
         " director=excluded.director,"
         " images_json=excluded.images_json,"
         " urls_json=excluded.urls_json, tags_json=excluded.tags_json,"
-        " cover_url=excluded.cover_url,"
-        " feed=MAX(scenes.feed, excluded.feed)",
+        " cover_url=excluded.cover_url",
         (
             endpoint,
             scene_id,
@@ -160,7 +157,6 @@ def _upsert_scene(conn, endpoint, scene, now, feed=False):
             json.dumps(urls, ensure_ascii=False),
             json.dumps(tags, ensure_ascii=False),
             images[0] if images else "",
-            1 if feed else 0,
         ),
     )
 
@@ -217,8 +213,6 @@ def upsert(conn, payload, _plugin_dir=None):
     scenes = payload.get("scenes")
     if not isinstance(scenes, list):
         raise ValueError("catalog.upsert needs a scenes list")
-    feed = payload.get("feed") is True
-
     now = db.now_ms()
     upserted = 0
     known = 0
@@ -226,7 +220,7 @@ def upsert(conn, payload, _plugin_dir=None):
     with conn:
         for index, scene in enumerate(scenes[:MAX_PAGE_SCENES]):
             try:
-                if _upsert_scene(conn, endpoint, scene, now, feed):
+                if _upsert_scene(conn, endpoint, scene, now):
                     known += 1
                 upserted += 1
             except Exception as exc:  # one bad row must not lose the page
@@ -257,8 +251,39 @@ def _where(payload):
     if isinstance(studio, str) and studio:
         clauses.append("s.studio_id = ?")
         params.append(studio.strip().lower())
-    if payload.get("feed_only") is True:
-        clauses.append("s.feed = 1")
+    # The subscription scope: the caller resolved the followed entities into
+    # box ids, and a row matches when it has one of the performers or is from
+    # one of the studios. Empty lists mean "nothing followed" — no row.
+    performer_ids = payload.get("performer_ids")
+    studio_ids = payload.get("studio_ids")
+    if isinstance(performer_ids, list) or isinstance(studio_ids, list):
+        parts = []
+        args = []
+        performers = [
+            str(item).strip().lower()
+            for item in (performer_ids or [])
+            if str(item).strip()
+        ]
+        studios = [
+            str(item).strip().lower()
+            for item in (studio_ids or [])
+            if str(item).strip()
+        ]
+        if performers:
+            marks = ",".join("?" for _ in performers)
+            parts.append(
+                "EXISTS (SELECT 1 FROM scene_performers sp"
+                " WHERE sp.endpoint=s.endpoint"
+                " AND sp.box_scene_id=s.box_scene_id"
+                " AND sp.box_performer_id IN ({}) )".format(marks)
+            )
+            args.extend(performers)
+        if studios:
+            marks = ",".join("?" for _ in studios)
+            parts.append("s.studio_id IN ({})".format(marks))
+            args.extend(studios)
+        clauses.append("(" + " OR ".join(parts) + ")" if parts else "0")
+        params.extend(args)
     since = payload.get("since")
     if isinstance(since, str) and since:
         clauses.append("s.release_date >= ?")
@@ -307,7 +332,7 @@ _SELECT = (
     " s.release_date, s.duration, s.studio_id, s.studio_name, s.details,"
     " s.production_date, s.director,"
     " s.images_json, s.urls_json, s.tags_json,"
-    " s.shots_status, s.feed,"
+    " s.shots_status,"
     " COALESCE(f.rel_path, '')"
     " FROM scenes s"
     " LEFT JOIN image_files f ON f.source_url = s.cover_url"
@@ -334,7 +359,7 @@ def _tags(row):
 
 
 def _cover_local(row):
-    return (row[16] if len(row) > 16 else "") or ""
+    return (row[15] if len(row) > 15 else "") or ""
 
 
 def _scene_base(row):
@@ -354,7 +379,6 @@ def _scene_base(row):
         "urls": fields.url_list(json.loads(row[12] or "[]"), MAX_URLS),
         "tags": _tags(row),
         "shots_status": row[14] or "",
-        "feed": int(row[15] or 0),
         "cover_local": _cover_local(row),
         "performers": [],
     }
@@ -378,19 +402,21 @@ def _list_base(row):
         "images": json.loads(row[11] or "[]"),
         "tags": _tags(row),
         "shots_status": row[14] or "",
-        "feed": int(row[15] or 0),
         "cover_local": _cover_local(row),
         "performers": [],
     }
 
 
-def _attach_performers(conn, scenes, endpoints, slim=False):
+def _attach_performers(conn, scenes, endpoints):
     """All performers for the page in a handful of queries, not one per row.
 
     `endpoints` runs parallel to `scenes` (the list projection does not carry
     the endpoint). One query per endpoint — a page usually has one — each keyed
-    by scene id so the `scene_performers` primary key does the work. `slim`
-    drops the fields only the modal's performer card reads.
+    by scene id so the `scene_performers` primary key does the work.
+
+    The card projection keeps `gender` and `country` too: the Discover page's
+    co-star cards draw the gender icon and the country flag from the same
+    scene rows, and they are a few bytes each.
     """
     by_endpoint = {}
     for scene, endpoint in zip(scenes, endpoints):
@@ -410,12 +436,11 @@ def _attach_performers(conn, scenes, endpoints, slim=False):
                     "id": item[2],
                     "name": item[3],
                     "image": item[4],
+                    "gender": item[5],
+                    "birth_date": item[6],
+                    "country": item[7],
+                    "image_local": item[8] or "",
                 }
-                if not slim:
-                    performer["gender"] = item[5]
-                    performer["birth_date"] = item[6]
-                    performer["country"] = item[7]
-                performer["image_local"] = item[8] or ""
                 buckets.setdefault((item[0], item[1]), []).append(performer)
     for scene, endpoint in zip(scenes, endpoints):
         scene["performers"] = buckets.get((endpoint, scene["id"]), [])
@@ -449,7 +474,7 @@ def _list_rows(conn, rows):
     """The list projection: the card's fields, batched like the full read."""
     scenes = [_list_base(row) for row in rows]
     if scenes:
-        _attach_performers(conn, scenes, [row[0] for row in rows], slim=True)
+        _attach_performers(conn, scenes, [row[0] for row in rows])
     return scenes
 
 

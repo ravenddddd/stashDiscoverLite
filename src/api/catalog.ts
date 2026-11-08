@@ -18,8 +18,8 @@ export interface CatalogScenesQuery {
   performer?: string;
   /** A box studio id. */
   studio?: string;
-  /** Only rows a subscription crawl wrote. */
-  feedOnly?: boolean;
+  /** Only rows of the performers/studios the reader follows. */
+  subscribedOnly?: boolean;
   /** Releases on or after this day. */
   since?: string;
   /** Drop rows dated after today, and rows with no date. */
@@ -51,7 +51,7 @@ export async function catalogScenes(
       endpoint: query.endpoint,
       performer: query.performer,
       studio: query.studio,
-      feed_only: query.feedOnly === true,
+      subscribed_only: query.subscribedOnly === true,
       since: query.since,
       released_only: query.releasedOnly === true,
       missing_only: query.missingOnly === true,
@@ -183,6 +183,8 @@ export interface TrendPerformer {
   id: string;
   name: string;
   image: string;
+  /** The cached file for `image`, when the plugin has downloaded it. */
+  image_local?: string;
   gender: string;
   birth_date: string;
   country: string;

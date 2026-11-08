@@ -15,6 +15,7 @@ import type { CatalogItem } from "./catalog";
 import { catalogRowToScene, catalogSceneItem } from "./catalog";
 import { filterPipeline, type PipelineScene } from "./pipeline";
 import { prefetchImages } from "@/lib/image-cache";
+import { settingFlag } from "@/config/plugin-settings";
 import {
   type BoxLike,
   boxesOf,
@@ -56,6 +57,8 @@ interface DiscoverBase {
   source: Source;
   since: string | null;
   recentDays: number;
+  /** The settings switch "include unreleased"; off shows released only. */
+  includeUpcoming: boolean;
 }
 
 /** What a caller may pass to any dataset entry point. */
@@ -72,6 +75,7 @@ export interface DiscoverResult {
   boxes: BoxLike[];
   since: string | null;
   recentDays: number;
+  includeUpcoming: boolean;
   fetchedAt?: number;
   fromCache: string;
   linkedCount: number;
@@ -97,8 +101,11 @@ export interface TrendingPerformersView {
     name?: string;
     gender: string | null;
     birthDate: string | null;
+    country: string | null;
     sceneCount: number;
     image: string | null;
+    /** The cached file for `image`, once the plugin has downloaded it. */
+    imageLocal: string | null;
   }>;
   degraded?: boolean;
 }
@@ -127,12 +134,14 @@ export function resolveBase(): Promise<DiscoverBase> {
     const recentDays = parseDays(yml.recentDays, 30);
     const since =
       recentDays > 0 ? requireDeps().recentCutoffDate(recentDays) : null;
+    const flag = yml.includeUpcoming;
     return {
       boxes: boxes,
       yml: yml,
       source: src,
       since: since,
       recentDays: recentDays,
+      includeUpcoming: settingFlag(flag),
     };
   });
 }
@@ -188,12 +197,14 @@ function buildResult(
     scenes: scenes,
     boxes: boxesOf(base.boxes),
     linked: linked,
+    includeUpcoming: base.includeUpcoming,
   });
   return {
     source: base.source,
     boxes: base.boxes,
     since: base.since,
     recentDays: base.recentDays,
+    includeUpcoming: base.includeUpcoming,
     fetchedAt: Date.now(),
     fromCache: "store",
     linkedCount: linked.length,
@@ -216,11 +227,14 @@ export function getDiscoverData(
     return loadLinked(host, null).then((linked) =>
       catalogScenes({
         endpoint: base.source.endpoint,
-        feedOnly: true,
+        // The subscription scope is resolved by the server (Stash's custom
+        // field); the page never supplies the ids.
+        subscribedOnly: true,
         since: base.since ?? undefined,
-        // Released only: a page ordered newest-first is pre-orders on a source
-        // that lists them, and the feed would come back empty.
-        releasedOnly: true,
+        // "Released only" is a setting: a page ordered newest-first is
+        // pre-orders on a source that lists them, and the feed would come
+        // back empty.
+        releasedOnly: !base.includeUpcoming,
         missingOnly: true,
         limit: DISCOVER_FILM_LIMIT,
       }).then((result) => {
@@ -231,9 +245,11 @@ export function getDiscoverData(
   });
 }
 
-// The trending drill: the stored ranking, plus the library badge.
-export function getTrendingData(
-  opts: DatasetOptions = {}
+/** One source list read on demand, with the library badge attached. */
+function getStreamData(
+  stream: "trend" | "latest",
+  opts: DatasetOptions = {},
+  extra: { missing?: boolean; upcomingFromSetting?: boolean } = {}
 ): Promise<TrendingResult> {
   opts = opts || {};
   const limit =
@@ -246,8 +262,11 @@ export function getTrendingData(
       requireDeps().loadLinked([source.endpoint]),
       catalogStream({
         endpoint: source.endpoint,
-        stream: "trend",
+        stream,
         limit,
+        missingOnly: extra.missing === true,
+        includeUpcoming:
+          extra.upcomingFromSetting === true && base.includeUpcoming,
       }),
     ]).then(([linked, result]) => {
       const library: Record<string, true> = {};
@@ -277,6 +296,23 @@ export function getTrendingData(
   });
 }
 
+// The trending drill: the stored ranking, plus the library badge.
+export function getTrendingData(
+  opts: DatasetOptions = {}
+): Promise<TrendingResult> {
+  return getStreamData("trend", opts);
+}
+
+// The newest drill: the source's own newest page (not the subscriptions).
+export function getLatestData(
+  opts: DatasetOptions = {}
+): Promise<TrendingResult> {
+  return getStreamData("latest", opts, {
+    missing: true,
+    upcomingFromSetting: true,
+  });
+}
+
 // Discover performers, hot tab: the ranking's performers.
 export function getTrendingPerformers(
   opts: DatasetOptions = {}
@@ -296,8 +332,10 @@ export function getTrendingPerformers(
         name: performer.name,
         gender: performer.gender || null,
         birthDate: performer.birth_date || null,
+        country: performer.country || null,
         sceneCount: performer.scene_count || 0,
         image: performer.image || null,
+        imageLocal: performer.image_local || null,
       })),
       degraded: false,
     }));

@@ -61,8 +61,8 @@ two are the only filters, and both are index hits.
 
 ## 5. What is stored
 
-`doc/schema.md` is the authoritative list. In one line: `scenes` (the cards,
-with a `feed` flag), `trend` (a ranking's order), `owned_keys`, `decisions`,
+`doc/schema.md` is the authoritative list. In one line: `scenes` (the cards),
+`trend` (a ranking's order), `owned_keys`, `decisions`,
 `sync_state` (when a group was last refreshed), `stream_state` (how many pages
 of a source list are stored), and the performer/studio/image caches.
 
@@ -74,10 +74,11 @@ Execution has one place: Stash's JobManager.
 runPluginTask(plugin_id, task_name: "Sync" | "Scan", args_map)
 ```
 
-- `Sync` reads the subscriptions (a custom field on performers and studios),
-  refreshes the due `(endpoint, kind)` group's window, and writes `feed=1`
-  rows. It refreshes the ownership mirror first. No walk of individual
-  entities, no cursor: every run starts at page 1.- `Scan` walks one entity's whole filmography (`scope: entity:<endpoint>|<kind>|<id>`)
+- `Sync` reads the subscriptions (a custom field on performers and studios) and
+  refreshes the due `(endpoint, kind)` group's window. It refreshes the
+  ownership mirror first. No walk of individual entities, no cursor: every run
+  starts at page 1. The rows are ordinary catalogue rows; the subscription
+  scope is a read-time filter, not a mark (v22).- `Scan` walks one entity's whole filmography (`scope: entity:<endpoint>|<kind>|<id>`)
   or every subscribed entity (`scope: subscribed`) with no page budget. With no
   scope it does nothing but log — clicking it in Stash's Tasks page must not
   crawl the world.
@@ -93,7 +94,8 @@ task.
 ## 7. Reading
 
 - `catalog.scenes` is the local read every view shares: filters by endpoint,
-  performer, studio, feed, date window, ownership and decision state.
+  performer, studio, subscribed entities (the backend resolves Stash's custom
+  field into box ids), date window, ownership and decision state.
 - `catalog.stream` reads a source list on demand. A view asks for a slice; the
   operation stores the source pages that slice needs (`stream_state.pages`),
   then answers from SQLite. `trend` and `latest` share this path, as does one
@@ -141,8 +143,10 @@ task.
   `decisions.kind` without adding a table.
 - A ranking or the newest list reads at most twenty source pages (~2000
   scenes) on its own; the rest needs `Scan`.
-- The feed covers the subscription window only (30 days by default); older
-  scenes need the tab or a manual `Scan`.
+- "Subscribed recent" covers the subscription window only (30 days by
+  default); older scenes need the tab or a manual `Scan`.
+- The "newest" view is the source's own newest list (`catalog.stream:
+  latest`), not the subscriptions; the two are separate views since v22.
 - The Discover tab's missing count is approximate until a full scan:
   `source total − library count`, with a "N ignored" note for hidden rows.
 - Subscriptions exist only on entities that carry a stash id for a configured

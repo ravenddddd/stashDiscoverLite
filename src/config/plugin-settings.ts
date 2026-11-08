@@ -51,3 +51,17 @@ export function resetPluginSettingsCache(): void {
   cache = null;
   pending = null;
 }
+
+/**
+ * A boolean setting, however it was stored.
+ *
+ * The map is untyped: a switch writes a real boolean, an older value or a
+ * hand edit can be `"true"` or `"1"`. Everything that reads a BOOLEAN setting
+ * goes through this so the spellings agree.
+ */
+export function settingFlag(value: unknown, fallback = false): boolean {
+  if (typeof value === "boolean") return value;
+  if (value === undefined || value === null || value === "") return fallback;
+  const text = String(value).trim().toLowerCase();
+  return text === "true" || text === "1";
+}

@@ -10,6 +10,7 @@
  */
 import {
   readPluginSettings,
+  settingFlag,
   writePluginSetting,
 } from "@/config/plugin-settings";
 import { t } from "@/lib/i18n";
@@ -197,6 +198,23 @@ function PluginSettingsSection(): unknown {
             value={String(number("recentDays", 30))}
             onApply={(next) => save("recentDays", String(next))}
           />
+        </Setting>
+        <Setting
+          heading={t("dp.settings.upcoming")}
+          sub={t("dp.settings.upcomingHint")}
+        >
+          {/* Only draw the switch once the stored value is in: a click on a
+              placeholder renders the opposite of what the reader sees. */}
+          {cfg ? (
+            <Switch
+              id="sdr-dp-include-upcoming"
+              checked={settingFlag(value.includeUpcoming)}
+              onChange={(on) => {
+                save("includeUpcoming", on);
+                reloadDatasets();
+              }}
+            />
+          ) : null}
         </Setting>
         <Setting
           heading={t("dp.settings.imageCache")}

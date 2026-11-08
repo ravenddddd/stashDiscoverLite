@@ -44,6 +44,10 @@ export interface CatalogListPerformer {
   id: string;
   name: string;
   image: string;
+  /** Drawn as the card's gender icon and country flag. */
+  gender?: string;
+  birth_date?: string;
+  country?: string;
   /** The cached file, written by `image.ensure`; empty until then. */
   image_local?: string;
 }
@@ -58,8 +62,6 @@ export interface CatalogListRow {
   /** `<endpoint>:<id>`, the key `owned_keys` and `decisions` use. */
   key: string;
   state?: SceneState;
-  /** 1 when a subscription crawl wrote this row. */
-  feed?: number;
   code: string;
   title: string;
   release_date: string;
@@ -79,7 +81,6 @@ export interface CatalogSceneRow {
   endpoint: string;
   id: string;
   key: string;
-  feed?: number;
   code: string;
   title: string;
   release_date: string;

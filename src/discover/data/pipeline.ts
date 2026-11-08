@@ -51,6 +51,8 @@ export interface PipelineInput {
   linked: LinkedPerformer[];
   /** The local date; injected so a test can pin "today". */
   today?: string;
+  /** Keep scenes dated in the future (the "include unreleased" setting). */
+  includeUpcoming?: boolean;
 }
 
 function boxByEndpoint(boxes: readonly Box[]): (endpoint: string) => Box {
@@ -79,8 +81,13 @@ export function filterPipeline(input: PipelineInput): PipelineResult {
     const item = shapeBoxItem(boxFor(endpoint), scene) as PipelineItem;
     // A scene dated in the future is not released yet; the feed lists what is
     // out. (The catalog's own filter already did this for the store reads;
-    // this keeps the rule in one place for every caller.)
-    if (typeof scene.release_date === "string" && scene.release_date > today) {
+    // this keeps the rule in one place for every caller.) The "include
+    // unreleased" setting is the one caller that keeps them.
+    if (
+      !input.includeUpcoming &&
+      typeof scene.release_date === "string" &&
+      scene.release_date > today
+    ) {
       continue;
     }
     latest.push(item);

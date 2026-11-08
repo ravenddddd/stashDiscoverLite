@@ -4,7 +4,7 @@
  * The labels are catalog keys: the chrome formats them at render time, so a
  * language change needs no rebuild of this table.
  */
-import { faClock, faFire, faHouse, faUsers } from "@/native/stash";
+import { faClock, faFire, faHouse, faRss, faUsers } from "@/native/stash";
 
 export interface NavView {
   id: string;
@@ -15,9 +15,11 @@ export interface NavView {
 
 export const VIEWS: NavView[] = [
   { id: "overview", icon: faHouse, label: "dp.nav.overview" },
-  { id: "latest", icon: faClock, label: "dp.nav.latest" },
+  // `latest` is the subscriptions' window ("订阅近期" since v22); `newest` is
+  // the source's own newest list.
+  { id: "latest", icon: faRss, label: "dp.nav.subscribed" },
+  { id: "newest", icon: faClock, label: "dp.nav.latest" },
   { id: "trending", icon: faFire, label: "dp.nav.trending" },
-  // Upcoming is not a tab: it is the Latest view's second sub-tab.
   { id: "performers", icon: faUsers, label: "dp.nav.performers" },
 ];
 

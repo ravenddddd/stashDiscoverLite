@@ -5,6 +5,7 @@
  * performer can be linked, reloaded and gone back to like any other view.
  */
 import { boxPerformerProfile, catalogScenes } from "@/api/catalog";
+import { readPluginSettings, settingFlag } from "@/config/plugin-settings";
 import { catalogSceneItem } from "../data/catalog";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
@@ -223,16 +224,27 @@ export function PerfFilterView(): unknown {
   }, [localId, state.perfEndpoint, source?.endpoint, performer?.stashId]);
 
   // The list is the performer's works as this plugin already knows them: a
-  // local read, no source request. The tab is the place that scans the rest.
+  // local read, no source request. Discover is "missing only" everywhere, and
+  // the unreleased rows follow the page's includeUpcoming setting.
   const endpoint = String(state.perfEndpoint || source?.endpoint || "");
   const stashId = String(performer?.stashId ?? "");
   const [works, setWorks] = React.useState<SceneItemLike[] | null>(null);
   React.useEffect(() => {
     if (!endpoint || !stashId) return;
     let live = true;
-    catalogScenes({ endpoint, performer: stashId, limit: 0 })
+    readPluginSettings()
+      .catch(() => ({}) as Record<string, unknown>)
+      .then((settings) =>
+        catalogScenes({
+          endpoint,
+          performer: stashId,
+          missingOnly: true,
+          releasedOnly: !settingFlag(settings.includeUpcoming),
+          limit: 0,
+        })
+      )
       .then((result) => {
-        if (!live) return;
+        if (!live || !result) return;
         const box = {
           endpoint,
           name: brandNameWith(endpoint),

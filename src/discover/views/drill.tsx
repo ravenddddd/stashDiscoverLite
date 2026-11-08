@@ -1,7 +1,8 @@
 /**
- * The drill pages: Latest (with its Released / Upcoming sub-tab) and Trending.
+ * The drill pages: Subscribed (the subscriptions' window), Newest (the
+ * source's own newest list) and Trending.
  *
- * Both share their shape: the top pager, the grid and the bottom pager. What
+ * They share their shape: the top pager, the grid and the bottom pager. What
  * differs is where the items come from and how they sort.
  *
  * Studio releases used to be a third drill page. It duplicated the Discover tab
@@ -36,9 +37,15 @@ interface DrillConfig {
 /** The drill configurations; the chrome uses the titles. */
 export const DRILL: Record<string, DrillConfig> = {
   latest: {
-    title: "Latest",
+    title: "Subscribed",
     key: "latest",
     items: (data) => data.latest || [],
+    sort: "date-desc",
+  },
+  newest: {
+    title: "Newest",
+    key: "newest",
+    items: (data) => data.items || [],
     sort: "date-desc",
   },
   trending: {

@@ -13,6 +13,7 @@ vi.mock("@/api/catalog", () => ({
 import {
   configureDatasets,
   getDiscoverData,
+  getLatestData,
   getTrendingData,
   getTrendingPerformers,
   resolveBase,
@@ -106,6 +107,15 @@ describe("resolveBase", () => {
     expect(base.since).toBe("since-90");
   });
 
+  it("reads the include-unreleased switch", async () => {
+    configure({
+      getPluginSettings: () => Promise.resolve({ includeUpcoming: true }),
+    });
+    expect((await resolveBase()).includeUpcoming).toBe(true);
+    configure();
+    expect((await resolveBase()).includeUpcoming).toBe(false);
+  });
+
   it("reports a missing source as a typed failure", async () => {
     configure({ getStashBoxes: () => Promise.resolve([]) });
     await expect(resolveBase()).rejects.toMatchObject({ sdrKind: "no-box" });
@@ -120,7 +130,7 @@ describe("getDiscoverData", () => {
 
     expect(catalogScenes).toHaveBeenCalledWith({
       endpoint: "https://javstash.org/graphql",
-      feedOnly: true,
+      subscribedOnly: true,
       since: "since-30",
       releasedOnly: true,
       missingOnly: true,
@@ -169,12 +179,42 @@ describe("getTrendingData", () => {
       endpoint: "https://javstash.org/graphql",
       stream: "trend",
       limit: 30,
+      missingOnly: false,
+      includeUpcoming: false,
     });
     expect(result.fromCache).toBe("store");
     expect(result.items.map((item) => item.hasLocalPerformer)).toEqual([
       true,
       false,
     ]);
+  });
+});
+
+describe("getLatestData", () => {
+  it("reads the source's newest list, missing only", async () => {
+    catalogStream.mockResolvedValue(streamResult([sceneRow]));
+
+    const result = await getLatestData({});
+
+    expect(catalogStream).toHaveBeenCalledWith({
+      endpoint: "https://javstash.org/graphql",
+      stream: "latest",
+      limit: 30,
+      missingOnly: true,
+      includeUpcoming: false,
+    });
+    expect(result.items).toHaveLength(1);
+  });
+
+  it("follows the include-unreleased setting", async () => {
+    configure({
+      getPluginSettings: () => Promise.resolve({ includeUpcoming: "true" }),
+    });
+    catalogStream.mockResolvedValue(streamResult([]));
+    await getLatestData({});
+    expect(catalogStream).toHaveBeenCalledWith(
+      expect.objectContaining({ includeUpcoming: true })
+    );
   });
 });
 
@@ -189,6 +229,7 @@ describe("getTrendingPerformers", () => {
         birth_date: "1990-01-02",
         country: "JP",
         scene_count: 4,
+        image_local: "cache/p9.jpg",
       },
     ]);
 
@@ -206,7 +247,9 @@ describe("getTrendingPerformers", () => {
         image: "https://img.test/hot.jpg",
         gender: "MALE",
         birthDate: "1990-01-02",
+        country: "JP",
         sceneCount: 4,
+        imageLocal: "cache/p9.jpg",
       },
     ]);
     expect(result.degraded).toBe(false);

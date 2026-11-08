@@ -40,6 +40,12 @@ export function catalogRowToScene(
       performer: {
         id: performer.id,
         name: performer.name,
+        image: performer.image,
+        // The co-star grouping reads these; the card draws the gender icon
+        // and the country flag from them.
+        gender: performer.gender,
+        birth_date: performer.birth_date,
+        country: performer.country,
         images: performer.image ? [{ url: performer.image }] : [],
       },
     })),

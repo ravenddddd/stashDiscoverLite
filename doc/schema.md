@@ -34,10 +34,12 @@ recreates the schema**. There is no data migration and no backfill.
 | `images_json`, `urls_json`, `tags_json`, `cover_url` | as the card and modal draw them |
 | `stash_key` | `lower(endpoint || ':' || box_scene_id)`, indexed; the ownership key |
 | `shots_json`, `shots_at`, `shots_status` | r18 screenshots, fetched by the backend |
-| `feed` | 1 when a subscription crawl wrote the row; only ever raised |
 
-Indexes: `(endpoint, release_date DESC)`, `(feed, release_date DESC)`,
-`(stash_key)`.
+Indexes: `(endpoint, release_date DESC)`, `(stash_key)`.
+
+There is no `feed` column since v22: "new releases of the people I follow" is
+a read (a date window plus the subscribed entities' box ids), not a mark on
+the row.
 
 There are no `first_seen_at` / `last_seen_at` / `metadata_at` / `gone_at`
 columns: freshness is a property of a crawl (`sync_state`), and "is this row
@@ -153,9 +155,10 @@ recreates the schema, and (with `images: true`) removes the cached files too.
   identity (hub pages, transitive closures, eighty sources collapsing into one
   card). The cost — the same release twice, decisions not crossing sources — is
   accepted and documented in `doc/architecture.md` §4.
-- **`feed` as one column** keeps one card table serving every view: the feed
-  reads `feed=1`, a ranking or a tab scan writes `feed=0`, and a row never
-  loses its feed membership.
+- **No `feed` column** (v22): one card table still serves every view, and the
+  subscription scope is a filter in the read. The alternative — marking rows a
+  subscription crawl wrote — made a scan of a followed entity mark its whole
+  filmography, and the date window was the only thing hiding the old rows.
 - **`stream_state` instead of snapshots and schedules**: trending and newest
   are read when someone looks, and "which pages do I already have" is the only
   thing that needs remembering.

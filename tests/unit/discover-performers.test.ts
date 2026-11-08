@@ -130,6 +130,94 @@ describe("renderPerformers", () => {
     expect(content.textContent).toContain("no trending performers list");
   });
 
+  it("shows the country of a co-star", () => {
+    dpSetPrefs({ perfSrc: "co" });
+    pageState.d = {
+      latest: {
+        ...latest,
+        actorsWithNew: [
+          {
+            performer: { stashId: "p1", name: "A" },
+            items: [
+              {
+                scene: {
+                  performers: [
+                    { performer: { id: "p1", name: "A" } },
+                    {
+                      performer: {
+                        id: "co1",
+                        name: "C1",
+                        gender: "FEMALE",
+                        country: "JP",
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      },
+      trendingPerf: { performers: [] },
+    };
+    const content = renderTree(React.createElement(PerformersView)).container;
+    const country = content.querySelector(
+      ".performer-card .sdr-performer-country"
+    );
+    expect(country?.textContent).toContain("JP");
+    expect(country?.querySelector(".fi-jp")).not.toBeNull();
+  });
+
+  it("shows the country of a trending performer", () => {
+    dpSetPrefs({ perfSrc: "hot" });
+    pageState.d = {
+      latest,
+      trendingPerf: {
+        performers: [
+          {
+            stashId: "h1",
+            name: "H",
+            image: "https://box.example/h1.jpg",
+            country: "JP",
+            sceneCount: 3,
+          },
+        ],
+      },
+    };
+    const content = renderTree(React.createElement(PerformersView)).container;
+    const country = content.querySelector(
+      ".performer-card .sdr-performer-country"
+    );
+    expect(country?.textContent).toContain("JP");
+    expect(country?.querySelector(".fi-jp")).not.toBeNull();
+  });
+
+  it("uses the cached photo for a trending performer", () => {
+    dpSetPrefs({ perfSrc: "hot" });
+    const image = "https://box.example/h1.jpg";
+    pageState.d = {
+      latest,
+      trendingPerf: {
+        performers: [
+          {
+            stashId: "h1",
+            name: "H",
+            image,
+            imageLocal: "cache/h1.jpg",
+            sceneCount: 3,
+          },
+        ],
+      },
+    };
+    const content = renderTree(React.createElement(PerformersView)).container;
+    const img = content.querySelector(
+      ".performer-card img"
+    ) as HTMLImageElement;
+    expect(img.getAttribute("src")).toBe(
+      "/plugin/stashDiscover-ravend/assets/cache/h1.jpg"
+    );
+  });
+
   it("shows the loading panel while a needed dataset is missing", () => {
     dpSetPrefs({ perfSrc: "hot" });
     pageState.d = { latest };

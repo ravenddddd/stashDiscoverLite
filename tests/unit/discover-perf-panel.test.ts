@@ -15,10 +15,23 @@ const switchView = vi.fn();
 const callGQL = vi.fn();
 const catalogScenes = vi.fn();
 const boxPerformerProfile = vi.fn();
+const settingsState = vi.hoisted(() => ({
+  value: {} as Record<string, unknown>,
+}));
 
 vi.mock("@/api/catalog", () => ({
   catalogScenes: (...args: unknown[]) => catalogScenes(...args),
   boxPerformerProfile: (...args: unknown[]) => boxPerformerProfile(...args),
+}));
+
+vi.mock("@/config/plugin-settings", () => ({
+  readPluginSettings: () => Promise.resolve(settingsState.value),
+  settingFlag: (value: unknown, fallback = false) => {
+    if (typeof value === "boolean") return value;
+    if (value === undefined || value === null || value === "") return fallback;
+    const text = String(value).trim().toLowerCase();
+    return text === "true" || text === "1";
+  },
 }));
 
 function performerGroup() {
@@ -62,6 +75,7 @@ beforeEach(() => {
   localStorage.clear();
   setLocale("");
   vi.clearAllMocks();
+  settingsState.value = {};
   document.body.innerHTML = "";
   pageState.d = { latest };
   pageState.err = {};
@@ -145,6 +159,24 @@ describe("renderPerfFilter", () => {
       content.querySelector(".detail-body .performer-tabs")
     ).not.toBeNull();
     expect(content.querySelectorAll(".scene-card")).toHaveLength(1);
+    // Discover is "missing only", and unreleased rows follow the setting.
+    expect(catalogScenes).toHaveBeenCalledWith(
+      expect.objectContaining({ missingOnly: true, releasedOnly: true })
+    );
+  });
+
+  it("includes unreleased works when the setting asks", async () => {
+    settingsState.value = { includeUpcoming: true };
+    pageState.perfGroup = performerGroup();
+    pageState.perfFrom = "performers";
+    await act(async () => {
+      renderTree(React.createElement(PerfFilterView));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(catalogScenes).toHaveBeenCalledWith(
+      expect.objectContaining({ missingOnly: true, releasedOnly: false })
+    );
   });
 
   it("paints the header with a spinner while the profile loads", () => {

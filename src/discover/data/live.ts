@@ -29,6 +29,8 @@ export async function refreshStreams(endpoint?: string): Promise<boolean> {
   let changed = false;
   if (endpoint) {
     changed = await reset(endpoint, "trend");
+    // The subscriptions' window is a local read; the source's newest list is
+    // the one that needs a fresh page. Its stream is still called `latest`.
     changed = (await reset(endpoint, "latest")) || changed;
   }
   try {

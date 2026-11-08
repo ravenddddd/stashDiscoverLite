@@ -8,7 +8,7 @@
  * source performer without a picture.
  */
 import { PerformerCard } from "@/native/PerformerCard";
-// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
+import { prefetchImages } from "@/lib/image-cache";
 import { React } from "@/ui/react";
 import { useRowTrim } from "./row-trim";
 
@@ -32,6 +32,13 @@ export interface MiniCardOptions {
 }
 
 export function MiniPerfCard(props: MiniCardOptions): unknown {
+  // Performer photos are not scene covers, so nothing else queues them for the
+  // image cache: without this the source URL is requested from the box on every
+  // visit. The queue deduplicates, and a relative path (a library performer's
+  // Stash image) is left alone — only source URLs are cached.
+  React.useEffect(() => {
+    if (props.image?.startsWith("http")) prefetchImages([props.image]);
+  }, [props.image]);
   return (
     <PerformerCard
       performer={{

@@ -1,21 +1,18 @@
 """The database schema.
 
-v20 is the target shape, not a step on the way to it: the project has never
-been released, so the migration drops everything an earlier development build
-left behind and recreates the tables the design calls for. There is no
-backfill, no column-by-column rewrite and no upgrade path to maintain.
-
 A row is a card: one (source, box scene) pair, with no URL identity and no
-cross-source merge. `feed` says whether a subscription crawl is why the row is
-here. `stash_key` is the ownership key, computed at write time so the filter is
-an index lookup.
+cross-source merge. `stash_key` is the ownership key, computed at write time so
+the filter is an index lookup.
+
+v22 removes the `feed` flag. "New releases of the people I follow" is a read
+(one date window plus the subscribed entities' ids), not a mark on the row.
 
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
 import sqlite3
 
-SCHEMA_VERSION = 21
+SCHEMA_VERSION = 22
 
 _TABLES = (
     "scenes",
@@ -74,12 +71,10 @@ CREATE TABLE IF NOT EXISTS scenes (
   shots_json TEXT NOT NULL DEFAULT '[]',
   shots_at INTEGER NOT NULL DEFAULT 0,
   shots_status TEXT NOT NULL DEFAULT '',
-  feed INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (endpoint, box_scene_id)
 ) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS scenes_date ON scenes(endpoint, release_date DESC);
-CREATE INDEX IF NOT EXISTS scenes_feed ON scenes(feed, release_date DESC);
 CREATE INDEX IF NOT EXISTS scenes_stash_key ON scenes(stash_key);
 
 CREATE TABLE IF NOT EXISTS trend (
@@ -211,7 +206,26 @@ def _migrate_v21(conn):
                 raise
 
 
-MIGRATIONS = ((20, _migrate_v20), (21, _migrate_v21))
+def _migrate_v22(conn):
+    """Drop the `feed` column; the column's meaning moved to the read.
+
+    SQLite 3.35 added `DROP COLUMN`. On an older runtime the column is left in
+    place — nothing reads or writes it — so the upgrade still succeeds; the
+    next fresh database simply has no such column.
+    """
+    conn.execute("DROP INDEX IF EXISTS scenes_feed")
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(scenes)")}
+    if "feed" not in columns:
+        return
+    try:
+        conn.execute("ALTER TABLE scenes DROP COLUMN feed")
+    except sqlite3.OperationalError:
+        # Older SQLite: keep the dead column rather than rebuild the table
+        # (a rebuild would cascade-delete scene_performers through its FK).
+        pass
+
+
+MIGRATIONS = ((20, _migrate_v20), (21, _migrate_v21), (22, _migrate_v22))
 
 
 def _complete(conn):
@@ -251,6 +265,11 @@ def ensure_schema(conn):
     plugin processes (an operation, a task, the heartbeat) start at once, and
     without the write lock one of them can drop the tables another just
     created.
+
+    A database from an earlier development build (v19 or older), or one left
+    half-created, is recreated from scratch — that is the v20 rule. A database
+    already at a released shape is upgraded in place, one additive step at a
+    time, so the decisions and cached rows survive.
     """
     conn.execute("BEGIN IMMEDIATE")
     try:
@@ -258,9 +277,13 @@ def ensure_schema(conn):
         if version >= SCHEMA_VERSION and _complete(conn):
             conn.commit()
             return version
-        # A partial schema at the current version is recreated rather than
-        # patched: it can only come from an interrupted upgrade.
-        _migrate_v20(conn)
+        if version < 20 or version > SCHEMA_VERSION or not _complete(conn):
+            _migrate_v20(conn)
+            version = 20
+        for target, step in MIGRATIONS:
+            if version < target:
+                step(conn)
+                version = target
         conn.execute("PRAGMA user_version = {}".format(SCHEMA_VERSION))
         conn.commit()
         return SCHEMA_VERSION

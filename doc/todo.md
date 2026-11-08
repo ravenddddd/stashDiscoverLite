@@ -448,8 +448,8 @@ Options, cheapest first:
 The performer/studio tab's toolbar has a "Released only" toggle. Today it is
 one module-level flag in `sessionState`: it survives switching performers and
 studios, resets on a page reload (nothing is persisted), and only affects the
-injected tab — the Discover page's feed is always released-only and the
-plugin's performer page always includes upcoming rows.
+injected tab — the Discover page has its own `includeUpcoming` setting
+(v22) and the plugin's performer page always includes upcoming rows.
 
 Open: what the intended scope is.
 

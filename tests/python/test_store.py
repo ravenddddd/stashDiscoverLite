@@ -1,8 +1,9 @@
 """Tests for the v20 store: the catalog, decisions and the ownership mirror.
 
 Every row is a card (one source's scene); there is no URL identity, so these
-tests assert the rules that replaced it: `stash_key` ownership, the `feed`
-flag, the two decision filters, and the fact that v20 drops the legacy tables.
+tests assert the rules that replaced it: `stash_key` ownership, the two
+decision filters, the subscription scope, and the fact that v20 drops the
+legacy tables.
 """
 
 import os
@@ -32,6 +33,19 @@ class FakeStash:
     def database_path(self):
         self.calls += 1
         return self.path
+
+
+class SubscribedStash:
+    """The two queries `subscriptions_service.subscribed` runs."""
+
+    def __init__(self, performers=(), studios=()):
+        self.performers = list(performers)
+        self.studios = list(studios)
+
+    def graphql(self, query, variables=None):
+        if "findPerformers" in query:
+            return {"findPerformers": {"performers": self.performers}}
+        return {"findStudios": {"studios": self.studios}}
 
 
 def write_stash_db(path, links):
@@ -84,10 +98,10 @@ class StoreTest(unittest.TestCase):
     def connect(self):
         return db.connect(db.db_path(self.dir))
 
-    def upsert(self, *rows, feed=False):
+    def upsert(self, *rows):
         return self.run_op(
             "catalog.upsert",
-            {"endpoint": ENDPOINT, "scenes": list(rows), "feed": feed},
+            {"endpoint": ENDPOINT, "scenes": list(rows)},
         )
 
     def test_a_fresh_database_is_v20(self):
@@ -103,7 +117,7 @@ class StoreTest(unittest.TestCase):
             }
         finally:
             conn.close()
-        self.assertEqual(version, 21)
+        self.assertEqual(version, 22)
         for name in (
             "scenes",
             "trend",
@@ -179,7 +193,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 21)
+        self.assertEqual(version, 22)
         for name in ("scenes", "image_files", "stream_state", "trend"):
             self.assertIn(name, names)
 
@@ -195,17 +209,29 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(card["key"], "{}:s1".format(ENDPOINT))
         self.assertEqual(card["studio"]["name"], "Studio One")
         self.assertEqual(card["performers"][0]["name"], "Performer")
-        self.assertEqual(card["feed"], 0)
 
-    def test_the_feed_flag_never_goes_back_to_zero(self):
-        self.upsert(scene("s1"), feed=True)
-        self.upsert(scene("s1"), feed=False)
-        card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"][0]
-        self.assertEqual(card["feed"], 1)
-        only_feed = self.run_op(
-            "catalog.scenes", {"endpoint": ENDPOINT, "feed_only": True}
-        )
-        self.assertEqual(only_feed["count"], 1)
+    def test_a_v21_database_is_upgraded_in_place(self):
+        # v22 drops `feed`. An upgrade keeps the rows (and decisions) — only a
+        # pre-v20 development database is recreated from scratch.
+        self.run_op("decisions.list")
+        conn = self.connect()
+        try:
+            conn.execute("PRAGMA user_version = 21")
+            conn.execute("ALTER TABLE scenes ADD COLUMN feed INTEGER NOT NULL DEFAULT 0")
+            conn.commit()
+        finally:
+            conn.close()
+        self.upsert(scene("s1"))
+        conn = self.connect()
+        try:
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(scenes)")}
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+            rows = conn.execute("SELECT COUNT(*) FROM scenes").fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(version, 22)
+        self.assertNotIn("feed", columns)
+        self.assertEqual(rows, 1)
 
     def test_a_second_upsert_reports_the_row_as_known(self):
         self.upsert(scene("s1"))
@@ -281,6 +307,86 @@ class StoreTest(unittest.TestCase):
             {"endpoint": ENDPOINT, "released_only": True, "today": "2026-11-08"},
         )
         self.assertEqual([row["id"] for row in released["scenes"]], ["s1"])
+
+    def test_trend_performers_carry_the_cached_image(self):
+        self.upsert(scene("s1"))
+        image = "https://img.example/p1.jpg"
+        conn = self.connect()
+        try:
+            conn.execute(
+                "INSERT INTO trend(endpoint, scene_id, rank, fetched_at)"
+                " VALUES(?, ?, ?, ?)",
+                (ENDPOINT, "s1", 1, 1),
+            )
+            conn.execute(
+                "UPDATE box_performers SET image=?"
+                " WHERE endpoint=? AND box_performer_id='p1'",
+                (image, ENDPOINT),
+            )
+            conn.execute(
+                "INSERT INTO image_files(source_url, rel_path, status)"
+                " VALUES(?, ?, 'ok')",
+                (image, "cache/p1.jpg"),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        result = self.run_op(
+            "catalog.trend_performers", {"endpoint": ENDPOINT, "limit": 10}
+        )
+        performer = result["performers"][0]
+        self.assertEqual(performer["image"], image)
+        # The cached file travels with the ranking, so the card can use it
+        # instead of asking the source CDN again.
+        self.assertEqual(performer["image_local"], "cache/p1.jpg")
+
+    def test_subscribed_only_reads_the_followed_entities(self):
+        self.upsert(
+            scene("s1"),
+            scene(
+                "s2",
+                studio={"id": "st1", "name": "Followed Studio"},
+                performers=[],
+            ),
+            scene(
+                "s3",
+                studio=None,
+                performers=[{"id": "p9", "name": "Other", "image": ""}],
+            ),
+        )
+        stash = SubscribedStash(
+            performers=[
+                {
+                    "id": "1",
+                    "name": "A",
+                    "stash_ids": [{"endpoint": ENDPOINT, "stash_id": "p1"}],
+                }
+            ],
+            studios=[
+                {
+                    "id": "2",
+                    "name": "S",
+                    "stash_ids": [{"endpoint": ENDPOINT, "stash_id": "st1"}],
+                }
+            ],
+        )
+        result = self.run_op(
+            "catalog.scenes",
+            {"endpoint": ENDPOINT, "subscribed_only": True},
+            stash=stash,
+        )
+        # s1 has the followed performer; s2 is from the followed studio; s3 is
+        # neither and stays out.
+        self.assertEqual(
+            sorted(row["id"] for row in result["scenes"]), ["s1", "s2"]
+        )
+
+    def test_subscribed_only_with_nothing_followed_is_empty(self):
+        self.upsert(scene("s1"))
+        result = self.run_op(
+            "catalog.scenes", {"endpoint": ENDPOINT, "subscribed_only": True}
+        )
+        self.assertEqual(result["count"], 0)
 
     def test_owned_keys_hide_rows(self):
         self.upsert(scene("s1"), scene("s2"))
@@ -446,13 +552,13 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(performer["aliases"], ["Alias"])
 
     def test_debug_reset_drops_the_catalog(self):
-        self.upsert(scene("s1"), feed=True)
+        self.upsert(scene("s1"))
         self.run_op(
             "decisions.set",
             {"kind": "ignored", "endpoint": ENDPOINT, "scene_id": "s1"},
         )
         result = self.run_op("debug.reset", {})
-        self.assertEqual(result["version"], 21)
+        self.assertEqual(result["version"], 22)
         self.assertEqual(
             self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["count"], 0
         )

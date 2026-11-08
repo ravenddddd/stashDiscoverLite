@@ -11,6 +11,7 @@
  * the real column count is known.
  */
 import { t } from "@/lib/i18n";
+import { noteImage } from "@/lib/image-cache";
 import { faClock, faFire, faStar, faUsers, Icon } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
@@ -142,6 +143,11 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
   const trending = state.d.trending as
     | { items?: Array<{ hasLocalPerformer?: boolean }> }
     | undefined;
+  // The newest module shows the source's own newest list, not the
+  // subscription window (v22).
+  const newest = state.d.newest as
+    | { items?: Array<{ scene?: unknown }> }
+    | undefined;
   const trendingPerf = state.d.trendingPerf as
     | { performers?: unknown[]; degraded?: boolean }
     | undefined;
@@ -224,7 +230,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
   }
 
   if (props.id === "latest") {
-    const items = (latest?.latest || []).slice(
+    const items = (newest?.items || []).slice(
       0,
       prefetchLimit(rows.latest as number)
     );
@@ -234,21 +240,21 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
         icon={faClock}
         title={t("dp.overview.mod.latest")}
         count={
-          latest
+          newest
             ? t("dp.overview.count.latest", {
-                n: (latest.latest || []).length,
+                n: (newest.items || []).length,
               })
             : ""
         }
         more={() => {
-          pageActions().switchView("latest");
+          pageActions().switchView("newest");
         }}
       >
-        {!latest ? (
+        {!newest ? (
           <MissingData
-            error={errors.latest}
+            error={errors.newest}
             loading={loadingText()}
-            retry={() => retryDataset("latest")}
+            retry={() => retryDataset("newest")}
           />
         ) : !items.length ? (
           <EmptyBody message={t("dp.overview.empty.noUnowned")} />
@@ -531,8 +537,10 @@ export function trendingPerfCards(options: {
           stashId: string;
           name?: string;
           image?: string;
+          imageLocal?: string | null;
           gender?: string | null;
           birthDate?: string | null;
+          country?: string | null;
           sceneCount?: number;
         }>;
       }
@@ -549,12 +557,16 @@ export function trendingPerfCards(options: {
     rank++;
     if (options.limit != null && out.length >= options.limit) continue;
     if (options.limit != null && rank > options.limit * 3) continue;
+    // The ranking read carries the cached file too, so a photo the plugin
+    // already downloaded is used instead of the source URL.
+    noteImage(performer.image, performer.imageLocal);
     out.push({
       name: performer.name,
       image: performer.image,
       stashId: performer.stashId,
       gender: performer.gender,
       birthDate: performer.birthDate,
+      country: performer.country,
       badge: t("dp.overview.rank", { rank }),
       sceneCount: performer.sceneCount,
       onOpen: () => {

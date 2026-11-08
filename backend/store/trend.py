@@ -67,13 +67,15 @@ def performers(conn, endpoint, limit, genders=()):
     rows = conn.execute(
         "SELECT sp.box_performer_id, COALESCE(bp.name, ''),"
         " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
-        " COALESCE(bp.birth_date, ''), COALESCE(bp.country, '')"
+        " COALESCE(bp.birth_date, ''), COALESCE(bp.country, ''),"
+        " COALESCE(f.rel_path, '')"
         " FROM trend t"
         " JOIN scene_performers sp"
         "   ON sp.box_scene_id = t.scene_id AND sp.endpoint = t.endpoint"
         " LEFT JOIN box_performers bp"
         "   ON bp.endpoint = sp.endpoint"
         "  AND bp.box_performer_id = sp.box_performer_id"
+        " LEFT JOIN image_files f ON f.source_url = bp.image"
         " WHERE t.endpoint = ?"
         " ORDER BY t.rank, sp.box_performer_id",
         (endpoint,),
@@ -81,7 +83,7 @@ def performers(conn, endpoint, limit, genders=()):
 
     order = []
     found = {}
-    for performer_id, name, image, gender, birth_date, country in rows:
+    for performer_id, name, image, gender, birth_date, country, image_local in rows:
         if allowed is not None and (gender or "").upper() not in allowed:
             continue
         entry = found.get(performer_id)
@@ -90,6 +92,7 @@ def performers(conn, endpoint, limit, genders=()):
                 "id": performer_id,
                 "name": name,
                 "image": image,
+                "image_local": image_local,
                 "gender": gender,
                 "birth_date": birth_date,
                 "country": country,

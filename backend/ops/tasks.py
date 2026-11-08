@@ -94,7 +94,6 @@ def _walk_recent(conn, box, endpoint, kind, ids, cutoff, page_budget):
         written = catalog.upsert(conn, {
             "endpoint": endpoint,
             "scenes": rows,
-            "feed": True,
         })
         upserted += written.get("upserted", 0)
         pages += 1
@@ -107,7 +106,7 @@ def _walk_recent(conn, box, endpoint, kind, ids, cutoff, page_budget):
 
 
 def sync(conn, ctx):
-    """Refresh each due subscription group; write `feed=1` rows."""
+    """Refresh each due subscription group's recent window."""
     config = ctx.stash.config() if ctx.stash is not None else {}
     subscriptions = subscriptions_service.subscribed(ctx.stash)
     if not subscriptions:
@@ -210,10 +209,6 @@ def scan(conn, ctx):
         return {"pages": 0, "targets": 0}
 
     boxes = sources.boxes_from({}, ctx.stash)
-    subscribed_ids = {
-        (row.get("endpoint"), row.get("entity_type"), row.get("stash_id"))
-        for row in subscriptions
-    }
 
     total_pages = 0
     done_pages = 0
@@ -229,7 +224,6 @@ def scan(conn, ctx):
         key = "entity:{}:{}".format(kind, target_id)
         state = streams.get(conn, endpoint, key)
         start = (state["pages"] if state else 0) + 1
-        feed = (endpoint, kind, target_id) in subscribed_ids
         _message("Scanning {} {}: {} pages".format(kind, target_id, pages_total))
         for page in range(start, pages_total + 1):
             streams.lock(conn, endpoint, key)
@@ -240,7 +234,6 @@ def scan(conn, ctx):
             catalog.upsert(conn, {
                 "endpoint": endpoint,
                 "scenes": rows,
-                "feed": feed,
             })
             streams.save(conn, endpoint, key, pages=page, total=count)
             done_pages += 1

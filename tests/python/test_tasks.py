@@ -126,13 +126,13 @@ class TaskTest(unittest.TestCase):
 
     scope = ""
 
-    def feed_ids(self):
+    def scene_ids(self):
         conn = self.connect()
         try:
             return [
                 row[0]
                 for row in conn.execute(
-                    "SELECT box_scene_id FROM scenes WHERE feed=1 ORDER BY box_scene_id"
+                    "SELECT box_scene_id FROM scenes ORDER BY box_scene_id"
                 )
             ]
         finally:
@@ -143,7 +143,7 @@ class TaskTest(unittest.TestCase):
         self.assertEqual(result["pages"], 0)
         self.assertEqual(self.calls, [])
 
-    def test_sync_writes_the_window_as_feed_rows(self):
+    def test_sync_writes_the_window_rows(self):
         subscriptions = [
             {
                 "entity_type": "performer",
@@ -155,7 +155,7 @@ class TaskTest(unittest.TestCase):
             tasks.sync, subscriptions=subscriptions, pages=[page("s1", "s2")]
         )
         self.assertEqual(result["pages"], 1)
-        self.assertEqual(self.feed_ids(), ["s1", "s2"])
+        self.assertEqual(self.scene_ids(), ["s1", "s2"])
         conn = self.connect()
         try:
             self.assertGreater(
@@ -217,19 +217,9 @@ class TaskTest(unittest.TestCase):
         self.assertIsNotNone(state)
         self.assertGreaterEqual(state["pages"], 1)
 
-    def test_scan_marks_subscribed_entities_as_feed(self):
-        self.scope = "entity:{}|performer|p1".format(ENDPOINT)
-        subscriptions = [
-            {
-                "entity_type": "performer",
-                "endpoint": ENDPOINT,
-                "stash_id": "p1",
-            }
-        ]
-        self.run_task(tasks.scan, subscriptions=subscriptions, pages=[page("s1")])
-        self.assertEqual(self.feed_ids(), ["s1"])
-
-    def test_scan_marks_unsubscribed_entities_as_plain_rows(self):
+    def test_scan_writes_the_entity_rows(self):
+        # v22 has no feed mark: a scan is just rows; the subscription scope is
+        # a read-time filter.
         self.scope = "entity:{}|performer|p9".format(ENDPOINT)
         self.run_task(tasks.scan, pages=[page("s9")])
-        self.assertEqual(self.feed_ids(), [])
+        self.assertEqual(self.scene_ids(), ["s9"])

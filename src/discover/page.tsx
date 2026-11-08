@@ -223,6 +223,7 @@ function NoBoxNotice(): unknown {
 const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
   overview: OverviewView,
   latest: DrillView,
+  newest: DrillView,
   trending: DrillView,
   performers: PerformersView,
   perfFilter: PerfFilterView,

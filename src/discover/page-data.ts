@@ -10,6 +10,7 @@ import { clearAllImgFail } from "./bridge";
 import { cacheInvalidate } from "./data/cache";
 import {
   getDiscoverData,
+  getLatestData,
   getTrendingData,
   getTrendingPerformers,
   resolveBase,
@@ -33,6 +34,8 @@ type Dataset = (options: DatasetOptions) => Promise<DatasetResult>;
 const DATASETS: Record<string, Dataset> = {
   latest: (options) =>
     getDiscoverData(options) as unknown as Promise<DatasetResult>,
+  newest: (options) =>
+    getLatestData(options) as unknown as Promise<DatasetResult>,
   trending: (options) =>
     getTrendingData(options) as unknown as Promise<DatasetResult>,
   trendingPerf: (options) =>
@@ -55,9 +58,11 @@ export function setDataHandlers(handlers: {
 export function viewDataKeys(view: string): string[] {
   switch (view) {
     case "overview":
-      return ["latest", "trending", "trendingPerf"];
+      return ["latest", "newest", "trending", "trendingPerf"];
     case "latest":
       return ["latest"];
+    case "newest":
+      return ["newest"];
     case "trending":
       return ["trending"];
     case "performers":
