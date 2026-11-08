@@ -120,6 +120,13 @@ export function PerformerCard(props: {
   imageCount?: number;
   /** The local performer id, for the count row's filtered links. */
   localId?: string | null;
+  /**
+   * What the scene count means here. A card from the new-releases lists counts
+   * those instead of the library total, so it says so and links to the page
+   * that lists them.
+   */
+  sceneCountUrl?: string | null;
+  sceneCountTitle?: string;
 }): unknown {
   const performer = props.performer;
   const name = performer.name ?? "";
@@ -190,11 +197,16 @@ export function PerformerCard(props: {
                     className="scene-count"
                     type="scene"
                     count={props.sceneCount}
-                    title={t("dp.overview.scenes", { n: props.sceneCount })}
+                    title={
+                      props.sceneCountTitle ??
+                      t("dp.overview.scenes", { n: props.sceneCount })
+                    }
                     url={
-                      props.localId
-                        ? performerScenesUrl(props.localId, name)
-                        : null
+                      props.sceneCountUrl !== undefined
+                        ? props.sceneCountUrl
+                        : props.localId
+                          ? performerScenesUrl(props.localId, name)
+                          : null
                     }
                   />
                 ) : null}

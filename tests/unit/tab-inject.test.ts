@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionState } from "@/features/tab/state/session";
+import { getTabView, publishTabView } from "@/features/tab/state/tab-view";
 import {
   activateTab,
   captureTabIntent,
@@ -54,6 +55,23 @@ describe("injecting the tab", () => {
     expect(document.querySelector(".sdr-tab-pane")).not.toBeNull();
     expect(sessionState.performerId).toBe("1");
     expect(sessionState.entityType).toBe("performer");
+  });
+
+  it("carries the count beside its label, as Stash's own tabs do", () => {
+    performerPage();
+    ensureTabInjected();
+
+    const badge = document.querySelector(
+      ".sdr-nav-link .badge"
+    ) as HTMLElement | null;
+    expect(badge).not.toBeNull();
+    // Stash's `TabTitleCounter` shows no badge at zero.
+    expect(badge?.style.display).toBe("none");
+
+    publishTabView({ footer: { ...getTabView().footer, total: 12 } });
+    expect(badge?.textContent).toBe("12");
+    expect(badge?.getAttribute("data-value")).toBe("12");
+    expect(badge?.style.display).toBe("");
   });
 
   it("does not add a second copy", () => {

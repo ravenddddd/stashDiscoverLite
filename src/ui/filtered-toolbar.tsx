@@ -59,43 +59,43 @@ export function FilteredToolbar(props: {
   }, [draft, composing, props.search]);
 
   const locked = props.locked === true;
+  // The lock is two facts, not one: the search box and the sort select are
+  // each disabled, and each says why. Stash's toolbar keeps both as direct
+  // children of the flex row, and so does this one.
+  const lockTitle = locked ? t("tab.filter.locked") : undefined;
 
   return (
     <ButtonToolbar
       className={
-        "filtered-list-toolbar" +
-        (props.selecting ? " is-selecting" : "") +
-        (locked ? " sdr-toolbar-locked" : "")
+        "filtered-list-toolbar" + (props.selecting ? " is-selecting" : "")
       }
     >
-      <span
-        className={locked ? "sdr-toolbar-lock" : ""}
-        aria-disabled={locked || undefined}
-        title={locked ? t("tab.filter.locked") : undefined}
-      >
-        <ClearableInput
-          className="search-term-input"
-          value={draft}
-          setValue={setDraft}
-          placeholder={tn("actions.search") + "…"}
-          onCompositionStart={() => setComposing(true)}
-          onCompositionEnd={() => setComposing(false)}
-        />
+      <ClearableInput
+        className="search-term-input"
+        value={draft}
+        setValue={setDraft}
+        placeholder={tn("actions.search") + "…"}
+        onCompositionStart={() => setComposing(true)}
+        onCompositionEnd={() => setComposing(false)}
+        disabled={locked}
+        title={lockTitle}
+      />
 
-        {props.showSort === false ? null : (
-          <SortBySelect
-            sortBy="date"
-            sortDirection={props.sortDirection}
-            options={[{ value: "date", messageID: "date" }]}
-            onChangeSortBy={() => undefined}
-            onChangeSortDirection={() =>
-              props.onSortDirection(
-                props.sortDirection === "desc" ? "asc" : "desc"
-              )
-            }
-          />
-        )}
-      </span>
+      {props.showSort === false ? null : (
+        <SortBySelect
+          sortBy="date"
+          sortDirection={props.sortDirection}
+          options={[{ value: "date", messageID: "date" }]}
+          onChangeSortBy={() => undefined}
+          onChangeSortDirection={() =>
+            props.onSortDirection(
+              props.sortDirection === "desc" ? "asc" : "desc"
+            )
+          }
+          disabled={locked}
+          title={lockTitle}
+        />
+      )}
 
       {props.extra}
 

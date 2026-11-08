@@ -6,7 +6,9 @@
  *
  * Adaptations: imports from ./stash; no configuration context (sfw mode off,
  * no pinned options); ScreenUtils.isTouch replaced by a media query; the
- * random-sort branch is kept but never enabled.
+ * random-sort branch is kept but never enabled; a `disabled` state with the
+ * reason in `title` (the plugin locks sorting while only one page of a list
+ * is stored).
  */
 import { ClearableInput } from "./ClearableInput";
 import {
@@ -45,6 +47,9 @@ export const SortBySelect = PatchComponent(
     onChangeSortBy: (eventKey: string | null) => void;
     onChangeSortDirection: () => void;
     onReshuffleRandomSort?: () => void;
+    disabled?: boolean;
+    /** Shown on the toggle: why the control cannot be used. */
+    title?: string;
   }) => {
     const intl = useIntl();
     const [filter, setFilter] = React.useState("");
@@ -96,7 +101,11 @@ export const SortBySelect = PatchComponent(
         }}
       >
         <InputGroupPrepend>
-          <DropdownToggle variant="secondary">
+          <DropdownToggle
+            variant="secondary"
+            disabled={props.disabled}
+            title={props.title}
+          >
             {currentSortBy
               ? intl.formatMessage({ id: currentSortByMessageID })
               : ""}
@@ -122,7 +131,12 @@ export const SortBySelect = PatchComponent(
             </Tooltip>
           }
         >
-          <Button variant="secondary" onClick={props.onChangeSortDirection}>
+          <Button
+            variant="secondary"
+            onClick={props.onChangeSortDirection}
+            disabled={props.disabled}
+            title={props.title}
+          >
             <Icon
               icon={props.sortDirection === "asc" ? faCaretUp : faCaretDown}
             />

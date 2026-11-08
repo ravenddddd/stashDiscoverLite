@@ -242,6 +242,10 @@ if (target && !target.PluginApi) {
       Card: StubCard,
       Form: StubForm,
       Nav: StubNavComponent,
+      // A tooltip trigger is its child: the overlay never shows in jsdom, and
+      // the child is the button the assertions are about.
+      OverlayTrigger: (props: { children?: unknown }) =>
+        React.createElement(React.Fragment, null, props.children),
       Spinner: withPrefix("span", "spinner-border"),
       Table: (props: AnyProps) =>
         React.createElement(
@@ -256,11 +260,27 @@ if (target && !target.PluginApi) {
           },
           props.children
         ),
-      // The two react-bootstrap pieces the performer page renders. Tabs simply
-      // yields its Tab children, and Tab its content: the assertions are about
-      // the content, not the tab chrome.
-      Tabs: (props: { children?: unknown }) =>
-        React.createElement(React.Fragment, null, props.children),
+      // The two react-bootstrap pieces the performer page renders. Tabs picks
+      // the pane the active key names, as the real one does with
+      // `mountOnEnter`; Tab yields its content. The assertions are about the
+      // content, not the tab chrome.
+      Tabs: (props: {
+        activeKey?: string;
+        defaultActiveKey?: string;
+        children?: unknown;
+      }) => {
+        const panes = React.Children.toArray(props.children) as Array<{
+          props?: { eventKey?: string; children?: unknown };
+        }>;
+        const key = props.activeKey ?? props.defaultActiveKey;
+        const active =
+          panes.find((pane) => pane?.props?.eventKey === key) ?? panes[0];
+        return React.createElement(
+          React.Fragment,
+          null,
+          active?.props?.children ?? null
+        );
+      },
       Tab: (props: { children?: unknown }) =>
         React.createElement(React.Fragment, null, props.children),
     },

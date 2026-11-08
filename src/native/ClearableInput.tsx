@@ -5,7 +5,9 @@
  * Licence: AGPL-3.0 (see LICENSE / NOTICE).
  *
  * Adaptations: imports from ./stash; cx replaced by a join; optional
- * composition handlers were added so the plugin keeps its IME guard.
+ * composition handlers were added so the plugin keeps its IME guard; a
+ * `disabled` state with the reason in `title` (the plugin locks the box while
+ * only one page of a list is stored).
  */
 import {
   Button,
@@ -29,6 +31,9 @@ export const ClearableInput = PatchComponent(
     placeholder?: string;
     onCompositionStart?: () => void;
     onCompositionEnd?: () => void;
+    disabled?: boolean;
+    /** Shown on the field: why it cannot be typed in. */
+    title?: string;
   }) => {
     const intl = useIntl();
     const [defaultQueryRef, setQueryFocusDefault] = useFocus();
@@ -75,8 +80,10 @@ export const ClearableInput = PatchComponent(
           onCompositionStart={props.onCompositionStart}
           onCompositionEnd={props.onCompositionEnd}
           className="clearable-text-field"
+          disabled={props.disabled}
+          title={props.title}
         />
-        {queryClearShowing ? (
+        {queryClearShowing && !props.disabled ? (
           <Button
             variant="secondary"
             onClick={onClearQuery}

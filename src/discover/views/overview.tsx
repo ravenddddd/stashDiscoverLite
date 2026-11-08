@@ -11,6 +11,7 @@
  * the real column count is known.
  */
 import { t } from "@/lib/i18n";
+import { discoverPerformerPath } from "@/lib/url";
 import { noteImage } from "@/lib/image-cache";
 import { faClock, faFire, faStar, faUsers, Icon } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
@@ -138,6 +139,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
         linked?: Array<{ stashId: string }>;
         latest?: Array<{ scene: { performers?: unknown[] } }>;
         recentDays?: number;
+        source?: { endpoint?: string };
       }
     | undefined;
   const trending = state.d.trending as
@@ -195,7 +197,16 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
             country: group.performer.country,
             sub: subLatest(group.newest || ""),
             badge: t("dp.overview.new", { n: count }),
-            sceneCount: group.performer.sceneCount,
+            // The count is the new works, and it opens the page that lists
+            // them (the performer's recent tab) rather than the library's
+            // whole scene list.
+            sceneCount: count,
+            sceneCountUrl: discoverPerformerPath(
+              group.performer.stashId,
+              latest?.source?.endpoint,
+              "recent"
+            ),
+            sceneCountTitle: t("dp.card.newWorks", { n: count }),
             imageCount: group.performer.imageCount,
             localId: group.performer.localId,
             onOpen: () => {

@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import {
   endpointFromSearch,
   pathForView,
   performerIdFromPath,
+  perfTabFromPath,
+  switchPerfTab,
   viewFromPath,
 } from "@/discover/page";
 import { pageState } from "@/discover/state";
@@ -56,5 +59,38 @@ describe("the Discover page's address", () => {
   it("builds the address for a view", () => {
     expect(pathForView("overview")).toBe("/plugins/stashDiscoverLite");
     expect(pathForView("latest")).toBe("/plugins/stashDiscoverLite/latest");
+  });
+
+  it("keeps the performer tab in the path, as Stash's own page does", () => {
+    pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
+    pageState.perfEndpoint = null;
+    pageState.perfTab = "recent";
+    expect(pathForView("perfFilter")).toBe(
+      "/plugins/stashDiscoverLite/performer/abc/recent"
+    );
+    expect(
+      perfTabFromPath("/plugins/stashDiscoverLite/performer/abc/recent")
+    ).toBe("recent");
+    expect(
+      perfTabFromPath("/plugins/stashDiscoverLite/performer/abc")
+    ).toBeNull();
+    // Only the two tabs this page has.
+    expect(
+      perfTabFromPath("/plugins/stashDiscoverLite/performer/abc/nope")
+    ).toBeNull();
+  });
+
+  it("switches the tab and names it in the address", () => {
+    pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
+    pageState.perfEndpoint = null;
+    pageState.perfTab = null;
+    switchPerfTab("scenes");
+    expect(pageState.perfTab).toBe("scenes");
+    expect(window.location.pathname).toBe(
+      "/plugins/stashDiscoverLite/performer/abc/scenes"
+    );
+    // An unknown key is not a tab.
+    switchPerfTab("nope");
+    expect(pageState.perfTab).toBe("scenes");
   });
 });

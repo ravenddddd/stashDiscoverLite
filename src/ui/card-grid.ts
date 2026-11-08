@@ -28,6 +28,16 @@ export function layoutCardGrid(): void {
       });
       return;
     }
+    // A hidden grid has no width to measure (the tab's pane is display:none
+    // until it is opened, and its data may have arrived first). Sizing now
+    // would write the minimum width and keep it; leave the cards unsized and
+    // let the pass that runs when the pane is shown size them.
+    if (!grid.clientWidth) {
+      cards.forEach((card) => {
+        (card as HTMLElement).style.width = "";
+      });
+      return;
+    }
     // On a narrow screen the native Stash card is single-column and full width
     // (measured at ≤576: container − 10px); the old formula subtracted 30px.
     // Only the performer/studio tab reaches this branch — the discover page

@@ -7,7 +7,7 @@
  * injected), then the handlers the React surfaces call back through, then the
  * synchronous registrations, then the DOM watchers and the page loader.
  */
-import { installIntlBridge } from "./lib/i18n";
+import { installIntlBridge, type MessageParams, tn } from "./lib/i18n";
 import { cacheMissingImages, reconcileImages } from "./lib/image-cache";
 import { localDateStr, recentCutoffDate } from "./lib/dates";
 import { appUrl, discoverPerformerPath } from "./lib/url";
@@ -354,6 +354,13 @@ export function installPlugin(): void {
     modalBack: modalBack,
     // 弹层滚到边界别把背后页面带走（场景详情弹窗与 discover.js 的弹层共用）
     guardScrollChain: guardScrollChain,
+    // Stash's own messages (search placeholder, gender names, "age on date"):
+    // the Discover page is a separate script with its own i18n module, so the
+    // bridge the main bundle installed there is not visible to it. This hands
+    // it the live formatter instead — re-read on every call, so a language
+    // change reaches both bundles.
+    formatNative: (descriptor: { id: string }, values?: MessageParams) =>
+      tn(descriptor.id, values),
     // 点遮罩关闭 + 防误触（七个弹层共用）
     bindOverlayClose: bindOverlayClose,
   };

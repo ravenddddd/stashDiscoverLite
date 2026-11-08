@@ -8,8 +8,10 @@
  * click handler is what restores a native tab when React skips a re-render.
  */
 import { t } from "@/lib/i18n";
+import { layoutCardGrid } from "@/ui/card-grid";
 import { loadMissingScenes } from "@/features/tab/controller";
 import { sessionState as _state } from "@/features/tab/state/session";
+import { subscribeTabView } from "@/features/tab/state/tab-view";
 import {
   discoverPathBase,
   discoverTabRequested,
@@ -29,6 +31,46 @@ let tabInjected = false;
 let tabPerformerId: string | null = null;
 let previousLink: Element | null = null;
 let previousPane: Element | null = null;
+
+/**
+ * The count beside the tab's label, in Stash's own tab shape
+ * (`TabTitleCounter`: message + a pill badge, none at zero).
+ *
+ * The pane's total is published by the renderer, so the badge follows the
+ * footer without a second query: the same number the index line counts.
+ */
+let tabBadge: HTMLElement | null = null;
+let countTimer: ReturnType<typeof setTimeout> | null = null;
+
+function paintTabCount(total: number): void {
+  const badge = tabBadge;
+  if (!badge) return;
+  // Bootstrap's `.badge` sets a display of its own, which beats the `hidden`
+  // attribute's user-agent rule; hide it inline.
+  badge.style.display = total > 0 ? "" : "none";
+  if (!(total > 0)) return;
+  badge.textContent = new Intl.NumberFormat().format(total);
+  badge.setAttribute("data-value", String(total));
+}
+
+subscribeTabView((state) => paintTabCount(state.footer.total));
+
+/**
+ * Reads the tab's data once the page has settled, so the badge carries its
+ * count before the reader opens the tab (Stash's own tabs show theirs from
+ * the entity query). It is the same read the tab does when opened, moved a
+ * moment earlier; opening the tab in the meantime cancels it by marking the
+ * load started.
+ */
+function scheduleCountLoad(performerId: string): void {
+  if (countTimer) clearTimeout(countTimer);
+  if (_state.loadInitiated) return;
+  countTimer = setTimeout(() => {
+    countTimer = null;
+    if (_state.performerId !== performerId || _state.loadInitiated) return;
+    void loadMissingScenes();
+  }, 800);
+}
 
 /**
  * A deep link's query does not survive Stash's redirect to its default tab, so
@@ -61,6 +103,9 @@ let tabIntent: TabIntent | null = captureTabIntent();
 export function resetTabInjection(): void {
   tabInjected = false;
   tabPerformerId = null;
+  tabBadge = null;
+  if (countTimer) clearTimeout(countTimer);
+  countTimer = null;
 }
 
 export function ensureTabInjected(): void {
@@ -106,7 +151,14 @@ export function ensureTabInjected(): void {
     true
   );
   tabLink.setAttribute("role", "tab");
-  tabLink.textContent = t("tab.nav.discover");
+  const label = document.createElement("span");
+  label.textContent = t("tab.nav.discover");
+  tabLink.appendChild(label);
+  const badge = document.createElement("span");
+  badge.className = "left-spacing badge badge-pill badge-secondary";
+  badge.style.display = "none";
+  tabLink.appendChild(badge);
+  tabBadge = badge;
   tabLink.onclick = (event) => {
     event.preventDefault();
     event.stopPropagation();
@@ -131,6 +183,8 @@ export function ensureTabInjected(): void {
   tabInjected = true;
   tabPerformerId = performerId;
   _state.performerId = performerId;
+
+  scheduleCountLoad(performerId);
 
   bindSortDropdownDismiss();
 
@@ -228,6 +282,13 @@ export function activateTab(): void {
   pane.classList.add("active", "show");
   pane.style.display = "";
   syncDiscoverUrl(true);
+
+  // The pane's data may have landed while it was hidden (the tab reads its
+  // count before it is opened), and a hidden grid is not sized: give the cards
+  // their width now that the grid has one.
+  setTimeout(() => {
+    if (pane.isConnected && pane.style.display !== "none") layoutCardGrid();
+  }, 0);
 
   // Load once per entity: error/empty panels carry their own retry, and
   // re-scanning on every tab click would repeat the same query.

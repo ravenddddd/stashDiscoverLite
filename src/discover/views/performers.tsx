@@ -7,6 +7,7 @@
  * performer modal (co-star and trending).
  */
 import { t } from "@/lib/i18n";
+import { discoverPerformerPath } from "@/lib/url";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
@@ -50,6 +51,7 @@ export function PerformersView(): unknown {
           newest?: string;
         }>;
         linked?: unknown[];
+        source?: { endpoint?: string };
       }
     | undefined;
   const trendingPerf = state.d.trendingPerf as
@@ -118,6 +120,7 @@ export function PerformersView(): unknown {
     for (const group of latest.actorsWithNew || []) {
       const name = group.performer.name || "";
       if (query && !name.toLowerCase().includes(query)) continue;
+      const count = group.items.length;
       cards.push({
         name,
         image: group.performer.image,
@@ -126,8 +129,16 @@ export function PerformersView(): unknown {
         birthDate: group.performer.birthDate,
         country: group.performer.country,
         sub: subLatest(group.newest || ""),
-        badge: t("dp.overview.new", { n: group.items.length }),
-        sceneCount: group.performer.sceneCount,
+        badge: t("dp.overview.new", { n: count }),
+        // On this card the count is the new works: that is what the reader is
+        // looking at, and the page it opens lists exactly them.
+        sceneCount: count,
+        sceneCountUrl: discoverPerformerPath(
+          group.performer.stashId,
+          latest.source?.endpoint,
+          "recent"
+        ),
+        sceneCountTitle: t("dp.card.newWorks", { n: count }),
         imageCount: group.performer.imageCount,
         localId: group.performer.localId,
         onOpen: () => {

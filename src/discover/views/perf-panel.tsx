@@ -87,26 +87,41 @@ function currentSource():
 export function openPerformer(payload: PerfTarget): void {
   // A card from another source still opens its own source's page.
   state.perfEndpoint = payload.endpoint ? String(payload.endpoint) : null;
-  openPerfFilter({
-    performer: {
-      stashId: payload.stashId,
-      localId: null,
-      name: payload.name || "",
-      image: payload.image || null,
-      gender: payload.gender,
-      birthdate: payload.birthdate,
-      country: payload.country,
-      aliases: payload.aliases,
+  // Co-star and trending cards say nothing about new releases: the page
+  // opens on the full list and the reader can pick the recent tab.
+  openPerfFilterGroup(
+    {
+      performer: {
+        stashId: payload.stashId,
+        localId: null,
+        name: payload.name || "",
+        image: payload.image || null,
+        gender: payload.gender,
+        birthdate: payload.birthdate,
+        country: payload.country,
+        aliases: payload.aliases,
+      },
+      items: payload.items || [],
+      newest: "",
     },
-    items: payload.items || [],
-    newest: "",
-  });
+    null
+  );
 }
 
 /** Opens the performer filter view, remembering where the reader came from. */
 export function openPerfFilter(group: unknown): void {
+  // A card that counted new releases lands on those: the recent tab.
+  const items = (group as PerfGroup | null)?.items;
+  openPerfFilterGroup(
+    group,
+    Array.isArray(items) && items.length ? "recent" : null
+  );
+}
+
+function openPerfFilterGroup(group: unknown, tab: string | null): void {
   state.perfGroup = group;
   state.perfFrom = state.view || "performers";
+  state.perfTab = tab;
   pageActions().switchView("perfFilter");
 }
 
@@ -299,6 +314,33 @@ export function PerfFilterView(): unknown {
       <StateBox kind="empty" message={t("dp.panel.openFromPerformer")} />
     );
   }
+  // The recent tab is the subscription window applied to this performer's
+  // works: the same scenes the dashboards counted as new. It is a slice of
+  // what the local catalog holds, so a performer who is not followed can
+  // still show some (and only some) of their latest.
+  const activeTab = state.perfTab === "recent" ? "recent" : "scenes";
+  const since = (state.d.latest as { since?: string | null } | undefined)
+    ?.since;
+  const recent = recentWorks(works, since);
+  const changeTab = (key: string | null): void => {
+    if (!key) return;
+    pageActions().switchPerfTab?.(key);
+  };
+  const tabTitle = (label: unknown, list: SceneItemLike[] | null): unknown => (
+    <>
+      {label}
+      {list ? (
+        <Badge
+          className="left-spacing"
+          pill
+          variant="secondary"
+          data-value={String(list.length)}
+        >
+          {new Intl.NumberFormat().format(list.length)}
+        </Badge>
+      ) : null}
+    </>
+  );
   return (
     <PerformerPage
       loading={detailLoading}
@@ -338,25 +380,31 @@ export function PerfFilterView(): unknown {
     >
       {/* react-bootstrap's own tabs (`PerformerTabs`): ids, aria, href and
           the click handling come from it. The title is Stash's
-          `TabTitleCounter` shape — message plus a pill badge. */}
-      <Tabs id="sdr-perf-tabs" defaultActiveKey="scenes">
+          `TabTitleCounter` shape — message plus a pill badge. A pane is
+          mounted only while it is shown (`mountOnEnter`/`unmountOnExit`), so
+          the card grid underneath lays itself out again whenever the reader
+          comes back to it. */}
+      <Tabs
+        id="sdr-perf-tabs"
+        activeKey={activeTab}
+        onSelect={changeTab}
+        mountOnEnter
+        unmountOnExit
+      >
+        <Tab eventKey="recent" title={tabTitle(t("dp.perf.recent"), recent)}>
+          {recent ? (
+            <FilterScenes
+              items={recent}
+              releasedOnly={!includeUpcoming}
+              onReleasedOnly={toggleReleased}
+            />
+          ) : (
+            <StateBox kind="loading" />
+          )}
+        </Tab>
         <Tab
           eventKey="scenes"
-          title={
-            <>
-              <FormattedMessage id="scenes" />
-              {works ? (
-                <Badge
-                  className="left-spacing"
-                  pill
-                  variant="secondary"
-                  data-value={String(works.length)}
-                >
-                  {new Intl.NumberFormat().format(works.length)}
-                </Badge>
-              ) : null}
-            </>
-          }
+          title={tabTitle(<FormattedMessage id="scenes" />, works)}
         >
           {works ? (
             <FilterScenes
@@ -371,6 +419,24 @@ export function PerfFilterView(): unknown {
       </Tabs>
     </PerformerPage>
   );
+}
+
+/**
+ * The works released inside the subscription window, newest first is the
+ * list's own sort. `since` is the same cutoff the "subscribed recent" view
+ * reads with, so the two always agree.
+ */
+function recentWorks(
+  works: SceneItemLike[] | null,
+  since: string | null | undefined
+): SceneItemLike[] | null {
+  if (!works) return null;
+  const cutoff = String(since ?? "").slice(0, 10);
+  if (!cutoff) return works;
+  return works.filter((item) => {
+    const date = String(item.scene?.release_date ?? "").slice(0, 10);
+    return !!date && date >= cutoff;
+  });
 }
 
 /**

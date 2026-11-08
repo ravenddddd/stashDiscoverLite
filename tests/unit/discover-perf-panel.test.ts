@@ -8,7 +8,11 @@ import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/discover/context";
 import { installReactDom } from "./helpers/react-dom";
 import { pageState } from "@/discover/state";
-import { openPerformer, PerfFilterView } from "@/discover/views/perf-panel";
+import {
+  openPerformer,
+  openPerfFilter,
+  PerfFilterView,
+} from "@/discover/views/perf-panel";
 
 const render = vi.fn();
 const switchView = vi.fn();
@@ -82,6 +86,7 @@ beforeEach(() => {
   pageState.err = {};
   pageState.perfGroup = null;
   pageState.perfFrom = null;
+  pageState.perfTab = null;
   pageState.search = "";
   setPageActions({
     render,
@@ -273,5 +278,57 @@ describe("openPerformer", () => {
       items: [{ scene: { id: "s1" } }],
     });
     expect(switchView).toHaveBeenCalledWith("perfFilter");
+  });
+
+  it("opens on the full list: a co-star card says nothing about new releases", () => {
+    openPerformer({ src: "hot", stashId: "p1", name: "A" });
+    expect(pageState.perfTab).toBeNull();
+  });
+});
+
+describe("the performer page's tabs", () => {
+  it("lands on the recent tab for a card that counted new releases", () => {
+    openPerfFilter(performerGroup());
+    expect(pageState.perfTab).toBe("recent");
+  });
+
+  it("keeps the subscription window's works on the recent tab", async () => {
+    pageState.perfTab = "recent";
+    pageState.perfGroup = performerGroup();
+    pageState.d = { latest: { ...latest, since: "2026-01-02" } };
+    catalogScenes.mockResolvedValue({
+      count: 2,
+      scenes: [
+        {
+          ...filmScene,
+          id: "s1",
+          title: "OLD",
+          release_date: "2026-01-01",
+          endpoint: "https://javstash.org/graphql",
+          key: "https://javstash.org/graphql:s1",
+          state: "none",
+        },
+        {
+          ...filmScene,
+          id: "s2",
+          title: "NEW",
+          release_date: "2026-01-05",
+          endpoint: "https://javstash.org/graphql",
+          key: "https://javstash.org/graphql:s2",
+          state: "none",
+        },
+      ],
+    });
+    let content: HTMLElement | null = null;
+    await act(async () => {
+      content = renderTree(React.createElement(PerfFilterView)).container;
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    content = content as unknown as HTMLElement;
+    // Only the scene inside the window; the older one is on the scenes tab.
+    expect(content.querySelectorAll(".scene-card")).toHaveLength(1);
+    expect(content.textContent).toContain("NEW");
+    expect(content.textContent).not.toContain("OLD");
   });
 });

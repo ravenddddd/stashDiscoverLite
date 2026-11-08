@@ -39,6 +39,8 @@ export interface PageState {
   perfId: string | null;
   /** The source that link came from, when it is not the selected one. */
   perfEndpoint: string | null;
+  /** The performer page's tab, as the address names it (`scenes`, `recent`). */
+  perfTab: string | null;
   /** The view the performer filter came from, for its back button. */
   perfFrom: string | null;
   /** Card size: 0 compact, 1 standard, 2 large (scene grids only). */
@@ -68,6 +70,7 @@ export const pageState: PageState = {
   perfGroup: null,
   perfId: null,
   perfEndpoint: null,
+  perfTab: null,
   perfFrom: null,
   csize: 1,
   refs: {

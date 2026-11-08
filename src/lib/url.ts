@@ -35,8 +35,10 @@ export function appUrl(path: string | null | undefined): string {
 /** The plugin page's address for one performer, with the source it came from. */
 export function discoverPerformerPath(
   stashId: string,
-  endpoint?: string | null
+  endpoint?: string | null,
+  tab?: string | null
 ): string {
-  const base = `${DISCOVER_PATH}/performer/${encodeURIComponent(stashId)}`;
+  const segment = tab ? `/${encodeURIComponent(tab)}` : "";
+  const base = `${DISCOVER_PATH}/performer/${encodeURIComponent(stashId)}${segment}`;
   return endpoint ? `${base}?endpoint=${encodeURIComponent(endpoint)}` : base;
 }

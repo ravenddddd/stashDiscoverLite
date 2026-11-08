@@ -40,7 +40,8 @@ test("injects the Discover tab and keeps it working across switches", async ({
   await installGraphQLRouter(page);
   await openPerformer(page, "1");
 
-  await expect(page.locator(".sdr-nav-link")).toHaveText("Discover");
+  // Stash's own tab shape: the label, then the count of what the tab lists.
+  await expect(page.locator(".sdr-nav-link")).toContainText("Discover");
 
   await openDiscoverTab(page);
 
@@ -64,6 +65,8 @@ test("injects the Discover tab and keeps it working across switches", async ({
   await expect(page.locator(".sdr-tab-pane .paginationIndex")).toContainText(
     "1-1 of 1"
   );
+  // The badge carries the same count, in Stash's `TabTitleCounter` shape.
+  await expect(page.locator(".sdr-nav-link .badge")).toHaveText("1");
 
   // The toolbar is React-owned too; searching narrows the cache and the footer
   // reports the match count.

@@ -83,6 +83,37 @@ describe("renderPerformers", () => {
     expect(openPerfFilter).toHaveBeenCalled();
   });
 
+  it("counts the new works and opens the page that lists them", () => {
+    dpSetPrefs({ perfSrc: "local" });
+    pageState.d = {
+      latest: {
+        ...latest,
+        source: { endpoint: "https://javstash.org/graphql" },
+        actorsWithNew: [
+          {
+            performer: {
+              stashId: "p1",
+              name: "A",
+              localId: "7",
+              // The library total is not what this card is about.
+              sceneCount: 40,
+            },
+            newest: "2026-01-02",
+            items: [{ scene: {} }, { scene: {} }, { scene: {} }],
+          },
+        ],
+      },
+      trendingPerf: { performers: [] },
+    };
+    const content = renderTree(React.createElement(PerformersView)).container;
+    const link = content.querySelector("a.scene-count") as HTMLElement;
+    expect(link?.textContent).toBe("3");
+    expect(link?.getAttribute("href")).toContain(
+      "/plugins/stashDiscoverLite/performer/p1/recent"
+    );
+    expect(link?.getAttribute("href")).toContain("endpoint=");
+  });
+
   it("filters the local list by the search box", () => {
     dpSetPrefs({ perfSrc: "local" });
     pageState.d = { latest, trendingPerf: { performers: [] } };

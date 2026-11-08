@@ -206,14 +206,38 @@ describe("publishing", () => {
 describe("the pane", () => {
   it("renders the native empty state", () => {
     mountPane();
+    sessionState.tabComplete = true;
+    sessionState.cachedMissing = [];
     renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
     expect(container.querySelector(".filtered-list-toolbar")).not.toBeNull();
+    // The search box is a direct child of the toolbar, as in Stash's own.
+    const input = container.querySelector(
+      ".filtered-list-toolbar > .search-term-input .clearable-text-field"
+    );
+    expect(input).not.toBeNull();
+    expect(input?.hasAttribute("disabled")).toBe(false);
     expect(container.querySelector(".paginationIndex")?.textContent).toContain(
       "0-0 of 0"
     );
     expect(container.querySelectorAll(".scene-card")).toHaveLength(0);
+  });
+
+  it("locks the search box until the whole filmography is stored", () => {
+    mountPane();
+    sessionState.tabComplete = false;
+    sessionState.cachedMissing = [];
+    renderTabContent();
+    renderUI(React.createElement(TabPane, null));
+
+    // Each control carries the state and the reason, not a wrapper around
+    // them: there is no wrapper to carry it in the first place.
+    const input = container.querySelector(
+      ".filtered-list-toolbar > .search-term-input .clearable-text-field"
+    );
+    expect(input?.hasAttribute("disabled")).toBe(true);
+    expect(input?.getAttribute("title")).toContain("full filmography");
   });
 
   it("toggles released-only from the toolbar", () => {

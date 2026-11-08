@@ -292,6 +292,19 @@ export function performerIdFromPath(pathname: string): string | null {
   return id || null;
 }
 
+/** The performer page's tabs, in Stash's own naming (`/performers/<id>/<tab>`). */
+export const PERF_TABS = ["recent", "scenes"] as const;
+
+/** `/performer/<stash id>/<tab>` -> the tab; null when the path names none. */
+export function perfTabFromPath(pathname: string): string | null {
+  if (!performerIdFromPath(pathname)) return null;
+  const at = pathname.indexOf(DISCOVER_PATH);
+  const rest = at >= 0 ? pathname.slice(at + DISCOVER_PATH.length) : "";
+  const parts = rest.replace(/^\/+/, "").split("/");
+  const tab = parts[2] ? decodeURIComponent(parts[2]) : "";
+  return (PERF_TABS as readonly string[]).includes(tab) ? tab : null;
+}
+
 function routableView(view: string): boolean {
   return !!EXTRA_VIEWS[view] || VIEWS.some((entry) => entry.id === view);
 }
@@ -305,13 +318,38 @@ export function pathForView(view: string): string {
       | undefined;
     const id = group?.performer?.stashId || _dp.perfId;
     if (!id) return `${DISCOVER_PATH}/performers`;
+    // The tab is a path segment, as it is on Stash's own performer page.
+    const tab = _dp.perfTab ? `/${encodeURIComponent(_dp.perfTab)}` : "";
     const suffix = _dp.perfEndpoint
       ? `?endpoint=${encodeURIComponent(_dp.perfEndpoint)}`
       : "";
-    return `${DISCOVER_PATH}/performer/${encodeURIComponent(id)}${suffix}`;
+    return `${DISCOVER_PATH}/performer/${encodeURIComponent(id)}${tab}${suffix}`;
   }
   if (!routableView(view) || view === "overview") return DISCOVER_PATH;
   return `${DISCOVER_PATH}/${view}`;
+}
+
+/**
+ * Switches the performer page's tab and names it in the address.
+ *
+ * Stash's own performer page does the same (`history.replace`, not push): the
+ * back button leaves the page instead of stepping through its tabs.
+ */
+export function switchPerfTab(tab: string): void {
+  if (!(PERF_TABS as readonly string[]).includes(tab)) return;
+  if (_dp.perfTab === tab) return;
+  _dp.perfTab = tab;
+  try {
+    const target = pathForView("perfFilter");
+    if (router?.replace) {
+      router.replace(target);
+    } else {
+      window.history.replaceState({}, "", appUrl(target));
+    }
+  } catch {
+    /* a blocked history write still switches the tab on screen */
+  }
+  notifyPage();
 }
 
 /**
@@ -322,6 +360,7 @@ function beginPage(pathname: string): void {
   sweepOrphanCaches();
   try {
     _dp.perfId = performerIdFromPath(pathname || "");
+    _dp.perfTab = perfTabFromPath(pathname || "");
     _dp.perfEndpoint = endpointFromSearch(String(window.location.search || ""));
     _dp.view = viewFromPath(pathname || "") ?? "overview";
     locSeen =
@@ -339,6 +378,7 @@ function beginPage(pathname: string): void {
 /** The host router's history, handed in by the route shell. */
 interface PageHistory {
   push(path: string): void;
+  replace?(path: string): void;
 }
 let router: PageHistory | null = null;
 
@@ -390,8 +430,20 @@ export function syncViewFromLocation(): void {
   }
   if (where === locSeen) return;
   locSeen = where;
-  const view = viewFromPath(String(window.location.pathname || ""));
-  if (!view || _dp.view === view) return;
+  const pathname = String(window.location.pathname || "");
+  const view = viewFromPath(pathname);
+  if (!view) return;
+  // A tab link is a path of its own: only the tab changed, and the view is
+  // already on screen, so it is a repaint rather than a switch.
+  const tab = perfTabFromPath(pathname);
+  const tabChanged = tab !== _dp.perfTab;
+  _dp.perfTab = tab;
+  _dp.perfEndpoint = endpointFromSearch(String(window.location.search || ""));
+  _dp.perfId = performerIdFromPath(pathname);
+  if (_dp.view === view) {
+    if (tabChanged) notifyPage();
+    return;
+  }
   _dp.view = view;
   _dp.page = 1;
   ensureData(viewDataKeys(view));
@@ -437,7 +489,15 @@ export function Page(props: PageRouteProps = {}): unknown {
           ?.performer?.stashId === id
       );
     _dp.perfId = id;
-    if (!view || (view === _dp.view && samePerformer)) return;
+    // A tab link changes only the last path segment; the view stays put.
+    const tab = perfTabFromPath(locationPath);
+    const tabChanged = tab !== _dp.perfTab;
+    _dp.perfTab = tab;
+    if (!view) return;
+    if (view === _dp.view && samePerformer) {
+      if (tabChanged) notifyPage();
+      return;
+    }
     _dp.view = view;
     _dp.page = 1;
     if (view === "perfFilter" && id) {

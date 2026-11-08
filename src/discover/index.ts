@@ -8,7 +8,7 @@
  * main bundle; this file provides the page component (`SDR.discoverMount`, then
  * the readiness signal) and everything the page renders.
  */
-import { storedLocale, setLocale } from "@/lib/i18n";
+import { setLocale, setNativeFormatter, storedLocale } from "@/lib/i18n";
 import { sweepOrphanCaches } from "./data/cache";
 import {
   configureDatasets,
@@ -29,7 +29,7 @@ import {
   setDataHandlers,
   viewDataKeys,
 } from "./page-data";
-import { Page, switchView } from "./page";
+import { Page, switchPerfTab, switchView } from "./page";
 import { openPerfFilter, openPerformer } from "./views/perf-panel";
 import { storePrefs } from "./prefs";
 import { dpPrefs, notifyPage, pageState as _dp, setPrefsMirror } from "./state";
@@ -69,6 +69,11 @@ interface DiscoverBridge {
   getStashBoxes(): Promise<BoxLike[]>;
   getPluginSettings(): Promise<Record<string, unknown>>;
   recentCutoffDate(days: number): string;
+  /** Stash's own messages, formatted by the main bundle's Intl provider. */
+  formatNative?(
+    descriptor: { id: string },
+    values?: Record<string, string | number>
+  ): string;
   SCENE_SAVED_EVENT: string;
 }
 
@@ -92,6 +97,11 @@ function runDiscover(): void {
     return;
   }
   const SDR: DiscoverBridge = maybeSDR;
+  // Stash's own catalog lives in the main bundle's i18n module (its Intl
+  // bridge, which this script cannot import); ask it through the bridge.
+  setNativeFormatter((descriptor, values) =>
+    SDR.formatNative ? SDR.formatNative(descriptor, values) : descriptor.id
+  );
   // The React this page renders with comes from Stash, never from a bundle.
   const pluginApi = (window as Window & { PluginApi?: { React?: ReactLike } })
     .PluginApi;
@@ -125,6 +135,9 @@ function runDiscover(): void {
     },
     openPerfFilter,
     openPerformer,
+    switchPerfTab: (tab) => {
+      switchPerfTab(tab);
+    },
     // v20 has no per-performer ignore: a decision is one scene on one source.
     ignoredPerformers: () => ({}),
     layoutCards: () => {
