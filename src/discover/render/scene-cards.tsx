@@ -44,7 +44,7 @@ function viewFor(item: SceneItem, options: GridOptions) {
   return view;
 }
 
-function DiscoverSceneCard({
+export function DiscoverSceneCard({
   item,
   options,
   width,

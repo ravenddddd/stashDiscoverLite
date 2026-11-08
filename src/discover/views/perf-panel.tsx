@@ -5,19 +5,25 @@
  * performer can be linked, reloaded and gone back to like any other view.
  */
 import { boxPerformerProfile, catalogScenes } from "@/api/catalog";
-import { readPluginSettings, settingFlag } from "@/config/plugin-settings";
+import {
+  readPluginSettings,
+  settingFlag,
+  writePluginSetting,
+} from "@/config/plugin-settings";
 import { catalogSceneItem } from "../data/catalog";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { brandNameWith } from "../bridge";
 import { pageActions } from "../context";
 import { loadLinkedPerformers } from "../data/source";
-import { SceneGrid, type SceneItem } from "../render/scene-cards";
+import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
 import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
 import { dpPrefs, pageState as state, toNum } from "../state";
 import { filterItems, sortItems } from "../ui/dom";
-import { Pager, PagerIndex } from "../ui/pager";
-import { Pagination } from "@/native/Pagination";
+import { Pagination, PaginationIndex } from "@/native/Pagination";
+import { FilteredToolbar } from "@/ui/filtered-toolbar";
+import { SceneGrid, SceneList } from "@/ui/scene-list";
+import { layoutCardGrid } from "@/ui/card-grid";
 import { StateBox } from "../ui/status";
 import type { PerformerDetail } from "@/native/PerformerPage";
 import { PerformerPage } from "@/native/PerformerPage";
@@ -225,24 +231,39 @@ export function PerfFilterView(): unknown {
 
   // The list is the performer's works as this plugin already knows them: a
   // local read, no source request. Discover is "missing only" everywhere, and
-  // the unreleased rows follow the page's includeUpcoming setting.
+  // the unreleased rows follow the page's includeUpcoming setting (the
+  // toolbar's switch toggles that setting, the same one the lists use).
   const endpoint = String(state.perfEndpoint || source?.endpoint || "");
   const stashId = String(performer?.stashId ?? "");
   const [works, setWorks] = React.useState<SceneItemLike[] | null>(null);
+  const [includeUpcoming, setIncludeUpcoming] = React.useState(false);
+  const [settingsLoaded, setSettingsLoaded] = React.useState(false);
+
   React.useEffect(() => {
-    if (!endpoint || !stashId) return;
     let live = true;
     readPluginSettings()
-      .catch(() => ({}) as Record<string, unknown>)
-      .then((settings) =>
-        catalogScenes({
-          endpoint,
-          performer: stashId,
-          missingOnly: true,
-          releasedOnly: !settingFlag(settings.includeUpcoming),
-          limit: 0,
-        })
-      )
+      .then((settings) => {
+        if (live) setIncludeUpcoming(settingFlag(settings.includeUpcoming));
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (live) setSettingsLoaded(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (!endpoint || !stashId || !settingsLoaded) return;
+    let live = true;
+    catalogScenes({
+      endpoint,
+      performer: stashId,
+      missingOnly: true,
+      releasedOnly: !includeUpcoming,
+      limit: 0,
+    })
       .then((result) => {
         if (!live || !result) return;
         const box = {
@@ -262,7 +283,14 @@ export function PerfFilterView(): unknown {
     return () => {
       live = false;
     };
-  }, [endpoint, stashId]);
+  }, [endpoint, stashId, includeUpcoming, settingsLoaded]);
+
+  const toggleReleased = (releasedOnly: boolean): void => {
+    setIncludeUpcoming(!releasedOnly);
+    void writePluginSetting("includeUpcoming", !releasedOnly).catch(
+      () => undefined
+    );
+  };
 
   if (!group || !source || !performer) {
     return wantedId ? (
@@ -330,7 +358,15 @@ export function PerfFilterView(): unknown {
             </>
           }
         >
-          {works ? <FilterScenes items={works} /> : <StateBox kind="loading" />}
+          {works ? (
+            <FilterScenes
+              items={works}
+              releasedOnly={!includeUpcoming}
+              onReleasedOnly={toggleReleased}
+            />
+          ) : (
+            <StateBox kind="loading" />
+          )}
         </Tab>
       </Tabs>
     </PerformerPage>
@@ -400,54 +436,102 @@ function writePageToUrl(page: number): void {
 }
 
 /** The paginated scene list both filter views end with. */
-function FilterScenes(props: { items: SceneItemLike[] }): unknown {
-  const all = sortItems(
-    filterItems(props.items, state.search),
-    state.sort || "date-desc"
+function FilterScenes(props: {
+  items: SceneItemLike[];
+  releasedOnly: boolean;
+  onReleasedOnly(releasedOnly: boolean): void;
+}): unknown {
+  const [search, setSearch] = React.useState("");
+  const [sortDirection, setSortDirection] = React.useState<"asc" | "desc">(
+    "desc"
   );
-  const perPage = toNum(dpPrefs().perPage, 24);
-  const restored = React.useRef(false);
-  React.useEffect(() => {
-    if (restored.current) return;
-    restored.current = true;
-    const page = pageFromUrl();
-    if (page !== state.page) {
-      state.page = page;
-      pageActions().render();
-    }
-  }, []);
+  const [perPage, setPerPage] = React.useState(() =>
+    toNum(dpPrefs().perPage, 24)
+  );
+  const [zoom, setZoom] = React.useState(1);
+  const [page, setPage] = React.useState(pageFromUrl);
+
+  const all = sortItems(
+    filterItems(props.items, search),
+    sortDirection === "asc" ? "date-asc" : "date-desc"
+  );
   const totalPages = Math.max(1, Math.ceil(all.length / perPage));
-  if (state.page > totalPages) state.page = 1;
-  const start = (state.page - 1) * perPage;
-  const changePage = (page: number) => {
-    state.page = page;
-    pageActions().render();
-    writePageToUrl(page);
+  const current = Math.min(page, totalPages);
+  const start = (current - 1) * perPage;
+  const slice = all.slice(start, start + perPage);
+
+  // The native card width is written by the same pass the injected tab uses
+  // (`layoutCardGrid`); run it when the slice or the zoom changes, and after a
+  // resize.
+  React.useLayoutEffect(() => {
+    layoutCardGrid();
+  }, [slice, zoom]);
+  React.useEffect(() => {
+    const relayout = () => layoutCardGrid();
+    window.addEventListener("resize", relayout);
+    return () => window.removeEventListener("resize", relayout);
+  }, []);
+
+  const changePage = (next: number): void => {
+    setPage(next);
+    writePageToUrl(next);
   };
-  // Stash's list layout: the index container above the grid carries the pager
-  // and the "1-24 of 100" line; the sticky footer pager repeats it at the
-  // bottom. Both only appear when there is more than one page.
+
   return (
-    <div className="item-list-container">
-      <div className="pagination-index-container">
-        {all.length > perPage ? (
-          <Pagination
-            itemsPerPage={perPage}
-            currentPage={state.page}
-            totalItems={all.length}
-            onChangePage={changePage}
+    <SceneList
+      toolbar={
+        <FilteredToolbar
+          search={search}
+          onSearch={(value) => {
+            setSearch(value);
+            setPage(1);
+          }}
+          sortDirection={sortDirection}
+          onSortDirection={setSortDirection}
+          perPage={perPage}
+          onPerPage={(size) => {
+            setPerPage(size);
+            setPage(1);
+          }}
+          zoom={zoom}
+          onZoom={setZoom}
+          releasedOnly={props.releasedOnly}
+          onReleasedOnly={props.onReleasedOnly}
+        />
+      }
+      index={
+        <PaginationIndex
+          itemsPerPage={perPage}
+          currentPage={current}
+          totalItems={all.length}
+        />
+      }
+      pager={
+        all.length > perPage ? (
+          <div className="sdr-pager">
+            <Pagination
+              itemsPerPage={perPage}
+              currentPage={current}
+              totalItems={all.length}
+              onChangePage={changePage}
+              pagePopupPlacement="top"
+            />
+          </div>
+        ) : null
+      }
+    >
+      <SceneGrid zoom={zoom} className="sdr-native-grid">
+        {slice.map((item, index) => (
+          <DiscoverSceneCard
+            key={`${String((item as { endpoint?: string }).endpoint)}:${String(
+              (item as { scene?: { id?: string | number } }).scene?.id ?? index
+            )}`}
+            item={item as unknown as SceneItem}
+            options={{}}
           />
-        ) : null}
-        <PagerIndex total={all.length} perPage={perPage} />
-      </div>
-      <SceneGrid
-        items={all.slice(start, start + perPage) as unknown as SceneItem[]}
-        options={{}}
-        className="sdr-native-grid"
-        zoomIndex={state.csize}
-      />
-      <Pager total={all.length} perPage={perPage} onPage={writePageToUrl} />
-    </div>
+        ))}
+      </SceneGrid>
+    </SceneList>
   );
 }
 

@@ -105,9 +105,7 @@ describe("the drill view", () => {
       React.createElement(DrillView, { view: "latest" })
     ).container;
     expect(content.querySelectorAll(".scene-card")).toHaveLength(2);
-    expect(
-      content.querySelector(".pagination-footer-container")
-    ).not.toBeNull();
+    expect(content.querySelector(".sdr-tab-footer .sdr-pager")).not.toBeNull();
   });
 
   it("reports an empty search, and an empty window differently", () => {

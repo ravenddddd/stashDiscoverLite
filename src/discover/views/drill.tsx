@@ -2,22 +2,32 @@
  * The drill pages: Subscribed (the subscriptions' window), Newest (the
  * source's own newest list) and Trending.
  *
- * They share their shape: the top pager, the grid and the bottom pager. What
- * differs is where the items come from and how they sort.
+ * They share their shape: the injected tab's toolbar, index line, grid and
+ * sticky footer pager (see `src/ui/scene-list`). What differs is where the
+ * items come from and how they sort; Trending hides the date sort (its own
+ * ranking is the order) and the released switch (the ranking is not a date
+ * window).
  *
  * Studio releases used to be a third drill page. It duplicated the Discover tab
  * on a local studio page — same question ("which of this studio's scenes am I
  * missing?"), different window — so it now lives only on the studio page.
  */
+import {
+  readPluginSettings,
+  settingFlag,
+  writePluginSetting,
+} from "@/config/plugin-settings";
 import { t } from "@/lib/i18n";
-// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
-import { SceneGrid, type SceneItem } from "../render/scene-cards";
-import { dpPrefs, pageState as state, toNum } from "../state";
+import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
+import { dpPrefs, dpSetPrefs, pageState as state, toNum } from "../state";
 import { filterItems, sortItems } from "../ui/dom";
-import { Pager, PagerIndex } from "../ui/pager";
 import { errText, loadingText, StateBox } from "../ui/status";
+import { Pagination, PaginationIndex } from "@/native/Pagination";
+import { FilteredToolbar } from "@/ui/filtered-toolbar";
+import { SceneGrid, SceneList } from "@/ui/scene-list";
+import { layoutCardGrid } from "@/ui/card-grid";
 
 interface DrillData {
   latest?: unknown[];
@@ -58,10 +68,47 @@ export const DRILL: Record<string, DrillConfig> = {
 };
 
 export function DrillView(props: { view: string }): unknown {
-  const view = props.view;
-  const config = DRILL[view];
+  const config = DRILL[props.view];
+  const data = config
+    ? (state.d[config.key] as DrillData | undefined)
+    : undefined;
+  const [zoom, setZoom] = React.useState(1);
+  // The released switch mirrors the setting the dataset was read with.
+  const [includeUpcoming, setIncludeUpcoming] = React.useState(false);
+
+  React.useEffect(() => {
+    let live = true;
+    readPluginSettings()
+      .then((settings) => {
+        if (live) setIncludeUpcoming(settingFlag(settings.includeUpcoming));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // The native card width, written by the same pass the injected tab uses.
+  // The key includes the page and the filter: a new page brings new cards
+  // with no inline width, and without this pass they fall back to their
+  // natural size (huge).
+  const layoutKey = [
+    state.page,
+    state.search,
+    state.sort,
+    zoom,
+    config ? config.key : "",
+  ].join("|");
+  React.useLayoutEffect(() => {
+    layoutCardGrid();
+  }, [data, layoutKey]);
+  React.useEffect(() => {
+    const relayout = () => layoutCardGrid();
+    window.addEventListener("resize", relayout);
+    return () => window.removeEventListener("resize", relayout);
+  }, []);
+
   if (!config) return null;
-  const data = state.d[config.key] as DrillData | undefined;
   if (!data) {
     const error = (state.err as Record<string, unknown>)[config.key];
     return error ? (
@@ -88,7 +135,7 @@ export function DrillView(props: { view: string }): unknown {
   const totalPages = Math.max(1, Math.ceil(all.length / perPage));
   if (state.page > totalPages) state.page = 1;
   const start = (state.page - 1) * perPage;
-  const pageItems = all.slice(start, start + perPage);
+  const slice = all.slice(start, start + perPage);
 
   const trimNote = data.cacheTrim ? (
     <button
@@ -108,25 +155,94 @@ export function DrillView(props: { view: string }): unknown {
     </button>
   ) : null;
 
-  return (
-    <>
-      <PagerIndex total={all.length} perPage={perPage} byline={trimNote} />
+  const changePage = (next: number): void => {
+    state.page = next;
+    pageActions().render();
+  };
 
+  const toggleReleased = (releasedOnly: boolean): void => {
+    setIncludeUpcoming(!releasedOnly);
+    void writePluginSetting("includeUpcoming", !releasedOnly).catch(
+      () => undefined
+    );
+    // The dataset was read with the old setting: drop it and ask again.
+    state.d[config.key] = null;
+    pageActions().ensureData([config.key]);
+    pageActions().render();
+  };
+
+  return (
+    <SceneList
+      toolbar={
+        <FilteredToolbar
+          search={state.search}
+          onSearch={(value) => {
+            state.search = value;
+            state.page = 1;
+            pageActions().render();
+          }}
+          sortDirection={sort === "date-asc" ? "asc" : "desc"}
+          onSortDirection={(direction) => {
+            state.sort = direction === "asc" ? "date-asc" : "date-desc";
+            pageActions().render();
+          }}
+          showSort={config.sort !== "hot"}
+          perPage={perPage}
+          onPerPage={(size) => {
+            dpSetPrefs({ perPage: size });
+            state.page = 1;
+            pageActions().render();
+          }}
+          zoom={zoom}
+          onZoom={setZoom}
+          showReleased={config.key !== "trending"}
+          releasedOnly={!includeUpcoming}
+          onReleasedOnly={toggleReleased}
+        />
+      }
+      index={
+        <PaginationIndex
+          itemsPerPage={perPage}
+          currentPage={state.page}
+          totalItems={all.length}
+          metadataByline={trimNote}
+        />
+      }
+      pager={
+        all.length > perPage ? (
+          <div className="sdr-pager">
+            <Pagination
+              itemsPerPage={perPage}
+              currentPage={state.page}
+              totalItems={all.length}
+              onChangePage={changePage}
+              pagePopupPlacement="top"
+            />
+          </div>
+        ) : null
+      }
+    >
       {!all.length ? (
         <StateBox
           kind="empty"
           message={state.search ? t("dp.drill.noMatch") : t("dp.state.empty")}
         />
       ) : (
-        <SceneGrid
-          items={pageItems as unknown as SceneItem[]}
-          options={{ days: config.days }}
-        />
+        <SceneGrid zoom={zoom} className="sdr-native-grid">
+          {slice.map((item, index) => (
+            <DiscoverSceneCard
+              key={`${String(
+                (item as { endpoint?: string }).endpoint
+              )}:${String(
+                (item as { scene?: { id?: string | number } }).scene?.id ??
+                  index
+              )}`}
+              item={item as unknown as SceneItem}
+              options={{ days: config.days, inlib: config.inlib }}
+            />
+          ))}
+        </SceneGrid>
       )}
-
-      <Pager total={all.length} perPage={perPage} />
-    </>
+    </SceneList>
   );
 }
-
-/** Mounts the drill view into `container` (the content area, or a test). */

@@ -26,6 +26,7 @@ vi.mock("@/api/catalog", () => ({
 
 vi.mock("@/config/plugin-settings", () => ({
   readPluginSettings: () => Promise.resolve(settingsState.value),
+  writePluginSetting: () => Promise.resolve(),
   settingFlag: (value: unknown, fallback = false) => {
     if (typeof value === "boolean") return value;
     if (value === undefined || value === null || value === "") return fallback;
@@ -150,6 +151,9 @@ describe("renderPerfFilter", () => {
     // The page waits for the local profile, as Stash's performer loader does.
     await act(async () => {
       content = renderTree(React.createElement(PerfFilterView)).container;
+      // The works read waits for the settings read (the includeUpcoming
+      // switch) before it starts: two microtask rounds.
+      await Promise.resolve();
       await Promise.resolve();
     });
     content = content as unknown as HTMLElement;

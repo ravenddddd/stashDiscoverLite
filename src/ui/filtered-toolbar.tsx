@@ -1,0 +1,131 @@
+/**
+ * The filtered-list toolbar, presentational.
+ *
+ * Stash's own list toolbar shape (search group, sort select, page size, the
+ * released switch and the zoom slider); the tab's extra controls arrive as
+ * slots. The injected tab and the Discover performer page both render this,
+ * but each wires the props to its own state: the two live in different
+ * bundles, so they never share a store.
+ */
+import { t, tn } from "@/lib/i18n";
+import { Button, ButtonToolbar } from "@/native/stash";
+import { ClearableInput } from "@/native/ClearableInput";
+import { PageSizeSelector } from "@/native/PageSizeSelector";
+import { SortBySelect } from "@/native/SortBySelect";
+import { useZoomKeybinds, ZoomSelect } from "@/native/ZoomSlider";
+import { React } from "@/ui/react";
+
+const SEARCH_DEBOUNCE_MS = 250;
+
+export function FilteredToolbar(props: {
+  search: string;
+  onSearch(value: string): void;
+  sortDirection: "asc" | "desc";
+  onSortDirection(direction: "asc" | "desc"): void;
+  perPage: number;
+  onPerPage(size: number): void;
+  zoom: number;
+  onZoom(zoom: number): void;
+  /** The result set cannot be filtered yet (one page of a date list). */
+  locked?: boolean;
+  selecting?: boolean;
+  /** Hide the date sort (a ranking's own order is the sort). */
+  showSort?: boolean;
+  /** Hide the released switch (a surface that is not date-windowed). */
+  showReleased?: boolean;
+  releasedOnly: boolean;
+  onReleasedOnly(on: boolean): void;
+  /** A surface-specific control, e.g. the tab's "scan" button. */
+  extra?: unknown;
+  /** The tab's multi-select bar, when selection mode is on. */
+  selection?: unknown;
+}): unknown {
+  const [draft, setDraft] = React.useState(props.search);
+  const [composing, setComposing] = React.useState(false);
+
+  useZoomKeybinds({ zoomIndex: props.zoom, onChangeZoom: props.onZoom });
+
+  // An external clear (refresh, source change) must reach the input.
+  React.useEffect(() => {
+    setDraft(props.search);
+  }, [props.search]);
+
+  // IME: the input keeps the composed text, but the query is only committed
+  // after composition ends. That is what the old debounce+composition pair did.
+  React.useEffect(() => {
+    if (composing || draft === props.search) return;
+    const timer = setTimeout(() => props.onSearch(draft), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [draft, composing, props.search]);
+
+  const locked = props.locked === true;
+
+  return (
+    <ButtonToolbar
+      className={
+        "filtered-list-toolbar" +
+        (props.selecting ? " is-selecting" : "") +
+        (locked ? " sdr-toolbar-locked" : "")
+      }
+    >
+      <span
+        className={locked ? "sdr-toolbar-lock" : ""}
+        aria-disabled={locked || undefined}
+        title={locked ? t("tab.filter.locked") : undefined}
+      >
+        <ClearableInput
+          className="search-term-input"
+          value={draft}
+          setValue={setDraft}
+          placeholder={tn("actions.search") + "…"}
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={() => setComposing(false)}
+        />
+
+        {props.showSort === false ? null : (
+          <SortBySelect
+            sortBy="date"
+            sortDirection={props.sortDirection}
+            options={[{ value: "date", messageID: "date" }]}
+            onChangeSortBy={() => undefined}
+            onChangeSortDirection={() =>
+              props.onSortDirection(
+                props.sortDirection === "desc" ? "asc" : "desc"
+              )
+            }
+          />
+        )}
+      </span>
+
+      {props.extra}
+
+      <PageSizeSelector
+        pageSize={props.perPage}
+        setPageSize={(size) => props.onPerPage(size)}
+      />
+
+      {/* The released-only switch: on by default, matching the catalogue's
+          own default. Turning it off adds the not-yet-released rows, which
+          the cards mark with the preview badge. */}
+      {props.showReleased === false ? null : (
+        <Button
+          variant="secondary"
+          className="sdr-released-toggle"
+          data-sdr-released-toggle=""
+          active={props.releasedOnly}
+          aria-pressed={props.releasedOnly}
+          title={t("tab.toolbar.releasedOnlyHint")}
+          onClick={() => props.onReleasedOnly(!props.releasedOnly)}
+        >
+          {t("tab.toolbar.releasedOnly")}
+        </Button>
+      )}
+
+      {props.selection}
+
+      <div className="zoom-slider-container">
+        <ZoomSelect zoomIndex={props.zoom} onChangeZoom={props.onZoom} />
+      </div>
+    </ButtonToolbar>
+  );
+}

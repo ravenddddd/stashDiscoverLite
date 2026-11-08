@@ -8,6 +8,7 @@ import type { CardEntry } from "@/features/tab/state/tab-view";
 import { getTabViewHandlers, useTabView } from "@/features/tab/state/tab-view";
 import { React } from "@/ui/react";
 import { SceneCard } from "@/ui/scene-card";
+import { SceneGrid as SharedSceneGrid } from "@/ui/scene-list";
 
 function TabSceneCard({ entry }: { entry: CardEntry }): unknown {
   const cardRef = React.useRef<HTMLDivElement | null>(null);
@@ -47,10 +48,15 @@ export function SceneGrid(): unknown {
   if (!state.visible) return null;
 
   return (
-    <div className="sdr-card-grid" data-zoom={String(state.zoom)} ref={gridRef}>
+    <SharedSceneGrid
+      zoom={state.zoom}
+      gridRef={(element) => {
+        gridRef.current = element;
+      }}
+    >
       {state.cards.map((entry) => (
         <TabSceneCard key={entry.key} entry={entry} />
       ))}
-    </div>
+    </SharedSceneGrid>
   );
 }

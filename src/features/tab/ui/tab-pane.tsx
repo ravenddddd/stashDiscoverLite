@@ -9,6 +9,7 @@
 import { t } from "@/lib/i18n";
 import { Button } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
+import { SceneList } from "@/ui/scene-list";
 import { retryLoad, setIgnoredShown } from "../controller";
 import { sessionState as _state } from "../state/session";
 import { useTabView } from "../state/tab-view";
@@ -90,17 +91,14 @@ function ContentHeader(): unknown {
 
 export function TabPane(): unknown {
   return (
-    <>
-      <TabToolbar />
-      <div className="sdr-tab-index">
-        <TabFooter part="index" />
-      </div>
-      <ContentHeader />
+    <SceneList
+      toolbar={<TabToolbar />}
+      index={<TabFooter part="index" />}
+      notice={<ContentHeader />}
+      pager={<TabFooter part="pager" />}
+    >
       <SceneGrid />
-      <div className="sdr-tab-footer">
-        <TabFooter part="pager" />
-      </div>
-    </>
+    </SceneList>
   );
 }
 
