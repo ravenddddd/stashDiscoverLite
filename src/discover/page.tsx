@@ -86,7 +86,6 @@ function Chips(): unknown {
     | {
         latest?: unknown[];
         linkedCount?: number;
-        mixed?: boolean;
         source: { endpoint: string; name?: string };
       }
     | null
@@ -103,11 +102,7 @@ function Chips(): unknown {
       </span>
       <span className="sdr-dp-chip">
         {t("dp.shell.chipSource")}{" "}
-        <b>
-          {data.mixed
-            ? t("dp.shell.chipAllSources")
-            : brandNameWith(data.source.endpoint, data.source.name)}
-        </b>
+        <b>{brandNameWith(data.source.endpoint, data.source.name)}</b>
       </span>
     </span>
   );

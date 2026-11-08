@@ -11,7 +11,6 @@ import {
   catalogStream,
   catalogTrendPerformers,
 } from "@/api/catalog";
-import { dpRecentDays } from "../state";
 import type { CatalogItem } from "./catalog";
 import { catalogRowToScene, catalogSceneItem } from "./catalog";
 import { filterPipeline, type PipelineScene } from "./pipeline";
@@ -79,8 +78,6 @@ export interface DiscoverResult {
   linked: LinkedPerformer[];
   latest: unknown[];
   actorsWithNew: unknown[];
-  /** The feed reads every configured source, not just `source`. */
-  mixed?: boolean;
 }
 
 export interface TrendingResult {
@@ -105,7 +102,15 @@ export interface TrendingPerformersView {
   degraded?: boolean;
 }
 
-// resolveBase: the source and the two windows from the settings.
+function parseDays(value: unknown, fallback: number): number {
+  const parsed =
+    typeof value === "number"
+      ? value
+      : Number.parseInt(String(value ?? ""), 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+// resolveBase: the source and the window from the plugin settings.
 export function resolveBase(): Promise<DiscoverBase> {
   return Promise.all([
     requireDeps().getStashBoxes(),
@@ -115,7 +120,10 @@ export function resolveBase(): Promise<DiscoverBase> {
     const yml = r[1] || {};
     const src = resolveSource(boxes, yml);
     if (!src) throw { sdrKind: "no-box", message: "no stash-box configured" };
-    const recentDays = dpRecentDays();
+    // One window for both jobs: `Sync` crawls it, and the feed shows it. The
+    // old page-level lookback was a second number that could disagree with
+    // what had actually been fetched.
+    const recentDays = parseDays(yml.recentDays, 30);
     const since =
       recentDays > 0 ? requireDeps().recentCutoffDate(recentDays) : null;
     return {
@@ -185,7 +193,6 @@ function buildResult(
     recentDays: base.recentDays,
     fetchedAt: Date.now(),
     fromCache: "store",
-    mixed: true,
     linkedCount: linked.length,
     cacheTrim: null,
     // `linked` travels with the result: the co-star derivation and the
@@ -205,6 +212,7 @@ export function getDiscoverData(
     const host = base.source.host;
     return loadLinked(host, null).then((linked) =>
       catalogScenes({
+        endpoint: base.source.endpoint,
         feedOnly: true,
         since: base.since ?? undefined,
         // Released only: a page ordered newest-first is pre-orders on a source

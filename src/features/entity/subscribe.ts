@@ -51,8 +51,8 @@ const subscribed = new Set<string>();
  * Writes still on the wire, per entity.
  *
  * Two clicks in a row must reach Stash in the order they were made, and a
- * failure has to be answered with the server's truth *after* the queue behind
- * it has drained — otherwise a slow failed write undoes the click that
+ * failure has to be answered with the server's truth *after* the earlier
+ * write has settled — otherwise a slow failed write undoes the click that
  * followed it.
  */
 const writes = new Map<string, Promise<void>>();

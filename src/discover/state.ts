@@ -10,7 +10,6 @@
 import { t } from "@/lib/i18n";
 
 export const LS_PREFIX = "SDR:dp:";
-export const DP_LOOKBACK_DEFAULT = 30;
 
 /** The dataset cache, errors and loading marks live in `pageState`. */
 export interface PageState {
@@ -115,15 +114,6 @@ export function dpPrefs(): Prefs {
 export function toNum(value: unknown, fallback: number): number {
   const parsed = Number.parseInt(String(value ?? ""), 10);
   return Number.isNaN(parsed) ? fallback : parsed;
-}
-
-/**
- * The page's own lookback window, independent of the plugin setting the
- * performer tab uses. A negative value means "back to the default".
- */
-export function dpRecentDays(): number {
-  const days = toNum(dpPrefs().recentDays, DP_LOOKBACK_DEFAULT);
-  return days < 0 ? DP_LOOKBACK_DEFAULT : days;
 }
 
 export function lookbackText(days: number): string {

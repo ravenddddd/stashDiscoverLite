@@ -21,14 +21,7 @@ import { counts, reload as reloadDecisions } from "@/stores/decisions";
 import { runPluginTask } from "@/api/catalog";
 import { pageActions } from "../context";
 import { type BoxLike, resolveSource } from "../data/source";
-import {
-  DP_LOOKBACK_DEFAULT,
-  dpPrefs,
-  dpRecentDays,
-  dpSetPrefs,
-  LS_PREFIX,
-  pageState as state,
-} from "../state";
+import { dpPrefs, dpSetPrefs, LS_PREFIX, pageState as state } from "../state";
 import { storePrefsReset } from "../prefs";
 
 /** The latest dataset as the source select reads it. */
@@ -129,33 +122,6 @@ function reloadDatasets(): void {
   state.page = 1;
   pageActions().ensureViewData();
   pageActions().render();
-}
-
-/** The lookback input applies on blur, as the change event did. */
-function LookbackInput(): unknown {
-  const [value, setValue] = React.useState(() => String(dpRecentDays()));
-  const apply = () => {
-    let days = Number.parseInt(value, 10);
-    if (Number.isNaN(days) || days < 0) days = DP_LOOKBACK_DEFAULT;
-    if (days > 3650) days = 3650;
-    setValue(String(days));
-    dpSetPrefs({ recentDays: days });
-    reloadDatasets();
-  };
-  return (
-    <FormControl
-      className="input-control"
-      type="number"
-      min={0}
-      max={3650}
-      step={1}
-      value={value}
-      onChange={(event: Event) => {
-        setValue((event.target as HTMLInputElement).value);
-      }}
-      onBlur={apply}
-    />
-  );
 }
 
 interface WorkerStatus {
@@ -425,12 +391,6 @@ export function SettingsView(): unknown {
               reloadDatasets();
             }}
           />
-        </Setting>
-        <Setting
-          heading={t("dp.settings.lookback")}
-          sub={t("dp.settings.lookbackHint")}
-        >
-          <LookbackInput />
         </Setting>
       </SettingSection>
 

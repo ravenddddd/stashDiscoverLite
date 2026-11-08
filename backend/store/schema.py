@@ -13,8 +13,6 @@ an index lookup.
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
-import sqlite3
-
 SCHEMA_VERSION = 20
 
 _TABLES = (
@@ -171,40 +169,77 @@ def _drop_tables(conn):
         conn.execute("DROP TABLE IF EXISTS {}".format(table))
 
 
+def _create(conn):
+    """Run the target DDL, one statement at a time.
+
+    `executescript` commits the open transaction before it runs and after it
+    ends, which would leave a racing process able to drop the tables between
+    our writes. Every statement here runs inside the caller's transaction
+    instead, so an upgrade is all-or-nothing.
+    """
+    for statement in _SCHEMA.split(";"):
+        if statement.strip():
+            conn.execute(statement)
+
+
 def _migrate_v20(conn):
     _drop_tables(conn)
-    conn.executescript(_SCHEMA)
+    _create(conn)
 
 
 MIGRATIONS = ((20, _migrate_v20),)
 
 
-def reset(conn, drop_files=False):
-    """Drop every table and recreate the current schema (`debug.reset`).
+def _complete(conn):
+    """True when the target tables are all there.
 
-    `conn` is expected to be a fresh connection; the caller keeps the file.
+    A process killed mid-upgrade, or a second process that dropped the tables
+    while the first was creating them, can leave `user_version` at the current
+    value with a partial schema. The check repairs that instead of failing
+    every read with "no such table".
     """
-    _drop_tables(conn)
-    conn.executescript(_SCHEMA)
-    conn.execute("PRAGMA user_version = {}".format(SCHEMA_VERSION))
-    if drop_files:
-        conn.execute("DELETE FROM image_files")
-    conn.commit()
+    names = {row[0] for row in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'"
+    )}
+    return set(_TABLES).issubset(names)
+
+
+def reset(conn, drop_files=False):
+    """Drop every table and recreate the current schema (`debug.reset`)."""
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        _drop_tables(conn)
+        _create(conn)
+        conn.execute("PRAGMA user_version = {}".format(SCHEMA_VERSION))
+        if drop_files:
+            conn.execute("DELETE FROM image_files")
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
     return SCHEMA_VERSION
 
 
 def ensure_schema(conn):
-    """Bring the database up to SCHEMA_VERSION and return the version."""
-    version = conn.execute("PRAGMA user_version").fetchone()[0] or 0
-    if version >= SCHEMA_VERSION:
-        return version
-    for target, migrate in MIGRATIONS:
-        if version < target:
-            try:
-                migrate(conn)
-            except sqlite3.Error:
-                conn.rollback()
-                raise
-    conn.execute("PRAGMA user_version = {}".format(SCHEMA_VERSION))
-    conn.commit()
-    return SCHEMA_VERSION
+    """Bring the database up to SCHEMA_VERSION and return the version.
+
+    The whole check-and-upgrade runs under one `BEGIN IMMEDIATE`: several
+    plugin processes (an operation, a task, the heartbeat) start at once, and
+    without the write lock one of them can drop the tables another just
+    created.
+    """
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        version = conn.execute("PRAGMA user_version").fetchone()[0] or 0
+        if version >= SCHEMA_VERSION and _complete(conn):
+            conn.commit()
+            return version
+        # A partial schema at the current version is recreated rather than
+        # patched: it can only come from an interrupted upgrade.
+        _migrate_v20(conn)
+        conn.execute("PRAGMA user_version = {}".format(SCHEMA_VERSION))
+        conn.commit()
+        return SCHEMA_VERSION
+    except Exception:
+        conn.rollback()
+        raise

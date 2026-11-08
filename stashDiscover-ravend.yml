@@ -9,14 +9,14 @@
 # different route, so both can be installed without sharing any state.
 name: stashDiscover-ravend
 description: Finds scenes on your stash-box instances that your library doesn't own yet — a Discover tab on performer and studio pages, plus a Discover page for new releases from the performers and studios you follow. Browse, save, and look for download sources.
-version: 3.31.286
+version: 3.31.291
 url: https://github.com/ravenddddd/stashDiscover-ravend
 errLog: info
 
 settings:
   recentDays:
     displayName: "Recent Window (days)"
-    description: "How far back Sync crawls for a subscribed performer or studio. The feed shows the same window. 30 by default."
+    description: "How far back Sync crawls for a subscribed performer or studio, and the window the Discover page's subscription feed shows. 0 = unlimited. 30 by default."
     type: STRING
   jackettUrl:
     displayName: "Jackett API URL"

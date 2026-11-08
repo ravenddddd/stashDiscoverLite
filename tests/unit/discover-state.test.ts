@@ -2,9 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import {
-  DP_LOOKBACK_DEFAULT,
   dpPrefs,
-  dpRecentDays,
   dpSetPrefs,
   LS_PREFIX,
   lookbackText,
@@ -65,13 +63,6 @@ describe("numbers", () => {
     expect(toNum("12", 2)).toBe(12);
     expect(toNum("x", 2)).toBe(2);
     expect(toNum(null, 2)).toBe(2);
-  });
-
-  it("defaults the lookback window and rejects negatives", () => {
-    dpSetPrefs({ recentDays: -1 });
-    expect(dpRecentDays()).toBe(DP_LOOKBACK_DEFAULT);
-    dpSetPrefs({ recentDays: 0 });
-    expect(dpRecentDays()).toBe(0);
   });
 });
 

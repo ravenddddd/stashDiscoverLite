@@ -109,6 +109,50 @@ class StoreTest(unittest.TestCase):
         self.assertNotIn("scene_urls", tables)
         self.assertIn("scenes", tables)
 
+    def test_a_partial_schema_at_the_current_version_is_repaired(self):
+        # A racing upgrade (or a killed process) can leave user_version at 20
+        # with tables missing; every read would then fail with "no such table".
+        self.run_op("decisions.list")
+        conn = self.connect()
+        try:
+            conn.execute("DROP TABLE image_files")
+            conn.commit()
+        finally:
+            conn.close()
+        card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})
+        self.assertEqual(card["count"], 0)
+        conn = self.connect()
+        try:
+            names = {
+                row[0]
+                for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
+        finally:
+            conn.close()
+        self.assertIn("image_files", names)
+
+    def test_two_ensure_calls_leave_one_complete_schema(self):
+        # Two processes opening the file at once is the normal case (an
+        # operation and a task). One must not drop what the other created.
+        self.run_op("decisions.list")
+        self.run_op("catalog.scenes", {"endpoint": ENDPOINT})
+        conn = self.connect()
+        try:
+            names = {
+                row[0]
+                for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(version, 20)
+        for name in ("scenes", "image_files", "stream_state", "trend"):
+            self.assertIn(name, names)
+
     def test_an_upsert_stores_the_card_fields(self):
         result = self.upsert(scene("s1"))
         self.assertEqual(result["upserted"], 1)

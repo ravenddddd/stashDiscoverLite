@@ -1,7 +1,5 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { dpSetPrefs } from "@/discover/state";
-
 const catalogScenes = vi.fn();
 const catalogStream = vi.fn();
 const catalogTrendPerformers = vi.fn();
@@ -92,10 +90,20 @@ describe("resolveBase", () => {
     expect(base.since).toBe("since-30");
   });
 
-  it("has no date window when the lookback is unlimited", async () => {
-    dpSetPrefs({ recentDays: 0 });
+  it("has no date window when the plugin setting is 0", async () => {
+    configure({
+      getPluginSettings: () => Promise.resolve({ recentDays: "0" }),
+    });
     const base = await resolveBase();
     expect(base.since).toBeNull();
+  });
+
+  it("reads the window from the plugin settings", async () => {
+    configure({
+      getPluginSettings: () => Promise.resolve({ recentDays: "90" }),
+    });
+    const base = await resolveBase();
+    expect(base.since).toBe("since-90");
   });
 
   it("reports a missing source as a typed failure", async () => {
@@ -111,13 +119,13 @@ describe("getDiscoverData", () => {
     const result = await getDiscoverData({});
 
     expect(catalogScenes).toHaveBeenCalledWith({
+      endpoint: "https://javstash.org/graphql",
       feedOnly: true,
       since: "since-30",
       releasedOnly: true,
       missingOnly: true,
       limit: 200,
     });
-    expect(result.mixed).toBe(true);
     expect(result.fromCache).toBe("store");
     expect(result.linked).toHaveLength(1);
     expect(result.linkedCount).toBe(1);

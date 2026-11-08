@@ -1,40 +1,41 @@
 /**
- * Refresh what the page is about to show.
+ * Refresh what the Discover page is about to show.
  *
- * Looking at the Discover page is the only reason to fetch a ranking: it is
- * one request per source and the feed is a few, so waiting for a schedule
- * would show yesterday's data for no saving. The work still happens on the
- * server (`sync.refresh`), inside the job queue, so this never talks to a
- * source itself and never runs beside the background job.
- *
- * Both calls are cooled down server-side; a fresh dataset means no request.
+ * The page reads its lists on demand, so "refresh" means: drop the stored
+ * pages of the streams it shows and let the next read fetch page one again.
+ * The subscription feed is different — it is the background task's, and the
+ * page only asks for a `Sync` when the due clock says one is owed.
  */
-import { runPluginOp } from "@/api/plugin-op";
+import { catalogStream, runPluginTask, syncStatus } from "@/api/catalog";
 
-interface RefreshResult {
-  refreshed?: boolean;
-  reason?: string;
-}
-
-async function refresh(what: "recent" | "trending", endpoint?: string) {
-  return runPluginOp<RefreshResult>({
-    mode: "store",
-    op: "sync.refresh",
-    payload: endpoint ? { what, endpoint } : { what },
-  });
-}
-
-/**
- * Refresh the feed and the ranking for the page; returns true when either
- * actually fetched something (so the caller knows whether to reload).
- */
-export async function refreshStreams(endpoint?: string): Promise<boolean> {
+async function reset(endpoint: string, stream: string): Promise<boolean> {
   try {
-    const recent = await refresh("recent");
-    const trending = await refresh("trending", endpoint);
-    return Boolean(recent?.refreshed || trending?.refreshed);
+    await catalogStream({ endpoint, stream, offset: 0, limit: 1, reset: true });
+    return true;
   } catch {
     // A failed refresh is not a failed page: the store still has what it has.
     return false;
   }
+}
+
+/**
+ * Refresh the ranking, the newest list and (when due) the feed; returns true
+ * when the stored state actually changed, so the caller knows to reload.
+ */
+export async function refreshStreams(endpoint?: string): Promise<boolean> {
+  let changed = false;
+  if (endpoint) {
+    changed = await reset(endpoint, "trend");
+    changed = (await reset(endpoint, "latest")) || changed;
+  }
+  try {
+    const status = await syncStatus();
+    if (status?.due) {
+      await runPluginTask("Sync");
+      changed = true;
+    }
+  } catch {
+    // No store or no task runner: the page still reloads what it has.
+  }
+  return changed;
 }
