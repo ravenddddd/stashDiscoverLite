@@ -248,8 +248,9 @@ export function installPlugin(): void {
   // are actions, outlined chips are status.
 
   // ─── Modal action buttons ────────────────────────────────────────────────
-  // The scene modal's action row is React (src/features/modal/ui/actions.tsx),
-  // and so is the performer panel's ignore button (discover/views/perf-ignore).
+  // The scene modal's action row is React (src/features/modal/ui/actions.tsx).
+  // There is no per-performer ignore any more (v20): an ignore is one scene on
+  // one source, and entity-level marks are a backlog item (doc/todo.md #10).
 
   // ─── Scene rendering ─────────────────────────────────────────────────────
   // The card is the shared React component (src/ui/scene-card.tsx); the zoom

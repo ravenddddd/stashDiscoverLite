@@ -5,7 +5,7 @@ promise; the order is the order they become cheap.
 
 ## CSS partials
 
-Split `src/styles/index.css` (2,852 lines) into ownership partials, still
+Split `src/styles/index.css` (2,200 lines) into ownership partials, still
 shipped as one stylesheet:
 
 ```
@@ -26,9 +26,9 @@ Facts to carry into the work:
   `copyFileSync`). `@import` only becomes one file if esbuild bundles it
   (`bundle: true`), so the build change comes first and must leave the output
   byte-identical.
-- **The rule blocks are interleaved.** `.sdr-dp-*` runs from line 213 to
-  2846, mixed with tab and modal rules, so this is block-by-block moving, not
-  range cuts.
+- **The rule blocks are interleaved.** `.sdr-dp-*` runs from line 445 to the
+  end of the file, mixed with tab and modal rules, so this is block-by-block
+  moving, not range cuts.
 - **Shared selectors.** `.sdr-card-grid` and its `.scene-card` descendants
   serve both the tab and the discover page (the page overrides through
   `.sdr-dp-page .sdr-card-grid`). Pick one home for the shared base rules.
@@ -109,26 +109,27 @@ basis that survives the next session.
      pages), so `.sdr-dp-tabs { margin: 0 }` and
      `.sdr-dp-subtabs { margin: 0 0 14px }` keep the rows in reading order.
 
-   Still open from this step: the tab labels carry their counts inline
-   ("Scenes · 3"); native tabs put the count in a `Badge` (`Counter`), which
-   needs four label keys without the number. And the tabs could drive
-   `?view=`, retiring the one-second `syncViewFromLocation` poll.
+   Still open from this step: the page's tabs could drive `?view=`, retiring
+   the one-second `syncViewFromLocation` poll (the injected tab and the
+   performer page already put their counts in a `Badge`).
 2. **Buttons — done (2026-11-07).** Every `.sdr-dp-btn` is a native `btn`
    variant: primary for the leading action, `btn-outline-secondary` for the
    rest, `btn-success` / `btn-danger` for the import button's result faces and
    the armed ignore button, `btn-sm` where the row is compact. The base,
    gradient, tonal, heart, busy and pop rules are deleted.
 
-   The ignore button came with it: it is a React component now
-   (`views/perf-ignore.tsx`), using the scene modal's `btn-secondary` →
-   `btn-danger` two-click pattern and `Icon`/`faBan`, so
-   `src/ui/ban-button.ts`, `window.SDR.banButton` and the DOM factory are
-   gone. The import label lost its leading heart — the icon already says it.
-3. **State panels.** `.sdr-dp-state` becomes native `Spinner` + text; the
-   error state uses a native button. The tab's empty result is the reference.
-4. **Form controls.** Settings switches become `Form.Check type="switch"`,
-   selects `Form.Select`; the ignored page size reuses the ported
-   `PageSizeSelector`; search reuses `ClearableInput`.
+   The two-click armed button survives in the scene modal (`btn-secondary` →
+   `btn-danger` with `Icon`/`faBan`); the per-performer ignore button that
+   lived in the old panel went with v20, which has no per-performer ignore
+   (backlog #10 is where an entity-level mark would return).
+3. **State panels — done (2026-11-09).** The loading panel is Stash's
+   `LoadingIndicator` (`native/LoadingIndicator.tsx`), the error panel is the
+   native danger `Alert` with a `btn-secondary` retry; `.sdr-dp-state` stays
+   only as the wrapper the E2E suite hooks onto.
+4. **Form controls — done (2026-11-09).** Settings switches are the native
+   `Form.Check type="switch"`, selects are `Form.Control as="select"`, page
+   size reuses the ported `PageSizeSelector`, search reuses `ClearableInput`,
+   and the tab's toolbar is the same control set.
 5. **Page head — needs a decision.** Native list pages have a toolbar, not a
    title. Either keep the title as the page's identity (lower weight, refresh
    folded into a toolbar look) or replace the head with one toolbar row. The
@@ -171,29 +172,14 @@ basis that survives the next session.
 
 ## Discover page — what remains
 
-The page has been split: `src/discover/index.ts` is a typed entry point that
-composes the shell, the data orchestrator and the views.
-Every module under `src/discover/` is type-checked and linted by the same rules
-as the rest of the repository, and all of the page's interface text is keyed
-(`dp.shell.*`, `dp.sel.*`, `dp.ignored.*`, `dp.settings.*`).
+The page has been split and is fully React: `src/discover/index.ts` composes the
+shell, `page.tsx` renders the header, tabs and views, and all of the page's
+interface text is keyed. Two things are still open:
 
-Left:
-
-- **React migration — done (2026-11-07).** `page.tsx` renders the whole page:
-  header, tabs, the view from `VIEW_COMPONENTS`, and the performer modal
-  through a portal. `pageState` is read through `useSyncExternalStore`;
-  `notifyPage()` replaced `render()`. Every view is a component, the DOM
-  renderer and its helpers (`el`, `stateBox`, `miniPerfCard`, `pagerBar`,
-  `trimRows`, `render/react-roots.ts`) are gone, and the row trim is a layout
-  effect (`ui/row-trim.ts`). What is left of the old shape: `pageState.refs`
-  (the page root for the badge attributes, and the content width the prefetch
-  estimate reads), which goes away with the CSS work. Every icon is now an
-  `Icon` + `fa*` from `native/stash.ts`; the page draws no SVG of its own.
 - **`window.SDR` — the last narrowing, parked (2026-11-07).** The namespace
-  now carries the 32 keys the page actually reads; the dead exports are gone.
-  What is left is the step the plan describes: make the stateless reads
-  ordinary imports inside the lazy bundle, so the namespace holds only what
-  must be a single instance.
+  carries the 32 keys the page actually reads. The step the plan describes is to
+  make the stateless reads ordinary imports inside the lazy bundle, so the
+  namespace holds only what must be a single instance.
 
   Move to imports: `appUrl`, `brandNameForEndpoint`, `localDateStr`,
   `callGQL`, `layoutCardGrid` (and the `t` they imply). Keep exported:
@@ -210,40 +196,28 @@ Left:
   memo) into the lazy bundle as a second copy. Do it only with the page's E2E
   suite and with each moved module checked to be state-free — duplicating
   code is free, duplicating state is not.
-- **No `@ts-nocheck` is left.** The last three verbatim modules (`ui/scene-dom`,
-  `features/discover/nav`, `features/settings/test-button`) are typed and
-  linted; the only biome override left is the stylesheet's `!important`-style
-  rules, which are deliberate.
-- **Catalog or cache** for the box data. The page fetches from stash-box with
-  its own SWR cache; it cannot move wholesale to the server catalog, because
-  the catalog holds no trending-performer or co-star data.
+- **Catalog or cache** for the box data. The page reads the server catalog;
+  what it cannot get from there (trending performers, co-star derivations) is
+  still the page's own work. Keep the split as it is unless a view needs a
+  field the catalog does not store.
 
 
 ## Discover page chrome (parked 2026-11-07)
 
-The filter row is gone. The page is now: header (title, meta chips, refresh),
-tabs, content. Removed with the row: in-page search, sort, page size, the card-
-size slider, the source select, and the multi-select entry button with its bar
-(exit / count / select-all / follow / ignore).
+The page is header, tabs and content. The filter row that used to sit under the
+header is gone; its controls now live where they belong — the lists carry the
+toolbar (`FilteredToolbar`), and the source is chosen in the settings view.
+`dpPrefs().sort` and `.csize` are still read for the page-level defaults, and
+`.perPage` for the list size.
 
-What still exists underneath:
+The one thing lost with the row is the page's multi-select bar (exit / count /
+select-all / follow / ignore), removed with `selection.ts`, its test, the
+`dp.sel.*` keys and the checkbox styles. The last commit that still carries it
+is `959c2e4`. Rebuilding it means restoring it from there, or writing it again
+against the tab's native controls — with a home for the bar (a compact header
+group or a floating bar) and the E2E spec that walked the seam.
 
-- `dpPrefs().sort`, `.perPage`, `.csize` and `.source` are still read by the
-  views, and the settings view still writes `.source`, so changing the source
-  happens there now; the others fall back to their defaults.
-- The selection module went with the bar on 2026-11-07: `selection.ts`, its
-  unit test, the `dp.sel.*` keys, the `state.sel` set and the checkbox /
-  `is-selecting` stylesheet rules. The last commit that still carries it is
-  `959c2e4`; rebuilding the bar means restoring it from there, or writing it
-  again against the native `Button`/`ButtonGroup` controls.
-
-When rebuilding, prefer the tab's native components — `ClearableInput`,
-`SortBySelect`, `PageSizeSelector`, `ZoomSlider` and `Button`/`ButtonGroup` —
-over the hand-rolled row, and give the selection bar a home (a compact header
-group or a floating bar). Two things to restore with it: the E2E spec that
-walked the selection seam (removed with the button) and the stylesheet rules.
-
-## State: zustand or a plain module
+## State: zustand or a plain module (decision, 2026-11-07)
 
 The reactive UI state is on zustand — one `create()` per store, actions on the
 store, `getState()` outside React, selectors inside: the carousel, the tab
@@ -286,53 +260,24 @@ plays it from `/plugin/<id>/assets/...`. Open questions before building it:
 
 ## Sync surface
 
-The catalog sync is console-only (`SDR.catalogSync()`). A log/status system —
-event store plus a page — is planned later. The intended seam is a small
-`src/lib/log.ts` wrapper (not written yet): sync events go through it now, so
-the later store only changes that one module. Until then a fresh install shows
-an empty tab until the command is run.
+Sync runs as a Stash task (the daemon keeps it warm) and the settings page
+shows the worker and the last pass. What is still missing is the history: each
+run's pages, rows and failures only go to stderr, so a sync that did nothing
+looks the same as one that did not run.
 
-## Covers stored as blobs
-
-`scenes.images_json` keeps only URLs, so covers depend on the box CDN and every
-card load is a network hit. Offline or after a CDN change, the fallback chain
-eventually hides the image.
-
-Goal: after a sync, download one cover per scene into the plugin's own storage
-and let the card render it locally.
-
-Notes for when this is picked up:
-
-- A `scene_covers` table keyed by `(endpoint, box_scene_id)` with `bytes`,
-  `content_type`, `fetched_at`, plus a size cap; bump `PRAGMA user_version`
-  with a migration, following the migration pattern in `backend/store/schema.py`.
-- Download during the sync pass in the background (bounded concurrency, same
-  per-source rate limiting), never on card render.
-- Serving is the open question: `interface: raw` answers with JSON, and plugin
-  assets are static. Either an operation that returns a `data:` URL for the
-  card, or files written beside the SQLite and referenced through the plugin's
-  asset path — decide by measuring a few hundred covers.
-- Budget: cap total bytes, evict least-recently-seen first, drop covers of
-  scenes that went `gone`; keep the URL as the fallback until a blob exists.
-- One small size is enough for cards; the modal keeps using the full-size URL.
+Shape when it is picked up: sync events through a small `src/lib/log.ts`
+wrapper (not written yet), an event store on the server, and a short log panel
+in the settings page next to the worker status.
 
 ## Filter sidebar
 
-The scene modal has fully moved to React and now uses Stash's own
-Bootstrap modal (header/body/footer, `.close`, `.btn` variants), so the
-active theme — including community CSS themes — paints it. What remains in
-`main.ts` is the body composition and the DMM probing that feeds the
-carousel. The filter sidebar
-was never ported — it needs a `ListFilterModel` equivalent — and is the last
-native-parity item tracked in `doc/ui-parity.md`.
-
-## Find/link flow
-
-Removed with the live-query path: linking a performer from inside the tab is
-gone. If it comes back, it belongs with the sync/log surface rather than the
-tab, which now only reads the catalog.
+The filter sidebar was never ported — it needs a `ListFilterModel` equivalent —
+and is the last native-parity item tracked in `doc/ui-parity.md`.
 
 ## Studio images and library state
+
+(Also backlog #13: the studio as a card in the scene modal; the row has to
+carry the image first.)
 
 Add studio artwork to the scene cards' studio line and the modal's Studio
 field, with the same local/source split as performers and tags:
@@ -372,7 +317,7 @@ The fix is scope before speed:
 
 Every plugin call is a fresh Python process, so the import graph is paid on
 every operation. `import backend.main` measures ~110 ms on the development
-machine, which is about what a `load` op costs end to end — the work is
+machine, which is about what a small op costs end to end — the work is
 negligible, the imports are not.
 
 Rough breakdown: urllib/http.client 23 ms, xml.etree.ElementTree 23 ms,
@@ -380,68 +325,24 @@ concurrent.futures 13 ms, traceback 18 ms; the rest is json, sqlite3 and the
 package itself.
 
 - resolve `MODES` in `backend/main.py` and the `OPS` registry in
-  `backend/ops/store.py` lazily by module path, so a `load` does not import
-  ElementTree, the image downloader or the sync module;
-- move the `services.r18` import inside `schema._migrate_v6`; it only runs on
-  the upgrade;
+  `backend/ops/store.py` lazily by module path, so a table read does not import
+  ElementTree, the image downloader or the task module;
 - import `traceback` in the exception branch only.
 
-Expected: the network-free ops (`load`, `catalog.query`, `sync.*`) drop from
-~110 ms of imports to ~20 ms. `search` and `push` are unchanged — they need
-urllib and XML anyway. Tests import the modules they patch, so nothing there
-changes; the store contract replay covers the behaviour.
-
-## Sync round-trips
-
-The sync loop costs two plugin ops and one box request per page: `sync.next`
-picks the target, `catalogUpsert` stores the page, `sync.report` moves the
-cursor. With ~100 ms of fixed cost per op, two of the three calls are pure
-overhead — about 200 ms per page, or 25% of a pass whose box request dominates.
-
-- `sync.next` takes a `limit` and returns several targets that are not
-  `running`; the loop processes one page each and then reports them in one
-  `sync.report` call that accepts a list;
-- keep the per-page report before the next `next`, or a crash would re-fetch
-  already-reported cursors — batching is safe only across one page per target;
-- `catalogUpsert` stays per page: buffering pages would grow the payload and
-  lose rows on a crash between the report and the flush.
-
-Expected: 3 ops per page → 1 + 2/N, roughly −25% of the loop's fixed cost at
-N = 10. Measure with the dev instance's op timings before and after.
+Expected: the network-free ops (`load`, `catalog.scenes`, `catalog.stream`)
+drop from ~110 ms of imports to ~20 ms. `search` and `push` are unchanged —
+they need urllib and XML anyway. Tests import the modules they patch, so
+nothing there changes; the store contract replay covers the behaviour.
 
 ## Server maintenance
 
 Small housekeeping that is currently nobody's job:
 
-- run `PRAGMA optimize` after the ops that write many rows (sync report,
-  catalog upsert), and check `ANALYZE` once the catalog is large;
-- prune `sync_runs`: one row per target per report, with nothing deleting them;
-- `catalog.clear` deletes rows but leaves the file at its high-water mark;
-  `VACUUM` after a clear would return the space;
+- run `PRAGMA optimize` after the ops that write many rows (catalog upsert,
+  a sync pass), and check `ANALYZE` once the catalog is large;
+- `debug.reset` deletes rows but leaves the file at its high-water mark;
+  `VACUUM` after a reset would return the space;
 - nothing explicitly checkpoints the WAL; the last connection to close does it.
-
-## Scene list truncation
-
-`catalog.query` caps `limit` at 500, while the tab asks for 1000 rows per source
-and shows `count` — the true total — next to a pager that only spans the rows
-it received. A filmography with more than 500 missing scenes silently loses the
-rest, and the header disagrees with the list.
-
-Options, cheapest first:
-
-- say "showing the first 500 of N" in the tab, so the number stops lying;
-- page server-side: the op already takes `offset`, so the tab could load a page
-  at a time and let the pager drive it (the honest fix, but it changes the tab's
-  loading state);
-- raising the cap only moves the payload problem: the list is already ~1 MB at
-  500 rows.
-
-## Small leftovers
-
-- `find.*`, `panel.*` and `import.*` message keys are unused since the tab was
-  reduced to the catalog view and the import flow was removed.
-- `session.ts` still carries fields for the removed panels/find flow
-  (`findOpen`, `editWatching`, `boxStatus`, …); prune once nothing reads them.
 
 ## Released-only toggle scope (parked 2026-11-08)
 
@@ -485,3 +386,156 @@ being incomplete rather than in migration.
 Open choices when it is done: the new prefix (`SDL:` / `sdl-` / `sdl:*`),
 whether the repository is renamed with the ID, and whether the version resets
 (currently 3.31.x) or continues.
+
+## Discover backlog (2026-11-09)
+
+Product wishes recorded after the tag-subscription work. Nothing here is
+scheduled; the notes say what the current code already gives us and where the
+seam is. Decisions recorded on 2026-11-09: #10 means **global hiding**; #5 and
+#14 are deferred (the ordered multi-select should look at how mangaTools does
+it; the extra sorts/filters need a concrete field list first).
+
+### Integrations
+
+1. **Jackett becomes a prerequisite of qBittorrent.** With Jackett off, the
+   downloader switch is forced off and disabled (its stored value is kept, so
+   turning Jackett back on restores it). The push flow only exists for Jackett
+   search results, so the dependency is honest; the backend must refuse
+   `push_download` on the same condition, not only the UI.
+
+2. **The Jackett connection test runs by itself**, on the switch row, before
+   the switch. Triggers: the URL has a value on load, the URL or key changes,
+   entering the settings page. Debounce the typing (blur or ~800 ms) and cache
+   the answer for a minute — entering the page must not fire a request per
+   render, and a slow caps call (15 s) must not block the page. Jackett's
+   credential is an API key, not a token: the yellow state is "not configured
+   yet / key rejected but fixable", not "needs a token". The diagnostics item
+   today is `{ok, detail, hint}`; a third state (ok / needs-setup / fail) is the
+   shape change the UI needs.
+
+3. **The same for qBittorrent**, and with version awareness: qBittorrent 5.2+
+   accepts an API key instead of a login, so the test should read
+   `app/version` and let the row offer credentials or a token to match. The
+   version call needs some credential to answer, so the first pass tries the
+   field that is filled (token if present, otherwise a login), then adapts.
+   The token is generated in qBittorrent's WebUI (API key); the row should say
+   where to find it.
+
+### Data sources
+
+4. **A source switch on the entity tab** when the entity is linked to more
+   than one stash-box: the toolbar names the current source and can change it.
+   Today the tab takes `queryBoxes[0]` (the preferred or first match), and the
+   counts, `stream_state` and the Scan scope are all per source, so switching is
+   a reload of the same entity on another source, not new storage. Same seam as
+   #5 — do them together, and let the tab's choice follow the enabled order
+   unless the reader picked one for that entity.
+
+5. **The settings' source becomes an ordered multi-select** of enabled
+   sources; the Discover page uses the first enabled one and gets a switcher of
+   its own. `preferredBox` (one endpoint) becomes an ordered list; a page-level
+   choice overrides the order for that view. Deferred: look at how mangaTools
+   builds its ordered multi-select before choosing the interaction.
+
+6. **Studio and tag detail pages in the Discover page**, the way the performer
+   page works: the same header, list chrome, recent tab. The entity plumbing
+   (kind, stash id, stream key, catalog filter) already covers tags; this is
+   the page and its data. A tag's "works" means every scene carrying the tag,
+   which is a different question from a performer's filmography but behaves
+   like one in the list.
+
+### Scene modal
+
+7. Remove the `box-shadow` on the performer cards inside the scene modal.
+
+8. A "wanted" (想看) button in the scene modal. The decisions store already
+   holds `wanted`; the Discover views do not draw it yet.
+
+13. Show the studio as a card in the scene modal (it is a text line today).
+    The catalog stores `studio_id` / `studio_name`; `box_studios` has the
+    image, but the list row does not carry it, so the card needs that field on
+    the row first.
+
+### Lists
+
+9. Toolbar filters for wanted and ignored. `catalog.scenes` already takes
+   `only_wanted` / `only_ignored`; this is the UI and the state.
+
+11. Infinite paging on Newest and Trending. Both read `catalog.stream` one
+    slice at a time, and each page read only needs its own source pages, so
+    scrolling composes with the read path. The tab's jump limit and the read
+    path's twenty-page walk do not apply to one-page-at-a-time scrolling. Open:
+    infinite scroll or a "load more" button (the pager goes either way).
+
+12. The co-star row shows 12 and stops; make it expandable, draw it as icons,
+    and say who the co-stars are and how many shared scenes each has (the
+    pipeline already carries `coWith` and the per-co-star scene count).
+
+20. **Bring back the list (table) display mode.** The upstream fork had a
+    grid/list toggle; the list mode was dropped when the views were rebuilt,
+    but two pieces are still in the tree: `src/native/ListViewOptions.tsx`
+    (`DisplayMode`, `ListViewButtonGroup`) is copied and unused, and the legacy
+    bundle still holds the table renderer (`legacy/stashDiscover-ravend.js`,
+    `scene-table`). Missing: the table component itself (columns for code,
+    title, date, studio, performers, duration, actions), the Discover views
+    rendering it instead of the grid, and the preference (`displayMode`, the
+    old key was `sdrDisplayMode`) with its default. Decide which surfaces get
+    the toggle (the Discover lists, the performer page, the tab) before
+    building it; sorting/columns can grow from #14.
+
+14. More sort and filter options for the lists (the fields are already on the
+    rows; this is the toolbar and the read payload). Deferred: needs a concrete
+    field list before it can be sized.
+
+### Entities
+
+10. Performers, studios and tags can be ignored ("not subscribed"), and the
+    Discover pages stop showing them. **Decided 2026-11-09: global hiding** —
+    an ignored entity's scenes stay out of every Discover list even when they
+    arrive through another subscription (a tag or a studio), and Sync stops
+    crawling it. The scene-keyed `decisions` table cannot hold this: it needs
+    an entity-level mark (a new table or a third kind with the entity key) and
+    a filter in the read path, which is the expensive half of the item.
+
+19. **One click subscribes every favourite.** Stash's `favorite` flag is on
+    performers, studios and tags, and each list filter can read it
+    (`findPerformers(performer_filter: {favorite: true})` and the equivalents),
+    so finding the set is one query per kind. The write is the slow half: the
+    bulk update mutations do **not** take `custom_fields`, so the subscription
+    flag has to be set with one `performerUpdate` / `studioUpdate` / `tagUpdate`
+    per entity — draw progress, and skip entities that are already subscribed so
+    a second click is cheap. Placement open: the settings page (next to the
+    integrations) reads better than a button on the Discover page.
+
+### Layout
+
+15. An editable overview layout: which modules show, and in what order. The
+    module list is fixed in `page-data.viewDataKeys` and the overview's
+    renderer; the order would live in the page preferences, which are already
+    mirrored to the server store.
+
+### Detail page
+
+16. The Discover performer page gets the subscription switch itself (the same
+    button the Stash performer page carries) for a performer that is in the
+    library, and a button that opens Stash's own performer page. The flag and
+    the write already live in `features/entity/subscription-api`; this is the
+    page drawing them and linking out.
+
+### Polish
+
+17. The disabled search box in the tab toolbar looks wrong. When the list is
+    one page (search and sort locked), the input is `disabled` and inherits
+    Bootstrap's disabled form-control colours, which clash with Stash's theme;
+    style it like Stash's own disabled fields (muted background, reduced
+    opacity, `cursor: not-allowed`) without touching the enabled state.
+
+### Long term
+
+18. **End to end: Jackett → downloader → library.** With the downloader on,
+    a search result could be pushed and the finished download imported into
+    Stash automatically (a job that watches the downloader, then creates the
+    scene with its stash id). Long term: it needs write access to the library,
+    a scene identity to avoid duplicates, and a policy for what gets imported
+    — none of which the plugin does today.
+
