@@ -6,7 +6,10 @@
  *
  * Adaptations: the drag/move/resize layer is left out (the plugin does not
  * reorder cards); the router Link is an anchor; an `onClick` hook lets the
- * plugin open its own modal instead of navigating. The structure itself —
+ * plugin open its own modal instead of navigating. The width fitting
+ * (`calculateCardWidth`, `useContainerDimensions`, `useCardWidth`) is copied
+ * with a local ResizeObserver instead of `@react-hook/resize-observer`, which
+ * the plugin does not depend on. The structure itself —
  * Card > Controls + .video-section.thumbnail-section > link > image + overlays,
  * then .card-section > link > title + details, then popovers — is native.
  */
@@ -17,6 +20,8 @@ export interface GridCardProps {
   className?: string;
   linkClassName?: string;
   thumbnailSectionClassName?: string;
+  /** Native's fitted width for the zoom; inline, as Stash applies it. */
+  width?: number;
   url: string;
   title: unknown;
   /** Shown before the title, e.g. the performer's gender icon. */
@@ -54,11 +59,74 @@ function CardLink(props: {
   );
 }
 
+/** `ScreenUtils.isMobile` from `utils/screen.ts`. */
+function isMobile(): boolean {
+  return window.matchMedia("only screen and (max-width: 576px)").matches;
+}
+
+/** `calculateCardWidth` from `Shared/GridCard/GridCard.tsx`. */
+export function calculateCardWidth(
+  containerWidth: number,
+  preferredWidth: number
+): number {
+  const containerPadding = 30;
+  const cardMargin = 10;
+  const maxUsableWidth = containerWidth - containerPadding;
+  const maxElementsOnRow = Math.ceil(maxUsableWidth / preferredWidth);
+  return maxUsableWidth / maxElementsOnRow - cardMargin;
+}
+
+/** `useContainerDimensions`, measured with a plain ResizeObserver. */
+export function useContainerDimensions<
+  T extends HTMLElement = HTMLDivElement,
+>(): [{ current: T | null }, number] {
+  const target = React.useRef<T | null>(null);
+  const [width, setWidth] = React.useState(0);
+  React.useLayoutEffect(() => {
+    const element = target.current;
+    if (!element) return undefined;
+    const measure = () => setWidth(element.getBoundingClientRect().width);
+    measure();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", measure);
+      return () => window.removeEventListener("resize", measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [target, width];
+}
+
+/** `useCardWidth` from `Shared/GridCard/GridCard.tsx`. */
+export function useCardWidth(
+  containerWidth: number,
+  zoomIndex: number | undefined,
+  zoomWidths: number[]
+): number | undefined {
+  return React.useMemo(() => {
+    if (isMobile()) return undefined;
+    if (
+      zoomIndex === undefined ||
+      zoomIndex < 0 ||
+      zoomIndex >= zoomWidths.length
+    ) {
+      return undefined;
+    }
+    const preferred = zoomWidths[zoomIndex] as number;
+    if (!containerWidth) return preferred;
+    return calculateCardWidth(containerWidth, preferred);
+  }, [containerWidth, zoomIndex, zoomWidths]);
+}
+
 export function GridCard(props: GridCardProps): unknown {
   return (
     <div
       ref={props.elementRef}
       className={`${props.className ?? ""} grid-card`.trim()}
+      style={
+        props.width && !isMobile() ? { width: `${props.width}px` } : undefined
+      }
     >
       {props.onSelectedChanged ? (
         <div className="card-controls">

@@ -53,6 +53,8 @@ export const Overlay = bootstrapComponent("Overlay");
 export const Spinner = bootstrapComponent("Spinner");
 export const Popover = forwardComponent("Popover");
 export const Badge = bootstrapComponent("Badge");
+export const Tabs = bootstrapComponent("Tabs");
+export const Tab = bootstrapComponent("Tab");
 export const NavLink = bootstrapChild("Nav", "Link");
 
 /**

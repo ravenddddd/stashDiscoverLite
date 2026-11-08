@@ -8,6 +8,7 @@
  */
 import { React } from "@/ui/react";
 import { SceneCard } from "@/ui/scene-card";
+import { useCardWidth, useContainerDimensions } from "@/native/GridCard";
 import { buildSceneCardView } from "@/ui/scene-card-view";
 import { openSceneModal } from "../bridge";
 import { localDateStr } from "@/lib/dates";
@@ -46,9 +47,11 @@ function viewFor(item: SceneItem, options: GridOptions) {
 function DiscoverSceneCard({
   item,
   options,
+  width,
 }: {
   item: SceneItem;
   options: GridOptions;
+  width?: number;
 }): unknown {
   const cardRef = React.useRef<HTMLDivElement | null>(null);
   const scene = item.scene;
@@ -65,6 +68,7 @@ function DiscoverSceneCard({
   return (
     <SceneCard
       view={viewFor(item, options)}
+      width={width}
       endpoint={item.endpoint}
       durationSeconds={Number((scene as { duration?: number }).duration) || 0}
       countdown={countdown}
@@ -82,12 +86,17 @@ function DiscoverSceneCard({
 }
 
 /** The cards, without their grid element (the vanilla views supply one). */
-function cardsOf(items: SceneItem[], options: GridOptions): unknown[] {
+function cardsOf(
+  items: SceneItem[],
+  options: GridOptions,
+  width?: number
+): unknown[] {
   return items.map((item) => (
     <DiscoverSceneCard
       key={`${item.endpoint}:${String(item.scene?.id)}`}
       item={item}
       options={options}
+      width={width}
     />
   ));
 }
@@ -98,14 +107,24 @@ export function SceneGrid(props: {
   options?: GridOptions;
   className?: string;
   gridRef?: { current: HTMLDivElement | null };
+  /** Native's zoom level for the card width (`SceneCardGrid.zoomWidths`). */
+  zoomIndex?: number;
 }): unknown {
+  const [gridRef, containerWidth] = useContainerDimensions();
+  const cardWidth = useCardWidth(containerWidth, props.zoomIndex, ZOOM_WIDTHS);
   return (
     <div
       className={`sdr-card-grid${props.className ? ` ${props.className}` : ""}`}
       data-zoom="0"
-      ref={props.gridRef}
+      ref={(element: HTMLDivElement | null) => {
+        gridRef.current = element;
+        if (props.gridRef) props.gridRef.current = element;
+      }}
     >
-      {cardsOf(props.items, props.options ?? {})}
+      {cardsOf(props.items, props.options ?? {}, cardWidth)}
     </div>
   );
 }
+
+/** `SceneCardGrid.zoomWidths` from `components/Scenes/SceneCardGrid.tsx`. */
+const ZOOM_WIDTHS = [280, 340, 480, 640];

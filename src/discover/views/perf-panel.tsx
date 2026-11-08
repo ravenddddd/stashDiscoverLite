@@ -12,9 +12,11 @@ import { brandNameWith } from "../bridge";
 import { pageActions } from "../context";
 import { loadLinkedPerformers } from "../data/source";
 import { SceneGrid, type SceneItem } from "../render/scene-cards";
+import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
 import { dpPrefs, pageState as state, toNum } from "../state";
 import { filterItems, sortItems } from "../ui/dom";
 import { Pager, PagerIndex } from "../ui/pager";
+import { Pagination } from "@/native/Pagination";
 import { StateBox } from "../ui/status";
 import type { PerformerDetail } from "@/native/PerformerPage";
 import { PerformerPage } from "@/native/PerformerPage";
@@ -294,19 +296,31 @@ export function PerfFilterView(): unknown {
             })),
       }}
     >
-      <nav>
-        <ul className="nav nav-tabs">
-          <li className="nav-item">
-            <a className="nav-link active" role="tab" aria-selected="true">
-              {t("dp.panel.relatedScenes")}
-              <span className="badge bg-secondary">
-                {works ? works.length : "…"}
-              </span>
-            </a>
-          </li>
-        </ul>
-      </nav>
-      {works ? <FilterScenes items={works} /> : <StateBox kind="loading" />}
+      {/* react-bootstrap's own tabs (`PerformerTabs`): ids, aria, href and
+          the click handling come from it. The title is Stash's
+          `TabTitleCounter` shape — message plus a pill badge. */}
+      <Tabs id="sdr-perf-tabs" defaultActiveKey="scenes">
+        <Tab
+          eventKey="scenes"
+          title={
+            <>
+              <FormattedMessage id="scenes" />
+              {works ? (
+                <Badge
+                  className="left-spacing"
+                  pill
+                  variant="secondary"
+                  data-value={String(works.length)}
+                >
+                  {new Intl.NumberFormat().format(works.length)}
+                </Badge>
+              ) : null}
+            </>
+          }
+        >
+          {works ? <FilterScenes items={works} /> : <StateBox kind="loading" />}
+        </Tab>
+      </Tabs>
     </PerformerPage>
   );
 }
@@ -393,15 +407,35 @@ function FilterScenes(props: { items: SceneItemLike[] }): unknown {
   const totalPages = Math.max(1, Math.ceil(all.length / perPage));
   if (state.page > totalPages) state.page = 1;
   const start = (state.page - 1) * perPage;
+  const changePage = (page: number) => {
+    state.page = page;
+    pageActions().render();
+    writePageToUrl(page);
+  };
+  // Stash's list layout: the index container above the grid carries the pager
+  // and the "1-24 of 100" line; the sticky footer pager repeats it at the
+  // bottom. Both only appear when there is more than one page.
   return (
-    <>
-      <PagerIndex total={all.length} perPage={perPage} />
+    <div className="item-list-container">
+      <div className="pagination-index-container">
+        {all.length > perPage ? (
+          <Pagination
+            itemsPerPage={perPage}
+            currentPage={state.page}
+            totalItems={all.length}
+            onChangePage={changePage}
+          />
+        ) : null}
+        <PagerIndex total={all.length} perPage={perPage} />
+      </div>
       <SceneGrid
         items={all.slice(start, start + perPage) as unknown as SceneItem[]}
         options={{}}
+        className="sdr-native-grid"
+        zoomIndex={state.csize}
       />
       <Pager total={all.length} perPage={perPage} onPage={writePageToUrl} />
-    </>
+    </div>
   );
 }
 

@@ -215,6 +215,11 @@ body.sdr-modal-metrics.modal-open {
   margin: 5px;
   cursor: pointer;
 }
+/* Native scene cards carry the zoom's width (`SceneCardGrid.zoomWidths`). */
+.sdr-card-grid[data-fixed-width] .scene-card {
+  width: var(--sdr-card-width);
+  max-width: 100%;
+}
 .sdr-card-grid .scene-card:hover .scene-specs-overlay,
 .sdr-card-grid .scene-card:hover .studio-overlay {
   transition: none;
@@ -2192,3 +2197,16 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
    the heart. */
 button.sdr-sub-switch.is-off { color: rgba(191, 204, 214, 0.5); }
 
+
+/*
+ * The performer page's scene list follows Stash's own grid
+ * (`SceneCardGrid`): a centred flex row of cards whose width comes from the
+ * zoom level, not the page's CSS grid tracks.
+ */
+/* Card widths come from the native fit (inline style); this only cancels the
+ * page's CSS grid so the row lays out as Stash's `row` does. */
+.sdr-dp-page .sdr-card-grid.sdr-native-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}

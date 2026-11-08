@@ -28,6 +28,17 @@ type StubWindow = Window & {
 const target = typeof window === "undefined" ? null : (window as StubWindow);
 if (target && !target.PluginApi) {
   target.PluginApi = { React };
+  // The two react-bootstrap pieces the performer page renders. Tabs simply
+  // yields its Tab children, and Tab its content: the assertions are about the
+  // content, not the tab chrome.
+  target.PluginApi.libraries = {
+    Bootstrap: {
+      Tabs: (props: { children?: unknown }) =>
+        React.createElement(React.Fragment, null, props.children),
+      Tab: (props: { children?: unknown }) =>
+        React.createElement(React.Fragment, null, props.children),
+    },
+  };
 }
 
 // jsdom has no matchMedia; several Stash components branch on it at render.

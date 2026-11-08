@@ -46,6 +46,8 @@ export interface SceneCardProps {
   onSelectedChanged?: (selected: boolean, shiftKey: boolean) => void;
   onClick?: () => void;
   elementRef?: (element: HTMLDivElement | null) => void;
+  /** Native's fitted card width for the grid's zoom level. */
+  width?: number;
 }
 
 function CardPopovers(props: {
@@ -265,6 +267,7 @@ export function SceneCard(props: SceneCardProps): unknown {
   return (
     <GridCard
       className={className}
+      width={props.width}
       thumbnailSectionClassName="video-section"
       url="#"
       title={view.title || t("card.untitled")}
