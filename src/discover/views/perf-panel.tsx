@@ -5,18 +5,17 @@
  * performer can be linked, reloaded and gone back to like any other view.
  */
 import { t } from "@/lib/i18n";
-import { appUrl } from "@/lib/url";
 import { React } from "@/ui/react";
-import { boxWebBase, brandName } from "../bridge";
+import { brandNameWith } from "../bridge";
 import { pageActions } from "../context";
 import { loadLinkedPerformers } from "../data/source";
 import { SceneGrid, type SceneItem } from "../render/scene-cards";
 import { dpPrefs, pageState as state, toNum } from "../state";
-import { faArrowLeft, faArrowUpRightFromSquare, Icon } from "@/native/stash";
 import { filterItems, sortItems } from "../ui/dom";
 import { Pager, PagerIndex } from "../ui/pager";
 import { StateBox } from "../ui/status";
-import { PerfHead, type PerformerDetail } from "./perf-head";
+import type { PerformerDetail } from "@/native/PerformerPage";
+import { PerformerPage } from "@/native/PerformerPage";
 
 interface PanelPerformer {
   stashId: string;
@@ -91,40 +90,11 @@ export function openPerformer(payload: PerfTarget): void {
   });
 }
 
-/** The box link every panel row carries. */
-function BoxLink(props: { endpoint: string; href: string }): unknown {
-  return (
-    <a
-      className="btn btn-outline-secondary"
-      href={props.href}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      {brandName(props.endpoint)}
-      <Icon icon={faArrowUpRightFromSquare} />
-    </a>
-  );
-}
-
 /** Opens the performer filter view, remembering where the reader came from. */
 export function openPerfFilter(group: unknown): void {
   state.perfGroup = group;
   state.perfFrom = state.view || "performers";
   pageActions().switchView("perfFilter");
-}
-
-function BackButton(props: { title: string; onClick: () => void }): unknown {
-  return (
-    <button
-      type="button"
-      className="sdr-dp-extbtn"
-      title={props.title}
-      aria-label={props.title}
-      onClick={props.onClick}
-    >
-      <Icon icon={faArrowLeft} />
-    </button>
-  );
 }
 
 export function PerfFilterView(): unknown {
@@ -183,7 +153,7 @@ export function PerfFilterView(): unknown {
     // Local performer detail fill: gender, age, aliases, country flag.
     pageActions()
       .callGQL<{ findPerformer?: Record<string, unknown> | null }>(
-        "query($id:ID!){findPerformer(id:$id){id gender birthdate country alias_list}}",
+        "query($id:ID!){findPerformer(id:$id){id gender birthdate country alias_list ethnicity hair_color eye_color height_cm measurements fake_tits career_start career_end stash_ids{endpoint stash_id}}}",
         { id: localId }
       )
       .then((data) => {
@@ -204,57 +174,48 @@ export function PerfFilterView(): unknown {
       <StateBox kind="empty" message={t("dp.panel.openFromPerformer")} />
     );
   }
-  const endpoint = source.endpoint;
-
+  const _endpoint = source.endpoint;
   return (
-    <>
-      <PerfHead
-        className="has-back"
-        name={performer.name}
-        image={performer.image}
-        stashId={performer.stashId}
-        endpoint={endpoint}
-        stat={t("dp.panel.newStat", {
-          n: group.items.length,
-          date: group.newest || "—",
-        })}
-        detail={detail}
-      >
-        <BackButton
-          title={t("dp.panel.backToList")}
-          onClick={() => {
-            pageActions().switchView(state.perfFrom || "performers");
-          }}
-        />
-      </PerfHead>
-
-      <div className="sdr-dp-pfactions">
-        <button
-          type="button"
-          className="btn btn-outline-secondary"
-          title={t("dp.panel.discoverTabTitle")}
-          onClick={() => {
-            try {
-              sessionStorage.setItem(
-                "SDR:dp:openTab",
-                String(performer.localId)
-              );
-            } catch {
-              /* the tab still opens, just not on Discover */
-            }
-            window.location.assign(appUrl(`/performers/${performer.localId}`));
-          }}
-        >
-          {t("dp.panel.discoverTab")}
-        </button>
-        <BoxLink
-          endpoint={endpoint}
-          href={`${boxWebBase(endpoint)}/performers/${performer.stashId}`}
-        />
-      </div>
-
+    <PerformerPage
+      profile={{
+        name: performer.name,
+        image: performer.image,
+        gender: detail?.gender,
+        birthDate: detail?.birth_date || detail?.birthdate,
+        country: detail?.country,
+        aliases: detail?.alias_list || detail?.aliases || undefined,
+        ethnicity: detail?.ethnicity,
+        hairColor: detail?.hair_color,
+        eyeColor: detail?.eye_color,
+        heightCm: detail?.height_cm,
+        measurements: detail?.measurements,
+        fakeTits: detail?.fake_tits,
+        careerStart: detail?.career_start,
+        careerEnd: detail?.career_end,
+        stashIds: (detail?.stash_ids?.filter(
+          (id) => id?.endpoint && id?.stash_id
+        ).length
+          ? detail.stash_ids
+          : [{ endpoint: source.endpoint, stash_id: performer.stashId }]
+        ).map((id) => ({
+          endpoint: String(id.endpoint),
+          stash_id: String(id.stash_id),
+          name: brandNameWith(String(id.endpoint)),
+        })),
+      }}
+    >
+      <nav>
+        <ul className="nav nav-tabs">
+          <li className="nav-item">
+            <a className="nav-link active" role="tab" aria-selected="true">
+              {t("dp.panel.relatedScenes")}
+              <span className="badge bg-secondary">{group.items.length}</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
       <FilterScenes items={group.items} />
-    </>
+    </PerformerPage>
   );
 }
 

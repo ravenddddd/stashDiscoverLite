@@ -16,6 +16,8 @@ export interface LibrariesLike {
   ReactRouterDOM: Record<string, unknown>;
   ReactFontAwesome: { FontAwesomeIcon: unknown };
   FontAwesomeSolid: Record<string, unknown>;
+  /** Stash's own react-intl module (`useIntl`, `FormattedMessage`, ...). */
+  Intl?: Record<string, unknown>;
 }
 
 /** The patch hooks: an "after" hook sees the props, the context and the render. */

@@ -131,18 +131,16 @@ describe("renderPerfFilter", () => {
     expect(content.textContent).toContain("Open from a performer card");
   });
 
-  it("renders the head, the actions and the scenes", () => {
+  it("renders Stash's detail header and the scenes", () => {
     pageState.perfGroup = performerGroup();
     pageState.perfFrom = "performers";
     const content = renderTree(React.createElement(PerfFilterView)).container;
-    expect(content.querySelector(".sdr-dp-pfhead.has-back")).not.toBeNull();
-    expect(content.querySelector(".sdr-dp-pfname")?.textContent).toBe("A");
-    expect(content.textContent).toContain("1 new · newest 2026-01-02");
-    expect(content.textContent).toContain("Discover tab");
+    expect(content.querySelector(".detail-header")).not.toBeNull();
+    expect(content.querySelector(".performer-name")?.textContent).toBe("A");
+    expect(
+      content.querySelector(".detail-body .performer-tabs")
+    ).not.toBeNull();
     expect(content.querySelectorAll(".scene-card")).toHaveLength(1);
-
-    (content.querySelector(".sdr-dp-extbtn") as HTMLElement).click();
-    expect(switchView).toHaveBeenCalledWith("performers");
   });
 
   it("lists the group's scenes even without a performer-ignore record", () => {

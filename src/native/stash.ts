@@ -15,6 +15,8 @@ interface Libraries {
   };
   FontAwesomeSolid?: Record<string, unknown>;
   ReactFontAwesome?: { FontAwesomeIcon?: unknown };
+  /** Stash's own react-intl module. */
+  Intl?: Record<string, unknown>;
 }
 
 function libraries(): Libraries | undefined {
@@ -150,6 +152,7 @@ function iconDefinition(name: string): unknown {
 
 export const faCheck = iconDefinition("faCheck");
 export const faChevronDown = iconDefinition("faChevronDown");
+export const faChevronUp = iconDefinition("faChevronUp");
 export const faUser = iconDefinition("faUser");
 export const faTimes = iconDefinition("faTimes");
 export const faCaretUp = iconDefinition("faCaretUp");
@@ -209,10 +212,24 @@ export function Icon(props: Record<string, unknown>): unknown {
 }
 
 /**
- * The copied components ask for Stash's own message ids. Their roots are
- * outside Stash's IntlProvider, so the bridge's formatter answers directly.
+ * Stash's own react-intl, when the host exposes it.
+ *
+ * The copied components live inside Stash's React tree, so the native hooks
+ * answer with Stash's message catalog (labels, `gender_types.*`, ...) in the
+ * reader's language without the plugin carrying a second copy of those keys.
+ * Older hosts — and the jsdom tests — fall back to the plugin's catalog.
  */
-export function useIntl() {
+type IntlLike = {
+  useIntl?: () => {
+    formatMessage(
+      descriptor: { id: string },
+      values?: Record<string, string | number>
+    ): string;
+  };
+  FormattedMessage?: unknown;
+};
+
+function fallbackUseIntl() {
   return {
     formatMessage(
       descriptor: { id: string },
@@ -226,12 +243,23 @@ export function useIntl() {
   };
 }
 
-export function FormattedMessage(props: {
+function fallbackFormattedMessage(props: {
   id: string;
   values?: Record<string, string | number>;
 }): unknown {
   return tn(props.id, props.values);
 }
+
+const nativeIntl = libraries()?.Intl as IntlLike | undefined;
+
+export const useIntl =
+  (nativeIntl?.useIntl as typeof fallbackUseIntl | undefined) ??
+  fallbackUseIntl;
+
+export const FormattedMessage =
+  (nativeIntl?.FormattedMessage as
+    | typeof fallbackFormattedMessage
+    | undefined) ?? fallbackFormattedMessage;
 
 export function FormattedNumber(props: { value: number }): unknown {
   return new Intl.NumberFormat().format(props.value);

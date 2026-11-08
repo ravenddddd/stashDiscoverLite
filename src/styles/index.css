@@ -1651,10 +1651,6 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   letter-spacing: 0.3px;
   color: var(--sdr-sx-tx3);
 }
-.sdr-dp-gm { font-size: 12px; line-height: 1; font-weight: 600; }
-.sdr-dp-gm.gm-f { color: #e2649e; }
-.sdr-dp-gm.gm-m { color: #4d9fe0; }
-.sdr-dp-gm.gm-x { color: #a173d8; }
 .sdr-dp-igage { font-variant-numeric: tabular-nums; }
 .sdr-dp-modal.sdr-dp-igmodal { width: min(420px, 92vw); }
 .sdr-dp-igcover {
