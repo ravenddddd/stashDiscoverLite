@@ -190,6 +190,26 @@ export async function changePerPage(newPerPage: number): Promise<void> {
 }
 
 /**
+ * The toolbar toggle: hide scenes that are not released yet (the default) or
+ * include them. The read itself carries the filter, so both the paged and the
+ * fully-stored modes have to be asked again.
+ */
+export async function setReleasedOnly(value: boolean): Promise<void> {
+  if (_state.releasedOnly === value) return;
+  _state.releasedOnly = value;
+  _state.currentPage = 1;
+  requestTabRepaint();
+  try {
+    if (_state.tabComplete) await loadTabAll();
+    else await loadTabPage(1);
+  } catch (error) {
+    console.error("[SDR] released-only toggle failed:", error);
+    _state.loadError = (error as Error | null)?.message ?? String(error);
+  }
+  requestTabRepaint();
+}
+
+/**
  * Re-sort. Only unlocked once the whole list is stored: sorting one page of a
  * date-ordered list is not sorting the list (doc/architecture.md §9.2).
  */

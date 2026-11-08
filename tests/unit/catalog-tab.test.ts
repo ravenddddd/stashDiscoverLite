@@ -128,6 +128,7 @@ describe("loadCatalogTabPage", () => {
       offset: 0,
       limit: 40,
       showIgnored: false,
+      releasedOnly: true,
     });
     expect(mockStream).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -135,6 +136,7 @@ describe("loadCatalogTabPage", () => {
         stream: "entity:performer:p1",
         missingOnly: true,
         includeIgnored: false,
+        includeUpcoming: false,
       })
     );
     expect(page.items).toHaveLength(1);
@@ -143,6 +145,33 @@ describe("loadCatalogTabPage", () => {
     expect(page.total).toBe(120);
     expect(page.hiddenIgnored).toBe(2);
     expect(page.complete).toBe(false);
+  });
+
+  it("asks for upcoming scenes when released-only is off", async () => {
+    mockStream.mockResolvedValue({
+      endpoint: BOX.endpoint,
+      stream: "entity:performer:p1",
+      scenes: [],
+      count: 0,
+      hidden_ignored: 0,
+      total: 0,
+      released_total: null,
+      pages: 0,
+      fetched_at: 0,
+      complete: false,
+    });
+    await loadCatalogTabPage({
+      box: BOX,
+      entityType: "performer",
+      stashId: "p1",
+      offset: 0,
+      limit: 40,
+      showIgnored: false,
+      releasedOnly: false,
+    });
+    expect(mockStream).toHaveBeenCalledWith(
+      expect.objectContaining({ includeUpcoming: true })
+    );
   });
 
   it("names the studio stream for a studio entity", async () => {
@@ -165,6 +194,7 @@ describe("loadCatalogTabPage", () => {
       offset: 0,
       limit: 40,
       showIgnored: true,
+      releasedOnly: true,
     });
     expect(mockStream).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -301,6 +301,8 @@
   "tab.select.page.select": "このページを全選択",
   "tab.select.skipped": " · {count} 件は既に無視済み、スキップ",
   "tab.select.undo": "元に戻す",
+  "tab.toolbar.releasedOnly": "発売済みのみ",
+  "tab.toolbar.releasedOnlyHint": "未発売のシーンを隠す",
   "test.again": "再テスト",
   "test.testing": "テスト中…"
 }

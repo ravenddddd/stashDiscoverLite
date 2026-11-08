@@ -301,6 +301,8 @@
   "tab.select.page.select": "全选本页",
   "tab.select.skipped": " · {count} 部已在列表，跳过",
   "tab.select.undo": "撤销",
+  "tab.toolbar.releasedOnly": "只显示已发售",
+  "tab.toolbar.releasedOnlyHint": "隐藏尚未发售的场景",
   "test.again": "重新测试",
   "test.testing": "测试中…"
 }

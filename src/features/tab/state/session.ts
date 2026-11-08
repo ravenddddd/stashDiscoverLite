@@ -41,6 +41,8 @@ export interface SessionState {
   zoom: number;
   searchQuery: string;
   showIgnored: boolean;
+  /** Hide scenes that are not released yet (the toolbar toggle). */
+  releasedOnly: boolean;
   // modal (the DOM renderer)
   modal: unknown;
   modalDetail: unknown;
@@ -74,6 +76,7 @@ export const sessionState: SessionState = {
   zoom: 1,
   searchQuery: "",
   showIgnored: false,
+  releasedOnly: true,
   modal: null,
   modalDetail: null,
   queryBoxes: [],

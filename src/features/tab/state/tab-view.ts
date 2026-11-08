@@ -28,6 +28,8 @@ export interface ToolbarView {
   selecting: boolean;
   /** The whole list is stored: search and sort are unlocked. */
   filterable: boolean;
+  /** "Released only" is on: scenes that are not out yet are hidden. */
+  releasedOnly: boolean;
 }
 
 export interface FooterView {
@@ -87,6 +89,7 @@ export const useTabView = create<TabViewStore>((set) => ({
     zoom: 1,
     selecting: false,
     filterable: false,
+    releasedOnly: true,
   },
   footer: EMPTY_FOOTER,
   cards: { visible: false, cards: [], zoom: 1, revision: 0 },

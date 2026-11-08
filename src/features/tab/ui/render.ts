@@ -75,6 +75,7 @@ export function renderTabContent(): void {
       zoom: _state.zoom,
       selecting: !!getSelection().on,
       filterable: local,
+      releasedOnly: _state.releasedOnly,
     },
     footer: {
       visible: true,

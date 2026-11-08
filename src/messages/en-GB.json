@@ -301,6 +301,8 @@
   "tab.select.page.select": "Select this page",
   "tab.select.skipped": " · {count} already ignored, skipped",
   "tab.select.undo": "Undo",
+  "tab.toolbar.releasedOnly": "Released only",
+  "tab.toolbar.releasedOnlyHint": "Hide scenes that have not been released yet",
   "test.again": "Test again",
   "test.testing": "Testing…"
 }

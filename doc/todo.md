@@ -442,6 +442,25 @@ Options, cheapest first:
   reduced to the catalog view and the import flow was removed.
 - `session.ts` still carries fields for the removed panels/find flow
   (`findOpen`, `editWatching`, `boxStatus`, …); prune once nothing reads them.
+
+## Released-only toggle scope (parked 2026-11-08)
+
+The performer/studio tab's toolbar has a "Released only" toggle. Today it is
+one module-level flag in `sessionState`: it survives switching performers and
+studios, resets on a page reload (nothing is persisted), and only affects the
+injected tab — the Discover page's feed is always released-only and the
+plugin's performer page always includes upcoming rows.
+
+Open: what the intended scope is.
+
+- persist it (localStorage, like the Discover page's `prefs`), so a reload
+  keeps the choice; or
+- reset it per entity in `loadMissingScenes`, so every performer starts with
+  the default; or
+- leave it session-global (current behaviour) and stop thinking about it.
+
+Both changes are small; the decision is a product one.
+
 ## Rename the plugin to stashDiscoverLite
 
 Decided 2026-11-08: the name is no longer right (the plugin is not a "ravend"

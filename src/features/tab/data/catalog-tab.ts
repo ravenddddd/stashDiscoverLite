@@ -139,6 +139,8 @@ export async function loadCatalogTabPage(input: {
   offset: number;
   limit: number;
   showIgnored: boolean;
+  /** The toolbar toggle: false includes scenes that are not out yet. */
+  releasedOnly: boolean;
 }): Promise<CatalogTabPage> {
   const result = await catalogStream({
     endpoint: input.box.endpoint,
@@ -147,6 +149,7 @@ export async function loadCatalogTabPage(input: {
     limit: input.limit,
     missingOnly: true,
     includeIgnored: input.showIgnored,
+    includeUpcoming: !input.releasedOnly,
   });
   const rows = Array.isArray(result?.scenes) ? result.scenes : [];
   const items: CatalogTabItem[] = rows.map((row) => ({

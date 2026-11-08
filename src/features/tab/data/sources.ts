@@ -68,6 +68,7 @@ export async function loadTabPage(page: number): Promise<boolean> {
     offset,
     limit: _state.perPage,
     showIgnored: _state.showIgnored,
+    releasedOnly: _state.releasedOnly,
   });
   applyPage(result);
   prefetchImages(
@@ -101,6 +102,7 @@ export async function loadTabAll(): Promise<boolean> {
       : { performer: found.stashId }),
     missingOnly: true,
     includeIgnored: _state.showIgnored,
+    releasedOnly: _state.releasedOnly,
     limit: 0,
   });
   _state.cachedMissing = result.scenes.map((row) => ({

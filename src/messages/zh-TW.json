@@ -301,6 +301,8 @@
   "tab.select.page.select": "全選本頁",
   "tab.select.skipped": " · {count} 部已在清單，跳過",
   "tab.select.undo": "復原",
+  "tab.toolbar.releasedOnly": "只顯示已發售",
+  "tab.toolbar.releasedOnlyHint": "隱藏尚未發售的場景",
   "test.again": "重新測試",
   "test.testing": "測試中…"
 }

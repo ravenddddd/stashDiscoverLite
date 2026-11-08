@@ -2076,6 +2076,7 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 .sdr-tab-pane.is-selecting .filtered-list-toolbar .search-term-input,
 .sdr-tab-pane.is-selecting .filtered-list-toolbar .sort-by-select,
 .sdr-tab-pane.is-selecting .filtered-list-toolbar .page-size-selector,
+.sdr-tab-pane.is-selecting .filtered-list-toolbar .sdr-released-toggle,
 .sdr-tab-pane.is-selecting .filtered-list-toolbar .zoom-slider-container,
 .sdr-tab-pane.is-selecting .filtered-list-toolbar .sdr-tab-refresh,
 .sdr-tab-pane.is-selecting .filtered-list-toolbar .sdr-tabsel-btn,

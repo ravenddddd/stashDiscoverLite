@@ -47,9 +47,11 @@ import { cleanup, render } from "@testing-library/react";
 
 const setIgnoredShown = vi.fn();
 const retryLoad = vi.fn();
+const setReleasedOnly = vi.fn();
 vi.mock("@/features/tab/controller", () => ({
   setIgnoredShown: (...args: unknown[]) => setIgnoredShown(...args),
   retryLoad: () => retryLoad(),
+  setReleasedOnly: (...args: unknown[]) => setReleasedOnly(...args),
   setSearchQuery: vi.fn(),
   setZoom: vi.fn(),
   goToPage: vi.fn(),
@@ -212,6 +214,21 @@ describe("the pane", () => {
       "0-0 of 0"
     );
     expect(container.querySelectorAll(".scene-card")).toHaveLength(0);
+  });
+
+  it("toggles released-only from the toolbar", () => {
+    mountPane();
+    renderTabContent();
+    renderUI(React.createElement(TabPane, null));
+
+    const toggle = container.querySelector(
+      "[data-sdr-released-toggle]"
+    ) as HTMLElement;
+    expect(toggle).not.toBeNull();
+    // On by default: the button is pressed and asks for the filter to open.
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    toggle.click();
+    expect(setReleasedOnly).toHaveBeenCalledWith(false);
   });
 
   it("shows the catalog-read error and retries", () => {

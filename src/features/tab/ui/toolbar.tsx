@@ -16,7 +16,7 @@ import { PageSizeSelector } from "@/native/PageSizeSelector";
 import { SortBySelect } from "@/native/SortBySelect";
 import { SelectionBar } from "./selection-bar";
 import { scanEntity, setSearchQuery, setZoom } from "../controller";
-import { changePerPage, changeSort } from "../controller";
+import { changePerPage, changeSort, setReleasedOnly } from "../controller";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -90,6 +90,21 @@ export function TabToolbar(): unknown {
         pageSize={state.perPage}
         setPageSize={(size) => changePerPage(size)}
       />
+
+      {/* The released-only switch: on by default, matching the catalogue's
+          own default. Turning it off adds the not-yet-released rows, which
+          the cards mark with the preview badge. */}
+      <Button
+        variant="secondary"
+        className="sdr-released-toggle"
+        data-sdr-released-toggle=""
+        active={state.releasedOnly}
+        aria-pressed={state.releasedOnly}
+        title={t("tab.toolbar.releasedOnlyHint")}
+        onClick={() => void setReleasedOnly(!state.releasedOnly)}
+      >
+        {t("tab.toolbar.releasedOnly")}
+      </Button>
 
       {state.selecting ? <SelectionBar /> : null}
 
