@@ -73,7 +73,7 @@ class StoreTest(unittest.TestCase):
             }
         finally:
             conn.close()
-        self.assertEqual(version, 20)
+        self.assertEqual(version, 21)
         for name in (
             "scenes",
             "trend",
@@ -110,7 +110,7 @@ class StoreTest(unittest.TestCase):
         self.assertIn("scenes", tables)
 
     def test_a_partial_schema_at_the_current_version_is_repaired(self):
-        # A racing upgrade (or a killed process) can leave user_version at 20
+        # A racing upgrade (or a killed process) can leave user_version at the current version
         # with tables missing; every read would then fail with "no such table".
         self.run_op("decisions.list")
         conn = self.connect()
@@ -149,7 +149,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 20)
+        self.assertEqual(version, 21)
         for name in ("scenes", "image_files", "stream_state", "trend"):
             self.assertIn(name, names)
 
@@ -353,7 +353,7 @@ class StoreTest(unittest.TestCase):
             {"kind": "ignored", "endpoint": ENDPOINT, "scene_id": "s1"},
         )
         result = self.run_op("debug.reset", {})
-        self.assertEqual(result["version"], 20)
+        self.assertEqual(result["version"], 21)
         self.assertEqual(
             self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["count"], 0
         )

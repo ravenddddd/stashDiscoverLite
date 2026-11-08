@@ -11,11 +11,16 @@ The background work is not here: `Sync` and `Scan` are Stash plugin tasks
 
 from ..store import catalog, db, decisions, images, schema, shots
 from ..store import fields, sync_state, trend
-from . import box_scene, streams as stream_ops, sync_daemon
+from . import box_profile, box_scene, streams as stream_ops, sync_daemon
 
 # These talk to Stash (config, library, job queue) or to a source, so the
 # dispatcher hands them the instance this process was started by.
-WITH_STASH = ("catalog.stream", "sync.daemon", "sync.status")
+WITH_STASH = (
+    "catalog.stream",
+    "box.profile",
+    "sync.daemon",
+    "sync.status",
+)
 
 DEFAULT_REFRESH_MINUTES = 720
 
@@ -118,6 +123,7 @@ OPS = {
     "image.ensure": images.ensure,
     "image.reconcile": images.reconcile,
     "box.refresh_scene": box_scene.refresh_scene,
+    "box.profile": box_profile.profile,
     "sync.daemon": sync_daemon.action,
     "sync.status": sync_status,
     "debug.reset": debug_reset,

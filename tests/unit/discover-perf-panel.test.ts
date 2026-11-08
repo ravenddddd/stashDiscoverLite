@@ -3,7 +3,7 @@
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render as renderTree } from "@testing-library/react";
+import { act, cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/discover/context";
 import { installReactDom } from "./helpers/react-dom";
@@ -14,11 +14,11 @@ const render = vi.fn();
 const switchView = vi.fn();
 const callGQL = vi.fn();
 const catalogScenes = vi.fn();
-const catalogPerformer = vi.fn();
+const boxPerformerProfile = vi.fn();
 
 vi.mock("@/api/catalog", () => ({
   catalogScenes: (...args: unknown[]) => catalogScenes(...args),
-  catalogPerformer: (...args: unknown[]) => catalogPerformer(...args),
+  boxPerformerProfile: (...args: unknown[]) => boxPerformerProfile(...args),
 }));
 
 function performerGroup() {
@@ -112,16 +112,14 @@ beforeEach(() => {
       },
     ],
   });
-  catalogPerformer.mockResolvedValue({
-    performer: {
-      id: "p1",
-      name: "A",
-      image: "",
-      gender: "FEMALE",
-      birth_date: "",
-      country: "",
-      aliases: [],
-    },
+  boxPerformerProfile.mockResolvedValue({
+    id: "p1",
+    name: "A",
+    image: "",
+    gender: "FEMALE",
+    birth_date: "",
+    country: "",
+    aliases: [],
   });
 });
 
@@ -131,10 +129,16 @@ describe("renderPerfFilter", () => {
     expect(content.textContent).toContain("Open from a performer card");
   });
 
-  it("renders Stash's detail header and the scenes", () => {
+  it("renders Stash's detail header and the scenes", async () => {
     pageState.perfGroup = performerGroup();
     pageState.perfFrom = "performers";
-    const content = renderTree(React.createElement(PerfFilterView)).container;
+    let content: HTMLElement | null = null;
+    // The page waits for the local profile, as Stash's performer loader does.
+    await act(async () => {
+      content = renderTree(React.createElement(PerfFilterView)).container;
+      await Promise.resolve();
+    });
+    content = content as unknown as HTMLElement;
     expect(content.querySelector(".detail-header")).not.toBeNull();
     expect(content.querySelector(".performer-name")?.textContent).toBe("A");
     expect(
@@ -143,9 +147,54 @@ describe("renderPerfFilter", () => {
     expect(content.querySelectorAll(".scene-card")).toHaveLength(1);
   });
 
-  it("lists the group's scenes even without a performer-ignore record", () => {
+  it("shows the source profile for a performer who is not in the library", async () => {
+    boxPerformerProfile.mockResolvedValue({
+      id: "p9",
+      name: "B",
+      image: "b.jpg",
+      gender: "FEMALE",
+      birth_date: "1995-02-03",
+      country: "JP",
+      aliases: ["Bee"],
+      ethnicity: "Asian",
+      height: 156,
+      band_size: 86,
+      cup_size: "D",
+      waist_size: 58,
+      hip_size: 85,
+    });
+    pageState.perfGroup = {
+      performer: { stashId: "p9", name: "B", image: "b.jpg", localId: null },
+      newest: "",
+      items: [],
+    };
+    let content: HTMLElement | null = null;
+    await act(async () => {
+      content = renderTree(React.createElement(PerfFilterView)).container;
+      await Promise.resolve();
+    });
+    content = content as unknown as HTMLElement;
+    expect(boxPerformerProfile).toHaveBeenCalledWith(
+      "https://javstash.org/graphql",
+      "p9"
+    );
+    expect(content.querySelector(".detail-item.gender")).not.toBeNull();
+    expect(content.querySelector(".detail-item.country")).not.toBeNull();
+    expect(content.querySelector(".alias-head")?.textContent).toBe("Bee");
+    expect(
+      content.querySelector(".detail-item.measurements .detail-item-value")
+        ?.textContent
+    ).toBe("86D-58-85");
+  });
+
+  it("lists the group's scenes even without a performer-ignore record", async () => {
     pageState.perfGroup = performerGroup();
-    const content = renderTree(React.createElement(PerfFilterView)).container;
+    let content: HTMLElement | null = null;
+    await act(async () => {
+      content = renderTree(React.createElement(PerfFilterView)).container;
+      await Promise.resolve();
+    });
+    content = content as unknown as HTMLElement;
     expect(content.textContent).not.toContain("This performer is ignored");
   });
 });

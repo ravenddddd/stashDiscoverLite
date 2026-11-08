@@ -193,3 +193,25 @@ def scene_detail(box, scene_id, timeout=DEFAULT_TIMEOUT):
         timeout,
     )
     return data.get("findScene")
+
+
+# The performer page's full profile. Cards only need the basic fields, so this
+# selection is used by `box.profile` alone, not by the crawl.
+PERFORMER_FIELDS = (
+    "id name disambiguation gender birth_date death_date country ethnicity "
+    "hair_color eye_color height band_size cup_size waist_size hip_size "
+    "breast_type career_start_year career_end_year aliases "
+    "tattoos { location description } piercings { location description } "
+    "images { url }"
+)
+
+
+def performer_detail(box, performer_id, timeout=DEFAULT_TIMEOUT):
+    """One performer's full record, as the source has it."""
+    data = query(
+        box,
+        "query($id:ID!){findPerformer(id:$id){" + PERFORMER_FIELDS + "}}",
+        {"id": performer_id},
+        timeout,
+    )
+    return data.get("findPerformer")

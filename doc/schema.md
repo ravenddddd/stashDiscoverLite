@@ -19,7 +19,7 @@ a card: one source's scene, with no URL identity and no cross-source merge.
 `foreign_keys=ON` and `synchronous=FULL`. Several plugin processes can run at
 once (an operation, a task, the heartbeat), so the busy timeout is not optional.
 
-## Schema version 20
+## Schema versions 20 & 21
 
 The project has never been released, so v20 **drops every earlier table and
 recreates the schema**. There is no data migration and no backfill.
@@ -104,6 +104,16 @@ is how many source pages of that list are in `scenes`; `total` and
 pages beside it.
 
 ### scene_performers / box_performers / box_studios
+
+### box_performers.profile_json (v21)
+
+The card fields are refreshed by every scene crawl; the performer page's extra
+fields (ethnicity, colours, height, band/cup/waist/hip, breast type, career
+years, tattoos, piercings, disambiguation) are fetched once from the source when
+the page opens (`box.profile`) and stored as one JSON column with
+`profile_at`. Nothing filters on them, they are read whole for one page, and a
+future source field needs no migration. The cache lives for seven days; a failed
+refresh keeps the previous copy.
 
 `scene_performers(endpoint, box_scene_id, box_performer_id)` has a cascading
 foreign key to `scenes` and an index on `(endpoint, box_performer_id)`.

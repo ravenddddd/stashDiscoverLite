@@ -42,6 +42,8 @@ export interface PerformerDetail {
   fake_tits?: string | null;
   career_start?: string | null;
   career_end?: string | null;
+  tattoos?: string | null;
+  piercings?: string | null;
   stash_ids?: Array<{ endpoint?: string; stash_id?: string }> | null;
 }
 
@@ -58,6 +60,8 @@ export interface PerformerProfile {
   heightCm?: number | null;
   measurements?: string | null;
   fakeTits?: string | null;
+  tattoos?: string | null;
+  piercings?: string | null;
   careerStart?: string | null;
   careerEnd?: string | null;
   /** The source links the local performer carries. */
@@ -252,6 +256,8 @@ function PerformerDetailsPanel(props: { profile: PerformerProfile }): unknown {
       />
       <DetailItem id="measurements" value={profile.measurements} />
       <DetailItem id="fake_tits" value={profile.fakeTits} />
+      <DetailItem id="tattoos" value={profile.tattoos} />
+      <DetailItem id="piercings" value={profile.piercings} />
       <DetailItem
         id="career_length"
         value={

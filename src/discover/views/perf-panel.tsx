@@ -4,6 +4,7 @@
  * Cards used to open a floating panel; v20 opens the full page instead, so a
  * performer can be linked, reloaded and gone back to like any other view.
  */
+import { boxPerformerProfile } from "@/api/catalog";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { brandNameWith } from "../bridge";
@@ -104,6 +105,9 @@ export function PerfFilterView(): unknown {
   const performer = group?.performer;
   const localId = performer?.localId;
   const [detail, setDetail] = React.useState<PerformerDetail | null>(null);
+  // Stash paints the performer page only once its data is in; drawing the
+  // header first and filling the fields a moment later makes it flicker.
+  const [detailDone, setDetailDone] = React.useState(false);
 
   // A deep link names the performer, not the group: resolve it from the
   // window's dataset, or build a head-only group from the linked library.
@@ -148,24 +152,63 @@ export function PerfFilterView(): unknown {
   }, [group, wantedId, state.d.latest, source?.endpoint]);
 
   React.useEffect(() => {
-    if (!localId) return;
+    setDetailDone(false);
     let live = true;
-    // Local performer detail fill: gender, age, aliases, country flag.
-    pageActions()
-      .callGQL<{ findPerformer?: Record<string, unknown> | null }>(
-        "query($id:ID!){findPerformer(id:$id){id gender birthdate country alias_list ethnicity hair_color eye_color height_cm measurements fake_tits career_start career_end stash_ids{endpoint stash_id}}}",
-        { id: localId }
+    const done = () => {
+      if (live) setDetailDone(true);
+    };
+    if (localId) {
+      // In the library: the local record is the fuller profile.
+      pageActions()
+        .callGQL<{ findPerformer?: Record<string, unknown> | null }>(
+          "query($id:ID!){findPerformer(id:$id){id gender birthdate country alias_list ethnicity hair_color eye_color height_cm measurements fake_tits career_start career_end stash_ids{endpoint stash_id}}}",
+          { id: localId }
+        )
+        .then((data) => {
+          if (live && data?.findPerformer) {
+            setDetail(data.findPerformer as PerformerDetail);
+          }
+        })
+        .catch(() => undefined)
+        .finally(done);
+    } else {
+      // Not in the library: ask the source for the full record. The server
+      // keeps it for a week, so this is one request per performer, not per
+      // visit.
+      boxPerformerProfile(
+        String(source?.endpoint ?? ""),
+        String(performer?.stashId ?? "")
       )
-      .then((data) => {
-        if (live && data?.findPerformer) {
-          setDetail(data.findPerformer as PerformerDetail);
-        }
-      })
-      .catch(() => undefined);
+        .then((profile) => {
+          if (!live || !profile) return;
+          setDetail({
+            gender: profile.gender,
+            birth_date: profile.birth_date,
+            country: profile.country,
+            aliases: profile.aliases,
+            ethnicity: profile.ethnicity,
+            hair_color: profile.hair_color,
+            eye_color: profile.eye_color,
+            height_cm: profile.height,
+            measurements: measurementsOf(profile),
+            fake_tits: profile.breast_type,
+            tattoos: bodyMods(profile.tattoos),
+            piercings: bodyMods(profile.piercings),
+            career_start: profile.career_start_year
+              ? String(profile.career_start_year)
+              : null,
+            career_end: profile.career_end_year
+              ? String(profile.career_end_year)
+              : null,
+          });
+        })
+        .catch(() => undefined)
+        .finally(done);
+    }
     return () => {
       live = false;
     };
-  }, [localId]);
+  }, [localId, source?.endpoint, performer?.stashId]);
 
   if (!group || !source || !performer) {
     return wantedId ? (
@@ -174,6 +217,9 @@ export function PerfFilterView(): unknown {
       <StateBox kind="empty" message={t("dp.panel.openFromPerformer")} />
     );
   }
+  if (!detailDone) {
+    return <StateBox kind="loading" />;
+  }
   const _endpoint = source.endpoint;
   return (
     <PerformerPage
@@ -181,9 +227,14 @@ export function PerfFilterView(): unknown {
         name: performer.name,
         image: performer.image,
         gender: detail?.gender,
-        birthDate: detail?.birth_date || detail?.birthdate,
-        country: detail?.country,
-        aliases: detail?.alias_list || detail?.aliases || undefined,
+        birthDate:
+          detail?.birth_date || detail?.birthdate || performer.birthdate,
+        country: detail?.country || performer.country,
+        aliases:
+          detail?.alias_list ||
+          detail?.aliases ||
+          performer.aliases ||
+          undefined,
         ethnicity: detail?.ethnicity,
         hairColor: detail?.hair_color,
         eyeColor: detail?.eye_color,
@@ -217,6 +268,43 @@ export function PerfFilterView(): unknown {
       <FilterScenes items={group.items} />
     </PerformerPage>
   );
+}
+
+/**
+ * `[{location, description}]` -> the one string Stash stores, one line each.
+ *
+ * Stash's own stash-box query asks for the same two subfields and keeps the
+ * result as a multi-line string (`.detail-item-value` uses `pre-line`).
+ */
+function bodyMods(
+  list: Array<{ location?: string; description?: string }> | undefined
+): string | null {
+  if (!Array.isArray(list) || !list.length) return null;
+  const lines = list
+    .map((item) => {
+      const location = String(item?.location ?? "").trim();
+      const description = String(item?.description ?? "").trim();
+      if (location && description) return `${location}: ${description}`;
+      return description || location;
+    })
+    .filter(Boolean);
+  return lines.length ? lines.join("\n") : null;
+}
+
+/** `86D-58-85`: the source's four numbers as Stash's one string. */
+function measurementsOf(profile: {
+  band_size?: number;
+  cup_size?: string;
+  waist_size?: number;
+  hip_size?: number;
+}): string | null {
+  const band = profile.band_size
+    ? `${profile.band_size}${profile.cup_size ?? ""}`
+    : "";
+  const waist = profile.waist_size ? String(profile.waist_size) : "";
+  const hip = profile.hip_size ? String(profile.hip_size) : "";
+  const parts = [band, waist, hip];
+  return parts.some(Boolean) ? parts.join("-").replace(/^-+|-+$/g, "") : null;
 }
 
 /** The paginated scene list both filter views end with. */

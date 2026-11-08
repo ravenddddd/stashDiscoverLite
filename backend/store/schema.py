@@ -13,7 +13,9 @@ an index lookup.
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
-SCHEMA_VERSION = 20
+import sqlite3
+
+SCHEMA_VERSION = 21
 
 _TABLES = (
     "scenes",
@@ -141,6 +143,9 @@ CREATE TABLE IF NOT EXISTS box_performers (
   country TEXT,
   aliases_json TEXT,
   updated_at INTEGER,
+  -- The performer page's extra fields, as the source returned them (v21).
+  profile_json TEXT NOT NULL DEFAULT '',
+  profile_at INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (endpoint, box_performer_id)
 ) WITHOUT ROWID;
 
@@ -187,7 +192,26 @@ def _migrate_v20(conn):
     _create(conn)
 
 
-MIGRATIONS = ((20, _migrate_v20),)
+def _migrate_v21(conn):
+    """The performer page asks its source for the fields cards do not need.
+
+    Kept as JSON rather than a dozen columns: nothing filters on them, they are
+    read whole for one page, and a future source field needs no new migration.
+    """
+    for column, ddl in (
+        ("profile_json", "TEXT NOT NULL DEFAULT ''"),
+        ("profile_at", "INTEGER NOT NULL DEFAULT 0"),
+    ):
+        try:
+            conn.execute(
+                "ALTER TABLE box_performers ADD COLUMN {} {}".format(column, ddl)
+            )
+        except sqlite3.OperationalError as exc:
+            if "duplicate column" not in str(exc).lower():
+                raise
+
+
+MIGRATIONS = ((20, _migrate_v20), (21, _migrate_v21))
 
 
 def _complete(conn):

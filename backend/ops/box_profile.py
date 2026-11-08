@@ -1,0 +1,44 @@
+"""One performer's full profile, fetched when its page opens.
+
+The catalog stores what a card needs; the extra fields (ethnicity, colours,
+height, measurements, career) cost one source request per performer and are
+only shown on the performer page. They are cached in the store for a week, so
+opening the same page again is a local read.
+"""
+
+from ..services import box as box_service
+from ..services import sources
+from ..store import db, fields, profiles
+
+
+def profile(conn, payload, _plugin_dir=None, stash=None):
+    endpoint = fields.part(payload, "endpoint")
+    performer_id = fields.text(payload, "performer_id").strip()
+    force = payload.get("force") is True
+
+    stored = profiles.load(conn, endpoint, performer_id)
+    now = db.now_ms()
+    if (
+        not force
+        and stored["profile"]
+        and now - stored["at"] < profiles.TTL_MS
+    ):
+        return {"performer": stored["performer"], "cached": True}
+
+    boxes = sources.boxes_from(payload, stash)
+    box = boxes.get(endpoint)
+    if box is None:
+        raise ValueError("source is not configured")
+    try:
+        data = box_service.performer_detail(box, performer_id)
+    except box_service.BoxError as error:
+        # A source failure is not a page failure: the basics still render.
+        return {
+            "performer": stored["performer"],
+            "cached": False,
+            "error": error.message,
+        }
+    if not isinstance(data, dict):
+        return {"performer": stored["performer"], "cached": False}
+    fresh = profiles.save(conn, endpoint, performer_id, data)
+    return {"performer": fresh["performer"], "cached": False}

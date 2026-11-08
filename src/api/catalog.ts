@@ -139,6 +139,34 @@ export async function catalogScene(
   return result?.scene ?? null;
 }
 
+/**
+ * The performer page's full profile, fetched from the source when the page
+ * opens and cached server-side. `catalog.performer` keeps the card fields.
+ */
+export interface BoxPerformerProfile {
+  id: string;
+  name?: string;
+  image?: string;
+  gender?: string;
+  birth_date?: string;
+  country?: string;
+  aliases?: string[];
+  ethnicity?: string;
+  hair_color?: string;
+  eye_color?: string;
+  height?: number;
+  band_size?: number;
+  cup_size?: string;
+  waist_size?: number;
+  hip_size?: number;
+  breast_type?: string;
+  tattoos?: Array<{ location?: string; description?: string }>;
+  piercings?: Array<{ location?: string; description?: string }>;
+  career_start_year?: number;
+  career_end_year?: number;
+  disambiguation?: string;
+}
+
 /** One box performer's profile, as the sync stored it. */
 export interface CatalogPerformer {
   id: string;
@@ -195,6 +223,27 @@ export async function catalogPerformer(
     mode: "store",
     op: "catalog.performer",
     payload: { endpoint, performer_id: performerId },
+  });
+  return result?.performer ?? null;
+}
+
+/**
+ * The extended profile for a performer who is not in the library.
+ *
+ * The server answers from its cache when it has a recent copy; otherwise it
+ * asks the source once and stores the answer.
+ */
+export async function boxPerformerProfile(
+  endpoint: string,
+  performerId: string,
+  force = false
+): Promise<BoxPerformerProfile | null> {
+  const result = await runPluginOp<{
+    performer: BoxPerformerProfile | null;
+  }>({
+    mode: "store",
+    op: "box.profile",
+    payload: { endpoint, performer_id: performerId, force },
   });
   return result?.performer ?? null;
 }
