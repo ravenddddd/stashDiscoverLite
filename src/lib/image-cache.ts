@@ -13,6 +13,7 @@
  * list picks up the local path from the catalog row.
  */
 import { runPluginOp } from "@/api/plugin-op";
+import { readPluginSettings } from "@/config/plugin-settings";
 import { PLUGIN_ID } from "@/constants";
 
 const ASSET_ROOT = `/plugin/${PLUGIN_ID}/assets/`;
@@ -80,6 +81,25 @@ export function prefetchImages(
   void runPrefetch();
 }
 
+/**
+ * The image cache budget, from the plugin setting.
+ *
+ * The backend enforces it (it is the one that writes the files); the page only
+ * passes the number so the trim uses what the reader set.
+ */
+let cacheMbValue: number | null = null;
+async function cacheMb(): Promise<number> {
+  if (cacheMbValue !== null) return cacheMbValue;
+  try {
+    const cfg = await readPluginSettings();
+    const parsed = Number.parseInt(String(cfg.imageCacheMb ?? ""), 10);
+    cacheMbValue = Number.isFinite(parsed) && parsed > 0 ? parsed : 512;
+  } catch {
+    cacheMbValue = 512;
+  }
+  return cacheMbValue;
+}
+
 async function runPrefetch(): Promise<void> {
   if (prefetching) return;
   prefetching = true;
@@ -90,7 +110,11 @@ async function runPrefetch(): Promise<void> {
         const result = await runPluginOp<{
           files?: Record<string, string>;
           errors?: Record<string, string>;
-        }>({ mode: "image", op: "image.ensure", payload: { urls: batch } });
+        }>({
+          mode: "image",
+          op: "image.ensure",
+          payload: { urls: batch, cache_mb: await cacheMb() },
+        });
         for (const [url, relPath] of Object.entries(result?.files ?? {})) {
           if (relPath && !locals.has(url)) locals.set(url, relPath);
         }
@@ -134,7 +158,7 @@ export async function cacheMissingImages(
       result = await runPluginOp({
         mode: "image",
         op: "image.ensure",
-        payload: { missing: true },
+        payload: { missing: true, cache_mb: await cacheMb() },
       });
     } catch {
       break;

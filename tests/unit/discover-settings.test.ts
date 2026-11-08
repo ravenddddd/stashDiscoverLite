@@ -104,7 +104,8 @@ describe("renderSettings", () => {
   it("renders every section with catalog labels", () => {
     const content = render();
     const text = content.textContent || "";
-    expect(text).toContain("General");
+    expect(text).toContain("Plugin settings");
+    expect(text).toContain("Jackett and downloader");
     expect(text).toContain("Background sync");
     // The module labels come from the catalog, not from a missing `en` field.
     expect(text).toContain("Sync now");

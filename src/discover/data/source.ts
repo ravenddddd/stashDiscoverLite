@@ -6,7 +6,6 @@
  * session: a refresh or a save invalidates them, because the ownership map is
  * exactly what a save changes.
  */
-import { dpPrefs } from "../state";
 import type { Box } from "./box";
 
 export interface BoxLike {
@@ -31,19 +30,28 @@ export function hostOf(endpoint: string): string {
 }
 
 /**
- * The selected box: the stored endpoint, then a stored name (an old value or
- * the yml `preferredBox` fragment), then the first box.
+ * The selected box: the plugin setting `preferredBox` (an endpoint, a name, or
+ * an endpoint fragment), then the first box.
+ *
+ * v20 keeps this in the plugin settings only: the page used to store a second
+ * copy in localStorage, and the two could disagree.
  */
 export function resolveSource(
   boxes: readonly BoxLike[],
   ymlSettings: { preferredBox?: string } | null | undefined
 ): Source | null {
-  const wanted =
-    String(dpPrefs().source ?? "") || ymlSettings?.preferredBox || "";
+  const wanted = String(ymlSettings?.preferredBox ?? "").trim();
   let pick: BoxLike | null = null;
   if (wanted) {
+    const lowered = wanted.toLowerCase();
     pick = boxes.find((box) => box.endpoint === wanted) ?? null;
     if (!pick) pick = boxes.find((box) => box.name === wanted) ?? null;
+    if (!pick) {
+      pick =
+        boxes.find((box) =>
+          String(box.endpoint).toLowerCase().includes(lowered)
+        ) ?? null;
+    }
   }
   if (!pick) pick = boxes[0] ?? null;
   return pick

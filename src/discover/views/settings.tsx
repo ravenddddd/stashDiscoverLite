@@ -12,22 +12,28 @@ import {
   readPluginSettings,
   writePluginSetting,
 } from "@/config/plugin-settings";
-import { runPluginOp } from "@/api/plugin-op";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
-import { Alert, Button, Card, FormControl, FormSwitch } from "@/native/stash";
+import {
+  Badge,
+  Button,
+  Card,
+  FormControl,
+  FormSwitch,
+  Spinner,
+} from "@/native/stash";
 import { brandNameWith } from "../bridge";
-import { counts, reload as reloadDecisions } from "@/stores/decisions";
 import { runPluginTask } from "@/api/catalog";
+import {
+  pluginErrorMessage,
+  runPluginOp,
+  type ServerText,
+  serverText,
+} from "@/api/plugin-op";
 import { pageActions } from "../context";
-import { type BoxLike, resolveSource } from "../data/source";
-import { dpPrefs, dpSetPrefs, LS_PREFIX, pageState as state } from "../state";
+import type { BoxLike } from "../data/source";
+import { LS_PREFIX, pageState as state } from "../state";
 import { storePrefsReset } from "../prefs";
-
-/** The latest dataset as the source select reads it. */
-interface LatestSource {
-  source?: { endpoint?: string; name?: string };
-}
 
 /** `SettingSection` from Stash: a heading over a card. */
 function SettingSection(props: {
@@ -100,18 +106,158 @@ function Switch(props: {
   );
 }
 
-/** The source value the select shows: the loaded source, else the stored one. */
-function sourceValue(prefs: Record<string, unknown>): string {
-  const latest = state.d.latest as LatestSource | null;
-  if (latest?.source) {
-    return latest.source.endpoint || latest.source.name || "";
-  }
-  if (prefs.source) {
-    // Older versions stored the box name; resolve it to an endpoint here.
-    const chosen = resolveSource(state.boxes as BoxLike[], null);
-    return chosen?.endpoint || String(prefs.source || "");
-  }
-  return "";
+/** A plain text setting (Jackett URL, a password) with a save on blur. */
+function TextSetting(props: {
+  value: string;
+  secret?: boolean;
+  onApply: (value: string) => void;
+}): unknown {
+  const [text, setText] = React.useState(props.value);
+  React.useEffect(() => {
+    setText(props.value);
+  }, [props.value]);
+  return (
+    <FormControl
+      className="input-control"
+      type={props.secret ? "password" : "text"}
+      value={text}
+      onChange={(event: Event) => {
+        setText((event.target as HTMLInputElement).value);
+      }}
+      onBlur={() => props.onApply(text.trim())}
+    />
+  );
+}
+
+/**
+ * The plugin's own settings, edited here instead of in Stash's plugin page.
+ *
+ * The values are the manifest's settings (server-side), because `Sync`, the
+ * source requests and the image cache read them without a browser. This page
+ * is only the editor.
+ */
+function PluginSettingsSection(): unknown {
+  const [cfg, setCfg] = React.useState<Record<string, unknown> | null>(null);
+  const [note, setNote] = React.useState("");
+
+  React.useEffect(() => {
+    readPluginSettings(true)
+      .then((value) => setCfg(value))
+      .catch(() => setCfg({}));
+  }, []);
+
+  const value = cfg ?? {};
+  const text = (key: string): string => {
+    const raw = value[key];
+    return raw === undefined || raw === null ? "" : String(raw);
+  };
+  const number = (key: string, fallback: number): number => {
+    const parsed = Number.parseInt(text(key), 10);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  };
+  const save = (key: string, next: unknown): void => {
+    writePluginSetting(key, next)
+      .then(() => {
+        setCfg((current) => ({ ...(current ?? {}), [key]: next }));
+        setNote("");
+      })
+      .catch(() => setNote(t("dp.settings.saveFailed")));
+  };
+
+  return (
+    <>
+      <SettingSection heading={t("dp.settings.plugin")}>
+        <Setting
+          heading={t("dp.settings.source")}
+          sub={t("dp.settings.sourceHint")}
+        >
+          <Select
+            value={text("preferredBox")}
+            options={[
+              ["", t("dp.settings.sourceAuto")],
+              ...(state.boxes as BoxLike[]).map(
+                (box) =>
+                  [box.endpoint, brandNameWith(box.endpoint, box.name)] as [
+                    string,
+                    string,
+                  ]
+              ),
+            ]}
+            onChange={(next: string) => {
+              save("preferredBox", next);
+              reloadDatasets();
+            }}
+          />
+        </Setting>
+        <Setting
+          heading={t("dp.settings.window")}
+          sub={t("dp.settings.windowHint")}
+        >
+          <NumberInput
+            value={String(number("recentDays", 30))}
+            onApply={(next) => save("recentDays", String(next))}
+          />
+        </Setting>
+        <Setting
+          heading={t("dp.settings.imageCache")}
+          sub={t("dp.settings.imageCacheHint")}
+        >
+          <NumberInput
+            value={String(number("imageCacheMb", 512))}
+            onApply={(next) => save("imageCacheMb", next)}
+          />
+        </Setting>
+      </SettingSection>
+
+      <SettingSection heading={t("dp.settings.integrations")}>
+        <Setting heading={t("dp.settings.jackettUrl")}>
+          <TextSetting
+            value={text("jackettUrl")}
+            onApply={(next) => save("jackettUrl", next)}
+          />
+        </Setting>
+        <Setting heading={t("dp.settings.jackettKey")}>
+          <TextSetting
+            value={text("jackettApiKey")}
+            secret
+            onApply={(next) => save("jackettApiKey", next)}
+          />
+        </Setting>
+        <Setting heading={t("dp.settings.jackettTimeout")}>
+          <NumberInput
+            value={String(number("jackettTimeout", 120))}
+            onApply={(next) => save("jackettTimeout", String(next))}
+          />
+        </Setting>
+        <Setting heading={t("dp.settings.downloaderType")}>
+          <TextSetting
+            value={text("downloaderType")}
+            onApply={(next) => save("downloaderType", next)}
+          />
+        </Setting>
+        <Setting heading={t("dp.settings.downloaderUrl")}>
+          <TextSetting
+            value={text("downloaderUrl")}
+            onApply={(next) => save("downloaderUrl", next)}
+          />
+        </Setting>
+        <Setting heading={t("dp.settings.downloaderUser")}>
+          <TextSetting
+            value={text("downloaderUsername")}
+            onApply={(next) => save("downloaderUsername", next)}
+          />
+        </Setting>
+        <Setting heading={t("dp.settings.downloaderPass")}>
+          <TextSetting
+            value={text("downloaderPassword")}
+            secret
+            onApply={(next) => save("downloaderPassword", next)}
+          />
+        </Setting>
+        {note ? <Setting heading="">{note}</Setting> : null}
+      </SettingSection>
+    </>
+  );
 }
 
 /** Clears the datasets and asks for them again, after a setting changed. */
@@ -310,6 +456,25 @@ function SyncSection(): unknown {
           onChange={(on) => save("syncEnabled", on)}
         />
       </Setting>
+      <Setting
+        heading={t("dp.sync.autoStart")}
+        sub={t("dp.sync.autoStartHint")}
+      >
+        <Switch
+          id="sdr-dp-daemon-autostart"
+          checked={flag("daemonAutoStart", true)}
+          onChange={(on) => save("daemonAutoStart", on)}
+        />
+      </Setting>
+      <Setting
+        heading={t("dp.sync.pagesPerPass")}
+        sub={t("dp.sync.pagesPerPassHint")}
+      >
+        <NumberInput
+          value={String(number("syncPagesPerPass", 20))}
+          onApply={(next) => save("syncPagesPerPass", next)}
+        />
+      </Setting>
       <Setting heading={t("dp.sync.recentRefresh")}>
         <NumberInput
           value={String(number("recentRefreshMinutes", 720))}
@@ -341,64 +506,116 @@ function SyncSection(): unknown {
   );
 }
 
-export function SettingsView(): unknown {
-  const prefs = dpPrefs();
-  const [warning, setWarning] = React.useState<string | null>(null);
-  const [ignCnt, setIgnCnt] = React.useState(counts());
-  React.useEffect(() => {
-    let live = true;
-    void reloadDecisions().then(() => {
-      if (live) setIgnCnt(counts());
-    });
-    return () => {
-      live = false;
-    };
+/** One connection check, as the `test` op returns it. */
+interface TestItem {
+  ok?: boolean;
+  label?: string;
+  detail?: unknown;
+  hint?: unknown;
+}
+
+/**
+ * The three connection checks, inline in the settings page.
+ *
+ * Stash's plugin settings used to carry a Test button injected into its card
+ * header; now that the settings live here, the results are a section: one
+ * native row per check with a success/danger badge.
+ */
+function TestSection(): unknown {
+  const [state, setState] = React.useState<{
+    loading: boolean;
+    items: TestItem[] | null;
+    error: string | null;
+  }>({ loading: false, items: null, error: null });
+
+  const run = React.useCallback(() => {
+    setState({ loading: true, items: null, error: null });
+    runPluginOp({ mode: "test" })
+      .then((raw) => {
+        let out: unknown = raw;
+        if (typeof out === "string") {
+          try {
+            out = JSON.parse(out);
+          } catch {
+            /* keep the raw string; the error branch reports it */
+          }
+        }
+        const result = out as
+          | { error?: unknown; items?: TestItem[] }
+          | null
+          | undefined;
+        if (result?.error) throw new Error(String(result.error));
+        setState({ loading: false, items: result?.items || [], error: null });
+      })
+      .catch((error: unknown) => {
+        setState({
+          loading: false,
+          items: null,
+          error: pluginErrorMessage(error),
+        });
+      });
   }, []);
+
+  React.useEffect(() => {
+    run();
+  }, [run]);
+
+  const items = state.items ?? [];
+  return (
+    <SettingSection heading={t("dp.test.heading")}>
+      <Setting heading={t("dp.test.button")} sub={t("dp.test.hint")}>
+        <Button variant="secondary" disabled={state.loading} onClick={run}>
+          {state.loading ? (
+            <span className="sdr-dp-testing">
+              <Spinner animation="border" size="sm" />
+              {t("test.testing")}
+            </span>
+          ) : (
+            t("test.again")
+          )}
+        </Button>
+      </Setting>
+
+      {state.error ? (
+        <Setting heading={t("dp.test.failed")}>
+          <span className="sdr-dp-test-error">{state.error}</span>
+        </Setting>
+      ) : null}
+
+      {items.map((item, index) => (
+        <Setting
+          key={item.label || index}
+          heading={String(item.label || "")}
+          sub={serverText(item.detail as ServerText | null | undefined)}
+        >
+          <span className="sdr-dp-test-result">
+            <Badge bg={item.ok ? "success" : "danger"}>
+              {item.ok ? t("dp.test.ok") : t("dp.test.failed")}
+            </Badge>
+            {item.hint ? (
+              <span className="sdr-dp-test-hint">
+                {serverText(item.hint as ServerText | null | undefined)}
+              </span>
+            ) : null}
+          </span>
+        </Setting>
+      ))}
+    </SettingSection>
+  );
+}
+
+export function SettingsView(): unknown {
   return (
     <div className="sdr-dp-settings">
-      {warning ? <Alert variant="danger">{warning}</Alert> : null}
-
-      {/* The ignored manager leads: it is what this page most wants found. */}
-      <SettingSection heading="">
-        <Setting
-          heading={t("dp.settings.ignoredCount", {
-            scenes: ignCnt.ignored,
-            wanted: ignCnt.wanted,
-          })}
-        >
-          <Button
-            variant="secondary"
-            onClick={() => pageActions().switchView("ignored")}
-          >
-            {t("dp.settings.manageIgnored")}
-          </Button>
-        </Setting>
-      </SettingSection>
-
-      <SettingSection heading={t("dp.settings.general")}>
-        <Setting heading={t("dp.settings.source")}>
-          <Select
-            value={sourceValue(prefs)}
-            options={(state.boxes as BoxLike[]).map((box) => [
-              box.endpoint,
-              brandNameWith(box.endpoint, box.name),
-            ])}
-            onChange={(value) => {
-              if (!dpSetPrefs({ source: value })) {
-                setWarning(t("dp.settings.saveFailed"));
-              }
-              // The badge counts per source; recompute right after switching.
-              reloadDatasets();
-            }}
-          />
-        </Setting>
-      </SettingSection>
+      <PluginSettingsSection />
 
       <SyncSection />
 
-      {/* Reset to defaults: clears prefs (order/modules/rows/source/perPage/
-          sort/mode all return to default; the notify keys are theirs, so the
-          reader's choice stays). */}
+      <TestSection />
+
+      {/* Reset to defaults: clears the page's display preferences (order,
+          modules, rows, perPage, sort, mode). Plugin settings are edited
+          above and are not touched. */}
       <div className="sdr-dp-reset">
         <Button
           variant="secondary"

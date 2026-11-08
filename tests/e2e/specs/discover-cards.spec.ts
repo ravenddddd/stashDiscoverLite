@@ -73,7 +73,7 @@ test("renders the native card", async ({ page }) => {
   await seedCatalog(page, [SCENE], E2E_BOX);
   await page.addInitScript(SEED, E2E_BOX);
 
-  await page.goto("/plugins/stashDiscover-ravend");
+  await page.goto("/plugins/stashDiscoverLite");
   await expect(page.locator(".sdr-dp-page")).toBeVisible({ timeout: 20_000 });
 
   const card = page.locator(".sdr-dp-page .sdr-scene-card").first();

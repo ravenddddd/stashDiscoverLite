@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { dpSetPrefs } from "@/discover/state";
 import {
   hostOf,
   invalidateLocalMemos,
@@ -30,9 +29,12 @@ describe("hostOf", () => {
 });
 
 describe("resolveSource", () => {
-  it("prefers the stored endpoint", () => {
-    dpSetPrefs({ source: "https://javstash.org/graphql" });
-    expect(resolveSource(boxes, null)).toEqual({
+  it("resolves the endpoint preference", () => {
+    expect(
+      resolveSource(boxes, {
+        preferredBox: "https://javstash.org/graphql",
+      })
+    ).toEqual({
       name: "JavStash",
       endpoint: "https://javstash.org/graphql",
       apiKey: "k2",
@@ -40,13 +42,11 @@ describe("resolveSource", () => {
     });
   });
 
-  it("accepts a stored name, then the yml preference", () => {
-    dpSetPrefs({ source: "JavStash" });
-    expect(resolveSource(boxes, null)?.endpoint).toBe(
+  it("accepts a name or an endpoint fragment", () => {
+    expect(resolveSource(boxes, { preferredBox: "JavStash" })?.endpoint).toBe(
       "https://javstash.org/graphql"
     );
-    dpSetPrefs({ source: "" });
-    expect(resolveSource(boxes, { preferredBox: "JavStash" })?.endpoint).toBe(
+    expect(resolveSource(boxes, { preferredBox: "javstash" })?.endpoint).toBe(
       "https://javstash.org/graphql"
     );
   });

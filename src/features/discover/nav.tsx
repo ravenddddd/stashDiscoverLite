@@ -13,6 +13,7 @@
  * it has no event/listener race and needs no polling.
  */
 import { callGQL } from "@/api/stash";
+import { DISCOVER_PATH } from "@/constants";
 import { t } from "@/lib/i18n";
 import { type PluginApiLike, pluginApi } from "@/native/plugin-api";
 import {
@@ -69,7 +70,7 @@ export function installDiscoverEntry(): void {
   //      native switch as Films / Performers / Tags;
   //   2) patch MainNavBar.MenuItems and read menuItems ourselves.
   // From the user's side this is identical to a built-in: unticking only
-  // hides the entry, a direct link to /plugins/stashDiscover-ravend still
+  // hides the entry, a direct link to the page URL still
   // opens (the route is always registered). enableDiscoverPage remains the
   // hard off switch and wins: it returns above, so the entry is never
   // registered at all.
@@ -207,12 +208,11 @@ export function installDiscoverEntry(): void {
     return (
       <Nav
         as="div"
-        eventKey="/plugins/stashDiscover-ravend"
+        eventKey={DISCOVER_PATH}
         className="col-4 col-sm-3 col-md-2 col-lg-auto"
       >
         <NavLink
-          exact
-          to="/plugins/stashDiscover-ravend"
+          to={DISCOVER_PATH}
           activeClassName="active"
           className="minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center btn btn-primary sdr-nav-item"
         >
@@ -322,10 +322,9 @@ export function installDiscoverEntry(): void {
         return [props];
       }
     });
-    Api.register.route(
-      "/plugins/stashDiscover-ravend",
-      DiscoverRouteShell as never
-    );
+    // The view is a path segment (`/overview`, `/latest`, ...), so a view can
+    // be linked and reloaded; the page itself reads it from the location.
+    Api.register.route(`${DISCOVER_PATH}/:view?`, DiscoverRouteShell as never);
   } catch (e) {
     console.warn("[SDR] discover entry registration failed:", e);
   }

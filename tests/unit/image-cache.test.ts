@@ -7,6 +7,10 @@ vi.mock("@/api/plugin-op", () => ({
   runPluginOp: (...args: unknown[]) => runPluginOp(...args),
 }));
 
+vi.mock("@/config/plugin-settings", () => ({
+  readPluginSettings: () => Promise.resolve({ imageCacheMb: "512" }),
+}));
+
 type Cache = typeof import("@/lib/image-cache");
 
 async function load(): Promise<Cache> {
@@ -47,7 +51,10 @@ describe("the local image cache", () => {
     expect(runPluginOp).toHaveBeenCalledWith({
       mode: "image",
       op: "image.ensure",
-      payload: { urls: ["https://box/a.jpg", "https://box/b.jpg"] },
+      payload: {
+        urls: ["https://box/a.jpg", "https://box/b.jpg"],
+        cache_mb: 512,
+      },
     });
   });
 
@@ -62,12 +69,12 @@ describe("the local image cache", () => {
     cache.prefetchImages(["https://box/a.jpg", "https://box/b.jpg"]);
     cache.prefetchImages(["https://box/b.jpg"]);
 
-    await vi.waitFor(() => expect(cache.localImage("https://box/b.jpg")));
-    expect(runPluginOp).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(runPluginOp).toHaveBeenCalledTimes(1));
+    expect(cache.localImage("https://box/b.jpg")).toBe(`${ASSET}cache/b.jpg`);
     expect(runPluginOp).toHaveBeenCalledWith({
       mode: "image",
       op: "image.ensure",
-      payload: { urls: ["https://box/b.jpg"] },
+      payload: { urls: ["https://box/b.jpg"], cache_mb: 512 },
     });
   });
 
@@ -110,7 +117,7 @@ describe("the local image cache", () => {
     expect(runPluginOp).toHaveBeenCalledWith({
       mode: "image",
       op: "image.ensure",
-      payload: { missing: true },
+      payload: { missing: true, cache_mb: 512 },
     });
     expect(cache.localImage("https://box/b.jpg")).toBe(`${ASSET}cache/b.jpg`);
   });

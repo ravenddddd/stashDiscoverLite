@@ -19,7 +19,7 @@ test("the nav entry opens the Discover page", async ({ page }) => {
 });
 
 test("a direct link renders the page module", async ({ page }) => {
-  await page.goto("/plugins/stashDiscover-ravend");
+  await page.goto("/plugins/stashDiscoverLite");
 
   await expect(page.locator(".sdr-dp-page")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".sdr-dp-page .sdr-dp-tab").first()).toBeVisible({
@@ -35,7 +35,7 @@ test("a direct link renders the page module", async ({ page }) => {
 test("the overview renders modules instead of a load error", async ({
   page,
 }) => {
-  await page.goto("/plugins/stashDiscover-ravend");
+  await page.goto("/plugins/stashDiscoverLite");
   await expect(page.locator(".sdr-dp-page")).toBeVisible({ timeout: 20_000 });
 
   await expect(page.locator(".sdr-dp-sec").first()).toBeVisible({

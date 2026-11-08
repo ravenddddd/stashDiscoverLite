@@ -22,4 +22,4 @@ export const VIEWS: NavView[] = [
 ];
 
 /** Views without a tab; reached from cards, notices and the settings view. */
-export const EXTRA_VIEWS: Record<string, 1> = { settings: 1, ignored: 1 };
+export const EXTRA_VIEWS: Record<string, 1> = { settings: 1 };

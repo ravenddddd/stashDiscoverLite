@@ -148,7 +148,8 @@ describe("the rename", () => {
   }
 
   it("leaves no reference to the old plugin ID", () => {
-    expectAbsent(/\/plugins\/stashDiscover(?!-ravend)/);
+    // `stashDiscoverLite` is the page's own address, not the old plugin id.
+    expectAbsent(/\/plugins\/stashDiscover(?!-ravend|Lite)/);
     expectAbsent(/\/plugin\/stashDiscover\//);
     expectAbsent(/stashDiscover\.(yml|js|css|py)/);
     expectAbsent(/"stashDiscover"/);

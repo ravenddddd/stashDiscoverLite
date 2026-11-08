@@ -20,7 +20,6 @@ import { getStashBoxes } from "./config/boxes";
 import { getPluginSettings } from "./config/settings";
 import { installDiscoverEntry } from "./features/discover/nav";
 import { setupObservers } from "./features/tab/watch";
-import { installSettingsTestButton } from "./features/settings/test-button";
 import {
   maybeLoadDiscover,
   markDiscoverReady,
@@ -359,10 +358,6 @@ export function installPlugin(): void {
   // other plugin's patches; the page module loads one settings fetch later and
   // only supplies window.SDR.discoverMount.
   installDiscoverEntry();
-
-  // ─── Settings page test button ─────────────────────────────────────────
-  // Moved to src/features/settings/test-button.ts.
-  installSettingsTestButton();
 
   function initPlugin() {
     console.log("[SDR] stashDiscover-ravend v" + PLUGIN_VERSION + " loaded");

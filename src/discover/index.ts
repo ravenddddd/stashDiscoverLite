@@ -195,22 +195,6 @@ function runDiscover(): void {
     notifyPage();
   });
 
-  // Performer snapshots finished backfilling in the main bundle: repaint only
-  // while the ignored manager is on screen. This must not reuse
-  // sdr:ignore-changed, which would rerun the whole pipeline as well.
-  let ignEnrichTimer: ReturnType<typeof setTimeout> | undefined;
-  window.addEventListener("sdr:ign-enriched", () => {
-    if (_dp.view !== "ignored") return;
-    clearTimeout(ignEnrichTimer);
-    ignEnrichTimer = setTimeout(() => {
-      try {
-        notifyPage();
-      } catch {
-        /* the manager keeps what it shows */
-      }
-    }, 60);
-  });
-
   // The main bundle's route shell renders this and waits for the signal.
   SDR.discoverMount = Page;
   try {

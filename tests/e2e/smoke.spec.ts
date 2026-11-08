@@ -49,7 +49,7 @@ test("the plugin registers its nav entry", async ({ page }) => {
 });
 
 test("the discover page renders its overview", async ({ page }) => {
-  await page.goto("/plugins/stashDiscover-ravend");
+  await page.goto("/plugins/stashDiscoverLite");
   await expect(page.locator(".sdr-dp-page")).toBeVisible({ timeout: 20_000 });
   await expect(
     page.getByText("总览").or(page.getByText("Overview"))
@@ -63,10 +63,12 @@ test("the plugin is listed in settings", async ({ page }) => {
   });
 });
 
-test("the settings page draws its connection test button", async ({ page }) => {
-  await page.goto("/settings?tab=plugins");
+test("the Discover settings page draws the connection test", async ({
+  page,
+}) => {
+  await page.goto("/plugins/stashDiscoverLite/settings");
   await expect(
-    page.locator(".sdr-test-btn, .sdr-test-row").first()
+    page.locator(".sdr-dp-test-result, .sdr-dp-test-error").first()
   ).toBeVisible({
     timeout: 20_000,
   });

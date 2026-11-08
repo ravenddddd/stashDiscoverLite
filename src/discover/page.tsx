@@ -29,9 +29,9 @@ import {
 import { StateBox, errText } from "./ui/status";
 import { relTime } from "./ui/dom";
 import { Tabs } from "./ui/tabs";
+import { DISCOVER_PATH } from "@/constants";
 import { EXTRA_VIEWS, VIEWS } from "./views/nav";
 import { DrillView } from "./views/drill";
-import { IgnoredView } from "./views/ignored";
 import { OverviewView } from "./views/overview";
 import {
   PerfFilterView,
@@ -231,7 +231,6 @@ const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
   performers: PerformersView,
   perfFilter: PerfFilterView,
   settings: SettingsView,
-  ignored: IgnoredView,
 };
 
 /** The converted view, between the page chrome and its content. */
@@ -240,7 +239,6 @@ function ViewHost(): unknown {
   const Component = VIEW_COMPONENTS[view] || OverviewView;
   const noBox =
     view !== "settings" &&
-    view !== "ignored" &&
     !_dp.d.latest &&
     (_dp.err.latest as { sdrKind?: string } | null)?.sdrKind === "no-box";
   return (
@@ -272,16 +270,37 @@ function PerfModalPortal(): unknown {
 
 // ─── Page start and navigation ────────────────────────────────────────────
 
-/** URL ?view=xxx is read on first mount (a nav badge can name a view). */
-let locSearchSeen: string | null = null;
+/** The last location the page looked at, so the poller can tell it changed. */
+let locSeen: string | null = null;
 
-function viewFromSearch(search: string): string | null {
-  const match = /[?&]view=([a-z]+)/i.exec(search);
-  const view = match && String(match[1]).toLowerCase();
-  if (!view) return null;
-  return EXTRA_VIEWS[view] || VIEWS.some((entry) => entry.id === view)
-    ? view
-    : null;
+/** `/plugins/stashDiscoverLite/latest` -> `latest`; the root -> `overview`. */
+export function viewFromPath(pathname: string): string | null {
+  // The deployment may carry a base path (`/stash`), so find the page's own
+  // segment rather than assuming the path starts with it.
+  const at = pathname.indexOf(DISCOVER_PATH);
+  const rest = at >= 0 ? pathname.slice(at + DISCOVER_PATH.length) : "";
+  let candidate = rest.replace(/^\/+/, "").split("/")[0] ?? "";
+  // The old `?view=` form still resolves, so a stale bookmark keeps working.
+  if (!candidate) {
+    const match = /[?&]view=([a-z]+)/i.exec(
+      String(window.location.search || "")
+    );
+    candidate = match ? String(match[1]).toLowerCase() : "";
+  }
+  if (!candidate) return "overview";
+  return EXTRA_VIEWS[candidate] || VIEWS.some((entry) => entry.id === candidate)
+    ? candidate
+    : "overview";
+}
+
+function routableView(view: string): boolean {
+  return !!EXTRA_VIEWS[view] || VIEWS.some((entry) => entry.id === view);
+}
+
+/** The address a view is shown at. Only routable views have one. */
+export function pathForView(view: string): string {
+  if (!routableView(view) || view === "overview") return DISCOVER_PATH;
+  return `${DISCOVER_PATH}/${view}`;
 }
 
 /**
@@ -291,10 +310,11 @@ function viewFromSearch(search: string): string | null {
 function beginPage(): void {
   sweepOrphanCaches();
   try {
-    const search = String(window.location.search || "");
-    const view = viewFromSearch(search);
-    if (view) _dp.view = view;
-    locSearchSeen = search;
+    _dp.view =
+      viewFromPath(String(window.location.pathname || "")) ?? "overview";
+    locSeen =
+      String(window.location.pathname || "") +
+      String(window.location.search || "");
   } catch {
     /* no location: the default view */
   }
@@ -310,6 +330,18 @@ export function switchView(view: string): void {
   ensureData(viewDataKeys(view));
   notifyPage();
   try {
+    // `perfFilter` and friends are internal states, not pages.
+    if (routableView(view)) {
+      const target = appUrl(pathForView(view));
+      const targetPath = new URL(target).pathname;
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({}, "", target);
+      }
+    }
+  } catch {
+    /* a blocked history write still switches the view on screen */
+  }
+  try {
     if (_dp.refs.content?.closest(".sdr-dp-page")) {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -323,15 +355,17 @@ export function switchView(view: string): void {
  * view, so the page is not remounted; the entry polls this.
  */
 export function syncViewFromLocation(): void {
-  let search = "";
+  let where = "";
   try {
-    search = String(window.location.search || "");
+    where =
+      String(window.location.pathname || "") +
+      String(window.location.search || "");
   } catch {
     return;
   }
-  if (search === locSearchSeen) return;
-  locSearchSeen = search;
-  const view = viewFromSearch(search);
+  if (where === locSeen) return;
+  locSeen = where;
+  const view = viewFromPath(String(window.location.pathname || ""));
   if (!view || _dp.view === view) return;
   _dp.view = view;
   _dp.page = 1;
