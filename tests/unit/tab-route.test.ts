@@ -101,4 +101,17 @@ describe("replaceUrlSilently", () => {
       "/performers/12?tab=discover"
     );
   });
+
+  it("does not mistake the plugin's own performer page for a native one", () => {
+    expect(
+      isPerformerPath({
+        pathname: "/plugins/stashDiscoverLite/performer/77a1eac8-aa6e",
+      })
+    ).toBe(false);
+    expect(
+      isStudioPath({
+        pathname: "/plugins/stashDiscoverLite/performer/77a1eac8-aa6e",
+      })
+    ).toBe(false);
+  });
 });

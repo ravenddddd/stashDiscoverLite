@@ -64,6 +64,9 @@ export function resetTabInjection(): void {
 }
 
 export function ensureTabInjected(): void {
+  // The plugin's own page renders a detail layout of its own; it is never a
+  // native performer/studio page, whatever its URL segment says.
+  if (String(window.location.pathname || "").startsWith("/plugins/")) return;
   const studioPage = isStudioPath(window.location);
   if (!isPerformerPath(window.location) && !studioPage) return;
   const performerId = studioPage

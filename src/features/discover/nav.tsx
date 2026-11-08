@@ -16,14 +16,7 @@ import { callGQL } from "@/api/stash";
 import { DISCOVER_PATH } from "@/constants";
 import { t } from "@/lib/i18n";
 import { type PluginApiLike, pluginApi } from "@/native/plugin-api";
-import {
-  Alert,
-  Button,
-  faSatelliteDish,
-  Icon,
-  NavLink as NativeNavLink,
-  Spinner,
-} from "@/native/stash";
+import { Alert, Button, faSatelliteDish, Icon, Spinner } from "@/native/stash";
 import {
   discoverCachedOn,
   discoverSignal,
@@ -56,7 +49,6 @@ export function installDiscoverEntry(): void {
   const api = Api;
   const React = Api.React;
   const NotRendered: AnyComponent = () => null;
-  const Nav = NativeNavLink as AnyComponent;
   const NavLink =
     (Api.libraries.ReactRouterDOM.NavLink as AnyComponent | undefined) ??
     NotRendered;
@@ -205,12 +197,12 @@ export function installDiscoverEntry(): void {
       };
     }, []);
     if (hidden) return null;
+    // Same DOM Stash builds for a built-in entry: `Nav.Link as="div"` is a
+    // div.nav-link wrapping one link. A link inside a link is invalid HTML,
+    // and the browser reparents the inner one — the entry then drifts to
+    // wherever the parser put it.
     return (
-      <Nav
-        as="div"
-        eventKey={DISCOVER_PATH}
-        className="col-4 col-sm-3 col-md-2 col-lg-auto"
-      >
+      <div className="nav-link col-4 col-sm-3 col-md-2 col-lg-auto">
         <NavLink
           to={DISCOVER_PATH}
           activeClassName="active"
@@ -219,7 +211,7 @@ export function installDiscoverEntry(): void {
           {navIcon("nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0")}
           <span>{t("dp.shell.title")}</span>
         </NavLink>
-      </Nav>
+      </div>
     );
   }
 

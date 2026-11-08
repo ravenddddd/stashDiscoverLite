@@ -14,19 +14,30 @@ export interface PathSource {
   hash?: string;
 }
 
-const PERFORMER_PATH = /\/performers?\/(\d+)/;
-const STUDIO_PATH = /\/studios?\/(\d+)/;
+// Anchored: the plugin's own page has a `/performer/<id>` segment too
+// (`/plugins/stashDiscoverLite/performer/...`), and an unanchored pattern
+// matched a UUID's leading digits and treated that page as a native one.
+const PERFORMER_PATH = /^\/performers?\/(\d+)/;
+const STUDIO_PATH = /^\/studios?\/(\d+)/;
+
+/** A hash route is `#/performers/12`; the leading `#` is not part of the path. */
+function hashPath(source: PathSource): string {
+  return (source.hash ?? "").replace(/^#/, "");
+}
 
 function matchPath(source: PathSource, pattern: RegExp): string | null {
   const fromPath = source.pathname.match(pattern);
-  const fromHash = (source.hash ?? "").match(pattern);
+  const fromHash = hashPath(source).match(pattern);
   const id = (fromPath ?? fromHash)?.[1];
   return id ?? null;
 }
 
 /** True on `/performer(s)/<id>` and `/studio(s)/<id>`, hash routes included. */
 export function isPerformerPath(source: PathSource): boolean {
-  return PERFORMER_PATH.test(source.pathname + (source.hash ?? ""));
+  return (
+    PERFORMER_PATH.test(source.pathname) ||
+    PERFORMER_PATH.test(hashPath(source))
+  );
 }
 
 export function performerIdFrom(source: PathSource): string | null {
@@ -34,7 +45,9 @@ export function performerIdFrom(source: PathSource): string | null {
 }
 
 export function isStudioPath(source: PathSource): boolean {
-  return STUDIO_PATH.test(source.pathname + (source.hash ?? ""));
+  return (
+    STUDIO_PATH.test(source.pathname) || STUDIO_PATH.test(hashPath(source))
+  );
 }
 
 export function studioIdFrom(source: PathSource): string | null {
