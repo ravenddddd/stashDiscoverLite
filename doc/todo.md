@@ -539,3 +539,24 @@ it; the extra sorts/filters need a concrete field list first).
     a scene identity to avoid duplicates, and a policy for what gets imported
     — none of which the plugin does today.
 
+
+
+## Publishing stashDiscover-ravend (parked 2026-11-09)
+
+The source is pushed (`ravenddddd/stashDiscover-ravend`) but the plugin is not
+in the distribution index. `stash-plugin-repo`'s `publish.yml` lists two
+sources; this plugin is not one of them, and the pipeline clones each source
+anonymously, which a **private** source repository cannot satisfy.
+
+To publish, both halves are needed:
+
+- add `ravenddddd/stashDiscover-ravend` to `SOURCES` in
+  `stash-plugin-repo/.github/workflows/publish.yml` (one line; the repository
+  name is the plugin ID), then publish from the Actions tab or with
+  `gh workflow run publish.yml -R ravenddddd/stash-plugin-repo`;
+- decide how the workflow reads the source: make the repository public (the
+  pipeline's assumption — nothing in the tree is a secret; `.env` never was
+  committed) or give the clone step a token with read access (a stored
+  credential, which the two-repo design deliberately avoids).
+
+Decided 2026-11-09: not yet — the code is pushed, the index stays untouched.
