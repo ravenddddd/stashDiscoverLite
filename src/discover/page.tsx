@@ -275,6 +275,12 @@ export function viewFromPath(pathname: string): string | null {
     : "overview";
 }
 
+/** `?endpoint=...` on a performer page: the source the card came from. */
+export function endpointFromSearch(search: string): string | null {
+  const match = /[?&]endpoint=([^&]+)/i.exec(search || "");
+  return match ? decodeURIComponent(match[1] ?? "") : null;
+}
+
 /** `/performer/<stash id>` -> the id; null when the path names no performer. */
 export function performerIdFromPath(pathname: string): string | null {
   const at = pathname.indexOf(DISCOVER_PATH);
@@ -297,9 +303,11 @@ export function pathForView(view: string): string {
       | null
       | undefined;
     const id = group?.performer?.stashId || _dp.perfId;
-    return id
-      ? `${DISCOVER_PATH}/performer/${encodeURIComponent(id)}`
-      : `${DISCOVER_PATH}/performers`;
+    if (!id) return `${DISCOVER_PATH}/performers`;
+    const suffix = _dp.perfEndpoint
+      ? `?endpoint=${encodeURIComponent(_dp.perfEndpoint)}`
+      : "";
+    return `${DISCOVER_PATH}/performer/${encodeURIComponent(id)}${suffix}`;
   }
   if (!routableView(view) || view === "overview") return DISCOVER_PATH;
   return `${DISCOVER_PATH}/${view}`;
@@ -313,6 +321,7 @@ function beginPage(pathname: string): void {
   sweepOrphanCaches();
   try {
     _dp.perfId = performerIdFromPath(pathname || "");
+    _dp.perfEndpoint = endpointFromSearch(String(window.location.search || ""));
     _dp.view = viewFromPath(pathname || "") ?? "overview";
     locSeen =
       String(window.location.pathname || "") +
@@ -418,6 +427,7 @@ export function Page(props: PageRouteProps = {}): unknown {
     if (locationPath === undefined) return;
     const view = viewFromPath(locationPath);
     const id = performerIdFromPath(locationPath);
+    _dp.perfEndpoint = endpointFromSearch(String(locationSearch || ""));
     const samePerformer =
       (id || null) === (_dp.perfId || null) ||
       !!(

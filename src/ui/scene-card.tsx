@@ -14,6 +14,7 @@
 import { lookupPerformers, type LocalPerformer } from "@/data/performer-links";
 import { lookupTags, type LocalTag } from "@/data/tag-links";
 import { boxWebBase } from "@/lib/box-url";
+import { discoverPerformerPath } from "@/lib/url";
 import { t } from "@/lib/i18n";
 import { localImage } from "@/lib/image-cache";
 import { appUrl } from "@/lib/url";
@@ -111,16 +112,23 @@ function CardPopovers(props: {
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((performer) => {
       const local = localPerformers.get(performer.id);
+      // In the library: its own page. On a source only: the plugin's
+      // performer page, not the box's website.
+      const path =
+        performer.id && endpoint
+          ? discoverPerformerPath(performer.id, endpoint)
+          : "";
       const href = local
         ? appUrl(`/performers/${local.id}`)
-        : performer.id && endpoint
-          ? `${boxWebBase(endpoint)}/performers/${performer.id}`
+        : path
+          ? appUrl(path)
           : "";
       return {
         key: performer.id || performer.name,
         name: local?.name || performer.name,
         image: local?.image_path || performer.image,
         href,
+        path,
         local: Boolean(local),
       };
     });

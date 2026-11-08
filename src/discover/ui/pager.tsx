@@ -18,11 +18,17 @@ import { pageState as state } from "../state";
  * elements) and the count popover opens upwards. A single page renders
  * nothing, as native does.
  */
-export function Pager(props: { total: number; perPage: number }): unknown {
+export function Pager(props: {
+  total: number;
+  perPage: number;
+  /** Called after the page changes, for views that keep it in the URL. */
+  onPage?: (page: number) => void;
+}): unknown {
   if (props.total <= props.perPage) return null;
   const change = (page: number) => {
     state.page = page;
     pageActions().render();
+    props.onPage?.(page);
   };
   return (
     <div className="pagination-footer-container">

@@ -4,7 +4,8 @@
  * Cards used to open a floating panel; v20 opens the full page instead, so a
  * performer can be linked, reloaded and gone back to like any other view.
  */
-import { boxPerformerProfile } from "@/api/catalog";
+import { boxPerformerProfile, catalogScenes } from "@/api/catalog";
+import { catalogSceneItem } from "../data/catalog";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { brandNameWith } from "../bridge";
@@ -75,6 +76,8 @@ function currentSource():
 
 /** Open one performer's page (the filter view) from a card. */
 export function openPerformer(payload: PerfTarget): void {
+  // A card from another source still opens its own source's page.
+  state.perfEndpoint = payload.endpoint ? String(payload.endpoint) : null;
   openPerfFilter({
     performer: {
       stashId: payload.stashId,
@@ -105,9 +108,9 @@ export function PerfFilterView(): unknown {
   const performer = group?.performer;
   const localId = performer?.localId;
   const [detail, setDetail] = React.useState<PerformerDetail | null>(null);
-  // Stash paints the performer page only once its data is in; drawing the
-  // header first and filling the fields a moment later makes it flicker.
-  const [detailDone, setDetailDone] = React.useState(false);
+  // The header paints immediately from what the card carried; the source's
+  // fuller profile arrives a moment later and fills the fields in place.
+  const [detailLoading, setDetailLoading] = React.useState(true);
 
   // A deep link names the performer, not the group: resolve it from the
   // window's dataset, or build a head-only group from the linked library.
@@ -152,21 +155,25 @@ export function PerfFilterView(): unknown {
   }, [group, wantedId, state.d.latest, source?.endpoint]);
 
   React.useEffect(() => {
-    setDetailDone(false);
+    setDetailLoading(true);
     let live = true;
     const done = () => {
-      if (live) setDetailDone(true);
+      if (live) setDetailLoading(false);
     };
     if (localId) {
       // In the library: the local record is the fuller profile.
       pageActions()
         .callGQL<{ findPerformer?: Record<string, unknown> | null }>(
-          "query($id:ID!){findPerformer(id:$id){id gender birthdate country alias_list ethnicity hair_color eye_color height_cm measurements fake_tits career_start career_end stash_ids{endpoint stash_id}}}",
+          "query($id:ID!){findPerformer(id:$id){id image_path gender birthdate country alias_list ethnicity hair_color eye_color height_cm measurements fake_tits career_start career_end stash_ids{endpoint stash_id}}}",
           { id: localId }
         )
         .then((data) => {
           if (live && data?.findPerformer) {
-            setDetail(data.findPerformer as PerformerDetail);
+            const found = data.findPerformer as Record<string, unknown>;
+            setDetail({
+              ...(found as PerformerDetail),
+              image: String(found.image_path ?? ""),
+            });
           }
         })
         .catch(() => undefined)
@@ -176,12 +183,15 @@ export function PerfFilterView(): unknown {
       // keeps it for a week, so this is one request per performer, not per
       // visit.
       boxPerformerProfile(
-        String(source?.endpoint ?? ""),
+        String(state.perfEndpoint || source?.endpoint || ""),
         String(performer?.stashId ?? "")
       )
         .then((profile) => {
           if (!live || !profile) return;
           setDetail({
+            // Name and portrait too: a direct link has no card to carry them.
+            name: profile.name,
+            image: profile.image,
             gender: profile.gender,
             birth_date: profile.birth_date,
             country: profile.country,
@@ -208,7 +218,37 @@ export function PerfFilterView(): unknown {
     return () => {
       live = false;
     };
-  }, [localId, source?.endpoint, performer?.stashId]);
+  }, [localId, state.perfEndpoint, source?.endpoint, performer?.stashId]);
+
+  // The list is the performer's works as this plugin already knows them: a
+  // local read, no source request. The tab is the place that scans the rest.
+  const endpoint = String(state.perfEndpoint || source?.endpoint || "");
+  const stashId = String(performer?.stashId ?? "");
+  const [works, setWorks] = React.useState<SceneItemLike[] | null>(null);
+  React.useEffect(() => {
+    if (!endpoint || !stashId) return;
+    let live = true;
+    catalogScenes({ endpoint, performer: stashId, limit: 0 })
+      .then((result) => {
+        if (!live) return;
+        const box = {
+          endpoint,
+          name: brandNameWith(endpoint),
+          apiKey: "",
+        };
+        setWorks(
+          (result?.scenes ?? []).map(
+            (row) => catalogSceneItem(box, row) as unknown as SceneItemLike
+          )
+        );
+      })
+      .catch(() => {
+        if (live) setWorks([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, [endpoint, stashId]);
 
   if (!group || !source || !performer) {
     return wantedId ? (
@@ -217,16 +257,13 @@ export function PerfFilterView(): unknown {
       <StateBox kind="empty" message={t("dp.panel.openFromPerformer")} />
     );
   }
-  if (!detailDone) {
-    return <StateBox kind="loading" />;
-  }
-  const _endpoint = source.endpoint;
   return (
     <PerformerPage
+      loading={detailLoading}
       profile={{
-        name: performer.name,
-        image: performer.image,
-        gender: detail?.gender,
+        name: performer.name || detail?.name || undefined,
+        image: performer.image || detail?.image || undefined,
+        gender: detail?.gender || performer.gender,
         birthDate:
           detail?.birth_date || detail?.birthdate || performer.birthdate,
         country: detail?.country || performer.country,
@@ -243,16 +280,18 @@ export function PerfFilterView(): unknown {
         fakeTits: detail?.fake_tits,
         careerStart: detail?.career_start,
         careerEnd: detail?.career_end,
-        stashIds: (detail?.stash_ids?.filter(
-          (id) => id?.endpoint && id?.stash_id
-        ).length
-          ? detail.stash_ids
-          : [{ endpoint: source.endpoint, stash_id: performer.stashId }]
-        ).map((id) => ({
-          endpoint: String(id.endpoint),
-          stash_id: String(id.stash_id),
-          name: brandNameWith(String(id.endpoint)),
-        })),
+        // The link belongs to the profile: it appears with the fields.
+        stashIds: detailLoading
+          ? undefined
+          : (detail?.stash_ids?.filter((id) => id?.endpoint && id?.stash_id)
+              .length
+              ? detail.stash_ids
+              : [{ endpoint, stash_id: performer.stashId }]
+            ).map((id) => ({
+              endpoint: String(id.endpoint),
+              stash_id: String(id.stash_id),
+              name: brandNameWith(String(id.endpoint)),
+            })),
       }}
     >
       <nav>
@@ -260,12 +299,14 @@ export function PerfFilterView(): unknown {
           <li className="nav-item">
             <a className="nav-link active" role="tab" aria-selected="true">
               {t("dp.panel.relatedScenes")}
-              <span className="badge bg-secondary">{group.items.length}</span>
+              <span className="badge bg-secondary">
+                {works ? works.length : "…"}
+              </span>
             </a>
           </li>
         </ul>
       </nav>
-      <FilterScenes items={group.items} />
+      {works ? <FilterScenes items={works} /> : <StateBox kind="loading" />}
     </PerformerPage>
   );
 }
@@ -307,6 +348,31 @@ function measurementsOf(profile: {
   return parts.some(Boolean) ? parts.join("-").replace(/^-+|-+$/g, "") : null;
 }
 
+/** Page number in the address, the way Stash's list filters keep it. */
+function pageFromUrl(): number {
+  try {
+    const value = Number(
+      new URLSearchParams(window.location.search).get("page")
+    );
+    return Number.isFinite(value) && value > 1 ? Math.floor(value) : 1;
+  } catch {
+    return 1;
+  }
+}
+
+function writePageToUrl(page: number): void {
+  try {
+    const url = new URL(window.location.href);
+    if (page > 1) url.searchParams.set("page", String(page));
+    else url.searchParams.delete("page");
+    // `replace`, not `push`: the back button should leave the page, not step
+    // through its pages (Stash's list filters do the same).
+    window.history.replaceState({}, "", url.toString());
+  } catch {
+    /* a blocked history write only loses the address */
+  }
+}
+
 /** The paginated scene list both filter views end with. */
 function FilterScenes(props: { items: SceneItemLike[] }): unknown {
   const all = sortItems(
@@ -314,6 +380,16 @@ function FilterScenes(props: { items: SceneItemLike[] }): unknown {
     state.sort || "date-desc"
   );
   const perPage = toNum(dpPrefs().perPage, 24);
+  const restored = React.useRef(false);
+  React.useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    const page = pageFromUrl();
+    if (page !== state.page) {
+      state.page = page;
+      pageActions().render();
+    }
+  }, []);
   const totalPages = Math.max(1, Math.ceil(all.length / perPage));
   if (state.page > totalPages) state.page = 1;
   const start = (state.page - 1) * perPage;
@@ -324,7 +400,7 @@ function FilterScenes(props: { items: SceneItemLike[] }): unknown {
         items={all.slice(start, start + perPage) as unknown as SceneItem[]}
         options={{}}
       />
-      <Pager total={all.length} perPage={perPage} />
+      <Pager total={all.length} perPage={perPage} onPage={writePageToUrl} />
     </>
   );
 }

@@ -7,6 +7,8 @@
  * the deployment's prefix is applied in one place.
  */
 
+import { DISCOVER_PATH } from "@/constants";
+
 const ABSOLUTE = /^(?:[a-z][a-z0-9+.-]*:)?\/\//i;
 
 export function appUrl(path: string | null | undefined): string {
@@ -28,4 +30,13 @@ export function appUrl(path: string | null | undefined): string {
   } catch {
     return raw;
   }
+}
+
+/** The plugin page's address for one performer, with the source it came from. */
+export function discoverPerformerPath(
+  stashId: string,
+  endpoint?: string | null
+): string {
+  const base = `${DISCOVER_PATH}/performer/${encodeURIComponent(stashId)}`;
+  return endpoint ? `${base}?endpoint=${encodeURIComponent(endpoint)}` : base;
 }

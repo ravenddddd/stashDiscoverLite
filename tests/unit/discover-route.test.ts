@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import {
+  endpointFromSearch,
   pathForView,
   performerIdFromPath,
   viewFromPath,
@@ -39,9 +40,17 @@ describe("the Discover page's address", () => {
       null
     );
     pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
+    pageState.perfEndpoint = null;
     expect(pathForView("perfFilter")).toBe(
       "/plugins/stashDiscoverLite/performer/abc"
     );
+    pageState.perfEndpoint = "https://javstash.org/graphql";
+    expect(pathForView("perfFilter")).toBe(
+      "/plugins/stashDiscoverLite/performer/abc?endpoint=https%3A%2F%2Fjavstash.org%2Fgraphql"
+    );
+    expect(
+      endpointFromSearch("?endpoint=https%3A%2F%2Fjavstash.org%2Fgraphql")
+    ).toBe("https://javstash.org/graphql");
   });
 
   it("builds the address for a view", () => {

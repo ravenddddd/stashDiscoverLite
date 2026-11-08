@@ -13,6 +13,7 @@ import {
   Icon,
   Spinner,
   faWarning,
+  useIntl,
 } from "@/native/stash";
 import { pageState } from "../state";
 
@@ -31,15 +32,20 @@ export function StateBox(props: {
   /** Extra actions (a way to open settings, import, clear the search). */
   children?: unknown;
 }): unknown {
+  // Stash's own sentence (`loading.generic`), not a second catalog; the
+  // plugin's key only covers a host without react-intl.
+  const intl = useIntl();
   if (props.kind === "loading") {
+    const native = intl.formatMessage({ id: "loading.generic" });
+    const fallback = t("dp.state.loading");
+    const message =
+      props.message || (native === "loading.generic" ? fallback : native);
     return (
       <div className="LoadingIndicator sdr-dp-state">
         <Spinner animation="border" role="status">
-          <span className="sr-only">{t("dp.state.loading")}</span>
+          <span className="sr-only">{message}</span>
         </Spinner>
-        <h4 className="LoadingIndicator-message">
-          {props.message || t("dp.state.loading")}
-        </h4>
+        <h4 className="LoadingIndicator-message">{message}</h4>
       </div>
     );
   }

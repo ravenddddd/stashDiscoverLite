@@ -25,9 +25,12 @@ import {
   FormattedMessage,
   Icon,
   React,
+  useIntl,
 } from "./stash";
 
 export interface PerformerDetail {
+  name?: string | null;
+  image?: string | null;
   gender?: string | null;
   birth_date?: string | null;
   birthdate?: string | null;
@@ -278,11 +281,19 @@ function PerformerDetailsPanel(props: { profile: PerformerProfile }): unknown {
  */
 export function PerformerPage(props: {
   profile: PerformerProfile;
+  /** The rest of the profile is still on its way. */
+  loading?: boolean;
   /** The tab area: the scene list. */
   children?: unknown;
 }): unknown {
   const profile = props.profile;
   const [collapsed, setCollapsed] = React.useState(false);
+  // Stash's own sentence; the plugin catalogs only answer when an older host
+  // does not expose react-intl.
+  const intl = useIntl();
+  const nativeLoading = intl.formatMessage({ id: "loading.generic" });
+  const loadingText =
+    nativeLoading === "loading.generic" ? "Loading…" : nativeLoading;
   return (
     <div id="performer-page" className="row">
       <div
@@ -307,6 +318,15 @@ export function PerformerPage(props: {
               </DetailTitle>
               <AliasList aliases={profile.aliases} />
               <PerformerDetailsPanel profile={profile} />
+              {/* The page's own loading panel, in place under the fields. */}
+              {props.loading ? (
+                <div className="LoadingIndicator sdr-dp-state" role="status">
+                  <div className="spinner-border">
+                    <span className="sr-only">{loadingText}</span>
+                  </div>
+                  <h4 className="LoadingIndicator-message">{loadingText}</h4>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>

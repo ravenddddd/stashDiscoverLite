@@ -147,6 +147,22 @@ describe("renderPerfFilter", () => {
     expect(content.querySelectorAll(".scene-card")).toHaveLength(1);
   });
 
+  it("paints the header with a spinner while the profile loads", () => {
+    boxPerformerProfile.mockReturnValue(new Promise(() => undefined));
+    pageState.perfGroup = {
+      // A direct link has no card to carry the portrait.
+      performer: { stashId: "p9", name: "B", localId: null },
+      newest: "",
+      items: [],
+    };
+    const content = renderTree(React.createElement(PerfFilterView)).container;
+    expect(content.querySelector(".detail-header")).not.toBeNull();
+    expect(content.querySelector(".performer-name")?.textContent).toBe("B");
+    expect(content.querySelector(".LoadingIndicator")).not.toBeNull();
+    // The Stash ID appears with the profile, not before it.
+    expect(content.querySelector(".stash-id-pill")).toBeNull();
+  });
+
   it("shows the source profile for a performer who is not in the library", async () => {
     boxPerformerProfile.mockResolvedValue({
       id: "p9",
@@ -164,7 +180,8 @@ describe("renderPerfFilter", () => {
       hip_size: 85,
     });
     pageState.perfGroup = {
-      performer: { stashId: "p9", name: "B", image: "b.jpg", localId: null },
+      // A direct link has no card to carry the portrait.
+      performer: { stashId: "p9", name: "B", localId: null },
       newest: "",
       items: [],
     };
@@ -177,6 +194,9 @@ describe("renderPerfFilter", () => {
     expect(boxPerformerProfile).toHaveBeenCalledWith(
       "https://javstash.org/graphql",
       "p9"
+    );
+    expect(content.querySelector("img.performer")?.getAttribute("src")).toBe(
+      "b.jpg"
     );
     expect(content.querySelector(".detail-item.gender")).not.toBeNull();
     expect(content.querySelector(".detail-item.country")).not.toBeNull();

@@ -10,7 +10,7 @@
 import { installIntlBridge } from "./lib/i18n";
 import { cacheMissingImages, reconcileImages } from "./lib/image-cache";
 import { localDateStr, recentCutoffDate } from "./lib/dates";
-import { appUrl } from "./lib/url";
+import { appUrl, discoverPerformerPath } from "./lib/url";
 import {
   CATALOG_SYNCED_EVENT,
   PLUGIN_VERSION,
@@ -163,14 +163,21 @@ export function installPlugin(): void {
   setModalDetailsHandlers({
     onPerformer: (item, performer) => {
       // A performer linked to the library opens their local page; one that
-      // only exists on the source opens the box's page. Both keep the modal.
+      // only exists on the source opens the plugin's performer page.
       const source = item as { endpoint?: string | null };
-      const target = performer.localId
-        ? appUrl("/performers/" + performer.localId)
-        : boxWebBase(String(source.endpoint ?? "")) +
-          "/performers/" +
-          performer.id;
-      window.open(target, "_blank", "noopener,noreferrer");
+      if (performer.localId) {
+        window.open(
+          appUrl("/performers/" + performer.localId),
+          "_blank",
+          "noopener,noreferrer"
+        );
+        return;
+      }
+      window.open(
+        appUrl(discoverPerformerPath(String(performer.id), source.endpoint)),
+        "_blank",
+        "noopener,noreferrer"
+      );
     },
     toast: (text) => {
       toast(text);

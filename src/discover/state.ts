@@ -37,6 +37,8 @@ export interface PageState {
   perfGroup: unknown;
   /** The performer id the URL names, for a deep link into the filter view. */
   perfId: string | null;
+  /** The source that link came from, when it is not the selected one. */
+  perfEndpoint: string | null;
   /** The view the performer filter came from, for its back button. */
   perfFrom: string | null;
   /** Card size: 0 compact, 1 standard, 2 large (scene grids only). */
@@ -65,6 +67,7 @@ export const pageState: PageState = {
   refreshing: false,
   perfGroup: null,
   perfId: null,
+  perfEndpoint: null,
   perfFrom: null,
   csize: 1,
   refs: {
