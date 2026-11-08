@@ -27,12 +27,17 @@ import {
 } from "./features/discover/loader";
 import { syncStickyEnv } from "./features/discover/sticky";
 import { sessionState as _state } from "./features/tab/state/session";
-import { dpIgnore } from "./stores/ignore";
 import {
-  installStoreSync,
-  storeBridge,
-  whenStoreReady,
-} from "./stores/server-store";
+  clear,
+  clearKey,
+  isIgnored,
+  isWanted,
+  keysOf,
+  reload as reloadDecisions,
+  set as setDecision,
+  subscribe as subscribeDecisions,
+  whenReady as whenDecisionsReady,
+} from "./stores/decisions";
 import { clearAllImgFail } from "./stores/image-fail";
 import { installSubscriptionUI } from "./features/entity/subscribe";
 import { callGQL } from "./api/stash";
@@ -82,6 +87,7 @@ import {
  */
 
 import { runPluginOp } from "@/api/plugin-op";
+import { runPluginTask, syncStatus } from "@/api/catalog";
 
 /**
  * Make sure the resident sync worker is running.
@@ -99,7 +105,6 @@ function ensureSyncDaemon(): void {
     /* no store (Python missing): the plugin still works, without background sync */
   });
 }
-
 export function installPlugin(): void {
   // The plugin's identity and its events live in src/constants.ts.
 
@@ -109,21 +114,24 @@ export function installPlugin(): void {
   installIntlBridge();
 
   // ─── Server-side store ───────────────────────────────────────────────────
-  // Decisions live on the host (doc/schema.md) and are mirrored into the
-  // localStorage keys the rest of this file already reads. The load starts
-  // now, before any tab is injected; if Python is missing it resolves as
-  // "unavailable" and the plugin stays on localStorage.
-  installStoreSync();
+  // Decisions live on the host (doc/schema.md). The load starts now, before
+  // any tab is injected; an unavailable store leaves every answer as "none".
+  void reloadDecisions();
   // The subscription switch on Stash's own performer and studio pages.
   installSubscriptionUI();
 
-  // The crawl runs in a resident worker, not here. All this does is make sure
-  // that worker is alive when the plugin loads; it starts nothing else.
+  // The crawl is a Stash plugin task. Opening any Stash page is a chance to
+  // notice the feed is due, so ask and dispatch `Sync`; `syncEnabled` only
+  // governs the heartbeat, never this check.
+  void syncStatus()
+    .then((status) => (status?.due ? runPluginTask("Sync") : null))
+    .catch(() => {
+      /* no store (Python missing): the plugin still works, without sync */
+    });
+
+  // A page load brings the heartbeat up if the setting asks for it; it starts
+  // nothing else.
   ensureSyncDaemon();
-  let _storeHydrated = false;
-  whenStoreReady().then(() => {
-    _storeHydrated = true;
-  });
 
   // A sync pass writes into the catalog; the tab reads it again so the cards
   // reflect what was just fetched instead of waiting for the next visit.
@@ -307,24 +315,27 @@ export function installPlugin(): void {
     // The Discover page's React cards open the scene modal; its state (the
     // sequence and the back stack) must stay in this bundle.
     openModal: openModal,
-    // The lazy discover bundle reaches the server store through this object;
+    // The lazy discover bundle reaches the decisions and the task runner here;
     // it is a separate script and cannot import these modules.
-    store: storeBridge,
-    // Manual entry point for one pass, for the console. The UI uses
-    // `sync.tick` through its own buttons; this is only a convenience.
-    catalogSync: () =>
-      runPluginOp({
-        mode: "store",
-        op: "sync.tick",
-        payload: { source: "console" },
-      }),
+    decisions: {
+      reload: reloadDecisions,
+      ready: whenDecisionsReady,
+      isIgnored,
+      isWanted,
+      keys: keysOf,
+      set: setDecision,
+      clear,
+      clearKey,
+      subscribe: subscribeDecisions,
+    },
+    // Manual entry point for one pass, for the console.
+    catalogSync: () => runPluginTask("Sync"),
     // UI atoms
     // events
     SCENE_SAVED_EVENT: SCENE_SAVED_EVENT,
     // 图片失败负缓存（发现页刷新按钮清空：换节点 / 网络恢复后封面要能回来）
     clearAllImgFail: clearAllImgFail,
     // ignore records (§3) + undo toast
-    dpIgnore: dpIgnore,
     toast: toast,
     // 批量入库结束的汇总（三个符号 + 数字），发现页与演员页 tab 共用
     // 入库字段开关（§C6）默认值 + 演员入库弹窗（discover.js 的演员弹层用）

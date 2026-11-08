@@ -343,12 +343,12 @@ class ProtocolTest(unittest.TestCase):
 
     def test_a_store_op_answers_with_one_output_line(self):
         output = self.run_main(
-            {"args": {"mode": "store", "op": "load", "payload": {}}}
+            {"args": {"mode": "store", "op": "decisions.list", "payload": {}}}
         )
         lines = self.lines(output)
         self.assertEqual(len(lines), 1)
         payload = json.loads(lines[0])
-        self.assertEqual(payload["output"]["version"], 19)
+        self.assertEqual(payload["output"], {"decisions": []})
 
     def test_an_unknown_mode_answers_with_one_error_line(self):
         output = self.run_main({"args": {"mode": "nope"}})

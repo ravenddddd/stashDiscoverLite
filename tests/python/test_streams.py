@@ -1,0 +1,224 @@
+"""Tests for the on-demand stream reads (`catalog.stream`).
+
+The source is replaced by a fake, because what these assert is the paging
+policy: which pages are fetched, what `stream_state` remembers, and how the
+"released only" toggle continues past a page of pre-orders.
+"""
+
+import pathlib
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from backend.ops import streams as stream_ops  # noqa: E402
+from backend.store import db  # noqa: E402
+from backend.store import schema  # noqa: E402
+
+ENDPOINT = "https://stashdb.org/graphql"
+BOXES = [{"endpoint": ENDPOINT, "api_key": "k"}]
+
+
+def make_scene(index, date=None):
+    return {
+        "id": "s{:04d}".format(index),
+        "code": "C{}".format(index),
+        "title": "Scene",
+        "release_date": date if date is not None else "2025-{:02d}-01".format(
+            (index % 12) + 1
+        ),
+        "duration": 100,
+        "urls": [],
+        "images": [],
+        "tags": [],
+        "performers": [],
+    }
+
+
+class FakeSource:
+    """Pages of a fixed list, newest first, with a date per page."""
+
+    def __init__(self, total=250, dates=None):
+        self.total = total
+        self.dates = dates or {}
+        self.calls = []
+
+    def page(self, box, query, timeout=None):
+        page = int(query.get("page") or 1)
+        self.calls.append((query.get("sort"), page, dict(query)))
+        start = (page - 1) * 100
+        scenes = []
+        for index in range(start, min(start + 100, self.total)):
+            scenes.append(make_scene(index, self.dates.get(index)))
+        return {"count": self.total, "scenes": scenes}
+
+    def count(self, box, query, timeout=None):
+        released = (query.get("date") or {}).get("modifier") == "LESS_THAN"
+        if released:
+            return self.total - 10
+        return self.total
+
+
+class StreamTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+        conn = db.connect(db.db_path(self.dir))
+        schema.ensure_schema(conn)
+        conn.close()
+
+    def run_op(self, payload, source):
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            with mock.patch.object(
+                stream_ops.box_service, "scene_page", source.page
+            ), mock.patch.object(
+                stream_ops.box_service, "scene_count", source.count
+            ):
+                return stream_ops.stream(conn, dict(payload, boxes=BOXES))
+        finally:
+            conn.close()
+
+    def state(self, name):
+        from backend.store import streams
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            return streams.get(conn, ENDPOINT, name)
+        finally:
+            conn.close()
+
+    def test_the_first_page_fetches_page_one(self):
+        source = FakeSource()
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source
+        )
+        self.assertEqual(len(result["scenes"]), 40)
+        self.assertEqual(result["total"], 250)
+        self.assertEqual(result["released_total"], 240)
+        self.assertEqual(result["pages"], 1)
+        self.assertFalse(result["complete"])
+        self.assertEqual([call[1] for call in source.calls], [1])
+
+    def test_a_deeper_page_fetches_only_the_missing_page(self):
+        source = FakeSource()
+        self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)
+        source.calls = []
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "offset": 150, "limit": 40},
+            source,
+        )
+        self.assertEqual([call[1] for call in source.calls], [2])
+        self.assertEqual(result["pages"], 2)
+        self.assertEqual(len(result["scenes"]), 40)
+
+    def test_a_second_read_inside_the_ttl_is_local(self):
+        source = FakeSource()
+        self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)
+        source.calls = []
+        self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)
+        self.assertEqual(source.calls, [])
+
+    def test_an_expired_stream_refreshes_page_one(self):
+        source = FakeSource()
+        self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)
+        conn = db.connect(db.db_path(self.dir))
+        conn.execute(
+            "UPDATE stream_state SET fetched_at=0 WHERE endpoint=? AND stream='latest'",
+            (ENDPOINT,),
+        )
+        conn.commit()
+        conn.close()
+        source.calls = []
+        self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)
+        self.assertEqual([call[1] for call in source.calls], [1])
+
+    def test_released_only_continues_past_preorders(self):
+        # Page 1 is entirely in the future; page 2 is real releases.
+        dates = {index: "2999-01-01" for index in range(100)}
+        dates.update({index: "2020-01-01" for index in range(100, 250)})
+        source = FakeSource(dates=dates)
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "limit": 10}, source
+        )
+        self.assertEqual([call[1] for call in source.calls], [1, 2])
+        self.assertEqual(len(result["scenes"]), 10)
+        self.assertTrue(all(row["release_date"] == "2020-01-01" for row in result["scenes"]))
+
+    def test_include_upcoming_returns_the_future_rows(self):
+        dates = {index: "2999-01-01" for index in range(250)}
+        source = FakeSource(dates=dates)
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "latest",
+                "limit": 10,
+                "include_upcoming": True,
+            },
+            source,
+        )
+        self.assertEqual(len(result["scenes"]), 10)
+        self.assertEqual([call[1] for call in source.calls], [1])
+
+    def test_trending_writes_absolute_ranks(self):
+        source = FakeSource(total=150)
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": "trend", "limit": 40}, source
+        )
+        self.assertEqual([row["rank"] for row in result["scenes"]], list(range(1, 41)))
+        deeper = self.run_op(
+            {"endpoint": ENDPOINT, "stream": "trend", "offset": 90, "limit": 40},
+            source,
+        )
+        self.assertEqual(
+            [row["rank"] for row in deeper["scenes"]], list(range(91, 131))
+        )
+
+    def test_a_reset_starts_the_stream_over(self):
+        source = FakeSource()
+        self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)
+        source.calls = []
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "limit": 40, "reset": True},
+            source,
+        )
+        self.assertEqual([call[1] for call in source.calls], [1])
+        self.assertEqual(result["pages"], 1)
+
+    def test_an_entity_stream_carries_the_missing_filter(self):
+        source = FakeSource(total=30)
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "entity:performer:p1",
+                "limit": 40,
+                "missing_only": True,
+            },
+            source,
+        )
+        self.assertEqual(result["total"], 30)
+        self.assertEqual(result["stream"], "entity:performer:p1")
+        query = source.calls[0][2]
+        self.assertEqual(query["performers"]["value"], ["p1"])
+
+    def test_a_locked_stream_reads_the_store(self):
+        from backend.store import streams
+
+        source = FakeSource()
+        self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 10}, source)
+        conn = db.connect(db.db_path(self.dir))
+        streams.save(conn, ENDPOINT, "latest", lock_at=db.now_ms())
+        conn.close()
+        source.calls = []
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "offset": 100, "limit": 10},
+            source,
+        )
+        self.assertEqual(source.calls, [])
+        self.assertEqual(result["pages"], 1)
+        self.assertEqual(result["count"], 100)

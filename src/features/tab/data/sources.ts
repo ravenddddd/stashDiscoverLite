@@ -1,15 +1,21 @@
 /**
- * The tab's data: the catalog read and its filtering.
+ * The tab's data: the stream read and its local filtering.
  *
- * Nothing here renders; repainting goes through `runtime.ts`. No box request
- * happens here — the catalog already holds everything the tab and the modal
- * show.
+ * Only one source is shown at a time (the tab is about the entity on Stash's
+ * own page), and the list is the source's filmography minus what the library
+ * already owns. The catalog filters ownership and decisions; this module only
+ * applies the search query, and only once the whole list is stored.
  */
 import type { BoxScene } from "@/api/box-types";
+import { catalogScenes } from "@/api/catalog";
 import { sortMissingScenes } from "@/data/scenes";
-import { dpIgnore } from "@/stores/ignore";
+import { isIgnored } from "@/stores/decisions";
 import { sessionState as _state } from "@/features/tab/state/session";
-import { loadCatalogTab } from "./catalog-tab";
+import {
+  type CatalogTabPage,
+  catalogRowToScene,
+  loadCatalogTabPage,
+} from "./catalog-tab";
 import type { MissingSceneItem } from "./catalog-tab";
 
 const BRAND_MAP: Record<string, string> = {
@@ -37,61 +43,103 @@ export function sortCachedMissing(): void {
   sortMissingScenes(_state.cachedMissing, _state.sortDir);
 }
 
+/** The selected box and the entity's id on it, or null. */
+function target(): {
+  box: (typeof _state.queryBoxes)[number];
+  stashId: string;
+} | null {
+  const box = _state.queryBoxes[0];
+  if (!box) return null;
+  const stashId = _state.boxStashIds[box.endpoint];
+  if (!stashId) return null;
+  return { box, stashId };
+}
+
+/** Load one page of the entity's stream into the session. */
+export async function loadTabPage(page: number): Promise<boolean> {
+  const found = target();
+  if (!found) return false;
+  const offset = Math.max(0, (page - 1) * _state.perPage);
+  const result = await loadCatalogTabPage({
+    box: found.box,
+    entityType: _state.entityType,
+    stashId: found.stashId,
+    offset,
+    limit: _state.perPage,
+    showIgnored: _state.showIgnored,
+  });
+  applyPage(result);
+  return true;
+}
+
+function applyPage(result: CatalogTabPage): void {
+  _state.cachedMissing = result.items;
+  _state.tabTotal = result.total;
+  _state.tabComplete = result.complete;
+  _state.tabPages = result.pages;
+  _state.tabFetchedAt = result.fetchedAt;
+  _state.hiddenIgnored = result.hiddenIgnored;
+  _state.allLoaded = result.complete;
+  if (!_state.tabComplete) sortCachedMissing();
+}
+
 /**
- * Reads the tab from the catalog. `false` means the catalog has nothing for
- * this entity (not synced yet, or genuinely empty) and the caller should fall
- * back to the live sources.
+ * Load the whole entity list for the local mode: after a full scan the tab
+ * filters and sorts in SQL, so the UI can too. Only called once `complete`.
  */
-export async function loadTabFromCatalog(): Promise<boolean> {
-  try {
-    const result = await loadCatalogTab({
-      entityType: _state.entityType,
-      boxes: _state.queryBoxes,
-      boxStashIds: _state.boxStashIds,
-      limit: 1000,
-    });
-    if (!result.items.length) return false;
-    _state.cachedMissing = result.items;
-    _state.allLoaded = true;
-    sortCachedMissing();
-    return true;
-  } catch (error) {
-    console.warn("[SDR] catalog read failed, falling back to sources:", error);
-    return false;
-  }
+export async function loadTabAll(): Promise<boolean> {
+  const found = target();
+  if (!found) return false;
+  const result = await catalogScenes({
+    endpoint: found.box.endpoint,
+    ...(_state.entityType === "studio"
+      ? { studio: found.stashId }
+      : { performer: found.stashId }),
+    missingOnly: true,
+    includeIgnored: _state.showIgnored,
+    limit: 0,
+  });
+  _state.cachedMissing = result.scenes.map((row) => ({
+    box: found.box,
+    boxName: found.box.name || found.box.endpoint,
+    endpoint: found.box.endpoint,
+    scene: catalogRowToScene(row),
+    images: (row.images ?? []).map((url) => ({ url, type: "image" })),
+    shotsStatus: row.shots_status ?? "",
+    state: row.state ?? "none",
+    key: row.key,
+  }));
+  _state.hiddenIgnored = result.hidden_ignored ?? 0;
+  sortCachedMissing();
+  return true;
 }
 
 /**
  * True when the scene is on the ignore list.
  *
- * The store answers this per film now (`state`), which is also what makes an
- * ignore written on one source hide the film on the others. The local mirror
- * is the fallback for an item that came from somewhere else.
+ * The catalog answers per row (`state`), so an ignore written anywhere on the
+ * page is visible here; the decisions store is the fallback for an item built
+ * from a row that has not been read back yet.
  */
 export function isItemIgnored(item: MissingSceneItem): boolean {
   if (item.state) return item.state === "ignored";
   const endpoint = item.endpoint ?? item.box?.endpoint;
-  return dpIgnore.isSceneIgnored(
-    String(endpoint ?? ""),
-    String(item.scene?.id ?? "")
-  );
-}
-
-/** How many found scenes the ignore list is currently hiding. */
-export function hiddenIgnoredCount(): number {
-  return _state.cachedMissing.filter(isItemIgnored).length;
+  return isIgnored(String(endpoint ?? ""), String(item.scene?.id ?? ""));
 }
 
 /**
- * The scenes the current view shows: ignore-hidden ones are removed unless
- * "show ignored" is on, then the search query narrows by title, code, studio,
- * director, performers, tags and source name.
+ * The scenes the current view shows.
+ *
+ * In the paged mode (the list is not fully stored) the server already returned
+ * one page with the ownership and ignore filters applied, so the search only
+ * runs in the local mode — filtering a page would be a lie about the count.
  */
 export function getFilteredMissing(): MissingSceneItem[] {
-  const query = (_state.searchQuery || "").trim().toLowerCase();
+  const local = _state.tabComplete;
   const base = _state.showIgnored
     ? _state.cachedMissing
     : _state.cachedMissing.filter((item) => !isItemIgnored(item));
+  const query = local ? (_state.searchQuery || "").trim().toLowerCase() : "";
   if (!query) return base;
 
   return base.filter((item) => {
@@ -117,4 +165,12 @@ export function getFilteredMissing(): MissingSceneItem[] {
       .toLowerCase();
     return haystack.includes(query);
   });
+}
+
+/** The pager's total: the source's count minus what the library owns. */
+export function missingTotal(): number {
+  if (_state.tabComplete) {
+    return getFilteredMissing().length;
+  }
+  return Math.max(0, _state.tabTotal - _state.tabOwned);
 }

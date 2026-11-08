@@ -5,7 +5,6 @@ import {
   hostOf,
   invalidateLocalMemos,
   loadLinkedPerformers,
-  loadOwnedKeys,
   localMemosDirty,
   markLocalMemosFresh,
   resolveSource,
@@ -130,24 +129,5 @@ describe("local queries", () => {
     expect(localMemosDirty()).toBe(true);
     await loadLinkedPerformers(["https://javstash.org/graphql"], call);
     expect(call).toHaveBeenCalledTimes(2);
-  });
-
-  it("builds both owned-key forms", async () => {
-    const call = graphql({
-      findScenes: {
-        scenes: [
-          {
-            code: "ABC-123",
-            stash_ids: [
-              { endpoint: "https://JavStash.org/graphql", stash_id: "ABC" },
-            ],
-          },
-          { code: null, stash_ids: [] },
-        ],
-      },
-    });
-    const keys = await loadOwnedKeys(call);
-    expect(keys["https://javstash.org/graphql:abc"]).toBe(true);
-    expect(keys["code:abc-123"]).toBe(true);
   });
 });

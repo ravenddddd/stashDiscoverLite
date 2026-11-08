@@ -4,54 +4,128 @@ A handler takes `(conn, payload, plugin_dir)` and returns the object the
 frontend receives. Registering them in a dict rather than an if-chain means
 the full surface is one readable list, and a test can assert that every op the
 frontend calls is in it.
+
+The background work is not here: `Sync` and `Scan` are Stash plugin tasks
+(`ops/tasks.py`) and `sync.daemon` only starts or stops the heartbeat.
 """
 
-from ..store import catalog, db, decisions, images, jobs, ranks, schema, shots, sync
-from . import box_scene, sync_daemon, sync_run
+from ..store import catalog, db, decisions, images, schema, shots
+from ..store import fields, sync_state, trend
+from . import box_scene, streams as stream_ops, sync_daemon
+
+# These talk to Stash (config, library, job queue) or to a source, so the
+# dispatcher hands them the instance this process was started by.
+WITH_STASH = ("catalog.stream", "sync.daemon", "sync.status")
+
+DEFAULT_REFRESH_MINUTES = 720
+
+
+def sync_status(conn, payload, _plugin_dir=None):
+    """The page-open due check: is the subscription feed due?
+
+    `syncEnabled` governs the heartbeat only. Opening a Stash page still asks
+    this and dispatches `Sync` itself, so a default install keeps the feed
+    fresh while someone is using Stash (doc/architecture.md §7.3).
+    """
+    interval = payload.get("interval_ms")
+    if not isinstance(interval, int) or interval <= 0:
+        minutes = payload.get("refresh_minutes")
+        if not isinstance(minutes, int) or minutes <= 0:
+            minutes = DEFAULT_REFRESH_MINUTES
+        interval = minutes * 60 * 1000
+    keys = [
+        row[0]
+        for row in conn.execute(
+            "SELECT key FROM sync_state WHERE key LIKE 'recent:%' ORDER BY key"
+        )
+    ]
+    now = db.now_ms()
+    oldest = None
+    due = False
+    if not keys:
+        due = True
+    for key in keys:
+        at = sync_state.get(conn, key)
+        oldest = at if oldest is None else min(oldest, at)
+        if at <= 0 or now - at >= interval:
+            due = True
+    return {
+        "due": due,
+        "at": oldest or 0,
+        "age_ms": None if not oldest else now - oldest,
+        "keys": keys,
+    }
+
+
+def trend_performers(conn, payload, _plugin_dir=None):
+    """The performers in the stored ranking, in first-seen rank order."""
+    endpoint = fields.part(payload, "endpoint")
+    limit = payload.get("limit", 24)
+    if not isinstance(limit, int) or limit <= 0:
+        limit = 24
+    limit = min(limit, 200)
+    genders = payload.get("genders")
+    genders = genders if isinstance(genders, list) else []
+    return {
+        "endpoint": endpoint,
+        "performers": trend.performers(conn, endpoint, limit, genders),
+        "fetched_at": trend.fetched_at(conn, endpoint),
+    }
+
+
+def debug_reset(conn, payload, plugin_dir=None):
+    """Drop every business table and recreate the schema.
+
+    There is no UI for this: the catalog is a cache, and "clear it" is a
+    debugging action, not a product one. `images: true` also removes the
+    cached files, not just the ledger.
+    """
+    payload = payload if isinstance(payload, dict) else {}
+    drop_images = payload.get("images") is True
+    schema.reset(conn)
+    removed = 0
+    if drop_images and plugin_dir:
+        import os
+
+        from ..services import images as image_service
+
+        root = os.path.join(image_service.asset_root(plugin_dir), "cache")
+        try:
+            for entry in os.listdir(root):
+                try:
+                    os.remove(os.path.join(root, entry))
+                    removed += 1
+                except OSError:
+                    pass
+        except OSError:
+            pass
+    return {"ok": True, "version": schema.SCHEMA_VERSION, "images": removed}
+
 
 OPS = {
-    "load": decisions.load,
-    "patch": decisions.patch,
     "catalog.upsert": catalog.upsert,
-    "catalog.query": catalog.query,
-    "catalog.films": catalog.films,
+    "catalog.scenes": catalog.scenes,
+    "catalog.stream": stream_ops.stream,
     "catalog.scene": catalog.scene,
     "catalog.performer": catalog.performer,
+    "catalog.trend_performers": trend_performers,
     "catalog.remove": catalog.remove,
-    "catalog.clear": catalog.clear,
+    "catalog.replace_owned": catalog.replace_owned,
     "decisions.set": decisions.set_op,
     "decisions.clear": decisions.clear_op,
     "decisions.list": decisions.list_op,
-    "catalog.replace_owned": catalog.replace_owned,
     "shots.fetch": shots.fetch,
     "image.ensure": images.ensure,
     "image.reconcile": images.reconcile,
-    "ranks.capture": ranks.capture,
-    "ranks.latest": ranks.latest,
-    "ranks.films": ranks.films,
-    "ranks.performers": ranks.performers,
     "box.refresh_scene": box_scene.refresh_scene,
-    "sync.run": sync_run.run,
-    "sync.tick": sync_run.tick,
-    "sync.refresh": sync_run.refresh,
-    "sync.enqueue": jobs.enqueue_op,
-    "sync.jobs": jobs.list_jobs,
-    "sync.reset": jobs.cancel_running,
-    "sync.clear": jobs.clear_queued,
     "sync.daemon": sync_daemon.action,
-    "sync.targets": sync.targets,
-    "sync.next": sync.next_target,
-    "sync.status": sync.status,
-    "sync.report": sync.report,
+    "sync.status": sync_status,
+    "debug.reset": debug_reset,
 }
 
 
 def run(op, payload, plugin_dir, stash=None):
-    """Entry point used by the mode dispatcher.
-
-    Raises on an unknown op or an unreadable database; `backend.main` turns the
-    exception into the single `{"error": ...}` line on stdout.
-    """
+    """Entry point used by the mode dispatcher."""
     op = (op or "load").strip().lower()
     payload = payload if isinstance(payload, dict) else {}
 
@@ -61,16 +135,10 @@ def run(op, payload, plugin_dir, stash=None):
         handler = OPS.get(op)
         if handler is None:
             raise ValueError("unknown store op: {}".format(op))
-        if op in (
-            "sync.run",
-            "sync.tick",
-            "sync.refresh",
-            "sync.daemon",
-        ):
-            # These talk to Stash themselves: the pass reads its configuration
-            # and library, the daemon resolves an API key for a process that
-            # will outlive this one.
+        if op in WITH_STASH:
             return handler(conn, payload, plugin_dir, stash=stash)
+        if op == "debug.reset":
+            return handler(conn, payload, plugin_dir)
         return handler(conn, payload, plugin_dir)
     finally:
         conn.close()

@@ -1,0 +1,114 @@
+"""Per-stream crawl state: how much of a source list is already in the store.
+
+A stream is a source list read on demand (`trend`, `latest`) or one entity's
+filmography (`entity:<kind>:<box id>`). `pages` is how many source pages of
+that list have been written to the catalog; `total` is the count the source
+reported, cached for twelve hours. `lock_at` is a soft lock: a manual `Scan`
+renews it per page, and a reader that sees a fresh lock reads the store
+instead of fetching the same pages beside it.
+"""
+
+from . import db
+
+# Both source counts and the page-1 refresh share this clock.
+TTL_MS = 12 * 60 * 60 * 1000
+# A stream read never walks further than this on its own: twenty pages of a
+# hundred is more than any screen shows, and the rest is what `Scan` is for.
+MAX_PAGES = 20
+# How long a lock stays believable without a renewal.
+LOCK_MS = 60 * 1000
+
+_PER_PAGE = 100
+
+
+def per_page():
+    return _PER_PAGE
+
+
+def get(conn, endpoint, stream):
+    row = conn.execute(
+        "SELECT pages, total, total_released, fetched_at, lock_at"
+        " FROM stream_state WHERE endpoint=? AND stream=?",
+        (endpoint, stream),
+    ).fetchone()
+    if not row:
+        return None
+    return {
+        "pages": int(row[0] or 0),
+        "total": int(row[1] or 0),
+        "total_released": None if row[2] is None else int(row[2]),
+        "fetched_at": int(row[3] or 0),
+        "lock_at": int(row[4] or 0),
+    }
+
+
+def save(conn, endpoint, stream, pages=None, total=None, total_released=None,
+         fetched_at=None, lock_at=None):
+    """Write one stream's state; `None` keeps the stored value."""
+    now = db.now_ms()
+    current = get(conn, endpoint, stream) or {
+        "pages": 0,
+        "total": 0,
+        "total_released": None,
+        "fetched_at": 0,
+        "lock_at": 0,
+    }
+    values = {
+        "pages": current["pages"] if pages is None else int(pages),
+        "total": current["total"] if total is None else int(total),
+        "total_released": (
+            current["total_released"] if total_released is None else total_released
+        ),
+        "fetched_at": current["fetched_at"] if fetched_at is None else int(fetched_at),
+        "lock_at": current["lock_at"] if lock_at is None else int(lock_at),
+    }
+    conn.execute(
+        "INSERT INTO stream_state"
+        "(endpoint, stream, pages, total, total_released, fetched_at, lock_at)"
+        " VALUES(?, ?, ?, ?, ?, ?, ?)"
+        " ON CONFLICT(endpoint, stream) DO UPDATE SET"
+        " pages=excluded.pages, total=excluded.total,"
+        " total_released=excluded.total_released,"
+        " fetched_at=excluded.fetched_at, lock_at=excluded.lock_at",
+        (
+            endpoint,
+            stream,
+            values["pages"],
+            values["total"],
+            values["total_released"],
+            values["fetched_at"],
+            values["lock_at"],
+        ),
+    )
+    conn.commit()
+    return {"endpoint": endpoint, "stream": stream, **values, "at": now}
+
+
+def lock(conn, endpoint, stream):
+    """Say "a scan is walking this stream right now"."""
+    conn.execute(
+        "UPDATE stream_state SET lock_at=? WHERE endpoint=? AND stream=?",
+        (db.now_ms(), endpoint, stream),
+    )
+    conn.commit()
+
+
+def locked(state, now=None):
+    if not state:
+        return False
+    now = db.now_ms() if now is None else now
+    return int(state.get("lock_at") or 0) > now - LOCK_MS
+
+
+def stale(state, now=None):
+    if not state:
+        return True
+    now = db.now_ms() if now is None else now
+    return now - int(state.get("fetched_at") or 0) >= TTL_MS
+
+
+def complete(state):
+    if not state:
+        return False
+    total = int(state.get("total") or 0)
+    return total > 0 and int(state.get("pages") or 0) * _PER_PAGE >= total

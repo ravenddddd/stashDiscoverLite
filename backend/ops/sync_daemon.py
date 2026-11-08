@@ -1,10 +1,13 @@
-"""Start, stop and inspect the resident sync worker.
+"""Start, stop and inspect the resident heartbeat.
 
-Stash's own task runner is deliberately not used: a long crawl would sit in
-Stash's task queue and block the tasks a person actually wants to run. The
-worker is a detached process instead, the same shape Watchtower uses — a
-runtime file with the connection details, a pid file, a control file that
-means "stop", and a status op for the UI.
+The heartbeat is not a worker: every tick it asks Stash to run the `Sync`
+plugin task, and Stash's JobManager does the work. That keeps one execution
+path (a job), one progress display and one cancel button, and means a long
+crawl can never block a plugin operation.
+
+The process shape is the same as before — a detached Python process, a runtime
+file, a pid file and a control file — because Stash runs a plugin process only
+while an operation is in flight, and something has to be alive between them.
 """
 
 import json
@@ -13,7 +16,7 @@ import subprocess
 import sys
 import time
 
-from ..store import db, jobs
+from ..store import db, sync_state
 
 MANIFEST = "stashDiscover-ravend.yml"
 PID_FILE = "sync-daemon.json"
@@ -21,6 +24,7 @@ CONTROL_FILE = "sync-daemon.stop"
 RUNTIME_FILE = "sync-daemon.runtime.json"
 LOG_FILE = "sync-daemon.log"
 DEFAULT_INTERVAL = 300
+HEARTBEAT_KEY = "heartbeat"
 
 
 def _data_dir(plugin_dir):
@@ -105,7 +109,7 @@ def _api_key(stash):
 
 
 def _connection(stash, api_key):
-    """What the worker needs to reach Stash after the parent process is gone."""
+    """What the heartbeat needs to reach Stash after the parent is gone."""
     if stash is None:
         return {}
     return {
@@ -117,7 +121,7 @@ def _connection(stash, api_key):
 
 
 def _log_tail(plugin_dir, limit=1500):
-    """The last lines of the worker log, so a failure is visible in the UI."""
+    """The last lines of the heartbeat log, so a failure is visible in the UI."""
     try:
         with open(_path(plugin_dir, LOG_FILE), "rb") as handle:
             handle.seek(0, os.SEEK_END)
@@ -132,15 +136,16 @@ def status(conn=None, plugin_dir=None, _payload=None):
     info = _read_pid(plugin_dir) or {}
     pid = info.get("pid")
     alive = _pid_alive(pid)
-    heartbeat = jobs.heartbeat_state(conn) if conn is not None else {}
     version = _version(plugin_dir)
+    beat = sync_state.get(conn, HEARTBEAT_KEY) if conn is not None else 0
     return {
         "running": alive,
         "pid": pid if alive else None,
         "version": info.get("version") or "",
         "plugin_version": version,
         "version_matches": (info.get("version") or version) == version,
-        "heartbeat_age_ms": heartbeat.get("age_ms"),
+        "heartbeat_at": beat,
+        "heartbeat_age_ms": (db.now_ms() - beat) if beat else None,
         "started_at": info.get("started_at"),
         "log_tail": _log_tail(plugin_dir) if alive else "",
     }
@@ -215,9 +220,11 @@ def start(conn, payload, plugin_dir, stash=None):
     for _ in range(20):
         time.sleep(0.1)
         state = status(conn, plugin_dir)
-        if state["heartbeat_age_ms"] is not None and state["heartbeat_age_ms"] < 5000:
+        age = state["heartbeat_age_ms"]
+        if age is not None and age < 5000:
             return {**state, "message": "started", "api_key": bool(api_key)}
-    return {**status(conn, plugin_dir), "message": "started", "api_key": bool(api_key)}
+    return {**status(conn, plugin_dir), "message": "started",
+            "api_key": bool(api_key)}
 
 
 def stop(conn, payload, plugin_dir):
@@ -232,8 +239,8 @@ def stop(conn, payload, plugin_dir):
         return {**status(conn, plugin_dir), "message": "not running"}
     with open(control_path, "w", encoding="utf-8") as handle:
         handle.write("stop\n")
-    # The worker checks the control file every few seconds; give it time, and
-    # keep the file until it is really gone.
+    # The heartbeat checks the control file every few seconds; give it time,
+    # and keep the file until it is really gone.
     for _ in range(300):
         time.sleep(0.1)
         if not _pid_alive(current["pid"]):

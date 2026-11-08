@@ -7,8 +7,8 @@ refresh needs.
 """
 
 from ..services import box as box_service
+from ..services.queries import catalog_rows
 from ..store import catalog
-from .sync_run import catalog_rows
 
 
 def refresh_scene(conn, payload, _plugin_dir=None):

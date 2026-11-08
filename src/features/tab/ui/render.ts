@@ -1,16 +1,19 @@
 /**
  * The tab's renderer.
  *
- * It no longer builds markup and no longer fans out to several stores: one
- * pass computes the toolbar, the card page and the index, and publishes them
- * together. The whole pane is one React tree (`tab-pane.tsx`).
+ * One pass computes the toolbar, the card page and the index, and publishes
+ * them together. The whole pane is one React tree (`tab-pane.tsx`).
+ *
+ * Two modes: until the whole filmography is stored, the server returns one
+ * page and the pager counts "source total − owned"; once `Scan` has stored it
+ * all, the page slice, the search and the sort are local.
  */
 import { selectionKey } from "@/data/scenes";
 import { buildSceneCardView } from "@/ui/scene-card-view";
 import {
   getFilteredMissing,
-  hiddenIgnoredCount,
   isItemIgnored,
+  missingTotal,
 } from "@/features/tab/data/sources";
 import { getSelection, selectionHas } from "@/features/tab/selection";
 import { sessionState as _state } from "@/features/tab/state/session";
@@ -28,29 +31,28 @@ export function renderTabContent(): void {
   // Selection scopes card positioning and row highlighting.
   pane.classList.toggle("is-selecting", !!getSelection().on);
 
+  const local = _state.tabComplete;
   const filtered = getFilteredMissing();
+  const total = missingTotal();
 
-  // The page slice, after the search filter. If the search emptied the
-  // current page, fall back to the first one.
-  let pageItems = filtered.slice(
-    (_state.currentPage - 1) * _state.perPage,
-    _state.currentPage * _state.perPage
-  );
-  if (pageItems.length === 0 && filtered.length > 0) {
-    _state.currentPage = 1;
-    pageItems = filtered.slice(0, _state.perPage);
+  // The page slice: local when the whole list is stored, otherwise the page
+  // the server just returned.
+  let pageItems: typeof filtered;
+  if (local) {
+    pageItems = filtered.slice(
+      (_state.currentPage - 1) * _state.perPage,
+      _state.currentPage * _state.perPage
+    );
+    if (pageItems.length === 0 && filtered.length > 0) {
+      _state.currentPage = 1;
+      pageItems = filtered.slice(0, _state.perPage);
+    }
+  } else {
+    pageItems = filtered;
   }
 
-  const searching = (_state.searchQuery || "").trim().length > 0;
-  const knownPages = Math.max(1, Math.ceil(filtered.length / _state.perPage));
-  const totalPages =
-    searching || _state.allLoaded
-      ? knownPages
-      : Math.max(knownPages, _state.currentPage + 1);
-  const ignoredShown =
-    _state.allLoaded && !searching && _state.showIgnored
-      ? hiddenIgnoredCount()
-      : 0;
+  const searching = local && (_state.searchQuery || "").trim().length > 0;
+  const pageCount = Math.max(1, Math.ceil(total / _state.perPage));
 
   const cards = pageItems.map((entry) => ({
     key: selectionKey(entry),
@@ -72,18 +74,19 @@ export function renderTabContent(): void {
       perPage: _state.perPage,
       zoom: _state.zoom,
       selecting: !!getSelection().on,
+      filterable: local,
     },
     footer: {
       visible: true,
       page: _state.currentPage,
-      pageCount: totalPages,
-      knownPages,
-      total: filtered.length,
-      discovered: _state.cachedMissing.length,
+      pageCount,
+      knownPages: pageCount,
+      total,
+      discovered: local ? filtered.length : pageItems.length,
       perPage: _state.perPage,
-      ignoredShown,
+      ignoredShown: _state.showIgnored ? 0 : _state.hiddenIgnored,
       searching,
-      allLoaded: _state.allLoaded,
+      allLoaded: local,
     },
     cards: {
       visible: true,

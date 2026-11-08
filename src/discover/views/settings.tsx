@@ -16,7 +16,9 @@ import { runPluginOp } from "@/api/plugin-op";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { Alert, Button, Card, FormControl, FormSwitch } from "@/native/stash";
-import { brandNameWith, ignoreStore } from "../bridge";
+import { brandNameWith } from "../bridge";
+import { counts, reload as reloadDecisions } from "@/stores/decisions";
+import { runPluginTask } from "@/api/catalog";
 import { pageActions } from "../context";
 import { type BoxLike, resolveSource } from "../data/source";
 import {
@@ -28,11 +30,6 @@ import {
   pageState as state,
 } from "../state";
 import { storePrefsReset } from "../prefs";
-
-/** The part of the ignore store the settings card reads. */
-interface IgnoreCounter {
-  count(): { scenes: number; performers: number };
-}
 
 /** The latest dataset as the source select reads it. */
 interface LatestSource {
@@ -168,13 +165,6 @@ interface WorkerStatus {
   version_matches?: boolean;
 }
 
-interface JobRow {
-  id: number;
-  kind: string;
-  status: string;
-  error?: string | null;
-}
-
 /** "6 minutes" and friends, for the heartbeat line. */
 function ageText(ms: number | null | undefined): string {
   if (ms === null || ms === undefined) return t("dp.sync.never");
@@ -221,8 +211,7 @@ function NumberInput(props: {
 function SyncSection(): unknown {
   const [cfg, setCfg] = React.useState<Record<string, unknown> | null>(null);
   const [worker, setWorker] = React.useState<WorkerStatus | null>(null);
-  const [jobs, setJobs] = React.useState<JobRow[]>([]);
-  const [counts, setCounts] = React.useState<Record<string, number>>({});
+  const [lastSync, setLastSync] = React.useState<number>(0);
   const [busy, setBusy] = React.useState("");
   const [note, setNote] = React.useState("");
 
@@ -245,17 +234,16 @@ function SyncSection(): unknown {
       .catch(() => {
         setWorker(null);
       });
-    runPluginOp<{ jobs?: JobRow[]; counts?: Record<string, number> }>({
+    runPluginOp<{ at?: number }>({
       mode: "store",
-      op: "sync.jobs",
-      payload: { limit: 5 },
+      op: "sync.status",
+      payload: {},
     })
       .then((value) => {
-        setJobs(value?.jobs ?? []);
-        setCounts(value?.counts ?? {});
+        setLastSync(Number(value?.at ?? 0));
       })
       .catch(() => {
-        setJobs([]);
+        setLastSync(0);
       });
   }, []);
 
@@ -289,45 +277,14 @@ function SyncSection(): unknown {
       });
   };
 
-  const run = (label: string, work: Promise<unknown>): void => {
-    setBusy(label);
-    work
+  /** Queue a Stash plugin task; the job queue shows it from then on. */
+  const dispatch = (task: "Sync" | "Scan", scope?: string) => {
+    setBusy(task);
+    runPluginTask(task, scope ? { scope } : {})
       .then(() => {
-        setNote("");
-      })
-      .catch((error: unknown) => {
-        setNote(String((error as Error)?.message || error));
-      })
-      .finally(() => {
-        setBusy("");
-        load();
-      });
-  };
-
-  /**
-   * "Refresh now" answers instead of failing.
-   *
-   * `refreshed: false` with a reason is the normal answer: the stream is
-   * already waiting (`queued`), another job has the turn (`busy`), or the
-   * cooldown has not passed (`fresh`). All three used to leave the button
-   * looking dead, which is indistinguishable from a request that never left.
-   */
-  const refresh = (what: "recent" | "trending") => {
-    setBusy(what);
-    runPluginOp<{ refreshed?: boolean; reason?: string }>({
-      mode: "store",
-      op: "sync.refresh",
-      payload: { what, force: true },
-    })
-      .then((result) => {
-        const reason = result?.refreshed
-          ? "done"
-          : String(result?.reason ?? "");
-        const key = `dp.sync.state.${reason}`;
-        const text = reason ? t(key) : "";
-        if (!text || text === key) return;
-        // A toast as well as the line under the buttons: the answer to "did
-        // that do anything" has to be visible without reading the row.
+        const text = t(
+          task === "Sync" ? "dp.sync.taskSync" : "dp.sync.taskScan"
+        );
         setNote(text);
         pageActions().toast(text);
       })
@@ -340,40 +297,6 @@ function SyncSection(): unknown {
         setBusy("");
         load();
       });
-  };
-
-  const syncAll = () => {
-    // Enqueue only: a full sync can outlive the page, and an operation whose
-    // browser went away takes its process with it. The worker picks it up.
-    setBusy("entities");
-    runPluginOp<{ queued?: number }>({
-      mode: "store",
-      op: "sync.enqueue",
-      payload: {
-        kind: "entities",
-        scenes_limit: number("entityLimit", 100),
-        ignore_freshness: true,
-        manual: true,
-      },
-    })
-      .then((result) => {
-        const text = t("dp.sync.enqueued", { n: Number(result?.queued ?? 0) });
-        setNote(text);
-        pageActions().toast(text);
-      })
-      .catch((error: unknown) => {
-        const text = String((error as Error)?.message || error);
-        setNote(text);
-        pageActions().toast(text);
-      })
-      .finally(() => {
-        setBusy("");
-        load();
-      });
-  };
-
-  const clearStuck = () => {
-    run("reset", runPluginOp({ mode: "store", op: "sync.reset", payload: {} }));
   };
 
   const daemon = (action: "start" | "stop") => {
@@ -389,16 +312,6 @@ function SyncSection(): unknown {
         load();
       });
   };
-
-  // The server counts the whole table; the page only carries the newest rows.
-  const running = counts.running ?? 0;
-  const queued = counts.queued ?? 0;
-  const failed = counts.error ?? 0;
-  // Jobs come back newest-first, so this is the last thing that went wrong —
-  // the one line the reader needs when a button "did nothing".
-  const lastFailure = jobs.find(
-    (job) => job.status === "error" && (job.error ?? "").trim()
-  );
 
   return (
     <SettingSection heading={t("dp.sync.heading")}>
@@ -419,18 +332,9 @@ function SyncSection(): unknown {
           </Button>
         </span>
       </Setting>
-      <Setting
-        heading={t("dp.sync.queue")}
-        sub={
-          lastFailure
-            ? t("dp.sync.lastError", {
-                msg: String(lastFailure.error ?? "").slice(0, 160),
-              })
-            : ""
-        }
-      >
+      <Setting heading={t("dp.sync.lastSync")}>
         <span className="sdr-dp-syncstate">
-          {t("dp.sync.queueCounts", { queued, running, failed })}
+          {ageText(lastSync ? Date.now() - lastSync : null)}
         </span>
       </Setting>
       <Setting heading={t("dp.sync.enabled")} sub={t("dp.sync.enabledHint")}>
@@ -438,27 +342,6 @@ function SyncSection(): unknown {
           id="sdr-dp-sync-enabled"
           checked={flag("syncEnabled", false)}
           onChange={(on) => save("syncEnabled", on)}
-        />
-      </Setting>
-      <Setting
-        heading={t("dp.sync.entityLimit")}
-        sub={t("dp.sync.entityLimitHint")}
-      >
-        <NumberInput
-          value={String(number("entityLimit", 100))}
-          onApply={(next) => save("entityLimit", next)}
-        />
-      </Setting>
-      <Setting heading={t("dp.sync.freshness")}>
-        <NumberInput
-          value={String(number("freshnessMinutes", 1440))}
-          onApply={(next) => save("freshnessMinutes", next)}
-        />
-      </Setting>
-      <Setting heading={t("dp.sync.trendingRefresh")}>
-        <NumberInput
-          value={String(number("trendingRefreshMinutes", 30))}
-          onApply={(next) => save("trendingRefreshMinutes", next)}
         />
       </Setting>
       <Setting heading={t("dp.sync.recentRefresh")}>
@@ -472,29 +355,19 @@ function SyncSection(): unknown {
         sub={busy ? t("dp.sync.working") : note}
       >
         <span className="sdr-dp-setting-controls">
-          <Button className="minimal" disabled={busy !== ""} onClick={syncAll}>
-            {t("dp.sync.syncAll")}
+          <Button
+            className="minimal"
+            disabled={busy !== ""}
+            onClick={() => dispatch("Sync")}
+          >
+            {t("dp.sync.syncNow")}
           </Button>
           <Button
             className="minimal"
             disabled={busy !== ""}
-            onClick={() => refresh("recent")}
+            onClick={() => dispatch("Scan", "subscribed")}
           >
-            {t("dp.sync.refreshRecent")}
-          </Button>
-          <Button
-            className="minimal"
-            disabled={busy !== ""}
-            onClick={() => refresh("trending")}
-          >
-            {t("dp.sync.refreshTrending")}
-          </Button>
-          <Button
-            className="minimal"
-            disabled={busy !== "" || running === 0}
-            onClick={clearStuck}
-          >
-            {t("dp.sync.clearStuck")}
+            {t("dp.sync.scanSubscribed")}
           </Button>
         </span>
       </Setting>
@@ -505,9 +378,16 @@ function SyncSection(): unknown {
 export function SettingsView(): unknown {
   const prefs = dpPrefs();
   const [warning, setWarning] = React.useState<string | null>(null);
-  const ignCnt = (
-    ignoreStore() as unknown as IgnoreCounter | undefined
-  )?.count?.() || { scenes: 0, performers: 0 };
+  const [ignCnt, setIgnCnt] = React.useState(counts());
+  React.useEffect(() => {
+    let live = true;
+    void reloadDecisions().then(() => {
+      if (live) setIgnCnt(counts());
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   return (
     <div className="sdr-dp-settings">
       {warning ? <Alert variant="danger">{warning}</Alert> : null}
@@ -516,8 +396,8 @@ export function SettingsView(): unknown {
       <SettingSection heading="">
         <Setting
           heading={t("dp.settings.ignoredCount", {
-            scenes: ignCnt.scenes,
-            performers: ignCnt.performers,
+            scenes: ignCnt.ignored,
+            wanted: ignCnt.wanted,
           })}
         >
           <Button

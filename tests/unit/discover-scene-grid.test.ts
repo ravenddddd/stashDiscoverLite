@@ -44,7 +44,6 @@ beforeEach(() => {
     openPerfModal: vi.fn(),
     ignoredPerformers: () => ({}),
     layoutCards: vi.fn(),
-    isPerformerIgnored: () => false,
     restoreIgnore: () => true,
     toast: vi.fn(),
     callGQL: vi.fn(),

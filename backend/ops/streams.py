@@ -1,0 +1,270 @@
+"""Source lists read on demand: trending, newest release, one entity.
+
+Nothing here runs in the background. A view asks for a slice; this module
+makes sure the source pages that slice needs are in the catalog, then reads
+the catalog. `stream_state` remembers how many pages of each list are stored,
+so the next request is a local query.
+
+A stream is `trend`, `latest`, or `entity:<kind>:<box id>`. They share the
+paging rules; only the query differs (`services/queries.scene_input`).
+"""
+
+import datetime
+import math
+import time
+
+from ..services import box as box_service
+from ..services import queries, sources
+from ..store import catalog, db, fields, streams, trend
+
+PAGE = queries.PER_PAGE
+# A background walk leaves the source alone between pages; an interactive read
+# is allowed to be quicker.
+SCAN_PAUSE = 0.5
+READ_PAUSE = 0.25
+
+
+def _today():
+    return datetime.date.today().isoformat()
+
+
+def _tomorrow():
+    return (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+
+
+def spec(payload):
+    """`(endpoint, stream key, query kind, target id)` from a payload."""
+    endpoint = fields.part(payload, "endpoint")
+    raw = fields.optional_text(payload.get("stream"), 300).strip().lower()
+    raw = raw or "latest"
+    if raw in ("trend", "latest"):
+        return endpoint, raw, raw, ""
+    parts = raw.split(":")
+    if len(parts) == 3 and parts[0] == "entity" and parts[1] in (
+        "performer",
+        "studio",
+    ):
+        return endpoint, raw, "entity:" + parts[1], parts[2]
+    raise ValueError("unknown stream: {}".format(raw))
+
+
+def _clamp(payload, key, default, hi):
+    value = payload.get(key)
+    if not isinstance(value, int) or value <= 0:
+        value = default
+    return min(value, hi)
+
+
+def _fetch_page(conn, box, endpoint, kind, target_id, page):
+    """Fetch one source page, write its rows and (for a ranking) its order."""
+    result = box_service.scene_page(
+        box, queries.scene_input(kind, target_id, page, PAGE)
+    )
+    scenes = result.get("scenes") or []
+    rows = queries.catalog_rows(result)
+    catalog.upsert(conn, {"endpoint": endpoint, "scenes": rows})
+    if kind == "trend":
+        offset = (page - 1) * PAGE
+        trend.replace(
+            conn,
+            endpoint,
+            [(row["id"], offset + index + 1) for index, row in enumerate(rows)],
+        )
+    return len(scenes), int(result.get("count") or 0)
+
+
+def _count(conn, box, kind, target_id, released):
+    query = queries.scene_input(
+        kind,
+        target_id,
+        1,
+        1,
+        released_before=_tomorrow() if released else None,
+    )
+    return box_service.scene_count(box, query)
+
+
+def walk(conn, box, endpoint, kind, target_id, first, last, pause=READ_PAUSE,
+         on_page=None):
+    """Fetch pages `first..last`; stop early on a short page.
+
+    Returns `(last_page_written, total_from_source)`.
+    """
+    pages = first - 1
+    total = 0
+    for page in range(first, last + 1):
+        if page > first and pause:
+            time.sleep(pause)
+        count, reported = _fetch_page(conn, box, endpoint, kind, target_id, page)
+        pages = page
+        total = reported or total
+        if on_page is not None:
+            on_page(page, total)
+        if count < PAGE:
+            break
+    return pages, total
+
+
+def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
+           reset=False, ignore_lock=False, budget=streams.MAX_PAGES,
+           pause=READ_PAUSE, on_page=None):
+    """Make sure the first `need_pages` pages of `key` are in the store.
+
+    Returns `(state, fetched_pages)`. A fresh page-1 fetch is what refreshes
+    the TTL; a deeper fetch only adds pages (and does not push `fetched_at`
+    forward, or the top of the list would never be re-read).
+    """
+    now = db.now_ms()
+    state = streams.get(conn, endpoint, key)
+    if reset:
+        streams.save(
+            conn, endpoint, key, pages=0, total=0, total_released=None,
+            fetched_at=0, lock_at=0,
+        )
+        if kind == "trend":
+            trend.clear(conn, endpoint)
+        state = streams.get(conn, endpoint, key)
+    if state and streams.locked(state) and not ignore_lock:
+        return state, 0
+
+    refresh = streams.stale(state)
+    stored = state["pages"] if state else 0
+    if not refresh and stored >= need_pages:
+        return state, 0
+
+    if refresh:
+        first, last = 1, 1
+        total_released = (
+            None
+            if kind == "trend"
+            else _count(conn, box, kind, target_id, released=True)
+        )
+    else:
+        first, last = stored + 1, min(need_pages, budget)
+        total_released = state.get("total_released")
+        if first > last:
+            return state, 0
+
+    # A fresh page 1 is a new observation of the ranking, not an append.
+    if kind == "trend" and refresh:
+        trend.clear(conn, endpoint)
+    pages, total = walk(
+        conn, box, endpoint, kind, target_id, first, last, pause, on_page
+    )
+    state = streams.save(
+        conn,
+        endpoint,
+        key,
+        pages=max(stored, pages),
+        total=total or (state or {}).get("total") or 0,
+        total_released=total_released,
+        fetched_at=now if refresh else None,
+    )
+    return streams.get(conn, endpoint, key), pages - first + 1
+
+
+def stream(conn, payload, _plugin_dir=None, stash=None):
+    endpoint, key, kind, target_id = spec(payload)
+    boxes = sources.boxes_from(payload, stash)
+    box = boxes.get(endpoint)
+    if box is None:
+        raise ValueError("source is not configured")
+
+    limit = _clamp(payload, "limit", 100, 500)
+    offset = payload.get("offset", 0)
+    if not isinstance(offset, int) or offset < 0:
+        offset = 0
+    include_upcoming = payload.get("include_upcoming") is True
+    need = max(1, int(math.ceil((offset + limit) / float(PAGE))))
+
+    state, _ = ensure(
+        conn,
+        box,
+        endpoint,
+        key,
+        kind,
+        target_id,
+        need,
+        reset=payload.get("reset") is True,
+        ignore_lock=payload.get("force") is True,
+        on_page=None,
+    )
+
+    # "Released only" can empty the page a source ordered newest-first (it
+    # lists pre-orders at the top). Keep fetching until the filtered slice is
+    # full, or the walk reaches the same 20-page ceiling. A fresh `Scan` lock
+    # means someone is walking this stream already: read what is stored.
+    locked = streams.locked(streams.get(conn, endpoint, key))
+    if kind != "trend" and not include_upcoming and not locked:
+        read = {
+            "endpoint": endpoint,
+            "limit": 1,
+            "offset": 0,
+            "released_only": True,
+            "today": _today(),
+        }
+        while True:
+            state = streams.get(conn, endpoint, key) or state
+            count = catalog.scenes(conn, _read_payload(payload, read))["count"]
+            if count >= offset + limit or state["pages"] >= streams.MAX_PAGES:
+                break
+            pages, total = walk(
+                conn, box, endpoint, kind, target_id,
+                state["pages"] + 1, state["pages"] + 1, READ_PAUSE,
+            )
+            if pages == state["pages"]:
+                break
+            streams.save(
+                conn, endpoint, key, pages=pages,
+                total=total or state["total"],
+            )
+
+    state = streams.get(conn, endpoint, key) or {}
+    if kind == "trend":
+        pairs = trend.page(conn, endpoint, limit, offset)
+        cards = catalog.cards_for(conn, [(endpoint, scene_id) for scene_id, _ in pairs])
+        ordered = []
+        for scene_id, rank in pairs:
+            card = cards.get((endpoint, scene_id))
+            if card is not None:
+                card["rank"] = rank
+                ordered.append(card)
+        scenes = catalog.states(conn, ordered)
+        count = len(scenes)
+        hidden_ignored = 0
+    else:
+        result = catalog.scenes(
+            conn,
+            _read_payload(payload, {
+                "endpoint": endpoint,
+                "limit": limit,
+                "offset": offset,
+                "released_only": not include_upcoming,
+                "today": _today(),
+            }),
+        )
+        scenes = result["scenes"]
+        count = result["count"]
+        hidden_ignored = int(result.get("hidden_ignored") or 0)
+
+    return {
+        "endpoint": endpoint,
+        "stream": key,
+        "scenes": scenes,
+        "count": count,
+        "hidden_ignored": hidden_ignored,
+        "total": int(state.get("total") or 0),
+        "released_total": state.get("total_released"),
+        "pages": int(state.get("pages") or 0),
+        "fetched_at": int(state.get("fetched_at") or 0),
+        "complete": streams.complete(state),
+    }
+
+
+def _read_payload(payload, base):
+    """Carry the decision filters from the request into a catalog read."""
+    out = dict(base)
+    for key in ("missing_only", "include_ignored", "only_wanted"):
+        if payload.get(key) is True:
+            out[key] = True
+    return out

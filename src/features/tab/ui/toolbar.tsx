@@ -6,7 +6,7 @@
  * DOM renderer cloned. Interactions are routed back to the renderer through
  * `tab-controls`; the selection bar is a React child of the toolbar.
  */
-import { tn } from "@/lib/i18n";
+import { tn, t } from "@/lib/i18n";
 import { useTabView } from "@/features/tab/state/tab-view";
 import { React } from "@/ui/react";
 import { useZoomKeybinds, ZoomSelect } from "@/native/ZoomSlider";
@@ -14,7 +14,7 @@ import { ClearableInput } from "@/native/ClearableInput";
 import { PageSizeSelector } from "@/native/PageSizeSelector";
 import { SortBySelect } from "@/native/SortBySelect";
 import { SelectionBar } from "./selection-bar";
-import { setSearchQuery, setZoom } from "../controller";
+import { scanEntity, setSearchQuery, setZoom } from "../controller";
 import { changePerPage, changeSort } from "../controller";
 
 const SEARCH_DEBOUNCE_MS = 250;
@@ -44,31 +44,51 @@ export function TabToolbar(): unknown {
   if (!state.visible) return null;
 
   const isDesc = state.sortDir !== "ASC";
+  // Until the whole filmography is stored, searching or sorting one page of
+  // a date-ordered list would be a lie about the result set.
+  const locked = !state.filterable;
 
   return (
     <div
       role="toolbar"
       className={
         "filtered-list-toolbar btn-toolbar" +
-        (state.selecting ? " is-selecting" : "")
+        (state.selecting ? " is-selecting" : "") +
+        (locked ? " sdr-toolbar-locked" : "")
       }
     >
-      <ClearableInput
-        className="search-term-input"
-        value={draft}
-        setValue={setDraft}
-        placeholder={tn("actions.search") + "…"}
-        onCompositionStart={() => setComposing(true)}
-        onCompositionEnd={() => setComposing(false)}
-      />
+      <span
+        className={locked ? "sdr-toolbar-lock" : ""}
+        aria-disabled={locked || undefined}
+        title={locked ? t("tab.filter.locked") : undefined}
+      >
+        <ClearableInput
+          className="search-term-input"
+          value={draft}
+          setValue={setDraft}
+          placeholder={tn("actions.search") + "…"}
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={() => setComposing(false)}
+        />
 
-      <SortBySelect
-        sortBy="date"
-        sortDirection={isDesc ? "desc" : "asc"}
-        options={[{ value: "date", messageID: "date" }]}
-        onChangeSortBy={() => undefined}
-        onChangeSortDirection={() => changeSort(isDesc ? "ASC" : "DESC")}
-      />
+        <SortBySelect
+          sortBy="date"
+          sortDirection={isDesc ? "desc" : "asc"}
+          options={[{ value: "date", messageID: "date" }]}
+          onChangeSortBy={() => undefined}
+          onChangeSortDirection={() => changeSort(isDesc ? "ASC" : "DESC")}
+        />
+      </span>
+
+      {locked ? (
+        <button
+          type="button"
+          className="sdr-btn sdr-btn-sm sdr-btn-secondary"
+          onClick={() => void scanEntity()}
+        >
+          {t("tab.scan.button")}
+        </button>
+      ) : null}
 
       <PageSizeSelector
         pageSize={state.perPage}

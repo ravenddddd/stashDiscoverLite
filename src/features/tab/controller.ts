@@ -1,14 +1,16 @@
 /**
  * The tab's controller: load, paging, and the small view actions.
  *
- * The tab reads the shadow catalog and nothing else: no stash-box request is
- * made when it opens. The whole result set is in memory, so paging, the page
- * size and the sort are local operations.
+ * The tab is one source's view of one entity. Opening it reads two counts
+ * (what the source lists, what the library already owns) and one page; deeper
+ * pages are fetched on demand and stored, so paging back is local.
  */
 import { type StashBox, getStashBoxes } from "@/config/boxes";
 import { type PluginSettings, getPluginSettings } from "@/config/settings";
 import { t } from "@/lib/i18n";
-import { whenStoreReady } from "@/stores/server-store";
+import { runPluginTask, scanScope } from "@/api/catalog";
+import { countOwnedOnSource } from "@/data/local-owned";
+import { toast } from "@/ui/toast";
 import { useSelection } from "@/features/tab/selection";
 import { sessionState as _state } from "@/features/tab/state/session";
 import {
@@ -17,41 +19,22 @@ import {
   loadLocalStudio,
 } from "./data/local";
 import { requestTabRepaint } from "./data/runtime";
-import {
-  getFilteredMissing,
-  loadTabFromCatalog,
-  sortCachedMissing,
-} from "./data/sources";
+import { loadTabAll, loadTabPage, sortCachedMissing } from "./data/sources";
 
-// Decisions hydrate from the server store before the first read. A fresh
-// private window has an empty localStorage, so reading decisions too early
-// would paint the wrong ignore state.
-let storeHydrated = false;
-whenStoreReady().then(() => {
-  storeHydrated = true;
-});
-
-/**
- * Reads what the catalog has for the current entity.
- *
- * An entity the catalog does not cover yet comes back empty — the tab shows
- * the native "0-0 of 0" rather than explaining the sync away.
- */
+/** Reads what the catalog has for the current entity, one page at a time. */
 export async function loadMissingScenes(): Promise<void> {
   const performerId = _state.performerId;
   if (!performerId) return;
-
-  if (!storeHydrated) {
-    await whenStoreReady();
-    if (_state.performerId === performerId) return loadMissingScenes();
-    return;
-  }
 
   _state.loadInitiated = true;
   _state.loadError = "";
   _state.currentPage = 1;
   _state.cachedMissing = [];
   _state.showIgnored = false;
+  _state.searchQuery = "";
+  _state.tabTotal = 0;
+  _state.tabOwned = 0;
+  _state.tabComplete = false;
 
   // Switching entity invalidates the selection: the keys no longer match.
   useSelection.setState({ on: false, keys: {}, items: [], prog: "" });
@@ -75,11 +58,30 @@ export async function loadMissingScenes(): Promise<void> {
 
     const stashIdMap = applyEntity(performer);
     selectQueryBoxes(boxes, settings, stashIdMap);
+    const box = _state.queryBoxes[0];
+    const stashId = box ? _state.boxStashIds[box.endpoint] : "";
+    if (!box || !stashId) {
+      _state.viewState = "no-ids";
+      requestTabRepaint();
+      return;
+    }
 
-    await loadTabFromCatalog();
-    // The catalog is read whole; there is no "load as you page" left.
-    _state.allLoaded = true;
-    _state.viewState = "content";
+    // The two counts: the source's list, and the library's half. The local
+    // count is a Stash query; the source's count came with the stream read.
+    const [owned] = await Promise.all([
+      countOwnedOnSource({
+        entityType: _state.entityType,
+        localId: performerId,
+        endpoint: box.endpoint,
+      }).catch(() => 0),
+      loadTabPage(1),
+    ]);
+    _state.tabOwned = owned;
+
+    _state.viewState =
+      _state.tabTotal === 0 && _state.cachedMissing.length === 0
+        ? "empty"
+        : "content";
     requestTabRepaint();
   } catch (error) {
     console.error("[SDR] catalog read failed:", error);
@@ -121,9 +123,11 @@ function selectQueryBoxes(
     );
   }
 
-  _state.queryBoxes = queryBoxes;
+  // One source per tab (v20: a row belongs to one source). The first match is
+  // the preferred one, or the first configured source carrying this entity.
+  _state.queryBoxes = queryBoxes.slice(0, 1);
   const boxStashIds: Record<string, string> = {};
-  for (const box of queryBoxes) {
+  for (const box of _state.queryBoxes) {
     boxStashIds[box.endpoint] = stashIdMap[box.endpoint.toLowerCase()] ?? "";
   }
   _state.boxStashIds = boxStashIds;
@@ -134,31 +138,59 @@ function stringSetting(settings: PluginSettings, key: string): string {
   return typeof value === "string" ? value : "";
 }
 
-/** Change page; the whole result set is already in memory. */
-export function goToPage(pageNum: number): void {
-  const filtered = getFilteredMissing();
-  const maxPage = Math.max(1, Math.ceil(filtered.length / _state.perPage));
-  _state.currentPage = Math.min(Math.max(1, pageNum), maxPage);
+/** Change page; a page not stored yet is fetched on demand. */
+export async function goToPage(pageNum: number): Promise<void> {
+  const total = missingPageCount();
+  const next = Math.min(Math.max(1, pageNum), Math.max(1, total));
+  if (next === _state.currentPage) return;
+  _state.currentPage = next;
   requestTabRepaint();
+  if (_state.tabComplete) {
+    // The whole list is already in memory; the page slice is local.
+    requestTabRepaint();
+    return;
+  }
+  try {
+    await loadTabPage(next);
+  } catch (error) {
+    console.error("[SDR] page read failed:", error);
+    _state.loadError = (error as Error | null)?.message ?? String(error);
+  }
+  requestTabRepaint();
+}
+
+function missingPageCount(): number {
+  if (_state.tabComplete) {
+    return Math.max(1, Math.ceil(_state.cachedMissing.length / _state.perPage));
+  }
+  const total = Math.max(0, _state.tabTotal - _state.tabOwned);
+  return Math.max(1, Math.ceil(total / _state.perPage));
 }
 
 /** Kept for callers that used to request more data; now just repaints. */
 export function loadAndRender(): void {
-  const filtered = getFilteredMissing();
-  const maxPage = Math.max(1, Math.ceil(filtered.length / _state.perPage));
-  if (_state.currentPage > maxPage) _state.currentPage = maxPage;
+  if (_state.currentPage > missingPageCount()) {
+    _state.currentPage = missingPageCount();
+  }
   requestTabRepaint();
 }
 
-/** Change the page size, keeping the cache and returning to page 1. */
-export function changePerPage(newPerPage: number): void {
+/** Change the page size, returning to the first page. */
+export async function changePerPage(newPerPage: number): Promise<void> {
   _state.perPage = newPerPage;
   _state.currentPage = 1;
+  if (!_state.tabComplete) {
+    await loadTabPage(1);
+  }
   requestTabRepaint();
 }
 
-/** Re-sort in memory and return to page 1. */
-export function changeSort(dir: "ASC" | "DESC"): void {
+/**
+ * Re-sort. Only unlocked once the whole list is stored: sorting one page of a
+ * date-ordered list is not sorting the list (doc/architecture.md §9.2).
+ */
+export async function changeSort(dir: "ASC" | "DESC"): Promise<void> {
+  if (!_state.tabComplete) return;
   if (_state.sortDir === dir) return;
   _state.sortDir = dir;
   sortCachedMissing();
@@ -166,21 +198,58 @@ export function changeSort(dir: "ASC" | "DESC"): void {
   requestTabRepaint();
 }
 
+/** The toolbar's "scan the whole filmography" action. */
+export function canFilterOrSort(): boolean {
+  return _state.tabComplete;
+}
+
+/**
+ * Ask Stash to run `Scan` for this entity. The task stores the whole
+ * filmography; the tab unlocks search and sort once it has finished.
+ */
+export async function scanEntity(): Promise<void> {
+  const box = _state.queryBoxes[0];
+  const stashId = box ? _state.boxStashIds[box.endpoint] : "";
+  if (!box || !stashId) return;
+  try {
+    await runPluginTask("Scan", {
+      scope: scanScope(box.endpoint, _state.entityType, stashId),
+    });
+    toast(t("tab.scan.started"), { duration: 4000 });
+  } catch (error) {
+    toast(String((error as Error)?.message ?? error), { duration: 6000 });
+  }
+}
+
+/** True once the stored pages cover the whole list. */
+export function isComplete(): boolean {
+  return _state.tabComplete;
+}
+
 // ─── View actions ─────────────────────────────────────────────────────────
 
 /**
- * Temporarily show ignored scenes. This is a viewing aid: it writes no ignore
- * record and does not re-query — the scenes are already in `cachedMissing`.
+ * Temporarily show ignored scenes. This is a viewing aid: it re-reads with
+ * `include_ignored`, because the catalog filters them out by default.
  */
-export function setIgnoredShown(on: boolean): void {
+export async function setIgnoredShown(on: boolean): Promise<void> {
   _state.showIgnored = !!on;
   _state.currentPage = 1;
   requestTabRepaint();
+  await reload();
 }
 
-/** Re-read the catalog (the notice strip's retry). */
-export function retryLoad(): void {
-  void loadMissingScenes();
+/** Re-read the catalog (the notice strip's retry, a refresh). */
+export async function retryLoad(): Promise<void> {
+  await loadMissingScenes();
+}
+
+async function reload(): Promise<void> {
+  if (_state.tabComplete && _state.searchQuery) {
+    await loadTabAll();
+    return;
+  }
+  await loadTabPage(_state.currentPage);
 }
 
 /** Commit a toolbar search and return to the first page. */

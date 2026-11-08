@@ -50,6 +50,16 @@ export interface SessionState {
   // catalog data
   cachedMissing: MissingSceneItem[];
   allLoaded: boolean;
+  /** The source's count for this entity (all pages). */
+  tabTotal: number;
+  /** How many the library owns on this source. */
+  tabOwned: number;
+  /** The stored source pages cover the whole list: filter and sort unlock. */
+  tabComplete: boolean;
+  tabPages: number;
+  tabFetchedAt: number;
+  /** Rows the ignore filter took out of the current read. */
+  hiddenIgnored: number;
 }
 
 export const sessionState: SessionState = {
@@ -70,4 +80,10 @@ export const sessionState: SessionState = {
   boxStashIds: {},
   cachedMissing: [],
   allLoaded: false,
+  tabTotal: 0,
+  tabOwned: 0,
+  tabComplete: false,
+  tabPages: 0,
+  tabFetchedAt: 0,
+  hiddenIgnored: 0,
 };

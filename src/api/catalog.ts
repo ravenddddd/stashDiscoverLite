@@ -1,71 +1,122 @@
 /**
- * The catalog half of the server-side store: the reads a page makes.
+ * The server-side store: the reads and the decisions a page makes.
  *
  * Everything that talks to a source happens in Python (doc/architecture.md,
- * invariant 1), so there is no "fetch a page, then upsert it" half left here —
- * the sync writes the rows, and this module only asks the store for them.
+ * invariant 1), so there is no "fetch a page, then upsert it" half here. A row
+ * is a card: `catalog.scenes` answers from the local catalog, `catalog.stream`
+ * makes sure a source list is stored long enough to answer, and the background
+ * tasks (`Sync`, `Scan`) are Stash jobs, not calls from this module.
  */
+import { PLUGIN_ID } from "@/constants";
+import { callGQL } from "./stash";
 import { runPluginOp } from "./plugin-op";
 import type { CatalogListRow, CatalogSceneRow } from "@/data/catalog-rows";
 
-export interface CatalogQuery {
+export interface CatalogScenesQuery {
   endpoint?: string;
+  /** A box performer id. */
   performer?: string;
+  /** A box studio id. */
   studio?: string;
+  /** Only rows a subscription crawl wrote. */
+  feedOnly?: boolean;
+  /** Releases on or after this day. */
   since?: string;
-  /** Hide releases dated after this day; a feed ordered newest-first is
-   * otherwise all pre-orders. */
-  until?: string;
-  /** Hide rows a stream fetched — `trending` for the feed, whose rows exist
-   * only so the ranking has cards. */
-  excludeOrigin?: string;
+  /** Drop rows dated after today, and rows with no date. */
+  releasedOnly?: boolean;
+  /** Stored rows the library already owns are skipped. */
   missingOnly?: boolean;
+  includeIgnored?: boolean;
+  onlyWanted?: boolean;
+  onlyIgnored?: boolean;
   limit?: number;
   offset?: number;
 }
 
-export interface FilmSource {
-  endpoint: string;
-  id: string;
-}
-
-export interface CatalogFilm {
-  key: string;
-  /** owned | wanted | ignored | none (doc/schema.md, v13). */
-  state: string;
-  /** Every row of this film, the card being the first. */
-  sources: FilmSource[];
-  scene: CatalogListRow;
-}
-
-export interface FilmsResult {
+export interface CatalogScenesResult {
   count: number;
-  films: CatalogFilm[];
-  /** The server capped its candidate set; `count` is the count within it. */
-  truncated?: boolean;
+  /** Rows the ignore filter took out of this view. */
+  hidden_ignored?: number;
+  scenes: CatalogListRow[];
 }
 
-/**
- * The same list, one entry per film.
- *
- * Rows that share a URL are one release on several sources; the server groups
- * them (doc/schema.md, v11) and reports the four states. This is the read the
- * tab uses: a film appears once, with its sources attached.
- */
-export async function catalogFilms(query: CatalogQuery): Promise<FilmsResult> {
+/** The local catalog read every view shares. */
+export async function catalogScenes(
+  query: CatalogScenesQuery
+): Promise<CatalogScenesResult> {
   return runPluginOp({
     mode: "store",
-    op: "catalog.films",
+    op: "catalog.scenes",
     payload: {
       endpoint: query.endpoint,
       performer: query.performer,
       studio: query.studio,
+      feed_only: query.feedOnly === true,
       since: query.since,
-      until: query.until,
-      exclude_origin: query.excludeOrigin,
+      released_only: query.releasedOnly === true,
       missing_only: query.missingOnly === true,
+      include_ignored: query.includeIgnored === true,
+      only_wanted: query.onlyWanted === true,
+      only_ignored: query.onlyIgnored === true,
       limit: query.limit,
       offset: query.offset,
+    },
+  });
+}
+
+export interface CatalogStreamQuery {
+  endpoint: string;
+  /** `trend`, `latest`, or `entity:<performer|studio>:<box id>`. */
+  stream: string;
+  offset?: number;
+  limit?: number;
+  includeUpcoming?: boolean;
+  missingOnly?: boolean;
+  includeIgnored?: boolean;
+  onlyWanted?: boolean;
+  /** Start the stream over (the manual refresh). */
+  reset?: boolean;
+}
+
+export interface CatalogStreamResult {
+  endpoint: string;
+  stream: string;
+  scenes: Array<CatalogListRow & { rank?: number }>;
+  count: number;
+  hidden_ignored: number;
+  /** The count the source reported, cached for twelve hours. */
+  total: number;
+  /** Of those, the ones already released. */
+  released_total: number | null;
+  /** Source pages stored so far. */
+  pages: number;
+  fetched_at: number;
+  /** The stored pages cover the source's whole list. */
+  complete: boolean;
+}
+
+/**
+ * One slice of a source list, stored on demand.
+ *
+ * Server-side paging is deliberate: SQLite is already the cache, and a page
+ * that stores its own would need a second expiry rule (doc/architecture.md §8).
+ */
+export async function catalogStream(
+  query: CatalogStreamQuery
+): Promise<CatalogStreamResult> {
+  return runPluginOp({
+    mode: "store",
+    op: "catalog.stream",
+    payload: {
+      endpoint: query.endpoint,
+      stream: query.stream,
+      offset: query.offset,
+      limit: query.limit,
+      include_upcoming: query.includeUpcoming === true,
+      missing_only: query.missingOnly === true,
+      include_ignored: query.includeIgnored === true,
+      only_wanted: query.onlyWanted === true,
+      reset: query.reset === true,
     },
   });
 }
@@ -99,6 +150,35 @@ export interface CatalogPerformer {
   aliases: string[];
 }
 
+/** A performer in the stored ranking. */
+export interface TrendPerformer {
+  id: string;
+  name: string;
+  image: string;
+  gender: string;
+  birth_date: string;
+  country: string;
+  /** How many of the ranking's scenes the performer appears in. */
+  scene_count: number;
+}
+
+/**
+ * The performers in the stored ranking, in first-seen rank order.
+ *
+ * This is a local read: the ranking was written by `catalog.stream`.
+ */
+export async function catalogTrendPerformers(
+  endpoint: string,
+  genders: string[] = [],
+  limit = 24
+): Promise<TrendPerformer[]> {
+  const result = await runPluginOp<{ performers: TrendPerformer[] }>({
+    mode: "store",
+    op: "catalog.trend_performers",
+    payload: { endpoint, genders, limit },
+  });
+  return result?.performers ?? [];
+}
 /**
  * The performer's profile fields from `box_performers`.
  *
@@ -142,66 +222,92 @@ export async function refreshBoxScene(input: {
   return result?.scene ?? null;
 }
 
-export interface RankedFilm {
-  rank: number;
-  scene: CatalogListRow;
+// ─── Decisions: ignored / wanted ──────────────────────────────────────────
+
+export type DecisionKind = "ignored" | "wanted";
+
+export interface Decision {
+  kind: DecisionKind;
+  /** `<endpoint>:<box scene id>`, lower-cased. */
+  key: string;
+  created_at: number;
 }
 
-export interface RankSnapshot {
-  id: number;
-  endpoint: string;
-  list: string;
-  captured_at: number;
+export async function decisionsList(kind?: DecisionKind): Promise<Decision[]> {
+  const result = await runPluginOp<{ decisions: Decision[] }>({
+    mode: "store",
+    op: "decisions.list",
+    payload: kind ? { kind } : {},
+  });
+  return result?.decisions ?? [];
 }
 
-export interface RanksFilmsResult {
-  snapshot: RankSnapshot | null;
-  count: number;
-  films: RankedFilm[];
-}
-
-/** The newest ranked list as card rows, in the source's order. */
-export async function ranksFilms(
+export async function decisionSet(
+  kind: DecisionKind,
   endpoint: string,
-  list = "trending",
-  limit?: number
-): Promise<RanksFilmsResult> {
+  sceneId: string
+): Promise<{ kind: string; key: string }> {
   return runPluginOp({
     mode: "store",
-    op: "ranks.films",
-    payload: { endpoint, list, limit },
+    op: "decisions.set",
+    payload: { kind, endpoint, scene_id: sceneId },
   });
 }
 
-export interface RankPerformer {
-  id: string;
-  name: string;
-  image: string;
-  gender: string;
-  birth_date: string;
-  country: string;
-  /** How many of the snapshot's scenes the performer appears in. */
-  scene_count: number;
-}
-
-export interface RanksPerformersResult {
-  snapshot: RankSnapshot | null;
-  count: number;
-  performers: RankPerformer[];
-}
-
-/** The performers in the newest ranked list, in first-seen rank order. */
-export async function ranksPerformers(
+export async function decisionClear(
+  kind: DecisionKind,
   endpoint: string,
-  list = "trending",
-  genders: string[] = [],
-  limit?: number
-): Promise<RanksPerformersResult> {
+  sceneId: string
+): Promise<{ kind: string; key: string; removed: number }> {
   return runPluginOp({
     mode: "store",
-    op: "ranks.performers",
-    payload: { endpoint, list, genders, limit },
+    op: "decisions.clear",
+    payload: { kind, endpoint, scene_id: sceneId },
   });
+}
+
+// ─── Scheduling ───────────────────────────────────────────────────────────
+
+export interface SyncStatus {
+  /** The subscription feed is older than its window. */
+  due: boolean;
+  /** The oldest group's timestamp, 0 when nothing has ever run. */
+  at: number;
+  age_ms: number | null;
+  keys: string[];
+}
+
+/** The page-open due check (`syncEnabled` only governs the heartbeat). */
+export async function syncStatus(): Promise<SyncStatus> {
+  return runPluginOp<SyncStatus>({
+    mode: "store",
+    op: "sync.status",
+    payload: {},
+  });
+}
+
+/**
+ * Queue a Stash plugin task. The work, its progress and its cancel button are
+ * all Stash's (`runPluginTask` → JobManager).
+ */
+export async function runPluginTask(
+  task: "Sync" | "Scan",
+  args: Record<string, unknown> = {}
+): Promise<string | null> {
+  const data = await callGQL<{ runPluginTask: string }>(
+    "mutation($id:ID!,$t:String,$m:Map){runPluginTask(plugin_id:$id,task_name:$t,args_map:$m)}",
+    { id: PLUGIN_ID, t: task, m: args }
+  );
+  return data?.runPluginTask ?? null;
+}
+
+/** The scope string `Scan` expects for one entity. */
+export function scanScope(
+  endpoint: string,
+  entityType: "performer" | "studio",
+  stashId: string
+): string {
+  return `entity:${endpoint}|${entityType}|${stashId}`;
 }
 
 export interface SceneShots {

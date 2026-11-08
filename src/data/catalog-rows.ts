@@ -6,7 +6,6 @@
  * the modal shows — director, production date, performer gender and URL site
  * names included — so opening a scene never needs a second box request.
  */
-import type { BoxScenePage } from "@/api/box-types";
 
 export interface CatalogPerformerRef {
   id: string;
@@ -37,10 +36,9 @@ export interface CatalogTagRef {
 }
 
 /**
- * What `catalog.query` returns for a card: the fields the card draws, with the
- * synopsis clipped and the modal-only fields left out. Opening a scene reads
- * the full row through `catalog.scene`; sending every URL and tag with every
- * card was most of the response size and none of the screen.
+ * What `catalog.scenes` returns for a card: the fields the card draws, with
+ * the synopsis clipped and the modal-only fields left out. Opening a scene
+ * reads the full row through `catalog.scene`.
  */
 export interface CatalogListPerformer {
   id: string;
@@ -50,8 +48,18 @@ export interface CatalogListPerformer {
   image_local?: string;
 }
 
+/** owned | ignored | wanted | none (doc/architecture.md §4). */
+export type SceneState = "owned" | "ignored" | "wanted" | "none";
+
 export interface CatalogListRow {
+  /** The source this row came from. */
+  endpoint: string;
   id: string;
+  /** `<endpoint>:<id>`, the key `owned_keys` and `decisions` use. */
+  key: string;
+  state?: SceneState;
+  /** 1 when a subscription crawl wrote this row. */
+  feed?: number;
   code: string;
   title: string;
   release_date: string;
@@ -68,7 +76,10 @@ export interface CatalogListRow {
 }
 
 export interface CatalogSceneRow {
+  endpoint: string;
   id: string;
+  key: string;
+  feed?: number;
   code: string;
   title: string;
   release_date: string;
@@ -85,60 +96,4 @@ export interface CatalogSceneRow {
   cover_local?: string;
   /** Written by `shots.fetch`, read back so the modal knows before opening. */
   shots_status?: string;
-}
-
-export function toCatalogRows(
-  page: BoxScenePage | null | undefined
-): CatalogSceneRow[] {
-  return (page?.scenes ?? []).map((scene) => {
-    const performers: CatalogPerformerRef[] = [];
-    for (const entry of scene.performers ?? []) {
-      const performer = entry?.performer;
-      if (!performer?.id) continue;
-      performers.push({
-        id: String(performer.id),
-        name: performer.name ?? "",
-        image: performer.images?.[0]?.url ?? "",
-        gender: performer.gender ?? "",
-        birth_date: performer.birth_date ?? "",
-        country: performer.country ?? "",
-      });
-    }
-
-    return {
-      id: String(scene.id ?? ""),
-      code: scene.code ?? "",
-      title: scene.title ?? "",
-      release_date: scene.release_date ?? "",
-      production_date: scene.production_date ?? "",
-      director: scene.director ?? "",
-      duration: scene.duration ?? 0,
-      studio: scene.studio
-        ? { id: String(scene.studio.id ?? ""), name: scene.studio.name ?? "" }
-        : null,
-      details: scene.details ?? "",
-      // The box's list is a cover plus community uploads; only the cover is
-      // kept (the modal's gallery is the r18 shots).
-      images: (scene.images ?? [])
-        .map((image) => image?.url ?? "")
-        .filter(Boolean)
-        .slice(0, 1),
-      urls: (scene.urls ?? [])
-        .filter((url) => Boolean(url?.url))
-        .map((url) => ({
-          url: url.url,
-          site: url.site?.name ?? "",
-          icon: url.site?.icon ?? "",
-          category: url.site?.category?.name ?? "",
-          category_order: url.site?.category?.sort_order ?? 0,
-        })),
-      tags: (scene.tags ?? [])
-        .map((tag) => ({
-          id: String(tag?.id ?? ""),
-          name: tag?.name ?? "",
-        }))
-        .filter((tag) => Boolean(tag.id || tag.name)),
-      performers,
-    };
-  });
 }

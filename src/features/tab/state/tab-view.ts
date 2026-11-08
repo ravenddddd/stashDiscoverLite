@@ -26,6 +26,8 @@ export interface ToolbarView {
   perPage: number;
   zoom: number;
   selecting: boolean;
+  /** The whole list is stored: search and sort are unlocked. */
+  filterable: boolean;
 }
 
 export interface FooterView {
@@ -84,6 +86,7 @@ export const useTabView = create<TabViewStore>((set) => ({
     perPage: 40,
     zoom: 1,
     selecting: false,
+    filterable: false,
   },
   footer: EMPTY_FOOTER,
   cards: { visible: false, cards: [], zoom: 1, revision: 0 },

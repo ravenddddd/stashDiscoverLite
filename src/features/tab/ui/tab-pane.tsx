@@ -8,7 +8,6 @@
  */
 import { t } from "@/lib/i18n";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
-import { hiddenIgnoredCount } from "../data/sources";
 import { retryLoad, setIgnoredShown } from "../controller";
 import { sessionState as _state } from "../state/session";
 import { useTabView } from "../state/tab-view";
@@ -49,7 +48,7 @@ function ContentHeader(): unknown {
   // Re-render on every publish; the fields come straight from sessionState.
   const view = useTabView((state) => state);
 
-  const hiddenIgnored = _state.showIgnored ? 0 : hiddenIgnoredCount();
+  const hiddenIgnored = _state.showIgnored ? 0 : _state.hiddenIgnored;
   if (!view.errorText && !_state.showIgnored && hiddenIgnored === 0)
     return null;
 

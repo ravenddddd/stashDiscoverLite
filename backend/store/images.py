@@ -15,8 +15,19 @@ from . import db
 
 IMAGE_BATCH = 6
 IMAGE_WORKERS = 4
-IMAGE_CACHE_BUDGET = 2 * 1024 * 1024 * 1024
+# The cap is a plugin setting (`imageCacheMb`); this is the default when the
+# caller does not pass one.
+DEFAULT_CACHE_MB = 512
 IMAGE_ERROR_TTL_MS = 3600 * 1000
+
+
+def _budget(payload):
+    value = payload.get("cache_mb")
+    try:
+        mb = int(value)
+    except (TypeError, ValueError):
+        mb = DEFAULT_CACHE_MB
+    return max(16, mb) * 1024 * 1024
 
 
 def _record(conn, url, rel_path, content_type, size, status, now):
@@ -167,7 +178,7 @@ def ensure(conn, payload, plugin_dir):
                 files[url] = rel_path
 
     conn.commit()
-    evicted = _trim(conn, root, IMAGE_CACHE_BUDGET)
+    evicted = _trim(conn, root, _budget(payload))
     conn.commit()
     result = {"files": files, "errors": errors, "evicted": evicted}
     if missing_mode:

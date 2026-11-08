@@ -126,14 +126,8 @@ def id_text(value, what="id"):
     return value
 
 
-def dedupe_key(endpoint, scene_id, code):
-    if code:
-        return "code:" + code.strip().lower()
-    return "id:{}:{}".format(endpoint, scene_id.lower())
-
-
 def stash_key(endpoint, scene_id):
-    """The key `owned_keys` stores for a scene on this source.
+    """The key `owned_keys` and `decisions` store for a scene on this source.
 
     Computed at write time and indexed on `scenes`, so the ownership filter is
     an index lookup; computing it in the query would force a scan.

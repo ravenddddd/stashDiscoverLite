@@ -86,7 +86,6 @@ beforeEach(() => {
     openPerfModal: vi.fn(),
     ignoredPerformers: () => ({}),
     layoutCards: vi.fn(),
-    isPerformerIgnored: () => false,
     restoreIgnore: () => true,
     toast: vi.fn(),
     callGQL: vi.fn(),
@@ -108,7 +107,8 @@ describe("renderSettings", () => {
     expect(text).toContain("General");
     expect(text).toContain("Background sync");
     // The module labels come from the catalog, not from a missing `en` field.
-    expect(text).toContain("Clear stuck job");
+    expect(text).toContain("Sync now");
+    expect(text).toContain("Scan all subscriptions");
   });
 
   it("clears the stored preferences on reset", () => {

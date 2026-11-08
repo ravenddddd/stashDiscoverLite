@@ -1,9 +1,11 @@
-"""The resident sync worker.
+"""The resident heartbeat.
 
-Stash runs a plugin process only while an operation is in flight, so a sync on
-a schedule needs a process of its own. This is that process: it ticks, sleeps,
-and exits when told to, when the plugin's code changed underneath it, or when
-its control file says so.
+Stash runs a plugin process only while an operation is in flight, so something
+has to be alive between them if `Sync` is ever to run on its own. This process
+is that something — and it does exactly one thing: when the subscription feed
+is due, it asks Stash to run the `Sync` plugin task. The crawl itself is a
+Stash job, so a long walk has progress, appears in the task queue and can be
+cancelled from there.
 
 It is started detached (see `ops/sync_daemon.py`) with a runtime file holding
 everything it needs — the Stash connection, the API key if there is one, and
@@ -51,6 +53,9 @@ if _PLUGIN_DIR not in sys.path:
 
 MANIFEST = "stashDiscover-ravend.yml"
 DEFAULT_INTERVAL = 300
+DEFAULT_REFRESH_MINUTES = 720
+HEARTBEAT_KEY = "heartbeat"
+DISPATCH_KEY = "dispatch"
 
 
 def read_version(plugin_dir):
@@ -67,19 +72,88 @@ def read_version(plugin_dir):
     return ""
 
 
+def _truthy(value):
+    if isinstance(value, bool):
+        return value
+    return str(value or "").strip().lower() in ("true", "1", "yes", "on")
+
+
+def _minutes(value, default):
+    try:
+        number = int(str(value or "").strip())
+    except (TypeError, ValueError):
+        return default
+    return number if number > 0 else default
+
+
+def _due(conn, interval_ms):
+    """True when some subscription group (or the never-synced state) is due.
+
+    The actual decision is `Sync`'s: this only answers "could anything be
+    due?", so a group that regained its window still gets a run.
+    """
+    from backend.store import db, sync_state
+
+    now = db.now_ms()
+    keys = [
+        row[0]
+        for row in conn.execute(
+            "SELECT key FROM sync_state WHERE key LIKE 'recent:%'"
+        )
+    ]
+    if not keys:
+        at = sync_state.get(conn, DISPATCH_KEY)
+        return at <= 0 or now - at >= interval_ms
+    for key in keys:
+        at = sync_state.get(conn, key)
+        if at <= 0 or now - at >= interval_ms:
+            return True
+    return False
+
+
+def _busy(stash):
+    """Another `Sync` is queued or running: do not add a second one."""
+    try:
+        for job in stash.job_queue():
+            description = str(job.get("description") or "")
+            if description.endswith(": Sync"):
+                return True
+    except Exception:
+        # A failed queue read must not stop the heartbeat for good; a
+        # duplicate `Sync` is harmless (it re-reads its own due clock).
+        return False
+    return False
+
+
 def tick_once(runtime):
-    """One heartbeat + at most one job, through the same store op the UI uses."""
+    """One heartbeat: mark alive, and dispatch `Sync` if it is due."""
     from backend.context import Ctx
-    from backend.ops import store
+    from backend.store import db, schema, sync_state
 
     fragment = {
         "server_connection": runtime.get("connection") or {},
-        "args": {"mode": "store", "op": "sync.tick", "payload": {}},
+        "args": {"mode": "store", "op": "sync.daemon", "payload": {}},
     }
     ctx = Ctx(fragment, runtime["plugin_dir"])
-    return store.run(
-        "sync.tick", {"source": "daemon"}, runtime["plugin_dir"], ctx.stash
-    )
+    conn = db.connect(db.db_path(runtime["plugin_dir"]))
+    try:
+        schema.ensure_schema(conn)
+        sync_state.mark(conn, HEARTBEAT_KEY)
+        config = ctx.stash.config()
+        if not _truthy(config.get("syncEnabled")):
+            return {"dispatched": False, "reason": "disabled"}
+        interval = _minutes(
+            config.get("recentRefreshMinutes"), DEFAULT_REFRESH_MINUTES
+        ) * 60 * 1000
+        if not _due(conn, interval):
+            return {"dispatched": False, "reason": "fresh"}
+        if _busy(ctx.stash):
+            return {"dispatched": False, "reason": "busy"}
+        job_id = ctx.stash.run_plugin_task("Sync")
+        sync_state.mark(conn, DISPATCH_KEY)
+        return {"dispatched": True, "job": job_id}
+    finally:
+        conn.close()
 
 
 def run(runtime_path, sleep=time.sleep):

@@ -11,7 +11,32 @@ import {
 } from "@/features/tab/state/tab-view";
 import { renderTabContent } from "@/features/tab/ui/render";
 import { TabPane } from "@/features/tab/ui/tab-pane";
-import { dpIgnore } from "@/stores/ignore";
+const decisionState = vi.hoisted(() => ({ ignored: new Set<string>() }));
+
+vi.mock("../../src/stores/decisions", () => ({
+  kindOf: (endpoint: string, id: string) =>
+    decisionState.ignored.has(`${endpoint}:${id}`.toLowerCase())
+      ? "ignored"
+      : null,
+  isIgnored: (endpoint: string, id: string) =>
+    decisionState.ignored.has(`${endpoint}:${id}`.toLowerCase()),
+  isWanted: () => false,
+  keysOf: () => [...decisionState.ignored],
+  set: async (_kind: string, endpoint: string, id: string) => {
+    const key = `${endpoint}:${id}`.toLowerCase();
+    decisionState.ignored.add(key);
+    return { ok: true, key };
+  },
+  clear: async (_kind: string, endpoint: string, id: string) => {
+    const key = `${endpoint}:${id}`.toLowerCase();
+    decisionState.ignored.delete(key);
+    return { ok: true, key };
+  },
+  clearKey: async () => ({ ok: true }),
+  subscribe: () => () => undefined,
+  reload: async () => undefined,
+  whenReady: async () => undefined,
+}));
 
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
@@ -83,9 +108,9 @@ function mountPane(): void {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  decisionState.ignored.clear();
   document.body.innerHTML = "";
   localStorage.clear();
-  dpIgnore.reload();
   Object.assign(sessionState, {
     performerId: "1",
     performerName: "",
@@ -133,6 +158,7 @@ afterEach(() => {
 describe("publishing", () => {
   it("publishes the toolbar, footer and cards for content", () => {
     mountPane();
+    sessionState.tabComplete = true;
     sessionState.cachedMissing = [item({ id: "a" }), item({ id: "b" })];
 
     renderTabContent();
@@ -152,6 +178,7 @@ describe("publishing", () => {
 
   it("shows an empty catalog like native: 0-0 of 0, empty grid", () => {
     mountPane();
+    sessionState.tabComplete = true;
     sessionState.cachedMissing = [];
 
     renderTabContent();
@@ -203,11 +230,10 @@ describe("the pane", () => {
   it("offers a way back when scenes are hidden by the ignore list", () => {
     mountPane();
     const ignored = item({ id: "ignored" });
-    dpIgnore.ignoreScene(
-      ignored as unknown as Parameters<typeof dpIgnore.ignoreScene>[0]
-    );
+    decisionState.ignored.add("https://stashdb.org/graphql:ignored");
     sessionState.cachedMissing = [ignored];
     sessionState.showIgnored = false;
+    sessionState.hiddenIgnored = 1;
     renderTabContent();
     renderUI(React.createElement(TabPane, null));
 

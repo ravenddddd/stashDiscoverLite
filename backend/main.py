@@ -13,7 +13,7 @@ import traceback
 from . import log, protocol
 from .context import Ctx
 from .errors import PluginError
-from .ops import diagnostics, jackett_ops, push, search, store
+from .ops import diagnostics, jackett_ops, push, search, store, tasks
 
 
 def _store(ctx):
@@ -30,6 +30,7 @@ MODES = {
     "caps": jackett_ops.caps,
     "store": _store,
     "image": _store,
+    "task": tasks.run,
 }
 
 

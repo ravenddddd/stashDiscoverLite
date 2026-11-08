@@ -1,0 +1,102 @@
+"""The ranking: what a source says is hot, and in what order.
+
+One row per (endpoint, scene id) with its absolute rank. The card fields live
+in `scenes`; this table only carries the order, so a view joins the two. A
+refresh of page one replaces the previous ordering, because a rank is an
+observation of one moment, not a property of the row.
+"""
+
+from . import db
+
+MAX_ROWS = 5000
+
+
+def replace(conn, endpoint, rows, now=None):
+    """Store one page of a ranking; `rows` are `(scene_id, rank)` pairs."""
+    now = db.now_ms() if now is None else now
+    if not rows:
+        return 0
+    conn.executemany(
+        "INSERT INTO trend(endpoint, scene_id, rank, fetched_at)"
+        " VALUES(?, ?, ?, ?)"
+        " ON CONFLICT(endpoint, scene_id) DO UPDATE SET"
+        " rank=excluded.rank, fetched_at=excluded.fetched_at",
+        [(endpoint, scene_id, rank, now) for scene_id, rank in rows],
+    )
+    conn.commit()
+    return len(rows)
+
+
+def clear(conn, endpoint):
+    conn.execute("DELETE FROM trend WHERE endpoint=?", (endpoint,))
+    conn.commit()
+
+
+def page(conn, endpoint, limit, offset):
+    """`(scene_id, rank)` in rank order."""
+    return [
+        (row[0], int(row[1]))
+        for row in conn.execute(
+            "SELECT scene_id, rank FROM trend WHERE endpoint=?"
+            " ORDER BY rank LIMIT ? OFFSET ?",
+            (endpoint, limit, offset),
+        )
+    ]
+
+
+def count(conn, endpoint):
+    return int(
+        conn.execute(
+            "SELECT COUNT(*) FROM trend WHERE endpoint=?", (endpoint,)
+        ).fetchone()[0]
+    )
+
+
+def fetched_at(conn, endpoint):
+    row = conn.execute(
+        "SELECT MAX(fetched_at) FROM trend WHERE endpoint=?", (endpoint,)
+    ).fetchone()
+    return int((row[0] if row else 0) or 0)
+
+
+def performers(conn, endpoint, limit, genders=()):
+    """The performers in the ranking, in first-seen rank order."""
+    allowed = None
+    if genders:
+        allowed = {str(gender).strip().upper() for gender in genders if gender}
+    rows = conn.execute(
+        "SELECT sp.box_performer_id, COALESCE(bp.name, ''),"
+        " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
+        " COALESCE(bp.birth_date, ''), COALESCE(bp.country, '')"
+        " FROM trend t"
+        " JOIN scene_performers sp"
+        "   ON sp.box_scene_id = t.scene_id AND sp.endpoint = t.endpoint"
+        " LEFT JOIN box_performers bp"
+        "   ON bp.endpoint = sp.endpoint"
+        "  AND bp.box_performer_id = sp.box_performer_id"
+        " WHERE t.endpoint = ?"
+        " ORDER BY t.rank, sp.box_performer_id",
+        (endpoint,),
+    ).fetchall()
+
+    order = []
+    found = {}
+    for performer_id, name, image, gender, birth_date, country in rows:
+        if allowed is not None and (gender or "").upper() not in allowed:
+            continue
+        entry = found.get(performer_id)
+        if entry is None:
+            entry = {
+                "id": performer_id,
+                "name": name,
+                "image": image,
+                "gender": gender,
+                "birth_date": birth_date,
+                "country": country,
+                "scene_count": 0,
+            }
+            found[performer_id] = entry
+            order.append(performer_id)
+        entry["scene_count"] += 1
+
+    return [found[performer_id] for performer_id in order][:limit]

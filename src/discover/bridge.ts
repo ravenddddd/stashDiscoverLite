@@ -82,14 +82,6 @@ export function toast(text: string, options?: Record<string, unknown>): void {
   bridge()?.toast?.(text, options);
 }
 
-export function ignorePerformer(input: Record<string, unknown>): IgnoreResult {
-  return ignoreBridge()?.ignorePerformer?.(input) ?? { ok: false };
-}
-
-export function removePerformerIgnore(key: string): void {
-  removeIgnore("performers", key);
-}
-
 export function layoutCardGrid(): void {
   bridge()?.layoutCardGrid?.();
 }
@@ -133,10 +125,6 @@ function ignoreBridge(): IgnoreStoreShape | undefined {
 
 export function isSceneIgnored(endpoint: string, sceneId: string): boolean {
   return !!ignoreBridge()?.isSceneIgnored?.(endpoint, sceneId);
-}
-
-export function isPerformerIgnored(endpoint: string, stashId: string): boolean {
-  return !!ignoreBridge()?.isPerformerIgnored?.(endpoint, stashId);
 }
 
 /** Records a scene in the ignore store; the store reports any cap drop. */

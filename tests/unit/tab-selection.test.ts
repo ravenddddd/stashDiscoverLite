@@ -15,7 +15,35 @@ import {
   getTabView,
   publishTabView,
 } from "@/features/tab/state/tab-view";
-import { dpIgnore } from "@/stores/ignore";
+const decisionState = vi.hoisted(() => ({ ignored: new Set<string>() }));
+
+vi.mock("../../src/stores/decisions", () => ({
+  kindOf: (endpoint: string, id: string) =>
+    decisionState.ignored.has(`${endpoint}:${id}`.toLowerCase())
+      ? "ignored"
+      : null,
+  isIgnored: (endpoint: string, id: string) =>
+    decisionState.ignored.has(`${endpoint}:${id}`.toLowerCase()),
+  isWanted: () => false,
+  keysOf: () => [...decisionState.ignored],
+  set: async (_kind: string, endpoint: string, id: string) => {
+    const key = `${endpoint}:${id}`.toLowerCase();
+    decisionState.ignored.add(key);
+    return { ok: true, key };
+  },
+  clear: async (_kind: string, endpoint: string, id: string) => {
+    const key = `${endpoint}:${id}`.toLowerCase();
+    decisionState.ignored.delete(key);
+    return { ok: true, key };
+  },
+  clearKey: async (_kind: string, key: string) => {
+    decisionState.ignored.delete(key);
+    return { ok: true };
+  },
+  subscribe: () => () => undefined,
+  reload: async () => undefined,
+  whenReady: async () => undefined,
+}));
 
 interface TestItem {
   endpoint: string;
@@ -50,8 +78,8 @@ const toast = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  decisionState.ignored.clear();
   localStorage.clear();
-  dpIgnore.reload();
   useSelection.setState({
     on: false,
     keys: {},
@@ -145,35 +173,40 @@ describe("selection state", () => {
 });
 
 describe("batch ignore", () => {
-  it("skips items that are already ignored and says so", () => {
+  it("skips items that are already ignored and says so", async () => {
     const entry = item("a");
-    dpIgnore.ignoreScene(entry);
+    decisionState.ignored.add("https://stashdb.org/graphql:a");
 
     getSelection().on = true;
     selectionToggle(entry);
-    selectionIgnore();
+    await selectionIgnore();
 
     expect(getSelection().items).toHaveLength(0);
     expect(toast).toHaveBeenCalledTimes(1);
     expect(toast.mock.calls[0]?.[0]).toContain("already ignored");
     // The existing record is untouched.
-    expect(dpIgnore.scenes()).toHaveProperty("https://stashdb.org/graphql:a");
+    expect(decisionState.ignored.has("https://stashdb.org/graphql:a")).toBe(
+      true
+    );
   });
 
-  it("ignores new items and offers an undo that rescans", () => {
+  it("ignores new items and offers an undo that rescans", async () => {
     getSelection().on = true;
     selectionToggle(item("a"));
-    selectionIgnore();
+    await selectionIgnore();
 
-    expect(dpIgnore.scenes()).toHaveProperty("https://stashdb.org/graphql:a");
+    expect(decisionState.ignored.has("https://stashdb.org/graphql:a")).toBe(
+      true
+    );
     const options = toast.mock.calls[0]?.[1] as {
       actionText?: string;
       onAction?: () => void;
     };
     expect(options.actionText).toBe("Undo");
     options.onAction?.();
-    expect(dpIgnore.scenes()).not.toHaveProperty(
-      "https://stashdb.org/graphql:a"
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(decisionState.ignored.has("https://stashdb.org/graphql:a")).toBe(
+      false
     );
   });
 });

@@ -20,7 +20,6 @@ import {
 import {
   invalidateLocalMemos,
   loadLinkedPerformers as loadLinkedPerformersFor,
-  loadOwnedKeys as loadOwnedKeysFor,
 } from "./data/source";
 import { setPageActions } from "./context";
 import type { BoxLike } from "./data/source";
@@ -43,12 +42,24 @@ interface DiscoverBridge {
   /** Resolves the route shell's readiness promise. */
   markDiscoverReady?(): void;
   dp: Record<string, unknown>;
-  dpIgnore?: {
-    performers(): Record<string, unknown>;
-    scenes(): Record<string, unknown>;
-    isPerformerIgnored(endpoint: string, stashId: string): boolean;
-    remove(kind: string, key: string): { ok: boolean };
-    reload(): void;
+  decisions?: {
+    reload(): Promise<void>;
+    ready(): Promise<void>;
+    isIgnored(endpoint: string, sceneId: string): boolean;
+    isWanted(endpoint: string, sceneId: string): boolean;
+    keys(kind: "ignored" | "wanted"): string[];
+    set(
+      kind: "ignored" | "wanted",
+      endpoint: string,
+      sceneId: string
+    ): Promise<{ ok: boolean; key: string }>;
+    clear(
+      kind: "ignored" | "wanted",
+      endpoint: string,
+      sceneId: string
+    ): Promise<{ ok: boolean; key: string }>;
+    clearKey(kind: "ignored" | "wanted", key: string): Promise<{ ok: boolean }>;
+    subscribe(listener: () => void): () => void;
   };
   layoutCardGrid(): void;
   toast(text: string, options?: Record<string, unknown>): void;
@@ -121,32 +132,12 @@ function runDiscover(): void {
     },
     openPerfFilter,
     openPerfModal,
-    ignoredPerformers: () => {
-      try {
-        return SDR.dpIgnore ? SDR.dpIgnore.performers() : {};
-      } catch {
-        return {};
-      }
-    },
+    // v20 has no per-performer ignore: a decision is one scene on one source.
+    ignoredPerformers: () => ({}),
     layoutCards: () => {
       SDR.layoutCardGrid();
     },
-    isPerformerIgnored: (endpoint, stashId) => {
-      try {
-        return SDR.dpIgnore
-          ? SDR.dpIgnore.isPerformerIgnored(endpoint, stashId)
-          : false;
-      } catch {
-        return false;
-      }
-    },
-    restoreIgnore: (kind, key) => {
-      try {
-        return !!SDR.dpIgnore?.remove(kind, key).ok;
-      } catch {
-        return false;
-      }
-    },
+    restoreIgnore: () => false,
     toast: (text, options) => {
       SDR.toast(text, options);
     },
@@ -168,9 +159,6 @@ function runDiscover(): void {
   function loadLinkedPerformers(endpoints: readonly string[] | null) {
     return loadLinkedPerformersFor(endpoints, SDR.callGQL);
   }
-  function loadOwnedKeys() {
-    return loadOwnedKeysFor(SDR.callGQL);
-  }
 
   // The dataset entry points live in data/datasets.ts; everything they need
   // from this bundle arrives through one configuration object.
@@ -178,16 +166,7 @@ function runDiscover(): void {
     getStashBoxes: () => SDR.getStashBoxes(),
     getPluginSettings: () => SDR.getPluginSettings(),
     recentCutoffDate: (days: number) => SDR.recentCutoffDate(days),
-    ignore: () => {
-      const ignore = SDR.dpIgnore;
-      if (!ignore) return null;
-      return {
-        scenes: () => ignore.scenes(),
-        performers: () => ignore.performers(),
-      };
-    },
     loadLinked: loadLinkedPerformers,
-    loadOwned: loadOwnedKeys,
   });
 
   // Console access for verifying the data layer (P2) and the stores (P4/P5).
@@ -209,11 +188,7 @@ function runDiscover(): void {
   // management page): rerun the pipeline over the cache. No new box request —
   // the ignored scenes are still in the cache and are pruned on the way out.
   window.addEventListener("sdr:ignore-changed", () => {
-    try {
-      SDR.dpIgnore?.reload();
-    } catch {
-      /* the cached copy is still usable */
-    }
+    void SDR.decisions?.reload();
     _dp.d = {};
     _dp.err = {};
     ensureData(viewDataKeys(_dp.view));

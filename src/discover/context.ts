@@ -27,7 +27,6 @@ export interface PageActions {
   layoutCards(): void;
   /** Write the badge preferences onto nodes that are not in the page yet. */
   /** Whether the performer is on the ignore list for this source. */
-  isPerformerIgnored(endpoint: string, stashId: string): boolean;
   /** Removes an ignore record; false when the write failed. */
   restoreIgnore(kind: string, key: string): boolean;
   /** The main bundle's toast. */

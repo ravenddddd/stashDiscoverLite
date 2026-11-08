@@ -2,11 +2,10 @@
  * Store rows in the shape the Discover page already draws.
  *
  * The page reads its data from the catalog now, so the flat list projection
- * (`catalog.films`, `ranks.films`) has to be restored to the nested box shape
- * the shared card and the filter pipeline were written against. Keeping the
- * mapping here means the panel and the datasets cannot drift apart.
+ * has to be restored to the nested box shape the shared card and the filter
+ * pipeline were written against. Keeping the mapping here means the panel and
+ * the datasets cannot drift apart.
  */
-import type { CatalogFilm } from "@/api/catalog";
 import type { CatalogListRow } from "@/data/catalog-rows";
 import { type BoxItem, shapeBoxItem } from "./box";
 
@@ -46,18 +45,15 @@ export function catalogRowToScene(
 /** A store row in the page's item shape. */
 export interface CatalogItem extends BoxItem<Record<string, unknown>> {
   state?: string;
-  sources?: Array<{ endpoint: string; id: string }>;
+  /** The decision key, for the ignore button. */
+  key?: string;
   hasLocalPerformer?: boolean;
 }
 
-/** One list row as an item; the caller supplies its film state and sources. */
+/** One list row as an item. */
 export function catalogSceneItem(
   source: { endpoint: string; name?: string; apiKey?: string },
-  row: CatalogListRow,
-  extra: {
-    state?: string;
-    sources?: Array<{ endpoint: string; id: string }>;
-  } = {}
+  row: CatalogListRow
 ): CatalogItem {
   const item = shapeBoxItem(
     {
@@ -68,18 +64,7 @@ export function catalogSceneItem(
     },
     catalogRowToScene(row)
   ) as CatalogItem;
-  if (extra.state) item.state = extra.state;
-  if (extra.sources) item.sources = extra.sources;
+  if (row.state) item.state = row.state;
+  if (row.key) item.key = row.key;
   return item;
-}
-
-/** A grouped film in the page's item shape, with its state and sources. */
-export function catalogFilmItem(
-  source: { endpoint: string; name?: string; apiKey?: string },
-  film: CatalogFilm
-): CatalogItem {
-  return catalogSceneItem(source, film.scene, {
-    state: film.state,
-    sources: film.sources,
-  });
 }

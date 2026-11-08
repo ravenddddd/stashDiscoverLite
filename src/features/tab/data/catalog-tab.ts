@@ -1,22 +1,20 @@
 /**
- * The performer/studio tab, read from the local catalog.
+ * The performer/studio tab, read from the local catalog through one stream.
  *
- * This is the point of the shadow catalog: opening a tab no longer means one
- * box request per source. The catalog already holds everything the source can
- * offer for this entity; `missing_only` filters it against the library
- * snapshot, and the rows are mapped back to the `BoxScene` shape the existing
- * card and modal were written against.
- *
- * The first page is deliberately capped (`limit`): a catalog read is a local
- * query, but a hundred-thousand-row filmography would still be a poor first
- * paint. The card's duration and co-performers are stored, so nothing has to be
- * fetched until the modal asks for detail.
+ * Opening the tab says two things: how many scenes the source lists for this
+ * entity, and how many the library already owns. The difference is the pager's
+ * count; the rows themselves are fetched on demand, one source page at a time,
+ * and stored (`stream_state`) so paging back is a local read.
  */
-import { catalogFilms } from "@/api/catalog";
+import { catalogStream } from "@/api/catalog";
 import type { BoxScene } from "@/api/box-types";
 import { noteImage } from "@/lib/image-cache";
 import type { StashBox } from "@/config/boxes";
-import type { CatalogListRow, CatalogSceneRow } from "@/data/catalog-rows";
+import type {
+  CatalogListRow,
+  CatalogSceneRow,
+  SceneState,
+} from "@/data/catalog-rows";
 
 /** One box scene, the source it came from, and the images the card shows. */
 export interface MissingSceneItem {
@@ -28,19 +26,28 @@ export interface MissingSceneItem {
   images: Array<{ url: string; type: string }>;
   /** The cached r18 shot verdict, so the modal's badge is instant. */
   shotsStatus?: string;
-  /** owned | wanted | ignored | none, from the store's own state (v13). */
-  state?: string;
-  /** Every source this film appears on; the item itself is the first one. */
-  sources?: Array<{ endpoint: string; id: string }>;
+  /** owned | wanted | ignored | none, from the store. */
+  state?: SceneState;
+  /** `<endpoint>:<id>`, the decision key. */
+  key?: string;
 }
 
 export type CatalogTabItem = MissingSceneItem;
 
-export interface CatalogTabResult {
+export interface CatalogTabPage {
   items: CatalogTabItem[];
-  /** Rows across every source, before the per-source limit. */
+  /** The rows in this slice after the catalog's own filters. */
   count: number;
-  perBox: Record<string, number>;
+  /** The source's count for this entity (all pages). */
+  total: number;
+  /** Of those, the ones already released. */
+  releasedTotal: number | null;
+  /** Rows the ignore filter took out of this slice. */
+  hiddenIgnored: number;
+  /** Source pages stored so far, and whether they cover the list. */
+  pages: number;
+  complete: boolean;
+  fetchedAt: number;
 }
 
 export function catalogRowToScene(row: CatalogListRow): BoxScene {
@@ -117,51 +124,50 @@ export function catalogDetailToScene(row: CatalogSceneRow): BoxScene {
   };
 }
 
-export async function loadCatalogTab(input: {
+/** The stream name for one entity's filmography. */
+export function entityStream(
+  entityType: "performer" | "studio",
+  stashId: string
+): string {
+  return `entity:${entityType}:${stashId}`;
+}
+
+export async function loadCatalogTabPage(input: {
+  box: StashBox;
   entityType: "performer" | "studio";
-  boxes: readonly StashBox[];
-  boxStashIds: Record<string, string>;
-  limit?: number;
-}): Promise<CatalogTabResult> {
-  const limit = input.limit ?? 1000;
-  const items: CatalogTabItem[] = [];
-  const perBox: Record<string, number> = {};
-  let count = 0;
-
-  for (const box of input.boxes) {
-    const stashId = input.boxStashIds[box.endpoint];
-    if (!stashId) continue;
-
-    // Films, not rows: a release carried by several sources is one entry with
-    // its sources attached, and the store's state travels with it.
-    const result = await catalogFilms({
-      endpoint: box.endpoint,
-      ...(input.entityType === "studio"
-        ? { studio: stashId }
-        : { performer: stashId }),
-      missingOnly: true,
-      limit,
-    });
-
-    const films = Array.isArray(result?.films) ? result.films : [];
-    const boxCount =
-      typeof result?.count === "number" ? result.count : films.length;
-    perBox[box.endpoint] = boxCount;
-    count += boxCount;
-    for (const film of films) {
-      const row = film.scene;
-      items.push({
-        box,
-        boxName: box.name || box.endpoint,
-        endpoint: box.endpoint,
-        scene: catalogRowToScene(row),
-        images: (row.images ?? []).map((url) => ({ url, type: "image" })),
-        shotsStatus: row.shots_status ?? "",
-        state: film.state,
-        sources: film.sources,
-      });
-    }
-  }
-
-  return { items, count, perBox };
+  stashId: string;
+  offset: number;
+  limit: number;
+  showIgnored: boolean;
+}): Promise<CatalogTabPage> {
+  const result = await catalogStream({
+    endpoint: input.box.endpoint,
+    stream: entityStream(input.entityType, input.stashId),
+    offset: input.offset,
+    limit: input.limit,
+    missingOnly: true,
+    includeIgnored: input.showIgnored,
+  });
+  const rows = Array.isArray(result?.scenes) ? result.scenes : [];
+  const items: CatalogTabItem[] = rows.map((row) => ({
+    box: input.box,
+    boxName: input.box.name || input.box.endpoint,
+    endpoint: input.box.endpoint,
+    scene: catalogRowToScene(row),
+    images: (row.images ?? []).map((url) => ({ url, type: "image" })),
+    shotsStatus: row.shots_status ?? "",
+    state: row.state ?? "none",
+    key: row.key,
+  }));
+  return {
+    items,
+    count: typeof result?.count === "number" ? result.count : items.length,
+    total: typeof result?.total === "number" ? result.total : 0,
+    releasedTotal:
+      typeof result?.released_total === "number" ? result.released_total : null,
+    hiddenIgnored: result?.hidden_ignored ?? 0,
+    pages: result?.pages ?? 0,
+    complete: result?.complete === true,
+    fetchedAt: result?.fetched_at ?? 0,
+  };
 }

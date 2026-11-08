@@ -162,6 +162,17 @@ def scene_page(box, scene_input, timeout=DEFAULT_TIMEOUT):
     return data.get("queryScenes") or {}
 
 
+def scene_count(box, scene_input, timeout=DEFAULT_TIMEOUT):
+    """How many scenes the source says match, without fetching any of them."""
+    data = query(
+        box,
+        "query($input:SceneQueryInput!){queryScenes(input:$input){count}}",
+        {"input": scene_input},
+        timeout,
+    )
+    return int((data.get("queryScenes") or {}).get("count") or 0)
+
+
 def performer_page(box, performer_input, timeout=DEFAULT_TIMEOUT):
     """One page of performers (the trending list reads this)."""
     data = query(

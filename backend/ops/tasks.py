@@ -1,0 +1,261 @@
+"""The two Stash plugin tasks: `Sync` and `Scan`.
+
+They are Stash jobs, not a queue of our own: one process per task, one job in
+Stash's JobManager (serial by default), progress on stderr with Stash's own
+markers, cancel by killing the process. The store keeps only the timestamps
+that decide when a sync is due (`sync_state`) and how much of a stream is
+stored (`stream_state`).
+
+`Sync` refreshes the subscription window and nothing else. `Scan` walks one
+entity's whole filmography, or every subscribed entity, without a page budget.
+"""
+
+import math
+import sys
+import time
+
+from .. import log
+from .. import settings as settings_service
+from ..services import box as box_service
+from ..services import queries, sources
+from ..services import subscriptions as subscriptions_service
+from ..store import catalog, db, streams, sync_state
+
+PAGE = queries.PER_PAGE
+DEFAULT_RECENT_DAYS = 30
+DEFAULT_REFRESH_MINUTES = 720
+DEFAULT_PAGES_PER_PASS = 20
+SCAN_PAUSE = 0.5
+
+
+def _progress(fraction):
+    """Stash's task progress marker: one float per line, on stderr."""
+    try:
+        sys.stderr.write("\x01p\x02{}\n".format(round(max(0.0, min(1.0, fraction)), 3)))
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
+def _message(text):
+    try:
+        sys.stderr.write("\x01i\x02{}\n".format(text))
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
+def _int_setting(config, key, default):
+    try:
+        value = int(str((config or {}).get(key) or "").strip())
+    except (TypeError, ValueError):
+        return default
+    return value if value > 0 else default
+
+
+def _groups(subscriptions):
+    out = {}
+    for row in subscriptions:
+        kind = str(row.get("entity_type") or "").strip().lower()
+        endpoint = str(row.get("endpoint") or "").strip().lower()
+        stash_id = str(row.get("stash_id") or "").strip().lower()
+        if kind not in ("performer", "studio") or not endpoint or not stash_id:
+            continue
+        out.setdefault((endpoint, kind), []).append(stash_id)
+    return out
+
+
+def _walk_recent(conn, box, endpoint, kind, ids, cutoff, page_budget):
+    """One subscription group's window, newest first.
+
+    Stops at the budget, at a short page, or at the first page that reaches
+    past the window — the rest of the filmography is what the tab or `Scan`
+    is for.
+    """
+    pages = 0
+    upserted = 0
+    for page in range(1, page_budget + 1):
+        if page > 1:
+            time.sleep(0.25)
+        result = box_service.scene_page(
+            box,
+            queries.scene_input(
+                "entity:" + kind,
+                ids[0],
+                page,
+                PAGE,
+                cutoff=cutoff,
+                ids=ids,
+            ),
+        )
+        scenes = result.get("scenes") or []
+        rows = queries.catalog_rows(result)
+        written = catalog.upsert(conn, {
+            "endpoint": endpoint,
+            "scenes": rows,
+            "feed": True,
+        })
+        upserted += written.get("upserted", 0)
+        pages += 1
+        _progress(min(page / float(page_budget), 0.99))
+        if len(scenes) < PAGE:
+            break
+        if any((scene.get("release_date") or "") < cutoff for scene in scenes):
+            break
+    return pages, upserted
+
+
+def sync(conn, ctx):
+    """Refresh each due subscription group; write `feed=1` rows."""
+    config = ctx.stash.config() if ctx.stash is not None else {}
+    subscriptions = subscriptions_service.subscribed(ctx.stash)
+    if not subscriptions:
+        log.info("Sync: nothing subscribed")
+        _message("No subscribed performers or studios")
+        return {"pages": 0, "upserted": 0, "groups": 0}
+
+    boxes = sources.boxes_from({}, ctx.stash)
+    cutoff = settings_service.cutoff_date(
+        _int_setting(config, "recentDays", DEFAULT_RECENT_DAYS)
+    )
+    interval = _int_setting(
+        config, "recentRefreshMinutes", DEFAULT_REFRESH_MINUTES
+    ) * 60 * 1000
+    page_budget = _int_setting(
+        config, "syncPagesPerPass", DEFAULT_PAGES_PER_PASS
+    )
+
+    # The library mirror is what "missing" is answered from; refresh it before
+    # the rows so the read that follows is already honest.
+    known = catalog.refresh_owned(conn, ctx.stash.library_keys())
+    sync_state.mark(conn, "owned_at")
+
+    groups = _groups(subscriptions)
+    now = db.now_ms()
+    pages = 0
+    upserted = 0
+    ran = 0
+    for (endpoint, kind), ids in sorted(groups.items()):
+        box = boxes.get(endpoint)
+        if box is None:
+            continue
+        key = "recent:{}:{}".format(endpoint, kind)
+        due, _at = sync_state.due(conn, key, interval, now)
+        if not due:
+            continue
+        _message("Refreshing {} {}".format(kind, endpoint))
+        walked, written = _walk_recent(
+            conn, box, endpoint, kind, ids, cutoff, page_budget
+        )
+        sync_state.mark(conn, key)
+        pages += walked
+        upserted += written
+        ran += 1
+
+    _progress(1.0)
+    log.info(
+        "Sync: {} groups, {} pages, {} rows".format(ran, pages, upserted)
+    )
+    return {
+        "pages": pages,
+        "upserted": upserted,
+        "groups": ran,
+        "owned": known["count"],
+    }
+
+
+def _scope_targets(scope, subscriptions):
+    """`entity:<endpoint>|<kind>|<box id>` or `subscribed`."""
+    scope = str(scope or "").strip()
+    if scope == "subscribed":
+        out = []
+        for row in subscriptions:
+            out.append((
+                str(row.get("endpoint") or "").strip().lower(),
+                str(row.get("entity_type") or "").strip().lower(),
+                str(row.get("stash_id") or "").strip().lower(),
+            ))
+        return out
+    if scope.startswith("entity:"):
+        parts = scope[len("entity:"):].split("|")
+        if len(parts) == 3 and all(parts):
+            endpoint, kind, target_id = parts
+            if kind in ("performer", "studio"):
+                return [(endpoint.strip().lower(), kind, target_id.strip().lower())]
+    return []
+
+
+def scan(conn, ctx):
+    """Walk one entity, or every subscribed entity, without a page budget."""
+    payload = ctx.raw_arg("payload") or {}
+    scope = str(payload.get("scope") or "") if isinstance(payload, dict) else ""
+    subscriptions = subscriptions_service.subscribed(ctx.stash)
+    targets = _scope_targets(scope, subscriptions)
+    if not targets:
+        # Clicking Scan in Stash's Tasks page must not crawl the world: the
+        # scope is the request, and there is none.
+        log.info("Scan: no scope, nothing to do")
+        _message("Scan needs a scope (open it from a performer or studio tab)")
+        return {"pages": 0, "targets": 0}
+
+    boxes = sources.boxes_from({}, ctx.stash)
+    subscribed_ids = {
+        (row.get("endpoint"), row.get("entity_type"), row.get("stash_id"))
+        for row in subscriptions
+    }
+
+    total_pages = 0
+    done_pages = 0
+    for endpoint, kind, target_id in targets:
+        box = boxes.get(endpoint)
+        if box is None:
+            continue
+        count = box_service.scene_count(
+            box, queries.scene_input("entity:" + kind, target_id, 1, 1)
+        )
+        pages_total = max(1, int(math.ceil(count / float(PAGE))))
+        total_pages += pages_total
+        key = "entity:{}:{}".format(kind, target_id)
+        state = streams.get(conn, endpoint, key)
+        start = (state["pages"] if state else 0) + 1
+        feed = (endpoint, kind, target_id) in subscribed_ids
+        _message("Scanning {} {}: {} pages".format(kind, target_id, pages_total))
+        for page in range(start, pages_total + 1):
+            streams.lock(conn, endpoint, key)
+            result = box_service.scene_page(
+                box, queries.scene_input("entity:" + kind, target_id, page, PAGE)
+            )
+            rows = queries.catalog_rows(result)
+            catalog.upsert(conn, {
+                "endpoint": endpoint,
+                "scenes": rows,
+                "feed": feed,
+            })
+            streams.save(conn, endpoint, key, pages=page, total=count)
+            done_pages += 1
+            _progress(min(done_pages / float(total_pages), 0.99))
+            if len(result.get("scenes") or []) < PAGE:
+                streams.save(conn, endpoint, key, pages=pages_total, total=count)
+                break
+            time.sleep(SCAN_PAUSE)
+
+    _progress(1.0)
+    log.info(
+        "Scan: {} targets, {} pages".format(len(targets), done_pages)
+    )
+    return {"pages": done_pages, "targets": len(targets)}
+
+
+def run(ctx):
+    task = str(ctx.arg("task") or "").strip().lower()
+    handler = {"sync": sync, "scan": scan}.get(task)
+    if handler is None:
+        raise ValueError("unknown task: {}".format(task or "(empty)"))
+    from ..store import schema
+
+    conn = db.connect(db.db_path(ctx.plugin_dir))
+    try:
+        schema.ensure_schema(conn)
+        return handler(conn, ctx)
+    finally:
+        conn.close()

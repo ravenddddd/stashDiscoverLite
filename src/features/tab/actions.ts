@@ -2,30 +2,69 @@
  * The two actions the tab and the scene modal share: ignoring a scene, and the
  * notice strip both use when one fails.
  *
- * The modal controller and the multi-select bar call in through
- * `installModalController` / `setSelectionHandlers`; the discover page has its
- * own ignore flow and does not come here.
+ * A decision is one row on the server (`decisions.set`), keyed by the source
+ * and the scene; the UI's copy updates first so the card hides on the click.
  */
 import type { MissingSceneItem } from "@/features/tab/data/catalog-tab";
 import { isItemIgnored } from "@/features/tab/data/sources";
 import { closeModal } from "@/features/modal/controller";
 import { pushSearchNotice } from "@/features/modal/search-state";
 import { renderTabContent } from "@/features/tab/ui/render";
-import { type IgnoreSceneInput, dpIgnore } from "@/stores/ignore";
+import { clear, set } from "@/stores/decisions";
 import { toast } from "@/ui/toast";
 
 /**
- * Either the tab's catalog item or the scene modal's item; the ignore store
- * needs the scene, the endpoint and the images, and nothing else. The discover
- * page marks its own list items with `_dp`.
+ * Either the tab's catalog item or the scene modal's item. Both carry the
+ * source on the item and the id on the scene.
  */
-type SceneLike = IgnoreSceneInput & { _dp?: boolean };
+type SceneLike = {
+  endpoint?: unknown;
+  box?: unknown;
+  scene?: unknown;
+  _dp?: boolean;
+};
+
+function endpointOf(item: SceneLike): string {
+  const box = item.box as { endpoint?: unknown } | undefined;
+  return String(item.endpoint ?? box?.endpoint ?? "");
+}
+
+function sceneFields(item: SceneLike): {
+  id: string;
+  title?: string;
+  code?: string;
+} {
+  const scene = (item.scene ?? {}) as {
+    id?: string | number;
+    title?: string | null;
+    code?: string | null;
+  };
+  return {
+    id: String(scene.id ?? ""),
+    title: scene.title ?? undefined,
+    code: scene.code ?? undefined,
+  };
+}
+
+/** Fire the event the Discover page listens to (it repaints on it). */
+function announce(): void {
+  try {
+    window.dispatchEvent(new CustomEvent("sdr:ignore-changed"));
+  } catch {
+    /* a missing CustomEvent support is not worth failing the ignore */
+  }
+}
 
 export function showModalNotice(text: string, type?: string): void {
   pushSearchNotice(text, type === "error" ? "error" : "info");
 }
 
 export function toggleIgnoreScene(item: SceneLike): void {
+  const endpoint = endpointOf(item);
+  const scene = sceneFields(item);
+  const sceneId = scene.id;
+  if (!endpoint || !sceneId) return;
+
   // Undo lives in the ban button; this only performs the decision.
   if (isItemIgnored(item as unknown as MissingSceneItem)) {
     // Already in the ignore list: repeating the ignore is idempotent, but an
@@ -34,48 +73,37 @@ export function toggleIgnoreScene(item: SceneLike): void {
     toast("Already in the ignore list", { duration: 4000 });
     return;
   }
-  const result = dpIgnore.ignoreScene(item);
-  const scene = item.scene ?? {};
-  const name = scene.title || scene.code || String(scene.id);
-  if (!result.ok) {
-    // A failed write must be spoken: the UI cannot say "ignored" when nothing
-    // reached storage.
-    showModalNotice(
-      "Ignore failed: browser storage rejected the write",
-      "error"
-    );
-    toast("Ignore failed: kept in memory only", { duration: 6000 });
-    return;
-  }
 
-  closeModal();
-  if (item._dp) {
-    // Discover page: repaint the page so the filter runs again.
-    try {
-      window.dispatchEvent(new CustomEvent("sdr:ignore-changed"));
-    } catch {
-      /* a missing CustomEvent support is not worth failing the ignore */
+  const name = scene.title || scene.code || sceneId;
+  void set("ignored", endpoint, sceneId).then((result) => {
+    if (!result.ok) {
+      showModalNotice("Ignore failed: the store rejected the write", "error");
+      toast("Ignore failed: kept for this session only", { duration: 6000 });
+      return;
     }
-  } else {
-    // The tab keeps the card and hides it through the filter, so "show ignored
-    // temporarily" can bring it back.
-    renderTabContent();
-  }
 
-  let message = `Ignored: ${name}`;
-  if (result.dropped) {
-    message += ` · cap reached, dropped ${result.dropped} oldest`;
-  }
-  toast(message, {
-    actionText: "Undo",
-    onAction: () => {
-      if (result.key) dpIgnore.remove("scenes", result.key);
-      try {
-        window.dispatchEvent(new CustomEvent("sdr:ignore-changed"));
-      } catch {
-        /* nothing to restore if the event cannot be sent */
-      }
-      if (!item._dp) renderTabContent();
-    },
+    closeModal();
+    if (item._dp) announce();
+    else renderTabContent();
+
+    toast(`Ignored: ${name}`, {
+      actionText: "Undo",
+      onAction: () => {
+        void clear("ignored", endpoint, sceneId).then(() => {
+          announce();
+          if (!item._dp) renderTabContent();
+        });
+      },
+    });
   });
+}
+
+/** Put one ignored scene back (the ignored manager's restore button). */
+export async function restoreIgnored(
+  endpoint: string,
+  sceneId: string
+): Promise<boolean> {
+  const result = await clear("ignored", endpoint, sceneId);
+  if (result.ok) announce();
+  return result.ok;
 }

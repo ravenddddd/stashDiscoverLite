@@ -8,7 +8,7 @@
  */
 import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
-import { catalogFilms, catalogPerformer } from "@/api/catalog";
+import { catalogPerformer, catalogScenes } from "@/api/catalog";
 import { React } from "@/ui/react";
 import {
   bindOverlayClose,
@@ -19,7 +19,7 @@ import {
   releaseBackButton,
 } from "../bridge";
 import { pageActions } from "../context";
-import { catalogFilmItem } from "../data/catalog";
+import { catalogSceneItem } from "../data/catalog";
 import { SceneGrid, type SceneItem } from "../render/scene-cards";
 import { dpPrefs, pageState as state, notifyPage, toNum } from "../state";
 import { faArrowLeft, faArrowUpRightFromSquare, Icon } from "@/native/stash";
@@ -28,7 +28,6 @@ import { Pager, PagerIndex } from "../ui/pager";
 import { StateBox } from "../ui/status";
 import { coStat } from "./overview";
 import { PerfHead, type PerformerDetail } from "./perf-head";
-import { PerfIgnoreButton } from "./perf-ignore";
 
 interface PanelPerformer {
   stashId: string;
@@ -130,15 +129,16 @@ function ModalSceneList(props: {
   React.useEffect(() => {
     if (coStarItems) return;
     let live = true;
-    catalogFilms({
+    catalogScenes({
       endpoint: props.endpoint,
       performer: payload.stashId,
+      missingOnly: true,
       limit: 6,
     })
       .then((result) => {
         if (!live) return;
-        const films = result?.films ?? [];
-        if (!films.length) {
+        const rows = result?.scenes ?? [];
+        if (!rows.length) {
           setEmpty(true);
           return;
         }
@@ -148,8 +148,8 @@ function ModalSceneList(props: {
           apiKey: props.apiKey,
         };
         setScenes(
-          films.map((film) =>
-            catalogFilmItem(source, film)
+          rows.map((row) =>
+            catalogSceneItem(source, row)
           ) as unknown as SceneItem[]
         );
       })
@@ -269,13 +269,6 @@ export function PerfModal(props: { payload: PerfModalPayload }): unknown {
               endpoint={endpoint}
               href={`${boxWebBase(endpoint)}/performers/${payload.stashId}`}
             />
-            {/* Destructive action last: it is the only one that changes a
-                record. */}
-            <PerfIgnoreButton
-              endpoint={endpoint}
-              performer={payload}
-              after={closePerfModal}
-            />
           </div>
           {scenes}
         </div>
@@ -336,7 +329,6 @@ export function PerfFilterView(): unknown {
     return <StateBox kind="empty" message={t("dp.panel.openFromPerformer")} />;
   }
   const endpoint = source.endpoint;
-  const ignored = pageActions().isPerformerIgnored(endpoint, performer.stashId);
 
   return (
     <>
@@ -383,47 +375,9 @@ export function PerfFilterView(): unknown {
           endpoint={endpoint}
           href={`${boxWebBase(endpoint)}/performers/${performer.stashId}`}
         />
-        <PerfIgnoreButton
-          endpoint={endpoint}
-          performer={performer}
-          after={() => pageActions().render()}
-        />
       </div>
 
-      {/* A performer reached from a performer list may already be ignored;
-          the list would be empty, so offer the way back instead. */}
-      {ignored ? (
-        <div className="sdr-dp-ignbox">
-          <div className="sdr-dp-ignbox-text">{t("dp.ignored.perfHidden")}</div>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => {
-              const result = pageActions().restoreIgnore(
-                "performers",
-                `${String(endpoint).toLowerCase()}:${String(
-                  performer.stashId
-                ).toLowerCase()}`
-              );
-              if (!result) {
-                pageActions().toast(t("dp.panel.restoreFailed"), {
-                  duration: 6000,
-                });
-                return;
-              }
-              try {
-                window.dispatchEvent(new CustomEvent("sdr:ignore-changed"));
-              } catch {
-                /* the list below simply stays hidden */
-              }
-            }}
-          >
-            {t("dp.ignored.restore")}
-          </button>
-        </div>
-      ) : (
-        <FilterScenes items={group.items} />
-      )}
+      <FilterScenes items={group.items} />
     </>
   );
 }

@@ -82,18 +82,17 @@ class StashApi:
         ]
 
     def library_keys(self, page_size=1000):
-        """Every key the library can be recognised by, for the owned mirror.
+        """Every `<endpoint>:<stash_id>` the library carries.
 
-        Two per scene: the source link (`endpoint:stash_id`) and the code. The
-        store derives the pages from the catalog rows those keys name, so URLs
-        never travel between processes.
+        v20: owned means "this source's link is in the library". Codes no
+        longer participate, and no URL ever leaves Stash.
         """
         keys = set()
         page = 1
         while True:
             data = self.graphql(
                 "query($f:FindFilterType!){findScenes(filter:$f){count"
-                " scenes{code stash_ids{endpoint stash_id}}}}",
+                " scenes{stash_ids{endpoint stash_id}}}}",
                 {"f": {"page": page, "per_page": page_size}},
             )
             block = data.get("findScenes") or {}
@@ -104,14 +103,25 @@ class StashApi:
                     stash_id = str(link.get("stash_id") or "").lower()
                     if endpoint and stash_id:
                         keys.add("{}:{}".format(endpoint, stash_id))
-                code = str(scene.get("code") or "").strip().lower()
-                if code:
-                    keys.add("code:" + code)
             total = block.get("count") or 0
             if not scenes or page * page_size >= total:
                 break
             page += 1
         return sorted(keys)
+
+    def run_plugin_task(self, task, args=None):
+        """Queue a job in Stash's own JobManager and return its id."""
+        data = self.graphql(
+            "mutation($id:ID!,$t:String,$m:Map)"
+            "{runPluginTask(plugin_id:$id,task_name:$t,args_map:$m)}",
+            {"id": PLUGIN_ID, "t": task, "m": args or {}},
+        )
+        return data.get("runPluginTask")
+
+    def job_queue(self):
+        """The jobs Stash is running or waiting to run."""
+        data = self.graphql("query{jobQueue{id description status}}")
+        return data.get("jobQueue") or []
 
     def config(self):
         # configuration.plugins is a PluginConfigMap (a JSON object keyed by

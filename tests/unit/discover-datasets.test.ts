@@ -2,13 +2,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { dpSetPrefs } from "@/discover/state";
 
-const catalogFilms = vi.fn();
-const ranksFilms = vi.fn();
-const ranksPerformers = vi.fn();
+const catalogScenes = vi.fn();
+const catalogStream = vi.fn();
+const catalogTrendPerformers = vi.fn();
 vi.mock("@/api/catalog", () => ({
-  catalogFilms: (...args: unknown[]) => catalogFilms(...args),
-  ranksFilms: (...args: unknown[]) => ranksFilms(...args),
-  ranksPerformers: (...args: unknown[]) => ranksPerformers(...args),
+  catalogScenes: (...args: unknown[]) => catalogScenes(...args),
+  catalogStream: (...args: unknown[]) => catalogStream(...args),
+  catalogTrendPerformers: (...args: unknown[]) =>
+    catalogTrendPerformers(...args),
 }));
 
 import {
@@ -36,7 +37,10 @@ const linked = [
 ];
 
 const sceneRow = {
+  endpoint: "https://javstash.org/graphql",
   id: "s1",
+  key: "https://javstash.org/graphql:s1",
+  state: "none",
   code: "ABC-1",
   title: "S",
   release_date: "2026-01-01",
@@ -50,12 +54,18 @@ const sceneRow = {
   shots_status: "",
 };
 
-function film(scene = sceneRow, state = "none") {
+function streamResult(rows: unknown[]) {
   return {
-    key: `https://javstash.org/graphql:${scene.id}`,
-    state,
-    sources: [{ endpoint: "https://javstash.org/graphql", id: scene.id }],
-    scene,
+    endpoint: box.endpoint,
+    stream: "trend",
+    scenes: rows,
+    count: rows.length,
+    hidden_ignored: 0,
+    total: rows.length,
+    released_total: null,
+    pages: 1,
+    fetched_at: 1,
+    complete: false,
   };
 }
 
@@ -64,9 +74,7 @@ function configure(overrides: Record<string, unknown> = {}) {
     getStashBoxes: () => Promise.resolve([box]),
     getPluginSettings: () => Promise.resolve({}),
     recentCutoffDate: (days: number) => `since-${days}`,
-    ignore: () => null,
     loadLinked: () => Promise.resolve(linked),
-    loadOwned: () => Promise.resolve({}),
     ...overrides,
   });
 }
@@ -97,16 +105,16 @@ describe("resolveBase", () => {
 });
 
 describe("getDiscoverData", () => {
-  it("reads films from the store with the page's window", async () => {
-    catalogFilms.mockResolvedValue({ count: 1, films: [film()] });
+  it("reads the feed with the page's window", async () => {
+    catalogScenes.mockResolvedValue({ count: 1, scenes: [sceneRow] });
 
     const result = await getDiscoverData({});
 
-    // Every source, not the picked one: the feed is mixed.
-    expect(catalogFilms).toHaveBeenCalledWith({
+    expect(catalogScenes).toHaveBeenCalledWith({
+      feedOnly: true,
       since: "since-30",
-      until: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-      excludeOrigin: "trending",
+      releasedOnly: true,
+      missingOnly: true,
       limit: 200,
     });
     expect(result.mixed).toBe(true);
@@ -117,10 +125,10 @@ describe("getDiscoverData", () => {
     expect(result.actorsWithNew).toHaveLength(1);
   });
 
-  it("splits a future release into the preview list", async () => {
-    catalogFilms.mockResolvedValue({
+  it("drops a future release", async () => {
+    catalogScenes.mockResolvedValue({
       count: 1,
-      films: [film({ ...sceneRow, release_date: "2999-01-01" })],
+      scenes: [{ ...sceneRow, release_date: "2999-01-01" }],
     });
 
     const result = await getDiscoverData({});
@@ -129,41 +137,31 @@ describe("getDiscoverData", () => {
   });
 
   it("propagates a store failure", async () => {
-    catalogFilms.mockRejectedValue(new Error("plugin not installed"));
+    catalogScenes.mockRejectedValue(new Error("plugin not installed"));
     await expect(getDiscoverData({})).rejects.toThrow("plugin not installed");
   });
 });
 
 describe("getTrendingData", () => {
-  it("maps the ranking snapshot's films in rank order", async () => {
-    ranksFilms.mockResolvedValue({
-      snapshot: {
-        id: 1,
-        endpoint: box.endpoint,
-        list: "trending",
-        captured_at: 1,
-      },
-      count: 2,
-      films: [
-        { rank: 1, scene: sceneRow },
+  it("maps the ranking rows in rank order", async () => {
+    catalogStream.mockResolvedValue(
+      streamResult([
+        sceneRow,
         {
-          rank: 2,
-          scene: {
-            ...sceneRow,
-            id: "s2",
-            performers: [{ id: "x", name: "X", image: "" }],
-          },
+          ...sceneRow,
+          id: "s2",
+          performers: [{ id: "x", name: "X", image: "" }],
         },
-      ],
-    });
+      ])
+    );
 
     const result = await getTrendingData({});
 
-    expect(ranksFilms).toHaveBeenCalledWith(
-      "https://javstash.org/graphql",
-      "trending",
-      30
-    );
+    expect(catalogStream).toHaveBeenCalledWith({
+      endpoint: "https://javstash.org/graphql",
+      stream: "trend",
+      limit: 30,
+    });
     expect(result.fromCache).toBe("store");
     expect(result.items.map((item) => item.hasLocalPerformer)).toEqual([
       true,
@@ -173,30 +171,24 @@ describe("getTrendingData", () => {
 });
 
 describe("getTrendingPerformers", () => {
-  it("passes the page's gender preference and maps the result", async () => {
-    dpSetPrefs({ genderFilter: ["MALE"] });
-    ranksPerformers.mockResolvedValue({
-      snapshot: null,
-      count: 1,
-      performers: [
-        {
-          id: "p9",
-          name: "Hot",
-          image: "https://img.test/hot.jpg",
-          gender: "MALE",
-          birth_date: "1990-01-02",
-          country: "JP",
-          scene_count: 4,
-        },
-      ],
-    });
+  it("maps the ranking's performers", async () => {
+    catalogTrendPerformers.mockResolvedValue([
+      {
+        id: "p9",
+        name: "Hot",
+        image: "https://img.test/hot.jpg",
+        gender: "MALE",
+        birth_date: "1990-01-02",
+        country: "JP",
+        scene_count: 4,
+      },
+    ]);
 
     const result = await getTrendingPerformers({ perPage: 12 });
 
-    expect(ranksPerformers).toHaveBeenCalledWith(
+    expect(catalogTrendPerformers).toHaveBeenCalledWith(
       "https://javstash.org/graphql",
-      "trending",
-      ["MALE"],
+      ["FEMALE", "TRANSGENDER_FEMALE"],
       12
     );
     expect(result.performers).toEqual([
@@ -210,20 +202,5 @@ describe("getTrendingPerformers", () => {
       },
     ]);
     expect(result.degraded).toBe(false);
-  });
-
-  it("defaults to the two female categories", async () => {
-    ranksPerformers.mockResolvedValue({
-      snapshot: null,
-      count: 0,
-      performers: [],
-    });
-    await getTrendingPerformers({});
-    expect(ranksPerformers).toHaveBeenCalledWith(
-      "https://javstash.org/graphql",
-      "trending",
-      ["FEMALE", "TRANSGENDER_FEMALE"],
-      24
-    );
   });
 });

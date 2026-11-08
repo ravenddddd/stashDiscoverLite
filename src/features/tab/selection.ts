@@ -8,13 +8,13 @@
  * the store; the three actions that belong to other subsystems — re-rendering,
  * the import pipeline and the toast — are registered by `src/init.ts`.
  *
- * Decisions still go through `dpIgnore`, so the tab and the discover page share
- * one ignore store.
+ * Decisions are one row each on the server (`stores/decisions`), shared by the
+ * tab and the discover page.
  */
 import { create } from "zustand";
 import { type SceneItemLike, selectionKey } from "@/data/scenes";
 import { t } from "@/lib/i18n";
-import { dpIgnore } from "@/stores/ignore";
+import { clearKey, kindOf, set } from "@/stores/decisions";
 import { getTabView } from "./state/tab-view";
 
 export interface SelectionItem extends SceneItemLike {
@@ -201,18 +201,17 @@ export function selectionExit(): void {
 // ─── Batch actions ────────────────────────────────────────────────────────
 
 /**
- * Batch ignore writes only the ignore record and deliberately leaves the item
- * in `cachedMissing`: hiding it is the filter's job (`getFilteredMissing`). If
- * the item were dropped here, "show ignored" could never bring it back while
- * the record still existed — two lists that disagree.
+ * Batch ignore writes one decision per scene and leaves the items in
+ * `cachedMissing`: hiding them is the filter's job (`getFilteredMissing`). If
+ * they were dropped here, "show ignored" could never bring them back while
+ * the decision still existed — two lists that disagree.
  */
-export function selectionIgnore(): void {
+export async function selectionIgnore(): Promise<void> {
   const state = useSelection.getState();
   if (state.busy) return;
   const items = state.items.slice();
   if (!items.length) return;
   const keys: string[] = [];
-  let dropped = 0;
   let failed = 0;
   let already = 0;
 
@@ -223,15 +222,15 @@ export function selectionIgnore(): void {
       already++;
       continue;
     }
-    const result = dpIgnore.ignoreScene(
-      item as unknown as Parameters<typeof dpIgnore.ignoreScene>[0]
-    );
-    if (result.ok) {
-      if (result.key) keys.push(result.key);
-      dropped += result.dropped || 0;
-    } else {
+    const endpoint = String(item.endpoint ?? item.box?.endpoint ?? "");
+    const sceneId = String(item.scene?.id ?? "");
+    if (!endpoint || !sceneId) {
       failed++;
+      continue;
     }
+    const result = await set("ignored", endpoint, sceneId);
+    if (result.ok) keys.push(result.key);
+    else failed++;
   }
 
   useSelection.setState({ on: false, keys: {}, items: [] });
@@ -251,24 +250,23 @@ export function selectionIgnore(): void {
   let message = t("tab.select.ignored", { count: keys.length });
   if (failed) message += t("tab.select.failed", { count: failed });
   if (already) message += t("tab.select.skipped", { count: already });
-  if (dropped) message += t("tab.select.dropped", { count: dropped });
   handlers?.toast(message, {
     actionText: t("tab.select.undo"),
     duration: 6000,
     onAction: () => {
-      for (const key of keys) dpIgnore.remove("scenes", key);
-      // Rescan instead of just clearing the list: the records are gone, so the
-      // scenes come back, and only a real scan can restore the count.
-      handlers?.loadMissing();
+      void Promise.all(keys.map((key) => clearKey("ignored", key))).then(() => {
+        // Rescan instead of just clearing the list: the decisions are gone, so
+        // the scenes come back, and only a real read can restore the count.
+        handlers?.loadMissing();
+      });
     },
   });
 }
 
 function isIgnored(item: SelectionItem): boolean {
   const endpoint = item.endpoint ?? item.box?.endpoint;
-  return dpIgnore.isSceneIgnored(
-    String(endpoint ?? ""),
-    String(item.scene?.id ?? "")
+  return (
+    kindOf(String(endpoint ?? ""), String(item.scene?.id ?? "")) === "ignored"
   );
 }
 

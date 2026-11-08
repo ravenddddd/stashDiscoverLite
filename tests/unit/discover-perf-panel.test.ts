@@ -19,12 +19,11 @@ import {
 const render = vi.fn();
 const switchView = vi.fn();
 const callGQL = vi.fn();
-const catalogFilms = vi.fn();
+const catalogScenes = vi.fn();
 const catalogPerformer = vi.fn();
-let ignored = false;
 
 vi.mock("@/api/catalog", () => ({
-  catalogFilms: (...args: unknown[]) => catalogFilms(...args),
+  catalogScenes: (...args: unknown[]) => catalogScenes(...args),
   catalogPerformer: (...args: unknown[]) => catalogPerformer(...args),
 }));
 
@@ -69,7 +68,6 @@ beforeEach(() => {
   localStorage.clear();
   setLocale("");
   vi.clearAllMocks();
-  ignored = false;
   document.body.innerHTML = "";
   pageState.d = { latest };
   pageState.err = {};
@@ -86,7 +84,6 @@ beforeEach(() => {
     openPerfModal: vi.fn(),
     ignoredPerformers: () => ({}),
     layoutCards: vi.fn(),
-    isPerformerIgnored: () => ignored,
     restoreIgnore: () => true,
     toast: vi.fn(),
     callGQL,
@@ -110,14 +107,14 @@ beforeEach(() => {
     toast: () => undefined,
   };
   callGQL.mockResolvedValue({ findPerformer: { gender: "FEMALE" } });
-  catalogFilms.mockResolvedValue({
+  catalogScenes.mockResolvedValue({
     count: 1,
-    films: [
+    scenes: [
       {
+        ...filmScene,
+        endpoint: "https://javstash.org/graphql",
         key: "https://javstash.org/graphql:s9",
         state: "none",
-        sources: [{ endpoint: "https://javstash.org/graphql", id: "s9" }],
-        scene: filmScene,
       },
     ],
   });
@@ -154,12 +151,10 @@ describe("renderPerfFilter", () => {
     expect(switchView).toHaveBeenCalledWith("performers");
   });
 
-  it("offers a restore when the performer is ignored", () => {
-    ignored = true;
+  it("lists the group's scenes even without a performer-ignore record", () => {
     pageState.perfGroup = performerGroup();
     const content = renderTree(React.createElement(PerfFilterView)).container;
-    expect(content.textContent).toContain("This performer is ignored");
-    expect(content.querySelector(".sdr-dp-ignbox .btn")).not.toBeNull();
+    expect(content.textContent).not.toContain("This performer is ignored");
   });
 });
 
@@ -205,9 +200,10 @@ describe("openPerfModal", () => {
       await Promise.resolve();
     });
 
-    expect(catalogFilms).toHaveBeenCalledWith({
+    expect(catalogScenes).toHaveBeenCalledWith({
       endpoint: "https://javstash.org/graphql",
       performer: "p1",
+      missingOnly: true,
       limit: 6,
     });
     expect(catalogPerformer).toHaveBeenCalledWith(

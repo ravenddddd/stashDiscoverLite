@@ -1,21 +1,19 @@
 /**
  * The three datasets the page shows, read from the server store.
  *
- * The sync keeps the catalog and the ranking snapshots on the host, so none of
- * these entry points talks to a source. Each answers from `catalog.films` or
- * `ranks.*` and then runs the same filter pipeline the page always used; the
- * library lookups (linked performers, owned keys) are still the little Stash
- * session reads they were.
+ * The catalog and the ranking live on the host, so none of these entry points
+ * talks to a source. Each answers from `catalog.scenes` or `catalog.stream`,
+ * then runs the same filter pipeline the page always used; the linked-library
+ * lookup is still the little Stash session read it was.
  */
-import { catalogFilms, ranksFilms, ranksPerformers } from "@/api/catalog";
-import { localDateStr } from "@/lib/dates";
-import { dpPrefs, dpRecentDays } from "../state";
-import type { CatalogItem } from "./catalog";
 import {
-  catalogFilmItem,
-  catalogRowToScene,
-  catalogSceneItem,
-} from "./catalog";
+  catalogScenes,
+  catalogStream,
+  catalogTrendPerformers,
+} from "@/api/catalog";
+import { dpRecentDays } from "../state";
+import type { CatalogItem } from "./catalog";
+import { catalogRowToScene, catalogSceneItem } from "./catalog";
 import { filterPipeline, type PipelineScene } from "./pipeline";
 import {
   type BoxLike,
@@ -28,21 +26,16 @@ import {
 } from "./source";
 import { LS_PREFIX } from "../state";
 
-/** The server caps a film page at 200; the newest page is what the page shows. */
+/** The catalog read caps a page; the newest one is what the page shows. */
 export const DISCOVER_FILM_LIMIT = 200;
-/** The source's trending page is one page of thirty. */
+/** The source's trending list is one page of thirty. */
 export const TRENDING_LIMIT = 30;
 
 export interface DatasetDeps {
   getStashBoxes(): Promise<BoxLike[]>;
   getPluginSettings(): Promise<Record<string, unknown>>;
   recentCutoffDate(days: number): string | null;
-  ignore(): {
-    scenes(): Record<string, unknown>;
-    performers(): Record<string, unknown>;
-  } | null;
   loadLinked(endpoints: readonly string[] | null): Promise<LinkedPerformer[]>;
-  loadOwned(): Promise<Record<string, true>>;
 }
 
 let deps: DatasetDeps | null = null;
@@ -71,12 +64,6 @@ export interface DatasetOptions {
   noStale?: boolean;
   onProgress?: ((done: number, total: number) => void) | null;
   perPage?: number;
-}
-
-/** The local library snapshot, kept apart from the store reads. */
-interface LocalSnapshot {
-  linked: LinkedPerformer[];
-  ownedKeys: Record<string, true>;
 }
 
 /** The shapes the three entry points answer with. */
@@ -118,8 +105,7 @@ export interface TrendingPerformersView {
   degraded?: boolean;
 }
 
-// The aggregation entry points (P3/P4); also exposed on `SDR.dp` for the
-// console. resolveBase: the source and the two windows from the settings.
+// resolveBase: the source and the two windows from the settings.
 export function resolveBase(): Promise<DiscoverBase> {
   return Promise.all([
     requireDeps().getStashBoxes(),
@@ -142,86 +128,55 @@ export function resolveBase(): Promise<DiscoverBase> {
   });
 }
 
-// linked + ownedKeys get their own key and no rotation: the reads are local
-// and cheap, and the page's scene data no longer touches this snapshot.
-// Read path: the local cache, then the session memo, then the library query.
-function cacheWriteLinkedOwned(
-  host: string,
-  linked: LinkedPerformer[],
-  ownedKeys: Record<string, true>
-): void {
-  try {
-    localStorage.setItem(
-      LS_PREFIX + host + ":local.v1",
-      JSON.stringify({
-        fetchedAt: Date.now(),
-        linked: linked,
-        ownedKeys: ownedKeys,
-      })
-    );
-  } catch (_) {}
-}
-
-function loadLinkedOwned(
-  host: string,
-  endpoints: readonly string[] | null
-): Promise<LocalSnapshot> {
+/** The linked-library snapshot, cached for ten minutes. */
+function loadLinked(host: string, endpoints: readonly string[] | null) {
   if (!localMemosDirty()) {
     try {
-      const raw = localStorage.getItem(LS_PREFIX + host + ":local.v1");
+      const raw = localStorage.getItem(LS_PREFIX + host + ":linked.v2");
       if (raw) {
-        const e = JSON.parse(raw) as {
+        const entry = JSON.parse(raw) as {
           fetchedAt?: number;
           linked?: LinkedPerformer[];
-          ownedKeys?: Record<string, true>;
         } | null;
-        // A ten-minute TTL: this snapshot used to have none, and an import
-        // only changed the library, so a scene already owned stayed in Latest
-        // until the whole cache expired. The local queries are cheap enough to
-        // recompute.
-        const fresh = e && Date.now() - (e.fetchedAt || 0) < 10 * 60 * 1000;
-        if (
-          e &&
-          fresh &&
-          Array.isArray(e.linked) &&
-          e.ownedKeys &&
-          typeof e.ownedKeys === "object"
-        ) {
-          return Promise.resolve({ linked: e.linked, ownedKeys: e.ownedKeys });
+        const fresh =
+          entry && Date.now() - (entry.fetchedAt || 0) < 10 * 60 * 1000;
+        if (entry && fresh && Array.isArray(entry.linked)) {
+          return Promise.resolve(entry.linked);
         }
       }
-    } catch (_) {}
+    } catch {
+      /* a blocked store only means one query */
+    }
   }
-  return Promise.all([
-    requireDeps().loadLinked(endpoints),
-    requireDeps().loadOwned(),
-  ]).then((r) => {
-    cacheWriteLinkedOwned(host, r[0], r[1]);
-    markLocalMemosFresh();
-    return { linked: r[0], ownedKeys: r[1] };
-  });
+  return requireDeps()
+    .loadLinked(endpoints)
+    .then((linked) => {
+      try {
+        localStorage.setItem(
+          LS_PREFIX + host + ":linked.v2",
+          JSON.stringify({ fetchedAt: Date.now(), linked })
+        );
+      } catch {
+        /* the memo is an optimisation */
+      }
+      markLocalMemosFresh();
+      return linked;
+    });
 }
 
 function buildResult(
   base: DiscoverBase,
   linked: LinkedPerformer[],
-  ownedKeys: Record<string, true>,
-  films: Parameters<typeof catalogFilmItem>[1][]
+  rows: Parameters<typeof catalogRowToScene>[0][]
 ): DiscoverResult {
-  const scenes: PipelineScene[] = films.map((film) => ({
-    scene: catalogRowToScene(film.scene),
-    // The card's own row names the source: a film can be carried by several,
-    // and the item's box, its ignore key and its deep link are per source.
-    endpoint: String(
-      film.sources?.[0]?.endpoint ?? base.source.endpoint
-    ).toLowerCase(),
+  const scenes: PipelineScene[] = rows.map((row) => ({
+    scene: catalogRowToScene(row),
+    endpoint: String(row.endpoint ?? base.source.endpoint).toLowerCase(),
   }));
   const filtered = filterPipeline({
     scenes: scenes,
     boxes: boxesOf(base.boxes),
-    ownedKeys: ownedKeys,
     linked: linked,
-    ignore: requireDeps().ignore(),
   });
   return {
     source: base.source,
@@ -241,33 +196,31 @@ function buildResult(
   };
 }
 
-// The performer side: the local library snapshot plus this window's catalog
-// films.
+// The performer side: the local library snapshot plus this window's feed.
 export function getDiscoverData(
   opts: DatasetOptions = {}
 ): Promise<DiscoverResult> {
   opts = opts || {};
   return resolveBase().then((base) => {
     const host = base.source.host;
-    return loadLinkedOwned(host, null).then((lo) =>
-      catalogFilms({
+    return loadLinked(host, null).then((linked) =>
+      catalogScenes({
+        feedOnly: true,
         since: base.since ?? undefined,
         // Released only: a page ordered newest-first is pre-orders on a source
         // that lists them, and the feed would come back empty.
-        until: localDateStr(new Date()),
-        // The feed is what the subscriptions fetched. Trending's rows are in
-        // the same table for the ranking to join, and are not part of it.
-        excludeOrigin: "trending",
+        releasedOnly: true,
+        missingOnly: true,
         limit: DISCOVER_FILM_LIMIT,
       }).then((result) => {
         opts.onProgress?.(1, 1);
-        return buildResult(base, lo.linked, lo.ownedKeys, result?.films ?? []);
+        return buildResult(base, linked, result?.scenes ?? []);
       })
     );
   });
 }
 
-// The trending drill: the store's ranking snapshot, plus the library badge.
+// The trending drill: the stored ranking, plus the library badge.
 export function getTrendingData(
   opts: DatasetOptions = {}
 ): Promise<TrendingResult> {
@@ -280,12 +233,16 @@ export function getTrendingData(
     const source = base.source;
     return Promise.all([
       requireDeps().loadLinked([source.endpoint]),
-      ranksFilms(source.endpoint, "trending", limit),
+      catalogStream({
+        endpoint: source.endpoint,
+        stream: "trend",
+        limit,
+      }),
     ]).then(([linked, result]) => {
       const library: Record<string, true> = {};
       for (const performer of linked) library[performer.stashId] = true;
-      const items = (result?.films ?? []).map(({ scene }) => {
-        const item = catalogSceneItem(source, scene);
+      const items = (result?.scenes ?? []).map((row) => {
+        const item = catalogSceneItem(source, row);
         const performers =
           (
             item.scene as {
@@ -309,27 +266,21 @@ export function getTrendingData(
   });
 }
 
-// Discover performers, hot tab: the snapshot's performers. The co-star source
-// is derived from the latest data instead.
+// Discover performers, hot tab: the ranking's performers.
 export function getTrendingPerformers(
   opts: DatasetOptions = {}
 ): Promise<TrendingPerformersView> {
   opts = opts || {};
   return resolveBase().then((base) => {
-    const prefs = dpPrefs();
-    const genders =
-      Array.isArray(prefs.genderFilter) && prefs.genderFilter.length
-        ? (prefs.genderFilter as string[])
-        : ["FEMALE", "TRANSGENDER_FEMALE"];
-    return ranksPerformers(
+    const genders = ["FEMALE", "TRANSGENDER_FEMALE"];
+    return catalogTrendPerformers(
       base.source.endpoint,
-      "trending",
       genders,
       opts.perPage || 24
-    ).then((result) => ({
+    ).then((performers) => ({
       source: base.source,
       fromCache: "store",
-      performers: (result?.performers ?? []).map((performer) => ({
+      performers: performers.map((performer) => ({
         stashId: performer.id,
         name: performer.name,
         gender: performer.gender || null,
