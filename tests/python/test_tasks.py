@@ -37,8 +37,10 @@ class FakeStash:
     def stash_boxes(self):
         return BOXES
 
-    def library_keys(self):
-        return list(self.keys)
+    def database_path(self):
+        # These tests exercise the crawl, not the ownership mirror; an empty
+        # path is the "unreachable" case and leaves the mirror as it is.
+        return ""
 
     def run_plugin_task(self, task, args=None):
         self.tasks.append((task, args))
@@ -51,6 +53,7 @@ class FakeStash:
 class FakeContext:
     def __init__(self, stash, payload=None):
         self.stash = stash
+        self.plugin_dir = ""
         self._payload = payload or {}
 
     def arg(self, key, default=""):

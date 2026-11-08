@@ -58,7 +58,9 @@ listed them. A refresh of page one replaces the previous ordering.
 owned_keys(key TEXT PRIMARY KEY)   -- "<endpoint>:<stash_id>", lower-cased
 ```
 
-Derived from Stash's own scenes, once per `Sync`. v20 keeps one key form: this
+Derived from Stash's own `scene_stash_ids` table: every `missing_only` read
+refreshes it through a read-only `ATTACH` of Stash's database (see
+`ops/owned.py`), and `Sync` refreshes it too. v20 keeps one key form: this
 source's link is in the library. Codes and URLs do not participate.
 
 ### decisions — ignored / wanted
@@ -86,9 +88,9 @@ Both are index hits (`decisions_by_key`).
 sync_state(key TEXT PRIMARY KEY, at INTEGER NOT NULL)
 ```
 
-Keys: `recent:<endpoint>:<kind>` for a subscription group, `owned_at` for the
-library mirror, `heartbeat` / `dispatch` for the resident process. `Sync` reads
-these to decide whether a group is due; nothing else schedules crawl work.
+Keys: `recent:<endpoint>:<kind>` for a subscription group, `heartbeat` /
+`dispatch` for the resident process. `Sync` reads these to decide whether a
+group is due; nothing else schedules crawl work.
 
 ### stream_state — how much of a source list is stored
 

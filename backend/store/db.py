@@ -25,8 +25,13 @@ def connect(path):
 
     `synchronous=FULL` is deliberate: losing the last ignore click to a power
     cut would defeat the point of moving it off the browser.
+
+    `uri=True` is for the read-only ATTACH of Stash's own database (see
+    `ops/owned.py`): `file:...?mode=ro` is only treated as a URI when the
+    connection has URI processing enabled. Our own path has no `file:`
+    prefix, so it is opened as a plain filename exactly as before.
     """
-    conn = sqlite3.connect(path, timeout=60.0)
+    conn = sqlite3.connect(path, timeout=60.0, uri=True)
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=30000")
     conn.execute("PRAGMA foreign_keys=ON")

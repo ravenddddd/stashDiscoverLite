@@ -11,12 +11,16 @@ The background work is not here: `Sync` and `Scan` are Stash plugin tasks
 
 from ..store import catalog, db, decisions, images, schema, shots
 from ..store import fields, sync_state, trend
-from . import box_profile, box_scene, streams as stream_ops, sync_daemon
+from . import box_profile, box_scene, owned
+from . import streams as stream_ops
+from . import sync_daemon
 
 # These talk to Stash (config, library, job queue) or to a source, so the
 # dispatcher hands them the instance this process was started by.
 WITH_STASH = (
+    "catalog.scenes",
     "catalog.stream",
+    "catalog.refresh_owned",
     "box.profile",
     "sync.daemon",
     "sync.status",
@@ -25,7 +29,19 @@ WITH_STASH = (
 DEFAULT_REFRESH_MINUTES = 720
 
 
-def sync_status(conn, payload, _plugin_dir=None):
+def catalog_scenes(conn, payload, plugin_dir=None, stash=None):
+    """`catalog.scenes`, reconciled first when the read is "missing" only.
+
+    "Missing" is answered from the ownership mirror; a read that asks for it
+    ensures the mirror describes the library as it is now. Other reads are a
+    plain local query and never touch Stash.
+    """
+    if payload.get("missing_only") is True:
+        owned.refresh(conn, payload, plugin_dir, stash=stash)
+    return catalog.scenes(conn, payload, plugin_dir)
+
+
+def sync_status(conn, payload, _plugin_dir=None, stash=None):
     """The page-open due check: is the subscription feed due?
 
     `syncEnabled` governs the heartbeat only. Opening a Stash page still asks
@@ -109,8 +125,9 @@ def debug_reset(conn, payload, plugin_dir=None):
 
 OPS = {
     "catalog.upsert": catalog.upsert,
-    "catalog.scenes": catalog.scenes,
+    "catalog.scenes": catalog_scenes,
     "catalog.stream": stream_ops.stream,
+    "catalog.refresh_owned": owned.refresh,
     "catalog.scene": catalog.scene,
     "catalog.performer": catalog.performer,
     "catalog.trend_performers": trend_performers,

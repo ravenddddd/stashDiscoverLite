@@ -21,6 +21,9 @@ async function reset(endpoint: string, stream: string): Promise<boolean> {
 /**
  * Refresh the ranking, the newest list and (when due) the feed; returns true
  * when the stored state actually changed, so the caller knows to reload.
+ *
+ * The ownership mirror is reconciled by the server on every "missing" read
+ * (it reads Stash's own scene links), so there is nothing to trigger here.
  */
 export async function refreshStreams(endpoint?: string): Promise<boolean> {
   let changed = false;

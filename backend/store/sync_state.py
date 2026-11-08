@@ -2,8 +2,7 @@
 
 `Sync` asks "was the subscription feed refreshed within the window?" and the
 answer has to survive a restart, so it is a row rather than memory. Keys:
-`recent:<endpoint>:<kind>` for a subscription group, `owned_at` for the library
-mirror.
+`recent:<endpoint>:<kind>` for a subscription group.
 """
 
 from . import db

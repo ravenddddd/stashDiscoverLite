@@ -16,6 +16,7 @@ import time
 from ..services import box as box_service
 from ..services import queries, sources
 from ..store import catalog, db, fields, streams, trend
+from . import owned
 
 PAGE = queries.PER_PAGE
 # A background walk leaves the source alone between pages; an interactive read
@@ -177,6 +178,23 @@ def stream(conn, payload, _plugin_dir=None, stash=None):
     include_upcoming = payload.get("include_upcoming") is True
     need = max(1, int(math.ceil((offset + limit) / float(PAGE))))
 
+    # A "missing" read excludes what the library owns, so the mirror has to be
+    # current before the rows are selected. One local SELECT over Stash's own
+    # database (see owned.py); other reads never touch it. The source list was
+    # already resolved above, so it is handed over rather than fetched again.
+    if payload.get("missing_only") is True:
+        owned.refresh(
+            conn,
+            {
+                "boxes": [
+                    {"endpoint": endpoint, "api_key": box.get("api_key", "")}
+                    for endpoint, box in boxes.items()
+                ]
+            },
+            _plugin_dir,
+            stash=stash,
+        )
+
     state, _ = ensure(
         conn,
         box,
@@ -202,11 +220,18 @@ def stream(conn, payload, _plugin_dir=None, stash=None):
             "offset": 0,
             "released_only": True,
             "today": _today(),
+            **_entity_filter(kind, target_id),
         }
         while True:
             state = streams.get(conn, endpoint, key) or state
             count = catalog.scenes(conn, _read_payload(payload, read))["count"]
-            if count >= offset + limit or state["pages"] >= streams.MAX_PAGES:
+            if (
+                count >= offset + limit
+                or state["pages"] >= streams.MAX_PAGES
+                # Every page the source has is stored: an entity with fewer
+                # rows than one request must not be walked to the ceiling.
+                or streams.complete(state)
+            ):
                 break
             pages, total = walk(
                 conn, box, endpoint, kind, target_id,
@@ -241,6 +266,7 @@ def stream(conn, payload, _plugin_dir=None, stash=None):
                 "offset": offset,
                 "released_only": not include_upcoming,
                 "today": _today(),
+                **_entity_filter(kind, target_id),
             }),
         )
         scenes = result["scenes"]
@@ -268,3 +294,15 @@ def _read_payload(payload, base):
         if payload.get(key) is True:
             out[key] = True
     return out
+
+
+def _entity_filter(kind, target_id):
+    """The catalog filter an entity stream reads with.
+
+    `entity:performer:<id>` reads only that performer's rows; without this the
+    local read returns the whole endpoint slice, even though the source query
+    and the `total` were scoped to the entity.
+    """
+    if kind.startswith("entity:") and target_id:
+        return {kind.split(":", 1)[1]: target_id}
+    return {}

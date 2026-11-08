@@ -42,9 +42,11 @@ def make_scene(index, date=None):
 class FakeSource:
     """Pages of a fixed list, newest first, with a date per page."""
 
-    def __init__(self, total=250, dates=None):
+    def __init__(self, total=250, dates=None, performers=None):
         self.total = total
         self.dates = dates or {}
+        # `performers(index)` -> box performer ids for that scene.
+        self.performers = performers or (lambda index: [])
         self.calls = []
 
     def page(self, box, query, timeout=None):
@@ -53,7 +55,12 @@ class FakeSource:
         start = (page - 1) * 100
         scenes = []
         for index in range(start, min(start + 100, self.total)):
-            scenes.append(make_scene(index, self.dates.get(index)))
+            scene = make_scene(index, self.dates.get(index))
+            scene["performers"] = [
+                {"performer": {"id": pid, "name": pid}}
+                for pid in self.performers(index)
+            ]
+            scenes.append(scene)
         return {"count": self.total, "scenes": scenes}
 
     def count(self, box, query, timeout=None):
@@ -205,6 +212,42 @@ class StreamTest(unittest.TestCase):
         self.assertEqual(result["stream"], "entity:performer:p1")
         query = source.calls[0][2]
         self.assertEqual(query["performers"]["value"], ["p1"])
+
+    def test_an_entity_stream_reads_only_that_performer(self):
+        source = FakeSource(
+            total=6,
+            performers=lambda index: ["p1"] if index % 2 == 0 else ["p2"],
+        )
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "entity:performer:p1",
+                "limit": 40,
+            },
+            source,
+        )
+        # Three rows belong to p1; the local read must not return p2's.
+        self.assertEqual(result["count"], 3)
+        self.assertEqual(len(result["scenes"]), 3)
+        for scene in result["scenes"]:
+            self.assertEqual(
+                [performer["id"] for performer in scene["performers"]], ["p1"]
+            )
+
+    def test_a_short_entity_stream_is_not_walked_to_the_ceiling(self):
+        # Four rows on one source page, fewer than `limit`: the released-only
+        # top-up must stop at page 1 instead of fetching pages until MAX_PAGES.
+        source = FakeSource(total=4, performers=lambda index: ["p1"])
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "entity:performer:p1",
+                "limit": 40,
+            },
+            source,
+        )
+        self.assertEqual(len(result["scenes"]), 4)
+        self.assertEqual([call[1] for call in source.calls], [1])
 
     def test_a_locked_stream_reads_the_store(self):
         from backend.store import streams

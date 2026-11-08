@@ -66,6 +66,10 @@ export async function loadMissingScenes(): Promise<void> {
       return;
     }
 
+    // "Missing" is reconciled by the catalogue read itself (the server reads
+    // Stash's own links before selecting rows), so the page needs no extra
+    // round trip here.
+
     // The two counts: the source's list, and the library's half. The local
     // count is a Stash query; the source's count came with the stream read.
     const [owned] = await Promise.all([

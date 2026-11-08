@@ -22,6 +22,36 @@ from backend.store import db, schema  # noqa: E402
 ENDPOINT = "https://stashdb.org/graphql"
 
 
+class FakeStash:
+    """The one thing the ownership refresh asks Stash for: its database path."""
+
+    def __init__(self, path):
+        self.path = path
+        self.calls = 0
+
+    def database_path(self):
+        self.calls += 1
+        return self.path
+
+
+def write_stash_db(path, links):
+    """A Stash-shaped database: only the table the ownership read touches."""
+    conn = sqlite3.connect(path)
+    conn.execute(
+        "CREATE TABLE scene_stash_ids ("
+        "scene_id INTEGER, endpoint TEXT, stash_id TEXT, updated_at TEXT)"
+    )
+    conn.executemany(
+        "INSERT INTO scene_stash_ids VALUES (?, ?, ?, ?)",
+        [
+            (index, endpoint, stash_id, "2026-01-01T00:00:00Z")
+            for index, (endpoint, stash_id) in enumerate(links)
+        ],
+    )
+    conn.commit()
+    conn.close()
+
+
 def scene(scene_id, **overrides):
     row = {
         "id": scene_id,
@@ -264,6 +294,75 @@ class StoreTest(unittest.TestCase):
         states = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"]
         by_id = {row["id"]: row["state"] for row in states}
         self.assertEqual(by_id, {"s1": "owned", "s2": "none"})
+
+    def test_refresh_owned_reads_stash_links(self):
+        self.upsert(scene("s1"), scene("s2"))
+        path = os.path.join(self.dir, "stash-go.sqlite")
+        write_stash_db(
+            path,
+            [(ENDPOINT, "s1"), ("https://other.example/graphql", "x1")],
+        )
+        result = self.run_op(
+            "catalog.refresh_owned",
+            {"boxes": [{"endpoint": ENDPOINT}]},
+            stash=FakeStash(path),
+        )
+        self.assertTrue(result["refreshed"])
+        self.assertTrue(result["changed"])
+        self.assertEqual(result["count"], 1)
+        missing = self.run_op(
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "missing_only": True,
+                "boxes": [{"endpoint": ENDPOINT}],
+            },
+            stash=FakeStash(path),
+        )
+        self.assertEqual([row["id"] for row in missing["scenes"]], ["s2"])
+
+    def test_refresh_owned_normalises_links(self):
+        self.upsert(scene("s1"))
+        path = os.path.join(self.dir, "stash-go.sqlite")
+        write_stash_db(
+            path,
+            [(ENDPOINT.upper(), "S1"), (ENDPOINT, "")],
+        )
+        result = self.run_op(
+            "catalog.refresh_owned",
+            {"boxes": [{"endpoint": ENDPOINT}]},
+            stash=FakeStash(path),
+        )
+        # Upper case is folded to the mirror's own spelling; the empty link
+        # (which no key can represent) is skipped.
+        self.assertEqual(result["count"], 1)
+        missing = self.run_op(
+            "catalog.scenes", {"endpoint": ENDPOINT, "missing_only": True}
+        )
+        self.assertEqual(missing["count"], 0)
+
+    def test_refresh_owned_leaves_the_mirror_when_the_database_is_missing(self):
+        self.upsert(scene("s1"))
+        self.run_op(
+            "catalog.replace_owned", {"keys": ["{}:s1".format(ENDPOINT)]}
+        )
+        result = self.run_op(
+            "catalog.refresh_owned",
+            {"boxes": [{"endpoint": ENDPOINT}]},
+            stash=FakeStash(os.path.join(self.dir, "missing.sqlite")),
+        )
+        self.assertFalse(result["refreshed"])
+        # The previous mirror still answers the read.
+        missing = self.run_op(
+            "catalog.scenes", {"endpoint": ENDPOINT, "missing_only": True}
+        )
+        self.assertEqual(missing["count"], 0)
+
+    def test_sync_status_accepts_the_stash_argument(self):
+        # It is in WITH_STASH, so the dispatcher always passes one; the call
+        # used to raise TypeError and silently stopped the page-open Sync.
+        result = self.run_op("sync.status", stash=object())
+        self.assertTrue(result["due"])
 
     def test_decisions_hide_and_filter(self):
         self.upsert(scene("s1"), scene("s2"), scene("s3"))

@@ -81,33 +81,17 @@ class StashApi:
             if box.get("endpoint")
         ]
 
-    def library_keys(self, page_size=1000):
-        """Every `<endpoint>:<stash_id>` the library carries.
+    def database_path(self):
+        """The SQLite file this Stash is using, as Stash sees it.
 
-        v20: owned means "this source's link is in the library". Codes no
-        longer participate, and no URL ever leaves Stash.
+        The plugin process is a child of Stash on the same host, so the path is
+        readable here. It is asked for rather than assumed: the database can be
+        moved with the `database` setting, and the default (`<config dir>/
+        stash-go.sqlite`) is only a default.
         """
-        keys = set()
-        page = 1
-        while True:
-            data = self.graphql(
-                "query($f:FindFilterType!){findScenes(filter:$f){count"
-                " scenes{stash_ids{endpoint stash_id}}}}",
-                {"f": {"page": page, "per_page": page_size}},
-            )
-            block = data.get("findScenes") or {}
-            scenes = block.get("scenes") or []
-            for scene in scenes:
-                for link in scene.get("stash_ids") or []:
-                    endpoint = str(link.get("endpoint") or "").lower()
-                    stash_id = str(link.get("stash_id") or "").lower()
-                    if endpoint and stash_id:
-                        keys.add("{}:{}".format(endpoint, stash_id))
-            total = block.get("count") or 0
-            if not scenes or page * page_size >= total:
-                break
-            page += 1
-        return sorted(keys)
+        data = self.graphql("query{configuration{general{databasePath}}}")
+        general = ((data.get("configuration") or {}).get("general")) or {}
+        return str(general.get("databasePath") or "").strip()
 
     def run_plugin_task(self, task, args=None):
         """Queue a job in Stash's own JobManager and return its id."""

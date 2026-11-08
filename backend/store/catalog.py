@@ -631,12 +631,13 @@ def remove(conn, payload, _plugin_dir=None):
 
 
 def refresh_owned(conn, keys):
-    """Replace the library mirror with the keys Stash just reported.
+    """Make the library mirror match `keys`.
 
     `keys` are `<endpoint>:<box scene id>` strings; the library's own codes no
     longer participate (v20: owned means "this source's link is in the
-    library"). The caller derives them incrementally, so this is a full swap
-    of a small set rather than a merge.
+    library"). The write is a diff, not a rewrite: the mirror is rebuilt on
+    every missing read, and deleting/reinserting tens of thousands of
+    unchanged rows each time would be both slow and needlessly journaled.
     """
     cleaned = []
     seen = set()
@@ -646,11 +647,25 @@ def refresh_owned(conn, keys):
         value = key.strip().lower()
         if value and value not in seen:
             seen.add(value)
-            cleaned.append((value,))
-    with conn:
-        conn.execute("DELETE FROM owned_keys")
-        conn.executemany("INSERT OR IGNORE INTO owned_keys(key) VALUES(?)", cleaned)
-    return {"count": len(cleaned)}
+            cleaned.append(value)
+    existing = {
+        row[0] for row in conn.execute("SELECT key FROM owned_keys")
+    }
+    wanted = set(cleaned)
+    removed = existing - wanted
+    added = wanted - existing
+    if removed or added:
+        with conn:
+            if removed:
+                conn.executemany(
+                    "DELETE FROM owned_keys WHERE key=?", [(k,) for k in removed]
+                )
+            if added:
+                conn.executemany(
+                    "INSERT OR IGNORE INTO owned_keys(key) VALUES(?)",
+                    [(k,) for k in added],
+                )
+    return {"count": len(wanted), "added": len(added), "removed": len(removed)}
 
 
 def replace_owned(conn, payload, _plugin_dir=None):

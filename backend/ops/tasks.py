@@ -20,6 +20,7 @@ from ..services import box as box_service
 from ..services import queries, sources
 from ..services import subscriptions as subscriptions_service
 from ..store import catalog, db, streams, sync_state
+from . import owned
 
 PAGE = queries.PER_PAGE
 DEFAULT_RECENT_DAYS = 30
@@ -126,9 +127,19 @@ def sync(conn, ctx):
     )
 
     # The library mirror is what "missing" is answered from; refresh it before
-    # the rows so the read that follows is already honest.
-    known = catalog.refresh_owned(conn, ctx.stash.library_keys())
-    sync_state.mark(conn, "owned_at")
+    # the rows so the read that follows is already honest. It reads Stash's own
+    # SQLite file (see ops/owned.py) and is a no-op if the file is unreachable.
+    known = owned.refresh(
+        conn,
+        {
+            "boxes": [
+                {"endpoint": endpoint, "api_key": box.get("api_key", "")}
+                for endpoint, box in boxes.items()
+            ]
+        },
+        ctx.plugin_dir,
+        stash=ctx.stash,
+    )
 
     groups = _groups(subscriptions)
     now = db.now_ms()

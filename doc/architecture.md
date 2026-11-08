@@ -77,8 +77,7 @@ runPluginTask(plugin_id, task_name: "Sync" | "Scan", args_map)
 - `Sync` reads the subscriptions (a custom field on performers and studios),
   refreshes the due `(endpoint, kind)` group's window, and writes `feed=1`
   rows. It refreshes the ownership mirror first. No walk of individual
-  entities, no cursor: every run starts at page 1.
-- `Scan` walks one entity's whole filmography (`scope: entity:<endpoint>|<kind>|<id>`)
+  entities, no cursor: every run starts at page 1.- `Scan` walks one entity's whole filmography (`scope: entity:<endpoint>|<kind>|<id>`)
   or every subscribed entity (`scope: subscribed`) with no page budget. With no
   scope it does nothing but log — clicking it in Stash's Tasks page must not
   crawl the world.
@@ -107,6 +106,16 @@ task.
   the difference. Filtering and sorting stay disabled until `pages * 100 >=
   total`, because sorting one page of a date-ordered list is not sorting the
   list.
+- Every `missing_only` read reconciles the ownership mirror first. The mirror
+  is read from Stash's own SQLite file (`scene_stash_ids`), not from GraphQL:
+  the path comes from `configuration.general.databasePath` and the file is
+  opened with a read-only `ATTACH` (`mode=ro`). Only the configured sources'
+  rows are copied, and the write is a diff.
+  - This is an *unsupported* interface by Stash's own docs (plugins are
+    documented to use `server_connection`/GraphQL). If the read fails — no
+    path, permissions, WAL, a renamed table after an upgrade — the failure is
+    logged and the previous mirror is kept; the read still answers, and `Sync`
+    retries. There is deliberately no second read path.
 
 ## 8. Invariants
 
