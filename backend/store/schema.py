@@ -7,12 +7,15 @@ the filter is an index lookup.
 v22 removes the `feed` flag. "New releases of the people I follow" is a read
 (one date window plus the subscribed entities' ids), not a mark on the row.
 
+v23 adds `scene_tags`, so a tag can be subscribed and read like a performer or
+studio: the ids are indexed, the same way `scene_performers` indexes them.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
 import sqlite3
 
-SCHEMA_VERSION = 22
+SCHEMA_VERSION = 23
 
 _TABLES = (
     "scenes",
@@ -22,6 +25,7 @@ _TABLES = (
     "sync_state",
     "stream_state",
     "scene_performers",
+    "scene_tags",
     "box_performers",
     "box_studios",
     "image_files",
@@ -128,6 +132,18 @@ CREATE TABLE IF NOT EXISTS scene_performers (
 CREATE INDEX IF NOT EXISTS scene_performers_by_performer
   ON scene_performers(endpoint, box_performer_id);
 
+CREATE TABLE IF NOT EXISTS scene_tags (
+  endpoint TEXT NOT NULL,
+  box_scene_id TEXT NOT NULL,
+  box_tag_id TEXT NOT NULL,
+  PRIMARY KEY (endpoint, box_scene_id, box_tag_id),
+  FOREIGN KEY (endpoint, box_scene_id)
+    REFERENCES scenes(endpoint, box_scene_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS scene_tags_by_tag
+  ON scene_tags(endpoint, box_tag_id);
+
 CREATE TABLE IF NOT EXISTS box_performers (
   endpoint TEXT NOT NULL,
   box_performer_id TEXT NOT NULL,
@@ -225,7 +241,47 @@ def _migrate_v22(conn):
         pass
 
 
-MIGRATIONS = ((20, _migrate_v20), (21, _migrate_v21), (22, _migrate_v22))
+def _migrate_v23(conn):
+    """`scene_tags`: a tag can be subscribed, so its scenes need an index.
+
+    The rows are already in `tags_json`; the backfill reads them with SQLite's
+    JSON1 functions. A runtime without them (very old SQLite) skips the
+    backfill: the table stays empty and a scene re-read fills it in, so the
+    upgrade still succeeds rather than blocking every read.
+    """
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS scene_tags ("
+        " endpoint TEXT NOT NULL,"
+        " box_scene_id TEXT NOT NULL,"
+        " box_tag_id TEXT NOT NULL,"
+        " PRIMARY KEY (endpoint, box_scene_id, box_tag_id),"
+        " FOREIGN KEY (endpoint, box_scene_id)"
+        "   REFERENCES scenes(endpoint, box_scene_id) ON DELETE CASCADE"
+        ") WITHOUT ROWID"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS scene_tags_by_tag"
+        " ON scene_tags(endpoint, box_tag_id)"
+    )
+    try:
+        conn.execute(
+            "INSERT OR IGNORE INTO scene_tags(endpoint, box_scene_id, box_tag_id)"
+            " SELECT s.endpoint, s.box_scene_id, json_extract(t.value, '$.id')"
+            " FROM scenes s, json_each(s.tags_json) t"
+            " WHERE json_extract(t.value, '$.id') IS NOT NULL"
+            " AND json_extract(t.value, '$.id') <> ''"
+        )
+    except sqlite3.OperationalError:
+        # No JSON1: the next crawl of a scene writes its links.
+        pass
+
+
+MIGRATIONS = (
+    (20, _migrate_v20),
+    (21, _migrate_v21),
+    (22, _migrate_v22),
+    (23, _migrate_v23),
+)
 
 
 def _complete(conn):

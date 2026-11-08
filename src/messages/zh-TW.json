@@ -282,6 +282,7 @@
   "sub.switch.on": "已訂閱——點擊取消",
   "tab.error.performerNotFound": "未找到演員",
   "tab.error.studioNotFound": "未找到工作室",
+  "tab.error.tagNotFound": "未找到標籤",
   "tab.filter.locked": "篩選與排序需要先掃描完整片庫",
   "tab.footer.ignored": "（含 {count} 個已忽略）",
   "tab.footer.matched": "符合 {matched} / {found} 個",

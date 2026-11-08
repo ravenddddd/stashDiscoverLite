@@ -195,6 +195,18 @@ def _upsert_scene(conn, endpoint, scene, now):
         )
         _upsert_box_performer(conn, endpoint, performer, now)
 
+    # Tags keep their JSON on the row (the card shows them) and an indexed
+    # link here, so a subscribed tag can be read like a performer.
+    for tag in tags:
+        tag_id = str(tag.get("id") or "").strip()
+        if not tag_id:
+            continue
+        conn.execute(
+            "INSERT OR IGNORE INTO scene_tags"
+            "(endpoint, box_scene_id, box_tag_id) VALUES(?, ?, ?)",
+            (endpoint, scene_id, tag_id),
+        )
+
     if studio_id:
         conn.execute(
             "INSERT INTO box_studios(endpoint, box_studio_id, name, image)"
@@ -251,12 +263,27 @@ def _where(payload):
     if isinstance(studio, str) and studio:
         clauses.append("s.studio_id = ?")
         params.append(studio.strip().lower())
+    tag = payload.get("tag")
+    if isinstance(tag, str) and tag:
+        clauses.append(
+            "EXISTS (SELECT 1 FROM scene_tags st"
+            " WHERE st.endpoint=s.endpoint"
+            " AND st.box_scene_id=s.box_scene_id"
+            " AND st.box_tag_id=?)"
+        )
+        params.append(tag.strip().lower())
     # The subscription scope: the caller resolved the followed entities into
-    # box ids, and a row matches when it has one of the performers or is from
-    # one of the studios. Empty lists mean "nothing followed" — no row.
+    # box ids, and a row matches when it has one of the performers, is from one
+    # of the studios, or carries one of the tags. Empty lists mean "nothing
+    # followed" — no row.
     performer_ids = payload.get("performer_ids")
     studio_ids = payload.get("studio_ids")
-    if isinstance(performer_ids, list) or isinstance(studio_ids, list):
+    tag_ids = payload.get("tag_ids")
+    if (
+        isinstance(performer_ids, list)
+        or isinstance(studio_ids, list)
+        or isinstance(tag_ids, list)
+    ):
         parts = []
         args = []
         performers = [
@@ -267,6 +294,11 @@ def _where(payload):
         studios = [
             str(item).strip().lower()
             for item in (studio_ids or [])
+            if str(item).strip()
+        ]
+        tags = [
+            str(item).strip().lower()
+            for item in (tag_ids or [])
             if str(item).strip()
         ]
         if performers:
@@ -282,6 +314,15 @@ def _where(payload):
             marks = ",".join("?" for _ in studios)
             parts.append("s.studio_id IN ({})".format(marks))
             args.extend(studios)
+        if tags:
+            marks = ",".join("?" for _ in tags)
+            parts.append(
+                "EXISTS (SELECT 1 FROM scene_tags st"
+                " WHERE st.endpoint=s.endpoint"
+                " AND st.box_scene_id=s.box_scene_id"
+                " AND st.box_tag_id IN ({}) )".format(marks)
+            )
+            args.extend(tags)
         clauses.append("(" + " OR ".join(parts) + ")" if parts else "0")
         params.extend(args)
     since = payload.get("since")
@@ -658,8 +699,8 @@ def remove(conn, payload, _plugin_dir=None):
 
 
 def _remove_entity(payload):
-    """`(kind, id)` from a `performer`/`studio` payload, or None."""
-    for kind in ("performer", "studio"):
+    """`(kind, id)` from a `performer`/`studio`/`tag` payload, or None."""
+    for kind in ("performer", "studio", "tag"):
         value = payload.get(kind)
         if isinstance(value, str) and value.strip():
             return kind, value.strip()
@@ -671,6 +712,12 @@ def _entity_scene_ids(conn, endpoint, kind, box_id):
     if kind == "studio":
         rows = conn.execute(
             "SELECT box_scene_id FROM scenes WHERE endpoint = ? AND studio_id = ?",
+            (endpoint, box_id),
+        )
+    elif kind == "tag":
+        rows = conn.execute(
+            "SELECT DISTINCT box_scene_id FROM scene_tags"
+            " WHERE endpoint = ? AND box_tag_id = ?",
             (endpoint, box_id),
         )
     else:
@@ -693,6 +740,7 @@ def _remove_scenes(conn, endpoint, ids):
             placeholders = ",".join("?" for _ in chunk)
             for table, column in (
                 ("scene_performers", "box_scene_id"),
+                ("scene_tags", "box_scene_id"),
                 ("trend", "scene_id"),
                 ("scenes", "box_scene_id"),
             ):

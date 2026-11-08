@@ -282,6 +282,7 @@
   "sub.switch.on": "登録済み — クリックで解除",
   "tab.error.performerNotFound": "パフォーマーが見つかりません",
   "tab.error.studioNotFound": "スタジオが見つかりません",
+  "tab.error.tagNotFound": "タグが見つかりません",
   "tab.filter.locked": "絞り込みと並べ替えには全作品のスキャンが必要です",
   "tab.footer.ignored": "（{count} 件は無視済み）",
   "tab.footer.matched": "一致 {matched} / {found} 件",

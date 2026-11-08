@@ -1,6 +1,6 @@
 """Subscriptions: a flag Stash itself carries, not a table of ours.
 
-A subscription is a custom field on the performer or studio —
+A subscription is a custom field on the performer, studio or tag —
 `plugin.stashDiscoverLite.subscribed` — so it is visible and editable in
 Stash's own UI, survives anything the plugin does, and has exactly one source
 of truth. The mark is the key's presence (written as `"true"`), the same shape
@@ -32,12 +32,19 @@ _QUERIES = {
         "findStudios",
         "studios",
     ),
+    "tag": (
+        "query($f:TagFilterType!){findTags(tag_filter:$f,"
+        " filter:{per_page:-1}){tags{id name stash_ids{endpoint stash_id}}}}",
+        "findTags",
+        "tags",
+    ),
 }
 
 _MUTATIONS = {
     "performer": "mutation($input:PerformerUpdateInput!)"
     "{performerUpdate(input:$input){id}}",
     "studio": "mutation($input:StudioUpdateInput!){studioUpdate(input:$input){id}}",
+    "tag": "mutation($input:TagUpdateInput!){tagUpdate(input:$input){id}}",
 }
 
 
@@ -82,7 +89,7 @@ def set_subscribed(stash, entity_type, local_id, on=True):
     """Mark an entity, or clear the mark. Only the one key is touched."""
     entity_type = str(entity_type or "").strip().lower()
     if entity_type not in _MUTATIONS:
-        raise ValueError("entity_type must be performer or studio")
+        raise ValueError("entity_type must be performer, studio or tag")
     local_id = str(local_id or "").strip()
     if not local_id:
         raise ValueError("local_id is required")

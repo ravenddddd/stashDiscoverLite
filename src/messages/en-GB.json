@@ -282,6 +282,7 @@
   "sub.switch.on": "Subscribed — click to stop",
   "tab.error.performerNotFound": "Performer not found",
   "tab.error.studioNotFound": "Studio not found",
+  "tab.error.tagNotFound": "Tag not found",
   "tab.filter.locked": "Filter and sort need the full filmography",
   "tab.footer.ignored": " ({count} ignored)",
   "tab.footer.matched": "{matched} matched / {found} found",

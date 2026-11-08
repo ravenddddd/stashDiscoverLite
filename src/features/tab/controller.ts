@@ -15,8 +15,8 @@ import { useSelection } from "@/features/tab/selection";
 import { sessionState as _state } from "@/features/tab/state/session";
 import {
   type LocalEntity,
+  LOCAL_LOADERS,
   loadLocalPerformer,
-  loadLocalStudio,
 } from "./data/local";
 import { requestTabRepaint } from "./data/runtime";
 import { loadTabAll, loadTabPage, sortCachedMissing } from "./data/sources";
@@ -44,19 +44,20 @@ export async function loadMissingScenes(): Promise<void> {
   useSelection.setState({ on: false, keys: {}, items: [], prog: "" });
   requestTabRepaint();
 
-  const isStudio = _state.entityType === "studio";
   try {
     const [performer, boxes, settings] = await Promise.all([
-      isStudio ? loadLocalStudio(performerId) : loadLocalPerformer(performerId),
+      (LOCAL_LOADERS[_state.entityType] ?? loadLocalPerformer)(performerId),
       getStashBoxes(),
       getPluginSettings(),
     ]);
 
     if (!performer) {
       throw new Error(
-        isStudio
+        _state.entityType === "studio"
           ? t("tab.error.studioNotFound")
-          : t("tab.error.performerNotFound")
+          : _state.entityType === "tag"
+            ? t("tab.error.tagNotFound")
+            : t("tab.error.performerNotFound")
       );
     }
 

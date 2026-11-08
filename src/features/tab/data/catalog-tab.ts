@@ -128,7 +128,7 @@ export function catalogDetailToScene(row: CatalogSceneRow): BoxScene {
 
 /** The stream name for one entity's filmography. */
 export function entityStream(
-  entityType: "performer" | "studio",
+  entityType: "performer" | "studio" | "tag",
   stashId: string
 ): string {
   return `entity:${entityType}:${stashId}`;
@@ -136,7 +136,7 @@ export function entityStream(
 
 export async function loadCatalogTabPage(input: {
   box: StashBox;
-  entityType: "performer" | "studio";
+  entityType: "performer" | "studio" | "tag";
   stashId: string;
   offset: number;
   limit: number;

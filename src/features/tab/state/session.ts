@@ -13,7 +13,7 @@ import type { MissingSceneItem } from "@/features/tab/data/catalog-tab";
  * tab is re-created on navigation, and re-reading would lose the page state.
  */
 
-export type EntityType = "performer" | "studio";
+export type EntityType = "performer" | "studio" | "tag";
 export type SortDirection = "ASC" | "DESC";
 export type ViewState =
   | ""

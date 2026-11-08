@@ -44,6 +44,20 @@ export function sortCachedMissing(): void {
   sortMissingScenes(_state.cachedMissing, _state.sortDir);
 }
 
+/** The catalog filter that names one entity of each kind. */
+const ENTITY_FILTERS: Record<
+  string,
+  (stashId: string) => {
+    performer?: string;
+    studio?: string;
+    tag?: string;
+  }
+> = {
+  performer: (stashId) => ({ performer: stashId }),
+  studio: (stashId) => ({ studio: stashId }),
+  tag: (stashId) => ({ tag: stashId }),
+};
+
 /** The selected box and the entity's id on it, or null. */
 function target(): {
   box: (typeof _state.queryBoxes)[number];
@@ -117,9 +131,9 @@ export async function loadTabAll(): Promise<boolean> {
   if (!found) return false;
   const result = await catalogScenes({
     endpoint: found.box.endpoint,
-    ...(_state.entityType === "studio"
-      ? { studio: found.stashId }
-      : { performer: found.stashId }),
+    ...(ENTITY_FILTERS[_state.entityType] ?? ENTITY_FILTERS.performer!)(
+      found.stashId
+    ),
     missingOnly: true,
     includeIgnored: _state.showIgnored,
     releasedOnly: _state.releasedOnly,

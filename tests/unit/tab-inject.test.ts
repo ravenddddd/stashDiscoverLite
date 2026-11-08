@@ -33,6 +33,14 @@ function studioPage(): void {
     </div>`;
 }
 
+function tagPage(): void {
+  document.body.innerHTML = `
+    <div class="tag-tabs">
+      <ul class="nav-tabs"></ul>
+      <div class="tab-content"></div>
+    </div>`;
+}
+
 beforeEach(() => {
   document.body.innerHTML = "";
   window.history.replaceState({}, "", "/performers/1");
@@ -93,6 +101,19 @@ describe("injecting the tab", () => {
     );
     expect(sessionState.entityType).toBe("studio");
     expect(sessionState.performerId).toBe("3");
+  });
+
+  it("injects the tag variant", () => {
+    tagPage();
+    window.history.replaceState({}, "", "/tags/45");
+    sessionState.performerId = "45";
+    ensureTabInjected();
+
+    expect(document.querySelector(".sdr-nav-link")?.getAttribute("href")).toBe(
+      "/tags/45?tab=discover"
+    );
+    expect(sessionState.entityType).toBe("tag");
+    expect(sessionState.performerId).toBe("45");
   });
 
   it("does nothing off the performer and studio pages", () => {

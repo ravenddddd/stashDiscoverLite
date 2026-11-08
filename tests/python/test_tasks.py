@@ -164,6 +164,33 @@ class TaskTest(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_sync_reads_subscribed_tags_in_one_query(self):
+        subscriptions = [
+            {"entity_type": "tag", "endpoint": ENDPOINT, "stash_id": "t1"},
+            {"entity_type": "tag", "endpoint": ENDPOINT, "stash_id": "t2"},
+        ]
+        result = self.run_task(
+            tasks.sync, subscriptions=subscriptions, pages=[page("s1")]
+        )
+        self.assertEqual(result["pages"], 1)
+        # Both tags are one group on the endpoint: one source query, OR'd.
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(
+            self.calls[0].get("tags"),
+            {"value": ["t1", "t2"], "modifier": "INCLUDES"},
+        )
+        self.assertNotIn("performers", self.calls[0])
+        self.assertEqual(self.scene_ids(), ["s1"])
+
+    def test_scan_accepts_a_tag_scope(self):
+        self.scope = "entity:{}|tag|t1".format(ENDPOINT)
+        self.run_task(tasks.scan, pages=[page("s1"), {"count": 0, "scenes": []}])
+        self.assertEqual(self.scene_ids(), ["s1"])
+        self.assertEqual(
+            self.calls[0].get("tags"),
+            {"value": ["t1"], "modifier": "INCLUDES"},
+        )
+
     def test_sync_skips_a_group_that_is_not_due(self):
         subscriptions = [
             {

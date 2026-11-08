@@ -5,9 +5,11 @@ import {
   discoverUrl,
   isPerformerPath,
   isStudioPath,
+  isTagPath,
   performerIdFrom,
   replaceUrlSilently,
   studioIdFrom,
+  tagIdFrom,
 } from "@/features/tab/route";
 
 describe("page detection", () => {
@@ -34,12 +36,21 @@ describe("page detection", () => {
     expect(studioIdFrom({ pathname: "/", hash: "#/studio/9" })).toBe("9");
     expect(studioIdFrom({ pathname: "/performers/1" })).toBeNull();
   });
+
+  it("does the same for tags", () => {
+    expect(isTagPath({ pathname: "/tags/45" })).toBe(true);
+    expect(isTagPath({ pathname: "/tag/45" })).toBe(true);
+    expect(isTagPath({ pathname: "/tags" })).toBe(false);
+    expect(tagIdFrom({ pathname: "/", hash: "#/tags/7" })).toBe("7");
+    expect(tagIdFrom({ pathname: "/performers/1" })).toBeNull();
+  });
 });
 
 describe("the Discover address", () => {
   it("builds the base from the entity type", () => {
     expect(discoverPathBase("performer", "12")).toBe("/performers/12");
     expect(discoverPathBase("studio", "3")).toBe("/studios/3");
+    expect(discoverPathBase("tag", "45")).toBe("/tags/45");
     expect(discoverPathBase(undefined, "5")).toBe("/performers/5");
     expect(discoverPathBase("performer", null)).toBe("");
   });

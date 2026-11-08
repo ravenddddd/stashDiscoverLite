@@ -31,7 +31,7 @@ DEFAULT_REFRESH_MINUTES = 720
 
 
 def _subscribed_ids(payload, stash):
-    """The followed performers and studios on the payload's endpoint.
+    """The followed performers, studios and tags on the payload's endpoint.
 
     The subscription is Stash's custom field, so it is read here rather than
     kept in our store: there is one source of truth and no mirror to keep
@@ -40,16 +40,20 @@ def _subscribed_ids(payload, stash):
     endpoint = str(payload.get("endpoint") or "").strip().lower()
     performers = []
     studios = []
+    tags = []
     if stash is None:
-        return performers, studios
+        return performers, studios, tags
     for row in subscriptions_service.subscribed(stash):
         if endpoint and str(row.get("endpoint") or "").lower() != endpoint:
             continue
-        if str(row.get("entity_type") or "").lower() == "studio":
+        kind = str(row.get("entity_type") or "").lower()
+        if kind == "studio":
             studios.append(row.get("stash_id"))
+        elif kind == "tag":
+            tags.append(row.get("stash_id"))
         else:
             performers.append(row.get("stash_id"))
-    return performers, studios
+    return performers, studios, tags
 
 
 def catalog_scenes(conn, payload, plugin_dir=None, stash=None):
@@ -65,8 +69,13 @@ def catalog_scenes(conn, payload, plugin_dir=None, stash=None):
     if payload.get("missing_only") is True:
         owned.refresh(conn, payload, plugin_dir, stash=stash)
     if payload.get("subscribed_only") is True:
-        performers, studios = _subscribed_ids(payload, stash)
-        payload = dict(payload, performer_ids=performers, studio_ids=studios)
+        performers, studios, tags = _subscribed_ids(payload, stash)
+        payload = dict(
+            payload,
+            performer_ids=performers,
+            studio_ids=studios,
+            tag_ids=tags,
+        )
     return catalog.scenes(conn, payload, plugin_dir)
 
 

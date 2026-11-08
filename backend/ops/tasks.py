@@ -60,7 +60,7 @@ def _groups(subscriptions):
         kind = str(row.get("entity_type") or "").strip().lower()
         endpoint = str(row.get("endpoint") or "").strip().lower()
         stash_id = str(row.get("stash_id") or "").strip().lower()
-        if kind not in ("performer", "studio") or not endpoint or not stash_id:
+        if kind not in ("performer", "studio", "tag") or not endpoint or not stash_id:
             continue
         out.setdefault((endpoint, kind), []).append(stash_id)
     return out
@@ -111,7 +111,7 @@ def sync(conn, ctx):
     subscriptions = subscriptions_service.subscribed(ctx.stash)
     if not subscriptions:
         log.info("Sync: nothing subscribed")
-        _message("No subscribed performers or studios")
+        _message("No subscribed performers, studios or tags")
         return {"pages": 0, "upserted": 0, "groups": 0}
 
     boxes = sources.boxes_from({}, ctx.stash)
@@ -190,7 +190,7 @@ def _scope_targets(scope, subscriptions):
         parts = scope[len("entity:"):].split("|")
         if len(parts) == 3 and all(parts):
             endpoint, kind, target_id = parts
-            if kind in ("performer", "studio"):
+            if kind in ("performer", "studio", "tag"):
                 return [(endpoint.strip().lower(), kind, target_id.strip().lower())]
     return []
 

@@ -18,6 +18,8 @@ export interface CatalogScenesQuery {
   performer?: string;
   /** A box studio id. */
   studio?: string;
+  /** A box tag id (v23: tags can be subscribed and opened like the others). */
+  tag?: string;
   /** Only rows of the performers/studios the reader follows. */
   subscribedOnly?: boolean;
   /** Releases on or after this day. */
@@ -51,6 +53,7 @@ export async function catalogScenes(
       endpoint: query.endpoint,
       performer: query.performer,
       studio: query.studio,
+      tag: query.tag,
       subscribed_only: query.subscribedOnly === true,
       since: query.since,
       released_only: query.releasedOnly === true,
@@ -357,7 +360,7 @@ export async function runPluginTask(
 /** The scope string `Scan` expects for one entity. */
 export function scanScope(
   endpoint: string,
-  entityType: "performer" | "studio",
+  entityType: "performer" | "studio" | "tag",
   stashId: string
 ): string {
   return `entity:${endpoint}|${entityType}|${stashId}`;

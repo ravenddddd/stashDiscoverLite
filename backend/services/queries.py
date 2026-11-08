@@ -28,10 +28,13 @@ def scene_input(kind, target_id, page, per_page, cutoff=None, ids=None,
     if kind.startswith("entity:"):
         entity = kind.split(":", 1)[1]
         value = [str(item) for item in ids] if ids else [target_id]
+        criterion = {"value": value, "modifier": "INCLUDES"}
         if entity == "studio":
-            query["studios"] = {"value": value, "modifier": "INCLUDES"}
+            query["studios"] = criterion
+        elif entity == "tag":
+            query["tags"] = criterion
         else:
-            query["performers"] = {"value": value, "modifier": "INCLUDES"}
+            query["performers"] = criterion
     if cutoff:
         query["date"] = {"value": cutoff, "modifier": "GREATER_THAN"}
     if released_before:

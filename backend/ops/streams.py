@@ -44,6 +44,7 @@ def spec(payload):
     if len(parts) == 3 and parts[0] == "entity" and parts[1] in (
         "performer",
         "studio",
+        "tag",
     ):
         return endpoint, raw, "entity:" + parts[1], parts[2]
     raise ValueError("unknown stream: {}".format(raw))

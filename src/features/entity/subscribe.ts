@@ -82,10 +82,15 @@ function writeCache(): void {
 
 /** The entity the address names, if the address names one. */
 function entityFromPath(pathname: string): EntityRef | null {
-  const match = /^\/(performers|studios)\/(\d+)/.exec(pathname);
+  const match = /^\/(performers|studios|tags)\/(\d+)/.exec(pathname);
   if (!match) return null;
+  const kinds: Record<string, EntityType> = {
+    performers: "performer",
+    studios: "studio",
+    tags: "tag",
+  };
   return {
-    type: match[1] === "studios" ? "studio" : "performer",
+    type: kinds[match[1] as string] as EntityType,
     id: match[2] as string,
   };
 }
@@ -105,9 +110,16 @@ function entityFromCard(card: Element): EntityRef | null {
     ? "performer"
     : card.classList.contains("studio-card")
       ? "studio"
-      : null;
+      : card.classList.contains("tag-card")
+        ? "tag"
+        : null;
   if (!type) return null;
-  const path = type === "performer" ? "/performers/" : "/studios/";
+  const path =
+    type === "performer"
+      ? "/performers/"
+      : type === "studio"
+        ? "/studios/"
+        : "/tags/";
   const anchor = card.querySelector<HTMLAnchorElement>(`a[href*="${path}"]`);
   if (!anchor) return null;
   const entity = entityFromPath(
@@ -391,7 +403,7 @@ function drawMarkers(): void {
 function sweepCards(): void {
   if (!subscribed.size) return;
   const cards = document.querySelectorAll<HTMLElement>(
-    ".performer-card, .studio-card"
+    ".performer-card, .studio-card, .tag-card"
   );
   for (const card of cards) {
     if (rowsOf(card).length) continue;

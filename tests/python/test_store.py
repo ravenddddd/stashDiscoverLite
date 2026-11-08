@@ -117,7 +117,7 @@ class StoreTest(unittest.TestCase):
             }
         finally:
             conn.close()
-        self.assertEqual(version, 22)
+        self.assertEqual(version, 23)
         for name in (
             "scenes",
             "trend",
@@ -193,7 +193,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 22)
+        self.assertEqual(version, 23)
         for name in ("scenes", "image_files", "stream_state", "trend"):
             self.assertIn(name, names)
 
@@ -229,7 +229,7 @@ class StoreTest(unittest.TestCase):
             rows = conn.execute("SELECT COUNT(*) FROM scenes").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 22)
+        self.assertEqual(version, 23)
         self.assertNotIn("feed", columns)
         self.assertEqual(rows, 1)
 
@@ -286,6 +286,69 @@ class StoreTest(unittest.TestCase):
             "catalog.scenes", {"endpoint": ENDPOINT, "studio": "studio-2"}
         )
         self.assertEqual([row["id"] for row in by_studio["scenes"]], ["s2"])
+
+    def test_filters_by_tag(self):
+        self.upsert(
+            scene("s1", tags=[{"id": "t1", "name": "VR"}]),
+            scene("s2", tags=[{"id": "t2", "name": "Solowork"}]),
+        )
+        by_tag = self.run_op(
+            "catalog.scenes", {"endpoint": ENDPOINT, "tag": "t1"}
+        )
+        self.assertEqual([row["id"] for row in by_tag["scenes"]], ["s1"])
+        # The subscription scope takes tag ids beside performers and studios.
+        scope = self.run_op(
+            "catalog.scenes", {"endpoint": ENDPOINT, "tag_ids": ["t2"]}
+        )
+        self.assertEqual([row["id"] for row in scope["scenes"]], ["s2"])
+
+    def test_removing_scenes_drops_their_tag_links(self):
+        self.upsert(scene("s1", tags=[{"id": "t1", "name": "VR"}]))
+        result = self.run_op(
+            "catalog.remove", {"endpoint": ENDPOINT, "scenes": ["s1"]}
+        )
+        self.assertEqual(result["removed"], 1)
+        conn = self.connect()
+        try:
+            links = conn.execute("SELECT COUNT(*) FROM scene_tags").fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(links, 0)
+
+    def test_removing_a_tag_entity_forgets_its_scenes(self):
+        self.upsert(
+            scene("s1", tags=[{"id": "t1", "name": "VR"}]),
+            scene("s2", tags=[{"id": "t2", "name": "Other"}]),
+        )
+        result = self.run_op(
+            "catalog.remove", {"endpoint": ENDPOINT, "tag": "t1"}
+        )
+        self.assertEqual(result["removed"], 1)
+        self.assertEqual(result["stream"], "entity:tag:t1")
+        left = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"]
+        self.assertEqual([row["id"] for row in left], ["s2"])
+
+    def test_a_v22_database_backfills_the_tag_links(self):
+        self.upsert(scene("s1", tags=[{"id": "t1", "name": "VR"}]))
+        # Back to the v22 shape: the rows exist, the links table is empty.
+        conn = self.connect()
+        try:
+            conn.execute("DELETE FROM scene_tags")
+            conn.execute("PRAGMA user_version = 22")
+            conn.commit()
+        finally:
+            conn.close()
+        self.run_op("catalog.scenes", {"endpoint": ENDPOINT})
+        conn = self.connect()
+        try:
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+            links = conn.execute(
+                "SELECT box_tag_id FROM scene_tags"
+            ).fetchall()
+        finally:
+            conn.close()
+        self.assertEqual(version, 23)
+        self.assertEqual(links, [("t1",)])
 
     def test_a_since_window_and_paging(self):
         self.upsert(scene("s1"), scene("s2"), scene("s3"))
@@ -603,7 +666,7 @@ class StoreTest(unittest.TestCase):
             {"kind": "ignored", "endpoint": ENDPOINT, "scene_id": "s1"},
         )
         result = self.run_op("debug.reset", {})
-        self.assertEqual(result["version"], 22)
+        self.assertEqual(result["version"], 23)
         self.assertEqual(
             self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["count"], 0
         )

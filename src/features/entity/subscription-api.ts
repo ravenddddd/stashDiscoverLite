@@ -1,7 +1,7 @@
 /**
  * The subscription flag, read and written through Stash's own GraphQL.
  *
- * The flag is a custom field on the performer or studio
+ * The flag is a custom field on the performer, studio or tag
  * (`plugin.stashDiscoverLite.subscribed`), so the page can reach it with the
  * session it already has — no plugin operation, no Python process, and a round
  * trip on the scale of Stash's own favourite heart rather than one slow enough
@@ -21,7 +21,7 @@ import { callGQL } from "@/api/stash";
 
 export const SUBSCRIBED_FIELD = "plugin.stashDiscoverLite.subscribed";
 
-export type SubscriptionKind = "performer" | "studio";
+export type SubscriptionKind = "performer" | "studio" | "tag";
 
 interface Kind {
   /** `findPerformer`, which takes an id */
@@ -53,6 +53,15 @@ const KINDS: Record<SubscriptionKind, Kind> = {
     filterKey: "studio_filter",
     update: "studioUpdate",
     updateInput: "StudioUpdateInput",
+  },
+  tag: {
+    find: "findTag",
+    list: "findTags",
+    collection: "tags",
+    filterType: "TagFilterType",
+    filterKey: "tag_filter",
+    update: "tagUpdate",
+    updateInput: "TagUpdateInput",
   },
 };
 

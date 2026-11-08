@@ -13,14 +13,16 @@ const QUERY = `query($filter:SceneFilterType!){
 }`;
 
 export async function countOwnedOnSource(input: {
-  entityType: "performer" | "studio";
+  entityType: "performer" | "studio" | "tag";
   localId: string;
   endpoint: string;
 }): Promise<number> {
   const entity =
     input.entityType === "studio"
       ? { studios: { value: [input.localId], modifier: "INCLUDES" } }
-      : { performers: { value: [input.localId], modifier: "INCLUDES" } };
+      : input.entityType === "tag"
+        ? { tags: { value: [input.localId], modifier: "INCLUDES" } }
+        : { performers: { value: [input.localId], modifier: "INCLUDES" } };
   const data = await callGQL<{ findScenes: { count: number } }>(QUERY, {
     filter: {
       ...entity,

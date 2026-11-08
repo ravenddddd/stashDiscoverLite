@@ -19,6 +19,7 @@ export interface PathSource {
 // matched a UUID's leading digits and treated that page as a native one.
 const PERFORMER_PATH = /^\/performers?\/(\d+)/;
 const STUDIO_PATH = /^\/studios?\/(\d+)/;
+const TAG_PATH = /^\/tags?\/(\d+)/;
 
 /** A hash route is `#/performers/12`; the leading `#` is not part of the path. */
 function hashPath(source: PathSource): string {
@@ -54,13 +55,28 @@ export function studioIdFrom(source: PathSource): string | null {
   return matchPath(source, STUDIO_PATH);
 }
 
-/** `/performers/12` or `/studios/3`; empty until the entity id is known. */
+/** True on `/tag(s)/<id>`, hash routes included (v23: tags have a tab too). */
+export function isTagPath(source: PathSource): boolean {
+  return TAG_PATH.test(source.pathname) || TAG_PATH.test(hashPath(source));
+}
+
+export function tagIdFrom(source: PathSource): string | null {
+  return matchPath(source, TAG_PATH);
+}
+
+/** `/performers/12`, `/studios/3` or `/tags/45`; empty until the id is known. */
 export function discoverPathBase(
   entityType: string | null | undefined,
   entityId: string | null | undefined
 ): string {
   if (!entityId) return "";
-  return `/${entityType === "studio" ? "studios" : "performers"}/${entityId}`;
+  const segment =
+    entityType === "studio"
+      ? "studios"
+      : entityType === "tag"
+        ? "tags"
+        : "performers";
+  return `/${segment}/${entityId}`;
 }
 
 /** The address for `base`, marked as the Discover tab when active. */

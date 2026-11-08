@@ -54,6 +54,13 @@ describe("fetchFlag", () => {
     await expect(fetchFlag("studio", "3")).resolves.toBe(false);
   });
 
+  it("reads a tag's flag the same way", async () => {
+    stubFetch(() => ({
+      findTag: { custom_fields: { [SUBSCRIBED_FIELD]: "true" } },
+    }));
+    await expect(fetchFlag("tag", "45")).resolves.toBe(true);
+  });
+
   it("is null when Stash does not hold the entity", async () => {
     stubFetch(() => ({ findPerformer: null }));
     await expect(fetchFlag("performer", "404")).resolves.toBeNull();
@@ -69,14 +76,18 @@ describe("fetchFlag", () => {
 });
 
 describe("fetchKeys", () => {
-  it("merges both kinds into kind:id keys", async () => {
-    stubFetch((query) =>
-      query.includes("findPerformers")
-        ? { findPerformers: { performers: [{ id: "1" }, { id: "2" }] } }
-        : { findStudios: { studios: [{ id: "3" }] } }
-    );
+  it("merges every kind into kind:id keys", async () => {
+    stubFetch((query) => {
+      if (query.includes("findPerformers")) {
+        return { findPerformers: { performers: [{ id: "1" }, { id: "2" }] } };
+      }
+      if (query.includes("findTags")) {
+        return { findTags: { tags: [{ id: "4" }] } };
+      }
+      return { findStudios: { studios: [{ id: "3" }] } };
+    });
     await expect(fetchKeys()).resolves.toEqual(
-      new Set(["performer:1", "performer:2", "studio:3"])
+      new Set(["performer:1", "performer:2", "studio:3", "tag:4"])
     );
   });
 
@@ -122,6 +133,20 @@ describe("writeFlag", () => {
       input: {
         id: "3",
         custom_fields: { remove: [SUBSCRIBED_FIELD] },
+      },
+    });
+  });
+
+  it("marks a tag through tagUpdate", async () => {
+    const mock = stubFetch(() => ({ tagUpdate: { id: "45" } }));
+    await writeFlag("tag", "45", true);
+    const body = lastBody(mock);
+    expect(body.query).toContain("tagUpdate(input:$input){id}");
+    expect(body.query).toContain("TagUpdateInput");
+    expect(body.variables).toEqual({
+      input: {
+        id: "45",
+        custom_fields: { partial: { [SUBSCRIBED_FIELD]: "true" } },
       },
     });
   });

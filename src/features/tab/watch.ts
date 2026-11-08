@@ -11,13 +11,31 @@
 import {
   isPerformerPath,
   isStudioPath,
+  isTagPath,
   performerIdFrom,
   studioIdFrom,
+  tagIdFrom,
 } from "./route";
 import { sessionState } from "./state/session";
 import { ensureTabInjected, resetTabInjection } from "./ui/inject";
 
 let observerTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** True on a page the tab can live on: a performer, a studio or a tag. */
+function isEntityPage(): boolean {
+  return (
+    isPerformerPath(window.location) ||
+    isStudioPath(window.location) ||
+    isTagPath(window.location)
+  );
+}
+
+function entityIdNow(): string | null {
+  if (isTagPath(window.location)) return tagIdFrom(window.location);
+  return isStudioPath(window.location)
+    ? studioIdFrom(window.location)
+    : performerIdFrom(window.location);
+}
 
 /** Drop everything tied to the previous performer, so a new one starts clean. */
 export function resetPerformerState(): void {
@@ -32,14 +50,12 @@ export function resetPerformerState(): void {
 }
 
 export function onUrlChange(): void {
-  if (!isPerformerPath(window.location) && !isStudioPath(window.location)) {
+  if (!isEntityPage()) {
     resetTabInjection();
     resetPerformerState();
     return;
   }
-  const id = isStudioPath(window.location)
-    ? studioIdFrom(window.location)
-    : performerIdFrom(window.location);
+  const id = entityIdNow();
   if (id && id !== sessionState.performerId) {
     resetPerformerState();
     sessionState.performerId = id;
@@ -56,7 +72,7 @@ export function setupObservers(): void {
     document.querySelector("#root") ??
     document.body;
   const observer = new MutationObserver(() => {
-    if (!isPerformerPath(window.location) && !isStudioPath(window.location)) {
+    if (!isEntityPage()) {
       resetTabInjection();
       return;
     }

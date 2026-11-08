@@ -124,6 +124,17 @@ foreign key to `scenes` and an index on `(endpoint, box_performer_id)`.
 `box_performers` and `box_studios` cache the profile fields the cards and the
 modal read (name, image, gender, birth date, country, aliases).
 
+### scene_tags (v23)
+
+`scene_tags(endpoint, box_scene_id, box_tag_id)` mirrors `scene_performers`,
+same cascading foreign key, indexed on `(endpoint, box_tag_id)`. A tag can be
+subscribed and opened as a tab like a performer or a studio, so its scenes have
+to be answers to "give me this entity's rows" rather than a scan of the
+`tags_json` on every card. The JSON stays: the card shows the tags, and the
+link table is only the index. The v23 migration fills the table from
+`tags_json` where SQLite has JSON1; where it does not, the table starts empty
+and a scene's next crawl writes its links.
+
 ### image_files — the image cache ledger
 
 Covers and performer photos are downloaded by the backend into `assets/cache`

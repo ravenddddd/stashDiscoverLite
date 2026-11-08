@@ -18,9 +18,11 @@ import {
   discoverUrl,
   isPerformerPath,
   isStudioPath,
+  isTagPath,
   performerIdFrom,
   replaceUrlSilently,
   studioIdFrom,
+  tagIdFrom,
 } from "@/features/tab/route";
 import { renderTabContent } from "./render";
 import { mountTabPane, unmountTabPane } from "./tab-pane";
@@ -77,7 +79,7 @@ function scheduleCountLoad(performerId: string): void {
  * the intent is read from the navigation entry instead of the live location.
  */
 export interface TabIntent {
-  kind: "performer" | "studio";
+  kind: "performer" | "studio" | "tag";
   id: string;
 }
 
@@ -89,9 +91,18 @@ export function captureTabIntent(rawHref?: string): TabIntent | null {
       location.href;
     const url = new URL(href);
     if (!discoverTabRequested(url.search)) return null;
+    const tag = isTagPath(url);
     const studio = isStudioPath(url);
-    const id = studio ? studioIdFrom(url) : performerIdFrom(url);
-    return id ? { kind: studio ? "studio" : "performer", id } : null;
+    const id = tag
+      ? tagIdFrom(url)
+      : studio
+        ? studioIdFrom(url)
+        : performerIdFrom(url);
+    if (!id) return null;
+    return {
+      kind: tag ? "tag" : studio ? "studio" : "performer",
+      id,
+    };
   } catch {
     return null;
   }
@@ -110,19 +121,23 @@ export function resetTabInjection(): void {
 
 export function ensureTabInjected(): void {
   // The plugin's own page renders a detail layout of its own; it is never a
-  // native performer/studio page, whatever its URL segment says.
+  // native performer/studio/tag page, whatever its URL segment says.
   if (String(window.location.pathname || "").startsWith("/plugins/")) return;
-  const studioPage = isStudioPath(window.location);
-  if (!isPerformerPath(window.location) && !studioPage) return;
-  const performerId = studioPage
-    ? studioIdFrom(window.location)
-    : performerIdFrom(window.location);
+  const tagPage = isTagPath(window.location);
+  const studioPage = !tagPage && isStudioPath(window.location);
+  if (!isPerformerPath(window.location) && !studioPage && !tagPage) return;
+  const performerId = tagPage
+    ? tagIdFrom(window.location)
+    : studioPage
+      ? studioIdFrom(window.location)
+      : performerIdFrom(window.location);
   if (!performerId) return;
-  _state.entityType = studioPage ? "studio" : "performer";
+  _state.entityType = tagPage ? "tag" : studioPage ? "studio" : "performer";
 
   const nav = (document.querySelector(".performer-tabs .nav-tabs") ??
     document.querySelector(".performer-page .nav-tabs") ??
     document.querySelector(".studio-tabs .nav-tabs") ??
+    document.querySelector(".tag-tabs .nav-tabs") ??
     document.querySelector(".main-content .nav-tabs") ??
     document.querySelector(".nav-tabs")) as WatchableNav | null;
   if (!nav) return;
@@ -219,7 +234,7 @@ export function ensureTabInjected(): void {
   } else if (
     tabIntent &&
     tabIntent.id === performerId &&
-    tabIntent.kind === (studioPage ? "studio" : "performer")
+    tabIntent.kind === _state.entityType
   ) {
     tabIntent = null;
     activateTab();

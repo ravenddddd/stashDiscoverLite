@@ -74,11 +74,15 @@ Execution has one place: Stash's JobManager.
 runPluginTask(plugin_id, task_name: "Sync" | "Scan", args_map)
 ```
 
-- `Sync` reads the subscriptions (a custom field on performers and studios) and
-  refreshes the due `(endpoint, kind)` group's window. It refreshes the
-  ownership mirror first. No walk of individual entities, no cursor: every run
-  starts at page 1. The rows are ordinary catalogue rows; the subscription
-  scope is a read-time filter, not a mark (v22).- `Scan` walks one entity's whole filmography (`scope: entity:<endpoint>|<kind>|<id>`)
+- `Sync` reads the subscriptions (a custom field on performers, studios and —
+  since v23 — tags) and refreshes the due `(endpoint, kind)` group's window. It
+  refreshes the ownership mirror first. No walk of individual entities, no
+  cursor: every run starts at page 1. The rows are ordinary catalogue rows; the
+  subscription scope is a read-time filter, not a mark (v22). All the subscribed
+  tags on one source are a single group, so the source query asks for their ids
+  together.
+- `Scan` walks one entity's whole filmography (`scope: entity:<endpoint>|<kind>|<id>`,
+  kind `performer`, `studio` or `tag`)
   or every subscribed entity (`scope: subscribed`) with no page budget. With no
   scope it does nothing but log — clicking it in Stash's Tasks page must not
   crawl the world.
@@ -94,20 +98,22 @@ task.
 ## 7. Reading
 
 - `catalog.scenes` is the local read every view shares: filters by endpoint,
-  performer, studio, subscribed entities (the backend resolves Stash's custom
-  field into box ids), date window, ownership and decision state.
+  performer, studio, tag, subscribed entities (the backend resolves Stash's
+  custom field into box ids), date window, ownership and decision state.
 - `catalog.stream` reads a source list on demand. A view asks for a slice; the
   operation stores the source pages that slice needs (`stream_state.pages`),
   then answers from SQLite. `trend` and `latest` share this path, as does one
-  entity's filmography.
+  entity's filmography — a performer, a studio or, since v23, a tag. The box
+  query for a tag is `tags: {value, modifier: INCLUDES}`, the same criterion
+  shape the other two use.
 - The "released only" toggle is a filter, not a second stream: when the first
   pages are pre-orders, the operation keeps fetching until the filtered slice
   is full or the twenty-page cap is reached.
-- The performer/studio tab counts two things — the source's total (cached in
-  `stream_state.total`) and the library's own count (a Stash query) — and pages
-  the difference. Filtering and sorting stay disabled until `pages * 100 >=
-  total`, because sorting one page of a date-ordered list is not sorting the
-  list.
+- The performer/studio/tag tab counts two things — the source's total (cached
+  in `stream_state.total`) and the library's own count (a Stash query, the tag
+  criterion for a tag) — and pages the difference. Filtering and sorting stay
+  disabled until `pages * 100 >= total`, because sorting one page of a
+  date-ordered list is not sorting the list.
 - Every `missing_only` read reconciles the ownership mirror first. The mirror
   is read from Stash's own SQLite file (`scene_stash_ids`), not from GraphQL:
   the path comes from `configuration.general.databasePath` and the file is
