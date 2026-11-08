@@ -35,10 +35,10 @@ export interface PageState {
   lastRefreshAt?: number;
   /** Performer-filter view: the actorsWithNew group it came from. */
   perfGroup: unknown;
+  /** The performer id the URL names, for a deep link into the filter view. */
+  perfId: string | null;
   /** The view the performer filter came from, for its back button. */
   perfFrom: string | null;
-  /** The floating performer modal's payload; null when closed. */
-  perfModal: unknown;
   /** Card size: 0 compact, 1 standard, 2 large (scene grids only). */
   csize: number;
   /** The React shell's root and the container the current view paints into. */
@@ -64,8 +64,8 @@ export const pageState: PageState = {
   boxes: [],
   refreshing: false,
   perfGroup: null,
+  perfId: null,
   perfFrom: null,
-  perfModal: null,
   csize: 1,
   refs: {
     page: null,

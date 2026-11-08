@@ -30,8 +30,8 @@ import {
   setDataHandlers,
   viewDataKeys,
 } from "./page-data";
-import { Page, switchView, syncViewFromLocation } from "./page";
-import { openPerfFilter, openPerfModal } from "./views/perf-panel";
+import { Page, switchView } from "./page";
+import { openPerfFilter, openPerformer } from "./views/perf-panel";
 import { storePrefs } from "./prefs";
 import { dpPrefs, notifyPage, pageState as _dp, setPrefsMirror } from "./state";
 
@@ -131,7 +131,7 @@ function runDiscover(): void {
       ensureData(viewDataKeys(_dp.view));
     },
     openPerfFilter,
-    openPerfModal,
+    openPerformer,
     // v20 has no per-performer ignore: a decision is one scene on one source.
     ignoredPerformers: () => ({}),
     layoutCards: () => {
@@ -229,9 +229,6 @@ function runDiscover(): void {
     } catch {
       /* storage unavailable: nothing to clean */
     }
-    // A nav badge can link straight to a view; React Router does not remount
-    // the page for a search-only change, so poll the location once a second.
-    setInterval(syncViewFromLocation, 1000);
   }
 
   if (document.readyState === "loading") {

@@ -317,7 +317,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
         badge: t("dp.overview.coStar"),
         sceneCount: coStar.scenes,
         onOpen: () => {
-          pageActions().openPerfModal({
+          pageActions().openPerformer({
             src: "co",
             endpoint: coStar.meta.endpoint,
             stashId: coStar.meta.stashId,
@@ -558,7 +558,7 @@ export function trendingPerfCards(options: {
       badge: t("dp.overview.rank", { rank }),
       sceneCount: performer.sceneCount,
       onOpen: () => {
-        pageActions().openPerfModal({
+        pageActions().openPerformer({
           src: "hot",
           endpoint: trendingPerf.source?.endpoint,
           stashId: performer.stashId,

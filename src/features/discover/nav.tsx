@@ -229,11 +229,27 @@ export function installDiscoverEntry(): void {
   // promise the loader settles (see loader.discoverSignal): awaiting it has no
   // event/listener race, and no polling. The disabled event still arrives on
   // its own, because the settings check can land after the page mounted.
+  // The host's router (Stash bundles react-router-dom and exposes it here).
+  // Older builds may not export the hooks; the page then watches the window.
+  const routerLib = Api.libraries.ReactRouterDOM as Record<string, unknown>;
+  const useLocation = routerLib.useLocation as
+    | (() => { pathname?: string; search?: string })
+    | undefined;
+  const useHistory = routerLib.useHistory as
+    | (() => { push(path: string): void })
+    | undefined;
+
   function DiscoverRouteShell(): unknown {
     const [status, setStatus] = React.useState<
       "loading" | "ready" | "disabled" | "failed"
     >(window.SDR?.discoverMount ? "ready" : "loading");
     const [attempt, setAttempt] = React.useState(0);
+    // The hooks exist for this install or they do not: the condition is a
+    // constant, so the hook order never changes between renders.
+    // biome-ignore lint/correctness/useHookAtTopLevel: the host either exposes the router hooks or does not; that cannot change mid-session.
+    const location = useLocation ? useLocation() : undefined;
+    // biome-ignore lint/correctness/useHookAtTopLevel: same as above.
+    const history = useHistory ? useHistory() : undefined;
 
     React.useEffect(() => {
       let live = true;
@@ -285,7 +301,9 @@ export function installDiscoverEntry(): void {
         </div>
       );
     }
-    if (status === "ready" && Mount) return <Mount />;
+    if (status === "ready" && Mount) {
+      return <Mount location={location} history={history} />;
+    }
     return (
       <div className="sdr-dp-page">
         <div className="LoadingIndicator sdr-dp-state">

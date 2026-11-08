@@ -39,7 +39,7 @@ beforeEach(() => {
     ensureData: vi.fn(),
     ensureViewData: vi.fn(),
     openPerfFilter,
-    openPerfModal,
+    openPerformer: openPerfModal,
     ignoredPerformers: () => ({}),
     layoutCards: vi.fn(),
     restoreIgnore: () => true,

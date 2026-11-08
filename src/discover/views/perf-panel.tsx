@@ -1,32 +1,21 @@
 /**
- * The performer panel: the floating performer modal and the full-page
- * performer filter view that the cards open into.
+ * One performer's page.
  *
- * Both are the same head plus an action row plus a scene list; the modal adds
- * an overlay, a back-button layer and an Escape handler, and the filter view
- * adds a back button to the view it came from.
+ * Cards used to open a floating panel; v20 opens the full page instead, so a
+ * performer can be linked, reloaded and gone back to like any other view.
  */
 import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
-import { catalogPerformer, catalogScenes } from "@/api/catalog";
 import { React } from "@/ui/react";
-import {
-  bindOverlayClose,
-  boxWebBase,
-  brandName,
-  guardScrollChain,
-  holdBackButton,
-  releaseBackButton,
-} from "../bridge";
+import { boxWebBase, brandName } from "../bridge";
 import { pageActions } from "../context";
-import { catalogSceneItem } from "../data/catalog";
+import { loadLinkedPerformers } from "../data/source";
 import { SceneGrid, type SceneItem } from "../render/scene-cards";
-import { dpPrefs, pageState as state, notifyPage, toNum } from "../state";
+import { dpPrefs, pageState as state, toNum } from "../state";
 import { faArrowLeft, faArrowUpRightFromSquare, Icon } from "@/native/stash";
 import { filterItems, sortItems } from "../ui/dom";
 import { Pager, PagerIndex } from "../ui/pager";
 import { StateBox } from "../ui/status";
-import { coStat } from "./overview";
 import { PerfHead, type PerformerDetail } from "./perf-head";
 
 interface PanelPerformer {
@@ -40,7 +29,7 @@ interface PanelPerformer {
   gender?: string;
 }
 
-export interface PerfModalPayload extends PanelPerformer {
+export interface PerfTarget extends PanelPerformer {
   src: "co" | "hot";
   /** The source the performer's id belongs to; ids are per source. */
   endpoint?: string;
@@ -84,17 +73,22 @@ function currentSource():
   return latest?.source;
 }
 
-export function closePerfModal(): void {
-  if (!state.perfModal) return;
-  state.perfModal = null;
-  notifyPage();
-}
-
-/** The floating performer modal. */
-export function openPerfModal(payload: PerfModalPayload): void {
-  if (!currentSource()) return;
-  state.perfModal = payload;
-  notifyPage();
+/** Open one performer's page (the filter view) from a card. */
+export function openPerformer(payload: PerfTarget): void {
+  openPerfFilter({
+    performer: {
+      stashId: payload.stashId,
+      localId: null,
+      name: payload.name || "",
+      image: payload.image || null,
+      gender: payload.gender,
+      birthdate: payload.birthdate,
+      country: payload.country,
+      aliases: payload.aliases,
+    },
+    items: payload.items || [],
+    newest: "",
+  });
 }
 
 /** The box link every panel row carries. */
@@ -109,171 +103,6 @@ function BoxLink(props: { endpoint: string; href: string }): unknown {
       {brandName(props.endpoint)}
       <Icon icon={faArrowUpRightFromSquare} />
     </a>
-  );
-}
-
-function ModalSceneList(props: {
-  payload: PerfModalPayload;
-  endpoint: string;
-  apiKey: string;
-  sourceName?: string;
-}): unknown {
-  const payload = props.payload;
-  const coStarItems =
-    payload.src === "co" && payload.items?.length
-      ? (payload.items.slice(0, 6) as unknown as SceneItem[])
-      : null;
-  const [scenes, setScenes] = React.useState<SceneItem[] | null>(coStarItems);
-  const [empty, setEmpty] = React.useState(false);
-
-  React.useEffect(() => {
-    if (coStarItems) return;
-    let live = true;
-    catalogScenes({
-      endpoint: props.endpoint,
-      performer: payload.stashId,
-      missingOnly: true,
-      limit: 6,
-    })
-      .then((result) => {
-        if (!live) return;
-        const rows = result?.scenes ?? [];
-        if (!rows.length) {
-          setEmpty(true);
-          return;
-        }
-        const source = {
-          name: props.sourceName,
-          endpoint: props.endpoint,
-          apiKey: props.apiKey,
-        };
-        setScenes(
-          rows.map((row) =>
-            catalogSceneItem(source, row)
-          ) as unknown as SceneItem[]
-        );
-      })
-      .catch(() => {
-        if (live) setEmpty(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, [
-    coStarItems,
-    payload.stashId,
-    props.endpoint,
-    props.apiKey,
-    props.sourceName,
-  ]);
-
-  if (empty) {
-    return <StateBox kind="empty" message={t("dp.panel.noScenes")} />;
-  }
-  if (!scenes) return <StateBox kind="loading" />;
-  return <SceneGrid items={scenes} options={{}} />;
-}
-
-export function PerfModal(props: { payload: PerfModalPayload }): unknown {
-  const payload = props.payload;
-  const source = currentSource();
-  const overlay = React.useRef<HTMLDivElement | null>(null);
-  const [detail, setDetail] = React.useState<PerformerDetail | null>(null);
-  // A box performer id means nothing without its source: the same id can name
-  // two different people on two sources, so the payload wins over the picker.
-  const endpoint = payload.endpoint || source?.endpoint || "";
-  const apiKey = source?.apiKey || "";
-  const backId = React.useRef(0);
-
-  React.useLayoutEffect(() => {
-    const node = overlay.current;
-    if (!node) return undefined;
-    bindOverlayClose(node, closePerfModal);
-    guardScrollChain(node);
-    return () => {
-      /* the overlay goes with the component */
-    };
-  }, []);
-
-  React.useLayoutEffect(() => {
-    backId.current = holdBackButton(closePerfModal);
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closePerfModal();
-    };
-    document.addEventListener("keydown", onEscape);
-    return () => {
-      if (backId.current) releaseBackButton(backId.current);
-      document.removeEventListener("keydown", onEscape);
-    };
-  }, []);
-
-  React.useEffect(() => {
-    if (!endpoint) return;
-    let live = true;
-    // The profile is part of the synced row now, so no source request.
-    catalogPerformer(endpoint, payload.stashId)
-      .then((profile) => {
-        if (live && profile) setDetail(profile as PerformerDetail);
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [endpoint, payload.stashId]);
-
-  if (!source) return null;
-  const stat =
-    payload.src === "co"
-      ? coStat(payload)
-      : t("dp.panel.rankStat", {
-          rank: payload.rank || "?",
-          n: payload.sceneCount || 0,
-        });
-  const scenes = (
-    <div className="sdr-dp-modal-scenes" data-csize={String(state.csize)}>
-      <h4 className="sdr-dp-pfsect">{t("dp.panel.relatedScenes")}</h4>
-      <div>
-        <ModalSceneList
-          payload={payload}
-          endpoint={endpoint}
-          apiKey={apiKey}
-          sourceName={source.name}
-        />
-      </div>
-    </div>
-  );
-
-  return (
-    <div className="sdr-dp-modal-overlay" ref={overlay}>
-      <div className="sdr-dp-modal">
-        <button
-          type="button"
-          className="sdr-dp-modal-close"
-          onClick={closePerfModal}
-        >
-          ×
-        </button>
-        <div className="sdr-dp-modal-body">
-          <PerfHead
-            name={payload.name}
-            image={payload.image}
-            stashId={payload.stashId}
-            endpoint={endpoint}
-            modal
-            stat={stat}
-            detail={detail}
-            pager
-          />
-          <div className="sdr-dp-pfactions">
-            <BoxLink
-              endpoint={endpoint}
-              href={`${boxWebBase(endpoint)}/performers/${payload.stashId}`}
-            />
-          </div>
-          {scenes}
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -301,9 +130,52 @@ function BackButton(props: { title: string; onClick: () => void }): unknown {
 export function PerfFilterView(): unknown {
   const group = state.perfGroup as PerfGroup | null;
   const source = currentSource();
+  const wantedId = state.perfId;
   const performer = group?.performer;
   const localId = performer?.localId;
   const [detail, setDetail] = React.useState<PerformerDetail | null>(null);
+
+  // A deep link names the performer, not the group: resolve it from the
+  // window's dataset, or build a head-only group from the linked library.
+  React.useEffect(() => {
+    if (group || !wantedId) return;
+    const data = state.d.latest as { actorsWithNew?: PerfGroup[] } | null;
+    if (!data) {
+      pageActions().ensureData(["latest"]);
+      return;
+    }
+    const found = (data.actorsWithNew ?? []).find(
+      (entry) => entry.performer?.stashId === wantedId
+    );
+    if (found) {
+      state.perfGroup = found;
+      pageActions().render();
+      return;
+    }
+    let live = true;
+    const endpoint = source?.endpoint;
+    if (!endpoint) return;
+    loadLinkedPerformers([endpoint], pageActions().callGQL)
+      .then((linked) => {
+        if (!live) return;
+        const local = linked.find((entry) => entry.stashId === wantedId);
+        state.perfGroup = {
+          performer: {
+            stashId: wantedId,
+            localId: local?.localId ?? "",
+            name: local?.name ?? "",
+            image: local?.image ?? null,
+          },
+          items: [],
+          newest: "",
+        } as PerfGroup;
+        pageActions().render();
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [group, wantedId, state.d.latest, source?.endpoint]);
 
   React.useEffect(() => {
     if (!localId) return;
@@ -326,7 +198,11 @@ export function PerfFilterView(): unknown {
   }, [localId]);
 
   if (!group || !source || !performer) {
-    return <StateBox kind="empty" message={t("dp.panel.openFromPerformer")} />;
+    return wantedId ? (
+      <StateBox kind="loading" />
+    ) : (
+      <StateBox kind="empty" message={t("dp.panel.openFromPerformer")} />
+    );
   }
   const endpoint = source.endpoint;
 

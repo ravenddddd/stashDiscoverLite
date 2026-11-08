@@ -3,18 +3,12 @@
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render as renderTree } from "@testing-library/react";
+import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/discover/context";
 import { installReactDom } from "./helpers/react-dom";
 import { pageState } from "@/discover/state";
-import {
-  closePerfModal,
-  openPerfModal,
-  PerfFilterView,
-  PerfModal,
-  type PerfModalPayload,
-} from "@/discover/views/perf-panel";
+import { openPerformer, PerfFilterView } from "@/discover/views/perf-panel";
 
 const render = vi.fn();
 const switchView = vi.fn();
@@ -81,7 +75,7 @@ beforeEach(() => {
     ensureData: vi.fn(),
     ensureViewData: vi.fn(),
     openPerfFilter: vi.fn(),
-    openPerfModal: vi.fn(),
+    openPerformer: vi.fn(),
     ignoredPerformers: () => ({}),
     layoutCards: vi.fn(),
     restoreIgnore: () => true,
@@ -158,9 +152,9 @@ describe("renderPerfFilter", () => {
   });
 });
 
-describe("openPerfModal", () => {
-  it("renders the head and the related scenes, and closes", async () => {
-    await openPerfModal({
+describe("openPerformer", () => {
+  it("turns a card into the performer's page", () => {
+    openPerformer({
       src: "co",
       stashId: "p1",
       name: "A",
@@ -171,45 +165,10 @@ describe("openPerfModal", () => {
         },
       ],
     });
-    const content = renderTree(
-      React.createElement(PerfModal, {
-        payload: pageState.perfModal as PerfModalPayload,
-      })
-    ).container;
-    const overlay = content.querySelector(".sdr-dp-modal-overlay");
-    expect(overlay).not.toBeNull();
-    expect(overlay?.querySelector(".sdr-dp-pfname")?.textContent).toBe("A");
-    expect(overlay?.textContent).toContain("Related scenes");
-    expect(overlay?.querySelectorAll(".scene-card")).toHaveLength(1);
-
-    await act(async () => {
-      closePerfModal();
+    expect(pageState.perfGroup).toMatchObject({
+      performer: { stashId: "p1", name: "A" },
+      items: [{ scene: { id: "s1" } }],
     });
-    expect(pageState.perfModal).toBeNull();
-  });
-
-  it("loads the related scenes from the catalog, not the source", async () => {
-    openPerfModal({ src: "hot", stashId: "p1", name: "A" });
-    let content: HTMLElement | null = null;
-    await act(async () => {
-      content = renderTree(
-        React.createElement(PerfModal, {
-          payload: pageState.perfModal as PerfModalPayload,
-        })
-      ).container;
-      await Promise.resolve();
-    });
-
-    expect(catalogScenes).toHaveBeenCalledWith({
-      endpoint: "https://javstash.org/graphql",
-      performer: "p1",
-      missingOnly: true,
-      limit: 6,
-    });
-    expect(catalogPerformer).toHaveBeenCalledWith(
-      "https://javstash.org/graphql",
-      "p1"
-    );
-    expect(content!.querySelectorAll(".scene-card")).toHaveLength(1);
+    expect(switchView).toHaveBeenCalledWith("perfFilter");
   });
 });

@@ -20,7 +20,7 @@ export interface PageActions {
   /** Open the performer-filter view for a group of new releases. */
   openPerfFilter(group: unknown): void;
   /** Open the floating performer modal (co-star or trending card). */
-  openPerfModal(payload: unknown): void;
+  openPerformer(payload: unknown): void;
   /** The ignore records, as the main bundle keeps them. */
   ignoredPerformers(): Record<string, unknown>;
   /** Re-run the main bundle's card-grid layout pass. */

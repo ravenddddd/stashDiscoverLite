@@ -149,7 +149,7 @@ export function PerformersView(): unknown {
         badge: t("dp.overview.coStar"),
         sceneCount: coStar.scenes,
         onOpen: () => {
-          pageActions().openPerfModal({
+          pageActions().openPerformer({
             src: "co",
             stashId: coStar.meta.stashId,
             name: coStar.meta.name,

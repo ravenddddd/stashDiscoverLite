@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { pathForView, viewFromPath } from "@/discover/page";
+import {
+  pathForView,
+  performerIdFromPath,
+  viewFromPath,
+} from "@/discover/page";
+import { pageState } from "@/discover/state";
 
 describe("the Discover page's address", () => {
   it("reads a view from the path", () => {
@@ -23,9 +28,24 @@ describe("the Discover page's address", () => {
     expect(viewFromPath("/elsewhere")).toBe("overview");
   });
 
+  it("routes one performer to a page of their own", () => {
+    expect(viewFromPath("/plugins/stashDiscoverLite/performer/abc")).toBe(
+      "perfFilter"
+    );
+    expect(
+      performerIdFromPath("/plugins/stashDiscoverLite/performer/abc")
+    ).toBe("abc");
+    expect(performerIdFromPath("/plugins/stashDiscoverLite/performers")).toBe(
+      null
+    );
+    pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
+    expect(pathForView("perfFilter")).toBe(
+      "/plugins/stashDiscoverLite/performer/abc"
+    );
+  });
+
   it("builds the address for a view", () => {
     expect(pathForView("overview")).toBe("/plugins/stashDiscoverLite");
     expect(pathForView("latest")).toBe("/plugins/stashDiscoverLite/latest");
-    expect(pathForView("perfFilter")).toBe("/plugins/stashDiscoverLite");
   });
 });

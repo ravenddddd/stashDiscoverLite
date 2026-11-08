@@ -13,7 +13,7 @@
  */
 import { t } from "@/lib/i18n";
 import { Button, faRotate, faSatelliteDish, Icon } from "@/native/stash";
-import { getReactDOM, React } from "@/ui/react";
+import { React } from "@/ui/react";
 import { appUrl, brandNameWith, syncStickyEnv } from "./bridge";
 import { sweepOrphanCaches } from "./data/cache";
 import { refreshStreams } from "./data/live";
@@ -33,11 +33,7 @@ import { DISCOVER_PATH } from "@/constants";
 import { EXTRA_VIEWS, VIEWS } from "./views/nav";
 import { DrillView } from "./views/drill";
 import { OverviewView } from "./views/overview";
-import {
-  PerfFilterView,
-  PerfModal,
-  type PerfModalPayload,
-} from "./views/perf-panel";
+import { PerfFilterView } from "./views/perf-panel";
 import { PerformersView } from "./views/performers";
 import { SettingsView } from "./views/settings";
 
@@ -253,21 +249,6 @@ function ViewHost(): unknown {
   );
 }
 
-/**
- * The floating performer modal, if one is open.
- *
- * It is appended to `document.body`, outside the page's scope: its stylesheet
- * rules and its `data-csize` are its own, and an open modal survives a page
- * repaint.
- */
-function PerfModalPortal(): unknown {
-  const payload = _dp.perfModal as PerfModalPayload | null;
-  if (!payload) return null;
-  const modal = <PerfModal payload={payload} />;
-  const dom = getReactDOM();
-  return dom?.createPortal?.(modal, document.body) ?? modal;
-}
-
 // ─── Page start and navigation ────────────────────────────────────────────
 
 /** The last location the page looked at, so the poller can tell it changed. */
@@ -287,10 +268,21 @@ export function viewFromPath(pathname: string): string | null {
     );
     candidate = match ? String(match[1]).toLowerCase() : "";
   }
+  if (candidate === "performer") return "perfFilter";
   if (!candidate) return "overview";
   return EXTRA_VIEWS[candidate] || VIEWS.some((entry) => entry.id === candidate)
     ? candidate
     : "overview";
+}
+
+/** `/performer/<stash id>` -> the id; null when the path names no performer. */
+export function performerIdFromPath(pathname: string): string | null {
+  const at = pathname.indexOf(DISCOVER_PATH);
+  const rest = at >= 0 ? pathname.slice(at + DISCOVER_PATH.length) : "";
+  const parts = rest.replace(/^\/+/, "").split("/");
+  if (parts[0] !== "performer") return null;
+  const id = parts[1] ? decodeURIComponent(parts[1]) : "";
+  return id || null;
 }
 
 function routableView(view: string): boolean {
@@ -299,6 +291,16 @@ function routableView(view: string): boolean {
 
 /** The address a view is shown at. Only routable views have one. */
 export function pathForView(view: string): string {
+  if (view === "perfFilter") {
+    const group = _dp.perfGroup as
+      | { performer?: { stashId?: string } }
+      | null
+      | undefined;
+    const id = group?.performer?.stashId || _dp.perfId;
+    return id
+      ? `${DISCOVER_PATH}/performer/${encodeURIComponent(id)}`
+      : `${DISCOVER_PATH}/performers`;
+  }
   if (!routableView(view) || view === "overview") return DISCOVER_PATH;
   return `${DISCOVER_PATH}/${view}`;
 }
@@ -307,11 +309,11 @@ export function pathForView(view: string): string {
  * One-time page start, before the first render: persisted preferences back
  * into the state, the URL's view, and the cache sweep.
  */
-function beginPage(): void {
+function beginPage(pathname: string): void {
   sweepOrphanCaches();
   try {
-    _dp.view =
-      viewFromPath(String(window.location.pathname || "")) ?? "overview";
+    _dp.perfId = performerIdFromPath(pathname || "");
+    _dp.view = viewFromPath(pathname || "") ?? "overview";
     locSeen =
       String(window.location.pathname || "") +
       String(window.location.search || "");
@@ -324,18 +326,31 @@ function beginPage(): void {
   _dp.csize = size >= 0 && size <= 2 ? size : 1;
 }
 
+/** The host router's history, handed in by the route shell. */
+interface PageHistory {
+  push(path: string): void;
+}
+let router: PageHistory | null = null;
+
 export function switchView(view: string): void {
   _dp.view = view;
   _dp.page = 1;
   ensureData(viewDataKeys(view));
   notifyPage();
   try {
-    // `perfFilter` and friends are internal states, not pages.
-    if (routableView(view)) {
-      const target = appUrl(pathForView(view));
-      const targetPath = new URL(target).pathname;
-      if (window.location.pathname !== targetPath) {
-        window.history.pushState({}, "", target);
+    // The performer filter is a page of its own; other internal states are
+    // not (they keep the current address).
+    if (routableView(view) || view === "perfFilter") {
+      const target = pathForView(view);
+      if (router) {
+        // The host's router owns the address: its history applies the
+        // deployment's basename, and the shell re-renders with a new location.
+        router.push(target);
+      } else {
+        const absolute = appUrl(target);
+        if (window.location.pathname !== new URL(absolute).pathname) {
+          window.history.pushState({}, "", absolute);
+        }
       }
     }
   } catch {
@@ -373,13 +388,64 @@ export function syncViewFromLocation(): void {
   notifyPage();
 }
 
-export function Page(): unknown {
+export interface PageRouteProps {
+  location?: { pathname?: string; search?: string };
+  history?: PageHistory;
+}
+
+export function Page(props: PageRouteProps = {}): unknown {
   usePageVersion();
   const [started] = React.useState(() => {
-    beginPage();
+    beginPage(
+      props.location?.pathname ?? String(window.location.pathname || "")
+    );
     return true;
   });
   void started;
+
+  // The route shell hands in the host router. It is the only writer of the
+  // address; the page follows its location instead of polling the window.
+  const locationPath = props.location?.pathname;
+  const locationSearch = props.location?.search;
+  React.useEffect(() => {
+    router = props.history ?? null;
+    return () => {
+      router = null;
+    };
+  }, [props.history]);
+
+  React.useEffect(() => {
+    if (locationPath === undefined) return;
+    const view = viewFromPath(locationPath);
+    const id = performerIdFromPath(locationPath);
+    const samePerformer =
+      (id || null) === (_dp.perfId || null) ||
+      !!(
+        id &&
+        (_dp.perfGroup as { performer?: { stashId?: string } } | null)
+          ?.performer?.stashId === id
+      );
+    _dp.perfId = id;
+    if (!view || (view === _dp.view && samePerformer)) return;
+    _dp.view = view;
+    _dp.page = 1;
+    if (view === "perfFilter" && id) {
+      const current = _dp.perfGroup as {
+        performer?: { stashId?: string };
+      } | null;
+      if (current?.performer?.stashId !== id) _dp.perfGroup = null;
+    }
+    ensureData(viewDataKeys(view));
+    notifyPage();
+  }, [locationPath, locationSearch]);
+
+  // Older Stash builds may not expose the router hooks; fall back to watching
+  // the window, which is what this page did before.
+  React.useEffect(() => {
+    if (props.location) return;
+    const id = setInterval(syncViewFromLocation, 1000);
+    return () => clearInterval(id);
+  }, [props.location]);
 
   React.useLayoutEffect(() => {
     // Measured after mount, so the sticky offset uses a laid-out Stash header.
@@ -437,7 +503,6 @@ export function Page(): unknown {
       <PageHead />
       <PageTabs />
       <ViewHost />
-      <PerfModalPortal />
     </div>
   );
 }
