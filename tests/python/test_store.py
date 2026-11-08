@@ -18,7 +18,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.ops import store as store_ops  # noqa: E402
-from backend.store import db, schema  # noqa: E402
+from backend.store import db, schema, streams  # noqa: E402
 
 ENDPOINT = "https://stashdb.org/graphql"
 
@@ -523,6 +523,51 @@ class StoreTest(unittest.TestCase):
         self.upsert(scene("s1"), scene("s2"))
         result = self.run_op(
             "catalog.remove", {"endpoint": ENDPOINT, "scenes": ["s1"]}
+        )
+        self.assertEqual(result["removed"], 1)
+        left = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"]
+        self.assertEqual([row["id"] for row in left], ["s2"])
+
+    def test_remove_an_entity_forgets_its_scenes_and_stream(self):
+        self.upsert(
+            scene("s1"),
+            scene("s2", performers=[{"id": "p2", "name": "Other"}]),
+        )
+        # The state a tab read leaves behind; forgetting the entity must drop
+        # it too, or the next read would answer from the (now empty) store.
+        conn = self.connect()
+        try:
+            streams.save(
+                conn, ENDPOINT, "entity:performer:p1", pages=1, total=2
+            )
+        finally:
+            conn.close()
+
+        result = self.run_op(
+            "catalog.remove", {"endpoint": ENDPOINT, "performer": "p1"}
+        )
+        self.assertEqual(result["removed"], 1)
+        self.assertEqual(result["stream"], "entity:performer:p1")
+
+        left = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"]
+        self.assertEqual([row["id"] for row in left], ["s2"])
+        conn = self.connect()
+        try:
+            streams_left = conn.execute(
+                "SELECT stream FROM stream_state WHERE endpoint = ?",
+                (ENDPOINT,),
+            ).fetchall()
+        finally:
+            conn.close()
+        self.assertEqual(streams_left, [])
+
+    def test_remove_a_studio_takes_the_studio_column(self):
+        self.upsert(
+            scene("s1"),
+            scene("s2", studio={"id": "studio-2", "name": "Other"}),
+        )
+        result = self.run_op(
+            "catalog.remove", {"endpoint": ENDPOINT, "studio": "studio-1"}
         )
         self.assertEqual(result["removed"], 1)
         left = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"]
