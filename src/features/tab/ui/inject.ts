@@ -9,16 +9,18 @@
  */
 import { t } from "@/lib/i18n";
 import { layoutCardGrid } from "@/ui/card-grid";
-import { loadMissingScenes } from "@/features/tab/controller";
+import { applyPendingPage, loadMissingScenes } from "@/features/tab/controller";
 import { sessionState as _state } from "@/features/tab/state/session";
 import { subscribeTabView } from "@/features/tab/state/tab-view";
 import {
+  discoverPageUrl,
   discoverPathBase,
   discoverTabRequested,
   discoverUrl,
   isPerformerPath,
   isStudioPath,
   isTagPath,
+  pageFromSearch,
   performerIdFrom,
   replaceUrlSilently,
   studioIdFrom,
@@ -81,6 +83,8 @@ function scheduleCountLoad(performerId: string): void {
 export interface TabIntent {
   kind: "performer" | "studio" | "tag";
   id: string;
+  /** The page the deep link named (`&p=5`), if it named one. */
+  page: number | null;
 }
 
 export function captureTabIntent(rawHref?: string): TabIntent | null {
@@ -102,6 +106,7 @@ export function captureTabIntent(rawHref?: string): TabIntent | null {
     return {
       kind: tag ? "tag" : studio ? "studio" : "performer",
       id,
+      page: pageFromSearch(url.search),
     };
   } catch {
     return null;
@@ -114,6 +119,14 @@ let tabIntent: TabIntent | null = captureTabIntent();
 export function resetTabInjection(): void {
   tabInjected = false;
   tabPerformerId = null;
+  // The old number belongs to the entity we are leaving; the next page shows
+  // its own only once the read answers (the injection paints nothing until
+  // then). Cleared here rather than left on screen for the new page.
+  if (tabBadge) {
+    tabBadge.textContent = "";
+    tabBadge.removeAttribute("data-value");
+    tabBadge.style.display = "none";
+  }
   tabBadge = null;
   if (countTimer) clearTimeout(countTimer);
   countTimer = null;
@@ -228,7 +241,9 @@ export function ensureTabInjected(): void {
   renderTabContent();
 
   // Opening the tab on a `?tab=discover` address: either it is still in the
-  // live address, or it came from the deep link Stash redirected away from.
+  // live address, or it came from the deep link Stash redirected away from
+  // (which is also where the page it named still lives — the redirect drops
+  // the query, so the intent carries it).
   if (discoverTabRequested(window.location.search)) {
     activateTab();
   } else if (
@@ -236,7 +251,9 @@ export function ensureTabInjected(): void {
     tabIntent.id === performerId &&
     tabIntent.kind === _state.entityType
   ) {
+    const wanted = tabIntent.page;
     tabIntent = null;
+    if (wanted !== null) _state.pendingPage = wanted;
     activateTab();
   }
 
@@ -253,16 +270,21 @@ export function ensureTabInjected(): void {
 
 /**
  * Marks the current address as the Discover tab, or removes the marker.
- * Turning it off edits the live URL, so a native tab's own path survives.
+ * Turning it off edits the live URL, so a native tab's own path survives — and
+ * the page number goes with it, because Stash's own list reads the same `p`.
  */
 function syncDiscoverUrl(on: boolean): void {
   if (on) {
     const base = discoverPathBase(_state.entityType, _state.performerId);
-    if (base) replaceUrlSilently(discoverUrl(base, true));
+    if (!base) return;
+    // A page the address asked for stays in the address until it is applied.
+    const page = Math.max(_state.pendingPage ?? 1, _state.currentPage);
+    replaceUrlSilently(discoverPageUrl(base, page));
     return;
   }
   const url = new URL(window.location.href);
   url.searchParams.delete("tab");
+  url.searchParams.delete("p");
   replaceUrlSilently(url.pathname + url.search + url.hash);
 }
 
@@ -296,6 +318,13 @@ export function activateTab(): void {
   tabLink.setAttribute("aria-selected", "true");
   pane.classList.add("active", "show");
   pane.style.display = "";
+  _state.tabActive = true;
+
+  // The address may name a page (`&p=5`): that is where this tab opens, once
+  // the first read has said which pages are stored (see `applyPendingPage`).
+  const wantedPage = pageFromSearch(String(window.location.search || ""));
+  if (wantedPage !== null) _state.pendingPage = wantedPage;
+
   syncDiscoverUrl(true);
 
   // The pane's data may have landed while it was hidden (the tab reads its
@@ -309,10 +338,13 @@ export function activateTab(): void {
   // re-scanning on every tab click would repeat the same query.
   if (!_state.loadInitiated) {
     void loadMissingScenes();
+  } else if (_state.pendingPage !== null) {
+    void applyPendingPage();
   }
 }
 
 export function deactivateTab(): void {
+  _state.tabActive = false;
   syncDiscoverUrl(false);
   const tabLink = document.querySelector(".sdr-nav-link");
   const pane = document.querySelector<HTMLElement>(".sdr-tab-pane");

@@ -76,26 +76,17 @@ function useNarrow(): boolean {
   return narrow;
 }
 
-/** The meta chips: how many new scenes, how many are linked, which source. */
+/** The meta chip: which source the page is showing. */
 function Chips(): unknown {
   const data = _dp.d.latest as
     | {
-        latest?: unknown[];
-        linkedCount?: number;
         source: { endpoint: string; name?: string };
       }
     | null
     | undefined;
   if (!data) return null;
-  const scenes = (data.latest || []).length;
   return (
     <span className="sdr-dp-chips">
-      <span className="sdr-dp-chip">
-        <b>{scenes}</b> {t("dp.shell.chipNewScenes")}
-      </span>
-      <span className="sdr-dp-chip">
-        <b>{data.linkedCount || 0}</b> {t("dp.shell.chipLinked")}
-      </span>
       <span className="sdr-dp-chip">
         {t("dp.shell.chipSource")}{" "}
         <b>{brandNameWith(data.source.endpoint, data.source.name)}</b>

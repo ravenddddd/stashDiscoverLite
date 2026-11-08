@@ -135,7 +135,6 @@ beforeEach(() => {
     windowRelaxed: false,
     queryBoxes: [],
     cachedMissing: [],
-    allLoaded: true,
     findOpen: false,
   });
 

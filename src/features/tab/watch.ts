@@ -47,6 +47,19 @@ export function resetPerformerState(): void {
   sessionState.loadInitiated = false;
   sessionState.queryBoxes = [];
   sessionState.searchQuery = "";
+  sessionState.pendingPage = null;
+  sessionState.tabActive = false;
+  // The counts are the previous entity's until this one's read answers; a tab
+  // that paints them would show the old number on the new page (the badge and
+  // the index both read them).
+  sessionState.tabTotal = 0;
+  sessionState.tabOwned = 0;
+  sessionState.tabComplete = false;
+  sessionState.tabStored = 0;
+  sessionState.tabPages = 0;
+  sessionState.tabFetchedAt = 0;
+  sessionState.hiddenIgnored = 0;
+  sessionState.pageLoading = false;
 }
 
 export function onUrlChange(): void {

@@ -31,9 +31,6 @@ export function TabFooter({ part }: { part: "index" | "pager" }): unknown {
     if (state.ignoredShown) {
       byline.push(t("tab.footer.ignored", { count: state.ignoredShown }));
     }
-    if (!state.allLoaded && !state.searching) {
-      byline.push(t("tab.footer.more"));
-    }
 
     return (
       <PaginationIndex

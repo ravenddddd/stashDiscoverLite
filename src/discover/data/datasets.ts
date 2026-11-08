@@ -78,7 +78,6 @@ export interface DiscoverResult {
   includeUpcoming: boolean;
   fetchedAt?: number;
   fromCache: string;
-  linkedCount: number;
   cacheTrim: { kept: number; seen: number } | null;
   linked: LinkedPerformer[];
   latest: unknown[];
@@ -207,7 +206,6 @@ function buildResult(
     includeUpcoming: base.includeUpcoming,
     fetchedAt: Date.now(),
     fromCache: "store",
-    linkedCount: linked.length,
     cacheTrim: null,
     // `linked` travels with the result: the co-star derivation and the
     // view's avatars and the cards' local performer mapping all need it.

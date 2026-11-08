@@ -84,6 +84,25 @@ export function discoverUrl(base: string, on: boolean): string {
   return on ? `${base}?tab=discover` : base;
 }
 
+/**
+ * The tab's address with its page, in native list form: `?tab=discover&p=5`
+ * (`p` is what Stash's own list filters read; page one leaves it out).
+ */
+export function discoverPageUrl(base: string, page: number): string {
+  if (!(page > 1)) return discoverUrl(base, true);
+  return `${base}?tab=discover&p=${Math.floor(page)}`;
+}
+
+/** The page the address names, or null. Native's `p`, 1-based. */
+export function pageFromSearch(search: string): number | null {
+  try {
+    const value = Number(new URLSearchParams(search).get("p"));
+    return Number.isFinite(value) && value > 1 ? Math.floor(value) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** True when the address asks for the Discover tab (Stash ignores the param). */
 export function discoverTabRequested(search: string): boolean {
   try {

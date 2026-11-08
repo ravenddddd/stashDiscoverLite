@@ -103,7 +103,6 @@ export async function loadTabPage(page: number): Promise<boolean> {
     } catch (error) {
       // Without the whole list the stream mode is the honest one to keep.
       _state.tabComplete = false;
-      _state.allLoaded = false;
       throw error;
     }
   }
@@ -118,7 +117,6 @@ function applyPage(result: CatalogTabPage): void {
   _state.tabPages = result.pages;
   _state.tabFetchedAt = result.fetchedAt;
   _state.hiddenIgnored = result.hiddenIgnored;
-  _state.allLoaded = result.complete;
   if (!_state.tabComplete) sortCachedMissing();
 }
 
@@ -213,4 +211,26 @@ export function missingTotal(): number {
     return getFilteredMissing().length;
   }
   return Math.max(0, _state.tabTotal - _state.tabOwned);
+}
+
+/** The pages the list has, once every page is known. */
+export function missingPageCount(): number {
+  if (_state.tabComplete) {
+    return Math.max(1, Math.ceil(_state.cachedMissing.length / _state.perPage));
+  }
+  return Math.max(1, Math.ceil(missingTotal() / _state.perPage));
+}
+
+/**
+ * The pages the stored rows cover whole: what a jump may open without asking
+ * the source for more (native's list has the whole result; this one fills in).
+ */
+export function knownPageCount(): number {
+  if (_state.tabComplete) {
+    return missingPageCount();
+  }
+  return Math.min(
+    missingPageCount(),
+    Math.max(1, Math.floor(_state.tabStored / _state.perPage))
+  );
 }

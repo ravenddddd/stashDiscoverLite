@@ -14,12 +14,23 @@ import { toast } from "@/ui/toast";
 import { useSelection } from "@/features/tab/selection";
 import { sessionState as _state } from "@/features/tab/state/session";
 import {
+  discoverPageUrl,
+  discoverPathBase,
+  replaceUrlSilently,
+} from "@/features/tab/route";
+import {
   type LocalEntity,
   LOCAL_LOADERS,
   loadLocalPerformer,
 } from "./data/local";
 import { requestTabRepaint } from "./data/runtime";
-import { loadTabAll, loadTabPage, sortCachedMissing } from "./data/sources";
+import {
+  knownPageCount,
+  loadTabAll,
+  loadTabPage,
+  missingPageCount,
+  sortCachedMissing,
+} from "./data/sources";
 
 /** Reads what the catalog has for the current entity, one page at a time. */
 export async function loadMissingScenes(): Promise<void> {
@@ -92,6 +103,9 @@ export async function loadMissingScenes(): Promise<void> {
         ? "empty"
         : "content";
     requestTabRepaint();
+    // An address that named a page (`&p=5`) gets it now that the first read
+    // has said how much of the list is stored.
+    await applyPendingPage();
   } catch (error) {
     console.error("[SDR] catalog read failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);
@@ -162,12 +176,43 @@ export async function goToPage(pageNum: number): Promise<void> {
   const next = Math.min(Math.max(1, pageNum), Math.max(1, total));
   if (next === _state.currentPage) return;
   _state.currentPage = next;
+  syncPageUrl();
   requestTabRepaint();
   if (_state.tabComplete) {
     // The whole list is already in memory; the page slice is local.
     return;
   }
   await queuePageRead(next);
+}
+
+/**
+ * A page an address asked for (`&p=5`), applied once the first read answers.
+ *
+ * Only a page the stored rows already cover opens without a source request;
+ * one past them is what "next" is for, so the address is clamped to the
+ * furthest page the store can answer and rewritten to say so.
+ */
+export async function applyPendingPage(): Promise<void> {
+  const wanted = _state.pendingPage;
+  _state.pendingPage = null;
+  if (wanted !== null && wanted > 1) {
+    const target = Math.min(wanted, knownPageCount());
+    if (target > 1) await goToPage(target);
+  }
+  // The address is re-asserted either way: Stash's router may have replaced a
+  // deep link's own URL while the page was being read.
+  syncPageUrl();
+}
+
+/** The tab's address, page included: `?tab=discover&p=5`. */
+function syncPageUrl(): void {
+  // The tab only owns the address while it is the pane on screen. The count
+  // read runs before it is opened (the badge), and rewriting the address then
+  // would drag the reader off the native tab they are on.
+  if (!_state.tabActive) return;
+  const base = discoverPathBase(_state.entityType, _state.performerId);
+  if (!base) return;
+  replaceUrlSilently(discoverPageUrl(base, _state.currentPage));
 }
 
 /** The page the reader asked for while another was still being read. */
@@ -203,14 +248,6 @@ async function queuePageRead(page: number): Promise<void> {
   requestTabRepaint();
 }
 
-function missingPageCount(): number {
-  if (_state.tabComplete) {
-    return Math.max(1, Math.ceil(_state.cachedMissing.length / _state.perPage));
-  }
-  const total = Math.max(0, _state.tabTotal - _state.tabOwned);
-  return Math.max(1, Math.ceil(total / _state.perPage));
-}
-
 /** Kept for callers that used to request more data; now just repaints. */
 export function loadAndRender(): void {
   if (_state.currentPage > missingPageCount()) {
@@ -223,6 +260,7 @@ export function loadAndRender(): void {
 export async function changePerPage(newPerPage: number): Promise<void> {
   _state.perPage = newPerPage;
   _state.currentPage = 1;
+  syncPageUrl();
   if (!_state.tabComplete) {
     await queuePageRead(1);
   }
@@ -238,6 +276,7 @@ export async function setReleasedOnly(value: boolean): Promise<void> {
   if (_state.releasedOnly === value) return;
   _state.releasedOnly = value;
   _state.currentPage = 1;
+  syncPageUrl();
   requestTabRepaint();
   try {
     if (_state.tabComplete) await loadTabAll();
@@ -259,6 +298,7 @@ export async function changeSort(dir: "ASC" | "DESC"): Promise<void> {
   _state.sortDir = dir;
   sortCachedMissing();
   _state.currentPage = 1;
+  syncPageUrl();
   requestTabRepaint();
 }
 

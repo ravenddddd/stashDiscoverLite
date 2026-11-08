@@ -82,6 +82,21 @@ describe("injecting the tab", () => {
     expect(badge?.style.display).toBe("");
   });
 
+  it("drops the old count when navigation resets the tab", () => {
+    performerPage();
+    ensureTabInjected();
+    publishTabView({ footer: { ...getTabView().footer, total: 12 } });
+    const badge = document.querySelector(".sdr-nav-link .badge") as HTMLElement;
+    expect(badge.textContent).toBe("12");
+
+    // Leaving the entity takes its number with it: the next page shows its
+    // own only once the read answers.
+    resetTabInjection();
+    expect(badge.textContent).toBe("");
+    expect(badge.hasAttribute("data-value")).toBe(false);
+    expect(badge.style.display).toBe("none");
+  });
+
   it("does not add a second copy", () => {
     performerPage();
     ensureTabInjected();
@@ -247,14 +262,23 @@ describe("deep link", () => {
 });
 
 describe("deep-link intent", () => {
-  it("reads the marker from the navigation URL", () => {
+  it("reads the marker from the navigation URL, page included", () => {
     expect(captureTabIntent("http://stash/performers/2?tab=discover")).toEqual({
       kind: "performer",
       id: "2",
+      page: null,
+    });
+    expect(
+      captureTabIntent("http://stash/performers/2?tab=discover&p=5")
+    ).toEqual({
+      kind: "performer",
+      id: "2",
+      page: 5,
     });
     expect(captureTabIntent("http://stash/studios/3?tab=discover")).toEqual({
       kind: "studio",
       id: "3",
+      page: null,
     });
     expect(captureTabIntent("http://stash/performers/2?tab=scenes")).toBeNull();
     expect(captureTabIntent("not a url")).toBeNull();

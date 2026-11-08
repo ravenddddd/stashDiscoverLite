@@ -13,6 +13,7 @@ import { buildSceneCardView } from "@/ui/scene-card-view";
 import {
   getFilteredMissing,
   isItemIgnored,
+  knownPageCount,
   missingTotal,
 } from "@/features/tab/data/sources";
 import { getSelection, selectionHas } from "@/features/tab/selection";
@@ -57,12 +58,7 @@ export function renderTabContent(): void {
   // A jump past them is a read that walks the source for a slice it cannot
   // reach (the walk stops at streams.MAX_PAGES and the page comes back empty),
   // so the jump control stops at the loaded edge while "next" still walks on.
-  const knownPages = local
-    ? pageCount
-    : Math.min(
-        pageCount,
-        Math.max(1, Math.floor(_state.tabStored / _state.perPage))
-      );
+  const knownPages = knownPageCount();
 
   const cards = pageItems.map((entry) => ({
     key: selectionKey(entry),
@@ -97,7 +93,6 @@ export function renderTabContent(): void {
       perPage: _state.perPage,
       ignoredShown: _state.showIgnored ? 0 : _state.hiddenIgnored,
       searching,
-      allLoaded: local,
       // A page read, or the first read of the entity: the pane shows Stash's
       // loading panel and hides the index while it runs.
       loading: !!_state.pageLoading || _state.viewState === "loading",

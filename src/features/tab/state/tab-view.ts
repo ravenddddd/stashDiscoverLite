@@ -42,7 +42,6 @@ export interface FooterView {
   perPage: number;
   ignoredShown: number;
   searching: boolean;
-  allLoaded: boolean;
   /** A page read is in flight: the wait is worth one quiet word. */
   loading: boolean;
 }
@@ -79,7 +78,6 @@ const EMPTY_FOOTER: FooterView = {
   perPage: 40,
   ignoredShown: 0,
   searching: false,
-  allLoaded: true,
   loading: false,
 };
 

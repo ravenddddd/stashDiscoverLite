@@ -138,7 +138,6 @@ describe("getDiscoverData", () => {
     });
     expect(result.fromCache).toBe("store");
     expect(result.linked).toHaveLength(1);
-    expect(result.linkedCount).toBe(1);
     expect(result.latest).toHaveLength(1);
     expect(result.actorsWithNew).toHaveLength(1);
   });

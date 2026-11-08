@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  discoverPageUrl,
   discoverPathBase,
   discoverTabRequested,
   discoverUrl,
   isPerformerPath,
   isStudioPath,
   isTagPath,
+  pageFromSearch,
   performerIdFrom,
   replaceUrlSilently,
   studioIdFrom,
@@ -60,6 +62,19 @@ describe("the Discover address", () => {
       "/performers/12?tab=discover"
     );
     expect(discoverUrl("/performers/12", false)).toBe("/performers/12");
+  });
+
+  it("carries the page in native list form", () => {
+    expect(discoverPageUrl("/performers/12", 1)).toBe(
+      "/performers/12?tab=discover"
+    );
+    expect(discoverPageUrl("/performers/12", 5)).toBe(
+      "/performers/12?tab=discover&p=5"
+    );
+    expect(pageFromSearch("?tab=discover&p=5")).toBe(5);
+    expect(pageFromSearch("?p=1")).toBeNull();
+    expect(pageFromSearch("?tab=discover")).toBeNull();
+    expect(pageFromSearch("?p=abc")).toBeNull();
   });
 
   it("recognises the marker and nothing else", () => {

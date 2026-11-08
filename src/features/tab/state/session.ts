@@ -38,6 +38,10 @@ export interface SessionState {
   perPage: number;
   currentPage: number;
   sortDir: SortDirection;
+  /** A page the address asked for, applied once the first read answers. */
+  pendingPage: number | null;
+  /** The Discover tab is the pane on screen: only then does it own the URL. */
+  tabActive: boolean;
   zoom: number;
   searchQuery: string;
   showIgnored: boolean;
@@ -51,7 +55,6 @@ export interface SessionState {
   boxStashIds: Record<string, string>;
   // catalog data
   cachedMissing: MissingSceneItem[];
-  allLoaded: boolean;
   /** The source's count for this entity (all pages). */
   tabTotal: number;
   /** How many the library owns on this source. */
@@ -77,6 +80,8 @@ export const sessionState: SessionState = {
   perPage: 40,
   currentPage: 1,
   sortDir: "DESC",
+  pendingPage: null,
+  tabActive: false,
   zoom: 1,
   searchQuery: "",
   showIgnored: false,
@@ -86,7 +91,6 @@ export const sessionState: SessionState = {
   queryBoxes: [],
   boxStashIds: {},
   cachedMissing: [],
-  allLoaded: false,
   tabTotal: 0,
   tabOwned: 0,
   tabComplete: false,
