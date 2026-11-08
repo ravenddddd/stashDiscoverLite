@@ -9,7 +9,6 @@
  * the readiness signal) and everything the page renders.
  */
 import { storedLocale, setLocale } from "@/lib/i18n";
-import { suiteTheme } from "./theme";
 import { sweepOrphanCaches } from "./data/cache";
 import {
   configureDatasets,
@@ -103,16 +102,10 @@ function runDiscover(): void {
     return;
   }
 
-  // Theme tokens: sampled from whatever theme Stash is showing, so the page
-  // blends into dark, light and custom CSS; Flexoki, when present, uses its
-  // exact values. Every self-drawn element lives under .sdr-dp-page; the nav
-  // entry and its badge live in MainNavBar and are themed through the same
-  // scope. The scene modal is a React-Bootstrap modal whose paper comes from
-  // the theme's .modal-* classes, so it only needs tokens for its custom parts.
-  const THEME = suiteTheme({
-    id: "sdr-dp",
-    scope: ".sdr-dp-page, .sdr-nav-item, .sdr-dp-modal, .sdr-scene-modal",
-  });
+  // The page's colours inherit from Stash: text is the page's own colour and
+  // every surface is that colour at low alpha (see the token block in
+  // src/styles/index.css). Nothing is measured, so a theme that only replaces
+  // Stash's rules is followed through the rules themselves.
 
   // The actions a view may take; the functions themselves live in the shell,
   // the data module and the views.
@@ -218,9 +211,6 @@ function runDiscover(): void {
 
   function init(): void {
     console.log("[SDR] discover.js v" + (SDR.version || "?") + " loaded");
-    // The old "do not notify about previews" switch became "count previews
-    // too"; the defaults mean only an explicit opt-in needs migrating.
-    THEME.start();
     // The read/unread records are gone; drop the keys a previous version left.
     try {
       localStorage.removeItem("SDR:dp:read.v1");

@@ -8,6 +8,7 @@
  */
 import { t } from "@/lib/i18n";
 import {
+  Button,
   Icon,
   faArrowUpRightFromSquare,
   faBan,
@@ -47,9 +48,9 @@ function IgnoreButton(): unknown {
   }, [armed]);
 
   return (
-    <button
-      type="button"
-      className={`btn sdr-ban-btn ${armed ? "btn-danger" : "btn-secondary"}`}
+    <Button
+      variant={armed ? "danger" : "secondary"}
+      className="sdr-ban-btn"
       data-armed={armed ? "1" : undefined}
       title={t("modal.ignore.title")}
       aria-label={t("modal.ignore.aria")}
@@ -66,7 +67,7 @@ function IgnoreButton(): unknown {
         <Icon icon={faBan} />
       </span>
       <span>{armed ? t("modal.ignore.confirm") : t("modal.ignore")}</span>
-    </button>
+    </Button>
   );
 }
 
@@ -82,9 +83,9 @@ export function SceneActions(props: { target: SceneActionTarget }): unknown {
 
   return (
     <div className="sdr-modal-acts">
-      <button
-        type="button"
-        className="btn btn-secondary sdr-refresh-btn"
+      <Button
+        variant="secondary"
+        className="sdr-refresh-btn"
         disabled={refreshing}
         title={t("modal.refresh.title")}
         aria-label={t("modal.refresh.title")}
@@ -96,11 +97,10 @@ export function SceneActions(props: { target: SceneActionTarget }): unknown {
         >
           <Icon icon={faRotate} />
         </span>
-      </button>
+      </Button>
 
-      <button
-        type="button"
-        className="btn btn-secondary"
+      <Button
+        variant="secondary"
         data-sdr-open-btn=""
         title={t("modal.openOnSource.title")}
         onClick={() => handlers?.open()}
@@ -111,11 +111,10 @@ export function SceneActions(props: { target: SceneActionTarget }): unknown {
         <span className="sdr-dp-bico sdr-dp-bico-trail">
           <Icon icon={faArrowUpRightFromSquare} />
         </span>
-      </button>
+      </Button>
 
-      <button
-        type="button"
-        className="btn btn-primary"
+      <Button
+        variant="primary"
         disabled={searching}
         title={t("modal.search.title")}
         onClick={() => handlers?.search()}
@@ -126,7 +125,7 @@ export function SceneActions(props: { target: SceneActionTarget }): unknown {
         <span className="sdr-dp-btxt" data-sdr-lbl="">
           {searching ? t("search.searching") : t("search.searchResources")}
         </span>
-      </button>
+      </Button>
 
       <IgnoreButton />
     </div>

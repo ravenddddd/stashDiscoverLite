@@ -21,7 +21,15 @@ import { appUrl } from "@/lib/url";
 import type { SceneCardView } from "./scene-card-view";
 import { React } from "./react";
 import { HoverPopover } from "@/native/HoverPopover";
-import { Icon, faCloud, faTags, faUser } from "@/native/stash";
+import {
+  Badge,
+  Button,
+  ButtonGroup,
+  Icon,
+  faCloud,
+  faTags,
+  faUser,
+} from "@/native/stash";
 import { StudioOverlay } from "@/native/StudioOverlay";
 import { TruncatedText } from "@/native/TruncatedText";
 import { GridCard } from "@/native/GridCard";
@@ -138,7 +146,7 @@ function CardPopovers(props: {
   return (
     <>
       <hr />
-      <div role="group" className="card-popovers btn-group">
+      <ButtonGroup className="card-popovers">
         {view.tags.length ? (
           <HoverPopover
             className="tag-count"
@@ -146,9 +154,10 @@ function CardPopovers(props: {
             content={
               <div>
                 {tags.map((tag) => (
-                  <span
+                  <Badge
                     key={tag.key}
-                    className="tag-item tag-link badge badge-secondary"
+                    className="tag-item tag-link"
+                    variant="secondary"
                   >
                     {tag.href ? (
                       <a
@@ -169,15 +178,15 @@ function CardPopovers(props: {
                     ) : (
                       <span>{tag.name}</span>
                     )}
-                  </span>
+                  </Badge>
                 ))}
               </div>
             }
           >
-            <button type="button" className="minimal btn btn-primary">
+            <Button className="minimal">
               <Icon icon={faTags} />
               <span>{view.tags.length}</span>
-            </button>
+            </Button>
           </HoverPopover>
         ) : null}
         {view.performers.length ? (
@@ -216,7 +225,10 @@ function CardPopovers(props: {
                       )
                     ) : null}
                     {performer.href ? (
-                      <span className="tag-item tag-link d-block badge badge-secondary">
+                      <Badge
+                        className="tag-item tag-link d-block"
+                        variant="secondary"
+                      >
                         <a
                           className="sdr-tag-source-link"
                           href={performer.href}
@@ -236,24 +248,27 @@ function CardPopovers(props: {
                           )}
                           {performer.name}
                         </a>
-                      </span>
+                      </Badge>
                     ) : (
-                      <span className="tag-item tag-link d-block badge badge-secondary">
+                      <Badge
+                        className="tag-item tag-link d-block"
+                        variant="secondary"
+                      >
                         {performer.name}
-                      </span>
+                      </Badge>
                     )}
                   </div>
                 ))}
               </div>
             }
           >
-            <button type="button" className="minimal btn btn-primary">
+            <Button className="minimal">
               <Icon icon={faUser} />
               <span>{view.performers.length}</span>
-            </button>
+            </Button>
           </HoverPopover>
         ) : null}
-      </div>
+      </ButtonGroup>
     </>
   );
 }
@@ -261,7 +276,7 @@ function CardPopovers(props: {
 export function SceneCard(props: SceneCardProps): unknown {
   const view = props.view;
   const className =
-    `scene-card zoom-${view.zoom} card sdr-scene-card` +
+    `scene-card zoom-${view.zoom} sdr-scene-card` +
     (props.selected ? " is-sel" : "");
 
   return (

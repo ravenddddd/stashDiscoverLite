@@ -158,9 +158,9 @@ function PageHead(): unknown {
       >
         {updated}
       </span>
-      <button
-        type="button"
-        className="btn btn-secondary sdr-dp-refresh"
+      <Button
+        variant="secondary"
+        className="sdr-dp-refresh"
         aria-label={t("dp.shell.refreshAria")}
         disabled={_dp.refreshing}
         onClick={refresh}
@@ -170,7 +170,7 @@ function PageHead(): unknown {
           className={_dp.refreshing ? "spinning" : undefined}
         />
         <span>{t("dp.shell.refresh")}</span>
-      </button>
+      </Button>
     </div>
   );
 }

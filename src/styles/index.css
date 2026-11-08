@@ -64,34 +64,6 @@ body.sdr-modal-metrics.modal-open {
   width: 100%;
   min-width: 64px;
 }
-.sdr-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-weight: 600;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
-  transition: background 0.15s, opacity 0.15s;
-  white-space: nowrap;
-  flex-shrink: 0;
-  font-family: inherit;
-}
-.sdr-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-.sdr-btn-icon { display: inline-flex; align-items: center; margin-left: 5px; }
-.sdr-btn-icon svg { display: block; width: 11px; height: 11px; }
-.sdr-btn-lg { padding: 6px 16px; font-size: 13px; }
-.sdr-btn-md { padding: 0 13px; font-size: 12px; height: 26px; line-height: 1; }
-.sdr-btn-sm { padding: 3px 10px; font-size: 11px; height: 22px; line-height: 1; }
-.sdr-btn-primary { background: var(--sdr-primary); color: #fff; }
-.sdr-btn-primary:hover:not(:disabled) { background: var(--sdr-primary-hover); }
-.sdr-btn-secondary { background: var(--sdr-secondary); color: #fff; }
-.sdr-btn-secondary:hover:not(:disabled) { background: var(--sdr-secondary-hover); }
-.sdr-btn-info { background: var(--sdr-info); color: #fff; }
-.sdr-btn-info:hover:not(:disabled) { background: var(--sdr-info-hover); }
-.sdr-btn-success { background: var(--sdr-success) !important; color: #fff; }
-.sdr-btn-danger { background: var(--sdr-danger) !important; color: #fff; }
 .sdr-toast {
   position: fixed;
   left: 50%;
@@ -324,10 +296,6 @@ body.sdr-modal-metrics.modal-open {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.sdr-modal-close {
-  /* Native .close geometry; the colour comes from the theme. */
-  margin-left: 12px;
 }
 .sdr-scene-modal .modal-body {
   /* Sections own their padding so the carousel can reach the edges. */
@@ -836,7 +804,8 @@ body.sdr-modal-metrics.modal-open {
 .sdr-adv-select .dropdown-menu .sdr-adv-option:hover {
   background: rgba(128, 128, 128, 0.15);
 }
-.sdr-adv-option > span {
+.sdr-adv-option > span,
+.sdr-adv-option .form-check-label {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -997,11 +966,38 @@ body.sdr-modal-metrics.modal-open {
 .sdr-dp-page *::after {
   box-sizing: border-box;
 }
+/* The discover page uses Stash's own colours: text inherits the page colour,
+   surfaces and borders are that colour at low alpha, and the accent is the
+   default theme's primary. Nothing is measured at runtime, so a theme that
+   replaces Stash's rules is followed through those rules. */
+.sdr-dp-page,
+.sdr-nav-item,
+.sdr-dp-modal,
+.sdr-scene-modal {
+  --sdr-sx-tx: currentColor;
+  --sdr-sx-tx1b: color-mix(in srgb, currentColor 86%, transparent);
+  --sdr-sx-tx2: color-mix(in srgb, currentColor 72%, transparent);
+  --sdr-sx-tx3: color-mix(in srgb, currentColor 55%, transparent);
+  --sdr-sx-hi: currentColor;
+  --sdr-sx-bg2: color-mix(in srgb, currentColor 4%, transparent);
+  --sdr-sx-ui: color-mix(in srgb, currentColor 6%, transparent);
+  --sdr-sx-ui2: color-mix(in srgb, currentColor 9%, transparent);
+  --sdr-sx-ui3: color-mix(in srgb, currentColor 14%, transparent);
+  --sdr-sx-line2: color-mix(in srgb, currentColor 18%, transparent);
+  --sdr-sx-edge: color-mix(in srgb, currentColor 24%, transparent);
+  /* Stash's default theme colours (`styles/_theme.scss`). */
+  --sdr-sx-acc: #137cbd;
+  --sdr-sx-re: #db3737;
+  --sdr-sx-gr: #0f9960;
+  --sdr-sx-yel: #d9822b;
+  --sdr-sx-k: 1;
+  --sdr-sx-float: 0 1px 0 rgba(0, 0, 0, 0.7),
+    0 20px 50px -12px rgba(0, 0, 0, 0.75);
+}
 .sdr-dp-page {
   max-width: 1600px;
   margin: 0 auto;
   padding: 0 1rem 4rem;
-  color: var(--sdr-sx-tx);
   display: flex;
   flex-direction: column;
   gap: 1.1rem;

@@ -589,7 +589,7 @@ function TestSection(): unknown {
           sub={serverText(item.detail as ServerText | null | undefined)}
         >
           <span className="sdr-dp-test-result">
-            <Badge bg={item.ok ? "success" : "danger"}>
+            <Badge variant={item.ok ? "success" : "danger"}>
               {item.ok ? t("dp.test.ok") : t("dp.test.failed")}
             </Badge>
             {item.hint ? (

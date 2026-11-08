@@ -8,7 +8,14 @@ import { React } from "@/ui/react";
  * with the two long lists as dropdowns that stay open while ticking.
  */
 import { t } from "@/lib/i18n";
-import { Dropdown, DropdownMenu, DropdownToggle } from "@/native/stash";
+import {
+  Button,
+  Dropdown,
+  DropdownMenu,
+  DropdownToggle,
+  FormCheck,
+  FormControl,
+} from "@/native/stash";
 import { type CategoryOption } from "@/api/caps";
 import { type ColumnKey, COLUMN_OPTIONS } from "../search-columns";
 import { type SearchAdvanced } from "../search-advanced";
@@ -19,6 +26,7 @@ export interface IndexerOption {
 }
 
 function OptionMenu(props: {
+  idPrefix: string;
   summary: string;
   options: Array<{ value: string; label: string; locked?: boolean }>;
   selected: string[];
@@ -46,9 +54,9 @@ function OptionMenu(props: {
       </DropdownToggle>
       <DropdownMenu className="sdr-adv-menu">
         <div className="sdr-adv-menu-search">
-          <input
+          <FormControl
+            size="sm"
             type="text"
-            className="form-control form-control-sm"
             placeholder={props.placeholder}
             value={query}
             onChange={(event: { target: { value: string } }) =>
@@ -61,26 +69,25 @@ function OptionMenu(props: {
           />
         </div>
         <div className="sdr-adv-menu-list">
-          <label className="sdr-adv-option">
-            <input
+          <FormCheck
+            id={`sdr-adv-${props.idPrefix}-all`}
+            className="sdr-adv-option"
+            type="checkbox"
+            checked={allSelected}
+            onChange={props.onToggleAll}
+            label={t("search.advanced.all")}
+          />
+          {visible.map((option, index) => (
+            <FormCheck
+              key={option.value}
+              id={`sdr-adv-${props.idPrefix}-${index}`}
+              className="sdr-adv-option"
               type="checkbox"
-              className="form-check-input"
-              checked={allSelected}
-              onChange={props.onToggleAll}
+              checked={option.locked || props.selected.includes(option.value)}
+              disabled={option.locked}
+              onChange={() => props.onSelect(option.value)}
+              label={<span title={option.label}>{option.label}</span>}
             />
-            <span>{t("search.advanced.all")}</span>
-          </label>
-          {visible.map((option) => (
-            <label key={option.value} className="sdr-adv-option">
-              <input
-                type="checkbox"
-                className="form-check-input"
-                checked={option.locked || props.selected.includes(option.value)}
-                disabled={option.locked}
-                onChange={() => props.onSelect(option.value)}
-              />
-              <span title={option.label}>{option.label}</span>
-            </label>
           ))}
           {!visible.length ? (
             <span className="sdr-adv-empty text-muted">{props.noMatches}</span>
@@ -152,6 +159,7 @@ export function SearchAdvancedPanel(props: {
             </span>
           ) : props.categories.length ? (
             <OptionMenu
+              idPrefix="categories"
               summary={categorySummary}
               placeholder={t("search.advanced.filter")}
               noMatches={t("search.advanced.noMatches")}
@@ -183,6 +191,7 @@ export function SearchAdvancedPanel(props: {
           <span className="sdr-adv-title">{t("search.advanced.indexers")}</span>
           {props.indexers.length ? (
             <OptionMenu
+              idPrefix="indexers"
               summary={trackerSummary}
               placeholder={t("search.advanced.filter")}
               noMatches={t("search.advanced.noMatches")}
@@ -213,10 +222,10 @@ export function SearchAdvancedPanel(props: {
             </span>
           )}
         </div>
-        <button
-          type="button"
+        <Button
+          size="sm"
+          variant={xxxPressed ? "primary" : "secondary"}
           data-sdr-quick-xxx=""
-          className={`btn btn-sm ${xxxPressed ? "btn-primary" : "btn-secondary"}`}
           disabled={!xxxPressed && !xxxIds.length}
           title={t("search.advanced.onlyXxx")}
           aria-label={t("search.advanced.onlyXxx")}
@@ -230,7 +239,7 @@ export function SearchAdvancedPanel(props: {
           }
         >
           {t("search.advanced.onlyXxx")}
-        </button>
+        </Button>
       </div>
 
       <div className="sdr-adv-line">
@@ -240,6 +249,7 @@ export function SearchAdvancedPanel(props: {
         <div className="sdr-adv-group">
           <span className="sdr-adv-title">{t("search.columns")}</span>
           <OptionMenu
+            idPrefix="columns"
             summary={columnsSummary}
             placeholder={t("search.advanced.filter")}
             noMatches={t("search.advanced.noMatches")}
@@ -259,10 +269,10 @@ export function SearchAdvancedPanel(props: {
             }
           />
         </div>
-        <button
-          type="button"
+        <Button
+          size="sm"
+          variant={props.value.onlyFree ? "primary" : "secondary"}
           data-sdr-only-free=""
-          className={`btn btn-sm ${props.value.onlyFree ? "btn-primary" : "btn-secondary"}`}
           aria-pressed={props.value.onlyFree}
           onClick={() =>
             props.onChange({
@@ -272,11 +282,11 @@ export function SearchAdvancedPanel(props: {
           }
         >
           {t("search.advanced.onlyFree")}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          size="sm"
+          variant={props.value.onlyAlive ? "primary" : "secondary"}
           data-sdr-only-alive=""
-          className={`btn btn-sm ${props.value.onlyAlive ? "btn-primary" : "btn-secondary"}`}
           aria-pressed={props.value.onlyAlive}
           onClick={() =>
             props.onChange({
@@ -286,14 +296,15 @@ export function SearchAdvancedPanel(props: {
           }
         >
           {t("search.advanced.onlyAlive")}
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-secondary sdr-adv-reset"
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          className="sdr-adv-reset"
           onClick={props.onReset}
         >
           {t("search.advanced.reset")}
-        </button>
+        </Button>
       </div>
     </div>
   );

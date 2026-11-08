@@ -223,7 +223,7 @@ describe("the pane", () => {
 
     const notice = container.querySelector(".sdr-notice-bar");
     expect(notice?.textContent).toContain("backend unavailable");
-    (notice?.querySelector(".sdr-btn") as HTMLElement).click();
+    (notice?.querySelector(".btn") as HTMLElement).click();
     expect(retryLoad).toHaveBeenCalled();
   });
 
@@ -239,7 +239,7 @@ describe("the pane", () => {
 
     const strip = container.querySelector(".sdr-window-row");
     expect(strip?.textContent).toContain("1 ignored");
-    (strip?.querySelector(".sdr-btn") as HTMLElement).click();
+    (strip?.querySelector(".btn") as HTMLElement).click();
     expect(setIgnoredShown).toHaveBeenCalledWith(true);
   });
 });

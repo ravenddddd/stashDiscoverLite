@@ -36,12 +36,28 @@ beforeEach(() => {
       Bootstrap: {
         Button: (props: Record<string, unknown>) =>
           React.createElement("button", { type: "button" }, props.children),
+        Card: (props: Record<string, unknown>) =>
+          React.createElement(
+            "div",
+            {
+              className: ["card", props.className].filter(Boolean).join(" "),
+            },
+            props.children
+          ),
+        Form: {
+          Control: (props: Record<string, unknown>) =>
+            React.createElement("input", props),
+        },
         Spinner: () =>
           React.createElement("span", { className: "spinner-border" }),
-        Alert: (props: Record<string, unknown>) =>
-          React.createElement("div", null, props.children),
-        AlertHeading: (props: Record<string, unknown>) =>
-          React.createElement("div", null, props.children),
+        Alert: Object.assign(
+          (props: Record<string, unknown>) =>
+            React.createElement("div", null, props.children),
+          {
+            Heading: (props: Record<string, unknown>) =>
+              React.createElement("div", null, props.children),
+          }
+        ),
       },
     },
   };

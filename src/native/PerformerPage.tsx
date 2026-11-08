@@ -20,11 +20,13 @@
  * the plugin's own catalog.
  */
 import {
+  Button,
   faChevronDown,
   faChevronUp,
   FormattedMessage,
   Icon,
   React,
+  Spinner,
   useIntl,
 } from "./stash";
 
@@ -108,16 +110,15 @@ function ExpandCollapseButton(props: {
 }): unknown {
   return (
     <span className="detail-expand-collapse">
-      <button
-        type="button"
-        className="btn minimal expand-collapse"
+      <Button
+        className="minimal expand-collapse"
         onClick={(e: { stopPropagation(): void }) => {
           props.setCollapsed(!props.collapsed);
           e.stopPropagation();
         }}
       >
         <Icon icon={props.collapsed ? faChevronDown : faChevronUp} fixedWidth />
-      </button>
+      </Button>
     </span>
   );
 }
@@ -320,10 +321,10 @@ export function PerformerPage(props: {
               <PerformerDetailsPanel profile={profile} />
               {/* The page's own loading panel, in place under the fields. */}
               {props.loading ? (
-                <div className="LoadingIndicator sdr-dp-state" role="status">
-                  <div className="spinner-border">
+                <div className="LoadingIndicator sdr-dp-state">
+                  <Spinner animation="border" role="status">
                     <span className="sr-only">{loadingText}</span>
-                  </div>
+                  </Spinner>
                   <h4 className="LoadingIndicator-message">{loadingText}</h4>
                 </div>
               ) : null}

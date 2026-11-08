@@ -14,12 +14,17 @@ import { copyText } from "@/lib/dom";
 import { t } from "@/lib/i18n";
 import { Pagination } from "@/native/Pagination";
 import {
+  Alert,
+  Badge,
+  Button,
   Dropdown,
   DropdownItem,
   DropdownMenu,
   DropdownToggle,
+  FormControl,
   Icon,
   Spinner,
+  Table,
   faDownload,
   faFilter,
   faLink,
@@ -128,10 +133,10 @@ function SearchBar(props: {
   return (
     <div className="sdr-search-bar" data-sdr-search-bar="" ref={props.barRef}>
       <div className="clearable-input-group search-term-input">
-        <input
+        <FormControl
           ref={props.inputRef}
           type="text"
-          className="clearable-text-field form-control"
+          className="clearable-text-field"
           data-sdr-search-input=""
           value={props.value}
           placeholder={t("search.placeholder")}
@@ -168,24 +173,20 @@ function SearchBar(props: {
           ))}
         </DropdownMenu>
       </Dropdown>
-      <button
-        type="button"
-        className="btn btn-primary"
-        onClick={props.onSubmit}
-      >
+      <Button variant="primary" onClick={props.onSubmit}>
         <Icon icon={faMagnifyingGlass} className="mr-2" />
         {t("search.search")}
-      </button>
-      <button
-        type="button"
-        className={`btn btn-secondary${props.advancedOpen ? " active" : ""}`}
+      </Button>
+      <Button
+        variant="secondary"
+        active={props.advancedOpen}
         title={t("search.advanced")}
         aria-label={t("search.advanced")}
         aria-expanded={props.advancedOpen}
         onClick={props.onToggleAdvanced}
       >
         <Icon icon={faFilter} />
-      </button>
+      </Button>
     </div>
   );
 }
@@ -205,15 +206,15 @@ function CopyMagnetButton(props: { magnet: string }): unknown {
   };
   const label = state === "ok" ? t("search.copied") : t("search.copyMagnet");
   return (
-    <button
-      type="button"
-      className={`btn btn-sm ${state === "ok" ? "btn-success" : "btn-secondary"}`}
+    <Button
+      size="sm"
+      variant={state === "ok" ? "success" : "secondary"}
       title={label}
       aria-label={label}
       onClick={onClick}
     >
       <Icon icon={faLink} />
-    </button>
+    </Button>
   );
 }
 
@@ -255,25 +256,20 @@ function PushButton(props: {
         : state === "err"
           ? t("search.pushFailedLabel")
           : t("search.push");
-  const className = [
-    "btn btn-sm",
-    state === "ok" ? "btn-success" : "btn-primary",
-    state === "err" ? "btn-danger" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const variant =
+    state === "ok" ? "success" : state === "err" ? "danger" : "primary";
 
   return (
-    <button
-      type="button"
-      className={className}
+    <Button
+      size="sm"
+      variant={variant}
       disabled={state === "pushing"}
       title={label}
       aria-label={label}
       onClick={onClick}
     >
       <Icon icon={faDownload} />
-    </button>
+    </Button>
   );
 }
 
@@ -319,16 +315,19 @@ function ResultRow(props: {
       {shows("badge") ? (
         <td className="sdr-search-badge-cell">
           {factor === null ? (
-            <span className="badge badge-secondary sdr-search-badge sdr-search-badge-unknown">
+            <Badge
+              variant="secondary"
+              className="sdr-search-badge sdr-search-badge-unknown"
+            >
               ???
-            </span>
+            </Badge>
           ) : (
-            <span
-              className="badge sdr-search-badge"
+            <Badge
+              className="sdr-search-badge"
               style={{ backgroundColor: badgeBackground(factor) }}
             >
               {discount === 0 ? "100%" : `-${discount}%`}
-            </span>
+            </Badge>
           )}
         </td>
       ) : null}
@@ -354,16 +353,18 @@ function ResultRow(props: {
       <td className="sdr-search-item-actions">
         {res.magnet ? <CopyMagnetButton magnet={res.magnet} /> : null}
         {!res.magnet && res.link ? (
-          <a
+          <Button
+            as="a"
             href={res.link}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn btn-sm btn-secondary"
+            size="sm"
+            variant="secondary"
             title={t("search.openLink")}
             aria-label={t("search.openLink")}
           >
             <Icon icon={faLink} />
-          </a>
+          </Button>
         ) : null}
         {res.magnet || res.link ? (
           <PushButton magnet={res.magnet} link={res.link} />
@@ -377,12 +378,12 @@ function Notices(props: { notices: SearchNotice[] }): unknown {
   return (
     <>
       {props.notices.map((notice) => (
-        <div
+        <Alert
           key={String(notice.id)}
-          className={`alert ${notice.type === "error" ? "alert-danger" : "alert-info"}`}
+          variant={notice.type === "error" ? "danger" : "info"}
         >
           {notice.text}
-        </div>
+        </Alert>
       ))}
     </>
   );
@@ -699,7 +700,9 @@ export function SearchPanel(): unknown {
       ) : null}
 
       {error ? (
-        <div className="alert alert-danger sdr-search-error">{error}</div>
+        <Alert variant="danger" className="sdr-search-error">
+          {error}
+        </Alert>
       ) : null}
 
       {results && !searching ? (
@@ -724,7 +727,7 @@ export function SearchPanel(): unknown {
 
           {pageItems.length ? (
             <div className="sdr-search-list">
-              <table className="table table-striped sdr-search-table">
+              <Table striped className="sdr-search-table">
                 <thead>
                   <tr>
                     {hiddenColumns.includes("badge") ? null : (
@@ -763,7 +766,7 @@ export function SearchPanel(): unknown {
                     />
                   ))}
                 </tbody>
-              </table>
+              </Table>
             </div>
           ) : null}
 

@@ -15,7 +15,7 @@ import { localImage } from "@/lib/image-cache";
 import { appUrl } from "@/lib/url";
 import { groupSceneUrls } from "../link-groups";
 import { PerformerCard } from "@/native/PerformerCard";
-import { Icon, faCloud } from "@/native/stash";
+import { Badge, Icon, faCloud } from "@/native/stash";
 import { React } from "@/ui/react";
 import { create } from "zustand";
 
@@ -213,7 +213,7 @@ function TagChip(props: {
       ? `${boxWebBase(props.endpoint)}/tags/${id}`
       : "";
   return (
-    <span className="badge badge-secondary tag-item tag-link">
+    <Badge variant="secondary" className="tag-item tag-link">
       {href ? (
         <a
           className="sdr-tag-source-link"
@@ -230,7 +230,7 @@ function TagChip(props: {
       ) : (
         <span>{name}</span>
       )}
-    </span>
+    </Badge>
   );
 }
 
@@ -437,9 +437,10 @@ export function ModalDetails(): unknown {
                 <span className="sdr-link-group-title">{group.name}</span>
                 <div className="sdr-link-chips">
                   {group.items.map((item, index) => (
-                    <span
+                    <Badge
                       key={`${item.url}-${index}`}
-                      className="tag-item tag-link badge badge-secondary"
+                      variant="secondary"
+                      className="tag-item tag-link"
                     >
                       <a
                         className="sdr-link-chip"
@@ -458,7 +459,7 @@ export function ModalDetails(): unknown {
                         ) : null}
                         {item.site}
                       </a>
-                    </span>
+                    </Badge>
                   ))}
                 </div>
               </div>

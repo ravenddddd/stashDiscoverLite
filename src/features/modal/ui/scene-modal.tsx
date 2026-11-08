@@ -359,16 +359,8 @@ export function SceneModal(): unknown {
         size="lg"
         centered={false}
       >
-        <ModalHeader>
+        <ModalHeader closeButton closeLabel={t("modal.close")}>
           <ModalTitle>{snapshot.nav.title}</ModalTitle>
-          <button
-            type="button"
-            className="close sdr-modal-close"
-            aria-label={t("modal.close")}
-            onClick={() => handlers?.onClose()}
-          >
-            <span aria-hidden="true">{"×"}</span>
-          </button>
         </ModalHeader>
         <ModalBody className="sdr-modal-body">
           <SceneModalBody key={String(snapshot.seq)} />

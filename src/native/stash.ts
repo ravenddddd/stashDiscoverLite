@@ -55,7 +55,11 @@ export const Popover = forwardComponent("Popover");
 export const Badge = bootstrapComponent("Badge");
 export const Tabs = bootstrapComponent("Tabs");
 export const Tab = bootstrapComponent("Tab");
+export const Nav = bootstrapComponent("Nav");
+export const NavItem = bootstrapChild("Nav", "Item");
 export const NavLink = bootstrapChild("Nav", "Link");
+export const Table = bootstrapComponent("Table");
+export const ButtonToolbar = bootstrapComponent("ButtonToolbar");
 
 /**
  * React-Bootstrap's `Modal` and its statics.
@@ -63,10 +67,11 @@ export const NavLink = bootstrapChild("Nav", "Link");
  * `Modal.Header` and friends are properties of the component, not separate
  * exports of the library, so the child lookup has to go through the namespace.
  */
-export const Card = bootstrapComponent("Card");
+export const Card = forwardComponent("Card");
 export const Alert = bootstrapComponent("Alert");
 export const AlertHeading = bootstrapChild("Alert", "Heading");
 export const FormSwitch = bootstrapChild("Form", "Switch");
+export const FormCheck = bootstrapChild("Form", "Check");
 export const Modal = bootstrapComponent("Modal");
 export const ModalHeader = bootstrapChild("Modal", "Header");
 export const ModalBody = bootstrapChild("Modal", "Body");
@@ -220,11 +225,18 @@ export function Icon(props: Record<string, unknown>): unknown {
  * answer with Stash's message catalog (labels, `gender_types.*`, ...) in the
  * reader's language without the plugin carrying a second copy of those keys.
  * Older hosts — and the jsdom tests — fall back to the plugin's catalog.
+ *
+ * The injected tab pane and the scene modal are separate React roots, so they
+ * have no `IntlProvider` above them: the host's `useIntl` exists and still
+ * throws there. That is a property of the root, not of the render, so the
+ * caught call is stable and the plugin's catalog answers instead. Reading
+ * `PluginApi` lazily (not at import) is what lets the same code work in both
+ * roots.
  */
 type IntlLike = {
   useIntl?: () => {
     formatMessage(
-      descriptor: { id: string },
+      descriptor: { id: string; defaultMessage?: string },
       values?: Record<string, string | number>
     ): string;
   };
@@ -234,7 +246,7 @@ type IntlLike = {
 function fallbackUseIntl() {
   return {
     formatMessage(
-      descriptor: { id: string },
+      descriptor: { id: string; defaultMessage?: string },
       values?: Record<string, string | number>
     ): string {
       return tn(descriptor.id, values);
@@ -245,23 +257,39 @@ function fallbackUseIntl() {
   };
 }
 
-function fallbackFormattedMessage(props: {
-  id: string;
-  values?: Record<string, string | number>;
-}): unknown {
-  return tn(props.id, props.values);
+export function useIntl(): ReturnType<typeof fallbackUseIntl> {
+  const nativeIntl = libraries()?.Intl as IntlLike | undefined;
+  const nativeUseIntl = nativeIntl?.useIntl as
+    | typeof fallbackUseIntl
+    | undefined;
+  if (nativeUseIntl) {
+    try {
+      return nativeUseIntl();
+    } catch {
+      // No IntlProvider above this root: the plugin catalog answers.
+    }
+  }
+  return fallbackUseIntl();
 }
 
-const nativeIntl = libraries()?.Intl as IntlLike | undefined;
-
-export const useIntl =
-  (nativeIntl?.useIntl as typeof fallbackUseIntl | undefined) ??
-  fallbackUseIntl;
-
-export const FormattedMessage =
-  (nativeIntl?.FormattedMessage as
-    | typeof fallbackFormattedMessage
-    | undefined) ?? fallbackFormattedMessage;
+/**
+ * Stash's `FormattedMessage`, expressed through the guarded `useIntl`.
+ *
+ * Rendering the host's component directly would throw in a separate root for
+ * the same reason `useIntl` would; going through the catalog-aware formatter
+ * gives one answer for both roots.
+ */
+export function FormattedMessage(props: {
+  id: string;
+  defaultMessage?: string;
+  values?: Record<string, string | number>;
+}): unknown {
+  const intl = useIntl();
+  return intl.formatMessage(
+    { id: props.id, defaultMessage: props.defaultMessage },
+    props.values
+  );
+}
 
 export function FormattedNumber(props: { value: number }): unknown {
   return new Intl.NumberFormat().format(props.value);

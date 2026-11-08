@@ -7,6 +7,7 @@
  * entity with nothing in it looks like native Stash with an empty result set.
  */
 import { t } from "@/lib/i18n";
+import { Button } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { retryLoad, setIgnoredShown } from "../controller";
 import { sessionState as _state } from "../state/session";
@@ -25,17 +26,13 @@ function Chip(props: { text: string; title?: string }): unknown {
 
 function SmallButton(props: {
   label: string;
-  kind: string;
+  kind: "primary" | "secondary";
   onClick: () => void;
 }): unknown {
   return (
-    <button
-      type="button"
-      className={`sdr-btn sdr-btn-sm sdr-btn-${props.kind}`}
-      onClick={props.onClick}
-    >
+    <Button variant={props.kind} size="sm" onClick={props.onClick}>
       {props.label}
-    </button>
+    </Button>
   );
 }
 

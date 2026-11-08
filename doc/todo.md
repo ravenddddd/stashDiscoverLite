@@ -155,9 +155,14 @@ basis that survives the next session.
 
 ### Risks
 
-- **Theme.** The page samples its own `--sdr-sx-*` tokens; native classes hand
-  colour back to Stash's theme. Check dark and a community theme, especially
-  once the coloured tab icons and the button gradients are gone.
+- **Theme.** The page no longer samples the theme at runtime. `--sdr-sx-*` is
+  a static CSS block: text inherits the page colour, surfaces and borders are
+  that colour at low alpha (`color-mix` with `currentColor`), and the accent is
+  Stash's default primary. Colour is therefore correct for the default theme
+  and follows anything that changes the page's text colour; a theme plugin that
+  only swaps classes is not adapted to (accepted for now). Check dark and a
+  light body, especially once the coloured tab icons and the button gradients
+  are gone.
 - **Behaviour lost in markup swaps.** The tab click, the scroll-to-top on a
   view switch and the badge data attributes are not visible in a screenshot.
   Pin each surface with a class assertion or an E2E step, and keep the suite

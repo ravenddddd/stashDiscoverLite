@@ -13,7 +13,7 @@
  * Card > Controls + .video-section.thumbnail-section > link > image + overlays,
  * then .card-section > link > title + details, then popovers — is native.
  */
-import { React } from "./stash";
+import { Card, FormControl, React } from "./stash";
 import { TruncatedText } from "./TruncatedText";
 
 export interface GridCardProps {
@@ -121,7 +121,7 @@ export function useCardWidth(
 
 export function GridCard(props: GridCardProps): unknown {
   return (
-    <div
+    <Card
       ref={props.elementRef}
       className={`${props.className ?? ""} grid-card`.trim()}
       style={
@@ -130,9 +130,9 @@ export function GridCard(props: GridCardProps): unknown {
     >
       {props.onSelectedChanged ? (
         <div className="card-controls">
-          <input
+          <FormControl
             type="checkbox"
-            className="form-control card-check mousetrap"
+            className="card-check mousetrap"
             checked={!!props.selected}
             onChange={(event: {
               currentTarget: { checked: boolean };
@@ -171,6 +171,6 @@ export function GridCard(props: GridCardProps): unknown {
         {props.details}
       </div>
       {props.popovers}
-    </div>
+    </Card>
   );
 }

@@ -19,9 +19,13 @@ const onNext = vi.fn(() => true);
 
 /**
  * The smallest React-Bootstrap Modal: the parts the frame uses, with the same
- * class names, and `show={false}` rendering nothing.
+ * class names, and `show={false}` rendering nothing. The header renders the
+ * close button the real component adds for `closeButton`, wired to the modal's
+ * `onHide` the way Bootstrap's ModalContext does.
  */
+let modalOnHide: (() => void) | undefined;
 function modalStub(props: Record<string, unknown>): unknown {
+  modalOnHide = props.onHide as (() => void) | undefined;
   if (!props.show) return null;
   return React.createElement(
     "div",
@@ -36,8 +40,28 @@ function withChildren(tag: string, className: string) {
     React.createElement(tag, { className }, props.children);
   return component;
 }
+function headerStub(props: Record<string, unknown>): unknown {
+  const close = props.closeButton
+    ? React.createElement(
+        "button",
+        {
+          type: "button",
+          className: "close",
+          "aria-label": String(props.closeLabel ?? "Close"),
+          onClick: () => modalOnHide?.(),
+        },
+        React.createElement("span", { "aria-hidden": "true" }, "×")
+      )
+    : null;
+  return React.createElement(
+    "div",
+    { className: "modal-header" },
+    props.children,
+    close
+  );
+}
 const ModalBootstrap = Object.assign(modalStub, {
-  Header: withChildren("div", "modal-header"),
+  Header: headerStub,
   Body: withChildren("div", "modal-body"),
   Footer: withChildren("div", "modal-footer"),
   Title: withChildren("h4", "modal-title"),
@@ -115,7 +139,7 @@ describe("the modal frame", () => {
   it("closes from the header's close button", () => {
     open({ index: -1, count: 0 });
     act(() => {
-      (document.querySelector(".sdr-modal-close") as HTMLElement).click();
+      (document.querySelector(".modal-header .close") as HTMLElement).click();
     });
     expect(onClose).toHaveBeenCalledTimes(1);
   });

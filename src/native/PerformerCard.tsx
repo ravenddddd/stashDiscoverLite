@@ -152,7 +152,7 @@ export function PerformerCard(props: {
         </span>
       ) : null}
       <GridCard
-        className="performer-card card"
+        className="performer-card"
         url="#"
         title={<PerformerCardTitle name={name} />}
         pretitleIcon={<PerformerCardGender gender={gender} />}

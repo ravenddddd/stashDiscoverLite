@@ -8,7 +8,7 @@
  */
 import { localImage } from "@/lib/image-cache";
 import { t } from "@/lib/i18n";
-import { Carousel, CarouselItem } from "@/native/stash";
+import { Badge, Carousel, CarouselItem } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: JSX uses it (classic transform)
 import { React } from "@/ui/react";
 import { useCarousel } from "../carousel-state";
@@ -64,9 +64,9 @@ export function SceneCarousel(): unknown {
       </Carousel>
 
       {shots === "none" ? (
-        <span className="badge badge-secondary sdr-carousel-noshots">
+        <Badge variant="secondary" className="sdr-carousel-noshots">
           {t("carousel.noShots")}
-        </span>
+        </Badge>
       ) : null}
     </div>
   );

@@ -8,6 +8,7 @@
  */
 import { tn, t } from "@/lib/i18n";
 import { useTabView } from "@/features/tab/state/tab-view";
+import { Button, ButtonToolbar } from "@/native/stash";
 import { React } from "@/ui/react";
 import { useZoomKeybinds, ZoomSelect } from "@/native/ZoomSlider";
 import { ClearableInput } from "@/native/ClearableInput";
@@ -49,10 +50,9 @@ export function TabToolbar(): unknown {
   const locked = !state.filterable;
 
   return (
-    <div
-      role="toolbar"
+    <ButtonToolbar
       className={
-        "filtered-list-toolbar btn-toolbar" +
+        "filtered-list-toolbar" +
         (state.selecting ? " is-selecting" : "") +
         (locked ? " sdr-toolbar-locked" : "")
       }
@@ -81,13 +81,9 @@ export function TabToolbar(): unknown {
       </span>
 
       {locked ? (
-        <button
-          type="button"
-          className="sdr-btn sdr-btn-sm sdr-btn-secondary"
-          onClick={() => void scanEntity()}
-        >
+        <Button variant="secondary" size="sm" onClick={() => void scanEntity()}>
           {t("tab.scan.button")}
-        </button>
+        </Button>
       ) : null}
 
       <PageSizeSelector
@@ -100,6 +96,6 @@ export function TabToolbar(): unknown {
       <div className="zoom-slider-container">
         <ZoomSelect zoomIndex={state.zoom} onChangeZoom={setZoom} />
       </div>
-    </div>
+    </ButtonToolbar>
   );
 }

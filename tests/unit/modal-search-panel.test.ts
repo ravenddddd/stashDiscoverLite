@@ -51,10 +51,11 @@ function optionLabels(index: number): string[] {
 }
 
 function clickOption(index: number, text: string): void {
-  const label = [...(optionGroup(index)?.querySelectorAll("label") ?? [])].find(
-    (item) => item.textContent === text
-  );
-  const input = label?.querySelector("input") as HTMLInputElement | null;
+  const option = [
+    ...(optionGroup(index)?.querySelectorAll<HTMLElement>(".sdr-adv-option") ??
+      []),
+  ].find((item) => item.querySelector("label")?.textContent === text);
+  const input = option?.querySelector("input") as HTMLInputElement | null;
   if (!input) throw new Error(`No option "${text}" in group ${index}`);
   act(() => input.click());
 }
@@ -81,7 +82,7 @@ function mockOps(
   );
 }
 
-/** The parts of Bootstrap the native pagination uses. */
+/** The parts of Bootstrap the search panel and the native pagination use. */
 function bootstrapStub(): Record<string, unknown> {
   const ReactLocal = React as unknown as {
     createElement(
@@ -94,14 +95,24 @@ function bootstrapStub(): Record<string, unknown> {
     children?: unknown;
     onClick?: () => void;
     disabled?: boolean;
+    variant?: string;
+    size?: string;
+    className?: string;
+    [key: string]: unknown;
   }) =>
     ReactLocal.createElement(
       "button",
       {
+        ...props,
         type: "button",
-        className: "btn",
-        onClick: props.onClick,
-        disabled: props.disabled,
+        className: [
+          "btn",
+          `btn-${props.variant ?? "primary"}`,
+          props.size ? `btn-${props.size}` : "",
+          props.className,
+        ]
+          .filter(Boolean)
+          .join(" "),
       },
       props.children
     );
@@ -112,6 +123,85 @@ function bootstrapStub(): Record<string, unknown> {
       "div",
       { className: "spinner-border" },
       props.children
+    );
+  const Badge = (props: {
+    children?: unknown;
+    variant?: string;
+    className?: string;
+    style?: unknown;
+  }) =>
+    ReactLocal.createElement(
+      "span",
+      {
+        className: [
+          "badge",
+          props.variant && `badge-${props.variant}`,
+          props.className,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        style: props.style,
+      },
+      props.children
+    );
+  const Alert = (props: {
+    children?: unknown;
+    variant?: string;
+    className?: string;
+  }) =>
+    ReactLocal.createElement(
+      "div",
+      {
+        className: [
+          "alert",
+          `alert-${props.variant ?? "primary"}`,
+          props.className,
+        ]
+          .filter(Boolean)
+          .join(" "),
+      },
+      props.children
+    );
+  const Table = (props: { children?: unknown; className?: string }) =>
+    ReactLocal.createElement(
+      "table",
+      { className: ["table", props.className].filter(Boolean).join(" ") },
+      props.children
+    );
+  const FormControl = (props: Record<string, unknown>) =>
+    ReactLocal.createElement("input", {
+      ...props,
+      type: (props.type as string) ?? "text",
+      className: "form-control",
+    });
+  // react-bootstrap's Form.Check: the input and its label are siblings inside
+  // a `.form-check`; the label is tied to the input through `htmlFor`.
+  const FormCheck = (props: {
+    id?: string;
+    checked?: boolean;
+    disabled?: boolean;
+    onChange?: () => void;
+    className?: string;
+    label?: unknown;
+  }) =>
+    ReactLocal.createElement(
+      "div",
+      { className: ["form-check", props.className].filter(Boolean).join(" ") },
+      ReactLocal.createElement("input", {
+        type: "checkbox",
+        className: "form-check-input",
+        id: props.id,
+        checked: props.checked,
+        disabled: props.disabled,
+        onChange: props.onChange,
+      }),
+      props.label == null
+        ? null
+        : ReactLocal.createElement(
+            "label",
+            { className: "form-check-label", htmlFor: props.id },
+            props.label
+          )
     );
   const DropdownBase = (props: { children?: unknown; className?: string }) =>
     ReactLocal.createElement(
@@ -151,7 +241,16 @@ function bootstrapStub(): Record<string, unknown> {
     Menu: DropdownMenu,
     Item: DropdownItem,
   });
-  return { Button, ButtonGroup, Spinner, Dropdown };
+  return {
+    Alert,
+    Badge,
+    Button,
+    ButtonGroup,
+    Dropdown,
+    Form: { Control: FormControl, Check: FormCheck },
+    Spinner,
+    Table,
+  };
 }
 
 beforeEach(() => {
@@ -407,14 +506,14 @@ describe("the search panel", () => {
           group.querySelector(".sdr-adv-title")?.textContent === "Columns"
       )
       ?.querySelector<HTMLElement>(".sdr-adv-select");
-    const labelFor = (text: string) =>
-      [...(columns?.querySelectorAll("label") ?? [])].find(
-        (label) => label.textContent === text
-      );
-    expect(labelFor("Title")?.querySelector("input")?.disabled).toBe(true);
+    const optionFor = (text: string) =>
+      [
+        ...(columns?.querySelectorAll<HTMLElement>(".sdr-adv-option") ?? []),
+      ].find((option) => option.querySelector("label")?.textContent === text);
+    expect(optionFor("Title")?.querySelector("input")?.disabled).toBe(true);
 
     act(() => {
-      (labelFor("Size")?.querySelector("input") as HTMLInputElement).click();
+      (optionFor("Size")?.querySelector("input") as HTMLInputElement).click();
     });
 
     expect(document.querySelectorAll(".sdr-search-item-size")).toHaveLength(0);

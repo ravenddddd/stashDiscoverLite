@@ -16,7 +16,14 @@ import { callGQL } from "@/api/stash";
 import { DISCOVER_PATH } from "@/constants";
 import { t } from "@/lib/i18n";
 import { type PluginApiLike, pluginApi } from "@/native/plugin-api";
-import { Alert, Button, faSatelliteDish, Icon, Spinner } from "@/native/stash";
+import {
+  Alert,
+  Button,
+  faSatelliteDish,
+  Icon,
+  NavLink as BootstrapNavLink,
+  Spinner,
+} from "@/native/stash";
 import {
   discoverCachedOn,
   discoverSignal,
@@ -49,7 +56,7 @@ export function installDiscoverEntry(): void {
   const api = Api;
   const React = Api.React;
   const NotRendered: AnyComponent = () => null;
-  const NavLink =
+  const RouterNavLink =
     (Api.libraries.ReactRouterDOM.NavLink as AnyComponent | undefined) ??
     NotRendered;
 
@@ -200,18 +207,24 @@ export function installDiscoverEntry(): void {
     // Same DOM Stash builds for a built-in entry: `Nav.Link as="div"` is a
     // div.nav-link wrapping one link. A link inside a link is invalid HTML,
     // and the browser reparents the inner one — the entry then drifts to
-    // wherever the parser put it.
+    // wherever the parser put it. The link itself is a native `Button` with
+    // the router's NavLink as its element, which is what LinkContainer does
+    // for the built-ins.
     return (
-      <div className="nav-link col-4 col-sm-3 col-md-2 col-lg-auto">
-        <NavLink
+      <BootstrapNavLink
+        as="div"
+        className="col-4 col-sm-3 col-md-2 col-lg-auto"
+      >
+        <Button
+          as={RouterNavLink}
           to={DISCOVER_PATH}
           activeClassName="active"
-          className="minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center btn btn-primary sdr-nav-item"
+          className="minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center sdr-nav-item"
         >
           {navIcon("nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0")}
           <span>{t("dp.shell.title")}</span>
-        </NavLink>
-      </div>
+        </Button>
+      </BootstrapNavLink>
     );
   }
 
