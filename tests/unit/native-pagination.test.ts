@@ -82,6 +82,32 @@ describe("Pagination", () => {
     expect(onChangePage).toHaveBeenCalledWith(2);
   });
 
+  it("stops the jump controls at the stored pages", () => {
+    const onChangePage = vi.fn();
+    const container = render(
+      React.createElement(Pagination, {
+        itemsPerPage: 10,
+        currentPage: 1,
+        totalItems: 30,
+        onChangePage,
+        // Two pages are stored; the third is reachable only by "next".
+        jumpLimit: 2,
+      })
+    ).container;
+    const buttons = [...container.querySelectorAll("button")];
+    const page = (n: number) =>
+      buttons.find((button) => button.textContent === String(n)) as
+        | HTMLButtonElement
+        | undefined;
+    expect(page(2)?.disabled).toBe(false);
+    expect(page(3)?.disabled).toBe(true);
+
+    // The last-page jump stops at the stored edge instead of the real end.
+    const last = buttons[buttons.length - 1] as HTMLButtonElement;
+    fireEvent.click(last);
+    expect(onChangePage).toHaveBeenCalledWith(2);
+  });
+
   it("uses the native page-count control from four pages", () => {
     const container = render(
       React.createElement(Pagination, {

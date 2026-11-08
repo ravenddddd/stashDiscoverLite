@@ -35,6 +35,10 @@ export async function loadMissingScenes(): Promise<void> {
   _state.tabTotal = 0;
   _state.tabOwned = 0;
   _state.tabComplete = false;
+  _state.tabStored = 0;
+  _state.pageLoading = false;
+  // The pane shows Stash's loading panel until this read answers (or fails).
+  _state.viewState = "loading";
 
   // Switching entity invalidates the selection: the keys no longer match.
   useSelection.setState({ on: false, keys: {}, items: [], prog: "" });
@@ -142,7 +146,16 @@ function stringSetting(settings: PluginSettings, key: string): string {
   return typeof value === "string" ? value : "";
 }
 
-/** Change page; a page not stored yet is fetched on demand. */
+/**
+ * Change page; a page not stored yet is fetched on demand.
+ *
+ * One read is in flight at a time. A click while it runs only records where
+ * the reader ended up; that page is read when the current one returns. Firing
+ * every click instead would ask the source for the same pages twice (the
+ * `stream_state` a second request reads is the one the first has not written
+ * yet) and could apply the answers out of order, leaving the cards of one page
+ * under the number of another.
+ */
 export async function goToPage(pageNum: number): Promise<void> {
   const total = missingPageCount();
   const next = Math.min(Math.max(1, pageNum), Math.max(1, total));
@@ -151,14 +164,40 @@ export async function goToPage(pageNum: number): Promise<void> {
   requestTabRepaint();
   if (_state.tabComplete) {
     // The whole list is already in memory; the page slice is local.
-    requestTabRepaint();
     return;
   }
+  await queuePageRead(next);
+}
+
+/** The page the reader asked for while another was still being read. */
+let pendingPage: number | null = null;
+
+async function queuePageRead(page: number): Promise<void> {
+  if (_state.pageLoading) {
+    pendingPage = page;
+    return;
+  }
+  pendingPage = null;
+  _state.pageLoading = true;
+  _state.loadError = "";
+  requestTabRepaint();
   try {
-    await loadTabPage(next);
+    await loadTabPage(page);
   } catch (error) {
     console.error("[SDR] page read failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);
+  } finally {
+    _state.pageLoading = false;
+  }
+  const next = pendingPage;
+  pendingPage = null;
+  // The read may have finished the stream (its last page came back short):
+  // the tab is local now, and a stream read would put one page back over the
+  // whole list it just read. The page the reader asked for is a slice of that
+  // list; the repaint below draws it from there.
+  if (next !== null && next !== page && !_state.tabComplete) {
+    await queuePageRead(next);
+    return;
   }
   requestTabRepaint();
 }
@@ -184,7 +223,7 @@ export async function changePerPage(newPerPage: number): Promise<void> {
   _state.perPage = newPerPage;
   _state.currentPage = 1;
   if (!_state.tabComplete) {
-    await loadTabPage(1);
+    await queuePageRead(1);
   }
   requestTabRepaint();
 }
@@ -201,7 +240,7 @@ export async function setReleasedOnly(value: boolean): Promise<void> {
   requestTabRepaint();
   try {
     if (_state.tabComplete) await loadTabAll();
-    else await loadTabPage(1);
+    else await queuePageRead(1);
   } catch (error) {
     console.error("[SDR] released-only toggle failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);

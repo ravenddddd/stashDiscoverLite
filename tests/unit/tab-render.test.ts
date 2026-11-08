@@ -224,6 +224,21 @@ describe("the pane", () => {
     expect(container.querySelectorAll(".scene-card")).toHaveLength(0);
   });
 
+  it("publishes how far a jump may go from the stored rows", () => {
+    mountPane();
+    // 10000 scenes, 40 a page; twenty source pages stored (2000 rows).
+    sessionState.tabComplete = false;
+    sessionState.tabTotal = 10000;
+    sessionState.tabOwned = 0;
+    sessionState.tabStored = 2000;
+    sessionState.perPage = 40;
+    renderTabContent();
+
+    expect(getTabView().footer.pageCount).toBe(250);
+    // A jump stops at the loaded edge; "next" still walks past it.
+    expect(getTabView().footer.knownPages).toBe(50);
+  });
+
   it("locks the search box until the whole filmography is stored", () => {
     mountPane();
     sessionState.tabComplete = false;
@@ -238,6 +253,24 @@ describe("the pane", () => {
     );
     expect(input?.hasAttribute("disabled")).toBe(true);
     expect(input?.getAttribute("title")).toContain("full filmography");
+  });
+
+  it("shows Stash's loading panel in place of the grid while a page is read", () => {
+    mountPane();
+    sessionState.tabComplete = true;
+    sessionState.cachedMissing = Array.from({ length: 80 }, (_, index) =>
+      item({ id: `s${index}` })
+    );
+    sessionState.pageLoading = true;
+    renderTabContent();
+    renderUI(React.createElement(TabPane, null));
+
+    // Native's `PagedList` swaps its content for `LoadingIndicator`, and the
+    // result index goes with it.
+    expect(container.querySelector(".LoadingIndicator")).not.toBeNull();
+    expect(container.querySelector(".sdr-card-grid")).toBeNull();
+    expect(container.querySelector(".paginationIndex")).toBeNull();
+    expect(container.querySelectorAll(".scene-card")).toHaveLength(0);
   });
 
   it("toggles released-only from the toolbar", () => {

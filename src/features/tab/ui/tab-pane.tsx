@@ -8,6 +8,7 @@
  */
 import { t } from "@/lib/i18n";
 import { Button } from "@/native/stash";
+import { LoadingIndicator } from "@/native/LoadingIndicator";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { SceneList } from "@/ui/scene-list";
 import { retryLoad, setIgnoredShown } from "../controller";
@@ -97,9 +98,19 @@ export function TabPane(): unknown {
       notice={<ContentHeader />}
       pager={<TabFooter part="pager" />}
     >
-      <SceneGrid />
+      <TabContent />
     </SceneList>
   );
+}
+
+/**
+ * The grid, or Stash's loading panel while a page is read — native's
+ * `PagedList` swaps its content for `LoadingIndicator` the same way, and
+ * hides the index with it.
+ */
+function TabContent(): unknown {
+  const loading = useTabView((view) => view.footer.loading);
+  return loading ? <LoadingIndicator /> : <SceneGrid />;
 }
 
 interface Root {

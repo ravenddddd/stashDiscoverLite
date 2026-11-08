@@ -15,6 +15,8 @@ import { React } from "@/ui/react";
 export function TabFooter({ part }: { part: "index" | "pager" }): unknown {
   const state = useTabView((view) => view.footer);
   if (!state.visible) return null;
+  // Native hides the result index while the list it describes is loading.
+  if (part === "index" && state.loading) return null;
 
   if (part === "index") {
     const byline: string[] = [];
@@ -51,6 +53,7 @@ export function TabFooter({ part }: { part: "index" | "pager" }): unknown {
         totalItems={state.total}
         onChangePage={goToPage}
         pagePopupPlacement="top"
+        jumpLimit={state.knownPages}
       />
     </div>
   );

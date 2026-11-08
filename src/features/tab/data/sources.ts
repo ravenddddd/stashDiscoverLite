@@ -60,7 +60,11 @@ function target(): {
 export async function loadTabPage(page: number): Promise<boolean> {
   const found = target();
   if (!found) return false;
+  // Already local: the page is a slice of the list in memory, and a stream
+  // read would replace that list with this one page (the "1-40 of 40" bug).
+  if (_state.tabComplete) return true;
   const offset = Math.max(0, (page - 1) * _state.perPage);
+  const wasComplete = _state.tabComplete;
   const result = await loadCatalogTabPage({
     box: found.box,
     entityType: _state.entityType,
@@ -74,6 +78,21 @@ export async function loadTabPage(page: number): Promise<boolean> {
   prefetchImages(
     result.items.map((item) => (item.images?.[0] as { url?: string })?.url)
   );
+  // This read can be the one that finishes the stream: the source's last
+  // page came back short, so every page is stored. The tab then filters and
+  // sorts the whole list locally — but this request only brought back the one
+  // page it asked for, and the local total would be that page's length (the
+  // symptom was "1-40 of 40" on the fifth page of a 210-scene filmography).
+  if (result.complete && !wasComplete) {
+    try {
+      await loadTabAll();
+    } catch (error) {
+      // Without the whole list the stream mode is the honest one to keep.
+      _state.tabComplete = false;
+      _state.allLoaded = false;
+      throw error;
+    }
+  }
   return true;
 }
 
@@ -81,6 +100,7 @@ function applyPage(result: CatalogTabPage): void {
   _state.cachedMissing = result.items;
   _state.tabTotal = result.total;
   _state.tabComplete = result.complete;
+  _state.tabStored = result.stored;
   _state.tabPages = result.pages;
   _state.tabFetchedAt = result.fetchedAt;
   _state.hiddenIgnored = result.hiddenIgnored;

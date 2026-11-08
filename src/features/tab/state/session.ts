@@ -58,6 +58,10 @@ export interface SessionState {
   tabOwned: number;
   /** The stored source pages cover the whole list: filter and sort unlock. */
   tabComplete: boolean;
+  /** Rows the stored source pages hold: how far the pager may jump. */
+  tabStored: number;
+  /** A page read (or the whole-list read behind one) is in flight. */
+  pageLoading: boolean;
   tabPages: number;
   tabFetchedAt: number;
   /** Rows the ignore filter took out of the current read. */
@@ -86,6 +90,8 @@ export const sessionState: SessionState = {
   tabTotal: 0,
   tabOwned: 0,
   tabComplete: false,
+  tabStored: 0,
+  pageLoading: false,
   tabPages: 0,
   tabFetchedAt: 0,
   hiddenIgnored: 0,

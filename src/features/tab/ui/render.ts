@@ -53,6 +53,16 @@ export function renderTabContent(): void {
 
   const searching = local && (_state.searchQuery || "").trim().length > 0;
   const pageCount = Math.max(1, Math.ceil(total / _state.perPage));
+  // How far the pager's jumps may go: the pages the stored rows cover whole.
+  // A jump past them is a read that walks the source for a slice it cannot
+  // reach (the walk stops at streams.MAX_PAGES and the page comes back empty),
+  // so the jump control stops at the loaded edge while "next" still walks on.
+  const knownPages = local
+    ? pageCount
+    : Math.min(
+        pageCount,
+        Math.max(1, Math.floor(_state.tabStored / _state.perPage))
+      );
 
   const cards = pageItems.map((entry) => ({
     key: selectionKey(entry),
@@ -81,13 +91,16 @@ export function renderTabContent(): void {
       visible: true,
       page: _state.currentPage,
       pageCount,
-      knownPages: pageCount,
+      knownPages,
       total,
       discovered: local ? filtered.length : pageItems.length,
       perPage: _state.perPage,
       ignoredShown: _state.showIgnored ? 0 : _state.hiddenIgnored,
       searching,
       allLoaded: local,
+      // A page read, or the first read of the entity: the pane shows Stash's
+      // loading panel and hides the index while it runs.
+      loading: !!_state.pageLoading || _state.viewState === "loading",
     },
     cards: {
       visible: true,
@@ -95,6 +108,8 @@ export function renderTabContent(): void {
       zoom: _state.zoom,
       revision: ++cardsRevision,
     },
-    errorText: _state.viewState === "fatal" ? _state.loadError || "" : "",
+    // A failed read leaves the strip up — including a page that could not be
+    // fetched, which otherwise looked like a click that did nothing.
+    errorText: _state.loadError || "",
   });
 }

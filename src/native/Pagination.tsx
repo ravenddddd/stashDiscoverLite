@@ -5,7 +5,9 @@
  *
  * Adaptations: imports from ./stash; the React namespace is used for hooks;
  * `Dropdown.X` / `Form.Control` / `InputGroup.Append` become the exported
- * shims; the Placement type is narrowed to the two placements we use.
+ * shims; the Placement type is narrowed to the two placements we use; an
+ * optional `jumpLimit` stops the jump controls at the pages the store can
+ * answer for, while `next` keeps walking (the tab reads page by page).
  */
 import {
   Button,
@@ -39,9 +41,15 @@ function PageCount(props: {
   currentPage: number;
   onChangePage: (page: number) => void;
   pagePopupPlacement?: Placement;
+  /** The last page a jump may name; the rest is what "next" walks to. */
+  jumpLimit?: number;
 }): unknown {
   const { totalPages, currentPage, onChangePage } = props;
   const pagePopupPlacement = props.pagePopupPlacement ?? "bottom";
+  const maxPage = Math.min(
+    totalPages,
+    Math.max(currentPage, props.jumpLimit ?? totalPages)
+  );
   const intl = useIntl();
   const currentPageCtrl = React.useRef<HTMLElement | null>(null);
   const [pageInput, pageFocus] = useFocus();
@@ -60,18 +68,18 @@ function PageCount(props: {
   const pageOptions = React.useMemo(() => {
     const maxPagesToShow = 1000;
     const min = Math.max(1, currentPage - maxPagesToShow / 2);
-    const max = Math.min(min + maxPagesToShow, totalPages);
+    const max = Math.min(min + maxPagesToShow, maxPage);
     const pages: number[] = [];
     for (let i = min; i <= max; i++) {
       pages.push(i);
     }
     return pages;
-  }, [totalPages, currentPage]);
+  }, [maxPage, currentPage]);
 
   function onCustomChangePage(): void {
     const newPage = Number.parseInt(pageInput.current?.value ?? "0", 10);
     if (newPage) {
-      onChangePage(newPage);
+      onChangePage(Math.min(newPage, maxPage));
     }
     setShowSelectPage(false);
   }
@@ -126,7 +134,7 @@ function PageCount(props: {
               <FormControl
                 type="number"
                 min={1}
-                max={totalPages}
+                max={maxPage}
                 className="text-input"
                 ref={pageInput}
                 defaultValue={currentPage}
@@ -160,6 +168,11 @@ export interface IPaginationProps {
   metadataByline?: unknown;
   onChangePage: (page: number) => void;
   pagePopupPlacement?: Placement;
+  /**
+   * The furthest page a jump may name. `next` still walks beyond it; a jump
+   * past the stored pages would ask for a slice the store cannot answer.
+   */
+  jumpLimit?: number;
 }
 
 export interface IPaginationIndexProps {
@@ -180,11 +193,17 @@ export const Pagination = PatchComponent(
     totalItems,
     onChangePage,
     pagePopupPlacement,
+    jumpLimit,
   }: IPaginationProps) => {
     const intl = useIntl();
     const totalPages = React.useMemo(
       () => Math.ceil(totalItems / itemsPerPage),
       [totalItems, itemsPerPage]
+    );
+    // Jumps stop at the stored pages (and never before the page on screen).
+    const maxJump = Math.min(
+      totalPages,
+      Math.max(1, currentPage, jumpLimit ?? totalPages)
     );
 
     const pageButtons = React.useMemo(() => {
@@ -195,6 +214,7 @@ export const Pagination = PatchComponent(
             currentPage={currentPage}
             onChangePage={onChangePage}
             pagePopupPlacement={pagePopupPlacement}
+            jumpLimit={maxJump}
           />
         );
       }
@@ -206,12 +226,13 @@ export const Pagination = PatchComponent(
           variant="secondary"
           key={page}
           active={currentPage === page}
+          disabled={page > maxJump}
           onClick={() => onChangePage(page)}
         >
           <FormattedNumber value={page} />
         </Button>
       ));
-    }, [totalPages, currentPage, onChangePage, pagePopupPlacement]);
+    }, [totalPages, currentPage, onChangePage, pagePopupPlacement, maxJump]);
 
     if (totalPages <= 1) return <div />;
 
@@ -244,8 +265,8 @@ export const Pagination = PatchComponent(
         </Button>
         <Button
           variant="secondary"
-          disabled={currentPage === totalPages}
-          onClick={() => onChangePage(totalPages)}
+          disabled={currentPage >= maxJump}
+          onClick={() => onChangePage(maxJump)}
           title={intl.formatMessage({ id: "pagination.last" })}
         >
           <span>»</span>

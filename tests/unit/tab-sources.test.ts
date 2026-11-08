@@ -1,0 +1,114 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/api/catalog", () => ({
+  catalogStream: vi.fn(),
+  catalogScenes: vi.fn(),
+}));
+vi.mock("@/lib/image-cache", () => ({
+  prefetchImages: vi.fn(),
+  noteImage: vi.fn(),
+}));
+vi.mock("@/stores/decisions", () => ({ isIgnored: () => false }));
+
+import { catalogScenes, catalogStream } from "@/api/catalog";
+import { loadTabPage } from "@/features/tab/data/sources";
+import { sessionState } from "@/features/tab/state/session";
+import type { CatalogListRow } from "@/data/catalog-rows";
+
+const ENDPOINT = "https://stashdb.org/graphql";
+
+const mockStream = vi.mocked(catalogStream);
+const mockScenes = vi.mocked(catalogScenes);
+
+function listRow(id: string): CatalogListRow {
+  return {
+    endpoint: ENDPOINT,
+    id,
+    key: `${ENDPOINT}:${id}`,
+    code: id.toUpperCase(),
+    title: `Title ${id}`,
+    release_date: "2024-01-01",
+    duration: 3600,
+    studio: null,
+    details: "",
+    images: [],
+    tags: [],
+    performers: [],
+  };
+}
+
+function streamPage(ids: string[], complete: boolean) {
+  return {
+    endpoint: ENDPOINT,
+    stream: "entity:performer:p1",
+    scenes: ids.map(listRow),
+    count: ids.length,
+    hidden_ignored: 0,
+    total: 210,
+    released_total: 210,
+    pages: complete ? 3 : 2,
+    fetched_at: 1,
+    complete,
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  Object.assign(sessionState, {
+    performerId: "1",
+    entityType: "performer",
+    perPage: 40,
+    currentPage: 5,
+    showIgnored: false,
+    releasedOnly: true,
+    cachedMissing: [],
+    tabComplete: false,
+    tabTotal: 0,
+    queryBoxes: [{ endpoint: ENDPOINT, name: "StashDB", apiKey: "" }],
+    boxStashIds: { [ENDPOINT]: "p1" },
+  });
+});
+
+describe("loadTabPage", () => {
+  it("reads the whole list when this page completes the stream", async () => {
+    // Page 5 of a 210-scene filmography: the top-up walk stored the last
+    // source page, so the stream is complete and the tab switches to local
+    // mode — but this request only carries one page (40 rows), not the list.
+    mockStream.mockResolvedValue(streamPage(["s161", "s162"], true) as never);
+    mockScenes.mockResolvedValue({
+      count: 210,
+      scenes: Array.from({ length: 210 }, (_, index) =>
+        listRow(`s${index + 1}`)
+      ),
+    } as never);
+
+    await loadTabPage(5);
+
+    expect(mockScenes).toHaveBeenCalledWith(
+      expect.objectContaining({ limit: 0, missingOnly: true })
+    );
+    expect(sessionState.tabComplete).toBe(true);
+    expect(sessionState.cachedMissing).toHaveLength(210);
+  });
+
+  it("keeps the page slice while the stream is still incomplete", async () => {
+    mockStream.mockResolvedValue(streamPage(["s41", "s42"], false) as never);
+
+    await loadTabPage(2);
+
+    expect(mockScenes).not.toHaveBeenCalled();
+    expect(sessionState.cachedMissing).toHaveLength(2);
+    expect(sessionState.tabComplete).toBe(false);
+  });
+
+  it("does not read a page once the whole list is local", async () => {
+    sessionState.tabComplete = true;
+    sessionState.cachedMissing = [listRow("s1")] as never;
+
+    await loadTabPage(2);
+
+    // A stream read here would replace the whole list with one page of it.
+    expect(mockStream).not.toHaveBeenCalled();
+    expect(sessionState.cachedMissing).toHaveLength(1);
+  });
+});

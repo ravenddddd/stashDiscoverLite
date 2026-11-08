@@ -90,6 +90,8 @@ export interface CatalogStreamResult {
   released_total: number | null;
   /** Source pages stored so far. */
   pages: number;
+  /** Rows those pages hold — the range the pager may jump within. */
+  stored: number;
   fetched_at: number;
   /** The stored pages cover the source's whole list. */
   complete: boolean;

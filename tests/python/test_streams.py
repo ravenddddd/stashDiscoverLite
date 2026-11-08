@@ -110,6 +110,8 @@ class StreamTest(unittest.TestCase):
         self.assertEqual(result["released_total"], 240)
         self.assertEqual(result["pages"], 1)
         self.assertFalse(result["complete"])
+        # The rows the stored pages put on offer: the pager's jump range.
+        self.assertEqual(result["stored"], 100)
         self.assertEqual([call[1] for call in source.calls], [1])
 
     def test_a_deeper_page_fetches_only_the_missing_page(self):

@@ -282,6 +282,8 @@ def stream(conn, payload, _plugin_dir=None, stash=None):
         "total": int(state.get("total") or 0),
         "released_total": state.get("total_released"),
         "pages": int(state.get("pages") or 0),
+        # Rows the stored pages put on offer: what the pager may jump within.
+        "stored": int(state.get("pages") or 0) * PAGE,
         "fetched_at": int(state.get("fetched_at") or 0),
         "complete": streams.complete(state),
     }

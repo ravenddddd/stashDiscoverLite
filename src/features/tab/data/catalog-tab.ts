@@ -44,6 +44,8 @@ export interface CatalogTabPage {
   releasedTotal: number | null;
   /** Rows the ignore filter took out of this slice. */
   hiddenIgnored: number;
+  /** Rows the stored pages hold. */
+  stored: number;
   /** Source pages stored so far, and whether they cover the list. */
   pages: number;
   complete: boolean;
@@ -169,6 +171,7 @@ export async function loadCatalogTabPage(input: {
     releasedTotal:
       typeof result?.released_total === "number" ? result.released_total : null,
     hiddenIgnored: result?.hidden_ignored ?? 0,
+    stored: typeof result?.stored === "number" ? result.stored : 0,
     pages: result?.pages ?? 0,
     complete: result?.complete === true,
     fetchedAt: result?.fetched_at ?? 0,

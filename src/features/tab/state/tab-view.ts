@@ -43,6 +43,8 @@ export interface FooterView {
   ignoredShown: number;
   searching: boolean;
   allLoaded: boolean;
+  /** A page read is in flight: the wait is worth one quiet word. */
+  loading: boolean;
 }
 
 export interface CardsView {
@@ -78,6 +80,7 @@ const EMPTY_FOOTER: FooterView = {
   ignoredShown: 0,
   searching: false,
   allLoaded: true,
+  loading: false,
 };
 
 export const useTabView = create<TabViewStore>((set) => ({

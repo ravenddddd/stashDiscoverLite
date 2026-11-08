@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+﻿import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/api/catalog", () => ({ catalogStream: vi.fn() }));
 
@@ -118,6 +118,7 @@ describe("loadCatalogTabPage", () => {
       total: 120,
       released_total: 110,
       pages: 1,
+      stored: 100,
       fetched_at: 1,
       complete: false,
     });
@@ -157,6 +158,7 @@ describe("loadCatalogTabPage", () => {
       total: 0,
       released_total: null,
       pages: 0,
+      stored: 0,
       fetched_at: 0,
       complete: false,
     });
@@ -184,6 +186,7 @@ describe("loadCatalogTabPage", () => {
       total: 0,
       released_total: null,
       pages: 0,
+      stored: 0,
       fetched_at: 0,
       complete: false,
     });
