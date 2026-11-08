@@ -878,6 +878,12 @@ body.sdr-modal-metrics.modal-open {
   font-size: 0.85rem;
   padding: 0.5rem 0.75rem;
 }
+/* Jackett switched off in the settings: the panel says so where the bar was. */
+.sdr-search-off {
+  color: var(--bs-secondary-color, #6c757d);
+  font-size: 0.85rem;
+  padding: 1rem 0;
+}
 .sdr-search-list {
   overflow-x: auto;
   container-type: inline-size;

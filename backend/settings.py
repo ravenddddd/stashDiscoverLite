@@ -29,6 +29,39 @@ def text(cfg, key, default=""):
     return str(cfg.get(key) or "").strip() or default
 
 
+def flag(cfg, key, default=False):
+    """A BOOLEAN setting, however it was stored.
+
+    Stash hands the map back with strings and booleans mixed (an older UI wrote
+    `"true"`); an absent key or an empty value means "never set", which is the
+    caller's default.
+    """
+    if key not in cfg:
+        return default
+    value = cfg.get(key)
+    if isinstance(value, bool):
+        return value
+    raw = str(value or "").strip().lower()
+    if not raw:
+        return default
+    return raw in ("true", "1", "yes", "on")
+
+
+def jackett_enabled(cfg):
+    """The Jackett switch.
+
+    Unset means "on if it was configured": an existing setup keeps working
+    without a migration, and a fresh install reads as off.
+    """
+    configured = bool(text(cfg, "jackettUrl") and text(cfg, "jackettApiKey"))
+    return flag(cfg, "jackettEnabled", configured)
+
+
+def downloader_enabled(cfg):
+    """The downloader switch, with the same "configured means on" default."""
+    return flag(cfg, "downloaderEnabled", bool(text(cfg, "downloaderUrl")))
+
+
 def int_setting(cfg, key, default, lo, hi):
     try:
         value = int(str(cfg.get(key) or "").strip())

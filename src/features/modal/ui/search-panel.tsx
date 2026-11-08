@@ -10,6 +10,7 @@
 import { type CategoryOption, jackettCaps } from "@/api/caps";
 import { jackettIndexers } from "@/api/jackett";
 import { pluginErrorMessage, runPluginOp } from "@/api/plugin-op";
+import { readPluginSettings, settingFlag } from "@/config/plugin-settings";
 import { copyText } from "@/lib/dom";
 import { t } from "@/lib/i18n";
 import { Pagination } from "@/native/Pagination";
@@ -289,6 +290,8 @@ function badgeBackground(factor: number): string {
 function ResultRow(props: {
   res: SearchResource;
   hiddenColumns: ColumnKey[];
+  /** The downloader switch: off means there is nowhere to push to. */
+  downloaderOn: boolean;
 }): unknown {
   const res = props.res;
   const shows = (key: ColumnKey) => !props.hiddenColumns.includes(key);
@@ -366,7 +369,7 @@ function ResultRow(props: {
             <Icon icon={faLink} />
           </Button>
         ) : null}
-        {res.magnet || res.link ? (
+        {props.downloaderOn && (res.magnet || res.link) ? (
           <PushButton magnet={res.magnet} link={res.link} />
         ) : null}
       </td>
@@ -505,10 +508,44 @@ export function SearchPanel(): unknown {
 
   const showBar = Boolean(store.request);
 
+  // The two integrations have switches in the plugin settings. Read once per
+  // panel (the settings module caches): an off Jackett has no search bar, an
+  // off downloader has no push button. Optimistic until the answer arrives so
+  // a configured setup does not flash an empty bar.
+  const [integrations, setIntegrations] = React.useState({
+    jackett: true,
+    downloader: true,
+  });
+  React.useEffect(() => {
+    let live = true;
+    readPluginSettings()
+      .then((cfg) => {
+        if (!live) return;
+        const on = (key: string, fallback: boolean): boolean => {
+          const raw = cfg[key];
+          if (raw === undefined || raw === null) return fallback;
+          if (String(raw).trim() === "") return fallback;
+          return settingFlag(raw);
+        };
+        const textOf = (key: string): string => String(cfg[key] ?? "").trim();
+        setIntegrations({
+          jackett: on(
+            "jackettEnabled",
+            Boolean(textOf("jackettUrl") && textOf("jackettApiKey"))
+          ),
+          downloader: on("downloaderEnabled", Boolean(textOf("downloaderUrl"))),
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
   // Fetch the advanced options as soon as the search bar exists, not when the
   // panel is first opened: waiting until then made the first open flash.
   React.useEffect(() => {
-    if (!showBar || remoteIndexers) return;
+    if (!showBar || !integrations.jackett || remoteIndexers) return;
     let live = true;
     jackettIndexers().then((list) => {
       if (live) setRemoteIndexers(list);
@@ -662,31 +699,35 @@ export function SearchPanel(): unknown {
       <Notices notices={store.notices} />
 
       {showBar ? (
-        <>
-          <SearchBar
-            barRef={barRef}
-            inputRef={inputRef}
-            value={input}
-            candidates={candidates}
-            advancedOpen={advancedOpen}
-            onChange={setInput}
-            onPick={(candidate) => runSearch(candidate.q)}
-            onSubmit={() => runSearch(input)}
-            onToggleAdvanced={() => setAdvancedOpen((open) => !open)}
-          />
-          {advancedOpen ? (
-            <SearchAdvancedPanel
-              value={advanced}
-              indexers={indexerOptions}
-              categories={categoryOptions}
-              categoriesLoading={capsLoading}
-              hiddenColumns={hiddenColumns}
-              onHiddenColumnsChange={updateHiddenColumns}
-              onChange={updateAdvanced}
-              onReset={() => updateAdvanced(defaultAdvanced())}
+        integrations.jackett ? (
+          <>
+            <SearchBar
+              barRef={barRef}
+              inputRef={inputRef}
+              value={input}
+              candidates={candidates}
+              advancedOpen={advancedOpen}
+              onChange={setInput}
+              onPick={(candidate) => runSearch(candidate.q)}
+              onSubmit={() => runSearch(input)}
+              onToggleAdvanced={() => setAdvancedOpen((open) => !open)}
             />
-          ) : null}
-        </>
+            {advancedOpen ? (
+              <SearchAdvancedPanel
+                value={advanced}
+                indexers={indexerOptions}
+                categories={categoryOptions}
+                categoriesLoading={capsLoading}
+                hiddenColumns={hiddenColumns}
+                onHiddenColumnsChange={updateHiddenColumns}
+                onChange={updateAdvanced}
+                onReset={() => updateAdvanced(defaultAdvanced())}
+              />
+            ) : null}
+          </>
+        ) : (
+          <div className="sdr-search-off">{t("search.jackettOff")}</div>
+        )
       ) : null}
 
       {searching ? (
@@ -763,6 +804,7 @@ export function SearchPanel(): unknown {
                       key={`${start + index}`}
                       res={res}
                       hiddenColumns={hiddenColumns}
+                      downloaderOn={integrations.downloader}
                     />
                   ))}
                 </tbody>

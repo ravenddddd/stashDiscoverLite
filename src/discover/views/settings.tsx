@@ -164,6 +164,20 @@ function PluginSettingsSection(): unknown {
       })
       .catch(() => setNote(t("dp.settings.saveFailed")));
   };
+  /**
+   * A switch's value, with "unset" meaning the caller's default.
+   *
+   * The two integration switches default to "on when it was configured": an
+   * install that predates the switch keeps working without a migration, and a
+   * fresh one starts with them off.
+   */
+  const enabled = (key: string, fallback: boolean): boolean => {
+    const raw = value[key];
+    if (raw === undefined || raw === null || String(raw).trim() === "") {
+      return fallback;
+    }
+    return settingFlag(raw);
+  };
 
   return (
     <>
@@ -228,50 +242,93 @@ function PluginSettingsSection(): unknown {
       </SettingSection>
 
       <SettingSection heading={t("dp.settings.integrations")}>
-        <Setting heading={t("dp.settings.jackettUrl")}>
-          <TextSetting
-            value={text("jackettUrl")}
-            onApply={(next) => save("jackettUrl", next)}
-          />
+        {/* Two optional integrations: each is a switch, and its fields appear
+            only when it is on. Unset reads as "on when it was configured", so
+            an existing setup is not hidden behind a switch on upgrade. */}
+        <Setting
+          heading={t("dp.settings.jackett")}
+          sub={t("dp.settings.jackettHint")}
+        >
+          {cfg ? (
+            <Switch
+              id="sdr-dp-jackett-enabled"
+              checked={enabled(
+                "jackettEnabled",
+                Boolean(text("jackettUrl") && text("jackettApiKey"))
+              )}
+              onChange={(on) => save("jackettEnabled", on)}
+            />
+          ) : null}
         </Setting>
-        <Setting heading={t("dp.settings.jackettKey")}>
-          <TextSetting
-            value={text("jackettApiKey")}
-            secret
-            onApply={(next) => save("jackettApiKey", next)}
-          />
+        {cfg &&
+        enabled(
+          "jackettEnabled",
+          Boolean(text("jackettUrl") && text("jackettApiKey"))
+        ) ? (
+          <>
+            <Setting heading={t("dp.settings.jackettUrl")}>
+              <TextSetting
+                value={text("jackettUrl")}
+                onApply={(next) => save("jackettUrl", next)}
+              />
+            </Setting>
+            <Setting heading={t("dp.settings.jackettKey")}>
+              <TextSetting
+                value={text("jackettApiKey")}
+                secret
+                onApply={(next) => save("jackettApiKey", next)}
+              />
+            </Setting>
+          </>
+        ) : null}
+        <Setting
+          heading={t("dp.settings.downloader")}
+          sub={t("dp.settings.downloaderHint")}
+        >
+          {cfg ? (
+            <Switch
+              id="sdr-dp-downloader-enabled"
+              checked={enabled(
+                "downloaderEnabled",
+                Boolean(text("downloaderUrl"))
+              )}
+              onChange={(on) => save("downloaderEnabled", on)}
+            />
+          ) : null}
         </Setting>
-        <Setting heading={t("dp.settings.jackettTimeout")}>
-          <NumberInput
-            value={String(number("jackettTimeout", 120))}
-            onApply={(next) => save("jackettTimeout", String(next))}
-          />
-        </Setting>
-        <Setting heading={t("dp.settings.downloaderType")}>
-          <TextSetting
-            value={text("downloaderType")}
-            onApply={(next) => save("downloaderType", next)}
-          />
-        </Setting>
-        <Setting heading={t("dp.settings.downloaderUrl")}>
-          <TextSetting
-            value={text("downloaderUrl")}
-            onApply={(next) => save("downloaderUrl", next)}
-          />
-        </Setting>
-        <Setting heading={t("dp.settings.downloaderUser")}>
-          <TextSetting
-            value={text("downloaderUsername")}
-            onApply={(next) => save("downloaderUsername", next)}
-          />
-        </Setting>
-        <Setting heading={t("dp.settings.downloaderPass")}>
-          <TextSetting
-            value={text("downloaderPassword")}
-            secret
-            onApply={(next) => save("downloaderPassword", next)}
-          />
-        </Setting>
+        {cfg && enabled("downloaderEnabled", Boolean(text("downloaderUrl"))) ? (
+          <>
+            <Setting heading={t("dp.settings.downloaderType")}>
+              {/* A select with one option on purpose: the backend accepts
+                  qBittorrent only, and a free-text field invited typos that
+                  read as "unsupported downloader" later. */}
+              <Select
+                value={text("downloaderType") || "qbittorrent"}
+                options={[["qbittorrent", "qBittorrent"]]}
+                onChange={(next) => save("downloaderType", next)}
+              />
+            </Setting>
+            <Setting heading={t("dp.settings.downloaderUrl")}>
+              <TextSetting
+                value={text("downloaderUrl")}
+                onApply={(next) => save("downloaderUrl", next)}
+              />
+            </Setting>
+            <Setting heading={t("dp.settings.downloaderUser")}>
+              <TextSetting
+                value={text("downloaderUsername")}
+                onApply={(next) => save("downloaderUsername", next)}
+              />
+            </Setting>
+            <Setting heading={t("dp.settings.downloaderPass")}>
+              <TextSetting
+                value={text("downloaderPassword")}
+                secret
+                onApply={(next) => save("downloaderPassword", next)}
+              />
+            </Setting>
+          </>
+        ) : null}
         {note ? <Setting heading="">{note}</Setting> : null}
       </SettingSection>
     </>

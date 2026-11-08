@@ -20,6 +20,7 @@ import xml.etree.ElementTree as ET
 from .. import log, net
 from ..messages import message
 from ..services import qbittorrent, torznab
+from ..settings import downloader_enabled, jackett_enabled
 
 
 def _host_of(url):
@@ -35,6 +36,10 @@ def _body_hint(body):
 
 
 def _jackett(cfg):
+    # A switched-off integration is not a failure: it is simply not one of the
+    # things this test can say anything about.
+    if not jackett_enabled(cfg):
+        return None
     item = {"key": "jackett", "label": "Jackett", "ok": False,
             "detail": None, "hint": None}
     url = torznab.normalize_torznab_url(cfg.get("jackettUrl") or "")
@@ -76,6 +81,8 @@ def _jackett(cfg):
 
 
 def _downloader(cfg):
+    if not downloader_enabled(cfg):
+        return None
     item = {"key": "qbittorrent", "label": "qBittorrent", "ok": False,
             "detail": None, "hint": None}
     url = (cfg.get("downloaderUrl") or "").strip().rstrip("/")
@@ -198,7 +205,11 @@ def _stashboxes(stash):
 
 
 def run(ctx):
-    items = [_jackett(ctx.config), _downloader(ctx.config)]
+    items = [
+        item
+        for item in (_jackett(ctx.config), _downloader(ctx.config))
+        if item is not None
+    ]
     items.extend(_stashboxes(ctx.stash))
     log.info(
         "connection test → "

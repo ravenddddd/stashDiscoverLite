@@ -13,8 +13,10 @@ PARAMS = {
     # Errors (raised, then printed as one JSON object in the error channel).
     "search.noQuery": (),
     "jackett.notConfigured": (),
+    "jackett.disabled": (),
     "jackett.requestFailed": ("detail",),
     "downloader.notConfigured": (),
+    "downloader.disabled": (),
     "downloader.unsupported": ("type",),
     "push.noSource": (),
     "push.unsupportedURL": (),

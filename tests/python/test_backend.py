@@ -130,6 +130,80 @@ class PushDownloadTest(unittest.TestCase):
             push_ops.run(ctx)
         self.assertEqual(caught.exception.code, "downloader.unsupported")
 
+    def test_a_switched_off_downloader_is_rejected(self):
+        ctx = FakeCtx(
+            {
+                "downloaderUrl": "http://qb:8080",
+                "downloaderEnabled": False,
+            },
+            {"magnet": "magnet:?xt=abc"},
+        )
+        with mock.patch.object(qbittorrent, "push") as push:
+            with self.assertRaises(PluginError) as caught:
+                push_ops.run(ctx)
+        push.assert_not_called()
+        self.assertEqual(caught.exception.code, "downloader.disabled")
+
+
+class IntegrationSwitchTest(unittest.TestCase):
+    """The two settings switches, and what "unset" means for each."""
+
+    def test_unset_means_on_when_configured(self):
+        from backend import settings as settings_module
+
+        self.assertTrue(
+            settings_module.jackett_enabled(
+                {"jackettUrl": "http://j", "jackettApiKey": "k"}
+            )
+        )
+        self.assertFalse(settings_module.jackett_enabled({"jackettUrl": "http://j"}))
+        self.assertTrue(
+            settings_module.downloader_enabled({"downloaderUrl": "http://qb"})
+        )
+        self.assertFalse(settings_module.downloader_enabled({}))
+
+    def test_an_explicit_switch_wins(self):
+        from backend import settings as settings_module
+
+        self.assertFalse(
+            settings_module.jackett_enabled(
+                {"jackettUrl": "http://j", "jackettApiKey": "k", "jackettEnabled": False}
+            )
+        )
+        self.assertTrue(
+            settings_module.downloader_enabled(
+                {"downloaderEnabled": "true"}
+            )
+        )
+
+    def test_search_refuses_a_switched_off_jackett(self):
+        from backend.ops import search as search_ops
+
+        ctx = FakeCtx(
+            {
+                "jackettUrl": "http://j",
+                "jackettApiKey": "k",
+                "jackettEnabled": False,
+            },
+            {"query": "ABC-001"},
+        )
+        with self.assertRaises(PluginError) as caught:
+            search_ops.run(ctx)
+        self.assertEqual(caught.exception.code, "jackett.disabled")
+
+    def test_the_connection_test_skips_a_disabled_integration(self):
+        from backend.ops import diagnostics
+
+        items = [
+            item
+            for item in (
+                diagnostics._jackett({"jackettEnabled": False}),
+                diagnostics._downloader({"downloaderEnabled": False}),
+            )
+            if item is not None
+        ]
+        self.assertEqual(items, [])
+
 
 class QbittorrentAddTest(unittest.TestCase):
     def write(self, status, body):

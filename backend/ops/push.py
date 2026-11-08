@@ -3,6 +3,7 @@
 from .. import protocol
 from ..errors import PluginError
 from ..services import qbittorrent
+from ..settings import downloader_enabled
 
 
 def run(ctx):
@@ -12,6 +13,10 @@ def run(ctx):
     dl_user = (cfg.get("downloaderUsername") or "").strip()
     dl_pass = (cfg.get("downloaderPassword") or "").strip()
 
+    # The settings switch comes before "configured": an off downloader is a
+    # choice, not a misconfiguration.
+    if not downloader_enabled(cfg):
+        raise PluginError("downloader.disabled")
     if not dl_url:
         raise PluginError("downloader.notConfigured")
 

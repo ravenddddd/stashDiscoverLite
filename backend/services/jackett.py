@@ -5,7 +5,7 @@ import urllib.parse
 
 from .. import log, net
 from ..errors import PluginError
-from ..settings import int_setting
+from ..settings import int_setting, jackett_enabled
 from . import torznab
 
 
@@ -16,12 +16,18 @@ def endpoint(cfg):
     )
 
 
+def require_enabled(cfg):
+    """The settings switch, checked before any request is made."""
+    if not jackett_enabled(cfg):
+        raise PluginError("jackett.disabled")
+
+
 def fetch_indexers(cfg):
     """The configured indexers, so the advanced panel can list sites before
     the first search. `t=indexers` is part of the Torznab surface and takes
     the same API key as the search; a failure returns an empty list."""
     jackett_url, jackett_key = endpoint(cfg)
-    if not jackett_url or not jackett_key:
+    if not jackett_enabled(cfg) or not jackett_url or not jackett_key:
         return []
     sep = "&" if "?" in jackett_url else "?"
     url = (
@@ -45,7 +51,12 @@ def fetch_caps(cfg, indexers):
     """
     jackett_url, jackett_key = endpoint(cfg)
     indexers = torznab.sanitize_indexers(indexers)
-    if not jackett_url or not jackett_key or not indexers:
+    if (
+        not jackett_enabled(cfg)
+        or not jackett_url
+        or not jackett_key
+        or not indexers
+    ):
         return {}
 
     targets = {}
@@ -84,8 +95,10 @@ def fetch_caps(cfg, indexers):
 def search(cfg, query, cat="", indexers=None):
     """One Torznab query per selected site, merged and deduped by infohash."""
     jackett_url, jackett_key = endpoint(cfg)
-    # Aggregate searches on a NAS or a slow indexer often take over 30s; the
-    # default is 120s and a setting raises it further (30s timed out reliably).
+    # Aggregate searches on a NAS or a slow indexer often take over 30s; 30s
+    # timed out reliably, so the default is 120. The key is not on the settings
+    # page — nobody tunes it in practice — but configurePlugin can still set it
+    # for a setup that needs longer.
     jackett_timeout = int_setting(cfg, "jackettTimeout", 120, 10, 600)
 
     if not jackett_url or not jackett_key:
