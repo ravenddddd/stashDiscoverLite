@@ -1,3 +1,16 @@
+/*
+ * Keep the scrollbar's gutter reserved while one of the plugin's pages is on
+ * screen. Opening the scene modal puts `modal-open` on the body, which hides
+ * the scrollbar; without a reserved gutter the page widens by its width and
+ * every row reflows — the "page jumps" flicker on open and close.
+ */
+/* `scrollbar-gutter` alone does not survive `overflow: hidden`; the exact
+ * width is measured when the scene modal opens (see openSceneModal) and used
+ * here instead of Bootstrap's estimate. */
+body.sdr-modal-metrics.modal-open {
+  padding-right: var(--sdr-scrollbar-width, 0px) !important;
+}
+
 :root {
   --sdr-primary: #0ca678;
   --sdr-primary-hover: #099268;

@@ -14,6 +14,7 @@ import {
 import type { CatalogItem } from "./catalog";
 import { catalogRowToScene, catalogSceneItem } from "./catalog";
 import { filterPipeline, type PipelineScene } from "./pipeline";
+import { prefetchImages } from "@/lib/image-cache";
 import {
   type BoxLike,
   boxesOf,
@@ -177,6 +178,8 @@ function buildResult(
   linked: LinkedPerformer[],
   rows: Parameters<typeof catalogRowToScene>[0][]
 ): DiscoverResult {
+  // The cards are about to be drawn: have the server cache their covers.
+  prefetchImages(rows.map((row) => row.images?.[0]));
   const scenes: PipelineScene[] = rows.map((row) => ({
     scene: catalogRowToScene(row),
     endpoint: String(row.endpoint ?? base.source.endpoint).toLowerCase(),

@@ -77,7 +77,28 @@ export function subscribeSceneModal(listener: () => void): () => void {
   };
 }
 
+/**
+ * The scrollbar width this page had before the modal hid it.
+ *
+ * Bootstrap puts `modal-open` (overflow: hidden) on the body and pads it with
+ * its own estimate, which is not the width a custom-themed scrollbar actually
+ * takes; the difference is the sideways jolt on open and close. The padding is
+ * applied from this measurement (`body.sdr-modal-metrics`), which is exact.
+ */
+function rememberScrollbarWidth(): void {
+  const width = Math.max(
+    0,
+    window.innerWidth - document.documentElement.clientWidth
+  );
+  document.documentElement.style.setProperty(
+    "--sdr-scrollbar-width",
+    `${width}px`
+  );
+  document.body.classList.add("sdr-modal-metrics");
+}
+
 export function openSceneModal(nav: SceneModalNav): void {
+  rememberScrollbarWidth();
   publish({ open: true, seq: state.seq + 1, nav });
 }
 

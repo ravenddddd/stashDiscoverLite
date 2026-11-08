@@ -8,6 +8,7 @@
  */
 import type { BoxScene } from "@/api/box-types";
 import { catalogScenes } from "@/api/catalog";
+import { prefetchImages } from "@/lib/image-cache";
 import { sortMissingScenes } from "@/data/scenes";
 import { isIgnored } from "@/stores/decisions";
 import { sessionState as _state } from "@/features/tab/state/session";
@@ -69,6 +70,9 @@ export async function loadTabPage(page: number): Promise<boolean> {
     showIgnored: _state.showIgnored,
   });
   applyPage(result);
+  prefetchImages(
+    result.items.map((item) => (item.images?.[0] as { url?: string })?.url)
+  );
   return true;
 }
 

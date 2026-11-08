@@ -8,6 +8,7 @@
  */
 import type { CatalogListRow } from "@/data/catalog-rows";
 import { type BoxItem, shapeBoxItem } from "./box";
+import { noteImage, prefetchImages } from "@/lib/image-cache";
 
 /**
  * One list row as the box would have returned it.
@@ -18,6 +19,12 @@ import { type BoxItem, shapeBoxItem } from "./box";
 export function catalogRowToScene(
   row: CatalogListRow
 ): Record<string, unknown> {
+  // The catalog read says which file already backs the cover; without this
+  // the card asks the source CDN even when the file is on disk.
+  noteImage(row.images?.[0], row.cover_local);
+  for (const performer of row.performers ?? []) {
+    noteImage(performer.image, performer.image_local);
+  }
   return {
     id: row.id,
     title: row.title,
@@ -66,5 +73,7 @@ export function catalogSceneItem(
   ) as CatalogItem;
   if (row.state) item.state = row.state;
   if (row.key) item.key = row.key;
+  // First sighting of a card: have the server download its cover.
+  prefetchImages([row.images?.[0]]);
   return item;
 }
