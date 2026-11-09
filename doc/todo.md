@@ -427,21 +427,28 @@ it; the extra sorts/filters need a concrete field list first).
 
 ### Integrations
 
-1. **Jackett becomes a prerequisite of qBittorrent.** With Jackett off, the
-   downloader switch is forced off and disabled (its stored value is kept, so
-   turning Jackett back on restores it). The push flow only exists for Jackett
-   search results, so the dependency is honest; the backend must refuse
-   `push_download` on the same condition, not only the UI.
+1. **Jackett as a qBittorrent prerequisite — dropped (2026-11-10).** The
+   downloader has exactly one consumer: the push button on a Jackett search
+   result. With Jackett off there are no results, so no push button; a
+   downloader switch left on is simply unused. Forcing it off (and disabled)
+   would add a state machine to a dead end, and a backend `push_download`
+   guard protects a path no UI reaches.
 
 2. **The Jackett connection test runs by itself**, on the switch row, before
    the switch. Triggers: the URL has a value on load, the URL or key changes,
    entering the settings page. Debounce the typing (blur or ~800 ms) and cache
    the answer for a minute — entering the page must not fire a request per
    render, and a slow caps call (15 s) must not block the page. Jackett's
-   credential is an API key, not a token: the yellow state is "not configured
-   yet / key rejected but fixable", not "needs a token". The diagnostics item
-   today is `{ok, detail, hint}`; a third state (ok / needs-setup / fail) is the
-   shape change the UI needs.
+   credential is an API key, not a token.
+
+   **Agreed shape (2026-11-10):** only two states, ok and fail — a missing URL
+   or key, a rejected key (401/403) and an unreachable host all read as the
+   same failure, with the backend's sentence in the badge's tooltip. The badge
+   sits before the switch, says "checking" while a request runs, and is not
+   drawn at all while the integration is off. Runs through a dedicated
+   `test_jackett` op (one caps request, 8 s timeout) rather than the aggregate
+   `test`, so it never touches the downloader. The manual Test section stays
+   as it is.
 
 3. **The same for qBittorrent**, and with version awareness: qBittorrent 5.2+
    accepts an API key instead of a login, so the test should read
@@ -758,6 +765,38 @@ Nothing in the UI says any of this. Where the explanation could live:
 Content rules for the copy: name both modifiers (`Ctrl` and `Shift` are both
 accepted, so macOS — where Ctrl+arrow belongs to the system — still has a
 chord), and say that `←/→` never leaves the current scene.
+
+## Jackett API key: write-only — parked (2026-11-10)
+
+The settings page shows the key, and `configuration{plugins}` returns it to any
+authenticated client — pasting the password input's `value` was how this was
+noticed. Stash's `PluginSetting` has no secret type (`name` / `display_name` /
+`description` / `type` only), so hiding the field in the UI changes nothing
+that a devtools user cannot read.
+
+Design if it is picked up again (parked: more plumbing than the exposure
+warrants for a private install):
+
+- store the key in the plugin's own SQLite — a `secrets(name, value,
+  updated_at)` table, schema v27, deliberately outside `_TABLES` so
+  `debug.reset` keeps it;
+- `Ctx.config` overlays the secret onto the Stash map, server-side, so
+  `services/jackett`, the diagnostics and `settings.jackett_enabled` read the
+  same key they always did;
+- new store ops `secret.status` / `secret.set` / `secret.clear` with a name
+  allowlist; none of them returns the value. `secret.set` also writes a
+  non-secret `jackettKeySet: true` mirror into the Stash map, so the
+  frontend's "configured means on" fallback stays synchronous;
+- the settings row becomes: unconfigured → a password input that is only ever
+  sent, plus a save button; configured → "configured, enter a new key to
+  replace" and a clear button. The key never enters the input's `value`;
+- migration on the settings page's first load: `secret.status` moves a legacy
+  `jackettApiKey` from the Stash map into the table and rewrites the map
+  without it; until that runs the key is still readable, which is the
+  transition window;
+- caveats to state in the docs: this is write-only to the browser, not
+  encryption — the key is plain text in the plugin DB and its backups; a reset
+  keeps it, an uninstall loses it.
 
 ## Publishing stashDiscover-ravend (parked 2026-11-09)
 
