@@ -1325,6 +1325,112 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
    lines. The select sizes to its content here, as a native setting select. */
 .sdr-dp-setting-controls select.input-control { width: auto; }
 .sdr-dp-reset { text-align: right; margin-top: 1em; }
+
+/* The request statistics: a stat grid, small tables and an hourly bar row. */
+.sdr-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 8px 4px 4px;
+}
+.sdr-stats-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sdr-stats-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.sdr-stat {
+  min-width: 96px;
+  padding: 7px 10px;
+  border: 1px solid var(--sdr-sx-ui3);
+  border-radius: 8px;
+  background: var(--sdr-sx-bg2);
+}
+.sdr-stat b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--sdr-sx-hi);
+}
+.sdr-stat span { font-size: 11px; color: var(--sdr-sx-tx3); }
+.sdr-stats-block h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 6px;
+  color: var(--sdr-sx-tx2);
+}
+.sdr-stats-table { margin: 0; font-size: 12px; }
+.sdr-stats-table th {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--sdr-sx-tx3);
+  white-space: nowrap;
+}
+.sdr-stats-table td { font-size: 12px; }
+.sdr-stats-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 56px;
+}
+.sdr-stats-bar {
+  flex: 1 1 0;
+  min-height: 1px;
+  border-radius: 2px 2px 0 0;
+  background: var(--sdr-sx-acc, #137cbd);
+  opacity: 0.85;
+}
+.sdr-stats-hours {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--sdr-sx-tx3);
+}
+.sdr-stats-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--sdr-sx-tx2);
+}
+.sdr-stats-failures {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.sdr-stats-failure {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--sdr-sx-tx2);
+}
+.sdr-stats-failure-text {
+  color: var(--sdr-sx-tx3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sdr-stats-empty {
+  padding: 10px 4px;
+  font-size: 12.5px;
+  color: var(--sdr-sx-tx3);
+}
+/* The image cache's usage bar: used against the budget the trim obeys. */
+.sdr-cache-bar {
+  height: 10px;
+  border-radius: 6px;
+  background: var(--sdr-sx-ui2);
+  overflow: hidden;
+}
+.sdr-cache-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--sdr-sx-acc, #137cbd);
+}
 @media (max-width: 720px) {
   .setting-section .setting {
     align-items: flex-start;

@@ -13,6 +13,7 @@ from ..services import subscriptions as subscriptions_service
 from ..store import catalog, db, decisions, images, schema, shots
 from ..store import fields, sync_state, trend
 from . import box_profile, box_scene, owned
+from . import stats as stats_ops
 from . import streams as stream_ops
 from . import sync_daemon
 
@@ -185,6 +186,8 @@ OPS = {
     "box.tag": box_profile.tag,
     "sync.daemon": sync_daemon.action,
     "sync.status": sync_status,
+    "stats.box": stats_ops.box_stats,
+    "stats.images": stats_ops.image_stats,
     "debug.reset": debug_reset,
 }
 

@@ -141,7 +141,26 @@ Covers, performer photos and studio logos are downloaded by the backend into
 `assets/cache`
 and served through Stash's plugin-asset route, so the browser never requests a
 box CDN. `image_files` records the file per source URL; the LRU trim runs after
-every ensure, against the `imageCacheMb` budget (512 MB by default).
+every ensure, against the `imageCacheMb` budget (512 MB by default). The
+settings page's image-cache card reads this table through `stats.images`
+(files and bytes against the budget, the last 24 hours' fetches and accesses,
+the missing backlog).
+
+### box_requests (v26)
+
+One row per HTTP attempt to a source, written by `services/box.py` (the only
+caller that talks to a stash-box) and read by the settings page's request
+statistics (`stats.box`). The row keeps what was asked (`op`, `page`,
+`per_page`, a truncated `vars` JSON), what it cost (`wait_ms` for the per-host
+throttle, `duration_ms`, `retry_wait_ms`, `bytes`) and what came back
+(`returned`, `total`). `outcome` is `ok`, `retry`, `auth`, `http`, `ratelimit`,
+`network`, `parse` or `graphql`; `attempt` counts the 429 retries. `caller` is
+the plugin operation that started the process (`box.profile`, `catalog.stream`,
+`task sync`).
+
+It is a log, not a catalog: seven-day retention, pruned once per process on
+write, and no foreign keys. Recording is best effort — a busy or missing
+database loses the row, never the request.
 
 ## Tables that no longer exist
 

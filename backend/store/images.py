@@ -117,6 +117,11 @@ def _missing_count(conn, now):
     return row[0] or 0
 
 
+def missing_count(conn, now=None):
+    """How many catalog URLs have no cached file (the prefetch backlog)."""
+    return _missing_count(conn, db.now_ms() if now is None else now)
+
+
 def ensure(conn, payload, plugin_dir):
     root = image_service.asset_root(plugin_dir)
     urls = payload.get("urls")

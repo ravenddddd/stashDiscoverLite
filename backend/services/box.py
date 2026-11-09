@@ -17,6 +17,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from ..store import requests as request_log
+
 # The list and the modal read the same selection: the catalog stores what the
 # modal shows, so opening a scene is a local read.
 SCENE_FIELDS = (
@@ -65,12 +67,16 @@ def host_of(endpoint):
 
 
 def _wait_for_slot(endpoint):
+    """Space requests to one host; returns how long this one waited, in ms."""
     host = host_of(endpoint) or endpoint
     last = _last_request.get(host, 0.0)
     wait = MIN_INTERVAL - (time.monotonic() - last)
     if wait > 0:
         time.sleep(wait)
+    else:
+        wait = 0.0
     _last_request[host] = time.monotonic()
+    return int(max(0.0, wait) * 1000)
 
 
 def _retry_after(headers):
@@ -82,12 +88,75 @@ def _retry_after(headers):
     return max(0.0, min(seconds, 30.0))
 
 
-def query(box, query_text, variables=None, timeout=DEFAULT_TIMEOUT):
+def _elapsed_ms(started):
+    return int((time.monotonic() - started) * 1000)
+
+
+def _record(endpoint, op, attempt, wait_ms, duration_ms, **fields):
+    """One attempt into the request log (best effort, never raises)."""
+    request_log.record(
+        endpoint=endpoint,
+        op=op,
+        attempt=attempt,
+        wait_ms=wait_ms,
+        duration_ms=duration_ms,
+        **fields
+    )
+
+
+def _input_paging(scene_input):
+    """The page the input asks for, when it asks for one."""
+    if not isinstance(scene_input, dict):
+        return None, None
+    page = scene_input.get("page")
+    per_page = scene_input.get("per_page")
+    return (
+        page if isinstance(page, int) else None,
+        per_page if isinstance(per_page, int) else None,
+    )
+
+
+def _page_summary(field, items_key):
+    """How many entities a page returned, and the source's total."""
+
+    def summarize(data):
+        value = (data or {}).get(field) or {}
+        return {
+            "returned": len(value.get(items_key) or []),
+            "total": value.get("count"),
+        }
+
+    return summarize
+
+
+def _found_summary(field):
+    """A single-entity lookup: one row or none."""
+
+    def summarize(data):
+        return {"returned": 1 if (data or {}).get(field) else 0}
+
+    return summarize
+
+
+def query(
+    box,
+    query_text,
+    variables=None,
+    timeout=DEFAULT_TIMEOUT,
+    op="graphql",
+    page=None,
+    per_page=None,
+    summarize=None,
+):
     """One GraphQL call, retried while the source says to wait.
 
     Returns the `data` object. Everything else raises `BoxError`, whose message
     is what the reader sees: an auth failure says so instead of surfacing as a
     generic network error.
+
+    Every HTTP attempt is written to the request log (store/requests.py): what
+    was asked (`op`, `page`, `per_page`, a variables summary), what it cost and
+    — through `summarize` — how many entities came back.
     """
     endpoint = str(box.get("endpoint") or "").strip()
     if not endpoint:
@@ -106,58 +175,175 @@ def query(box, query_text, variables=None, timeout=DEFAULT_TIMEOUT):
     if api_key:
         headers["ApiKey"] = api_key
 
-    attempt = 0
+    attempt = 1
     while True:
-        _wait_for_slot(endpoint)
+        wait_ms = _wait_for_slot(endpoint)
+        started = time.monotonic()
         request = urllib.request.Request(
             endpoint, data=payload, headers=headers, method="POST"
         )
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
-                body = response.read().decode("utf-8", errors="replace")
+                raw = response.read()
+                status = getattr(response, "status", 200)
+            body = raw.decode("utf-8", errors="replace")
             break
         except urllib.error.HTTPError as error:
-            body = (
-                error.read().decode("utf-8", errors="replace")
-                if error.fp
-                else ""
-            )
-            if error.code == 429 and attempt < MAX_RETRIES:
+            raw = error.read() if error.fp else b""
+            body = raw.decode("utf-8", errors="replace")
+            if error.code == 429 and attempt <= MAX_RETRIES:
                 wait = _retry_after(error.headers)
+                retry_wait = wait if wait is not None else 2.0 ** attempt
+                _record(
+                    endpoint,
+                    op,
+                    attempt,
+                    wait_ms,
+                    _elapsed_ms(started),
+                    status=error.code,
+                    outcome="retry",
+                    size=len(raw) if raw else len(body),
+                    page=page,
+                    per_page=per_page,
+                    variables=variables,
+                    retry_wait_ms=int(retry_wait * 1000),
+                )
                 attempt += 1
-                time.sleep(wait if wait is not None else 2.0 ** attempt)
+                time.sleep(retry_wait)
                 continue
             if error.code in (401, 403):
-                raise BoxError(
-                    "auth",
+                message = (
                     "Auth failed — check this source's API key"
-                    " (HTTP {})".format(error.code),
+                    " (HTTP {})".format(error.code)
                 )
-            if error.code == 429:
-                raise BoxError("ratelimit", "HTTP 429, retried {}x".format(attempt))
-            raise BoxError("http", "HTTP {}: {}".format(error.code, body[:200]))
+                kind = "auth"
+            elif error.code == 429:
+                message = "HTTP 429, retried {}x".format(attempt - 1)
+                kind = "ratelimit"
+            else:
+                message = "HTTP {}: {}".format(error.code, body[:200])
+                kind = "http"
+            _record(
+                endpoint,
+                op,
+                attempt,
+                wait_ms,
+                _elapsed_ms(started),
+                status=error.code,
+                outcome=kind,
+                size=len(raw) if raw else len(body),
+                page=page,
+                per_page=per_page,
+                variables=variables,
+                error=message,
+            )
+            raise BoxError(kind, message)
         except urllib.error.URLError as error:
-            raise BoxError("network", str(error.reason or error))
+            message = str(error.reason or error)
+            _record(
+                endpoint,
+                op,
+                attempt,
+                wait_ms,
+                _elapsed_ms(started),
+                status=0,
+                outcome="network",
+                page=page,
+                per_page=per_page,
+                variables=variables,
+                error=message,
+            )
+            raise BoxError("network", message)
         except Exception as error:  # a timeout surfaces as OSError here
-            raise BoxError("network", "{}: {}".format(type(error).__name__, error))
+            message = "{}: {}".format(type(error).__name__, error)
+            _record(
+                endpoint,
+                op,
+                attempt,
+                wait_ms,
+                _elapsed_ms(started),
+                status=0,
+                outcome="network",
+                page=page,
+                per_page=per_page,
+                variables=variables,
+                error=message,
+            )
+            raise BoxError("network", message)
 
     try:
         parsed = json.loads(body)
     except ValueError:
+        _record(
+            endpoint,
+            op,
+            attempt,
+            wait_ms,
+            _elapsed_ms(started),
+            status=status,
+            outcome="parse",
+            size=len(body),
+            page=page,
+            per_page=per_page,
+            variables=variables,
+            error="non-JSON response",
+        )
         raise BoxError("parse", "non-JSON response")
     if isinstance(parsed, dict) and parsed.get("errors"):
-        raise BoxError("graphql", json.dumps(parsed["errors"])[:300])
-    return (parsed or {}).get("data") or {}
+        message = json.dumps(parsed["errors"])[:300]
+        _record(
+            endpoint,
+            op,
+            attempt,
+            wait_ms,
+            _elapsed_ms(started),
+            status=status,
+            outcome="graphql",
+            size=len(body),
+            page=page,
+            per_page=per_page,
+            variables=variables,
+            error=message,
+        )
+        raise BoxError("graphql", message)
+    data = (parsed or {}).get("data") or {}
+    counts = {}
+    if summarize is not None:
+        try:
+            counts = summarize(data) or {}
+        except Exception:
+            counts = {}
+    _record(
+        endpoint,
+        op,
+        attempt,
+        wait_ms,
+        _elapsed_ms(started),
+        status=status,
+        outcome="ok",
+        size=len(body),
+        page=page,
+        per_page=per_page,
+        returned=counts.get("returned"),
+        total=counts.get("total"),
+        variables=variables,
+    )
+    return data
 
 
 def scene_page(box, scene_input, timeout=DEFAULT_TIMEOUT):
     """One page of scenes, in the source's order."""
+    page, per_page = _input_paging(scene_input)
     data = query(
         box,
         "query($input:SceneQueryInput!){queryScenes(input:$input){count"
         " scenes{" + SCENE_FIELDS + "}}}",
         {"input": scene_input},
         timeout,
+        op="queryScenes",
+        page=page,
+        per_page=per_page,
+        summarize=_page_summary("queryScenes", "scenes"),
     )
     return data.get("queryScenes") or {}
 
@@ -169,18 +355,27 @@ def scene_count(box, scene_input, timeout=DEFAULT_TIMEOUT):
         "query($input:SceneQueryInput!){queryScenes(input:$input){count}}",
         {"input": scene_input},
         timeout,
+        op="queryScenes.count",
+        summarize=lambda value: {
+            "total": ((value or {}).get("queryScenes") or {}).get("count")
+        },
     )
     return int((data.get("queryScenes") or {}).get("count") or 0)
 
 
 def performer_page(box, performer_input, timeout=DEFAULT_TIMEOUT):
     """One page of performers (the trending list reads this)."""
+    page, per_page = _input_paging(performer_input)
     data = query(
         box,
         "query($input:PerformerQueryInput!){queryPerformers(input:$input){count"
         " performers{id name gender birth_date images{url} scene_count}}}",
         {"input": performer_input},
         timeout,
+        op="queryPerformers",
+        page=page,
+        per_page=per_page,
+        summarize=_page_summary("queryPerformers", "performers"),
     )
     return data.get("queryPerformers") or {}
 
@@ -191,6 +386,8 @@ def scene_detail(box, scene_id, timeout=DEFAULT_TIMEOUT):
         "query($id:ID!){findScene(id:$id){" + SCENE_FIELDS + "}}",
         {"id": scene_id},
         timeout,
+        op="findScene",
+        summarize=_found_summary("findScene"),
     )
     return data.get("findScene")
 
@@ -213,6 +410,8 @@ def performer_detail(box, performer_id, timeout=DEFAULT_TIMEOUT):
         "query($id:ID!){findPerformer(id:$id){" + PERFORMER_FIELDS + "}}",
         {"id": performer_id},
         timeout,
+        op="findPerformer",
+        summarize=_found_summary("findPerformer"),
     )
     return data.get("findPerformer")
 
@@ -235,6 +434,8 @@ def tag_detail(box, tag_id, timeout=DEFAULT_TIMEOUT):
         "query($id:ID!){findTag(id:$id){" + TAG_FIELDS + "}}",
         {"id": tag_id},
         timeout,
+        op="findTag",
+        summarize=_found_summary("findTag"),
     )
     return data.get("findTag")
 
@@ -246,5 +447,7 @@ def studio_detail(box, studio_id, timeout=DEFAULT_TIMEOUT):
         "query($id:ID!){findStudio(id:$id){" + STUDIO_FIELDS + "}}",
         {"id": studio_id},
         timeout,
+        op="findStudio",
+        summarize=_found_summary("findStudio"),
     )
     return data.get("findStudio")

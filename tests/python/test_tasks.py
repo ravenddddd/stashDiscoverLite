@@ -51,13 +51,14 @@ class FakeStash:
 
 
 class FakeContext:
-    def __init__(self, stash, payload=None):
+    def __init__(self, stash, payload=None, args=None):
         self.stash = stash
         self.plugin_dir = ""
         self._payload = payload or {}
+        self._args = args or {}
 
     def arg(self, key, default=""):
-        return {"task": "Sync"}.get(key, default)
+        return {"task": "Sync", **self._args}.get(key, default)
 
     def raw_arg(self, key, default=None):
         return self._payload if key == "payload" else default
@@ -95,7 +96,8 @@ class TaskTest(unittest.TestCase):
     def connect(self):
         return db.connect(db.db_path(self.dir))
 
-    def run_task(self, handler, subscriptions=None, pages=None, config=None):
+    def run_task(self, handler, subscriptions=None, pages=None, config=None,
+                 ctx=None):
         pages = pages if pages is not None else []
 
         def fake_page(_box, query, timeout=None):
@@ -120,7 +122,10 @@ class TaskTest(unittest.TestCase):
             ), mock.patch.object(
                 tasks.box_service, "scene_count", fake_count
             ):
-                return handler(conn, FakeContext(self.stash, {"scope": self.scope}))
+                return handler(
+                    conn,
+                    ctx or FakeContext(self.stash, {"scope": self.scope}),
+                )
         finally:
             conn.close()
 
@@ -225,6 +230,18 @@ class TaskTest(unittest.TestCase):
         pages = [full_page("a"), full_page("b"), full_page("c", date="1990-01-01")]
         self.run_task(tasks.sync, subscriptions=subscriptions, pages=pages)
         self.assertEqual(len(self.calls), 3)
+
+    def test_scan_reads_a_top_level_scope(self):
+        # The page's Scan buttons send `scope` beside the manifest's
+        # `mode`/`task` defaults, not inside a payload (the live bug: the task
+        # used to ignore that shape and report "needs a scope").
+        scope = "entity:{}|performer|p7".format(ENDPOINT)
+        ctx = FakeContext(self.stash, args={"task": "Scan", "scope": scope})
+        result = self.run_task(
+            tasks.scan, pages=[page("s7")], ctx=ctx
+        )
+        self.assertEqual(result["targets"], 1)
+        self.assertEqual(self.scene_ids(), ["s7"])
 
     def test_scan_without_a_scope_does_nothing(self):
         result = self.run_task(tasks.scan)

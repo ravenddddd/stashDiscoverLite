@@ -117,7 +117,7 @@ class StoreTest(unittest.TestCase):
             }
         finally:
             conn.close()
-        self.assertEqual(version, 25)
+        self.assertEqual(version, schema.SCHEMA_VERSION)
         for name in (
             "scenes",
             "trend",
@@ -193,7 +193,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 25)
+        self.assertEqual(version, schema.SCHEMA_VERSION)
         for name in ("scenes", "image_files", "stream_state", "trend"):
             self.assertIn(name, names)
 
@@ -293,8 +293,35 @@ class StoreTest(unittest.TestCase):
             rows = conn.execute("SELECT COUNT(*) FROM scenes").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 25)
+        self.assertEqual(version, schema.SCHEMA_VERSION)
         self.assertNotIn("feed", columns)
+        self.assertEqual(rows, 1)
+
+    def test_a_v25_database_gains_the_request_log(self):
+        # v26 adds `box_requests`; the upgrade is additive and keeps the rows.
+        self.run_op("decisions.list")
+        conn = self.connect()
+        try:
+            conn.execute("DROP TABLE box_requests")
+            conn.execute("PRAGMA user_version = 25")
+            conn.commit()
+        finally:
+            conn.close()
+        self.upsert(scene("s1"))
+        conn = self.connect()
+        try:
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+            tables = {
+                row[0]
+                for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
+            rows = conn.execute("SELECT COUNT(*) FROM scenes").fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(version, schema.SCHEMA_VERSION)
+        self.assertIn("box_requests", tables)
         self.assertEqual(rows, 1)
 
     def test_a_second_upsert_reports_the_row_as_known(self):
@@ -411,7 +438,7 @@ class StoreTest(unittest.TestCase):
             ).fetchall()
         finally:
             conn.close()
-        self.assertEqual(version, 25)
+        self.assertEqual(version, schema.SCHEMA_VERSION)
         self.assertEqual(links, [("t1",)])
 
     def test_a_since_window_and_paging(self):
@@ -730,7 +757,7 @@ class StoreTest(unittest.TestCase):
             {"kind": "ignored", "endpoint": ENDPOINT, "scene_id": "s1"},
         )
         result = self.run_op("debug.reset", {})
-        self.assertEqual(result["version"], 25)
+        self.assertEqual(result["version"], schema.SCHEMA_VERSION)
         self.assertEqual(
             self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["count"], 0
         )

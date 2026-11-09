@@ -18,7 +18,6 @@ import { React } from "@/ui/react";
 import {
   Badge,
   Button,
-  Card,
   FormControl,
   FormattedMessage,
   FormSwitch,
@@ -37,38 +36,9 @@ import {
 import { pageActions } from "../context";
 import type { BoxLike } from "../data/source";
 import { LS_PREFIX, notifyPage, pageState as state } from "../state";
-
-/** `SettingSection` from Stash: a heading over a card. */
-function SettingSection(props: {
-  heading?: string;
-  sub?: string;
-  children?: unknown;
-}): unknown {
-  return (
-    <div className="setting-section">
-      {props.heading ? <h1>{props.heading}</h1> : null}
-      {props.sub ? <div className="sub-heading">{props.sub}</div> : null}
-      <Card>{props.children}</Card>
-    </div>
-  );
-}
-
-/** `Setting` from Stash: heading on the left, control on the right. */
-function Setting(props: {
-  heading?: string;
-  sub?: string;
-  children?: unknown;
-}): unknown {
-  return (
-    <div className="setting">
-      <div>
-        {props.heading ? <h3>{props.heading}</h3> : null}
-        {props.sub ? <div className="sub-heading">{props.sub}</div> : null}
-      </div>
-      <div>{props.children}</div>
-    </div>
-  );
-}
+import { Setting, SettingSection } from "../ui/setting-section";
+import { RequestStatsSection } from "./request-stats";
+import { ImageCacheSection } from "./image-cache-stats";
 
 /** `SelectSetting` from Stash: a `Form.Control` rendered as a select. */
 function Select(props: {
@@ -712,6 +682,10 @@ export function SettingsView(): unknown {
       <PluginSettingsSection />
 
       <SyncSection />
+
+      <RequestStatsSection />
+
+      <ImageCacheSection />
 
       <TestSection />
 

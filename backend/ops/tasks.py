@@ -195,10 +195,25 @@ def _scope_targets(scope, subscriptions):
     return []
 
 
+def _scan_scope(ctx):
+    """The scan scope, however the caller sent it.
+
+    The page's Scan buttons pass `scope` as a top-level argument, beside the
+    manifest's `mode`/`task` defaults; a caller that sends a `payload` map is
+    what the tests use. Both shapes mean the same thing.
+    """
+    payload = ctx.raw_arg("payload")
+    scope = ""
+    if isinstance(payload, dict):
+        scope = str(payload.get("scope") or "")
+    if not scope:
+        scope = str(ctx.arg("scope") or "")
+    return scope.strip()
+
+
 def scan(conn, ctx):
     """Walk one entity, or every subscribed entity, without a page budget."""
-    payload = ctx.raw_arg("payload") or {}
-    scope = str(payload.get("scope") or "") if isinstance(payload, dict) else ""
+    scope = _scan_scope(ctx)
     subscriptions = subscriptions_service.subscribed(ctx.stash)
     targets = _scope_targets(scope, subscriptions)
     if not targets:

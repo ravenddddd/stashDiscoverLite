@@ -263,6 +263,12 @@ shows the worker and the last pass. What is still missing is the history: each
 run's pages, rows and failures only go to stderr, so a sync that did nothing
 looks the same as one that did not run.
 
+**Partly covered (2026-11-09):** the request log (`box_requests`, v26) now
+records every source attempt with its operation, page size, entity count and
+timing, and the settings page draws it under the sync panel. What it still
+cannot say is which *sync pass* a request belonged to — the next step is a
+pass id on the row (or a small `sync_runs` table) and a per-pass summary.
+
 Shape when it is picked up: sync events through a small `src/lib/log.ts`
 wrapper (not written yet), an event store on the server, and a short log panel
 in the settings page next to the worker status.
@@ -285,6 +291,11 @@ and is the last native-parity item tracked in `doc/ui-parity.md`.
   box studio page and carries the cloud before the name.
 
 ## Image cache throughput
+
+**Observable now (2026-11-09):** the settings page's image-cache card
+(`stats.images`) shows the files and bytes against the budget, what arrived and
+what was served in the last 24 hours, the failure count and the missing
+backlog — the numbers the bullets below were measured with.
 
 Measured on the test instance (1839 scenes): `image.ensure` sustains about 1.5
 images per second with four workers, and a failing URL costs the full 15-second

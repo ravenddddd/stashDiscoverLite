@@ -14,6 +14,16 @@ from . import log, protocol
 from .context import Ctx
 from .errors import PluginError
 from .ops import diagnostics, jackett_ops, push, search, store, tasks
+from .store import requests as request_log
+
+
+def _caller(ctx, mode):
+    """The label the request log puts on this process's source calls."""
+    if mode in ("store", "image"):
+        return str(ctx.arg("op", "load") or "load")
+    if mode == "task":
+        return "task " + str(ctx.arg("task") or "").strip()
+    return mode
 
 
 def _store(ctx):
@@ -43,6 +53,9 @@ def main(plugin_dir, argv=None):
         if handler is None:
             # Not fatal: Stash gets the error and the process still succeeds.
             raise PluginError("main.unknownMode", mode=mode or "(empty)")
+        # Every source call this process makes is logged under the operation
+        # that asked for it (stats.box reads it back).
+        request_log.configure(plugin_dir, _caller(ctx, mode))
         protocol.emit_result(handler(ctx))
     except PluginError as exc:
         protocol.emit_error(exc.wire())

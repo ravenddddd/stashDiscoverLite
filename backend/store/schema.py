@@ -17,12 +17,16 @@ request kept as JSON.
 v25 adds `box_tags`, the tag page's name and cached profile: a stash-box tag
 carries a description, aliases and a category, none of which a card needs.
 
+v26 adds `box_requests`, one row per HTTP attempt to a source: the settings
+page's request statistics. The table is a log with seven-day retention, not
+part of the catalog.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
 import sqlite3
 
-SCHEMA_VERSION = 25
+SCHEMA_VERSION = 26
 
 _TABLES = (
     "scenes",
@@ -36,6 +40,7 @@ _TABLES = (
     "box_performers",
     "box_studios",
     "box_tags",
+    "box_requests",
     "image_files",
 )
 
@@ -189,6 +194,32 @@ CREATE TABLE IF NOT EXISTS box_tags (
   PRIMARY KEY (endpoint, box_tag_id)
 ) WITHOUT ROWID;
 
+CREATE TABLE IF NOT EXISTS box_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at INTEGER NOT NULL,
+  endpoint TEXT NOT NULL,
+  op TEXT NOT NULL DEFAULT '',
+  caller TEXT NOT NULL DEFAULT '',
+  attempt INTEGER NOT NULL DEFAULT 1,
+  wait_ms INTEGER NOT NULL DEFAULT 0,
+  retry_wait_ms INTEGER NOT NULL DEFAULT 0,
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  status INTEGER NOT NULL DEFAULT 0,
+  outcome TEXT NOT NULL DEFAULT 'ok',
+  bytes INTEGER NOT NULL DEFAULT 0,
+  page INTEGER,
+  per_page INTEGER,
+  returned INTEGER,
+  total INTEGER,
+  error TEXT NOT NULL DEFAULT '',
+  vars TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS box_requests_at ON box_requests(at);
+CREATE INDEX IF NOT EXISTS box_requests_by_endpoint
+  ON box_requests(endpoint, at);
+CREATE INDEX IF NOT EXISTS box_requests_by_op ON box_requests(op, at);
+
 CREATE TABLE IF NOT EXISTS image_files (
   source_url TEXT PRIMARY KEY,
   rel_path TEXT NOT NULL DEFAULT '',
@@ -332,6 +363,45 @@ def _migrate_v25(conn):
     )
 
 
+def _migrate_v26(conn):
+    """`box_requests`: the settings page's request log, one row per attempt.
+
+    A log, not a catalog: it carries its own seven-day retention and nothing
+    else reads it. `AUTOINCREMENT` keeps the pruning (`DELETE ... WHERE at <`)
+    from reusing ids between passes.
+    """
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS box_requests ("
+        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " at INTEGER NOT NULL,"
+        " endpoint TEXT NOT NULL,"
+        " op TEXT NOT NULL DEFAULT '',"
+        " caller TEXT NOT NULL DEFAULT '',"
+        " attempt INTEGER NOT NULL DEFAULT 1,"
+        " wait_ms INTEGER NOT NULL DEFAULT 0,"
+        " retry_wait_ms INTEGER NOT NULL DEFAULT 0,"
+        " duration_ms INTEGER NOT NULL DEFAULT 0,"
+        " status INTEGER NOT NULL DEFAULT 0,"
+        " outcome TEXT NOT NULL DEFAULT 'ok',"
+        " bytes INTEGER NOT NULL DEFAULT 0,"
+        " page INTEGER,"
+        " per_page INTEGER,"
+        " returned INTEGER,"
+        " total INTEGER,"
+        " error TEXT NOT NULL DEFAULT '',"
+        " vars TEXT NOT NULL DEFAULT ''"
+        ")"
+    )
+    for statement in (
+        "CREATE INDEX IF NOT EXISTS box_requests_at ON box_requests(at)",
+        "CREATE INDEX IF NOT EXISTS box_requests_by_endpoint"
+        " ON box_requests(endpoint, at)",
+        "CREATE INDEX IF NOT EXISTS box_requests_by_op"
+        " ON box_requests(op, at)",
+    ):
+        conn.execute(statement)
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
@@ -339,6 +409,7 @@ MIGRATIONS = (
     (23, _migrate_v23),
     (24, _migrate_v24),
     (25, _migrate_v25),
+    (26, _migrate_v26),
 )
 
 
