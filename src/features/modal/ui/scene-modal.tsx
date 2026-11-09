@@ -368,7 +368,10 @@ export function SceneModal(): unknown {
           <SceneModalBody key={String(snapshot.seq)} />
         </ModalBody>
         <ModalFooter>
-          <SceneActions />
+          {/* Keyed per scene: the row's want/ignore buttons start from the
+              scene they are looking at, so moving to the next one re-reads
+              both decisions instead of carrying the previous scene's. */}
+          <SceneActions key={String(snapshot.seq)} />
         </ModalFooter>
       </Modal>
     </>

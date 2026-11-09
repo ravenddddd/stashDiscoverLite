@@ -27,6 +27,11 @@ import {
   Spinner,
 } from "@/native/stash";
 import { SourceOrderList } from "./source-order-list";
+import {
+  type AfterDecision,
+  afterDecision,
+  setAfterDecision,
+} from "@/config/modal-behavior";
 import { runPluginTask } from "@/api/catalog";
 import { readSubscriptionCounts, type SourceCounts } from "@/api/subscriptions";
 import { getStashBoxes } from "@/config/boxes";
@@ -272,6 +277,28 @@ function PluginSettingsSection(): unknown {
           <NumberInput
             value={String(number("imageCacheMb", 512))}
             onApply={(next) => save("imageCacheMb", next)}
+          />
+        </Setting>
+      </SettingSection>
+
+      {/* A reading preference, stored in this browser (config/modal-behavior):
+          it describes how the reader works through a list. */}
+      <SettingSection heading={t("dp.settings.interface")}>
+        <Setting
+          heading={t("dp.settings.modal")}
+          sub={t("dp.settings.modalHint")}
+        >
+          <Select
+            value={afterDecision()}
+            options={[
+              ["close", t("dp.settings.modalClose")],
+              ["stay", t("dp.settings.modalStay")],
+              ["next", t("dp.settings.modalNext")],
+            ]}
+            onChange={(value) => {
+              setAfterDecision(value as AfterDecision);
+              notifyPage();
+            }}
           />
         </Setting>
       </SettingSection>

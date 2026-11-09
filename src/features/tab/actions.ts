@@ -5,8 +5,9 @@
  * A decision is one row on the server (`decisions.set`), keyed by the source
  * and the scene; the UI's copy updates first so the card hides on the click.
  */
+import { afterDecision } from "@/config/modal-behavior";
 import { t } from "@/lib/i18n";
-import { closeModal } from "@/features/modal/controller";
+import { closeModal, modalNavStep } from "@/features/modal/controller";
 import { pushSearchNotice } from "@/features/modal/search-state";
 import { renderTabContent } from "@/features/tab/ui/render";
 import { clear, kindOf, set } from "@/stores/decisions";
@@ -59,6 +60,39 @@ export function showModalNotice(text: string, type?: string): void {
 }
 
 /**
+ * Which list behind the dialog still needs a repaint for the decisions made
+ * while it was open — and null when there is nothing to do.
+ *
+ * The store is updated on the click; the paint waits for the dialog to close,
+ * so the cards do not flash under it once per decision, and a run of "next"
+ * clicks ends with one refresh rather than one per scene.
+ */
+let pendingRepaint: "tab" | "discover" | null = null;
+
+/** Applies the decisions made while the dialog was open, once. */
+export function flushPendingDecisionRepaint(): void {
+  const where = pendingRepaint;
+  pendingRepaint = null;
+  if (where === "discover") announce();
+  else if (where === "tab") renderTabContent();
+}
+
+/**
+ * What the dialog does once a decision has landed: close, stay, or move on.
+ *
+ * The choice is a reading preference (config/modal-behavior). "next" on the
+ * last card closes the dialog, because there is nothing to move to.
+ */
+function settleAfterDecision(): void {
+  const after = afterDecision();
+  if (after === "next") {
+    if (!modalNavStep(1)) closeModal();
+    return;
+  }
+  if (after === "close") closeModal();
+}
+
+/**
  * The ignore toggle: add the scene to the list, or take it off.
  *
  * The store's own write replaces the other kind, and the button reads the
@@ -85,9 +119,8 @@ export function toggleIgnoreScene(item: SceneLike): void {
       return;
     }
 
-    closeModal();
-    if (item._dp) announce();
-    else renderTabContent();
+    pendingRepaint = item._dp ? "discover" : "tab";
+    settleAfterDecision();
 
     toast(t(wasIgnored ? "modal.unignored" : "modal.ignoredToast", { name }));
   });
@@ -116,8 +149,8 @@ export function toggleWantScene(item: SceneLike): void {
       showModalNotice(t("modal.wantFailed"), "error");
       return;
     }
-    if (item._dp) announce();
-    else renderTabContent();
+    pendingRepaint = item._dp ? "discover" : "tab";
+    settleAfterDecision();
     toast(t(wasWanted ? "modal.wantRemoved" : "modal.wantAdded", { name }));
   });
 }

@@ -27,6 +27,7 @@ import {
 import { setModalDetailsHandlers } from "@/features/modal/ui/details";
 import { toast, installToastBridge } from "@/ui/toast";
 import {
+  flushPendingDecisionRepaint,
   showModalNotice,
   toggleIgnoreScene,
   toggleWantScene,
@@ -162,6 +163,10 @@ export function installPlugin(): void {
     },
     want: (item) => {
       toggleWantScene(item);
+    },
+    // One repaint for whatever was decided while the dialog was open.
+    closed: () => {
+      flushPendingDecisionRepaint();
     },
     toast: (text, options) => {
       toast(text, options);

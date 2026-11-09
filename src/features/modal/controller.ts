@@ -55,10 +55,16 @@ export interface ModalItem {
 }
 
 export interface ModalActions {
-  /** The footer's "ignore" action, which also repaints the tab. */
+  /** The footer's "ignore" action. */
   ignore(item: ModalItem): void;
-  /** The footer's "want" toggle, which repaints too. */
+  /** The footer's "want" toggle. */
   want(item: ModalItem): void;
+  /**
+   * The dialog closed. Whatever the reader decided while it was open is
+   * applied to the list here, once — a card leaving on every click would make
+   * the page behind flash under the dialog.
+   */
+  closed?(): void;
   toast(text: string, options?: Record<string, unknown>): void;
 }
 
@@ -238,6 +244,7 @@ export function closeModal(): void {
   sessionState.modal = null;
   sessionState.modalDetail = null;
   nav = { list: [], idx: -1 };
+  actions?.closed?.();
 }
 
 function recomputeImages(): void {
