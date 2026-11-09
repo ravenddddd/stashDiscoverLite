@@ -60,6 +60,37 @@ function parseServerMessage(raw: string): ServerMessage | null {
   return null;
 }
 
+/** The backend's message from a failed op, before it is turned into words. */
+function pluginServerMessage(error: unknown): ServerMessage | null {
+  const raw = String(
+    (error as { message?: unknown } | null)?.message ?? error ?? ""
+  );
+  let message = raw;
+  try {
+    const parsed = JSON.parse(raw) as Array<{ message?: string }> | unknown;
+    if (
+      Array.isArray(parsed) &&
+      parsed.length &&
+      typeof parsed[0]?.message === "string"
+    ) {
+      message = parsed[0].message;
+    }
+  } catch {
+    // Not JSON: the message was already a sentence.
+  }
+  return parseServerMessage(message);
+}
+
+/**
+ * The code of a failed plugin op, when the failure carries one.
+ *
+ * Callers use it to tell classes of failure apart (a Jackett that cannot be
+ * reached, say) before deciding what to show.
+ */
+export function pluginErrorCode(error: unknown): string | null {
+  return pluginServerMessage(error)?.code ?? null;
+}
+
 /**
  * A plugin failure as one sentence.
  *

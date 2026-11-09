@@ -14,6 +14,24 @@ import {
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { act, cleanup, render } from "@testing-library/react";
+import { setJackettDown } from "@/features/modal/search-state";
+
+// The action row reads the plugin settings to decide whether the search
+// button belongs on it; a real read would go to the network.
+const settingsState = vi.hoisted(() => ({
+  value: {
+    jackettEnabled: true,
+    jackettUrl: "http://jackett:9117",
+    jackettApiKey: "key",
+  } as Record<string, unknown>,
+}));
+vi.mock("@/config/plugin-settings", () => ({
+  pluginSettingsSnapshot: () => settingsState.value,
+  subscribePluginSettings: () => () => undefined,
+  readPluginSettings: () => Promise.resolve(settingsState.value),
+  settingFlag: (value: unknown) =>
+    value === true || value === "true" || value === 1,
+}));
 
 const search = vi.fn();
 const ignore = vi.fn();
@@ -47,6 +65,12 @@ beforeEach(() => {
     ignored: isIgnored,
     refresh,
   });
+  settingsState.value = {
+    jackettEnabled: true,
+    jackettUrl: "http://jackett:9117",
+    jackettApiKey: "key",
+  };
+  setJackettDown(false);
   document.body.innerHTML = "";
   act(() => {
     render(React.createElement(SceneActions));
@@ -64,6 +88,29 @@ describe("the scene action row", () => {
     expect(document.querySelector(".btn.btn-primary")).not.toBeNull();
     expect(document.querySelector(".sdr-want-btn")).not.toBeNull();
     expect(document.querySelector(".sdr-ban-btn")).not.toBeNull();
+  });
+
+  it("hides the search action when Jackett is off", () => {
+    cleanup();
+    settingsState.value = { jackettUrl: "", jackettApiKey: "" };
+    act(() => {
+      render(React.createElement(SceneActions));
+    });
+    // The row is still there; only the button that could not work is gone.
+    expect(document.querySelector(".btn.btn-primary")).toBeNull();
+    expect(document.querySelector(".sdr-want-btn")).not.toBeNull();
+    expect(document.querySelector(".sdr-ban-btn")).not.toBeNull();
+  });
+
+  it("hides the search action after a Jackett connection failure", () => {
+    cleanup();
+    act(() => {
+      setJackettDown(true);
+    });
+    act(() => {
+      render(React.createElement(SceneActions));
+    });
+    expect(document.querySelector(".btn.btn-primary")).toBeNull();
   });
 
   it("marks the scene as wanted and shows the state on the button", () => {

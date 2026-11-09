@@ -451,20 +451,20 @@ it; the extra sorts/filters need a concrete field list first).
    The token is generated in qBittorrent's WebUI (API key); the row should say
    where to find it.
 
-21. **The scene modal draws "Search Resources" only when Jackett is on.**
-    `features/modal/ui/actions.tsx` renders the button unconditionally, while
-    `features/modal/ui/search-panel.tsx` already resolves the state it needs —
-    `integrations.jackett`: the `jackettEnabled` flag, falling back to URL and
-    key both present — and hides the bar when it is off. With Jackett off the
-    button opens a panel that has nothing to search with, so gate the button on
-    the same answer. Read it through `usePluginSettings`
-    (`discover/use-plugin-settings.ts`) so a settings write re-renders the row,
-    and lift the fallback into one helper: the panel and the row must not be
-    able to disagree about what "on" means. Decide hidden vs disabled — the
-    request is "only show", but a disabled button with a title naming the
-    missing setting says why. The action row is flex; re-check its spacing once
-    the third button can disappear. Same seam as #1 and #2 — do them together
-    if they land close.
+21. **The scene modal draws "Search Resources" only when Jackett is on — done
+    (2026-11-10).** `lib/integrations.ts` holds the one answer both surfaces
+    use (`integrationsOf`: the `jackettEnabled` flag, falling back to URL and
+    key both present), and `features/modal/ui/actions.tsx` reads it through
+    `usePluginSettings`, so a settings write re-renders the row. The button is
+    hidden, not disabled. It also hides after a search fails with a Jackett
+    error code (`jackett.*`, read with the new `pluginErrorCode`): the failure
+    is toasted, and `search-state.jackettDown` keeps the button off until a
+    search answers or the integration is switched on again.
+
+    Search failures no longer draw a row in the dialog at all: `search.failed`,
+    `search.noQuery` and `search.pushFailed` are toasts now (the `.sdr-search-error`
+    block is gone). The notice strip that remains belongs to the modal actions
+    (ignore/want failures).
 
 ### Data sources
 

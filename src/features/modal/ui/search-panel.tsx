@@ -9,8 +9,13 @@
  */
 import { type CategoryOption, jackettCaps } from "@/api/caps";
 import { jackettIndexers } from "@/api/jackett";
-import { pluginErrorMessage, runPluginOp } from "@/api/plugin-op";
-import { readPluginSettings, settingFlag } from "@/config/plugin-settings";
+import {
+  pluginErrorCode,
+  pluginErrorMessage,
+  runPluginOp,
+} from "@/api/plugin-op";
+import { readPluginSettings } from "@/config/plugin-settings";
+import { integrationsOf } from "@/lib/integrations";
 import { copyText } from "@/lib/dom";
 import { t } from "@/lib/i18n";
 import { Pagination } from "@/native/Pagination";
@@ -62,7 +67,7 @@ import {
   type SearchNotice,
   type SearchPayload,
   type SearchResource,
-  pushSearchNotice,
+  setJackettDown,
   setSearchLoading,
   useModalSearch,
 } from "../search-state";
@@ -240,9 +245,9 @@ function PushButton(props: {
       },
       (error: unknown) => {
         setState("err");
-        pushSearchNotice(
+        handlers?.toast(
           t("search.pushFailed", { message: pluginErrorMessage(error) }),
-          "error"
+          { variant: "danger" }
         );
         setTimeout(() => setState("idle"), 3000);
       }
@@ -399,7 +404,6 @@ export function SearchPanel(): unknown {
   const [candidates, setCandidates] = React.useState<SearchQuery[]>([]);
   const [results, setResults] = React.useState<SearchResults | null>(null);
   const [page, setPage] = React.useState(1);
-  const [error, setError] = React.useState("");
   const [searching, setSearching] = React.useState(false);
   const [advanced, setAdvanced] = React.useState<SearchAdvanced>(
     loadAdvanced()
@@ -441,7 +445,6 @@ export function SearchPanel(): unknown {
     }
     const run = ++runRef.current;
     setInput(query);
-    setError("");
     setResults(null);
     setPage(1);
     setSearching(true);
@@ -459,6 +462,9 @@ export function SearchPanel(): unknown {
         const data = payload ?? {};
         const effective = String(data.query || query);
         const raw = data.results ?? [];
+        // A search that answers proves Jackett is back (the settings may have
+        // been fixed while the dialog stayed open).
+        setJackettDown(false);
         setResults({
           items: raw,
           count: typeof data.count === "number" ? data.count : 0,
@@ -469,7 +475,15 @@ export function SearchPanel(): unknown {
       })
       .catch((failure: unknown) => {
         if (run !== runRef.current) return;
-        setError(t("search.failed", { message: pluginErrorMessage(failure) }));
+        // A connection failure is not a row in the results: the toast says
+        // what went wrong, and the action row stops offering a search it
+        // cannot complete until the settings change.
+        const code = pluginErrorCode(failure);
+        setJackettDown(!!code?.startsWith("jackett."));
+        handlers?.toast(
+          t("search.failed", { message: pluginErrorMessage(failure) }),
+          { variant: "danger" }
+        );
       })
       .then(() => {
         if (run !== runRef.current) return;
@@ -490,7 +504,7 @@ export function SearchPanel(): unknown {
     // A second press reuses the bar's text (it may have been edited).
     const query = request.query ?? (input.trim() || primary?.q || "");
     if (!query) {
-      pushSearchNotice(t("search.noQuery"), "error");
+      handlers?.toast(t("search.noQuery"), { variant: "danger" });
       setSearchLoading(false);
       return;
     }
@@ -512,6 +526,8 @@ export function SearchPanel(): unknown {
   // panel (the settings module caches): an off Jackett has no search bar, an
   // off downloader has no push button. Optimistic until the answer arrives so
   // a configured setup does not flash an empty bar.
+  // Optimistic until the settings answer: a configured setup must not flash
+  // an empty bar.
   const [integrations, setIntegrations] = React.useState({
     jackett: true,
     downloader: true,
@@ -520,21 +536,7 @@ export function SearchPanel(): unknown {
     let live = true;
     readPluginSettings()
       .then((cfg) => {
-        if (!live) return;
-        const on = (key: string, fallback: boolean): boolean => {
-          const raw = cfg[key];
-          if (raw === undefined || raw === null) return fallback;
-          if (String(raw).trim() === "") return fallback;
-          return settingFlag(raw);
-        };
-        const textOf = (key: string): string => String(cfg[key] ?? "").trim();
-        setIntegrations({
-          jackett: on(
-            "jackettEnabled",
-            Boolean(textOf("jackettUrl") && textOf("jackettApiKey"))
-          ),
-          downloader: on("downloaderEnabled", Boolean(textOf("downloaderUrl"))),
-        });
+        if (live) setIntegrations(integrationsOf(cfg));
       })
       .catch(() => undefined);
     return () => {
@@ -738,12 +740,6 @@ export function SearchPanel(): unknown {
             </span>
           </Spinner>
         </div>
-      ) : null}
-
-      {error ? (
-        <Alert variant="danger" className="sdr-search-error">
-          {error}
-        </Alert>
       ) : null}
 
       {results && !searching ? (

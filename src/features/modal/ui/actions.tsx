@@ -10,6 +10,7 @@
  * button here: the same link in two places just duplicated the action.
  */
 import { t } from "@/lib/i18n";
+import { integrationsOf } from "@/lib/integrations";
 import {
   Button,
   Icon,
@@ -18,8 +19,9 @@ import {
   faRotate,
   faStar,
 } from "@/native/stash";
+import { usePluginSettings } from "@/discover/use-plugin-settings";
 import { React } from "@/ui/react";
-import { useModalSearch } from "../search-state";
+import { setJackettDown, useModalSearch } from "../search-state";
 
 export interface SceneActionHandlers {
   search(): void;
@@ -155,6 +157,24 @@ export function SceneActions(): unknown {
   const searching = useModalSearch((state) => state.loading);
   const [refreshing, setRefreshing] = React.useState(false);
 
+  // The search button exists only when it can do something: Jackett is on
+  // (the switch, or URL and key both present), and the last attempt did not
+  // prove it unreachable. An empty settings map is "not loaded yet" and stays
+  // optimistic, so a configured setup does not flash the button out.
+  const settings = usePluginSettings();
+  const jackettOn = Object.keys(settings).length
+    ? integrationsOf(settings).jackett
+    : true;
+  const jackettDown = useModalSearch((state) => state.jackettDown);
+  // Turning the integration back on is the way out; merely opening another
+  // scene is not — the failure is remembered until something changes.
+  const wasOn = React.useRef(jackettOn);
+  React.useEffect(() => {
+    if (jackettOn && !wasOn.current) setJackettDown(false);
+    wasOn.current = jackettOn;
+  }, [jackettOn]);
+  const showSearch = jackettOn && !jackettDown;
+
   const refresh = () => {
     if (refreshing) return;
     setRefreshing(true);
@@ -181,18 +201,20 @@ export function SceneActions(): unknown {
         </span>
       </Button>
 
-      <Button
-        variant="primary"
-        disabled={searching}
-        onClick={() => handlers?.search()}
-      >
-        <span className="sdr-dp-bico">
-          <Icon icon={faMagnifyingGlass} />
-        </span>
-        <span className="sdr-dp-btxt" data-sdr-lbl="">
-          {searching ? t("search.searching") : t("search.searchResources")}
-        </span>
-      </Button>
+      {showSearch ? (
+        <Button
+          variant="primary"
+          disabled={searching}
+          onClick={() => handlers?.search()}
+        >
+          <span className="sdr-dp-bico">
+            <Icon icon={faMagnifyingGlass} />
+          </span>
+          <span className="sdr-dp-btxt" data-sdr-lbl="">
+            {searching ? t("search.searching") : t("search.searchResources")}
+          </span>
+        </Button>
+      ) : null}
 
       <WantButton />
       <IgnoreButton />

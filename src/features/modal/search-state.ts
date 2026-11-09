@@ -51,6 +51,12 @@ export interface ModalSearchState {
   request: SearchRequest | null;
   loading: boolean;
   notices: SearchNotice[];
+  /**
+   * A search failed because Jackett could not be used (off, unconfigured or
+   * unreachable). The action row hides its button until the settings change:
+   * a button that can only fail is worse than no button.
+   */
+  jackettDown: boolean;
 }
 
 const NOTICE_MS = 5000;
@@ -64,6 +70,7 @@ export const useModalSearch = create<ModalSearchState>(() => ({
   request: null,
   loading: false,
   notices: [],
+  jackettDown: false,
 }));
 
 /** The state itself, for code that is not a component. */
@@ -80,6 +87,7 @@ export function resetModalSearch(): void {
     request: null,
     loading: false,
     notices: [],
+    jackettDown: false,
   });
 }
 
@@ -114,6 +122,12 @@ export function requestModalSearch(query: string | null = null): void {
 export function setSearchLoading(loading: boolean): void {
   if (useModalSearch.getState().loading === loading) return;
   useModalSearch.setState({ loading });
+}
+
+/** Jackett failed: remember it so the action row stops offering a search. */
+export function setJackettDown(down: boolean): void {
+  if (useModalSearch.getState().jackettDown === down) return;
+  useModalSearch.setState({ jackettDown: down });
 }
 
 export function dismissSearchNotice(id: number): void {

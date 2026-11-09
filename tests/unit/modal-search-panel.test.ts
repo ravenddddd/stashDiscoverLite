@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const runPluginOp = vi.fn();
+const { runPluginOp, pluginErrorCode, toast } = vi.hoisted(() => ({
+  runPluginOp: vi.fn(),
+  pluginErrorCode: vi.fn(() => null as string | null),
+  toast: vi.fn(),
+}));
 vi.mock("@/api/plugin-op", () => ({
   runPluginOp: (...args: unknown[]) => runPluginOp(...args),
+  pluginErrorCode: () => pluginErrorCode(),
   pluginErrorMessage: (error: unknown) =>
     String((error as { message?: string })?.message ?? error),
 }));
@@ -11,8 +16,12 @@ vi.mock("@/api/plugin-op", () => ({
 import { resetJackettCaps } from "@/api/caps";
 import { resetJackettIndexers } from "@/api/jackett";
 import type { QueryScene } from "@/features/modal/search-query";
-import { SearchPanel } from "@/features/modal/ui/search-panel";
 import {
+  SearchPanel,
+  setSearchPanelHandlers,
+} from "@/features/modal/ui/search-panel";
+import {
+  getModalSearchState,
   openModalSearch,
   requestModalSearch,
   resetModalSearch,
@@ -268,6 +277,8 @@ beforeEach(() => {
     globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
   document.body.innerHTML = "";
+  pluginErrorCode.mockReturnValue(null);
+  setSearchPanelHandlers({ toast: (...args: unknown[]) => toast(...args) });
   mount();
 });
 
@@ -762,14 +773,28 @@ describe("the search panel", () => {
     expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(0);
   });
 
-  it("reports a failure instead of leaving the button spinning", async () => {
+  it("reports a failure as a toast instead of a row in the panel", async () => {
     runPluginOp.mockRejectedValue(new Error("backend down"));
 
     await startSearch({}, { code: "SSIS-001" });
 
-    expect(document.querySelector(".sdr-search-error")?.textContent).toBe(
-      "Search failed: backend down"
-    );
+    expect(toast).toHaveBeenCalledWith("Search failed: backend down", {
+      variant: "danger",
+    });
+    // Nothing is drawn in the dialog for it.
+    expect(document.querySelectorAll(".alert")).toHaveLength(0);
+    expect(getModalSearchState().jackettDown).toBe(false);
+  });
+
+  it("marks Jackett down when the failure is its connection", async () => {
+    pluginErrorCode.mockReturnValue("jackett.requestFailed");
+    runPluginOp.mockRejectedValue(new Error("jackett down"));
+
+    await startSearch({}, { code: "SSIS-001" });
+
+    expect(toast).toHaveBeenCalled();
+    // The action row hides its search button from this flag.
+    expect(getModalSearchState().jackettDown).toBe(true);
   });
 
   it("pages a long list", async () => {
