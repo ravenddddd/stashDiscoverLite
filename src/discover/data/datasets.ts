@@ -263,7 +263,7 @@ export function getDiscoverData(
 function getStreamData(
   stream: "trend" | "latest",
   opts: DatasetOptions = {},
-  extra: { missing?: boolean; upcomingFromSetting?: boolean } = {}
+  extra: { upcomingFromSetting?: boolean } = {}
 ): Promise<TrendingResult> {
   opts = opts || {};
   const limit =
@@ -278,7 +278,9 @@ function getStreamData(
         endpoint: source.endpoint,
         stream,
         limit,
-        missingOnly: extra.missing === true,
+        // Every list the page draws is a list of what the library lacks; the
+        // server answers from its ownership mirror (owned keys).
+        missingOnly: true,
         includeUpcoming:
           extra.upcomingFromSetting === true && base.includeUpcoming,
       }),
@@ -310,7 +312,8 @@ function getStreamData(
   });
 }
 
-// The trending drill: the stored ranking, plus the library badge.
+// The trending drill: the stored ranking, missing only, plus the library
+// badge. An owned row would take a place the page is for discovering.
 export function getTrendingData(
   opts: DatasetOptions = {}
 ): Promise<TrendingResult> {
@@ -321,10 +324,7 @@ export function getTrendingData(
 export function getLatestData(
   opts: DatasetOptions = {}
 ): Promise<TrendingResult> {
-  return getStreamData("latest", opts, {
-    missing: true,
-    upcomingFromSetting: true,
-  });
+  return getStreamData("latest", opts, { upcomingFromSetting: true });
 }
 
 // Discover performers, hot tab: the ranking's performers.

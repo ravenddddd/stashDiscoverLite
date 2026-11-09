@@ -247,7 +247,13 @@ def stream(conn, payload, _plugin_dir=None, stash=None):
 
     state = streams.get(conn, endpoint, key) or {}
     if kind == "trend":
-        pairs = trend.page(conn, endpoint, limit, offset)
+        pairs = trend.page(
+            conn,
+            endpoint,
+            limit,
+            offset,
+            missing_only=payload.get("missing_only") is True,
+        )
         cards = catalog.cards_for(conn, [(endpoint, scene_id) for scene_id, _ in pairs])
         ordered = []
         for scene_id, rank in pairs:

@@ -178,7 +178,7 @@ describe("getTrendingData", () => {
       endpoint: "https://javstash.org/graphql",
       stream: "trend",
       limit: 30,
-      missingOnly: false,
+      missingOnly: true,
       includeUpcoming: false,
     });
     expect(result.fromCache).toBe("store");

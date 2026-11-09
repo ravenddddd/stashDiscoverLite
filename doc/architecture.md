@@ -105,7 +105,9 @@ task.
   then answers from SQLite. `trend` and `latest` share this path, as does one
   entity's filmography — a performer, a studio or, since v23, a tag. The box
   query for a tag is `tags: {value, modifier: INCLUDES}`, the same criterion
-  shape the other two use.
+  shape the other two use. The ranking honours `missing_only` as well: owned
+  rows are filtered before the LIMIT, so they do not take a slot and the order
+  is unchanged.
 - The "released only" toggle is a filter, not a second stream: when the first
   pages are pre-orders, the operation keeps fetching until the filtered slice
   is full or the twenty-page cap is reached.

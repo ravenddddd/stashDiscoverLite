@@ -188,6 +188,38 @@ class StreamTest(unittest.TestCase):
             [row["rank"] for row in deeper["scenes"]], list(range(91, 131))
         )
 
+    def test_trending_missing_only_leaves_owned_rows_out(self):
+        source = FakeSource(total=150)
+        conn = db.connect(db.db_path(self.dir))
+        # `owned_keys` is the mirror the ownership read fills; keys carry the
+        # catalog's format (`<endpoint>:<scene id>`, lowercased).
+        conn.execute(
+            "INSERT INTO owned_keys(key) VALUES(?)",
+            ("{}:s0001".format(ENDPOINT).lower(),),
+        )
+        conn.commit()
+        conn.close()
+
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "trend",
+                "limit": 40,
+                "missing_only": True,
+            },
+            source,
+        )
+
+        ids = [row["id"] for row in result["scenes"]]
+        self.assertNotIn("s0001", ids)
+        self.assertEqual(ids[0], "s0000")
+        # The ranking keeps its order and its ranks. The owned row's slot is
+        # filled by the next stored rank, so the page is still `limit` long.
+        self.assertEqual(
+            [row["rank"] for row in result["scenes"]],
+            [rank for rank in range(1, 42) if rank != 2],
+        )
+
     def test_a_reset_starts_the_stream_over(self):
         source = FakeSource()
         self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)

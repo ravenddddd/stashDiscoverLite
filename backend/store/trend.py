@@ -32,13 +32,26 @@ def clear(conn, endpoint):
     conn.commit()
 
 
-def page(conn, endpoint, limit, offset):
-    """`(scene_id, rank)` in rank order."""
+def page(conn, endpoint, limit, offset, missing_only=False):
+    """`(scene_id, rank)` in rank order.
+
+    `missing_only` leaves out the rows the library owns, by the same
+    ownership key the catalog read uses (`owned_keys.key`, the lowercased
+    `<endpoint>:<scene id>`). The clause runs before LIMIT/OFFSET, so the
+    page is a slice of the filtered ranking and its order is unchanged.
+    """
+    clause = ""
+    if missing_only:
+        clause = (
+            " AND NOT EXISTS (SELECT 1 FROM owned_keys o"
+            " WHERE o.key = lower(t.endpoint || ':' || t.scene_id))"
+        )
     return [
         (row[0], int(row[1]))
         for row in conn.execute(
-            "SELECT scene_id, rank FROM trend WHERE endpoint=?"
-            " ORDER BY rank LIMIT ? OFFSET ?",
+            "SELECT t.scene_id, t.rank FROM trend t WHERE t.endpoint=?"
+            + clause
+            + " ORDER BY t.rank LIMIT ? OFFSET ?",
             (endpoint, limit, offset),
         )
     ]
