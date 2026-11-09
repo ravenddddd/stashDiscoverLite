@@ -217,6 +217,137 @@ class IntegrationSwitchTest(unittest.TestCase):
         self.assertEqual(result["items"], [])
         self.assertTrue(result["ok"])
 
+    def test_the_auto_jackett_check_uses_the_typed_values(self):
+        # The row checks what it holds, not only what was saved: a URL that
+        # was just saved is what the reader is looking at.
+        from backend.ops import diagnostics
+
+        class Ctx:
+            config = {"jackettUrl": "http://saved:9117", "jackettApiKey": "s"}
+
+            def __init__(self, args):
+                self._args = args
+
+            def raw_arg(self, key, default=None):
+                return self._args.get(key, default)
+
+        with mock.patch.object(
+            diagnostics.net,
+            "request",
+            return_value=(200, "<caps><server title='Jackett'/></caps>", {}),
+        ) as request:
+            result = diagnostics.jackett_check(
+                Ctx(
+                    {
+                        "url": "http://typed:9117/graphql",
+                        "key": "typed",
+                        "timeout": 3,
+                    }
+                )
+            )
+
+        self.assertEqual(result["mode"], "test_jackett")
+        self.assertEqual(result["state"], "ok")
+        self.assertEqual(result["detail"]["code"], "jackett.reachableTitled")
+        self.assertIn("typed", request.call_args[0][0])
+        self.assertEqual(request.call_args[1]["timeout"], 3)
+
+    def test_the_auto_jackett_check_reports_failures(self):
+        from backend.ops import diagnostics
+
+        class Ctx:
+            config = {"jackettUrl": "http://j:9117/graphql", "jackettApiKey": "k"}
+
+            def raw_arg(self, key, default=None):
+                return default
+
+        cases = (
+            (401, "jackett.keyRejected"),
+            (0, "common.unreachable"),
+            (500, "common.httpStatus"),
+        )
+        for status, code in cases:
+            with mock.patch.object(
+                diagnostics.net, "request", return_value=(status, "", {})
+            ):
+                result = diagnostics.jackett_check(Ctx())
+            self.assertEqual(result["state"], "fail")
+            self.assertEqual(result["detail"]["code"], code)
+
+    def test_a_bad_key_answered_with_200_is_a_failure(self):
+        # Jackett answers a wrong API key with HTTP 200 and an <error>
+        # document; the status alone used to read as success.
+        from backend.ops import diagnostics
+
+        body = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<error code="100" description="Invalid API Key" />'
+        )
+        with mock.patch.object(
+            diagnostics.net, "request", return_value=(200, body, {})
+        ):
+            ok, detail, hint = diagnostics.jackett_probe(
+                "http://192.0.2.10:9117", "wrong"
+            )
+        self.assertFalse(ok)
+        self.assertEqual(detail["code"], "jackett.errorResponse")
+        self.assertEqual(detail["params"]["description"], "Invalid API Key")
+        self.assertEqual(hint["code"], "jackett.keyRejectedHint")
+
+    def test_a_200_that_is_not_torznab_is_a_failure(self):
+        from backend.ops import diagnostics
+
+        with mock.patch.object(
+            diagnostics.net,
+            "request",
+            return_value=(200, "<html><body>hello</body></html>", {}),
+        ):
+            ok, detail, _hint = diagnostics.jackett_probe(
+                "http://192.0.2.10", "k"
+            )
+        self.assertFalse(ok)
+        self.assertEqual(detail["code"], "jackett.notTorznab")
+
+        with mock.patch.object(
+            diagnostics.net, "request", return_value=(200, "not xml", {})
+        ):
+            ok, detail, _hint = diagnostics.jackett_probe(
+                "http://192.0.2.10", "k"
+            )
+        self.assertFalse(ok)
+        self.assertEqual(detail["code"], "jackett.notTorznab")
+
+    def test_a_caps_without_a_title_is_still_ok(self):
+        from backend.ops import diagnostics
+
+        with mock.patch.object(
+            diagnostics.net,
+            "request",
+            return_value=(200, "<caps><server title='Jackett'/></caps>", {}),
+        ):
+            ok, detail, hint = diagnostics.jackett_probe(
+                "http://j:9117", "k"
+            )
+        self.assertTrue(ok)
+        self.assertEqual(detail["code"], "jackett.reachableTitled")
+        self.assertIsNone(hint)
+
+    def test_the_auto_jackett_check_needs_values(self):
+        from backend.ops import diagnostics
+
+        class Ctx:
+            config = {}
+
+            def raw_arg(self, key, default=None):
+                return {"url": "", "key": ""}.get(key, default)
+
+        with mock.patch.object(diagnostics.net, "request") as request:
+            result = diagnostics.jackett_check(Ctx())
+
+        self.assertEqual(result["state"], "fail")
+        self.assertEqual(result["detail"]["code"], "jackett.missing")
+        request.assert_not_called()
+
 
 class QbittorrentAddTest(unittest.TestCase):
     def write(self, status, body):
@@ -265,26 +396,46 @@ class QbittorrentAddTest(unittest.TestCase):
 
 class TorznabUrlTest(unittest.TestCase):
     def test_root_url_is_completed(self):
+        # The README documents the endpoint with a trailing `/api`.
         self.assertEqual(
             torznab.normalize_torznab_url("http://host:9117"),
-            "http://host:9117/api/v2.0/indexers/all/results/torznab",
+            "http://host:9117/api/v2.0/indexers/all/results/torznab/api",
         )
 
-    def test_torznab_suffix_is_kept(self):
-        url = "http://host:9117/api/v2.0/indexers/all/results/torznab"
+    def test_the_documented_url_is_kept(self):
+        url = "http://host:9117/api/v2.0/indexers/all/results/torznab/api"
         self.assertEqual(torznab.normalize_torznab_url(url), url)
+        # …and a base without the tail gets it, not a second `/torznab`.
+        self.assertEqual(
+            torznab.normalize_torznab_url(
+                "http://host:9117/api/v2.0/indexers/all/results/torznab"
+            ),
+            url,
+        )
+
+    def test_a_single_indexer_url_is_completed(self):
+        self.assertEqual(
+            torznab.normalize_torznab_url(
+                "http://host:9117/api/v2.0/indexers/1337x/results/torznab"
+            ),
+            "http://host:9117/api/v2.0/indexers/1337x/results/torznab/api",
+        )
 
     def test_partial_api_path_is_completed(self):
         self.assertEqual(
             torznab.normalize_torznab_url("http://host:9117/api/v2.0"),
-            "http://host:9117/api/v2.0/torznab",
+            "http://host:9117/api/v2.0/torznab/api",
         )
 
     def test_trailing_slash_is_ignored(self):
         self.assertEqual(
             torznab.normalize_torznab_url("http://host:9117/"),
-            "http://host:9117/api/v2.0/indexers/all/results/torznab",
+            "http://host:9117/api/v2.0/indexers/all/results/torznab/api",
         )
+
+    def test_a_full_query_url_is_left_alone(self):
+        url = "http://host:9117/api/v2.0/indexers/all/results/torznab/api?apikey=k"
+        self.assertEqual(torznab.normalize_torznab_url(url), url)
 
 
 class HumanSizeTest(unittest.TestCase):

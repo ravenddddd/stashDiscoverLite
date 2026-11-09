@@ -153,17 +153,31 @@ def human_size(n):
     return f"{n:.1f} PB"
 
 
+AGGREGATE_PATH = "/api/v2.0/indexers/all/results/torznab/api"
+
+
 def normalize_torznab_url(url):
-    """Complete a Jackett base URL (http://host:9117) or partial API path to
-    the full Torznab aggregate endpoint."""
+    """Complete a Jackett address to the Torznab aggregate endpoint.
+
+    Jackett's README documents the endpoint with a trailing `/api`:
+    `http://host:9117/api/v2.0/indexers/<indexer>/results/torznab/api`, and
+    the aggregate one the same way. Jackett itself also answers the shorter
+    `/torznab`, but a reverse proxy configured for the documented path may
+    not — so a completed address uses `/api`. A value that already carries a
+    query is left alone: it is a full request, not a base.
+    """
     u = (url or "").strip().rstrip("/")
-    if not u:
+    if not u or "?" in u:
+        return u
+    if u.endswith("/torznab/api"):
         return u
     if u.endswith("/torznab"):
-        return u
+        return u + "/api"
     if "/api/v2." in u:
-        return u + "/torznab"
-    return u + "/api/v2.0/indexers/all/results/torznab"
+        # A path that already names the API but not its endpoint: complete it
+        # from the Torznab tail rather than appending a second `/torznab`.
+        return u + "/torznab/api"
+    return u + AGGREGATE_PATH
 
 
 def sanitize_cat(value):

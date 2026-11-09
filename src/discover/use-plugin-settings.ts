@@ -21,7 +21,9 @@ export function usePluginSettings(): Record<string, unknown> {
     pluginSettingsSnapshot
   );
   React.useEffect(() => {
-    if (!settings) void readPluginSettings();
+    // A failed read (no store, a host without the query) leaves the caller's
+    // fallbacks in charge; it must not become an unhandled rejection.
+    if (!settings) void readPluginSettings().catch(() => undefined);
   }, [settings]);
   return settings ?? {};
 }

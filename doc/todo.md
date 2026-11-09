@@ -434,21 +434,29 @@ it; the extra sorts/filters need a concrete field list first).
    would add a state machine to a dead end, and a backend `push_download`
    guard protects a path no UI reaches.
 
-2. **The Jackett connection test runs by itself**, on the switch row, before
-   the switch. Triggers: the URL has a value on load, the URL or key changes,
-   entering the settings page. Debounce the typing (blur or ~800 ms) and cache
-   the answer for a minute — entering the page must not fire a request per
-   render, and a slow caps call (15 s) must not block the page. Jackett's
-   credential is an API key, not a token.
+2. **The Jackett connection test runs by itself — done (2026-11-10).** The
+   switch row draws a badge before the switch: "checking", then usable or not.
+   Only two states — a missing URL or key, a rejected key (401/403) and an
+   unreachable host all read as the same failure, with the backend's sentence
+   in the badge's tooltip. Nothing is drawn while the integration is off.
 
-   **Agreed shape (2026-11-10):** only two states, ok and fail — a missing URL
-   or key, a rejected key (401/403) and an unreachable host all read as the
-   same failure, with the backend's sentence in the badge's tooltip. The badge
-   sits before the switch, says "checking" while a request runs, and is not
-   drawn at all while the integration is off. Runs through a dedicated
-   `test_jackett` op (one caps request, 8 s timeout) rather than the aggregate
-   `test`, so it never touches the downloader. The manual Test section stays
-   as it is.
+   A 200 is not success by itself: Torznab answers errors with a 200 and an
+   `<error>` document (Jackett does for a bad API key), and a wrong host or
+   port can answer with something that is not Torznab at all (an HTML page, a
+   proxy login). The body names the failure: `jackett.errorResponse` for
+   Jackett's own error, `jackett.notTorznab` for everything else that is not
+   a caps document.
+
+   The check is a dedicated `test_jackett` op (one `t=caps` request, 8 s
+   timeout, values from the payload or the saved settings; never the downloader
+   or stash-box). Address completion follows Jackett's README: the endpoint
+   carries a trailing `/api` (`/api/v2.0/indexers/all/results/torznab/api`),
+   both of the documented shapes are accepted, and a pasted full URL with a
+   query is left alone. The row triggers it on mount (switch on with values), after
+   the URL/key fields save, and when the switch turns on; 800 ms debounce, a
+   60 s cache keyed by the values, one request in flight, latest answer wins.
+   The manual Test section is unchanged. The automatic requests appear in the
+   request log under `test_jackett`.
 
 3. **The same for qBittorrent**, and with version awareness: qBittorrent 5.2+
    accepts an API key instead of a login, so the test should read

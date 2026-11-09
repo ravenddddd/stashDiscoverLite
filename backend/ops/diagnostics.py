@@ -16,6 +16,7 @@ response body, which is data and not text — a plain string that is shown as-is
 """
 
 import json
+import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 
@@ -37,49 +38,89 @@ def _body_hint(body):
     return body[:150] or None
 
 
+def _local_name(tag):
+    """The element name without its namespace, so torznab's NS is optional."""
+    return str(tag).rsplit("}", 1)[-1]
+
+
+def jackett_probe(url, key, timeout=8):
+    """The Torznab `t=caps` check, shared by the manual and the auto test.
+
+    `(ok, detail, hint)`; a missing URL or key fails with the same sentence the
+    manual row uses and sends no request. `detail`/`hint` are message objects
+    (or a third-party body, shown as-is).
+    """
+    url = torznab.normalize_torznab_url(url or "")
+    key = (key or "").strip()
+    if not url or not key:
+        return False, message("jackett.missing"), None
+    sep = "&" if "?" in url else "?"
+    caps = f"{url}{sep}t=caps&apikey={urllib.parse.quote(key)}"
+    status, body, _ = net.request(caps, timeout=timeout)
+    host = _host_of(url)
+    if status == 200:
+        # A 200 does not mean success: Torznab answers errors with a 200 and
+        # an <error> document (Jackett does for a bad API key), and a wrong
+        # host or port can answer with something that is not Torznab at all.
+        # The body is what tells them apart.
+        try:
+            root = ET.fromstring(body)
+        except ET.ParseError:
+            # A web page (a NAS UI, a proxy login) is not Torznab either.
+            return False, message("jackett.notTorznab"), None
+        name = _local_name(root.tag)
+        if name == "error":
+            description = (root.get("description") or "").strip()
+            detail = message(
+                "jackett.errorResponse",
+                description=description or root.get("code") or "error",
+            )
+            hint = (
+                message("jackett.keyRejectedHint")
+                if "key" in description.lower()
+                else None
+            )
+            return False, detail, hint
+        if name != "caps":
+            return False, message("jackett.notTorznab"), None
+        server = next(
+            (child for child in root if _local_name(child.tag) == "server"),
+            None,
+        )
+        title = (server.get("title") or "") if server is not None else ""
+        detail = (
+            message("jackett.reachableTitled", host=host, title=title)
+            if title
+            else message("jackett.reachable", host=host)
+        )
+        return True, detail, None
+    if status in (401, 403):
+        return (
+            False,
+            message("jackett.keyRejected", status=status),
+            message("jackett.keyRejectedHint"),
+        )
+    if status == 0:
+        return False, message("common.unreachable", host=host), _body_hint(body)
+    return (
+        False,
+        message("common.httpStatus", status=status),
+        _body_hint(body),
+    )
+
+
 def _jackett(cfg):
     # A switched-off integration is not a failure: it is simply not one of the
     # things this test can say anything about.
     if not jackett_enabled(cfg):
         return None
-    item = {"key": "jackett", "label": "Jackett", "ok": False,
-            "detail": None, "hint": None}
-    url = torznab.normalize_torznab_url(cfg.get("jackettUrl") or "")
-    key = (cfg.get("jackettApiKey") or "").strip()
-    if not url or not key:
-        item["detail"] = message("jackett.missing")
-        return item
-    sep = "&" if "?" in url else "?"
-    caps = f"{url}{sep}t=caps&apikey={urllib.parse.quote(key)}"
-    status, body, _ = net.request(caps, timeout=15)
-    host = _host_of(url)
-    if status == 200:
-        # caps carries no indexer list (Jackett's caps does not), so a 200 only
-        # proves reachability and that the key passed.
-        item["ok"] = True
-        item["detail"] = message("jackett.reachable", host=host)
-        title = ""
-        try:
-            root = ET.fromstring(body)
-            server = root.find("server")
-            if server is not None:
-                title = server.get("title") or ""
-        except ET.ParseError:
-            item["hint"] = message("jackett.notXML")
-        if title:
-            item["detail"] = message(
-                "jackett.reachableTitled", host=host, title=title
-            )
-    elif status in (401, 403):
-        item["detail"] = message("jackett.keyRejected", status=status)
-        item["hint"] = message("jackett.keyRejectedHint")
-    elif status == 0:
-        item["detail"] = message("common.unreachable", host=host)
-        item["hint"] = _body_hint(body)
-    else:
-        item["detail"] = message("common.httpStatus", status=status)
-        item["hint"] = _body_hint(body)
-    return item
+    ok, detail, hint = jackett_probe(
+        cfg.get("jackettUrl") or "",
+        cfg.get("jackettApiKey") or "",
+        timeout=15,
+    )
+    return {"key": "jackett", "label": "Jackett", "ok": ok,
+            "detail": detail, "hint": hint}
 
 
 def _downloader(cfg):
@@ -144,6 +185,45 @@ def _downloader(cfg):
         if save_path:
             item["hint"] = message("qb.savePath", path=save_path)
     return item
+
+
+def _timeout(value, fallback=8):
+    try:
+        seconds = int(str(value or "").strip())
+    except (TypeError, ValueError):
+        return fallback
+    if seconds <= 0:
+        return fallback
+    return max(1, min(15, seconds))
+
+
+def jackett_check(ctx):
+    """One Jackett check for the settings row (the automatic test).
+
+    The payload's values win over the saved settings — a field that was just
+    saved is what gets checked — and an explicit empty value is checked as
+    empty rather than falling back. One caps request, a short timeout, and
+    nothing else is touched.
+    """
+    cfg = ctx.config
+    raw_url = ctx.raw_arg("url", None)
+    raw_key = ctx.raw_arg("key", None)
+    url = cfg.get("jackettUrl") or "" if raw_url is None else str(raw_url or "")
+    key = (
+        cfg.get("jackettApiKey") or ""
+        if raw_key is None
+        else str(raw_key or "")
+    )
+    ok, detail, hint = jackett_probe(
+        str(url), str(key), timeout=_timeout(ctx.raw_arg("timeout", 8))
+    )
+    return {
+        "mode": "test_jackett",
+        "state": "ok" if ok else "fail",
+        "detail": detail,
+        "hint": hint,
+        "checked_at": int(time.time() * 1000),
+    }
 
 
 def run(ctx):

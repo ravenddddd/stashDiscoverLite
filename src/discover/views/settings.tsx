@@ -29,6 +29,7 @@ import {
   Spinner,
 } from "@/native/stash";
 import { SourceOrderList } from "./source-order-list";
+import { JackettStatus } from "./jackett-status";
 import {
   type AfterDecision,
   afterDecision,
@@ -340,14 +341,24 @@ function PluginSettingsSection(): unknown {
           sub={t("dp.settings.jackettHint")}
         >
           {cfg ? (
-            <Switch
-              id="sdr-dp-jackett-enabled"
-              checked={enabled(
-                "jackettEnabled",
-                Boolean(text("jackettUrl") && text("jackettApiKey"))
-              )}
-              onChange={(on) => save("jackettEnabled", on)}
-            />
+            <span className="sdr-dp-setting-controls">
+              <JackettStatus
+                url={text("jackettUrl")}
+                apiKey={text("jackettApiKey")}
+                on={enabled(
+                  "jackettEnabled",
+                  Boolean(text("jackettUrl") && text("jackettApiKey"))
+                )}
+              />
+              <Switch
+                id="sdr-dp-jackett-enabled"
+                checked={enabled(
+                  "jackettEnabled",
+                  Boolean(text("jackettUrl") && text("jackettApiKey"))
+                )}
+                onChange={(on) => save("jackettEnabled", on)}
+              />
+            </span>
           ) : null}
         </Setting>
         {cfg &&

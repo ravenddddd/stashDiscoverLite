@@ -6,7 +6,7 @@
  * itself. The list is cached for the session: a search index rarely changes
  * while the page is open.
  */
-import { runPluginOp } from "./plugin-op";
+import { runPluginOp, type ServerText } from "./plugin-op";
 
 export interface JackettIndexer {
   id: string;
@@ -43,4 +43,31 @@ export function jackettIndexers(): Promise<JackettIndexer[]> {
       return [];
     });
   return pending;
+}
+
+export interface JackettCheck {
+  /** The auto check has two states: a usable Jackett, or a failure. */
+  state: "ok" | "fail";
+  /** A message object (`{code, params}`) or a third-party body, as-is. */
+  detail?: ServerText;
+  hint?: ServerText;
+  checked_at?: number;
+}
+
+/**
+ * One connection check for the settings row: a single `t=caps` request from
+ * the Stash host (the browser never talks to Jackett). The values are what the
+ * row currently holds, so a just-saved URL or key is what gets checked.
+ */
+export function jackettCheck(input: {
+  url: string;
+  key: string;
+  timeout?: number;
+}): Promise<JackettCheck> {
+  return runPluginOp<JackettCheck>({
+    mode: "test_jackett",
+    url: input.url,
+    key: input.key,
+    timeout: input.timeout,
+  });
 }

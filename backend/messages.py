@@ -28,9 +28,10 @@ PARAMS = {
     "jackett.missing": (),
     "jackett.reachable": ("host",),
     "jackett.reachableTitled": ("host", "title"),
-    "jackett.notXML": (),
+    "jackett.errorResponse": ("description",),
     "jackett.keyRejected": ("status",),
     "jackett.keyRejectedHint": (),
+    "jackett.notTorznab": (),
     # Connection test: the downloader.
     "downloader.missing": (),
     "qb.loginRefused": ("status",),
