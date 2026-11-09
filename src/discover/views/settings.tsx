@@ -23,7 +23,7 @@ import {
   FormSwitch,
   Spinner,
 } from "@/native/stash";
-import { brandNameForEndpoint } from "@/lib/brand";
+import { boxNameForEndpoint } from "@/lib/box-name";
 import { runPluginTask } from "@/api/catalog";
 import {
   pluginErrorMessage,
@@ -193,7 +193,7 @@ function PluginSettingsSection(): unknown {
                 (box) =>
                   [
                     box.endpoint,
-                    brandNameForEndpoint(box.endpoint, box.name),
+                    boxNameForEndpoint(box.endpoint, box.name),
                   ] as [string, string]
               ),
             ]}

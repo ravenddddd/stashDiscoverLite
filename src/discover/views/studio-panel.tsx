@@ -17,7 +17,7 @@ import { lookupStudios } from "@/data/studio-links";
 import { catalogSceneItem } from "../data/catalog";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
-import { brandNameForEndpoint } from "@/lib/brand";
+import { boxNameForEndpoint } from "@/lib/box-name";
 import { pageActions } from "../context";
 import { pageState as state } from "../state";
 import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
@@ -70,7 +70,7 @@ function fromLocalStudio(found: Record<string, unknown>): StudioProfile {
       .map((id) => ({
         endpoint: String(id.endpoint),
         stash_id: String(id.stash_id),
-        name: brandNameForEndpoint(String(id.endpoint)),
+        name: boxNameForEndpoint(String(id.endpoint)),
       })),
   };
 }
@@ -148,7 +148,7 @@ export function StudioFilterView(): unknown {
             {
               endpoint,
               stash_id: wantedId,
-              name: brandNameForEndpoint(endpoint),
+              name: boxNameForEndpoint(endpoint),
             },
           ];
         }
@@ -195,7 +195,7 @@ export function StudioFilterView(): unknown {
         if (!live || !result) return;
         const box = {
           endpoint,
-          name: brandNameForEndpoint(endpoint),
+          name: boxNameForEndpoint(endpoint),
           apiKey: "",
         };
         setWorks(

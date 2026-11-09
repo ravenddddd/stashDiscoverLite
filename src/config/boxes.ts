@@ -1,4 +1,5 @@
 import { callGQL } from "@/api/stash";
+import { setBoxNames } from "@/lib/box-name";
 
 /**
  * The stash-box instances Stash is configured with.
@@ -54,12 +55,15 @@ export async function getStashBoxes(): Promise<StashBox[]> {
   cached = boxes.filter(
     (box) => box?.endpoint && !UNSUPPORTED_BOX.test(box.endpoint)
   );
+  // The plugin shows the name the reader gave each box, not a brand table.
+  setBoxNames(cached);
   return cached;
 }
 
 /** For tests, and for a reload that should re-read the configuration. */
 export function resetStashBoxesCache(): void {
   cached = null;
+  setBoxNames([]);
 }
 
 /**
