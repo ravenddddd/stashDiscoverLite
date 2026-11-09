@@ -20,11 +20,14 @@ import {
   Button,
   Card,
   FormControl,
+  FormattedMessage,
   FormSwitch,
+  RouterLink,
   Spinner,
 } from "@/native/stash";
 import { SourceOrderList } from "./source-order-list";
 import { runPluginTask } from "@/api/catalog";
+import { getStashBoxes } from "@/config/boxes";
 import {
   pluginErrorMessage,
   runPluginOp,
@@ -33,7 +36,7 @@ import {
 } from "@/api/plugin-op";
 import { pageActions } from "../context";
 import type { BoxLike } from "../data/source";
-import { LS_PREFIX, pageState as state } from "../state";
+import { LS_PREFIX, notifyPage, pageState as state } from "../state";
 
 /** `SettingSection` from Stash: a heading over a card. */
 function SettingSection(props: {
@@ -139,12 +142,28 @@ function TextSetting(props: {
 function PluginSettingsSection(): unknown {
   const [cfg, setCfg] = React.useState<Record<string, unknown> | null>(null);
   const [note, setNote] = React.useState("");
+  // The source list is drawn from Stash's configured boxes. Reaching this page
+  // by address never loads the datasets that fill them, so it reads them here.
+  const [boxesReady, setBoxesReady] = React.useState(
+    () => (state.boxes as BoxLike[]).length > 0
+  );
 
   React.useEffect(() => {
     readPluginSettings(true)
       .then((value) => setCfg(value))
       .catch(() => setCfg({}));
   }, []);
+
+  React.useEffect(() => {
+    if (boxesReady) return;
+    getStashBoxes()
+      .then((boxes) => {
+        state.boxes = boxes as BoxLike[];
+        setBoxesReady(true);
+        notifyPage();
+      })
+      .catch(() => setBoxesReady(true));
+  }, [boxesReady]);
 
   const value = cfg ?? {};
   const text = (key: string): string => {
@@ -182,21 +201,36 @@ function PluginSettingsSection(): unknown {
     <>
       <SettingSection heading={t("dp.settings.plugin")}>
         {/* The sources are a list, not one row's control: the order and the
-            switches together decide what every read uses. */}
+            switches together decide what every read uses. The add button opens
+            Stash's own metadata-providers tab; the stash-box section carries
+            `id="stash-boxes"`, which the browser's fragment scrolling honours. */}
         <div className="setting sdr-setting-block">
           <div>
             <h3>{t("dp.settings.source")}</h3>
             <div className="sub-heading">{t("dp.settings.sourceHint")}</div>
           </div>
+          <div>
+            {/* A router link drawn as a button (Stash's LinkContainer shape):
+                the click stays in this tab and in the SPA. */}
+            <RouterLink
+              to="/settings?tab=metadata-providers#stash-boxes"
+              className="btn btn-primary"
+            >
+              <FormattedMessage id="actions.add" />
+            </RouterLink>
+          </div>
         </div>
-        <SourceOrderList
-          boxes={state.boxes as BoxLike[]}
-          value={value.sources}
-          onChange={(next) => {
-            save("sources", JSON.stringify(next));
-            reloadDatasets();
-          }}
-        />
+        {boxesReady ? (
+          <SourceOrderList
+            boxes={state.boxes as BoxLike[]}
+            value={value.sources}
+            onChange={(next) => {
+              save("sources", JSON.stringify(next));
+              reloadDatasets();
+            }}
+          />
+        ) : null}
+
         <Setting
           heading={t("dp.settings.window")}
           sub={t("dp.settings.windowHint")}

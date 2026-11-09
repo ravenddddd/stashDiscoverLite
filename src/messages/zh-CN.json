@@ -102,6 +102,7 @@
   "dp.settings.source": "数据源",
   "dp.settings.sourceHint": "顺序决定使用哪个源：排在最前且已启用的那个。拖动左侧把手排序；开关可以停用某个源而不把它删掉。",
   "dp.settings.sourceDrag": "拖动排序",
+  "dp.settings.sourceEmpty": "Stash 里还没配置任何 stash-box。请在 Stash 的 Settings → Metadata Providers 里添加。",
   "dp.settings.upcoming": "包含未发售",
   "dp.settings.upcomingHint": "显示尚未发售的场景（预告）",
   "dp.settings.window": "最近窗口（天）",

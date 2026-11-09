@@ -1929,8 +1929,25 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 .setting-section .setting:not(:last-child) { border-bottom: 1px solid #000; }
 /* The source list: Stash's setting row shape, one row per stash-box. The
    switch is the row's native control; the grip is the only drag handle. */
-.sdr-setting-block { border-bottom: 0; }
+/* The source heading is a setting row with the add button where a control
+   goes: heading left, button right, both starting at the row's top. */
+.setting-section .setting.sdr-setting-block { align-items: flex-start; }
+.setting-section .setting.sdr-setting-block > div:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+.setting-section .setting.sdr-setting-block > div:last-child {
+  min-width: 0;
+  text-align: right;
+}
+.setting-section .setting.sdr-setting-block h3 { margin-bottom: 0.25rem; }
+.setting-section .setting.sdr-setting-block .sub-heading { line-height: 1.5; }
 .sdr-source-list { width: 100%; }
+.sdr-source-empty {
+  color: var(--sdr-sx-tx2);
+  padding: 10px 15px 16px;
+}
 .sdr-source-row {
   align-items: center;
   display: flex;
@@ -1938,7 +1955,8 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   padding: 10px 15px;
   width: 100%;
 }
-.sdr-source-row:not(:last-child) { border-bottom: 1px solid #000; }
+/* Every row closes itself, so the list ends on a line above the add row. */
+.sdr-source-row { border-bottom: 1px solid #000; }
 .sdr-source-row.is-off { opacity: 0.55; }
 /* SortableJS marks the row left behind and the row being carried. */
 .sdr-source-row.sdr-source-ghost { opacity: 0.3; }

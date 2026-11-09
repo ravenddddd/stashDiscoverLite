@@ -73,6 +73,12 @@ export function SourceOrderList(props: {
     changed.current(next);
   };
 
+  if (!list.length) {
+    return (
+      <div className="sdr-source-empty">{t("dp.settings.sourceEmpty")}</div>
+    );
+  }
+
   return (
     <div className="sdr-source-list" ref={hostRef}>
       {list.map((entry) => {
