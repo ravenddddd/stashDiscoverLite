@@ -14,6 +14,7 @@ import {
   writePluginSetting,
 } from "@/config/plugin-settings";
 import { lookupStudios } from "@/data/studio-links";
+import { boxIdFor, type StashIdLike } from "@/lib/stash-id";
 import { catalogSceneItem } from "../data/catalog";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
@@ -36,9 +37,12 @@ function currentSource():
 }
 
 /** The local studio record, in the shape the page renders. */
-function fromLocalStudio(found: Record<string, unknown>): StudioProfile {
+function fromLocalStudio(
+  found: Record<string, unknown>,
+  endpoint: string
+): StudioProfile {
   const parent = found.parent_studio as
-    | { id?: unknown; name?: unknown }
+    | { id?: unknown; name?: unknown; stash_ids?: StashIdLike[] }
     | null
     | undefined;
   const tags = Array.isArray(found.tags) ? found.tags : [];
@@ -56,8 +60,7 @@ function fromLocalStudio(found: Record<string, unknown>): StudioProfile {
         ? {
             id: String(parent?.id ?? ""),
             name: String(parent?.name ?? ""),
-            // A local record's parent is a local studio: its id is not a box id.
-            local: true,
+            boxId: boxIdFor(parent?.stash_ids, endpoint),
           }
         : null,
     tags: tags
@@ -65,6 +68,7 @@ function fromLocalStudio(found: Record<string, unknown>): StudioProfile {
       .map((tag) => ({
         id: String(tag.id ?? ""),
         name: String(tag.name ?? ""),
+        boxId: boxIdFor(tag.stash_ids as StashIdLike[], endpoint),
       }))
       .filter((tag) => tag.name),
     stashIds: stashIds
@@ -95,9 +99,11 @@ function fromBoxStudio(profile: {
     urls: profile.urls ?? [],
     parent: profile.parent?.id
       ? {
+          // A source record's parent is a box studio: the same id the plugin
+          // page is keyed by.
           id: String(profile.parent.id),
           name: String(profile.parent.name ?? ""),
-          local: false,
+          boxId: String(profile.parent.id),
         }
       : null,
   };
@@ -143,7 +149,7 @@ export function StudioFilterView(): unknown {
           { id: local.id }
         );
         const found = data?.findStudio;
-        return found ? fromLocalStudio(found) : null;
+        return found ? fromLocalStudio(found, endpoint) : null;
       })
       .then((localProfile) => {
         if (!live || localProfile) return localProfile;

@@ -67,6 +67,25 @@ describe("TagPage", () => {
     expect(container.querySelector(".detail-header.collapsed")).not.toBeNull();
   });
 
+  it("opens a relative on the plugin page when its box id is known", () => {
+    const { container } = render(
+      React.createElement(TagPage, {
+        endpoint: "https://stashdb.org/graphql",
+        profile: {
+          name: "Child",
+          parents: [{ id: "p1", name: "Parent", boxId: "box-p1" }],
+        },
+      })
+    );
+    expect(
+      container
+        .querySelector(".detail-item.parent_tags a")
+        ?.getAttribute("href")
+    ).toBe(
+      "/plugins/stashDiscoverLite/tag/box-p1?endpoint=https%3A%2F%2Fstashdb.org%2Fgraphql"
+    );
+  });
+
   it("marks a tag that is only on the source", () => {
     const { container } = render(
       React.createElement(TagPage, {

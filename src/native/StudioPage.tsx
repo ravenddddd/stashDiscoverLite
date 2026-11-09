@@ -16,7 +16,7 @@
  * as plain fields; the source links are the stash-id pills the performer page
  * already uses, and the parent studio opens this plugin's own studio page.
  */
-import { appUrl, discoverStudioPath } from "@/lib/url";
+import { appUrl, discoverStudioPath, discoverTagPath } from "@/lib/url";
 import { localImage } from "@/lib/image-cache";
 import { defaultEntityImage } from "@/lib/default-image";
 import {
@@ -46,13 +46,13 @@ export interface StudioProfile {
   details?: string | null;
   urls?: string[];
   /**
-   * The parent studio, when there is one. `local` means the id is a local
-   * Stash id (the profile came from the library), so it opens Stash's own
-   * studio page; otherwise it is a box id and opens this plugin's page.
+   * The parent studio, when there is one. `id` is the local Stash id (the
+   * profile came from the library) and `boxId` the same studio's id on the
+   * source; the plugin page is keyed by the box one.
    */
-  parent?: { id?: string; name?: string; local?: boolean } | null;
+  parent?: { id?: string; name?: string; boxId?: string } | null;
   /** The local studio's tags; a source-only studio has none. */
-  tags?: Array<{ id?: string; name?: string }>;
+  tags?: Array<{ id?: string; name?: string; boxId?: string }>;
   stashIds?: StashID[];
 }
 
@@ -116,9 +116,9 @@ function StudioDetailsPanel(props: {
           profile.parent?.name && profile.parent.id ? (
             <RouterLink
               to={
-                profile.parent.local
-                  ? `/studios/${encodeURIComponent(profile.parent.id)}`
-                  : discoverStudioPath(profile.parent.id, props.endpoint)
+                profile.parent.boxId
+                  ? discoverStudioPath(profile.parent.boxId, props.endpoint)
+                  : `/studios/${encodeURIComponent(profile.parent.id)}`
               }
             >
               {profile.parent.name}
@@ -137,7 +137,13 @@ function StudioDetailsPanel(props: {
               {tags.map((tag) => (
                 <li key={tag.id || tag.name}>
                   <Badge variant="secondary" className="tag-item tag-link">
-                    <a href={appUrl(`/tags/${String(tag.id ?? "")}`)}>
+                    <a
+                      href={appUrl(
+                        tag.boxId
+                          ? discoverTagPath(tag.boxId, props.endpoint)
+                          : `/tags/${String(tag.id ?? "")}`
+                      )}
+                    >
                       {tag.name}
                     </a>
                   </Badge>

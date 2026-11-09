@@ -321,7 +321,7 @@ export function getTrendingPerformers(
     return catalogTrendPerformers(
       base.source.endpoint,
       genders,
-      opts.perPage || 24
+      opts.perPage || 40
     ).then((performers) => ({
       source: base.source,
       fromCache: "store",

@@ -209,11 +209,10 @@ function TagChip(props: {
   const name = props.tag.name ?? "";
   const id = props.tag.id ?? "";
   const localId = props.tag.localId;
-  const href = localId
-    ? appUrl(`/tags/${localId}`)
-    : id && props.endpoint
-      ? appUrl(discoverTagPath(id, props.endpoint))
-      : "";
+  // Always the plugin's tag page: the box id is what it is keyed by, and a
+  // local tag's page is one pill away on it.
+  const href =
+    id && props.endpoint ? appUrl(discoverTagPath(id, props.endpoint)) : "";
   return (
     <Badge variant="secondary" className="tag-item tag-link">
       {href ? (
@@ -429,11 +428,7 @@ export function ModalDetails(): unknown {
                     studioBoxId
                       ? () =>
                           window.open(
-                            localStudio
-                              ? appUrl(`/studios/${localStudio.id}`)
-                              : appUrl(
-                                  discoverStudioPath(studioBoxId, endpoint)
-                                ),
+                            appUrl(discoverStudioPath(studioBoxId, endpoint)),
                             "_blank",
                             "noopener,noreferrer"
                           )

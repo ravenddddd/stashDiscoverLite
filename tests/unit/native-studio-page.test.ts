@@ -21,7 +21,7 @@ describe("StudioPage", () => {
           aliases: ["One", "Two"],
           details: "A studio.",
           urls: ["https://studio.example/"],
-          parent: { id: "parent-1", name: "Parent Studio" },
+          parent: { id: "parent-1", name: "Parent Studio", boxId: "parent-1" },
           tags: [{ id: "t1", name: "Tag One" }],
           stashIds: [
             {
@@ -77,15 +77,15 @@ describe("StudioPage", () => {
     expect(container.querySelector(".sdr-title-cloud")).not.toBeNull();
   });
 
-  it("opens a local parent on Stash's own studio page", () => {
-    // A local record's parent id is a Stash id, not a box id: the plugin page
-    // would have nothing to look up.
+  it("falls back to Stash's page when the parent has no box id", () => {
+    // A local record whose parent is not linked to this source has only a
+    // Stash id; the plugin page would have nothing to look up.
     const { container } = render(
       React.createElement(StudioPage, {
         endpoint: ENDPOINT,
         profile: {
           name: "Child",
-          parent: { id: "5", name: "Parent", local: true },
+          parent: { id: "5", name: "Parent" },
         },
       })
     );

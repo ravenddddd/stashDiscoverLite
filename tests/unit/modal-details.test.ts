@@ -259,7 +259,10 @@ describe("the details block", () => {
     const links = [...container.querySelectorAll(".tag-link a")];
     expect(links).toHaveLength(2);
     expect(links[0]?.textContent).toBe("Local Tag");
-    expect(links[0]?.getAttribute("href")).toContain("/tags/7");
+    // Both open the plugin's tag page: the box id is what it is keyed by.
+    expect(links[0]?.getAttribute("href")).toContain(
+      "/plugins/stashDiscoverLite/tag/t1"
+    );
     expect(links[0]?.getAttribute("title")).toBeNull();
 
     expect(links[1]?.textContent).toBe("Box Only");

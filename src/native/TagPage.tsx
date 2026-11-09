@@ -17,6 +17,7 @@
  * tag pages.
  */
 import { defaultEntityImage } from "@/lib/default-image";
+import { discoverTagPath } from "@/lib/url";
 import {
   AliasList,
   DetailImage,
@@ -36,8 +37,8 @@ export interface TagProfile {
   image?: string;
   description?: string | null;
   aliases?: string[];
-  parents?: Array<{ id?: string; name?: string }>;
-  children?: Array<{ id?: string; name?: string }>;
+  parents?: Array<{ id?: string; name?: string; boxId?: string }>;
+  children?: Array<{ id?: string; name?: string; boxId?: string }>;
   stashIds?: StashID[];
 }
 
@@ -62,7 +63,8 @@ function stashIdList(ids: StashID[] | undefined): unknown {
 
 /** One related tag, as Stash's `TagLink` draws it in the details panel. */
 function TagLinks(props: {
-  tags?: Array<{ id?: string; name?: string }>;
+  tags?: Array<{ id?: string; name?: string; boxId?: string }>;
+  endpoint?: string;
 }): unknown {
   const tags = (props.tags ?? []).filter((tag) => tag?.name);
   if (!tags.length) return null;
@@ -70,7 +72,11 @@ function TagLinks(props: {
     <ul className="pl-0">
       {tags.map((tag) => (
         <li key={tag.id || tag.name}>
-          {tag.id ? (
+          {tag.boxId ? (
+            <RouterLink to={discoverTagPath(tag.boxId, props.endpoint)}>
+              {tag.name}
+            </RouterLink>
+          ) : tag.id ? (
             <RouterLink to={`/tags/${encodeURIComponent(tag.id)}`}>
               {tag.name}
             </RouterLink>
@@ -86,6 +92,7 @@ function TagLinks(props: {
 /** `TagDetailsPanel`, with the fields a tag page has. */
 function TagDetailsPanel(props: {
   profile: TagProfile;
+  endpoint?: string;
   fullWidth?: boolean;
 }): unknown {
   const profile = props.profile;
@@ -102,12 +109,20 @@ function TagDetailsPanel(props: {
       />
       <DetailItem
         id="parent_tags"
-        value={parents.length ? <TagLinks tags={parents} /> : undefined}
+        value={
+          parents.length ? (
+            <TagLinks tags={parents} endpoint={props.endpoint} />
+          ) : undefined
+        }
         fullWidth={props.fullWidth}
       />
       <DetailItem
         id="sub_tags"
-        value={children.length ? <TagLinks tags={children} /> : undefined}
+        value={
+          children.length ? (
+            <TagLinks tags={children} endpoint={props.endpoint} />
+          ) : undefined
+        }
         fullWidth={props.fullWidth}
       />
       <DetailItem
@@ -127,6 +142,8 @@ export function TagPage(props: {
   profile: TagProfile;
   /** The record is still on its way. */
   loading?: boolean;
+  /** The source the tag belongs to, for the related-tag links. */
+  endpoint?: string;
   /** Only on the source: the name carries the cloud marker. */
   sourceOnly?: boolean;
   /** The tab area: the scene list. */
@@ -179,7 +196,11 @@ export function TagPage(props: {
                     />
                   </DetailTitle>
                   <AliasList aliases={profile.aliases} />
-                  <TagDetailsPanel profile={profile} fullWidth={!collapsed} />
+                  <TagDetailsPanel
+                    profile={profile}
+                    endpoint={props.endpoint}
+                    fullWidth={!collapsed}
+                  />
                 </div>
               </div>
             </>

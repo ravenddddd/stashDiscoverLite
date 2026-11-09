@@ -125,11 +125,9 @@ function CardPopovers(props: {
 
   const tags = view.tags.map((tag) => {
     const local = localTags.get(tag.id);
-    const href = local
-      ? appUrl(`/tags/${local.id}`)
-      : tag.id && endpoint
-        ? appUrl(discoverTagPath(tag.id, endpoint))
-        : "";
+    // Always the plugin's own page; the box id is what it is keyed by.
+    const href =
+      tag.id && endpoint ? appUrl(discoverTagPath(tag.id, endpoint)) : "";
     return {
       key: tag.id || tag.name,
       name: local?.name || tag.name,
@@ -148,11 +146,9 @@ function CardPopovers(props: {
         performer.id && endpoint
           ? discoverPerformerPath(performer.id, endpoint)
           : "";
-      const href = local
-        ? appUrl(`/performers/${local.id}`)
-        : path
-          ? appUrl(path)
-          : "";
+      // The plugin's own page for both: a performer in the library keeps its
+      // own page one pill away there.
+      const href = path ? appUrl(path) : "";
       return {
         key: performer.id || performer.name,
         name: local?.name || performer.name,

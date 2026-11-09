@@ -130,7 +130,7 @@ test("opens the scene modal with box metadata and closes it", async ({
     await page.evaluate(
       () => (window as unknown as { __sdrOpened?: string }).__sdrOpened
     )
-  ).toContain("/performers/");
+  ).toContain("/plugins/stashDiscoverLite/performer/");
 
   // Stash's Bootstrap renders the header's close control as a plain button.
   await page.locator(".sdr-scene-modal .modal-header button").first().click();

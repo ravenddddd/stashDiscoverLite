@@ -68,7 +68,7 @@ export function FilterScenes(props: {
     "desc"
   );
   const [perPage, setPerPage] = React.useState(() =>
-    toNum(dpPrefs().perPage, 24)
+    toNum(dpPrefs().perPage, 40)
   );
   const [zoom, setZoom] = React.useState(1);
   const [page, setPage] = React.useState(pageFromUrl);

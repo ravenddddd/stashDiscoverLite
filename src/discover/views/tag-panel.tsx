@@ -13,6 +13,7 @@ import {
   writePluginSetting,
 } from "@/config/plugin-settings";
 import { lookupTags } from "@/data/tag-links";
+import { boxIdFor, type StashIdLike } from "@/lib/stash-id";
 import { catalogSceneItem } from "../data/catalog";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
@@ -35,7 +36,10 @@ function currentSource():
 }
 
 /** The local tag record, in the shape the page renders. */
-function fromLocalTag(found: Record<string, unknown>): TagProfile {
+function fromLocalTag(
+  found: Record<string, unknown>,
+  endpoint: string
+): TagProfile {
   const rows = (value: unknown): Array<{ id?: string; name?: string }> =>
     Array.isArray(value)
       ? value
@@ -43,6 +47,7 @@ function fromLocalTag(found: Record<string, unknown>): TagProfile {
           .map((row) => ({
             id: String(row.id ?? ""),
             name: String(row.name ?? ""),
+            boxId: boxIdFor(row.stash_ids as StashIdLike[], endpoint),
           }))
           .filter((row) => row.name)
       : [];
@@ -118,7 +123,7 @@ export function TagFilterView(): unknown {
           { id: local.id }
         );
         const found = data?.findTag;
-        return found ? fromLocalTag(found) : null;
+        return found ? fromLocalTag(found, endpoint) : null;
       })
       .then((localProfile) => {
         if (!live || localProfile) return localProfile;
@@ -242,6 +247,7 @@ export function TagFilterView(): unknown {
     <TagPage
       profile={profile ?? {}}
       loading={detailLoading}
+      endpoint={endpoint}
       sourceOnly={sourceOnly}
     >
       <Tabs

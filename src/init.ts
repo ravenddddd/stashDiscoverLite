@@ -137,17 +137,9 @@ export function installPlugin(): void {
 
   setModalDetailsHandlers({
     onPerformer: (item, performer) => {
-      // A performer linked to the library opens their local page; one that
-      // only exists on the source opens the plugin's performer page.
+      // Always the plugin's own page — the box id is what it is keyed by, and
+      // a performer in the library keeps a link to their local page there.
       const source = item as { endpoint?: string | null };
-      if (performer.localId) {
-        window.open(
-          appUrl("/performers/" + performer.localId),
-          "_blank",
-          "noopener,noreferrer"
-        );
-        return;
-      }
       window.open(
         appUrl(discoverPerformerPath(String(performer.id), source.endpoint)),
         "_blank",

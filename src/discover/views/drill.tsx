@@ -127,7 +127,7 @@ export function DrillView(props: { view: string }): unknown {
 
   const prefs = dpPrefs();
   const sort = state.sort || config.sort;
-  const perPage = toNum(prefs.perPage, 24);
+  const perPage = toNum(prefs.perPage, 40);
   const all = sortItems(
     filterItems(config.items(data) as never, state.search),
     sort
