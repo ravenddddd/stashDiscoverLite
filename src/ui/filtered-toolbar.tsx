@@ -7,6 +7,7 @@
  * but each wires the props to its own state: the two live in different
  * bundles, so they never share a store.
  */
+import type { SceneStateFilter } from "@/config/scene-state";
 import { t, tn } from "@/lib/i18n";
 import {
   Button,
@@ -16,6 +17,7 @@ import {
   OverlayTrigger,
   Tooltip,
 } from "@/native/stash";
+import { StateFilterButton } from "@/ui/state-filter-button";
 import { ClearableInput } from "@/native/ClearableInput";
 import { PageSizeSelector } from "@/native/PageSizeSelector";
 import { SortBySelect } from "@/native/SortBySelect";
@@ -44,6 +46,9 @@ export function FilteredToolbar(props: {
   onReleasedOnly(on: boolean): void;
   /** A surface-specific control, e.g. the tab's "scan" button. */
   extra?: unknown;
+  /** The tri-state scene filter: normal, wanted or ignored. */
+  sceneState?: SceneStateFilter;
+  onSceneState?(next: SceneStateFilter): void;
   /** The entity's source switch, drawn after the page size. */
   sourceSwitch?: unknown;
   /** The tab's multi-select bar, when selection mode is on. */
@@ -140,6 +145,13 @@ export function FilteredToolbar(props: {
           </Button>
         </OverlayTrigger>
       )}
+
+      {props.sceneState && props.onSceneState ? (
+        <StateFilterButton
+          state={props.sceneState}
+          onSelect={props.onSceneState}
+        />
+      ) : null}
 
       {props.selection}
 

@@ -16,7 +16,7 @@ import { Button } from "@/native/stash";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { SceneList } from "@/ui/scene-list";
-import { retryLoad, setIgnoredShown } from "../controller";
+import { retryLoad } from "../controller";
 import { sessionState as _state } from "../state/session";
 import { useTabView } from "../state/tab-view";
 import { TabFooter } from "./footer";
@@ -52,9 +52,11 @@ function ContentHeader(): unknown {
   // Re-render on every publish; the fields come straight from sessionState.
   const view = useTabView((state) => state);
 
-  const hiddenIgnored = _state.showIgnored ? 0 : _state.hiddenIgnored;
-  if (!view.errorText && !_state.showIgnored && hiddenIgnored === 0)
-    return null;
+  // The count belongs to the normal view: the other two states are about one
+  // list, and "ignored" shows those rows rather than hiding them.
+  const hiddenIgnored =
+    _state.sceneState === "normal" ? _state.hiddenIgnored : 0;
+  if (!view.errorText && hiddenIgnored === 0) return null;
 
   return (
     <>
@@ -69,25 +71,12 @@ function ContentHeader(): unknown {
         </div>
       ) : null}
 
-      {_state.showIgnored || hiddenIgnored > 0 ? (
+      {/* The toolbar's tri-state filter owns showing ignored rows now; the
+          strip only says how many the current view left out. */}
+      {hiddenIgnored > 0 ? (
         <div className="sdr-window-row">
           <div className="sdr-window-group">
-            <Chip
-              text={
-                _state.showIgnored
-                  ? t("tab.ignored.shown")
-                  : t("tab.ignored.hidden", { count: hiddenIgnored })
-              }
-            />
-            <SmallButton
-              kind="secondary"
-              label={
-                _state.showIgnored
-                  ? t("tab.ignored.hide")
-                  : t("tab.ignored.show")
-              }
-              onClick={() => setIgnoredShown(!_state.showIgnored)}
-            />
+            <Chip text={t("tab.ignored.hidden", { count: hiddenIgnored })} />
           </div>
         </div>
       ) : null}

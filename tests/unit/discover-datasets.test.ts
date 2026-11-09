@@ -134,6 +134,7 @@ describe("getDiscoverData", () => {
       since: "since-30",
       releasedOnly: true,
       missingOnly: true,
+      excludeWanted: true,
       limit: 200,
     });
     expect(result.fromCache).toBe("store");
@@ -179,6 +180,7 @@ describe("getTrendingData", () => {
       stream: "trend",
       limit: 30,
       missingOnly: true,
+      excludeWanted: true,
       includeUpcoming: false,
     });
     expect(result.fromCache).toBe("store");
@@ -200,6 +202,7 @@ describe("getLatestData", () => {
       stream: "latest",
       limit: 30,
       missingOnly: true,
+      excludeWanted: true,
       includeUpcoming: false,
     });
     expect(result.items).toHaveLength(1);

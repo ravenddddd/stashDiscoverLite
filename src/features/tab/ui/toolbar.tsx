@@ -20,6 +20,7 @@ import {
   changeSort,
   scanEntity,
   setReleasedOnly,
+  setSceneState,
   setSearchQuery,
   setSource,
   setZoom,
@@ -48,6 +49,8 @@ export function TabToolbar(): unknown {
       selecting={state.selecting}
       releasedOnly={state.releasedOnly}
       onReleasedOnly={(on) => void setReleasedOnly(on)}
+      sceneState={state.sceneState}
+      onSceneState={(next) => void setSceneState(next)}
       extra={
         locked ? (
           <Button variant="secondary" onClick={() => void scanEntity()}>

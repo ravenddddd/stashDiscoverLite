@@ -29,6 +29,7 @@ import {
 import {
   openEntitySource,
   setIncludeUpcoming,
+  setSceneState,
   switchPerfTab,
   switchStudioTab,
   switchTagTab,
@@ -87,6 +88,9 @@ export function installDiscoverPage(): void {
     },
     setIncludeUpcoming: (includeUpcoming) => {
       setIncludeUpcoming(includeUpcoming);
+    },
+    setSceneState: (sceneState) => {
+      setSceneState(sceneState);
     },
     openEntitySource: (kind, boxId, endpoint) => {
       openEntitySource(kind, boxId, endpoint);

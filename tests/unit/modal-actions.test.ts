@@ -17,6 +17,8 @@ import { act, cleanup, render } from "@testing-library/react";
 
 const search = vi.fn();
 const ignore = vi.fn();
+const want = vi.fn();
+const wanted = vi.fn(() => false);
 const refresh = vi.fn();
 
 function button(selector: string): HTMLButtonElement {
@@ -36,7 +38,7 @@ beforeEach(() => {
   act(() => {
     openModalSearch({}, {});
   });
-  setSceneActionHandlers({ search, ignore, refresh });
+  setSceneActionHandlers({ search, ignore, want, wanted, refresh });
   document.body.innerHTML = "";
   act(() => {
     render(React.createElement(SceneActions));
@@ -49,10 +51,23 @@ afterEach(() => {
 });
 
 describe("the scene action row", () => {
-  it("renders the refresh, search and ignore actions", () => {
+  it("renders the refresh, search, want and ignore actions", () => {
     expect(document.querySelector(".sdr-refresh-btn")).not.toBeNull();
     expect(document.querySelector(".btn.btn-primary")).not.toBeNull();
+    expect(document.querySelector(".sdr-want-btn")).not.toBeNull();
     expect(document.querySelector(".sdr-ban-btn")).not.toBeNull();
+  });
+
+  it("marks the scene as wanted and shows the state on the button", () => {
+    const wantButton = button(".sdr-want-btn");
+    // The start state comes from the controller; false leaves it secondary.
+    expect(wantButton.getAttribute("aria-pressed")).toBe("false");
+    act(() => {
+      wantButton.click();
+    });
+    expect(want).toHaveBeenCalledTimes(1);
+    expect(wantButton.getAttribute("aria-pressed")).toBe("true");
+    expect(wantButton.textContent).toContain("Wanted");
   });
 
   it("refreshes the scene and stays disabled while it runs", async () => {

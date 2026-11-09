@@ -9,6 +9,7 @@
 import { boxTagProfile, catalogScenes } from "@/api/catalog";
 import { readPluginSettings } from "@/config/plugin-settings";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
+import { sceneStateQuery } from "@/config/scene-state";
 import { lookupTags } from "@/data/tag-links";
 import { boxIdFor, type StashIdLike } from "@/lib/stash-id";
 import { catalogSceneItem } from "../data/catalog";
@@ -191,6 +192,7 @@ export function TagFilterView(): unknown {
       endpoint,
       tag: wantedId,
       missingOnly: true,
+      ...sceneStateQuery(state.sceneState),
       releasedOnly: !includeUpcoming,
       limit: 0,
     })
@@ -213,7 +215,7 @@ export function TagFilterView(): unknown {
     return () => {
       live = false;
     };
-  }, [endpoint, wantedId, includeUpcoming, settingsLoaded]);
+  }, [endpoint, wantedId, includeUpcoming, state.sceneState, settingsLoaded]);
 
   // The page layer: the address carries it, the shell re-reads with it.
   const toggleReleased = (releasedOnly: boolean): void => {
@@ -282,6 +284,8 @@ export function TagFilterView(): unknown {
               items={recent}
               releasedOnly={!includeUpcoming}
               onReleasedOnly={toggleReleased}
+              sceneState={state.sceneState}
+              onSceneState={(next) => pageActions().setSceneState?.(next)}
               sourceSwitch={sourceSwitch}
             />
           ) : (
@@ -297,6 +301,8 @@ export function TagFilterView(): unknown {
               items={works}
               releasedOnly={!includeUpcoming}
               onReleasedOnly={toggleReleased}
+              sceneState={state.sceneState}
+              onSceneState={(next) => pageActions().setSceneState?.(next)}
               sourceSwitch={sourceSwitch}
             />
           ) : (

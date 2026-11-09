@@ -32,19 +32,39 @@ def clear(conn, endpoint):
     conn.commit()
 
 
-def page(conn, endpoint, limit, offset, missing_only=False):
+def page(conn, endpoint, limit, offset, missing_only=False, decision=None):
     """`(scene_id, rank)` in rank order.
 
     `missing_only` leaves out the rows the library owns, by the same
     ownership key the catalog read uses (`owned_keys.key`, the lowercased
-    `<endpoint>:<scene id>`). The clause runs before LIMIT/OFFSET, so the
-    page is a slice of the filtered ranking and its order is unchanged.
+    `<endpoint>:<scene id>`). `decision` is the tri-state scene filter: the
+    same keys, from the `decisions` table — `wanted` keeps only wanted rows,
+    `ignored` only ignored ones, and `normal` drops both, which is the plain
+    unfiltered ranking. Both clauses run before LIMIT/OFFSET, so the page is a
+    slice of the filtered ranking and its order is unchanged.
     """
     clause = ""
     if missing_only:
-        clause = (
+        clause += (
             " AND NOT EXISTS (SELECT 1 FROM owned_keys o"
             " WHERE o.key = lower(t.endpoint || ':' || t.scene_id))"
+        )
+    if decision == "wanted":
+        clause += (
+            " AND EXISTS (SELECT 1 FROM decisions d"
+            " WHERE d.kind='wanted'"
+            " AND d.key = lower(t.endpoint || ':' || t.scene_id))"
+        )
+    elif decision == "ignored":
+        clause += (
+            " AND EXISTS (SELECT 1 FROM decisions d"
+            " WHERE d.kind='ignored'"
+            " AND d.key = lower(t.endpoint || ':' || t.scene_id))"
+        )
+    elif decision == "normal":
+        clause += (
+            " AND NOT EXISTS (SELECT 1 FROM decisions d"
+            " WHERE d.key = lower(t.endpoint || ':' || t.scene_id))"
         )
     return [
         (row[0], int(row[1]))

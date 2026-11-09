@@ -19,6 +19,11 @@ import {
   includeUpcomingFromSearch,
   withUpcomingParam,
 } from "@/config/released-preference";
+import {
+  type SceneStateFilter,
+  resolveSceneState,
+  withSceneStateParam,
+} from "@/config/scene-state";
 import { syncStickyEnv } from "@/features/discover/sticky";
 import { sweepOrphanCaches } from "./data/cache";
 import { refreshStreams } from "./data/live";
@@ -351,9 +356,12 @@ function routableView(view: string): boolean {
   return !!EXTRA_VIEWS[view] || VIEWS.some((entry) => entry.id === view);
 }
 
-/** The address a view is shown at, the page's released filter included. */
+/** The address a view is shown at, the page-layer filters included. */
 export function pathForView(view: string): string {
-  return withUpcomingParam(viewPath(view), _dp.includeUpcoming);
+  return withSceneStateParam(
+    withUpcomingParam(viewPath(view), _dp.includeUpcoming),
+    _dp.sceneState
+  );
 }
 
 /** The view's own address, before the page-layer parameters are added. */
@@ -480,6 +488,7 @@ function beginPage(pathname: string): void {
     _dp.includeUpcoming = includeUpcomingFromSearch(
       String(window.location.search || "")
     );
+    _dp.sceneState = resolveSceneState(String(window.location.search || ""));
     _dp.view = viewFromPath(pathname || "") ?? "overview";
     locSeen =
       String(window.location.pathname || "") +
@@ -573,6 +582,41 @@ export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
 }
 
 /**
+ * The tri-state scene filter's page layer: normal, wanted or ignored.
+ *
+ * Same shape as the released filter above — the address carries it and the
+ * shell re-reads the view — with one difference: normal has no parameter, so
+ * the address stays clean for the common case.
+ */
+export function setSceneState(sceneState: SceneStateFilter): void {
+  if (_dp.sceneState === sceneState) return;
+  _dp.sceneState = sceneState;
+  _dp.page = 1;
+  try {
+    if (
+      routableView(_dp.view) ||
+      _dp.view === "perfFilter" ||
+      _dp.view === "studioFilter" ||
+      _dp.view === "tagFilter"
+    ) {
+      const target = pathForView(_dp.view);
+      if (router?.replace) {
+        router.replace(target);
+      } else {
+        const absolute = appUrl(target);
+        if (window.location.pathname + window.location.search !== absolute) {
+          window.history.replaceState({}, "", absolute);
+        }
+      }
+    }
+  } catch {
+    /* a blocked history write still applies the choice on screen */
+  }
+  reloadViewData();
+  notifyPage();
+}
+
+/**
  * Opens one entity on another source's page: the path carries the id that
  * source knows it by, the query names the source.
  */
@@ -637,12 +681,21 @@ export function syncViewFromLocation(): void {
   );
   const upcomingChanged = upcoming !== _dp.includeUpcoming;
   _dp.includeUpcoming = upcoming;
+  const sceneState = resolveSceneState(String(window.location.search || ""));
+  const sceneStateChanged = sceneState !== _dp.sceneState;
+  _dp.sceneState = sceneState;
   _dp.perfId = performerIdFromPath(pathname);
   _dp.studioId = studioIdFromPath(pathname);
   _dp.tagId = tagIdFromPath(pathname);
   if (_dp.view === view) {
-    if (upcomingChanged) reloadViewData();
-    if (tabChanged || studioTabChanged || tagTabChanged || upcomingChanged) {
+    if (upcomingChanged || sceneStateChanged) reloadViewData();
+    if (
+      tabChanged ||
+      studioTabChanged ||
+      tagTabChanged ||
+      upcomingChanged ||
+      sceneStateChanged
+    ) {
       notifyPage();
     }
     return;
@@ -724,14 +777,23 @@ export function Page(props: PageRouteProps = {}): unknown {
     const tagTab = tagTabFromPath(locationPath);
     const tagTabChanged = tagTab !== _dp.tagTab;
     _dp.tagTab = tagTab;
-    // The released filter's page layer, in the search string.
+    // The page-layer filters, in the search string.
     const upcoming = includeUpcomingFromSearch(String(locationSearch || ""));
     const upcomingChanged = upcoming !== _dp.includeUpcoming;
     _dp.includeUpcoming = upcoming;
+    const sceneState = resolveSceneState(String(locationSearch || ""));
+    const sceneStateChanged = sceneState !== _dp.sceneState;
+    _dp.sceneState = sceneState;
     if (!view) return;
     if (view === _dp.view && samePerformer && sameStudio && sameTag) {
-      if (upcomingChanged) reloadViewData();
-      if (tabChanged || studioTabChanged || tagTabChanged || upcomingChanged) {
+      if (upcomingChanged || sceneStateChanged) reloadViewData();
+      if (
+        tabChanged ||
+        studioTabChanged ||
+        tagTabChanged ||
+        upcomingChanged ||
+        sceneStateChanged
+      ) {
         notifyPage();
       }
       return;

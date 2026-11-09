@@ -253,6 +253,7 @@ def stream(conn, payload, _plugin_dir=None, stash=None):
             limit,
             offset,
             missing_only=payload.get("missing_only") is True,
+            decision=_decision_mode(payload),
         )
         cards = catalog.cards_for(conn, [(endpoint, scene_id) for scene_id, _ in pairs])
         ordered = []
@@ -299,10 +300,32 @@ def stream(conn, payload, _plugin_dir=None, stash=None):
 def _read_payload(payload, base):
     """Carry the decision filters from the request into a catalog read."""
     out = dict(base)
-    for key in ("missing_only", "include_ignored", "only_wanted"):
+    for key in (
+        "missing_only",
+        "include_ignored",
+        "only_wanted",
+        "only_ignored",
+        "exclude_wanted",
+    ):
         if payload.get(key) is True:
             out[key] = True
     return out
+
+
+def _decision_mode(payload):
+    """The tri-state scene filter, as the ranking read needs it.
+
+    `None` when the request names no filter (the plain ranking read): the
+    catalog read's own defaults answer there, and the trend read stays as it
+    was for callers that only want the order.
+    """
+    if payload.get("only_wanted") is True:
+        return "wanted"
+    if payload.get("only_ignored") is True:
+        return "ignored"
+    if payload.get("exclude_wanted") is True:
+        return "normal"
+    return None
 
 
 def _entity_filter(kind, target_id):

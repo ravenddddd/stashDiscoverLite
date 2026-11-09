@@ -43,7 +43,8 @@ body.sdr-modal-metrics.modal-open {
 /* The released-only toggles are icon-only: square, at the row's control
    height, so they read as one more control and not as a stray glyph. */
 .sdr-released-toggle,
-.sdr-released-session {
+.sdr-released-session,
+.sdr-state-toggle {
   width: 34px;
   min-width: 34px;
   height: 34px;
@@ -53,7 +54,8 @@ body.sdr-modal-metrics.modal-open {
   justify-content: center;
 }
 .sdr-released-toggle svg,
-.sdr-released-session svg { width: 14px; height: 14px; }
+.sdr-released-session svg,
+.sdr-state-toggle svg { width: 14px; height: 14px; }
 @keyframes sdr-spin { to { transform: rotate(360deg); } }
 .sdr-chip {
   display: inline-flex;

@@ -1,4 +1,5 @@
 import type { StashBox } from "@/config/boxes";
+import type { SceneStateFilter } from "@/config/scene-state";
 import type { EntitySource } from "@/config/source-order";
 import type { MissingSceneItem } from "@/features/tab/data/catalog-tab";
 
@@ -44,7 +45,12 @@ export interface SessionState {
   tabActive: boolean;
   zoom: number;
   searchQuery: string;
-  showIgnored: boolean;
+  /**
+   * The tri-state scene filter (config/scene-state): normal, wanted or
+   * ignored. A page-layer value — the address's `state` parameter answers,
+   * and normal when it names nothing.
+   */
+  sceneState: SceneStateFilter;
   /** Hide scenes that are not released yet (the toolbar toggle). */
   releasedOnly: boolean;
   /**
@@ -88,6 +94,8 @@ export interface SessionState {
   tabFetchedAt: number;
   /** Rows the ignore filter took out of the current read. */
   hiddenIgnored: number;
+  /** Rows the current read returned after all filters (paged mode total). */
+  filteredCount: number;
 }
 
 export const sessionState: SessionState = {
@@ -103,7 +111,7 @@ export const sessionState: SessionState = {
   tabActive: false,
   zoom: 1,
   searchQuery: "",
-  showIgnored: false,
+  sceneState: "normal",
   releasedOnly: true,
   pageIncludeUpcoming: null,
   modal: null,
@@ -123,4 +131,5 @@ export const sessionState: SessionState = {
   tabPages: 0,
   tabFetchedAt: 0,
   hiddenIgnored: 0,
+  filteredCount: 0,
 };

@@ -26,7 +26,11 @@ import {
 } from "@/features/modal/controller";
 import { setModalDetailsHandlers } from "@/features/modal/ui/details";
 import { toast, installToastBridge } from "@/ui/toast";
-import { showModalNotice, toggleIgnoreScene } from "@/features/tab/actions";
+import {
+  showModalNotice,
+  toggleIgnoreScene,
+  toggleWantScene,
+} from "@/features/tab/actions";
 import { layoutCardGrid } from "@/ui/card-grid";
 import { loadMissingScenes } from "./features/tab/controller";
 import { setTabDataRenderer } from "./features/tab/data/runtime";
@@ -155,6 +159,9 @@ export function installPlugin(): void {
   installModalController({
     ignore: (item) => {
       toggleIgnoreScene(item);
+    },
+    want: (item) => {
+      toggleWantScene(item);
     },
     toast: (text, options) => {
       toast(text, options);

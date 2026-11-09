@@ -24,6 +24,7 @@ import {
   requestModalSearch,
   updateModalSearchScene,
 } from "./search-state";
+import { kindOf } from "@/stores/decisions";
 import { setSceneActionHandlers } from "./ui/actions";
 import { setModalDetails } from "./ui/details";
 import {
@@ -56,6 +57,8 @@ export interface ModalItem {
 export interface ModalActions {
   /** The footer's "ignore" action, which also repaints the tab. */
   ignore(item: ModalItem): void;
+  /** The footer's "want" toggle, which repaints too. */
+  want(item: ModalItem): void;
   toast(text: string, options?: Record<string, unknown>): void;
 }
 
@@ -403,6 +406,18 @@ export function installModalController(next: ModalActions): void {
     ignore: () => {
       const item = currentItem();
       if (item) actions?.ignore(item);
+    },
+    want: () => {
+      const item = currentItem();
+      if (item) actions?.want(item);
+    },
+    wanted: () => {
+      const item = currentItem();
+      if (!item) return false;
+      const box = item.box as { endpoint?: unknown } | undefined;
+      const endpoint = String(item.endpoint ?? box?.endpoint ?? "");
+      const id = String(item.scene?.id ?? "");
+      return !!endpoint && !!id && kindOf(endpoint, id) === "wanted";
     },
     refresh: refreshCurrentScene,
   });

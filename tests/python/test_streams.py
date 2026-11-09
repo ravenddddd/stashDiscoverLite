@@ -220,6 +220,46 @@ class StreamTest(unittest.TestCase):
             [rank for rank in range(1, 42) if rank != 2],
         )
 
+    def test_trending_honours_the_scene_filter(self):
+        source = FakeSource(total=150)
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": "trend", "limit": 40}, source
+        )
+        conn = db.connect(db.db_path(self.dir))
+        conn.executemany(
+            "INSERT INTO decisions(kind, key, created_at) VALUES(?, ?, ?)",
+            [
+                ("wanted", "{}:s0000".format(ENDPOINT).lower(), 1),
+                ("ignored", "{}:s0001".format(ENDPOINT).lower(), 1),
+            ],
+        )
+        conn.commit()
+        conn.close()
+
+        def read(**extra):
+            return self.run_op(
+                {
+                    "endpoint": ENDPOINT,
+                    "stream": "trend",
+                    "limit": 40,
+                    **extra,
+                },
+                source,
+            )
+
+        self.assertEqual(
+            [row["id"] for row in read(only_wanted=True)["scenes"]],
+            ["s0000"],
+        )
+        self.assertEqual(
+            [row["id"] for row in read(only_ignored=True)["scenes"]],
+            ["s0001"],
+        )
+        normal = [row["id"] for row in read(exclude_wanted=True)["scenes"]]
+        self.assertNotIn("s0000", normal)
+        self.assertNotIn("s0001", normal)
+        self.assertEqual(len(normal), 40)
+
     def test_a_reset_starts_the_stream_over(self):
         source = FakeSource()
         self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)

@@ -8,7 +8,7 @@ vi.mock("@/features/tab/data/runtime", () => ({
 
 import {
   retryLoad,
-  setIgnoredShown,
+  setSceneState,
   setSearchQuery,
   setZoom,
 } from "@/features/tab/controller";
@@ -17,15 +17,15 @@ beforeEach(() => {
   vi.clearAllMocks();
   sessionState.performerId = null;
   sessionState.currentPage = 3;
-  sessionState.showIgnored = false;
+  sessionState.sceneState = "normal";
   sessionState.searchQuery = "";
   sessionState.zoom = 1;
 });
 
 describe("view actions", () => {
-  it("toggles the ignored view and returns to page 1", () => {
-    setIgnoredShown(true);
-    expect(sessionState.showIgnored).toBe(true);
+  it("cycles the scene filter and returns to page 1", async () => {
+    await setSceneState("wanted");
+    expect(sessionState.sceneState).toBe("wanted");
     expect(sessionState.currentPage).toBe(1);
     expect(requestTabRepaint).toHaveBeenCalled();
   });

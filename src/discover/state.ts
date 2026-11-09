@@ -7,6 +7,7 @@
  * prefix, and a write is mirrored to the server store through a handler the
  * page registers (the store bridge belongs to the main bundle).
  */
+import type { SceneStateFilter } from "@/config/scene-state";
 import { t } from "@/lib/i18n";
 
 export const LS_PREFIX = "SDR:dp:";
@@ -59,6 +60,11 @@ export interface PageState {
    * `config/released-preference`). Never saved.
    */
   includeUpcoming: boolean | null;
+  /**
+   * The tri-state scene filter (config/scene-state), which is always a value:
+   * `normal` is the absence of the address's `state` parameter.
+   */
+  sceneState: SceneStateFilter;
   /** Card size: 0 compact, 1 standard, 2 large (scene grids only). */
   csize: number;
   /** The React shell's root and the container the current view paints into. */
@@ -95,6 +101,7 @@ export const pageState: PageState = {
   tagEndpoint: null,
   tagTab: null,
   includeUpcoming: null,
+  sceneState: "normal",
   csize: 1,
   refs: {
     page: null,

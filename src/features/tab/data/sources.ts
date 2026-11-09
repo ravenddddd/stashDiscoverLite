@@ -8,9 +8,10 @@
  */
 import type { BoxScene } from "@/api/box-types";
 import { catalogScenes } from "@/api/catalog";
+import { sceneStateQuery } from "@/config/scene-state";
 import { prefetchImages } from "@/lib/image-cache";
 import { sortMissingScenes } from "@/data/scenes";
-import { isIgnored } from "@/stores/decisions";
+import { isIgnored, kindOf } from "@/stores/decisions";
 import { sessionState as _state } from "@/features/tab/state/session";
 import {
   type CatalogTabPage,
@@ -65,7 +66,7 @@ export async function loadTabPage(page: number): Promise<boolean> {
     stashId: found.stashId,
     offset,
     limit: _state.perPage,
-    showIgnored: _state.showIgnored,
+    sceneState: _state.sceneState,
     releasedOnly: _state.releasedOnly,
   });
   applyPage(result);
@@ -97,6 +98,7 @@ function applyPage(result: CatalogTabPage): void {
   _state.tabPages = result.pages;
   _state.tabFetchedAt = result.fetchedAt;
   _state.hiddenIgnored = result.hiddenIgnored;
+  _state.filteredCount = result.count;
   if (!_state.tabComplete) sortCachedMissing();
 }
 
@@ -113,7 +115,7 @@ export async function loadTabAll(): Promise<boolean> {
       found.stashId
     ),
     missingOnly: true,
-    includeIgnored: _state.showIgnored,
+    ...sceneStateQuery(_state.sceneState),
     releasedOnly: _state.releasedOnly,
     limit: 0,
   });
@@ -145,18 +147,37 @@ export function isItemIgnored(item: MissingSceneItem): boolean {
   return isIgnored(String(endpoint ?? ""), String(item.scene?.id ?? ""));
 }
 
+/** The decision a row carries: the read's own answer first, then the store. */
+function kindOfItem(item: MissingSceneItem): "wanted" | "ignored" | null {
+  if (item.state === "wanted" || item.state === "ignored") return item.state;
+  const endpoint = String(item.endpoint ?? item.box?.endpoint ?? "");
+  return kindOf(endpoint, String(item.scene?.id ?? ""));
+}
+
+/**
+ * Whether a row belongs to the current filter.
+ *
+ * The server already filtered the read; this is about rows the page is still
+ * holding. A decision written from the modal updates the store before the
+ * next read, and the card has to leave now for the click to feel landed.
+ */
+function matchesState(item: MissingSceneItem): boolean {
+  const kind = kindOfItem(item);
+  if (_state.sceneState === "wanted") return kind === "wanted";
+  if (_state.sceneState === "ignored") return kind === "ignored";
+  return kind === null;
+}
+
 /**
  * The scenes the current view shows.
  *
  * In the paged mode (the list is not fully stored) the server already returned
- * one page with the ownership and ignore filters applied, so the search only
+ * one page with the ownership and decision filters applied, so the search only
  * runs in the local mode — filtering a page would be a lie about the count.
  */
 export function getFilteredMissing(): MissingSceneItem[] {
   const local = _state.tabComplete;
-  const base = _state.showIgnored
-    ? _state.cachedMissing
-    : _state.cachedMissing.filter((item) => !isItemIgnored(item));
+  const base = _state.cachedMissing.filter(matchesState);
   const query = local ? (_state.searchQuery || "").trim().toLowerCase() : "";
   if (!query) return base;
 
@@ -190,6 +211,9 @@ export function missingTotal(): number {
   if (_state.tabComplete) {
     return getFilteredMissing().length;
   }
+  // A decision filter narrows the list, and only the read knows how far: the
+  // source's total minus owned still counts rows the filter took out.
+  if (_state.sceneState !== "normal") return _state.filteredCount;
   return Math.max(0, _state.tabTotal - _state.tabOwned);
 }
 

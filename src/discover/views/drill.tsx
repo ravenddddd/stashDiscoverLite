@@ -198,6 +198,8 @@ export function DrillView(props: { view: string }): unknown {
           showReleased={config.key !== "trending"}
           releasedOnly={!includeUpcoming}
           onReleasedOnly={toggleReleased}
+          sceneState={state.sceneState}
+          onSceneState={(next) => pageActions().setSceneState?.(next)}
         />
       }
       index={

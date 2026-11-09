@@ -363,6 +363,13 @@ def _where(payload):
             "EXISTS (SELECT 1 FROM decisions d"
             " WHERE d.kind='wanted' AND d.key = s.stash_key)"
         )
+    # The "normal" view: neither list, which is what remains once both
+    # intentions are excluded. `only_wanted` above is the opposite question.
+    if payload.get("exclude_wanted") is True:
+        clauses.append(
+            "NOT EXISTS (SELECT 1 FROM decisions d"
+            " WHERE d.kind='wanted' AND d.key = s.stash_key)"
+        )
     if payload.get("only_ignored") is True:
         clauses.append(
             "EXISTS (SELECT 1 FROM decisions d"

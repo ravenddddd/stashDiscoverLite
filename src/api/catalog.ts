@@ -31,6 +31,8 @@ export interface CatalogScenesQuery {
   includeIgnored?: boolean;
   onlyWanted?: boolean;
   onlyIgnored?: boolean;
+  /** The "normal" half of the tri-state filter: drop wanted rows. */
+  excludeWanted?: boolean;
   limit?: number;
   offset?: number;
 }
@@ -61,6 +63,7 @@ export async function catalogScenes(
       include_ignored: query.includeIgnored === true,
       only_wanted: query.onlyWanted === true,
       only_ignored: query.onlyIgnored === true,
+      exclude_wanted: query.excludeWanted === true,
       limit: query.limit,
       offset: query.offset,
     },
@@ -77,6 +80,9 @@ export interface CatalogStreamQuery {
   missingOnly?: boolean;
   includeIgnored?: boolean;
   onlyWanted?: boolean;
+  onlyIgnored?: boolean;
+  /** The "normal" half of the tri-state filter: drop wanted rows. */
+  excludeWanted?: boolean;
   /** Start the stream over (the manual refresh). */
   reset?: boolean;
 }
@@ -121,6 +127,8 @@ export async function catalogStream(
       missing_only: query.missingOnly === true,
       include_ignored: query.includeIgnored === true,
       only_wanted: query.onlyWanted === true,
+      only_ignored: query.onlyIgnored === true,
+      exclude_wanted: query.excludeWanted === true,
       reset: query.reset === true,
     },
   });

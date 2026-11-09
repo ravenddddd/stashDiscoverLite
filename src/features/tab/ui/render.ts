@@ -69,7 +69,7 @@ export function renderTabContent(): void {
     view: buildSceneCardView(entry, {
       zoom: _state.zoom,
       sourceCount: (_state.queryBoxes || []).length,
-      showIgnored: !!_state.showIgnored,
+      showIgnored: _state.sceneState === "ignored",
       ignored: isItemIgnored(entry),
     }),
   }));
@@ -86,6 +86,7 @@ export function renderTabContent(): void {
       selecting: !!getSelection().on,
       filterable: local,
       releasedOnly: _state.releasedOnly,
+      sceneState: _state.sceneState,
       sourceOptions: _state.sourceOptions,
       sourceEndpoint: _state.sourceEndpoint,
     },
@@ -97,7 +98,7 @@ export function renderTabContent(): void {
       total,
       discovered: local ? filtered.length : pageItems.length,
       perPage: _state.perPage,
-      ignoredShown: _state.showIgnored ? 0 : _state.hiddenIgnored,
+      ignoredShown: _state.sceneState === "normal" ? _state.hiddenIgnored : 0,
       searching,
       // A page read, or the first read of the entity: the pane shows Stash's
       // loading panel and hides the index while it runs.

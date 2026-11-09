@@ -509,12 +509,14 @@ it; the extra sorts/filters need a concrete field list first).
    performer row clears it (`.sdr-performer-row .sdr-performer-tile
    .performer-card { box-shadow: none }`).
 
-8. A "wanted" (想看) button in the scene modal. The decisions store still
-   writes and reads the kind (`set("wanted", …)` / `kindOf`), but the helper
-   API it used to expose — `isWanted`, `toggleWanted`, `counts`, `keysOf`,
-   `subscribe` — was deleted in 3.31.394 (the commit that removed the unused
-   exports). Restore it from that commit or rebuild it with the button; the
-   Discover views do not draw wanted at all yet.
+8. **A "wanted" (想看) button in the scene modal — done (2026-11-10).** The
+   action row gained a star toggle beside Ignore
+   (`features/modal/ui/actions.tsx`), wired through
+   `toggleWantScene` (`features/tab/actions.ts`): it reads the kind from the
+   decisions store, writes `wanted` or clears it, and the store's own write
+   replaces the other kind, so wanted and ignored stay exclusive. The button's
+   start state comes from the modal controller (`wanted()`), which knows the
+   item the row acts on.
 
 13. **Show the studio as a card in the scene modal — done (2026-11-09).** The
     box scene query now selects `studio { id name images { url } }`, the catalog
@@ -530,10 +532,22 @@ it; the extra sorts/filters need a concrete field list first).
 
 ### Lists
 
-9. Toolbar filters for wanted and ignored. `catalog.scenes` already takes
-   `only_wanted` / `only_ignored`; this is the UI and the state. The decision
-   helpers (`isWanted`, `counts`, `keysOf`) went with the same 3.31.394
-   cleanup as #8, so the filter brings them back.
+9. **Toolbar filter for normal / wanted / ignored — done (2026-11-10).** One
+   icon button that cycles normal → wanted → ignored (`ui/state-filter-button`,
+   `config/scene-state`): `faEye` secondary, `faStar` primary, `faEyeSlash`
+   warning, with the state as its tooltip and accessible name. It sits beside
+   the released toggle in the entity tab and on every Discover list toolbar.
+   The value is a page layer only — `state=wanted|ignored` in the address,
+   absent for normal — so a reload reproduces the list and leaving the page
+   forgets it.
+
+   `normal` excludes wanted (`exclude_wanted`, new on `catalog.scenes` and in
+   the stream read's filter pass) and ignored (the read's default); `wanted`
+   and `ignored` use `only_wanted` / `only_ignored` (the latter now also
+   carried by `catalog.stream`). The ranking read honours the same filter
+   (`trend.page(decision=…)`), before LIMIT, so its order is unchanged. The
+   tab's old "temporarily show ignored" toggle is gone: the strip now only
+   counts the hidden rows, and the button is the way to see them.
 
 11. **Paging on Newest and Trending — keep loading, ideally without a
     ceiling.** (2026-11-10 request.) Today neither view can leave page 1:

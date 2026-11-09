@@ -107,7 +107,9 @@ task.
   query for a tag is `tags: {value, modifier: INCLUDES}`, the same criterion
   shape the other two use. The ranking honours `missing_only` as well: owned
   rows are filtered before the LIMIT, so they do not take a slot and the order
-  is unchanged.
+  is unchanged. The tri-state scene filter — normal, wanted or ignored — is
+  the same page-layer idea: `state=wanted|ignored` in the address, normal when
+  absent, and every read maps it to one set of flags (`config/scene-state`).
 - The "released only" toggle is a filter, not a second stream: when the first
   pages are pre-orders, the operation keeps fetching until the filtered slice
   is full or the twenty-page cap is reached.

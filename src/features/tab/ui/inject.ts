@@ -17,6 +17,11 @@ import {
   includeUpcomingFromSearch,
   withUpcomingParam,
 } from "@/config/released-preference";
+import {
+  type SceneStateFilter,
+  sceneStateFromSearch,
+  withSceneStateParam,
+} from "@/config/scene-state";
 import { withEndpointParam } from "@/features/tab/route";
 import {
   discoverPageUrl,
@@ -98,6 +103,8 @@ export interface TabIntent {
   upcoming: boolean | null;
   /** The source the address named, if it named one. */
   endpoint: string | null;
+  /** The tri-state scene filter the address named, if it named one. */
+  sceneState: SceneStateFilter | null;
 }
 
 /** The `endpoint` parameter's value, or null when the address names none. */
@@ -132,6 +139,7 @@ export function captureTabIntent(rawHref?: string): TabIntent | null {
       page: pageFromSearch(url.search),
       upcoming: includeUpcomingFromSearch(url.search),
       endpoint: endpointFromUrlSearch(url.search),
+      sceneState: sceneStateFromSearch(url.search),
     };
   } catch {
     return null;
@@ -144,6 +152,8 @@ let tabIntent: TabIntent | null = captureTabIntent();
 export function resetTabInjection(): void {
   tabInjected = false;
   tabPerformerId = null;
+  // A page-layer value: the next entity's tab starts from the default.
+  _state.sceneState = "normal";
   // The old number belongs to the entity we are leaving; the next page shows
   // its own only once the read answers (the injection paints nothing until
   // then). Cleared here rather than left on screen for the new page.
@@ -286,6 +296,7 @@ export function ensureTabInjected(): void {
     const wanted = tabIntent.page;
     _state.pageIncludeUpcoming = tabIntent.upcoming;
     _state.pageEndpoint = tabIntent.endpoint;
+    if (tabIntent.sceneState) _state.sceneState = tabIntent.sceneState;
     tabIntent = null;
     if (wanted !== null) _state.pendingPage = wanted;
     activateTab();
@@ -316,12 +327,15 @@ function syncDiscoverUrl(on: boolean): void {
     // The page layer of the released filter rides along, as the toolbar wrote
     // it (config/released-preference).
     replaceUrlSilently(
-      withEndpointParam(
-        withUpcomingParam(
-          discoverPageUrl(base, page),
-          _state.pageIncludeUpcoming
+      withSceneStateParam(
+        withEndpointParam(
+          withUpcomingParam(
+            discoverPageUrl(base, page),
+            _state.pageIncludeUpcoming
+          ),
+          _state.pageEndpoint
         ),
-        _state.pageEndpoint
+        _state.sceneState
       )
     );
     return;
@@ -331,6 +345,7 @@ function syncDiscoverUrl(on: boolean): void {
   url.searchParams.delete("p");
   url.searchParams.delete("upcoming");
   url.searchParams.delete("endpoint");
+  url.searchParams.delete("state");
   replaceUrlSilently(url.pathname + url.search + url.hash);
 }
 
@@ -374,6 +389,8 @@ export function activateTab(): void {
   if (discoverTabRequested(liveSearch)) {
     _state.pageIncludeUpcoming = includeUpcomingFromSearch(liveSearch);
     _state.pageEndpoint = endpointFromUrlSearch(liveSearch);
+    const fromAddress = sceneStateFromSearch(liveSearch);
+    if (fromAddress) _state.sceneState = fromAddress;
   }
 
   // The address may name a page (`&p=5`): that is where this tab opens, once
@@ -405,6 +422,7 @@ export function deactivateTab(): void {
   // with the parameter (see syncDiscoverUrl).
   _state.pageIncludeUpcoming = null;
   _state.pageEndpoint = null;
+  _state.sceneState = "normal";
   syncDiscoverUrl(false);
   const tabLink = document.querySelector(".sdr-nav-link");
   const pane = document.querySelector<HTMLElement>(".sdr-tab-pane");

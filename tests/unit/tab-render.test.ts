@@ -46,11 +46,11 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { cleanup, render } from "@testing-library/react";
 
-const setIgnoredShown = vi.fn();
+const setSceneState = vi.fn();
 const retryLoad = vi.fn();
 const setReleasedOnly = vi.fn();
 vi.mock("@/features/tab/controller", () => ({
-  setIgnoredShown: (...args: unknown[]) => setIgnoredShown(...args),
+  setSceneState: (...args: unknown[]) => setSceneState(...args),
   retryLoad: () => retryLoad(),
   setReleasedOnly: (...args: unknown[]) => setReleasedOnly(...args),
   setSearchQuery: vi.fn(),
@@ -132,7 +132,7 @@ beforeEach(() => {
     sortDir: "DESC",
     zoom: 1,
     searchQuery: "",
-    showIgnored: false,
+    sceneState: "normal",
     windowRelaxed: false,
     queryBoxes: [],
     cachedMissing: [],
@@ -346,6 +346,23 @@ describe("the pane", () => {
     expect(setReleasedOnly).toHaveBeenCalledWith(false);
   });
 
+  it("cycles the tri-state scene filter from the toolbar", () => {
+    mountPane();
+    sessionState.sceneState = "normal";
+    renderTabContent();
+    renderUI(React.createElement(TabPane, null));
+
+    const toggle = container.querySelector(
+      "[data-sdr-state-toggle]"
+    ) as HTMLElement;
+    expect(toggle).not.toBeNull();
+    // Normal is the quiet state: secondary, no mark on the list.
+    expect(toggle.getAttribute("data-sdr-state-toggle")).toBe("normal");
+    expect(toggle.className).toContain("btn-secondary");
+    toggle.click();
+    expect(setSceneState).toHaveBeenCalledWith("wanted");
+  });
+
   it("shows the catalog-read error and retries", () => {
     mountPane();
     sessionState.viewState = "fatal";
@@ -359,20 +376,20 @@ describe("the pane", () => {
     expect(retryLoad).toHaveBeenCalled();
   });
 
-  it("offers a way back when scenes are hidden by the ignore list", () => {
+  it("says how many scenes the ignore list hides", () => {
     mountPane();
     const ignored = item({ id: "ignored" });
     decisionState.ignored.add("https://stashdb.org/graphql:ignored");
     sessionState.cachedMissing = [ignored];
-    sessionState.showIgnored = false;
+    sessionState.sceneState = "normal";
     sessionState.hiddenIgnored = 1;
     renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
+    // The toolbar's tri-state filter owns showing them; the strip only counts.
     const strip = container.querySelector(".sdr-window-row");
     expect(strip?.textContent).toContain("1 ignored");
-    (strip?.querySelector(".btn") as HTMLElement).click();
-    expect(setIgnoredShown).toHaveBeenCalledWith(true);
+    expect(strip?.querySelector(".btn")).toBeNull();
   });
 });
 

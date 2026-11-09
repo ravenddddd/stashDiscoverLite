@@ -269,6 +269,7 @@ describe("deep-link intent", () => {
       page: null,
       upcoming: null,
       endpoint: null,
+      sceneState: null,
     });
     expect(
       captureTabIntent("http://stash/performers/2?tab=discover&p=5")
@@ -278,6 +279,7 @@ describe("deep-link intent", () => {
       page: 5,
       upcoming: null,
       endpoint: null,
+      sceneState: null,
     });
     expect(captureTabIntent("http://stash/studios/3?tab=discover")).toEqual({
       kind: "studio",
@@ -285,6 +287,7 @@ describe("deep-link intent", () => {
       page: null,
       upcoming: null,
       endpoint: null,
+      sceneState: null,
     });
     // The released filter's page layer survives Stash's redirect with the
     // rest of the query, so the intent has to carry it too.
@@ -296,6 +299,7 @@ describe("deep-link intent", () => {
       page: null,
       upcoming: true,
       endpoint: null,
+      sceneState: null,
     });
     // The source's page layer rides in the intent too.
     expect(
@@ -308,6 +312,18 @@ describe("deep-link intent", () => {
       page: null,
       upcoming: null,
       endpoint: "https://box.test/graphql",
+      sceneState: null,
+    });
+    // The scene filter's page layer rides in the intent too.
+    expect(
+      captureTabIntent("http://stash/performers/2?tab=discover&state=wanted")
+    ).toEqual({
+      kind: "performer",
+      id: "2",
+      page: null,
+      upcoming: null,
+      endpoint: null,
+      sceneState: "wanted",
     });
     expect(captureTabIntent("http://stash/performers/2?tab=scenes")).toBeNull();
     expect(captureTabIntent("not a url")).toBeNull();

@@ -16,6 +16,11 @@ import { catalogRowToScene, catalogSceneItem } from "./catalog";
 import { filterPipeline, type PipelineScene } from "./pipeline";
 import { prefetchImages } from "@/lib/image-cache";
 import { resolveIncludeUpcoming } from "@/config/released-preference";
+import {
+  type SceneStateFilter,
+  resolveSceneState,
+  sceneStateQuery,
+} from "@/config/scene-state";
 import { sessionSource } from "@/config/session-source";
 import {
   type BoxLike,
@@ -60,6 +65,8 @@ interface DiscoverBase {
   recentDays: number;
   /** The settings switch "include unreleased"; off shows released only. */
   includeUpcoming: boolean;
+  /** The tri-state scene filter: normal, wanted or ignored. */
+  sceneState: SceneStateFilter;
 }
 
 /** What a caller may pass to any dataset entry point. */
@@ -145,6 +152,7 @@ export function resolveBase(): Promise<DiscoverBase> {
       // The address, this tab's pick, then the setting: the same answer the
       // toolbar's button draws (config/released-preference).
       includeUpcoming: resolveIncludeUpcoming(yml, currentSearch()),
+      sceneState: resolveSceneState(currentSearch()),
     };
   });
 }
@@ -250,6 +258,7 @@ export function getDiscoverData(
         // back empty.
         releasedOnly: !base.includeUpcoming,
         missingOnly: true,
+        ...sceneStateQuery(base.sceneState),
         limit: DISCOVER_FILM_LIMIT,
       }).then((result) => {
         opts.onProgress?.(1, 1);
@@ -281,6 +290,7 @@ function getStreamData(
         // Every list the page draws is a list of what the library lacks; the
         // server answers from its ownership mirror (owned keys).
         missingOnly: true,
+        ...sceneStateQuery(base.sceneState),
         includeUpcoming:
           extra.upcomingFromSetting === true && base.includeUpcoming,
       }),

@@ -6,6 +6,8 @@
  * fetch a dataset, refresh, repaint the chrome — arrive through this one
  * registry. The page installs it after the functions exist.
  */
+import type { SceneStateFilter } from "@/config/scene-state";
+
 export interface PageActions {
   /** Rebuild the content area from the current state. */
   render(): void;
@@ -33,6 +35,11 @@ export interface PageActions {
    * the default).
    */
   setIncludeUpcoming?(includeUpcoming: boolean | null): void;
+  /**
+   * Set the tri-state scene filter (normal, wanted or ignored) and re-read the
+   * view with it. A page-layer value: it rides in the address.
+   */
+  setSceneState?(sceneState: SceneStateFilter): void;
   /**
    * Open one entity on another source's page, the address naming both the
    * entity's id there and that source.

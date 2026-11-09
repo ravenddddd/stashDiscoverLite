@@ -6,6 +6,7 @@
  * its pager live here once. The caller supplies the items and the
  * released-only switch; everything below is presentation.
  */
+import type { SceneStateFilter } from "@/config/scene-state";
 import { React } from "@/ui/react";
 import { dpPrefs, toNum } from "../state";
 import { filterItems, sortItems } from "../ui/dom";
@@ -62,6 +63,8 @@ export function FilterScenes(props: {
   items: SceneItemLike[];
   releasedOnly: boolean;
   onReleasedOnly(releasedOnly: boolean): void;
+  sceneState: SceneStateFilter;
+  onSceneState(next: SceneStateFilter): void;
   /** A page-specific control, beside the shared ones. */
   extra?: unknown;
   /** The entity's source switch, drawn after the page size. */
@@ -123,6 +126,8 @@ export function FilterScenes(props: {
           onZoom={setZoom}
           releasedOnly={props.releasedOnly}
           onReleasedOnly={props.onReleasedOnly}
+          sceneState={props.sceneState}
+          onSceneState={props.onSceneState}
           extra={props.extra}
           sourceSwitch={props.sourceSwitch}
         />

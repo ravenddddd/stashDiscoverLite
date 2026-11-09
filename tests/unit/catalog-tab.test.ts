@@ -128,7 +128,7 @@ describe("loadCatalogTabPage", () => {
       stashId: "p1",
       offset: 0,
       limit: 40,
-      showIgnored: false,
+      sceneState: "normal",
       releasedOnly: true,
     });
     expect(mockStream).toHaveBeenCalledWith(
@@ -136,7 +136,7 @@ describe("loadCatalogTabPage", () => {
         endpoint: BOX.endpoint,
         stream: "entity:performer:p1",
         missingOnly: true,
-        includeIgnored: false,
+        excludeWanted: true,
         includeUpcoming: false,
       })
     );
@@ -168,7 +168,7 @@ describe("loadCatalogTabPage", () => {
       stashId: "p1",
       offset: 0,
       limit: 40,
-      showIgnored: false,
+      sceneState: "normal",
       releasedOnly: false,
     });
     expect(mockStream).toHaveBeenCalledWith(
@@ -196,13 +196,14 @@ describe("loadCatalogTabPage", () => {
       stashId: "st1",
       offset: 0,
       limit: 40,
-      showIgnored: true,
+      sceneState: "ignored",
       releasedOnly: true,
     });
     expect(mockStream).toHaveBeenCalledWith(
       expect.objectContaining({
         stream: "entity:studio:st1",
         includeIgnored: true,
+        onlyIgnored: true,
       })
     );
   });

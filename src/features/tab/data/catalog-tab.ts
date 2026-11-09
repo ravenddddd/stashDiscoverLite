@@ -10,6 +10,7 @@ import { catalogStream } from "@/api/catalog";
 import type { BoxScene } from "@/api/box-types";
 import { noteImage } from "@/lib/image-cache";
 import type { StashBox } from "@/config/boxes";
+import { type SceneStateFilter, sceneStateQuery } from "@/config/scene-state";
 import type {
   CatalogListRow,
   CatalogSceneRow,
@@ -146,7 +147,8 @@ export async function loadCatalogTabPage(input: {
   stashId: string;
   offset: number;
   limit: number;
-  showIgnored: boolean;
+  /** The tri-state filter: normal, wanted or ignored. */
+  sceneState: SceneStateFilter;
   /** The toolbar toggle: false includes scenes that are not out yet. */
   releasedOnly: boolean;
 }): Promise<CatalogTabPage> {
@@ -156,7 +158,7 @@ export async function loadCatalogTabPage(input: {
     offset: input.offset,
     limit: input.limit,
     missingOnly: true,
-    includeIgnored: input.showIgnored,
+    ...sceneStateQuery(input.sceneState),
     includeUpcoming: !input.releasedOnly,
   });
   const rows = Array.isArray(result?.scenes) ? result.scenes : [];

@@ -11,6 +11,11 @@ import {
   includeUpcomingFromSearch,
   withUpcomingParam,
 } from "@/config/released-preference";
+import {
+  type SceneStateFilter,
+  sceneStateFromSearch,
+  withSceneStateParam,
+} from "@/config/scene-state";
 import { type PluginSettings, getPluginSettings } from "@/config/settings";
 import { entitySources, pickEntitySource } from "@/config/source-order";
 import { sessionSource } from "@/config/session-source";
@@ -50,8 +55,8 @@ export async function loadMissingScenes(): Promise<void> {
   _state.loadError = "";
   _state.currentPage = 1;
   _state.cachedMissing = [];
-  _state.showIgnored = false;
   _state.searchQuery = "";
+  _state.filteredCount = 0;
   _state.tabTotal = 0;
   _state.tabOwned = 0;
   _state.tabComplete = false;
@@ -80,6 +85,10 @@ export async function loadMissingScenes(): Promise<void> {
     const search = String(window.location.search || "");
     const fromAddress = includeUpcomingFromSearch(search);
     if (fromAddress !== null) _state.pageIncludeUpcoming = fromAddress;
+    // The scene filter's page layer; an address that names none leaves the
+    // value already in the session (a deep link's captured intent).
+    const stateFromAddress = sceneStateFromSearch(search);
+    if (stateFromAddress !== null) _state.sceneState = stateFromAddress;
     _state.releasedOnly = !effectiveIncludeUpcoming(
       _state.pageIncludeUpcoming,
       settings
@@ -234,12 +243,15 @@ function syncPageUrl(): void {
   if (!_state.tabActive) return;
   const base = discoverPathBase(_state.entityType, _state.performerId);
   if (!base) return;
-  const target = withEndpointParam(
-    withUpcomingParam(
-      discoverPageUrl(base, _state.currentPage),
-      _state.pageIncludeUpcoming
+  const target = withSceneStateParam(
+    withEndpointParam(
+      withUpcomingParam(
+        discoverPageUrl(base, _state.currentPage),
+        _state.pageIncludeUpcoming
+      ),
+      _state.pageEndpoint
     ),
-    _state.pageEndpoint
+    _state.sceneState
   );
   replaceUrlSilently(target);
 }
@@ -365,27 +377,32 @@ export async function scanEntity(): Promise<void> {
 // ─── View actions ─────────────────────────────────────────────────────────
 
 /**
- * Temporarily show ignored scenes. This is a viewing aid: it re-reads with
- * `include_ignored`, because the catalog filters them out by default.
+ * The toolbar's tri-state cycle: normal → wanted → ignored → normal.
+ *
+ * A page-layer value: it goes into the address and is forgotten with the
+ * page, so a reload brings back the same list and leaving the tab keeps
+ * nothing. Every state re-reads, because the filter is part of the catalog
+ * query — a page of the old list filtered here would be a lie about counts.
  */
-export async function setIgnoredShown(on: boolean): Promise<void> {
-  _state.showIgnored = !!on;
+export async function setSceneState(next: SceneStateFilter): Promise<void> {
+  if (_state.sceneState === next) return;
+  _state.sceneState = next;
   _state.currentPage = 1;
+  syncPageUrl();
   requestTabRepaint();
-  await reload();
+  try {
+    if (_state.tabComplete) await loadTabAll();
+    else await queuePageRead(1);
+  } catch (error) {
+    console.error("[SDR] scene filter failed:", error);
+    _state.loadError = (error as Error | null)?.message ?? String(error);
+  }
+  requestTabRepaint();
 }
 
 /** Re-read the catalog (the notice strip's retry, a refresh). */
 export async function retryLoad(): Promise<void> {
   await loadMissingScenes();
-}
-
-async function reload(): Promise<void> {
-  if (_state.tabComplete && _state.searchQuery) {
-    await loadTabAll();
-    return;
-  }
-  await loadTabPage(_state.currentPage);
 }
 
 /** Commit a toolbar search and return to the first page. */

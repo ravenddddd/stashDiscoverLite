@@ -5,12 +5,13 @@
  * A decision is one row on the server (`decisions.set`), keyed by the source
  * and the scene; the UI's copy updates first so the card hides on the click.
  */
+import { t } from "@/lib/i18n";
 import type { MissingSceneItem } from "@/features/tab/data/catalog-tab";
 import { isItemIgnored } from "@/features/tab/data/sources";
 import { closeModal } from "@/features/modal/controller";
 import { pushSearchNotice } from "@/features/modal/search-state";
 import { renderTabContent } from "@/features/tab/ui/render";
-import { set } from "@/stores/decisions";
+import { clear, kindOf, set } from "@/stores/decisions";
 import { toast } from "@/ui/toast";
 
 /**
@@ -89,5 +90,34 @@ export function toggleIgnoreScene(item: SceneLike): void {
     else renderTabContent();
 
     toast(`Ignored: ${name}`);
+  });
+}
+
+/**
+ * The "want" toggle: mark a scene for later, or take the mark off.
+ *
+ * Wanted and ignored are one decision per scene (the store replaces the other
+ * kind), so this reads the current kind before writing and flips it. The
+ * modal stays open: the mark is a bookmark, and the reader may keep looking.
+ */
+export function toggleWantScene(item: SceneLike): void {
+  const endpoint = endpointOf(item);
+  const scene = sceneFields(item);
+  const sceneId = scene.id;
+  if (!endpoint || !sceneId) return;
+
+  const wasWanted = kindOf(endpoint, sceneId) === "wanted";
+  const name = scene.title || scene.code || sceneId;
+  const write = wasWanted
+    ? clear("wanted", endpoint, sceneId)
+    : set("wanted", endpoint, sceneId);
+  void write.then((result) => {
+    if (!result.ok) {
+      showModalNotice(t("modal.wantFailed"), "error");
+      return;
+    }
+    if (item._dp) announce();
+    else renderTabContent();
+    toast(t(wasWanted ? "modal.wantRemoved" : "modal.wantAdded", { name }));
   });
 }

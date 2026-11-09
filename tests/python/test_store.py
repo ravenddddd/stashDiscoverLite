@@ -605,6 +605,21 @@ class StoreTest(unittest.TestCase):
         )
         self.assertEqual(result["count"], 0)
 
+    def test_exclude_wanted_leaves_the_normal_rows(self):
+        self.upsert(scene("s1"), scene("s2"), scene("s3"))
+        self.run_op(
+            "decisions.set",
+            {"kind": "wanted", "endpoint": ENDPOINT, "scene_id": "s1"},
+        )
+        self.run_op(
+            "decisions.set",
+            {"kind": "ignored", "endpoint": ENDPOINT, "scene_id": "s2"},
+        )
+        result = self.run_op(
+            "catalog.scenes", {"endpoint": ENDPOINT, "exclude_wanted": True}
+        )
+        self.assertEqual([row["id"] for row in result["scenes"]], ["s3"])
+
     def test_owned_keys_hide_rows(self):
         self.upsert(scene("s1"), scene("s2"))
         self.run_op(

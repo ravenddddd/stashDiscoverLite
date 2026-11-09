@@ -16,6 +16,7 @@ import {
   faBan,
   faMagnifyingGlass,
   faRotate,
+  faStar,
 } from "@/native/stash";
 import { React } from "@/ui/react";
 import { useModalSearch } from "../search-state";
@@ -23,6 +24,10 @@ import { useModalSearch } from "../search-state";
 export interface SceneActionHandlers {
   search(): void;
   ignore(): void;
+  /** Mark the scene as wanted, or take the mark off. */
+  want(): void;
+  /** Whether the scene carries the wanted mark now (the button's start). */
+  wanted(): boolean;
   /** Re-reads the scene from the box and updates the catalog and the modal. */
   refresh(): Promise<void> | void;
 }
@@ -62,6 +67,29 @@ function IgnoreButton(): unknown {
         <Icon icon={faBan} />
       </span>
       <span>{armed ? t("modal.ignore.confirm") : t("modal.ignore")}</span>
+    </Button>
+  );
+}
+
+/** The want toggle: a star, filled while the scene is on the wanted list. */
+function WantButton(): unknown {
+  const [wanted, setWanted] = React.useState(() => handlers?.wanted() ?? false);
+  const label = wanted ? t("modal.wanted") : t("modal.want");
+  return (
+    <Button
+      variant={wanted ? "primary" : "secondary"}
+      className="sdr-want-btn"
+      aria-pressed={wanted}
+      aria-label={label}
+      onClick={() => {
+        handlers?.want();
+        setWanted((current) => !current);
+      }}
+    >
+      <span className="sdr-dp-bico">
+        <Icon icon={faStar} />
+      </span>
+      <span>{label}</span>
     </Button>
   );
 }
@@ -109,6 +137,7 @@ export function SceneActions(): unknown {
         </span>
       </Button>
 
+      <WantButton />
       <IgnoreButton />
     </div>
   );
