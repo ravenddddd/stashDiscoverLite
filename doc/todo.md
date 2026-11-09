@@ -105,9 +105,10 @@ basis that survives the next session.
      `native/stash.ts` now exposes `NavLink` (Bootstrap's `Nav.Link`), and
      `features/discover/nav.tsx` uses it instead of reading
      `libraries.Bootstrap.Nav` itself;
-   - Stash's `.nav-tabs` sets `margin: auto` (it centers the row on detail
-     pages), so `.sdr-dp-tabs { margin: 0 }` and
-     `.sdr-dp-subtabs { margin: 0 0 14px }` keep the rows in reading order.
+   - Stash's `.nav-tabs` sets `margin: auto`; the page is a column flex
+     container, so the page tabs take that default and centre themselves,
+     while `.sdr-dp-subtabs { margin: 0 0 14px }` keeps the sub-tabs in their
+     header row.
 
    Still open from this step: the page's tabs could drive `?view=`, retiring
    the one-second `syncViewFromLocation` poll (the injected tab and the
@@ -146,8 +147,9 @@ basis that survives the next session.
    "N scenes") and a followed heart; the image falls back to the letter
    avatar. The grid track sizes the card (`grid-card` margin 0,
    `performer-card` width auto, image `min-width: 0`), 180px minimum on
-   desktop and 150px at ≤720. The follow rows and ignored cards keep the old
-   `.sdr-dp-mini-name` / `-sub` text classes for now.
+   desktop and 150px at ≤720. The old `.sdr-dp-mini-name` / `-sub` classes and
+   the rest of the unrendered `.sdr-dp-ig*` / `pf*` / `fgrp*` styles were
+   removed on 2026-11-09 (a dead-rule sweep of the stylesheet).
 
    The card's badge ("#1", "Co-star", "N new") is plain text on the line
    under the name, merged with the sub line. Its designed form — a chip over

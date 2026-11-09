@@ -8,6 +8,7 @@
  * click handler is what restores a native tab when React skips a re-render.
  */
 import { t } from "@/lib/i18n";
+import { iconSvg } from "@/native/stash";
 import { layoutCardGrid } from "@/ui/card-grid";
 import { applyPendingPage, loadMissingScenes } from "@/features/tab/controller";
 import { sessionState as _state } from "@/features/tab/state/session";
@@ -179,6 +180,13 @@ export function ensureTabInjected(): void {
     true
   );
   tabLink.setAttribute("role", "tab");
+  // The page's own glyph, so the tab reads as the plugin's rather than as one
+  // more native tab; the text and badge keep the native tab shape.
+  const icon = iconSvg("faSatelliteDish");
+  if (icon) {
+    icon.classList.add("sdr-tab-icon");
+    tabLink.appendChild(icon);
+  }
   const label = document.createElement("span");
   label.textContent = t("tab.nav.discover");
   tabLink.appendChild(label);

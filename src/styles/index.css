@@ -12,43 +12,19 @@ body.sdr-modal-metrics.modal-open {
 }
 
 :root {
-  --sdr-primary: #0ca678;
-  --sdr-primary-hover: #099268;
-  --sdr-accent: #f76707;
-  --sdr-accent-hover: #e8590c;
-  --sdr-secondary: #495057;
-  --sdr-secondary-hover: #868e96;
-  /* 演员名 pill 的兜底色（拿到 gender 时改由 .pf-* 覆盖，见 .sdr-pill-performer）。
-     只此一处用 --sdr-info；#1971c2 对白字 5.0:1。 */
-  --sdr-info: #1971c2;
-  --sdr-info-hover: #1864ab;
-  --sdr-success: #37b24d;
   --sdr-warning: #f59f00;
-  --sdr-danger: #f03e3e;
-  --sdr-modal-bg: #2b2b2b;
-  --sdr-modal-border: #444;
-  --sdr-modal-text: #e0e0e0;
   --sdr-modal-muted: #999;
   --sdr-radius: 6px;
 }
-.sdr-nav-link {
-  cursor: pointer;
-  color: var(--sdr-modal-muted);
-  transition: color 0.15s;
-}
-.sdr-nav-link:hover { color: var(--sdr-modal-text); }
-.sdr-nav-link.active {
-  color: var(--sdr-primary) !important;
-  font-weight: 600;
-}
-.sdr-count-info {
-  white-space: nowrap;
-}
-.sdr-count-line {
-  margin: 0 4px 10px;
-  text-align: center;
-  font-size: 14px;
-  line-height: 21px;
+/* The glyph in the injected tab: sized like the text it sits beside, coloured
+   by the tab's own state, with the label's spacing handled here rather than
+   by Stash's `.fa-icon` margin. */
+.sdr-tab-icon {
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: 0.35rem;
+  vertical-align: -0.08em;
+  fill: currentColor;
 }
 .sdr-tab-pane {
   /* Native tab panes sit 7px lower (shared sidebar-toggle placeholder) and keep an
@@ -64,39 +40,7 @@ body.sdr-modal-metrics.modal-open {
   width: 100%;
   min-width: 64px;
 }
-.sdr-spinner {
-  width: 36px;
-  height: 36px;
-  border: 3px solid var(--sdr-modal-border);
-  border-top-color: var(--sdr-primary);
-  border-radius: 50%;
-  animation: sdr-spin 0.8s linear infinite;
-}
-.sdr-spinner-sm {
-  width: 14px;
-  height: 14px;
-  border-width: 2px;
-  flex-shrink: 0;
-}
 @keyframes sdr-spin { to { transform: rotate(360deg); } }
-.sdr-progress {
-  height: 3px;
-  border-radius: 2px;
-  background: rgba(128, 128, 128, 0.22);
-  overflow: hidden;
-}
-.sdr-progress > i {
-  display: block;
-  width: 35%;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--sdr-primary);
-  animation: sdr-progress 1.2s ease-in-out infinite;
-}
-@keyframes sdr-progress {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(300%); }
-}
 .sdr-chip {
   display: inline-flex;
   align-items: center;
@@ -108,9 +52,7 @@ body.sdr-modal-metrics.modal-open {
   line-height: 1;
   white-space: nowrap;
 }
-.sdr-chip--ok { border-color: rgba(55, 178, 77, 0.55); color: var(--sdr-success); }
 .sdr-chip--muted { opacity: 0.75; }
-.sdr-chip--dim { opacity: 0.38; }
 .sdr-window-row {
   display: flex;
   align-items: center;
@@ -150,11 +92,6 @@ body.sdr-modal-metrics.modal-open {
 .sdr-card-grid .scene-card {
   margin: 5px;
   cursor: pointer;
-}
-/* Native scene cards carry the zoom's width (`SceneCardGrid.zoomWidths`). */
-.sdr-card-grid[data-fixed-width] .scene-card {
-  width: var(--sdr-card-width);
-  max-width: 100%;
 }
 .sdr-card-grid .scene-card:hover .scene-specs-overlay,
 .sdr-card-grid .scene-card:hover .studio-overlay {
@@ -203,8 +140,6 @@ body.sdr-modal-metrics.modal-open {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-top: 16px;
-  padding: 12px 0;
 }
 /* Copied from Stash, List/styles.scss: the pager floats above the grid in a
    sticky footer, and its count menu opens upwards. */
@@ -403,9 +338,6 @@ body.sdr-modal-metrics.modal-open {
 .sdr-refresh-icon { display: inline-flex; align-items: center; }
 .sdr-refresh-icon svg { width: 14px; height: 14px; }
 .sdr-refresh-icon[data-busy="1"] svg { animation: sdr-spin 0.9s linear infinite; }
-@keyframes sdr-spin {
-  to { transform: rotate(360deg); }
-}
 .sdr-dp-bico { display: inline-flex; align-items: center; }
 .sdr-dp-bico svg { width: 13px; height: 13px; }
 /* Every metadata field on one line, each with the same width: the scene
@@ -512,11 +444,6 @@ body.sdr-modal-metrics.modal-open {
   height: 1rem;
   object-fit: contain;
   flex: 0 0 auto;
-}
-.sdr-detail-link {
-  word-break: break-all;
-  font-size: 0.8rem;
-  margin-right: 8px;
 }
 .sdr-pill-row {
   /* Native tag chips carry their own 5px margins. */
@@ -988,24 +915,6 @@ body.sdr-modal-metrics.modal-open {
   justify-content: center;
   margin-top: 0.75rem;
 }
-.sdr-perf-badge {
-  position: absolute;
-  bottom: 3px;
-  display: inline-flex;
-  align-items: center;
-  height: 16px;
-  padding: 0 3px;
-  border-radius: 3px;
-  color: #fff;
-  font-size: 10px;
-  font-weight: 600;
-  /* Dark outline fading outwards instead of a solid background */
-  text-shadow:
-    -0.5px -0.5px 0 rgba(0, 0, 0, 0.9), 0.5px -0.5px 0 rgba(0, 0, 0, 0.9),
-    -0.5px 0.5px 0 rgba(0, 0, 0, 0.9), 0.5px 0.5px 0 rgba(0, 0, 0, 0.9),
-    0 0 2px rgba(0, 0, 0, 0.7), 0 0 4px rgba(0, 0, 0, 0.45),
-    0 0 7px rgba(0, 0, 0, 0.2);
-}
 @media (max-width: 480px) {.sdr-carousel .carousel-inner { aspect-ratio: auto; height: 280px; max-height: calc(100dvh - 12rem); }
 .sdr-modal-acts { display: grid; grid-template-columns: 1fr 1fr; }
 .sdr-modal-acts .btn { justify-content: center; }
@@ -1022,27 +931,16 @@ body.sdr-modal-metrics.modal-open {
    replaces Stash's rules is followed through those rules. */
 .sdr-dp-page,
 .sdr-nav-item,
-.sdr-dp-modal,
 .sdr-scene-modal {
-  --sdr-sx-tx: currentColor;
   --sdr-sx-tx1b: color-mix(in srgb, currentColor 86%, transparent);
   --sdr-sx-tx2: color-mix(in srgb, currentColor 72%, transparent);
   --sdr-sx-tx3: color-mix(in srgb, currentColor 55%, transparent);
   --sdr-sx-hi: currentColor;
-  --sdr-sx-bg2: color-mix(in srgb, currentColor 4%, transparent);
-  --sdr-sx-ui: color-mix(in srgb, currentColor 6%, transparent);
   --sdr-sx-ui2: color-mix(in srgb, currentColor 9%, transparent);
   --sdr-sx-ui3: color-mix(in srgb, currentColor 14%, transparent);
-  --sdr-sx-line2: color-mix(in srgb, currentColor 18%, transparent);
-  --sdr-sx-edge: color-mix(in srgb, currentColor 24%, transparent);
   /* Stash's default theme colours (`styles/_theme.scss`). */
   --sdr-sx-acc: #137cbd;
-  --sdr-sx-re: #db3737;
   --sdr-sx-gr: #0f9960;
-  --sdr-sx-yel: #d9822b;
-  --sdr-sx-k: 1;
-  --sdr-sx-float: 0 1px 0 rgba(0, 0, 0, 0.7),
-    0 20px 50px -12px rgba(0, 0, 0, 0.75);
 }
 .sdr-dp-page {
   max-width: 1600px;
@@ -1162,32 +1060,6 @@ body.sdr-modal-metrics.modal-open {
   vertical-align: middle;
 }
 .sdr-nav-item { position: relative; }
-.sdr-nav-item .sdr-nav-badge {
-  position: absolute;
-  /* 左上角（用户 2026-10-27）：右上角与「发现」文字重叠 10px，左上角是空位，
-     压到 logo 一点无妨。 */
-  top: 2px;
-  left: 2px;
-  z-index: 2;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--sdr-sx-re);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 15px;
-  text-align: center;
-  pointer-events: none;
-  box-shadow: 0 0 5px rgba(0, 0, 0, calc(0.5 * var(--sdr-sx-k)));
-}
-.sdr-dp-tool-label {
-  color: var(--sdr-sx-tx3);
-  font-size: 12px;
-  white-space: nowrap;
-  user-select: none;
-}
 .sdr-dp-page { --sdr-card-min: 210px; }
 .sdr-dp-page[data-csize="0"] { --sdr-card-min: 160px; }
 .sdr-dp-page[data-csize="2"] { --sdr-card-min: 300px; }
@@ -1195,11 +1067,6 @@ body.sdr-modal-metrics.modal-open {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--sdr-card-min, 210px), 1fr));
   gap: 10px;
-}
-.sdr-dp-fgrp-body { --sdr-grid-pad: 14px; }
-.sdr-dp-fgrp-body .sdr-card-grid {
-  margin-left: calc(-1 * var(--sdr-grid-pad));
-  margin-right: calc(-1 * var(--sdr-grid-pad));
 }
 
 .sdr-dp-page .sdr-card-grid .scene-card { margin: 0; }
@@ -1230,24 +1097,6 @@ body.sdr-modal-metrics.modal-open {
   min-width: 0;
 }
 .sdr-performer-sub {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sdr-dp-mini-name {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--sdr-sx-tx);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sdr-dp-mini-sub {
-  font-size: 11.5px;
-  /* tx3 在深色主题下只有约 2:1 对比度，日期几乎糊进卡片底色（用户 2026-10-27）。
-     tx2 是站内统一的「次级文字」档，实测 4.0:1，仍低于标题但能看清。 */
-  color: var(--sdr-sx-tx2);
-  margin-top: 2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1298,29 +1147,6 @@ body.sdr-modal-metrics.modal-open {
   pointer-events: none;
 }
 .sdr-overlay-ignored ~ .sdr-overlay-preview { top: 2.45rem; }
-.sdr-row-ignored {
-  margin-left: 6px;
-  padding: 0 5px;
-  border-radius: 4px;
-  background: rgba(209, 77, 65, 0.94);
-  color: #fff;
-  font-size: 10.5px;
-  font-weight: 700;
-  vertical-align: 1px;
-  white-space: nowrap;
-}
-.sdr-card-new { position: relative; }
-.sdr-card-new::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 12;
-  pointer-events: none;
-  border: 2px solid var(--sdr-sx-re);
-  border-radius: inherit;
-  background: color-mix(in srgb, var(--sdr-sx-re) 9%, transparent);
-}
-.sdr-dp-pcount { color: var(--sdr-sx-tx3); font-size: 12px; }
 .sdr-dp-cachetrim {
   flex: 0 0 auto;
   padding: 2px 8px;
@@ -1335,53 +1161,7 @@ body.sdr-modal-metrics.modal-open {
   cursor: pointer;
 }
 .sdr-dp-cachetrim:hover { background: color-mix(in srgb, var(--sdr-warning) 26%, transparent); }
-.sdr-dp-headrow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin: 4px 0 12px;
-}
-/* Stash's .nav-tabs sets `margin: auto`, which centers a tab row on the
-   detail pages. Here the rows sit in the page's reading order: the page tabs
-   directly under the head, the sub-tabs in their header row. */
-.sdr-dp-tabs { margin: 0; }
 .sdr-dp-subtabs { margin: 0 0 14px; }
-.sdr-dp-pfhead {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px;
-  border: 1px solid var(--sdr-sx-ui3);
-  border-radius: 12px;
-  background: var(--sdr-sx-ui);
-  margin-bottom: 12px;
-  flex-wrap: wrap;
-}
-.sdr-dp-pfavatar {
-  /* 竖版长图（2:3）— 用户 2026-10-25 */
-  width: 108px;
-  height: 162px;
-  border-radius: 12px;
-  object-fit: cover;
-  object-position: top;
-  flex: none;
-  background: var(--sdr-sx-ui2);
-}
-.sdr-dp-pfinfo { min-width: 0; flex: 1 1 240px; }
-.sdr-dp-modal-head .sdr-dp-pfinfo { flex-basis: 120px; }
-.sdr-dp-pfname {
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--sdr-sx-hi);
-  line-height: 1.25;
-}
-.sdr-dp-pfmeta { color: var(--sdr-sx-tx2); font-size: 13px; margin-top: 4px; }
-.sdr-dp-pfgender:empty, .sdr-dp-pfalias:empty, .sdr-dp-pfstat:empty { display: none; }
-.sdr-dp-pfalias { color: var(--sdr-sx-tx3); }
-.sdr-dp-pfsex { display: inline-flex; align-items: center; gap: 4px; }
-.sdr-dp-pfsex .sdr-dp-gm { font-size: 13px; }
 .sdr-dp-extbtn {
   position: absolute;
   top: 10px;
@@ -1400,494 +1180,10 @@ body.sdr-modal-metrics.modal-open {
 .sdr-dp-extbtn:hover { color: var(--sdr-sx-acc); border-color: var(--sdr-sx-acc); }
 .sdr-dp-extbtn svg { width: 14px; height: 14px; }
 button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
-.sdr-dp-pfhead.has-back { padding-right: 52px; }
-.sdr-dp-pfactions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-.sdr-dp-pfav { position: relative; flex: none; }
-.sdr-dp-pfpic { position: relative; line-height: 0; }
-.sdr-dp-avnav {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 12px;
-  height: 30px;
-  padding: 0;
-  border: none;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  font-size: 10px;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  opacity: 0.7;
-  z-index: 2;
-}
-.sdr-dp-avnav.prev { left: -12px; }
-.sdr-dp-avnav.next { right: -12px; }
-.sdr-dp-avnav:hover:not(:disabled) { opacity: 1; background: rgba(0, 0, 0, 0.8); }
-.sdr-dp-avnav:disabled { opacity: 0.25; cursor: default; }
-.sdr-dp-avcount { right: 4px; bottom: 6px; }
-.sdr-dp-avload {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  border-radius: 12px;
-  overflow: hidden;
-  display: none;
-  pointer-events: none;
-  z-index: 1;
-}
-.sdr-dp-avload::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: rgba(255, 255, 255, 0.28);
-}
-.sdr-dp-avload.on { display: block; }
-.sdr-dp-avload > i {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 40%;
-  height: 2px;
-  background: var(--sdr-primary);
-  animation: sdr-avload 0.9s ease-in-out infinite;
-}
-@keyframes sdr-avload {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(350%); }
-}
-.sdr-dp-pfflag {
-  position: absolute;
-  left: 6px;
-  bottom: 6px;
-  display: inline-flex;
-  align-items: center;
-  height: 16px;
-  padding: 0 3px;
-  border-radius: 3px;
-  color: #fff;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0.5px;
-  text-shadow:
-    -0.5px -0.5px 0 rgba(0, 0, 0, 0.9), 0.5px -0.5px 0 rgba(0, 0, 0, 0.9),
-    -0.5px 0.5px 0 rgba(0, 0, 0, 0.9), 0.5px 0.5px 0 rgba(0, 0, 0, 0.9),
-    0 0 2px rgba(0, 0, 0, 0.7), 0 0 4px rgba(0, 0, 0, 0.45),
-    0 0 7px rgba(0, 0, 0, 0.2);
-}
-.sdr-dp-pfflag img {
-  display: block;
-  width: 18px;
-  height: 12px;
-  border-radius: 2px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-}
-.sdr-dp-pfstat { color: var(--sdr-sx-tx3); }
-.sdr-dp-pfsect {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--sdr-sx-tx2);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin: 14px 0 8px;
-}
-.sdr-dp-ignbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
-  padding: 7px 12px;
-  border-radius: 9px;
-  border: 1px dashed var(--sdr-sx-ui3);
-  background: var(--sdr-sx-bg2);
-  color: var(--sdr-sx-tx3);
-  font-size: 12px;
-}
-.sdr-dp-ignbar-text { flex: 1 1 auto; min-width: 0; }
 /* The ignore action in the scene modal and the performer panel: one look. */
 .sdr-ban-btn .sdr-dp-banico { display: inline-flex; }
 .sdr-ban-btn .sdr-dp-banico svg { width: 13px; height: 13px; }
-.sdr-dp-ignhead {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-.sdr-dp-ignsearch {
-  flex: 0 1 280px;
-  max-width: 280px;
-  min-width: 180px;
-  display: flex;
-  align-items: center;
-  height: 30px;
-  /* bootstrap 的 label 自带 margin-bottom: .5rem（实测 7px）—— 这 7px 让 label
-     的 margin-box 比按钮高，align-items:center 一居中，输入框就比按钮高 3px。
-     这一行的等高就靠这一句。 */
-  margin: 0;
-}
-.sdr-dp-ignsearch input {
-  width: 100%;
-  height: 30px;
-  background: var(--sdr-sx-ui);
-  border: 1px solid var(--sdr-sx-line2);
-  color: var(--sdr-sx-tx);
-  border-radius: 8px;
-  padding: 0 10px;
-  font-size: 12.5px;
-}
-.sdr-dp-ignsearch input:focus { outline: 1px solid var(--sdr-sx-acc); border-color: var(--sdr-sx-acc); }
-.sdr-dp-igntabs { flex: 0 0 auto; }
-.sdr-dp-igntabs .nav-link { padding: 4px 10px; }
-.sdr-dp-igntools { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
-.sdr-dp-igntools > * { height: 30px; }
-.sdr-dp-ignpp {
-  padding: 0 8px;
-  border: 1px solid var(--sdr-sx-line2);
-  border-radius: 7px;
-  background: var(--sdr-sx-ui);
-  color: var(--sdr-sx-tx);
-  font-size: 12px;
-  cursor: pointer;
-}
-.sdr-dp-ignpp:focus { outline: 1px solid var(--sdr-sx-acc); border-color: var(--sdr-sx-acc); }
-.sdr-dp-igntrim {
-  margin: 0 0 12px;
-  padding: 7px 12px;
-  border-radius: 8px;
-  font-size: 12px;
-  color: var(--sdr-sx-warn-tx, var(--sdr-sx-tx2));
-  background: color-mix(in srgb, var(--sdr-sx-yel, #f59f00) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--sdr-sx-yel, #f59f00) 32%, transparent);
-}
-.sdr-dp-iggrid {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  /* 卡片间距收紧（用户 2026-10-29）：10px 在 170 宽的卡上看像两列不相关的东西 */
-  gap: 6px;
-  margin-bottom: 10px;
-}
-.sdr-dp-iggrid > * { flex: 0 0 170px; width: 170px; min-width: 0; }
-.sdr-dp-page .sdr-dp-iggrid {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-}
-.sdr-dp-iggrid.sdr-dp-grid.mini {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-}
-.sdr-dp-iggrid.sdr-dp-grid.mini > * { flex: 0 0 236px; width: 236px; }
-@media (max-width: 700px) {.sdr-dp-iggrid,
-  .sdr-dp-iggrid.sdr-dp-grid.mini {
-    gap: 6px;
-  }
-.sdr-dp-iggrid > *,
-  .sdr-dp-iggrid.sdr-dp-grid.mini > * {
-    flex: 1 1 calc(50% - 3px);
-    width: calc(50% - 3px);
-    max-width: calc(50% - 3px);
-  }}
-.sdr-dp-igcard {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px;
-  border-radius: 11px;
-  background: var(--sdr-sx-bg2);
-  border: 1px solid var(--sdr-sx-ui3);
-  cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
-  min-width: 0;
-}
-.sdr-dp-igcard:hover { border-color: var(--sdr-sx-edge); background: var(--sdr-sx-ui); }
-.sdr-dp-igthumb {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--sdr-sx-ui2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.sdr-dp-igthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.sdr-dp-igph { color: var(--sdr-sx-tx3); font-size: 22px; font-weight: 700; }
-.sdr-dp-igtitle {
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--sdr-sx-tx);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  word-break: break-word;
-}
-.sdr-dp-igmeta { font-size: 11.5px; color: var(--sdr-sx-tx2); line-height: 1.35; word-break: break-word; }
-.sdr-dp-igmeta.dim { color: var(--sdr-sx-tx3); }
-.sdr-dp-igrestore { align-self: flex-start; margin-top: 2px; }
-.sdr-dp-igperf {
-  display: flex;
-  align-items: center;
-  flex-wrap: nowrap;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 11px;
-  background: var(--sdr-sx-bg2);
-  border: 1px solid var(--sdr-sx-ui3);
-  cursor: pointer;
-  min-width: 0;
-  overflow: hidden;
-  transition: border-color 0.15s, background 0.15s;
-}
-.sdr-dp-igperf:hover { border-color: var(--sdr-sx-edge); background: var(--sdr-sx-ui); }
-.sdr-dp-igperfava {
-  flex: none;
-  width: 38px; height: 38px;
-  border-radius: 50%;
-  overflow: hidden;
-  background: var(--sdr-sx-ui2);
-}
-.sdr-dp-igperfava img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.sdr-dp-igperfinfo { flex: 1 1 auto; min-width: 0; overflow: hidden; }
-.sdr-dp-igperf > .btn { flex: 0 0 auto; }
-.sdr-dp-igperf-br { display: none; }
-@media (max-width: 700px) {.sdr-dp-igperf { flex-wrap: wrap; row-gap: 0; }
-.sdr-dp-igperf-br { display: block; flex: 0 0 100%; height: 0; }
-.sdr-dp-igperf > .btn { flex: 0 0 auto; width: auto; margin-top: 5px; }}
-.sdr-dp-igperfinfo .sdr-dp-mini-name,
-.sdr-dp-igperfinfo .sdr-dp-mini-sub {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sdr-dp-igperfinfo .sdr-dp-mini-sub {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.sdr-dp-flag {
-  width: 16px;
-  height: 11px;
-  flex: none;
-  border-radius: 2px;
-  object-fit: cover;
-  background: var(--sdr-sx-ui2);
-  box-shadow: 0 0 0 1px color-mix(in srgb, #fff 14%, transparent);
-}
-.sdr-dp-flag-cc {
-  display: inline-block;
-  font-size: 10px;
-  line-height: 11px;
-  letter-spacing: 0.3px;
-  color: var(--sdr-sx-tx3);
-}
-.sdr-dp-igage { font-variant-numeric: tabular-nums; }
-.sdr-dp-modal.sdr-dp-igmodal { width: min(420px, 92vw); }
-.sdr-dp-igcover {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  border-radius: 8px;
-  margin-bottom: 10px;
-  background: var(--sdr-sx-ui2);
-}
-.sdr-dp-igbody {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 4px;
-}
-.sdr-dp-igmain { flex: 1 1 auto; min-width: 0; }
-.sdr-dp-igavatar {
-  display: block;
-  flex: 0 0 auto;
-  width: 132px;
-  height: 198px;
-  border-radius: 8px;
-  object-fit: cover;
-  margin: 0;
-  background: var(--sdr-sx-ui2);
-}
-.sdr-dp-igfacts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.sdr-dp-igfacts .sdr-dp-flag { width: 18px; height: 12px; }
-.sdr-dp-igfacts .sdr-dp-gm { font-size: 13px; }
-.sdr-dp-igmodaltitle { font-size: 15px; font-weight: 600; color: var(--sdr-sx-tx); margin-bottom: 6px; word-break: break-word; }
-.sdr-dp-igmodalmeta { font-size: 12px; color: var(--sdr-sx-tx2); margin-bottom: 4px; word-break: break-word; }
-.sdr-dp-igmodalmeta.dim { color: var(--sdr-sx-tx3); font-size: 11px; }
-.sdr-dp-igchips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
-.sdr-dp-igchip {
-  max-width: 100%;
-  padding: 1px 7px;
-  border: 1px solid var(--sdr-sx-ui3);
-  border-radius: 999px;
-  background: var(--sdr-sx-ui);
-  color: var(--sdr-sx-tx2);
-  font-size: 11.5px;
-  line-height: 1.55;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sdr-dp-igmodal .sdr-dp-pfactions { margin-top: 14px; }
-.sdr-dp-fgrp {
-  border: 1px solid var(--sdr-sx-ui3);
-  border-radius: 12px;
-  background: var(--sdr-sx-ui);
-  margin-bottom: 12px;
-  overflow: hidden;
-}
-.sdr-dp-fgrp-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  flex-wrap: nowrap;
-}
-.sdr-dp-fgrp-head img {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex: none;
-  background: var(--sdr-sx-ui2);
-}
-.sdr-dp-fgrp-info { min-width: 0; flex: 1 1 auto; }
-.sdr-dp-fgrp-head.is-toggle { cursor: pointer; }
-.sdr-dp-fgrp-head.is-toggle:hover { background: var(--sdr-sx-ui2); }
-.sdr-dp-fgrp-acts { display: flex; gap: 6px; flex: none; flex-wrap: nowrap; align-items: center; }
-.sdr-dp-fgrp-caret {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 26px;
-  padding: 0;
-  margin-right: 10px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--sdr-sx-tx2);
-  line-height: 1;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-.sdr-dp-fgrp-caret svg {
-  width: 14px;
-  height: 14px;
-  transform: rotate(-90deg); /* 收起：朝右 */
-  transition: transform 0.18s ease;
-}
-.sdr-dp-fgrp-caret.open svg { transform: rotate(0deg); }
-.sdr-dp-fgrp-caret:hover { background: var(--sdr-sx-ui2); color: var(--sdr-sx-hi); }
-.sdr-dp-fgrp-caret:active { transform: scale(0.94); }
-@media (prefers-reduced-motion: reduce) {.sdr-dp-fgrp-caret svg { transition: none; }
-.sdr-dp-fgrp-caret:active { transform: none; }}
-.sdr-dp-fgrp-body { padding: 4px 14px 14px; }
-.sdr-dp-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1080;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(2px);
-}
-.sdr-dp-modal {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(760px, 100%);
-  /* 86vh 在 Android Chrome 是「地址栏隐藏时」的高度，地址栏可见时底部会露到屏幕外 */
-  max-height: min(86vh, 900px);
-  max-height: min(86dvh, 900px);
-  border: 1px solid var(--sdr-sx-ui3);
-  border-radius: 14px;
-  background: var(--sdr-sx-bg2);
-  box-shadow: var(--sdr-sx-float);
-}
-.sdr-dp-modal-body {
-  overflow-y: auto;
-  /* 滚到边界别外溢给文档（内容短时的兜底在 guardScrollChain） */
-  overscroll-behavior: contain;
-  padding: 18px;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.sdr-dp-modal-close {
-  position: absolute;
-  top: 10px;
-  right: 12px;
-  /* 必须高于卡片封面角标（.studio-overlay z-index:8），否则关闭按钮被工作室
-     名字压住（用户 2026-10-27 反馈） */
-  z-index: 20;
-  width: 30px;
-  height: 30px;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 8px;
-  /* 深色半透明（≈70%），压在头像/封面上也能看清（用户 2026-10-27） */
-  background: rgba(20, 20, 20, 0.7);
-  color: #fff;
-  font-size: 22px;
-  line-height: 1;
-  cursor: pointer;
-}
-.sdr-dp-modal-close:hover { background: rgba(60, 60, 60, 0.85); color: #fff; }
-.sdr-dp-modal-head { margin-bottom: 12px; padding-right: 36px; }
-.sdr-dp-modal-head .sdr-dp-extbtn { position: static; }
-@media (max-width: 720px) {.sdr-dp-toolbar { gap: 8px; }
-.sdr-dp-pfhead { padding: 12px; gap: 12px; }
-.sdr-dp-pfhead.has-back { padding-right: 50px; }
-.sdr-dp-pfavatar { width: 72px; height: 108px; }
-.sdr-dp-avnav { width: 12px; height: 26px; font-size: 9px; }
-.sdr-dp-pfhead:not(.sdr-dp-modal-head) .sdr-dp-pfinfo { flex-basis: 140px; }
-.sdr-dp-pfflag { left: 4px; bottom: 4px; padding: 0 2px; }
-.sdr-dp-pfflag img { width: 16px; height: 11px; }
-.sdr-dp-avcount { bottom: 4px; }
-.sdr-dp-pfname { font-size: 17px; }
-
-.sdr-dp-fgrp-head { padding: 10px; gap: 10px; }
-.sdr-dp-fgrp-head img { width: 44px; height: 44px; }
-.sdr-dp-fgrp-acts { gap: 5px; }
-.sdr-dp-fgrp-body { padding: 2px 10px 10px; --sdr-grid-pad: 10px; }
-.sdr-dp-modal-overlay { padding: 10px; }
-.sdr-dp-modal-body { padding: 14px; }
-}
 @media (max-width: 576px) {.sdr-dp-grid.mini { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }}
-@media (max-width: 480px) {.sdr-dp-mini-sub {
-    white-space: normal;
-    overflow: visible;
-    text-overflow: clip;
-    line-height: 1.35;
-  }}
 /* The settings page, on Stash's Settings layout (Settings/styles.scss):
    `setting-section` > `Card` > `setting` rows. */
 .sdr-dp-settings {
@@ -2031,17 +1327,17 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
     padding-left: max(8px, env(safe-area-inset-left));
     padding-right: max(8px, env(safe-area-inset-right));
   }
-.sdr-dp-page[data-csize="0"] .sdr-card-grid:not(.sdr-dp-iggrid),
+  .sdr-dp-page[data-csize="0"] .sdr-card-grid,
   .sdr-dp-modal-scenes[data-csize="0"] .sdr-card-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-.sdr-dp-page[data-csize="2"] .sdr-card-grid:not(.sdr-dp-iggrid),
+  .sdr-dp-page[data-csize="2"] .sdr-card-grid,
   .sdr-dp-modal-scenes[data-csize="2"] .sdr-card-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 .sdr-dp-page { --sdr-card-min: 155px; }
 .sdr-dp-modal-scenes { --sdr-card-min: 155px; }
-.sdr-dp-page .sdr-card-grid:not(.sdr-dp-iggrid),
+  .sdr-dp-page .sdr-card-grid,
   .sdr-dp-modal-scenes .sdr-card-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));   /* 中档 = 2 列 */
@@ -2049,7 +1345,6 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
     row-gap: 10px;
   }
 .sdr-dp-modal-scenes .sdr-card-grid .scene-card { margin: 0; }
-.sdr-dp-toolbar .sdr-dp-range { width: 64px; }
 .sdr-dp-page .sdr-card-grid .card-section-title,
   .sdr-dp-modal-scenes .sdr-card-grid .card-section-title {
     font-size: 12px;
@@ -2127,33 +1422,9 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 .sdr-dp-page .sdr-card-grid .scene-specs-overlay .overlay-duration,
   .sdr-dp-modal-scenes .sdr-card-grid .scene-specs-overlay .overlay-duration {
     font-size: 10.5px;
-  }
-.sdr-dp-page .sdr-badges,
-  .sdr-dp-modal-scenes .sdr-badges {
-    top: 4px;
-    left: 4px;
-  }
-.sdr-dp-page .sdr-badges > *,
-  .sdr-dp-modal-scenes .sdr-badges > * {
-    padding: 1px 5px;
   }}
-.sdr-imp {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(560px, 100%);
-  max-height: min(86vh, 820px);
-  max-height: min(86dvh, 820px);
-  border: 1px solid var(--sdr-modal-border);
-  border-radius: 10px;
-  background: var(--sdr-modal-bg);
-  color: var(--sdr-modal-text);
-  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.55);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-}
 .sdr-tab-pane {
   --sdr-sel-acc: #137cbd; /* = 原生 .btn-primary 底色，选中态和按钮同一色系 */
-  --sdr-sel-line: rgba(128, 128, 128, 0.4);
 }
 .sdr-tabsel {
   display: flex;
@@ -2164,15 +1435,6 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   min-width: 0;
   flex-wrap: wrap;
 }
-.sdr-tab-pane .btn.sdr-tabsel-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 33px;
-  padding: 0;
-}
-.sdr-tabsel-btn svg { width: 15px; height: 15px; }
 .sdr-tabsel .sdr-tabsel-x,
 .sdr-tabsel .sdr-tabsel-all {
   width: 36px;
@@ -2183,7 +1445,6 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   justify-content: center;
 }
 .sdr-tabsel .btn svg { width: 15px; height: 15px; }
-.sdr-tabsel-btn.active { filter: brightness(1.18); }
 .sdr-tab-pane.is-selecting .filtered-list-toolbar {
   position: sticky;
   /* 桌面端 Stash 顶栏是 fixed 48.75px / z-index 1030，sticky top:0 会被它整个
@@ -2199,8 +1460,6 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 .sdr-tab-pane.is-selecting .filtered-list-toolbar .page-size-selector,
 .sdr-tab-pane.is-selecting .filtered-list-toolbar .sdr-released-toggle,
 .sdr-tab-pane.is-selecting .filtered-list-toolbar .zoom-slider-container,
-.sdr-tab-pane.is-selecting .filtered-list-toolbar .sdr-tab-refresh,
-.sdr-tab-pane.is-selecting .filtered-list-toolbar .sdr-tabsel-btn,
 .sdr-tab-pane.is-selecting .sdr-pager {
   display: none;
 }

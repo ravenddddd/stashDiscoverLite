@@ -188,6 +188,39 @@ function iconDefinition(name: string): unknown {
   });
 }
 
+/**
+ * The same glyph as a plain `<svg>`, for DOM the plugin builds by hand.
+ *
+ * The injected tab bar is Stash's own DOM, edited with `createElement`; a React
+ * root for one glyph would put a second renderer beside it. Font Awesome's
+ * definition carries everything needed — `icon` is
+ * `[width, height, aliases, unicode, pathData]` — so the path is copied
+ * straight out of the namespace Stash already loaded.
+ */
+export function iconSvg(name: string): SVGSVGElement | null {
+  const definition = libraries()?.FontAwesomeSolid?.[name] as
+    | { icon?: [number, number, unknown, string, string | string[]] }
+    | undefined;
+  const spec = definition?.icon;
+  if (!spec) return null;
+  const [width, height, , , data] = spec;
+  const paths = (Array.isArray(data) ? data : [data]).filter(
+    (path): path is string => typeof path === "string" && path.length > 0
+  );
+  if (!paths.length) return null;
+  const namespace = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(namespace, "svg");
+  svg.setAttribute("viewBox", `0 0 ${String(width)} ${String(height)}`);
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  for (const path of paths) {
+    const element = document.createElementNS(namespace, "path");
+    element.setAttribute("d", path);
+    svg.appendChild(element);
+  }
+  return svg;
+}
+
 export const faCheck = iconDefinition("faCheck");
 export const faChevronDown = iconDefinition("faChevronDown");
 export const faChevronUp = iconDefinition("faChevronUp");
