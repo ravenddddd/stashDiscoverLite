@@ -110,6 +110,8 @@
   "dp.settings.windowHint": "Sync の取得と feed の表示で共通の期間。0 = 無制限。",
   "dp.shell.refresh": "更新",
   "dp.shell.sourcePickHint": "このタブで別のデータソースを使う",
+  "dp.shell.releasedSession": "このセッション：販売済みのみ",
+  "dp.shell.releasedSessionUpcoming": "このセッション：未販売を含む",
   "dp.shell.refreshAria": "発見ページを更新",
   "dp.shell.settings": "設定",
   "dp.shell.title": "発見",

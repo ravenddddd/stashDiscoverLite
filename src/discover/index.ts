@@ -27,6 +27,7 @@ import {
   viewDataKeys,
 } from "./page-data";
 import {
+  setIncludeUpcoming,
   switchPerfTab,
   switchStudioTab,
   switchTagTab,
@@ -82,6 +83,9 @@ export function installDiscoverPage(): void {
     },
     switchTagTab: (tab) => {
       switchTagTab(tab);
+    },
+    setIncludeUpcoming: (includeUpcoming) => {
+      setIncludeUpcoming(includeUpcoming);
     },
     // v20 has no per-performer ignore: a decision is one scene on one source.
     ignoredPerformers: () => ({}),

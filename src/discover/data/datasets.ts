@@ -15,7 +15,7 @@ import type { CatalogItem } from "./catalog";
 import { catalogRowToScene, catalogSceneItem } from "./catalog";
 import { filterPipeline, type PipelineScene } from "./pipeline";
 import { prefetchImages } from "@/lib/image-cache";
-import { settingFlag } from "@/config/plugin-settings";
+import { resolveIncludeUpcoming } from "@/config/released-preference";
 import { sessionSource } from "@/config/session-source";
 import {
   type BoxLike,
@@ -136,16 +136,28 @@ export function resolveBase(): Promise<DiscoverBase> {
     const recentDays = parseDays(yml.recentDays, 30);
     const since =
       recentDays > 0 ? requireDeps().recentCutoffDate(recentDays) : null;
-    const flag = yml.includeUpcoming;
     return {
       boxes: boxes,
       yml: yml,
       source: src,
       since: since,
       recentDays: recentDays,
-      includeUpcoming: settingFlag(flag),
+      // The address, this tab's pick, then the setting: the same answer the
+      // toolbar's button draws (config/released-preference).
+      includeUpcoming: resolveIncludeUpcoming(yml, currentSearch()),
     };
   });
+}
+
+/** The address's search string, or "" outside a browser. */
+function currentSearch(): string {
+  try {
+    return typeof window === "undefined"
+      ? ""
+      : String(window.location.search || "");
+  } catch {
+    return "";
+  }
 }
 
 /** The linked-library snapshot, cached for ten minutes. */

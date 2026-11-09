@@ -53,6 +53,12 @@ export interface PageState {
   tagEndpoint: string | null;
   /** The tag page's tab, as the address names it (`scenes`, `recent`). */
   tagTab: string | null;
+  /**
+   * The page layer of the released filter: what the address's `upcoming`
+   * parameter says, or null when it names nothing (see
+   * `config/released-preference`). Never saved.
+   */
+  includeUpcoming: boolean | null;
   /** Card size: 0 compact, 1 standard, 2 large (scene grids only). */
   csize: number;
   /** The React shell's root and the container the current view paints into. */
@@ -88,6 +94,7 @@ export const pageState: PageState = {
   tagId: null,
   tagEndpoint: null,
   tagTab: null,
+  includeUpcoming: null,
   csize: 1,
   refs: {
     page: null,

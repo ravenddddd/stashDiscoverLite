@@ -267,6 +267,7 @@ describe("deep-link intent", () => {
       kind: "performer",
       id: "2",
       page: null,
+      upcoming: null,
     });
     expect(
       captureTabIntent("http://stash/performers/2?tab=discover&p=5")
@@ -274,11 +275,23 @@ describe("deep-link intent", () => {
       kind: "performer",
       id: "2",
       page: 5,
+      upcoming: null,
     });
     expect(captureTabIntent("http://stash/studios/3?tab=discover")).toEqual({
       kind: "studio",
       id: "3",
       page: null,
+      upcoming: null,
+    });
+    // The released filter's page layer survives Stash's redirect with the
+    // rest of the query, so the intent has to carry it too.
+    expect(
+      captureTabIntent("http://stash/performers/2?tab=discover&upcoming=1")
+    ).toEqual({
+      kind: "performer",
+      id: "2",
+      page: null,
+      upcoming: true,
     });
     expect(captureTabIntent("http://stash/performers/2?tab=scenes")).toBeNull();
     expect(captureTabIntent("not a url")).toBeNull();

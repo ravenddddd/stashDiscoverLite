@@ -6,6 +6,11 @@
  * pages are fetched on demand and stored, so paging back is local.
  */
 import { type StashBox, getStashBoxes } from "@/config/boxes";
+import {
+  effectiveIncludeUpcoming,
+  includeUpcomingFromSearch,
+  withUpcomingParam,
+} from "@/config/released-preference";
 import { type PluginSettings, getPluginSettings } from "@/config/settings";
 import { orderedSources } from "@/config/source-order";
 import { sessionSource } from "@/config/session-source";
@@ -63,6 +68,19 @@ export async function loadMissingScenes(): Promise<void> {
       getStashBoxes(),
       getPluginSettings(),
     ]);
+
+    // The released filter for this tab: the address's own parameter (the page
+    // layer), then this browser tab's pick, then the setting. A deep link's
+    // parameter arrives through the injected tab's captured intent — Stash's
+    // redirect drops the query — so an address that names nothing keeps the
+    // value already in the session.
+    const search = String(window.location.search || "");
+    const fromAddress = includeUpcomingFromSearch(search);
+    if (fromAddress !== null) _state.pageIncludeUpcoming = fromAddress;
+    _state.releasedOnly = !effectiveIncludeUpcoming(
+      _state.pageIncludeUpcoming,
+      settings
+    );
 
     if (!performer) {
       throw new Error(
@@ -209,7 +227,11 @@ function syncPageUrl(): void {
   if (!_state.tabActive) return;
   const base = discoverPathBase(_state.entityType, _state.performerId);
   if (!base) return;
-  replaceUrlSilently(discoverPageUrl(base, _state.currentPage));
+  const target = withUpcomingParam(
+    discoverPageUrl(base, _state.currentPage),
+    _state.pageIncludeUpcoming
+  );
+  replaceUrlSilently(target);
 }
 
 /** The page the reader asked for while another was still being read. */
@@ -264,6 +286,9 @@ export async function changePerPage(newPerPage: number): Promise<void> {
 export async function setReleasedOnly(value: boolean): Promise<void> {
   if (_state.releasedOnly === value) return;
   _state.releasedOnly = value;
+  // The toolbar button is the page layer: it goes into the address and is
+  // forgotten with the page (see config/released-preference).
+  _state.pageIncludeUpcoming = !value;
   _state.currentPage = 1;
   syncPageUrl();
   requestTabRepaint();

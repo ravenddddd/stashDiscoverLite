@@ -5,11 +5,8 @@
  * performer can be linked, reloaded and gone back to like any other view.
  */
 import { boxPerformerProfile, catalogScenes } from "@/api/catalog";
-import {
-  readPluginSettings,
-  settingFlag,
-  writePluginSetting,
-} from "@/config/plugin-settings";
+import { readPluginSettings } from "@/config/plugin-settings";
+import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import { catalogSceneItem } from "../data/catalog";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
@@ -224,19 +221,22 @@ export function PerfFilterView(): unknown {
 
   // The list is the performer's works as this plugin already knows them: a
   // local read, no source request. Discover is "missing only" everywhere, and
-  // the unreleased rows follow the page's includeUpcoming setting (the
-  // toolbar's switch toggles that setting, the same one the lists use).
+  // the unreleased rows follow the released filter — the page's own choice,
+  // this tab's, then the setting (config/released-preference).
   const endpoint = String(state.perfEndpoint || source?.endpoint || "");
   const stashId = String(performer?.stashId ?? "");
   const [works, setWorks] = React.useState<SceneItemLike[] | null>(null);
-  const [includeUpcoming, setIncludeUpcoming] = React.useState(false);
+  const [settings, setSettings] = React.useState<Record<
+    string,
+    unknown
+  > | null>(null);
   const [settingsLoaded, setSettingsLoaded] = React.useState(false);
 
   React.useEffect(() => {
     let live = true;
     readPluginSettings()
-      .then((settings) => {
-        if (live) setIncludeUpcoming(settingFlag(settings.includeUpcoming));
+      .then((value) => {
+        if (live) setSettings(value);
       })
       .catch(() => undefined)
       .finally(() => {
@@ -246,6 +246,11 @@ export function PerfFilterView(): unknown {
       live = false;
     };
   }, []);
+
+  const includeUpcoming = effectiveIncludeUpcoming(
+    state.includeUpcoming,
+    settings
+  );
 
   React.useEffect(() => {
     if (!endpoint || !stashId || !settingsLoaded) return;
@@ -278,11 +283,9 @@ export function PerfFilterView(): unknown {
     };
   }, [endpoint, stashId, includeUpcoming, settingsLoaded]);
 
+  // The page layer: the address carries it, the shell re-reads with it.
   const toggleReleased = (releasedOnly: boolean): void => {
-    setIncludeUpcoming(!releasedOnly);
-    void writePluginSetting("includeUpcoming", !releasedOnly).catch(
-      () => undefined
-    );
+    pageActions().setIncludeUpcoming?.(!releasedOnly);
   };
 
   if (!group || !source || !performer) {

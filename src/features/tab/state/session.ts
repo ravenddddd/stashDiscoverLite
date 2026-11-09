@@ -46,6 +46,11 @@ export interface SessionState {
   showIgnored: boolean;
   /** Hide scenes that are not released yet (the toolbar toggle). */
   releasedOnly: boolean;
+  /**
+   * The page layer of that toggle: what the address's `upcoming` parameter
+   * says (see `config/released-preference`), or null when it names nothing.
+   */
+  pageIncludeUpcoming: boolean | null;
   // modal (the DOM renderer)
   modal: unknown;
   modalDetail: unknown;
@@ -85,6 +90,7 @@ export const sessionState: SessionState = {
   searchQuery: "",
   showIgnored: false,
   releasedOnly: true,
+  pageIncludeUpcoming: null,
   modal: null,
   modalDetail: null,
   queryBoxes: [],

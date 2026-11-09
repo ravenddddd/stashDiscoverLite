@@ -14,6 +14,10 @@ import { applyPendingPage, loadMissingScenes } from "@/features/tab/controller";
 import { sessionState as _state } from "@/features/tab/state/session";
 import { subscribeTabView } from "@/features/tab/state/tab-view";
 import {
+  includeUpcomingFromSearch,
+  withUpcomingParam,
+} from "@/config/released-preference";
+import {
   discoverPageUrl,
   discoverPathBase,
   discoverTabRequested,
@@ -86,6 +90,11 @@ export interface TabIntent {
   id: string;
   /** The page the deep link named (`&p=5`), if it named one. */
   page: number | null;
+  /**
+   * The released filter's page layer, from the address Stash redirected away
+   * from (its redirect drops the query, so the intent has to carry it).
+   */
+  upcoming: boolean | null;
 }
 
 export function captureTabIntent(rawHref?: string): TabIntent | null {
@@ -108,6 +117,7 @@ export function captureTabIntent(rawHref?: string): TabIntent | null {
       kind: tag ? "tag" : studio ? "studio" : "performer",
       id,
       page: pageFromSearch(url.search),
+      upcoming: includeUpcomingFromSearch(url.search),
     };
   } catch {
     return null;
@@ -260,6 +270,7 @@ export function ensureTabInjected(): void {
     tabIntent.kind === _state.entityType
   ) {
     const wanted = tabIntent.page;
+    _state.pageIncludeUpcoming = tabIntent.upcoming;
     tabIntent = null;
     if (wanted !== null) _state.pendingPage = wanted;
     activateTab();
@@ -287,12 +298,17 @@ function syncDiscoverUrl(on: boolean): void {
     if (!base) return;
     // A page the address asked for stays in the address until it is applied.
     const page = Math.max(_state.pendingPage ?? 1, _state.currentPage);
-    replaceUrlSilently(discoverPageUrl(base, page));
+    // The page layer of the released filter rides along, as the toolbar wrote
+    // it (config/released-preference).
+    replaceUrlSilently(
+      withUpcomingParam(discoverPageUrl(base, page), _state.pageIncludeUpcoming)
+    );
     return;
   }
   const url = new URL(window.location.href);
   url.searchParams.delete("tab");
   url.searchParams.delete("p");
+  url.searchParams.delete("upcoming");
   replaceUrlSilently(url.pathname + url.search + url.hash);
 }
 
@@ -328,6 +344,15 @@ export function activateTab(): void {
   pane.style.display = "";
   _state.tabActive = true;
 
+  // The address may carry the released filter's page layer (a reload or a
+  // deep link); read it only when the address still names the tab. Stash's
+  // redirect drops the query, and that case arrives through the captured
+  // intent instead (see tabIntent below).
+  const liveSearch = String(window.location.search || "");
+  if (discoverTabRequested(liveSearch)) {
+    _state.pageIncludeUpcoming = includeUpcomingFromSearch(liveSearch);
+  }
+
   // The address may name a page (`&p=5`): that is where this tab opens, once
   // the first read has said which pages are stored (see `applyPendingPage`).
   const wantedPage = pageFromSearch(String(window.location.search || ""));
@@ -353,6 +378,9 @@ export function activateTab(): void {
 
 export function deactivateTab(): void {
   _state.tabActive = false;
+  // The page layer belongs to the address this tab owns; leaving drops it
+  // with the parameter (see syncDiscoverUrl).
+  _state.pageIncludeUpcoming = null;
   syncDiscoverUrl(false);
   const tabLink = document.querySelector(".sdr-nav-link");
   const pane = document.querySelector<HTMLElement>(".sdr-tab-pane");

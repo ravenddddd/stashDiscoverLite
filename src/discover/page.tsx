@@ -15,6 +15,10 @@ import { t } from "@/lib/i18n";
 import { Button, faRotate, faSatelliteDish, Icon } from "@/native/stash";
 import { React } from "@/ui/react";
 import { appUrl } from "@/lib/url";
+import {
+  includeUpcomingFromSearch,
+  withUpcomingParam,
+} from "@/config/released-preference";
 import { syncStickyEnv } from "@/features/discover/sticky";
 import { sweepOrphanCaches } from "./data/cache";
 import { refreshStreams } from "./data/live";
@@ -28,6 +32,7 @@ import {
   toNum,
 } from "./state";
 import { SourcePicker } from "./ui/source-picker";
+import { ReleasedPicker } from "./ui/released-picker";
 import { StateBox, errText } from "./ui/status";
 import { relTime } from "./ui/dom";
 import { Tabs } from "./ui/tabs";
@@ -157,6 +162,7 @@ function PageHead(): unknown {
         <span>{t("dp.shell.refresh")}</span>
       </Button>
       <SourcePicker onChanged={reloadForSource} />
+      <ReleasedPicker />
     </div>
   );
 }
@@ -345,8 +351,13 @@ function routableView(view: string): boolean {
   return !!EXTRA_VIEWS[view] || VIEWS.some((entry) => entry.id === view);
 }
 
-/** The address a view is shown at. Only routable views have one. */
+/** The address a view is shown at, the page's released filter included. */
 export function pathForView(view: string): string {
+  return withUpcomingParam(viewPath(view), _dp.includeUpcoming);
+}
+
+/** The view's own address, before the page-layer parameters are added. */
+function viewPath(view: string): string {
   if (view === "perfFilter") {
     const group = _dp.perfGroup as
       | { performer?: { stashId?: string } }
@@ -466,6 +477,9 @@ function beginPage(pathname: string): void {
     _dp.tagId = tagIdFromPath(pathname || "");
     _dp.tagTab = tagTabFromPath(pathname || "");
     _dp.tagEndpoint = endpointFromSearch(String(window.location.search || ""));
+    _dp.includeUpcoming = includeUpcomingFromSearch(
+      String(window.location.search || "")
+    );
     _dp.view = viewFromPath(pathname || "") ?? "overview";
     locSeen =
       String(window.location.pathname || "") +
@@ -525,6 +539,49 @@ export function switchView(view: string): void {
 }
 
 /**
+ * Changes the page layer of the released filter and re-reads the view.
+ *
+ * `null` drops the address's parameter, so the session pick or the setting
+ * answers again (the head button uses that: a session choice must not be
+ * shadowed by a parameter left on the page). Views whose address carries no
+ * filter (overview, settings) keep it on screen and only re-read.
+ */
+export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
+  _dp.includeUpcoming = includeUpcoming;
+  try {
+    if (
+      routableView(_dp.view) ||
+      _dp.view === "perfFilter" ||
+      _dp.view === "studioFilter" ||
+      _dp.view === "tagFilter"
+    ) {
+      const target = pathForView(_dp.view);
+      if (router?.replace) {
+        router.replace(target);
+      } else {
+        const absolute = appUrl(target);
+        if (window.location.pathname + window.location.search !== absolute) {
+          window.history.replaceState({}, "", absolute);
+        }
+      }
+    }
+  } catch {
+    /* a blocked history write still applies the choice on screen */
+  }
+  reloadViewData();
+  notifyPage();
+}
+
+/** Drop the current view's datasets so the next read uses the new filter. */
+function reloadViewData(): void {
+  _dp.d = {};
+  _dp.err = {};
+  _dp.loading = {};
+  _dp.fetchedAt = 0;
+  ensureData(viewDataKeys(_dp.view), true);
+}
+
+/**
  * React Router changes only the search string when a nav badge links to a
  * view, so the page is not remounted; the entry polls this.
  */
@@ -556,11 +613,19 @@ export function syncViewFromLocation(): void {
   _dp.perfEndpoint = endpointFromSearch(String(window.location.search || ""));
   _dp.studioEndpoint = endpointFromSearch(String(window.location.search || ""));
   _dp.tagEndpoint = endpointFromSearch(String(window.location.search || ""));
+  const upcoming = includeUpcomingFromSearch(
+    String(window.location.search || "")
+  );
+  const upcomingChanged = upcoming !== _dp.includeUpcoming;
+  _dp.includeUpcoming = upcoming;
   _dp.perfId = performerIdFromPath(pathname);
   _dp.studioId = studioIdFromPath(pathname);
   _dp.tagId = tagIdFromPath(pathname);
   if (_dp.view === view) {
-    if (tabChanged || studioTabChanged || tagTabChanged) notifyPage();
+    if (upcomingChanged) reloadViewData();
+    if (tabChanged || studioTabChanged || tagTabChanged || upcomingChanged) {
+      notifyPage();
+    }
     return;
   }
   _dp.view = view;
@@ -628,9 +693,16 @@ export function Page(props: PageRouteProps = {}): unknown {
     const tagTab = tagTabFromPath(locationPath);
     const tagTabChanged = tagTab !== _dp.tagTab;
     _dp.tagTab = tagTab;
+    // The released filter's page layer, in the search string.
+    const upcoming = includeUpcomingFromSearch(String(locationSearch || ""));
+    const upcomingChanged = upcoming !== _dp.includeUpcoming;
+    _dp.includeUpcoming = upcoming;
     if (!view) return;
     if (view === _dp.view && samePerformer && sameStudio && sameTag) {
-      if (tabChanged || studioTabChanged || tagTabChanged) notifyPage();
+      if (upcomingChanged) reloadViewData();
+      if (tabChanged || studioTabChanged || tagTabChanged || upcomingChanged) {
+        notifyPage();
+      }
       return;
     }
     _dp.view = view;

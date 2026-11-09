@@ -110,6 +110,8 @@
   "dp.settings.windowHint": "Sync 抓取與 feed 顯示共用的視窗。0 = 不限。",
   "dp.shell.refresh": "重新整理",
   "dp.shell.sourcePickHint": "在這個分頁改用另一個資料來源",
+  "dp.shell.releasedSession": "本工作階段：只顯示已發售",
+  "dp.shell.releasedSessionUpcoming": "本工作階段：包含未發售",
   "dp.shell.refreshAria": "重新整理發現頁",
   "dp.shell.settings": "設定",
   "dp.shell.title": "發現",

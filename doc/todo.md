@@ -342,23 +342,28 @@ Small housekeeping that is currently nobody's job:
   `VACUUM` after a reset would return the space;
 - nothing explicitly checkpoints the WAL; the last connection to close does it.
 
-## Released-only toggle scope (parked 2026-11-08)
+## Released-only toggle scope — done (2026-11-09)
 
-The performer/studio tab's toolbar has a "Released only" toggle. Today it is
-one module-level flag in `sessionState`: it survives switching performers and
-studios, resets on a page reload (nothing is persisted), and only affects the
-injected tab — the Discover page has its own `includeUpcoming` setting
-(v22) and the plugin's performer page always includes upcoming rows.
+The toggle has three layers now, highest first:
 
-Open: what the intended scope is.
+- **page** — the address's `upcoming` parameter (`?upcoming=1` means include
+  unreleased). Written by the toolbar's square calendar button in every list
+  that shows it (the Discover views and the injected tab), reproduced by a
+  reload, a link or the back button, and forgotten with the page. Nothing is
+  saved. On the injected tab the parameter survives Stash's redirect to the
+  native tab path by riding in the captured deep-link intent.
+- **session** — `sessionStorage["SDR:releasedPick"]`, written by the square
+  button in the Discover page head. Holds for this browser tab only, and is
+  dropped as soon as it agrees with the default (so a later change to the
+  default carries it along).
+- **default** — the `includeUpcoming` plugin setting, still the settings row's
+  switch.
 
-- persist it (localStorage, like the Discover page's `prefs`), so a reload
-  keeps the choice; or
-- reset it per entity in `loadMissingScenes`, so every performer starts with
-  the default; or
-- leave it session-global (current behaviour) and stop thinking about it.
-
-Both changes are small; the decision is a product one.
+The resolution (`src/config/released-preference.ts`) is what the datasets read
+(`resolveBase`) and what the four Discover views display, so the button state
+and the rows always come from the same answer. The toolbar no longer writes
+the setting: its old behaviour (persisting every toggle) was the reason the
+toggle looked scoped differently on every surface.
 
 ## Rename the plugin to stashDiscoverLite
 

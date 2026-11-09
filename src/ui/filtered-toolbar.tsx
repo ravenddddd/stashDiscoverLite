@@ -8,7 +8,14 @@
  * bundles, so they never share a store.
  */
 import { t, tn } from "@/lib/i18n";
-import { Button, ButtonToolbar } from "@/native/stash";
+import {
+  Button,
+  ButtonToolbar,
+  faCalendarCheck,
+  Icon,
+  OverlayTrigger,
+  Tooltip,
+} from "@/native/stash";
 import { ClearableInput } from "@/native/ClearableInput";
 import { PageSizeSelector } from "@/native/PageSizeSelector";
 import { SortBySelect } from "@/native/SortBySelect";
@@ -106,19 +113,27 @@ export function FilteredToolbar(props: {
 
       {/* The released-only switch: on by default, matching the catalogue's
           own default. Turning it off adds the not-yet-released rows, which
-          the cards mark with the preview badge. */}
+          the cards mark with the preview badge. Icon-only, pressed shown by
+          the variant (a primary fill); the tooltip carries the words. */}
       {props.showReleased === false ? null : (
-        <Button
-          variant="secondary"
-          className="sdr-released-toggle"
-          data-sdr-released-toggle=""
-          active={props.releasedOnly}
-          aria-pressed={props.releasedOnly}
-          title={t("tab.toolbar.releasedOnlyHint")}
-          onClick={() => props.onReleasedOnly(!props.releasedOnly)}
+        <OverlayTrigger
+          overlay={
+            <Tooltip id="sdr-released-tooltip">
+              {t("tab.toolbar.releasedOnlyHint")}
+            </Tooltip>
+          }
         >
-          {t("tab.toolbar.releasedOnly")}
-        </Button>
+          <Button
+            variant={props.releasedOnly ? "primary" : "secondary"}
+            className="sdr-released-toggle"
+            data-sdr-released-toggle=""
+            aria-pressed={props.releasedOnly}
+            aria-label={t("tab.toolbar.releasedOnly")}
+            onClick={() => props.onReleasedOnly(!props.releasedOnly)}
+          >
+            <Icon icon={faCalendarCheck} />
+          </Button>
+        </OverlayTrigger>
       )}
 
       {props.selection}

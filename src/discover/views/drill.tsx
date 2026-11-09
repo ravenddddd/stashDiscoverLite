@@ -12,11 +12,8 @@
  * on a local studio page — same question ("which of this studio's scenes am I
  * missing?"), different window — so it now lives only on the studio page.
  */
-import {
-  readPluginSettings,
-  settingFlag,
-  writePluginSetting,
-} from "@/config/plugin-settings";
+import { readPluginSettings } from "@/config/plugin-settings";
+import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
@@ -73,20 +70,28 @@ export function DrillView(props: { view: string }): unknown {
     ? (state.d[config.key] as DrillData | undefined)
     : undefined;
   const [zoom, setZoom] = React.useState(1);
-  // The released switch mirrors the setting the dataset was read with.
-  const [includeUpcoming, setIncludeUpcoming] = React.useState(false);
-
+  // The released switch: the page's own choice, then this tab's, then the
+  // setting (config/released-preference). It mirrors what the dataset read
+  // used, because the toolbar writes the page layer and the read follows it.
+  const [settings, setSettings] = React.useState<Record<
+    string,
+    unknown
+  > | null>(null);
   React.useEffect(() => {
     let live = true;
     readPluginSettings()
-      .then((settings) => {
-        if (live) setIncludeUpcoming(settingFlag(settings.includeUpcoming));
+      .then((value) => {
+        if (live) setSettings(value);
       })
       .catch(() => undefined);
     return () => {
       live = false;
     };
   }, []);
+  const includeUpcoming = effectiveIncludeUpcoming(
+    state.includeUpcoming,
+    settings
+  );
 
   // The native card width, written by the same pass the injected tab uses.
   // The key includes the page and the filter: a new page brings new cards
@@ -160,15 +165,10 @@ export function DrillView(props: { view: string }): unknown {
     pageActions().render();
   };
 
+  // The button is the page layer: it rides in the address and is forgotten
+  // with the page. The shell drops the datasets and reads them again.
   const toggleReleased = (releasedOnly: boolean): void => {
-    setIncludeUpcoming(!releasedOnly);
-    void writePluginSetting("includeUpcoming", !releasedOnly).catch(
-      () => undefined
-    );
-    // The dataset was read with the old setting: drop it and ask again.
-    state.d[config.key] = null;
-    pageActions().ensureData([config.key]);
-    pageActions().render();
+    pageActions().setIncludeUpcoming?.(!releasedOnly);
   };
 
   return (

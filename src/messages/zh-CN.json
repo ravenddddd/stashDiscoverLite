@@ -110,6 +110,8 @@
   "dp.settings.windowHint": "Sync 抓取与 feed 显示共用的窗口。0 = 不限。",
   "dp.shell.refresh": "刷新",
   "dp.shell.sourcePickHint": "在这个标签页里改用另一个数据源",
+  "dp.shell.releasedSession": "本会话：只显示已发售",
+  "dp.shell.releasedSessionUpcoming": "本会话：包含未发售",
   "dp.shell.refreshAria": "刷新发现页",
   "dp.shell.settings": "设置",
   "dp.shell.title": "发现",

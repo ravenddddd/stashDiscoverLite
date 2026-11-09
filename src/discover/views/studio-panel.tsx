@@ -8,11 +8,8 @@
  * shows the local record, a source-only one asks the source once.
  */
 import { boxStudioProfile, catalogScenes } from "@/api/catalog";
-import {
-  readPluginSettings,
-  settingFlag,
-  writePluginSetting,
-} from "@/config/plugin-settings";
+import { readPluginSettings } from "@/config/plugin-settings";
+import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import { lookupStudios } from "@/data/studio-links";
 import { boxIdFor, type StashIdLike } from "@/lib/stash-id";
 import { catalogSceneItem } from "../data/catalog";
@@ -184,14 +181,17 @@ export function StudioFilterView(): unknown {
   }, [endpoint, wantedId]);
 
   const [works, setWorks] = React.useState<SceneItemLike[] | null>(null);
-  const [includeUpcoming, setIncludeUpcoming] = React.useState(false);
+  const [settings, setSettings] = React.useState<Record<
+    string,
+    unknown
+  > | null>(null);
   const [settingsLoaded, setSettingsLoaded] = React.useState(false);
 
   React.useEffect(() => {
     let live = true;
     readPluginSettings()
-      .then((settings) => {
-        if (live) setIncludeUpcoming(settingFlag(settings.includeUpcoming));
+      .then((value) => {
+        if (live) setSettings(value);
       })
       .catch(() => undefined)
       .finally(() => {
@@ -201,6 +201,12 @@ export function StudioFilterView(): unknown {
       live = false;
     };
   }, []);
+
+  // The released filter: the page's own choice, this tab's, then the setting.
+  const includeUpcoming = effectiveIncludeUpcoming(
+    state.includeUpcoming,
+    settings
+  );
 
   React.useEffect(() => {
     if (!endpoint || !wantedId || !settingsLoaded) return;
@@ -234,11 +240,9 @@ export function StudioFilterView(): unknown {
     };
   }, [endpoint, wantedId, includeUpcoming, settingsLoaded]);
 
+  // The page layer: the address carries it, the shell re-reads with it.
   const toggleReleased = (releasedOnly: boolean): void => {
-    setIncludeUpcoming(!releasedOnly);
-    void writePluginSetting("includeUpcoming", !releasedOnly).catch(
-      () => undefined
-    );
+    pageActions().setIncludeUpcoming?.(!releasedOnly);
   };
 
   if (!wantedId) {

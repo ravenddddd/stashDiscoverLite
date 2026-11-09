@@ -110,6 +110,8 @@
   "dp.settings.windowHint": "What Sync crawls and what the feed shows. 0 = unlimited.",
   "dp.shell.refresh": "Refresh",
   "dp.shell.sourcePickHint": "Use another source in this tab",
+  "dp.shell.releasedSession": "This session: released only",
+  "dp.shell.releasedSessionUpcoming": "This session: includes unreleased",
   "dp.shell.refreshAria": "Refresh discover page",
   "dp.shell.settings": "Settings",
   "dp.shell.title": "Discover",
