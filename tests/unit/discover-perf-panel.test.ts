@@ -170,7 +170,7 @@ describe("renderPerfFilter", () => {
     );
   });
 
-  it("paints the header with a spinner while the profile loads", () => {
+  it("spins in the panel until the profile is in", () => {
     boxPerformerProfile.mockReturnValue(new Promise(() => undefined));
     pageState.perfGroup = {
       // A direct link has no card to carry the portrait.
@@ -179,11 +179,12 @@ describe("renderPerfFilter", () => {
       items: [],
     };
     const content = renderTree(React.createElement(PerfFilterView)).container;
+    // The page shell stays; the panel is the spinner until every field is in.
     expect(content.querySelector(".detail-header")).not.toBeNull();
-    expect(content.querySelector(".performer-name")?.textContent).toBe("B");
+    expect(content.querySelector(".performer-name")).toBeNull();
     expect(content.querySelector(".LoadingIndicator")).not.toBeNull();
-    // The Stash ID appears with the profile, not before it.
-    expect(content.querySelector(".stash-id-pill")).toBeNull();
+    // The tabs are their own load and keep drawing.
+    expect(content.querySelector(".performer-tabs")).not.toBeNull();
   });
 
   it("shows the source profile for a performer who is not in the library", async () => {

@@ -67,6 +67,35 @@ describe("StudioPage", () => {
     );
   });
 
+  it("marks a studio that is only on the source", () => {
+    const { container } = render(
+      React.createElement(StudioPage, {
+        profile: { name: "A" },
+        sourceOnly: true,
+      })
+    );
+    expect(container.querySelector(".sdr-title-cloud")).not.toBeNull();
+  });
+
+  it("opens a local parent on Stash's own studio page", () => {
+    // A local record's parent id is a Stash id, not a box id: the plugin page
+    // would have nothing to look up.
+    const { container } = render(
+      React.createElement(StudioPage, {
+        endpoint: ENDPOINT,
+        profile: {
+          name: "Child",
+          parent: { id: "5", name: "Parent", local: true },
+        },
+      })
+    );
+    expect(
+      container
+        .querySelector(".detail-item.parent_studios a")
+        ?.getAttribute("href")
+    ).toBe("/studios/5");
+  });
+
   it("expands and collapses the header", async () => {
     const { container } = render(
       React.createElement(StudioPage, { profile: { name: "A" } })
@@ -85,7 +114,10 @@ describe("StudioPage", () => {
     const { container } = render(
       React.createElement(StudioPage, { profile: { name: "A" } })
     );
-    expect(container.querySelector("img.logo")).toBeNull();
+    // The logo is never absent: Stash's default stands in for a missing one.
+    expect(container.querySelector("img.logo")?.getAttribute("src")).toContain(
+      "studio.svg"
+    );
     expect(container.querySelector(".alias-head")).toBeNull();
     expect(container.querySelector(".detail-item.details")).toBeNull();
     expect(container.querySelector(".detail-item.urls")).toBeNull();

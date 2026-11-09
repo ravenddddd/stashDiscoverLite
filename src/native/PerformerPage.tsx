@@ -22,12 +22,15 @@
 import { FormattedMessage, React, Spinner, useIntl } from "./stash";
 import {
   AliasList,
+  DetailImage,
   DetailItem,
   DetailTitle,
   ExpandCollapseButton,
   HeaderImage,
+  SourceCloud,
   type StashID,
 } from "./details";
+import { defaultPerformerImage } from "@/lib/default-performer-image";
 import { StashIdPill } from "./StashIdPill";
 
 export interface PerformerDetail {
@@ -187,6 +190,8 @@ export function PerformerPage(props: {
   profile: PerformerProfile;
   /** The rest of the profile is still on its way. */
   loading?: boolean;
+  /** Only on the source: the name carries the cloud marker. */
+  sourceOnly?: boolean;
   /** The tab area: the scene list. */
   children?: unknown;
 }): unknown {
@@ -198,6 +203,7 @@ export function PerformerPage(props: {
   const nativeLoading = intl.formatMessage({ id: "loading.generic" });
   const loadingText =
     nativeLoading === "loading.generic" ? "Loading…" : nativeLoading;
+
   return (
     <div id="performer-page" className="row">
       <div
@@ -206,33 +212,42 @@ export function PerformerPage(props: {
         }
       >
         <div className="detail-container">
-          <HeaderImage>
-            <img className="performer" src={profile.image} alt={profile.name} />
-          </HeaderImage>
-          <div className="row">
-            <div className="performer-head col">
-              <DetailTitle
-                name={profile.name ?? ""}
-                classNamePrefix="performer"
-              >
-                <ExpandCollapseButton
-                  collapsed={collapsed}
-                  setCollapsed={setCollapsed}
-                />
-              </DetailTitle>
-              <AliasList aliases={profile.aliases} />
-              <PerformerDetailsPanel profile={profile} />
-              {/* The page's own loading panel, in place under the fields. */}
-              {props.loading ? (
-                <div className="LoadingIndicator sdr-dp-state">
-                  <Spinner animation="border" role="status">
-                    <span className="sr-only">{loadingText}</span>
-                  </Spinner>
-                  <h4 className="LoadingIndicator-message">{loadingText}</h4>
-                </div>
-              ) : null}
+          {props.loading ? (
+            // The panel is the spinner until every field is in; the tabs
+            // below are their own load and keep drawing.
+            <div className="LoadingIndicator sdr-dp-state">
+              <Spinner animation="border" role="status">
+                <span className="sr-only">{loadingText}</span>
+              </Spinner>
+              <h4 className="LoadingIndicator-message">{loadingText}</h4>
             </div>
-          </div>
+          ) : (
+            <>
+              <HeaderImage>
+                <DetailImage
+                  className="performer"
+                  src={profile.image || defaultPerformerImage()}
+                  alt={profile.name}
+                />
+              </HeaderImage>
+              <div className="row">
+                <div className="performer-head col">
+                  <DetailTitle
+                    name={profile.name ?? ""}
+                    classNamePrefix="performer"
+                    pretitle={props.sourceOnly ? <SourceCloud /> : null}
+                  >
+                    <ExpandCollapseButton
+                      collapsed={collapsed}
+                      setCollapsed={setCollapsed}
+                    />
+                  </DetailTitle>
+                  <AliasList aliases={profile.aliases} />
+                  <PerformerDetailsPanel profile={profile} />
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
       <div className="detail-body">

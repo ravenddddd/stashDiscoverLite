@@ -322,6 +322,7 @@ export function PerfFilterView(): unknown {
   return (
     <PerformerPage
       loading={detailLoading}
+      sourceOnly={!localId}
       profile={{
         name: performer.name || detail?.name || undefined,
         image: performer.image || detail?.image || undefined,

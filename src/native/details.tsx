@@ -10,10 +10,12 @@
  *
  * Licence: AGPL-3.0 (see LICENSE / NOTICE).
  */
+import { t } from "@/lib/i18n";
 import {
   Button,
   faChevronDown,
   faChevronUp,
+  faCloud,
   FormattedMessage,
   Icon,
   React,
@@ -74,13 +76,33 @@ export function ExpandCollapseButton(props: {
 export function DetailTitle(props: {
   name: string;
   classNamePrefix: string;
+  /** Drawn before the name: the source-only marker. */
+  pretitle?: unknown;
   children?: unknown;
 }): unknown {
   return (
     <h2>
+      {props.pretitle}
       <span className={`${props.classNamePrefix}-name`}>{props.name}</span>
       {props.children}
     </h2>
+  );
+}
+
+/**
+ * The cloud the plugin puts before a name that only exists on the source.
+ *
+ * Same marker as the card titles: dimmed, with the "not in library" tooltip.
+ */
+export function SourceCloud(): unknown {
+  return (
+    <span
+      className="sdr-title-cloud"
+      title={t("detail.notInLibrary")}
+      aria-label={t("detail.notInLibrary")}
+    >
+      <Icon icon={faCloud} />
+    </span>
   );
 }
 
@@ -91,6 +113,50 @@ export function AliasList(props: { aliases?: string[] }): unknown {
     <div>
       <span className="alias-head">{props.aliases.join(", ")}</span>
     </div>
+  );
+}
+
+/**
+ * `DetailImage` from `components/Shared/DetailImage.tsx`.
+ *
+ * An SVG without an intrinsic size (a logo that only declares a `viewBox`)
+ * lays out at 0x0 in an `<img>`. Stash gives it a width from a detached clone
+ * of the node, so the browser's own size for the loaded SVG is used and the
+ * aspect ratio still decides the height.
+ */
+export function DetailImage(props: {
+  className?: string;
+  src?: string;
+  alt?: string;
+}): unknown {
+  const ref = React.useRef<HTMLImageElement | null>(null);
+
+  const fixWidth = React.useCallback(() => {
+    const img = ref.current;
+    if (!img) return;
+    const rootSize =
+      parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const fallback = Math.round(rootSize * 30);
+    if (img.naturalWidth === 0) {
+      img.setAttribute("width", String(fallback));
+      return;
+    }
+    const clone = img.cloneNode() as HTMLImageElement;
+    img.setAttribute("width", String(clone.naturalWidth || fallback));
+  }, []);
+
+  React.useLayoutEffect(() => {
+    fixWidth();
+  }, [props.src, fixWidth]);
+
+  return (
+    <img
+      ref={ref}
+      className={props.className}
+      src={props.src}
+      alt={props.alt}
+      onLoad={() => fixWidth()}
+    />
   );
 }
 

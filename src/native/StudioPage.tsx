@@ -18,12 +18,15 @@
  */
 import { appUrl, discoverStudioPath } from "@/lib/url";
 import { localImage } from "@/lib/image-cache";
+import { defaultStudioImage } from "@/lib/default-studio-image";
 import {
   AliasList,
+  DetailImage,
   DetailItem,
   DetailTitle,
   ExpandCollapseButton,
   HeaderImage,
+  SourceCloud,
   type StashID,
 } from "./details";
 import {
@@ -42,8 +45,12 @@ export interface StudioProfile {
   aliases?: string[];
   details?: string | null;
   urls?: string[];
-  /** The parent studio on the source, when it has one. */
-  parent?: { id?: string; name?: string } | null;
+  /**
+   * The parent studio, when there is one. `local` means the id is a local
+   * Stash id (the profile came from the library), so it opens Stash's own
+   * studio page; otherwise it is a box id and opens this plugin's page.
+   */
+  parent?: { id?: string; name?: string; local?: boolean } | null;
   /** The local studio's tags; a source-only studio has none. */
   tags?: Array<{ id?: string; name?: string }>;
   stashIds?: StashID[];
@@ -108,7 +115,11 @@ function StudioDetailsPanel(props: {
         value={
           profile.parent?.name && profile.parent.id ? (
             <RouterLink
-              to={discoverStudioPath(profile.parent.id, props.endpoint)}
+              to={
+                profile.parent.local
+                  ? `/studios/${encodeURIComponent(profile.parent.id)}`
+                  : discoverStudioPath(profile.parent.id, props.endpoint)
+              }
             >
               {profile.parent.name}
             </RouterLink>
@@ -155,6 +166,8 @@ export function StudioPage(props: {
   loading?: boolean;
   /** The source the studio belongs to, for the parent link. */
   endpoint?: string;
+  /** Only on the source: the name carries the cloud marker. */
+  sourceOnly?: boolean;
   /** The tab area: the scene list. */
   children?: unknown;
 }): unknown {
@@ -165,7 +178,16 @@ export function StudioPage(props: {
   const loadingText =
     nativeLoading === "loading.generic" ? "Loading…" : nativeLoading;
   const source = String(profile.image ?? "");
-  const image = localImage(source) ?? source;
+  const image = source ? (localImage(source) ?? source) : defaultStudioImage();
+
+  const loadingBlock = (
+    <div className="LoadingIndicator sdr-dp-state">
+      <Spinner animation="border" role="status">
+        <span className="sr-only">{loadingText}</span>
+      </Spinner>
+      <h4 className="LoadingIndicator-message">{loadingText}</h4>
+    </div>
+  );
 
   return (
     <div id="studio-page" className="row">
@@ -175,35 +197,39 @@ export function StudioPage(props: {
         }
       >
         <div className="detail-container">
-          <HeaderImage>
-            {image ? (
-              <img className="logo" src={image} alt={profile.name ?? ""} />
-            ) : null}
-          </HeaderImage>
-          <div className="row">
-            <div className="studio-head col">
-              <DetailTitle name={profile.name ?? ""} classNamePrefix="studio">
-                <ExpandCollapseButton
-                  collapsed={collapsed}
-                  setCollapsed={setCollapsed}
+          {props.loading ? (
+            loadingBlock
+          ) : (
+            <>
+              <HeaderImage>
+                <DetailImage
+                  className="logo"
+                  src={image}
+                  alt={profile.name ?? ""}
                 />
-              </DetailTitle>
-              <AliasList aliases={profile.aliases} />
-              <StudioDetailsPanel
-                profile={profile}
-                endpoint={props.endpoint}
-                fullWidth={!collapsed}
-              />
-              {props.loading ? (
-                <div className="LoadingIndicator sdr-dp-state">
-                  <Spinner animation="border" role="status">
-                    <span className="sr-only">{loadingText}</span>
-                  </Spinner>
-                  <h4 className="LoadingIndicator-message">{loadingText}</h4>
+              </HeaderImage>
+              <div className="row">
+                <div className="studio-head col">
+                  <DetailTitle
+                    name={profile.name ?? ""}
+                    classNamePrefix="studio"
+                    pretitle={props.sourceOnly ? <SourceCloud /> : null}
+                  >
+                    <ExpandCollapseButton
+                      collapsed={collapsed}
+                      setCollapsed={setCollapsed}
+                    />
+                  </DetailTitle>
+                  <AliasList aliases={profile.aliases} />
+                  <StudioDetailsPanel
+                    profile={profile}
+                    endpoint={props.endpoint}
+                    fullWidth={!collapsed}
+                  />
                 </div>
-              ) : null}
-            </div>
-          </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
       <div className="detail-body">

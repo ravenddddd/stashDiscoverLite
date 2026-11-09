@@ -63,6 +63,35 @@ describe("PerformerPage", () => {
     expect(container.querySelector(".detail-header.collapsed")).not.toBeNull();
   });
 
+  it("marks a performer who is only on the source", () => {
+    const { container } = render(
+      React.createElement(PerformerPage, {
+        profile: { name: "A" },
+        sourceOnly: true,
+      })
+    );
+    expect(container.querySelector(".sdr-title-cloud")).not.toBeNull();
+    expect(
+      container.querySelector(".sdr-title-cloud")?.getAttribute("title")
+    ).toBe("Not in library");
+  });
+
+  it("leaves the marker off a performer in the library", () => {
+    const { container } = render(
+      React.createElement(PerformerPage, { profile: { name: "A" } })
+    );
+    expect(container.querySelector(".sdr-title-cloud")).toBeNull();
+  });
+
+  it("uses Stash's default picture when the profile has none", () => {
+    const { container } = render(
+      React.createElement(PerformerPage, { profile: { name: "A" } })
+    );
+    expect(
+      container.querySelector("img.performer")?.getAttribute("src")
+    ).toContain("performer.svg");
+  });
+
   it("leaves facts out when the profile has none", () => {
     const { container } = render(
       React.createElement(PerformerPage, {

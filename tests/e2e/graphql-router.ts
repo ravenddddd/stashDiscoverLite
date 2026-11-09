@@ -179,7 +179,7 @@ function localResponse(body: GraphQLBody): unknown {
 const studioProfile = {
   id: "studio-1",
   name: "Test Studio",
-  image: "https://img.test/studio.png",
+  image: "",
   aliases: ["Test Alias"],
   urls: ["https://studio.test/"],
   parent: { id: "studio-parent", name: "Parent Studio" },

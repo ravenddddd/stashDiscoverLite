@@ -53,7 +53,12 @@ function fromLocalStudio(found: Record<string, unknown>): StudioProfile {
     urls: Array.isArray(found.urls) ? found.urls.map((url) => String(url)) : [],
     parent:
       parent?.id || parent?.name
-        ? { id: String(parent?.id ?? ""), name: String(parent?.name ?? "") }
+        ? {
+            id: String(parent?.id ?? ""),
+            name: String(parent?.name ?? ""),
+            // A local record's parent is a local studio: its id is not a box id.
+            local: true,
+          }
         : null,
     tags: tags
       .filter((tag): tag is Record<string, unknown> => !!tag)
@@ -92,6 +97,7 @@ function fromBoxStudio(profile: {
       ? {
           id: String(profile.parent.id),
           name: String(profile.parent.name ?? ""),
+          local: false,
         }
       : null,
   };
@@ -108,10 +114,17 @@ export function StudioFilterView(): unknown {
     undefined
   );
   const [detailLoading, setDetailLoading] = React.useState(true);
+  // True when the record came from the source: the name then carries the
+  // cloud marker, as it does on the cards.
+  const [sourceOnly, setSourceOnly] = React.useState(false);
 
   React.useEffect(() => {
     if (!endpoint || !wantedId) return;
     let live = true;
+    // Another studio's record must not paint under this one's spinner: the
+    // page keeps its component when the address names a new id.
+    setProfile(undefined);
+    setSourceOnly(false);
     setDetailLoading(true);
     const done = () => {
       if (live) setDetailLoading(false);
@@ -135,9 +148,11 @@ export function StudioFilterView(): unknown {
       .then((localProfile) => {
         if (!live || localProfile) return localProfile;
         // Not in the library: the source's own record, cached for a week.
-        return boxStudioProfile(endpoint, wantedId).then((box) =>
-          box ? fromBoxStudio(box) : null
-        );
+        return boxStudioProfile(endpoint, wantedId).then((box) => {
+          const next = box ? fromBoxStudio(box) : null;
+          if (live && next) setSourceOnly(true);
+          return next;
+        });
       })
       .then((next) => {
         if (!live || !next) return;
@@ -184,6 +199,7 @@ export function StudioFilterView(): unknown {
   React.useEffect(() => {
     if (!endpoint || !wantedId || !settingsLoaded) return;
     let live = true;
+    setWorks(null);
     catalogScenes({
       endpoint,
       studio: wantedId,
@@ -251,7 +267,12 @@ export function StudioFilterView(): unknown {
   const shown: StudioProfile = profile ?? {};
 
   return (
-    <StudioPage profile={shown} loading={detailLoading} endpoint={endpoint}>
+    <StudioPage
+      profile={shown}
+      loading={detailLoading}
+      endpoint={endpoint}
+      sourceOnly={sourceOnly}
+    >
       <Tabs
         id="sdr-studio-tabs"
         activeKey={activeTab}
