@@ -7,6 +7,7 @@
  */
 import { type StashBox, getStashBoxes } from "@/config/boxes";
 import { type PluginSettings, getPluginSettings } from "@/config/settings";
+import { savedSources } from "@/config/source-order";
 import { t } from "@/lib/i18n";
 import { runPluginTask, scanScope } from "@/api/catalog";
 import { countOwnedOnSource } from "@/data/local-owned";
@@ -129,36 +130,29 @@ function selectQueryBoxes(
   settings: PluginSettings,
   stashIdMap: Record<string, string>
 ): void {
-  const preferred = stringSetting(settings, "preferredBox")
-    .trim()
-    .toLowerCase();
-
-  let queryBoxes = boxes.filter((box) => {
-    const endpoint = box.endpoint.toLowerCase();
-    if (!stashIdMap[endpoint]) return false;
-    if (preferred && !endpoint.includes(preferred)) return false;
-    return true;
-  });
-
-  if (queryBoxes.length === 0 && preferred) {
-    queryBoxes = boxes.filter(
-      (box) => !!stashIdMap[box.endpoint.toLowerCase()]
+  // The tab reads from the source the reader enabled first, in their order —
+  // the same list the Discover page and the background reads use.
+  const order = savedSources(settings, boxes);
+  const ranked: StashBox[] = [];
+  for (const entry of order) {
+    if (!entry.enabled) continue;
+    const box = boxes.find(
+      (candidate) => candidate.endpoint === entry.endpoint
     );
+    if (box) ranked.push(box);
   }
+  const queryBoxes = ranked.filter(
+    (box) => !!stashIdMap[box.endpoint.toLowerCase()]
+  );
 
   // One source per tab (v20: a row belongs to one source). The first match is
-  // the preferred one, or the first configured source carrying this entity.
+  // the first enabled source carrying this entity.
   _state.queryBoxes = queryBoxes.slice(0, 1);
   const boxStashIds: Record<string, string> = {};
   for (const box of _state.queryBoxes) {
     boxStashIds[box.endpoint] = stashIdMap[box.endpoint.toLowerCase()] ?? "";
   }
   _state.boxStashIds = boxStashIds;
-}
-
-function stringSetting(settings: PluginSettings, key: string): string {
-  const value = settings[key];
-  return typeof value === "string" ? value : "";
 }
 
 /**

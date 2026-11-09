@@ -1,11 +1,12 @@
 /**
  * Which source the page reads, and the local library lookups it needs.
  *
- * The source comes from the page's own preference, then the plugin setting,
- * then the first configured box. The local queries are memoised for the
- * session: a refresh or a save invalidates them, because the ownership map is
- * exactly what a save changes.
+ * The source is the first enabled entry of the settings' ordered list
+ * (`config/source-order.ts`). The local queries are memoised for the session:
+ * a refresh or a save invalidates them, because the ownership map is exactly
+ * what a save changes.
  */
+import { firstEnabledSource } from "@/config/source-order";
 import type { Box } from "./box";
 
 export interface BoxLike {
@@ -30,30 +31,17 @@ export function hostOf(endpoint: string): string {
 }
 
 /**
- * The selected box: the plugin setting `preferredBox` (an endpoint, a name, or
- * an endpoint fragment), then the first box.
+ * The selected box: the first enabled source in the settings' order.
  *
- * v20 keeps this in the plugin settings only: the page used to store a second
- * copy in localStorage, and the two could disagree.
+ * The order lives in the `sources` list (schema: `config/source-order.ts`);
+ * an install that still only has v20's `preferredBox` migrates to that list
+ * on read, so this picks the same box it always did.
  */
 export function resolveSource(
   boxes: readonly BoxLike[],
-  ymlSettings: { preferredBox?: string } | null | undefined
+  ymlSettings: Record<string, unknown> | null | undefined
 ): Source | null {
-  const wanted = String(ymlSettings?.preferredBox ?? "").trim();
-  let pick: BoxLike | null = null;
-  if (wanted) {
-    const lowered = wanted.toLowerCase();
-    pick = boxes.find((box) => box.endpoint === wanted) ?? null;
-    if (!pick) pick = boxes.find((box) => box.name === wanted) ?? null;
-    if (!pick) {
-      pick =
-        boxes.find((box) =>
-          String(box.endpoint).toLowerCase().includes(lowered)
-        ) ?? null;
-    }
-  }
-  if (!pick) pick = boxes[0] ?? null;
+  const pick = firstEnabledSource(boxes, ymlSettings);
   return pick
     ? {
         name: pick.name,

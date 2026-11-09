@@ -1,0 +1,120 @@
+/**
+ * The source order list: one row per stash-box Stash is configured with.
+ *
+ * The row shape is Stash's own setting row (heading left, control right), and
+ * the switch is the native `Form.Switch`. Dragging is SortableJS on the grip
+ * only — it carries the desktop HTML5 drag and the touch fallback in one
+ * implementation, so a phone can reorder the list too.
+ *
+ * The rows are drawn here, not by the settings page, because the drag has to
+ * reorder them under its own control: SortableJS moves the DOM node and the
+ * component then re-emits the list in the new order.
+ */
+import Sortable from "sortablejs";
+import {
+  moveSource,
+  savedSources,
+  type SourceBox,
+  type SourceEntry,
+} from "@/config/source-order";
+import { boxNameForEndpoint } from "@/lib/box-name";
+import { t } from "@/lib/i18n";
+import { FormSwitch } from "@/native/stash";
+import { React } from "@/ui/react";
+
+export function SourceOrderList(props: {
+  /** The boxes Stash has configured; the list is drawn from them. */
+  boxes: readonly SourceBox[];
+  /** The stored `sources` setting, as the plugin settings hold it. */
+  value: unknown;
+  onChange(next: SourceEntry[]): void;
+}): unknown {
+  const [list, setList] = React.useState<SourceEntry[]>(() =>
+    savedSources({ sources: props.value }, props.boxes)
+  );
+  const hostRef = React.useRef<HTMLDivElement | null>(null);
+  // The drag handler runs outside React's render, so it reads these instead
+  // of the closure it was created with.
+  const latest = React.useRef(list);
+  const changed = React.useRef(props.onChange);
+  latest.current = list;
+  changed.current = props.onChange;
+  const boxesRef = React.useRef(props.boxes);
+  boxesRef.current = props.boxes;
+
+  // Re-seed when the stored value or the configured boxes change; the drag
+  // itself writes through `onChange`.
+  React.useEffect(() => {
+    setList(savedSources({ sources: props.value }, props.boxes));
+  }, [props.value, props.boxes]);
+
+  React.useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const sorter = Sortable.create(host, {
+      handle: ".sdr-source-grip",
+      animation: 150,
+      ghostClass: "sdr-source-ghost",
+      chosenClass: "sdr-source-chosen",
+      onEnd(event) {
+        const from = event.oldIndex;
+        const to = event.newIndex;
+        if (from === undefined || to === undefined || from === to) return;
+        const next = moveSource(latest.current, from, to);
+        setList(next);
+        changed.current(next);
+      },
+    });
+    return () => sorter.destroy();
+  }, []);
+
+  const update = (next: SourceEntry[]): void => {
+    setList(next);
+    changed.current(next);
+  };
+
+  return (
+    <div className="sdr-source-list" ref={hostRef}>
+      {list.map((entry) => {
+        const box = boxesRef.current.find(
+          (candidate) => candidate.endpoint === entry.endpoint
+        );
+        const name = boxNameForEndpoint(entry.endpoint, box?.name);
+        return (
+          <div
+            className={"sdr-source-row" + (entry.enabled ? "" : " is-off")}
+            key={entry.endpoint}
+            data-endpoint={entry.endpoint}
+          >
+            <span
+              className="sdr-source-grip"
+              title={t("dp.settings.sourceDrag")}
+            >
+              ⠿
+            </span>
+            <span className="sdr-source-mark" aria-hidden="true">
+              {name.slice(0, 1).toUpperCase()}
+            </span>
+            <span className="sdr-source-who">
+              <span className="sdr-source-name">{name}</span>
+              <span className="sdr-source-endpoint">{entry.endpoint}</span>
+            </span>
+            <FormSwitch
+              id={`sdr-source-${entry.endpoint}`}
+              checked={entry.enabled}
+              onChange={() =>
+                update(
+                  latest.current.map((candidate) =>
+                    candidate.endpoint === entry.endpoint
+                      ? { ...candidate, enabled: !candidate.enabled }
+                      : candidate
+                  )
+                )
+              }
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
+}

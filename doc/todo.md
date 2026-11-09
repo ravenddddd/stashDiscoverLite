@@ -430,11 +430,14 @@ it; the extra sorts/filters need a concrete field list first).
    #5 — do them together, and let the tab's choice follow the enabled order
    unless the reader picked one for that entity.
 
-5. **The settings' source becomes an ordered multi-select** of enabled
-   sources; the Discover page uses the first enabled one and gets a switcher of
-   its own. `preferredBox` (one endpoint) becomes an ordered list; a page-level
-   choice overrides the order for that view. Deferred: look at how mangaTools
-   builds its ordered multi-select before choosing the interaction.
+5. **The settings' source is an ordered list — done (2026-11-09).** The
+   single `preferredBox` select became a list of Stash's configured boxes with
+   a native switch per row and SortableJS on the grip (desktop drag and the
+   touch fallback in one implementation); the value is JSON under `sources`,
+   and a v20 `preferredBox` migrates to the front of it on read. The Discover
+   page and the performer tab both take the first enabled entry. SortableJS
+   adds about 128 KB to the unminified bundle — the minify decision is due.
+   Still open: the page-level source switcher of its own.
 
 6. **Studio and tag detail pages in the Discover page.** The studio page is
    done (2026-11-09): `/studio/<box id>[/recent|/scenes]?endpoint=` renders

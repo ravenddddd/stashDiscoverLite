@@ -1,0 +1,135 @@
+/**
+ * The order of the configured sources, and which of them are enabled.
+ *
+ * Stash keeps the plugin's settings as a flat string map, so the list is one
+ * JSON string under `sources`. An entry names an endpoint; the display name
+ * always comes from Stash's own configuration, so a renamed box keeps its new
+ * name without touching this value.
+ *
+ * `preferredBox` is the v20 shape — one endpoint — and is only read to
+ * migrate: an install that predates the list keeps its chosen source at the
+ * front, with the rest after it.
+ */
+export interface SourceEntry {
+  endpoint: string;
+  enabled: boolean;
+}
+
+export interface SourceBox {
+  endpoint: string;
+  name?: string;
+  api_key?: string;
+}
+
+/** The stored list, or null when the setting is missing or not a list. */
+export function parseSourceOrder(raw: unknown): SourceEntry[] | null {
+  const text = typeof raw === "string" ? raw.trim() : "";
+  if (!text) return null;
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    if (!Array.isArray(parsed)) return null;
+    const out: SourceEntry[] = [];
+    for (const item of parsed) {
+      const entry = item as { endpoint?: unknown; enabled?: unknown };
+      const endpoint = String(entry?.endpoint ?? "").trim();
+      if (!endpoint) continue;
+      out.push({ endpoint, enabled: entry?.enabled !== false });
+    }
+    return out.length ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The saved order reconciled with the boxes Stash has configured now.
+ *
+ * A saved endpoint that is no longer configured is dropped; a configured box
+ * the order does not mention is appended enabled, because a box the reader
+ * just added is meant to be used.
+ */
+export function reconcileSources(
+  saved: SourceEntry[] | null | undefined,
+  boxes: readonly SourceBox[]
+): SourceEntry[] {
+  const configured = new Set(boxes.map((box) => String(box.endpoint)));
+  const out: SourceEntry[] = [];
+  const seen = new Set<string>();
+  for (const entry of saved ?? []) {
+    if (!configured.has(entry.endpoint) || seen.has(entry.endpoint)) continue;
+    seen.add(entry.endpoint);
+    out.push({ endpoint: entry.endpoint, enabled: entry.enabled });
+  }
+  for (const box of boxes) {
+    const endpoint = String(box.endpoint);
+    if (seen.has(endpoint)) continue;
+    seen.add(endpoint);
+    out.push({ endpoint, enabled: true });
+  }
+  return out;
+}
+
+/** The list the page should show: the stored one, the v20 choice, or none. */
+export function savedSources(
+  settings: Record<string, unknown> | null | undefined,
+  boxes: readonly SourceBox[]
+): SourceEntry[] {
+  const stored = parseSourceOrder(settings?.sources);
+  if (stored) return reconcileSources(stored, boxes);
+
+  // v20: one endpoint, or a fragment of one. Put it first, keep the rest.
+  const legacy = String(settings?.preferredBox ?? "")
+    .trim()
+    .toLowerCase();
+  if (legacy) {
+    const found = boxes.find(
+      (box) =>
+        String(box.endpoint).toLowerCase().includes(legacy) ||
+        String(box.name ?? "")
+          .toLowerCase()
+          .includes(legacy)
+    );
+    if (found) {
+      const rest = boxes.filter((box) => box !== found);
+      return reconcileSources(
+        [
+          { endpoint: String(found.endpoint), enabled: true },
+          ...rest.map((box) => ({
+            endpoint: String(box.endpoint),
+            enabled: true,
+          })),
+        ],
+        boxes
+      );
+    }
+  }
+  return reconcileSources(null, boxes);
+}
+
+/** The box the page reads with: the first enabled one, or null. */
+export function firstEnabledSource<T extends SourceBox>(
+  boxes: readonly T[],
+  settings: Record<string, unknown> | null | undefined
+): T | null {
+  for (const entry of savedSources(settings, boxes)) {
+    if (!entry.enabled) continue;
+    const box = boxes.find(
+      (candidate) => candidate.endpoint === entry.endpoint
+    );
+    if (box) return box;
+  }
+  return null;
+}
+
+/** The list with one entry moved to another position. */
+export function moveSource(
+  list: readonly SourceEntry[],
+  from: number,
+  to: number
+): SourceEntry[] {
+  const next = list.slice();
+  const moved = next.splice(from, 1)[0];
+  if (!moved) return next;
+  next.splice(to, 0, moved);
+  return next;
+}

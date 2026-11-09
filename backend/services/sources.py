@@ -24,13 +24,3 @@ def boxes_from(payload, stash):
             "api_key": str(entry.get("api_key") or "").strip(),
         }
     return out
-
-
-def preferred_endpoint(boxes, config):
-    """The source the page shows when it has no explicit selection."""
-    preferred = str((config or {}).get("preferredBox") or "").strip().lower()
-    if preferred:
-        for endpoint in boxes:
-            if preferred in endpoint:
-                return endpoint
-    return next(iter(boxes)) if boxes else ""

@@ -23,7 +23,7 @@ import {
   FormSwitch,
   Spinner,
 } from "@/native/stash";
-import { boxNameForEndpoint } from "@/lib/box-name";
+import { SourceOrderList } from "./source-order-list";
 import { runPluginTask } from "@/api/catalog";
 import {
   pluginErrorMessage,
@@ -181,28 +181,22 @@ function PluginSettingsSection(): unknown {
   return (
     <>
       <SettingSection heading={t("dp.settings.plugin")}>
-        <Setting
-          heading={t("dp.settings.source")}
-          sub={t("dp.settings.sourceHint")}
-        >
-          <Select
-            value={text("preferredBox")}
-            options={[
-              ["", t("dp.settings.sourceAuto")],
-              ...(state.boxes as BoxLike[]).map(
-                (box) =>
-                  [
-                    box.endpoint,
-                    boxNameForEndpoint(box.endpoint, box.name),
-                  ] as [string, string]
-              ),
-            ]}
-            onChange={(next: string) => {
-              save("preferredBox", next);
-              reloadDatasets();
-            }}
-          />
-        </Setting>
+        {/* The sources are a list, not one row's control: the order and the
+            switches together decide what every read uses. */}
+        <div className="setting sdr-setting-block">
+          <div>
+            <h3>{t("dp.settings.source")}</h3>
+            <div className="sub-heading">{t("dp.settings.sourceHint")}</div>
+          </div>
+        </div>
+        <SourceOrderList
+          boxes={state.boxes as BoxLike[]}
+          value={value.sources}
+          onChange={(next) => {
+            save("sources", JSON.stringify(next));
+            reloadDatasets();
+          }}
+        />
         <Setting
           heading={t("dp.settings.window")}
           sub={t("dp.settings.windowHint")}
