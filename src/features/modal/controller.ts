@@ -89,6 +89,17 @@ function currentItem(): ModalItem | null {
   return (sessionState.modal as ModalItem | null) ?? null;
 }
 
+/** The decision kind the modal's scene carries now, or null. */
+function currentDecisionKind(): "wanted" | "ignored" | null {
+  const item = currentItem();
+  if (!item) return null;
+  const box = item.box as { endpoint?: unknown } | undefined;
+  const endpoint = String(item.endpoint ?? box?.endpoint ?? "");
+  const id = String(item.scene?.id ?? "");
+  if (!endpoint || !id) return null;
+  return kindOf(endpoint, id);
+}
+
 function itemOf(node: Element): ModalItem | null {
   const item = (node as unknown as { __sdrItem?: ModalItem }).__sdrItem;
   return item?.scene ? item : null;
@@ -411,14 +422,8 @@ export function installModalController(next: ModalActions): void {
       const item = currentItem();
       if (item) actions?.want(item);
     },
-    wanted: () => {
-      const item = currentItem();
-      if (!item) return false;
-      const box = item.box as { endpoint?: unknown } | undefined;
-      const endpoint = String(item.endpoint ?? box?.endpoint ?? "");
-      const id = String(item.scene?.id ?? "");
-      return !!endpoint && !!id && kindOf(endpoint, id) === "wanted";
-    },
+    wanted: () => currentDecisionKind() === "wanted",
+    ignored: () => currentDecisionKind() === "ignored",
     refresh: refreshCurrentScene,
   });
 

@@ -28,6 +28,8 @@ export interface SceneActionHandlers {
   want(): void;
   /** Whether the scene carries the wanted mark now (the button's start). */
   wanted(): boolean;
+  /** Whether the scene is on the ignore list now (the button's start). */
+  ignored(): boolean;
   /** Re-reads the scene from the box and updates the catalog and the modal. */
   refresh(): Promise<void> | void;
 }
@@ -38,8 +40,18 @@ export function setSceneActionHandlers(next: SceneActionHandlers): void {
   handlers = next;
 }
 
-/** The ignore button arms on the first press and confirms on the second. */
+/**
+ * The ignore toggle.
+ *
+ * A scene that is not on the list arms on the first press and confirms on the
+ * second; one that is already ignored says so and takes a single press to come
+ * off. Both live states (armed, ignored) wear the warning colour, so the
+ * button reads as "this is the destructive half of the row".
+ */
 function IgnoreButton(): unknown {
+  const [ignored, setIgnored] = React.useState(
+    () => handlers?.ignored() ?? false
+  );
   const [armed, setArmed] = React.useState(false);
 
   React.useEffect(() => {
@@ -48,25 +60,38 @@ function IgnoreButton(): unknown {
     return () => clearTimeout(timer);
   }, [armed]);
 
+  const label = ignored
+    ? t("modal.ignored")
+    : armed
+      ? t("modal.ignore.confirm")
+      : t("modal.ignore");
+
   return (
     <Button
-      variant={armed ? "danger" : "secondary"}
+      variant={ignored || armed ? "warning" : "secondary"}
       className="sdr-ban-btn"
       data-armed={armed ? "1" : undefined}
-      aria-label={t("modal.ignore.aria")}
+      aria-pressed={ignored}
+      aria-label={label}
       onClick={() => {
+        if (ignored) {
+          setIgnored(false);
+          handlers?.ignore();
+          return;
+        }
         if (!armed) {
           setArmed(true);
           return;
         }
         setArmed(false);
+        setIgnored(true);
         handlers?.ignore();
       }}
     >
       <span className="sdr-dp-banico">
         <Icon icon={faBan} />
       </span>
-      <span>{armed ? t("modal.ignore.confirm") : t("modal.ignore")}</span>
+      <span>{label}</span>
     </Button>
   );
 }

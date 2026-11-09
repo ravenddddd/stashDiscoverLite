@@ -6,8 +6,6 @@
  * and the scene; the UI's copy updates first so the card hides on the click.
  */
 import { t } from "@/lib/i18n";
-import type { MissingSceneItem } from "@/features/tab/data/catalog-tab";
-import { isItemIgnored } from "@/features/tab/data/sources";
 import { closeModal } from "@/features/modal/controller";
 import { pushSearchNotice } from "@/features/modal/search-state";
 import { renderTabContent } from "@/features/tab/ui/render";
@@ -60,28 +58,30 @@ export function showModalNotice(text: string, type?: string): void {
   pushSearchNotice(text, type === "error" ? "error" : "info");
 }
 
+/**
+ * The ignore toggle: add the scene to the list, or take it off.
+ *
+ * The store's own write replaces the other kind, and the button reads the
+ * current kind first, so one press means one direction. A failure leaves the
+ * scene as it was (the store rolls its optimistic write back) and says so.
+ */
 export function toggleIgnoreScene(item: SceneLike): void {
   const endpoint = endpointOf(item);
   const scene = sceneFields(item);
   const sceneId = scene.id;
   if (!endpoint || !sceneId) return;
 
-  // Undo lives in the ban button; this only performs the decision.
-  if (isItemIgnored(item as unknown as MissingSceneItem)) {
-    // Already in the ignore list: repeating the ignore is idempotent, but an
-    // undo would also drop the earlier decision, so nothing happens.
-    closeModal();
-    toast("Already in the ignore list", { variant: "warning" });
-    return;
-  }
-
+  const wasIgnored = kindOf(endpoint, sceneId) === "ignored";
   const name = scene.title || scene.code || sceneId;
-  void set("ignored", endpoint, sceneId).then((result) => {
+  const write = wasIgnored
+    ? clear("ignored", endpoint, sceneId)
+    : set("ignored", endpoint, sceneId);
+  void write.then((result) => {
     if (!result.ok) {
-      showModalNotice("Ignore failed: the store rejected the write", "error");
-      toast("Ignore failed: kept for this session only", {
-        variant: "danger",
-      });
+      showModalNotice(
+        t(wasIgnored ? "modal.unignoreFailed" : "modal.ignoreFailed"),
+        "error"
+      );
       return;
     }
 
@@ -89,7 +89,7 @@ export function toggleIgnoreScene(item: SceneLike): void {
     if (item._dp) announce();
     else renderTabContent();
 
-    toast(`Ignored: ${name}`);
+    toast(t(wasIgnored ? "modal.unignored" : "modal.ignoredToast", { name }));
   });
 }
 

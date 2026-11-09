@@ -19,6 +19,7 @@ const search = vi.fn();
 const ignore = vi.fn();
 const want = vi.fn();
 const wanted = vi.fn(() => false);
+const isIgnored = vi.fn(() => false);
 const refresh = vi.fn();
 
 function button(selector: string): HTMLButtonElement {
@@ -38,7 +39,14 @@ beforeEach(() => {
   act(() => {
     openModalSearch({}, {});
   });
-  setSceneActionHandlers({ search, ignore, want, wanted, refresh });
+  setSceneActionHandlers({
+    search,
+    ignore,
+    want,
+    wanted,
+    ignored: isIgnored,
+    refresh,
+  });
   document.body.innerHTML = "";
   act(() => {
     render(React.createElement(SceneActions));
@@ -114,8 +122,8 @@ describe("the scene action row", () => {
       ban.click();
     });
     expect(ban.getAttribute("data-armed")).toBe("1");
-    expect(ban.className).toContain("btn-danger");
-    expect(ban.textContent).toContain("Confirm?");
+    expect(ban.className).toContain("btn-warning");
+    expect(ban.textContent).toContain("Confirm ignore");
     expect(ignore).not.toHaveBeenCalled();
 
     act(() => {
@@ -123,8 +131,20 @@ describe("the scene action row", () => {
     });
     expect(ignore).toHaveBeenCalledTimes(1);
     expect(ban.getAttribute("data-armed")).toBeNull();
+    // The confirmed state names itself; the next press takes the mark off.
+    expect(ban.textContent).toContain("Ignored");
+    expect(ban.getAttribute("aria-pressed")).toBe("true");
 
-    // A single press never confirms: arming expires after four seconds.
+    act(() => {
+      ban.click();
+    });
+    expect(ignore).toHaveBeenCalledTimes(2);
+    expect(ban.textContent).toContain("Ignore");
+    expect(ban.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("disarms without confirming after four seconds", () => {
+    const ban = button(".sdr-ban-btn");
     act(() => {
       ban.click();
     });
@@ -133,6 +153,25 @@ describe("the scene action row", () => {
     });
     expect(ban.getAttribute("data-armed")).toBeNull();
     expect(ban.textContent).toContain("Ignore");
+    expect(ignore).not.toHaveBeenCalled();
+  });
+
+  it("starts in the ignored state and un-ignores in one press", () => {
+    cleanup();
+    isIgnored.mockReturnValueOnce(true);
+    act(() => {
+      render(React.createElement(SceneActions));
+    });
+    const ban = button(".sdr-ban-btn");
+    expect(ban.textContent).toContain("Ignored");
+    expect(ban.className).toContain("btn-warning");
+    expect(ban.getAttribute("aria-pressed")).toBe("true");
+
+    act(() => {
+      ban.click();
+    });
     expect(ignore).toHaveBeenCalledTimes(1);
+    expect(ban.textContent).toContain("Ignore");
+    expect(ban.getAttribute("aria-pressed")).toBe("false");
   });
 });
