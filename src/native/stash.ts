@@ -262,6 +262,8 @@ export const faFire = iconDefinition("faFire");
 export const faPlay = iconDefinition("faPlay");
 export const faUsers = iconDefinition("faUsers");
 export const faCog = iconDefinition("faCog");
+export const faCircleInfo = iconDefinition("faCircleInfo");
+export const faLinkSlash = iconDefinition("faLinkSlash");
 export const faStar = iconDefinition("faStar");
 export const faArrowLeft = iconDefinition("faArrowLeft");
 

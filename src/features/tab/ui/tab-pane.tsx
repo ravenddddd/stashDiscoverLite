@@ -6,9 +6,12 @@
  * are no fallback panels: the tab is a view over the synced catalog, so an
  * entity with nothing in it looks like native Stash with an empty result set.
  * The one page that is not a result set — an entity with no usable source — is
- * explained in the strip instead, because an empty grid would not say why.
+ * explained in a centered note instead, because an empty grid would not say
+ * why.
  */
+import { DISCOVER_PATH } from "@/constants";
 import { t } from "@/lib/i18n";
+import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
@@ -41,23 +44,17 @@ function SmallButton(props: {
 }
 
 /**
- * The one compact strip above the grid: a catalog-read failure, the reason a
- * read has nothing to ask for, and the ignore toggle when rows are being
- * hidden (otherwise they could not be brought back).
+ * The one compact strip above the grid: a catalog-read failure, and the ignore
+ * toggle when rows are being hidden (otherwise they could not be brought
+ * back).
  */
 function ContentHeader(): unknown {
   // Re-render on every publish; the fields come straight from sessionState.
   const view = useTabView((state) => state);
 
   const hiddenIgnored = _state.showIgnored ? 0 : _state.hiddenIgnored;
-  if (
-    !view.errorText &&
-    !view.sourceNotice &&
-    !_state.showIgnored &&
-    hiddenIgnored === 0
-  ) {
+  if (!view.errorText && !_state.showIgnored && hiddenIgnored === 0)
     return null;
-  }
 
   return (
     <>
@@ -69,13 +66,6 @@ function ContentHeader(): unknown {
             label={t("tab.partial.retry")}
             onClick={retryLoad}
           />
-        </div>
-      ) : null}
-
-      {/* An explanation, not a failure: the page's own colours, no retry. */}
-      {!view.errorText && view.sourceNotice ? (
-        <div className="sdr-notice-bar sdr-notice-bar--muted">
-          <span className="sdr-notice-text">{view.sourceNotice}</span>
         </div>
       ) : null}
 
@@ -105,7 +95,50 @@ function ContentHeader(): unknown {
   );
 }
 
+/**
+ * The tab's one note when there is nothing it can ask for.
+ *
+ * No toolbar, no index, no grid: those describe a result set, and this is not
+ * one. The note is a centered block with no surface of its own — the shape a
+ * native detail page gives an empty section. The action is the way out:
+ * Stash's own edit panel for an unlinked entity (the stash-box link is added
+ * there), the plugin's settings view for a source the settings left disabled.
+ */
+function SourceNotice(props: { title: string; hint: string }): unknown {
+  const unlinked = _state.entityLinks === 0;
+  return (
+    <div className="sdr-source-hint">
+      <h4>{props.title}</h4>
+      <p className="text-muted">{props.hint}</p>
+      {unlinked ? (
+        <Button
+          variant="primary"
+          onClick={() => {
+            // Stash's own edit button (DetailsEditNavbar), which opens the
+            // panel the link is added in.
+            document.querySelector<HTMLButtonElement>("button.edit")?.click();
+          }}
+        >
+          {t("tab.source.edit")}
+        </Button>
+      ) : (
+        // The pane is its own React root, outside Stash's router: a plain
+        // anchor is the one navigation it can offer.
+        <a
+          className="btn btn-primary"
+          href={appUrl(`${DISCOVER_PATH}/settings`)}
+        >
+          {t("tab.source.openSettings")}
+        </a>
+      )}
+    </div>
+  );
+}
+
 export function TabPane(): unknown {
+  const notice = useTabView((view) => view.sourceNotice);
+  const hint = useTabView((view) => view.sourceNoticeHint);
+  if (notice) return <SourceNotice title={notice} hint={hint} />;
   return (
     <SceneList
       toolbar={<TabToolbar />}

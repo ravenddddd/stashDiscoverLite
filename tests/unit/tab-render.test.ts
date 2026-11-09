@@ -211,10 +211,22 @@ describe("publishing", () => {
     renderTabContent();
 
     expect(getTabView().sourceNotice).toBe(t("tab.source.noLink"));
+    expect(getTabView().sourceNoticeHint).toBe(t("tab.source.noLinkHint"));
     renderUI(React.createElement(TabPane, null));
-    expect(
-      container.querySelector(".sdr-notice-bar--muted")?.textContent
-    ).toContain(t("tab.source.noLink"));
+
+    const note = container.querySelector(".sdr-source-hint");
+    expect(note?.querySelector("h4")?.textContent).toBe(t("tab.source.noLink"));
+    expect(note?.querySelector("p")?.textContent).toBe(
+      t("tab.source.noLinkHint")
+    );
+    // The action opens Stash's own edit panel, where the link is added.
+    expect(note?.querySelector("button")?.textContent).toBe(
+      t("tab.source.edit")
+    );
+    // Nothing here describes a result set: no toolbar, index or grid.
+    expect(container.querySelector(".filtered-list-toolbar")).toBeNull();
+    expect(container.querySelector(".paginationIndex")).toBeNull();
+    expect(container.querySelector(".sdr-card-grid")).toBeNull();
   });
 
   it("explains links that no enabled source carries", () => {
@@ -224,8 +236,16 @@ describe("publishing", () => {
     sessionState.queryBoxes = [];
 
     renderTabContent();
+    renderUI(React.createElement(TabPane, null));
 
     expect(getTabView().sourceNotice).toBe(t("tab.source.notEnabled"));
+    expect(getTabView().sourceNoticeHint).toBe(t("tab.source.notEnabledHint"));
+    // The action is the plugin's settings view, where a source is enabled.
+    const action = container.querySelector(".sdr-source-hint a");
+    expect(action?.getAttribute("href")).toContain(
+      "/plugins/stashDiscoverLite/settings"
+    );
+    expect(action?.textContent).toBe(t("tab.source.openSettings"));
   });
 
   it("says nothing about a catalogue that is simply empty", () => {

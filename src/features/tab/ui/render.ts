@@ -61,6 +61,7 @@ export function renderTabContent(): void {
   // so the jump control stops at the loaded edge while "next" still walks on.
   const knownPages = knownPageCount();
 
+  const notice = sourceNoticeText();
   const cards = pageItems.map((entry) => ({
     key: selectionKey(entry),
     item: entry,
@@ -111,7 +112,8 @@ export function renderTabContent(): void {
     // A failed read leaves the strip up — including a page that could not be
     // fetched, which otherwise looked like a click that did nothing.
     errorText: _state.loadError || "",
-    sourceNotice: sourceNoticeText(),
+    sourceNotice: notice.title,
+    sourceNoticeHint: notice.hint,
   });
 }
 
@@ -124,12 +126,16 @@ export function renderTabContent(): void {
  * about the entity, links that no enabled source matches is a fact about the
  * settings.
  */
-function sourceNoticeText(): string {
-  if (!_state.loadInitiated || _state.loadError) return "";
+function sourceNoticeText(): { title: string; hint: string } {
+  const none = { title: "", hint: "" };
+  if (!_state.loadInitiated || _state.loadError) return none;
   if (_state.viewState !== "" || (_state.queryBoxes || []).length > 0) {
-    return "";
+    return none;
   }
   return _state.entityLinks > 0
-    ? t("tab.source.notEnabled")
-    : t("tab.source.noLink");
+    ? {
+        title: t("tab.source.notEnabled"),
+        hint: t("tab.source.notEnabledHint"),
+      }
+    : { title: t("tab.source.noLink"), hint: t("tab.source.noLinkHint") };
 }

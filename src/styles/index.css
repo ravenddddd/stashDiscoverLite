@@ -92,12 +92,15 @@ body.sdr-modal-metrics.modal-open {
   line-height: 18px;
 }
 .sdr-notice-text { flex: 1 1 auto; }
-/* An explanation rather than a failure: the same strip in Stash's neutral
-   grey instead of the warning amber. */
-.sdr-notice-bar--muted {
-  border-color: rgba(138, 155, 168, 0.35);
-  background: rgba(138, 155, 168, 0.12);
+/* The tab's note when there is nothing it can ask for: centered and with no
+   surface of its own — the shape a native detail page gives an empty
+   section. */
+.sdr-source-hint {
+  padding: 48px 16px;
+  text-align: center;
 }
+.sdr-source-hint h4 { margin-bottom: 0.5rem; }
+.sdr-source-hint p { margin: 0 auto 1rem; max-width: 560px; }
 .sdr-card-grid {
   display: flex;
   flex-wrap: wrap;

@@ -66,9 +66,12 @@ export interface TabViewState {
   errorText: string;
   /**
    * Why the tab has nothing to ask for — no stash-box link, or no enabled
-   * source that carries the entity. Drawn as an explanatory strip.
+   * source that carries the entity. Drawn as a centered note; empty when
+   * there is something to show.
    */
   sourceNotice: string;
+  /** The sentence under that title: what to do about it. */
+  sourceNoticeHint: string;
   /** Bumped on every publish. */
   revision: number;
 }
@@ -108,6 +111,7 @@ export const useTabView = create<TabViewStore>((set) => ({
   cards: { visible: false, cards: [], zoom: 1, revision: 0 },
   errorText: "",
   sourceNotice: "",
+  sourceNoticeHint: "",
   revision: 0,
 
   publish(patch) {
