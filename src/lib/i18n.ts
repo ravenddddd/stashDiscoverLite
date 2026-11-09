@@ -22,9 +22,10 @@
  *
  * The locale comes from Stash's Intl provider, which only exists inside the
  * React tree. `installIntlBridge` patches the app's root and renders a
- * zero-size component whose effect reads it. That is why the value arrives a
- * render late: the early UI is drawn in English and re-renders when
- * `sdr:locale-changed` fires.
+ * zero-size component that reads it. Because that component sits before the
+ * app's own children, the locale is set while rendering them: the first frame
+ * already has the language. A language changed later re-renders the bridge,
+ * which then fires `sdr:locale-changed` for the parts that draw themselves.
  */
 import enGB from "../messages/en-GB.json";
 import jaJP from "../messages/ja-JP.json";
@@ -74,7 +75,11 @@ function interpolate(text: string, params?: MessageParams): string {
 
 let locale = "";
 
-/** Sets the locale the rest of the plugin reads. Exported for the bridge and tests. */
+/**
+ * Sets the locale the rest of the plugin reads. Called during the bridge's
+ * render — before the app's own children render — so the first frame already
+ * has the language.
+ */
 export function setLocale(next: string): void {
   locale = next;
 }
@@ -242,24 +247,27 @@ export function installIntlBridge(api = pluginApi()): void {
 
     function IntlBridge(): null {
       const intl = intlLibrary.useIntl();
+      // Applied while rendering, not in an effect. The bridge is the first
+      // child of the app's node and the rest of the app renders after it in
+      // the same pass, so everything drawn below already sees the language.
+      // An effect would run after that frame commits — the English first
+      // paint on a reload.
+      if (typeof intl.formatMessage === "function") {
+        setNativeFormatter(intl.formatMessage);
+      }
+      const next = intl.locale ?? "";
+      if (next && next !== locale) setLocale(next);
+
       React.useEffect(() => {
-        // The formatter is refreshed on every render: a language change swaps
-        // it along with the messages the provider holds.
-        if (typeof intl.formatMessage === "function") {
-          setNativeFormatter(intl.formatMessage);
-        }
-        const next = intl.locale ?? "";
-        if (next === locale) return;
-        setLocale(next);
-        // Static/early-rendered UI (the discover nav item renders before this
-        // effect fills the locale) re-renders on this event. setTimeout(0):
-        // sibling effects attach their listeners in tree order AFTER this one
-        // runs — dispatching synchronously would fire before any listener
-        // exists.
-        setTimeout(() => {
+        // Panels that render themselves outside this tree (the tab, the nav
+        // item) re-read the locale on this event. Deferred: at mount their
+        // effects attach after this one, and dispatching synchronously would
+        // fire before any listener exists.
+        const timer = setTimeout(() => {
           window.dispatchEvent(new CustomEvent(LOCALE_CHANGED_EVENT));
         }, 0);
-      });
+        return () => clearTimeout(timer);
+      }, [next]);
       return null;
     }
 
