@@ -674,50 +674,36 @@ it; the extra sorts/filters need a concrete field list first).
 
 
 
-## Native plugin settings card — a jump to the plugin page
+## Native plugin settings card — done (2026-11-10)
 
 Stash's Settings → Plugins list draws one card per plugin
-(`ui/v2.5/src/components/Settings/SettingsPluginsPanel.tsx`). The header row
-(`topLevel`) holds the manifest-url link button, an optional Reload UI button
-and Enable/Disable; the body holds the yml settings form (`PluginSettings`)
-and, when the card is expanded, its rows. The card is collapsed by default
-whenever the plugin has hooks or settings, so the header is the only
+(`SettingsPluginsPanel`). The header row (`topLevel`) holds the manifest-url
+link button, an optional Reload UI button and Enable/Disable; a plugin with
+hooks or settings is collapsed by default, so the header is the only
 always-visible strip.
 
-Wanted: a button in that row that opens the plugin's own settings view,
-`${DISCOVER_PATH}/settings` (views are path segments; the route is registered
-as `${DISCOVER_PATH}/:view?` and the page's settings tab already links there
-by path).
+**Done:** `src/features/settings-card.tsx` patches `SettingGroup` with
+`patch.before` and, on our card only, wraps `topLevel` in a fragment holding a
+primary button (gear + "Settings") to `${DISCOVER_PATH}/settings` ahead of the
+native controls.
 
-Seam:
+What it rests on (checked against Stash v0.32.0, hash 9e9ad972, the version
+the test instance runs):
 
-- `SettingGroup` and `PluginSettings` are both `PatchComponent`-wrapped, so
-  `PluginApi.patch.before` can edit their props — the same mechanism as the
-  CheckboxGroup and MainNavBar patches in `features/discover/nav.tsx`; no DOM
-  observer is needed.
-- The two placements trade robustness for visibility: `SettingGroup` has no
-  plugin id, only `settingProps.heading` (`"<name> (<version>)"`), so the
-  header placement means prefix-matching the manifest name (put the name in
-  `constants.ts` and assert it against the yml in the artifact test);
-  `PluginSettings` carries `pluginID` exactly but renders inside the collapsed
-  body, so the button costs one expansion click.
-- Match the external link's look (`Button` with `className="minimal link"`,
-  the faLink icon) and pick the navigation: a plain `<a href>` reloads the
-  SPA; a router `Link` needs `Api.libraries.ReactRouterDOM`, which the nav
-  entry already uses. `SettingGroup.onDivClick` already ignores `button`/`a`
-  targets, so the click will not toggle the card.
-- The label needs all four catalogs. Patch callbacks run under Stash's top
-  error boundary: wrap everything in try/catch and return the props untouched
-  on any failure, as `nav.tsx` does.
-- Upstream solved a near-identical injection for its connection-test button
-  (commit `6252b58` in `k6cc/stash-jav-tools`): it locates the forum-link
-  `Button` by `props.href` and inserts before it with an `<a>`. Read it before
-  writing ours, but verify it against this Stash version's component names.
-
-Verify: one button, only on our card, appears on first paint and after the
-card re-renders (no double insertion), opens the settings view, and stays
-harmless when the plugin is disabled, the card is collapsed, or the patch API
-is missing.
+- Identity comes from the group's children — the `<PluginSettings
+  pluginID={...} settings={...}>` element — not from `settingProps.heading`
+  (`"<name> (<version>)"`, which moves with every release).
+- The link is an `<a>` (`RouterLink`), never a `<button>`: the "Collapsable
+  Plugin Settings" plugin adopts the last button in that row as the enable
+  switch. Upstream's connection-test button hit the same hazard.
+- `SettingGroup.onDivClick` skips `a`/`button` targets, so the link does not
+  toggle the card.
+- `before` returns new props rather than mutating the element tree. Upstream's
+  version mutates `topLevel.props.children` in an `after` hook, which only
+  works because production React does not freeze element props.
+- Everything is wrapped in try/catch and returns the props untouched on any
+  failure. A disabled plugin never runs its script, so its card simply has no
+  link.
 
 ## Publishing stashDiscover-ravend (parked 2026-11-09)
 

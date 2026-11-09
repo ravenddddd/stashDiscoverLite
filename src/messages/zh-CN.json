@@ -110,6 +110,7 @@
   "dp.settings.jackettHint": "在场景弹窗里搜索下载资源。",
   "dp.settings.jackettKey": "Jackett API Key",
   "dp.settings.jackettUrl": "Jackett 地址",
+  "dp.settings.open": "设置",
   "dp.settings.plugin": "插件设置",
   "dp.settings.reset": "恢复默认",
   "dp.settings.saveFailed": "保存失败",

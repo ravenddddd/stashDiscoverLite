@@ -110,6 +110,7 @@
   "dp.settings.jackettHint": "Search download sources from the scene modal.",
   "dp.settings.jackettKey": "Jackett API key",
   "dp.settings.jackettUrl": "Jackett URL",
+  "dp.settings.open": "Settings",
   "dp.settings.plugin": "Plugin settings",
   "dp.settings.reset": "Reset to defaults",
   "dp.settings.saveFailed": "Could not save",

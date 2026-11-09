@@ -110,6 +110,7 @@
   "dp.settings.jackettHint": "シーン詳細からダウンロード元を検索します。",
   "dp.settings.jackettKey": "Jackett API キー",
   "dp.settings.jackettUrl": "Jackett URL",
+  "dp.settings.open": "設定",
   "dp.settings.plugin": "プラグイン設定",
   "dp.settings.reset": "既定に戻す",
   "dp.settings.saveFailed": "保存できませんでした",

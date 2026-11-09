@@ -12,6 +12,7 @@ import { reconcileImages } from "./lib/image-cache";
 import { appUrl, discoverPerformerPath } from "./lib/url";
 import { CATALOG_SYNCED_EVENT, PLUGIN_VERSION } from "./constants";
 import { installDiscoverEntry } from "./features/discover/nav";
+import { installSettingsCardLink } from "./features/settings-card";
 import { installDiscoverPage } from "./discover/index";
 import { setupObservers } from "./features/tab/watch";
 import { syncStickyEnv } from "./features/discover/sticky";
@@ -248,6 +249,11 @@ export function installPlugin(): void {
   // the route must still register synchronously, in the same wave as every
   // other plugin's patches; the settings check only hides them afterwards.
   installDiscoverEntry();
+
+  // ─── Stash's Settings → Plugins card: a link to this plugin's page ───────
+  // Also synchronous: the settings page is lazy, but the patch has to exist
+  // before the first card renders.
+  installSettingsCardLink();
 
   function initPlugin() {
     console.log("[SDR] stashDiscover-ravend v" + PLUGIN_VERSION + " loaded");

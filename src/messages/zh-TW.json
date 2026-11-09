@@ -110,6 +110,7 @@
   "dp.settings.jackettHint": "在場景彈窗裡搜尋下載資源。",
   "dp.settings.jackettKey": "Jackett API Key",
   "dp.settings.jackettUrl": "Jackett 位址",
+  "dp.settings.open": "設定",
   "dp.settings.plugin": "外掛設定",
   "dp.settings.reset": "恢復預設",
   "dp.settings.saveFailed": "儲存失敗",
