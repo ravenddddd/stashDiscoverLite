@@ -209,12 +209,22 @@ def stream(conn, payload, _plugin_dir=None, stash=None):
         on_page=None,
     )
 
+    # A decision filter ("wanted" / "hidden") is a view over the rows already
+    # stored: walking the source to fill its slice would ask for the whole
+    # filmography to find the few marked scenes, and on a large library that
+    # walk is what looks like a stuck request. The released filter is
+    # different: a page of pre-orders can legitimately come back empty.
+    decision_view = (
+        payload.get("only_wanted") is True
+        or payload.get("only_ignored") is True
+    )
+
     # "Released only" can empty the page a source ordered newest-first (it
     # lists pre-orders at the top). Keep fetching until the filtered slice is
     # full, or the walk reaches the same 20-page ceiling. A fresh `Scan` lock
     # means someone is walking this stream already: read what is stored.
     locked = streams.locked(streams.get(conn, endpoint, key))
-    if kind != "trend" and not include_upcoming and not locked:
+    if kind != "trend" and not include_upcoming and not locked and not decision_view:
         read = {
             "endpoint": endpoint,
             "limit": 1,

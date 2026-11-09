@@ -260,6 +260,28 @@ class StreamTest(unittest.TestCase):
         self.assertNotIn("s0001", normal)
         self.assertEqual(len(normal), 40)
 
+    def test_a_decision_view_does_not_walk_the_source(self):
+        # "Wanted" is a view over the rows already stored. Walking the source
+        # to fill its slice would hunt the whole filmography for the few
+        # marked scenes — on a large list that is the request storm that made
+        # the tab look stuck.
+        source = FakeSource(total=60000)
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source
+        )
+        source.calls = []
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "latest",
+                "limit": 40,
+                "only_wanted": True,
+            },
+            source,
+        )
+        self.assertEqual(source.calls, [])
+        self.assertEqual(result["count"], 0)
+
     def test_a_reset_starts_the_stream_over(self):
         source = FakeSource()
         self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)

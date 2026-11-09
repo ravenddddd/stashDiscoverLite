@@ -113,6 +113,10 @@ task.
 - The "released only" toggle is a filter, not a second stream: when the first
   pages are pre-orders, the operation keeps fetching until the filtered slice
   is full or the twenty-page cap is reached.
+- A decision view (`only_wanted` / `only_ignored`) is a view over the rows
+  already stored — it never walks the source to fill its slice. Walking a
+  large filmography for the few marked rows is a request storm that made the
+  tab look stuck; the page simply shows what the store has.
 - The performer/studio/tag tab counts two things — the source's total (cached
   in `stream_state.total`) and the library's own count (a Stash query, the tag
   criterion for a tag) — and pages the difference. Filtering and sorting stay
