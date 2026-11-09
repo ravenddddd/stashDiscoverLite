@@ -187,26 +187,33 @@ def _window(conn, since):
 
 
 def summary(conn, now=None):
-    """Totals for 24 hours and 7 days, plus the busiest minute of the day."""
+    """Totals for 24 hours and 7 days, plus the busiest minute and day."""
     now = db.now_ms() if now is None else now
     day = 24 * 60 * 60 * 1000
     since24 = now - day
     since7 = now - 7 * day
-    busiest = conn.execute(
-        "SELECT COALESCE(MAX(n), 0) FROM ("
-        " SELECT COUNT(*) AS n FROM box_requests WHERE at >= ?"
-        " GROUP BY at / 60000)",
-        (since24,),
-    ).fetchone()
     return {
         "day": _window(conn, since24),
         "week": _window(conn, since7),
-        "busiest_minute": int(busiest[0] or 0) if busiest else 0,
+        "busiest_minute": _busiest(conn, since24, 60 * 1000),
+        "busiest_day": _busiest(conn, since7, day),
         "retention_ms": RETENTION_MS,
     }
 
 
+def _busiest(conn, since, size):
+    """The largest number of requests in one bucket of `size`."""
+    row = conn.execute(
+        "SELECT COALESCE(MAX(n), 0) FROM ("
+        " SELECT COUNT(*) AS n FROM box_requests WHERE at >= ?"
+        " GROUP BY at / ?)",
+        (since, size),
+    ).fetchone()
+    return int(row[0] or 0) if row else 0
+
+
 def by_endpoint(conn, now=None):
+    """Every source, with both windows' numbers for the toggle."""
     now = db.now_ms() if now is None else now
     day = 24 * 60 * 60 * 1000
     since24 = now - day
@@ -214,32 +221,45 @@ def by_endpoint(conn, now=None):
     rows = conn.execute(
         "SELECT endpoint,"
         " COALESCE(SUM(CASE WHEN at >= ? THEN 1 ELSE 0 END), 0),"
-        " COUNT(*),"
         " COALESCE(SUM(CASE WHEN at >= ? AND outcome <> 'ok' THEN 1 ELSE 0 END), 0),"
         " COALESCE(SUM(CASE WHEN at >= ? THEN bytes ELSE 0 END), 0),"
         " COALESCE(SUM(CASE WHEN at >= ? THEN returned ELSE 0 END), 0),"
-        " AVG(CASE WHEN at >= ? THEN duration_ms END)"
+        " AVG(CASE WHEN at >= ? THEN duration_ms END),"
+        " COUNT(*),"
+        " COALESCE(SUM(CASE WHEN outcome <> 'ok' THEN 1 ELSE 0 END), 0),"
+        " COALESCE(SUM(bytes), 0),"
+        " COALESCE(SUM(returned), 0),"
+        " AVG(duration_ms)"
         " FROM box_requests WHERE at >= ?"
-        " GROUP BY endpoint ORDER BY 2 DESC, 3 DESC",
+        " GROUP BY endpoint ORDER BY 2 DESC, 7 DESC",
         (since24, since24, since24, since24, since24, since7),
     ).fetchall()
     return [
         {
             "endpoint": row[0],
-            "day": int(row[1] or 0),
-            "week": int(row[2] or 0),
-            "errors": int(row[3] or 0),
-            "bytes": int(row[4] or 0),
-            "returned": int(row[5] or 0),
-            "avg_duration_ms": int(row[6]) if row[6] is not None else None,
+            "day": {
+                "requests": int(row[1] or 0),
+                "errors": int(row[2] or 0),
+                "bytes": int(row[3] or 0),
+                "returned": int(row[4] or 0),
+                "avg_duration_ms": int(row[5]) if row[5] is not None else None,
+            },
+            "week": {
+                "requests": int(row[6] or 0),
+                "errors": int(row[7] or 0),
+                "bytes": int(row[8] or 0),
+                "returned": int(row[9] or 0),
+                "avg_duration_ms": int(row[10]) if row[10] is not None else None,
+            },
         }
         for row in rows
     ]
 
 
-def by_op(conn, now=None):
+def by_op(conn, now=None, days=1):
+    """Per operation over the last `days` days."""
     now = db.now_ms() if now is None else now
-    since24 = now - 24 * 60 * 60 * 1000
+    since = now - days * 24 * 60 * 60 * 1000
     rows = conn.execute(
         "SELECT op, COUNT(*),"
         " COALESCE(SUM(CASE WHEN outcome <> 'ok' THEN 1 ELSE 0 END), 0),"
@@ -247,7 +267,7 @@ def by_op(conn, now=None):
         " COALESCE(SUM(returned), 0), COALESCE(SUM(total), 0)"
         " FROM box_requests WHERE at >= ?"
         " GROUP BY op ORDER BY 2 DESC",
-        (since24,),
+        (since,),
     ).fetchall()
     return [
         {
@@ -264,16 +284,17 @@ def by_op(conn, now=None):
     ]
 
 
-def by_caller(conn, now=None):
+def by_caller(conn, now=None, days=1):
+    """Per plugin operation (or task) over the last `days` days."""
     now = db.now_ms() if now is None else now
-    since24 = now - 24 * 60 * 60 * 1000
+    since = now - days * 24 * 60 * 60 * 1000
     rows = conn.execute(
         "SELECT caller, COUNT(*),"
         " COALESCE(SUM(CASE WHEN outcome <> 'ok' THEN 1 ELSE 0 END), 0),"
         " COALESCE(SUM(returned), 0), COALESCE(SUM(bytes), 0)"
         " FROM box_requests WHERE at >= ?"
         " GROUP BY caller ORDER BY 2 DESC",
-        (since24,),
+        (since,),
     ).fetchall()
     return [
         {
@@ -287,60 +308,17 @@ def by_caller(conn, now=None):
     ]
 
 
-def hourly(conn, now=None):
-    """Last 24 hours, one row per (hour, endpoint)."""
+def buckets(conn, now=None, size=60 * 60 * 1000, span=24):
+    """Request counts per bucket of `size`, for the last `span` buckets."""
     now = db.now_ms() if now is None else now
-    since24 = now - 24 * 60 * 60 * 1000
+    since = now - size * span
     rows = conn.execute(
-        "SELECT (at / 3600000) * 3600000 AS hour, endpoint, COUNT(*),"
-        " COALESCE(SUM(returned), 0)"
+        "SELECT (at / ?) * ? AS bucket, COUNT(*)"
         " FROM box_requests WHERE at >= ?"
-        " GROUP BY hour, endpoint ORDER BY hour",
-        (since24,),
+        " GROUP BY bucket ORDER BY bucket",
+        (size, size, since),
     ).fetchall()
     return [
-        {
-            "hour": int(row[0] or 0),
-            "endpoint": row[1],
-            "requests": int(row[2] or 0),
-            "returned": int(row[3] or 0),
-        }
-        for row in rows
-    ]
-
-
-def page_sizes(conn, now=None):
-    """Which page sizes the traffic uses (the tab reads 40, Sync 100)."""
-    now = db.now_ms() if now is None else now
-    since24 = now - 24 * 60 * 60 * 1000
-    rows = conn.execute(
-        "SELECT per_page, COUNT(*) FROM box_requests"
-        " WHERE at >= ? AND per_page IS NOT NULL"
-        " GROUP BY per_page ORDER BY 2 DESC",
-        (since24,),
-    ).fetchall()
-    return [
-        {"per_page": int(row[0]), "requests": int(row[1] or 0)} for row in rows
-    ]
-
-
-def failures(conn, limit=10):
-    """The most recent failed attempts, newest first."""
-    rows = conn.execute(
-        "SELECT at, endpoint, op, caller, status, outcome, error"
-        " FROM box_requests WHERE outcome <> 'ok'"
-        " ORDER BY at DESC LIMIT ?",
-        (int(limit),),
-    ).fetchall()
-    return [
-        {
-            "at": int(row[0] or 0),
-            "endpoint": row[1],
-            "op": row[2],
-            "caller": row[3],
-            "status": int(row[4] or 0),
-            "outcome": row[5],
-            "error": row[6],
-        }
+        {"bucket": int(row[0] or 0), "requests": int(row[1] or 0)}
         for row in rows
     ]

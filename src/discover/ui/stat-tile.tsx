@@ -1,8 +1,10 @@
 // biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
- * The small pieces the settings statistics share: a stat tile and the two
- * number formats both cards use.
+ * The pieces the two statistics cards share, shaped the way Stash's settings
+ * render them: a label/value grid inside a `setting` row, a small button
+ * group, a bare bar strip, and a minimal icon button in the section head.
  */
+import { Button, ButtonGroup, faRotate, Icon } from "@/native/stash";
 import { React } from "@/ui/react";
 
 export function countText(value: number): string {
@@ -18,11 +20,109 @@ export function sizeText(value: number): string {
   return `${value} B`;
 }
 
-export function Stat(props: { label: string; value: string }): unknown {
+export function durationText(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "—";
+  if (value >= 1000) return `${(value / 1000).toFixed(1)} s`;
+  return `${Math.round(value)} ms`;
+}
+
+export function dateText(value: number | null | undefined): string {
+  if (!value) return "—";
+  return new Intl.DateTimeFormat(undefined, {
+    month: "numeric",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
+
+/** The four-column label/value grid inside a settings row. */
+export function Metrics(props: { children?: unknown }): unknown {
+  return <span className="sdr-metrics">{props.children}</span>;
+}
+
+export function Metric(props: {
+  label: string;
+  value: string;
+  title?: string;
+}): unknown {
   return (
-    <div className="sdr-stat">
-      <b>{props.value}</b>
+    <span className="sdr-metric" title={props.title}>
+      <span className="sdr-metric-label">{props.label}</span>
+      <span className="sdr-metric-value">{props.value}</span>
+    </span>
+  );
+}
+
+/** A joined button group, the way a two-state setting is shown natively. */
+export function Segmented(props: {
+  value: string;
+  options: ReadonlyArray<{ id: string; label: string }>;
+  onChange(value: string): void;
+}): unknown {
+  return (
+    <ButtonGroup size="sm" className="sdr-segmented">
+      {props.options.map((option) => (
+        <Button
+          key={option.id}
+          variant={option.id === props.value ? "primary" : "secondary"}
+          onClick={() => props.onChange(option.id)}
+        >
+          {option.label}
+        </Button>
+      ))}
+    </ButtonGroup>
+  );
+}
+
+/** The bare bar strip: counts normalised to the tallest bar. */
+export function Bars(props: {
+  counts: readonly number[];
+  from: string;
+  to: string;
+}): unknown {
+  const peak = Math.max(1, ...props.counts);
+  return (
+    <>
+      <span className="sdr-bars">
+        {props.counts.map((value, index) => (
+          <span
+            key={index}
+            className="sdr-bar"
+            style={{
+              height: `${Math.max(2, Math.round((value / peak) * 100))}%`,
+            }}
+            title={`${index + 1} · ${value}`}
+          />
+        ))}
+      </span>
+      <span className="sdr-bars-labels">
+        <span>{props.from}</span>
+        <span>{props.to}</span>
+      </span>
+    </>
+  );
+}
+
+/** The section head's refresh control: a normal secondary button. */
+export function StatsRefresh(props: {
+  label: string;
+  onClick(): void;
+  disabled?: boolean;
+}): unknown {
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      className="sdr-stats-refresh"
+      disabled={props.disabled}
+      onClick={props.onClick}
+    >
+      <Icon
+        icon={faRotate}
+        className={props.disabled ? "spinning" : undefined}
+      />
       <span>{props.label}</span>
-    </div>
+    </Button>
   );
 }

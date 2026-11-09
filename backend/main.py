@@ -22,7 +22,7 @@ def _caller(ctx, mode):
     if mode in ("store", "image"):
         return str(ctx.arg("op", "load") or "load")
     if mode == "task":
-        return "task " + str(ctx.arg("task") or "").strip()
+        return "task " + str(ctx.arg("task") or "").strip().lower()
     return mode
 
 

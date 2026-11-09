@@ -17,55 +17,56 @@ export interface RequestWindow {
   avg_duration_ms: number | null;
 }
 
+export interface EndpointWindow {
+  requests: number;
+  errors: number;
+  bytes: number;
+  returned: number;
+  avg_duration_ms: number | null;
+}
+
+export interface RequestOpRow {
+  op: string;
+  requests: number;
+  errors: number;
+  avg_duration_ms: number | null;
+  avg_per_page: number | null;
+  avg_returned: number | null;
+  returned: number;
+  total: number;
+}
+
+export interface RequestCallerRow {
+  caller: string;
+  requests: number;
+  errors: number;
+  returned: number;
+  bytes: number;
+}
+
+/** One bar of the strip: a bucket start and the requests inside it. */
+export interface RequestBucket {
+  bucket: number;
+  requests: number;
+}
+
 export interface RequestStats {
   summary: {
     day: RequestWindow;
     week: RequestWindow;
     busiest_minute: number;
+    busiest_day: number;
     retention_ms: number;
   };
   by_endpoint: Array<{
     endpoint: string;
-    day: number;
-    week: number;
-    errors: number;
-    bytes: number;
-    returned: number;
-    avg_duration_ms: number | null;
+    day: EndpointWindow;
+    week: EndpointWindow;
   }>;
-  by_op: Array<{
-    op: string;
-    requests: number;
-    errors: number;
-    avg_duration_ms: number | null;
-    avg_per_page: number | null;
-    avg_returned: number | null;
-    returned: number;
-    total: number;
-  }>;
-  by_caller: Array<{
-    caller: string;
-    requests: number;
-    errors: number;
-    returned: number;
-    bytes: number;
-  }>;
-  hourly: Array<{
-    hour: number;
-    endpoint: string;
-    requests: number;
-    returned: number;
-  }>;
-  page_sizes: Array<{ per_page: number; requests: number }>;
-  failures: Array<{
-    at: number;
-    endpoint: string;
-    op: string;
-    caller: string;
-    status: number;
-    outcome: string;
-    error: string;
-  }>;
+  by_op: { day: RequestOpRow[]; week: RequestOpRow[] };
+  by_caller: { day: RequestCallerRow[]; week: RequestCallerRow[] };
+  hourly: RequestBucket[];
+  daily: RequestBucket[];
 }
 
 /** The log's aggregates, or null when the backend cannot answer. */

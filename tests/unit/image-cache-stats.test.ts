@@ -55,23 +55,37 @@ async function mount(): Promise<HTMLElement> {
   return container;
 }
 
+function values(container: HTMLElement): string[] {
+  return [...container.querySelectorAll(".sdr-metric-value")].map(
+    (node) => node.textContent ?? ""
+  );
+}
+
 describe("ImageCacheSection", () => {
   it("shows the ledger against the configured budget", async () => {
     const container = await mount();
-    const values = [...container.querySelectorAll(".sdr-stat b")].map(
-      (node) => node.textContent
-    );
-    expect(values).toContain("12");
-    expect(values).toContain("1.0 MB / 128.0 MB");
-    expect(values).toContain("40");
-    expect(values).toContain("2");
+    const shown = values(container);
+    expect(shown).toContain("12");
+    expect(shown).toContain("40");
+    expect(shown).toContain("2");
+    expect(shown).toContain("85 KB");
+    expect(shown).toContain("3");
+    expect(shown).toContain("500 KB");
+    expect(shown).toContain("5");
   });
 
   it("draws the usage bar at the used share", async () => {
     const container = await mount();
-    const bar = container.querySelector(".sdr-cache-bar > span") as HTMLElement;
+    const bar = container.querySelector(
+      ".sdr-cache-usage .progress-bar"
+    ) as HTMLElement;
     expect(bar).not.toBeNull();
     expect(bar.style.width).toBe("1%");
-    expect(container.textContent).toContain("1%");
+    expect(
+      container.querySelector(".sdr-cache-remaining")?.textContent
+    ).toContain("1%");
+    expect(
+      container.querySelector(".sdr-cache-remaining")?.textContent
+    ).toContain("127.0 MB");
   });
 });

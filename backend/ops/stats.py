@@ -11,25 +11,27 @@ from ..store import requests
 
 
 def box_stats(conn, payload, _plugin_dir=None):
-    """`stats.box` — totals, per source, per operation, per caller, hourly.
+    """`stats.box` — the summary, both windows' breakdowns and the bars.
 
-    The windows are fixed at the log's own horizon (24 hours for the detail
-    tables, 24 hours and 7 days for the totals); `failures` caps the recent
-    failure list.
+    Every breakdown is returned for 24 hours and 7 days so the page's window
+    toggle is a client-side switch; the buckets are per hour for the day and
+    per day for the week.
     """
     payload = payload if isinstance(payload, dict) else {}
-    limit = payload.get("failures", 10)
-    if not isinstance(limit, int) or limit <= 0:
-        limit = 10
-    limit = min(limit, 50)
+    del payload  # no options yet; the window is carried in the answer
     return {
         "summary": requests.summary(conn),
         "by_endpoint": requests.by_endpoint(conn),
-        "by_op": requests.by_op(conn),
-        "by_caller": requests.by_caller(conn),
-        "hourly": requests.hourly(conn),
-        "page_sizes": requests.page_sizes(conn),
-        "failures": requests.failures(conn, limit),
+        "by_op": {
+            "day": requests.by_op(conn, days=1),
+            "week": requests.by_op(conn, days=7),
+        },
+        "by_caller": {
+            "day": requests.by_caller(conn, days=1),
+            "week": requests.by_caller(conn, days=7),
+        },
+        "hourly": requests.buckets(conn, size=60 * 60 * 1000, span=24),
+        "daily": requests.buckets(conn, size=24 * 60 * 60 * 1000, span=7),
     }
 
 

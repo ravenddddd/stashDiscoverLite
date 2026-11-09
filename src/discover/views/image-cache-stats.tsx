@@ -11,10 +11,17 @@
 import { readImageStats, type ImageStats } from "@/api/stats";
 import { readPluginSettings } from "@/config/plugin-settings";
 import { t } from "@/lib/i18n";
-import { Button, Spinner } from "@/native/stash";
+import { ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
 import { SettingSection } from "../ui/setting-section";
-import { countText, sizeText, Stat } from "../ui/stat-tile";
+import {
+  countText,
+  dateText,
+  Metric,
+  Metrics,
+  sizeText,
+  StatsRefresh,
+} from "../ui/stat-tile";
 
 /** The `imageCacheMb` setting, clamped the way `store/images.py` clamps it. */
 function budgetFrom(settings: Record<string, unknown>): number {
@@ -49,95 +56,83 @@ export function ImageCacheSection(): unknown {
   }, [tick]);
 
   const refresh = (): void => setTick((value) => value + 1);
+  const heading = t("dp.images.heading");
+  const refreshControl = (
+    <StatsRefresh
+      label={t("dp.images.refresh")}
+      disabled={loading}
+      onClick={refresh}
+    />
+  );
 
   if (!stats) {
     return (
-      <SettingSection
-        heading={t("dp.images.heading")}
-        sub={t("dp.images.hint")}
-      >
+      <SettingSection heading={heading} action={refreshControl}>
         <div className="sdr-stats-empty">
-          {loading ? (
-            <Spinner animation="border" size="sm" />
-          ) : (
-            t("dp.images.unavailable")
-          )}
+          <span className="sdr-stats-none">
+            {loading ? "…" : t("dp.images.unavailable")}
+          </span>
         </div>
       </SettingSection>
     );
   }
 
-  const used = Math.min(
+  const percent = Math.min(
     100,
     Math.round((stats.bytes / Math.max(1, stats.budget_bytes)) * 100)
   );
+  const remaining = Math.max(0, stats.budget_bytes - stats.bytes);
 
   return (
-    <SettingSection heading={t("dp.images.heading")} sub={t("dp.images.hint")}>
-      <div className="sdr-stats">
-        <div className="sdr-stats-head">
-          <div className="sdr-stats-grid">
-            <Stat label={t("dp.images.files")} value={countText(stats.files)} />
-            <Stat
-              label={t("dp.images.size")}
-              value={`${sizeText(stats.bytes)} / ${sizeText(stats.budget_bytes)}`}
-            />
-            <Stat
-              label={t("dp.images.fetchedDay")}
-              value={`${countText(stats.fetched_day)} · ${sizeText(stats.fetched_bytes_day)}`}
-            />
-            <Stat
-              label={t("dp.images.accessedDay")}
-              value={countText(stats.accessed_day)}
-            />
-            <Stat
-              label={t("dp.images.missing")}
-              value={countText(stats.missing)}
-            />
-            <Stat
-              label={t("dp.images.failed")}
-              value={countText(stats.failed)}
-            />
-            <Stat
-              label={t("dp.images.avgSize")}
-              value={sizeText(stats.avg_bytes)}
-            />
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={refresh}
-            disabled={loading}
-          >
-            {t("dp.images.refresh")}
-          </Button>
-        </div>
+    <SettingSection heading={heading} action={refreshControl}>
+      <div className="setting">
+        <Metrics>
+          <Metric label={t("dp.images.files")} value={countText(stats.files)} />
+          <Metric
+            label={t("dp.images.missing")}
+            value={countText(stats.missing)}
+          />
+          <Metric
+            label={t("dp.images.failed")}
+            value={countText(stats.failed)}
+          />
+          <Metric
+            label={t("dp.images.avgSize")}
+            value={sizeText(stats.avg_bytes)}
+          />
+          <Metric
+            label={t("dp.images.fetchedCount")}
+            value={countText(stats.fetched_day)}
+          />
+          <Metric
+            label={t("dp.images.fetchedSize")}
+            value={sizeText(stats.fetched_bytes_day)}
+          />
+          <Metric
+            label={t("dp.images.accessedDay")}
+            value={countText(stats.accessed_day)}
+          />
+          <Metric
+            label={t("dp.images.oldestLabel")}
+            value={dateText(stats.oldest_access)}
+          />
+        </Metrics>
+      </div>
 
-        {stats.files === 0 && stats.failed === 0 ? (
-          <div className="sdr-stats-empty">{t("dp.images.empty")}</div>
-        ) : (
-          <div className="sdr-stats-block">
-            <h3>{t("dp.images.usage")}</h3>
-            <div className="sdr-cache-bar">
-              <span style={{ width: `${used}%` }} />
-            </div>
-            <div className="sdr-stats-hours">
-              <span>{used}%</span>
-              <span>
-                {stats.oldest_access
-                  ? t("dp.images.oldest", {
-                      at: new Intl.DateTimeFormat(undefined, {
-                        month: "numeric",
-                        day: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      }).format(new Date(stats.oldest_access)),
-                    })
-                  : ""}
-              </span>
-            </div>
+      <div className="setting">
+        <div>
+          <h3>{t("dp.images.usage")}</h3>
+          <div className="sub-heading">
+            {t("dp.images.used")} {sizeText(stats.bytes)} /{" "}
+            {t("dp.images.budget")} {sizeText(stats.budget_bytes)}
           </div>
-        )}
+        </div>
+        <div className="sdr-cache-usage">
+          <ProgressBar now={percent} />
+          <div className="sdr-cache-remaining">
+            {percent}% · {t("dp.images.remaining")} {sizeText(remaining)}
+          </div>
+        </div>
       </div>
     </SettingSection>
   );

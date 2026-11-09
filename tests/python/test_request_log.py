@@ -129,13 +129,14 @@ class RequestLogTest(unittest.TestCase):
 
         (endpoint,) = self.read(requests.by_endpoint)
         self.assertEqual(endpoint["endpoint"], ENDPOINT)
-        self.assertEqual(endpoint["day"], 1)
+        self.assertEqual(endpoint["day"]["requests"], 1)
+        self.assertEqual(endpoint["week"]["requests"], 1)
 
         (caller,) = self.read(requests.by_caller)
         self.assertEqual(caller["caller"], "catalog.stream")
 
-        (size,) = self.read(requests.page_sizes)
-        self.assertEqual(size["per_page"], 100)
+        (bucket,) = self.read(requests.buckets)
+        self.assertEqual(bucket["requests"], 1)
 
     def test_a_429_is_retried_and_both_attempts_are_logged(self):
         with mock.patch.object(
@@ -173,10 +174,7 @@ class RequestLogTest(unittest.TestCase):
         self.assertEqual(row[4], 0)
         self.assertEqual(row[5], "network")
         self.assertIn("no route", row[10])
-
-        (failure,) = self.read(requests.failures)
-        self.assertEqual(failure["op"], "findScene")
-        self.assertEqual(failure["outcome"], "network")
+        self.assertEqual(self.read(requests.summary)["day"]["errors"], 1)
 
     def test_an_auth_failure_names_itself(self):
         with mock.patch.object(
@@ -232,7 +230,7 @@ class RequestLogTest(unittest.TestCase):
         self.assertEqual(len(self.rows()), 1)
         self.assertEqual(self.read(requests.summary)["week"]["requests"], 1)
 
-    def test_the_busiest_minute_is_reported(self):
+    def test_the_busiest_buckets_are_reported(self):
         now = db.now_ms()
         conn = self.connect()
         try:
@@ -245,8 +243,9 @@ class RequestLogTest(unittest.TestCase):
             conn.commit()
         finally:
             conn.close()
-        self.assertEqual(self.read(requests.summary)["busiest_minute"], 3)
+        summary = self.read(requests.summary)
+        self.assertEqual(summary["busiest_minute"], 3)
+        self.assertEqual(summary["busiest_day"], 3)
 
-        (hour,) = self.read(requests.hourly)
+        (hour,) = self.read(requests.buckets)
         self.assertEqual(hour["requests"], 3)
-        self.assertEqual(hour["endpoint"], ENDPOINT)

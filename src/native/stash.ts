@@ -62,6 +62,7 @@ export const NavItem = bootstrapChild("Nav", "Item");
 export const NavLink = bootstrapChild("Nav", "Link");
 export const Table = bootstrapComponent("Table");
 export const ButtonToolbar = bootstrapComponent("ButtonToolbar");
+export const ProgressBar = bootstrapComponent("ProgressBar");
 
 /**
  * React-Bootstrap's `Modal` and its statics.

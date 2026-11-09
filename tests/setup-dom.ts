@@ -246,6 +246,19 @@ if (target && !target.PluginApi) {
       // the child is the button the assertions are about.
       OverlayTrigger: (props: { children?: unknown }) =>
         React.createElement(React.Fragment, null, props.children),
+      ProgressBar: (props: AnyProps) =>
+        React.createElement(
+          "div",
+          {
+            className: cx("progress", props.className as string),
+            role: "progressbar",
+            "aria-valuenow": props.now,
+          },
+          React.createElement("div", {
+            className: "progress-bar",
+            style: { width: `${Number(props.now) || 0}%` },
+          })
+        ),
       Spinner: withPrefix("span", "spinner-border"),
       Table: (props: AnyProps) =>
         React.createElement(

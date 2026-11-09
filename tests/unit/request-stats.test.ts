@@ -10,90 +10,69 @@ import { setLocale } from "@/lib/i18n";
 import { RequestStatsSection } from "@/discover/views/request-stats";
 
 vi.mock("@/api/stats", () => {
+  const day = {
+    requests: 7,
+    errors: 1,
+    retries: 2,
+    ratelimit: 3,
+    bytes: 2048,
+    returned: 120,
+    avg_duration_ms: 210.4,
+  };
+  const week = {
+    requests: 40,
+    errors: 2,
+    retries: 5,
+    ratelimit: 6,
+    bytes: 8192,
+    returned: 900,
+    avg_duration_ms: 190,
+  };
+  const opDay = {
+    op: "queryScenes",
+    requests: 6,
+    errors: 0,
+    avg_duration_ms: 200,
+    avg_per_page: 100,
+    avg_returned: 98.5,
+    returned: 591,
+    total: 1234,
+  };
+  const callerDay = {
+    caller: "task sync",
+    requests: 5,
+    errors: 0,
+    returned: 500,
+    bytes: 4096,
+  };
   const stats = {
     summary: {
-      day: {
-        requests: 7,
-        errors: 1,
-        retries: 2,
-        ratelimit: 3,
-        bytes: 2048,
-        returned: 120,
-        avg_duration_ms: 210.4,
-      },
-      week: {
-        requests: 40,
-        errors: 2,
-        retries: 5,
-        ratelimit: 6,
-        bytes: 8192,
-        returned: 900,
-        avg_duration_ms: 190,
-      },
+      day,
+      week,
       busiest_minute: 4,
+      busiest_day: 9,
       retention_ms: 604800000,
     },
     by_endpoint: [
       {
         endpoint: "https://javstash.org/graphql",
-        day: 7,
-        week: 40,
-        errors: 1,
-        bytes: 2048,
-        returned: 120,
-        avg_duration_ms: 210,
+        day,
+        week,
       },
     ],
-    by_op: [
-      {
-        op: "queryScenes",
-        requests: 6,
-        errors: 0,
-        avg_duration_ms: 200,
-        avg_per_page: 100,
-        avg_returned: 98.5,
-        returned: 591,
-        total: 1234,
-      },
-      {
-        op: "findScene",
-        requests: 1,
-        errors: 1,
-        avg_duration_ms: 300,
-        avg_per_page: null,
-        avg_returned: 0,
-        returned: 0,
-        total: 0,
-      },
-    ],
-    by_caller: [
-      {
-        caller: "task sync",
-        requests: 5,
-        errors: 0,
-        returned: 500,
-        bytes: 4096,
-      },
-    ],
+    by_op: {
+      day: [opDay],
+      week: [{ ...opDay, requests: 20 }],
+    },
+    by_caller: {
+      day: [callerDay],
+      week: [{ ...callerDay, requests: 26 }],
+    },
     hourly: [
-      {
-        hour: Math.floor(Date.now() / 3600000) * 3600000,
-        endpoint: "https://javstash.org/graphql",
-        requests: 3,
-        returned: 300,
-      },
+      { bucket: Math.floor(Date.now() / 3600000) * 3600000, requests: 3 },
     ],
-    page_sizes: [{ per_page: 100, requests: 5 }],
-    failures: [
-      {
-        at: Date.now(),
-        endpoint: "https://javstash.org/graphql",
-        op: "findScene",
-        caller: "box.profile",
-        status: 500,
-        outcome: "http",
-        error: "HTTP 500: boom",
-      },
+    daily: [
+      { bucket: Math.floor(Date.now() / 86400000) * 86400000, requests: 5 },
     ],
   };
   return { readRequestStats: () => Promise.resolve(stats) };
@@ -126,27 +105,62 @@ async function mount(): Promise<HTMLElement> {
   return container;
 }
 
+function values(container: HTMLElement): string[] {
+  return [...container.querySelectorAll(".sdr-metric-value")].map(
+    (node) => node.textContent ?? ""
+  );
+}
+
+/** The two window buttons, in the order the component draws them. */
+function windowButtons(container: HTMLElement): HTMLButtonElement[] {
+  return [
+    ...container.querySelectorAll(".sdr-segmented button"),
+  ] as HTMLButtonElement[];
+}
+
 describe("RequestStatsSection", () => {
-  it("draws the day totals and the weekly ones", async () => {
+  it("draws the 24-hour numbers by default", async () => {
     const container = await mount();
-    const values = [...container.querySelectorAll(".sdr-stat b")].map(
-      (node) => node.textContent
-    );
-    expect(values).toContain("7");
-    expect(values).toContain("40");
-    // Retries and 429s share one cell, as "retries · ratelimit".
-    expect(values).toContain("2 · 3");
-    expect(values).toContain("210 ms");
+    const shown = values(container);
+    expect(shown).toContain("7");
+    expect(shown).toContain("2");
+    expect(shown).toContain("3");
+    expect(shown).toContain("210 ms");
+    expect(shown).toContain("4 / min");
+    expect(container.querySelectorAll(".sdr-bar")).toHaveLength(24);
   });
 
-  it("names the source and lists the operation table", async () => {
+  it("switches every number and the bars to the week", async () => {
     const container = await mount();
-    expect(container.textContent).toContain("JavStash");
-    expect(container.textContent).toContain("queryScenes");
-    expect(container.textContent).toContain("98.5");
-    expect(container.textContent).toContain("task sync");
-    // The page sizes line and the failure line.
-    expect(container.textContent).toContain("100");
-    expect(container.textContent).toContain("HTTP 500");
+    const week = windowButtons(container)[1];
+    expect(week?.textContent).toBe("7 days");
+    await act(async () => {
+      week?.click();
+    });
+    const shown = values(container);
+    expect(shown).toContain("40");
+    expect(shown).toContain("190 ms");
+    expect(shown).toContain("9 / day");
+    expect(container.querySelectorAll(".sdr-bar")).toHaveLength(7);
+  });
+
+  it("expands all three tables from one control", async () => {
+    const container = await mount();
+    expect(container.querySelector(".sdr-collapsible")).toBeNull();
+    const row = container.querySelector(".sdr-stats-details") as HTMLElement;
+    await act(async () => {
+      row.click();
+    });
+    const tables = container.querySelectorAll(".sdr-stats-table");
+    expect(tables).toHaveLength(3);
+    // Translated labels, with the raw identifier in the title.
+    expect(container.textContent).toContain("Scenes page");
+    expect(container.textContent).toContain("Background sync");
+    expect(container.querySelector('[title="queryScenes"]')?.textContent).toBe(
+      "Scenes page"
+    );
+    expect(container.querySelector('[title="task sync"]')?.textContent).toBe(
+      "Background sync"
+    );
   });
 });

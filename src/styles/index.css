@@ -1326,112 +1326,112 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 .sdr-dp-setting-controls select.input-control { width: auto; }
 .sdr-dp-reset { text-align: right; margin-top: 1em; }
 
-/* The request statistics: a stat grid, small tables and an hourly bar row. */
-.sdr-stats {
+/* The settings statistics: a native heading row, label/value grids, the bare
+   bar strip, the collapsible details and the scraper page's table look. */
+.sdr-setting-head {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 8px 4px 4px;
-}
-.sdr-stats-head {
-  display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
 }
-.sdr-stats-grid { display: flex; flex-wrap: wrap; gap: 8px; }
-.sdr-stat {
-  min-width: 96px;
-  padding: 7px 10px;
-  border: 1px solid var(--sdr-sx-ui3);
-  border-radius: 8px;
-  background: var(--sdr-sx-bg2);
+.sdr-stats-refresh svg.spinning { animation: sdr-dp-spin 0.9s linear infinite; }
+.sdr-stats-summary { align-items: center; }
+.sdr-segmented { flex: 0 0 auto; }
+.sdr-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 28px;
+  row-gap: 3px;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: 24px;
 }
-.sdr-stat b {
-  display: block;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--sdr-sx-hi);
-}
-.sdr-stat span { font-size: 11px; color: var(--sdr-sx-tx3); }
-.sdr-stats-block h3 {
-  font-size: 14px;
-  font-weight: 600;
-  margin: 0 0 6px;
-  color: var(--sdr-sx-tx2);
-}
-.sdr-stats-table { margin: 0; font-size: 12px; }
-.sdr-stats-table th {
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--sdr-sx-tx3);
+.sdr-metric {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   white-space: nowrap;
 }
-.sdr-stats-table td { font-size: 12px; }
-.sdr-stats-bars {
+.sdr-metric-label {
+  color: var(--sdr-sx-tx3);
+  font-size: 0.9rem;
+  letter-spacing: 0.02em;
+}
+.sdr-metric-value {
+  color: var(--sdr-sx-hi);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.sdr-bars {
   display: flex;
   align-items: flex-end;
   gap: 2px;
-  height: 56px;
+  width: 240px;
+  height: 44px;
 }
-.sdr-stats-bar {
+.sdr-bar {
   flex: 1 1 0;
-  min-height: 1px;
+  min-height: 2px;
   border-radius: 2px 2px 0 0;
-  background: var(--sdr-sx-acc, #137cbd);
-  opacity: 0.85;
+  background: var(--sdr-sx-acc);
+  opacity: 0.8;
 }
-.sdr-stats-hours {
+.sdr-bars-labels {
   display: flex;
   justify-content: space-between;
-  margin-top: 4px;
-  font-size: 11px;
+  width: 240px;
+  margin-top: 3px;
+  font-size: 0.72rem;
   color: var(--sdr-sx-tx3);
 }
-.sdr-stats-pages {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  font-size: 12px;
-  color: var(--sdr-sx-tx2);
+.sdr-stats-details { cursor: pointer; user-select: none; }
+.sdr-stats-caret {
+  color: var(--sdr-sx-tx3);
+  line-height: 0;
+  margin: 0;
+  padding: 0;
 }
-.sdr-stats-failures {
+.sdr-stats-caret:hover { color: var(--sdr-sx-hi); }
+.sdr-collapsible {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
+  gap: 14px;
+  padding: 15px;
 }
-.sdr-stats-failure {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  color: var(--sdr-sx-tx2);
+/* Bootstrap's own table (`.table.table-striped`): the leading column takes
+   what is left, every data column a fixed share, so rows line up across the
+   three tables. */
+.sdr-stats-table { table-layout: fixed; }
+.sdr-stats-table th { white-space: nowrap; }
+.sdr-stats-table th + th,
+.sdr-stats-table td + td {
+  width: 16%;
+  text-align: right;
 }
-.sdr-stats-failure-text {
-  color: var(--sdr-sx-tx3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.sdr-stats-none { color: var(--sdr-sx-tx3); }
 .sdr-stats-empty {
-  padding: 10px 4px;
-  font-size: 12.5px;
+  padding: 15px;
+  font-size: 0.85rem;
   color: var(--sdr-sx-tx3);
 }
-/* The image cache's usage bar: used against the budget the trim obeys. */
-.sdr-cache-bar {
-  height: 10px;
-  border-radius: 6px;
-  background: var(--sdr-sx-ui2);
-  overflow: hidden;
-}
-.sdr-cache-bar > span {
-  display: block;
-  height: 100%;
-  background: var(--sdr-sx-acc, #137cbd);
+.sdr-cache-usage { width: 300px; }
+.sdr-cache-usage .progress { height: 8px; border-radius: 4px; }
+.sdr-cache-remaining {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  color: var(--sdr-sx-tx2);
+  text-align: right;
 }
 @media (max-width: 720px) {
+  .sdr-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-left: 0;
+  }
+  .sdr-bars,
+  .sdr-bars-labels,
+  .sdr-cache-usage { width: 100%; }
+  .sdr-collapsible { overflow-x: auto; }
   .setting-section .setting {
     align-items: flex-start;
     flex-direction: column;
