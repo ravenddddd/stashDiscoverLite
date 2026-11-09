@@ -679,6 +679,18 @@ export function Page(props: PageRouteProps = {}): unknown {
     };
   }, [props.history]);
 
+  // A page opens at the top, as Stash's own pages do
+  // (`useScrollToTopOnMount`). Without it, arriving from a scrolled page —
+  // Stash's settings card, for one — keeps that page's scroll position and
+  // the page opens somewhere in its middle.
+  React.useEffect(() => {
+    try {
+      window.scrollTo(0, 0);
+    } catch {
+      /* a host that cannot scroll still shows the page */
+    }
+  }, []);
+
   React.useEffect(() => {
     if (locationPath === undefined) return;
     const view = viewFromPath(locationPath);

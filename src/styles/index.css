@@ -965,6 +965,14 @@ body.sdr-modal-metrics.modal-open {
   gap: 1.1rem;
   min-height: 60vh;
 }
+/* The native `.nav-tabs` centres its row with `margin: auto`, written for
+   block flow. In this flex column the vertical half of that auto also takes
+   the page's free space, so the row slides down whenever the content is short
+   — a loading panel, a sparse view. Keep the horizontal centring, pin the
+   top: the row stays where it is while the content below grows. */
+.sdr-dp-page > .nav-tabs {
+  margin-top: 0;
+}
 .sdr-dp-head {
   display: flex;
   align-items: center;
