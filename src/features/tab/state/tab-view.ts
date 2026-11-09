@@ -64,6 +64,11 @@ export interface TabViewState {
   cards: CardsView;
   /** A catalog-read failure, shown as one compact line above the grid. */
   errorText: string;
+  /**
+   * Why the tab has nothing to ask for — no stash-box link, or no enabled
+   * source that carries the entity. Drawn as an explanatory strip.
+   */
+  sourceNotice: string;
   /** Bumped on every publish. */
   revision: number;
 }
@@ -102,6 +107,7 @@ export const useTabView = create<TabViewStore>((set) => ({
   footer: EMPTY_FOOTER,
   cards: { visible: false, cards: [], zoom: 1, revision: 0 },
   errorText: "",
+  sourceNotice: "",
   revision: 0,
 
   publish(patch) {

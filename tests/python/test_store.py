@@ -36,15 +36,18 @@ class FakeStash:
 
 
 class SubscribedStash:
-    """The two queries `subscriptions_service.subscribed` runs."""
+    """The three queries `subscriptions_service.subscribed` runs."""
 
-    def __init__(self, performers=(), studios=()):
+    def __init__(self, performers=(), studios=(), tags=()):
         self.performers = list(performers)
         self.studios = list(studios)
+        self.tags = list(tags)
 
     def graphql(self, query, variables=None):
         if "findPerformers" in query:
             return {"findPerformers": {"performers": self.performers}}
+        if "findTags" in query:
+            return {"findTags": {"tags": self.tags}}
         return {"findStudios": {"studios": self.studios}}
 
 
@@ -534,6 +537,66 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(
             sorted(row["id"] for row in result["scenes"]), ["s1", "s2"]
         )
+
+    def test_subscription_counts_group_by_source(self):
+        other = "https://other.example/graphql"
+        stash = SubscribedStash(
+            performers=[
+                {
+                    "id": "1",
+                    "name": "A",
+                    "stash_ids": [
+                        {"endpoint": ENDPOINT, "stash_id": "p1"},
+                        {"endpoint": other, "stash_id": "p2"},
+                    ],
+                },
+                {
+                    "id": "2",
+                    "name": "B",
+                    "stash_ids": [{"endpoint": ENDPOINT, "stash_id": "p3"}],
+                },
+            ],
+            studios=[
+                {
+                    "id": "3",
+                    "name": "S",
+                    "stash_ids": [{"endpoint": ENDPOINT, "stash_id": "st1"}],
+                }
+            ],
+            tags=[
+                {
+                    "id": "4",
+                    "name": "T",
+                    "stash_ids": [{"endpoint": ENDPOINT, "stash_id": "t1"}],
+                }
+            ],
+        )
+
+        result = self.run_op("subscriptions.counts", {}, stash=stash)
+
+        # One count per (entity, source) link, the same rows the sync walks;
+        # an entity linked on two sources counts on both.
+        self.assertEqual(
+            result["counts"],
+            [
+                {
+                    "endpoint": other,
+                    "performers": 1,
+                    "studios": 0,
+                    "tags": 0,
+                },
+                {
+                    "endpoint": ENDPOINT,
+                    "performers": 2,
+                    "studios": 1,
+                    "tags": 1,
+                },
+            ],
+        )
+
+    def test_subscription_counts_without_stash_are_empty(self):
+        result = self.run_op("subscriptions.counts")
+        self.assertEqual(result["counts"], [])
 
     def test_subscribed_only_with_nothing_followed_is_empty(self):
         self.upsert(scene("s1"))

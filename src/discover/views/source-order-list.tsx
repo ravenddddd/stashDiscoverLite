@@ -11,6 +11,7 @@
  * component then re-emits the list in the new order.
  */
 import Sortable from "sortablejs";
+import type { SourceCounts } from "@/api/subscriptions";
 import {
   moveSource,
   savedSources,
@@ -20,8 +21,29 @@ import {
 import { clearSessionSource, sessionSource } from "@/config/session-source";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
-import { Badge, FormSwitch } from "@/native/stash";
+import {
+  Badge,
+  faTags,
+  faUser,
+  faVideo,
+  FormSwitch,
+  Icon,
+} from "@/native/stash";
 import { React } from "@/ui/react";
+
+/** One subscribed count: the glyph and the number, on the row's line. */
+function Count(props: {
+  icon: unknown;
+  value: number;
+  label: string;
+}): unknown {
+  return (
+    <span className="sdr-source-count" title={props.label}>
+      <Icon icon={props.icon} />
+      <span>{props.value}</span>
+    </span>
+  );
+}
 
 export function SourceOrderList(props: {
   /** The boxes Stash has configured; the list is drawn from them. */
@@ -29,6 +51,8 @@ export function SourceOrderList(props: {
   /** The stored `sources` setting, as the plugin settings hold it. */
   value: unknown;
   onChange(next: SourceEntry[]): void;
+  /** Subscribed entities per source, when the settings page has them. */
+  counts?: Record<string, SourceCounts> | null;
 }): unknown {
   const [list, setList] = React.useState<SourceEntry[]>(() =>
     savedSources({ sources: props.value }, props.boxes)
@@ -97,6 +121,7 @@ export function SourceOrderList(props: {
           (candidate) => candidate.endpoint === entry.endpoint
         );
         const name = boxNameForEndpoint(entry.endpoint, box?.name);
+        const countsFor = props.counts?.[entry.endpoint.toLowerCase()];
         return (
           <div
             className={"sdr-source-row" + (entry.enabled ? "" : " is-off")}
@@ -130,6 +155,25 @@ export function SourceOrderList(props: {
               </span>
               <span className="sdr-source-endpoint">{entry.endpoint}</span>
             </span>
+            {countsFor ? (
+              <span className="sdr-source-counts">
+                <Count
+                  icon={faUser}
+                  value={countsFor.performers}
+                  label={t("dp.settings.countPerformers")}
+                />
+                <Count
+                  icon={faVideo}
+                  value={countsFor.studios}
+                  label={t("dp.settings.countStudios")}
+                />
+                <Count
+                  icon={faTags}
+                  value={countsFor.tags}
+                  label={t("dp.settings.countTags")}
+                />
+              </span>
+            ) : null}
             <FormSwitch
               id={`sdr-source-${entry.endpoint}`}
               checked={entry.enabled}

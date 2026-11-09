@@ -65,6 +65,11 @@ export interface SessionState {
   pageEndpoint: string | null;
   /** The sources this entity is linked to, in the settings' order. */
   sourceOptions: EntitySource[];
+  /**
+   * How many stash-box links the entity itself carries — any endpoint, enabled
+   * or not. Zero is a page the tab cannot say anything about.
+   */
+  entityLinks: number;
   /** The source the tab reads now (page layer, then session, then order). */
   sourceEndpoint: string;
   // catalog data
@@ -107,6 +112,7 @@ export const sessionState: SessionState = {
   boxStashIds: {},
   pageEndpoint: null,
   sourceOptions: [],
+  entityLinks: 0,
   sourceEndpoint: "",
   cachedMissing: [],
   tabTotal: 0,

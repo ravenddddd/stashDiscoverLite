@@ -9,6 +9,7 @@
  * all, the page slice, the search and the sort are local.
  */
 import { selectionKey } from "@/data/scenes";
+import { t } from "@/lib/i18n";
 import { buildSceneCardView } from "@/ui/scene-card-view";
 import {
   getFilteredMissing,
@@ -110,5 +111,25 @@ export function renderTabContent(): void {
     // A failed read leaves the strip up — including a page that could not be
     // fetched, which otherwise looked like a click that did nothing.
     errorText: _state.loadError || "",
+    sourceNotice: sourceNoticeText(),
   });
+}
+
+/**
+ * Why there is nothing to ask for.
+ *
+ * A read that finds no usable source ends in `viewState: ""`, before any page
+ * is requested; a catalogue with zero rows is `"empty"` instead and says
+ * nothing. The two blank cases are worded apart: no link at all is a fact
+ * about the entity, links that no enabled source matches is a fact about the
+ * settings.
+ */
+function sourceNoticeText(): string {
+  if (!_state.loadInitiated || _state.loadError) return "";
+  if (_state.viewState !== "" || (_state.queryBoxes || []).length > 0) {
+    return "";
+  }
+  return _state.entityLinks > 0
+    ? t("tab.source.notEnabled")
+    : t("tab.source.noLink");
 }

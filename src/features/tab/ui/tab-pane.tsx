@@ -5,6 +5,8 @@
  * order — toolbar, result index, one compact notice strip, grid, pager. There
  * are no fallback panels: the tab is a view over the synced catalog, so an
  * entity with nothing in it looks like native Stash with an empty result set.
+ * The one page that is not a result set — an entity with no usable source — is
+ * explained in the strip instead, because an empty grid would not say why.
  */
 import { t } from "@/lib/i18n";
 import { Button } from "@/native/stash";
@@ -39,17 +41,23 @@ function SmallButton(props: {
 }
 
 /**
- * The one compact strip above the grid: a catalog-read failure, and the ignore
- * toggle when rows are being hidden (otherwise they could not be brought
- * back).
+ * The one compact strip above the grid: a catalog-read failure, the reason a
+ * read has nothing to ask for, and the ignore toggle when rows are being
+ * hidden (otherwise they could not be brought back).
  */
 function ContentHeader(): unknown {
   // Re-render on every publish; the fields come straight from sessionState.
   const view = useTabView((state) => state);
 
   const hiddenIgnored = _state.showIgnored ? 0 : _state.hiddenIgnored;
-  if (!view.errorText && !_state.showIgnored && hiddenIgnored === 0)
+  if (
+    !view.errorText &&
+    !view.sourceNotice &&
+    !_state.showIgnored &&
+    hiddenIgnored === 0
+  ) {
     return null;
+  }
 
   return (
     <>
@@ -61,6 +69,13 @@ function ContentHeader(): unknown {
             label={t("tab.partial.retry")}
             onClick={retryLoad}
           />
+        </div>
+      ) : null}
+
+      {/* An explanation, not a failure: the page's own colours, no retry. */}
+      {!view.errorText && view.sourceNotice ? (
+        <div className="sdr-notice-bar sdr-notice-bar--muted">
+          <span className="sdr-notice-text">{view.sourceNotice}</span>
         </div>
       ) : null}
 

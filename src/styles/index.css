@@ -92,6 +92,12 @@ body.sdr-modal-metrics.modal-open {
   line-height: 18px;
 }
 .sdr-notice-text { flex: 1 1 auto; }
+/* An explanation rather than a failure: the same strip in Stash's neutral
+   grey instead of the warning amber. */
+.sdr-notice-bar--muted {
+  border-color: rgba(138, 155, 168, 0.35);
+  background: rgba(138, 155, 168, 0.12);
+}
 .sdr-card-grid {
   display: flex;
   flex-wrap: wrap;
@@ -1314,8 +1320,29 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Subscribed entities on a source row: one glyph and one number per kind,
+   centred on the row's line with the name beside them. */
+.sdr-source-counts {
+  align-items: center;
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 12px;
+}
+.sdr-source-count {
+  align-items: center;
+  color: var(--sdr-sx-tx2);
+  display: inline-flex;
+  gap: 4px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.sdr-source-count svg { height: 12px; width: 12px; }
 @media (max-width: 720px) {
   .sdr-source-row { padding: 10px 12px; }
+}
+/* The row is already three columns wide on a phone; the counts give way. */
+@media (max-width: 480px) {
+  .sdr-source-counts { display: none; }
 }
 
 /* The sync status line: a value, not a control. */

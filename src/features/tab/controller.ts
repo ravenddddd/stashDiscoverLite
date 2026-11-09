@@ -56,6 +56,7 @@ export async function loadMissingScenes(): Promise<void> {
   _state.tabOwned = 0;
   _state.tabComplete = false;
   _state.tabStored = 0;
+  _state.entityLinks = 0;
   _state.pageLoading = false;
   // The pane shows Stash's loading panel until this read answers (or fails).
   _state.viewState = "loading";
@@ -95,6 +96,10 @@ export async function loadMissingScenes(): Promise<void> {
     }
 
     const stashIdMap = applyEntity(performer);
+    // The entity's own links, before the settings have a say: zero is "this
+    // page cannot be asked", while links that no enabled source matches is a
+    // different answer, and the pane words them differently.
+    _state.entityLinks = Object.keys(stashIdMap).length;
     selectQueryBoxes(boxes, settings, stashIdMap);
     const box = _state.queryBoxes[0];
     const stashId = box ? _state.boxStashIds[box.endpoint] : "";

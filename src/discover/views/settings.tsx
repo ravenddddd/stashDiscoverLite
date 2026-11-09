@@ -26,6 +26,7 @@ import {
 } from "@/native/stash";
 import { SourceOrderList } from "./source-order-list";
 import { runPluginTask } from "@/api/catalog";
+import { readSubscriptionCounts, type SourceCounts } from "@/api/subscriptions";
 import { getStashBoxes } from "@/config/boxes";
 import {
   pluginErrorMessage,
@@ -135,6 +136,25 @@ function PluginSettingsSection(): unknown {
       .catch(() => setBoxesReady(true));
   }, [boxesReady]);
 
+  // What is subscribed on each source, counted by the backend from Stash's
+  // own custom field. A missing answer (no Python, an older backend) simply
+  // leaves the counts off the rows.
+  const [sourceCounts, setSourceCounts] = React.useState<Record<
+    string,
+    SourceCounts
+  > | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    readSubscriptionCounts()
+      .then((value) => {
+        if (live) setSourceCounts(value);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
   const value = cfg ?? {};
   const text = (key: string): string => {
     const raw = value[key];
@@ -194,6 +214,7 @@ function PluginSettingsSection(): unknown {
           <SourceOrderList
             boxes={state.boxes as BoxLike[]}
             value={value.sources}
+            counts={sourceCounts}
             onChange={(next) => {
               save("sources", JSON.stringify(next));
               reloadDatasets();

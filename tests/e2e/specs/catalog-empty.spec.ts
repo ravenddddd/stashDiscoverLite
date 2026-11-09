@@ -4,7 +4,8 @@ import { openDiscoverTab, openPerformer } from "../helpers";
 
 /**
  * A performer the catalog does not cover (here: no stash-box link at all) is
- * just an empty result set — native Stash shows "0-0 of 0", not an explanation.
+ * an empty result set — native Stash's "0-0 of 0" — with one strip above it
+ * saying why the list cannot be asked for.
  */
 test("shows the native empty result for an unlinked performer", async ({
   page,

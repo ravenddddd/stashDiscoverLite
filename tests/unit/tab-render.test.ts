@@ -4,6 +4,7 @@ import type { BoxScene } from "@/api/box-types";
 import type { StashBox } from "@/config/boxes";
 import type { MissingSceneItem } from "@/features/tab/data/catalog-tab";
 import { sessionState } from "@/features/tab/state/session";
+import { t } from "@/lib/i18n";
 import {
   getTabView,
   getTabViewHandlers,
@@ -199,6 +200,44 @@ describe("publishing", () => {
 
     expect(getTabView().errorText).toBe("backend unavailable");
     expect(getTabView().footer.visible).toBe(true);
+  });
+
+  it("explains an entity with no stash-box link", () => {
+    mountPane();
+    sessionState.viewState = "";
+    sessionState.entityLinks = 0;
+    sessionState.queryBoxes = [];
+
+    renderTabContent();
+
+    expect(getTabView().sourceNotice).toBe(t("tab.source.noLink"));
+    renderUI(React.createElement(TabPane, null));
+    expect(
+      container.querySelector(".sdr-notice-bar--muted")?.textContent
+    ).toContain(t("tab.source.noLink"));
+  });
+
+  it("explains links that no enabled source carries", () => {
+    mountPane();
+    sessionState.viewState = "";
+    sessionState.entityLinks = 1;
+    sessionState.queryBoxes = [];
+
+    renderTabContent();
+
+    expect(getTabView().sourceNotice).toBe(t("tab.source.notEnabled"));
+  });
+
+  it("says nothing about a catalogue that is simply empty", () => {
+    mountPane();
+    sessionState.tabComplete = true;
+    sessionState.cachedMissing = [];
+    sessionState.viewState = "empty";
+    sessionState.entityLinks = 1;
+
+    renderTabContent();
+
+    expect(getTabView().sourceNotice).toBe("");
   });
 });
 

@@ -26,6 +26,7 @@ WITH_STASH = (
     "box.profile",
     "box.studio",
     "box.tag",
+    "subscriptions.counts",
     "sync.daemon",
     "sync.status",
 )
@@ -80,6 +81,34 @@ def catalog_scenes(conn, payload, plugin_dir=None, stash=None):
             tag_ids=tags,
         )
     return catalog.scenes(conn, payload, plugin_dir)
+
+
+def subscription_counts(conn, payload, _plugin_dir=None, stash=None):
+    """Subscribed performers, studios and tags per source.
+
+    Counted from the rows the sync itself walks (`services.subscriptions`):
+    one row per (entity, source) link, grouped here so the settings page does
+    not have to page Stash's whole library itself.
+    """
+    if stash is None:
+        return {"counts": []}
+    counts = {}
+    for row in subscriptions_service.subscribed(stash):
+        endpoint = str(row.get("endpoint") or "").strip().lower()
+        if not endpoint:
+            continue
+        bucket = counts.setdefault(
+            endpoint,
+            {"endpoint": endpoint, "performers": 0, "studios": 0, "tags": 0},
+        )
+        kind = str(row.get("entity_type") or "").strip().lower()
+        if kind == "studio":
+            bucket["studios"] += 1
+        elif kind == "tag":
+            bucket["tags"] += 1
+        else:
+            bucket["performers"] += 1
+    return {"counts": [counts[endpoint] for endpoint in sorted(counts)]}
 
 
 def sync_status(conn, payload, _plugin_dir=None, stash=None):
@@ -184,6 +213,7 @@ OPS = {
     "box.profile": box_profile.profile,
     "box.studio": box_profile.studio,
     "box.tag": box_profile.tag,
+    "subscriptions.counts": subscription_counts,
     "sync.daemon": sync_daemon.action,
     "sync.status": sync_status,
     "stats.box": stats_ops.box_stats,

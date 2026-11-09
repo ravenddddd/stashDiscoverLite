@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import { moveSource } from "@/config/source-order";
 import { SourceOrderList } from "@/discover/views/source-order-list";
+import { t } from "@/lib/i18n";
 import { installBootstrapStubs } from "./helpers/bootstrap";
 
 // The drag is SortableJS's; these tests are about the rows and the switches.
@@ -71,6 +72,44 @@ describe("SourceOrderList", () => {
     expect(rows[1]?.querySelector(".sdr-source-name")?.textContent).toBe(
       "JAVStash"
     );
+  });
+
+  it("shows the subscribed counts of every kind", () => {
+    const { container } = render(
+      React.createElement(SourceOrderList, {
+        boxes: BOXES,
+        value: undefined,
+        onChange: changed,
+        counts: {
+          "https://stashdb.org/graphql": {
+            endpoint: "https://stashdb.org/graphql",
+            performers: 12,
+            studios: 3,
+            tags: 8,
+          },
+        },
+      })
+    );
+    const row = Array.from(container.querySelectorAll(".sdr-source-row")).find(
+      (candidate) =>
+        candidate.getAttribute("data-endpoint") ===
+        "https://stashdb.org/graphql"
+    );
+    const cells = Array.from(row?.querySelectorAll(".sdr-source-count") ?? []);
+    expect(cells.map((cell) => cell.textContent)).toEqual(["12", "3", "8"]);
+    expect(cells[0]?.getAttribute("title")).toBe(
+      t("dp.settings.countPerformers")
+    );
+
+    // A source with no subscriptions keeps the space free.
+    const other = Array.from(
+      container.querySelectorAll(".sdr-source-row")
+    ).find(
+      (candidate) =>
+        candidate.getAttribute("data-endpoint") ===
+        "https://javstash.org/graphql"
+    );
+    expect(other?.querySelector(".sdr-source-counts")).toBeNull();
   });
 
   it("marks the source the order puts first", () => {
