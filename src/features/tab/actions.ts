@@ -8,6 +8,7 @@
 import { afterDecision } from "@/config/modal-behavior";
 import { t } from "@/lib/i18n";
 import { closeModal, modalNavStep } from "@/features/modal/controller";
+import { DECISION_EVENT } from "@/features/modal/ui/actions";
 import { pushSearchNotice } from "@/features/modal/search-state";
 import { renderTabContent } from "@/features/tab/ui/render";
 import { clear, kindOf, set } from "@/stores/decisions";
@@ -52,6 +53,21 @@ function announce(): void {
     window.dispatchEvent(new CustomEvent("sdr:ignore-changed"));
   } catch {
     /* a missing CustomEvent support is not worth failing the ignore */
+  }
+}
+
+/**
+ * Fire the event the dialog's action buttons listen to.
+ *
+ * A shortcut writes a decision without going through those buttons, whose
+ * own state was seeded at mount; this is how they re-read the truth (the
+ * store, in the controller) instead of showing the previous scene's mark.
+ */
+function announceDecision(): void {
+  try {
+    window.dispatchEvent(new CustomEvent(DECISION_EVENT));
+  } catch {
+    /* the row keeps its last reading */
   }
 }
 
@@ -111,6 +127,9 @@ export function toggleIgnoreScene(item: SceneLike): void {
     ? clear("ignored", endpoint, sceneId)
     : set("ignored", endpoint, sceneId);
   void write.then((result) => {
+    // The buttons re-read after a failure too: the store rolled the write
+    // back, and they should show that rather than the click that failed.
+    announceDecision();
     if (!result.ok) {
       showModalNotice(
         t(wasIgnored ? "modal.unignoreFailed" : "modal.ignoreFailed"),
@@ -145,6 +164,7 @@ export function toggleWantScene(item: SceneLike): void {
     ? clear("wanted", endpoint, sceneId)
     : set("wanted", endpoint, sceneId);
   void write.then((result) => {
+    announceDecision();
     if (!result.ok) {
       showModalNotice(t("modal.wantFailed"), "error");
       return;

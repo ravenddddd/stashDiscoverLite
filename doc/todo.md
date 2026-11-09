@@ -719,6 +719,36 @@ the test instance runs):
   failure. A disabled plugin never runs its script, so its card simply has no
   link.
 
+## Scene dialog shortcuts — where to explain them (2026-11-10)
+
+The dialog now answers to:
+
+| Key | Action |
+|---|---|
+| `←` / `→` | the carousel's images (strict: a single image leaves them idle; first/last wrap) |
+| `Ctrl`/`Shift` + `←` / `→` | previous / next scene, page edges included |
+| `↑` / `↓` held | scroll the dialog |
+| `Ctrl`/`Shift` + `↑` | want (toggle) |
+| `Ctrl`/`Shift` + `↓` | ignore (toggle; one press, no confirmation) |
+| `Esc` | close |
+
+Nothing in the UI says any of this. Where the explanation could live:
+
+1. **Settings → the 界面 section (recommended).** The section already exists
+   (`dp.settings.interface`, which holds the after-decision select). One
+   static reference block under it — a small table, or native `.setting` rows
+   — costs nothing at runtime and sits where the reader looks for settings.
+   It is also the only surface a phone reader can consult.
+2. **Inside the dialog: a "?" button in the footer opening a popover.** It is
+   where the keys are used, but the footer already carries four actions and
+   the dialog deliberately has no chrome of its own.
+3. **Tooltips on the arrows / action buttons.** A chord does not fit a tooltip
+   cleanly, and the decision keys are not pointer targets at all.
+
+Content rules for the copy: name both modifiers (`Ctrl` and `Shift` are both
+accepted, so macOS — where Ctrl+arrow belongs to the system — still has a
+chord), and say that `←/→` never leaves the current scene.
+
 ## Publishing stashDiscover-ravend (parked 2026-11-09)
 
 The source is pushed (`ravenddddd/stashDiscover-ravend`) but the plugin is not

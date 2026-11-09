@@ -21,7 +21,8 @@ import {
   ModalTitle,
 } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
-import { SceneActions } from "./actions";
+import { useCarousel } from "../carousel-state";
+import { runSceneAction, SceneActions } from "./actions";
 import { SceneModalBody } from "./body";
 
 export interface SceneModalNav {
@@ -180,6 +181,76 @@ function isTypingTarget(target: EventTarget | null): boolean {
   );
 }
 
+/** The four arrow keys the shortcuts are built on. */
+const ARROWS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+
+/**
+ * The carousel step for a horizontal key.
+ *
+ * Strict mapping: the horizontal keys only ever move the images, so a scene
+ * with a single image leaves them without a job — falling back to the scenes
+ * would make the same key mean two things from one card to the next.
+ */
+function stepImage(direction: 1 | -1): void {
+  const carousel = useCarousel.getState();
+  const count = carousel.images.length;
+  if (count < 2) return;
+  carousel.select((carousel.index + direction + count) % count);
+}
+
+/** The element the dialog scrolls: the body, or the content around it. */
+function scrollHost(): HTMLElement | null {
+  const body = document.querySelector<HTMLElement>(
+    ".sdr-scene-modal .modal-body"
+  );
+  if (body && body.scrollHeight > body.clientHeight + 1) return body;
+  const content = body?.closest<HTMLElement>(".modal-content") ?? null;
+  return content && content.scrollHeight > content.clientHeight + 1
+    ? content
+    : null;
+}
+
+let scrollTarget: HTMLElement | null = null;
+let scrollDirection = 0;
+let scrollFrame = 0;
+
+function stopScroll(): void {
+  scrollDirection = 0;
+  if (scrollFrame) cancelAnimationFrame(scrollFrame);
+  scrollFrame = 0;
+  scrollTarget = null;
+}
+
+/**
+ * Hold-to-scroll: one glide while the key is down, not the browser's
+ * press-by-press jump. A vertical key starts it; the key-up stops it.
+ */
+function beginScroll(direction: 1 | -1): void {
+  const host = scrollHost();
+  if (!host) return;
+  stopScroll();
+  scrollTarget = host;
+  scrollDirection = direction;
+  const step = (): void => {
+    if (!scrollTarget?.isConnected || !scrollDirection) {
+      stopScroll();
+      return;
+    }
+    scrollTarget.scrollTop += scrollDirection * 8;
+    const atEnd =
+      scrollDirection > 0
+        ? scrollTarget.scrollTop + scrollTarget.clientHeight >=
+          scrollTarget.scrollHeight - 1
+        : scrollTarget.scrollTop <= 0;
+    if (atEnd) {
+      stopScroll();
+      return;
+    }
+    scrollFrame = requestAnimationFrame(step);
+  };
+  scrollFrame = requestAnimationFrame(step);
+}
+
 export function SceneModal(): unknown {
   const snapshot = React.useSyncExternalStore(
     subscribeSceneModal,
@@ -281,7 +352,12 @@ export function SceneModal(): unknown {
     };
   }, [snapshot.open, snapshot.seq]);
 
-  // Esc closes; arrows navigate. Bound once for the module's lifetime.
+  // The dialog's shortcuts, bound once for the module's lifetime:
+  //   ←/→            the carousel's images (strictly — never the scenes)
+  //   Ctrl/Shift + ←/→  the previous / next scene, page edges included
+  //   ↑/↓            scroll the dialog, held down
+  //   Ctrl/Shift + ↑/↓  want / ignore, one press, no confirmation
+  //   Esc            close
   React.useEffect(() => {
     function onKey(event: KeyboardEvent): void {
       if (!state.open || isTypingTarget(event.target)) return;
@@ -289,15 +365,39 @@ export function SceneModal(): unknown {
         handlers?.onClose();
         return;
       }
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (!ARROWS.has(event.key)) return;
       const selection = window.getSelection?.();
       if (selection && String(selection).length) return;
-      const moved =
-        event.key === "ArrowLeft" ? handlers?.onPrev() : handlers?.onNext();
-      if (moved) event.preventDefault();
+      const modified = event.ctrlKey || event.shiftKey;
+      if (modified) {
+        event.preventDefault();
+        if (event.repeat) return;
+        if (event.key === "ArrowLeft") handlers?.onPrev();
+        else if (event.key === "ArrowRight") handlers?.onNext();
+        else if (event.key === "ArrowUp") runSceneAction("want");
+        else runSceneAction("ignore");
+        return;
+      }
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        if (!event.repeat) stepImage(event.key === "ArrowLeft" ? -1 : 1);
+        return;
+      }
+      event.preventDefault();
+      if (!event.repeat) beginScroll(event.key === "ArrowUp" ? -1 : 1);
+    }
+    function onKeyUp(event: KeyboardEvent): void {
+      if (event.key === "ArrowUp" || event.key === "ArrowDown") stopScroll();
     }
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", stopScroll);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", stopScroll);
+      stopScroll();
+    };
   }, []);
 
   const showNav =

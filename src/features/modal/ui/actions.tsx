@@ -41,6 +41,19 @@ export function setSceneActionHandlers(next: SceneActionHandlers): void {
 }
 
 /**
+ * The keyboard shortcuts run the same actions the row's buttons do — a direct
+ * call, so the ignore shortcut takes one press instead of the button's
+ * two-press arming.
+ */
+export function runSceneAction(action: "want" | "ignore"): void {
+  if (action === "want") handlers?.want();
+  else handlers?.ignore();
+}
+
+/** A decision landed somewhere: the buttons re-read the truth above. */
+export const DECISION_EVENT = "sdr:decision-changed";
+
+/**
  * The ignore toggle.
  *
  * A scene that is not on the list arms on the first press and confirms on the
@@ -53,6 +66,16 @@ function IgnoreButton(): unknown {
     () => handlers?.ignored() ?? false
   );
   const [armed, setArmed] = React.useState(false);
+  // Same re-read as the want button: a shortcut can change this decision
+  // behind the row's back.
+  React.useEffect(() => {
+    const sync = (): void => {
+      setIgnored(handlers?.ignored() ?? false);
+      setArmed(false);
+    };
+    window.addEventListener(DECISION_EVENT, sync);
+    return () => window.removeEventListener(DECISION_EVENT, sync);
+  }, []);
 
   React.useEffect(() => {
     if (!armed) return;
@@ -99,6 +122,15 @@ function IgnoreButton(): unknown {
 /** The want toggle: a star, filled while the scene is on the wanted list. */
 function WantButton(): unknown {
   const [wanted, setWanted] = React.useState(() => handlers?.wanted() ?? false);
+  // A shortcut (or any other writer) changes the decision without this
+  // button's click; re-read so the row never shows the previous scene's state.
+  React.useEffect(() => {
+    const sync = (): void => {
+      setWanted(handlers?.wanted() ?? false);
+    };
+    window.addEventListener(DECISION_EVENT, sync);
+    return () => window.removeEventListener(DECISION_EVENT, sync);
+  }, []);
   const label = wanted ? t("modal.wanted") : t("modal.want");
   return (
     <Button

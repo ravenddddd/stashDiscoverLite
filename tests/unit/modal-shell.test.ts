@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useCarousel } from "@/features/modal/carousel-state";
+import { setSceneActionHandlers } from "@/features/modal/ui/actions";
 import {
   SceneModal,
   closeSceneModal,
@@ -16,6 +18,8 @@ import { act, cleanup, render } from "@testing-library/react";
 const onClose = vi.fn();
 const onPrev = vi.fn(() => true);
 const onNext = vi.fn(() => true);
+const want = vi.fn();
+const ignore = vi.fn();
 
 /**
  * The smallest React-Bootstrap Modal: the parts the frame uses, with the same
@@ -90,6 +94,14 @@ beforeEach(() => {
     }
   ).PluginApi.libraries = { Bootstrap: { Modal: ModalBootstrap } };
   setSceneModalHandlers({ onClose, onPrev, onNext });
+  setSceneActionHandlers({
+    search: vi.fn(),
+    ignore,
+    want,
+    wanted: () => false,
+    ignored: () => false,
+    refresh: vi.fn(),
+  });
   act(() => {
     closeSceneModal();
   });
@@ -161,19 +173,100 @@ describe("the modal frame", () => {
     expect(document.querySelector(".sdr-modal-nav")).toBeNull();
   });
 
-  it("closes on Escape and navigates with the arrow keys", () => {
+  it("closes on Escape", () => {
     open({ index: 1, count: 3 });
     act(() => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });
     expect(onClose).toHaveBeenCalled();
+  });
 
+  it("moves between scenes with a modifier plus a horizontal arrow", () => {
+    open({ index: 1, count: 3 });
+    act(() => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowRight",
+          ctrlKey: true,
+          bubbles: true,
+        })
+      );
+    });
+    expect(onNext).toHaveBeenCalledTimes(1);
+    act(() => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowLeft",
+          shiftKey: true,
+          bubbles: true,
+        })
+      );
+    });
+    expect(onPrev).toHaveBeenCalledTimes(1);
+  });
+
+  it("moves the carousel with the plain horizontal keys, wrapping", () => {
+    act(() => {
+      useCarousel.getState().reset(["a", "b", "c"]);
+    });
+    open({ index: 1, count: 3 });
+    const press = (key: string) => {
+      act(() => {
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", { key, bubbles: true })
+        );
+      });
+    };
+    press("ArrowRight");
+    expect(useCarousel.getState().index).toBe(1);
+    press("ArrowRight");
+    expect(useCarousel.getState().index).toBe(2);
+    // The last image wraps around to the first.
+    press("ArrowRight");
+    expect(useCarousel.getState().index).toBe(0);
+    press("ArrowLeft");
+    expect(useCarousel.getState().index).toBe(2);
+    // Strict mapping: the scenes never move on the plain horizontal keys.
+    expect(onNext).not.toHaveBeenCalled();
+    expect(onPrev).not.toHaveBeenCalled();
+  });
+
+  it("wants and ignores with a modifier plus a vertical arrow", () => {
+    open({ index: 1, count: 3 });
+    act(() => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowUp",
+          ctrlKey: true,
+          bubbles: true,
+        })
+      );
+    });
+    expect(want).toHaveBeenCalledTimes(1);
+    act(() => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowDown",
+          shiftKey: true,
+          bubbles: true,
+        })
+      );
+    });
+    expect(ignore).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a single image without a carousel move", () => {
+    act(() => {
+      useCarousel.getState().reset(["only"]);
+    });
+    open({ index: 1, count: 3 });
     act(() => {
       document.dispatchEvent(
         new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })
       );
     });
-    expect(onNext).toHaveBeenCalled();
+    expect(useCarousel.getState().index).toBe(0);
+    expect(onNext).not.toHaveBeenCalled();
   });
 
   it("leaves the arrow keys alone while typing", () => {
@@ -182,10 +275,22 @@ describe("the modal frame", () => {
     document.body.appendChild(input);
     act(() => {
       input.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })
+        new KeyboardEvent("keydown", {
+          key: "ArrowRight",
+          ctrlKey: true,
+          bubbles: true,
+        })
+      );
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowDown",
+          ctrlKey: true,
+          bubbles: true,
+        })
       );
     });
     expect(onNext).not.toHaveBeenCalled();
+    expect(ignore).not.toHaveBeenCalled();
   });
 
   it("closes on a backdrop click but not on a drag", () => {
