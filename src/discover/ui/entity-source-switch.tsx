@@ -3,8 +3,9 @@
  * The source switch for one entity page: the sources the entity is linked to,
  * in the settings' enabled order, with the box id each one knows it by.
  *
- * The picker only appears when there is something to choose between; a
- * source-only entity (or one linked to a single source) gets nothing.
+ * The picker appears for every source the entity is linked to, one of them
+ * included: on a single-source entity it names the source the page reads,
+ * which the cards below otherwise leave implicit.
  */
 import { getStashBoxes } from "@/config/boxes";
 import {

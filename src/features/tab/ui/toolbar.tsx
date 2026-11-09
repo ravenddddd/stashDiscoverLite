@@ -50,11 +50,7 @@ export function TabToolbar(): unknown {
       onReleasedOnly={(on) => void setReleasedOnly(on)}
       extra={
         locked ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void scanEntity()}
-          >
+          <Button variant="secondary" onClick={() => void scanEntity()}>
             {t("tab.scan.button")}
           </Button>
         ) : null
