@@ -152,7 +152,8 @@ let tabIntent: TabIntent | null = captureTabIntent();
 export function resetTabInjection(): void {
   tabInjected = false;
   tabPerformerId = null;
-  // A page-layer value: the next entity's tab starts from the default.
+  // Page-layer values: the next entity's tab starts from the defaults.
+  _state.pageSceneState = null;
   _state.sceneState = "normal";
   // The old number belongs to the entity we are leaving; the next page shows
   // its own only once the read answers (the injection paints nothing until
@@ -296,7 +297,7 @@ export function ensureTabInjected(): void {
     const wanted = tabIntent.page;
     _state.pageIncludeUpcoming = tabIntent.upcoming;
     _state.pageEndpoint = tabIntent.endpoint;
-    if (tabIntent.sceneState) _state.sceneState = tabIntent.sceneState;
+    _state.pageSceneState = tabIntent.sceneState;
     tabIntent = null;
     if (wanted !== null) _state.pendingPage = wanted;
     activateTab();
@@ -335,7 +336,7 @@ function syncDiscoverUrl(on: boolean): void {
           ),
           _state.pageEndpoint
         ),
-        _state.sceneState
+        _state.pageSceneState
       )
     );
     return;
@@ -389,8 +390,7 @@ export function activateTab(): void {
   if (discoverTabRequested(liveSearch)) {
     _state.pageIncludeUpcoming = includeUpcomingFromSearch(liveSearch);
     _state.pageEndpoint = endpointFromUrlSearch(liveSearch);
-    const fromAddress = sceneStateFromSearch(liveSearch);
-    if (fromAddress) _state.sceneState = fromAddress;
+    _state.pageSceneState = sceneStateFromSearch(liveSearch);
   }
 
   // The address may name a page (`&p=5`): that is where this tab opens, once
@@ -422,7 +422,7 @@ export function deactivateTab(): void {
   // with the parameter (see syncDiscoverUrl).
   _state.pageIncludeUpcoming = null;
   _state.pageEndpoint = null;
-  _state.sceneState = "normal";
+  _state.pageSceneState = null;
   syncDiscoverUrl(false);
   const tabLink = document.querySelector(".sdr-nav-link");
   const pane = document.querySelector<HTMLElement>(".sdr-tab-pane");

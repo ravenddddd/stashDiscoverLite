@@ -7,7 +7,7 @@
 import { boxPerformerProfile, catalogScenes } from "@/api/catalog";
 import { readPluginSettings } from "@/config/plugin-settings";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
-import { sceneStateQuery } from "@/config/scene-state";
+import { effectiveSceneState, sceneStateQuery } from "@/config/scene-state";
 import { catalogSceneItem } from "../data/catalog";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
@@ -253,6 +253,7 @@ export function PerfFilterView(): unknown {
     state.includeUpcoming,
     settings
   );
+  const sceneState = effectiveSceneState(state.sceneState, settings);
 
   React.useEffect(() => {
     if (!endpoint || !stashId || !settingsLoaded) return;
@@ -261,7 +262,7 @@ export function PerfFilterView(): unknown {
       endpoint,
       performer: stashId,
       missingOnly: true,
-      ...sceneStateQuery(state.sceneState),
+      ...sceneStateQuery(sceneState),
       releasedOnly: !includeUpcoming,
       limit: 0,
     })
@@ -410,7 +411,7 @@ export function PerfFilterView(): unknown {
               items={recent}
               releasedOnly={!includeUpcoming}
               onReleasedOnly={toggleReleased}
-              sceneState={state.sceneState}
+              sceneState={sceneState}
               onSceneState={(next) => pageActions().setSceneState?.(next)}
               sourceSwitch={sourceSwitch}
             />
@@ -427,7 +428,7 @@ export function PerfFilterView(): unknown {
               items={works}
               releasedOnly={!includeUpcoming}
               onReleasedOnly={toggleReleased}
-              sceneState={state.sceneState}
+              sceneState={sceneState}
               onSceneState={(next) => pageActions().setSceneState?.(next)}
               sourceSwitch={sourceSwitch}
             />

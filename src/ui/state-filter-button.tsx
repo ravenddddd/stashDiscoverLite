@@ -23,7 +23,8 @@ import {
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 
-const LOOK: Record<
+/** The glyph and colour each state wears, wherever the state is drawn. */
+export const STATE_LOOK: Record<
   SceneStateFilter,
   { icon: unknown; variant: "secondary" | "primary" | "warning" }
 > = {
@@ -36,7 +37,7 @@ export function StateFilterButton(props: {
   state: SceneStateFilter;
   onSelect(next: SceneStateFilter): void;
 }): unknown {
-  const look = LOOK[props.state];
+  const look = STATE_LOOK[props.state];
   const label = t(`state.${props.state}`);
   return (
     <OverlayTrigger overlay={<Tooltip id="sdr-state-tooltip">{label}</Tooltip>}>

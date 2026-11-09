@@ -13,6 +13,8 @@ import {
   settingFlag,
   writePluginSetting,
 } from "@/config/plugin-settings";
+import { defaultSceneState, nextSceneState } from "@/config/scene-state";
+import { STATE_LOOK } from "@/ui/state-filter-button";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import {
@@ -201,6 +203,7 @@ function PluginSettingsSection(): unknown {
   const upcomingLabel = t(
     includeUpcoming ? "released.shown" : "released.hidden"
   );
+  const sceneDefault = defaultSceneState(value);
 
   return (
     <>
@@ -266,6 +269,31 @@ function PluginSettingsSection(): unknown {
                 }}
               >
                 <Icon icon={faCalendarCheck} />
+              </Button>
+            </span>
+          ) : null}
+        </Setting>
+        <Setting
+          heading={t("dp.settings.sceneFilter")}
+          sub={t("dp.settings.sceneFilterHint")}
+        >
+          {/* The tri-state filter's default layer: the word before the button
+              names it, the button's glyph and colour repeat it. */}
+          {cfg ? (
+            <span className="sdr-dp-setting-controls">
+              <span className="sdr-dp-setting-state">
+                {t(`state.${sceneDefault}`)}
+              </span>
+              <Button
+                variant={STATE_LOOK[sceneDefault].variant}
+                className="sdr-state-toggle"
+                aria-label={t(`state.${sceneDefault}`)}
+                onClick={() => {
+                  save("sceneState", nextSceneState(sceneDefault));
+                  reloadDatasets();
+                }}
+              >
+                <Icon icon={STATE_LOOK[sceneDefault].icon} />
               </Button>
             </span>
           ) : null}

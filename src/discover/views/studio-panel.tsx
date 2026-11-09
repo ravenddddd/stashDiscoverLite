@@ -10,7 +10,7 @@
 import { boxStudioProfile, catalogScenes } from "@/api/catalog";
 import { readPluginSettings } from "@/config/plugin-settings";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
-import { sceneStateQuery } from "@/config/scene-state";
+import { effectiveSceneState, sceneStateQuery } from "@/config/scene-state";
 import { lookupStudios } from "@/data/studio-links";
 import { boxIdFor, type StashIdLike } from "@/lib/stash-id";
 import { catalogSceneItem } from "../data/catalog";
@@ -209,6 +209,7 @@ export function StudioFilterView(): unknown {
     state.includeUpcoming,
     settings
   );
+  const sceneState = effectiveSceneState(state.sceneState, settings);
 
   React.useEffect(() => {
     if (!endpoint || !wantedId || !settingsLoaded) return;
@@ -218,7 +219,7 @@ export function StudioFilterView(): unknown {
       endpoint,
       studio: wantedId,
       missingOnly: true,
-      ...sceneStateQuery(state.sceneState),
+      ...sceneStateQuery(sceneState),
       releasedOnly: !includeUpcoming,
       limit: 0,
     })
@@ -313,7 +314,7 @@ export function StudioFilterView(): unknown {
               items={recent}
               releasedOnly={!includeUpcoming}
               onReleasedOnly={toggleReleased}
-              sceneState={state.sceneState}
+              sceneState={sceneState}
               onSceneState={(next) => pageActions().setSceneState?.(next)}
               sourceSwitch={sourceSwitch}
             />
@@ -330,7 +331,7 @@ export function StudioFilterView(): unknown {
               items={works}
               releasedOnly={!includeUpcoming}
               onReleasedOnly={toggleReleased}
-              sceneState={state.sceneState}
+              sceneState={sceneState}
               onSceneState={(next) => pageActions().setSceneState?.(next)}
               sourceSwitch={sourceSwitch}
             />

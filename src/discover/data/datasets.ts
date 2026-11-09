@@ -17,8 +17,9 @@ import { filterPipeline, type PipelineScene } from "./pipeline";
 import { prefetchImages } from "@/lib/image-cache";
 import { resolveIncludeUpcoming } from "@/config/released-preference";
 import {
+  effectiveSceneState,
   type SceneStateFilter,
-  resolveSceneState,
+  sceneStateFromSearch,
   sceneStateQuery,
 } from "@/config/scene-state";
 import { sessionSource } from "@/config/session-source";
@@ -152,7 +153,10 @@ export function resolveBase(): Promise<DiscoverBase> {
       // The address, this tab's pick, then the setting: the same answer the
       // toolbar's button draws (config/released-preference).
       includeUpcoming: resolveIncludeUpcoming(yml, currentSearch()),
-      sceneState: resolveSceneState(currentSearch()),
+      sceneState: effectiveSceneState(
+        sceneStateFromSearch(currentSearch()),
+        yml
+      ),
     };
   });
 }

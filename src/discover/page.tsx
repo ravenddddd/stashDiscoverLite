@@ -21,7 +21,7 @@ import {
 } from "@/config/released-preference";
 import {
   type SceneStateFilter,
-  resolveSceneState,
+  sceneStateFromSearch,
   withSceneStateParam,
 } from "@/config/scene-state";
 import { syncStickyEnv } from "@/features/discover/sticky";
@@ -39,6 +39,7 @@ import {
 import type { ListPager } from "./list-pager";
 import { SourcePicker } from "./ui/source-picker";
 import { ReleasedPicker } from "./ui/released-picker";
+import { SceneStatePicker } from "./ui/scene-state-picker";
 import { StateBox, errText } from "./ui/status";
 import { relTime } from "./ui/dom";
 import { Tabs } from "./ui/tabs";
@@ -169,6 +170,7 @@ function PageHead(): unknown {
       </Button>
       <SourcePicker onChanged={reloadForSource} />
       <ReleasedPicker />
+      <SceneStatePicker />
     </div>
   );
 }
@@ -489,7 +491,7 @@ function beginPage(pathname: string): void {
     _dp.includeUpcoming = includeUpcomingFromSearch(
       String(window.location.search || "")
     );
-    _dp.sceneState = resolveSceneState(String(window.location.search || ""));
+    _dp.sceneState = sceneStateFromSearch(String(window.location.search || ""));
     _dp.view = viewFromPath(pathname || "") ?? "overview";
     locSeen =
       String(window.location.pathname || "") +
@@ -585,12 +587,14 @@ export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
 /**
  * The tri-state scene filter's page layer: normal, wanted or ignored.
  *
- * Same shape as the released filter above — the address carries it and the
- * shell re-reads the view — with one difference: normal has no parameter, so
- * the address stays clean for the common case.
+ * Same shape as the released filter above: the address carries the page layer
+ * and the shell re-reads the view. A value (normal included) is written to the
+ * parameter; null drops it, so the session pick and the setting answer.
  */
-export function setSceneState(sceneState: SceneStateFilter): void {
-  if (_dp.sceneState === sceneState) return;
+export function setSceneState(sceneState: SceneStateFilter | null): void {
+  // No early return when the page layer is already this value: the session
+  // picker passes null on every press, and the value in use changed under it.
+  // The reload is what makes the view re-resolve page → session → default.
   _dp.sceneState = sceneState;
   _dp.page = 1;
   try {
@@ -711,7 +715,7 @@ export function syncViewFromLocation(): void {
   );
   const upcomingChanged = upcoming !== _dp.includeUpcoming;
   _dp.includeUpcoming = upcoming;
-  const sceneState = resolveSceneState(String(window.location.search || ""));
+  const sceneState = sceneStateFromSearch(String(window.location.search || ""));
   const sceneStateChanged = sceneState !== _dp.sceneState;
   _dp.sceneState = sceneState;
   _dp.perfId = performerIdFromPath(pathname);
@@ -811,7 +815,7 @@ export function Page(props: PageRouteProps = {}): unknown {
     const upcoming = includeUpcomingFromSearch(String(locationSearch || ""));
     const upcomingChanged = upcoming !== _dp.includeUpcoming;
     _dp.includeUpcoming = upcoming;
-    const sceneState = resolveSceneState(String(locationSearch || ""));
+    const sceneState = sceneStateFromSearch(String(locationSearch || ""));
     const sceneStateChanged = sceneState !== _dp.sceneState;
     _dp.sceneState = sceneState;
     if (!view) return;

@@ -549,6 +549,16 @@ it; the extra sorts/filters need a concrete field list first).
    tab's old "temporarily show ignored" toggle is gone: the strip now only
    counts the hidden rows, and the button is the way to see them.
 
+   **Three layers since 2026-11-10**, the same shape as the released filter:
+   the toolbar button is the page layer (the address's `state` parameter, with
+   an explicit `normal` written out so it differs from "follow the lower
+   layers"); the Discover page head's eye/star/eye-slash button is the session
+   pick (`SDR:scenePick`, dropped when it agrees with the default); the
+   settings' 影片筛选 row cycles the default (`sceneState`). Resolution is
+   `effectiveSceneState` — page, then session, then default — and every read
+   (datasets, the tab, the entity panels) resolves it once and passes the
+   effective value on.
+
 11. **Paging on Newest and Trending — keep loading, ideally without a
     ceiling.** (2026-11-10 request.) Today neither view can leave page 1:
     `DrillView` (`discover/views/drill.tsx`) computes `totalPages` from the

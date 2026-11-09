@@ -47,9 +47,11 @@ export interface SessionState {
   searchQuery: string;
   /**
    * The tri-state scene filter (config/scene-state): normal, wanted or
-   * ignored. A page-layer value — the address's `state` parameter answers,
-   * and normal when it names nothing.
+   * ignored. `pageSceneState` is the address's own `state` parameter (null
+   * when it names none); `sceneState` is the value in use after the session
+   * pick and the setting have had their say.
    */
+  pageSceneState: SceneStateFilter | null;
   sceneState: SceneStateFilter;
   /** Hide scenes that are not released yet (the toolbar toggle). */
   releasedOnly: boolean;
@@ -111,6 +113,7 @@ export const sessionState: SessionState = {
   tabActive: false,
   zoom: 1,
   searchQuery: "",
+  pageSceneState: null,
   sceneState: "normal",
   releasedOnly: true,
   pageIncludeUpcoming: null,

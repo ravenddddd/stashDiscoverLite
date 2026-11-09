@@ -61,10 +61,11 @@ export interface PageState {
    */
   includeUpcoming: boolean | null;
   /**
-   * The tri-state scene filter (config/scene-state), which is always a value:
-   * `normal` is the absence of the address's `state` parameter.
+   * The page layer of the tri-state scene filter (config/scene-state): what
+   * the address's `state` parameter says, or null when it names nothing (the
+   * session pick and the setting answer then).
    */
-  sceneState: SceneStateFilter;
+  sceneState: SceneStateFilter | null;
   /** Card size: 0 compact, 1 standard, 2 large (scene grids only). */
   csize: number;
   /** The React shell's root and the container the current view paints into. */
@@ -101,7 +102,7 @@ export const pageState: PageState = {
   tagEndpoint: null,
   tagTab: null,
   includeUpcoming: null,
-  sceneState: "normal",
+  sceneState: null,
   csize: 1,
   refs: {
     page: null,

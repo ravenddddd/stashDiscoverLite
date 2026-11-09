@@ -37,10 +37,11 @@ export interface PageActions {
    */
   setIncludeUpcoming?(includeUpcoming: boolean | null): void;
   /**
-   * Set the tri-state scene filter (normal, wanted or ignored) and re-read the
-   * view with it. A page-layer value: it rides in the address.
+   * Set the page layer of the tri-state scene filter (normal, wanted or
+   * ignored), or drop it (null) so the session pick and the setting answer.
+   * It rides in the address.
    */
-  setSceneState?(sceneState: SceneStateFilter): void;
+  setSceneState?(sceneState: SceneStateFilter | null): void;
   /**
    * Register a paginated list for the scene dialog's page edges; returns the
    * unregister function. A list registers while it is mounted.

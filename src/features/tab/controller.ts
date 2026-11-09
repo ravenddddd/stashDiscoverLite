@@ -12,6 +12,7 @@ import {
   withUpcomingParam,
 } from "@/config/released-preference";
 import {
+  effectiveSceneState,
   type SceneStateFilter,
   sceneStateFromSearch,
   withSceneStateParam,
@@ -87,9 +88,11 @@ export async function loadMissingScenes(): Promise<void> {
     const fromAddress = includeUpcomingFromSearch(search);
     if (fromAddress !== null) _state.pageIncludeUpcoming = fromAddress;
     // The scene filter's page layer; an address that names none leaves the
-    // value already in the session (a deep link's captured intent).
+    // value already in the session (a deep link's captured intent). The value
+    // in use then falls back to this tab's pick and the setting.
     const stateFromAddress = sceneStateFromSearch(search);
-    if (stateFromAddress !== null) _state.sceneState = stateFromAddress;
+    if (stateFromAddress !== null) _state.pageSceneState = stateFromAddress;
+    _state.sceneState = effectiveSceneState(_state.pageSceneState, settings);
     _state.releasedOnly = !effectiveIncludeUpcoming(
       _state.pageIncludeUpcoming,
       settings
@@ -280,7 +283,7 @@ function syncPageUrl(): void {
       ),
       _state.pageEndpoint
     ),
-    _state.sceneState
+    _state.pageSceneState
   );
   replaceUrlSilently(target);
 }
@@ -415,6 +418,9 @@ export async function scanEntity(): Promise<void> {
  */
 export async function setSceneState(next: SceneStateFilter): Promise<void> {
   if (_state.sceneState === next) return;
+  // An explicit page value, even when it happens to equal the session pick or
+  // the default: the address is the layer the click belongs to.
+  _state.pageSceneState = next;
   _state.sceneState = next;
   _state.currentPage = 1;
   syncPageUrl();

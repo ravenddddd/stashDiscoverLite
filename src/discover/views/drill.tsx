@@ -14,6 +14,7 @@
  */
 import { readPluginSettings } from "@/config/plugin-settings";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
+import { effectiveSceneState } from "@/config/scene-state";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
@@ -93,6 +94,7 @@ export function DrillView(props: { view: string }): unknown {
     state.includeUpcoming,
     settings
   );
+  const sceneState = effectiveSceneState(state.sceneState, settings);
 
   // The scene dialog's page edges (discover/list-pager): registered once, and
   // the ref below is rebuilt each render with the page it can turn to.
@@ -234,7 +236,7 @@ export function DrillView(props: { view: string }): unknown {
           showReleased={config.key !== "trending"}
           releasedOnly={!includeUpcoming}
           onReleasedOnly={toggleReleased}
-          sceneState={state.sceneState}
+          sceneState={sceneState}
           onSceneState={(next) => pageActions().setSceneState?.(next)}
         />
       }
