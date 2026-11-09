@@ -1362,6 +1362,11 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
    to the row's own width and pushes the switch and arrows onto their own
    lines. The select sizes to its content here, as a native setting select. */
 .sdr-dp-setting-controls select.input-control { width: auto; }
+/* A control's current state, worded: the label sits before its switch. */
+.sdr-dp-setting-state {
+  color: var(--sdr-sx-tx2);
+  font-size: 12px;
+}
 .sdr-dp-reset { text-align: right; margin-top: 1em; }
 
 /* The settings statistics: a native heading row, label/value grids, the bare

@@ -72,6 +72,11 @@ export function FilteredToolbar(props: {
   // each disabled, and each says why. Stash's toolbar keeps both as direct
   // children of the flex row, and so does this one.
   const lockTitle = locked ? t("tab.filter.locked") : undefined;
+  // The released filter's word is its state, in every place it appears: the
+  // toolbar button, the session button and the settings row.
+  const releasedLabel = props.releasedOnly
+    ? t("released.hidden")
+    : t("released.shown");
 
   return (
     <ButtonToolbar
@@ -121,18 +126,14 @@ export function FilteredToolbar(props: {
           the variant (a primary fill); the tooltip carries the words. */}
       {props.showReleased === false ? null : (
         <OverlayTrigger
-          overlay={
-            <Tooltip id="sdr-released-tooltip">
-              {t("tab.toolbar.releasedOnlyHint")}
-            </Tooltip>
-          }
+          overlay={<Tooltip id="sdr-released-tooltip">{releasedLabel}</Tooltip>}
         >
           <Button
             variant={props.releasedOnly ? "primary" : "secondary"}
             className="sdr-released-toggle"
             data-sdr-released-toggle=""
             aria-pressed={props.releasedOnly}
-            aria-label={t("tab.toolbar.releasedOnly")}
+            aria-label={releasedLabel}
             onClick={() => props.onReleasedOnly(!props.releasedOnly)}
           >
             <Icon icon={faCalendarCheck} />

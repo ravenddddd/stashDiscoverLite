@@ -18,9 +18,11 @@ import { React } from "@/ui/react";
 import {
   Badge,
   Button,
+  faCalendarCheck,
   FormControl,
   FormattedMessage,
   FormSwitch,
+  Icon,
   RouterLink,
   Spinner,
 } from "@/native/stash";
@@ -186,6 +188,14 @@ function PluginSettingsSection(): unknown {
     }
     return settingFlag(raw);
   };
+  // The unreleased default: the word before its toggle names the current
+  // state, and the toggle's pressed look repeats the toolbar's filter — on
+  // means released only, so the two buttons read the same way.
+  const includeUpcoming = settingFlag(value.includeUpcoming);
+  const releasedOnly = !includeUpcoming;
+  const upcomingLabel = t(
+    includeUpcoming ? "released.shown" : "released.hidden"
+  );
 
   return (
     <>
@@ -231,21 +241,28 @@ function PluginSettingsSection(): unknown {
             onApply={(next) => save("recentDays", String(next))}
           />
         </Setting>
-        <Setting
-          heading={t("dp.settings.upcoming")}
-          sub={t("dp.settings.upcomingHint")}
-        >
+        <Setting heading={t("dp.settings.upcoming")}>
           {/* Only draw the switch once the stored value is in: a click on a
               placeholder renders the opposite of what the reader sees. */}
           {cfg ? (
-            <Switch
-              id="sdr-dp-include-upcoming"
-              checked={settingFlag(value.includeUpcoming)}
-              onChange={(on) => {
-                save("includeUpcoming", on);
-                reloadDatasets();
-              }}
-            />
+            // The same icon toggle as the toolbar's released filter, at the
+            // default layer: the word before it names the state, and the
+            // button's pressed look repeats it.
+            <span className="sdr-dp-setting-controls">
+              <span className="sdr-dp-setting-state">{upcomingLabel}</span>
+              <Button
+                variant={releasedOnly ? "primary" : "secondary"}
+                className="sdr-released-session"
+                aria-pressed={releasedOnly}
+                aria-label={upcomingLabel}
+                onClick={() => {
+                  save("includeUpcoming", !includeUpcoming);
+                  reloadDatasets();
+                }}
+              >
+                <Icon icon={faCalendarCheck} />
+              </Button>
+            </span>
           ) : null}
         </Setting>
         <Setting
