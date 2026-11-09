@@ -131,6 +131,7 @@
   "dp.shell.sourcePickHint": "Use another source in this tab",
   "dp.shell.title": "Discover",
   "dp.shell.updating": "Updating…",
+  "dp.sourceSwitch.title": "Switch source",
   "dp.state.empty": "Nothing here yet",
   "dp.state.error": "Load failed",
   "dp.state.loading": "Loading…",

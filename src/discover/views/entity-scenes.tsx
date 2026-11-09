@@ -62,6 +62,10 @@ export function FilterScenes(props: {
   items: SceneItemLike[];
   releasedOnly: boolean;
   onReleasedOnly(releasedOnly: boolean): void;
+  /** A page-specific control, beside the shared ones. */
+  extra?: unknown;
+  /** The entity's source switch, drawn after the page size. */
+  sourceSwitch?: unknown;
 }): unknown {
   const [search, setSearch] = React.useState("");
   const [sortDirection, setSortDirection] = React.useState<"asc" | "desc">(
@@ -119,6 +123,8 @@ export function FilterScenes(props: {
           onZoom={setZoom}
           releasedOnly={props.releasedOnly}
           onReleasedOnly={props.onReleasedOnly}
+          extra={props.extra}
+          sourceSwitch={props.sourceSwitch}
         />
       }
       index={

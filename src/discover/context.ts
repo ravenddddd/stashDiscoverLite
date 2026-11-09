@@ -33,6 +33,15 @@ export interface PageActions {
    * the default).
    */
   setIncludeUpcoming?(includeUpcoming: boolean | null): void;
+  /**
+   * Open one entity on another source's page, the address naming both the
+   * entity's id there and that source.
+   */
+  openEntitySource?(
+    kind: "performer" | "studio" | "tag",
+    boxId: string,
+    endpoint: string
+  ): void;
   /** The ignore records, as the main bundle keeps them. */
   ignoredPerformers(): Record<string, unknown>;
   /** Re-run the main bundle's card-grid layout pass. */

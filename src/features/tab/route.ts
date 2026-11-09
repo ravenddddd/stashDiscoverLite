@@ -93,6 +93,26 @@ export function discoverPageUrl(base: string, page: number): string {
   return `${base}?tab=discover&p=${Math.floor(page)}`;
 }
 
+/** `url` with the source parameter set, or removed when the value is null. */
+export function withEndpointParam(
+  url: string,
+  endpoint: string | null
+): string {
+  const hashAt = url.indexOf("#");
+  const hash = hashAt >= 0 ? url.slice(hashAt) : "";
+  const body = hashAt >= 0 ? url.slice(0, hashAt) : url;
+  const queryAt = body.indexOf("?");
+  const path = queryAt >= 0 ? body.slice(0, queryAt) : body;
+  const params = new URLSearchParams(
+    queryAt >= 0 ? body.slice(queryAt + 1) : ""
+  );
+  const value = String(endpoint ?? "").trim();
+  if (value) params.set("endpoint", value);
+  else params.delete("endpoint");
+  const query = params.toString();
+  return `${path}${query ? `?${query}` : ""}${hash}`;
+}
+
 /** The page the address names, or null. Native's `p`, 1-based. */
 export function pageFromSearch(search: string): number | null {
   try {

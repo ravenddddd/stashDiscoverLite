@@ -22,6 +22,7 @@ import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
 import { StateBox } from "../ui/status";
 import { StudioPage, type StudioProfile } from "@/native/StudioPage";
 import { FilterScenes, type SceneItemLike } from "./entity-scenes";
+import { EntitySourceSwitch } from "../ui/entity-source-switch";
 
 /** The source the page's datasets were built from. */
 function currentSource():
@@ -276,6 +277,20 @@ export function StudioFilterView(): unknown {
   // `StudioPage` swaps the logo for the cached file itself.
   const shown: StudioProfile = profile ?? {};
 
+  const sourceSwitch = (
+    <EntitySourceSwitch
+      stashIds={profile?.stashIds ?? []}
+      value={endpoint}
+      onPick={(candidate) =>
+        pageActions().openEntitySource?.(
+          "studio",
+          candidate.boxId,
+          candidate.endpoint
+        )
+      }
+    />
+  );
+
   return (
     <StudioPage
       profile={shown}
@@ -296,6 +311,7 @@ export function StudioFilterView(): unknown {
               items={recent}
               releasedOnly={!includeUpcoming}
               onReleasedOnly={toggleReleased}
+              sourceSwitch={sourceSwitch}
             />
           ) : (
             <StateBox kind="loading" />
@@ -310,6 +326,7 @@ export function StudioFilterView(): unknown {
               items={works}
               releasedOnly={!includeUpcoming}
               onReleasedOnly={toggleReleased}
+              sourceSwitch={sourceSwitch}
             />
           ) : (
             <StateBox kind="loading" />

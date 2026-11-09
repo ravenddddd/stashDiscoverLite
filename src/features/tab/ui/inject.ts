@@ -17,6 +17,7 @@ import {
   includeUpcomingFromSearch,
   withUpcomingParam,
 } from "@/config/released-preference";
+import { withEndpointParam } from "@/features/tab/route";
 import {
   discoverPageUrl,
   discoverPathBase,
@@ -95,6 +96,18 @@ export interface TabIntent {
    * from (its redirect drops the query, so the intent has to carry it).
    */
   upcoming: boolean | null;
+  /** The source the address named, if it named one. */
+  endpoint: string | null;
+}
+
+/** The `endpoint` parameter's value, or null when the address names none. */
+function endpointFromUrlSearch(search: string): string | null {
+  try {
+    const value = new URLSearchParams(search || "").get("endpoint") ?? "";
+    return value.trim() || null;
+  } catch {
+    return null;
+  }
 }
 
 export function captureTabIntent(rawHref?: string): TabIntent | null {
@@ -118,6 +131,7 @@ export function captureTabIntent(rawHref?: string): TabIntent | null {
       id,
       page: pageFromSearch(url.search),
       upcoming: includeUpcomingFromSearch(url.search),
+      endpoint: endpointFromUrlSearch(url.search),
     };
   } catch {
     return null;
@@ -271,6 +285,7 @@ export function ensureTabInjected(): void {
   ) {
     const wanted = tabIntent.page;
     _state.pageIncludeUpcoming = tabIntent.upcoming;
+    _state.pageEndpoint = tabIntent.endpoint;
     tabIntent = null;
     if (wanted !== null) _state.pendingPage = wanted;
     activateTab();
@@ -301,7 +316,13 @@ function syncDiscoverUrl(on: boolean): void {
     // The page layer of the released filter rides along, as the toolbar wrote
     // it (config/released-preference).
     replaceUrlSilently(
-      withUpcomingParam(discoverPageUrl(base, page), _state.pageIncludeUpcoming)
+      withEndpointParam(
+        withUpcomingParam(
+          discoverPageUrl(base, page),
+          _state.pageIncludeUpcoming
+        ),
+        _state.pageEndpoint
+      )
     );
     return;
   }
@@ -309,6 +330,7 @@ function syncDiscoverUrl(on: boolean): void {
   url.searchParams.delete("tab");
   url.searchParams.delete("p");
   url.searchParams.delete("upcoming");
+  url.searchParams.delete("endpoint");
   replaceUrlSilently(url.pathname + url.search + url.hash);
 }
 
@@ -351,6 +373,7 @@ export function activateTab(): void {
   const liveSearch = String(window.location.search || "");
   if (discoverTabRequested(liveSearch)) {
     _state.pageIncludeUpcoming = includeUpcomingFromSearch(liveSearch);
+    _state.pageEndpoint = endpointFromUrlSearch(liveSearch);
   }
 
   // The address may name a page (`&p=5`): that is where this tab opens, once
@@ -381,6 +404,7 @@ export function deactivateTab(): void {
   // The page layer belongs to the address this tab owns; leaving drops it
   // with the parameter (see syncDiscoverUrl).
   _state.pageIncludeUpcoming = null;
+  _state.pageEndpoint = null;
   syncDiscoverUrl(false);
   const tabLink = document.querySelector(".sdr-nav-link");
   const pane = document.querySelector<HTMLElement>(".sdr-tab-pane");

@@ -27,6 +27,7 @@ import {
   viewDataKeys,
 } from "./page-data";
 import {
+  openEntitySource,
   setIncludeUpcoming,
   switchPerfTab,
   switchStudioTab,
@@ -86,6 +87,9 @@ export function installDiscoverPage(): void {
     },
     setIncludeUpcoming: (includeUpcoming) => {
       setIncludeUpcoming(includeUpcoming);
+    },
+    openEntitySource: (kind, boxId, endpoint) => {
+      openEntitySource(kind, boxId, endpoint);
     },
     // v20 has no per-performer ignore: a decision is one scene on one source.
     ignoredPerformers: () => ({}),

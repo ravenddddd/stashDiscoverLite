@@ -21,6 +21,13 @@ export interface SourceBox {
   api_key?: string;
 }
 
+/** One source that carries an entity, and the id it knows the entity by. */
+export interface EntitySource {
+  endpoint: string;
+  boxId: string;
+  name: string;
+}
+
 /** The stored list, or null when the setting is missing or not a list. */
 export function parseSourceOrder(raw: unknown): SourceEntry[] | null {
   const text = typeof raw === "string" ? raw.trim() : "";
@@ -147,6 +154,76 @@ export function firstEnabledSource<T extends SourceBox>(
     if (box) return box;
   }
   return null;
+}
+
+/**
+ * The sources that carry one entity, in the settings' enabled order.
+ *
+ * `stashIds` is the entity's links (an endpoint and the box id there); the
+ * order and the enabled flag come from the settings, as everywhere else.
+ */
+export function entitySources(
+  stashIds: ReadonlyArray<{
+    endpoint?: string | null;
+    stash_id?: string | null;
+  }>,
+  boxes: readonly SourceBox[],
+  settings: Record<string, unknown> | null | undefined,
+  nameFor: (endpoint: string, fallback?: string) => string
+): EntitySource[] {
+  const byEndpoint = new Map<string, string>();
+  for (const link of stashIds) {
+    const endpoint = String(link?.endpoint ?? "")
+      .trim()
+      .toLowerCase();
+    const boxId = String(link?.stash_id ?? "").trim();
+    if (endpoint && boxId && !byEndpoint.has(endpoint)) {
+      byEndpoint.set(endpoint, boxId);
+    }
+  }
+  const out: EntitySource[] = [];
+  for (const entry of savedSources(settings, boxes)) {
+    if (!entry.enabled) continue;
+    const boxId = byEndpoint.get(entry.endpoint.toLowerCase());
+    if (!boxId) continue;
+    const box = boxes.find(
+      (candidate) => candidate.endpoint === entry.endpoint
+    );
+    out.push({
+      endpoint: entry.endpoint,
+      boxId,
+      name: nameFor(entry.endpoint, box?.name),
+    });
+  }
+  return out;
+}
+
+/**
+ * Which of those sources an entity page uses: the address's own choice, then
+ * this browser tab's pick, then the settings' first enabled one.
+ */
+export function pickEntitySource(
+  candidates: readonly EntitySource[],
+  pageEndpoint?: string | null,
+  session?: string | null
+): EntitySource | null {
+  const find = (wanted: string): EntitySource | undefined => {
+    const lower = wanted.toLowerCase();
+    return candidates.find(
+      (candidate) => candidate.endpoint.toLowerCase() === lower
+    );
+  };
+  const page = String(pageEndpoint ?? "").trim();
+  if (page) {
+    const found = find(page);
+    if (found) return found;
+  }
+  const pick = String(session ?? "").trim();
+  if (pick) {
+    const found = find(pick);
+    if (found) return found;
+  }
+  return candidates[0] ?? null;
 }
 
 /** The list with one entry moved to another position. */

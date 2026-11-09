@@ -13,6 +13,7 @@ import { Button } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 import { FilteredToolbar } from "@/ui/filtered-toolbar";
+import { SourceSwitch } from "@/ui/source-switch";
 import { SelectionBar } from "./selection-bar";
 import {
   changePerPage,
@@ -20,6 +21,7 @@ import {
   scanEntity,
   setReleasedOnly,
   setSearchQuery,
+  setSource,
   setZoom,
 } from "../controller";
 
@@ -56,6 +58,14 @@ export function TabToolbar(): unknown {
             {t("tab.scan.button")}
           </Button>
         ) : null
+      }
+      sourceSwitch={
+        <SourceSwitch
+          id="sdr-tab-source"
+          options={state.sourceOptions}
+          value={state.sourceEndpoint}
+          onPick={(endpoint) => void setSource(endpoint)}
+        />
       }
       selection={state.selecting ? <SelectionBar /> : null}
     />

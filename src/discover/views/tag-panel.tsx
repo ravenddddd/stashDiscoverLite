@@ -21,6 +21,7 @@ import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
 import { StateBox } from "../ui/status";
 import { TagPage, type TagProfile } from "@/native/TagPage";
 import { FilterScenes, type SceneItemLike } from "./entity-scenes";
+import { EntitySourceSwitch } from "../ui/entity-source-switch";
 
 /** The source the page's datasets were built from. */
 function currentSource():
@@ -247,6 +248,20 @@ export function TagFilterView(): unknown {
     </>
   );
 
+  const sourceSwitch = (
+    <EntitySourceSwitch
+      stashIds={profile?.stashIds ?? []}
+      value={endpoint}
+      onPick={(candidate) =>
+        pageActions().openEntitySource?.(
+          "tag",
+          candidate.boxId,
+          candidate.endpoint
+        )
+      }
+    />
+  );
+
   return (
     <TagPage
       profile={profile ?? {}}
@@ -267,6 +282,7 @@ export function TagFilterView(): unknown {
               items={recent}
               releasedOnly={!includeUpcoming}
               onReleasedOnly={toggleReleased}
+              sourceSwitch={sourceSwitch}
             />
           ) : (
             <StateBox kind="loading" />
@@ -281,6 +297,7 @@ export function TagFilterView(): unknown {
               items={works}
               releasedOnly={!includeUpcoming}
               onReleasedOnly={toggleReleased}
+              sourceSwitch={sourceSwitch}
             />
           ) : (
             <StateBox kind="loading" />

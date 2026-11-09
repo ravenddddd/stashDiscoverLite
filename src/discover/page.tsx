@@ -572,6 +572,25 @@ export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
   notifyPage();
 }
 
+/**
+ * Opens one entity on another source's page: the path carries the id that
+ * source knows it by, the query names the source.
+ */
+export function openEntitySource(
+  kind: "performer" | "studio" | "tag",
+  boxId: string,
+  endpoint: string
+): void {
+  const path = `${DISCOVER_PATH}/${kind}/${encodeURIComponent(boxId)}?endpoint=${encodeURIComponent(endpoint)}`;
+  try {
+    if (router?.push) router.push(path);
+    else window.history.pushState({}, "", appUrl(path));
+  } catch {
+    /* the address is a convenience */
+  }
+  notifyPage();
+}
+
 /** Drop the current view's datasets so the next read uses the new filter. */
 function reloadViewData(): void {
   _dp.d = {};

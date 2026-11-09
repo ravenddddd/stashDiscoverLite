@@ -44,6 +44,8 @@ export function FilteredToolbar(props: {
   onReleasedOnly(on: boolean): void;
   /** A surface-specific control, e.g. the tab's "scan" button. */
   extra?: unknown;
+  /** The entity's source switch, drawn after the page size. */
+  sourceSwitch?: unknown;
   /** The tab's multi-select bar, when selection mode is on. */
   selection?: unknown;
 }): unknown {
@@ -110,6 +112,8 @@ export function FilteredToolbar(props: {
         pageSize={props.perPage}
         setPageSize={(size) => props.onPerPage(size)}
       />
+
+      {props.sourceSwitch}
 
       {/* The released-only switch: on by default, matching the catalogue's
           own default. Turning it off adds the not-yet-released rows, which

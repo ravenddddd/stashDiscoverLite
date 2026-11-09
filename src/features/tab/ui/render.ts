@@ -74,7 +74,9 @@ export function renderTabContent(): void {
 
   publishTabView({
     toolbar: {
-      visible: true,
+      // The first read hides the whole chrome: the toolbar arrives with the
+      // content instead of flashing above the loading panel.
+      visible: _state.viewState !== "loading",
       searchQuery: _state.searchQuery || "",
       sortDir: _state.sortDir,
       perPage: _state.perPage,
@@ -82,6 +84,8 @@ export function renderTabContent(): void {
       selecting: !!getSelection().on,
       filterable: local,
       releasedOnly: _state.releasedOnly,
+      sourceOptions: _state.sourceOptions,
+      sourceEndpoint: _state.sourceEndpoint,
     },
     footer: {
       visible: true,

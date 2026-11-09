@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  entitySources,
   firstEnabledSource,
   orderedSources,
   parseSourceOrder,
+  pickEntitySource,
   reconcileSources,
   savedSources,
 } from "@/config/source-order";
@@ -173,5 +175,82 @@ describe("orderedSources", () => {
         "https://stashdb.org/graphql"
       )?.name
     ).toBe("StashDB");
+  });
+});
+
+describe("entitySources", () => {
+  const nameFor = (endpoint: string, fallback?: string) => fallback ?? endpoint;
+
+  it("keeps the enabled sources that carry the entity, in settings order", () => {
+    const settings = {
+      sources: JSON.stringify([
+        { endpoint: "https://stashdb.org/graphql", enabled: true },
+        { endpoint: "https://javstash.org/graphql", enabled: true },
+      ]),
+    };
+    const links = [
+      { endpoint: "https://javstash.org/graphql", stash_id: "j-1" },
+      { endpoint: "https://stashdb.org/graphql", stash_id: "s-1" },
+    ];
+    expect(entitySources(links, BOXES, settings, nameFor)).toEqual([
+      {
+        endpoint: "https://stashdb.org/graphql",
+        boxId: "s-1",
+        name: "StashDB",
+      },
+      {
+        endpoint: "https://javstash.org/graphql",
+        boxId: "j-1",
+        name: "JAVStash",
+      },
+    ]);
+  });
+
+  it("drops a source the settings switched off", () => {
+    const settings = {
+      sources: JSON.stringify([
+        { endpoint: "https://stashdb.org/graphql", enabled: false },
+        { endpoint: "https://javstash.org/graphql", enabled: true },
+      ]),
+    };
+    const links = [
+      { endpoint: "https://javstash.org/graphql", stash_id: "j-1" },
+      { endpoint: "https://stashdb.org/graphql", stash_id: "s-1" },
+    ];
+    const found = entitySources(links, BOXES, settings, nameFor);
+    expect(found.map((source) => source.endpoint)).toEqual([
+      "https://javstash.org/graphql",
+    ]);
+  });
+});
+
+describe("pickEntitySource", () => {
+  const candidates = [
+    { endpoint: "https://javstash.org/graphql", boxId: "j", name: "JAVStash" },
+    { endpoint: "https://stashdb.org/graphql", boxId: "s", name: "StashDB" },
+  ];
+
+  it("prefers the page's own choice", () => {
+    expect(
+      pickEntitySource(candidates, "https://stashdb.org/graphql", null)
+        ?.endpoint
+    ).toBe("https://stashdb.org/graphql");
+  });
+
+  it("falls back to the session pick", () => {
+    expect(
+      pickEntitySource(candidates, null, "https://stashdb.org/graphql")
+        ?.endpoint
+    ).toBe("https://stashdb.org/graphql");
+  });
+
+  it("falls back to the first candidate, and ignores one that carries nothing", () => {
+    expect(pickEntitySource(candidates, null, null)?.endpoint).toBe(
+      "https://javstash.org/graphql"
+    );
+    expect(
+      pickEntitySource(candidates, "https://other.example/graphql", null)
+        ?.endpoint
+    ).toBe("https://javstash.org/graphql");
   });
 });

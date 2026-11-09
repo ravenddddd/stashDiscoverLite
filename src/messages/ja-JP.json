@@ -131,6 +131,7 @@
   "dp.shell.sourcePickHint": "このタブで別のデータソースを使う",
   "dp.shell.title": "発見",
   "dp.shell.updating": "更新中…",
+  "dp.sourceSwitch.title": "ソースを切り替え",
   "dp.state.empty": "まだ何もありません",
   "dp.state.error": "読み込みに失敗",
   "dp.state.loading": "読み込み中…",

@@ -6,6 +6,7 @@
  * the slice they draw, so a toolbar change does not re-render the grid.
  */
 import { create } from "zustand";
+import type { EntitySource } from "@/config/source-order";
 import type { SceneCardView } from "@/ui/scene-card-view";
 
 export type SortDirection = "ASC" | "DESC";
@@ -30,6 +31,10 @@ export interface ToolbarView {
   filterable: boolean;
   /** "Released only" is on: scenes that are not out yet are hidden. */
   releasedOnly: boolean;
+  /** The sources this entity is linked to, when there is a choice. */
+  sourceOptions: EntitySource[];
+  /** The source the tab is reading now. */
+  sourceEndpoint: string;
 }
 
 export interface FooterView {
@@ -91,6 +96,8 @@ export const useTabView = create<TabViewStore>((set) => ({
     selecting: false,
     filterable: false,
     releasedOnly: true,
+    sourceOptions: [],
+    sourceEndpoint: "",
   },
   footer: EMPTY_FOOTER,
   cards: { visible: false, cards: [], zoom: 1, revision: 0 },

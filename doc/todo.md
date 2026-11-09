@@ -468,13 +468,13 @@ it; the extra sorts/filters need a concrete field list first).
 
 ### Data sources
 
-4. **A source switch on the entity tab** when the entity is linked to more
-   than one stash-box: the toolbar names the current source and can change it.
-   Today the tab takes `queryBoxes[0]` (the preferred or first match), and the
-   counts, `stream_state` and the Scan scope are all per source, so switching is
-   a reload of the same entity on another source, not new storage. Same seam as
-   #5 — do them together, and let the tab's choice follow the enabled order
-   unless the reader picked one for that entity.
+4. **A source switch on the entity tab — done (2026-11-10).** When the
+   entity is linked to more than one enabled source, the tab's toolbar names
+   the current source and switches to another. The choice has the same three
+   layers as the released filter: the address's `endpoint` parameter, then this
+   browser tab's source pick, then the settings' first enabled one; a switch
+   names the source in the address and re-reads the same entity there (counts,
+   `stream_state` and the Scan scope are per source, nothing new is stored).
 
 5. **The settings' source is an ordered list — done (2026-11-09).** The
    single `preferredBox` select became a list of Stash's configured boxes with
@@ -483,7 +483,10 @@ it; the extra sorts/filters need a concrete field list first).
    and a v20 `preferredBox` migrates to the front of it on read. The Discover
    page and the performer tab both take the first enabled entry. SortableJS
    adds about 128 KB to the unminified bundle — the minify decision is due.
-   Still open: the page-level source switcher of its own.
+   The page-level switcher is done (2026-11-10): the Discover performer,
+   studio and tag pages show one when the entity has links on more than one
+   enabled source; picking one opens the same entity under the id that source
+   knows, with `?endpoint=` naming the source (the page layer).
 
 6. **Studio and tag detail pages in the Discover page.** The studio page is
    done (2026-11-09): `/studio/<box id>[/recent|/scenes]?endpoint=` renders

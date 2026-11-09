@@ -15,6 +15,7 @@ import { pageActions } from "../context";
 import { pageState as state } from "../state";
 import { loadLinkedPerformers } from "../data/source";
 import { FilterScenes, type SceneItemLike } from "./entity-scenes";
+import { EntitySourceSwitch } from "../ui/entity-source-switch";
 import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
 import { StateBox } from "../ui/status";
 import type { PerformerDetail } from "@/native/PerformerPage";
@@ -322,6 +323,34 @@ export function PerfFilterView(): unknown {
       ) : null}
     </>
   );
+  // The sources this performer is linked to, and the page-level switch
+  // between them. A source-only performer has just the one.
+  const sourceLinks = (
+    (
+      detail as {
+        stash_ids?: Array<{ endpoint?: string; stash_id?: string }>;
+      } | null
+    )?.stash_ids ?? []
+  ).filter((link) => link?.endpoint && link?.stash_id);
+  const resolvedLinks = sourceLinks.length
+    ? sourceLinks
+    : endpoint && performer?.stashId
+      ? [{ endpoint, stash_id: String(performer.stashId) }]
+      : [];
+  const sourceSwitch = (
+    <EntitySourceSwitch
+      stashIds={resolvedLinks}
+      value={endpoint}
+      onPick={(candidate) =>
+        pageActions().openEntitySource?.(
+          "performer",
+          candidate.boxId,
+          candidate.endpoint
+        )
+      }
+    />
+  );
+
   return (
     <PerformerPage
       loading={detailLoading}
@@ -379,6 +408,7 @@ export function PerfFilterView(): unknown {
               items={recent}
               releasedOnly={!includeUpcoming}
               onReleasedOnly={toggleReleased}
+              sourceSwitch={sourceSwitch}
             />
           ) : (
             <StateBox kind="loading" />
@@ -393,6 +423,7 @@ export function PerfFilterView(): unknown {
               items={works}
               releasedOnly={!includeUpcoming}
               onReleasedOnly={toggleReleased}
+              sourceSwitch={sourceSwitch}
             />
           ) : (
             <StateBox kind="loading" />

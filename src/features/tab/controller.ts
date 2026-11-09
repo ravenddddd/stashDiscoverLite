@@ -12,9 +12,10 @@ import {
   withUpcomingParam,
 } from "@/config/released-preference";
 import { type PluginSettings, getPluginSettings } from "@/config/settings";
-import { orderedSources } from "@/config/source-order";
+import { entitySources, pickEntitySource } from "@/config/source-order";
 import { sessionSource } from "@/config/session-source";
 import { t } from "@/lib/i18n";
+import { boxNameForEndpoint } from "@/lib/box-name";
 import { runPluginTask, scanScope } from "@/api/catalog";
 import { countOwnedOnSource } from "@/data/local-owned";
 import { toast } from "@/ui/toast";
@@ -24,6 +25,7 @@ import {
   discoverPageUrl,
   discoverPathBase,
   replaceUrlSilently,
+  withEndpointParam,
 } from "@/features/tab/route";
 import {
   type LocalEntity,
@@ -151,28 +153,28 @@ function selectQueryBoxes(
   settings: PluginSettings,
   stashIdMap: Record<string, string>
 ): void {
-  // The tab reads from the source the reader enabled first, in their order —
-  // the same list the Discover page and the background reads use.
-  const order = orderedSources(settings, boxes, sessionSource());
-  const ranked: StashBox[] = [];
-  for (const entry of order) {
-    if (!entry.enabled) continue;
-    const box = boxes.find(
-      (candidate) => candidate.endpoint === entry.endpoint
-    );
-    if (box) ranked.push(box);
-  }
-  const queryBoxes = ranked.filter(
-    (box) => !!stashIdMap[box.endpoint.toLowerCase()]
+  // The sources that carry this entity, in the settings' order. The address's
+  // own choice wins, then this browser tab's pick, then the first enabled one
+  // — the same three layers the Discover page uses.
+  const links = Object.entries(stashIdMap).map(([endpoint, stash_id]) => ({
+    endpoint,
+    stash_id,
+  }));
+  const candidates = entitySources(links, boxes, settings, boxNameForEndpoint);
+  _state.sourceOptions = candidates;
+  const chosen = pickEntitySource(
+    candidates,
+    _state.pageEndpoint,
+    sessionSource()
   );
+  _state.sourceEndpoint = chosen?.endpoint ?? "";
 
-  // One source per tab (v20: a row belongs to one source). The first match is
-  // the first enabled source carrying this entity.
-  _state.queryBoxes = queryBoxes.slice(0, 1);
+  // One source per tab (v20: a row belongs to one source).
+  _state.queryBoxes = chosen
+    ? boxes.filter((box) => box.endpoint === chosen.endpoint).slice(0, 1)
+    : [];
   const boxStashIds: Record<string, string> = {};
-  for (const box of _state.queryBoxes) {
-    boxStashIds[box.endpoint] = stashIdMap[box.endpoint.toLowerCase()] ?? "";
-  }
+  if (chosen) boxStashIds[chosen.endpoint] = chosen.boxId;
   _state.boxStashIds = boxStashIds;
 }
 
@@ -227,11 +229,31 @@ function syncPageUrl(): void {
   if (!_state.tabActive) return;
   const base = discoverPathBase(_state.entityType, _state.performerId);
   if (!base) return;
-  const target = withUpcomingParam(
-    discoverPageUrl(base, _state.currentPage),
-    _state.pageIncludeUpcoming
+  const target = withEndpointParam(
+    withUpcomingParam(
+      discoverPageUrl(base, _state.currentPage),
+      _state.pageIncludeUpcoming
+    ),
+    _state.pageEndpoint
   );
   replaceUrlSilently(target);
+}
+
+/**
+ * The page-level source switch: the address names the source, then the tab
+ * re-reads this entity from it. Nothing new is stored — the counts, the
+ * stream state and the Scan scope are per source.
+ */
+export async function setSource(endpoint: string): Promise<void> {
+  const wanted = String(endpoint ?? "").trim();
+  if (!wanted) return;
+  if (!_state.sourceOptions.some((option) => option.endpoint === wanted)) {
+    return;
+  }
+  if (_state.pageEndpoint === wanted) return;
+  _state.pageEndpoint = wanted;
+  syncPageUrl();
+  await loadMissingScenes();
 }
 
 /** The page the reader asked for while another was still being read. */

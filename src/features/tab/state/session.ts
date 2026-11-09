@@ -1,4 +1,5 @@
 import type { StashBox } from "@/config/boxes";
+import type { EntitySource } from "@/config/source-order";
 import type { MissingSceneItem } from "@/features/tab/data/catalog-tab";
 
 /**
@@ -57,6 +58,15 @@ export interface SessionState {
   // sources
   queryBoxes: StashBox[];
   boxStashIds: Record<string, string>;
+  /**
+   * The page layer of the source: what the address's `endpoint` parameter
+   * says, or null when it names nothing.
+   */
+  pageEndpoint: string | null;
+  /** The sources this entity is linked to, in the settings' order. */
+  sourceOptions: EntitySource[];
+  /** The source the tab reads now (page layer, then session, then order). */
+  sourceEndpoint: string;
   // catalog data
   cachedMissing: MissingSceneItem[];
   /** The source's count for this entity (all pages). */
@@ -95,6 +105,9 @@ export const sessionState: SessionState = {
   modalDetail: null,
   queryBoxes: [],
   boxStashIds: {},
+  pageEndpoint: null,
+  sourceOptions: [],
+  sourceEndpoint: "",
   cachedMissing: [],
   tabTotal: 0,
   tabOwned: 0,
