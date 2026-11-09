@@ -1074,19 +1074,6 @@ body.sdr-modal-metrics.modal-open {
   height: 1.15em;
   color: var(--sdr-sx-acc);
 }
-.sdr-dp-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  color: var(--sdr-sx-tx2);
-  background: color-mix(in srgb, var(--sdr-sx-ui) 55%, transparent);
-  border: 1px solid var(--sdr-sx-line2);
-  white-space: nowrap;
-}
-.sdr-dp-chip b { color: var(--sdr-sx-tx); font-weight: 600; }
 .sdr-dp-updated {
   font-size: 12px;
   color: var(--sdr-sx-tx3);
@@ -2112,8 +2099,6 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
     text-align: left;
   }
 .sdr-dp-updated::before { content: "← "; color: var(--sdr-sx-tx3); }
-.sdr-dp-chips { order: 2; flex-basis: 100%; }
-.sdr-dp-chips:empty { display: none; }
 .sdr-dp-page .sdr-card-grid .studio-overlay,
   .sdr-dp-modal-scenes .sdr-card-grid .studio-overlay {
     top: 4px;

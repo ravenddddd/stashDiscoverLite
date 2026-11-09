@@ -14,7 +14,6 @@
 import { t } from "@/lib/i18n";
 import { Button, faRotate, faSatelliteDish, Icon } from "@/native/stash";
 import { React } from "@/ui/react";
-import { boxNameForEndpoint } from "@/lib/box-name";
 import { appUrl } from "@/lib/url";
 import { syncStickyEnv } from "@/features/discover/sticky";
 import { sweepOrphanCaches } from "./data/cache";
@@ -80,25 +79,6 @@ function useNarrow(): boolean {
   return narrow;
 }
 
-/** The meta chip: which source the page is showing. */
-function Chips(): unknown {
-  const data = _dp.d.latest as
-    | {
-        source: { endpoint: string; name?: string };
-      }
-    | null
-    | undefined;
-  if (!data) return null;
-  return (
-    <span className="sdr-dp-chips">
-      <span className="sdr-dp-chip">
-        {t("dp.shell.chipSource")}{" "}
-        <b>{boxNameForEndpoint(data.source.endpoint, data.source.name)}</b>
-      </span>
-    </span>
-  );
-}
-
 function PageHead(): unknown {
   const narrow = useNarrow();
   // The relative time is the only thing that goes stale without a fetch.
@@ -145,7 +125,6 @@ function PageHead(): unknown {
         />
         <span>{t("dp.shell.title")}</span>
       </h2>
-      <Chips />
       <span
         className="sdr-dp-updated"
         aria-busy={_dp.refreshing ? "true" : "false"}

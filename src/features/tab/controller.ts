@@ -78,7 +78,9 @@ export async function loadMissingScenes(): Promise<void> {
     const box = _state.queryBoxes[0];
     const stashId = box ? _state.boxStashIds[box.endpoint] : "";
     if (!box || !stashId) {
-      _state.viewState = "no-ids";
+      // Nothing on an enabled source carries this entity: the tab is the empty
+      // grid the renderer draws for any list with no rows.
+      _state.viewState = "";
       requestTabRepaint();
       return;
     }

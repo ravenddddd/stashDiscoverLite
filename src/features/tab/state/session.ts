@@ -21,7 +21,6 @@ export type ViewState =
   | "content"
   | "empty"
   | "net-fail"
-  | "no-ids"
   | "no-box"
   | "fatal"
   | "no-match";
