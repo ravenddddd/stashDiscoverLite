@@ -269,6 +269,12 @@ timing, and the settings page draws it under the sync panel. What it still
 cannot say is which *sync pass* a request belonged to — the next step is a
 pass id on the row (or a small `sync_runs` table) and a per-pass summary.
 
+**Panel done (2026-11-10):** the request statistics card has the 24h/7d toggle
+(both windows in one `stats.box` answer), hourly/daily bars, and a collapsible
+detail section with per-source / per-operation / per-caller tables; the
+operation and caller labels are translated, with the raw GraphQL operation or
+plugin op in each label's tooltip.
+
 Shape when it is picked up: sync events through a small `src/lib/log.ts`
 wrapper (not written yet), an event store on the server, and a short log panel
 in the settings page next to the worker status.
@@ -321,6 +327,13 @@ The fix is scope before speed:
   `missing: true` mode is untouched: a future settings button can loop it
   through `runPluginOperation` (20 images per call, with `remaining` in the
   answer) and would inherit the same bandwidth cost, so it should say so.
+
+**Site icons (2026-11-10):** a scene's detail load now queues its
+`urls[].icon` with the other prefetches, and the downloader accepts
+`image/x-icon` / `image/svg+xml` (some boxes serve favicons). The list
+projections still carry no icon URLs, so an icon is cached when its scene is
+opened, not when a list renders — the list-time batch in the first bullet is
+still open.
 
 ## Cold start / imports
 
@@ -438,6 +451,21 @@ it; the extra sorts/filters need a concrete field list first).
    The token is generated in qBittorrent's WebUI (API key); the row should say
    where to find it.
 
+21. **The scene modal draws "Search Resources" only when Jackett is on.**
+    `features/modal/ui/actions.tsx` renders the button unconditionally, while
+    `features/modal/ui/search-panel.tsx` already resolves the state it needs —
+    `integrations.jackett`: the `jackettEnabled` flag, falling back to URL and
+    key both present — and hides the bar when it is off. With Jackett off the
+    button opens a panel that has nothing to search with, so gate the button on
+    the same answer. Read it through `usePluginSettings`
+    (`discover/use-plugin-settings.ts`) so a settings write re-renders the row,
+    and lift the fallback into one helper: the panel and the row must not be
+    able to disagree about what "on" means. Decide hidden vs disabled — the
+    request is "only show", but a disabled button with a title naming the
+    missing setting says why. The action row is flex; re-check its spacing once
+    the third button can disappear. Same seam as #1 and #2 — do them together
+    if they land close.
+
 ### Data sources
 
 4. **A source switch on the entity tab** when the entity is linked to more
@@ -504,11 +532,39 @@ it; the extra sorts/filters need a concrete field list first).
    helpers (`isWanted`, `counts`, `keysOf`) went with the same 3.31.394
    cleanup as #8, so the filter brings them back.
 
-11. Infinite paging on Newest and Trending. Both read `catalog.stream` one
-    slice at a time, and each page read only needs its own source pages, so
-    scrolling composes with the read path. The tab's jump limit and the read
-    path's twenty-page walk do not apply to one-page-at-a-time scrolling. Open:
-    infinite scroll or a "load more" button (the pager goes either way).
+11. **Paging on Newest and Trending — keep loading, ideally without a
+    ceiling.** (2026-11-10 request.) Today neither view can leave page 1:
+    `DrillView` (`discover/views/drill.tsx`) computes `totalPages` from the
+    items it already has, and the read asks for 30 rows, so the pager is one
+    page. The read path (`discover/data/datasets.ts`):
+    - `getLatestData` / `getTrendingData` go through `getStreamData`, which
+      calls `catalogStream` **without `offset`**, requests `max(perPage, 30)`
+      rows, and discards the answer's `count` / `total` / `stored` /
+      `complete`.
+    - The server is already paged: `backend/ops/streams.py` takes
+      `offset` + `limit` (`_clamp(…, 100, 500)`), fetches the source pages a
+      slice needs (`need = ceil((offset + limit) / 100)`), and caps a stream at
+      `MAX_PAGES = 20` (2000 rows) stored per key; past that `complete` reports
+      the end it knows. `trend.page` and `catalog.scenes` both take
+      offset/limit.
+    - The two streams answer counts differently: Newest's `count` is the
+      filtered total (missing-only and released-only are applied in the
+      catalog read); Trending's `count` is only the page length — its signal
+      for "more" is `stored` vs `total`, plus `complete`.
+    - “Infinite” is therefore bounded by two decisions, not bugs: `MAX_PAGES`
+      (raise it, or let an offset past `stored` fetch more), and the source's
+      own `TRENDING`/`DATE` sort depth (some boxes stop paging a sort at N
+      rows — check the live source before promising a bottomless list).
+    Client work: keep the loaded rows per view, fetch the slice a page change
+    needs, append and dedupe on `endpoint + scene id`, then re-run
+    `filterPipeline` on the merged list; take the pager's page count from the
+    server (`count` on Newest; `total`/`stored` on Trending), not from
+    `all.length`. Reset the rows when the source, the released toggle or a
+    refresh changes the dataset. The pager is the first cut (a jump to page N
+    needs rows up to `N * perPage`); a sentinel / "load more" can share the
+    same append path afterwards. Verify: page 2 differs, no duplicate cards
+    after going back and forward, a refresh does not append twice, and a short
+    source keeps one page and says it is complete.
 
 12. The co-star row shows 12 and stops; make it expandable, draw it as icons,
     and say who the co-stars are and how many shared scenes each has (the
@@ -530,6 +586,35 @@ it; the extra sorts/filters need a concrete field list first).
 14. More sort and filter options for the lists (the fields are already on the
     rows; this is the toolbar and the read payload). Deferred: needs a concrete
     field list before it can be sized.
+
+22. **The injected tab's toolbar should spend the load in the "not fully
+    scanned" state.** (2026-11-10 request.) While the tab is reading — the
+    first read, a page read, or the whole-list read behind a stream that has
+    just turned `complete` — the toolbar should look and behave like the
+    catalogue-not-stored case: the controls that depend on a complete list are
+    disabled, and they enable once the rows are actually local. Today the
+    toolbar's only input is `filterable`, published as `_state.tabComplete`
+    (`features/tab/ui/render.ts`), so the loading facts never reach it.
+    `TabToolbar` (`features/tab/ui/toolbar.tsx`) turns `!filterable` into
+    `locked`, which disables the search input and the sort select and reveals
+    the Scan button. Two gaps to check against the ask:
+    - `applyPage` sets `tabComplete` from the server's `complete` *before*
+      `loadTabAll` fetches the full list (`features/tab/data/sources.ts`), so
+      the toolbar unlocks while `cachedMissing` still holds one page — exactly
+      the loading window being described. `loadTabAll` also has no loading flag
+      of its own (`footer.loading` only covers `pageLoading` and
+      `viewState === "loading"`);
+    - only search and sort are ever disabled. Page size, the released toggle,
+      the source switch and zoom stay live during a read. Decide which are
+      meaningfully usable then — the source switch re-reads the entity, and the
+      Scan button (shown because the list is "not scanned") must not start a
+      second walk while one is in flight.
+    Shape: publish one `busy` fact from the renderer (`viewState ===
+    "loading" || pageLoading || wholeListLoading`) alongside `filterable`, and
+    let the toolbar disable on `busy || !filterable`; do not let each control
+    re-derive it. Verify on a slow first visit and on a list that turns
+    `complete` mid-read: nothing filterable responds until the local rows are
+    there, then everything unlocks in one step.
 
 ### Entities
 
@@ -585,6 +670,51 @@ it; the extra sorts/filters need a concrete field list first).
     — none of which the plugin does today.
 
 
+
+## Native plugin settings card — a jump to the plugin page
+
+Stash's Settings → Plugins list draws one card per plugin
+(`ui/v2.5/src/components/Settings/SettingsPluginsPanel.tsx`). The header row
+(`topLevel`) holds the manifest-url link button, an optional Reload UI button
+and Enable/Disable; the body holds the yml settings form (`PluginSettings`)
+and, when the card is expanded, its rows. The card is collapsed by default
+whenever the plugin has hooks or settings, so the header is the only
+always-visible strip.
+
+Wanted: a button in that row that opens the plugin's own settings view,
+`${DISCOVER_PATH}/settings` (views are path segments; the route is registered
+as `${DISCOVER_PATH}/:view?` and the page's settings tab already links there
+by path).
+
+Seam:
+
+- `SettingGroup` and `PluginSettings` are both `PatchComponent`-wrapped, so
+  `PluginApi.patch.before` can edit their props — the same mechanism as the
+  CheckboxGroup and MainNavBar patches in `features/discover/nav.tsx`; no DOM
+  observer is needed.
+- The two placements trade robustness for visibility: `SettingGroup` has no
+  plugin id, only `settingProps.heading` (`"<name> (<version>)"`), so the
+  header placement means prefix-matching the manifest name (put the name in
+  `constants.ts` and assert it against the yml in the artifact test);
+  `PluginSettings` carries `pluginID` exactly but renders inside the collapsed
+  body, so the button costs one expansion click.
+- Match the external link's look (`Button` with `className="minimal link"`,
+  the faLink icon) and pick the navigation: a plain `<a href>` reloads the
+  SPA; a router `Link` needs `Api.libraries.ReactRouterDOM`, which the nav
+  entry already uses. `SettingGroup.onDivClick` already ignores `button`/`a`
+  targets, so the click will not toggle the card.
+- The label needs all four catalogs. Patch callbacks run under Stash's top
+  error boundary: wrap everything in try/catch and return the props untouched
+  on any failure, as `nav.tsx` does.
+- Upstream solved a near-identical injection for its connection-test button
+  (commit `6252b58` in `k6cc/stash-jav-tools`): it locates the forum-link
+  `Button` by `props.href` and inserts before it with an `<a>`. Read it before
+  writing ours, but verify it against this Stash version's component names.
+
+Verify: one button, only on our card, appears on first paint and after the
+card re-renders (no double insertion), opens the settings view, and stays
+harmless when the plugin is disabled, the card is collapsed, or the patch API
+is missing.
 
 ## Publishing stashDiscover-ravend (parked 2026-11-09)
 
