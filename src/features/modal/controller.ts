@@ -188,6 +188,10 @@ export function openModal(
     .then((row) => {
       // A late detail from the previous scene must not paint the new one.
       if (seq !== modalSeq) return;
+      // The link groups draw the site icons; queue them with the covers so
+      // the next open of this scene is local. The detail row is the only
+      // read that carries them (the list projection leaves the URLs out).
+      if (row) prefetchImages((row.urls ?? []).map((url) => url.icon));
       const detail = row
         ? {
             scene: catalogDetailToScene(row),

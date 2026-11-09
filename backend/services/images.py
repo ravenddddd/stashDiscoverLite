@@ -17,6 +17,12 @@ IMAGE_EXT = {
     "image/png": "png",
     "image/webp": "webp",
     "image/gif": "gif",
+    # Site icons: some boxes serve them as favicons, not as png/webp. The
+    # category requests take the file as it comes; a browser renders `.ico`
+    # in an `<img>` fine.
+    "image/x-icon": "ico",
+    "image/vnd.microsoft.icon": "ico",
+    "image/svg+xml": "svg",
     "image/avif": "avif",
 }
 

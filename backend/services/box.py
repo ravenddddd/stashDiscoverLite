@@ -363,23 +363,6 @@ def scene_count(box, scene_input, timeout=DEFAULT_TIMEOUT):
     return int((data.get("queryScenes") or {}).get("count") or 0)
 
 
-def performer_page(box, performer_input, timeout=DEFAULT_TIMEOUT):
-    """One page of performers (the trending list reads this)."""
-    page, per_page = _input_paging(performer_input)
-    data = query(
-        box,
-        "query($input:PerformerQueryInput!){queryPerformers(input:$input){count"
-        " performers{id name gender birth_date images{url} scene_count}}}",
-        {"input": performer_input},
-        timeout,
-        op="queryPerformers",
-        page=page,
-        per_page=per_page,
-        summarize=_page_summary("queryPerformers", "performers"),
-    )
-    return data.get("queryPerformers") or {}
-
-
 def scene_detail(box, scene_id, timeout=DEFAULT_TIMEOUT):
     data = query(
         box,
