@@ -47,10 +47,10 @@ describe("serverText", () => {
   it("joins several parts with a middle dot", () => {
     expect(
       serverText([
-        { code: "stashbox.keySet" },
-        { code: "stashbox.linked", params: { n: 2 } },
+        { code: "common.unreachable", params: { host: "jackett:9117" } },
+        { code: "jackett.reachable", params: { host: "jackett:9117" } },
       ])
-    ).toBe("API key set · 2 performers in your library carry this box's ID");
+    ).toBe("Can't reach jackett:9117 · jackett:9117 reachable");
   });
 
   it("shows a third-party body as-is", () => {

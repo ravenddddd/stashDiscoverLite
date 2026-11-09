@@ -1,13 +1,15 @@
 """The settings page's Test button.
 
-Three checks, each returning its own row; the frontend draws the tick or cross
+Two checks, each returning its own row; the frontend draws the tick or cross
 and turns the message objects into sentences in the UI language:
 
     jackett      Torznab `t=caps` — the lightest request, but Jackett checks
                  the API key on it too
     qbittorrent  login → app/version, plus the default save path
-    stash-box    reads the Stash configuration and counts local performers,
-                 deliberately sending no request to any box
+
+A stash-box is not tested here: Stash owns its connection (its own scraper and
+metadata-provider checks answer for it), and this plugin reads the box only
+through the cached catalog anyway.
 
 `detail` and `hint` are `{"code", "params"}` objects, or — for a third-party
 response body, which is data and not text — a plain string that is shown as-is.
@@ -144,73 +146,12 @@ def _downloader(cfg):
     return item
 
 
-def _stashboxes(stash):
-    """Reads the configuration and the library only — no box request."""
-    try:
-        data = stash.graphql(
-            "{configuration{general{stashBoxes{name endpoint api_key}}}}"
-        )
-        boxes = (
-            ((data.get("configuration") or {}).get("general") or {})
-            .get("stashBoxes")
-        ) or []
-    except Exception as exc:
-        return [{
-            "key": "stashbox", "label": "stash-box", "ok": False,
-            "detail": message("stashbox.configFailed", error=str(exc)),
-            "hint": None,
-        }]
-    if not boxes:
-        return [{
-            "key": "stashbox", "label": "stash-box", "ok": False,
-            "detail": message("stashbox.none"),
-            "hint": message("stashbox.noneHint"),
-        }]
-    counts = {}
-    try:
-        pdata = stash.graphql(
-            "{findPerformers(filter:{per_page:-1})"
-            "{performers{stash_ids{endpoint stash_id}}}}"
-        )
-        for performer in (pdata.get("findPerformers") or {}).get(
-            "performers"
-        ) or []:
-            for sid in performer.get("stash_ids") or []:
-                ep = (sid.get("endpoint") or "").lower()
-                if ep:
-                    counts[ep] = counts.get(ep, 0) + 1
-    except Exception as exc:
-        return [{
-            "key": "stashbox", "label": "stash-box", "ok": False,
-            "detail": message("stashbox.countFailed", error=str(exc)),
-            "hint": None,
-        }]
-    out = []
-    for box in boxes:
-        ep = (box.get("endpoint") or "").lower()
-        n = counts.get(ep, 0)
-        has_key = bool((box.get("api_key") or "").strip())
-        out.append({
-            "key": "stashbox:" + ep,
-            "label": box.get("name") or _host_of(ep),
-            "ok": has_key and n > 0,
-            # Two parts, joined by the panel with a middle dot.
-            "detail": [
-                message("stashbox.keySet" if has_key else "stashbox.keyMissing"),
-                message("stashbox.linked", n=n),
-            ],
-            "hint": None if n else message("stashbox.noneLinkedHint"),
-        })
-    return out
-
-
 def run(ctx):
     items = [
         item
         for item in (_jackett(ctx.config), _downloader(ctx.config))
         if item is not None
     ]
-    items.extend(_stashboxes(ctx.stash))
     log.info(
         "connection test → "
         + ", ".join(

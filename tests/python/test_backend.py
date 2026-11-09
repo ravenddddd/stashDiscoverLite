@@ -204,6 +204,19 @@ class IntegrationSwitchTest(unittest.TestCase):
         ]
         self.assertEqual(items, [])
 
+    def test_the_connection_test_has_no_stash_box_rows(self):
+        # Stash owns its stash-box connections; the plugin's test says nothing
+        # about them, not even a row that always passes.
+        from backend.ops import diagnostics
+
+        class Ctx:
+            config = {"jackettEnabled": False, "downloaderEnabled": False}
+            stash = object()
+
+        result = diagnostics.run(Ctx())
+        self.assertEqual(result["items"], [])
+        self.assertTrue(result["ok"])
+
 
 class QbittorrentAddTest(unittest.TestCase):
     def write(self, status, body):

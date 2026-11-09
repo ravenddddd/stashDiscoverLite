@@ -41,15 +41,6 @@ PARAMS = {
     "qb.sessionRejectedHint": (),
     "qb.ready": ("host", "version"),
     "qb.savePath": ("path",),
-    # Connection test: stash-box.
-    "stashbox.configFailed": ("error",),
-    "stashbox.none": (),
-    "stashbox.noneHint": (),
-    "stashbox.countFailed": ("error",),
-    "stashbox.keySet": (),
-    "stashbox.keyMissing": (),
-    "stashbox.linked": ("n",),
-    "stashbox.noneLinkedHint": (),
     # Shared.
     "common.unreachable": ("host",),
     "common.httpStatus": ("status",),
