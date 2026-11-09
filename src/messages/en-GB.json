@@ -95,8 +95,6 @@
   "dp.relTime.hours": "updated {n} h ago",
   "dp.relTime.minutes": "updated {n} min ago",
   "dp.relTime.now": "updated just now",
-  "dp.route.disabled": "The Discover page is disabled in settings; the entry disappears after a browser refresh.",
-  "dp.route.loadFailed": "The Discover page module did not load within 30 seconds — retrying usually fixes it.",
   "dp.settings.downloader": "Downloader",
   "dp.settings.downloaderHint": "Push search results from the scene modal to the downloader.",
   "dp.settings.downloaderPass": "Downloader password",

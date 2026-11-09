@@ -14,7 +14,9 @@
 import { t } from "@/lib/i18n";
 import { Button, faRotate, faSatelliteDish, Icon } from "@/native/stash";
 import { React } from "@/ui/react";
-import { appUrl, brandNameWith, syncStickyEnv } from "./bridge";
+import { brandNameForEndpoint } from "@/lib/brand";
+import { appUrl } from "@/lib/url";
+import { syncStickyEnv } from "@/features/discover/sticky";
 import { sweepOrphanCaches } from "./data/cache";
 import { refreshStreams } from "./data/live";
 import { ensureData, doRefresh, viewDataKeys } from "./page-data";
@@ -89,7 +91,7 @@ function Chips(): unknown {
     <span className="sdr-dp-chips">
       <span className="sdr-dp-chip">
         {t("dp.shell.chipSource")}{" "}
-        <b>{brandNameWith(data.source.endpoint, data.source.name)}</b>
+        <b>{brandNameForEndpoint(data.source.endpoint, data.source.name)}</b>
       </span>
     </span>
   );

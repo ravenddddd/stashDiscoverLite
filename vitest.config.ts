@@ -23,9 +23,9 @@ export default defineConfig({
     environment: "node",
     coverage: {
       provider: "v8",
-      // Everything that has been moved out of main.ts. The legacy bundle is
-      // excluded on purpose: it is upstream's code, and a percentage over it
-      // would hide how much of the *moved* code is covered.
+      // The plugin's own modules. Upstream's pre-rewrite bundle is not in the
+      // tree any more (git history keeps it), so the percentage describes
+      // current code only.
       include: [
         "src/lib/**/*.ts",
         "src/api/**/*.ts",

@@ -95,11 +95,12 @@ test("opens the scene modal with box metadata and closes it", async ({
   ).toHaveCount(1);
 
   // The carousel is Stash's Bootstrap one. Only the cover was stored, so there
-  // is a single slide and the controls and indicators stay hidden.
+  // is a single slide and the controls and indicators stay hidden. The image
+  // is served through the plugin's own cache route, not the box URL.
   await expect(page.locator(".sdr-carousel")).toHaveCount(1);
   await expect(
     page.locator(".sdr-carousel .carousel-item.active img")
-  ).toHaveAttribute("src", /cover\.jpg/);
+  ).toHaveAttribute("src", /assets\/cache\//);
   await expect(page.locator(".sdr-carousel .carousel-indicators")).toHaveCount(
     0
   );
@@ -127,7 +128,8 @@ test("opens the scene modal with box metadata and closes it", async ({
     )
   ).toContain("/performers/");
 
-  await page.locator(".sdr-modal-close").click();
+  // Stash's Bootstrap renders the header's close control as a plain button.
+  await page.locator(".sdr-scene-modal .modal-header button").first().click();
   await expect(page.locator(".sdr-scene-modal")).toHaveCount(0);
 
   // Escape closes the native modal too.

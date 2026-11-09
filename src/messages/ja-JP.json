@@ -95,8 +95,6 @@
   "dp.relTime.hours": "{n} 時間前に更新",
   "dp.relTime.minutes": "{n} 分前に更新",
   "dp.relTime.now": "たった今更新",
-  "dp.route.disabled": "発見ページは設定で無効になっています。ブラウザーを再読み込みするとエントリーが消えます。",
-  "dp.route.loadFailed": "発見ページのモジュールが 30 秒以内に読み込まれませんでした — 再試行すると通常は解決します。",
   "dp.settings.downloader": "ダウンローダー",
   "dp.settings.downloaderHint": "シーン詳細から検索結果をダウンローダーへ送ります。",
   "dp.settings.downloaderPass": "ダウンローダーのパスワード",

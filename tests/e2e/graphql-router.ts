@@ -119,6 +119,25 @@ function localResponse(body: GraphQLBody): unknown {
 
   // From here on the query belongs to this plugin, which sends it anonymously.
   if (query.includes("configuration")) return { data: { configuration } };
+
+  // The modal resolves performers and tags with one aliased query
+  // (`p0: findPerformers(...) p1: findTags(...)`), so the fixture has to answer
+  // under the same aliases rather than under the field name.
+  const aliased: Record<string, unknown> = {};
+  const aliasPattern =
+    /(\w+)\s*:\s*(findPerformers|findTags|findStudios)\s*\(/g;
+  for (const aliasMatch of query.matchAll(aliasPattern)) {
+    const [, alias, field] = aliasMatch;
+    if (!alias || !field) continue;
+    aliased[alias] =
+      field === "findPerformers"
+        ? performersIndex
+        : field === "findTags"
+          ? { count: 0, tags: [] }
+          : { count: 0, studios: [] };
+  }
+  if (Object.keys(aliased).length) return { data: aliased };
+
   if (/findPerformer\s*\(/.test(query)) {
     return { data: { findPerformer: performerFor(id) } };
   }

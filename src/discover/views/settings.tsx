@@ -23,7 +23,7 @@ import {
   FormSwitch,
   Spinner,
 } from "@/native/stash";
-import { brandNameWith } from "../bridge";
+import { brandNameForEndpoint } from "@/lib/brand";
 import { runPluginTask } from "@/api/catalog";
 import {
   pluginErrorMessage,
@@ -34,7 +34,6 @@ import {
 import { pageActions } from "../context";
 import type { BoxLike } from "../data/source";
 import { LS_PREFIX, pageState as state } from "../state";
-import { storePrefsReset } from "../prefs";
 
 /** `SettingSection` from Stash: a heading over a card. */
 function SettingSection(props: {
@@ -192,10 +191,10 @@ function PluginSettingsSection(): unknown {
               ["", t("dp.settings.sourceAuto")],
               ...(state.boxes as BoxLike[]).map(
                 (box) =>
-                  [box.endpoint, brandNameWith(box.endpoint, box.name)] as [
-                    string,
-                    string,
-                  ]
+                  [
+                    box.endpoint,
+                    brandNameForEndpoint(box.endpoint, box.name),
+                  ] as [string, string]
               ),
             ]}
             onChange={(next: string) => {
@@ -700,7 +699,6 @@ export function SettingsView(): unknown {
             } catch {
               /* the reset below still applies */
             }
-            storePrefsReset();
             state.sort = "date-desc";
             reloadDatasets();
           }}

@@ -176,26 +176,18 @@ The page has been split and is fully React: `src/discover/index.ts` composes the
 shell, `page.tsx` renders the header, tabs and views, and all of the page's
 interface text is keyed. Two things are still open:
 
-- **`window.SDR` — the last narrowing, parked (2026-11-07).** The namespace
-  carries the 32 keys the page actually reads. The step the plan describes is to
-  make the stateless reads ordinary imports inside the lazy bundle, so the
-  namespace holds only what must be a single instance.
-
-  Move to imports: `appUrl`, `brandNameForEndpoint`, `localDateStr`,
-  `callGQL`, `layoutCardGrid` (and the `t` they imply). Keep exported:
-  `cacheImage` / `cacheImages` (the page's covers resolve through the main
-  bundle's image map), `dpIgnore` and `store`, `modalBack` /
-  `bindOverlayClose` / `guardScrollChain` / `banButton` (the scene modal and
-  its back stack), `boxRateLimiter` and the three box calls, `pollFollowed`,
-  `syncStickyEnv`, `toast`, `discoverMount`, `version`, `SCENE_SAVED_EVENT`.
-  `catalogSync` and `cacheImages` also stay as the manual console entries.
-
-  Why it is parked: `src/discover/bridge.ts` already turns every read into a
-  typed function, so the payoff is mostly cosmetic; the risk is pulling a
-  module that holds state (the image cache, the toast container, the ignore
-  memo) into the lazy bundle as a second copy. Do it only with the page's E2E
-  suite and with each moved module checked to be state-free — duplicating
-  code is free, duplicating state is not.
+- **Bundles merged (done 2026-11-09).** The Discover page was a second,
+  lazily-injected script behind `window.SDR` — 24 keys, three separately
+  declared bridge interfaces, a readiness handshake and a route shell that had
+  to handle loading/failed/disabled. Two bundles also meant the shared modules
+  (19 `lib/`, 19 `ui/`, 13 `native/`) shipped twice. Merging removed about
+  300 lines of plumbing and the whole class of silent no-op bridge bugs (one
+  was found and deleted before the merge: `discover/prefs.ts` wrote through a
+  key nothing ever set). Cost: the main bundle grew from 339 KB to 450 KB raw
+  (uncompressed), so every Stash page parses the page code; measured
+  alternatives and the decision are in the commit for 3.31.390.
+  `window.SDR` and `discover/bridge.ts` no longer exist; the one marker left
+  for the smoke test is `<html data-sdr-version>`.
 - **Catalog or cache** for the box data. The page reads the server catalog;
   what it cannot get from there (trending performers, co-star derivations) is
   still the page's own work. Keep the split as it is unless a view needs a
@@ -223,23 +215,27 @@ The reactive UI state is on zustand — one `create()` per store, actions on the
 store, `getState()` outside React, selectors inside: the carousel, the tab
 view, the modal's search slice, the selection set and the modal details.
 
-Four kinds of state deliberately stay plain modules, and the difference is what
+Three kinds of state deliberately stay plain modules, and the difference is what
 their subscribers are, not a matter of taste:
 
-- **persistent records** (`stores/ignore.ts`): a localStorage record with a
-  memo, caps and a server mirror. Nothing subscribes to it — callers ask
-  `isSceneIgnored` — and the discover page reaches it across the bundle
-  boundary, where a store instance would not travel.
-- **the server bridge** (`stores/server-store.ts`): an async hydrate/flush with
-  a `whenStoreReady()` promise, not UI state.
+- **server-backed records** (`stores/decisions.ts`): a copy of the server's
+  ignored/wanted rows, read synchronously by the tab and the cards (`kindOf`,
+  `isIgnored`). Nothing subscribes — the ignore flow announces through the
+  `sdr:ignore-changed` event; the store's own listener set went with the unused
+  exports in 3.31.394.
+- **local records** (`stores/image-fail.ts`): a failed-cover negative cache with
+  a TTL, cleared by the settings refresh.
 - **session facts** (`features/tab/state/session.ts`): read synchronously on
   the request path, rendered by nobody.
 
+The Discover page's `pageState` (`discover/state.ts`) is a plain external store
+with `usePageVersion` for the same reason, not zustand.
+
 A store would add a wrapper around `getState()` with no selector to serve, and
-migrating `ignore` in particular risks the storage format and the caps that
-protect user decisions. If a component ever needs to re-render on one of these
-(for example an "ignored" count in the UI chrome), wrap that one piece in a
-store then — the event and the module stay the source of truth.
+migrating the decision copy in particular risks the sync contract. If a
+component ever needs to re-render on one of these (for example an "ignored"
+count in the UI chrome), wrap that one piece in a store then — the event and the
+module stay the source of truth.
 
 ## DMM trailer (preview video)
 
@@ -372,10 +368,13 @@ otherwise run two names indefinitely.
 The plugin ID comes from the manifest's file name, and it is structural
 everywhere else: the plugin directory, the settings namespace, the route
 (`/plugins/<id>`), the asset path, the localStorage prefix (`SDR:dp:`), the
-event names (`sdr:*`), the `window.SDR` bridge, and the `sdr-` CSS class
-prefix. Roughly 900 occurrences (137 `SDR`, 676 `sdr-` in the stylesheet, 94
-`stashDiscover-ravend`) plus the repository name, the GitHub repo, the
-`stash-plugin-repo` source entry and the E2E configuration.
+event names (`sdr:*`), the `<html data-sdr-version>` marker the smoke test reads
+(the `window.SDR` bridge is gone since 3.31.390), and the `sdr-` CSS class
+prefix. About 900 occurrences today (30 `SDR` in `src/`, 766 `sdr-` in the
+stylesheet, 106 `stashDiscover-ravend` across the tree) plus the repository
+name, the GitHub repo, the `stash-plugin-repo` source entry and the E2E
+configuration. The bridge's removal made the sweep simpler — it is all string
+prefixes now — but barely shorter: the stylesheet grew as the bridge went.
 
 Do it as one mechanical pass, not piecemeal: a half-renamed plugin (new ID,
 old storage prefix) is worse than either name. The artifact tests already
@@ -448,8 +447,12 @@ it; the extra sorts/filters need a concrete field list first).
 
 7. Remove the `box-shadow` on the performer cards inside the scene modal.
 
-8. A "wanted" (想看) button in the scene modal. The decisions store already
-   holds `wanted`; the Discover views do not draw it yet.
+8. A "wanted" (想看) button in the scene modal. The decisions store still
+   writes and reads the kind (`set("wanted", …)` / `kindOf`), but the helper
+   API it used to expose — `isWanted`, `toggleWanted`, `counts`, `keysOf`,
+   `subscribe` — was deleted in 3.31.394 (the commit that removed the unused
+   exports). Restore it from that commit or rebuild it with the button; the
+   Discover views do not draw wanted at all yet.
 
 13. Show the studio as a card in the scene modal (it is a text line today).
     The catalog stores `studio_id` / `studio_name`; `box_studios` has the
@@ -459,7 +462,9 @@ it; the extra sorts/filters need a concrete field list first).
 ### Lists
 
 9. Toolbar filters for wanted and ignored. `catalog.scenes` already takes
-   `only_wanted` / `only_ignored`; this is the UI and the state.
+   `only_wanted` / `only_ignored`; this is the UI and the state. The decision
+   helpers (`isWanted`, `counts`, `keysOf`) went with the same 3.31.394
+   cleanup as #8, so the filter brings them back.
 
 11. Infinite paging on Newest and Trending. Both read `catalog.stream` one
     slice at a time, and each page read only needs its own source pages, so
@@ -472,16 +477,17 @@ it; the extra sorts/filters need a concrete field list first).
     pipeline already carries `coWith` and the per-co-star scene count).
 
 20. **Bring back the list (table) display mode.** The upstream fork had a
-    grid/list toggle; the list mode was dropped when the views were rebuilt,
-    but two pieces are still in the tree: `src/native/ListViewOptions.tsx`
-    (`DisplayMode`, `ListViewButtonGroup`) is copied and unused, and the legacy
-    bundle still holds the table renderer (`legacy/stashDiscover-ravend.js`,
-    `scene-table`). Missing: the table component itself (columns for code,
-    title, date, studio, performers, duration, actions), the Discover views
-    rendering it instead of the grid, and the preference (`displayMode`, the
-    old key was `sdrDisplayMode`) with its default. Decide which surfaces get
-    the toggle (the Discover lists, the performer page, the tab) before
-    building it; sorting/columns can grow from #14.
+    grid/list toggle; the list mode was dropped when the views were rebuilt.
+    The pre-rewrite table renderer (`scene-table`) survives in git history —
+    `git log -- legacy/` finds the commit, `git show <commit>:legacy/discover.js`
+    reads it — and the copied `native/ListViewOptions.tsx` was deleted in
+    3.31.393 (it had no callers), so the toggle component has to be written or
+    recovered from the commit before it. Missing: the table component itself
+    (columns for code, title, date, studio, performers, duration, actions), the
+    Discover views rendering it instead of the grid, and the preference
+    (`displayMode`, the old key was `sdrDisplayMode`) with its default. Decide
+    which surfaces get the toggle (the Discover lists, the performer page, the
+    tab) before building it; sorting/columns can grow from #14.
 
 14. More sort and filter options for the lists (the fields are already on the
     rows; this is the toolbar and the read payload). Deferred: needs a concrete
@@ -511,8 +517,9 @@ it; the extra sorts/filters need a concrete field list first).
 
 15. An editable overview layout: which modules show, and in what order. The
     module list is fixed in `page-data.viewDataKeys` and the overview's
-    renderer; the order would live in the page preferences, which are already
-    mirrored to the server store.
+    renderer; the order would live in the page preferences, which have lived in
+    localStorage since the server-side prefs mirror was removed (v20's store
+    dropped the `prefs` table; the dead bridge was deleted in 3.31.388).
 
 ### Detail page
 

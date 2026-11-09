@@ -11,7 +11,6 @@ import { setPageActions } from "@/discover/context";
 import { SceneGrid } from "@/discover/render/scene-cards";
 
 const repaint = vi.fn();
-const openModal = vi.fn();
 
 function item(id: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -49,7 +48,6 @@ beforeEach(() => {
     callGQL: vi.fn(),
   });
   installReactDom();
-  (window as unknown as { SDR?: unknown }).SDR = { openModal };
 });
 
 afterEach(() => {

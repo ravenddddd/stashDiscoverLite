@@ -14,15 +14,6 @@ export interface StashIdLink {
 }
 
 /** A row from Stash's `findPerformers`, as this plugin uses it. */
-export interface RawLocalPerformer {
-  id?: string | null;
-  name?: string | null;
-  image_path?: string | null;
-  alias_list?: Array<string | null> | null;
-  stash_ids?: StashIdLink[] | null;
-}
-
-/** A local performer after the raw row has been reduced to what matters. */
 export interface LocalPerformerRecord {
   id: string;
   name?: string | null;
@@ -75,13 +66,6 @@ export interface BoxPerformerProfile {
   urls?: Array<string | { url?: string | null }> | null;
 }
 
-/** What the planner needs from a box performer. */
-export interface BoxPerformerCandidate {
-  id?: string | number | null;
-  name?: string | null;
-  aliases?: Array<string | null> | null;
-}
-
 /** The fields a box may fill in on an existing local performer. */
 export interface PerformerDetailInput {
   gender?: string;
@@ -98,25 +82,9 @@ export interface PerformerDetailInput {
   piercings?: string;
 }
 
-/** Three lookup tables built from one `findPerformers(per_page:-1)` call. */
-export interface PerformerIndex {
-  byStashId: Record<string, LocalPerformerRecord>;
-  byName: Record<string, LocalPerformerRecord[]>;
-  byAlias: Record<string, LocalPerformerRecord[]>;
-  at: number;
-}
-
-/**
- * How a box performer was matched.
+/** How a box performer was matched.
  *
  * `ambiguous` means several local performers share the name and none can be
  * ruled out by a same-source id; the caller must not guess.
  */
 export type PerformerMatch = "id" | "name" | "alias" | "ambiguous" | "new";
-
-export interface PerformerPlan {
-  boxId: string;
-  name: string;
-  how: PerformerMatch;
-  rec: LocalPerformerRecord | null;
-}

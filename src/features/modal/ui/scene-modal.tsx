@@ -390,9 +390,3 @@ export function mountSceneModal(): void {
   root = client.createRoot(container);
   root.render(React.createElement(SceneModal, null));
 }
-
-export function unmountSceneModal(): void {
-  root?.unmount();
-  root = null;
-  document.querySelector(".sdr-modal-root")?.remove();
-}

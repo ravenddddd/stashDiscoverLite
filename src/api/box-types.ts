@@ -52,12 +52,6 @@ export interface BoxScene {
   images: BoxSceneImage[];
 }
 
-export interface BoxScenePage {
-  count: number;
-  scenes: BoxScene[];
-  hasMore: boolean;
-}
-
 export interface BoxPerformer {
   id: string | number;
   name: string;
@@ -65,9 +59,4 @@ export interface BoxPerformer {
   birth_date: string | null;
   images: Array<{ url: string }>;
   scene_count: number;
-}
-
-export interface BoxPerformerPage {
-  count: number;
-  performers: BoxPerformer[];
 }

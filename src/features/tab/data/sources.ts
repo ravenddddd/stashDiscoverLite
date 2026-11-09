@@ -19,26 +19,6 @@ import {
 } from "./catalog-tab";
 import type { MissingSceneItem } from "./catalog-tab";
 
-const BRAND_MAP: Record<string, string> = {
-  "javstash.org": "JAVStash",
-  "stashdb.org": "StashDB",
-  "pmvstash.org": "PMVStash",
-};
-
-/** "StashDB" for a known host, else the configured name, else the host. */
-export function brandNameForEndpoint(
-  endpoint: string,
-  fallback?: string
-): string {
-  let host = "";
-  try {
-    host = new URL(endpoint).host;
-  } catch {
-    host = String(endpoint || "");
-  }
-  return BRAND_MAP[host] ?? fallback ?? host;
-}
-
 /** Re-sorts the cache by release date in the current direction. */
 export function sortCachedMissing(): void {
   sortMissingScenes(_state.cachedMissing, _state.sortDir);

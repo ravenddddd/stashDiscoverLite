@@ -2,16 +2,16 @@
 /**
  * Builds dist/, the directory that gets packaged for Stash.
  *
- * Three entries, because Stash loads them differently:
+ * Two entries, because Stash loads them differently:
  *
  *   src/main.ts            → dist/stashDiscover-ravend.js
  *   src/styles/index.css   → dist/stashDiscover-ravend.css
- *   src/discover/index.ts  → dist/assets/discover.js
  *
- * Both scripts are esbuild's: src/main.ts is the upstream body with its IIFE
- * removed, and src/discover/index.ts is the upstream page body, moved out of
- * legacy/ so it can be split module by module. It stays a separate script
- * because Stash loads it by URL from the plugin's asset directory.
+ * The script is esbuild's. Its body came from the upstream plugin and is now
+ * modules under src/ (the pre-rewrite bundle is in git history, under the paths
+ * `legacy/` used to hold). The Discover page is part of the same script; it was
+ * a lazily injected second bundle until 3.31.390, and the split cost more than
+ * the 118 KB it saved on every page load.
  *
  * The manifest is parsed before anything is written. It is the first file Stash
  * reads and the one whose syntax it refuses outright — a plugin whose manifest
@@ -33,7 +33,6 @@ const BUNDLE = "stashDiscover-ravend.js";
 const STYLES = "stashDiscover-ravend.css";
 const STYLES_SRC = path.join(SRC, "styles", "index.css");
 const ENTRY = "stashDiscoverRavend.py";
-const LAZY_PAGE = "discover.js";
 
 const manifestPath = path.join(ROOT, MANIFEST);
 const manifest = load(fs.readFileSync(manifestPath, "utf8"));
@@ -88,12 +87,6 @@ buildSync({
   outfile: path.join(DIST, BUNDLE),
 });
 
-buildSync({
-  ...common,
-  entryPoints: [path.join(SRC, "discover", "index.ts")],
-  outfile: path.join(DIST, "assets", LAZY_PAGE),
-});
-
 /**
  * Copy the Python package next to the entry point.
  *
@@ -115,13 +108,13 @@ copyPackage(path.join(ROOT, BACKEND_DIR), path.join(DIST, BACKEND_DIR));
 fs.copyFileSync(path.join(ROOT, MANIFEST), path.join(DIST, MANIFEST));
 // The entry point imports the package above, so the two must ship together.
 fs.copyFileSync(path.join(ROOT, ENTRY), path.join(DIST, ENTRY));
-// The stylesheet is ours now; legacy/ keeps the untouched upstream copy.
+// The stylesheet is ours: src/styles/index.css, not a copied upstream file.
 fs.copyFileSync(STYLES_SRC, path.join(DIST, STYLES));
 
 /**
- * Static assets (the performer placeholders copied from Stash). They sit on
- * the same `assets/` path the lazy page module is served from, so the card
- * can reference them as `/plugin/<id>/assets/performer/...`.
+ * Static assets (the performer placeholders copied from Stash). They live on
+ * `assets/`, the only directory the manifest serves publicly, so the card can
+ * reference them as `/plugin/<id>/assets/performer/...`.
  */
 function copyAssets(from, to) {
   fs.mkdirSync(to, { recursive: true });
@@ -143,5 +136,5 @@ if (fs.existsSync(readme)) {
 }
 
 console.log(
-  `built dist/: ${BUNDLE} + assets/${LAZY_PAGE} (esbuild) + ${STYLES} + ${MANIFEST} + ${ENTRY} + ${BACKEND_DIR}/`
+  `built dist/: ${BUNDLE} (esbuild) + ${STYLES} + ${MANIFEST} + ${ENTRY} + ${BACKEND_DIR}/`
 );

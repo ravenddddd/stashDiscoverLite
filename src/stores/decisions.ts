@@ -27,25 +27,7 @@ export function decisionParts(key: string): { endpoint: string; id: string } {
 }
 
 let kinds = new Map<string, DecisionKind>();
-let loadedAt = 0;
 let loading: Promise<void> | null = null;
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  for (const listener of listeners) {
-    try {
-      listener();
-    } catch {
-      // One broken subscriber must not stop the others.
-    }
-  }
-}
-
-/** Subscribe to changes; returns the unsubscribe function. */
-export function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
 
 /** Load (or reload) the decisions. Safe to call more than once. */
 export function reload(): Promise<void> {
@@ -57,8 +39,6 @@ export function reload(): Promise<void> {
         if (row?.key) next.set(String(row.key).toLowerCase(), row.kind);
       }
       kinds = next;
-      loadedAt = Date.now();
-      notify();
     })
     .catch(() => {
       // The store is unavailable (no Python): every answer is "none" and the
@@ -70,41 +50,12 @@ export function reload(): Promise<void> {
   return loading;
 }
 
-/** Resolve once the first load has finished (or failed). */
-export function whenReady(): Promise<void> {
-  if (loadedAt) return Promise.resolve();
-  return reload();
-}
-
 export function kindOf(endpoint: string, sceneId: string): DecisionKind | null {
   return kinds.get(decisionKey(endpoint, sceneId)) ?? null;
 }
 
 export function isIgnored(endpoint: string, sceneId: string): boolean {
   return kindOf(endpoint, sceneId) === "ignored";
-}
-
-export function isWanted(endpoint: string, sceneId: string): boolean {
-  return kindOf(endpoint, sceneId) === "wanted";
-}
-
-/** A snapshot of the keys carrying one decision. */
-export function keysOf(kind: DecisionKind): string[] {
-  const out: string[] = [];
-  for (const [key, value] of kinds) {
-    if (value === kind) out.push(key);
-  }
-  return out;
-}
-
-export function counts(): { ignored: number; wanted: number } {
-  let ignored = 0;
-  let wanted = 0;
-  for (const value of kinds.values()) {
-    if (value === "ignored") ignored++;
-    else if (value === "wanted") wanted++;
-  }
-  return { ignored, wanted };
 }
 
 /**
@@ -119,14 +70,12 @@ export async function set(
   const key = decisionKey(endpoint, sceneId);
   const previous = kinds.get(key);
   kinds.set(key, kind);
-  notify();
   try {
     await decisionSet(kind, endpoint, sceneId);
     return { ok: true, key };
   } catch (error) {
     if (previous) kinds.set(key, previous);
     else kinds.delete(key);
-    notify();
     return {
       ok: false,
       key,
@@ -144,13 +93,11 @@ export async function clear(
   const key = decisionKey(endpoint, sceneId);
   const previous = kinds.get(key);
   if (previous === kind) kinds.delete(key);
-  notify();
   try {
     await decisionClear(kind, endpoint, sceneId);
     return { ok: true, key };
   } catch {
     if (previous) kinds.set(key, previous);
-    notify();
     return { ok: false, key };
   }
 }
@@ -163,17 +110,4 @@ export async function clearKey(
   const parts = decisionParts(key);
   const result = await clear(kind, parts.endpoint, parts.id);
   return { ok: result.ok };
-}
-
-/** Toggle the "wanted" flag on one scene. */
-export async function toggleWanted(
-  endpoint: string,
-  sceneId: string
-): Promise<DecisionKind | null> {
-  if (isWanted(endpoint, sceneId)) {
-    await clear("wanted", endpoint, sceneId);
-    return null;
-  }
-  await set("wanted", endpoint, sceneId);
-  return "wanted";
 }

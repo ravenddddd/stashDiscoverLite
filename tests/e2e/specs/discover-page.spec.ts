@@ -11,7 +11,7 @@ test("the nav entry opens the Discover page", async ({ page }) => {
   await expect(page.locator(".sdr-nav-item")).toBeVisible({ timeout: 20_000 });
   await page.locator(".sdr-nav-item").click();
 
-  await expect(page).toHaveURL(/\/plugins\/stashDiscover-ravend/);
+  await expect(page).toHaveURL(/\/plugins\/stashDiscoverLite/);
   await expect(page.locator(".sdr-dp-page")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".sdr-dp-page .sdr-dp-tab").first()).toBeVisible({
     timeout: 30_000,

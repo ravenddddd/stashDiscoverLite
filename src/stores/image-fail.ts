@@ -15,7 +15,6 @@
 
 export const IMG_FAIL_KEY = "SDR:imgfail.v1";
 export const IMG_FAIL_TTL = 12 * 3600 * 1000;
-export const IMG_FAIL_RETRY = 10 * 60 * 1000;
 
 export function animUrl(url: string): boolean {
   return /\.gif(?:$|[?#])/i.test(url) || /\.webp(?:$|[?#])/i.test(url);

@@ -1,34 +1,27 @@
 /**
- * The Discover nav entry, its route shell and the menu-item switch.
+ * The Discover nav entry and its route.
  *
  * Stash renders only the built-in entries in `interface.menuItems`, so a plugin
  * entry has to be both added to that list (through the CheckboxGroup patch,
  * which gives it the same native switch the built-ins have) and rendered by a
  * MainNavBar patch. Registration is synchronous at plugin-script load — the
- * same wave as every other plugin's patches — because the lazy page module
- * loads a settings fetch later and would lose that race.
+ * same wave as every other plugin's patches.
  *
- * The route shell renders the page once `window.SDR.discoverMount` exists. The
- * page module settles one readiness promise (`loader.discoverSignal`); awaiting
- * it has no event/listener race and needs no polling.
+ * The page component is part of this bundle (src/discover/), so the route
+ * renders it directly. Hiding the entry is the native "menu items" checkbox;
+ * there is no plugin-level switch, and the URL always opens the page.
  */
 import { callGQL } from "@/api/stash";
 import { DISCOVER_PATH } from "@/constants";
+import { Page } from "@/discover/page";
 import { t } from "@/lib/i18n";
 import { type PluginApiLike, pluginApi } from "@/native/plugin-api";
 import {
-  Alert,
   Button,
   faSatelliteDish,
   Icon,
   NavLink as BootstrapNavLink,
-  Spinner,
 } from "@/native/stash";
-import {
-  discoverCachedOn,
-  discoverSignal,
-  injectDiscoverScript,
-} from "./loader";
 
 /** The props the two patches carry; both arrive from Stash's own render. */
 interface PatchProps {
@@ -50,7 +43,6 @@ interface ConfigurationData {
 }
 
 export function installDiscoverEntry(): void {
-  if (!discoverCachedOn()) return;
   const Api: PluginApiLike | undefined = pluginApi();
   if (!Api?.React) return;
   const api = Api;
@@ -69,10 +61,7 @@ export function installDiscoverEntry(): void {
   //      native switch as Films / Performers / Tags;
   //   2) patch MainNavBar.MenuItems and read menuItems ourselves.
   // From the user's side this is identical to a built-in: unticking only
-  // hides the entry, a direct link to the page URL still
-  // opens (the route is always registered). enableDiscoverPage remains the
-  // hard off switch and wins: it returns above, so the entry is never
-  // registered at all.
+  // hides the entry, and a direct link to the page URL still opens it.
   const NAV_ID = "stashDiscover-ravend";
   // A temporary override while the first seed finishes and Stash's
   // configuration query has not refreshed yet.
@@ -186,24 +175,17 @@ export function installDiscoverEntry(): void {
     return <Icon icon={faSatelliteDish} className={className} />;
   }
 
-  // The nav item hides itself on "sdr:discover-disabled" (a stale
-  // localStorage cache said on, the settings fetch corrected it to off) and
-  // re-renders on "sdr:locale-changed" (the first paint may precede locale
-  // init).
+  // The nav item re-renders on "sdr:locale-changed" (the first paint may
+  // precede locale init).
   function DiscoverNavItem(): unknown {
-    const [hidden, setHidden] = React.useState(false);
     const lc = React.useState(0);
     React.useEffect(() => {
-      const off = () => setHidden(true);
       const loc = () => lc[1]((value) => value + 1);
-      window.addEventListener("sdr:discover-disabled", off);
       window.addEventListener("sdr:locale-changed", loc);
       return () => {
-        window.removeEventListener("sdr:discover-disabled", off);
         window.removeEventListener("sdr:locale-changed", loc);
       };
     }, []);
-    if (hidden) return null;
     // Same DOM Stash builds for a built-in entry: `Nav.Link as="div"` is a
     // div.nav-link wrapping one link. A link inside a link is invalid HTML,
     // and the browser reparents the inner one — the entry then drifts to
@@ -228,12 +210,8 @@ export function installDiscoverEntry(): void {
     );
   }
 
-  // Route shell: renders the real page from window.SDR.discoverMount once the
-  // page module has mounted; loading dots before that; a note if the setting
-  // turned out to be off. The page is a separate script, so readiness is one
-  // promise the loader settles (see loader.discoverSignal): awaiting it has no
-  // event/listener race, and no polling. The disabled event still arrives on
-  // its own, because the settings check can land after the page mounted.
+  // Route: the page is part of this bundle, so there is no readiness
+  // Route: the page is part of this bundle, so it renders directly.
   // The host's router (Stash bundles react-router-dom and exposes it here).
   // Older builds may not export the hooks; the page then watches the window.
   const routerLib = Api.libraries.ReactRouterDOM as Record<string, unknown>;
@@ -244,11 +222,7 @@ export function installDiscoverEntry(): void {
     | (() => { push(path: string): void })
     | undefined;
 
-  function DiscoverRouteShell(): unknown {
-    const [status, setStatus] = React.useState<
-      "loading" | "ready" | "disabled" | "failed"
-    >(window.SDR?.discoverMount ? "ready" : "loading");
-    const [attempt, setAttempt] = React.useState(0);
+  function DiscoverRoute(): unknown {
     // The hooks exist for this install or they do not: the condition is a
     // constant, so the hook order never changes between renders.
     // biome-ignore lint/correctness/useHookAtTopLevel: the host either exposes the router hooks or does not; that cannot change mid-session.
@@ -256,68 +230,7 @@ export function installDiscoverEntry(): void {
     // biome-ignore lint/correctness/useHookAtTopLevel: same as above.
     const history = useHistory ? useHistory() : undefined;
 
-    React.useEffect(() => {
-      let live = true;
-      const timer = setTimeout(() => {
-        if (live) {
-          setStatus((current) => (current === "loading" ? "failed" : current));
-        }
-      }, 30_000);
-      const off = () => {
-        setStatus("disabled");
-      };
-      window.addEventListener("sdr:discover-disabled", off);
-      void discoverSignal().then((state) => {
-        if (live) setStatus(state);
-      });
-      return () => {
-        live = false;
-        clearTimeout(timer);
-        window.removeEventListener("sdr:discover-disabled", off);
-      };
-    }, [attempt]);
-
-    const Mount = window.SDR?.discoverMount as AnyComponent | undefined;
-    if (status === "failed" || (status === "ready" && !Mount)) {
-      const retry = () => {
-        setStatus("loading");
-        setAttempt((value) => value + 1);
-        injectDiscoverScript(true);
-      };
-      return (
-        <div className="sdr-dp-page">
-          <div className="ErrorMessage-container sdr-dp-state">
-            <Alert variant="danger" className="ErrorMessage">
-              <div>
-                {t("dp.route.loadFailed")}
-                <Button variant="secondary" size="sm" onClick={retry}>
-                  {t("dp.state.retry")}
-                </Button>
-              </div>
-            </Alert>
-          </div>
-        </div>
-      );
-    }
-    if (status === "disabled") {
-      return (
-        <div className="sdr-dp-page">
-          <div className="sdr-dp-state">{t("dp.route.disabled")}</div>
-        </div>
-      );
-    }
-    if (status === "ready" && Mount) {
-      return <Mount location={location} history={history} />;
-    }
-    return (
-      <div className="sdr-dp-page">
-        <div className="LoadingIndicator sdr-dp-state">
-          <Spinner animation="border" role="status">
-            <span className="sr-only">{t("dp.state.loading")}</span>
-          </Spinner>
-        </div>
-      </div>
-    );
+    return <Page location={location} history={history} />;
   }
 
   try {
@@ -347,7 +260,7 @@ export function installDiscoverEntry(): void {
     });
     // The view is a path segment (`/overview`, `/latest`, ...), so a view can
     // be linked and reloaded; the page itself reads it from the location.
-    Api.register.route(`${DISCOVER_PATH}/:view?`, DiscoverRouteShell as never);
+    Api.register.route(`${DISCOVER_PATH}/:view?`, DiscoverRoute as never);
   } catch (e) {
     console.warn("[SDR] discover entry registration failed:", e);
   }

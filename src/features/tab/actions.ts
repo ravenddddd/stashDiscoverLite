@@ -97,13 +97,3 @@ export function toggleIgnoreScene(item: SceneLike): void {
     });
   });
 }
-
-/** Put one ignored scene back (the ignored manager's restore button). */
-export async function restoreIgnored(
-  endpoint: string,
-  sceneId: string
-): Promise<boolean> {
-  const result = await clear("ignored", endpoint, sceneId);
-  if (result.ok) announce();
-  return result.ok;
-}

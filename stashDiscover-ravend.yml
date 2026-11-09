@@ -9,18 +9,9 @@
 # different route, so both can be installed without sharing any state.
 name: stashDiscover-ravend
 description: Finds scenes on your stash-box instances that your library doesn't own yet — a Discover tab on performer and studio pages, plus a Discover page for new releases from the performers and studios you follow. Browse, save, and look for download sources.
-version: 3.31.387
+version: 3.31.398
 url: https://github.com/ravenddddd/stashDiscover-ravend
 errLog: info
-
-settings:
-  # The plugin's settings are edited in the Discover page (Settings), except
-  # this one: it is the switch that decides whether that page exists at all,
-  # so it has to be reachable from Stash's own plugin settings.
-  enableDiscoverPage:
-    displayName: "Discover page"
-    description: "Master switch: off = no nav entry, no page. Performer/studio Discover tabs are unaffected. To only hide the nav button, untick \"Discover\" in Settings → Interface → Menu Items. Refresh to apply."
-    type: BOOLEAN
 
 tasks:
   - name: Sync
@@ -47,8 +38,8 @@ ui:
     - stashDiscover-ravend.css
   # Only the directories named here are served at /plugin/stashDiscover-ravend/assets/.
   # The old upstream manifest mapped the whole plugin directory, which published the
-  # Python sources and every file beside them anonymously — the lazy page bundle lives
-  # in assets/ precisely so this mapping can stay narrow.
+  # Python sources and every file beside them anonymously; this mapping stays narrow
+  # and serves only the card's placeholder images.
   assets:
     /: assets
   csp:

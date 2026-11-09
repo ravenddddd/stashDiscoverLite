@@ -1,15 +1,9 @@
 /**
- * What the browser exposes from the main bundle. The plugin adds these to
- * `window`; declaring the shape here lets the end-to-end tests read them
- * without reaching for `any`.
+ * E2E-only type declarations.
+ *
+ * The plugin publishes no browser globals any more (the Discover page used to
+ * be a second bundle behind `window.SDR`); a spec that needs a hook declares
+ * it next to its own use.
  */
-declare global {
-  interface Window {
-    SDR?: {
-      version: string;
-      discoverMount?: unknown;
-    };
-  }
-}
 
 export {};

@@ -10,7 +10,7 @@ import { React } from "@/ui/react";
 import { SceneCard } from "@/ui/scene-card";
 import { useCardWidth, useContainerDimensions } from "@/native/GridCard";
 import { buildSceneCardView } from "@/ui/scene-card-view";
-import { openSceneModal } from "../bridge";
+import { openModal } from "@/features/modal/controller";
 import { localDateStr } from "@/lib/dates";
 import { daysUntilText } from "../ui/dom";
 
@@ -62,7 +62,7 @@ export function DiscoverSceneCard({
     : undefined;
 
   function onOpen(): void {
-    openSceneModal(item, cardRef.current);
+    openModal(item, cardRef.current);
   }
 
   return (

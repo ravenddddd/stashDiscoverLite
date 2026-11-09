@@ -95,8 +95,6 @@
   "dp.relTime.hours": "更新于 {n} 小时前",
   "dp.relTime.minutes": "更新于 {n} 分钟前",
   "dp.relTime.now": "刚刚更新",
-  "dp.route.disabled": "发现页已在设置中停用；刷新浏览器后入口会消失。",
-  "dp.route.loadFailed": "发现页模块 30 秒内没有加载出来——重试通常就能解决。",
   "dp.settings.downloader": "下载器",
   "dp.settings.downloaderHint": "把场景弹窗里的搜索结果推送到下载器。",
   "dp.settings.downloaderPass": "下载器密码",

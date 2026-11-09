@@ -14,7 +14,7 @@ import { refreshBoxScene, catalogScene, sceneShots } from "@/api/catalog";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { boxKey, getStashBoxes } from "@/config/boxes";
 import { catalogDetailToScene } from "@/features/tab/data/catalog-tab";
-import { brandNameForEndpoint } from "@/features/tab/data/sources";
+import { brandNameForEndpoint } from "@/lib/brand";
 import { sessionState } from "@/features/tab/state/session";
 import { dedupeUrls } from "@/lib/format";
 import { t } from "@/lib/i18n";

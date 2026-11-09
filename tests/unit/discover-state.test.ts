@@ -6,7 +6,6 @@ import {
   dpSetPrefs,
   LS_PREFIX,
   lookbackText,
-  setPrefsMirror,
   toNum,
 } from "@/discover/state";
 
@@ -15,12 +14,10 @@ const prefsKey = `${LS_PREFIX}prefs`;
 beforeEach(() => {
   localStorage.clear();
   setLocale("");
-  setPrefsMirror(null);
 });
 
 afterEach(() => {
   setLocale("");
-  setPrefsMirror(null);
 });
 
 describe("preferences", () => {
@@ -28,15 +25,15 @@ describe("preferences", () => {
     expect(dpPrefs()).toEqual({});
   });
 
-  it("round-trip and mirror the raw JSON", () => {
-    const mirror = vi.fn();
-    setPrefsMirror(mirror);
+  it("round-trip through localStorage", () => {
     expect(dpSetPrefs({ recentDays: 7, notifyPreviewScenes: true })).toBe(true);
     expect(dpPrefs()).toMatchObject({
       recentDays: 7,
       notifyPreviewScenes: true,
     });
-    expect(mirror).toHaveBeenCalledWith(localStorage.getItem(prefsKey));
+    expect(JSON.parse(localStorage.getItem(prefsKey) ?? "{}")).toMatchObject({
+      recentDays: 7,
+    });
   });
 
   it("merge instead of replacing", () => {

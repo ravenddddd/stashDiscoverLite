@@ -76,10 +76,14 @@ describe("the manifest", () => {
 
   it("serves only assets/, not the whole plugin directory", () => {
     // The upstream mapping was `/: .`, which made the Python sources readable
-    // anonymously at /plugin/<id>/assets/. The lazy page bundle lives under
-    // assets/ so this can stay narrow.
+    // anonymously at /plugin/<id>/assets/.
     expect(ui.assets).toEqual({ "/": "assets" });
-    expect(fs.existsSync(path.join(DIST, "assets", "discover.js"))).toBe(true);
+    // The directory carries the card's placeholder image and no code: the
+    // Discover page is part of the bundle since 3.31.390.
+    expect(fs.existsSync(path.join(DIST, "assets", "discover.js"))).toBe(false);
+    expect(fs.existsSync(path.join(DIST, "assets", "performer.svg"))).toBe(
+      true
+    );
   });
 
   it("ships the backend package the entry point imports", () => {

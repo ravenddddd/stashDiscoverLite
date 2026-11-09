@@ -30,9 +30,8 @@ is the entry point; the notes below it explain the E2E harness.
 must never require a server.
 
 Coverage is measured over `src/lib`, `src/api`, `src/config`, `src/stores` and
-`src/data` — the code that has been moved out of `src/main.ts`. The legacy
-bundle is excluded so the number describes the new modules rather than
-upstream's code. `pnpm test:coverage` fails below the thresholds in
+`src/data` — the modules that were moved out of the upstream bundle one area
+at a time. `pnpm test:coverage` fails below the thresholds in
 `vitest.config.ts`.
 
 ## The E2E harness

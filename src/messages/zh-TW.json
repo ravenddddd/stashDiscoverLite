@@ -95,8 +95,6 @@
   "dp.relTime.hours": "更新於 {n} 小時前",
   "dp.relTime.minutes": "更新於 {n} 分鐘前",
   "dp.relTime.now": "剛剛更新",
-  "dp.route.disabled": "發現頁已在設定中停用；重新整理瀏覽器後入口會消失。",
-  "dp.route.loadFailed": "發現頁模組 30 秒內沒有載入完成——重試通常就能解決。",
   "dp.settings.downloader": "下載器",
   "dp.settings.downloaderHint": "把場景彈窗裡的搜尋結果推送到下載器。",
   "dp.settings.downloaderPass": "下載器密碼",

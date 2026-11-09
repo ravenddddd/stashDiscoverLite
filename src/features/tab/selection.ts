@@ -71,17 +71,6 @@ function selectionRender(): void {
   handlers?.render();
 }
 
-/** Clears the set when the tab switches entity: the old keys are meaningless. */
-export function resetSelection(): void {
-  useSelection.setState({
-    on: false,
-    keys: {},
-    items: [],
-    busy: false,
-    prog: "",
-  });
-}
-
 // ─── State ────────────────────────────────────────────────────────────────
 
 export function selectionHas(item: SelectionItem): boolean {
@@ -118,10 +107,6 @@ export function selectionBarModel(): SelectionBarModel {
     busy: state.busy,
     progress: state.prog || "…",
   };
-}
-
-export function selectionProgress(text: string): void {
-  useSelection.setState({ prog: text });
 }
 
 export function selectionToggle(item: SelectionItem | null | undefined): void {

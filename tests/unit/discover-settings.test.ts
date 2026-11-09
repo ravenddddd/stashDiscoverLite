@@ -61,13 +61,6 @@ beforeEach(() => {
   pageState.d = {};
   pageState.err = {};
   pageState.boxes = [];
-  (window as unknown as { SDR?: unknown }).SDR = {
-    dpIgnore: {
-      count: () => ({ scenes: 0, performers: 0 }),
-      performers: () => ({}),
-      scenes: () => ({}),
-    },
-  };
   (window as unknown as { PluginApi?: Record<string, unknown> }).PluginApi = {
     React,
     libraries: {

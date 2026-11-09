@@ -6,7 +6,7 @@
  * The page shell owns painting and the source select; both register here, so
  * this module never imports the shell that imports it.
  */
-import { clearAllImgFail } from "./bridge";
+import { clearAllImgFail } from "@/stores/image-fail";
 import { cacheInvalidate } from "./data/cache";
 import {
   getDiscoverData,

@@ -13,7 +13,7 @@ import {
 import { catalogSceneItem } from "../data/catalog";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
-import { brandNameWith } from "../bridge";
+import { brandNameForEndpoint } from "@/lib/brand";
 import { pageActions } from "../context";
 import { loadLinkedPerformers } from "../data/source";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
@@ -283,7 +283,7 @@ export function PerfFilterView(): unknown {
         if (!live || !result) return;
         const box = {
           endpoint,
-          name: brandNameWith(endpoint),
+          name: brandNameForEndpoint(endpoint),
           apiKey: "",
         };
         setWorks(
@@ -374,7 +374,7 @@ export function PerfFilterView(): unknown {
             ).map((id) => ({
               endpoint: String(id.endpoint),
               stash_id: String(id.stash_id),
-              name: brandNameWith(String(id.endpoint)),
+              name: brandNameForEndpoint(String(id.endpoint)),
             })),
       }}
     >

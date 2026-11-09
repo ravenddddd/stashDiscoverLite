@@ -12,8 +12,6 @@ import { LS_PREFIX } from "../state";
 import { invalidateLocalMemos } from "./source";
 
 export const CACHE_TTL_MS = 12 * 3600 * 1000;
-/** The trending-performer list changes slower than the scene lists. */
-export const TRENDING_PERF_CACHE_TTL_MS = 6 * 3600 * 1000;
 /** How stale a cached page may be and still be shown while a refresh runs. */
 export const CACHE_STALE_MAX_MS = 7 * 24 * 3600 * 1000;
 /**

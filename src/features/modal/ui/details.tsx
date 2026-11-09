@@ -104,12 +104,6 @@ export function setModalDetailsHandlers(next: DetailsHandlers): void {
   handlers = next;
 }
 
-export function getModalDetails(): DetailsState {
-  return useDetails.getState();
-}
-
-export const subscribeModalDetails = useDetails.subscribe;
-
 export function setModalDetails(item: unknown, scene: unknown): void {
   useDetails.getState().publish(item, scene);
 }

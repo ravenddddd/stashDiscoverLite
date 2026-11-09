@@ -128,20 +128,12 @@ export function lookbackText(days: number): string {
     : t("dp.lookback.unlimited");
 }
 
-/** Set by the page: mirrors a preferences write into the server store. */
-let prefsMirror: ((raw: string) => void) | null = null;
-
-export function setPrefsMirror(handler: ((raw: string) => void) | null): void {
-  prefsMirror = handler;
-}
-
 export function dpSetPrefs(patch: Prefs): boolean {
   try {
     const prefs = dpPrefs();
     for (const key of Object.keys(patch || {})) prefs[key] = patch[key];
     const raw = JSON.stringify(prefs);
     localStorage.setItem(`${LS_PREFIX}prefs`, raw);
-    prefsMirror?.(raw);
     return true;
   } catch (error) {
     // A full quota used to be swallowed, and the change looked applied until

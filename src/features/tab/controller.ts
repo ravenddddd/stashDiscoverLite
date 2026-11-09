@@ -248,14 +248,6 @@ async function queuePageRead(page: number): Promise<void> {
   requestTabRepaint();
 }
 
-/** Kept for callers that used to request more data; now just repaints. */
-export function loadAndRender(): void {
-  if (_state.currentPage > missingPageCount()) {
-    _state.currentPage = missingPageCount();
-  }
-  requestTabRepaint();
-}
-
 /** Change the page size, returning to the first page. */
 export async function changePerPage(newPerPage: number): Promise<void> {
   _state.perPage = newPerPage;
@@ -303,10 +295,6 @@ export async function changeSort(dir: "ASC" | "DESC"): Promise<void> {
 }
 
 /** The toolbar's "scan the whole filmography" action. */
-export function canFilterOrSort(): boolean {
-  return _state.tabComplete;
-}
-
 /**
  * Ask Stash to run `Scan` for this entity. The task stores the whole
  * filmography; the tab unlocks search and sort once it has finished.
@@ -323,11 +311,6 @@ export async function scanEntity(): Promise<void> {
   } catch (error) {
     toast(String((error as Error)?.message ?? error), { duration: 6000 });
   }
-}
-
-/** True once the stored pages cover the whole list. */
-export function isComplete(): boolean {
-  return _state.tabComplete;
 }
 
 // ─── View actions ─────────────────────────────────────────────────────────

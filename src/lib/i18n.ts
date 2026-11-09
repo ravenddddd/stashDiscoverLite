@@ -74,33 +74,9 @@ function interpolate(text: string, params?: MessageParams): string {
 
 let locale = "";
 
-/** The stored copy the lazy page bundle reads: it gets its own module instance. */
-const LOCALE_KEY = "SDR:locale";
-
 /** Sets the locale the rest of the plugin reads. Exported for the bridge and tests. */
 export function setLocale(next: string): void {
   locale = next;
-  // The Discover page is a separate script with its own copy of this module;
-  // the session is the only channel between the two instances.
-  try {
-    if (next) sessionStorage.setItem(LOCALE_KEY, next);
-  } catch {
-    // No storage: that bundle stays in English for this load.
-  }
-}
-
-/**
- * The locale the main bundle resolved, for the lazy bundle to adopt at startup.
- *
- * Empty when the main bundle has not reported one yet; the caller keeps its
- * own default (which falls back to en-GB).
- */
-export function storedLocale(): string {
-  try {
-    return sessionStorage.getItem(LOCALE_KEY) ?? "";
-  } catch {
-    return "";
-  }
 }
 
 export function getLocale(): string {

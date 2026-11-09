@@ -102,24 +102,6 @@ beforeEach(() => {
     toast: vi.fn(),
     callGQL,
   });
-  (window as unknown as { SDR?: unknown }).SDR = {
-    localDateStr: () => "2026-11-07",
-    cacheImage: (img: HTMLImageElement, url: string) => {
-      img.src = url;
-    },
-    bindOverlayClose: () => undefined,
-    guardScrollChain: () => undefined,
-    modalBack: { hold: () => 1, release: () => undefined },
-    brandNameForEndpoint: () => "JavStash",
-    boxWebBase: () => "https://javstash.org",
-    layoutCardGrid: () => undefined,
-    banButton: () => document.createElement("button"),
-    dpIgnore: {
-      ignorePerformer: () => ({ ok: true, key: "k" }),
-      remove: () => ({ ok: true }),
-    },
-    toast: () => undefined,
-  };
   callGQL.mockResolvedValue({ findPerformer: { gender: "FEMALE" } });
   catalogScenes.mockResolvedValue({
     count: 1,

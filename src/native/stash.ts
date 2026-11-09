@@ -121,10 +121,8 @@ export const FormControl = forwardChild("Form", "Control");
 export const InputGroup = bootstrapComponent("InputGroup");
 export const InputGroupAppend = bootstrapChild("InputGroup", "Append");
 export const InputGroupPrepend = bootstrapChild("InputGroup", "Prepend");
-export const DropdownDivider = bootstrapChild("Dropdown", "Divider");
 export const OverlayTrigger = bootstrapComponent("OverlayTrigger");
 export const Tooltip = forwardComponent("Tooltip");
-export const PopoverContent = bootstrapChild("Popover", "Content");
 
 export const Mousetrap = {
   bind(keys: string, handler: (event: KeyboardEvent) => void): void {

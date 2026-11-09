@@ -7,52 +7,26 @@
  * injected), then the handlers the React surfaces call back through, then the
  * synchronous registrations, then the DOM watchers and the page loader.
  */
-import { installIntlBridge, type MessageParams, tn } from "./lib/i18n";
-import { cacheMissingImages, reconcileImages } from "./lib/image-cache";
-import { localDateStr, recentCutoffDate } from "./lib/dates";
+import { installIntlBridge } from "./lib/i18n";
+import { reconcileImages } from "./lib/image-cache";
 import { appUrl, discoverPerformerPath } from "./lib/url";
-import {
-  CATALOG_SYNCED_EVENT,
-  PLUGIN_VERSION,
-  SCENE_SAVED_EVENT,
-} from "./constants";
-import { getStashBoxes } from "./config/boxes";
-import { getPluginSettings } from "./config/settings";
+import { CATALOG_SYNCED_EVENT, PLUGIN_VERSION } from "./constants";
 import { installDiscoverEntry } from "./features/discover/nav";
+import { installDiscoverPage } from "./discover/index";
 import { setupObservers } from "./features/tab/watch";
-import {
-  maybeLoadDiscover,
-  markDiscoverReady,
-} from "./features/discover/loader";
 import { syncStickyEnv } from "./features/discover/sticky";
 import { sessionState as _state } from "./features/tab/state/session";
-import {
-  clear,
-  clearKey,
-  isIgnored,
-  isWanted,
-  keysOf,
-  reload as reloadDecisions,
-  set as setDecision,
-  subscribe as subscribeDecisions,
-  whenReady as whenDecisionsReady,
-} from "./stores/decisions";
-import { clearAllImgFail } from "./stores/image-fail";
+import { reload as reloadDecisions } from "./stores/decisions";
 import { installSubscriptionUI } from "./features/entity/subscribe";
-import { callGQL } from "./api/stash";
-import { brandNameForEndpoint } from "./features/tab/data/sources";
-import { boxSceneUrl, boxWebBase } from "@/lib/box-url";
-import { bindOverlayClose, guardScrollChain } from "@/lib/overlay";
+import { boxSceneUrl } from "@/lib/box-url";
 import {
   type ModalItem,
   installModalController,
   openModal,
 } from "@/features/modal/controller";
 import { setModalDetailsHandlers } from "@/features/modal/ui/details";
-import { modalBack } from "@/lib/modal-back";
 import { toast } from "@/ui/toast";
 import { showModalNotice, toggleIgnoreScene } from "@/features/tab/actions";
-import { cacheImage } from "@/lib/image-cache";
 import { layoutCardGrid } from "@/ui/card-grid";
 import { loadMissingScenes } from "./features/tab/controller";
 import { setTabDataRenderer } from "./features/tab/data/runtime";
@@ -254,8 +228,8 @@ export function installPlugin(): void {
 
   // ─── Scene rendering ─────────────────────────────────────────────────────
   // The card is the shared React component (src/ui/scene-card.tsx); the zoom
-  // layout the tab's grids follow is src/ui/card-grid.ts. The Discover page
-  // reaches the layout pass through window.SDR.
+  // layout the tab's grids follow is src/ui/card-grid.ts — the Discover page
+  // imports it too.
 
   reconcileImages();
 
@@ -281,101 +255,24 @@ export function installPlugin(): void {
   // ─── Observers / init ─────────────────────────────────────────────────────
   // Moved to src/features/tab/watch.ts.
 
-  // ─── Shared API for the discover-page module ─────────────────────────────
-  // discover.js (the "发现" nav page) is a SEPARATE file loaded on demand via
-  // the enableDiscoverPage setting — see maybeLoadDiscover below. Everything
-  // it needs from this closure is exported here once; when the switch is off
-  // the module never loads and this object is simply never read.
-  // ─── Ignore records ─────────────────────────────────────────────────────
-  // Moved to src/stores/ignore.ts.
-
-  // ─── Import field defaults ──────────────────────────────────────────────
-  // Moved to src/stores/import-prefs.ts.
-
-  // ─── Clipboard ────────────────────────────────────────────────────────
-  // Moved to src/lib/dom.ts.
-
-  // The back-button layers live in src/lib/modal-back.ts.
-
-  window.SDR = {
-    version: PLUGIN_VERSION,
-    // GraphQL
-    callGQL: callGQL,
-    // internal URL builder (respects sub-path deployments — see appUrl)
-    appUrl: appUrl,
-    // box 演员详情：弹层与入库共用一次请求（见 BOX_PERF_DETAIL_QUERY 处注释）
-    // config
-    getStashBoxes: getStashBoxes,
-    getPluginSettings: getPluginSettings,
-    // dates
-    cacheImage: cacheImage,
-    cacheImages: cacheMissingImages,
-    localDateStr: localDateStr,
-    recentCutoffDate: recentCutoffDate,
-    // boxes
-    brandNameForEndpoint: brandNameForEndpoint,
-    boxWebBase: boxWebBase,
-    // rendering
-    layoutCardGrid: layoutCardGrid,
-    // The lazy page settles the route shell's readiness promise through this.
-    markDiscoverReady: markDiscoverReady,
-    // The Discover page's React cards open the scene modal; its state (the
-    // sequence and the back stack) must stay in this bundle.
-    openModal: openModal,
-    // The lazy discover bundle reaches the decisions and the task runner here;
-    // it is a separate script and cannot import these modules.
-    decisions: {
-      reload: reloadDecisions,
-      ready: whenDecisionsReady,
-      isIgnored,
-      isWanted,
-      keys: keysOf,
-      set: setDecision,
-      clear,
-      clearKey,
-      subscribe: subscribeDecisions,
-    },
-    // Manual entry point for one pass, for the console.
-    catalogSync: () => runPluginTask("Sync"),
-    // UI atoms
-    // events
-    SCENE_SAVED_EVENT: SCENE_SAVED_EVENT,
-    // 图片失败负缓存（发现页刷新按钮清空：换节点 / 网络恢复后封面要能回来）
-    clearAllImgFail: clearAllImgFail,
-    // ignore records (§3) + undo toast
-    toast: toast,
-    // 批量入库结束的汇总（三个符号 + 数字），发现页与演员页 tab 共用
-    // 入库字段开关（§C6）默认值 + 演员入库弹窗（discover.js 的演员弹层用）
-    // 演员批量入库（多选「入库」时用，不弹预览 —— 用户 2026-10-29）
-    // 场景入库弹窗的提交半边（批次7 批量入库复用，不吃弹窗）
-    // 贴顶环境（顶栏高度 / 页面底色）：发现页挂载时再量一次，防止插件脚本
-    // 早于 Stash 顶栏就绪时量到 0
-    syncStickyEnv: syncStickyEnv,
-    // 返回键先关弹窗（discover.js 的四个弹窗复用同一套垫片）
-    modalBack: modalBack,
-    // 弹层滚到边界别把背后页面带走（场景详情弹窗与 discover.js 的弹层共用）
-    guardScrollChain: guardScrollChain,
-    // Stash's own messages (search placeholder, gender names, "age on date"):
-    // the Discover page is a separate script with its own i18n module, so the
-    // bridge the main bundle installed there is not visible to it. This hands
-    // it the live formatter instead — re-read on every call, so a language
-    // change reaches both bundles.
-    formatNative: (descriptor: { id: string }, values?: MessageParams) =>
-      tn(descriptor.id, values),
-    // 点遮罩关闭 + 防误触（七个弹层共用）
-    bindOverlayClose: bindOverlayClose,
-  };
+  // ─── Discover page ───────────────────────────────────────────────────────
+  // Its modules are part of this bundle; installDiscoverPage() wires the page
+  // actions (data layer, toast, modal) once, before the route can render.
+  installDiscoverPage();
 
   // ─── Discover nav entry + route shell (synchronous top-level registration) ─
-  // ─── Discover page: nav entry, route shell, loader ─────────────────────
+  // ─── Discover page: nav entry, route, switch ─────────────────────────────
   // Moved to src/features/discover/{nav,loader,sticky}.ts. The nav entry and
   // the route must still register synchronously, in the same wave as every
-  // other plugin's patches; the page module loads one settings fetch later and
-  // only supplies window.SDR.discoverMount.
+  // other plugin's patches; the settings check only hides them afterwards.
   installDiscoverEntry();
 
   function initPlugin() {
     console.log("[SDR] stashDiscover-ravend v" + PLUGIN_VERSION + " loaded");
+    // The one marker the E2E smoke test polls: the plugin has no public
+    // surface any more, and a data attribute is cheaper to check than a
+    // console line.
+    document.documentElement.dataset.sdrVersion = PLUGIN_VERSION;
     syncStickyEnv();
     // 顶栏是 SPA 挂载的，首次可能还不在 DOM 里 → 隔几拍再量两次
     [400, 1200, 3000].forEach((t) => {
@@ -397,7 +294,6 @@ export function installPlugin(): void {
       setTimeout(ensureTabInjected, 300);
       setTimeout(ensureTabInjected, 1000);
     }
-    maybeLoadDiscover();
   }
 
   if (document.readyState === "loading") {

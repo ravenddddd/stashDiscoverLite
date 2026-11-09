@@ -16,10 +16,10 @@ through Jackett.
   can be installed at once. Removing the upstream plugin later loses nothing
   this one uses.
 - **Rebuilt for maintainability.** The upstream sources are two 5,000+ line
-  JavaScript files joined by a shared `window` namespace. This fork is being
-  moved to TypeScript modules bundled by esbuild, with a test suite behind it.
-  The `legacy/` directory holds the untouched upstream copies for reference and
-  is not built.
+  JavaScript files joined by a shared `window` namespace. This fork moved them
+  to TypeScript modules bundled by esbuild, with a test suite behind them. The
+  untouched upstream copies remain in git history (the fork's first commit) and
+  in the upstream repository itself.
 - **A narrower asset mapping.** Only `assets/` is served publicly at
   `/plugin/stashDiscover-ravend/assets/`; the upstream manifest mapped the whole
   plugin directory, which published its Python sources.
@@ -89,9 +89,7 @@ publishing, run `pnpm dev:install` (see `tools/dev-install.config.json`).
 
 `dist/` is assembled from three kinds of source: the manifest and the Python
 entry point at the repository root, the `backend/` package they import, and the
-bundles built from `src/`. The typescript modules replace the upstream code one
-area at a time; the output layout does not change. `legacy/` keeps the upstream
-JavaScript and CSS for reference only.
+bundle built from `src/`. The output layout follows the upstream plugin's.
 
 ### The Python backend
 
@@ -125,9 +123,9 @@ split; re-record with `python tests/python/test_store_contract.py --record
 | `src/data/` | data helpers more than one feature reads |
 
 The rule: if only one feature uses a module it lives under that feature; it
-moves up a level only when a second feature needs it. `src/main.ts` is the
-legacy bundle and only ever shrinks — changes go into the module that owns the
-code, not into the bundle.
+moves up a level only when a second feature needs it. `src/main.ts` is only the
+entry point (it calls `installPlugin`); the wiring lives in `src/init.ts` and
+the code it installs lives in the modules above.
 
 Imports that leave their folder use the `@/` alias (`@/lib/i18n` is
 `src/lib/i18n`), configured in `tsconfig.json` (`paths`), `build.mjs`

@@ -52,7 +52,8 @@ test("closing the scene modal keeps the Discover address", async ({ page }) => {
   };
 
   await openModal();
-  await page.locator(".sdr-modal-close").click();
+  // Stash's Bootstrap renders the header's close control as a plain button.
+  await page.locator(".sdr-scene-modal .modal-header button").first().click();
   await expect(page.locator(".sdr-scene-modal")).toHaveCount(0);
   await expect.poll(() => page.url()).toMatch(DISCOVER_URL);
 

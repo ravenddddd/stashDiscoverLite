@@ -46,10 +46,6 @@ beforeEach(() => {
     toast: vi.fn(),
     callGQL: vi.fn(),
   });
-  (window as unknown as { SDR?: unknown }).SDR = {
-    localDateStr: () => "2026-11-07",
-    cacheImage: () => undefined,
-  };
   installReactDom();
 });
 

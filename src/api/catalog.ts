@@ -220,20 +220,6 @@ export async function catalogTrendPerformers(
  * Null means the catalog has never synced this performer; the caller keeps
  * whatever the card already carries.
  */
-export async function catalogPerformer(
-  endpoint: string,
-  performerId: string
-): Promise<CatalogPerformer | null> {
-  const result = await runPluginOp<{
-    performer: CatalogPerformer | null;
-  }>({
-    mode: "store",
-    op: "catalog.performer",
-    payload: { endpoint, performer_id: performerId },
-  });
-  return result?.performer ?? null;
-}
-
 /**
  * The extended profile for a performer who is not in the library.
  *
