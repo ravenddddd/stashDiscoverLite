@@ -64,42 +64,6 @@ body.sdr-modal-metrics.modal-open {
   width: 100%;
   min-width: 64px;
 }
-.sdr-toast {
-  position: fixed;
-  left: 50%;
-  bottom: 28px;
-  transform: translate(-50%, 8px);
-  z-index: 100200;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: min(92vw, 520px);
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: #232323;
-  color: #f2f2f2;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  font-size: 13px;
-  line-height: 1.4;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.16s ease, transform 0.16s ease;
-}
-.sdr-toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-.sdr-toast-text { overflow: hidden; text-overflow: ellipsis; }
-.sdr-toast-act {
-  flex: none;
-  background: transparent;
-  border: 0;
-  padding: 3px 6px;
-  border-radius: 6px;
-  color: #7cb8ff;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.sdr-toast-act:hover { background: rgba(255, 255, 255, 0.1); }
 .sdr-spinner {
   width: 36px;
   height: 36px;
@@ -444,7 +408,6 @@ body.sdr-modal-metrics.modal-open {
 }
 .sdr-dp-bico { display: inline-flex; align-items: center; }
 .sdr-dp-bico svg { width: 13px; height: 13px; }
-.sdr-dp-bico-trail { margin-left: -1px; }
 /* Every metadata field on one line, each with the same width: the scene
    usually has six, and production date makes seven. Stash's own .detail-group
    is inline-flow, so the override needs both classes. */

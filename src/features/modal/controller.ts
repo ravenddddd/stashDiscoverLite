@@ -14,7 +14,6 @@ import { refreshBoxScene, catalogScene, sceneShots } from "@/api/catalog";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { boxKey, getStashBoxes } from "@/config/boxes";
 import { catalogDetailToScene } from "@/features/tab/data/catalog-tab";
-import { brandNameForEndpoint } from "@/lib/brand";
 import { sessionState } from "@/features/tab/state/session";
 import { dedupeUrls } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -55,11 +54,9 @@ export interface ModalItem {
 }
 
 export interface ModalActions {
-  /** The footer's "open on source" action, owned by `main.ts`. */
-  openOnSource(item: ModalItem): void;
   /** The footer's "ignore" action, which also repaints the tab. */
   ignore(item: ModalItem): void;
-  toast(text: string): void;
+  toast(text: string, options?: Record<string, unknown>): void;
 }
 
 interface NavEntry {
@@ -178,7 +175,6 @@ export function openModal(
     index: nav.idx,
     count: nav.list.length,
     title: (item.scene.title || item.scene.code) ?? "",
-    label: brandNameForEndpoint(String(item.endpoint ?? "")),
   });
 
   const sceneId = item.scene.id;
@@ -303,7 +299,7 @@ async function refreshCurrentScene(): Promise<void> {
   const endpoint = String(item?.endpoint ?? "");
   const sceneId = item?.scene?.id;
   if (!item || !endpoint || sceneId === undefined || sceneId === null) {
-    actions?.toast(t("modal.refresh.unavailable"));
+    actions?.toast(t("modal.refresh.unavailable"), { variant: "warning" });
     return;
   }
 
@@ -379,7 +375,8 @@ async function refreshCurrentScene(): Promise<void> {
     actions?.toast(
       t("modal.refreshFailed", {
         message: pluginErrorMessage(error),
-      })
+      }),
+      { variant: "danger" }
     );
   }
 }
@@ -398,10 +395,6 @@ export function installModalController(next: ModalActions): void {
   });
 
   setSceneActionHandlers({
-    open: () => {
-      const item = currentItem();
-      if (item) actions?.openOnSource(item);
-    },
     search: () => requestModalSearch(),
     ignore: () => {
       const item = currentItem();
@@ -410,5 +403,7 @@ export function installModalController(next: ModalActions): void {
     refresh: refreshCurrentScene,
   });
 
-  setSearchPanelHandlers({ toast: (text) => actions?.toast(text) });
+  setSearchPanelHandlers({
+    toast: (text, options) => actions?.toast(text, options),
+  });
 }

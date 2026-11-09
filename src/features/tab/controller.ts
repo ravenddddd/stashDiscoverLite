@@ -307,9 +307,9 @@ export async function scanEntity(): Promise<void> {
     await runPluginTask("Scan", {
       scope: scanScope(box.endpoint, _state.entityType, stashId),
     });
-    toast(t("tab.scan.started"), { duration: 4000 });
+    toast(t("tab.scan.started"));
   } catch (error) {
-    toast(String((error as Error)?.message ?? error), { duration: 6000 });
+    toast(String((error as Error)?.message ?? error), { variant: "danger" });
   }
 }
 

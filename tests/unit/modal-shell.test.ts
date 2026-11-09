@@ -67,18 +67,12 @@ const ModalBootstrap = Object.assign(modalStub, {
   Title: withChildren("h4", "modal-title"),
 });
 
-function open(nav: {
-  index: number;
-  count: number;
-  title?: string;
-  label?: string;
-}): void {
+function open(nav: { index: number; count: number; title?: string }): void {
   act(() => {
     openSceneModal({
       index: nav.index,
       count: nav.count,
       title: nav.title ?? "",
-      label: nav.label ?? "",
     });
   });
 }

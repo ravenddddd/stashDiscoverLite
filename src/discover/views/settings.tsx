@@ -477,7 +477,7 @@ function SyncSection(): unknown {
       .catch((error: unknown) => {
         const text = String((error as Error)?.message || error);
         setNote(text);
-        pageActions().toast(text);
+        pageActions().toast(text, { variant: "danger" });
       })
       .finally(() => {
         setBusy("");

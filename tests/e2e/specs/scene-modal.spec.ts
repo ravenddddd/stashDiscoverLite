@@ -93,7 +93,7 @@ test("opens the scene modal with box metadata and closes it", async ({
   // name that this Stash version does not ship would silently drop them.
   await expect(
     page.locator(".sdr-modal-acts .btn > .sdr-dp-bico svg")
-  ).toHaveCount(2);
+  ).toHaveCount(1);
   await expect(
     page.locator(".sdr-modal-acts .sdr-ban-btn .sdr-dp-banico svg")
   ).toHaveCount(1);

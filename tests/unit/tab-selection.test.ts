@@ -190,7 +190,7 @@ describe("batch ignore", () => {
     );
   });
 
-  it("ignores new items and offers an undo that rescans", async () => {
+  it("ignores new items and reports the count", async () => {
     getSelection().on = true;
     selectionToggle(item("a"));
     await selectionIgnore();
@@ -198,16 +198,10 @@ describe("batch ignore", () => {
     expect(decisionState.ignored.has("https://stashdb.org/graphql:a")).toBe(
       true
     );
-    const options = toast.mock.calls[0]?.[1] as {
-      actionText?: string;
-      onAction?: () => void;
-    };
-    expect(options.actionText).toBe("Undo");
-    options.onAction?.();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(decisionState.ignored.has("https://stashdb.org/graphql:a")).toBe(
-      false
-    );
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast.mock.calls[0]?.[0]).toContain("ignored");
+    // The undo action is gone with the native toast: no options are passed.
+    expect(toast.mock.calls[0]?.[1]).toBeUndefined();
   });
 });
 

@@ -18,14 +18,13 @@ import { syncStickyEnv } from "./features/discover/sticky";
 import { sessionState as _state } from "./features/tab/state/session";
 import { reload as reloadDecisions } from "./stores/decisions";
 import { installSubscriptionUI } from "./features/entity/subscribe";
-import { boxSceneUrl } from "@/lib/box-url";
 import {
   type ModalItem,
   installModalController,
   openModal,
 } from "@/features/modal/controller";
 import { setModalDetailsHandlers } from "@/features/modal/ui/details";
-import { toast } from "@/ui/toast";
+import { toast, installToastBridge } from "@/ui/toast";
 import { showModalNotice, toggleIgnoreScene } from "@/features/tab/actions";
 import { layoutCardGrid } from "@/ui/card-grid";
 import { loadMissingScenes } from "./features/tab/controller";
@@ -85,6 +84,8 @@ export function installPlugin(): void {
   // Moved to src/lib/i18n.ts; the bridge is installed at the same point in
   // startup as before so the early UI still re-renders on the locale event.
   installIntlBridge();
+  // Stash's toast hook, reached through a patched bridge inside ToastProvider.
+  installToastBridge();
 
   // ─── Server-side store ───────────────────────────────────────────────────
   // Decisions live on the host (doc/schema.md). The load starts now, before
@@ -153,20 +154,17 @@ export function installPlugin(): void {
         "noopener,noreferrer"
       );
     },
-    toast: (text) => {
-      toast(text);
+    toast: (text, options) => {
+      toast(text, options);
     },
   });
 
   installModalController({
-    openOnSource: (item) => {
-      handleOpenInBox(item);
-    },
     ignore: (item) => {
       toggleIgnoreScene(item);
     },
-    toast: (text) => {
-      toast(text);
+    toast: (text, options) => {
+      toast(text, options);
     },
   });
 
@@ -238,14 +236,6 @@ export function installPlugin(): void {
   // ─── Action: ignore one scene (§C8 / §5.2) ───────────────────────────────
 
   // ─── Action: Open in box ─────────────────────────────────────────────────
-
-  function handleOpenInBox(item: ModalItem) {
-    const url = boxSceneUrl(
-      String(item.endpoint ?? ""),
-      String(item.scene.id ?? "")
-    );
-    window.open(url, "_blank", "noopener,noreferrer");
-  }
 
   // ─── Search notices ──────────────────────────────────────────────────────
   // The search panel, the action row and the ignore flow are React modules now

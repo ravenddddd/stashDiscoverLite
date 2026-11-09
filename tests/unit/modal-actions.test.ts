@@ -15,7 +15,6 @@ import {
 import * as React from "react";
 import { act, cleanup, render } from "@testing-library/react";
 
-const open = vi.fn();
 const search = vi.fn();
 const ignore = vi.fn();
 const refresh = vi.fn();
@@ -37,10 +36,10 @@ beforeEach(() => {
   act(() => {
     openModalSearch({}, {});
   });
-  setSceneActionHandlers({ open, search, ignore, refresh });
+  setSceneActionHandlers({ search, ignore, refresh });
   document.body.innerHTML = "";
   act(() => {
-    render(React.createElement(SceneActions, { target: { label: "StashDB" } }));
+    render(React.createElement(SceneActions));
   });
 });
 
@@ -50,8 +49,8 @@ afterEach(() => {
 });
 
 describe("the scene action row", () => {
-  it("renders the three actions with the source's brand", () => {
-    expect(button("[data-sdr-open-btn]").textContent).toContain("StashDB");
+  it("renders the refresh, search and ignore actions", () => {
+    expect(document.querySelector(".sdr-refresh-btn")).not.toBeNull();
     expect(document.querySelector(".btn.btn-primary")).not.toBeNull();
     expect(document.querySelector(".sdr-ban-btn")).not.toBeNull();
   });
@@ -77,13 +76,6 @@ describe("the scene action row", () => {
       await Promise.resolve();
     });
     expect(refreshButton.disabled).toBe(false);
-  });
-
-  it("opens the source page", () => {
-    act(() => {
-      button("[data-sdr-open-btn]").click();
-    });
-    expect(open).toHaveBeenCalledTimes(1);
   });
 
   it("starts a search", () => {

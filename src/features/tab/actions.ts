@@ -10,7 +10,7 @@ import { isItemIgnored } from "@/features/tab/data/sources";
 import { closeModal } from "@/features/modal/controller";
 import { pushSearchNotice } from "@/features/modal/search-state";
 import { renderTabContent } from "@/features/tab/ui/render";
-import { clear, set } from "@/stores/decisions";
+import { set } from "@/stores/decisions";
 import { toast } from "@/ui/toast";
 
 /**
@@ -70,7 +70,7 @@ export function toggleIgnoreScene(item: SceneLike): void {
     // Already in the ignore list: repeating the ignore is idempotent, but an
     // undo would also drop the earlier decision, so nothing happens.
     closeModal();
-    toast("Already in the ignore list", { duration: 4000 });
+    toast("Already in the ignore list", { variant: "warning" });
     return;
   }
 
@@ -78,7 +78,9 @@ export function toggleIgnoreScene(item: SceneLike): void {
   void set("ignored", endpoint, sceneId).then((result) => {
     if (!result.ok) {
       showModalNotice("Ignore failed: the store rejected the write", "error");
-      toast("Ignore failed: kept for this session only", { duration: 6000 });
+      toast("Ignore failed: kept for this session only", {
+        variant: "danger",
+      });
       return;
     }
 
@@ -86,14 +88,6 @@ export function toggleIgnoreScene(item: SceneLike): void {
     if (item._dp) announce();
     else renderTabContent();
 
-    toast(`Ignored: ${name}`, {
-      actionText: "Undo",
-      onAction: () => {
-        void clear("ignored", endpoint, sceneId).then(() => {
-          announce();
-          if (!item._dp) renderTabContent();
-        });
-      },
-    });
+    toast(`Ignored: ${name}`);
   });
 }

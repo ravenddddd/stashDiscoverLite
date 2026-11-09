@@ -14,7 +14,7 @@
 import { create } from "zustand";
 import { type SceneItemLike, selectionKey } from "@/data/scenes";
 import { t } from "@/lib/i18n";
-import { clearKey, kindOf, set } from "@/stores/decisions";
+import { kindOf, set } from "@/stores/decisions";
 import { getTabView } from "./state/tab-view";
 
 export interface SelectionItem extends SceneItemLike {
@@ -30,11 +30,9 @@ export interface SelectionState {
 }
 
 export interface ToastOptions {
-  html?: string;
   title?: string;
   duration?: number;
-  actionText?: string;
-  onAction?: () => void;
+  variant?: "success" | "danger" | "warning";
 }
 
 export interface SelectionHandlers {
@@ -224,7 +222,7 @@ export async function selectionIgnore(): Promise<void> {
   if (!keys.length) {
     if (already) {
       handlers?.toast(t("tab.select.alreadyIgnored", { count: already }), {
-        duration: 4000,
+        variant: "warning",
       });
       return;
     }
@@ -235,17 +233,7 @@ export async function selectionIgnore(): Promise<void> {
   let message = t("tab.select.ignored", { count: keys.length });
   if (failed) message += t("tab.select.failed", { count: failed });
   if (already) message += t("tab.select.skipped", { count: already });
-  handlers?.toast(message, {
-    actionText: t("tab.select.undo"),
-    duration: 6000,
-    onAction: () => {
-      void Promise.all(keys.map((key) => clearKey("ignored", key))).then(() => {
-        // Rescan instead of just clearing the list: the decisions are gone, so
-        // the scenes come back, and only a real read can restore the count.
-        handlers?.loadMissing();
-      });
-    },
-  });
+  handlers?.toast(message);
 }
 
 function isIgnored(item: SelectionItem): boolean {

@@ -29,8 +29,6 @@ export interface SceneModalNav {
   count: number;
   /** In the header, so it can update when the detail arrives. */
   title: string;
-  /** The source's brand, shown on the "open on source" button. */
-  label: string;
 }
 
 interface SceneModalState {
@@ -47,7 +45,7 @@ export interface SceneModalHandlers {
   onNext(): boolean;
 }
 
-const EMPTY_NAV: SceneModalNav = { index: -1, count: 0, title: "", label: "" };
+const EMPTY_NAV: SceneModalNav = { index: -1, count: 0, title: "" };
 
 let state: SceneModalState = {
   open: false,
@@ -366,7 +364,7 @@ export function SceneModal(): unknown {
           <SceneModalBody key={String(snapshot.seq)} />
         </ModalBody>
         <ModalFooter>
-          <SceneActions target={{ label: snapshot.nav.label }} />
+          <SceneActions />
         </ModalFooter>
       </Modal>
     </>

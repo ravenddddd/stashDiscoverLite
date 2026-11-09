@@ -78,7 +78,7 @@ interface SearchResults {
 
 export interface SearchPanelHandlers {
   /** The plugin's toast, still owned by `main.ts`. */
-  toast(text: string): void;
+  toast(text: string, options?: Record<string, unknown>): void;
 }
 
 let handlers: SearchPanelHandlers | null = null;
@@ -201,7 +201,7 @@ function CopyMagnetButton(props: { magnet: string }): unknown {
         setTimeout(() => setState("idle"), 2000);
       },
       () => {
-        handlers?.toast(t("search.copyFailed"));
+        handlers?.toast(t("search.copyFailed"), { variant: "danger" });
       }
     );
   };

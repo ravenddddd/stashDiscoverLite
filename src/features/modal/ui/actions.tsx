@@ -1,16 +1,18 @@
 /**
- * The scene modal's action row: open on the source, search Jackett, ignore.
+ * The scene modal's action row: re-sync, search Jackett, ignore.
  *
  * Rendered by the modal frame in its footer, so the buttons are Stash's own
- * `.btn` variants and the theme paints them. All three act on the scene the
+ * `.btn` variants and the theme paints them. All of them act on the scene the
  * modal was opened for; the only shared state is `search-state`'s `loading` —
  * the search runs in the panel, and its button says so here.
+ *
+ * Opening the scene on its source is the source row's stash-id pill, not a
+ * button here: the same link in two places just duplicated the action.
  */
 import { t } from "@/lib/i18n";
 import {
   Button,
   Icon,
-  faArrowUpRightFromSquare,
   faBan,
   faMagnifyingGlass,
   faRotate,
@@ -18,13 +20,7 @@ import {
 import { React } from "@/ui/react";
 import { useModalSearch } from "../search-state";
 
-export interface SceneActionTarget {
-  /** The fixed brand label, e.g. "StashDB". */
-  label: string;
-}
-
 export interface SceneActionHandlers {
-  open(): void;
   search(): void;
   ignore(): void;
   /** Re-reads the scene from the box and updates the catalog and the modal. */
@@ -52,7 +48,6 @@ function IgnoreButton(): unknown {
       variant={armed ? "danger" : "secondary"}
       className="sdr-ban-btn"
       data-armed={armed ? "1" : undefined}
-      title={t("modal.ignore.title")}
       aria-label={t("modal.ignore.aria")}
       onClick={() => {
         if (!armed) {
@@ -71,7 +66,7 @@ function IgnoreButton(): unknown {
   );
 }
 
-export function SceneActions(props: { target: SceneActionTarget }): unknown {
+export function SceneActions(): unknown {
   const searching = useModalSearch((state) => state.loading);
   const [refreshing, setRefreshing] = React.useState(false);
 
@@ -102,23 +97,8 @@ export function SceneActions(props: { target: SceneActionTarget }): unknown {
       </Button>
 
       <Button
-        variant="secondary"
-        data-sdr-open-btn=""
-        title={t("modal.openOnSource.title")}
-        onClick={() => handlers?.open()}
-      >
-        <span className="sdr-dp-btxt" data-sdr-lbl="">
-          {props.target.label}
-        </span>
-        <span className="sdr-dp-bico sdr-dp-bico-trail">
-          <Icon icon={faArrowUpRightFromSquare} />
-        </span>
-      </Button>
-
-      <Button
         variant="primary"
         disabled={searching}
-        title={t("modal.search.title")}
         onClick={() => handlers?.search()}
       >
         <span className="sdr-dp-bico">

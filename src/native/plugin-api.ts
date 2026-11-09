@@ -34,6 +34,23 @@ export interface GqlLike {
   useConfigurationQuery(): { data?: unknown };
 }
 
+/** One toast, as Stash's provider takes it. */
+export interface ToastItemLike {
+  content: unknown;
+  variant?: "success" | "danger" | "warning";
+  delay?: number;
+  priority?: number;
+}
+
+/** The hook functions Stash exposes (`PluginApi.hooks`). */
+export interface HooksLike {
+  useToast?(): {
+    toast(item: ToastItemLike): void;
+    success?(message: unknown): void;
+    error?(error: unknown): void;
+  };
+}
+
 export interface PluginApiLike {
   React: ReactLike;
   ReactDOM: ReactDOMLike;
@@ -41,6 +58,7 @@ export interface PluginApiLike {
   register: { route(path: string, component: unknown): void };
   GQL: GqlLike;
   libraries: LibrariesLike;
+  hooks?: HooksLike;
   components?: Record<string, unknown>;
 }
 

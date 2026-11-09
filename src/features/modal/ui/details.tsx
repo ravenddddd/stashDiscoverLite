@@ -85,7 +85,7 @@ interface DetailsState {
 export interface DetailsHandlers {
   /** Opens the local performer page when `localId` is set, else the source. */
   onPerformer(item: unknown, performer: DetailPerformer): void;
-  toast(text: string): void;
+  toast(text: string, options?: Record<string, unknown>): void;
 }
 
 interface DetailsStore extends DetailsState {
@@ -274,7 +274,7 @@ export function ModalDetails(): unknown {
         setCopied(true);
         setTimeout(() => setCopied(false), 800);
       },
-      () => handlers?.toast(t("detail.copyFailed"))
+      () => handlers?.toast(t("detail.copyFailed"), { variant: "danger" })
     );
   };
 
