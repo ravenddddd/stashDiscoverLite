@@ -11,9 +11,8 @@ import { lookupTags, type LocalTag } from "@/data/tag-links";
 import { copyText } from "@/lib/dom";
 import { formatDuration } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import { boxWebBase } from "@/lib/box-url";
 import { localImage } from "@/lib/image-cache";
-import { appUrl, discoverStudioPath } from "@/lib/url";
+import { appUrl, discoverStudioPath, discoverTagPath } from "@/lib/url";
 import { groupSceneUrls } from "../link-groups";
 import { PerformerCard } from "@/native/PerformerCard";
 import { StashIdPill } from "@/native/StashIdPill";
@@ -213,7 +212,7 @@ function TagChip(props: {
   const href = localId
     ? appUrl(`/tags/${localId}`)
     : id && props.endpoint
-      ? `${boxWebBase(props.endpoint)}/tags/${id}`
+      ? appUrl(discoverTagPath(id, props.endpoint))
       : "";
   return (
     <Badge variant="secondary" className="tag-item tag-link">

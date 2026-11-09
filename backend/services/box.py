@@ -223,6 +223,22 @@ def performer_detail(box, performer_id, timeout=DEFAULT_TIMEOUT):
 STUDIO_FIELDS = "id name aliases urls { url } parent { id name } images { url }"
 
 
+# The tag page's full record. A stash-box tag carries a description, aliases
+# and a category; it has no parents or children — those are a local idea.
+TAG_FIELDS = "id name description aliases category { id name }"
+
+
+def tag_detail(box, tag_id, timeout=DEFAULT_TIMEOUT):
+    """One tag's full record, as the source has it."""
+    data = query(
+        box,
+        "query($id:ID!){findTag(id:$id){" + TAG_FIELDS + "}}",
+        {"id": tag_id},
+        timeout,
+    )
+    return data.get("findTag")
+
+
 def studio_detail(box, studio_id, timeout=DEFAULT_TIMEOUT):
     """One studio's full record, as the source has it."""
     data = query(

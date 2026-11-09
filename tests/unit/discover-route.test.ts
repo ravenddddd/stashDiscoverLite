@@ -10,6 +10,9 @@ import {
   studioTabFromPath,
   switchPerfTab,
   switchStudioTab,
+  switchTagTab,
+  tagIdFromPath,
+  tagTabFromPath,
   viewFromPath,
 } from "@/discover/page";
 import { pageState } from "@/discover/state";
@@ -141,5 +144,43 @@ describe("the Discover page's address", () => {
     ).toBeNull();
     switchStudioTab("nope");
     expect(pageState.studioTab).toBe("recent");
+  });
+
+  it("routes one tag to a page of its own", () => {
+    window.history.replaceState({}, "", "/");
+    expect(viewFromPath("/plugins/stashDiscoverLite/tag/abc")).toBe(
+      "tagFilter"
+    );
+    expect(tagIdFromPath("/plugins/stashDiscoverLite/tag/abc")).toBe("abc");
+    expect(tagIdFromPath("/plugins/stashDiscoverLite/tags")).toBeNull();
+    pageState.tagId = "abc";
+    pageState.tagEndpoint = null;
+    pageState.tagTab = null;
+    expect(pathForView("tagFilter")).toBe("/plugins/stashDiscoverLite/tag/abc");
+    pageState.tagEndpoint = "https://javstash.org/graphql";
+    expect(pathForView("tagFilter")).toBe(
+      "/plugins/stashDiscoverLite/tag/abc?endpoint=https%3A%2F%2Fjavstash.org%2Fgraphql"
+    );
+  });
+
+  it("keeps the tag tab in the path and switches it", () => {
+    window.history.replaceState({}, "", "/");
+    pageState.tagId = "abc";
+    pageState.tagEndpoint = null;
+    pageState.tagTab = null;
+    switchTagTab("recent");
+    expect(pageState.tagTab).toBe("recent");
+    expect(window.location.pathname).toBe(
+      "/plugins/stashDiscoverLite/tag/abc/recent"
+    );
+    expect(tagTabFromPath("/plugins/stashDiscoverLite/tag/abc/recent")).toBe(
+      "recent"
+    );
+    expect(tagTabFromPath("/plugins/stashDiscoverLite/tag/abc")).toBeNull();
+    expect(
+      tagTabFromPath("/plugins/stashDiscoverLite/tag/abc/nope")
+    ).toBeNull();
+    switchTagTab("nope");
+    expect(pageState.tagTab).toBe("recent");
   });
 });

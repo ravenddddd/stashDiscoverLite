@@ -13,8 +13,12 @@
  */
 import { lookupPerformers, type LocalPerformer } from "@/data/performer-links";
 import { lookupTags, type LocalTag } from "@/data/tag-links";
-import { boxWebBase } from "@/lib/box-url";
-import { appUrl, discoverPerformerPath, discoverStudioPath } from "@/lib/url";
+import {
+  appUrl,
+  discoverPerformerPath,
+  discoverStudioPath,
+  discoverTagPath,
+} from "@/lib/url";
 import { t } from "@/lib/i18n";
 import { localImage } from "@/lib/image-cache";
 import type { SceneCardView } from "./scene-card-view";
@@ -124,7 +128,7 @@ function CardPopovers(props: {
     const href = local
       ? appUrl(`/tags/${local.id}`)
       : tag.id && endpoint
-        ? `${boxWebBase(endpoint)}/tags/${tag.id}`
+        ? appUrl(discoverTagPath(tag.id, endpoint))
         : "";
     return {
       key: tag.id || tag.name,

@@ -71,6 +71,8 @@
   "dp.perf.recent": "最近",
   "dp.panel.openFromStudio": "スタジオカードから開いてください",
   "dp.studio.recent": "最近",
+  "dp.panel.openFromTag": "タグから開いてください",
+  "dp.tag.recent": "最近",
   "dp.performers.empty.new": "遡り期間に新作はありません",
   "dp.performers.empty.noHot": "このソースには人気出演者リストがありません",
   "dp.performers.empty.none": "見つかる出演者がいません",

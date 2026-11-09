@@ -205,3 +205,74 @@ def save_studio(conn, endpoint, studio_id, data, now=None):
             ),
         )
     return load_studio(conn, endpoint, studio_id)
+
+
+def _tag_basics(row):
+    if not row:
+        return None
+    return {"id": row[0], "name": row[1] or ""}
+
+
+def load_tag(conn, endpoint, tag_id):
+    """The stored tag, with its profile merged in."""
+    row = conn.execute(
+        "SELECT box_tag_id, name, profile_json, profile_at"
+        " FROM box_tags WHERE endpoint=? AND box_tag_id=?",
+        (endpoint, tag_id),
+    ).fetchone()
+    if not row:
+        return {"tag": None, "profile": {}, "at": 0}
+    tag = _tag_basics(row[:2])
+    try:
+        profile = json.loads(row[2] or "{}")
+    except ValueError:
+        profile = {}
+    if not isinstance(profile, dict):
+        profile = {}
+    if tag is not None:
+        tag.update(profile)
+    return {"tag": tag, "profile": profile, "at": int(row[3] or 0)}
+
+
+def tag_extra(data):
+    """The tag page's fields, in the shape the frontend renders."""
+    extra = {}
+    aliases = fields.string_list(data.get("aliases"), 40)
+    if aliases:
+        extra["aliases"] = aliases
+    description = str(data.get("description") or "").strip()
+    if description:
+        extra["description"] = description
+    category = data.get("category")
+    if isinstance(category, dict) and (category.get("id") or category.get("name")):
+        extra["category"] = {
+            "id": str(category.get("id") or ""),
+            "name": str(category.get("name") or ""),
+        }
+    return extra
+
+
+def save_tag(conn, endpoint, tag_id, data, now=None):
+    """Store one source answer: the name and the page fields."""
+    now = db.now_ms() if now is None else now
+    data = data if isinstance(data, dict) else {}
+    extra = tag_extra(data)
+    with conn:
+        conn.execute(
+            "INSERT INTO box_tags"
+            "(endpoint, box_tag_id, name, profile_json, profile_at)"
+            " VALUES(?, ?, ?, ?, ?)"
+            " ON CONFLICT(endpoint, box_tag_id) DO UPDATE SET"
+            " name=CASE WHEN excluded.name!='' THEN excluded.name"
+            "      ELSE box_tags.name END,"
+            " profile_json=excluded.profile_json,"
+            " profile_at=excluded.profile_at",
+            (
+                endpoint,
+                tag_id,
+                fields.optional_text(data.get("name"), 200),
+                json.dumps(extra, ensure_ascii=False) if extra else "",
+                now,
+            ),
+        )
+    return load_tag(conn, endpoint, tag_id)

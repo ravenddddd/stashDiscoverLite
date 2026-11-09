@@ -18,7 +18,7 @@
  */
 import { appUrl, discoverStudioPath } from "@/lib/url";
 import { localImage } from "@/lib/image-cache";
-import { defaultStudioImage } from "@/lib/default-studio-image";
+import { defaultEntityImage } from "@/lib/default-image";
 import {
   AliasList,
   DetailImage,
@@ -178,7 +178,9 @@ export function StudioPage(props: {
   const loadingText =
     nativeLoading === "loading.generic" ? "Loading…" : nativeLoading;
   const source = String(profile.image ?? "");
-  const image = source ? (localImage(source) ?? source) : defaultStudioImage();
+  const image = source
+    ? (localImage(source) ?? source)
+    : defaultEntityImage("studio");
 
   const loadingBlock = (
     <div className="LoadingIndicator sdr-dp-state">

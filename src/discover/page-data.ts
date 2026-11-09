@@ -71,6 +71,8 @@ export function viewDataKeys(view: string): string[] {
       return ["latest"];
     case "studioFilter":
       return ["latest"];
+    case "tagFilter":
+      return ["latest"];
     default:
       return [];
   }

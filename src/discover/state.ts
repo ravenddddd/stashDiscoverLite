@@ -48,6 +48,11 @@ export interface PageState {
   studioEndpoint: string | null;
   /** The studio page's tab, as the address names it (`scenes`, `recent`). */
   studioTab: string | null;
+  /** Tag-filter view: the tag the address names, and its source. */
+  tagId: string | null;
+  tagEndpoint: string | null;
+  /** The tag page's tab, as the address names it (`scenes`, `recent`). */
+  tagTab: string | null;
   /** Card size: 0 compact, 1 standard, 2 large (scene grids only). */
   csize: number;
   /** The React shell's root and the container the current view paints into. */
@@ -80,6 +85,9 @@ export const pageState: PageState = {
   studioId: null,
   studioEndpoint: null,
   studioTab: null,
+  tagId: null,
+  tagEndpoint: null,
+  tagTab: null,
   csize: 1,
   refs: {
     page: null,

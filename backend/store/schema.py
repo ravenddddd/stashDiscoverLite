@@ -14,12 +14,15 @@ v24 gives `box_studios` the same profile columns `box_performers` got in v21:
 the studio page shows aliases, links and its parent, and those cost one source
 request kept as JSON.
 
+v25 adds `box_tags`, the tag page's name and cached profile: a stash-box tag
+carries a description, aliases and a category, none of which a card needs.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
 import sqlite3
 
-SCHEMA_VERSION = 24
+SCHEMA_VERSION = 25
 
 _TABLES = (
     "scenes",
@@ -32,6 +35,7 @@ _TABLES = (
     "scene_tags",
     "box_performers",
     "box_studios",
+    "box_tags",
     "image_files",
 )
 
@@ -175,6 +179,16 @@ CREATE TABLE IF NOT EXISTS box_studios (
   PRIMARY KEY (endpoint, box_studio_id)
 ) WITHOUT ROWID;
 
+CREATE TABLE IF NOT EXISTS box_tags (
+  endpoint TEXT NOT NULL,
+  box_tag_id TEXT NOT NULL,
+  name TEXT,
+  -- The tag page's extra fields, as the source returned them (v25).
+  profile_json TEXT NOT NULL DEFAULT '',
+  profile_at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (endpoint, box_tag_id)
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS image_files (
   source_url TEXT PRIMARY KEY,
   rel_path TEXT NOT NULL DEFAULT '',
@@ -303,12 +317,28 @@ def _migrate_v24(conn):
                 raise
 
 
+def _migrate_v25(conn):
+    """`box_tags`: the tag page's record, the way the other two entities have
+    one. Nothing reads it but the page."""
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS box_tags ("
+        " endpoint TEXT NOT NULL,"
+        " box_tag_id TEXT NOT NULL,"
+        " name TEXT,"
+        " profile_json TEXT NOT NULL DEFAULT '',"
+        " profile_at INTEGER NOT NULL DEFAULT 0,"
+        " PRIMARY KEY (endpoint, box_tag_id)"
+        ") WITHOUT ROWID"
+    )
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
     (22, _migrate_v22),
     (23, _migrate_v23),
     (24, _migrate_v24),
+    (25, _migrate_v25),
 )
 
 
@@ -351,9 +381,13 @@ def ensure_schema(conn):
     created.
 
     A database from an earlier development build (v19 or older), or one left
-    half-created, is recreated from scratch — that is the v20 rule. A database
-    already at a released shape is upgraded in place, one additive step at a
-    time, so the decisions and cached rows survive.
+    half-created at the current version, is recreated from scratch — that is
+    the v20 rule. A database at a released version is upgraded in place, one
+    additive step at a time, so the decisions and cached rows survive.
+
+    Completeness is only demanded of a database that claims to be current: an
+    older one is *expected* to lack the tables later versions add, and asking
+    for them there would wipe every catalog on the next release.
     """
     conn.execute("BEGIN IMMEDIATE")
     try:
@@ -361,7 +395,8 @@ def ensure_schema(conn):
         if version >= SCHEMA_VERSION and _complete(conn):
             conn.commit()
             return version
-        if version < 20 or version > SCHEMA_VERSION or not _complete(conn):
+        current_but_partial = version >= SCHEMA_VERSION
+        if version < 20 or version > SCHEMA_VERSION or current_but_partial:
             _migrate_v20(conn)
             version = 20
         for target, step in MIGRATIONS:

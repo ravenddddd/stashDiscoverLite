@@ -24,6 +24,7 @@ WITH_STASH = (
     "catalog.refresh_owned",
     "box.profile",
     "box.studio",
+    "box.tag",
     "sync.daemon",
     "sync.status",
 )
@@ -181,6 +182,7 @@ OPS = {
     "box.refresh_scene": box_scene.refresh_scene,
     "box.profile": box_profile.profile,
     "box.studio": box_profile.studio,
+    "box.tag": box_profile.tag,
     "sync.daemon": sync_daemon.action,
     "sync.status": sync_status,
     "debug.reset": debug_reset,

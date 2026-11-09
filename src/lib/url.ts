@@ -43,6 +43,17 @@ export function discoverPerformerPath(
   return endpoint ? `${base}?endpoint=${encodeURIComponent(endpoint)}` : base;
 }
 
+/** The plugin page's address for one tag, shaped like the performer's. */
+export function discoverTagPath(
+  stashId: string,
+  endpoint?: string | null,
+  tab?: string | null
+): string {
+  const segment = tab ? `/${encodeURIComponent(tab)}` : "";
+  const base = `${DISCOVER_PATH}/tag/${encodeURIComponent(stashId)}${segment}`;
+  return endpoint ? `${base}?endpoint=${encodeURIComponent(endpoint)}` : base;
+}
+
 /** The plugin page's address for one studio, shaped like the performer's. */
 export function discoverStudioPath(
   stashId: string,

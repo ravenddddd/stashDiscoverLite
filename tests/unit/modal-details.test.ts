@@ -263,7 +263,11 @@ describe("the details block", () => {
     expect(links[0]?.getAttribute("title")).toBeNull();
 
     expect(links[1]?.textContent).toBe("Box Only");
-    expect(links[1]?.getAttribute("href")).toContain("/tags/t2");
+    // A source-only tag opens this plugin's tag page, not the box website.
+    expect(links[1]?.getAttribute("href")).toContain(
+      "/plugins/stashDiscoverLite/tag/t2"
+    );
+    expect(links[1]?.getAttribute("href")).toContain("endpoint=");
     expect(links[1]?.getAttribute("title")).toBe("Not in library");
   });
 

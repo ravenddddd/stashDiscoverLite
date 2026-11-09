@@ -37,6 +37,7 @@ import { DrillView } from "./views/drill";
 import { OverviewView } from "./views/overview";
 import { PerfFilterView } from "./views/perf-panel";
 import { StudioFilterView } from "./views/studio-panel";
+import { TagFilterView } from "./views/tag-panel";
 import { PerformersView } from "./views/performers";
 import { SettingsView } from "./views/settings";
 
@@ -222,6 +223,7 @@ const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
   performers: PerformersView,
   perfFilter: PerfFilterView,
   studioFilter: StudioFilterView,
+  tagFilter: TagFilterView,
   settings: SettingsView,
 };
 
@@ -266,6 +268,7 @@ export function viewFromPath(pathname: string): string | null {
   }
   if (candidate === "performer") return "perfFilter";
   if (candidate === "studio") return "studioFilter";
+  if (candidate === "tag") return "tagFilter";
   if (!candidate) return "overview";
   return EXTRA_VIEWS[candidate] || VIEWS.some((entry) => entry.id === candidate)
     ? candidate
@@ -324,6 +327,29 @@ export function studioTabFromPath(pathname: string): string | null {
   return (STUDIO_TABS as readonly string[]).includes(tab) ? tab : null;
 }
 
+/** `/tag/<stash id>` -> the id; null when the path names no tag. */
+export function tagIdFromPath(pathname: string): string | null {
+  const at = pathname.indexOf(DISCOVER_PATH);
+  const rest = at >= 0 ? pathname.slice(at + DISCOVER_PATH.length) : "";
+  const parts = rest.replace(/^\/+/, "").split("/");
+  if (parts[0] !== "tag") return null;
+  const id = parts[1] ? decodeURIComponent(parts[1]) : "";
+  return id || null;
+}
+
+/** The tag page's tabs, the same two the performer page has. */
+export const TAG_TABS = ["recent", "scenes"] as const;
+
+/** `/tag/<stash id>/<tab>` -> the tab; null when the path names none. */
+export function tagTabFromPath(pathname: string): string | null {
+  if (!tagIdFromPath(pathname)) return null;
+  const at = pathname.indexOf(DISCOVER_PATH);
+  const rest = at >= 0 ? pathname.slice(at + DISCOVER_PATH.length) : "";
+  const parts = rest.replace(/^\/+/, "").split("/");
+  const tab = parts[2] ? decodeURIComponent(parts[2]) : "";
+  return (TAG_TABS as readonly string[]).includes(tab) ? tab : null;
+}
+
 function routableView(view: string): boolean {
   return !!EXTRA_VIEWS[view] || VIEWS.some((entry) => entry.id === view);
 }
@@ -352,6 +378,15 @@ export function pathForView(view: string): string {
       ? `?endpoint=${encodeURIComponent(_dp.studioEndpoint)}`
       : "";
     return `${DISCOVER_PATH}/studio/${encodeURIComponent(id)}${tab}${suffix}`;
+  }
+  if (view === "tagFilter") {
+    const id = _dp.tagId;
+    if (!id) return `${DISCOVER_PATH}/performers`;
+    const tab = _dp.tagTab ? `/${encodeURIComponent(_dp.tagTab)}` : "";
+    const suffix = _dp.tagEndpoint
+      ? `?endpoint=${encodeURIComponent(_dp.tagEndpoint)}`
+      : "";
+    return `${DISCOVER_PATH}/tag/${encodeURIComponent(id)}${tab}${suffix}`;
   }
   if (!routableView(view) || view === "overview") return DISCOVER_PATH;
   return `${DISCOVER_PATH}/${view}`;
@@ -402,6 +437,27 @@ export function switchStudioTab(tab: string): void {
 }
 
 /**
+ * Switches the tag page's tab and names it in the address, the way the other
+ * entity pages do.
+ */
+export function switchTagTab(tab: string): void {
+  if (!(TAG_TABS as readonly string[]).includes(tab)) return;
+  if (_dp.tagTab === tab) return;
+  _dp.tagTab = tab;
+  try {
+    const target = pathForView("tagFilter");
+    if (router?.replace) {
+      router.replace(target);
+    } else {
+      window.history.replaceState({}, "", appUrl(target));
+    }
+  } catch {
+    /* a blocked history write still switches the tab on screen */
+  }
+  notifyPage();
+}
+
+/**
  * One-time page start, before the first render: persisted preferences back
  * into the state, the URL's view, and the cache sweep.
  */
@@ -416,6 +472,9 @@ function beginPage(pathname: string): void {
     _dp.studioEndpoint = endpointFromSearch(
       String(window.location.search || "")
     );
+    _dp.tagId = tagIdFromPath(pathname || "");
+    _dp.tagTab = tagTabFromPath(pathname || "");
+    _dp.tagEndpoint = endpointFromSearch(String(window.location.search || ""));
     _dp.view = viewFromPath(pathname || "") ?? "overview";
     locSeen =
       String(window.location.pathname || "") +
@@ -447,7 +506,8 @@ export function switchView(view: string): void {
     if (
       routableView(view) ||
       view === "perfFilter" ||
-      view === "studioFilter"
+      view === "studioFilter" ||
+      view === "tagFilter"
     ) {
       const target = pathForView(view);
       if (router) {
@@ -499,12 +559,17 @@ export function syncViewFromLocation(): void {
   const studioTab = studioTabFromPath(pathname);
   const studioTabChanged = studioTab !== _dp.studioTab;
   _dp.studioTab = studioTab;
+  const tagTab = tagTabFromPath(pathname);
+  const tagTabChanged = tagTab !== _dp.tagTab;
+  _dp.tagTab = tagTab;
   _dp.perfEndpoint = endpointFromSearch(String(window.location.search || ""));
   _dp.studioEndpoint = endpointFromSearch(String(window.location.search || ""));
+  _dp.tagEndpoint = endpointFromSearch(String(window.location.search || ""));
   _dp.perfId = performerIdFromPath(pathname);
   _dp.studioId = studioIdFromPath(pathname);
+  _dp.tagId = tagIdFromPath(pathname);
   if (_dp.view === view) {
-    if (tabChanged || studioTabChanged) notifyPage();
+    if (tabChanged || studioTabChanged || tagTabChanged) notifyPage();
     return;
   }
   _dp.view = view;
@@ -564,9 +629,17 @@ export function Page(props: PageRouteProps = {}): unknown {
     const studioTab = studioTabFromPath(locationPath);
     const studioTabChanged = studioTab !== _dp.studioTab;
     _dp.studioTab = studioTab;
+    // The tag page keeps its own id, source and tab in the same way.
+    const tagId = tagIdFromPath(locationPath);
+    const sameTag = (tagId || null) === (_dp.tagId || null);
+    _dp.tagId = tagId;
+    _dp.tagEndpoint = endpointFromSearch(String(locationSearch || ""));
+    const tagTab = tagTabFromPath(locationPath);
+    const tagTabChanged = tagTab !== _dp.tagTab;
+    _dp.tagTab = tagTab;
     if (!view) return;
-    if (view === _dp.view && samePerformer && sameStudio) {
-      if (tabChanged || studioTabChanged) notifyPage();
+    if (view === _dp.view && samePerformer && sameStudio && sameTag) {
+      if (tabChanged || studioTabChanged || tagTabChanged) notifyPage();
       return;
     }
     _dp.view = view;

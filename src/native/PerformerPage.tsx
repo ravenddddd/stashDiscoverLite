@@ -31,7 +31,7 @@ import {
   type StashID,
 } from "./details";
 import { CountryFlag } from "./CountryFlag";
-import { defaultPerformerImage } from "@/lib/default-performer-image";
+import { defaultEntityImage } from "@/lib/default-image";
 import { StashIdPill } from "./StashIdPill";
 
 export interface PerformerDetail {
@@ -207,7 +207,7 @@ export function PerformerPage(props: {
               <HeaderImage>
                 <DetailImage
                   className="performer"
-                  src={profile.image || defaultPerformerImage()}
+                  src={profile.image || defaultEntityImage("performer")}
                   alt={profile.name}
                 />
               </HeaderImage>

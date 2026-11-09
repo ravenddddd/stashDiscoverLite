@@ -170,10 +170,25 @@ function localResponse(body: GraphQLBody): unknown {
         data: { runPluginOperation: { studio: studioProfile, cached: true } },
       };
     }
+    // The tag page's profile, likewise.
+    if (args?.mode === "store" && args?.op === "box.tag") {
+      return {
+        data: { runPluginOperation: { tag: tagProfile, cached: true } },
+      };
+    }
     return undefined;
   }
   return { data: null };
 }
+
+/** `box.tag`: one tag's page fields, whatever id was asked for. */
+const tagProfile = {
+  id: "tag-1",
+  name: "Test Tag",
+  description: "About the tag.",
+  aliases: ["Test Alias"],
+  category: { id: "c1", name: "Fetish" },
+};
 
 /** `box.studio`: one studio's page fields, whatever id was asked for. */
 const studioProfile = {

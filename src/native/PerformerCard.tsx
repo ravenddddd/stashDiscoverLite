@@ -21,7 +21,7 @@
  *    and the scene count. The badge's styling is deliberately left for a
  *    later design pass.
  */
-import { defaultPerformerImage } from "@/lib/default-performer-image";
+import { defaultEntityImage } from "@/lib/default-image";
 import { localImage } from "@/lib/image-cache";
 import { t, tn } from "@/lib/i18n";
 import { ageAtDate } from "@/lib/performer-text";
@@ -133,7 +133,8 @@ export function PerformerCard(props: {
   const name = performer.name ?? "";
   const gender = String(performer.gender ?? "").toUpperCase();
   const image = performer.image ?? "";
-  const imageSrc = localImage(image) || image || defaultPerformerImage();
+  const imageSrc =
+    localImage(image) || image || defaultEntityImage("performer");
   const country = String(performer.country ?? "")
     .toUpperCase()
     .replace(/[^A-Z]/g, "")

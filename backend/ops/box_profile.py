@@ -76,3 +76,29 @@ def studio(conn, payload, _plugin_dir=None, stash=None):
         return {"studio": stored["studio"], "cached": False}
     fresh = profiles.save_studio(conn, endpoint, studio_id, data)
     return {"studio": fresh["studio"], "cached": False}
+
+
+def tag(conn, payload, _plugin_dir=None, stash=None):
+    """One tag's full record, fetched when its page opens."""
+    endpoint = fields.part(payload, "endpoint")
+    tag_id = fields.text(payload, "tag_id").strip()
+    force = payload.get("force") is True
+
+    stored = profiles.load_tag(conn, endpoint, tag_id)
+    now = db.now_ms()
+    if not force and stored["at"] and now - stored["at"] < profiles.TTL_MS:
+        return {"tag": stored["tag"], "cached": True}
+
+    boxes = sources.boxes_from(payload, stash)
+    box = boxes.get(endpoint)
+    if box is None:
+        raise ValueError("source is not configured")
+    try:
+        data = box_service.tag_detail(box, tag_id)
+    except box_service.BoxError as error:
+        # A source failure is not a page failure: the basics still render.
+        return {"tag": stored["tag"], "cached": False, "error": error.message}
+    if not isinstance(data, dict):
+        return {"tag": stored["tag"], "cached": False}
+    fresh = profiles.save_tag(conn, endpoint, tag_id, data)
+    return {"tag": fresh["tag"], "cached": False}

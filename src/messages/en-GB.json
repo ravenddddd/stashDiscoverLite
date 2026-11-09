@@ -71,6 +71,8 @@
   "dp.perf.recent": "Recent",
   "dp.panel.openFromStudio": "Open from a studio card",
   "dp.studio.recent": "Recent",
+  "dp.panel.openFromTag": "Open from a tag chip",
+  "dp.tag.recent": "Recent",
   "dp.performers.empty.new": "No new releases in the lookback window",
   "dp.performers.empty.noHot": "This source has no trending performers list",
   "dp.performers.empty.none": "No performers to discover",

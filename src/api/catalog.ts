@@ -251,6 +251,36 @@ export interface BoxStudioProfile {
   parent?: { id?: string; name?: string } | null;
 }
 
+/** A tag's page fields, as the source answered them. */
+export interface BoxTagProfile {
+  id: string;
+  name?: string;
+  description?: string;
+  aliases?: string[];
+  category?: { id?: string; name?: string } | null;
+}
+
+/**
+ * The extended profile for a tag that is not in the library.
+ *
+ * Same shape as the other two: a recent answer comes from the store, an old
+ * one asks the source once.
+ */
+export async function boxTagProfile(
+  endpoint: string,
+  tagId: string,
+  force = false
+): Promise<BoxTagProfile | null> {
+  const result = await runPluginOp<{
+    tag: BoxTagProfile | null;
+  }>({
+    mode: "store",
+    op: "box.tag",
+    payload: { endpoint, tag_id: tagId, force },
+  });
+  return result?.tag ?? null;
+}
+
 /**
  * The extended profile for a studio who is not in the library.
  *

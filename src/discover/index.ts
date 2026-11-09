@@ -26,7 +26,12 @@ import {
   setDataHandlers,
   viewDataKeys,
 } from "./page-data";
-import { switchPerfTab, switchStudioTab, switchView } from "./page";
+import {
+  switchPerfTab,
+  switchStudioTab,
+  switchTagTab,
+  switchView,
+} from "./page";
 import { openPerfFilter, openPerformer } from "./views/perf-panel";
 import { notifyPage, pageState as _dp } from "./state";
 
@@ -74,6 +79,9 @@ export function installDiscoverPage(): void {
     },
     switchStudioTab: (tab) => {
       switchStudioTab(tab);
+    },
+    switchTagTab: (tab) => {
+      switchTagTab(tab);
     },
     // v20 has no per-performer ignore: a decision is one scene on one source.
     ignoredPerformers: () => ({}),

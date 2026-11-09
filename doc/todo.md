@@ -442,11 +442,13 @@ it; the extra sorts/filters need a concrete field list first).
    stash ids) over the same recent/scenes tabs the performer page uses. The
    profile is the local record when the studio is linked, otherwise the
    source's answer (`box.studio`, cached in `box_studios.profile_json`, schema
-   v24). The card's studio line and the scene modal's studio card open it. Still
-   open: the **tag page**, the same shape — the entity plumbing (kind, stash
-   id, stream key, `catalogScenes({tag})`) already covers tags. A tag's "works"
-   means every scene carrying the tag, which behaves like a filmography in the
-   list.
+   v24). The card's studio line and the scene modal's studio card open it.
+   The **tag page** is done the same way (2026-11-09): `/tag/<box id>[/recent|
+   /scenes]?endpoint=` with Stash's tag header (description, aliases, parents,
+   sub-tags and stash ids for a local tag; description and aliases for a source
+   one), the profile cached in the new `box_tags` table (schema v25). A tag's
+   "works" means every scene carrying the tag; the scene modal's tag chips and
+   the card popovers open it.
 
 ### Scene modal
 
