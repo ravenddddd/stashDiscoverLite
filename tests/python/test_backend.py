@@ -191,32 +191,6 @@ class IntegrationSwitchTest(unittest.TestCase):
             search_ops.run(ctx)
         self.assertEqual(caught.exception.code, "jackett.disabled")
 
-    def test_the_connection_test_skips_a_disabled_integration(self):
-        from backend.ops import diagnostics
-
-        items = [
-            item
-            for item in (
-                diagnostics._jackett({"jackettEnabled": False}),
-                diagnostics._downloader({"downloaderEnabled": False}),
-            )
-            if item is not None
-        ]
-        self.assertEqual(items, [])
-
-    def test_the_connection_test_has_no_stash_box_rows(self):
-        # Stash owns its stash-box connections; the plugin's test says nothing
-        # about them, not even a row that always passes.
-        from backend.ops import diagnostics
-
-        class Ctx:
-            config = {"jackettEnabled": False, "downloaderEnabled": False}
-            stash = object()
-
-        result = diagnostics.run(Ctx())
-        self.assertEqual(result["items"], [])
-        self.assertTrue(result["ok"])
-
     def test_the_auto_jackett_check_uses_the_typed_values(self):
         # The row checks what it holds, not only what was saved: a URL that
         # was just saved is what the reader is looking at.
@@ -347,6 +321,128 @@ class IntegrationSwitchTest(unittest.TestCase):
         self.assertEqual(result["state"], "fail")
         self.assertEqual(result["detail"]["code"], "jackett.missing")
         request.assert_not_called()
+
+
+class QbittorrentCheckTest(unittest.TestCase):
+    """The automatic connection check behind the downloader switch."""
+
+    class Ctx:
+        config = {
+            "downloaderUrl": "http://qb:8080",
+            "downloaderUsername": "u",
+            "downloaderPassword": "p",
+            "downloaderType": "qbittorrent",
+        }
+
+        def __init__(self, args=None):
+            self._args = args or {}
+
+        def raw_arg(self, key, default=None):
+            return self._args.get(key, default)
+
+    def cookie(self):
+        headers = Message()
+        headers["Set-Cookie"] = "QBT_SID_8080=abc; HttpOnly"
+        return headers
+
+    def test_the_login_and_version_are_enough(self):
+        from backend.ops import diagnostics
+
+        responses = [(204, "", self.cookie()), (200, "v5.0.3", {})]
+        with mock.patch.object(
+            diagnostics.net, "request", side_effect=responses
+        ) as request:
+            result = diagnostics.qbittorrent_check(self.Ctx())
+
+        self.assertEqual(result["mode"], "test_qbittorrent")
+        self.assertEqual(result["state"], "ok")
+        self.assertEqual(result["detail"]["code"], "qb.ready")
+        self.assertIn("/api/v2/auth/login", request.call_args_list[0][0][0])
+        self.assertIn("/api/v2/app/version", request.call_args_list[1][0][0])
+
+    def test_a_refused_login_is_a_failure(self):
+        from backend.ops import diagnostics
+
+        with mock.patch.object(
+            diagnostics.net, "request", return_value=(403, "banned", {})
+        ):
+            result = diagnostics.qbittorrent_check(self.Ctx())
+        self.assertEqual(result["state"], "fail")
+        self.assertEqual(result["detail"]["code"], "qb.loginRefused")
+
+    def test_bad_credentials_are_a_failure(self):
+        from backend.ops import diagnostics
+
+        with mock.patch.object(
+            diagnostics.net, "request", return_value=(200, "Fails.", {})
+        ):
+            result = diagnostics.qbittorrent_check(self.Ctx())
+        self.assertEqual(result["state"], "fail")
+        self.assertEqual(result["detail"]["code"], "qb.loginFailed")
+
+    def test_an_unreachable_host_is_a_failure(self):
+        from backend.ops import diagnostics
+
+        with mock.patch.object(
+            diagnostics.net, "request", return_value=(0, "refused", {})
+        ):
+            result = diagnostics.qbittorrent_check(self.Ctx())
+        self.assertEqual(result["state"], "fail")
+        self.assertEqual(result["detail"]["code"], "common.unreachable")
+
+    def test_a_login_without_a_cookie_is_a_failure(self):
+        from backend.ops import diagnostics
+
+        with mock.patch.object(
+            diagnostics.net, "request", return_value=(200, "Ok.", {})
+        ):
+            result = diagnostics.qbittorrent_check(self.Ctx())
+        self.assertEqual(result["state"], "fail")
+        self.assertEqual(result["detail"]["code"], "qb.noCookie")
+
+    def test_a_rejected_session_is_a_failure(self):
+        from backend.ops import diagnostics
+
+        responses = [(200, "Ok.", self.cookie()), (403, "", {})]
+        with mock.patch.object(
+            diagnostics.net, "request", side_effect=responses
+        ):
+            result = diagnostics.qbittorrent_check(self.Ctx())
+        self.assertEqual(result["state"], "fail")
+        self.assertEqual(result["detail"]["code"], "qb.sessionRejected")
+
+    def test_another_downloader_is_a_failure(self):
+        from backend.ops import diagnostics
+
+        ctx = self.Ctx({"type": "transmission"})
+        with mock.patch.object(diagnostics.net, "request") as request:
+            result = diagnostics.qbittorrent_check(ctx)
+        self.assertEqual(result["state"], "fail")
+        self.assertEqual(result["detail"]["code"], "downloader.unsupported")
+        request.assert_not_called()
+
+    def test_an_empty_url_fails_without_a_request(self):
+        from backend.ops import diagnostics
+
+        ctx = self.Ctx({"url": ""})
+        with mock.patch.object(diagnostics.net, "request") as request:
+            result = diagnostics.qbittorrent_check(ctx)
+        self.assertEqual(result["state"], "fail")
+        self.assertEqual(result["detail"]["code"], "downloader.missing")
+        request.assert_not_called()
+
+    def test_the_payload_wins_over_the_saved_values(self):
+        from backend.ops import diagnostics
+
+        ctx = self.Ctx({"url": "http://typed:8080", "password": "typed"})
+        responses = [(204, "", self.cookie()), (200, "v4.6.7", {})]
+        with mock.patch.object(
+            diagnostics.net, "request", side_effect=responses
+        ) as request:
+            diagnostics.qbittorrent_check(ctx)
+        self.assertIn("http://typed:8080", request.call_args_list[0][0][0])
+        data = request.call_args_list[0][1]["data"]
+        self.assertEqual(data["password"], "typed")
 
 
 class QbittorrentAddTest(unittest.TestCase):

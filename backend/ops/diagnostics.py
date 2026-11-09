@@ -1,21 +1,19 @@
 """The settings page's Test button.
 
-Two checks, each returning its own row; the frontend draws the tick or cross
-and turns the message objects into sentences in the UI language:
+One check, returning its own row; the frontend draws the tick or cross and
+turns the message objects into sentences in the UI language:
 
-    jackett      Torznab `t=caps` — the lightest request, but Jackett checks
-                 the API key on it too
     qbittorrent  login → app/version, plus the default save path
 
-A stash-box is not tested here: Stash owns its connection (its own scraper and
-metadata-provider checks answer for it), and this plugin reads the box only
-through the cached catalog anyway.
+Jackett is not tested here: its switch row checks itself (`jackett_check`
+above), and the real proof is a search from a scene. A stash-box is not tested
+either — Stash owns its connection, and this plugin reads the box only through
+the cached catalog.
 
 `detail` and `hint` are `{"code", "params"}` objects, or — for a third-party
 response body, which is data and not text — a plain string that is shown as-is.
 """
 
-import json
 import time
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -23,7 +21,6 @@ import xml.etree.ElementTree as ET
 from .. import log, net
 from ..messages import message
 from ..services import qbittorrent, torznab
-from ..settings import downloader_enabled, jackett_enabled
 
 
 def _host_of(url):
@@ -109,82 +106,55 @@ def jackett_probe(url, key, timeout=8):
     )
 
 
-def _jackett(cfg):
-    # A switched-off integration is not a failure: it is simply not one of the
-    # things this test can say anything about.
-    if not jackett_enabled(cfg):
-        return None
-    ok, detail, hint = jackett_probe(
-        cfg.get("jackettUrl") or "",
-        cfg.get("jackettApiKey") or "",
-        timeout=15,
-    )
-    return {"key": "jackett", "label": "Jackett", "ok": ok,
-            "detail": detail, "hint": hint}
+def qbittorrent_probe(url, user, password, dl_type="qbittorrent", timeout=8):
+    """The qBittorrent WebUI login check, shared by the manual and auto tests.
 
-
-def _downloader(cfg):
-    if not downloader_enabled(cfg):
-        return None
-    item = {"key": "qbittorrent", "label": "qBittorrent", "ok": False,
-            "detail": None, "hint": None}
-    url = (cfg.get("downloaderUrl") or "").strip().rstrip("/")
-    user = (cfg.get("downloaderUsername") or "").strip()
-    password = (cfg.get("downloaderPassword") or "").strip()
-    dl_type = (cfg.get("downloaderType") or "qbittorrent").strip().lower()
+    `(ok, detail, hint)`. The login follows the WebUI API across the versions
+    the docs name: qBittorrent >= 5.0 answers the login with 200 "Ok." or, on
+    5.3+, 204 with an empty body; both carry the session cookie (SID, then
+    QBT_SID_<port>). Only one side of the auth is supported here: username and
+    password. The API-key scheme (5.2+) is deliberately not tried.
+    """
+    url = (url or "").strip().rstrip("/")
+    dl_type = (dl_type or "qbittorrent").strip().lower()
     if dl_type and dl_type != "qbittorrent":
-        item["detail"] = message("downloader.unsupported", type=dl_type)
-        return item
+        return False, message("downloader.unsupported", type=dl_type), None
     if not url:
-        item["detail"] = message("downloader.missing")
-        return item
+        return False, message("downloader.missing"), None
     host = _host_of(url)
     status, body, headers = net.request(
         f"{url}/api/v2/auth/login", method="POST",
-        data={"username": user, "password": password}, timeout=15,
+        data={"username": user, "password": password}, timeout=timeout,
     )
     if status == 403:
-        item["detail"] = message("qb.loginRefused", status=status)
-        item["hint"] = message("qb.loginRefusedHint")
-        return item
-    if status == 0:
-        item["detail"] = message("common.unreachable", host=host)
-        item["hint"] = _body_hint(body)
-        return item
-    # ≤5.2 → 200 "Ok."; 5.3.0 → 204 with an empty body (cookie still set)
-    if not (status == 204 or (status == 200 and body.strip() == "Ok.")):
-        item["detail"] = message(
-            "qb.loginFailed", status=status, detail=body[:100]
+        return (
+            False,
+            message("qb.loginRefused", status=status),
+            message("qb.loginRefusedHint"),
         )
-        item["hint"] = message("qb.checkCredentials")
-        return item
+    if status == 0:
+        return False, message("common.unreachable", host=host), _body_hint(body)
+    if not (status == 204 or (status == 200 and body.strip() == "Ok.")):
+        return (
+            False,
+            message("qb.loginFailed", status=status, detail=body[:100]),
+            message("qb.checkCredentials"),
+        )
     cookie = qbittorrent.session_cookie(headers)
     if not cookie:
-        item["detail"] = message("qb.noCookie")
-        item["hint"] = message("qb.noCookieHint")
-        return item
+        return False, message("qb.noCookie"), message("qb.noCookieHint")
     header = {"Cookie": cookie}
     status, body, _ = net.request(
-        f"{url}/api/v2/app/version", headers=header, timeout=10
+        f"{url}/api/v2/app/version", headers=header, timeout=timeout
     )
     if status != 200:
-        item["detail"] = message("qb.sessionRejected", status=status)
-        item["hint"] = message("qb.sessionRejectedHint")
-        return item
+        return (
+            False,
+            message("qb.sessionRejected", status=status),
+            message("qb.sessionRejectedHint"),
+        )
     version = body.strip() or "?"
-    item["ok"] = True
-    item["detail"] = message("qb.ready", host=host, version=version)
-    status2, body2, _ = net.request(
-        f"{url}/api/v2/app/preferences", headers=header, timeout=10
-    )
-    if status2 == 200:
-        try:
-            save_path = str((json.loads(body2) or {}).get("save_path") or "")
-        except (ValueError, AttributeError):
-            save_path = ""
-        if save_path:
-            item["hint"] = message("qb.savePath", path=save_path)
-    return item
+    return True, message("qb.ready", host=host, version=version), None
 
 
 def _timeout(value, fallback=8):
@@ -226,21 +196,31 @@ def jackett_check(ctx):
     }
 
 
-def run(ctx):
-    items = [
-        item
-        for item in (_jackett(ctx.config), _downloader(ctx.config))
-        if item is not None
-    ]
-    log.info(
-        "connection test → "
-        + ", ".join(
-            "{}={}".format(item["label"], "ok" if item["ok"] else "fail")
-            for item in items
-        )
+def qbittorrent_check(ctx):
+    """One qBittorrent check for the settings row (the automatic test).
+
+    The payload's values win over the saved settings (a field that was just
+    saved is what gets checked; an explicit empty value is checked as empty).
+    The login plus the version read is two requests; the save path is not
+    asked for — the row only needs to know whether it works.
+    """
+    cfg = ctx.config
+
+    def pick(name, key, default=""):
+        raw = ctx.raw_arg(name, None)
+        return str(raw or "") if raw is not None else str(cfg.get(key) or default)
+
+    ok, detail, hint = qbittorrent_probe(
+        pick("url", "downloaderUrl"),
+        pick("username", "downloaderUsername"),
+        pick("password", "downloaderPassword"),
+        pick("type", "downloaderType", "qbittorrent"),
+        timeout=_timeout(ctx.raw_arg("timeout", 8)),
     )
     return {
-        "mode": "test",
-        "ok": all(item["ok"] for item in items),
-        "items": items,
+        "mode": "test_qbittorrent",
+        "state": "ok" if ok else "fail",
+        "detail": detail,
+        "hint": hint,
+        "checked_at": int(time.time() * 1000),
     }

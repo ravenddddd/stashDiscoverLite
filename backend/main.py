@@ -35,8 +35,8 @@ def _store(ctx):
 MODES = {
     "search": search.run,
     "push_download": push.run,
-    "test": diagnostics.run,
     "test_jackett": diagnostics.jackett_check,
+    "test_qbittorrent": diagnostics.qbittorrent_check,
     "indexers": jackett_ops.indexers,
     "caps": jackett_ops.caps,
     "store": _store,

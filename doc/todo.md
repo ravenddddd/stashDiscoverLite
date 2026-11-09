@@ -455,16 +455,20 @@ it; the extra sorts/filters need a concrete field list first).
    query is left alone. The row triggers it on mount (switch on with values), after
    the URL/key fields save, and when the switch turns on; 800 ms debounce, a
    60 s cache keyed by the values, one request in flight, latest answer wins.
-   The manual Test section is unchanged. The automatic requests appear in the
-   request log under `test_jackett`.
+   The manual Test section is gone (2026-11-10): both integrations check
+   themselves beside their switches, and the real proof is a search or a push.
+   The automatic requests appear in the request log under `test_jackett` /
+   `test_qbittorrent`.
 
-3. **The same for qBittorrent**, and with version awareness: qBittorrent 5.2+
-   accepts an API key instead of a login, so the test should read
-   `app/version` and let the row offer credentials or a token to match. The
-   version call needs some credential to answer, so the first pass tries the
-   field that is filled (token if present, otherwise a login), then adapts.
-   The token is generated in qBittorrent's WebUI (API key); the row should say
-   where to find it.
+3. **The same for qBittorrent — done (2026-11-10), account/password only.**
+   The downloader row got the shared connection badge
+   (`connection-status`, `qb-status`): one login plus the version read,
+   debounced and cached exactly like Jackett's. Both login answers the WebUI
+   API documents are accepted (200 "Ok." up to 5.2, 204 on 5.3+), and the
+   session cookie is the one the push path already reads (`SID`, then
+   `QBT_SID_<port>`). The API-key scheme (5.2+) is deliberately not offered:
+   account/password covers every version the docs list, and a second auth
+   path would double the states the row can be in.
 
 21. **The scene modal draws "Search Resources" only when Jackett is on — done
     (2026-11-10).** `lib/integrations.ts` holds the one answer both surfaces
@@ -805,6 +809,34 @@ warrants for a private install):
 - caveats to state in the docs: this is write-only to the browser, not
   encryption — the key is plain text in the plugin DB and its backups; a reset
   keeps it, an uninstall loses it.
+
+## qBittorrent auto check vs login bans (2026-11-10)
+
+qBittorrent's WebUI bans an IP after too many failed logins — the options are
+`WebUI\MaxAuthenticationFailCount` (default 5) and `WebUI\BanDuration`
+(default one hour). Each of our checks is a login attempt, so an automatic
+check is a way to get the Stash host banned from its own downloader: with a
+wrong password saved, every settings visit after the cache expires spends one
+attempt, and a few visits (or saved edits) inside the window reach the limit.
+A ban breaks the push path too, and the reader has to unban from the WebUI.
+
+Today the downloader check runs automatically (settings page load, and on the
+URL/username/password/type saves), with a 60 s cache and 800 ms debounce.
+Options, cheapest first:
+
+1. **Manual only for the downloader.** Keep the automatic check for Jackett
+   (no such ban) and let the downloader badge run on an explicit press — click
+   the badge to check, or a small "test" button beside the switch. Safest, and
+   the one this note leans to.
+2. **Automatic, but failures are sticky.** Keep the automatic run, but cache a
+   failure for much longer (e.g. 30 minutes) and only retry on a value change;
+   never retry on a bare page load after a failure.
+3. **Auto on save only**, not on page load: one attempt per edit, never a
+   background retry. A typo saved twice still costs two attempts.
+
+Whichever is chosen: recognise the `403` "Your IP has been banned" body
+(`qb.loginRefused` today) and stop retrying automatically once it is seen —
+that response is exactly the state more attempts cannot fix.
 
 ## Publishing stashDiscover-ravend (parked 2026-11-09)
 

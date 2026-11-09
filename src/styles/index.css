@@ -1649,27 +1649,6 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   border: 2px solid var(--sdr-sel-acc);
   border-radius: inherit;
 }
-.sdr-dp-testing {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.sdr-dp-test-result {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-.sdr-dp-test-hint {
-  font-size: 0.85em;
-  color: var(--bs-secondary-color, #6c757d);
-  word-break: break-word;
-}
-.sdr-dp-test-error {
-  color: var(--bs-danger, #dc3545);
-  word-break: break-word;
-}
 .sdr-tab-index {
   margin: 4px 0 6px;
 }

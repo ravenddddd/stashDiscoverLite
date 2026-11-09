@@ -18,7 +18,6 @@ import { STATE_LOOK } from "@/ui/state-filter-button";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import {
-  Badge,
   Button,
   faCalendarCheck,
   FormControl,
@@ -26,10 +25,10 @@ import {
   FormSwitch,
   Icon,
   RouterLink,
-  Spinner,
 } from "@/native/stash";
 import { SourceOrderList } from "./source-order-list";
 import { JackettStatus } from "./jackett-status";
+import { QbStatus } from "./qb-status";
 import {
   type AfterDecision,
   afterDecision,
@@ -38,12 +37,7 @@ import {
 import { runPluginTask } from "@/api/catalog";
 import { readSubscriptionCounts, type SourceCounts } from "@/api/subscriptions";
 import { getStashBoxes } from "@/config/boxes";
-import {
-  pluginErrorMessage,
-  runPluginOp,
-  type ServerText,
-  serverText,
-} from "@/api/plugin-op";
+import { runPluginOp } from "@/api/plugin-op";
 import { pageActions } from "../context";
 import type { BoxLike } from "../data/source";
 import { LS_PREFIX, notifyPage, pageState as state } from "../state";
@@ -387,14 +381,26 @@ function PluginSettingsSection(): unknown {
           sub={t("dp.settings.downloaderHint")}
         >
           {cfg ? (
-            <Switch
-              id="sdr-dp-downloader-enabled"
-              checked={enabled(
-                "downloaderEnabled",
-                Boolean(text("downloaderUrl"))
-              )}
-              onChange={(on) => save("downloaderEnabled", on)}
-            />
+            <span className="sdr-dp-setting-controls">
+              <QbStatus
+                url={text("downloaderUrl")}
+                username={text("downloaderUsername")}
+                password={text("downloaderPassword")}
+                type={text("downloaderType") || "qbittorrent"}
+                on={enabled(
+                  "downloaderEnabled",
+                  Boolean(text("downloaderUrl"))
+                )}
+              />
+              <Switch
+                id="sdr-dp-downloader-enabled"
+                checked={enabled(
+                  "downloaderEnabled",
+                  Boolean(text("downloaderUrl"))
+                )}
+                onChange={(on) => save("downloaderEnabled", on)}
+              />
+            </span>
           ) : null}
         </Setting>
         {cfg && enabled("downloaderEnabled", Boolean(text("downloaderUrl"))) ? (
@@ -682,104 +688,6 @@ function SyncSection(): unknown {
   );
 }
 
-/** One connection check, as the `test` op returns it. */
-interface TestItem {
-  ok?: boolean;
-  label?: string;
-  detail?: unknown;
-  hint?: unknown;
-}
-
-/**
- * The three connection checks, inline in the settings page.
- *
- * Stash's plugin settings used to carry a Test button injected into its card
- * header; now that the settings live here, the results are a section: one
- * native row per check with a success/danger badge.
- */
-function TestSection(): unknown {
-  const [state, setState] = React.useState<{
-    loading: boolean;
-    items: TestItem[] | null;
-    error: string | null;
-  }>({ loading: false, items: null, error: null });
-
-  const run = React.useCallback(() => {
-    setState({ loading: true, items: null, error: null });
-    runPluginOp({ mode: "test" })
-      .then((raw) => {
-        let out: unknown = raw;
-        if (typeof out === "string") {
-          try {
-            out = JSON.parse(out);
-          } catch {
-            /* keep the raw string; the error branch reports it */
-          }
-        }
-        const result = out as
-          | { error?: unknown; items?: TestItem[] }
-          | null
-          | undefined;
-        if (result?.error) throw new Error(String(result.error));
-        setState({ loading: false, items: result?.items || [], error: null });
-      })
-      .catch((error: unknown) => {
-        setState({
-          loading: false,
-          items: null,
-          error: pluginErrorMessage(error),
-        });
-      });
-  }, []);
-
-  React.useEffect(() => {
-    run();
-  }, [run]);
-
-  const items = state.items ?? [];
-  return (
-    <SettingSection heading={t("dp.test.heading")}>
-      <Setting heading={t("dp.test.button")} sub={t("dp.test.hint")}>
-        <Button variant="secondary" disabled={state.loading} onClick={run}>
-          {state.loading ? (
-            <span className="sdr-dp-testing">
-              <Spinner animation="border" size="sm" />
-              {t("test.testing")}
-            </span>
-          ) : (
-            t("test.again")
-          )}
-        </Button>
-      </Setting>
-
-      {state.error ? (
-        <Setting heading={t("dp.test.failed")}>
-          <span className="sdr-dp-test-error">{state.error}</span>
-        </Setting>
-      ) : null}
-
-      {items.map((item, index) => (
-        <Setting
-          key={item.label || index}
-          heading={String(item.label || "")}
-          sub={serverText(item.detail as ServerText | null | undefined)}
-        >
-          <span className="sdr-dp-test-result">
-            <Badge variant={item.ok ? "success" : "danger"}>
-              {item.ok ? t("dp.test.ok") : t("dp.test.failed")}
-            </Badge>
-            {item.hint ? (
-              <span className="sdr-dp-test-hint">
-                {serverText(item.hint as ServerText | null | undefined)}
-              </span>
-            ) : null}
-          </span>
-        </Setting>
-      ))}
-    </SettingSection>
-  );
-}
-
 export function SettingsView(): unknown {
   return (
     <div className="sdr-dp-settings">
@@ -790,8 +698,6 @@ export function SettingsView(): unknown {
       <RequestStatsSection />
 
       <ImageCacheSection />
-
-      <TestSection />
 
       {/* Reset to defaults: clears the page's display preferences (order,
           modules, rows, perPage, sort, mode). Plugin settings are edited

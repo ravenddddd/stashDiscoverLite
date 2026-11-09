@@ -41,7 +41,6 @@ PARAMS = {
     "qb.sessionRejected": ("status",),
     "qb.sessionRejectedHint": (),
     "qb.ready": ("host", "version"),
-    "qb.savePath": ("path",),
     # Shared.
     "common.unreachable": ("host",),
     "common.httpStatus": ("status",),
