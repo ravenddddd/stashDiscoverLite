@@ -4,8 +4,8 @@
  * `native/stash.ts` reads its components lazily, and a component that is not
  * there renders nothing — including its children. jsdom has no Stash, so a
  * test that mounts one of those components installs this first: the overlay
- * passes its children and its overlay through, and the tooltip renders its
- * text inline so a test can read it.
+ * passes its children and its overlay through, the tooltip renders its text
+ * inline, and a badge renders its content with the caller's class.
  */
 // @ts-expect-error -- React is a test-only dependency, deliberately untyped.
 import { createElement, Fragment } from "react";
@@ -13,7 +13,7 @@ import { createElement, Fragment } from "react";
 type AnyRecord = Record<string, unknown>;
 type Element = unknown;
 
-export function installBootstrapOverlay(): void {
+export function installBootstrapStubs(): void {
   if (typeof window === "undefined") return;
   const target = window as unknown as { PluginApi?: AnyRecord };
   if (!target.PluginApi) target.PluginApi = {};
@@ -33,6 +33,14 @@ export function installBootstrapOverlay(): void {
       createElement(
         "span",
         { className: "stub-tooltip" },
+        props.children ?? null
+      ),
+    Badge: (props: { className?: string; children?: Element }) =>
+      createElement(
+        "span",
+        {
+          className: ["badge", props.className ?? ""].filter(Boolean).join(" "),
+        },
         props.children ?? null
       ),
   };

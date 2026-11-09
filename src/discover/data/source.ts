@@ -39,9 +39,10 @@ export function hostOf(endpoint: string): string {
  */
 export function resolveSource(
   boxes: readonly BoxLike[],
-  ymlSettings: Record<string, unknown> | null | undefined
+  ymlSettings: Record<string, unknown> | null | undefined,
+  preferred?: string | null
 ): Source | null {
-  const pick = firstEnabledSource(boxes, ymlSettings);
+  const pick = firstEnabledSource(boxes, ymlSettings, preferred);
   return pick
     ? {
         name: pick.name,

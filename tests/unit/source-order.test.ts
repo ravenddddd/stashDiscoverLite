@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   firstEnabledSource,
+  orderedSources,
   parseSourceOrder,
   reconcileSources,
   savedSources,
@@ -113,5 +114,64 @@ describe("firstEnabledSource", () => {
       { endpoint: "https://stashdb.org/graphql", enabled: false },
     ]);
     expect(firstEnabledSource(BOXES, { sources })).toBeNull();
+  });
+});
+
+describe("orderedSources", () => {
+  const stored = JSON.stringify([
+    { endpoint: "https://javstash.org/graphql", enabled: true },
+    { endpoint: "https://stashdb.org/graphql", enabled: true },
+  ]);
+
+  it("moves the session pick to the front", () => {
+    expect(
+      orderedSources({ sources: stored }, BOXES, "https://stashdb.org/graphql")
+    ).toEqual([
+      { endpoint: "https://stashdb.org/graphql", enabled: true },
+      { endpoint: "https://javstash.org/graphql", enabled: true },
+    ]);
+  });
+
+  it("ignores a pick that is unknown or switched off", () => {
+    const oneOff = JSON.stringify([
+      { endpoint: "https://javstash.org/graphql", enabled: true },
+      { endpoint: "https://stashdb.org/graphql", enabled: false },
+    ]);
+    expect(
+      orderedSources(
+        { sources: oneOff },
+        BOXES,
+        "https://stashdb.org/graphql"
+      )[0]?.endpoint
+    ).toBe("https://javstash.org/graphql");
+    expect(
+      orderedSources(
+        { sources: stored },
+        BOXES,
+        "https://gone.example/graphql"
+      )[0]?.endpoint
+    ).toBe("https://javstash.org/graphql");
+  });
+
+  it("treats a pick that names the default as no pick", () => {
+    // The session follows the order; a stored pick for the same source does
+    // not survive a reorder that puts another source first.
+    expect(
+      orderedSources(
+        { sources: stored },
+        BOXES,
+        "https://javstash.org/graphql"
+      ).map((entry) => entry.endpoint)
+    ).toEqual(["https://javstash.org/graphql", "https://stashdb.org/graphql"]);
+  });
+
+  it("feeds firstEnabledSource", () => {
+    expect(
+      firstEnabledSource(
+        BOXES,
+        { sources: stored },
+        "https://stashdb.org/graphql"
+      )?.name
+    ).toBe("StashDB");
   });
 });

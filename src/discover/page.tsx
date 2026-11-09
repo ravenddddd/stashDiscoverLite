@@ -27,6 +27,7 @@ import {
   subscribePage,
   toNum,
 } from "./state";
+import { SourcePicker } from "./ui/source-picker";
 import { StateBox, errText } from "./ui/status";
 import { relTime } from "./ui/dom";
 import { Tabs } from "./ui/tabs";
@@ -81,6 +82,16 @@ function useNarrow(): boolean {
 
 function PageHead(): unknown {
   const narrow = useNarrow();
+  // The source pick and the refresh both re-read the page: drop what the old
+  // source answered and start the datasets again.
+  const reloadForSource = () => {
+    _dp.d = {};
+    _dp.err = {};
+    _dp.fetchedAt = 0;
+    ensureData(viewDataKeys(_dp.view), true);
+    notifyPage();
+  };
+
   // The relative time is the only thing that goes stale without a fetch.
   const [, setTick] = React.useState(0);
   React.useEffect(() => {
@@ -145,6 +156,7 @@ function PageHead(): unknown {
         />
         <span>{t("dp.shell.refresh")}</span>
       </Button>
+      <SourcePicker onChanged={reloadForSource} />
     </div>
   );
 }

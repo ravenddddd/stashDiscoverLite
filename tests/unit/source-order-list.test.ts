@@ -5,13 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import { moveSource } from "@/config/source-order";
 import { SourceOrderList } from "@/discover/views/source-order-list";
+import { installBootstrapStubs } from "./helpers/bootstrap";
 
 // The drag is SortableJS's; these tests are about the rows and the switches.
 vi.mock("sortablejs", () => ({
   default: { create: () => ({ destroy() {} }) },
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+});
 
 const BOXES = [
   { endpoint: "https://javstash.org/graphql", name: "JAVStash" },
@@ -42,6 +46,7 @@ describe("SourceOrderList", () => {
   let changed: (next: unknown) => void;
 
   beforeEach(() => {
+    installBootstrapStubs();
     changed = vi.fn();
   });
 
@@ -66,6 +71,60 @@ describe("SourceOrderList", () => {
     expect(rows[1]?.querySelector(".sdr-source-name")?.textContent).toBe(
       "JAVStash"
     );
+  });
+
+  it("marks the source the order puts first", () => {
+    const { container } = render(
+      React.createElement(SourceOrderList, {
+        boxes: BOXES,
+        value: undefined,
+        onChange: changed,
+      })
+    );
+    const badges = [...container.querySelectorAll(".sdr-source-badge")];
+    expect(badges.map((badge) => badge.textContent)).toEqual(["Default"]);
+    expect(
+      container
+        .querySelectorAll(".sdr-source-row")[0]
+        ?.querySelector(".sdr-source-badge")
+    ).not.toBeNull();
+  });
+
+  it("marks the source this tab picked", () => {
+    sessionStorage.setItem("SDR:sourcePick", "https://stashdb.org/graphql");
+    const { container } = render(
+      React.createElement(SourceOrderList, {
+        boxes: BOXES,
+        value: undefined,
+        onChange: changed,
+      })
+    );
+    const badges = [...container.querySelectorAll(".sdr-source-badge")];
+    expect(badges.map((badge) => badge.textContent)).toEqual([
+      "Default",
+      "This tab",
+    ]);
+    expect(
+      container
+        .querySelectorAll(".sdr-source-row")[1]
+        ?.querySelector(".sdr-source-badge")?.textContent
+    ).toBe("This tab");
+  });
+
+  it("drops the pick once its source becomes the first one", () => {
+    sessionStorage.setItem("SDR:sourcePick", "https://javstash.org/graphql");
+    const { container } = render(
+      React.createElement(SourceOrderList, {
+        boxes: BOXES,
+        value: undefined,
+        onChange: changed,
+      })
+    );
+    // The picked source is already the first one; any change to the list
+    // re-checks that and drops the pick.
+    const inputs = container.querySelectorAll(".sdr-source-row input");
+    (inputs[1] as HTMLInputElement).click();
+    expect(sessionStorage.getItem("SDR:sourcePick")).toBeNull();
   });
 
   it("turns a source off and emits the whole list", () => {

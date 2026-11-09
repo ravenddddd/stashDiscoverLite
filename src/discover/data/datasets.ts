@@ -16,6 +16,7 @@ import { catalogRowToScene, catalogSceneItem } from "./catalog";
 import { filterPipeline, type PipelineScene } from "./pipeline";
 import { prefetchImages } from "@/lib/image-cache";
 import { settingFlag } from "@/config/plugin-settings";
+import { sessionSource } from "@/config/session-source";
 import {
   type BoxLike,
   boxesOf,
@@ -73,6 +74,8 @@ export interface DatasetOptions {
 export interface DiscoverResult {
   source: Source;
   boxes: BoxLike[];
+  /** The stored `sources` setting, as the picker reads it. */
+  sources?: unknown;
   since: string | null;
   recentDays: number;
   includeUpcoming: boolean;
@@ -125,7 +128,7 @@ export function resolveBase(): Promise<DiscoverBase> {
   ]).then((r) => {
     const boxes = (r[0] || []).filter((b) => b?.endpoint);
     const yml = r[1] || {};
-    const src = resolveSource(boxes, yml);
+    const src = resolveSource(boxes, yml, sessionSource());
     if (!src) throw { sdrKind: "no-box", message: "no stash-box configured" };
     // One window for both jobs: `Sync` crawls it, and the feed shows it. The
     // old page-level lookback was a second number that could disagree with
@@ -201,6 +204,7 @@ function buildResult(
   return {
     source: base.source,
     boxes: base.boxes,
+    sources: base.yml.sources,
     since: base.since,
     recentDays: base.recentDays,
     includeUpcoming: base.includeUpcoming,

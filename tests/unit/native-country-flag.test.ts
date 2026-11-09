@@ -2,11 +2,11 @@
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { installBootstrapOverlay } from "./helpers/bootstrap";
+import { installBootstrapStubs } from "./helpers/bootstrap";
 import { cleanup, render } from "@testing-library/react";
 import { CountryFlag, countryName } from "@/native/CountryFlag";
 
-beforeEach(installBootstrapOverlay);
+beforeEach(installBootstrapStubs);
 
 afterEach(cleanup);
 

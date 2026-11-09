@@ -7,7 +7,8 @@
  */
 import { type StashBox, getStashBoxes } from "@/config/boxes";
 import { type PluginSettings, getPluginSettings } from "@/config/settings";
-import { savedSources } from "@/config/source-order";
+import { orderedSources } from "@/config/source-order";
+import { sessionSource } from "@/config/session-source";
 import { t } from "@/lib/i18n";
 import { runPluginTask, scanScope } from "@/api/catalog";
 import { countOwnedOnSource } from "@/data/local-owned";
@@ -134,7 +135,7 @@ function selectQueryBoxes(
 ): void {
   // The tab reads from the source the reader enabled first, in their order —
   // the same list the Discover page and the background reads use.
-  const order = savedSources(settings, boxes);
+  const order = orderedSources(settings, boxes, sessionSource());
   const ranked: StashBox[] = [];
   for (const entry of order) {
     if (!entry.enabled) continue;

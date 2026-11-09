@@ -17,9 +17,10 @@ import {
   type SourceBox,
   type SourceEntry,
 } from "@/config/source-order";
+import { clearSessionSource, sessionSource } from "@/config/session-source";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
-import { FormSwitch } from "@/native/stash";
+import { Badge, FormSwitch } from "@/native/stash";
 import { React } from "@/ui/react";
 
 export function SourceOrderList(props: {
@@ -68,9 +69,19 @@ export function SourceOrderList(props: {
     return () => sorter.destroy();
   }, []);
 
+  // Which source the page uses without a session pick, and which one this tab
+  // has picked instead. Both are shown beside the name.
+  const firstEnabled = list.find((entry) => entry.enabled)?.endpoint ?? "";
+  const picked = sessionSource();
+
   const update = (next: SourceEntry[]): void => {
     setList(next);
     changed.current(next);
+    // The pick only lifts a source over the first one. Once the new order
+    // puts the picked source there, there is nothing left to override — and
+    // keeping it would bring the source back on the next reorder.
+    const first = next.find((entry) => entry.enabled)?.endpoint ?? "";
+    if (first && sessionSource() === first) clearSessionSource();
   };
 
   if (!list.length) {
@@ -102,7 +113,21 @@ export function SourceOrderList(props: {
               {name.slice(0, 1).toUpperCase()}
             </span>
             <span className="sdr-source-who">
-              <span className="sdr-source-name">{name}</span>
+              <span className="sdr-source-line">
+                <span className="sdr-source-name">{name}</span>
+                {entry.endpoint === firstEnabled ? (
+                  <Badge pill variant="secondary" className="sdr-source-badge">
+                    {t("dp.settings.sourceDefault")}
+                  </Badge>
+                ) : null}
+                {picked &&
+                entry.endpoint === picked &&
+                entry.endpoint !== firstEnabled ? (
+                  <Badge pill variant="info" className="sdr-source-badge">
+                    {t("dp.settings.sourceSession")}
+                  </Badge>
+                ) : null}
+              </span>
               <span className="sdr-source-endpoint">{entry.endpoint}</span>
             </span>
             <FormSwitch

@@ -11,6 +11,29 @@ import { PLUGIN_ID } from "@/constants";
 
 type Settings = Record<string, unknown>;
 
+/**
+ * The settings are also a React external store: the pages that draw them
+ * subscribe with `useSyncExternalStore` (see `discover/use-plugin-settings`)
+ * instead of keeping a copy that a write elsewhere would leave stale.
+ */
+const listeners = new Set<() => void>();
+
+function announce(): void {
+  for (const listener of listeners) listener();
+}
+
+export function subscribePluginSettings(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** The loaded settings, or null before the first read. */
+export function pluginSettingsSnapshot(): Settings | null {
+  return cache;
+}
+
 let cache: Settings | null = null;
 let pending: Promise<Settings> | null = null;
 
@@ -24,6 +47,7 @@ export async function readPluginSettings(force = false): Promise<Settings> {
   pending = callGQL<PluginsResponse>("query{configuration{plugins}}")
     .then((data) => {
       cache = data?.configuration?.plugins?.[PLUGIN_ID] ?? {};
+      announce();
       return cache;
     })
     .finally(() => {
@@ -44,6 +68,7 @@ export async function writePluginSetting(
     { id: PLUGIN_ID, input: next }
   );
   cache = next;
+  announce();
 }
 
 /** Tests and a settings reload after an external change. */

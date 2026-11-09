@@ -106,12 +106,40 @@ export function savedSources(
   return reconcileSources(null, boxes);
 }
 
+/**
+ * The settings' order with one source moved to the front.
+ *
+ * That is what the session pick means: "for this tab, this source comes first".
+ * A pick that is not configured, or is switched off, changes nothing.
+ */
+export function orderedSources(
+  settings: Record<string, unknown> | null | undefined,
+  boxes: readonly SourceBox[],
+  preferred?: string | null
+): SourceEntry[] {
+  const order = savedSources(settings, boxes);
+  const wanted = String(preferred ?? "").trim();
+  // A pick that names the source the order already puts first is not an
+  // override: the session follows the order.
+  const firstEnabled = order.find((entry) => entry.enabled)?.endpoint ?? "";
+  if (!wanted || wanted === firstEnabled) return order;
+  const at = order.findIndex(
+    (entry) => entry.endpoint === wanted && entry.enabled
+  );
+  if (at <= 0) return order;
+  const next = order.slice();
+  const [moved] = next.splice(at, 1);
+  if (moved) next.unshift(moved);
+  return next;
+}
+
 /** The box the page reads with: the first enabled one, or null. */
 export function firstEnabledSource<T extends SourceBox>(
   boxes: readonly T[],
-  settings: Record<string, unknown> | null | undefined
+  settings: Record<string, unknown> | null | undefined,
+  preferred?: string | null
 ): T | null {
-  for (const entry of savedSources(settings, boxes)) {
+  for (const entry of orderedSources(settings, boxes, preferred)) {
     if (!entry.enabled) continue;
     const box = boxes.find(
       (candidate) => candidate.endpoint === entry.endpoint
