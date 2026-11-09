@@ -241,6 +241,37 @@ export async function boxPerformerProfile(
   return result?.performer ?? null;
 }
 
+/** A studio's page fields, as the source answered them. */
+export interface BoxStudioProfile {
+  id: string;
+  name?: string;
+  image?: string;
+  aliases?: string[];
+  urls?: string[];
+  parent?: { id?: string; name?: string } | null;
+}
+
+/**
+ * The extended profile for a studio who is not in the library.
+ *
+ * Same shape as the performer's: the server answers from its cache when it has
+ * a recent copy, otherwise it asks the source once and stores the answer.
+ */
+export async function boxStudioProfile(
+  endpoint: string,
+  studioId: string,
+  force = false
+): Promise<BoxStudioProfile | null> {
+  const result = await runPluginOp<{
+    studio: BoxStudioProfile | null;
+  }>({
+    mode: "store",
+    op: "box.studio",
+    payload: { endpoint, studio_id: studioId, force },
+  });
+  return result?.studio ?? null;
+}
+
 /**
  * Re-read one scene from its source through the server.
  *

@@ -36,6 +36,7 @@ import { EXTRA_VIEWS, VIEWS } from "./views/nav";
 import { DrillView } from "./views/drill";
 import { OverviewView } from "./views/overview";
 import { PerfFilterView } from "./views/perf-panel";
+import { StudioFilterView } from "./views/studio-panel";
 import { PerformersView } from "./views/performers";
 import { SettingsView } from "./views/settings";
 
@@ -220,6 +221,7 @@ const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
   trending: DrillView,
   performers: PerformersView,
   perfFilter: PerfFilterView,
+  studioFilter: StudioFilterView,
   settings: SettingsView,
 };
 
@@ -263,6 +265,7 @@ export function viewFromPath(pathname: string): string | null {
     candidate = match ? String(match[1]).toLowerCase() : "";
   }
   if (candidate === "performer") return "perfFilter";
+  if (candidate === "studio") return "studioFilter";
   if (!candidate) return "overview";
   return EXTRA_VIEWS[candidate] || VIEWS.some((entry) => entry.id === candidate)
     ? candidate
@@ -298,6 +301,29 @@ export function perfTabFromPath(pathname: string): string | null {
   return (PERF_TABS as readonly string[]).includes(tab) ? tab : null;
 }
 
+/** `/studio/<stash id>` -> the id; null when the path names no studio. */
+export function studioIdFromPath(pathname: string): string | null {
+  const at = pathname.indexOf(DISCOVER_PATH);
+  const rest = at >= 0 ? pathname.slice(at + DISCOVER_PATH.length) : "";
+  const parts = rest.replace(/^\/+/, "").split("/");
+  if (parts[0] !== "studio") return null;
+  const id = parts[1] ? decodeURIComponent(parts[1]) : "";
+  return id || null;
+}
+
+/** The studio page's tabs, the same two the performer page has. */
+export const STUDIO_TABS = ["recent", "scenes"] as const;
+
+/** `/studio/<stash id>/<tab>` -> the tab; null when the path names none. */
+export function studioTabFromPath(pathname: string): string | null {
+  if (!studioIdFromPath(pathname)) return null;
+  const at = pathname.indexOf(DISCOVER_PATH);
+  const rest = at >= 0 ? pathname.slice(at + DISCOVER_PATH.length) : "";
+  const parts = rest.replace(/^\/+/, "").split("/");
+  const tab = parts[2] ? decodeURIComponent(parts[2]) : "";
+  return (STUDIO_TABS as readonly string[]).includes(tab) ? tab : null;
+}
+
 function routableView(view: string): boolean {
   return !!EXTRA_VIEWS[view] || VIEWS.some((entry) => entry.id === view);
 }
@@ -317,6 +343,15 @@ export function pathForView(view: string): string {
       ? `?endpoint=${encodeURIComponent(_dp.perfEndpoint)}`
       : "";
     return `${DISCOVER_PATH}/performer/${encodeURIComponent(id)}${tab}${suffix}`;
+  }
+  if (view === "studioFilter") {
+    const id = _dp.studioId;
+    if (!id) return `${DISCOVER_PATH}/performers`;
+    const tab = _dp.studioTab ? `/${encodeURIComponent(_dp.studioTab)}` : "";
+    const suffix = _dp.studioEndpoint
+      ? `?endpoint=${encodeURIComponent(_dp.studioEndpoint)}`
+      : "";
+    return `${DISCOVER_PATH}/studio/${encodeURIComponent(id)}${tab}${suffix}`;
   }
   if (!routableView(view) || view === "overview") return DISCOVER_PATH;
   return `${DISCOVER_PATH}/${view}`;
@@ -346,6 +381,27 @@ export function switchPerfTab(tab: string): void {
 }
 
 /**
+ * Switches the studio page's tab and names it in the address, the way the
+ * performer page does.
+ */
+export function switchStudioTab(tab: string): void {
+  if (!(STUDIO_TABS as readonly string[]).includes(tab)) return;
+  if (_dp.studioTab === tab) return;
+  _dp.studioTab = tab;
+  try {
+    const target = pathForView("studioFilter");
+    if (router?.replace) {
+      router.replace(target);
+    } else {
+      window.history.replaceState({}, "", appUrl(target));
+    }
+  } catch {
+    /* a blocked history write still switches the tab on screen */
+  }
+  notifyPage();
+}
+
+/**
  * One-time page start, before the first render: persisted preferences back
  * into the state, the URL's view, and the cache sweep.
  */
@@ -355,6 +411,11 @@ function beginPage(pathname: string): void {
     _dp.perfId = performerIdFromPath(pathname || "");
     _dp.perfTab = perfTabFromPath(pathname || "");
     _dp.perfEndpoint = endpointFromSearch(String(window.location.search || ""));
+    _dp.studioId = studioIdFromPath(pathname || "");
+    _dp.studioTab = studioTabFromPath(pathname || "");
+    _dp.studioEndpoint = endpointFromSearch(
+      String(window.location.search || "")
+    );
     _dp.view = viewFromPath(pathname || "") ?? "overview";
     locSeen =
       String(window.location.pathname || "") +
@@ -383,7 +444,11 @@ export function switchView(view: string): void {
   try {
     // The performer filter is a page of its own; other internal states are
     // not (they keep the current address).
-    if (routableView(view) || view === "perfFilter") {
+    if (
+      routableView(view) ||
+      view === "perfFilter" ||
+      view === "studioFilter"
+    ) {
       const target = pathForView(view);
       if (router) {
         // The host's router owns the address: its history applies the
@@ -431,10 +496,15 @@ export function syncViewFromLocation(): void {
   const tab = perfTabFromPath(pathname);
   const tabChanged = tab !== _dp.perfTab;
   _dp.perfTab = tab;
+  const studioTab = studioTabFromPath(pathname);
+  const studioTabChanged = studioTab !== _dp.studioTab;
+  _dp.studioTab = studioTab;
   _dp.perfEndpoint = endpointFromSearch(String(window.location.search || ""));
+  _dp.studioEndpoint = endpointFromSearch(String(window.location.search || ""));
   _dp.perfId = performerIdFromPath(pathname);
+  _dp.studioId = studioIdFromPath(pathname);
   if (_dp.view === view) {
-    if (tabChanged) notifyPage();
+    if (tabChanged || studioTabChanged) notifyPage();
     return;
   }
   _dp.view = view;
@@ -486,9 +556,17 @@ export function Page(props: PageRouteProps = {}): unknown {
     const tab = perfTabFromPath(locationPath);
     const tabChanged = tab !== _dp.perfTab;
     _dp.perfTab = tab;
+    // The studio page keeps its own id, source and tab, the same way.
+    const studioId = studioIdFromPath(locationPath);
+    const sameStudio = (studioId || null) === (_dp.studioId || null);
+    _dp.studioId = studioId;
+    _dp.studioEndpoint = endpointFromSearch(String(locationSearch || ""));
+    const studioTab = studioTabFromPath(locationPath);
+    const studioTabChanged = studioTab !== _dp.studioTab;
+    _dp.studioTab = studioTab;
     if (!view) return;
-    if (view === _dp.view && samePerformer) {
-      if (tabChanged) notifyPage();
+    if (view === _dp.view && samePerformer && sameStudio) {
+      if (tabChanged || studioTabChanged) notifyPage();
       return;
     }
     _dp.view = view;

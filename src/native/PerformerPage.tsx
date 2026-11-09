@@ -19,16 +19,15 @@
  * stores (the plugin has no localised country table); gender labels come from
  * the plugin's own catalog.
  */
+import { FormattedMessage, React, Spinner, useIntl } from "./stash";
 import {
-  Button,
-  faChevronDown,
-  faChevronUp,
-  FormattedMessage,
-  Icon,
-  React,
-  Spinner,
-  useIntl,
-} from "./stash";
+  AliasList,
+  DetailItem,
+  DetailTitle,
+  ExpandCollapseButton,
+  HeaderImage,
+  type StashID,
+} from "./details";
 import { StashIdPill } from "./StashIdPill";
 
 export interface PerformerDetail {
@@ -72,85 +71,6 @@ export interface PerformerProfile {
   careerEnd?: string | null;
   /** The source links the local performer carries. */
   stashIds?: StashID[];
-}
-
-export interface StashID {
-  endpoint: string;
-  stash_id: string;
-  /** The configured source's name, when the caller knows it. */
-  name?: string;
-}
-
-/** `DetailItem` from `components/Shared/DetailItem.tsx`. */
-function DetailItem(props: {
-  id?: string | null;
-  value?: unknown;
-  title?: string;
-  fullWidth?: boolean;
-}): unknown {
-  if (!props.id || (!props.value && props.value !== 0)) return null;
-  const id = props.id;
-  const sanitised = id.replace(/_/g, "-");
-  return (
-    <div className={`detail-item ${id}`}>
-      <span className={`detail-item-title ${sanitised}`}>
-        <FormattedMessage id={id} />
-        {props.fullWidth ? ":" : ""}
-      </span>
-      <span className={`detail-item-value ${sanitised}`} title={props.title}>
-        {props.value}
-      </span>
-    </div>
-  );
-}
-
-/** `ExpandCollapseButton` from `components/Shared/CollapseButton.tsx`. */
-function ExpandCollapseButton(props: {
-  collapsed: boolean;
-  setCollapsed: (collapsed: boolean) => void;
-}): unknown {
-  return (
-    <span className="detail-expand-collapse">
-      <Button
-        className="minimal expand-collapse"
-        onClick={(e: { stopPropagation(): void }) => {
-          props.setCollapsed(!props.collapsed);
-          e.stopPropagation();
-        }}
-      >
-        <Icon icon={props.collapsed ? faChevronDown : faChevronUp} fixedWidth />
-      </Button>
-    </span>
-  );
-}
-
-/** `DetailTitle` from `components/Shared/DetailsPage/DetailTitle.tsx`. */
-function DetailTitle(props: {
-  name: string;
-  classNamePrefix: string;
-  children?: unknown;
-}): unknown {
-  return (
-    <h2>
-      <span className={`${props.classNamePrefix}-name`}>{props.name}</span>
-      {props.children}
-    </h2>
-  );
-}
-
-/** `AliasList` from `components/Shared/DetailsPage/AliasList.tsx`. */
-function AliasList(props: { aliases?: string[] }): unknown {
-  if (!props.aliases?.length) return null;
-  return (
-    <div>
-      <span className="alias-head">{props.aliases.join(", ")}</span>
-    </div>
-  );
-}
-
-/** `HeaderImage` from `components/Shared/DetailsPage/HeaderImage.tsx`. */
-function HeaderImage(props: { children?: unknown }): unknown {
-  return <div className="detail-header-image">{props.children}</div>;
 }
 
 /** `getCountryByISO` without Stash's table: the platform knows the names. */

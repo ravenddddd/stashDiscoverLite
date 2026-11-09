@@ -117,7 +117,7 @@ class StoreTest(unittest.TestCase):
             }
         finally:
             conn.close()
-        self.assertEqual(version, 23)
+        self.assertEqual(version, 24)
         for name in (
             "scenes",
             "trend",
@@ -193,7 +193,7 @@ class StoreTest(unittest.TestCase):
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 23)
+        self.assertEqual(version, 24)
         for name in ("scenes", "image_files", "stream_state", "trend"):
             self.assertIn(name, names)
 
@@ -293,7 +293,7 @@ class StoreTest(unittest.TestCase):
             rows = conn.execute("SELECT COUNT(*) FROM scenes").fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(version, 23)
+        self.assertEqual(version, 24)
         self.assertNotIn("feed", columns)
         self.assertEqual(rows, 1)
 
@@ -411,7 +411,7 @@ class StoreTest(unittest.TestCase):
             ).fetchall()
         finally:
             conn.close()
-        self.assertEqual(version, 23)
+        self.assertEqual(version, 24)
         self.assertEqual(links, [("t1",)])
 
     def test_a_since_window_and_paging(self):
@@ -730,7 +730,7 @@ class StoreTest(unittest.TestCase):
             {"kind": "ignored", "endpoint": ENDPOINT, "scene_id": "s1"},
         )
         result = self.run_op("debug.reset", {})
-        self.assertEqual(result["version"], 23)
+        self.assertEqual(result["version"], 24)
         self.assertEqual(
             self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["count"], 0
         )

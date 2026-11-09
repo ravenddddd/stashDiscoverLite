@@ -164,10 +164,26 @@ function localResponse(body: GraphQLBody): unknown {
     if (args?.mode === "image") {
       return { data: { runPluginOperation: imageResponse(args) } };
     }
+    // The studio page's profile: answering here keeps the spec off the source.
+    if (args?.mode === "store" && args?.op === "box.studio") {
+      return {
+        data: { runPluginOperation: { studio: studioProfile, cached: true } },
+      };
+    }
     return undefined;
   }
   return { data: null };
 }
+
+/** `box.studio`: one studio's page fields, whatever id was asked for. */
+const studioProfile = {
+  id: "studio-1",
+  name: "Test Studio",
+  image: "https://img.test/studio.png",
+  aliases: ["Test Alias"],
+  urls: ["https://studio.test/"],
+  parent: { id: "studio-parent", name: "Parent Studio" },
+};
 
 /** `image.ensure` / `image.reconcile`: every URL maps to one stub file. */
 function imageResponse(args: {

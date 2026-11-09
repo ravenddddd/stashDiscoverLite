@@ -69,6 +69,8 @@ export function viewDataKeys(view: string): string[] {
       return ["latest", "trendingPerf"];
     case "perfFilter":
       return ["latest"];
+    case "studioFilter":
+      return ["latest"];
     default:
       return [];
   }

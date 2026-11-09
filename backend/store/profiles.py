@@ -1,10 +1,11 @@
-"""The performer page's extended profile.
+"""The profile each detail page fetches from its source.
 
-Cards only need name, portrait, gender, birth date, country and aliases, and
-those are refreshed by every scene crawl. The rest — ethnicity, colours,
-height, measurements, career — is fetched once, when the reader opens the
-performer's page, and kept here as JSON: nothing filters on it, so a dozen
-columns would buy nothing.
+A card needs a handful of fields and the crawl keeps those fresh. The rest is
+fetched once, when the reader opens the entity's page, and kept here as JSON:
+nothing filters on it, so a dozen columns would buy nothing.
+
+Performers live on `box_performers` (ethnicity, colours, height, measurements,
+career); studios on `box_studios` (aliases, links, the parent relationship).
 """
 
 import json
@@ -122,3 +123,85 @@ def save(conn, endpoint, performer_id, data, now=None):
             ),
         )
     return load(conn, endpoint, performer_id)
+
+
+def _studio_basics(row):
+    if not row:
+        return None
+    return {"id": row[0], "name": row[1] or "", "image": row[2] or ""}
+
+
+def load_studio(conn, endpoint, studio_id):
+    """The stored studio, with its profile merged in."""
+    row = conn.execute(
+        "SELECT box_studio_id, name, image, profile_json, profile_at"
+        " FROM box_studios WHERE endpoint=? AND box_studio_id=?",
+        (endpoint, studio_id),
+    ).fetchone()
+    if not row:
+        return {"studio": None, "profile": {}, "at": 0}
+    studio = _studio_basics(row[:3])
+    try:
+        profile = json.loads(row[3] or "{}")
+    except ValueError:
+        profile = {}
+    if not isinstance(profile, dict):
+        profile = {}
+    if studio is not None:
+        studio.update(profile)
+    return {"studio": studio, "profile": profile, "at": int(row[4] or 0)}
+
+
+def studio_extra(data):
+    """The page-only fields, in the shape the frontend renders."""
+    extra = {}
+    aliases = fields.string_list(data.get("aliases"), 40)
+    if aliases:
+        extra["aliases"] = aliases
+    urls = []
+    for item in data.get("urls") or []:
+        url = item.get("url") if isinstance(item, dict) else None
+        url = str(url or "").strip()
+        if url:
+            urls.append(url)
+    if urls:
+        extra["urls"] = urls
+    parent = data.get("parent")
+    if isinstance(parent, dict) and (parent.get("id") or parent.get("name")):
+        extra["parent"] = {
+            "id": str(parent.get("id") or ""),
+            "name": str(parent.get("name") or ""),
+        }
+    return extra
+
+
+def save_studio(conn, endpoint, studio_id, data, now=None):
+    """Store one source answer: the basics, the logo and the page fields."""
+    now = db.now_ms() if now is None else now
+    extra = studio_extra(data if isinstance(data, dict) else {})
+    images = data.get("images") or []
+    image = ""
+    if isinstance(images, list) and images and isinstance(images[0], dict):
+        image = str(images[0].get("url") or "")
+    with conn:
+        conn.execute(
+            "INSERT INTO box_studios"
+            "(endpoint, box_studio_id, name, image, profile_json, profile_at)"
+            " VALUES(?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(endpoint, box_studio_id) DO UPDATE SET"
+            " name=CASE WHEN excluded.name!='' THEN excluded.name"
+            "      ELSE box_studios.name END,"
+            " image=CASE WHEN excluded.image!='' THEN excluded.image"
+            "      ELSE box_studios.image END,"
+            " profile_json=excluded.profile_json,"
+            " profile_at=excluded.profile_at",
+            (
+                endpoint,
+                studio_id,
+                fields.optional_text(data.get("name"), 200),
+                image,
+                json.dumps(extra, ensure_ascii=False) if extra else "",
+                now,
+            ),
+        )
+    return load_studio(conn, endpoint, studio_id)

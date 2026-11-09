@@ -17,6 +17,8 @@ interface Libraries {
   ReactFontAwesome?: { FontAwesomeIcon?: unknown };
   /** Stash's own react-intl module. */
   Intl?: Record<string, unknown>;
+  /** Stash's react-router-dom namespace. */
+  ReactRouterDOM?: Record<string, unknown>;
 }
 
 function libraries(): Libraries | undefined {
@@ -136,6 +138,36 @@ export const Mousetrap = {
 /** Native components are wrapped in this; the plugin has nothing to patch. */
 export function PatchComponent<T>(_name: string, component: T): T {
   return component;
+}
+
+/**
+ * React Router's `Link`, so an in-app click keeps the SPA mounted.
+ *
+ * `to` is a route path in the plugin's own vocabulary (it starts with
+ * `DISCOVER_PATH`), the same value `register.route` was given. A host without
+ * the router namespace falls back to a plain anchor.
+ */
+export function RouterLink(props: {
+  to: string;
+  className?: string;
+  title?: string;
+  children?: unknown;
+}): unknown {
+  const Link = libraries()?.ReactRouterDOM?.Link as
+    | ((linkProps: unknown) => unknown)
+    | undefined;
+  if (Link) {
+    return React.createElement(
+      Link,
+      { to: props.to, className: props.className, title: props.title },
+      props.children
+    );
+  }
+  return React.createElement(
+    "a",
+    { href: props.to, className: props.className, title: props.title },
+    props.children
+  );
 }
 
 /**

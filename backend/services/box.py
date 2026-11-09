@@ -215,3 +215,20 @@ def performer_detail(box, performer_id, timeout=DEFAULT_TIMEOUT):
         timeout,
     )
     return data.get("findPerformer")
+
+
+# The studio page's full record. The catalog keeps the name and the logo; the
+# aliases, the links and the parent relationship are only shown on the page.
+# Stash-box studios have no details or tags field.
+STUDIO_FIELDS = "id name aliases urls { url } parent { id name } images { url }"
+
+
+def studio_detail(box, studio_id, timeout=DEFAULT_TIMEOUT):
+    """One studio's full record, as the source has it."""
+    data = query(
+        box,
+        "query($id:ID!){findStudio(id:$id){" + STUDIO_FIELDS + "}}",
+        {"id": studio_id},
+        timeout,
+    )
+    return data.get("findStudio")

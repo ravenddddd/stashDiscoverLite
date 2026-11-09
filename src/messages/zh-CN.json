@@ -69,6 +69,8 @@
   "dp.pager.cacheTitle": "浏览器缓存只装得下最新的 {kept} / {seen} 部，点击重新拉取。",
   "dp.panel.openFromPerformer": "请从演员卡片进入",
   "dp.perf.recent": "最近",
+  "dp.panel.openFromStudio": "请从工作室卡片进入",
+  "dp.studio.recent": "最近",
   "dp.performers.empty.new": "回看窗口内没有新作",
   "dp.performers.empty.noHot": "这个源没有热门演员榜",
   "dp.performers.empty.none": "没有可发现的演员",

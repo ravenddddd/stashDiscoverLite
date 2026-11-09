@@ -42,3 +42,37 @@ def profile(conn, payload, _plugin_dir=None, stash=None):
         return {"performer": stored["performer"], "cached": False}
     fresh = profiles.save(conn, endpoint, performer_id, data)
     return {"performer": fresh["performer"], "cached": False}
+
+
+def studio(conn, payload, _plugin_dir=None, stash=None):
+    """One studio's full record, fetched when its page opens.
+
+    The cache is keyed on `profile_at` alone: a studio with no aliases, links
+    or parent stores an empty JSON object, and that is still a fresh answer.
+    """
+    endpoint = fields.part(payload, "endpoint")
+    studio_id = fields.text(payload, "studio_id").strip()
+    force = payload.get("force") is True
+
+    stored = profiles.load_studio(conn, endpoint, studio_id)
+    now = db.now_ms()
+    if not force and stored["at"] and now - stored["at"] < profiles.TTL_MS:
+        return {"studio": stored["studio"], "cached": True}
+
+    boxes = sources.boxes_from(payload, stash)
+    box = boxes.get(endpoint)
+    if box is None:
+        raise ValueError("source is not configured")
+    try:
+        data = box_service.studio_detail(box, studio_id)
+    except box_service.BoxError as error:
+        # A source failure is not a page failure: the basics still render.
+        return {
+            "studio": stored["studio"],
+            "cached": False,
+            "error": error.message,
+        }
+    if not isinstance(data, dict):
+        return {"studio": stored["studio"], "cached": False}
+    fresh = profiles.save_studio(conn, endpoint, studio_id, data)
+    return {"studio": fresh["studio"], "cached": False}

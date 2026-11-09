@@ -23,6 +23,8 @@ export interface PageActions {
   openPerformer(payload: unknown): void;
   /** Switch the performer page's tab, naming it in the address. */
   switchPerfTab?(tab: string): void;
+  /** Switch the studio page's tab, naming it in the address. */
+  switchStudioTab?(tab: string): void;
   /** The ignore records, as the main bundle keeps them. */
   ignoredPerformers(): Record<string, unknown>;
   /** Re-run the main bundle's card-grid layout pass. */

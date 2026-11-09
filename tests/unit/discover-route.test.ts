@@ -6,7 +6,10 @@ import {
   pathForView,
   performerIdFromPath,
   perfTabFromPath,
+  studioIdFromPath,
+  studioTabFromPath,
   switchPerfTab,
+  switchStudioTab,
   viewFromPath,
 } from "@/discover/page";
 import { pageState } from "@/discover/state";
@@ -92,5 +95,51 @@ describe("the Discover page's address", () => {
     // An unknown key is not a tab.
     switchPerfTab("nope");
     expect(pageState.perfTab).toBe("scenes");
+  });
+
+  it("routes one studio to a page of its own", () => {
+    // The earlier tab test left the document at a performer path; a real app
+    // has <base href="/">, jsdom keeps the last replaceState.
+    window.history.replaceState({}, "", "/");
+    expect(viewFromPath("/plugins/stashDiscoverLite/studio/abc")).toBe(
+      "studioFilter"
+    );
+    expect(studioIdFromPath("/plugins/stashDiscoverLite/studio/abc")).toBe(
+      "abc"
+    );
+    expect(studioIdFromPath("/plugins/stashDiscoverLite/studios")).toBeNull();
+    pageState.studioId = "abc";
+    pageState.studioEndpoint = null;
+    pageState.studioTab = null;
+    expect(pathForView("studioFilter")).toBe(
+      "/plugins/stashDiscoverLite/studio/abc"
+    );
+    pageState.studioEndpoint = "https://javstash.org/graphql";
+    expect(pathForView("studioFilter")).toBe(
+      "/plugins/stashDiscoverLite/studio/abc?endpoint=https%3A%2F%2Fjavstash.org%2Fgraphql"
+    );
+  });
+
+  it("keeps the studio tab in the path and switches it", () => {
+    window.history.replaceState({}, "", "/");
+    pageState.studioId = "abc";
+    pageState.studioEndpoint = null;
+    pageState.studioTab = null;
+    switchStudioTab("recent");
+    expect(pageState.studioTab).toBe("recent");
+    expect(window.location.pathname).toBe(
+      "/plugins/stashDiscoverLite/studio/abc/recent"
+    );
+    expect(
+      studioTabFromPath("/plugins/stashDiscoverLite/studio/abc/recent")
+    ).toBe("recent");
+    expect(
+      studioTabFromPath("/plugins/stashDiscoverLite/studio/abc")
+    ).toBeNull();
+    expect(
+      studioTabFromPath("/plugins/stashDiscoverLite/studio/abc/nope")
+    ).toBeNull();
+    switchStudioTab("nope");
+    expect(pageState.studioTab).toBe("recent");
   });
 });

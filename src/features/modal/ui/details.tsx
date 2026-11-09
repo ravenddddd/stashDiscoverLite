@@ -11,9 +11,9 @@ import { lookupTags, type LocalTag } from "@/data/tag-links";
 import { copyText } from "@/lib/dom";
 import { formatDuration } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import { boxStudioUrl, boxWebBase } from "@/lib/box-url";
+import { boxWebBase } from "@/lib/box-url";
 import { localImage } from "@/lib/image-cache";
-import { appUrl } from "@/lib/url";
+import { appUrl, discoverStudioPath } from "@/lib/url";
 import { groupSceneUrls } from "../link-groups";
 import { PerformerCard } from "@/native/PerformerCard";
 import { StashIdPill } from "@/native/StashIdPill";
@@ -432,7 +432,9 @@ export function ModalDetails(): unknown {
                           window.open(
                             localStudio
                               ? appUrl(`/studios/${localStudio.id}`)
-                              : boxStudioUrl(endpoint, studioBoxId),
+                              : appUrl(
+                                  discoverStudioPath(studioBoxId, endpoint)
+                                ),
                             "_blank",
                             "noopener,noreferrer"
                           )

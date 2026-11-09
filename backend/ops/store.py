@@ -23,6 +23,7 @@ WITH_STASH = (
     "catalog.stream",
     "catalog.refresh_owned",
     "box.profile",
+    "box.studio",
     "sync.daemon",
     "sync.status",
 )
@@ -179,6 +180,7 @@ OPS = {
     "image.reconcile": images.reconcile,
     "box.refresh_scene": box_scene.refresh_scene,
     "box.profile": box_profile.profile,
+    "box.studio": box_profile.studio,
     "sync.daemon": sync_daemon.action,
     "sync.status": sync_status,
     "debug.reset": debug_reset,

@@ -69,6 +69,8 @@
   "dp.pager.cacheTitle": "Only the newest {kept} of {seen} scenes fit in the browser cache. Click to refetch.",
   "dp.panel.openFromPerformer": "Open from a performer card",
   "dp.perf.recent": "Recent",
+  "dp.panel.openFromStudio": "Open from a studio card",
+  "dp.studio.recent": "Recent",
   "dp.performers.empty.new": "No new releases in the lookback window",
   "dp.performers.empty.noHot": "This source has no trending performers list",
   "dp.performers.empty.none": "No performers to discover",

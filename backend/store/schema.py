@@ -10,12 +10,16 @@ v22 removes the `feed` flag. "New releases of the people I follow" is a read
 v23 adds `scene_tags`, so a tag can be subscribed and read like a performer or
 studio: the ids are indexed, the same way `scene_performers` indexes them.
 
+v24 gives `box_studios` the same profile columns `box_performers` got in v21:
+the studio page shows aliases, links and its parent, and those cost one source
+request kept as JSON.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
 import sqlite3
 
-SCHEMA_VERSION = 23
+SCHEMA_VERSION = 24
 
 _TABLES = (
     "scenes",
@@ -165,6 +169,9 @@ CREATE TABLE IF NOT EXISTS box_studios (
   box_studio_id TEXT NOT NULL,
   name TEXT,
   image TEXT,
+  -- The studio page's extra fields, as the source returned them (v24).
+  profile_json TEXT NOT NULL DEFAULT '',
+  profile_at INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (endpoint, box_studio_id)
 ) WITHOUT ROWID;
 
@@ -276,11 +283,32 @@ def _migrate_v23(conn):
         pass
 
 
+def _migrate_v24(conn):
+    """`box_studios` gains the studio page's cached profile.
+
+    The same shape as the performer columns in v21: aliases, links and the
+    parent relationship as JSON, read whole by one page and filtered by
+    nothing.
+    """
+    for column, ddl in (
+        ("profile_json", "TEXT NOT NULL DEFAULT ''"),
+        ("profile_at", "INTEGER NOT NULL DEFAULT 0"),
+    ):
+        try:
+            conn.execute(
+                "ALTER TABLE box_studios ADD COLUMN {} {}".format(column, ddl)
+            )
+        except sqlite3.OperationalError as exc:
+            if "duplicate column" not in str(exc).lower():
+                raise
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
     (22, _migrate_v22),
     (23, _migrate_v23),
+    (24, _migrate_v24),
 )
 
 

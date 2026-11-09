@@ -436,12 +436,17 @@ it; the extra sorts/filters need a concrete field list first).
    choice overrides the order for that view. Deferred: look at how mangaTools
    builds its ordered multi-select before choosing the interaction.
 
-6. **Studio and tag detail pages in the Discover page**, the way the performer
-   page works: the same header, list chrome, recent tab. The entity plumbing
-   (kind, stash id, stream key, catalog filter) already covers tags; this is
-   the page and its data. A tag's "works" means every scene carrying the tag,
-   which is a different question from a performer's filmography but behaves
-   like one in the list.
+6. **Studio and tag detail pages in the Discover page.** The studio page is
+   done (2026-11-09): `/studio/<box id>[/recent|/scenes]?endpoint=` renders
+   Stash's studio header (logo, name, aliases, details, urls, parent, tags,
+   stash ids) over the same recent/scenes tabs the performer page uses. The
+   profile is the local record when the studio is linked, otherwise the
+   source's answer (`box.studio`, cached in `box_studios.profile_json`, schema
+   v24). The card's studio line and the scene modal's studio card open it. Still
+   open: the **tag page**, the same shape — the entity plumbing (kind, stash
+   id, stream key, `catalogScenes({tag})`) already covers tags. A tag's "works"
+   means every scene carrying the tag, which behaves like a filmography in the
+   list.
 
 ### Scene modal
 

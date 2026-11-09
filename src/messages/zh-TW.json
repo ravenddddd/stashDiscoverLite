@@ -69,6 +69,8 @@
   "dp.pager.cacheTitle": "瀏覽器快取只裝得下最新的 {kept} / {seen} 部，點擊重新拉取。",
   "dp.panel.openFromPerformer": "請從演員卡片進入",
   "dp.perf.recent": "最近",
+  "dp.panel.openFromStudio": "請從工作室卡片進入",
+  "dp.studio.recent": "最近",
   "dp.performers.empty.new": "回看視窗內沒有新作",
   "dp.performers.empty.noHot": "這個來源沒有熱門演員榜",
   "dp.performers.empty.none": "沒有可發現的演員",

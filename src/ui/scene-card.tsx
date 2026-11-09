@@ -14,10 +14,9 @@
 import { lookupPerformers, type LocalPerformer } from "@/data/performer-links";
 import { lookupTags, type LocalTag } from "@/data/tag-links";
 import { boxWebBase } from "@/lib/box-url";
-import { discoverPerformerPath } from "@/lib/url";
+import { appUrl, discoverPerformerPath, discoverStudioPath } from "@/lib/url";
 import { t } from "@/lib/i18n";
 import { localImage } from "@/lib/image-cache";
-import { appUrl } from "@/lib/url";
 import type { SceneCardView } from "./scene-card-view";
 import { React } from "./react";
 import { HoverPopover } from "@/native/HoverPopover";
@@ -60,19 +59,18 @@ export interface SceneCardProps {
 
 /**
  * The card's studio line: the studio's logo when it has one, else its name,
- * linking to the studio on the source.
+ * linking to the studio's page on this plugin.
  */
 function StudioLine(props: {
   view: SceneCardView;
   endpoint?: string;
 }): unknown {
-  const endpoint = String(props.endpoint ?? "");
   if (!props.view.studio && !props.view.studioImage) return null;
   const image = localImage(props.view.studioImage) || props.view.studioImage;
-  const href =
-    endpoint && props.view.studioId
-      ? `${boxWebBase(endpoint)}/studios/${props.view.studioId}`
-      : "";
+  // The plugin's own studio page; the source's page is one pill away on it.
+  const href = props.view.studioId
+    ? appUrl(discoverStudioPath(props.view.studioId, props.endpoint))
+    : "";
   return <StudioOverlay name={props.view.studio} image={image} href={href} />;
 }
 

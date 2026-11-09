@@ -43,6 +43,11 @@ export interface PageState {
   perfTab: string | null;
   /** The view the performer filter came from, for its back button. */
   perfFrom: string | null;
+  /** Studio-filter view: the studio the address names, and its source. */
+  studioId: string | null;
+  studioEndpoint: string | null;
+  /** The studio page's tab, as the address names it (`scenes`, `recent`). */
+  studioTab: string | null;
   /** Card size: 0 compact, 1 standard, 2 large (scene grids only). */
   csize: number;
   /** The React shell's root and the container the current view paints into. */
@@ -72,6 +77,9 @@ export const pageState: PageState = {
   perfEndpoint: null,
   perfTab: null,
   perfFrom: null,
+  studioId: null,
+  studioEndpoint: null,
+  studioTab: null,
   csize: 1,
   refs: {
     page: null,
