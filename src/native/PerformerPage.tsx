@@ -30,6 +30,7 @@ import {
   SourceCloud,
   type StashID,
 } from "./details";
+import { CountryFlag } from "./CountryFlag";
 import { defaultPerformerImage } from "@/lib/default-performer-image";
 import { StashIdPill } from "./StashIdPill";
 
@@ -74,32 +75,6 @@ export interface PerformerProfile {
   careerEnd?: string | null;
   /** The source links the local performer carries. */
   stashIds?: StashID[];
-}
-
-/** `getCountryByISO` without Stash's table: the platform knows the names. */
-function countryName(iso: string): string {
-  try {
-    return (
-      new Intl.DisplayNames(undefined, { type: "region" }).of(
-        iso.toUpperCase()
-      ) ?? iso
-    );
-  } catch {
-    return iso;
-  }
-}
-
-/** `CountryFlag` from `components/Shared/CountryFlag.tsx`, with its name. */
-function CountryFlag(props: { country: string }): unknown {
-  return (
-    <>
-      <span className="mr-2">{countryName(props.country)}</span>
-      <span
-        className={`fi fi-${props.country.toLowerCase()}`}
-        title={props.country}
-      />
-    </>
-  );
 }
 
 /** `TextUtils.age` from `utils/text.ts`. */
@@ -154,7 +129,13 @@ function PerformerDetailsPanel(props: { profile: PerformerProfile }): unknown {
       {profile.country ? (
         <DetailItem
           id="country"
-          value={<CountryFlag country={profile.country} />}
+          value={
+            <CountryFlag
+              country={profile.country}
+              className="mr-2"
+              includeName
+            />
+          }
         />
       ) : null}
       <DetailItem id="ethnicity" value={profile.ethnicity} />

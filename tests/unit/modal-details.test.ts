@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { installBootstrapOverlay } from "./helpers/bootstrap";
 
 const copyText = vi.fn();
 const lookupPerformers = vi.fn();
@@ -54,6 +55,7 @@ const NATIVE_LABELS: Record<string, string> = {
 };
 
 beforeEach(() => {
+  installBootstrapOverlay();
   vi.clearAllMocks();
   setNativeFormatter((descriptor, values) => {
     const text = NATIVE_LABELS[descriptor.id] ?? descriptor.id;

@@ -25,6 +25,7 @@ import { defaultPerformerImage } from "@/lib/default-performer-image";
 import { localImage } from "@/lib/image-cache";
 import { t, tn } from "@/lib/i18n";
 import { ageAtDate } from "@/lib/performer-text";
+import { CountryFlag } from "./CountryFlag";
 import { GridCard } from "./GridCard";
 import { PopoverCountButton } from "./PopoverCountButton";
 import { performerImagesUrl, performerScenesUrl } from "./nav";
@@ -171,8 +172,10 @@ export function PerformerCard(props: {
         overlays={
           country ? (
             <span className="sdr-performer-country">
-              <span
-                className={`performer-card__country-flag fi fi-${country.toLowerCase()}`}
+              <CountryFlag
+                className="performer-card__country-flag"
+                country={country}
+                includeOverlay
               />
               <span className="performer-card__country-string">{country}</span>
             </span>

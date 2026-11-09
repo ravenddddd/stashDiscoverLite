@@ -677,7 +677,10 @@ body.sdr-modal-metrics.modal-open {
 .sdr-title-cloud .fa-icon { margin: 0; }
 /* The detail page's title is plain inline text, not a flex row, so the
    marker spaces itself from the name. */
-.detail-header h2 .sdr-title-cloud { margin-right: 0.4rem; }
+.detail-header h2 .sdr-title-cloud {
+  margin-right: 0.4rem;
+  font-size: 1.6rem;
+}
 .sdr-performer-row .sdr-performer-tile .performer-card {
   width: 100%;
   margin: 0;

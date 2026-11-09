@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { installBootstrapOverlay } from "./helpers/bootstrap";
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
@@ -26,6 +27,7 @@ const latest = {
 };
 
 beforeEach(() => {
+  installBootstrapOverlay();
   localStorage.clear();
   setLocale("");
   vi.clearAllMocks();
