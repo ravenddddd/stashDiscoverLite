@@ -13,6 +13,9 @@ vi.mock("@/data/performer-links", () => ({
 vi.mock("@/data/tag-links", () => ({
   lookupTags: (...args: unknown[]) => lookupTags(...args),
 }));
+vi.mock("@/data/studio-links", () => ({
+  lookupStudios: () => Promise.resolve(new Map()),
+}));
 
 import {
   ModalDetails,
@@ -210,9 +213,9 @@ describe("the details block", () => {
     expect(tiles[0]?.querySelector("img")?.getAttribute("src")).toContain(
       "/performer/42/image"
     );
-    expect(tiles[0]?.querySelector(".sdr-performer-source-badge")).toBeNull();
+    expect(tiles[0]?.querySelector(".sdr-title-cloud")).toBeNull();
 
-    const badge = tiles[1]?.querySelector(".sdr-performer-source-badge");
+    const badge = tiles[1]?.querySelector(".sdr-title-cloud");
     expect(badge).not.toBeNull();
     expect(badge?.getAttribute("title")).toBe("Not in library");
 

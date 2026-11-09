@@ -38,6 +38,8 @@ export interface SceneCardView {
   details: string;
   studio: string;
   studioId: string;
+  /** The box studio's logo; empty when the source has none. */
+  studioImage: string;
   duration: string;
   performers: SceneCardPerformer[];
   tags: Array<{ id: string; name: string }>;
@@ -78,6 +80,7 @@ export function buildSceneCardView(
     details: scene.details ?? "",
     studio: scene.studio?.name ?? "",
     studioId: String(scene.studio?.id ?? ""),
+    studioImage: String(scene.studio?.image ?? ""),
     duration: formatDuration(scene.duration),
     performers,
     tags: (scene.tags ?? [])

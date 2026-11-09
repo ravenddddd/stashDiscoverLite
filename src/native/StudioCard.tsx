@@ -15,9 +15,10 @@
  *  - a studio without a logo shows the same video glyph Stash's default studio
  *    image carries, not a letter.
  */
+import { t } from "@/lib/i18n";
 import { localImage } from "@/lib/image-cache";
 import { GridCard } from "./GridCard";
-import { Icon, React, faVideo } from "./stash";
+import { Icon, React, faCloud, faVideo } from "./stash";
 
 export interface StudioCardData {
   id?: string;
@@ -27,6 +28,8 @@ export interface StudioCardData {
 
 export function StudioCard(props: {
   studio: StudioCardData;
+  /** True when the studio only exists on the source, with no local page. */
+  sourceOnly?: boolean;
   onOpen?: () => void;
 }): unknown {
   const name = props.studio.name ?? "";
@@ -39,6 +42,17 @@ export function StudioCard(props: {
       linkClassName="studio-card-header"
       url="#"
       title={name}
+      pretitleIcon={
+        props.sourceOnly ? (
+          <span
+            className="sdr-title-cloud"
+            title={t("detail.notInLibrary")}
+            aria-label={t("detail.notInLibrary")}
+          >
+            <Icon icon={faCloud} />
+          </span>
+        ) : null
+      }
       image={
         src ? (
           <img className="studio-card-image" alt={name} src={src} />

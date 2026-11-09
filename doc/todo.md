@@ -272,20 +272,15 @@ and is the last native-parity item tracked in `doc/ui-parity.md`.
 
 ## Studio images and library state
 
-(Also backlog #13: the studio as a card in the scene modal; the row has to
-carry the image first.)
+**Done (2026-11-09)**, with two deliberately different surfaces:
 
-Add studio artwork to the scene cards' studio line and the modal's Studio
-field, with the same local/source split as performers and tags:
-
-- read the box studio's image (the studio cards already have one) through the
-  catalog and cache it like the other images;
-- resolve the local studio by `stash_id_endpoint`; when linked use the local
-  name and image and open its Stash page, otherwise keep the box name/image
-  and open the box studio page;
-- show the state in both places: the card's studio text and the modal's Studio
-  value need the same local/source marker (cloud for source-only, none for a
-  linked studio).
+- **Scene card's studio line** (`StudioOverlay`): the studio's logo when the
+  source has one, else the name, linking to the studio on its source — no
+  local/source resolution and no cloud marker here.
+- **Scene modal's studio card**: resolves the box studio against the library
+  (`data/studio-links.ts`); a linked studio opens its local page under the
+  local name with no marker, a source-only one keeps the box name, opens the
+  box studio page and carries the cloud before the name.
 
 ## Image cache throughput
 

@@ -149,20 +149,24 @@ export function PerformerCard(props: {
         open();
       }}
     >
-      {props.showSourceBadge ? (
-        <span
-          className="sdr-performer-source-badge"
-          title={t("detail.notInLibrary")}
-          aria-label={t("detail.notInLibrary")}
-        >
-          <Icon icon={faCloud} />
-        </span>
-      ) : null}
       <GridCard
         className="performer-card"
         url="#"
         title={<PerformerCardTitle name={name} />}
-        pretitleIcon={<PerformerCardGender gender={gender} />}
+        pretitleIcon={
+          <>
+            {props.showSourceBadge ? (
+              <span
+                className="sdr-title-cloud"
+                title={t("detail.notInLibrary")}
+                aria-label={t("detail.notInLibrary")}
+              >
+                <Icon icon={faCloud} />
+              </span>
+            ) : null}
+            <PerformerCardGender gender={gender} />
+          </>
+        }
         image={<PerformerCardImage name={name} src={imageSrc} />}
         overlays={
           country ? (

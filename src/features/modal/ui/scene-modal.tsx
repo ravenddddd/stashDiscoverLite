@@ -96,7 +96,11 @@ function rememberScrollbarWidth(): void {
 }
 
 export function openSceneModal(nav: SceneModalNav): void {
-  rememberScrollbarWidth();
+  // Only a closed page shows the scrollbar, so only then does the measurement
+  // mean anything. Stepping to the next scene re-enters here with the dialog
+  // already open, where the width reads 0 and would drop the reserved gutter —
+  // the page behind the backdrop would jump sideways.
+  if (!state.open) rememberScrollbarWidth();
   publish({ open: true, seq: state.seq + 1, nav });
 }
 

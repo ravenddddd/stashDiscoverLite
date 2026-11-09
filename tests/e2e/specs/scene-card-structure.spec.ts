@@ -25,7 +25,9 @@ test("keeps Stash's native scene-card structure", async ({ page }) => {
       title: "Unowned Scene",
       release_date: "2026-10-02",
       duration: 1800,
-      studio: { id: "studio-1", name: "Test Studio" },
+      // A studio id nothing else seeds: the card's studio row keeps no logo
+      // for it, so the overlay falls back to the name (the native behaviour).
+      studio: { id: "studio-card-structure", name: "Test Studio" },
       performers: [{ id: STASH_ID, name: "Test Performer" }],
       tags: [{ id: "tag-1", name: "Tag One" }],
       images: ["https://example.test/cover.jpg"],

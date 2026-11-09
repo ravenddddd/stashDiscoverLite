@@ -460,10 +460,14 @@ body.sdr-modal-metrics.modal-open {
   font-weight: 700;
   font-size: 1.1rem;
 }
-/* A source-only tag keeps the native chip and gains a small cloud. */
+/* A source-only tag keeps the native chip and gains a small cloud. Stash's
+   global `.fa-icon { margin: 0 .4rem }` would add the same blank space at the
+   chip's start, so the icon drops its margin and the gap keeps only the
+   space between icon and text. */
 .sdr-tag-source-link {
   display: inline-flex;
   align-items: center;
+  gap: 0.4rem;
 }
 /* Stash's badge hover darkens the chip; these chips are already links, so the
    colour change adds noise. Keep the pointer, drop the background swap. */
@@ -475,6 +479,7 @@ body.sdr-modal-metrics.modal-open {
   width: 1rem;
   height: 1rem;
   color: white;
+  margin: 0;
 }
 .sdr-synopsis-text {
   font-size: 0.9rem;
@@ -616,7 +621,12 @@ body.sdr-modal-metrics.modal-open {
   max-height: 150px;
   object-fit: contain;
 }
-/* The name sits centred under the logo, like a tile caption. */
+/* The name sits centred under the logo, like a tile caption. The card is the
+   whole column here, so the section needs no side padding. */
+.sdr-media-studio .sdr-studio-card .card-section {
+  padding-left: 0;
+  padding-right: 0;
+}
 .sdr-media-studio .sdr-studio-card .card-section-title {
   justify-content: center;
   text-align: center;
@@ -656,27 +666,15 @@ body.sdr-modal-metrics.modal-open {
 }
 /* Source-only performer: a translucent blue corner triangle with a white
    cloud, sitting over the image. It must not swallow the tile's click. */
-.sdr-performer-source-badge {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 3;
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-start;
-  width: 36px;
-  height: 36px;
-  padding: 3px 0 0 3px;
-  background: rgba(64, 150, 255, 0.7);
-  clip-path: polygon(0 0, 100% 0, 0 100%);
-  color: #fff;
-  pointer-events: none;
+/* The source-only marker sits in the title line, before the name. The title
+   is a flex row with its own column gap, so the wrapper carries no margin. */
+.sdr-title-cloud {
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.75;
+  vertical-align: -0.1em;
 }
-.sdr-performer-source-badge svg {
-  width: 14px;
-  height: 14px;
-}
-.sdr-performer-source-badge .fa-icon { margin: 0; }
+.sdr-title-cloud .fa-icon { margin: 0; }
 .sdr-performer-row .sdr-performer-tile .performer-card {
   width: 100%;
   margin: 0;
@@ -709,11 +707,17 @@ body.sdr-modal-metrics.modal-open {
 .sdr-performer-row .sdr-performer-tile .card-section-title {
   justify-content: center;
 }
-/* The card title's icon-to-name gap comes from a column-gap in some themes;
-   the native title already spaces it through the icon margin. */
-.sdr-card-grid .card-section-title.flex-aligned,
-.sdr-performer-row .sdr-performer-tile .card-section-title.flex-aligned {
+/* The scene card's title carries no leading icons, so its gap stays zero. */
+.sdr-card-grid .card-section-title.flex-aligned {
   column-gap: 0;
+}
+/* The performer tile's title is a cloud, a gender icon and the name. The icons
+   carry no margin of their own; the row's gap spaces all three evenly. */
+.sdr-performer-row .sdr-performer-tile .card-section-title.flex-aligned {
+  column-gap: 0.1rem;
+}
+.sdr-performer-row .sdr-performer-tile .card-section-title .fa-icon {
+  margin: 0;
 }
 .sdr-performer-row .sdr-performer-tile .card-section-title,
 .sdr-performer-row .sdr-performer-tile .performer-name {

@@ -58,6 +58,24 @@ export interface SceneCardProps {
   width?: number;
 }
 
+/**
+ * The card's studio line: the studio's logo when it has one, else its name,
+ * linking to the studio on the source.
+ */
+function StudioLine(props: {
+  view: SceneCardView;
+  endpoint?: string;
+}): unknown {
+  const endpoint = String(props.endpoint ?? "");
+  if (!props.view.studio && !props.view.studioImage) return null;
+  const image = localImage(props.view.studioImage) || props.view.studioImage;
+  const href =
+    endpoint && props.view.studioId
+      ? `${boxWebBase(endpoint)}/studios/${props.view.studioId}`
+      : "";
+  return <StudioOverlay name={props.view.studio} image={image} href={href} />;
+}
+
 function CardPopovers(props: {
   view: SceneCardView;
   endpoint: string;
@@ -152,7 +170,7 @@ function CardPopovers(props: {
             className="tag-count"
             placement="bottom"
             content={
-              <div>
+              <div className="sdr-pill-row">
                 {tags.map((tag) => (
                   <Badge
                     key={tag.key}
@@ -316,11 +334,7 @@ export function SceneCard(props: SceneCardProps): unknown {
               {t("dp.card.known")}
             </span>
           ) : null}
-          <StudioOverlay
-            studio={
-              view.studio ? { id: view.studioId, name: view.studio } : null
-            }
-          />
+          <StudioLine view={view} endpoint={props.endpoint} />
         </>
       }
       details={

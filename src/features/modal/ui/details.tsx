@@ -6,6 +6,7 @@
  * floating avatar card, which is still DOM and is handed the pill element.
  */
 import { lookupPerformers, type LocalPerformer } from "@/data/performer-links";
+import { lookupStudios, type LocalStudio } from "@/data/studio-links";
 import { lookupTags, type LocalTag } from "@/data/tag-links";
 import { copyText } from "@/lib/dom";
 import { formatDuration } from "@/lib/format";
@@ -34,6 +35,7 @@ export interface DetailPerformer {
 
 const EMPTY_LINKS = new Map<string, LocalPerformer>();
 const EMPTY_TAGS = new Map<string, LocalTag>();
+const EMPTY_STUDIOS = new Map<string, LocalStudio>();
 
 interface DetailScene {
   id?: string | number;
@@ -264,6 +266,10 @@ export function ModalDetails(): unknown {
     endpoint: string;
     byId: Map<string, LocalTag>;
   }>({ endpoint: "", byId: EMPTY_TAGS });
+  const [localStudios, setLocalStudios] = React.useState<{
+    endpoint: string;
+    byId: Map<string, LocalStudio>;
+  }>({ endpoint: "", byId: EMPTY_STUDIOS });
   const scene = current.scene;
   const endpoint = String(current.item.endpoint ?? "");
 
@@ -343,6 +349,26 @@ export function ModalDetails(): unknown {
       : tag;
   });
 
+  // The scene's studio, resolved against the library: a linked studio opens
+  // its local page and carries no source marker; a source-only one keeps the
+  // box's name and opens the box studio page.
+  const studioBoxId = String(scene.studio?.id ?? "");
+  const studioLinks =
+    localStudios.endpoint === endpoint ? localStudios.byId : EMPTY_STUDIOS;
+  const localStudio = studioBoxId ? studioLinks.get(studioBoxId) : undefined;
+  const studioName = localStudio?.name || scene.studio?.name || "";
+
+  React.useEffect(() => {
+    if (!endpoint || !studioBoxId) return;
+    let live = true;
+    lookupStudios(endpoint, [studioBoxId]).then((byId) => {
+      if (live) setLocalStudios({ endpoint, byId });
+    });
+    return () => {
+      live = false;
+    };
+  }, [endpoint, studioBoxId]);
+
   const linkGroups = React.useMemo(
     () => groupSceneUrls(scene.urls, t("detail.otherLinks")),
     [scene.urls]
@@ -387,26 +413,26 @@ export function ModalDetails(): unknown {
         </div>
       </div>
 
-      {scene.studio?.name || performers.length ? (
+      {studioName || performers.length ? (
         <div className="sdr-detail-row">
           <div className="sdr-media-block">
-            {scene.studio?.name ? (
+            {studioName ? (
               <div className="sdr-media-col sdr-media-studio">
                 <span className="detail-item-title">{tn("studio")}</span>
                 <StudioCard
                   studio={{
-                    id: String(scene.studio.id ?? ""),
-                    name: scene.studio.name,
-                    image: scene.studio.image,
+                    id: studioBoxId,
+                    name: studioName,
+                    image: scene.studio?.image,
                   }}
+                  sourceOnly={!localStudio}
                   onOpen={
-                    scene.studio.id
+                    studioBoxId
                       ? () =>
                           window.open(
-                            boxStudioUrl(
-                              String(current.item.endpoint ?? ""),
-                              String(scene.studio?.id ?? "")
-                            ),
+                            localStudio
+                              ? appUrl(`/studios/${localStudio.id}`)
+                              : boxStudioUrl(endpoint, studioBoxId),
                             "_blank",
                             "noopener,noreferrer"
                           )
