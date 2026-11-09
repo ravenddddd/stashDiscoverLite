@@ -29,6 +29,12 @@ export interface SceneModalNav {
   count: number;
   /** In the header, so it can update when the detail arrives. */
   title: string;
+  /**
+   * Whether a neighbouring page exists beyond the edge of this one. The
+   * caller answers; the dialog only knows the cards it collected.
+   */
+  canPrev?: boolean;
+  canNext?: boolean;
 }
 
 interface SceneModalState {
@@ -296,9 +302,10 @@ export function SceneModal(): unknown {
 
   const showNav =
     snapshot.open && snapshot.nav.index >= 0 && snapshot.nav.count > 1;
-  const canPrev = snapshot.nav.index > 0;
+  const canPrev = snapshot.nav.index > 0 || snapshot.nav.canPrev === true;
   const canNext =
-    snapshot.nav.index >= 0 && snapshot.nav.index < snapshot.nav.count - 1;
+    (snapshot.nav.index >= 0 && snapshot.nav.index < snapshot.nav.count - 1) ||
+    snapshot.nav.canNext === true;
 
   return (
     <>

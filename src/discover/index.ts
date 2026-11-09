@@ -28,12 +28,19 @@ import {
 } from "./page-data";
 import {
   openEntitySource,
+  registerListPager,
   setIncludeUpcoming,
   setSceneState,
   switchPerfTab,
   switchStudioTab,
   switchTagTab,
   switchView,
+} from "./page";
+
+/** The scene dialog's page edges, for the lists that live on this page. */
+export {
+  canTurnListPage as canTurnDiscoverListPage,
+  turnListPage as turnDiscoverListPage,
 } from "./page";
 import { openPerfFilter, openPerformer } from "./views/perf-panel";
 import { notifyPage, pageState as _dp } from "./state";
@@ -92,6 +99,7 @@ export function installDiscoverPage(): void {
     setSceneState: (sceneState) => {
       setSceneState(sceneState);
     },
+    registerListPager: (pager) => registerListPager(pager),
     openEntitySource: (kind, boxId, endpoint) => {
       openEntitySource(kind, boxId, endpoint);
     },

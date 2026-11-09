@@ -13,7 +13,11 @@ import { appUrl, discoverPerformerPath } from "./lib/url";
 import { CATALOG_SYNCED_EVENT, PLUGIN_VERSION } from "./constants";
 import { installDiscoverEntry } from "./features/discover/nav";
 import { installSettingsCardLink } from "./features/settings-card";
-import { installDiscoverPage } from "./discover/index";
+import {
+  canTurnDiscoverListPage,
+  installDiscoverPage,
+  turnDiscoverListPage,
+} from "./discover/index";
 import { setupObservers } from "./features/tab/watch";
 import { syncStickyEnv } from "./features/discover/sticky";
 import { sessionState as _state } from "./features/tab/state/session";
@@ -33,7 +37,11 @@ import {
   toggleWantScene,
 } from "@/features/tab/actions";
 import { layoutCardGrid } from "@/ui/card-grid";
-import { loadMissingScenes } from "./features/tab/controller";
+import {
+  canModalPage,
+  loadMissingScenes,
+  modalPage,
+} from "./features/tab/controller";
 import { setTabDataRenderer } from "./features/tab/data/runtime";
 import { ensureTabInjected } from "@/features/tab/ui/inject";
 import { renderTabContent } from "@/features/tab/ui/render";
@@ -168,6 +176,16 @@ export function installPlugin(): void {
     closed: () => {
       flushPendingDecisionRepaint();
     },
+    // The edge of a page: the surface that owns the cards turns one and hands
+    // back the card the dialog opens.
+    turnPage: (delta, surface, anchor) =>
+      surface === "tab"
+        ? modalPage(delta)
+        : turnDiscoverListPage(delta, anchor),
+    canTurn: (delta, surface, anchor) =>
+      surface === "tab"
+        ? canModalPage(delta)
+        : canTurnDiscoverListPage(delta, anchor),
     toast: (text, options) => {
       toast(text, options);
     },

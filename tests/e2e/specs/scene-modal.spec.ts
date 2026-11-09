@@ -90,9 +90,13 @@ test("opens the scene modal with box metadata and closes it", async ({
   expect(shotRequests).toEqual([]);
 
   // The action row's glyphs come from Stash's Font Awesome namespace, so a
-  // name that this Stash version does not ship would silently drop them.
+  // name that this Stash version does not ship would silently drop them. Two
+  // buttons carry one: search and want.
   await expect(
     page.locator(".sdr-modal-acts .btn > .sdr-dp-bico svg")
+  ).toHaveCount(2);
+  await expect(
+    page.locator(".sdr-modal-acts .sdr-want-btn .sdr-dp-bico svg")
   ).toHaveCount(1);
   await expect(
     page.locator(".sdr-modal-acts .sdr-ban-btn .sdr-dp-banico svg")

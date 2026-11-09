@@ -18,6 +18,7 @@ import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
+import { nextFrame } from "@/lib/next-frame";
 import { dpPrefs, dpSetPrefs, pageState as state, toNum } from "../state";
 import { filterItems, sortItems } from "../ui/dom";
 import { errText, loadingText, StateBox } from "../ui/status";
@@ -93,6 +94,24 @@ export function DrillView(props: { view: string }): unknown {
     settings
   );
 
+  // The scene dialog's page edges (discover/list-pager): registered once, and
+  // the ref below is rebuilt each render with the page it can turn to.
+  const gridRef = React.useRef<HTMLDivElement | null>(null);
+  const turnRef = React.useRef<(delta: 1 | -1) => Promise<Element | null>>(
+    async () => null
+  );
+  const canRef = React.useRef<(delta: 1 | -1) => boolean>(() => false);
+  React.useEffect(() => {
+    const unregister = pageActions().registerListPager?.({
+      owns: () => true,
+      canTurn: (delta) => canRef.current(delta),
+      turn: (delta) => turnRef.current(delta),
+    });
+    return () => {
+      if (typeof unregister === "function") unregister();
+    };
+  }, []);
+
   // The native card width, written by the same pass the injected tab uses.
   // The key includes the page and the filter: a new page brings new cards
   // with no inline width, and without this pass they fall back to their
@@ -141,6 +160,23 @@ export function DrillView(props: { view: string }): unknown {
   if (state.page > totalPages) state.page = 1;
   const start = (state.page - 1) * perPage;
   const slice = all.slice(start, start + perPage);
+
+  canRef.current = (delta) => {
+    const next = state.page + delta;
+    return next >= 1 && next <= totalPages;
+  };
+
+  turnRef.current = async (delta) => {
+    const next = state.page + delta;
+    if (next < 1 || next > totalPages) return null;
+    state.page = next;
+    pageActions().render();
+    await nextFrame();
+    const cards =
+      gridRef.current?.querySelectorAll<HTMLElement>(".sdr-scene-card");
+    if (!cards?.length) return null;
+    return delta > 0 ? (cards[0] ?? null) : (cards[cards.length - 1] ?? null);
+  };
 
   const trimNote = data.cacheTrim ? (
     <button
@@ -230,7 +266,13 @@ export function DrillView(props: { view: string }): unknown {
           message={state.search ? t("dp.drill.noMatch") : t("dp.state.empty")}
         />
       ) : (
-        <SceneGrid zoom={zoom} className="sdr-native-grid">
+        <SceneGrid
+          zoom={zoom}
+          className="sdr-native-grid"
+          gridRef={(element) => {
+            gridRef.current = element;
+          }}
+        >
           {slice.map((item, index) => (
             <DiscoverSceneCard
               key={`${String(

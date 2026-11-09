@@ -65,6 +65,25 @@ export interface ModalActions {
    * the page behind flash under the dialog.
    */
   closed?(): void;
+  /**
+   * Turn the list behind the dialog by one page and hand back the card to
+   * open — the first on the next page, the last on the previous one. Null
+   * when there is no such page.
+   */
+  turnPage?(
+    delta: 1 | -1,
+    surface: "tab" | "discover",
+    anchor: Element | null
+  ): Promise<Element | null>;
+  /**
+   * Whether that page exists, synchronously — the dialog's arrow stays
+   * enabled at the edge of a page instead of going dead.
+   */
+  canTurn?(
+    delta: 1 | -1,
+    surface: "tab" | "discover",
+    anchor: Element | null
+  ): boolean;
   toast(text: string, options?: Record<string, unknown>): void;
 }
 
@@ -79,7 +98,16 @@ let galleryDone = false;
 let gallerySeq = 0;
 let keep: string[] = [];
 let extra: string[] = [];
-let nav: { list: NavEntry[]; idx: number } = { list: [], idx: -1 };
+/** Where the dialog was opened — the surface that can turn its page. */
+type NavSurface = "tab" | "discover";
+
+let nav: { list: NavEntry[]; idx: number; surface: NavSurface | null } = {
+  list: [],
+  idx: -1,
+  surface: null,
+};
+/** A page turn is in flight: further steps would land on the old page. */
+let turning = false;
 let modalSeq = 0;
 const preloaded: Record<string, true> = Object.create(null);
 
@@ -118,7 +146,12 @@ function itemOf(node: Element): ModalItem | null {
  * this.
  */
 function collectNav(anchor: Element | null): void {
-  nav = { list: [], idx: -1 };
+  const surface: NavSurface | null = anchor?.closest?.(".sdr-tab-pane")
+    ? "tab"
+    : anchor?.closest?.(".sdr-dp-page")
+      ? "discover"
+      : null;
+  nav = { list: [], idx: -1, surface };
   if (!anchor?.closest) return;
   const host = anchor.closest(".sdr-card-grid") ?? anchor.closest("tbody");
   if (!host) return;
@@ -132,16 +165,35 @@ function collectNav(anchor: Element | null): void {
     if (node === anchor || node.contains(anchor)) idx = list.length;
     list.push({ item, el: node });
   }
-  nav = { list, idx };
+  nav = { list, idx, surface };
 }
 
 /** Returns true when the move happened (the key press is then consumed). */
 export function modalNavStep(delta: number): boolean {
+  if (turning) return true;
   if (!nav.list.length || nav.idx < 0) return false;
   const target = nav.idx + delta;
-  // First version stops at the ends: crossing pages needs the pager and filter
-  // state, which is a much wider change.
-  if (target < 0 || target >= nav.list.length) return false;
+  if (target < 0 || target >= nav.list.length) {
+    // The edge of a page: the list that owns these cards turns one, and the
+    // dialog opens its edge card. Null means there is no such page.
+    const anchor = nav.list[nav.idx]?.el ?? null;
+    const pending =
+      nav.surface && actions?.turnPage
+        ? actions.turnPage(delta < 0 ? -1 : 1, nav.surface, anchor)
+        : null;
+    if (!pending) return false;
+    turning = true;
+    void pending
+      .then((edge) => {
+        const item = edge ? itemOf(edge) : null;
+        if (item) openModal(item, edge);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        turning = false;
+      });
+    return true;
+  }
   const entry = nav.list[target];
   if (!entry) return false;
   openModal(entry.item, entry.el);
@@ -190,11 +242,19 @@ export function openModal(
   setModalDetails(item, item.scene);
   openModalSearch(item, item.scene);
 
+  // At the edge of a page the arrows stay live when the list behind the
+  // dialog has a neighbouring page to turn to.
+  const anchorEl = nav.idx >= 0 ? (nav.list[nav.idx]?.el ?? null) : null;
+  const canTurn = (delta: 1 | -1): boolean =>
+    !!nav.surface && actions?.canTurn?.(delta, nav.surface, anchorEl) === true;
+
   mountSceneModal();
   openSceneModal({
     index: nav.idx,
     count: nav.list.length,
     title: (item.scene.title || item.scene.code) ?? "",
+    canPrev: nav.idx > 0 || canTurn(-1),
+    canNext: nav.idx < nav.list.length - 1 || canTurn(1),
   });
 
   const sceneId = item.scene.id;
@@ -243,7 +303,7 @@ export function closeModal(): void {
   closeSceneModal();
   sessionState.modal = null;
   sessionState.modalDetail = null;
-  nav = { list: [], idx: -1 };
+  nav = { list: [], idx: -1, surface: null };
   actions?.closed?.();
 }
 

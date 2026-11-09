@@ -7,7 +7,9 @@
  * released-only switch; everything below is presentation.
  */
 import type { SceneStateFilter } from "@/config/scene-state";
+import { nextFrame } from "@/lib/next-frame";
 import { React } from "@/ui/react";
+import { pageActions } from "../context";
 import { dpPrefs, toNum } from "../state";
 import { filterItems, sortItems } from "../ui/dom";
 import { Pagination, PaginationIndex } from "@/native/Pagination";
@@ -80,6 +82,30 @@ export function FilterScenes(props: {
   const [zoom, setZoom] = React.useState(1);
   const [page, setPage] = React.useState(pageFromUrl);
 
+  // The scene dialog's page edges (discover/list-pager). A performer page can
+  // mount this list twice (one per tab), so `owns` compares the card's item
+  // with this list's own — the dialog then turns the page it belongs to.
+  const gridRef = React.useRef<HTMLDivElement | null>(null);
+  const itemsRef = React.useRef(props.items);
+  itemsRef.current = props.items;
+  const turnRef = React.useRef<(delta: 1 | -1) => Promise<Element | null>>(
+    async () => null
+  );
+  const canRef = React.useRef<(delta: 1 | -1) => boolean>(() => false);
+  React.useEffect(() => {
+    const unregister = pageActions().registerListPager?.({
+      owns: (anchor) => {
+        const item = (anchor as { __sdrItem?: unknown } | null)?.__sdrItem;
+        return !!item && itemsRef.current.some((entry) => entry === item);
+      },
+      canTurn: (delta) => canRef.current(delta),
+      turn: (delta) => turnRef.current(delta),
+    });
+    return () => {
+      if (typeof unregister === "function") unregister();
+    };
+  }, []);
+
   const all = sortItems(
     filterItems(props.items, search),
     sortDirection === "asc" ? "date-asc" : "date-desc"
@@ -88,6 +114,23 @@ export function FilterScenes(props: {
   const current = Math.min(page, totalPages);
   const start = (current - 1) * perPage;
   const slice = all.slice(start, start + perPage);
+
+  canRef.current = (delta) => {
+    const next = current + delta;
+    return next >= 1 && next <= totalPages;
+  };
+
+  turnRef.current = async (delta) => {
+    const next = current + delta;
+    if (next < 1 || next > totalPages) return null;
+    setPage(next);
+    writePageToUrl(next);
+    await nextFrame();
+    const cards =
+      gridRef.current?.querySelectorAll<HTMLElement>(".sdr-scene-card");
+    if (!cards?.length) return null;
+    return delta > 0 ? (cards[0] ?? null) : (cards[cards.length - 1] ?? null);
+  };
 
   // The native card width is written by the same pass the injected tab uses
   // (`layoutCardGrid`); run it when the slice or the zoom changes, and after a
@@ -153,7 +196,13 @@ export function FilterScenes(props: {
         ) : null
       }
     >
-      <SceneGrid zoom={zoom} className="sdr-native-grid">
+      <SceneGrid
+        zoom={zoom}
+        className="sdr-native-grid"
+        gridRef={(element) => {
+          gridRef.current = element;
+        }}
+      >
         {slice.map((item, index) => (
           <DiscoverSceneCard
             key={`${String((item as { endpoint?: string }).endpoint)}:${String(

@@ -7,6 +7,7 @@
  * registry. The page installs it after the functions exist.
  */
 import type { SceneStateFilter } from "@/config/scene-state";
+import type { ListPager } from "./list-pager";
 
 export interface PageActions {
   /** Rebuild the content area from the current state. */
@@ -40,6 +41,11 @@ export interface PageActions {
    * view with it. A page-layer value: it rides in the address.
    */
   setSceneState?(sceneState: SceneStateFilter): void;
+  /**
+   * Register a paginated list for the scene dialog's page edges; returns the
+   * unregister function. A list registers while it is mounted.
+   */
+  registerListPager?(pager: ListPager): (() => void) | undefined;
   /**
    * Open one entity on another source's page, the address naming both the
    * entity's id there and that source.
