@@ -71,7 +71,7 @@ describe("catalogRowToScene", () => {
       release_date: "2024-01-01",
       duration: 3600,
       urls: [],
-      studio: { id: "st1", name: "Studio" },
+      studio: { id: "st1", name: "Studio", image: "", image_local: "" },
       performers: [
         {
           as: "",

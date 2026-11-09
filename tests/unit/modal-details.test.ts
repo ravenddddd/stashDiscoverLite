@@ -102,7 +102,24 @@ describe("the details block", () => {
     expect(container.textContent).toContain("30:00");
     expect(container.textContent).toContain("Director A");
     expect(container.textContent).toContain("Test Studio");
-    expect(container.textContent).toContain("StashDB");
+    expect(container.querySelector(".sdr-studio-card")).not.toBeNull();
+    expect(container.querySelector(".sdr-studio-card")?.textContent).toContain(
+      "Test Studio"
+    );
+    // No logo in the fixture: the native video glyph stands in for it.
+    expect(container.querySelector(".sdr-studio-fallback")).not.toBeNull();
+    // The source is its own row, drawn as Stash's stash-id pill.
+    const pill = container.querySelector(".stash-id-pill");
+    expect(pill).not.toBeNull();
+    expect(pill?.textContent).toContain("StashDB");
+  });
+
+  it("keeps the director cell when the scene has no director", () => {
+    renderDetails({ boxName: "StashDB" }, { code: "ABC-001" });
+    const labels = Array.from(
+      container.querySelectorAll(".sdr-detail-group .detail-item-title")
+    ).map((element) => element.textContent);
+    expect(labels).toContain("Director");
   });
 
   it("renders performer pills and hands the pill to the avatar card", () => {

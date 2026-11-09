@@ -36,7 +36,12 @@ export interface BoxScene {
   director?: string;
   duration: number;
   urls: BoxSceneUrl[];
-  studio: { id: string; name: string } | null;
+  studio: {
+    id: string;
+    name: string;
+    image?: string | null;
+    image_local?: string | null;
+  } | null;
   performers: Array<{
     as: string;
     performer: {

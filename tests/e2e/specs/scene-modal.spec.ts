@@ -82,6 +82,10 @@ test("opens the scene modal with box metadata and closes it", async ({
   await expect(page.locator(".sdr-scene-modal")).toContainText("ABC-002");
   await expect(page.locator(".sdr-scene-modal")).toContainText("Director A");
   await expect(page.locator(".sdr-scene-modal")).toContainText("DAHLIA");
+  // The studio is a native card beside the performers, not a metadata line.
+  await expect(page.locator(".sdr-scene-modal .sdr-studio-card")).toContainText(
+    "Test Studio"
+  );
   expect(boxRequests).toEqual([]);
   expect(shotRequests).toEqual([]);
 

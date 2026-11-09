@@ -210,6 +210,70 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(card["studio"]["name"], "Studio One")
         self.assertEqual(card["performers"][0]["name"], "Performer")
 
+    def test_the_studio_logo_rides_with_the_scene(self):
+        self.upsert(
+            scene(
+                "s1",
+                studio={
+                    "id": "studio-1",
+                    "name": "Studio One",
+                    "image": "https://box.test/studio.png",
+                },
+            )
+        )
+        card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"][0]
+        self.assertEqual(card["studio"]["image"], "https://box.test/studio.png")
+
+        # A later upsert that carries no image keeps the stored one.
+        self.upsert(scene("s1", title="Renamed"))
+        card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"][0]
+        self.assertEqual(card["title"], "Renamed")
+        self.assertEqual(card["studio"]["image"], "https://box.test/studio.png")
+
+    def test_the_scene_carries_the_cached_studio_logo(self):
+        self.upsert(
+            scene(
+                "s1",
+                studio={
+                    "id": "studio-1",
+                    "name": "Studio One",
+                    "image": "https://box.test/studio.png",
+                },
+            )
+        )
+        conn = self.connect()
+        try:
+            conn.execute(
+                "INSERT INTO image_files(source_url, rel_path, status)"
+                " VALUES(?, ?, 'ok')",
+                ("https://box.test/studio.png", "cache/studio.png"),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"][0]
+        self.assertEqual(card["studio"]["image_local"], "cache/studio.png")
+
+    def test_the_missing_sweep_includes_studio_logos(self):
+        from backend.store import images as image_store
+
+        self.upsert(
+            scene(
+                "s1",
+                studio={
+                    "id": "studio-1",
+                    "name": "Studio One",
+                    "image": "https://box.test/studio.png",
+                },
+            )
+        )
+        conn = self.connect()
+        try:
+            urls = image_store._missing_urls(conn, 100, 10**13)
+        finally:
+            conn.close()
+        self.assertIn("https://box.test/studio.png", urls)
+
     def test_a_v21_database_is_upgraded_in_place(self):
         # v22 drops `feed`. An upgrade keeps the rows (and decisions) — only a
         # pre-v20 development database is recreated from scratch.

@@ -185,7 +185,7 @@
   "modal.nextScene": "Next scene",
   "modal.openOnSource.title": "Open this scene on the source",
   "modal.previousScene": "Previous scene",
-  "modal.refresh.title": "Refresh from source",
+  "modal.refresh": "Re-sync",
   "modal.refresh.unavailable": "Nothing to refresh",
   "modal.refreshFailed": "Refresh failed: {message}",
   "modal.refreshed": "Scene refreshed",

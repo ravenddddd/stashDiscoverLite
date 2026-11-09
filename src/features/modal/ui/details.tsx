@@ -10,11 +10,13 @@ import { lookupTags, type LocalTag } from "@/data/tag-links";
 import { copyText } from "@/lib/dom";
 import { formatDuration } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
-import { boxWebBase } from "@/lib/box-url";
+import { boxStudioUrl, boxWebBase } from "@/lib/box-url";
 import { localImage } from "@/lib/image-cache";
 import { appUrl } from "@/lib/url";
 import { groupSceneUrls } from "../link-groups";
 import { PerformerCard } from "@/native/PerformerCard";
+import { StashIdPill } from "@/native/StashIdPill";
+import { StudioCard } from "@/native/StudioCard";
 import { Badge, Icon, faCloud } from "@/native/stash";
 import { React } from "@/ui/react";
 import { create } from "zustand";
@@ -34,13 +36,18 @@ const EMPTY_LINKS = new Map<string, LocalPerformer>();
 const EMPTY_TAGS = new Map<string, LocalTag>();
 
 interface DetailScene {
+  id?: string | number;
   title?: string | null;
   code?: string | null;
   release_date?: string | null;
   production_date?: string | null;
   duration?: number | null;
   director?: string | null;
-  studio?: { name?: string | null } | null;
+  studio?: {
+    id?: string;
+    name?: string | null;
+    image?: string | null;
+  } | null;
   performers?: Array<{ performer?: DetailPerformer | null }> | null;
   tags?: Array<{
     id?: string;
@@ -342,7 +349,7 @@ export function ModalDetails(): unknown {
   );
 
   return (
-    <>
+    <div className="sdr-detail-rows">
       <div className="sdr-detail-row">
         <div className="detail-group sdr-detail-group">
           {scene.code ? (
@@ -374,31 +381,56 @@ export function ModalDetails(): unknown {
               value={formatDuration(scene.duration)}
             />
           ) : null}
-          {scene.director ? (
-            <MetaItem label={tn("director")} value={scene.director} />
-          ) : null}
-          {scene.studio?.name ? (
-            <MetaItem label={tn("studio")} value={scene.studio.name} />
-          ) : null}
-          <MetaItem
-            label={t("detail.source")}
-            value={String(current.item.boxName ?? "")}
-          />
+          {/* Always rendered: an empty director keeps the grid's columns
+              stable instead of letting the source cell shift left. */}
+          <MetaItem label={tn("director")} value={scene.director ?? ""} />
         </div>
       </div>
 
-      {performers.length ? (
-        <Row label={tn("performers")}>
-          <PerformerRow
-            performers={performers}
-            ageFromDate={String(
-              scene.production_date || scene.release_date || ""
-            )}
-            onOpen={(performer) =>
-              handlers?.onPerformer(current.item, performer)
-            }
-          />
-        </Row>
+      {scene.studio?.name || performers.length ? (
+        <div className="sdr-detail-row">
+          <div className="sdr-media-block">
+            {scene.studio?.name ? (
+              <div className="sdr-media-col sdr-media-studio">
+                <span className="detail-item-title">{tn("studio")}</span>
+                <StudioCard
+                  studio={{
+                    id: String(scene.studio.id ?? ""),
+                    name: scene.studio.name,
+                    image: scene.studio.image,
+                  }}
+                  onOpen={
+                    scene.studio.id
+                      ? () =>
+                          window.open(
+                            boxStudioUrl(
+                              String(current.item.endpoint ?? ""),
+                              String(scene.studio?.id ?? "")
+                            ),
+                            "_blank",
+                            "noopener,noreferrer"
+                          )
+                      : undefined
+                  }
+                />
+              </div>
+            ) : null}
+            {performers.length ? (
+              <div className="sdr-media-col sdr-media-performers">
+                <span className="detail-item-title">{tn("performers")}</span>
+                <PerformerRow
+                  performers={performers}
+                  ageFromDate={String(
+                    scene.production_date || scene.release_date || ""
+                  )}
+                  onOpen={(performer) =>
+                    handlers?.onPerformer(current.item, performer)
+                  }
+                />
+              </div>
+            ) : null}
+          </div>
+        </div>
       ) : null}
 
       {tags.some((tag) => tag?.name) ? (
@@ -420,6 +452,16 @@ export function ModalDetails(): unknown {
       {scene.details ? (
         <Row label={tn("details")}>
           <div className="sdr-synopsis-text">{scene.details}</div>
+        </Row>
+      ) : null}
+
+      {current.item.boxName ? (
+        <Row label={t("detail.source")}>
+          <StashIdPill
+            endpoint={String(current.item.endpoint ?? "")}
+            endpointName={String(current.item.boxName)}
+            stashId={String(scene.id ?? "")}
+          />
         </Row>
       ) : null}
 
@@ -461,6 +503,6 @@ export function ModalDetails(): unknown {
           </div>
         </Row>
       ) : null}
-    </>
+    </div>
   );
 }

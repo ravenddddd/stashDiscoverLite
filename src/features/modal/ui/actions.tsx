@@ -87,8 +87,7 @@ export function SceneActions(props: { target: SceneActionTarget }): unknown {
         variant="secondary"
         className="sdr-refresh-btn"
         disabled={refreshing}
-        title={t("modal.refresh.title")}
-        aria-label={t("modal.refresh.title")}
+        aria-label={t("modal.refresh")}
         onClick={refresh}
       >
         <span
@@ -96,6 +95,9 @@ export function SceneActions(props: { target: SceneActionTarget }): unknown {
           data-busy={refreshing ? "1" : undefined}
         >
           <Icon icon={faRotate} />
+        </span>
+        <span className="sdr-dp-btxt" data-sdr-lbl="">
+          {t("modal.refresh")}
         </span>
       </Button>
 

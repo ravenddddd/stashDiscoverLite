@@ -445,7 +445,10 @@ it; the extra sorts/filters need a concrete field list first).
 
 ### Scene modal
 
-7. Remove the `box-shadow` on the performer cards inside the scene modal.
+7. **Remove the `box-shadow` on the performer cards inside the scene modal —
+   done (2026-11-09).** The ring came from Stash's own `.card` rule; the modal's
+   performer row clears it (`.sdr-performer-row .sdr-performer-tile
+   .performer-card { box-shadow: none }`).
 
 8. A "wanted" (想看) button in the scene modal. The decisions store still
    writes and reads the kind (`set("wanted", …)` / `kindOf`), but the helper
@@ -454,10 +457,14 @@ it; the extra sorts/filters need a concrete field list first).
    exports). Restore it from that commit or rebuild it with the button; the
    Discover views do not draw wanted at all yet.
 
-13. Show the studio as a card in the scene modal (it is a text line today).
-    The catalog stores `studio_id` / `studio_name`; `box_studios` has the
-    image, but the list row does not carry it, so the card needs that field on
-    the row first.
+13. **Show the studio as a card in the scene modal — done (2026-11-09).** The
+    box scene query now selects `studio { id name images { url } }`, the catalog
+    stores the logo in `box_studios.image` (kept when a later upsert carries
+    none) and the scene read joins it back — no schema change, the column
+    existed. The modal renders `native/StudioCard` (GridCard shell: 13rem wide,
+    150px native header, name) to the left of the performer cards; a studio
+    without a logo shows the native video glyph, clicking opens the studio on
+    its source, and the old "工作室" metadata line is gone.
 
 ### Lists
 

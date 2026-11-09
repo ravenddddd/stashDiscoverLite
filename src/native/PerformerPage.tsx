@@ -29,6 +29,7 @@ import {
   Spinner,
   useIntl,
 } from "./stash";
+import { StashIdPill } from "./StashIdPill";
 
 export interface PerformerDetail {
   name?: string | null;
@@ -192,29 +193,6 @@ function ageOf(birthDate: string | null | undefined): string {
   return age >= 0 && age < 130 ? String(age) : "";
 }
 
-/** `getStashboxBase` from `utils/stashbox.ts`. */
-function stashboxBase(endpoint: string): string {
-  return endpoint.match(/(https?:\/\/.*?\/)graphql/)?.[1] ?? endpoint;
-}
-
-/** `StashIDPill` from `components/Shared/StashID.tsx`. */
-function StashIDPill(props: { stashID: StashID }): unknown {
-  const { endpoint, stash_id } = props.stashID;
-  const name = props.stashID.name || endpoint;
-  return (
-    <span className="stash-id-pill" data-endpoint={name}>
-      <span>{name}</span>
-      <a
-        href={`${stashboxBase(endpoint)}performers/${stash_id}`}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        {stash_id}
-      </a>
-    </span>
-  );
-}
-
 /** `renderStashIDs` from `PerformerDetailsPanel.tsx`. */
 function stashIdList(ids: StashID[] | undefined): unknown {
   if (!ids?.length) return null;
@@ -222,7 +200,12 @@ function stashIdList(ids: StashID[] | undefined): unknown {
     <ul className="pl-0">
       {ids.map((id) => (
         <li key={id.stash_id} className="row no-gutters">
-          <StashIDPill stashID={id} />
+          <StashIdPill
+            endpoint={id.endpoint}
+            endpointName={id.name || id.endpoint}
+            stashId={id.stash_id}
+            linkType="performers"
+          />
         </li>
       ))}
     </ul>

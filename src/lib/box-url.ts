@@ -17,3 +17,7 @@ export function boxWebBase(endpoint: string): string {
 export function boxSceneUrl(endpoint: string, sceneId: string): string {
   return `${boxWebBase(endpoint)}/scenes/${sceneId}`;
 }
+
+export function boxStudioUrl(endpoint: string, studioId: string): string {
+  return `${boxWebBase(endpoint)}/studios/${studioId}`;
+}

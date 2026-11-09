@@ -105,6 +105,7 @@ def _upsert_scene(conn, endpoint, scene, now):
     studio = scene.get("studio") if isinstance(scene.get("studio"), dict) else {}
     studio_id = fields.optional_text(studio.get("id"), 100)
     studio_name = fields.optional_text(studio.get("name"), 200)
+    studio_image = fields.optional_text(studio.get("image"), 500)
     details = fields.optional_text(scene.get("details"), DETAIL_CLIP_CHARS)
     production_date = fields.optional_text(scene.get("production_date"), 20)
     director = fields.optional_text(scene.get("director"), 200)
@@ -213,8 +214,10 @@ def _upsert_scene(conn, endpoint, scene, now):
             " VALUES(?, ?, ?, ?)"
             " ON CONFLICT(endpoint, box_studio_id) DO UPDATE SET"
             " name=CASE WHEN excluded.name!='' THEN excluded.name"
-            "      ELSE box_studios.name END",
-            (endpoint, studio_id, studio_name, ""),
+            "      ELSE box_studios.name END,"
+            " image=CASE WHEN excluded.image!='' THEN excluded.image"
+            "      ELSE box_studios.image END",
+            (endpoint, studio_id, studio_name, studio_image),
         )
 
     return existed
@@ -374,9 +377,13 @@ _SELECT = (
     " s.production_date, s.director,"
     " s.images_json, s.urls_json, s.tags_json,"
     " s.shots_status,"
-    " COALESCE(f.rel_path, '')"
+    " COALESCE(f.rel_path, ''), COALESCE(bs.image, ''),"
+    " COALESCE(fs.rel_path, '')"
     " FROM scenes s"
     " LEFT JOIN image_files f ON f.source_url = s.cover_url"
+    " LEFT JOIN box_studios bs ON bs.endpoint = s.endpoint"
+    "  AND bs.box_studio_id = s.studio_id"
+    " LEFT JOIN image_files fs ON fs.source_url = bs.image"
 )
 
 _SELECT_PERFORMERS = (
@@ -403,6 +410,15 @@ def _cover_local(row):
     return (row[15] if len(row) > 15 else "") or ""
 
 
+def _studio(row):
+    return {
+        "id": row[6] or "",
+        "name": row[7] or "",
+        "image": (row[16] if len(row) > 16 else "") or "",
+        "image_local": (row[17] if len(row) > 17 else "") or "",
+    }
+
+
 def _scene_base(row):
     return {
         "endpoint": row[0],
@@ -412,7 +428,7 @@ def _scene_base(row):
         "title": row[3],
         "release_date": row[4],
         "duration": row[5] or 0,
-        "studio": {"id": row[6] or "", "name": row[7] or ""},
+        "studio": _studio(row),
         "details": row[8],
         "production_date": row[9] or "",
         "director": row[10] or "",
@@ -438,7 +454,7 @@ def _list_base(row):
         "title": row[3],
         "release_date": row[4],
         "duration": row[5] or 0,
-        "studio": {"id": row[6] or "", "name": row[7] or ""},
+        "studio": _studio(row),
         "details": details[:LIST_DETAIL_CHARS],
         "images": json.loads(row[11] or "[]"),
         "tags": _tags(row),

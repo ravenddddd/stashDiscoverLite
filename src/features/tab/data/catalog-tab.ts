@@ -59,6 +59,7 @@ export function catalogRowToScene(row: CatalogListRow): BoxScene {
   for (const performer of row.performers ?? []) {
     noteImage(performer.image, performer.image_local);
   }
+  if (row.studio) noteImage(row.studio.image, row.studio.image_local);
   return {
     id: row.id,
     title: row.title,
@@ -68,7 +69,12 @@ export function catalogRowToScene(row: CatalogListRow): BoxScene {
     duration: row.duration ?? 0,
     urls: [],
     studio: row.studio?.id
-      ? { id: row.studio.id, name: row.studio.name }
+      ? {
+          id: row.studio.id,
+          name: row.studio.name,
+          image: row.studio.image ?? "",
+          image_local: row.studio.image_local ?? "",
+        }
       : null,
     performers: (row.performers ?? []).map((performer) => ({
       as: "",

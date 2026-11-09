@@ -1,6 +1,7 @@
 """The image cache ledger: which URL has a file, and what to evict.
 
-Covers and performer photos are written under assets/cache and served by
+Covers, performer photos and studio logos are written under assets/cache and
+served by
 Stash's own plugin-asset route, so the browser never requests the box CDN.
 Files are content-addressed by source URL; this module keeps the ledger that
 the budget, the failure backoff and the reconcile sweep work from.
@@ -81,6 +82,11 @@ _MISSING_SQL = (
     " WHERE bp.image != '' AND NOT EXISTS ("
     "   SELECT 1 FROM image_files f WHERE f.source_url = bp.image"
     "   AND (f.status = 'ok' OR f.fetched_at > ?))"
+    " UNION"
+    " SELECT bs.image AS cover_url FROM box_studios bs"
+    " WHERE bs.image != '' AND NOT EXISTS ("
+    "   SELECT 1 FROM image_files f WHERE f.source_url = bs.image"
+    "   AND (f.status = 'ok' OR f.fetched_at > ?))"
     ")"
 )
 
@@ -89,7 +95,12 @@ def _missing_urls(conn, limit, now):
     """URLs with no file and no recent failure, capped at `limit`."""
     rows = conn.execute(
         _MISSING_SQL + " LIMIT ?",
-        (now - IMAGE_ERROR_TTL_MS, now - IMAGE_ERROR_TTL_MS, limit),
+        (
+            now - IMAGE_ERROR_TTL_MS,
+            now - IMAGE_ERROR_TTL_MS,
+            now - IMAGE_ERROR_TTL_MS,
+            limit,
+        ),
     ).fetchall()
     return [row[0] for row in rows if row[0]]
 
@@ -97,7 +108,11 @@ def _missing_urls(conn, limit, now):
 def _missing_count(conn, now):
     row = conn.execute(
         "SELECT COUNT(*) FROM (" + _MISSING_SQL + ")",
-        (now - IMAGE_ERROR_TTL_MS, now - IMAGE_ERROR_TTL_MS),
+        (
+            now - IMAGE_ERROR_TTL_MS,
+            now - IMAGE_ERROR_TTL_MS,
+            now - IMAGE_ERROR_TTL_MS,
+        ),
     ).fetchone()
     return row[0] or 0
 

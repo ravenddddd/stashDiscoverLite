@@ -22,7 +22,7 @@ import urllib.request
 SCENE_FIELDS = (
     "id title code details release_date production_date director duration "
     "urls { url site { name icon category { name sort_order } } } "
-    "studio { id name } "
+    "studio { id name images { url } } "
     "performers { as performer { id name gender birth_date country aliases"
     " images { url } } } "
     "tags { id name } "

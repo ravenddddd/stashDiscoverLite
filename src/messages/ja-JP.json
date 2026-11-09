@@ -185,7 +185,7 @@
   "modal.nextScene": "次のシーン",
   "modal.openOnSource.title": "ソースでこのシーンを開く",
   "modal.previousScene": "前のシーン",
-  "modal.refresh.title": "ソースから更新",
+  "modal.refresh": "再同期",
   "modal.refresh.unavailable": "更新できるシーンがありません",
   "modal.refreshFailed": "更新に失敗しました：{message}",
   "modal.refreshed": "シーンを更新しました",

@@ -178,6 +178,7 @@ export const faRotate = iconDefinition("faRotate");
 export const faLink = iconDefinition("faLink");
 export const faDownload = iconDefinition("faDownload");
 export const faImage = iconDefinition("faImage");
+export const faVideo = iconDefinition("faVideo");
 export const faCloud = iconDefinition("faCloud");
 export const faSatelliteDish = iconDefinition("faSatelliteDish");
 export const faFlask = iconDefinition("faFlask");

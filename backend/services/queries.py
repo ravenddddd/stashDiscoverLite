@@ -91,6 +91,19 @@ def catalog_rows(page):
                 {
                     "id": str((scene.get("studio") or {}).get("id") or ""),
                     "name": (scene.get("studio") or {}).get("name") or "",
+                    "image": (
+                        next(
+                            (
+                                (image or {}).get("url")
+                                for image in (
+                                    (scene.get("studio") or {}).get("images")
+                                    or []
+                                )
+                                if (image or {}).get("url")
+                            ),
+                            "",
+                        )
+                    ),
                 }
                 if scene.get("studio")
                 else None

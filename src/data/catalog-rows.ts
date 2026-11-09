@@ -66,7 +66,12 @@ export interface CatalogListRow {
   title: string;
   release_date: string;
   duration: number;
-  studio: { id: string; name: string } | null;
+  studio: {
+    id: string;
+    name: string;
+    image?: string | null;
+    image_local?: string;
+  } | null;
   details: string;
   images: string[];
   tags: CatalogTagRef[];
@@ -87,7 +92,12 @@ export interface CatalogSceneRow {
   production_date: string;
   director: string;
   duration: number;
-  studio: { id: string; name: string } | null;
+  studio: {
+    id: string;
+    name: string;
+    image?: string | null;
+    image_local?: string;
+  } | null;
   details: string;
   images: string[];
   urls: CatalogSceneUrl[];

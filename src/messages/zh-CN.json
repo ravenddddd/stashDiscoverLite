@@ -185,7 +185,7 @@
   "modal.nextScene": "下一条场景",
   "modal.openOnSource.title": "在源站打开这条场景",
   "modal.previousScene": "上一条场景",
-  "modal.refresh.title": "从源重新同步",
+  "modal.refresh": "重新同步",
   "modal.refresh.unavailable": "没有可刷新的场景",
   "modal.refreshFailed": "刷新失败：{message}",
   "modal.refreshed": "场景已刷新",

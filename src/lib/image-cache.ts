@@ -1,7 +1,8 @@
 /**
  * The browser side of the local image cache.
  *
- * Covers and performer photos are fetched by the Python half during a sync and
+ * Covers, performer photos and studio logos are fetched by the Python half
+ * during a sync and
  * written under the plugin's `assets/cache/`, which Stash's plugin-asset route
  * serves. This module remembers which source URL has a local file — seeded from
  * the catalog rows the server already annotated — and carries the background

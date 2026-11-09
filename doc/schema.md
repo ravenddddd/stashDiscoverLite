@@ -137,7 +137,8 @@ and a scene's next crawl writes its links.
 
 ### image_files — the image cache ledger
 
-Covers and performer photos are downloaded by the backend into `assets/cache`
+Covers, performer photos and studio logos are downloaded by the backend into
+`assets/cache`
 and served through Stash's plugin-asset route, so the browser never requests a
 box CDN. `image_files` records the file per source URL; the LRU trim runs after
 every ensure, against the `imageCacheMb` budget (512 MB by default).

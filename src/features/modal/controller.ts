@@ -163,6 +163,11 @@ export function openModal(
     );
   keep = list.slice();
 
+  // The studio card's logo downloads in the background like the covers; the
+  // card shows the source URL until the local file lands.
+  const studio = (item.scene as { studio?: { image?: string | null } }).studio;
+  if (studio?.image) prefetchImages([studio.image]);
+
   // The body renders these stores directly; seed them before the frame opens
   // so the first paint already has the right scene.
   setModalDetails(item, item.scene);
@@ -329,6 +334,7 @@ async function refreshCurrentScene(): Promise<void> {
     for (const entry of row.urls ?? []) {
       if (entry.icon) imageUrls.push(entry.icon);
     }
+    if (row.studio?.image) imageUrls.push(row.studio.image);
     prefetchImages(imageUrls);
     const updated = catalogDetailToScene(row) as unknown as ModalScene;
     sessionState.modalDetail = {

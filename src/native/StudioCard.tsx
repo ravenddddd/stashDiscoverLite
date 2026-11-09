@@ -1,0 +1,54 @@
+// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
+/**
+ * Copied from Stash, ui/v2.5/src/components/Studios/StudioCard.tsx
+ * Revision: 9e9ad972643320e737c711884f10e4285f0f3a88 (2026-10-26)
+ * Licence: AGPL-3.0 (see LICENSE / NOTICE).
+ *
+ * A stash-box studio carries only an id, a name and a logo image — no scene or
+ * performer counts, no parent, no favourite — so this is the native shell
+ * (GridCard > logo > name). Stash's own stylesheet ships the `.studio-card*`
+ * rules.
+ *
+ * Adaptations:
+ *  - the router Link is `#`; `onOpen` handles the click (the source's studio
+ *    page), the same way the performer card opens its page;
+ *  - a studio without a logo shows the same video glyph Stash's default studio
+ *    image carries, not a letter.
+ */
+import { localImage } from "@/lib/image-cache";
+import { GridCard } from "./GridCard";
+import { Icon, React, faVideo } from "./stash";
+
+export interface StudioCardData {
+  id?: string;
+  name?: string | null;
+  image?: string | null;
+}
+
+export function StudioCard(props: {
+  studio: StudioCardData;
+  onOpen?: () => void;
+}): unknown {
+  const name = props.studio.name ?? "";
+  const url = String(props.studio.image ?? "").trim();
+  // The cache's local file first; the source URL while it is not downloaded.
+  const src = localImage(url) ?? url;
+  return (
+    <GridCard
+      className="studio-card sdr-studio-card"
+      linkClassName="studio-card-header"
+      url="#"
+      title={name}
+      image={
+        src ? (
+          <img className="studio-card-image" alt={name} src={src} />
+        ) : (
+          <span className="sdr-studio-fallback" aria-hidden="true">
+            <Icon icon={faVideo} />
+          </span>
+        )
+      }
+      onClick={props.onOpen ?? (() => undefined)}
+    />
+  );
+}
