@@ -5,7 +5,7 @@ promise; the order is the order they become cheap.
 
 ## CSS partials
 
-Split `src/styles/index.css` (2,200 lines) into ownership partials, still
+Split `src/styles/index.css` (2,253 lines) into ownership partials, still
 shipped as one stylesheet:
 
 ```
@@ -26,15 +26,15 @@ Facts to carry into the work:
   `copyFileSync`). `@import` only becomes one file if esbuild bundles it
   (`bundle: true`), so the build change comes first and must leave the output
   byte-identical.
-- **The rule blocks are interleaved.** `.sdr-dp-*` runs from line 445 to the
-  end of the file, mixed with tab and modal rules, so this is block-by-block
-  moving, not range cuts.
+- **The rule blocks are interleaved.** The 256 `.sdr-dp-*` rules start at line
+  409 (a modal helper) and run to the end of the file, mixed with tab and modal
+  rules, so this is block-by-block moving, not range cuts.
 - **Shared selectors.** `.sdr-card-grid` and its `.scene-card` descendants
   serve both the tab and the discover page (the page overrides through
   `.sdr-dp-page .sdr-card-grid`). Pick one home for the shared base rules.
 - Keep `:root`/reset first, and keep each selector's base rules and its later
   `@media` overrides in the same partial and in the original order. The file
-  has 17 media blocks, 8 keyframes, 7 `!important` and 2 `url()`.
+  has 15 media blocks, 5 keyframes, 6 `!important` and 2 `url()`.
 
 Verification:
 
@@ -301,8 +301,13 @@ The fix is scope before speed:
   concurrency before going further;
 - order the full sweep (`missing: true`) newest-first, so a backlog fills with
   what the grid actually shows instead of arbitrary rows;
-- decide whether a session should run a bounded `SDR.cacheImages()` pass on its
-  own. It is manual today, and it costs bandwidth.
+- the frontend sweep is gone (2026-11-09). `cacheMissingImages` outlived the
+  console entry point it was written for — `SDR.cacheImages()` went with
+  `window.SDR` — and had no caller but its unit test, so it was deleted rather
+  than left to advertise a call that no longer exists. The backend's
+  `missing: true` mode is untouched: a future settings button can loop it
+  through `runPluginOperation` (20 images per call, with `remaining` in the
+  answer) and would inherit the same bandwidth cost, so it should say so.
 
 ## Cold start / imports
 
@@ -365,8 +370,8 @@ everywhere else: the plugin directory, the settings namespace, the route
 (`/plugins/<id>`), the asset path, the localStorage prefix (`SDR:dp:`), the
 event names (`sdr:*`), the `<html data-sdr-version>` marker the smoke test reads
 (the `window.SDR` bridge is gone since 3.31.390), and the `sdr-` CSS class
-prefix. About 900 occurrences today (30 `SDR` in `src/`, 766 `sdr-` in the
-stylesheet, 106 `stashDiscover-ravend` across the tree) plus the repository
+prefix. About 900 occurrences today (31 `SDR` in `src/`, 777 `sdr-` in the
+stylesheet, 128 `stashDiscover-ravend` in 107 files) plus the repository
 name, the GitHub repo, the `stash-plugin-repo` source entry and the E2E
 configuration. The bridge's removal made the sweep simpler — it is all string
 prefixes now — but barely shorter: the stylesheet grew as the bridge went.
@@ -457,9 +462,12 @@ it; the extra sorts/filters need a concrete field list first).
     stores the logo in `box_studios.image` (kept when a later upsert carries
     none) and the scene read joins it back — no schema change, the column
     existed. The modal renders `native/StudioCard` (GridCard shell: 13rem wide,
-    150px native header, name) to the left of the performer cards; a studio
-    without a logo shows the native video glyph, clicking opens the studio on
-    its source, and the old "工作室" metadata line is gone.
+    150px native header, name under the logo) to the left of the performer
+    cards, drawn bare like the tiles beside it (no panel, radius or shadow) with
+    no side padding on its section. A studio without a logo shows the native
+    video glyph; clicking opens the local studio page when the box studio is
+    linked, otherwise the studio on its source (see "Studio images and library
+    state"). The old "工作室" metadata line is gone.
 
 ### Lists
 

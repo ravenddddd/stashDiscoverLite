@@ -96,32 +96,6 @@ describe("the local image cache", () => {
     );
   });
 
-  it("drains the missing-image sweep", async () => {
-    runPluginOp
-      .mockResolvedValueOnce({
-        files: { "https://box/a.jpg": "cache/a.jpg" },
-        errors: {},
-        remaining: 1,
-      })
-      .mockResolvedValueOnce({
-        files: { "https://box/b.jpg": "cache/b.jpg" },
-        errors: {},
-        remaining: 0,
-      });
-    const cache = await load();
-
-    const result = await cache.cacheMissingImages();
-
-    expect(result).toEqual({ cached: 2, failed: 0 });
-    expect(runPluginOp).toHaveBeenCalledTimes(2);
-    expect(runPluginOp).toHaveBeenCalledWith({
-      mode: "image",
-      op: "image.ensure",
-      payload: { missing: true, cache_mb: 512 },
-    });
-    expect(cache.localImage("https://box/b.jpg")).toBe(`${ASSET}cache/b.jpg`);
-  });
-
   it("runs the reconcile sweep once per window", async () => {
     runPluginOp.mockResolvedValue({ rows: 0, files: 0 });
     const cache = await load();
