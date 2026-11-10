@@ -3,24 +3,28 @@ import { installGraphQLRouter } from "../graphql-router";
 import { openDiscoverTab, openPerformer } from "../helpers";
 
 /**
- * A performer the catalog does not cover (here: no stash-box link at all) is
- * an empty result set — native Stash's "0-0 of 0" — with one strip above it
- * saying why the list cannot be asked for.
+ * A performer with no stash-box link at all is not an empty result set: there
+ * is no list to ask for. The pane says so in one centered note — with the way
+ * to link the performer — and draws none of the chrome that would describe a
+ * result set.
  */
-test("shows the native empty result for an unlinked performer", async ({
-  page,
-}) => {
+test("explains a tab with nothing linked", async ({ page }) => {
   await installGraphQLRouter(page);
   await openPerformer(page, "2");
   await openDiscoverTab(page);
 
-  await expect(page.locator(".sdr-tab-pane .paginationIndex")).toContainText(
-    "0-0 of 0"
-  );
-  await expect(page.locator(".sdr-tab-pane .sdr-panel")).toHaveCount(0);
-  await expect(page.locator(".sdr-tab-pane .sdr-scene-card")).toHaveCount(0);
+  const note = page.locator(".sdr-tab-pane .sdr-source-hint");
+  await expect(note).toBeVisible({ timeout: 30_000 });
+  // The note names the problem and offers the way out (Stash's own edit
+  // panel, where the link is added).
+  await expect(note.locator("h4")).not.toBeEmpty();
+  await expect(note.locator("button")).toBeVisible();
 
-  // An empty grid keeps its height instead of collapsing against the pager.
-  const grid = await page.locator(".sdr-tab-pane .sdr-card-grid").boundingBox();
-  expect(grid?.height ?? 0).toBeGreaterThan(300);
+  // No result set to describe: no toolbar, index, grid or cards.
+  await expect(
+    page.locator(".sdr-tab-pane .filtered-list-toolbar")
+  ).toHaveCount(0);
+  await expect(page.locator(".sdr-tab-pane .paginationIndex")).toHaveCount(0);
+  await expect(page.locator(".sdr-tab-pane .sdr-card-grid")).toHaveCount(0);
+  await expect(page.locator(".sdr-tab-pane .sdr-scene-card")).toHaveCount(0);
 });

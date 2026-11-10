@@ -52,13 +52,12 @@ test("the plugin is listed in settings", async ({ page }) => {
   });
 });
 
-test("the Discover settings page draws the connection test", async ({
-  page,
-}) => {
+test("the Discover settings page draws its sections", async ({ page }) => {
   await page.goto("/plugins/stashDiscoverLite/settings");
+  // The settings are the page's own sections. The manual "test" buttons the
+  // first version carried are gone: a connection check runs behind its
+  // switch and reports there (see `views/connection-status`).
   await expect(
-    page.locator(".sdr-dp-test-result, .sdr-dp-test-error").first()
-  ).toBeVisible({
-    timeout: 20_000,
-  });
+    page.locator(".sdr-dp-page .setting-section").first()
+  ).toBeVisible({ timeout: 20_000 });
 });
