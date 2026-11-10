@@ -102,8 +102,14 @@ export interface CatalogStreamResult {
   /** Rows those pages hold — the range the pager may jump within. */
   stored: number;
   fetched_at: number;
-  /** The stored pages cover the source's whole list. */
+  /**
+   * The store holds the list whole. For an entity that is judged by rows
+   * (`rows >= total`), not pages — new releases push the old pages down and a
+   * page count says nothing after that.
+   */
   complete: boolean;
+  /** Rows stored for the entity, no filter; null for the view lists. */
+  rows?: number | null;
   /**
    * The 12-hour TTL had run out and the head was re-read on this call, so the
    * rows are page 1's whatever offset was asked for.

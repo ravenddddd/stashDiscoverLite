@@ -238,7 +238,7 @@ describe("the drill view", () => {
       React.createElement(DrillView, { view: "newest" })
     ).container;
     const index = content.querySelector(".paginationIndex");
-    expect(index?.textContent).toContain("Cached 90 / 2000");
+    expect(index?.textContent).toContain("90 fetched");
     expect(index?.textContent).toContain("confirmed 2 h ago");
   });
 

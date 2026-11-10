@@ -248,8 +248,11 @@ def scan(conn, ctx):
         pages_total = max(1, int(math.ceil(count / float(PAGE))))
         total_pages += pages_total
         key = "entity:{}:{}".format(kind, target_id)
-        state = streams.get(conn, endpoint, key)
-        start = (state["pages"] if state else 0) + 1
+        # The whole filmography, from the head: an addition the source dated
+        # back (a 2019 scene entered today) lands in the middle, and a walk
+        # that resumed after the stored pages would step over it. The writes
+        # are upserts, so the pages already stored cost requests, not damage.
+        start = 1
         _message("Scanning {} {}: {} pages".format(kind, target_id, pages_total))
         for page in range(start, pages_total + 1):
             streams.lock(conn, endpoint, key)
@@ -268,6 +271,9 @@ def scan(conn, ctx):
                 streams.save(conn, endpoint, key, pages=pages_total, total=count)
                 break
             time.sleep(SCAN_PAUSE)
+        # A full walk reads the head too, so the 12-hour clock is confirmed by
+        # it: the byline's "refreshed … ago" is true again.
+        streams.save(conn, endpoint, key, fetched_at=db.now_ms())
 
     _progress(1.0)
     log.info(

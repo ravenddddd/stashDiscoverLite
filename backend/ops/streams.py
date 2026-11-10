@@ -58,12 +58,21 @@ def _clamp(payload, key, default, hi):
 
 
 def _fetch_page(conn, box, endpoint, kind, target_id, page):
-    """Fetch one source page, write its rows and (for a ranking) its order."""
+    """Fetch one source page, write its rows and (for a ranking) its order.
+
+    Returns `(rows_on_page, source_count, overlap)`, where `overlap` is how
+    many of the page's scenes the store already held *before* this write. A
+    refresh stops at the first page that overlaps: everything above it is new,
+    everything below is what the store already had.
+    """
     result = box_service.scene_page(
         box, queries.scene_input(kind, target_id, page, PAGE)
     )
     scenes = result.get("scenes") or []
     rows = queries.catalog_rows(result)
+    overlap = catalog.count_existing(
+        conn, endpoint, [row.get("id") for row in rows]
+    )
     catalog.upsert(conn, {"endpoint": endpoint, "scenes": rows})
     if kind == "trend":
         offset = (page - 1) * PAGE
@@ -72,7 +81,7 @@ def _fetch_page(conn, box, endpoint, kind, target_id, page):
             endpoint,
             [(row["id"], offset + index + 1) for index, row in enumerate(rows)],
         )
-    return len(scenes), int(result.get("count") or 0)
+    return len(scenes), int(result.get("count") or 0), overlap
 
 
 def _count(conn, box, kind, target_id, released):
@@ -97,12 +106,35 @@ def walk(conn, box, endpoint, kind, target_id, first, last, pause=READ_PAUSE,
     for page in range(first, last + 1):
         if page > first and pause:
             time.sleep(pause)
-        count, reported = _fetch_page(conn, box, endpoint, kind, target_id, page)
+        count, reported, _ = _fetch_page(
+            conn, box, endpoint, kind, target_id, page
+        )
         pages = page
         total = reported or total
         if on_page is not None:
             on_page(page, total)
         if count < PAGE:
+            break
+    return pages, total
+
+
+def _walk_until_overlap(conn, box, endpoint, kind, target_id, budget, pause):
+    """Read pages from the head until one meets what the store already holds.
+
+    Returns `(last_page_read, total_from_source)`. A short page also stops it
+    (the list has no more), and `budget` caps a runaway catch-up.
+    """
+    pages = 0
+    total = 0
+    for page in range(1, budget + 1):
+        if page > 1:
+            time.sleep(pause)
+        count, reported, overlap = _fetch_page(
+            conn, box, endpoint, kind, target_id, page
+        )
+        pages = page
+        total = reported or total
+        if overlap or count < PAGE:
             break
     return pages, total
 
@@ -136,6 +168,7 @@ def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
     if not refresh and stored >= need_pages:
         return state, 0, False
 
+    entity = kind.startswith("entity:")
     if refresh:
         first, last = 1, 1
         total_released = (
@@ -152,9 +185,20 @@ def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
     # A fresh page 1 is a new observation of the ranking, not an append.
     if kind == "trend" and refresh:
         trend.clear(conn, endpoint)
-    pages, total = walk(
-        conn, box, endpoint, kind, target_id, first, last, pause, on_page
-    )
+    if refresh and entity and stored > 0:
+        # An entity's list only grows at its head, so re-reading page one is
+        # enough to see the new releases — *all* of them, though, and a burst
+        # can spill past the first page. Read down until a page holds a row
+        # the store already had: everything above it was new, everything below
+        # is what we had. The page that overlaps is written too, so a page
+        # holding fifty new and fifty known closes the gap in one request.
+        pages, total = _walk_until_overlap(
+            conn, box, endpoint, kind, target_id, budget, pause
+        )
+    else:
+        pages, total = walk(
+            conn, box, endpoint, kind, target_id, first, last, pause, on_page
+        )
     # The two view streams restart their extent with the head a refresh just
     # re-confirmed: `trend` because it cleared its ranking, `latest` because
     # its rows survive in the catalog but are no longer confirmed. Keeping the
@@ -313,6 +357,18 @@ def stream(conn, payload, _plugin_dir=None, stash=None):
         count = result["count"]
         hidden_ignored = int(result.get("hidden_ignored") or 0)
 
+    # "Complete" for an entity answers the reader's question — does the store
+    # hold this filmography whole? — which is about rows, not pages: a page
+    # count says nothing once new releases push the old pages down. The page
+    # based test stays where it belongs, in the walk's own refill check.
+    rows = None
+    complete = streams.complete(state)
+    if kind.startswith("entity:"):
+        rows = catalog.count_entity(
+            conn, endpoint, kind.split(":", 1)[1], target_id
+        )
+        known_total = int(state.get("total") or 0)
+        complete = known_total > 0 and rows >= known_total
     return {
         "endpoint": endpoint,
         "stream": key,
@@ -324,8 +380,11 @@ def stream(conn, payload, _plugin_dir=None, stash=None):
         "pages": int(state.get("pages") or 0),
         # Rows the stored pages put on offer: what the pager may jump within.
         "stored": int(state.get("pages") or 0) * PAGE,
+        # Rows stored for this entity, with no filter: what "complete" is
+        # judged by, and what the index byline names. Null for the view lists.
+        "rows": rows,
         "fetched_at": int(state.get("fetched_at") or 0),
-        "complete": streams.complete(state),
+        "complete": complete,
         # The head was re-read on this call: the rows above are page 1's,
         # whatever offset the caller asked for.
         "refreshed": refreshed,

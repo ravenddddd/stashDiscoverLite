@@ -54,26 +54,33 @@ class FakeSource:
         # `performers(index)` -> box performer ids for that scene.
         self.performers = performers or (lambda index: [])
         self.calls = []
+        # Scenes released since the last pass, newest first.
+        self.head = []
 
     def page(self, box, query, timeout=None):
         page = int(query.get("page") or 1)
         self.calls.append((query.get("sort"), page, dict(query)))
-        start = (page - 1) * 100
-        scenes = []
-        for index in range(start, min(start + 100, self.total)):
+        # Releases that appeared after the last pass sit in front of the
+        # numbered ones, the way a source ordered by date would return them.
+        scenes = list(self.head)
+        for index in range(self.total):
             scene = make_scene(index, self.dates.get(index))
             scene["performers"] = [
                 {"performer": {"id": pid, "name": pid}}
                 for pid in self.performers(index)
             ]
             scenes.append(scene)
-        return {"count": self.total, "scenes": scenes}
+        start = (page - 1) * 100
+        return {"count": self.count_now(), "scenes": scenes[start:start + 100]}
+
+    def count_now(self):
+        return self.total + len(self.head)
 
     def count(self, box, query, timeout=None):
         released = (query.get("date") or {}).get("modifier") == "LESS_THAN"
         if released:
-            return self.total - 10
-        return self.total
+            return self.count_now() - 10
+        return self.count_now()
 
 
 class StreamTest(unittest.TestCase):
@@ -426,6 +433,126 @@ class StreamTest(unittest.TestCase):
             self.assertEqual(
                 [performer["id"] for performer in scene["performers"]], ["p1"]
             )
+
+    def store_pages(self, source, key, pages=3):
+        """Read page 1, then jump deep enough to store `pages` source pages."""
+        self.run_op({"endpoint": ENDPOINT, "stream": key, "limit": 40}, source)
+        self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": key,
+                "offset": (pages - 1) * 100,
+                "limit": 40,
+            },
+            source,
+        )
+        return self.state(key)["pages"]
+
+    def expire(self, key):
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            conn.execute(
+                "UPDATE stream_state SET fetched_at=0 WHERE endpoint=? AND stream=?",
+                (ENDPOINT, key),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def new_releases(self, count, performer="p1"):
+        """Scenes that appeared at the head since the last pass."""
+        return [
+            {
+                **make_scene(900 + index),
+                "release_date": "2999-01-01",
+                "performers": [{"performer": {"id": performer, "name": performer}}],
+            }
+            for index in range(count)
+        ]
+
+    def test_a_refresh_reads_down_until_it_meets_stored_rows(self):
+        # The head grew by 150: page one is all new, page two is where the
+        # store already has rows. Both pages are read, so no scene is skipped.
+        key = "entity:performer:p1"
+        source = FakeSource(total=300, performers=lambda index: ["p1"])
+        self.assertEqual(self.store_pages(source, key), 3)
+
+        source.head = self.new_releases(150)
+        self.expire(key)
+        source.calls = []
+
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "offset": 0, "limit": 40}, source
+        )
+
+        self.assertEqual([call[1] for call in source.calls], [1, 2])
+        # 300 stored + 150 new: the burst landed whole, and the store holds
+        # the filmography as the source now reports it.
+        self.assertEqual(result["rows"], 450)
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["pages"], 3)
+
+    def test_a_quiet_refresh_stops_at_the_first_page(self):
+        key = "entity:performer:p1"
+        source = FakeSource(total=300, performers=lambda index: ["p1"])
+        self.store_pages(source, key)
+        self.expire(key)
+        source.calls = []
+
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "offset": 0, "limit": 40}, source
+        )
+
+        self.assertEqual([call[1] for call in source.calls], [1])
+        self.assertEqual(result["rows"], 300)
+        self.assertTrue(result["complete"])
+
+    def test_a_first_read_takes_one_page_only(self):
+        # Nothing stored to compare against: a brand-new entity must not walk
+        # the whole filmography on its first look.
+        source = FakeSource(total=300, performers=lambda index: ["p1"])
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": "entity:performer:p1", "limit": 40},
+            source,
+        )
+        self.assertEqual([call[1] for call in source.calls], [1])
+
+    def test_complete_is_judged_by_rows_not_pages(self):
+        # A shortcut filmography: three pages read, 250 rows stored, and the
+        # source agrees — whole.
+        source = FakeSource(total=250, performers=lambda index: ["p1"])
+        self.store_pages(source, "entity:performer:p1")
+        whole = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "entity:performer:p1",
+                "offset": 0,
+                "limit": 40,
+            },
+            source,
+        )
+        self.assertEqual(whole["rows"], 250)
+        self.assertTrue(whole["complete"])
+
+        # A different performer, one page read of three: not whole, and the
+        # page arithmetic would have said the opposite had the source been
+        # smaller than the walk (see the entity stream's page-based complete).
+        other = FakeSource(total=300, performers=lambda index: ["p2"])
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": "entity:performer:p2", "limit": 40},
+            other,
+        )
+        partial = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "entity:performer:p2",
+                "offset": 0,
+                "limit": 40,
+            },
+            other,
+        )
+        self.assertEqual(partial["rows"], 100)
+        self.assertFalse(partial["complete"])
 
     def test_a_short_entity_stream_is_not_walked_to_the_ceiling(self):
         # Four rows on one source page, fewer than `limit`: the released-only

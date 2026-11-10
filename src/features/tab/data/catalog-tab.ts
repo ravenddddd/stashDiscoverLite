@@ -50,6 +50,10 @@ export interface CatalogTabPage {
   /** Source pages stored so far, and whether they cover the list. */
   pages: number;
   complete: boolean;
+  /** Rows stored for the entity, no filter — what "complete" is judged by. */
+  rows: number;
+  /** The head was re-read on this call: the 12-hour clock ran out. */
+  refreshed: boolean;
   fetchedAt: number;
 }
 
@@ -182,6 +186,8 @@ export async function loadCatalogTabPage(input: {
     stored: typeof result?.stored === "number" ? result.stored : 0,
     pages: result?.pages ?? 0,
     complete: result?.complete === true,
+    rows: typeof result?.rows === "number" ? result.rows : 0,
+    refreshed: result?.refreshed === true,
     fetchedAt: result?.fetched_at ?? 0,
   };
 }

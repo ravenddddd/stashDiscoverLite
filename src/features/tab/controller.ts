@@ -41,6 +41,7 @@ import {
 } from "./data/local";
 import { requestTabRepaint } from "./data/runtime";
 import {
+  confirmTabHead,
   knownPageCount,
   loadTabAll,
   loadTabPage,
@@ -392,6 +393,27 @@ export async function changeSort(dir: "ASC" | "DESC"): Promise<void> {
  * Ask Stash to run `Scan` for this entity. The task stores the whole
  * filmography; the tab unlocks search and sort once it has finished.
  */
+/**
+ * The activation path: ask whether the head still stands.
+ *
+ * `confirmTabHead` decides that (one stream read; a source request only when
+ * the 12-hour clock has run out). When it did, the list on screen was read
+ * against a head that has since moved — the local copy is reloaded whole, the
+ * paged list re-read at the page it is on.
+ */
+export async function confirmTabHeadOnShow(): Promise<void> {
+  if (!_state.performerId) return;
+  try {
+    const refreshed = await confirmTabHead();
+    if (!refreshed) return;
+    if (_state.tabComplete) await loadTabAll();
+    else await loadTabPage(_state.currentPage);
+    requestTabRepaint();
+  } catch {
+    // A head check that fails is not a failed tab: what is on screen stands.
+  }
+}
+
 export async function scanEntity(): Promise<void> {
   const box = _state.queryBoxes[0];
   const stashId = box ? _state.boxStashIds[box.endpoint] : "";

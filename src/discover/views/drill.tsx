@@ -239,12 +239,7 @@ export function DrillView(props: { view: string }): unknown {
   // worth one muted line under the index.
   const streamNote = extent
     ? [
-        data.complete
-          ? t("dp.pager.cachedDone", { cached: extent.cached })
-          : t("dp.pager.cached", {
-              cached: extent.cached,
-              reach: extent.total,
-            }),
+        t("dp.pager.cached", { cached: extent.cached }),
         data.confirmedAt
           ? t("dp.pager.confirmed", {
               age: ageText(Date.now() - data.confirmedAt),

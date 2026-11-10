@@ -10,7 +10,11 @@
 import { t } from "@/lib/i18n";
 import { iconSvg } from "@/native/stash";
 import { layoutCardGrid } from "@/ui/card-grid";
-import { applyPendingPage, loadMissingScenes } from "@/features/tab/controller";
+import {
+  applyPendingPage,
+  confirmTabHeadOnShow,
+  loadMissingScenes,
+} from "@/features/tab/controller";
 import { sessionState as _state } from "@/features/tab/state/session";
 import { subscribeTabView } from "@/features/tab/state/tab-view";
 import {
@@ -413,6 +417,10 @@ export function activateTab(): void {
     void loadMissingScenes();
   } else if (_state.pendingPage !== null) {
     void applyPendingPage();
+  } else {
+    // Coming back to the tab is the moment a new release would be noticed; a
+    // page read is not what this costs (see `confirmTabHeadOnShow`).
+    void confirmTabHeadOnShow();
   }
 }
 

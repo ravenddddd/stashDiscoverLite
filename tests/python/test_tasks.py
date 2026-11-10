@@ -315,6 +315,31 @@ class TaskTest(unittest.TestCase):
         self.assertIsNotNone(state)
         self.assertGreaterEqual(state["pages"], 1)
 
+    def test_scan_starts_at_the_head_and_confirms_it(self):
+        # A backdated addition lands in the middle of the list; a walk that
+        # resumed after the stored pages would step over it. The scan reads
+        # the filmography from page one, so the 12-hour clock is confirmed by
+        # the same pass.
+        self.scope = "entity:{}|performer|p1".format(ENDPOINT)
+        conn = self.connect()
+        try:
+            schema.ensure_schema(conn)
+            streams.save(conn, ENDPOINT, "entity:performer:p1", pages=2, total=250)
+        finally:
+            conn.close()
+
+        self.run_task(
+            tasks.scan, pages=[page("s1"), {"count": 0, "scenes": []}]
+        )
+
+        self.assertEqual(self.calls[0].get("page"), 1)
+        conn = self.connect()
+        try:
+            state = streams.get(conn, ENDPOINT, "entity:performer:p1")
+        finally:
+            conn.close()
+        self.assertGreater(state["fetched_at"], 0)
+
     def test_scan_writes_the_entity_rows(self):
         # v22 has no feed mark: a scan is just rows; the subscription scope is
         # a read-time filter.

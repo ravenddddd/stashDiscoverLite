@@ -571,6 +571,56 @@ def states(conn, scenes):
     return scenes
 
 
+def count_entity(conn, endpoint, kind, target_id):
+    """Rows stored for one entity, with no filter of any kind.
+
+    This is the number "the store holds the whole list" is judged by, so it
+    must be comparable with the source's own count: a released/owned/decision
+    filter would make it smaller for reasons that have nothing to do with
+    coverage.
+    """
+    if kind == "performer":
+        clause = (
+            "EXISTS (SELECT 1 FROM scene_performers sp"
+            " WHERE sp.endpoint = s.endpoint"
+            " AND sp.box_scene_id = s.box_scene_id"
+            " AND sp.box_performer_id = ?)"
+        )
+    elif kind == "studio":
+        clause = "s.studio_id = ?"
+    elif kind == "tag":
+        clause = (
+            "EXISTS (SELECT 1 FROM scene_tags st"
+            " WHERE st.endpoint = s.endpoint"
+            " AND st.box_scene_id = s.box_scene_id"
+            " AND st.box_tag_id = ?)"
+        )
+    else:
+        return 0
+    row = conn.execute(
+        "SELECT COUNT(*) FROM scenes s WHERE s.endpoint = ? AND " + clause,
+        (
+            str(endpoint or "").strip().lower(),
+            str(target_id or "").strip().lower(),
+        ),
+    ).fetchone()
+    return int(row[0] if row else 0)
+
+
+def count_existing(conn, endpoint, scene_ids):
+    """How many of `scene_ids` are already stored for this endpoint."""
+    ids = [str(item) for item in scene_ids or [] if str(item or "").strip()]
+    if not ids:
+        return 0
+    marks = ",".join("?" for _ in ids)
+    row = conn.execute(
+        "SELECT COUNT(*) FROM scenes WHERE endpoint = ?"
+        " AND box_scene_id IN ({})".format(marks),
+        [str(endpoint or "").strip().lower()] + ids,
+    ).fetchone()
+    return int(row[0] if row else 0)
+
+
 def scenes(conn, payload, _plugin_dir=None):
     """The local read every view shares: one card per row, newest first."""
     clauses, params = _where(payload)

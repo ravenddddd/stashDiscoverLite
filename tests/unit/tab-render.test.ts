@@ -137,6 +137,15 @@ beforeEach(() => {
     queryBoxes: [],
     cachedMissing: [],
     findOpen: false,
+    tabComplete: false,
+    tabStored: 0,
+    tabRows: 0,
+    tabTotal: 0,
+    tabOwned: 0,
+    tabPages: 0,
+    tabFetchedAt: 0,
+    filteredCount: 0,
+    hiddenIgnored: 0,
   });
 
   (
@@ -178,10 +187,25 @@ describe("publishing", () => {
     expect(getTabView().cards.cards).toHaveLength(2);
   });
 
+  it("keeps the last page reachable when the source count lags", () => {
+    // Sync wrote twenty rows the cached source count does not know about yet;
+    // the pager must not stop short of what the store can already serve.
+    mountPane();
+    sessionState.tabComplete = false;
+    sessionState.tabTotal = 1000;
+    sessionState.tabOwned = 0;
+    sessionState.filteredCount = 1020;
+
+    renderTabContent();
+
+    expect(getTabView().footer.total).toBe(1020);
+  });
+
   it("names the cache and the confirmation under the index", () => {
     mountPane();
     sessionState.tabComplete = false;
     sessionState.tabStored = 200;
+    sessionState.tabRows = 198;
     sessionState.tabTotal = 210;
     sessionState.tabOwned = 10;
     sessionState.tabFetchedAt = Date.now() - 3_600_000;
@@ -190,7 +214,7 @@ describe("publishing", () => {
     renderUI(React.createElement(TabPane, null));
 
     const index = container.querySelector(".paginationIndex");
-    expect(index?.textContent).toContain("Cached 200 / 200");
+    expect(index?.textContent).toContain("198 fetched");
     expect(index?.textContent).toContain("confirmed 1 h ago");
   });
 
@@ -198,6 +222,7 @@ describe("publishing", () => {
     mountPane();
     sessionState.tabComplete = false;
     sessionState.tabStored = 200;
+    sessionState.tabRows = 198;
     sessionState.tabTotal = 210;
     sessionState.tabOwned = 10;
     sessionState.tabFetchedAt = 1_700_000_000_000;
@@ -205,7 +230,7 @@ describe("publishing", () => {
     renderTabContent();
 
     expect(getTabView().footer).toMatchObject({
-      cached: 200,
+      cached: 198,
       reach: 200,
       complete: false,
       confirmedAt: 1_700_000_000_000,

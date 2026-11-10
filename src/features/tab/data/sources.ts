@@ -95,11 +95,48 @@ function applyPage(result: CatalogTabPage): void {
   _state.tabTotal = result.total;
   _state.tabComplete = result.complete;
   _state.tabStored = result.stored;
+  _state.tabRows = result.rows;
   _state.tabPages = result.pages;
   _state.tabFetchedAt = result.fetchedAt;
   _state.hiddenIgnored = result.hiddenIgnored;
   _state.filteredCount = result.count;
   if (!_state.tabComplete) sortCachedMissing();
+}
+
+/**
+ * Confirm the head of this entity's list, without reading a page for it.
+ *
+ * Opening the tab is the moment a reader would notice a new release, and
+ * paged mode reads nothing at that point. One stream read answers it: the
+ * server re-reads the head only when the 12-hour clock has run out, so this
+ * costs a source request at most once per TTL and a local op the rest of the
+ * time. Returns true when the head was re-read and the list on screen is now
+ * out of date.
+ */
+export async function confirmTabHead(): Promise<boolean> {
+  if (_state.pageLoading) return false;
+  const found = target();
+  if (!found) return false;
+  const result = await loadCatalogTabPage({
+    box: found.box,
+    entityType: _state.entityType,
+    stashId: found.stashId,
+    offset: 0,
+    limit: _state.perPage,
+    sceneState: _state.sceneState,
+    releasedOnly: _state.releasedOnly,
+  });
+  if (!result.refreshed) return false;
+  // The head moved: everything the counters say came with it.
+  _state.tabTotal = result.total;
+  _state.tabRows = result.rows;
+  _state.tabStored = result.stored;
+  _state.tabPages = result.pages;
+  _state.tabFetchedAt = result.fetchedAt;
+  _state.tabComplete = result.complete;
+  _state.filteredCount = result.count;
+  _state.hiddenIgnored = result.hiddenIgnored;
+  return true;
 }
 
 /**
@@ -214,7 +251,11 @@ export function missingTotal(): number {
   // A decision filter narrows the list, and only the read knows how far: the
   // source's total minus owned still counts rows the filter took out.
   if (_state.sceneState !== "normal") return _state.filteredCount;
-  return Math.max(0, _state.tabTotal - _state.tabOwned);
+  // The source's count is only as fresh as the last head check, so it may lag
+  // behind rows another path (Sync) has just stored. It can only ever be a
+  // lower bound on what the list holds: taking the larger of the two keeps
+  // the last page reachable when the count has not caught up.
+  return Math.max(0, _state.tabTotal - _state.tabOwned, _state.filteredCount);
 }
 
 /** The pages the list has, once every page is known. */

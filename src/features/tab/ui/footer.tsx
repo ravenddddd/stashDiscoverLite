@@ -24,12 +24,7 @@ export function TabFooter({ part }: { part: "index" | "pager" }): unknown {
     // source: the two facts a reader otherwise has to guess from a page that
     // stops early.
     const byline: string[] = [
-      state.complete
-        ? t("dp.pager.cachedDone", { cached: state.reach })
-        : t("dp.pager.cached", {
-            cached: state.cached,
-            reach: state.reach,
-          }),
+      t("dp.pager.cached", { cached: state.cached }),
       state.confirmedAt
         ? t("dp.pager.confirmed", {
             age: ageText(Date.now() - state.confirmedAt),
