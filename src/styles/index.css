@@ -1285,18 +1285,6 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   user-select: none;
 }
 .sdr-source-grip:active { cursor: grabbing; }
-.sdr-source-mark {
-  align-items: center;
-  background-color: rgba(128, 128, 128, 0.25);
-  border-radius: 50%;
-  display: inline-flex;
-  flex: 0 0 auto;
-  font-size: 12px;
-  font-weight: 700;
-  height: 26px;
-  justify-content: center;
-  width: 26px;
-}
 .sdr-source-who {
   display: flex;
   flex: 1 1 auto;

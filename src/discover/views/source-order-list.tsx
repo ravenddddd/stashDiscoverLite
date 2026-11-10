@@ -134,9 +134,6 @@ export function SourceOrderList(props: {
             >
               ⠿
             </span>
-            <span className="sdr-source-mark" aria-hidden="true">
-              {name.slice(0, 1).toUpperCase()}
-            </span>
             <span className="sdr-source-who">
               <span className="sdr-source-line">
                 <span className="sdr-source-name">{name}</span>
