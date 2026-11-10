@@ -12,6 +12,7 @@ import { useCardWidth, useContainerDimensions } from "@/native/GridCard";
 import { buildSceneCardView } from "@/ui/scene-card-view";
 import { openModal } from "@/features/modal/controller";
 import { localDateStr } from "@/lib/dates";
+import { kindOf } from "@/stores/decisions";
 import { daysUntilText } from "../ui/dom";
 
 /** One row of a grid: a box scene plus the source it came from. */
@@ -36,7 +37,16 @@ export interface GridOptions {
 function viewFor(item: SceneItem, options: GridOptions) {
   const view = buildSceneCardView(
     item as unknown as Parameters<typeof buildSceneCardView>[0],
-    { zoom: 0, sourceCount: 1, showIgnored: false, ignored: false }
+    {
+      zoom: 0,
+      sourceCount: 1,
+      showIgnored: false,
+      ignored: false,
+      decision: kindOf(
+        String(item.endpoint ?? ""),
+        String(item.scene.id ?? "")
+      ),
+    }
   );
   // The countdown takes the preview pill's place (the old decorator removed
   // the pill before adding the badge).

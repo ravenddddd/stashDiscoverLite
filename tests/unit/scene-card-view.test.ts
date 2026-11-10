@@ -59,6 +59,7 @@ describe("buildSceneCardView", () => {
       images: ["https://img/1.jpg"],
       boxBadge: "",
       ignoredBadge: false,
+      decision: null,
       previewBadge: false,
     });
   });

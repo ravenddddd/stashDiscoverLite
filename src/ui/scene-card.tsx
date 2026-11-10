@@ -30,7 +30,11 @@ import {
   Button,
   ButtonGroup,
   Icon,
+  OverlayTrigger,
+  Tooltip,
   faCloud,
+  faEye,
+  faEyeSlash,
   faTags,
   faUser,
 } from "@/native/stash";
@@ -223,6 +227,27 @@ function CardPopovers(props: {
               <span>{view.performers.length}</span>
             </Button>
           </HoverPopover>
+        ) : null}
+        {view.decision ? (
+          <OverlayTrigger
+            placement="bottom"
+            overlay={
+              <Tooltip id="sdr-decision-tooltip">
+                {t(
+                  view.decision === "ignored" ? "card.ignored" : "modal.wanted"
+                )}
+              </Tooltip>
+            }
+          >
+            <Button
+              className="minimal"
+              aria-label={t(
+                view.decision === "ignored" ? "card.ignored" : "modal.wanted"
+              )}
+            >
+              <Icon icon={view.decision === "ignored" ? faEyeSlash : faEye} />
+            </Button>
+          </OverlayTrigger>
         ) : null}
       </ButtonGroup>
     </>

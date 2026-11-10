@@ -10,6 +10,7 @@
  */
 import { selectionKey } from "@/data/scenes";
 import { t } from "@/lib/i18n";
+import { kindOf } from "@/stores/decisions";
 import { buildSceneCardView } from "@/ui/scene-card-view";
 import {
   getFilteredMissing,
@@ -71,6 +72,10 @@ export function renderTabContent(): void {
       sourceCount: (_state.queryBoxes || []).length,
       showIgnored: _state.sceneState === "ignored",
       ignored: isItemIgnored(entry),
+      decision: kindOf(
+        String(entry.endpoint ?? ""),
+        String(entry.scene?.id ?? "")
+      ),
     }),
   }));
 

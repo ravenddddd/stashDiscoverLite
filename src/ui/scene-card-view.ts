@@ -20,6 +20,8 @@ export interface SceneCardContext {
   sourceCount: number;
   showIgnored: boolean;
   ignored: boolean;
+  /** This session's decision for the scene, if it has one. */
+  decision?: "wanted" | "ignored" | null;
   /** Injected in tests; defaults to today's local date. */
   today?: string;
 }
@@ -48,6 +50,8 @@ export interface SceneCardView {
   boxBadge: string;
   ignoredBadge: boolean;
   previewBadge: boolean;
+  /** Wanted or ignored: the card's popover row says so with an icon. */
+  decision: "wanted" | "ignored" | null;
 }
 
 export function buildSceneCardView(
@@ -90,5 +94,8 @@ export function buildSceneCardView(
     boxBadge: context.sourceCount > 1 ? (item.boxName ?? "") : "",
     ignoredBadge: context.showIgnored && context.ignored,
     previewBadge: !!scene.release_date && scene.release_date > today,
+    decision:
+      context.decision ??
+      (context.showIgnored && context.ignored ? "ignored" : null),
   };
 }
