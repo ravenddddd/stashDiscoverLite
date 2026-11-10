@@ -284,6 +284,66 @@ in the settings page next to the worker status.
 The filter sidebar was never ported — it needs a `ListFilterModel` equivalent —
 and is the last native-parity item tracked in `doc/ui-parity.md`.
 
+## Entity streams: how a tab stays whole (2026-11-10, built)
+
+A performer's tab reads one stream (`entity:<kind>:<box id>`) and shows what
+the catalog holds for that entity. The rule the reader feels is "the list
+keeps what the box has", and four mechanisms now hold it — each one was
+added because the others alone left a hole:
+
+- **A refresh reads down to the overlap.** On the 12-hour clock, page one is
+  re-read and the walk continues until a page holds a row the store already
+  had. A burst bigger than a page (150 new, page two holding 50 of them) is
+  therefore whole; without it the store kept page one and skipped the 50,
+  and no later read asked for page two (`stored >= need`).
+- **"Complete" is `rows >= total`.** Rows are the entity's stored rows with
+  no filter, comparable with the source's own count. The page-based test
+  stays inside the walk, where "we read every page" is what it means; a page
+  count says nothing about coverage once new releases push the old pages
+  down.
+- **Scan walks from the head.** The old resume (`pages + 1`) stepped over
+  anything the source dated back into the middle of the list — a 2019 scene
+  entered today. The button is now only offered while `rows < total`, so it
+  reads as a repair rather than a first-time action, and it confirms the head
+  as it goes.
+- **The pager's reach is a lower bound**: `max(source − owned, matching
+  rows)`. A cached source count can lag behind rows Sync has just stored, and
+  the last page was cut off until the count caught up.
+
+The tab also confirms its head on **every activation** — one stream read,
+touching the source only when the clock has run out — because a tab opened
+once in a session would otherwise never notice a release (local mode reads
+nothing at all).
+
+Known limits, both accepted:
+
+- a scene added *and* one delisted in the same window keeps `rows == total`
+  and goes unseen; finding it means listing the source's whole id set;
+- `total` is as fresh as the last head confirmation, so the index can read
+  slightly low for up to twelve hours (`max` keeps the pager honest in the
+  meantime).
+
+## Explaining freshness to readers (to write)
+
+Everything above is invisible until someone asks why a list stops, why a
+number shrinks after a while, or why a new release is already there. Worth a
+short page (README section, or a help block on the settings view) that says,
+in the reader's terms:
+
+- what the 12-hour number is ("the head of this list was last checked with
+  the source at …"), and that it is *not* the background sync's clock;
+- what the two numbers under the pager mean: the rows stored here, and the
+  reach (`1-40 of 2,000` — the list's ceiling, not its size);
+- why a list sometimes stops early (only what has been fetched is local) and
+  what the scan button does when it appears (a full walk — the only thing
+  that finds a backdated addition);
+- where new releases come from: the head refresh, or `Sync` when the entity
+  is subscribed.
+
+Decide the surface first — the README is read once, a settings note is read
+by whoever wonders, and the byline has room for a tooltip but not a
+paragraph.
+
 ## Native tooltips for the chrome (2026-11-10, not started)
 
 The plugin's own controls mostly use Stash's `OverlayTrigger` + `Tooltip`
