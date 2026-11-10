@@ -471,7 +471,9 @@ export function SceneModal(): unknown {
                 {t("card.preview")}
               </Badge>
             ) : null}
-            {snapshot.nav.title}
+            {/* One flex item of its own: the title's own box is what the
+                truncation applies to, and the badge centres against it. */}
+            <span className="sdr-modal-title-text">{snapshot.nav.title}</span>
           </ModalTitle>
         </ModalHeader>
         <ModalBody className="sdr-modal-body">

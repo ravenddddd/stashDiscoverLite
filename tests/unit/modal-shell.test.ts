@@ -138,6 +138,11 @@ describe("the modal frame", () => {
     expect(document.querySelector(".modal-title")?.textContent).toBe(
       "PreviewSoon"
     );
+    // The title is its own box: the header lays the badge and the text out as
+    // two flex items, so the badge centres against the line box.
+    expect(
+      document.querySelector(".modal-title .sdr-modal-title-text")?.textContent
+    ).toBe("Soon");
 
     open({ index: 0, count: 1, title: "Out" });
     expect(document.querySelector(".sdr-modal-upcoming")).toBeNull();
