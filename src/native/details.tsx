@@ -19,6 +19,7 @@ import {
   FormattedMessage,
   Icon,
   React,
+  Spinner,
 } from "./stash";
 
 /** A stash-box link: the source, its id there, and the source's name. */
@@ -130,6 +131,7 @@ export function DetailImage(props: {
   alt?: string;
 }): unknown {
   const ref = React.useRef<HTMLImageElement | null>(null);
+  const [loaded, setLoaded] = React.useState(false);
 
   const fixWidth = React.useCallback(() => {
     const img = ref.current;
@@ -149,14 +151,41 @@ export function DetailImage(props: {
     fixWidth();
   }, [props.src, fixWidth]);
 
+  // A new source is a new download: the placeholder comes back until it
+  // lands. The header floats the portrait beside the text, so an image with
+  // no height yet leaves the text at the left edge and moves it — and
+  // everything below — when the picture arrives. The placeholder holds that
+  // box open in the meantime.
+  React.useEffect(() => {
+    setLoaded(false);
+  }, [props.src]);
+
+  const className =
+    `sdr-detail-image${loaded ? "" : " is-pending"}` +
+    (props.className ? ` ${props.className}` : "");
+
   return (
-    <img
-      ref={ref}
-      className={props.className}
-      src={props.src}
-      alt={props.alt}
-      onLoad={() => fixWidth()}
-    />
+    <>
+      <img
+        ref={ref}
+        className={className}
+        src={props.src}
+        alt={props.alt}
+        onLoad={() => {
+          setLoaded(true);
+          fixWidth();
+        }}
+        // A broken image is a settled image: stop spinning, keep the box as
+        // it renders rather than promising a picture that will not come.
+        onError={() => setLoaded(true)}
+      />
+      {loaded ? null : (
+        <span className="sdr-detail-image-spinner" role="status">
+          <Spinner animation="border" />
+          <span className="sr-only">{t("dp.state.loading")}</span>
+        </span>
+      )}
+    </>
   );
 }
 

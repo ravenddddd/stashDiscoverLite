@@ -32,6 +32,7 @@ import {
 } from "./details";
 import { CountryFlag } from "./CountryFlag";
 import { defaultEntityImage } from "@/lib/default-image";
+import { localImage } from "@/lib/image-cache";
 import { StashIdPill } from "./StashIdPill";
 
 export interface PerformerDetail {
@@ -211,7 +212,14 @@ export function PerformerPage(props: {
               <HeaderImage>
                 <DetailImage
                   className="performer"
-                  src={profile.image || defaultEntityImage("performer")}
+                  // The cached copy when the sync already fetched it: the
+                  // portrait then arrives with the page instead of a second
+                  // later from the source.
+                  src={
+                    localImage(profile.image) ||
+                    profile.image ||
+                    defaultEntityImage("performer")
+                  }
                   alt={profile.name}
                 />
               </HeaderImage>

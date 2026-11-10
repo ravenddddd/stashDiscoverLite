@@ -361,6 +361,34 @@ body.sdr-modal-metrics.modal-open {
 /* Keep the labels on one line so every value starts at the same height. */
 .sdr-detail-group .detail-item-title { white-space: nowrap; }
 .sdr-detail-group .detail-item-value { overflow-wrap: anywhere; }
+/* The entity page's portrait while it is still downloading. Stash floats the
+   picture beside the header text, so an <img> with no height yet leaves that
+   text at the left edge and shifts it — and everything below — once the
+   picture lands. The box the picture will fill is held open (a square: the
+   shape the sources' portraits are), with a spinner in it. */
+.detail-header-image {
+  position: relative;
+}
+.detail-header-image img.sdr-detail-image.is-pending {
+  border-radius: 0.5rem;
+}
+/* A performer's portrait is square at the sources this plugin reads; reserve
+   exactly that. A studio's logo is wide and shallow, where a square would
+   over-reserve and jump the other way, so it only gets a short box. */
+.detail-header-image img.sdr-detail-image.is-pending.performer {
+  aspect-ratio: 1 / 1;
+}
+.detail-header-image img.sdr-detail-image.is-pending.logo {
+  min-height: 4rem;
+}
+.sdr-detail-image-spinner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
 @media (max-width: 720px) {
   .detail-group.sdr-detail-group {
     grid-auto-flow: row;

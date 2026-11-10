@@ -17,6 +17,7 @@
  * tag pages.
  */
 import { defaultEntityImage } from "@/lib/default-image";
+import { localImage } from "@/lib/image-cache";
 import { discoverTagPath } from "@/lib/url";
 import {
   AliasList,
@@ -160,8 +161,12 @@ export function TagPage(props: {
   const loadingText =
     nativeLoading === "loading.generic" ? "Loading…" : nativeLoading;
   const source = String(profile.image ?? "");
-  // Native shows Stash's default tag glyph when the tag has no picture.
-  const image = source || defaultEntityImage("tag");
+  // The cached copy first, as the performer and studio pages do; native's
+  // default tag glyph when the tag has no picture at all.
+  const image =
+    (source ? localImage(source) : undefined) ||
+    source ||
+    defaultEntityImage("tag");
 
   return (
     <div id="tag-page" className="row">
