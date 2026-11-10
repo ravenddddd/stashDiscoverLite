@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appUrl } from "@/lib/url";
+import { appUrl, pageFromSearch, withPageParam } from "@/lib/url";
 
 function withBase(baseURI: string) {
   vi.stubGlobal("document", { baseURI });
@@ -45,5 +45,26 @@ describe("appUrl", () => {
     withBase("http://stash.local/");
     expect(appUrl("")).toBe("http://stash.local/");
     expect(appUrl(null)).toBe("http://stash.local/");
+  });
+});
+
+describe("the list page in the address", () => {
+  it("reads a page, and nothing for page one", () => {
+    expect(pageFromSearch("?p=3")).toBe(3);
+    expect(pageFromSearch("?p=1")).toBeNull();
+    expect(pageFromSearch("?p=0")).toBeNull();
+    expect(pageFromSearch("?p=nope")).toBeNull();
+    expect(pageFromSearch("")).toBeNull();
+  });
+
+  it("writes the page, and drops it for page one", () => {
+    expect(withPageParam("/x?p=2", 5)).toBe("/x?p=5");
+    expect(withPageParam("/x", 5)).toBe("/x?p=5");
+    expect(withPageParam("/x?p=5", 1)).toBe("/x");
+    // The other parameters and the hash stay where they were.
+    expect(withPageParam("/x?upcoming=0&p=2#top", 3)).toBe(
+      "/x?upcoming=0&p=3#top"
+    );
+    expect(withPageParam("/x?upcoming=0", 1)).toBe("/x?upcoming=0");
   });
 });

@@ -667,7 +667,10 @@ it; the extra sorts/filters need a concrete field list first).
     A page turn, a page-size change and a search all re-read the window
     (`loadDataset(key, true)`, the last read wins); the scene dialog's page
     edge awaits the same read before it looks for the first card. The source
-    switch, the released toggle and a view switch reset the page to 1.
+    switch, the released toggle and a view switch reset the page to 1. The
+    page itself is named in the address (`?p=3`, the parameter the injected
+    tab already reads), written with `replaceState` because the view is the
+    step worth a history entry and the page is its state.
 
     The offered page can come back empty (the store's filtered rows may end
     exactly on a page boundary). Two rules keep that from turning into a dead

@@ -49,6 +49,11 @@ export interface PageActions {
    */
   setSceneState?(sceneState: SceneStateFilter | null): void;
   /**
+   * Name the list's page in the address (`?p=3`). The view re-reads the window
+   * itself; this only moves the number so a reload or a link opens it.
+   */
+  setPage?(page: number): void;
+  /**
    * Register a paginated list for the scene dialog's page edges; returns the
    * unregister function. A list registers while it is mounted.
    */

@@ -31,6 +31,7 @@ import {
   openEntitySource,
   registerListPager,
   setIncludeUpcoming,
+  setPage,
   setSceneState,
   switchPerfTab,
   switchStudioTab,
@@ -81,6 +82,7 @@ export function installDiscoverPage(): void {
       ensureData(keys, force);
     },
     loadDataset: (key, force) => loadDataset(key, force),
+    setPage: (page) => setPage(page),
     ensureViewData: () => {
       ensureData(viewDataKeys(_dp.view));
     },

@@ -215,3 +215,24 @@ describe("the toolbars' filters", () => {
     expect(pageState.includeUpcoming).toBeNull();
   });
 });
+
+describe("the page in the address", () => {
+  it("names the list's page for the views that read one window", () => {
+    pageState.view = "newest";
+    pageState.page = 3;
+    expect(pathForView("newest")).toBe("/plugins/stashDiscoverLite/newest?p=3");
+    pageState.page = 1;
+    expect(pathForView("newest")).toBe("/plugins/stashDiscoverLite/newest");
+  });
+
+  it("leaves the entity pages' own pager alone", () => {
+    pageState.page = 3;
+    pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
+    pageState.perfEndpoint = null;
+    pageState.perfTab = null;
+    expect(pathForView("perfFilter")).toBe(
+      "/plugins/stashDiscoverLite/performer/abc"
+    );
+    pageState.page = 1;
+  });
+});

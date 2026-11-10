@@ -27,6 +27,7 @@ import {
 import { syncStickyEnv } from "@/features/discover/sticky";
 import { sweepOrphanCaches } from "./data/cache";
 import { syncIfDue } from "./data/live";
+import { pageFromSearch, withPageParam } from "@/lib/url";
 import { ensureData, doRefresh, viewDataKeys } from "./page-data";
 import {
   dpPrefs,
@@ -353,12 +354,18 @@ function routableView(view: string): boolean {
   return !!EXTRA_VIEWS[view] || VIEWS.some((entry) => entry.id === view);
 }
 
-/** The address a view is shown at, the page-layer filters included. */
+/** The views that read one window per page; the others page locally. */
+const PAGED_VIEWS = new Set(["latest", "newest", "trending"]);
+
+/** The address a view is shown at, the page and the filters included. */
 export function pathForView(view: string): string {
-  return withSceneStateParam(
+  const base = withSceneStateParam(
     withUpcomingParam(viewPath(view), _dp.includeUpcoming),
     _dp.sceneState
   );
+  // The page rides in the address only where it is the read's window; the
+  // entity pages keep their own pager.
+  return PAGED_VIEWS.has(view) ? withPageParam(base, _dp.page) : base;
 }
 
 /** The view's own address, before the page-layer parameters are added. */
@@ -508,6 +515,11 @@ function beginPage(pathname: string): void {
     );
     _dp.sceneState = sceneStateFromSearch(String(window.location.search || ""));
     _dp.view = viewFromPath(pathname || "") ?? "overview";
+    // A list address may name the page it opens on (`?p=3`); the first read
+    // asks for that window, so nothing has to be applied afterwards.
+    _dp.page = PAGED_VIEWS.has(_dp.view)
+      ? (pageFromSearch(String(window.location.search || "")) ?? 1)
+      : 1;
     locSeen =
       String(window.location.pathname || "") +
       String(window.location.search || "");
@@ -574,6 +586,41 @@ export function switchView(view: string): void {
 }
 
 /**
+ * Writes the address without a history entry.
+ *
+ * The filters and the page number are the state of the list on screen, not
+ * steps a reader walks back through; the view itself is the step (that one is
+ * pushed). A blocked write still applies the change on screen.
+ */
+function replaceAddress(target: string): void {
+  try {
+    if (router?.replace) {
+      router.replace(target);
+    } else {
+      const absolute = appUrl(target);
+      if (window.location.pathname + window.location.search !== absolute) {
+        window.history.replaceState({}, "", absolute);
+      }
+    }
+  } catch {
+    /* a blocked history write still applies the choice on screen */
+  }
+}
+
+/**
+ * Names the list's page in the address (`?p=3`), so a reload or a link opens
+ * the page the reader was on. The window is the read's key, so the caller
+ * re-reads it (`rereadWindow` in the view); this only moves the number.
+ */
+export function setPage(page: number): void {
+  const next = Math.max(1, Math.floor(Number(page) || 1));
+  if (_dp.page === next) return;
+  _dp.page = next;
+  replaceAddress(pathForView(_dp.view));
+  notifyPage();
+}
+
+/**
  * Changes the page layer of the released filter and re-reads the view.
  *
  * `null` drops the address's parameter, so the session pick or the setting
@@ -585,25 +632,13 @@ export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
   _dp.includeUpcoming = includeUpcoming;
   // A different window is a different list: page 1 of it, not page 4.
   _dp.page = 1;
-  try {
-    if (
-      routableView(_dp.view) ||
-      _dp.view === "perfFilter" ||
-      _dp.view === "studioFilter" ||
-      _dp.view === "tagFilter"
-    ) {
-      const target = pathForView(_dp.view);
-      if (router?.replace) {
-        router.replace(target);
-      } else {
-        const absolute = appUrl(target);
-        if (window.location.pathname + window.location.search !== absolute) {
-          window.history.replaceState({}, "", absolute);
-        }
-      }
-    }
-  } catch {
-    /* a blocked history write still applies the choice on screen */
+  if (
+    routableView(_dp.view) ||
+    _dp.view === "perfFilter" ||
+    _dp.view === "studioFilter" ||
+    _dp.view === "tagFilter"
+  ) {
+    replaceAddress(pathForView(_dp.view));
   }
   reloadViewData();
   notifyPage();
@@ -622,25 +657,13 @@ export function setSceneState(sceneState: SceneStateFilter | null): void {
   // The reload is what makes the view re-resolve page → session → default.
   _dp.sceneState = sceneState;
   _dp.page = 1;
-  try {
-    if (
-      routableView(_dp.view) ||
-      _dp.view === "perfFilter" ||
-      _dp.view === "studioFilter" ||
-      _dp.view === "tagFilter"
-    ) {
-      const target = pathForView(_dp.view);
-      if (router?.replace) {
-        router.replace(target);
-      } else {
-        const absolute = appUrl(target);
-        if (window.location.pathname + window.location.search !== absolute) {
-          window.history.replaceState({}, "", absolute);
-        }
-      }
-    }
-  } catch {
-    /* a blocked history write still applies the choice on screen */
+  if (
+    routableView(_dp.view) ||
+    _dp.view === "perfFilter" ||
+    _dp.view === "studioFilter" ||
+    _dp.view === "tagFilter"
+  ) {
+    replaceAddress(pathForView(_dp.view));
   }
   reloadViewData();
   notifyPage();
@@ -746,21 +769,29 @@ export function syncViewFromLocation(): void {
   _dp.perfId = performerIdFromPath(pathname);
   _dp.studioId = studioIdFromPath(pathname);
   _dp.tagId = tagIdFromPath(pathname);
+  // The address may name another page of the same list (back/forward, an
+  // edited link): that is a new window, not a repaint.
+  const page = PAGED_VIEWS.has(view)
+    ? (pageFromSearch(String(window.location.search || "")) ?? 1)
+    : 1;
+  const pageChanged = page !== _dp.page;
   if (_dp.view === view) {
-    if (upcomingChanged || sceneStateChanged) reloadViewData();
+    if (pageChanged) _dp.page = page;
+    if (upcomingChanged || sceneStateChanged || pageChanged) reloadViewData();
     if (
       tabChanged ||
       studioTabChanged ||
       tagTabChanged ||
       upcomingChanged ||
-      sceneStateChanged
+      sceneStateChanged ||
+      pageChanged
     ) {
       notifyPage();
     }
     return;
   }
   _dp.view = view;
-  _dp.page = 1;
+  _dp.page = page;
   ensureData(viewDataKeys(view));
   notifyPage();
 }

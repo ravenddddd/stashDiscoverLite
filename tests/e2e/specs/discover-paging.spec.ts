@@ -25,11 +25,20 @@ test("pages the newest list in windows", async ({ page }) => {
   await expect(index).toContainText(/of 2[,\s]?000/, { timeout: 30_000 });
 
   const before = await cards.first().innerText();
-  // The pager's buttons are, in order: first, previous, next, last.
-  await pager.locator("button").nth(2).click();
+  // The pager is compact at 50 pages: first, previous, a "1 of 50" opener,
+  // its dropdown, next and last. Next carries Stash's own `>` label.
+  await pager.locator('button:text-is(">")').click();
 
-  // The rows change without the address moving: the page number is the read's
-  // window, not a slice of something already in hand.
+  // The rows change, and the page is named in the address — a reload or a
+  // link opens the page the reader was on.
   await expect(cards.first()).not.toHaveText(before, { timeout: 30_000 });
-  await expect(page).toHaveURL(/\/newest$/);
+  await expect(page).toHaveURL(/\/newest\?p=2$/, { timeout: 30_000 });
+
+  // A reload lands on page 2 without a click.
+  await page.reload();
+  await expect(page.locator(".sdr-dp-page")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".sdr-dp-page .paginationIndex")).toContainText(
+    /^41-/,
+    { timeout: 30_000 }
+  );
 });

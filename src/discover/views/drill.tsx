@@ -214,6 +214,7 @@ export function DrillView(props: { view: string }): unknown {
   turnRef.current = async (delta) => {
     const next = state.page + delta;
     if (next < 1 || next > totalPages) return null;
+    pageActions().setPage?.(next);
     state.page = next;
     // The dialog's edge is a page the list has not read yet: wait for its
     // rows before looking for the first card on it.
@@ -245,9 +246,11 @@ export function DrillView(props: { view: string }): unknown {
   ) : null;
 
   const changePage = (next: number): void => {
+    // The number is named in the address (`?p=`), so a reload or a link opens
+    // this page; the view paints it at once (the pager moves under the click)
+    // and the rows follow when the read lands.
+    pageActions().setPage?.(next);
     state.page = next;
-    // The page number is painted at once (the pager moves under the click);
-    // the rows follow when the read lands.
     pageActions().render();
     void rereadWindow();
   };
