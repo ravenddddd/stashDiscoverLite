@@ -100,6 +100,10 @@ export function renderTabContent(): void {
       perPage: _state.perPage,
       ignoredShown: _state.sceneState === "normal" ? _state.hiddenIgnored : 0,
       searching,
+      cached: _state.tabStored,
+      reach: total,
+      complete: local,
+      confirmedAt: _state.tabFetchedAt,
       // A page read, or the first read of the entity: the pane shows Stash's
       // loading panel and hides the index while it runs.
       loading: !!_state.pageLoading || _state.viewState === "loading",

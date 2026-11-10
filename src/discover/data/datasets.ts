@@ -62,6 +62,8 @@ export interface StreamExtent {
   total: number;
   /** The pages a jump may open; "next" may walk past them. */
   jumpPages: number;
+  /** Rows the stored source pages can answer right now. */
+  cached: number;
 }
 
 /**
@@ -138,6 +140,7 @@ export function streamExtent(
   return {
     total,
     jumpPages: Math.max(1, Math.ceil(rows / size)),
+    cached: rows,
   };
 }
 

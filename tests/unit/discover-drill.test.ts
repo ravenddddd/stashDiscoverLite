@@ -221,6 +221,27 @@ describe("the drill view", () => {
     expect(content.querySelector(".sdr-tab-footer .sdr-pager")).toBeNull();
   });
 
+  it("says what the list answers and when its head was confirmed", () => {
+    dpSetPrefs({ perPage: 40 });
+    pageState.d = {
+      newest: {
+        items: [scene(1)],
+        offset: 0,
+        limit: 40,
+        count: 90,
+        total: 5000,
+        stored: 200,
+        fetchedAt: Date.now() - 2 * 3_600_000,
+      },
+    };
+    const content = renderTree(
+      React.createElement(DrillView, { view: "newest" })
+    ).container;
+    const index = content.querySelector(".paginationIndex");
+    expect(index?.textContent).toContain("Cached 90 / 2000");
+    expect(index?.textContent).toContain("confirmed 2 h ago");
+  });
+
   it("swaps the grid for Stash's loading panel while a page is read", () => {
     // A page turn is a query: the entity tab swaps its grid for the loading
     // panel and hides the index, and so does this list.

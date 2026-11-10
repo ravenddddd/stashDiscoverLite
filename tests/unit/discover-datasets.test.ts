@@ -420,6 +420,7 @@ describe("streamExtent", () => {
     expect(streamExtent(undefined, "trending", 40)).toEqual({
       total: 2000,
       jumpPages: 1,
+      cached: 0,
     });
   });
 });

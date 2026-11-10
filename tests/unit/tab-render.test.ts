@@ -178,6 +178,40 @@ describe("publishing", () => {
     expect(getTabView().cards.cards).toHaveLength(2);
   });
 
+  it("names the cache and the confirmation under the index", () => {
+    mountPane();
+    sessionState.tabComplete = false;
+    sessionState.tabStored = 200;
+    sessionState.tabTotal = 210;
+    sessionState.tabOwned = 10;
+    sessionState.tabFetchedAt = Date.now() - 3_600_000;
+
+    renderTabContent();
+    renderUI(React.createElement(TabPane, null));
+
+    const index = container.querySelector(".paginationIndex");
+    expect(index?.textContent).toContain("Cached 200 / 200");
+    expect(index?.textContent).toContain("confirmed 1 h ago");
+  });
+
+  it("publishes what the list has cached and when it was confirmed", () => {
+    mountPane();
+    sessionState.tabComplete = false;
+    sessionState.tabStored = 200;
+    sessionState.tabTotal = 210;
+    sessionState.tabOwned = 10;
+    sessionState.tabFetchedAt = 1_700_000_000_000;
+
+    renderTabContent();
+
+    expect(getTabView().footer).toMatchObject({
+      cached: 200,
+      reach: 200,
+      complete: false,
+      confirmedAt: 1_700_000_000_000,
+    });
+  });
+
   it("shows an empty catalog like native: 0-0 of 0, empty grid", () => {
     mountPane();
     sessionState.tabComplete = true;

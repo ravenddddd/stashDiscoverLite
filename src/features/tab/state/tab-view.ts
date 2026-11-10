@@ -50,6 +50,13 @@ export interface FooterView {
   perPage: number;
   ignoredShown: number;
   searching: boolean;
+  /** Rows the stored source pages hold, against the list's size. */
+  cached: number;
+  reach: number;
+  /** The stored pages cover the whole list. */
+  complete: boolean;
+  /** When the head was last confirmed against the source. */
+  confirmedAt: number;
   /** A page read is in flight: the wait is worth one quiet word. */
   loading: boolean;
 }
@@ -94,6 +101,10 @@ const EMPTY_FOOTER: FooterView = {
   perPage: 40,
   ignoredShown: 0,
   searching: false,
+  cached: 0,
+  reach: 0,
+  complete: false,
+  confirmedAt: 0,
   loading: false,
 };
 

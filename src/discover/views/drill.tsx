@@ -34,10 +34,13 @@ import { FilteredToolbar } from "@/ui/filtered-toolbar";
 import { SceneGrid, SceneList } from "@/ui/scene-list";
 import { layoutCardGrid } from "@/ui/card-grid";
 import { streamExtent, type TrendingResult } from "../data/datasets";
+import { ageText } from "@/lib/age";
 
 interface DrillData {
   latest?: unknown[];
   items?: unknown[];
+  fetchedAt?: number;
+  complete?: boolean;
   cacheTrim?: { kept: number; seen: number } | null;
 }
 
@@ -227,6 +230,27 @@ export function DrillView(props: { view: string }): unknown {
     return delta > 0 ? (cards[0] ?? null) : (cards[cards.length - 1] ?? null);
   };
 
+  // What the list can answer right now: how many rows the stored source pages
+  // hold against the reach the pager shows, and when their head was last
+  // confirmed against the source (the 12-hour clock, not the background
+  // sync's). Two different questions, and the reason a column of numbers is
+  // worth one muted line under the index.
+  const streamNote = extent
+    ? [
+        data.complete
+          ? t("dp.pager.cachedDone", { cached: extent.cached })
+          : t("dp.pager.cached", {
+              cached: extent.cached,
+              reach: extent.total,
+            }),
+        data.fetchedAt
+          ? t("dp.pager.confirmed", {
+              age: ageText(Date.now() - data.fetchedAt),
+            })
+          : t("dp.pager.unconfirmed"),
+      ].join(" · ")
+    : "";
+
   const trimNote = data.cacheTrim ? (
     <button
       type="button"
@@ -302,7 +326,17 @@ export function DrillView(props: { view: string }): unknown {
           itemsPerPage={perPage}
           currentPage={state.page}
           totalItems={totalItems}
-          metadataByline={trimNote}
+          metadataByline={
+            streamNote ? (
+              <>
+                {streamNote}
+                {trimNote ? " · " : ""}
+                {trimNote}
+              </>
+            ) : (
+              trimNote
+            )
+          }
         />
       }
       pager={

@@ -16,6 +16,7 @@ import {
 import { defaultSceneState, nextSceneState } from "@/config/scene-state";
 import { STATE_LOOK } from "@/ui/state-filter-button";
 import { t } from "@/lib/i18n";
+import { ageText } from "@/lib/age";
 import { React } from "@/ui/react";
 import {
   Button,
@@ -460,14 +461,6 @@ interface WorkerStatus {
 }
 
 /** "6 minutes" and friends, for the heartbeat line. */
-function ageText(ms: number | null | undefined): string {
-  if (ms === null || ms === undefined) return t("dp.sync.never");
-  const minutes = Math.round(ms / 60_000);
-  if (minutes < 1) return t("dp.sync.justNow");
-  if (minutes < 60) return t("dp.sync.minutesAgo", { n: minutes });
-  return t("dp.sync.hoursAgo", { n: Math.round(minutes / 60) });
-}
-
 /** A number input that applies on blur, like the lookback field. */
 function NumberInput(props: {
   value: string;
