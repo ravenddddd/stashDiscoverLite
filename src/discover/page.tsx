@@ -400,6 +400,24 @@ function viewPath(view: string): string {
 }
 
 /**
+ * Drops the toolbars' page layers when the list on screen changes.
+ *
+ * Both filters have three layers (page, session, default): the toolbar writes
+ * the page layer into the address, and the page it was pressed on is the only
+ * list it speaks for. Changing view — the Discover tabs or an entity page's
+ * tabs — is a different list, so the lower layers answer again. When a layer
+ * was actually carried off, the cached rows were read with it and have to be
+ * re-read; without one there is nothing to drop and nothing to reload.
+ */
+function dropPageFilters(): boolean {
+  if (_dp.includeUpcoming === null && _dp.sceneState === null) return false;
+  _dp.includeUpcoming = null;
+  _dp.sceneState = null;
+  reloadViewData();
+  return true;
+}
+
+/**
  * Switches the performer page's tab and names it in the address.
  *
  * Stash's own performer page does the same (`history.replace`, not push): the
@@ -409,6 +427,7 @@ export function switchPerfTab(tab: string): void {
   if (!(PERF_TABS as readonly string[]).includes(tab)) return;
   if (_dp.perfTab === tab) return;
   _dp.perfTab = tab;
+  dropPageFilters();
   try {
     const target = pathForView("perfFilter");
     if (router?.replace) {
@@ -430,6 +449,7 @@ export function switchStudioTab(tab: string): void {
   if (!(STUDIO_TABS as readonly string[]).includes(tab)) return;
   if (_dp.studioTab === tab) return;
   _dp.studioTab = tab;
+  dropPageFilters();
   try {
     const target = pathForView("studioFilter");
     if (router?.replace) {
@@ -451,6 +471,7 @@ export function switchTagTab(tab: string): void {
   if (!(TAG_TABS as readonly string[]).includes(tab)) return;
   if (_dp.tagTab === tab) return;
   _dp.tagTab = tab;
+  dropPageFilters();
   try {
     const target = pathForView("tagFilter");
     if (router?.replace) {
@@ -507,9 +528,17 @@ interface PageHistory {
 let router: PageHistory | null = null;
 
 export function switchView(view: string): void {
+  const changed = _dp.view !== view;
   _dp.view = view;
   _dp.page = 1;
-  ensureData(viewDataKeys(view));
+  // The toolbars' filters belong to the list they were pressed in. Carrying
+  // one to another view would make the session pick — or the default behind
+  // it — look ignored, so a view change starts from the lower layers. A view
+  // re-selected in place keeps what it has.
+  const dropped = changed ? dropPageFilters() : false;
+  // A carried filter also means the cached rows were read with it; the drop
+  // re-reads them (`reloadViewData`), so only the other path asks for data.
+  if (!dropped) ensureData(viewDataKeys(view));
   notifyPage();
   try {
     // The performer filter is a page of its own; other internal states are

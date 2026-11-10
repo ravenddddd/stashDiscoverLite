@@ -9,6 +9,7 @@ import {
   studioIdFromPath,
   studioTabFromPath,
   switchPerfTab,
+  switchView,
   switchStudioTab,
   switchTagTab,
   tagIdFromPath,
@@ -182,5 +183,35 @@ describe("the Discover page's address", () => {
     ).toBeNull();
     switchTagTab("nope");
     expect(pageState.tagTab).toBe("recent");
+  });
+});
+
+describe("the toolbars' filters", () => {
+  it("stay with the view they were pressed in", () => {
+    pageState.view = "newest";
+    pageState.includeUpcoming = false;
+    pageState.sceneState = "ignored";
+    switchView("trending");
+    // The session pick (or the default behind it) answers again, and the
+    // address the view is entered by carries neither parameter.
+    expect(pageState.includeUpcoming).toBeNull();
+    expect(pageState.sceneState).toBeNull();
+    expect(pathForView("trending")).toBe("/plugins/stashDiscoverLite/trending");
+  });
+
+  it("stay put when the same view is selected again", () => {
+    pageState.view = "trending";
+    pageState.includeUpcoming = false;
+    switchView("trending");
+    expect(pageState.includeUpcoming).toBe(false);
+  });
+
+  it("stay with the entity tab they were pressed in", () => {
+    pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
+    pageState.perfTab = "recent";
+    pageState.includeUpcoming = false;
+    switchPerfTab("scenes");
+    expect(pageState.perfTab).toBe("scenes");
+    expect(pageState.includeUpcoming).toBeNull();
   });
 });

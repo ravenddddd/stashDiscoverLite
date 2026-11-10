@@ -111,12 +111,21 @@ export function loadDataset(key: string, force?: boolean): Promise<void> {
   if (state.d[key]) repaint();
 
   const window = windowFor(key);
-  const read = load({
-    force: !!force,
-    onProgress: key === "latest" ? updateFetchProgress : null,
-    offset: window.offset,
-    limit: window.limit,
-  })
+  // A dataset that throws on the way in (no source resolved, a module not
+  // configured) must land in `state.err` like a failed read, not escape to
+  // whoever asked for the data.
+  let pending: Promise<DatasetResult>;
+  try {
+    pending = load({
+      force: !!force,
+      onProgress: key === "latest" ? updateFetchProgress : null,
+      offset: window.offset,
+      limit: window.limit,
+    });
+  } catch (error) {
+    pending = Promise.reject(error);
+  }
+  const read = pending
     .then((result) => {
       if (!current()) return;
       const rows = (result as { items?: unknown[] }).items;
