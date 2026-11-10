@@ -37,11 +37,7 @@ import {
   toggleWantScene,
 } from "@/features/tab/actions";
 import { layoutCardGrid } from "@/ui/card-grid";
-import {
-  canModalPage,
-  loadMissingScenes,
-  modalPage,
-} from "./features/tab/controller";
+import { loadMissingScenes } from "./features/tab/controller";
 import { setTabDataRenderer } from "./features/tab/data/runtime";
 import { ensureTabInjected } from "@/features/tab/ui/inject";
 import { renderTabContent } from "@/features/tab/ui/render";
@@ -173,16 +169,11 @@ export function installPlugin(): void {
     closed: () => {
       flushPendingDecisionRepaint();
     },
-    // The edge of a page: the surface that owns the cards turns one and hands
-    // back the card the dialog opens.
-    turnPage: (delta, surface, anchor) =>
-      surface === "tab"
-        ? modalPage(delta)
-        : turnDiscoverListPage(delta, anchor),
-    canTurn: (delta, surface, anchor) =>
-      surface === "tab"
-        ? canModalPage(delta)
-        : canTurnDiscoverListPage(delta, anchor),
+    // The edge of a page: whomever registered the card's list turns it and
+    // hands back the card the dialog opens (the injected tab and the page's
+    // lists register the same way, so the host is no longer asked).
+    turnPage: (delta, anchor) => turnDiscoverListPage(delta, anchor),
+    canTurn: (delta, anchor) => canTurnDiscoverListPage(delta, anchor),
     toast: (text, options) => {
       toast(text, options);
     },

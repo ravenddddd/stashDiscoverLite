@@ -37,7 +37,6 @@ import {
   subscribePage,
   toNum,
 } from "./state";
-import type { ListPager } from "@/ui/list-pager";
 import { SourcePicker } from "./ui/source-picker";
 import { ReleasedPicker } from "./ui/released-picker";
 import { SceneStatePicker } from "./ui/scene-state-picker";
@@ -696,35 +695,6 @@ export function setSceneState(sceneState: SceneStateFilter | null): void {
   }
   reloadViewData();
   notifyPage();
-}
-
-/** The paginated lists mounted on the page, for the scene dialog's edges. */
-const listPagers: ListPager[] = [];
-
-export function registerListPager(pager: ListPager): () => void {
-  listPagers.push(pager);
-  return () => {
-    const at = listPagers.indexOf(pager);
-    if (at >= 0) listPagers.splice(at, 1);
-  };
-}
-
-/** Whether the owning list has a neighbouring page (see list-pager). */
-export function canTurnListPage(
-  delta: 1 | -1,
-  anchor: Element | null
-): boolean {
-  const pager = listPagers.find((entry) => entry.owns(anchor));
-  return pager?.canTurn(delta) ?? false;
-}
-
-/** Turn the page of the list the dialog was opened from (see list-pager). */
-export async function turnListPage(
-  delta: 1 | -1,
-  anchor: Element | null
-): Promise<Element | null> {
-  const pager = listPagers.find((entry) => entry.owns(anchor));
-  return pager ? pager.turn(delta) : null;
 }
 
 /**

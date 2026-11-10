@@ -15,9 +15,11 @@ import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { SceneListView } from "@/ui/scene-list";
+import { registerListPager } from "@/ui/list-pager";
 import { goToPage, retryLoad } from "../controller";
 import { sessionState as _state } from "../state/session";
 import { useTabView } from "../state/tab-view";
+import { tabListTurn } from "./list-turn";
 import { SceneGrid } from "./scene-card";
 import { TabToolbar } from "./toolbar";
 
@@ -106,6 +108,8 @@ export function TabPane(): unknown {
   const notice = useTabView((view) => view.sourceNotice);
   const hint = useTabView((view) => view.sourceNoticeHint);
   const footer = useTabView((view) => view.footer);
+  // Hooks stay unconditional: the notice below returns before the chrome.
+  const gridRef = React.useRef<HTMLDivElement | null>(null);
   if (notice) return <SourceNotice title={notice} hint={hint} />;
 
   // Native's "matched X of Y" line, drawn under the index while a search is
@@ -118,6 +122,11 @@ export function TabPane(): unknown {
       })
     : "";
 
+  // The scene dialog's page edges. The pane registers with the same registry
+  // the Discover page's lists use (`ui/list-pager`), so the dialog no longer
+  // has to know which host it was opened on.
+  const turn = tabListTurn();
+
   return (
     <SceneListView
       toolbar={<TabToolbar />}
@@ -129,8 +138,11 @@ export function TabPane(): unknown {
       loading={footer.loading}
       byline={byline}
       onPage={(page) => void goToPage(page)}
+      gridRef={gridRef}
+      turn={turn}
+      registerPager={registerListPager}
     >
-      <SceneGrid />
+      <SceneGrid gridRef={gridRef} />
     </SceneListView>
   );
 }

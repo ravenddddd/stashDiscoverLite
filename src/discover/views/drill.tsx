@@ -30,6 +30,7 @@ import { filterItems, sortItems } from "../ui/dom";
 import { errText, loadingText, StateBox } from "../ui/status";
 import { FilteredToolbar } from "@/ui/filtered-toolbar";
 import { SceneGrid, SceneListView } from "@/ui/scene-list";
+import { registerListPager } from "@/ui/list-pager";
 import { streamExtent, type TrendingResult } from "../data/datasets";
 import { DrillSourceSwitch } from "../ui/drill-source-switch";
 
@@ -288,7 +289,7 @@ export function DrillView(props: { view: string }): unknown {
       onPage={changePage}
       gridRef={gridRef}
       turn={turn}
-      registerPager={(pager) => pageActions().registerListPager?.(pager)}
+      registerPager={registerListPager}
     >
       {/* The shell swaps the grid for Stash's loading panel while a page is
           read; a click on an empty ranking still needs its own sentence. */}

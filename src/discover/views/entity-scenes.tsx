@@ -10,11 +10,11 @@
 import type { SceneStateFilter } from "@/config/scene-state";
 import { pageFromSearch, withPageParam } from "@/lib/url";
 import { React } from "@/ui/react";
-import { pageActions } from "../context";
 import { dpPrefs, toNum } from "../state";
 import { filterItems, sortItems } from "../ui/dom";
 import { FilteredToolbar } from "@/ui/filtered-toolbar";
 import { SceneGrid, SceneListView } from "@/ui/scene-list";
+import { registerListPager } from "@/ui/list-pager";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
 
 export interface SceneItemLike {
@@ -146,7 +146,7 @@ export function FilterScenes(props: {
       onPage={changePage}
       gridRef={gridRef}
       turn={turn}
-      registerPager={(pager) => pageActions().registerListPager?.(pager)}
+      registerPager={registerListPager}
     >
       <SceneGrid
         zoom={zoom}

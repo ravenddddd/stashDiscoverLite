@@ -37,9 +37,11 @@ function TabSceneCard({ entry }: { entry: CardEntry }): unknown {
   );
 }
 
-export function SceneGrid(): unknown {
+export function SceneGrid(props: {
+  /** The grid element, for the scene dialog's page turn (`ui/scene-list`). */
+  gridRef?: { current: HTMLDivElement | null };
+}): unknown {
   const state = useTabView((view) => view.cards);
-  const gridRef = React.useRef<HTMLDivElement | null>(null);
 
   if (!state.visible) return null;
 
@@ -47,7 +49,7 @@ export function SceneGrid(): unknown {
     <SharedSceneGrid
       zoom={state.zoom}
       gridRef={(element) => {
-        gridRef.current = element;
+        if (props.gridRef) props.gridRef.current = element;
       }}
     >
       {state.cards.map((entry) => (

@@ -21,7 +21,6 @@ import { type PluginSettings, getPluginSettings } from "@/config/settings";
 import { entitySources, pickEntitySource } from "@/config/source-order";
 import { sessionSource } from "@/config/session-source";
 import { t } from "@/lib/i18n";
-import { nextFrame } from "@/lib/next-frame";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { runPluginTask, scanScope } from "@/api/catalog";
 import { countOwnedOnSource } from "@/data/local-owned";
@@ -219,34 +218,6 @@ export async function goToPage(pageNum: number): Promise<void> {
     return;
   }
   await queuePageRead(next);
-}
-
-/** Whether the tab has a neighbouring page, for the dialog's edge arrows. */
-export function canModalPage(delta: 1 | -1): boolean {
-  if (!_state.tabActive) return false;
-  const target = _state.currentPage + delta;
-  return target >= 1 && target <= missingPageCount();
-}
-
-/**
- * The scene dialog's page turn: show the neighbouring page and hand back the
- * card the dialog should open — the first on the next page, the last on the
- * previous one. Null when there is no such page, or the read did not land.
- */
-export async function modalPage(delta: 1 | -1): Promise<Element | null> {
-  if (!_state.tabActive) return null;
-  const target = _state.currentPage + delta;
-  if (target < 1 || target > missingPageCount()) return null;
-  await goToPage(target);
-  // A failed read leaves the previous page's cards on screen; opening one of
-  // them again would look like the dialog refused to move.
-  if (_state.currentPage !== target || _state.loadError) return null;
-  await nextFrame();
-  const cards = document.querySelectorAll<HTMLElement>(
-    ".sdr-tab-pane .sdr-scene-card"
-  );
-  if (!cards.length) return null;
-  return delta > 0 ? (cards[0] ?? null) : (cards[cards.length - 1] ?? null);
 }
 
 /**
