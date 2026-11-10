@@ -67,6 +67,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   pageState.d = {};
   pageState.err = {};
+  pageState.loading = {};
   pageState.search = "";
   pageState.page = 1;
   pageState.sort = "";
@@ -218,6 +219,29 @@ describe("the drill view", () => {
     ).container;
     expect(content.querySelectorAll(".scene-card")).toHaveLength(3);
     expect(content.querySelector(".sdr-tab-footer .sdr-pager")).toBeNull();
+  });
+
+  it("swaps the grid for Stash's loading panel while a page is read", () => {
+    // A page turn is a query: the entity tab swaps its grid for the loading
+    // panel and hides the index, and so does this list.
+    dpSetPrefs({ perPage: 40 });
+    pageState.d = {
+      newest: {
+        items: [scene(1)],
+        offset: 0,
+        limit: 40,
+        count: 1,
+        total: 5000,
+        stored: 100,
+      },
+    };
+    pageState.loading = { newest: true };
+    const content = renderTree(
+      React.createElement(DrillView, { view: "newest" })
+    ).container;
+    expect(content.querySelector(".LoadingIndicator")).not.toBeNull();
+    expect(content.querySelectorAll(".scene-card")).toHaveLength(0);
+    expect(content.querySelector(".paginationIndex")).toBeNull();
   });
 
   it("draws no pager for a decision view with nothing in it", () => {

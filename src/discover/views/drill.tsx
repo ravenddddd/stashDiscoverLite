@@ -29,6 +29,7 @@ import {
 import { filterItems, sortItems } from "../ui/dom";
 import { errText, loadingText, StateBox } from "../ui/status";
 import { Pagination, PaginationIndex } from "@/native/Pagination";
+import { LoadingIndicator } from "@/native/LoadingIndicator";
 import { FilteredToolbar } from "@/ui/filtered-toolbar";
 import { SceneGrid, SceneList } from "@/ui/scene-list";
 import { layoutCardGrid } from "@/ui/card-grid";
@@ -182,6 +183,9 @@ export function DrillView(props: { view: string }): unknown {
     : null;
   const totalItems = extent ? extent.total : all.length;
   const jumpPages = extent ? extent.jumpPages : undefined;
+  // A read in flight: a page turn, the first load of a view, a refresh. The
+  // grid gives way to Stash's loading panel, as it does on the entity tab.
+  const busy = state.loading[config.key] === true;
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
   // A windowed list draws the rows it was given, so its page number is a fact,
   // not something to clamp; only a locally sliced list can point past its end.
@@ -289,6 +293,7 @@ export function DrillView(props: { view: string }): unknown {
       }
       index={
         <PaginationIndex
+          loading={busy}
           itemsPerPage={perPage}
           currentPage={state.page}
           totalItems={totalItems}
@@ -312,7 +317,13 @@ export function DrillView(props: { view: string }): unknown {
         ) : null
       }
     >
-      {!all.length ? (
+      {busy ? (
+        // The same swap the entity tab makes: Stash's loading panel in place
+        // of the grid, and the index hidden with it (`PaginationIndex`). A
+        // page read is a query like any other; dimming the old rows made the
+        // wait look like a hover state.
+        <LoadingIndicator />
+      ) : !all.length ? (
         <StateBox
           kind="empty"
           message={state.search ? t("dp.drill.noMatch") : t("dp.state.empty")}
@@ -320,11 +331,7 @@ export function DrillView(props: { view: string }): unknown {
       ) : (
         <SceneGrid
           zoom={zoom}
-          className={
-            state.loading[config.key]
-              ? "sdr-native-grid sdr-dp-pagebusy"
-              : "sdr-native-grid"
-          }
+          className="sdr-native-grid"
           gridRef={(element) => {
             gridRef.current = element;
           }}
