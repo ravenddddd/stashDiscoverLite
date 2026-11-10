@@ -97,6 +97,8 @@ function applyPage(result: CatalogTabPage): void {
   _state.tabStored = result.stored;
   _state.tabPages = result.pages;
   _state.tabFetchedAt = result.fetchedAt;
+  // The status line's count: the rows this read answered for, which is what
+  // the filter and the pager above it describe.
   _state.filteredCount = result.count;
   if (!_state.tabComplete) sortCachedMissing();
 }
@@ -162,6 +164,10 @@ export async function loadTabAll(): Promise<boolean> {
     state: row.state ?? "none",
     key: row.key,
   }));
+  // The status line's count comes from this read too: the filter that just
+  // changed is the one the server answered for, and the local list is exactly
+  // that answer.
+  _state.filteredCount = result.count;
   sortCachedMissing();
   return true;
 }

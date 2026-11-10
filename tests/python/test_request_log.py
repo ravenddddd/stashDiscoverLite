@@ -231,7 +231,11 @@ class RequestLogTest(unittest.TestCase):
         self.assertEqual(self.read(requests.summary)["week"]["requests"], 1)
 
     def test_the_busiest_buckets_are_reported(self):
+        # Anchored half a minute into an hour: three rows two seconds apart
+        # must land in one minute and one hour bucket, and a run started within
+        # two seconds of a boundary used to split them.
         now = db.now_ms()
+        now = now - (now % 3_600_000) + 1_830_000
         conn = self.connect()
         try:
             for offset in (0, 1000, 2000):

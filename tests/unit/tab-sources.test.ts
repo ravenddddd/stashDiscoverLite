@@ -11,7 +11,7 @@ vi.mock("@/lib/image-cache", () => ({
 vi.mock("@/stores/decisions", () => ({ isIgnored: () => false }));
 
 import { catalogScenes, catalogStream } from "@/api/catalog";
-import { loadTabPage } from "@/features/tab/data/sources";
+import { loadTabAll, loadTabPage } from "@/features/tab/data/sources";
 import { sessionState } from "@/features/tab/state/session";
 import type { CatalogListRow } from "@/data/catalog-rows";
 
@@ -110,5 +110,36 @@ describe("loadTabPage", () => {
     // A stream read here would replace the whole list with one page of it.
     expect(mockStream).not.toHaveBeenCalled();
     expect(sessionState.cachedMissing).toHaveLength(1);
+  });
+});
+
+describe("loadTabAll", () => {
+  it("records the count the filter answered for", async () => {
+    // The toolbar's "fetched" number comes from this read: a released or
+    // decision filter that just changed must move it, or the status keeps
+    // reporting the previous filter's count.
+    sessionState.tabComplete = true;
+    sessionState.filteredCount = 500;
+    mockScenes.mockResolvedValue({ count: 487, scenes: [] } as never);
+
+    await loadTabAll();
+
+    expect(mockScenes).toHaveBeenCalledWith(
+      expect.objectContaining({ releasedOnly: true, limit: 0 })
+    );
+    expect(sessionState.filteredCount).toBe(487);
+  });
+
+  it("asks again with the filter as it now stands", async () => {
+    sessionState.tabComplete = true;
+    sessionState.releasedOnly = false;
+    mockScenes.mockResolvedValue({ count: 500, scenes: [] } as never);
+
+    await loadTabAll();
+
+    expect(mockScenes).toHaveBeenCalledWith(
+      expect.objectContaining({ releasedOnly: false })
+    );
+    expect(sessionState.filteredCount).toBe(500);
   });
 });
