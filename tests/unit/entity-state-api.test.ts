@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  SUBSCRIBED_FIELD,
-  fetchFlag,
-  fetchKeys,
-  subscriptionKey,
-  writeFlag,
-} from "@/features/entity/subscription-api";
+  entityStateKey,
+  fetchState,
+  fetchStates,
+  STATE_FIELD,
+  writeState,
+} from "@/features/entity/entity-state-api";
 
 type Reply = (query: string) => unknown;
 
@@ -41,54 +41,81 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("fetchFlag", () => {
-  it("reads presence, not a value", async () => {
+describe("fetchState", () => {
+  it("reads the two defined values, whatever their spelling", async () => {
     stubFetch(() => ({
-      findPerformer: { custom_fields: { [SUBSCRIBED_FIELD]: "yes" } },
+      findPerformer: { custom_fields: { [STATE_FIELD]: " Subscribed " } },
     }));
-    await expect(fetchFlag("performer", "7")).resolves.toBe(true);
+    await expect(fetchState("performer", "7")).resolves.toBe("subscribed");
   });
 
-  it("is false when the map holds other fields only", async () => {
+  it("reads an ignored tag the same way", async () => {
+    stubFetch(() => ({
+      findTag: { custom_fields: { [STATE_FIELD]: "ignored" } },
+    }));
+    await expect(fetchState("tag", "45")).resolves.toBe("ignored");
+  });
+
+  it("treats a value neither state defines as no state", async () => {
+    stubFetch(() => ({
+      findStudio: { custom_fields: { [STATE_FIELD]: "maybe" } },
+    }));
+    await expect(fetchState("studio", "3")).resolves.toBeNull();
+  });
+
+  it("is null when the map holds other fields only", async () => {
     stubFetch(() => ({ findStudio: { custom_fields: { other: "1" } } }));
-    await expect(fetchFlag("studio", "3")).resolves.toBe(false);
-  });
-
-  it("reads a tag's flag the same way", async () => {
-    stubFetch(() => ({
-      findTag: { custom_fields: { [SUBSCRIBED_FIELD]: "true" } },
-    }));
-    await expect(fetchFlag("tag", "45")).resolves.toBe(true);
+    await expect(fetchState("studio", "3")).resolves.toBeNull();
   });
 
   it("is null when Stash does not hold the entity", async () => {
     stubFetch(() => ({ findPerformer: null }));
-    await expect(fetchFlag("performer", "404")).resolves.toBeNull();
+    await expect(fetchState("performer", "404")).resolves.toBeNull();
   });
 
   it("asks for one entity by id", async () => {
     const mock = stubFetch(() => ({ findPerformer: { custom_fields: {} } }));
-    await fetchFlag("performer", "7");
+    await fetchState("performer", "7");
     const body = lastBody(mock);
     expect(body.query).toContain("findPerformer(id:$id)");
     expect(body.variables).toEqual({ id: "7" });
   });
 });
 
-describe("fetchKeys", () => {
-  it("merges every kind into kind:id keys", async () => {
+describe("fetchStates", () => {
+  it("merges every kind into kind:id -> state", async () => {
     stubFetch((query) => {
       if (query.includes("findPerformers")) {
-        return { findPerformers: { performers: [{ id: "1" }, { id: "2" }] } };
+        return {
+          findPerformers: {
+            performers: [
+              { id: "1", custom_fields: { [STATE_FIELD]: "subscribed" } },
+              { id: "2", custom_fields: { [STATE_FIELD]: "ignored" } },
+              { id: "9", custom_fields: { other: "1" } },
+            ],
+          },
+        };
       }
       if (query.includes("findTags")) {
-        return { findTags: { tags: [{ id: "4" }] } };
+        return {
+          findTags: {
+            tags: [{ id: "4", custom_fields: { [STATE_FIELD]: "subscribed" } }],
+          },
+        };
       }
-      return { findStudios: { studios: [{ id: "3" }] } };
+      return {
+        findStudios: {
+          studios: [{ id: "3", custom_fields: { [STATE_FIELD]: "ignored" } }],
+        },
+      };
     });
-    await expect(fetchKeys()).resolves.toEqual(
-      new Set(["performer:1", "performer:2", "studio:3", "tag:4"])
-    );
+    const found = await fetchStates();
+    expect([...found]).toEqual([
+      ["performer:1", "subscribed"],
+      ["performer:2", "ignored"],
+      ["studio:3", "ignored"],
+      ["tag:4", "subscribed"],
+    ]);
   });
 
   it("asks for the field's presence, without a value", async () => {
@@ -96,64 +123,64 @@ describe("fetchKeys", () => {
       findPerformers: { performers: [] },
       findStudios: { studios: [] },
     }));
-    await fetchKeys();
+    await fetchStates();
     const criterion = (
       lastBody(mock, 0).variables.f as {
         custom_fields: Array<Record<string, unknown>>;
       }
     ).custom_fields[0];
     expect(criterion).toEqual({
-      field: SUBSCRIBED_FIELD,
+      field: STATE_FIELD,
       value: [".+"],
       modifier: "MATCHES_REGEX",
     });
   });
 });
 
-describe("writeFlag", () => {
-  it("marks by setting only this one key", async () => {
+describe("writeState", () => {
+  it("sets one value, leaving the other states off by construction", async () => {
     const mock = stubFetch(() => ({ performerUpdate: { id: "7" } }));
-    await writeFlag("performer", "7", true);
+    await writeState("performer", "7", "ignored");
     const body = lastBody(mock);
     expect(body.query).toContain("performerUpdate(input:$input){id}");
     expect(body.variables).toEqual({
       input: {
         id: "7",
-        custom_fields: { partial: { [SUBSCRIBED_FIELD]: "true" } },
+        custom_fields: { partial: { [STATE_FIELD]: "ignored" } },
       },
     });
   });
 
-  it("clears by removing the key rather than storing false", async () => {
+  it("clears by removing the key rather than storing an empty state", async () => {
     const mock = stubFetch(() => ({ studioUpdate: { id: "3" } }));
-    await writeFlag("studio", "3", false);
+    await writeState("studio", "3", null);
     const body = lastBody(mock);
     expect(body.query).toContain("StudioUpdateInput");
     expect(body.variables).toEqual({
       input: {
         id: "3",
-        custom_fields: { remove: [SUBSCRIBED_FIELD] },
+        custom_fields: { remove: [STATE_FIELD] },
       },
     });
   });
 
-  it("marks a tag through tagUpdate", async () => {
+  it("writes a tag through tagUpdate", async () => {
     const mock = stubFetch(() => ({ tagUpdate: { id: "45" } }));
-    await writeFlag("tag", "45", true);
+    await writeState("tag", "45", "subscribed");
     const body = lastBody(mock);
     expect(body.query).toContain("tagUpdate(input:$input){id}");
     expect(body.query).toContain("TagUpdateInput");
     expect(body.variables).toEqual({
       input: {
         id: "45",
-        custom_fields: { partial: { [SUBSCRIBED_FIELD]: "true" } },
+        custom_fields: { partial: { [STATE_FIELD]: "subscribed" } },
       },
     });
   });
 });
 
-describe("subscriptionKey", () => {
+describe("entityStateKey", () => {
   it("names an entity by kind and local id", () => {
-    expect(subscriptionKey("studio", "12")).toBe("studio:12");
+    expect(entityStateKey("studio", "12")).toBe("studio:12");
   });
 });

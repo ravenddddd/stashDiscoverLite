@@ -1686,7 +1686,7 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
    a plain span lays the button out exactly as the heart beside it: styling
    `inline-flex` on the title row's span put the glyph a pixel and a half below
    the heart. */
-button.sdr-sub-switch.is-off { color: rgba(191, 204, 214, 0.5); }
+button.sdr-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 
 
 /*

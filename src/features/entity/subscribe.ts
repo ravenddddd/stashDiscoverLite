@@ -1,40 +1,45 @@
 /**
- * The subscription flag, on Stash's own pages.
+ * The subscribed/ignored state, on Stash's own pages.
  *
- * A subscription is a custom field on the performer or studio, so the only
- * surface it needs is a switch on the entity's own page and a mark on its
- * cards. Both are DOM work: Stash renders those pages itself and exposes no
- * slot for either, so the plugin finds the two places it knows — the
+ * The state is one custom field on the performer, studio or tag, so the only
+ * surface it needs is a pair of buttons on the entity's own page and a mark on
+ * its cards. Both are DOM work: Stash renders those pages itself and exposes
+ * no slot for either, so the plugin finds the two places it knows — the
  * `name-icons` row beside the title and the `card-popovers` row under a card —
  * and puts a small React tree in each.
  *
- * **Drawn the way Stash and the mangaTools plugin draw theirs.** The switch is
- * one `minimal btn btn-secondary` button with the glyph centred — no padding,
- * margin or size of ours — dimmed while off and in the page's own colour while
- * on; the card mark is one `minimal btn btn-primary` button at the end of the
- * row, like the mark mangaTools puts on a gallery card. Anything else here is
- * a colour, and the colours are the only rules this plugin adds.
+ * **Two buttons, one state.** With no state both are dimmed; pressing one
+ * fills it and the other is not drawn at all, so "subscribed" and "ignored"
+ * can never both look true. Pressing the filled one clears the state (back to
+ * neither) — the same "click again to undo" the single switch had.
+ *
+ * **Drawn the way Stash draws its own.** A `minimal btn btn-secondary` button
+ * with the glyph centred — no padding, margin or size of ours — dimmed while
+ * inactive and in the page's own colour while active; the card mark is one
+ * `minimal` button at the end of the row. Anything else here is a colour, and
+ * the colours are the only rules this plugin adds.
  *
  * **Nothing polls and nothing waits.** The state is one id lookup against
- * Stash's own GraphQL (see subscription-api.ts); the switch is drawn before
+ * Stash's own GraphQL (see entity-state-api.ts); the buttons are drawn before
  * that answer arrives, using what this session last saw, and corrected when it
- * lands. A click flips the switch immediately and the write either confirms it
- * or puts it back. And because Stash's React tree redraws the rows this module
+ * lands. A click changes them immediately and the write either confirms it or
+ * puts it back. And because Stash's React tree redraws the rows this module
  * adds to, a MutationObserver re-places the same node before the browser
- * paints — the button never blinks out and back.
+ * paints — the buttons never blink out and back.
  */
 import { t } from "@/lib/i18n";
-import { Button, faRss, Icon } from "@/native/stash";
+import { Button, faEyeSlash, faRss, Icon } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import {
-  fetchFlag,
-  fetchKeys,
-  type SubscriptionKind,
-  subscriptionKey,
-  writeFlag,
-} from "./subscription-api";
+  type EntityKind,
+  type EntityState,
+  entityStateKey,
+  fetchState,
+  fetchStates,
+  writeState,
+} from "./entity-state-api";
 
-type EntityType = SubscriptionKind;
+type EntityType = EntityKind;
 
 interface EntityRef {
   type: EntityType;
@@ -42,10 +47,10 @@ interface EntityRef {
 }
 
 /** What this session last knew, so a page load starts with an answer. */
-const CACHE_KEY = "sdr:subscribed";
+const CACHE_KEY = "sdr:entityStates";
 
-/** `performer:12` for every entity the plugin knows to be subscribed. */
-const subscribed = new Set<string>();
+/** `performer:12` -> the state this session knows for that entity. */
+const states = new Map<string, EntityState>();
 
 /**
  * Writes still on the wire, per entity.
@@ -61,20 +66,23 @@ function readCache(): void {
   try {
     const raw = sessionStorage.getItem(CACHE_KEY);
     if (!raw) return;
-    const keys = JSON.parse(raw) as unknown;
-    if (!Array.isArray(keys)) return;
-    for (const key of keys) {
-      if (typeof key === "string" && key) subscribed.add(key);
+    const pairs = JSON.parse(raw) as unknown;
+    if (!Array.isArray(pairs)) return;
+    for (const pair of pairs) {
+      if (!Array.isArray(pair)) continue;
+      const [key, state] = pair as [unknown, unknown];
+      if (typeof key !== "string" || !key) continue;
+      if (state === "subscribed" || state === "ignored") states.set(key, state);
     }
   } catch {
     // No sessionStorage (private mode, or a value another version wrote): the
-    // server is asked again and the switch starts off.
+    // server is asked again and the buttons start empty.
   }
 }
 
 function writeCache(): void {
   try {
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify([...subscribed]));
+    sessionStorage.setItem(CACHE_KEY, JSON.stringify([...states]));
   } catch {
     // The cache is a head start, not the truth; losing it costs one round trip.
   }
@@ -96,7 +104,8 @@ function entityFromPath(pathname: string): EntityRef | null {
 }
 
 /**
- * The performer or studio a card is a card *of*, from the card's own class.
+ * The performer, studio or tag a card is a card *of*, from the card's own
+ * class.
  *
  * Not "the first performer or studio link inside it", which is what this used
  * to be and what put the mark on scene cards: a scene card's performer count
@@ -141,38 +150,71 @@ function mount(parent: Element, node: unknown): Root | null {
   return root;
 }
 
-// ───────────────────────────── The switch ─────────────────────────────
+// ───────────────────────────── The buttons ─────────────────────────────
 
 /**
- * The toggle beside the title, built exactly as Stash builds the organized
- * button — the one it puts in the same row on a studio page: one `minimal`
- * button, one icon, and a class that says which state it is in. Everything
- * else is Stash's: the on colour, the hover chip that brings the glyph to full
- * brightness, focus. The only rule this plugin adds is the dimmed colour of
- * the off state, which is the organized button's own `.not-organized` rule
- * written for our class.
+ * The pair beside the title, built exactly as Stash builds the organized
+ * button — the one it puts in the same row on a studio page: `minimal`
+ * buttons, one icon each, and a class that says which state each is in.
+ * Everything else is Stash's: the on colour, the hover chip that brings the
+ * glyph to full brightness, focus. The only rule this plugin adds is the
+ * dimmed colour of the inactive state, which is the organized button's own
+ * `.not-organized` rule written for our class.
  */
-function Switch(props: { on: boolean; onToggle(): void }): unknown {
-  const title = props.on ? t("sub.switch.on") : t("sub.switch.off");
-  return React.createElement(
-    Button,
-    {
-      className: `minimal sdr-sub-switch${props.on ? " is-on" : " is-off"}`,
-      variant: "secondary",
-      title,
-      "aria-label": title,
-      "aria-pressed": props.on,
-      onClick: (event: Event) => {
-        event.preventDefault();
-        // Stash's organized button is swapped for a spinner while it saves, so
-        // it comes back unfocused. Ours stays mounted, and Bootstrap keeps the
-        // focus ring and background on it until something else takes focus —
-        // so it lets go itself, which is what the click looks like next door.
-        (event.currentTarget as HTMLElement | null)?.blur();
-        props.onToggle();
+function StateButtons(props: {
+  state: EntityState | null;
+  onSet(next: EntityState | null): void;
+}): unknown {
+  const subscribed = props.state === "subscribed";
+  const ignored = props.state === "ignored";
+
+  const button = (
+    icon: unknown,
+    active: boolean,
+    label: string,
+    next: EntityState | null
+  ): unknown =>
+    React.createElement(
+      Button,
+      {
+        className: `minimal sdr-state-btn${active ? " is-on" : " is-off"}`,
+        variant: "secondary",
+        title: label,
+        "aria-label": label,
+        "aria-pressed": active,
+        onClick: (event: Event) => {
+          event.preventDefault();
+          // Stash's organized button is swapped for a spinner while it saves,
+          // so it comes back unfocused. Ours stays mounted, and Bootstrap keeps
+          // the focus ring and background on it until something else takes
+          // focus — so it lets go itself, which is what the click looks like
+          // next door.
+          (event.currentTarget as HTMLElement | null)?.blur();
+          props.onSet(next);
+        },
       },
-    },
-    React.createElement(Icon, { icon: faRss })
+      React.createElement(Icon, { icon })
+    );
+
+  return React.createElement(
+    React.Fragment,
+    null,
+    ignored
+      ? null
+      : button(
+          faRss,
+          subscribed,
+          subscribed ? t("sub.state.subscribed") : t("sub.state.subscribe"),
+          subscribed ? null : "subscribed"
+        ),
+    subscribed
+      ? null
+      : button(
+          faEyeSlash,
+          ignored,
+          ignored ? t("sub.state.ignored") : t("sub.state.ignore"),
+          ignored ? null : "ignored"
+        )
   );
 }
 
@@ -180,7 +222,7 @@ let switchRoot: Root | null = null;
 let switchNode: HTMLElement | null = null;
 let switchFor = "";
 /** What the mounted root was last drawn with, so a re-render is only done when it changes. */
-let switchOn: boolean | null = null;
+let switchDrawn: EntityState | null | undefined;
 
 function clearSwitch(): void {
   switchRoot?.unmount();
@@ -188,15 +230,15 @@ function clearSwitch(): void {
   switchNode?.remove();
   switchNode = null;
   switchFor = "";
-  switchOn = null;
+  switchDrawn = undefined;
 }
 
 /**
- * Keeps the switch directly after the first icon in `name-icons` — the heart.
+ * Keeps the buttons directly after the first icon in `name-icons` — the heart.
  *
  * A node Stash's re-render dropped is put back as *the same* node, so the
- * React root on it survives and nothing is re-mounted: the button is not seen
- * to disappear, and whatever is focused inside it stays focused.
+ * React root on it survives and nothing is re-mounted: the buttons are not
+ * seen to disappear, and whatever is focused inside them stays focused.
  */
 function placeSwitch(): void {
   const icons = document.querySelector(".name-icons");
@@ -223,32 +265,31 @@ function updateSwitch(): void {
     return;
   }
 
-  const key = subscriptionKey(entity.type, entity.id);
+  const key = entityStateKey(entity.type, entity.id);
   if (key !== switchFor) {
     clearSwitch();
     switchFor = key;
     switchNode = document.createElement("span");
-    switchNode.className = "sdr-sub-slot";
-    // A new page is a new question: ask Stash what this entity's flag is now.
-    void refreshFlag(entity);
+    switchNode.className = "sdr-state-slot";
+    // A new page is a new question: ask Stash what this entity's state is now.
+    void refreshState(entity);
   }
 
   placeSwitch();
 
-  const on = subscribed.has(key);
-  if (!switchNode || on === switchOn) return;
-  switchOn = on;
-  const node = Switch({
-    on,
-    onToggle: () => {
+  const state = states.get(key) ?? null;
+  if (!switchNode || state === switchDrawn) return;
+  switchDrawn = state;
+  const node = StateButtons({
+    state,
+    onSet: (next) => {
       // The address is the truth at click time. Stash can have navigated while
       // this node was still the previous page's — the observer re-renders the
-      // switch a frame later — and a write must never land on an entity the
+      // buttons a frame later — and a write must never land on an entity the
       // reader is no longer looking at.
       const current = entityFromPath(window.location.pathname);
       if (!current) return;
-      const currentKey = subscriptionKey(current.type, current.id);
-      toggle(current, !subscribed.has(currentKey));
+      setEntityState(current, next);
     },
   });
   if (switchRoot) switchRoot.render(node);
@@ -257,21 +298,23 @@ function updateSwitch(): void {
 
 // ──────────────────────────── The card mark ────────────────────────────
 
-/** The mark on a subscribed card's popover row, drawn as mangaTools draws its own. */
-function Mark(): unknown {
+/** The mark on a card whose entity has a state. */
+function Mark(props: { state: EntityState }): unknown {
+  const subscribed = props.state === "subscribed";
+  const title = t(subscribed ? "sub.mark.subscribed" : "sub.mark.ignored");
   return React.createElement(
     Button,
     {
-      className: "minimal sdr-sub-mark",
-      variant: "primary",
-      title: t("sub.mark.title"),
-      "aria-label": t("sub.mark.title"),
+      className: `minimal sdr-state-mark${subscribed ? " is-subscribed" : " is-ignored"}`,
+      variant: subscribed ? "primary" : "secondary",
+      title,
+      "aria-label": title,
     },
-    React.createElement(Icon, { icon: faRss })
+    React.createElement(Icon, { icon: subscribed ? faRss : faEyeSlash })
   );
 }
 
-const MARK_CLASS = "sdr-sub-mark-slot";
+const MARK_CLASS = "sdr-state-mark-slot";
 
 interface Marker {
   node: HTMLElement;
@@ -319,13 +362,15 @@ function removeMarker(node: HTMLElement): void {
 function addMark(
   row: HTMLElement,
   key: string,
+  state: EntityState,
   made: HTMLElement[] = []
 ): void {
   const node = document.createElement("span");
   node.className = MARK_CLASS;
   node.dataset.key = key;
+  node.dataset.state = state;
   row.appendChild(node);
-  const root = mount(node, Mark());
+  const root = mount(node, Mark({ state }));
   if (root) {
     markers.push({ node, root, made });
     return;
@@ -343,14 +388,15 @@ function pruneMarkers(): void {
     return false;
   });
   markers = markers.filter((marker) => {
-    if (subscribed.has(marker.node.dataset.key ?? "")) return true;
+    if (states.has(marker.node.dataset.key ?? "")) return true;
     dropMarker(marker);
     return false;
   });
 }
 
 /**
- * The mark on every subscribed card that has a popover row of its own.
+ * The mark on every card whose entity has a state, in the card's own popover
+ * row.
  *
  * Worked per *card*, not per row: a card can carry more than one row (Stash's,
  * plus one of ours made before Stash drew its own), and the mark belongs in
@@ -358,7 +404,7 @@ function pruneMarkers(): void {
  */
 function drawMarkers(): void {
   pruneMarkers();
-  if (!subscribed.size) return;
+  if (!states.size) return;
 
   const handled = new Set<Element>();
   const rows = document.querySelectorAll<HTMLElement>(".card-popovers");
@@ -369,8 +415,9 @@ function drawMarkers(): void {
 
     const entity = entityFromCard(card);
     if (!entity) continue;
-    const key = subscriptionKey(entity.type, entity.id);
-    if (!subscribed.has(key)) continue;
+    const key = entityStateKey(entity.type, entity.id);
+    const state = states.get(key);
+    if (!state) continue;
 
     const own = rowsOf(card);
     for (let i = 1; i < own.length; i++) {
@@ -381,9 +428,11 @@ function drawMarkers(): void {
     const first = own[0];
     if (!first) continue;
     const existing = markIn(first);
-    if (existing?.dataset.key === key) continue;
+    if (existing?.dataset.key === key && existing.dataset.state === state) {
+      continue;
+    }
     if (existing) removeMarker(existing);
-    addMark(first, key);
+    addMark(first, key, state);
   }
 }
 
@@ -401,7 +450,7 @@ function drawMarkers(): void {
  * prunes the mark out of ours, and the row we made goes with it.
  */
 function sweepCards(): void {
-  if (!subscribed.size) return;
+  if (!states.size) return;
   const cards = document.querySelectorAll<HTMLElement>(
     ".performer-card, .studio-card, .tag-card"
   );
@@ -409,76 +458,76 @@ function sweepCards(): void {
     if (rowsOf(card).length) continue;
     const entity = entityFromCard(card);
     if (!entity) continue;
-    const key = subscriptionKey(entity.type, entity.id);
-    if (!subscribed.has(key)) continue;
+    const key = entityStateKey(entity.type, entity.id);
+    const state = states.get(key);
+    if (!state) continue;
 
     const rule = document.createElement("hr");
     const row = document.createElement("div");
     row.className = "btn-group card-popovers";
     card.append(rule, row);
-    addMark(row, key, [rule, row]);
+    addMark(row, key, state, [rule, row]);
   }
 }
 
-// ─────────────────────────── The flag itself ───────────────────────────
+// ─────────────────────────── The state itself ───────────────────────────
 
 /** Puts one answer on screen, everywhere it is asked for. */
-function apply(key: string, on: boolean): void {
-  if (on) subscribed.add(key);
-  else subscribed.delete(key);
+function apply(key: string, state: EntityState | null): void {
+  if (state) states.set(key, state);
+  else states.delete(key);
   writeCache();
   updateSwitch();
   drawMarkers();
 }
 
-function toggle(entity: EntityRef, next: boolean): void {
-  const key = subscriptionKey(entity.type, entity.id);
-  // The click lands now: the switch follows it, and the write either confirms
-  // this or is answered by refreshFlag below.
+function setEntityState(entity: EntityRef, next: EntityState | null): void {
+  const key = entityStateKey(entity.type, entity.id);
+  // The click lands now: the buttons follow it, and the write either confirms
+  // this or is answered by refreshState below.
   apply(key, next);
 
   const previous = writes.get(key) ?? Promise.resolve();
   const run = previous
-    .then(() => writeFlag(entity.type, entity.id, next))
-    .catch(() => refreshFlag(entity));
+    .then(() => writeState(entity.type, entity.id, next))
+    .catch(() => refreshState(entity));
   writes.set(key, run);
   void run.then(() => {
     if (writes.get(key) === run) writes.delete(key);
   });
 }
 
-/** Asks Stash what one entity's flag is, and puts the answer on screen. */
-async function refreshFlag(entity: EntityRef): Promise<void> {
-  let on: boolean | null = null;
+/** Asks Stash what one entity's state is, and puts the answer on screen. */
+async function refreshState(entity: EntityRef): Promise<void> {
+  let state: EntityState | null;
   try {
-    on = await fetchFlag(entity.type, entity.id);
+    state = await fetchState(entity.type, entity.id);
   } catch {
     // No answer is not an answer: leave what is on screen alone rather than
-    // flipping a switch the server never disagreed with.
+    // flipping a button the server never disagreed with.
     return;
   }
-  if (on === null) return;
-  apply(subscriptionKey(entity.type, entity.id), on);
+  apply(entityStateKey(entity.type, entity.id), state);
 }
 
 /**
- * The whole subscribed set, which is what the card marks are drawn from.
+ * Every entity with a state, which is what the card marks are drawn from.
  *
  * Merged rather than replaced: an entity whose write is still on the wire was
  * answered by a query that started before the click, and letting its answer
  * win would put the click back on screen as though it had failed.
  */
-async function refreshKeys(): Promise<void> {
-  let keys: Set<string>;
+async function refreshStates(): Promise<void> {
+  let found: Map<string, EntityState>;
   try {
-    keys = await fetchKeys();
+    found = await fetchStates();
   } catch {
     return;
   }
-  for (const key of Array.from(subscribed)) {
-    if (!keys.has(key) && !writes.has(key)) subscribed.delete(key);
+  for (const key of Array.from(states.keys())) {
+    if (!found.has(key) && !writes.has(key)) states.delete(key);
   }
-  for (const key of keys) subscribed.add(key);
+  for (const [key, state] of found) states.set(key, state);
   writeCache();
   updateSwitch();
   drawMarkers();
@@ -494,7 +543,7 @@ let sweep: ReturnType<typeof setTimeout> | null = null;
  *
  * Throttled rather than debounced: a page that keeps mutating (a long grid
  * still filling in) would reset a debounce forever, and these marks have no
- * deadline as tight as the switch's.
+ * deadline as tight as the buttons'.
  */
 function scheduleSweep(): void {
   if (sweep !== null) return;
@@ -518,10 +567,10 @@ function schedule(): void {
  * Redraw once per frame, for as long as Stash is rewriting the document.
  *
  * One animation frame is the window before the browser paints, which is where
- * a node Stash dropped has to be back for the button never to be seen missing;
- * a timer would show a gap. Everything below is idempotent, and a pass that
- * finds nothing to change writes nothing, so the observer it triggers settles
- * after one extra frame rather than looping.
+ * a node Stash dropped has to be back for the buttons never to be seen
+ * missing; a timer would show a gap. Everything below is idempotent, and a
+ * pass that finds nothing to change writes nothing, so the observer it
+ * triggers settles after one extra frame rather than looping.
  */
 function installObservers(): void {
   const target = document.body ?? document.documentElement;
@@ -538,5 +587,5 @@ export function installSubscriptionUI(): void {
   drawMarkers();
   sweepCards();
   installObservers();
-  void refreshKeys();
+  void refreshStates();
 }
