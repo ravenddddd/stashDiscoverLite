@@ -11,7 +11,7 @@
  * the real column count is known.
  */
 import { t } from "@/lib/i18n";
-import { discoverPerformerPath } from "@/lib/url";
+import { appUrl, discoverEntityPath, discoverPerformerPath } from "@/lib/url";
 import { noteImage } from "@/lib/image-cache";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
@@ -311,7 +311,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
         gender: coStar.meta.gender,
         birthDate: coStar.meta.birthDate,
         country: coStar.meta.country,
-        sub: coSub(coStar),
+        partners: coStar.coWith,
         badge: t("dp.overview.coStar"),
         sceneCount: coStar.scenes,
         onOpen: () => {
@@ -393,7 +393,7 @@ export interface CoStar {
   };
   scenes: number;
   items: unknown[];
-  coWith: Array<{ name: string; n: number }>;
+  coWith: Array<{ name: string; n: number; image?: string; href?: string }>;
 }
 
 /** Performers in the subscribed performers' scenes who are not in the library. */
@@ -402,7 +402,7 @@ export function buildCoStars(): CoStar[] {
     | {
         linked?: Array<{ stashId: string }>;
         actorsWithNew?: Array<{
-          performer?: { stashId?: string; name?: string };
+          performer?: { stashId?: string; name?: string; image?: string };
           items?: Array<{
             endpoint?: string;
             scene?: {
@@ -430,7 +430,7 @@ export function buildCoStars(): CoStar[] {
   const meta: Record<string, CoStar["meta"]> = {};
   const coWith: Record<
     string,
-    Record<string, { name: string; n: number }>
+    Record<string, { name: string; n: number; image?: string; href?: string }>
   > = {};
 
   for (const group of latest.actorsWithNew || []) {
@@ -465,7 +465,16 @@ export function buildCoStars(): CoStar[] {
         }
         let withEntry = bucket[sourceId];
         if (!withEntry) {
-          withEntry = { name: sourceName, n: 0 };
+          withEntry = {
+            name: sourceName,
+            n: 0,
+            image: group.performer?.image || "",
+            // The partner's own page in this plugin — the same destination the
+            // scene card's performer popover links to.
+            href: sourceId
+              ? appUrl(discoverEntityPath("performer", sourceId, item.endpoint))
+              : "",
+          };
           bucket[sourceId] = withEntry;
         }
         withEntry.n++;
@@ -485,17 +494,6 @@ export function buildCoStars(): CoStar[] {
     })
     .sort((a, b) => b.scenes - a.scenes)
     .slice(0, 12);
-}
-
-/** "with A +2" — who the co-star appeared with, not just a count. */
-export function coSub(coStar: CoStar): string {
-  const list = coStar.coWith || [];
-  if (!list.length) return t("dp.overview.coStar");
-  const more = list.length - 1;
-  const name = list[0]?.name || "";
-  return more
-    ? t("dp.overview.withMore", { name, n: more })
-    : t("dp.overview.withOne", { name });
 }
 
 /** The modal has the width for the full sentence. */

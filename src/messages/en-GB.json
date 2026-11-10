@@ -76,8 +76,6 @@
   "dp.overview.scenes": "{n} scenes",
   "dp.overview.statMany": "with {name} and {n} more · {n} scenes",
   "dp.overview.statOne": "with {name} · {n} scenes",
-  "dp.overview.withMore": "with {name} +{n}",
-  "dp.overview.withOne": "with {name}",
   "dp.pager.cached": "{cached} fetched",
   "dp.pager.confirmed": "refreshed {age}",
   "dp.pager.unconfirmed": "not refreshed yet",

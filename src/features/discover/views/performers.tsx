@@ -15,7 +15,7 @@ import { dpPrefs, dpSetPrefs, pageState as state } from "../state";
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
 import { errText, loadingText, StateBox } from "../ui/status";
 import { Tabs } from "../ui/tabs";
-import { buildCoStars, coSub, subLatest, trendingPerfCards } from "./overview";
+import { buildCoStars, subLatest, trendingPerfCards } from "./overview";
 
 type PerformerSource = "local" | "co" | "hot";
 
@@ -156,7 +156,7 @@ export function PerformersView(): unknown {
         gender: coStar.meta.gender,
         birthDate: coStar.meta.birthDate,
         country: coStar.meta.country,
-        sub: coSub(coStar),
+        partners: coStar.coWith,
         badge: t("dp.overview.coStar"),
         sceneCount: coStar.scenes,
         onOpen: () => {

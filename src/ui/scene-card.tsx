@@ -24,6 +24,7 @@ import { localImage } from "@/lib/image-cache";
 import type { SceneCardView } from "./scene-card-view";
 import { React } from "./react";
 import { HoverPopover } from "@/native/HoverPopover";
+import { PerformerTagRow } from "./performer-tag-row";
 import {
   Badge,
   Button,
@@ -212,68 +213,7 @@ function CardPopovers(props: {
             content={
               <div>
                 {performers.map((performer) => (
-                  <div
-                    key={performer.key}
-                    className="performer-tag-container row"
-                  >
-                    {performer.image ? (
-                      performer.href ? (
-                        <a
-                          className="performer-tag col m-auto zoom-2"
-                          href={performer.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <img
-                            className="image-thumbnail"
-                            alt={performer.name}
-                            src={localImage(performer.image) || performer.image}
-                          />
-                        </a>
-                      ) : (
-                        <span className="performer-tag col m-auto zoom-2">
-                          <img
-                            className="image-thumbnail"
-                            alt={performer.name}
-                            src={localImage(performer.image) || performer.image}
-                          />
-                        </span>
-                      )
-                    ) : null}
-                    {performer.href ? (
-                      <Badge
-                        className="tag-item tag-link d-block"
-                        variant="secondary"
-                      >
-                        <a
-                          className="sdr-tag-source-link"
-                          href={performer.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title={
-                            performer.local
-                              ? undefined
-                              : t("detail.notInLibrary")
-                          }
-                        >
-                          {performer.local ? null : (
-                            <Icon
-                              className="sdr-tag-source-icon"
-                              icon={faCloud}
-                            />
-                          )}
-                          {performer.name}
-                        </a>
-                      </Badge>
-                    ) : (
-                      <Badge
-                        className="tag-item tag-link d-block"
-                        variant="secondary"
-                      >
-                        {performer.name}
-                      </Badge>
-                    )}
-                  </div>
+                  <PerformerTagRow key={performer.key} performer={performer} />
                 ))}
               </div>
             }

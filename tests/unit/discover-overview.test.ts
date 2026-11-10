@@ -11,7 +11,6 @@ import { pageState } from "@/features/discover/state";
 import {
   buildCoStars,
   coStat,
-  coSub,
   OverviewView,
 } from "@/features/discover/views/overview";
 
@@ -90,32 +89,18 @@ describe("co-stars", () => {
     expect(coStars.map((c) => c.meta.stashId)).toEqual(["co1", "co2"]);
     expect(coStars[0]?.scenes).toBe(2);
     expect(coStars[0]?.meta.image).toBe("c1");
-    expect(coStars[0]?.coWith).toEqual([{ name: "A", n: 2 }]);
+    expect(coStars[0]?.coWith?.[0]).toMatchObject({
+      name: "A",
+      n: 2,
+      image: "",
+    });
+    // The partner links to its own page, as the scene card's popover does.
+    expect(coStars[0]?.coWith?.[0]?.href).toContain("/performer/p1");
   });
 
-  it("says who they appeared with", () => {
-    expect(
-      coSub({
-        meta: {} as never,
-        scenes: 2,
-        items: [],
-        coWith: [{ name: "A", n: 2 }],
-      })
-    ).toBe("with A");
-    expect(
-      coSub({
-        meta: {} as never,
-        scenes: 2,
-        items: [],
-        coWith: [
-          { name: "A", n: 2 },
-          { name: "B", n: 1 },
-        ],
-      })
-    ).toBe("with A +1");
-    expect(coSub({ meta: {} as never, scenes: 1, items: [], coWith: [] })).toBe(
-      "Co-star"
-    );
+  it("says who they appeared with in the modal's sentence", () => {
+    // The card itself has no sentence any more: that fact moved to its hover
+    // popover. The modal keeps the sentence — it has the width for it.
     expect(coStat({ coWith: [{ name: "A" }], scenes: 4 })).toBe(
       "with A · 4 scenes"
     );

@@ -27,6 +27,7 @@ import { t, tn } from "@/lib/i18n";
 import { ageAtDate } from "@/lib/performer-text";
 import { CountryFlag } from "./CountryFlag";
 import { GridCard } from "./GridCard";
+import { PartnersPopoverButton } from "@/features/discover/ui/partners-popover";
 import { PopoverCountButton } from "./PopoverCountButton";
 import { performerImagesUrl, performerScenesUrl } from "./nav";
 import {
@@ -128,6 +129,8 @@ export function PerformerCard(props: {
    */
   sceneCountUrl?: string | null;
   sceneCountTitle?: string;
+  /** Who this performer appeared with, for the card's hover popover. */
+  partners?: Array<{ name?: string; image?: string }>;
 }): unknown {
   const performer = props.performer;
   const name = performer.name ?? "";
@@ -143,14 +146,12 @@ export function PerformerCard(props: {
 
   const open = () => props.onOpen();
 
+  // Native's card is a link in two places and nothing else: the portrait and
+  // the title open the performer, the details line and the popover row do not.
+  // A card-wide click made the count row navigate too, which the native card
+  // never does.
   return (
-    <div
-      className="sdr-performer-tile"
-      onClick={(event: { stopPropagation(): void }) => {
-        event.stopPropagation();
-        open();
-      }}
-    >
+    <div className="sdr-performer-tile">
       <GridCard
         className="performer-card"
         url="#"
@@ -196,10 +197,13 @@ export function PerformerCard(props: {
           ) : null
         }
         popovers={
-          props.sceneCount || props.imageCount ? (
+          props.sceneCount || props.imageCount || props.partners?.length ? (
             <>
               <hr />
               <ButtonGroup className="card-popovers">
+                {props.partners?.length ? (
+                  <PartnersPopoverButton partners={props.partners} />
+                ) : null}
                 {props.sceneCount ? (
                   <PopoverCountButton
                     className="scene-count"

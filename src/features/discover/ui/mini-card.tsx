@@ -28,6 +28,8 @@ export interface MiniCardOptions {
   imageCount?: number;
   /** The local performer id, for the count row's filtered links. */
   localId?: string | null;
+  /** Who this performer appeared with, for the card's count popover. */
+  partners?: Array<{ name?: string; image?: string }>;
   /** The scene count is "new works": where it opens and what it says. */
   sceneCountUrl?: string | null;
   sceneCountTitle?: string;
@@ -58,6 +60,7 @@ export function MiniPerfCard(props: MiniCardOptions): unknown {
       localId={props.localId}
       sceneCountUrl={props.sceneCountUrl}
       sceneCountTitle={props.sceneCountTitle}
+      partners={props.partners}
       onOpen={() => {
         props.onOpen?.();
       }}

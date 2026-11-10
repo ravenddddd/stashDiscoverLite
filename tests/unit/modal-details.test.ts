@@ -158,8 +158,10 @@ describe("the details block", () => {
     ).toContain("36");
     expect(tiles[0]?.querySelector(".fi-jp")).not.toBeNull();
 
+    // Native's card is a link in two places and nothing else: the portrait
+    // opens the performer, the tile body does not.
     act(() => {
-      (tiles[0] as HTMLElement).click();
+      (tiles[0]?.querySelector("a") as HTMLElement).click();
     });
     expect(onPerformer).toHaveBeenCalledTimes(1);
     expect(onPerformer.mock.calls[0]?.[0]).toMatchObject({
@@ -222,7 +224,7 @@ describe("the details block", () => {
     expect(badge?.getAttribute("title")).toBe("Not in library");
 
     act(() => {
-      (tiles[0] as HTMLElement).click();
+      (tiles[0]?.querySelector("a") as HTMLElement).click();
     });
     expect(onPerformer.mock.calls[0]?.[1]).toMatchObject({
       name: "Local Fem",
@@ -230,7 +232,7 @@ describe("the details block", () => {
     });
 
     act(() => {
-      (tiles[1] as HTMLElement).click();
+      (tiles[1]?.querySelector("a") as HTMLElement).click();
     });
     expect(onPerformer.mock.calls[1]?.[1]).toMatchObject({
       name: "Box Other",
