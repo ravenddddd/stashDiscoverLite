@@ -9,7 +9,8 @@
  */
 import { localDateStr } from "@/lib/dates";
 import { type Box, shapeBoxItem } from "./box";
-import { hostOf, type LinkedPerformer } from "./source";
+import { hostOf } from "@/lib/box-url";
+import type { LinkedPerformer } from "./source";
 
 export interface PipelineItem {
   endpoint: string;

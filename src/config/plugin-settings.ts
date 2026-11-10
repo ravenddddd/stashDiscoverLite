@@ -86,7 +86,11 @@ export function resetPluginSettingsCache(): void {
  */
 export function settingFlag(value: unknown, fallback = false): boolean {
   if (typeof value === "boolean") return value;
-  if (value === undefined || value === null || value === "") return fallback;
-  const text = String(value).trim().toLowerCase();
+  // Unset, and a value that is only spaces, both mean "the default answers":
+  // a switch that was cleared is not the same thing as one switched off.
+  const text = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  if (!text) return fallback;
   return text === "true" || text === "1";
 }

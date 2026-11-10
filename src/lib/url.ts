@@ -32,37 +32,40 @@ export function appUrl(path: string | null | undefined): string {
   }
 }
 
-/** The plugin page's address for one performer, with the source it came from. */
+/** The plugin page's address for one entity, with the source it came from. */
+export function discoverEntityPath(
+  kind: "performer" | "studio" | "tag",
+  stashId: string,
+  endpoint?: string | null,
+  tab?: string | null
+): string {
+  const segment = tab ? `/${encodeURIComponent(tab)}` : "";
+  const base = `${DISCOVER_PATH}/${kind}/${encodeURIComponent(stashId)}${segment}`;
+  return endpoint ? `${base}?endpoint=${encodeURIComponent(endpoint)}` : base;
+}
+
 export function discoverPerformerPath(
   stashId: string,
   endpoint?: string | null,
   tab?: string | null
 ): string {
-  const segment = tab ? `/${encodeURIComponent(tab)}` : "";
-  const base = `${DISCOVER_PATH}/performer/${encodeURIComponent(stashId)}${segment}`;
-  return endpoint ? `${base}?endpoint=${encodeURIComponent(endpoint)}` : base;
+  return discoverEntityPath("performer", stashId, endpoint, tab);
 }
 
-/** The plugin page's address for one tag, shaped like the performer's. */
-export function discoverTagPath(
-  stashId: string,
-  endpoint?: string | null,
-  tab?: string | null
-): string {
-  const segment = tab ? `/${encodeURIComponent(tab)}` : "";
-  const base = `${DISCOVER_PATH}/tag/${encodeURIComponent(stashId)}${segment}`;
-  return endpoint ? `${base}?endpoint=${encodeURIComponent(endpoint)}` : base;
-}
-
-/** The plugin page's address for one studio, shaped like the performer's. */
 export function discoverStudioPath(
   stashId: string,
   endpoint?: string | null,
   tab?: string | null
 ): string {
-  const segment = tab ? `/${encodeURIComponent(tab)}` : "";
-  const base = `${DISCOVER_PATH}/studio/${encodeURIComponent(stashId)}${segment}`;
-  return endpoint ? `${base}?endpoint=${encodeURIComponent(endpoint)}` : base;
+  return discoverEntityPath("studio", stashId, endpoint, tab);
+}
+
+export function discoverTagPath(
+  stashId: string,
+  endpoint?: string | null,
+  tab?: string | null
+): string {
+  return discoverEntityPath("tag", stashId, endpoint, tab);
 }
 
 /**

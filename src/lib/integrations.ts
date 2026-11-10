@@ -18,17 +18,14 @@ export function integrationsOf(
   settings: Record<string, unknown> | null | undefined
 ): Integrations {
   const text = (key: string): string => String(settings?.[key] ?? "").trim();
-  const on = (key: string, fallback: boolean): boolean => {
-    const raw = settings?.[key];
-    if (raw === undefined || raw === null) return fallback;
-    if (String(raw).trim() === "") return fallback;
-    return settingFlag(raw);
-  };
   return {
-    jackett: on(
-      "jackettEnabled",
+    jackett: settingFlag(
+      settings?.jackettEnabled,
       Boolean(text("jackettUrl") && text("jackettApiKey"))
     ),
-    downloader: on("downloaderEnabled", Boolean(text("downloaderUrl"))),
+    downloader: settingFlag(
+      settings?.downloaderEnabled,
+      Boolean(text("downloaderUrl"))
+    ),
   };
 }

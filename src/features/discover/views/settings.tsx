@@ -184,13 +184,8 @@ function PluginSettingsSection(): unknown {
    * install that predates the switch keeps working without a migration, and a
    * fresh one starts with them off.
    */
-  const enabled = (key: string, fallback: boolean): boolean => {
-    const raw = value[key];
-    if (raw === undefined || raw === null || String(raw).trim() === "") {
-      return fallback;
-    }
-    return settingFlag(raw);
-  };
+  const enabled = (key: string, fallback: boolean): boolean =>
+    settingFlag(value[key], fallback);
   // The unreleased default: the word before its toggle names the current
   // state, and the toggle's pressed look repeats the toolbar's filter — on
   // means released only, so the two buttons read the same way.

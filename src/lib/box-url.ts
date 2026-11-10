@@ -13,3 +13,13 @@ export function boxWebBase(endpoint: string): string {
     return endpoint.replace(/\/graphql\/?$/, "").replace(/\/+$/, "");
   }
 }
+
+/** The host an endpoint points at; an endpoint that does not parse comes back
+ * as it is, so a caller still has a word for it. */
+export function hostOf(endpoint: string): string {
+  try {
+    return new URL(endpoint).host;
+  } catch {
+    return String(endpoint ?? "");
+  }
+}

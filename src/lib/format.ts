@@ -15,15 +15,7 @@ export function formatDuration(seconds: number): string {
   return `${minutes}:${pad(rest)}`;
 }
 
-/** Exact-string dedupe, order preserved. */
+/** Exact-string dedupe, order preserved; empty entries dropped. */
 export function dedupeUrls(urls: string[]): string[] {
-  const seen: Record<string, true> = {};
-  const out: string[] = [];
-  for (const url of urls) {
-    if (url && !seen[url]) {
-      seen[url] = true;
-      out.push(url);
-    }
-  }
-  return out;
+  return [...new Set(urls.filter(Boolean))];
 }

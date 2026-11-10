@@ -6,6 +6,7 @@
  * a refresh or a save invalidates them, because the ownership map is exactly
  * what a save changes.
  */
+import { hostOf } from "@/lib/box-url";
 import { firstEnabledSource } from "@/config/source-order";
 import type { Box } from "./box";
 
@@ -20,14 +21,6 @@ export interface Source {
   endpoint: string;
   apiKey: string;
   host: string;
-}
-
-export function hostOf(endpoint: string): string {
-  try {
-    return new URL(endpoint).host;
-  } catch {
-    return String(endpoint ?? "");
-  }
 }
 
 /**

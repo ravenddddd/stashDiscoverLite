@@ -1,3 +1,5 @@
+import { hostOf } from "@/lib/box-url";
+
 /**
  * The display name of a stash-box endpoint.
  *
@@ -13,14 +15,6 @@
 
 /** Host -> the name Stash's configuration gives that box. */
 const configured: Record<string, string> = {};
-
-function hostOf(endpoint: string): string {
-  try {
-    return new URL(endpoint).host;
-  } catch {
-    return String(endpoint || "");
-  }
-}
 
 /**
  * Records the configured boxes' names. Called by `config/boxes.ts` when the

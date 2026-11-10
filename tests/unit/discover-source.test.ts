@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { hostOf } from "@/lib/box-url";
 import {
-  hostOf,
   invalidateLocalMemos,
   loadLinkedPerformers,
   localMemosDirty,
