@@ -16,6 +16,7 @@
  * default carries the session along instead of being shadowed forever.
  */
 import { settingFlag } from "@/config/plugin-settings";
+import { withParam } from "@/lib/url";
 
 const SESSION_KEY = "SDR:releasedPick";
 const PARAM = "upcoming";
@@ -91,24 +92,14 @@ export function resolveIncludeUpcoming(
   return effectiveIncludeUpcoming(includeUpcomingFromSearch(search), settings);
 }
 
-/**
- * `url` with the `upcoming` parameter set, or removed when the value is null.
- * The rest of the query (the endpoint, the tab, the page) is kept as it is.
- */
+/** `url` with the released layer written, or removed when null. */
 export function withUpcomingParam(
   url: string,
   includeUpcoming: boolean | null
 ): string {
-  const hashAt = url.indexOf("#");
-  const hash = hashAt >= 0 ? url.slice(hashAt) : "";
-  const body = hashAt >= 0 ? url.slice(0, hashAt) : url;
-  const queryAt = body.indexOf("?");
-  const path = queryAt >= 0 ? body.slice(0, queryAt) : body;
-  const params = new URLSearchParams(
-    queryAt >= 0 ? body.slice(queryAt + 1) : ""
+  return withParam(
+    url,
+    PARAM,
+    includeUpcoming === null ? null : includeUpcoming ? "1" : "0"
   );
-  if (includeUpcoming === null) params.delete(PARAM);
-  else params.set(PARAM, includeUpcoming ? "1" : "0");
-  const query = params.toString();
-  return `${path}${query ? `?${query}` : ""}${hash}`;
 }

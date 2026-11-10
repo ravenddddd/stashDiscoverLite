@@ -17,6 +17,8 @@
 export type SceneStateFilter = "normal" | "wanted" | "ignored";
 
 const PARAM = "state";
+import { withParam } from "@/lib/url";
+
 const SESSION_KEY = "SDR:scenePick";
 
 function asFilter(value: unknown): SceneStateFilter | null {
@@ -102,27 +104,12 @@ export function nextSceneState(current: SceneStateFilter): SceneStateFilter {
   return "normal";
 }
 
-/**
- * `url` with the `state` parameter set, or removed when the page layer says
- * nothing (null). `normal` is written out: an explicit normal page differs
- * from "follow the session and the default". The rest of the query is kept.
- */
+/** `url` with the scene filter written, or removed when null. */
 export function withSceneStateParam(
   url: string,
   state: SceneStateFilter | null
 ): string {
-  const hashAt = url.indexOf("#");
-  const hash = hashAt >= 0 ? url.slice(hashAt) : "";
-  const body = hashAt >= 0 ? url.slice(0, hashAt) : url;
-  const queryAt = body.indexOf("?");
-  const path = queryAt >= 0 ? body.slice(0, queryAt) : body;
-  const params = new URLSearchParams(
-    queryAt >= 0 ? body.slice(queryAt + 1) : ""
-  );
-  if (state === null) params.delete(PARAM);
-  else params.set(PARAM, state);
-  const query = params.toString();
-  return `${path}${query ? `?${query}` : ""}${hash}`;
+  return withParam(url, PARAM, state);
 }
 
 /**

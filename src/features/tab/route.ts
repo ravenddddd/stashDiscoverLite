@@ -8,6 +8,8 @@
  * are pure address logic.
  */
 
+import { withParam } from "@/lib/url";
+
 /** The two address fields these helpers read. `window.location` fits. */
 export interface PathSource {
   pathname: string;
@@ -98,19 +100,7 @@ export function withEndpointParam(
   url: string,
   endpoint: string | null
 ): string {
-  const hashAt = url.indexOf("#");
-  const hash = hashAt >= 0 ? url.slice(hashAt) : "";
-  const body = hashAt >= 0 ? url.slice(0, hashAt) : url;
-  const queryAt = body.indexOf("?");
-  const path = queryAt >= 0 ? body.slice(0, queryAt) : body;
-  const params = new URLSearchParams(
-    queryAt >= 0 ? body.slice(queryAt + 1) : ""
-  );
-  const value = String(endpoint ?? "").trim();
-  if (value) params.set("endpoint", value);
-  else params.delete("endpoint");
-  const query = params.toString();
-  return `${path}${query ? `?${query}` : ""}${hash}`;
+  return withParam(url, "endpoint", endpoint);
 }
 
 /** The page the address names, or null. Native's `p`, 1-based. */

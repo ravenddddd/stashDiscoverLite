@@ -66,6 +66,29 @@ export function discoverStudioPath(
 }
 
 /**
+ * `path` with one query parameter set, or removed when `value` is null.
+ *
+ * Every page-layer filter rides in the address this way, and they all need
+ * the same care: the hash stays at the end, the other parameters are left
+ * alone, and `null` (or an empty value) means "this page does not name it".
+ * `URL` does the parsing and the encoding; the placeholder base only exists
+ * because it wants an absolute address and every caller hands it a path.
+ */
+const RESOLVE_BASE = "http://page";
+
+export function withParam(
+  path: string,
+  key: string,
+  value: string | null
+): string {
+  const url = new URL(path || "/", RESOLVE_BASE);
+  const text = String(value ?? "").trim();
+  if (text) url.searchParams.set(key, text);
+  else url.searchParams.delete(key);
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+/**
  * The page a list address names, or null. One-based, and page 1 is the
  * absence of the parameter — the same `p` the injected tab reads.
  */
@@ -80,34 +103,11 @@ export function pageFromSearch(search: string): number | null {
 
 /** `url` with the list's page set, or with the parameter removed for page 1. */
 export function withPageParam(url: string, page: number): string {
-  const hashAt = url.indexOf("#");
-  const hash = hashAt >= 0 ? url.slice(hashAt) : "";
-  const body = hashAt >= 0 ? url.slice(0, hashAt) : url;
-  const queryAt = body.indexOf("?");
-  const path = queryAt >= 0 ? body.slice(0, queryAt) : body;
-  const params = new URLSearchParams(
-    queryAt >= 0 ? body.slice(queryAt + 1) : ""
-  );
   const value = Math.floor(Number(page) || 0);
-  if (value > 1) params.set("p", String(value));
-  else params.delete("p");
-  const query = params.toString();
-  return `${path}${query ? `?${query}` : ""}${hash}`;
+  return withParam(url, "p", value > 1 ? String(value) : null);
 }
 
 /** `url` with the source named in its query, or without one for null. */
 export function withSourceParam(url: string, endpoint: string | null): string {
-  const hashAt = url.indexOf("#");
-  const hash = hashAt >= 0 ? url.slice(hashAt) : "";
-  const body = hashAt >= 0 ? url.slice(0, hashAt) : url;
-  const queryAt = body.indexOf("?");
-  const path = queryAt >= 0 ? body.slice(0, queryAt) : body;
-  const params = new URLSearchParams(
-    queryAt >= 0 ? body.slice(queryAt + 1) : ""
-  );
-  const value = String(endpoint ?? "").trim();
-  if (value) params.set("endpoint", value);
-  else params.delete("endpoint");
-  const query = params.toString();
-  return `${path}${query ? `?${query}` : ""}${hash}`;
+  return withParam(url, "endpoint", endpoint);
 }
