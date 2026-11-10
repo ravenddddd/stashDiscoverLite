@@ -237,6 +237,7 @@
   "entity.import": "Import",
   "entity.importExists": "Already in the library",
   "entity.imported": "Imported into the library",
+  "entity.openDiscover": "Open in Discover",
   "entity.openNative": "Open in Stash",
   "error.pluginExit": "Plugin backend exited with an error — see the plugin stderr in the Stash log",
   "error.pluginNoPython": "Plugin backend did not start: no Python 3 found. The official Docker image ships without python3 — install it inside the container (apk add python3 / apt-get install python3).",

@@ -27,7 +27,9 @@
  * paints — the buttons never blink out and back.
  */
 import { t } from "@/lib/i18n";
-import { Button, faEyeSlash, faRss, Icon } from "@/native/stash";
+import { appUrl, discoverEntityPath } from "@/lib/url";
+import { Button, faEyeSlash, faRss, Icon, iconSvg } from "@/native/stash";
+import { callGQL } from "@/api/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { EntityStateButtons } from "./entity-state-buttons";
 import type { EntityKind, EntityState } from "./entity-state-api";
@@ -189,6 +191,118 @@ function updateSwitch(): void {
   });
   if (switchRoot) switchRoot.render(node);
   else switchRoot = mount(switchNode, node);
+}
+
+// ────────────────────── The "open in Discover" button ──────────────────────
+
+/**
+ * The entity's links to its sources, so the button can name one.
+ *
+ * The Discover page is keyed by a box id, which is the same id the entity's
+ * `stash_ids` carry; the first link is the address's own. Asked once per
+ * entity page, like the state is.
+ */
+const sourceLinks = new Map<
+  string,
+  Array<{ endpoint: string; stash_id: string }>
+>();
+
+const LINK_QUERIES: Record<EntityType, string> = {
+  performer:
+    "query($id:ID!){findPerformer(id:$id){stash_ids{endpoint stash_id}}}",
+  studio: "query($id:ID!){findStudio(id:$id){stash_ids{endpoint stash_id}}}",
+  tag: "query($id:ID!){findTag(id:$id){stash_ids{endpoint stash_id}}}",
+};
+
+const LINK_FIELDS: Record<EntityType, string> = {
+  performer: "findPerformer",
+  studio: "findStudio",
+  tag: "findTag",
+};
+
+async function refreshLinks(entity: EntityRef): Promise<void> {
+  const key = entityStateKey(entity.type, entity.id);
+  try {
+    const data = await callGQL<
+      Record<
+        string,
+        { stash_ids?: Array<{ endpoint?: string; stash_id?: string }> } | null
+      >
+    >(LINK_QUERIES[entity.type], { id: entity.id });
+    const rows = (data?.[LINK_FIELDS[entity.type]]?.stash_ids ?? [])
+      .filter((link) => link?.endpoint && link?.stash_id)
+      .map((link) => ({
+        endpoint: String(link.endpoint),
+        stash_id: String(link.stash_id),
+      }));
+    sourceLinks.set(key, rows);
+    updateDiscoverButton();
+  } catch {
+    // No answer is not an answer: the button simply does not appear.
+  }
+}
+
+let discoverFor = "";
+let discoverNode: HTMLElement | null = null;
+
+/**
+ * Puts the plugin's own button into Stash's action row.
+ *
+ * Stash draws an entity page's actions as `.details-edit` (edit, auto-tag,
+ * delete); our page for the same entity belongs there, after them, in the
+ * shape they use. A plain anchor: this node is its own React root, outside
+ * Stash's router, and a link that reloads the page is the honest navigation
+ * from here.
+ *
+ * Re-placed like the state buttons are — React replaces the row's children and
+ * the same node is put back before the next paint.
+ */
+function updateDiscoverButton(): void {
+  const entity = entityFromPath(window.location.pathname);
+  if (!entity) {
+    discoverNode?.remove();
+    discoverNode = null;
+    discoverFor = "";
+    return;
+  }
+
+  const key = entityStateKey(entity.type, entity.id);
+  if (key !== discoverFor) {
+    discoverNode?.remove();
+    discoverNode = null;
+    discoverFor = key;
+    if (!sourceLinks.has(key)) void refreshLinks(entity);
+  }
+
+  const links = sourceLinks.get(key) ?? [];
+  const row = document.querySelector(".details-edit");
+  const first = links[0];
+  if (!row || !first) {
+    discoverNode?.remove();
+    return;
+  }
+
+  if (!discoverNode) {
+    const link = document.createElement("a");
+    link.className = "btn btn-secondary sdr-open-discover";
+    const icon = iconSvg("faSatelliteDish");
+    if (icon) {
+      icon.classList.add("sdr-discover-icon");
+      link.appendChild(icon);
+    }
+    const label = document.createElement("span");
+    label.textContent = t("entity.openDiscover");
+    link.appendChild(label);
+    discoverNode = link;
+  }
+
+  const href = appUrl(
+    discoverEntityPath(entity.type, first.stash_id, first.endpoint)
+  );
+  if (discoverNode.getAttribute("href") !== href) {
+    discoverNode.setAttribute("href", href);
+  }
+  if (discoverNode.parentElement !== row) row.appendChild(discoverNode);
 }
 
 // ──────────────────────────── The card mark ────────────────────────────
@@ -390,6 +504,7 @@ function schedule(): void {
   frame = window.requestAnimationFrame(() => {
     frame = null;
     updateSwitch();
+    updateDiscoverButton();
     drawMarkers();
     scheduleSweep();
   });

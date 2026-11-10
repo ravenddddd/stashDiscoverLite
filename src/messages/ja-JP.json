@@ -237,6 +237,7 @@
   "entity.import": "取り込む",
   "entity.importExists": "すでにライブラリにあります",
   "entity.imported": "ライブラリに取り込みました",
+  "entity.openDiscover": "発見で開く",
   "entity.openNative": "Stash で開く",
   "error.pluginExit": "プラグインのバックエンドがエラーで終了しました。詳細は Stash ログの stderr を確認してください",
   "error.pluginNoPython": "プラグインのバックエンドが起動しません：Python 3 が見つかりません。公式 Docker イメージには python3 が含まれていないため、コンテナ内にインストールしてください（apk add python3 / apt-get install python3）。",
