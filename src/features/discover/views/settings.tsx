@@ -21,6 +21,9 @@ import { React } from "@/ui/react";
 import {
   Button,
   faCalendarCheck,
+  faTags,
+  faUser,
+  faVideo,
   FormControl,
   FormattedMessage,
   FormSwitch,
@@ -40,8 +43,12 @@ import { readSubscriptionCounts, type SourceCounts } from "@/api/subscriptions";
 import { getStashBoxes } from "@/config/boxes";
 import { runPluginOp } from "@/api/plugin-op";
 import { entityStates, type EntityStateRow } from "@/api/entities";
-import { writeState } from "@/features/entity/entity-state-api";
+import {
+  STATE_FIELD,
+  type EntityKind,
+} from "@/features/entity/entity-state-api";
 import { boxNameForEndpoint } from "@/lib/box-name";
+import { stashListUrl } from "@/lib/stash-list";
 import { pageActions } from "../context";
 import type { BoxLike } from "../data/source";
 import { notifyPage, pageState as state } from "../state";
@@ -679,17 +686,74 @@ function SyncSection(): unknown {
   );
 }
 
+const LIST_OF: Record<EntityKind, string> = {
+  performer: "performers",
+  studio: "studios",
+  tag: "tags",
+};
+
 /**
- * The entities whose state is "ignored", with the way back.
+ * The native list for one kind on one source, filtered to what that source's
+ * row counted.
  *
- * A hidden entity is otherwise unreachable — the filters remove it from every
- * list — so this is where a state can be cleared without first finding the
- * entity somewhere. The rows come from the mirror, which the op refreshes from
- * Stash's database before answering.
+ * Two criteria, ANDed: the state field (which lives on the library record) and
+ * a link to this source (which is what the row counts). Without the second,
+ * the link would open every ignored entity in the library — the same names on
+ * whoever else linked them — instead of the row the reader clicked.
+ */
+function nativeIgnoredUrl(kind: EntityKind, endpoint: string): string {
+  return stashListUrl(LIST_OF[kind], [
+    {
+      type: "custom_fields",
+      value: [{ field: STATE_FIELD, value: ["ignored"], modifier: "EQUALS" }],
+    },
+    {
+      type: "stash_id_endpoint",
+      value: { endpoint, stashID: "" },
+      modifier: "NOT_NULL",
+    },
+  ]);
+}
+
+/** One kind's ignored count; a link into Stash's list when it is not zero. */
+function IgnoredCount(props: {
+  kind: EntityKind;
+  endpoint: string;
+  icon: unknown;
+  value: number;
+  label: string;
+}): unknown {
+  if (!props.value) {
+    return (
+      <span className="sdr-source-count" title={props.label}>
+        <Icon icon={props.icon} />
+        <span>{props.value}</span>
+      </span>
+    );
+  }
+  return (
+    <a
+      className="sdr-source-count"
+      href={nativeIgnoredUrl(props.kind, props.endpoint)}
+      title={props.label}
+      aria-label={props.label}
+    >
+      <Icon icon={props.icon} />
+      <span>{props.value}</span>
+    </a>
+  );
+}
+
+/**
+ * What is ignored, per source, and the way to see it in Stash's own lists.
+ *
+ * The state lives on the library record, so this is a count of source links,
+ * not of entities: one performer linked on two sources counts once on each,
+ * and each count links to that source's ignored entities only. The list is
+ * Stash's own, so the field can be cleared from the entity's edit panel there.
  */
 function IgnoredEntitiesSection(): unknown {
   const [rows, setRows] = React.useState<EntityStateRow[] | null>(null);
-  const [revision, setRevision] = React.useState(0);
 
   React.useEffect(() => {
     let live = true;
@@ -703,51 +767,60 @@ function IgnoredEntitiesSection(): unknown {
     return () => {
       live = false;
     };
-  }, [revision]);
+  }, []);
 
-  // One local entity can be linked on several sources: clear it once.
-  const unique = new Map<string, EntityStateRow>();
+  const bySource = new Map<string, Record<EntityKind, number>>();
   for (const row of rows ?? []) {
     if (row.state !== "ignored") continue;
-    const key = `${row.kind}:${row.local_id || row.box_id}`;
-    if (!unique.has(key)) unique.set(key, row);
+    const counts = bySource.get(row.endpoint) ?? {
+      performer: 0,
+      studio: 0,
+      tag: 0,
+    };
+    counts[row.kind] += 1;
+    bySource.set(row.endpoint, counts);
   }
-  const list = [...unique.values()];
-
-  const restore = (row: EntityStateRow): void => {
-    if (!row.local_id) return;
-    void writeState(row.kind, row.local_id, null).then(() => {
-      setRevision((value) => value + 1);
-    });
-  };
+  const sources = [...bySource.entries()].sort(([left], [right]) =>
+    left.localeCompare(right)
+  );
 
   return (
     <SettingSection heading={t("dp.settings.ignored.heading")}>
-      {rows === null ? null : list.length === 0 ? (
+      {rows === null ? null : sources.length === 0 ? (
         <p className="text-muted">{t("dp.settings.ignored.empty")}</p>
       ) : (
-        <div className="sdr-dp-ignored">
-          {list.map((row) => (
-            <div
-              className="sdr-dp-ignored-row"
-              key={`${row.kind}:${row.local_id || row.box_id}`}
-            >
-              <span className="sdr-dp-ignored-name">
-                {row.name || row.box_id}
+        <div className="sdr-source-list">
+          {sources.map(([endpoint, counts]) => (
+            <div className="sdr-source-row" key={endpoint}>
+              <span className="sdr-source-who">
+                <span className="sdr-source-name">
+                  {boxNameForEndpoint(endpoint)}
+                </span>
+                <span className="sdr-source-endpoint">{endpoint}</span>
               </span>
-              <span className="text-muted sdr-dp-ignored-kind">
-                {t(`dp.kind.${row.kind}`)}
+              <span className="sdr-source-counts">
+                <IgnoredCount
+                  kind="performer"
+                  endpoint={endpoint}
+                  icon={faUser}
+                  value={counts.performer}
+                  label={t("dp.kind.performer")}
+                />
+                <IgnoredCount
+                  kind="studio"
+                  endpoint={endpoint}
+                  icon={faVideo}
+                  value={counts.studio}
+                  label={t("dp.kind.studio")}
+                />
+                <IgnoredCount
+                  kind="tag"
+                  endpoint={endpoint}
+                  icon={faTags}
+                  value={counts.tag}
+                  label={t("dp.kind.tag")}
+                />
               </span>
-              <span className="text-muted sdr-dp-ignored-source">
-                {boxNameForEndpoint(row.endpoint)}
-              </span>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => restore(row)}
-              >
-                {t("dp.settings.ignored.restore")}
-              </Button>
             </div>
           ))}
         </div>

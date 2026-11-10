@@ -1153,11 +1153,6 @@ body.sdr-modal-metrics.modal-open {
 }
 .sdr-overlay-ignored ~ .sdr-overlay-preview { top: 2.45rem; }
 .sdr-dp-subtabs { margin: 0 0 14px; }
-.sdr-dp-ignored { display: flex; flex-direction: column; gap: 6px; }
-.sdr-dp-ignored-row { display: flex; align-items: center; gap: 10px; }
-.sdr-dp-ignored-name { flex: 1 1 auto; overflow: hidden;
-  text-overflow: ellipsis; white-space: nowrap; }
-.sdr-dp-ignored-kind, .sdr-dp-ignored-source { flex: 0 0 auto; }
 .sdr-dp-extbtn {
   position: absolute;
   top: 10px;
@@ -1293,6 +1288,8 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   font-variant-numeric: tabular-nums;
 }
 .sdr-source-count svg { height: 12px; width: 12px; }
+a.sdr-source-count { text-decoration: none; }
+a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
 @media (max-width: 720px) {
   .sdr-source-row { padding: 10px 12px; }
 }

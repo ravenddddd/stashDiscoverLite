@@ -972,9 +972,13 @@ it; the extra sorts/filters need a concrete field list first).
     - *UI*: two buttons (subscribe / ignore), both grey when the state is
       empty; pressing one fills it and hides the other. Same control on
       Stash's native entity page and on the Discover entity page. Un-ignoring
-      returns to *empty*, not to subscribed. Management lives in a settings
-      section ("ignored entities"), because a hidden entity is otherwise
-      unreachable.
+      returns to *empty*, not to subscribed. A hidden entity is otherwise
+      unreachable, so two surfaces point at it: the entity page's own note
+      (with Restore), and a settings section that counts what is ignored per
+      source and links into Stash's own lists (`?c=` custom-field filter). The
+      link cannot name the source — the filter answers for the whole library —
+      but it opens the list where the field can be cleared from the edit
+      panel.
 
 25. **Importing an entity into the library** — needed before a box-only
     performer, studio or tag can be ignored (the state lives on the local

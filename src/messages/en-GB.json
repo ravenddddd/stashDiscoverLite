@@ -126,7 +126,6 @@
   "dp.entity.ignored.restore": "Restore",
   "dp.settings.ignored.heading": "Ignored entities",
   "dp.settings.ignored.empty": "Nothing is ignored.",
-  "dp.settings.ignored.restore": "Restore",
   "dp.kind.performer": "Performer",
   "dp.kind.studio": "Studio",
   "dp.kind.tag": "Tag",
