@@ -696,6 +696,35 @@ class StoreTest(unittest.TestCase):
         )
         self.assertEqual(missing["count"], 0)
 
+    def test_sync_status_reads_the_last_pass(self):
+        from backend.store import sync_state
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            sync_state.mark(conn, "recent:{}:performer".format(ENDPOINT), now=1000)
+            # A stale group must not drag the reading down to its own date.
+            sync_state.mark(conn, "last", now=5000)
+        finally:
+            conn.close()
+
+        result = self.run_op("sync.status", {})
+        self.assertEqual(result["at"], 5000)
+
+    def test_sync_status_falls_back_to_the_oldest_group(self):
+        from backend.store import sync_state
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            sync_state.mark(conn, "recent:{}:performer".format(ENDPOINT), now=1000)
+            sync_state.mark(conn, "recent:{}:studio".format(ENDPOINT), now=2000)
+        finally:
+            conn.close()
+
+        result = self.run_op("sync.status", {})
+        self.assertEqual(result["at"], 1000)
+
     def test_sync_status_accepts_the_stash_argument(self):
         # It is in WITH_STASH, so the dispatcher always passes one; the call
         # used to raise TypeError and silently stopped the page-open Sync.

@@ -25,6 +25,8 @@ from . import owned
 PAGE = queries.PER_PAGE
 DEFAULT_RECENT_DAYS = 30
 DEFAULT_REFRESH_MINUTES = 720
+# The clock the settings page reads as "last sync"; `recent:*` stays per group.
+LAST_PASS_KEY = "last"
 DEFAULT_PAGES_PER_PASS = 20
 SCAN_PAUSE = 0.5
 
@@ -141,6 +143,11 @@ def sync(conn, ctx):
     )
 
     groups = _groups(subscriptions)
+    # A group that is gone leaves its clock behind; keeping it would hold the
+    # "last sync" reading at the day it stopped and make every pass look due.
+    sync_state.prune(
+        conn, ["recent:{}:{}".format(endpoint, kind) for (endpoint, kind) in groups]
+    )
     now = db.now_ms()
     pages = 0
     upserted = 0
@@ -162,6 +169,10 @@ def sync(conn, ctx):
         upserted += written
         ran += 1
 
+    # The page reports this as "last sync": the pass that actually refreshed
+    # something, not the oldest group underneath it.
+    if ran:
+        sync_state.mark(conn, LAST_PASS_KEY)
     _progress(1.0)
     log.info(
         "Sync: {} groups, {} pages, {} rows".format(ran, pages, upserted)

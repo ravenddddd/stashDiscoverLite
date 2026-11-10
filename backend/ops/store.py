@@ -140,10 +140,16 @@ def sync_status(conn, payload, _plugin_dir=None, stash=None):
         oldest = at if oldest is None else min(oldest, at)
         if at <= 0 or now - at >= interval:
             due = True
+    # "Last sync" is the last pass that refreshed a group, not the oldest
+    # group's clock — one stale group (or an unsubscribed one, before the prune)
+    # would otherwise say the sync had stopped. Older stores have no `last`
+    # row, so the oldest group is still the fallback.
+    last = sync_state.get(conn, "last")
+    at = last or oldest or 0
     return {
         "due": due,
-        "at": oldest or 0,
-        "age_ms": None if not oldest else now - oldest,
+        "at": at,
+        "age_ms": None if not at else now - at,
         "keys": keys,
     }
 

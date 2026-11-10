@@ -169,6 +169,60 @@ class TaskTest(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_sync_drops_the_clock_of_a_group_that_is_gone(self):
+        # A tag was unsubscribed between passes; its clock would otherwise
+        # hold "last sync" at the day it stopped and make every pass due.
+        conn = self.connect()
+        schema.ensure_schema(conn)
+        sync_state.mark(conn, "recent:{}:tag".format(ENDPOINT))
+        conn.close()
+
+        self.run_task(
+            tasks.sync,
+            subscriptions=[
+                {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"}
+            ],
+            pages=[page("s1")],
+        )
+
+        conn = self.connect()
+        try:
+            self.assertEqual(sync_state.get(conn, "recent:{}:tag".format(ENDPOINT)), 0)
+            self.assertGreater(
+                sync_state.get(conn, "recent:{}:performer".format(ENDPOINT)), 0
+            )
+        finally:
+            conn.close()
+
+    def test_sync_marks_the_pass_it_ran(self):
+        self.run_task(
+            tasks.sync,
+            subscriptions=[
+                {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"}
+            ],
+            pages=[page("s1")],
+        )
+        conn = self.connect()
+        try:
+            ran = sync_state.get(conn, "last")
+            self.assertGreater(ran, 0)
+        finally:
+            conn.close()
+
+        # Everything is fresh now: a pass with nothing to do does not move it.
+        self.run_task(
+            tasks.sync,
+            subscriptions=[
+                {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"}
+            ],
+            pages=[page("s1")],
+        )
+        conn = self.connect()
+        try:
+            self.assertEqual(sync_state.get(conn, "last"), ran)
+        finally:
+            conn.close()
+
     def test_sync_reads_subscribed_tags_in_one_query(self):
         subscriptions = [
             {"entity_type": "tag", "endpoint": ENDPOINT, "stash_id": "t1"},

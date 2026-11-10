@@ -32,6 +32,26 @@ def due(conn, key, interval_ms, now=None):
     return at <= 0 or now - at >= interval_ms, at
 
 
+def prune(conn, keep):
+    """Drop `recent:` clocks whose group is gone; returns the keys removed.
+
+    A subscription that is unsubscribed leaves its clock behind. Kept, it
+    would hold "last sync" at the day it stopped, and make every pass look
+    due — the daemon would dispatch a `Sync` every tick to do nothing.
+    """
+    wanted = set(keep)
+    rows = [
+        row[0]
+        for row in conn.execute("SELECT key FROM sync_state WHERE key LIKE 'recent:%'")
+    ]
+    removed = [key for key in rows if key not in wanted]
+    for key in removed:
+        conn.execute("DELETE FROM sync_state WHERE key=?", (key,))
+    if removed:
+        conn.commit()
+    return removed
+
+
 def state(conn):
     return {
         row[0]: row[1]
