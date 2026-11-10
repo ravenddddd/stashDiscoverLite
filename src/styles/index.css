@@ -956,6 +956,16 @@ body.sdr-modal-metrics.modal-open {
 .sdr-dp-page > .nav-tabs {
   margin-top: 0;
 }
+/* Stash's theme gives a hovered tab `border-bottom: 2px solid white` and no
+   border at rest, so the row is two pixels taller while the pointer is on it
+   and everything below moves. Reserving the border's space at rest leaves the
+   colour as the only change on hover.
+   Two classes, deliberately: Stash's `:hover` rule has three and must win the
+   cascade, or the reserved transparent border would swallow the hover colour
+   instead of the other way round. */
+.sdr-dp-page .nav-link {
+  border-bottom: 2px solid transparent;
+}
 .sdr-dp-head {
   display: flex;
   align-items: center;
