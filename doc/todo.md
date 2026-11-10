@@ -363,7 +363,7 @@ in the reader's terms:
 - what the 12-hour number is ("the head of this list was last checked with
   the source at …"), and that it is *not* the background sync's clock;
 - what the two numbers mean: the rows this list can show from the store (the
-  toolbar's `已抓取 N 部`), and the reach (`1-40 of 2,000` — the list's ceiling,
+  toolbar's fetched-rows count), and the reach (`1-40 of 2,000` — the list's ceiling,
   not its size);
 - why a list sometimes stops early (only what has been fetched is local) and
   what the scan button does when it appears (a full walk — the only thing
@@ -709,7 +709,7 @@ it; the extra sorts/filters need a concrete field list first).
    performer row clears it (`.sdr-performer-row .sdr-performer-tile
    .performer-card { box-shadow: none }`).
 
-8. **A "wanted" (想看) button in the scene modal — done (2026-11-10).** The
+8. **A "wanted" button in the scene modal — done (2026-11-10).** The
    action row gained a star toggle beside Ignore
    (`features/modal/ui/actions.tsx`), wired through
    `toggleWantScene` (`features/tab/actions.ts`): it reads the kind from the
@@ -728,7 +728,7 @@ it; the extra sorts/filters need a concrete field list first).
     no side padding on its section. A studio without a logo shows the native
     video glyph; clicking opens the local studio page when the box studio is
     linked, otherwise the studio on its source (see "Studio images and library
-    state"). The old "工作室" metadata line is gone.
+    state"). The old "studio" metadata line is gone.
 
 ### Lists
 
@@ -754,7 +754,7 @@ it; the extra sorts/filters need a concrete field list first).
    an explicit `normal` written out so it differs from "follow the lower
    layers"); the Discover page head's eye/star/eye-slash button is the session
    pick (`SDR:scenePick`, dropped when it agrees with the default); the
-   settings' 影片筛选 row cycles the default (`sceneState`). Resolution is
+   settings' scene-filter row cycles the default (`sceneState`). Resolution is
    `effectiveSceneState` — page, then session, then default — and every read
    (datasets, the tab, the entity panels) resolves it once and passes the
    effective value on.
@@ -1020,15 +1020,15 @@ it; the extra sorts/filters need a concrete field list first).
     - the mirror feeding the catalog's scene reads, `trend`'s pages and the
       performer ranking, so an ignored entity's scenes are out of every
       Discover list whichever source they arrived through;
-    - a 状态 section in Stash's own performer/studio/tag list sidebars
-      (任意/无/订阅/忽略 with include and exclude), drawn in Stash's classes
+    - a Status section in Stash's own performer/studio/tag list sidebars
+      (any/none/subscribed/ignored, with include and exclude), drawn in Stash's classes
       and written by cloning its live filter model, with the chips re-worded
       from the text of each chip;
-    - a 状态 row in Stash's bulk edit dialogs (react-select, matching the
+    - a Status row in Stash's bulk edit dialogs (react-select, matching the
       dialog's other fields); the value rides in the bulk update's
       `custom_fields` through an Apollo link once the server accepts it, and
       the session store is refreshed so the card marks and buttons follow;
-    - a 状态 card in Stash's "edit filters" dialog — an empty criterion plus
+    - a Status card in Stash's "edit filters" dialog — an empty criterion plus
       our own rows, and a chip in the dialog's row that mirrors the card
       (choosing makes it appear, its ✕ clears the card). Apply merges through
       the sidebar section, the one place with the router's history; Cancel
@@ -1036,18 +1036,24 @@ it; the extra sorts/filters need a concrete field list first).
       set here comes back as a custom-field condition;
     - the settings section now links with **two** criteria — the state field
       AND a stash id on that source (`stash_id_endpoint`, NOT_NULL) — so a
-      count and the list it opens agree.
+      count and the list it opens agree;
+    - the Discover performer cards carry the state as marks in their count
+      row — the cloud for a performer not in the library, the RSS glyph for
+      `subscribed`, the struck eye for `ignored` — each wrapped so the
+      `.btn-group` flex rule cannot stretch it (`native/PerformerCard.tsx`).
 
-    **Open (2026-11-11):** the dialog's Apply merge can make the list flicker
-    and lock up (seen on /studios with a `child_count` filter): the URL and
-    the filter take turns being rewritten. That is the loop `useFilterURL` in
-    `components/List/util.ts` is built to fall into when an encode/decode
-    round trip does not settle — the old, the committed and the merged filter
-    are three different things. Being traced by logging every
-    `replaceState`/`pushState` with its caller. Two smaller notes: after a
-    reload the dialog's state card does not light up (the condition shows
-    under Stash's generic custom-fields card), and a direct page load can
-    render the state buttons in English until the locale bridge lands.
+    **The Apply loop — fixed (2026-11-11).** The dialog's chip rewording
+    happened after render, and Stash's `FilterTags` measures its tags in a
+    dependency-less `useLayoutEffect`; a reworded chip changed the widths the
+    loop was measuring, and `useFilterURL` kept replacing the address. The fix
+    is two-part: the criterion's own `getLabel`/`getValueLabel` are wrapped
+    once so the words are right on the first render (`state-filter-words.ts`),
+    and the merge waits until the published model's identity has changed
+    before writing, polling until the apply's replacement has landed
+    (`edit-filter-card.ts`). Two smaller notes remain open: after a reload the
+    dialog's state card does not light up (the condition shows under Stash's
+    generic custom-fields card), and a direct page load can render the state
+    buttons in English until the locale bridge lands.
 
 25. **Importing an entity into the library** — needed before a box-only
     performer, studio or tag can be ignored (the state lives on the local
@@ -1059,16 +1065,38 @@ it; the extra sorts/filters need a concrete field list first).
     unreachable; and a "import and ignore" action on the box-only entity's
     page. Its own feature, not a side effect of item 10.
 
-19. **One click subscribes every favourite.** Stash's `favorite` flag is on
-    performers, studios and tags, and each list filter can read it
-    (`findPerformers(performer_filter: {favorite: true})` and the equivalents),
-    so finding the set is one query per kind. The write is the cheap half:
-    the bulk update inputs **do** take `custom_fields`
-    (`BulkPerformerUpdateInput.custom_fields`, and the same on studio and tag
-    — the state row in the bulk dialog uses exactly that), so one mutation per
-    kind sets the flag. Skip entities that are already subscribed so a second
-    click is cheap. Placement open: the settings page (next to the
-    integrations) reads better than a button on the Discover page.
+19. **One click subscribes every favourite — done (2026-11-11).** The
+    settings page has a Favourites section whose dialog lists performer, studio
+    and tag switches: each row counts the kind's favourites and says what the action
+    leaves out (`{n} ignored, skipped`, `{n} already subscribed`). Ignored
+    favourites are never written — a bulk action is not the place to undo an
+    explicit no — and already-subscribed rows are not written again, so the
+    confirm button's count is what it says.
+
+    Two corrections from the live schema (checked by introspection against
+    the test instance's v0.32.0, and against the reference checkout):
+
+    - only `BulkPerformerUpdateInput` carries `custom_fields`; the studio and
+      tag bulk inputs have no such field, despite what this item first said.
+      Performers go out as one `bulkPerformerUpdate`; studios and tags go one
+      `studioUpdate`/`tagUpdate` per entity, four in flight at a time
+      (`features/entity/import-favorites.tsx`).
+    - the performer list filter spells the flag `filter_favorites`;
+      `favorite` is the studio and tag filter's name.
+
+    After the write the entity-state store is refreshed and the settings page
+    refetches its datasets, so the dashboards pick up the new subscriptions.
+
+26. **"New releases" lists only the performers you follow — done (2026-11-11).**
+    The feed selects scenes by the subscription scope (any subscribed
+    performer, studio or tag on them), and the pipeline then grouped **every**
+    linked library performer on those scenes, so a co-star who was never
+    subscribed appeared with their films. The linked snapshot now carries each
+    performer's `plugin.stashDiscoverLite.state` (the browser memo is
+    `linked.v3` — a v2 entry has no state and would empty every group), and
+    `filterPipeline` draws a group only for `subscribed`. The feed itself is
+    not narrowed: the scenes stay in the stream. The performer's own page is
+    unaffected (it reads the catalog by entity id, not by subscription).
 
 ### Layout
 
@@ -1080,11 +1108,12 @@ it; the extra sorts/filters need a concrete field list first).
 
 ### Detail page
 
-16. The Discover performer page gets the subscription switch itself (the same
-    button the Stash performer page carries) for a performer that is in the
-    library, and a button that opens Stash's own performer page. The flag and
-    the write already live in `features/entity/subscription-api`; this is the
-    page drawing them and linking out.
+16. **The Discover performer page's own controls — done (2026-11-11).** The
+    title row draws the same subscribe/ignore pair Stash's entity page carries
+    (`EntityStateButtons`, through `useEntityState`), and the `details-edit`
+    row has Open in Stash (`EntityActions`). The same two exist on
+    Stash's own performer/studio/tag pages, with the Discover link added on
+    their action row. Studio and tag pages carry them too.
 
 ### Polish
 
@@ -1151,7 +1180,7 @@ The dialog now answers to:
 
 Nothing in the UI says any of this. Where the explanation could live:
 
-1. **Settings → the 界面 section (recommended).** The section already exists
+1. **Settings → the Interface section (recommended).** The section already exists
    (`dp.settings.interface`, which holds the after-decision select). One
    static reference block under it — a small table, or native `.setting` rows
    — costs nothing at runtime and sits where the reader looks for settings.
