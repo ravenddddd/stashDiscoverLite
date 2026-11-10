@@ -730,7 +730,89 @@ it; the extra sorts/filters need a concrete field list first).
     linked, otherwise the studio on its source (see "Studio images and library
     state"). The old "studio" metadata line is gone.
 
+28. **Subscribe/ignore on the dialog's own entities.** (Requested 2026-11-11.)
+    The scene dialog lists its performers (`ui/performer-tag-row`), its tags
+    (`TagChip` in `features/modal/ui/details.tsx`) and its studio
+    (`native/StudioCard`); each shows a small cloud at the name when the entity
+    is not in the library. That slot should also carry the entity's state —
+    subscribe and ignore, the same pair the entity pages draw.
+
+    The constraint that shapes it: the state is a custom field on the **local**
+    record, so a source-only entity has nowhere to write. Two cases, and the
+    dialog must not pretend they are one:
+
+    - **In the library** (no cloud today): draw the state control in the
+      cloud's place — the RSS / struck-eye glyphs the cards use, wired through
+      `setEntityState`/`useEntityState` so every surface agrees; the name
+      still opens the entity's page. One row per performer and tag means one
+      shared read of `knownEntityStates`, not a hook per row.
+    - **Source only** (the cloud): either the slot offers the import action
+      (item 25's "import and ignore" shape — create the local record, then
+      write the state), or it keeps the cloud and the controls live on the
+      entity page after import. Decide before building; the first is a longer
+      reach but is what the request implies.
+
+    Open when building it: two buttons or one toggling control (both grey when
+    the state is empty, as the entity pages draw them); whether an ignore needs
+    its confirm; whether the scene card's performer popover — the same
+    `PerformerTagRow` on a hover surface — gets the controls too (clicks there
+    fight navigation, so probably not); and whether the studio card's logo
+    overlay or the name row is the host. The dialog's footer already carries
+    the scene's own want/ignore; this item is about the entities *on* the
+    scene, so the two must not read as the same action.
+
+32. **The dialog keeps a scene the normal view no longer shows.** (Reported
+    2026-11-11.) With the normal scene filter, marking the open scene wanted
+    or ignored leaves the dialog on it; stepping to the previous scene lands on
+    that same marked film, which the list behind has already dropped. The
+    dialog's navigation is a snapshot taken at open (`collectNav` reads the
+    sibling cards), and a decision does not rebuild it — the list behind only
+    applies the change when the dialog closes (`actions.closed()`).
+
+    Expected: the marked scene is out of the dialog's navigation as soon as it
+    is out of the view. Options: rebuild the snapshot from the remaining cards
+    after a decision (the card leaves the grid on close, so it means a second
+    read of the DOM or a filtered snapshot), or filter the snapshot by the
+    decisions store when stepping (`kindOf`). Both the "previous" and "next"
+    edges have the same hole, including the page-edge turn: a blank target
+    must not be opened. Pin it with a test: normal view, mark wanted, step
+    back, expect the neighbour — not the marked scene.
+
 ### Lists
+
+29. **A list that holds one row but promises hundreds, then pages empty.**
+    (Reported 2026-11-11, Discover page.) A view drew one card while its index
+    read something like `1-1 of 8xx`, and every page past the first came back
+    empty. The reach and the rows disagree: `servableRows` answers what the
+    store can draw, but `streamExtent` still takes the reach from the source
+    counter (capped at 2,000), and a `ceiling` is only recorded once an empty
+    read has proved where the list ends — so the pager keeps offering pages to
+    a list that has one row.
+
+    What to capture when it recurs: the address (view, `state`, `upcoming`,
+    `p`, source), the index text, the toolbar's fetched-rows note, the
+    `catalog.stream` answer for that window (`count`, `matched`, `stored`,
+    `total`, `complete`, `pages`, `refreshed`), and whether a refresh makes
+    the reach collapse. The 2026-11-11 trending fix (`matched`) is the same
+    class of bug on the decision views; check whether this one is a normal
+    view whose `count` is small while `stored`/`total` are large, or an entity
+    stream where `rows` and the pager's `knownPages` disagree.
+
+31. **A view of every film, with sorts — "by marked time" first.** (Requested
+    2026-11-11.) A Discover view that lists the whole catalog (not a source
+    window, not a subscription feed), with a sort control. The requested sorts
+    are "by marked time" — when the reader marked a scene wanted or ignored
+    (`decisions.created_at`) — then others, to be discussed.
+
+    Open before building: what "all films" means (every catalog row, the
+    stored source lists, or the missing-only set every current view uses); the
+    paging model (per-window reads like `newest`/`trend` need the server to
+    know the sort, and the trend read's positional table is the precedent);
+    whether "marked time" is the decision's `created_at`, the row's own
+    `fetched_at`, or both as separate sorts; and how rows marked neither sort
+    (last? filtered by the tri-state scene filter like every other list?).
+    The decisions table already stores `created_at` per `(kind, key)`, so the
+    join exists — the work is the sort in `catalog.stream` and the toolbar.
 
 9. **Toolbar filter for normal / wanted / ignored — done (2026-11-10).** One
    icon button that cycles normal → wanted → ignored (`ui/state-filter-button`,
@@ -977,6 +1059,31 @@ it; the extra sorts/filters need a concrete field list first).
     this item's remaining half. Keep the button's double-tap guard (it has one
     for the reload today).
 
+27. **A force-refresh button on the Discover page.** (Requested 2026-11-11.)
+    The page head's refresh button only clears the client caches and re-reads:
+    it touches the box only when `stored < need`, so a list whose twelve-hour
+    clock has not run out keeps its old head. The new button is the explicit
+    override: it calls `refreshStreams(endpoint)`, which sends `reset: true`
+    for `trend` and then for `latest`, re-reads page 1 from the source whatever
+    the clock says, and returns whether anything changed.
+
+    What wiring it means, from item 23's expiry rules:
+
+    - the server answers the head and reports `refreshed: true`; the client
+      must then set `page = 1` and clear `ceilings[trend]` / `ceilings[latest]`
+      (the old reach was measured on the rows the refresh just replaced);
+    - the two reads are source requests: disable the button while they run,
+      keep the existing double-tap guard, and toast the outcome — a quiet
+      ranking and a changed one must not look the same;
+    - entity streams are deliberately out of scope: their twelve-hour number
+      belongs to `Scan`, and this button must not start a walk.
+
+    Open when building it: one button or two (one per list), whether a busy
+    state dims the grid like a page turn, and whether the toast names which
+    list changed. The page head already has a refresh control, so the two
+    meanings ("reload this page" vs "ask the source again") have to read
+    differently at a glance.
+
 ### Entities
 
 10. Performers, studios and tags can be subscribed, ignored, or neither — and
@@ -1164,6 +1271,38 @@ the test instance runs):
 - Everything is wrapped in try/catch and returns the props untouched on any
   failure. A disabled plugin never runs its script, so its card simply has no
   link.
+
+## The plugin sometimes hides Stash's own UI (reported 2026-11-11, to investigate)
+
+30. **Plugin settings and the About page's version/update block go missing.**
+    Observed: the plugin settings section (Stash's Settings → Plugins panel)
+    and the About page's version and "check for updates" area sometimes
+    disappear while the plugin is enabled; other surfaces may be affected too
+    — unknown scope.
+
+    Suspects, cheapest to check first:
+
+    - **stylesheet selectors that reach Stash's classes.** The plugin ships
+      ~800 `.sdr-*` rules, but it also touches native classes
+      (`.card-popovers`, `.detail-header-image`, `.detail-group`,
+      `.recommendation-row-head`, `.btn-group > …`). A `display: none` or a
+      structural override on `.setting*`/`.version*`/`.about*` would explain
+      a section going blank while its header stays. Diff every native-class
+      selector in `src/styles/index.css` against Stash's markup for the
+      settings and About routes.
+    - **patches that can render null.** A `before`/`after` patch that returns
+      null (or drops `children`) takes the subtree with it;
+      `settings-card.tsx` is the only patch today, but a copy in `native/*`
+      that fails to resolve a library would too.
+    - **DOM moves.** The subscribe injector re-places nodes every frame; a
+      re-placement that grabs a Stash node or an element Stash reuses across
+      routes could move a section out of view.
+    - **an exception in a patched render** (React unmounts the subtree).
+
+    Reproduce with the plugin enabled vs disabled on the settings and About
+    routes; check the browser console for thrown render errors and the plugin
+    log for patch failures; then bisect the stylesheet by disabling our
+    stylesheet only.
 
 ## Scene dialog shortcuts — where to explain them (2026-11-10)
 
