@@ -131,6 +131,13 @@ describe("the modal frame", () => {
     open({ index: 0, count: 1, title: "Soon", upcoming: true });
     const badge = document.querySelector(".modal-title .sdr-modal-upcoming");
     expect(badge?.textContent).toBe("Preview");
+    // At the head of the title, not trailing it.
+    expect(document.querySelector(".modal-title")?.firstElementChild).toBe(
+      badge
+    );
+    expect(document.querySelector(".modal-title")?.textContent).toBe(
+      "PreviewSoon"
+    );
 
     open({ index: 0, count: 1, title: "Out" });
     expect(document.querySelector(".sdr-modal-upcoming")).toBeNull();

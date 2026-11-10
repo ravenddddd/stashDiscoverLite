@@ -190,6 +190,14 @@ body.sdr-modal-metrics.modal-open {
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
+/* The dialog's "preview" mark: the same purple as the card's countdown
+   ribbon — it is the same statement in the same place in the reader's
+   reading, so it wears the same colour. */
+.sdr-modal-upcoming {
+  background-color: rgba(87, 58, 174, 0.9);
+  color: #fff;
+  vertical-align: middle;
+}
 .sdr-modal-nav {
   /* Outside the dialog, fixed so the body's scrolling cannot move it. Above
      the modal (1050) and its backdrop (1040). The round button matches the

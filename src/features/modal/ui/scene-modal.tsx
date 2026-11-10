@@ -466,12 +466,12 @@ export function SceneModal(): unknown {
       >
         <ModalHeader closeButton closeLabel={t("modal.close")}>
           <ModalTitle>
-            {snapshot.nav.title}
             {snapshot.nav.upcoming ? (
-              <Badge variant="secondary" className="ml-2 sdr-modal-upcoming">
+              <Badge variant="secondary" className="mr-2 sdr-modal-upcoming">
                 {t("card.preview")}
               </Badge>
             ) : null}
+            {snapshot.nav.title}
           </ModalTitle>
         </ModalHeader>
         <ModalBody className="sdr-modal-body">
