@@ -1,5 +1,6 @@
 /**
- * Overlay behaviour shared by the scene modal and the discover page's dialogs.
+ * Overlay behaviour for the scene modal: a wheel that cannot escape it, and a
+ * backdrop click that only closes on a deliberate press.
  */
 
 /**
@@ -38,10 +39,10 @@ export function guardScrollChain(overlay: HTMLElement): void {
  * Close a Bootstrap modal on a backdrop click, without the drag misfire.
  *
  * React-Bootstrap closes on any click whose target is the `.modal` element,
- * which includes the press-inside / release-outside gesture. This guards the
- * same way `bindOverlayClose` does — the press must start on the backdrop, stay
- * within 8px and finish within 700ms — and swallows every backdrop-targeted
- * click so the component's own handler cannot close on a drag.
+ * which includes the press-inside / release-outside gesture. The press must
+ * start on the backdrop, stay within 8px and finish within 700ms; every
+ * backdrop-targeted click is swallowed so the component's own handler cannot
+ * close on a drag.
  *
  * `backdrop="static"` is the caller's half of the contract: it keeps
  * React-Bootstrap from acting on the click before this runs.
@@ -78,42 +79,4 @@ export function bindModalBackdropClose(
     modal.removeEventListener("pointerdown", onPointerDown, true);
     modal.removeEventListener("click", onClick, true);
   };
-}
-
-/**
- * Close on a backdrop click, without the press-drag-release misfire.
- *
- * A click's target is the common ancestor of mousedown/mouseup, so pressing
- * inside the dialog and releasing on the backdrop would look like a click on
- * the backdrop. Requiring the press to start there, a small movement and a
- * short hold fixes it; keyboard-triggered clicks (detail === 0) never close.
- */
-export function bindOverlayClose(
-  overlay: HTMLElement,
-  close: () => void
-): void {
-  let downOn = false;
-  let startX = 0;
-  let startY = 0;
-  let startedAt = 0;
-
-  overlay.addEventListener(
-    "pointerdown",
-    (event) => {
-      downOn = event.target === overlay;
-      startX = event.clientX;
-      startY = event.clientY;
-      startedAt = Date.now();
-    },
-    true
-  );
-
-  overlay.addEventListener("click", (event) => {
-    if (event.detail === 0) return;
-    if (event.target !== overlay || !downOn) return;
-    if (Math.abs(event.clientX - startX) > 8) return;
-    if (Math.abs(event.clientY - startY) > 8) return;
-    if (Date.now() - startedAt > 700) return;
-    close();
-  });
 }

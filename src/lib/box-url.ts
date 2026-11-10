@@ -13,11 +13,3 @@ export function boxWebBase(endpoint: string): string {
     return endpoint.replace(/\/graphql\/?$/, "").replace(/\/+$/, "");
   }
 }
-
-export function boxSceneUrl(endpoint: string, sceneId: string): string {
-  return `${boxWebBase(endpoint)}/scenes/${sceneId}`;
-}
-
-export function boxStudioUrl(endpoint: string, studioId: string): string {
-  return `${boxWebBase(endpoint)}/studios/${studioId}`;
-}
