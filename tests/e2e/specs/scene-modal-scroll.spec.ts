@@ -93,7 +93,9 @@ test("flipping scenes resets the modal's scroll position", async ({ page }) => {
     requestAnimationFrame(sample);
   });
 
-  await page.keyboard.press("ArrowRight");
+  // A scene step is the modified arrow (8e74b18); plain ←/→ is the carousel,
+  // and a one-image scene leaves it where it is.
+  await page.keyboard.press("Control+ArrowRight");
   // The next row depends on what else the shared catalog holds, so the spec
   // asserts that the flip happened, not which scene it landed on.
   await expect(page.locator(".sdr-scene-modal .modal-title")).not.toHaveText(
