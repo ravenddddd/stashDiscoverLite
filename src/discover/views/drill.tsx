@@ -78,6 +78,28 @@ export const DRILL: Record<string, DrillConfig> = {
   },
 };
 
+/**
+ * What the list can answer, and when its head was last read.
+ *
+ * The rows the stored source pages hold, and the age of the 12-hour clock —
+ * not the background sync's, which the settings page reports and which says
+ * nothing about the list on screen. Drawn at the right of the toolbar row.
+ */
+export function streamNoteText(
+  data: { confirmedAt?: number },
+  extent: { cached: number } | null
+): string {
+  if (!extent) return "";
+  return [
+    t("dp.pager.cached", { cached: extent.cached }),
+    data.confirmedAt
+      ? t("dp.pager.confirmed", {
+          age: ageText(Date.now() - data.confirmedAt),
+        })
+      : t("dp.pager.unconfirmed"),
+  ].join(" · ");
+}
+
 export function DrillView(props: { view: string }): unknown {
   const config = DRILL[props.view];
   const data = config
@@ -232,21 +254,7 @@ export function DrillView(props: { view: string }): unknown {
     return delta > 0 ? (cards[0] ?? null) : (cards[cards.length - 1] ?? null);
   };
 
-  // What the list can answer right now: how many rows the stored source pages
-  // hold against the reach the pager shows, and when their head was last
-  // confirmed against the source (the 12-hour clock, not the background
-  // sync's). Two different questions, and the reason a column of numbers is
-  // worth one muted line under the index.
-  const streamNote = extent
-    ? [
-        t("dp.pager.cached", { cached: extent.cached }),
-        data.confirmedAt
-          ? t("dp.pager.confirmed", {
-              age: ageText(Date.now() - data.confirmedAt),
-            })
-          : t("dp.pager.unconfirmed"),
-      ].join(" · ")
-    : "";
+  const streamNote = streamNoteText(data, extent);
 
   const trimNote = data.cacheTrim ? (
     <button
@@ -315,6 +323,7 @@ export function DrillView(props: { view: string }): unknown {
           onReleasedOnly={toggleReleased}
           sceneState={sceneState}
           onSceneState={(next) => pageActions().setSceneState?.(next)}
+          status={streamNote}
         />
       }
       index={
@@ -323,17 +332,7 @@ export function DrillView(props: { view: string }): unknown {
           itemsPerPage={perPage}
           currentPage={state.page}
           totalItems={totalItems}
-          metadataByline={
-            streamNote ? (
-              <>
-                {streamNote}
-                {trimNote ? " · " : ""}
-                {trimNote}
-              </>
-            ) : (
-              trimNote
-            )
-          }
+          metadataByline={trimNote}
         />
       }
       pager={

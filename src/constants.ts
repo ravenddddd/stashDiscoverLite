@@ -14,7 +14,7 @@ export const PLUGIN_ID = "stashDiscover-ravend";
  * this is the name it is linked and bookmarked under.
  */
 export const DISCOVER_PATH = "/plugins/stashDiscoverLite";
-export const PLUGIN_VERSION = "3.31.557";
+export const PLUGIN_VERSION = "3.31.558";
 
 export const SCENE_SAVED_EVENT = "sdr:scene-saved";
 /** Fired after a catalog sync wrote at least one page. */

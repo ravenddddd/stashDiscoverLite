@@ -13,6 +13,25 @@ import { useTabView } from "../state/tab-view";
 // biome-ignore lint/correctness/noUnusedImports: JSX uses it (classic transform)
 import { React } from "@/ui/react";
 
+/** The list's own facts, drawn at the right of the toolbar row. */
+export function TabStatus(): unknown {
+  const state = useTabView((view) => view.footer);
+  if (!state.visible) return null;
+  // What the list can answer, and when its head was last read: the two facts
+  // a reader otherwise has to guess from a page that stops early.
+  return (
+    <>
+      {t("dp.pager.cached", { cached: state.cached })}
+      {" · "}
+      {state.confirmedAt
+        ? t("dp.pager.confirmed", {
+            age: ageText(Date.now() - state.confirmedAt),
+          })
+        : t("dp.pager.unconfirmed")}
+    </>
+  );
+}
+
 export function TabFooter({ part }: { part: "index" | "pager" }): unknown {
   const state = useTabView((view) => view.footer);
   if (!state.visible) return null;
@@ -20,17 +39,7 @@ export function TabFooter({ part }: { part: "index" | "pager" }): unknown {
   if (part === "index" && state.loading) return null;
 
   if (part === "index") {
-    // What the list can answer, and when it was last confirmed against the
-    // source: the two facts a reader otherwise has to guess from a page that
-    // stops early.
-    const byline: string[] = [
-      t("dp.pager.cached", { cached: state.cached }),
-      state.confirmedAt
-        ? t("dp.pager.confirmed", {
-            age: ageText(Date.now() - state.confirmedAt),
-          })
-        : t("dp.pager.unconfirmed"),
-    ];
+    const byline: string[] = [];
     if (state.searching) {
       byline.push(
         t("tab.footer.matched", {

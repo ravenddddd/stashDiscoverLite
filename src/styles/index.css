@@ -1593,6 +1593,32 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   justify-content: center;
 }
 .sdr-tabsel .btn svg { width: 15px; height: 15px; }
+/* The list's own facts, at the far right of the toolbar row.
+ *
+ * Absolutely placed, not a flex item: Stash's row centres its controls, and an
+ * auto margin would take the free space the centring wants — the whole toolbar
+ * would slide left just to carry one line of text. Taken out of flow, the row
+ * keeps its shape and this sits at its edge. */
+.filtered-list-toolbar {
+  position: relative;
+}
+.sdr-toolbar-status {
+  color: var(--sdr-sx-tx2);
+  font-size: 13px;
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+/* Once the centred controls reach the edge there is no room for it; the list
+ * it describes is still there. */
+@media (max-width: 1050px) {
+  .sdr-toolbar-status {
+    display: none;
+  }
+}
+
 .sdr-tab-pane.is-selecting .filtered-list-toolbar {
   position: sticky;
   /* 桌面端 Stash 顶栏是 fixed 48.75px / z-index 1030，sticky top:0 会被它整个

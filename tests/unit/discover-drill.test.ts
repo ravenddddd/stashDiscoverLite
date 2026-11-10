@@ -8,7 +8,7 @@ import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/discover/context";
 import { installReactDom } from "./helpers/react-dom";
 import { dpSetPrefs, pageState } from "@/discover/state";
-import { DrillView } from "@/discover/views/drill";
+import { DrillView, streamNoteText } from "@/discover/views/drill";
 
 const render = vi.fn();
 
@@ -221,25 +221,21 @@ describe("the drill view", () => {
     expect(content.querySelector(".sdr-tab-footer .sdr-pager")).toBeNull();
   });
 
-  it("says what the list answers and when its head was confirmed", () => {
-    dpSetPrefs({ perPage: 40 });
-    pageState.d = {
-      newest: {
-        items: [scene(1)],
-        offset: 0,
-        limit: 40,
-        count: 90,
-        total: 5000,
-        stored: 200,
-        confirmedAt: Date.now() - 2 * 3_600_000,
-      },
+  it("says what the list answers and when its head was refreshed", () => {
+    const extent = {
+      total: 2000,
+      jumpPages: 3,
+      cached: 90,
     };
-    const content = renderTree(
-      React.createElement(DrillView, { view: "newest" })
-    ).container;
-    const index = content.querySelector(".paginationIndex");
-    expect(index?.textContent).toContain("90 fetched");
-    expect(index?.textContent).toContain("confirmed 2 h ago");
+    expect(
+      streamNoteText({ confirmedAt: Date.now() - 2 * 3_600_000 }, extent)
+    ).toBe("90 fetched · refreshed 2 h ago");
+    // Nothing confirmed yet is said, rather than a fake age.
+    expect(streamNoteText({ confirmedAt: 0 }, extent)).toBe(
+      "90 fetched · not refreshed yet"
+    );
+    // A list that is not windowed (Subscribed) carries no note.
+    expect(streamNoteText({ confirmedAt: Date.now() }, null)).toBe("");
   });
 
   it("swaps the grid for Stash's loading panel while a page is read", () => {

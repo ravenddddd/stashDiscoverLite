@@ -213,9 +213,9 @@ describe("publishing", () => {
     renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
-    const index = container.querySelector(".paginationIndex");
-    expect(index?.textContent).toContain("198 fetched");
-    expect(index?.textContent).toContain("confirmed 1 h ago");
+    const status = container.querySelector(".sdr-toolbar-status");
+    expect(status?.textContent).toContain("198 fetched");
+    expect(status?.textContent).toContain("refreshed 1 h ago");
   });
 
   it("publishes what the list has cached and when it was confirmed", () => {

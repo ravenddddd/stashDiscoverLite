@@ -13,6 +13,7 @@ import { Button } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 import { FilteredToolbar } from "@/ui/filtered-toolbar";
+import { TabStatus } from "./footer";
 import { SourceSwitch } from "@/ui/source-switch";
 import { SelectionBar } from "./selection-bar";
 import {
@@ -58,6 +59,7 @@ export function TabToolbar(): unknown {
           </Button>
         ) : null
       }
+      status={<TabStatus />}
       sourceSwitch={
         <SourceSwitch
           id="sdr-tab-source"

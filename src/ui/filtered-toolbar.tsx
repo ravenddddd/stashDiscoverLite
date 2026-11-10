@@ -53,6 +53,13 @@ export function FilteredToolbar(props: {
   sourceSwitch?: unknown;
   /** The tab's multi-select bar, when selection mode is on. */
   selection?: unknown;
+  /**
+   * A quiet fact about the list, drawn at the far right of the row: how many
+   * rows are stored here and when the head was last read. It describes the
+   * list, not the controls beside it, and it is the last thing to give way on
+   * a narrow screen.
+   */
+  status?: unknown;
 }): unknown {
   const [draft, setDraft] = React.useState(props.search);
   const [composing, setComposing] = React.useState(false);
@@ -158,6 +165,10 @@ export function FilteredToolbar(props: {
       <div className="zoom-slider-container">
         <ZoomSelect zoomIndex={props.zoom} onChangeZoom={props.onZoom} />
       </div>
+
+      {props.status ? (
+        <span className="sdr-toolbar-status">{props.status}</span>
+      ) : null}
     </ButtonToolbar>
   );
 }
