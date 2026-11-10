@@ -319,6 +319,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             )
 
     state = streams.get(conn, endpoint, key) or {}
+    matched = None
     if kind == "trend":
         pairs = trend.page(
             conn,
@@ -330,6 +331,16 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             # A ranking is not a date window, but it can hold a pre-order:
             # "released only" (the default) drops those, the same way the
             # catalog read does.
+            released_before=None if include_upcoming else _today(),
+        )
+        # What the filters leave of the stored ranking. A trend page's `count`
+        # is its own length, so without this a "wanted" view of a 200-row
+        # ranking promised 200 rows while holding four.
+        matched = trend.filtered_count(
+            conn,
+            endpoint,
+            missing_only=payload.get("missing_only") is True,
+            decision=_decision_mode(payload),
             released_before=None if include_upcoming else _today(),
         )
         cards = catalog.cards_for(
@@ -377,6 +388,8 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         "stream": key,
         "scenes": scenes,
         "count": count,
+        # Ranking only: the rows the filters leave in the stored ranking.
+        "matched": matched,
         "hidden_ignored": hidden_ignored,
         "total": int(state.get("total") or 0),
         "released_total": state.get("total_released"),

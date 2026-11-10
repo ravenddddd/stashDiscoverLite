@@ -32,19 +32,19 @@ def clear(conn, endpoint):
     conn.commit()
 
 
-def page(conn, endpoint, limit, offset, missing_only=False, decision=None,
-         released_before=None):
-    """`(scene_id, rank)` in rank order.
+def _filter_clause(missing_only=False, decision=None, released_before=None):
+    """The WHERE continuation `page` and `filtered_count` share.
 
     `missing_only` leaves out the rows the library owns, by the same
     ownership key the catalog read uses (`owned_keys.key`, the lowercased
     `<endpoint>:<scene id>`). `decision` is the tri-state scene filter: the
     same keys, from the `decisions` table — `wanted` keeps only wanted rows,
     `ignored` only ignored ones, and `normal` drops both, which is the plain
-    unfiltered ranking. Both clauses run before LIMIT/OFFSET, so the page is a
-    slice of the filtered ranking and its order is unchanged. `released_before`
-    drops the rows dated after that day (a ranking can carry a pre-order), by the
-    same rule the catalog read applies; a row with no date is not a release.
+    unfiltered ranking. `released_before` drops the rows dated after that day
+    (a ranking can carry a pre-order), by the same rule the catalog read
+    applies; a row with no date is not a release.
+
+    Returns `(sql, params)` — the params are the clause's own, in order.
     """
     clause = ""
     if missing_only:
@@ -88,7 +88,7 @@ def page(conn, endpoint, limit, offset, missing_only=False, decision=None,
         " WHERE st.endpoint = t.endpoint AND st.box_scene_id = t.scene_id"
         "  AND i.state = 'ignored')"
     )
-    params = [endpoint]
+    params = []
     if released_before:
         clause += (
             " AND EXISTS (SELECT 1 FROM scenes s"
@@ -97,16 +97,43 @@ def page(conn, endpoint, limit, offset, missing_only=False, decision=None,
             " AND s.release_date <= ?)"
         )
         params.append(released_before)
-    params.extend([limit, offset])
+    return clause, params
+
+
+def page(conn, endpoint, limit, offset, missing_only=False, decision=None,
+         released_before=None):
+    """`(scene_id, rank)` in rank order, under the shared filters.
+
+    Both clauses run before LIMIT/OFFSET, so the page is a slice of the
+    filtered ranking and its order is unchanged.
+    """
+    clause, params = _filter_clause(missing_only, decision, released_before)
     return [
         (row[0], int(row[1]))
         for row in conn.execute(
             "SELECT t.scene_id, t.rank FROM trend t WHERE t.endpoint=?"
             + clause
             + " ORDER BY t.rank LIMIT ? OFFSET ?",
-            params,
+            [endpoint, *params, limit, offset],
         )
     ]
+
+
+def filtered_count(conn, endpoint, missing_only=False, decision=None,
+                   released_before=None):
+    """How many stored ranking rows the same filters leave.
+
+    The page's `count` is its own length; this is the list's size, which the
+    pager needs — "wanted" on a 200-row ranking may hold four rows, and the
+    index must say four, not two hundred.
+    """
+    clause, params = _filter_clause(missing_only, decision, released_before)
+    return int(
+        conn.execute(
+            "SELECT COUNT(*) FROM trend t WHERE t.endpoint=?" + clause,
+            [endpoint, *params],
+        ).fetchone()[0]
+    )
 
 
 def count(conn, endpoint):

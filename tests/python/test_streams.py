@@ -364,6 +364,46 @@ class StreamTest(unittest.TestCase):
         self.assertNotIn("s0001", normal)
         self.assertEqual(len(normal), 40)
 
+    def test_a_trend_read_reports_the_size_the_filters_leave(self):
+        # A trend page's `count` is its own length, so the pager cannot read a
+        # list's size off it: "wanted" over a 100-row ranking holds one row,
+        # and the index has to say one, not a page.
+        source = FakeSource(total=150)
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": "trend", "limit": 40}, source
+        )
+        conn = db.connect(db.db_path(self.dir))
+        conn.executemany(
+            "INSERT INTO decisions(kind, key, created_at) VALUES(?, ?, ?)",
+            [
+                ("wanted", "{}:s0000".format(ENDPOINT).lower(), 1),
+                ("ignored", "{}:s0001".format(ENDPOINT).lower(), 1),
+            ],
+        )
+        conn.commit()
+        conn.close()
+
+        def read(**extra):
+            return self.run_op(
+                {
+                    "endpoint": ENDPOINT,
+                    "stream": "trend",
+                    "limit": 40,
+                    **extra,
+                },
+                source,
+            )
+
+        self.assertEqual(read(only_wanted=True)["matched"], 1)
+        self.assertEqual(read(only_ignored=True)["matched"], 1)
+        # `normal` drops both decided rows, out of the 100 the page stored.
+        self.assertEqual(read(exclude_wanted=True)["matched"], 98)
+        # The newest read answers its own shape; there is no `matched` there.
+        latest = self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source
+        )
+        self.assertIsNone(latest["matched"])
+
     def test_a_decision_view_does_not_walk_the_source(self):
         # "Wanted" is a view over the rows already stored. Walking the source
         # to fill its slice would hunt the whole filmography for the few

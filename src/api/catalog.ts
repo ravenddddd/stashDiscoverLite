@@ -101,6 +101,12 @@ export interface CatalogStreamResult {
   pages: number;
   /** Rows those pages hold — the range the pager may jump within. */
   stored: number;
+  /**
+   * Ranking reads only: the rows the request's filters (missing, released,
+   * decision) leave in the stored ranking. A trend page's `count` is the
+   * page's own length, so a decision view's size is read from here.
+   */
+  matched?: number | null;
   fetched_at: number;
   /**
    * The store holds the list whole. For an entity that is judged by rows

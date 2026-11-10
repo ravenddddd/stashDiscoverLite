@@ -369,6 +369,30 @@ describe("servableRows", () => {
     // …and it falls back to the page when nothing is stored yet.
     expect(servableRows(row({ count: 9 }), "trending")).toBe(9);
   });
+
+  it("trending answers the size the filters leave, not a page's length", () => {
+    // A wanted view over a 200-row ranking holding four rows: the index must
+    // say four. `count` there is the page's own length.
+    expect(
+      servableRows(
+        row({
+          count: 4,
+          stored: 200,
+          total: 12200,
+          matched: 4,
+          exhaustive: true,
+        }),
+        "trending"
+      )
+    ).toBe(4);
+    // The normal view's filtered size is what the fetched-rows note names.
+    expect(
+      servableRows(
+        row({ count: 40, stored: 200, total: 12200, matched: 170 }),
+        "trending"
+      )
+    ).toBe(170);
+  });
 });
 
 describe("streamExtent", () => {
@@ -426,6 +450,25 @@ describe("streamExtent", () => {
     );
     expect(wanted.total).toBe(3);
     expect(wanted.jumpPages).toBe(1);
+  });
+
+  it("a trending decision view ends where the filters do", () => {
+    // "Wanted" over the stored ranking: its total is the filtered size (the
+    // ranking's source count says nothing about what the reader marked).
+    const extent = streamExtent(
+      row({
+        count: 4,
+        stored: 200,
+        total: 12200,
+        matched: 4,
+        exhaustive: true,
+      }),
+      "trending",
+      40
+    );
+    expect(extent.total).toBe(4);
+    expect(extent.jumpPages).toBe(1);
+    expect(extent.cached).toBe(4);
   });
 
   it("caps the reach at the offset a read proved empty", () => {

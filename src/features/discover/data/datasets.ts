@@ -81,7 +81,7 @@ export function servableRows(
   result:
     | Pick<
         TrendingResult,
-        "count" | "total" | "stored" | "complete" | "exhaustive"
+        "count" | "total" | "stored" | "complete" | "exhaustive" | "matched"
       >
     | null
     | undefined,
@@ -91,6 +91,9 @@ export function servableRows(
   const stored = toInt(result?.stored);
   const total = toInt(result?.total);
   if (stream === "trending") {
+    // The ranking read answers the filtered size itself: a page's length
+    // says nothing about a "wanted" view of it.
+    if (typeof result?.matched === "number") return toInt(result.matched);
     return stored > 0 ? (total > 0 ? Math.min(stored, total) : stored) : count;
   }
   if (result?.exhaustive === true) return count;
@@ -116,7 +119,7 @@ export function streamExtent(
   result:
     | (Pick<
         TrendingResult,
-        "count" | "total" | "stored" | "complete" | "exhaustive"
+        "count" | "total" | "stored" | "complete" | "exhaustive" | "matched"
       > & {
         /** The source's released count, when the read reported one. */
         releasedTotal?: number | null;
@@ -212,6 +215,13 @@ export interface TrendingResult {
   limit: number;
   /** Newest: the matching rows the store holds. Trending: this page's rows. */
   count: number;
+  /**
+   * Trending only: how many rows of the stored ranking the read's filters
+   * (missing, released, decision) leave. `count` is a page's length there, so
+   * this is what an exhaustive view's size — and the fetched-rows note —
+   * must be read from.
+   */
+  matched?: number;
   /** The count the source reported, as the stream last saw it. */
   total: number;
   /** Rows the stored source pages hold — the range the pager may jump within. */
@@ -469,6 +479,10 @@ function getStreamData(
         offset,
         limit,
         count: toInt(result?.count),
+        matched:
+          typeof result?.matched === "number"
+            ? toInt(result.matched)
+            : undefined,
         total: toInt(result?.total),
         stored: toInt(result?.stored),
         complete: result?.complete === true,
