@@ -43,26 +43,6 @@ export function localImage(url: string | null | undefined): string | undefined {
 }
 
 /**
- * Points `img` at the local file when the sync downloaded one, else at the
- * source URL, else at `fallback` (a letter avatar). A failed load falls back
- * once; the negative cache keeps a broken URL from being retried.
- */
-export function cacheImage(
-  img: HTMLImageElement,
-  url?: string | null,
-  fallback?: string | null
-): void {
-  const source = url || "";
-  const alt = fallback || "";
-  img.src = (source && localImage(source)) || source || alt;
-  if (alt) {
-    img.onerror = function () {
-      if (this.src !== alt) this.src = alt;
-    };
-  }
-}
-
-/**
  * Queues source URLs for the background prefetch. The queue is drained one
  * operation at a time while the sync loop keeps going; a URL is attempted once
  * per session, and the backend remembers failures for an hour.

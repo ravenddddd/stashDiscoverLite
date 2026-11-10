@@ -6,7 +6,6 @@
  * The page shell owns painting and the source select; both register here, so
  * this module never imports the shell that imports it.
  */
-import { clearAllImgFail } from "@/stores/image-fail";
 import {
   getDiscoverData,
   getLatestData,
@@ -256,15 +255,10 @@ export function pollSettled(keys: string[], done: () => void): void {
   }, 60_000);
 }
 
-/**
- * The refresh entry point: drop the local memos, then refetch.
- * The image-failure cache is cleared too — a transient network error would
- * otherwise keep the new cards' covers empty after the refresh (2026-10-31).
- */
+/** The refresh entry point: drop the local memos, then refetch. */
 export function refreshAll(): Promise<unknown> {
   return resolveBase().then((base: { source: { host: string } }) => {
     invalidateLocalMemos();
-    clearAllImgFail();
     return base;
   });
 }
