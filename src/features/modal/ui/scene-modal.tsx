@@ -11,7 +11,6 @@
  * The body itself is built by `main.ts` and mounted into the host below; see
  * `buildModalBody`.
  */
-import { guardScrollChain } from "@/lib/overlay";
 import { t } from "@/lib/i18n";
 import {
   Modal,
@@ -303,16 +302,14 @@ export function SceneModal(): unknown {
     };
   }, [snapshot.open, snapshot.seq]);
 
-  // Wheel containment and arrow placement, rebound per open. The element
-  // only exists after the modal has rendered, so each pass looks it up
-  // rather than holding a ref across renders.
+  // Swipe and arrow placement, rebound per open. The element only exists
+  // after the modal has rendered, so each pass looks it up rather than
+  // holding a ref across renders.
   React.useEffect(() => {
     if (!snapshot.open) return;
     const modal = document.querySelector<HTMLElement>(".sdr-scene-modal");
     const body = modal?.querySelector<HTMLElement>(".modal-body");
     if (!modal || !body) return;
-
-    guardScrollChain(modal);
 
     // Swipe on the body navigates scenes; the carousel owns swipes that start
     // on its hero.
