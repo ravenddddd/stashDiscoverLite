@@ -284,6 +284,64 @@ in the settings page next to the worker status.
 The filter sidebar was never ported — it needs a `ListFilterModel` equivalent —
 and is the last native-parity item tracked in `doc/ui-parity.md`.
 
+## Native tooltips for the chrome (2026-11-10, not started)
+
+The plugin's own controls mostly use Stash's `OverlayTrigger` + `Tooltip`
+already (eight files: `released-picker`, `scene-state-picker`,
+`state-filter-button`, `filtered-toolbar`, `SortBySelect`, `request-stats`,
+`CountryFlag`, `PopoverCountButton`), while other controls fall back to the
+browser's `title` attribute. Side by side in one toolbar, the two read as
+different products: the browser's waits a second, is unstyled, and cannot be
+placed.
+
+The repository holds **67 `title=` attributes in 31 files**, in three groups:
+
+| | | |
+|---|---|---|
+| **Component props** (~12) | `overview.tsx`'s `<Section title=…>`, the tab panels' `title={tabTitle(…)}`, `tab-pane`'s `<SourceNotice title=…>` | not tooltips at all; nothing to change |
+| **Content hints** (~10) | `scene-card`'s tags and performers, `search-panel`'s `<td title>`, `stat-tile`'s SVG `<rect title>` | per-row per-card; leave them |
+| **Control hints** (~15) | the dialog's prev/next arrows, the selection bar, the search panel's advanced/open buttons, the connection badge, the source picker, the cache-trim button, the toolbar's disabled search box | the ones worth converting |
+
+Plus **23 in `src/native/`**, which are copies of Stash's own components
+(header carries the revision and licence) — Stash uses `title` there itself,
+so converting them means diverging from the copy.
+
+Why not convert everything:
+
+- **Per-card overlays.** A 40-card grid with two hints per card is ~120
+  `OverlayTrigger` instances; Stash's own cards keep `title` for that reason.
+- **Touch.** A hover tooltip never appears on a phone, while `title` at least
+  shows on a long press. Anything whose only statement is the hint has to gain
+  a visible label or an `aria-label` first.
+- **Screen readers.** A Bootstrap tooltip is not announced; an icon-only
+  button still needs its `aria-label` (most already have one).
+- **Tests.** Ten assertions read `getAttribute("title")` today
+  (`jackett-status`, `qb-status`, `modal-details`, `source-order-list`,
+  `tab-render`, `native-performer-page`, …) and move to the tooltip's text.
+
+Shape: one helper, `src/ui/tip.tsx` —
+
+```tsx
+<Tip text={t("tab.select.exit")}><Button … /></Tip>
+```
+
+— wrapping `OverlayTrigger` + `Tooltip` with a generated `id`,
+`trigger={["hover", "focus"]}` and an optional `placement`. Two rules the
+helper must carry, both learned from `native/stash.ts`:
+
+- `OverlayTrigger` renders **null** when `PluginApi.libraries.Bootstrap` is
+  absent (so do the `libraries()`-backed shims), which would take the child
+  with it — in jsdom and on a host without the namespace the helper must
+  render its children directly, and keep `title` as the fallback.
+- A disabled `<input>`/`<select>` does not fire hover events; those sites need
+  a wrapper element (the toolbar's locked search box and sort select, two of
+  the ~15).
+
+Open when it is picked up: the exact scope (the ~15 control hints is the
+recommendation; the cards and tables stay), and whether the two
+"reason" hints that carry information found nowhere else — the cache-trim
+button and the connection badge — keep `title` for touch.
+
 ## Studio images and library state
 
 **Done (2026-11-09)**, with two deliberately different surfaces:
