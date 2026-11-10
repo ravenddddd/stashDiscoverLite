@@ -90,8 +90,6 @@ export interface SessionState {
   tabComplete: boolean;
   /** Rows the stored source pages hold: how far the pager may jump. */
   tabStored: number;
-  /** Rows this entity has in the catalog, no filter: what the byline names. */
-  tabRows: number;
   /** A page read (or the whole-list read behind one) is in flight. */
   pageLoading: boolean;
   tabPages: number;
@@ -132,7 +130,6 @@ export const sessionState: SessionState = {
   tabOwned: 0,
   tabComplete: false,
   tabStored: 0,
-  tabRows: 0,
   pageLoading: false,
   tabPages: 0,
   tabFetchedAt: 0,

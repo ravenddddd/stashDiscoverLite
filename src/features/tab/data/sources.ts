@@ -95,7 +95,6 @@ function applyPage(result: CatalogTabPage): void {
   _state.tabTotal = result.total;
   _state.tabComplete = result.complete;
   _state.tabStored = result.stored;
-  _state.tabRows = result.rows;
   _state.tabPages = result.pages;
   _state.tabFetchedAt = result.fetchedAt;
   _state.hiddenIgnored = result.hiddenIgnored;
@@ -129,7 +128,6 @@ export async function confirmTabHead(): Promise<boolean> {
   if (!result.refreshed) return false;
   // The head moved: everything the counters say came with it.
   _state.tabTotal = result.total;
-  _state.tabRows = result.rows;
   _state.tabStored = result.stored;
   _state.tabPages = result.pages;
   _state.tabFetchedAt = result.fetchedAt;

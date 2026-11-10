@@ -139,7 +139,6 @@ beforeEach(() => {
     findOpen: false,
     tabComplete: false,
     tabStored: 0,
-    tabRows: 0,
     tabTotal: 0,
     tabOwned: 0,
     tabPages: 0,
@@ -205,7 +204,7 @@ describe("publishing", () => {
     mountPane();
     sessionState.tabComplete = false;
     sessionState.tabStored = 200;
-    sessionState.tabRows = 198;
+    sessionState.filteredCount = 198;
     sessionState.tabTotal = 210;
     sessionState.tabOwned = 10;
     sessionState.tabFetchedAt = Date.now() - 3_600_000;
@@ -222,7 +221,7 @@ describe("publishing", () => {
     mountPane();
     sessionState.tabComplete = false;
     sessionState.tabStored = 200;
-    sessionState.tabRows = 198;
+    sessionState.filteredCount = 198;
     sessionState.tabTotal = 210;
     sessionState.tabOwned = 10;
     sessionState.tabFetchedAt = 1_700_000_000_000;

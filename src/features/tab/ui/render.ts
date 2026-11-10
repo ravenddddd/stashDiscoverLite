@@ -100,7 +100,7 @@ export function renderTabContent(): void {
       perPage: _state.perPage,
       ignoredShown: _state.sceneState === "normal" ? _state.hiddenIgnored : 0,
       searching,
-      cached: _state.tabRows,
+      cached: _state.filteredCount,
       reach: total,
       complete: local,
       confirmedAt: _state.tabFetchedAt,

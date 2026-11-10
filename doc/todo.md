@@ -332,8 +332,9 @@ in the reader's terms:
 
 - what the 12-hour number is ("the head of this list was last checked with
   the source at …"), and that it is *not* the background sync's clock;
-- what the two numbers under the pager mean: the rows stored here, and the
-  reach (`1-40 of 2,000` — the list's ceiling, not its size);
+- what the two numbers mean: the rows this list can show from the store (the
+  toolbar's `已抓取 N 部`), and the reach (`1-40 of 2,000` — the list's ceiling,
+  not its size);
 - why a list sometimes stops early (only what has been fetched is local) and
   what the scan button does when it appears (a full walk — the only thing
   that finds a backdated addition);
