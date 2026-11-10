@@ -154,7 +154,7 @@ def sync_status(conn, payload, _plugin_dir=None, stash=None):
     }
 
 
-def trend_performers(conn, payload, _plugin_dir=None):
+def trend_performers(conn, payload, plugin_dir=None):
     """The performers in the stored ranking, in first-seen rank order."""
     endpoint = fields.part(payload, "endpoint")
     limit = payload.get("limit", 24)
@@ -165,7 +165,9 @@ def trend_performers(conn, payload, _plugin_dir=None):
     genders = genders if isinstance(genders, list) else []
     return {
         "endpoint": endpoint,
-        "performers": trend.performers(conn, endpoint, limit, genders),
+        "performers": catalog.verify_performer_images(
+            conn, plugin_dir, trend.performers(conn, endpoint, limit, genders)
+        ),
         "fetched_at": trend.fetched_at(conn, endpoint),
     }
 

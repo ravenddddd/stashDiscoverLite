@@ -69,6 +69,15 @@ def write_stash_db(path, links):
     conn.close()
 
 
+def touch(plugin_dir, rel_path):
+    """Creates a cached file under the plugin's asset root."""
+    path = os.path.join(plugin_dir, "assets", rel_path)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as handle:
+        handle.write(b"png")
+    return path
+
+
 def scene(scene_id, **overrides):
     row = {
         "id": scene_id,
@@ -254,8 +263,45 @@ class StoreTest(unittest.TestCase):
             conn.commit()
         finally:
             conn.close()
+        touch(self.dir, "cache/studio.png")
         card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"][0]
         self.assertEqual(card["studio"]["image_local"], "cache/studio.png")
+
+    def test_a_ledger_row_whose_file_is_gone_is_dropped_on_read(self):
+        # A cleared cache directory leaves rows that promise a file. The read
+        # that would have handed the path over drops the row instead, so the
+        # card falls back to the source URL and the prefetch asks again.
+        self.upsert(
+            scene(
+                "s1",
+                studio={
+                    "id": "studio-1",
+                    "name": "Studio One",
+                    "image": "https://box.test/studio.png",
+                },
+            )
+        )
+        conn = self.connect()
+        try:
+            conn.execute(
+                "INSERT INTO image_files(source_url, rel_path, status)"
+                " VALUES(?, ?, 'ok')",
+                ("https://box.test/studio.png", "cache/studio.png"),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"][0]
+        self.assertEqual(card["studio"]["image_local"], "")
+        conn = self.connect()
+        try:
+            left = conn.execute(
+                "SELECT COUNT(*) FROM image_files WHERE rel_path=?",
+                ("cache/studio.png",),
+            ).fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(left, 0)
 
     def test_the_missing_sweep_includes_studio_logos(self):
         from backend.store import images as image_store
@@ -488,6 +534,7 @@ class StoreTest(unittest.TestCase):
             conn.commit()
         finally:
             conn.close()
+        touch(self.dir, "cache/p1.jpg")
         result = self.run_op(
             "catalog.trend_performers", {"endpoint": ENDPOINT, "limit": 10}
         )

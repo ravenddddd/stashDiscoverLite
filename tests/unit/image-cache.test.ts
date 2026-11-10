@@ -95,19 +95,4 @@ describe("the local image cache", () => {
       expect(cache.localImage("https://box/c.jpg")).toBe(`${ASSET}cache/c.jpg`)
     );
   });
-
-  it("runs the reconcile sweep once per window", async () => {
-    runPluginOp.mockResolvedValue({ rows: 0, files: 0 });
-    const cache = await load();
-
-    cache.reconcileImages();
-    cache.reconcileImages();
-
-    await vi.waitFor(() => expect(runPluginOp).toHaveBeenCalledTimes(1));
-    expect(runPluginOp).toHaveBeenCalledWith({
-      mode: "image",
-      op: "image.reconcile",
-      payload: {},
-    });
-  });
 });

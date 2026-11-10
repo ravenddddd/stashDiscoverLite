@@ -7,7 +7,6 @@
  * synchronous registrations, then the DOM watchers.
  */
 import { installIntlBridge } from "./lib/i18n";
-import { reconcileImages } from "./lib/image-cache";
 import { appUrl, discoverPerformerPath } from "./lib/url";
 import { CATALOG_SYNCED_EVENT, PLUGIN_VERSION } from "./constants";
 import { installDiscoverEntry } from "./features/discover/nav";
@@ -171,10 +170,6 @@ export function installPlugin(): void {
     },
     toast: (text, options) => toast(text, options),
   });
-
-  // One pass reads every cover the cards reference, so a later card does not
-  // pay for the download.
-  reconcileImages();
 
   // The Discover page's modules are part of this bundle; this wires the page
   // actions (data layer, toast, modal) once, before the route can render.

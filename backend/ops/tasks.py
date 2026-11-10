@@ -19,7 +19,7 @@ from .. import settings as settings_service
 from ..services import box as box_service
 from ..services import queries, sources
 from ..services import subscriptions as subscriptions_service
-from ..store import catalog, db, streams, sync_state
+from ..store import catalog, db, images, streams, sync_state
 from . import owned
 
 PAGE = queries.PER_PAGE
@@ -109,6 +109,13 @@ def _walk_recent(conn, box, endpoint, kind, ids, cutoff, page_budget):
 
 def sync(conn, ctx):
     """Refresh each due subscription group's recent window."""
+    # The read path drops ledger rows whose file is gone; this is the other
+    # direction — files nothing references. It runs before the early return
+    # below so an install with no subscriptions still sweeps.
+    try:
+        images.reconcile(conn, {}, ctx.plugin_dir)
+    except Exception as exc:  # noqa: BLE001 - maintenance, never fails a pass
+        log.warn("Sync: image sweep failed: {}".format(exc))
     config = ctx.stash.config() if ctx.stash is not None else {}
     subscriptions = subscriptions_service.subscribed(ctx.stash)
     if not subscriptions:

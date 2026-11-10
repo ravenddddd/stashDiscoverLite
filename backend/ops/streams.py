@@ -218,7 +218,7 @@ def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
     return streams.get(conn, endpoint, key), pages - first + 1, refresh
 
 
-def stream(conn, payload, _plugin_dir=None, stash=None):
+def stream(conn, payload, plugin_dir=None, stash=None):
     endpoint, key, kind, target_id = spec(payload)
     boxes = sources.boxes_from(payload, stash)
     box = boxes.get(endpoint)
@@ -245,7 +245,7 @@ def stream(conn, payload, _plugin_dir=None, stash=None):
                     for endpoint, box in boxes.items()
                 ]
             },
-            _plugin_dir,
+            plugin_dir,
             stash=stash,
         )
 
@@ -331,7 +331,9 @@ def stream(conn, payload, _plugin_dir=None, stash=None):
             # catalog read does.
             released_before=None if include_upcoming else _today(),
         )
-        cards = catalog.cards_for(conn, [(endpoint, scene_id) for scene_id, _ in pairs])
+        cards = catalog.cards_for(
+            conn, [(endpoint, scene_id) for scene_id, _ in pairs], plugin_dir
+        )
         ordered = []
         for scene_id, rank in pairs:
             card = cards.get((endpoint, scene_id))

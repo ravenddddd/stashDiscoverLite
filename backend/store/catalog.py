@@ -11,7 +11,9 @@ Every read here is local. The only function that talks to a source is
 
 import datetime
 import json
+import os
 
+from ..services import images as image_service
 from ..services import r18
 from . import db, fields
 
@@ -51,6 +53,77 @@ def _icon_files(conn, urls):
             if rel_path:
                 found[source] = rel_path
     return found
+
+
+def _live_local(conn, root, rel_paths):
+    """The cached-file paths whose file is really there.
+
+    A ledger row can outlive its file — a cleared cache directory, a database
+    restored without one. A read that is about to hand such a path to the
+    browser drops the row instead, so the card falls back to the source URL
+    and the prefetch asks for the image again. This is where that gets fixed:
+    a read is the one moment the lie matters.
+    """
+    live = set()
+    dead = []
+    for rel_path in rel_paths:
+        if not rel_path or rel_path in live or rel_path in dead:
+            continue
+        if os.path.exists(os.path.join(root, rel_path)):
+            live.add(rel_path)
+        else:
+            dead.append(rel_path)
+    if dead:
+        conn.executemany(
+            "DELETE FROM image_files WHERE rel_path=?",
+            [(path,) for path in dead],
+        )
+        conn.commit()
+    return live
+
+
+def _image_fields(scene):
+    """The (owner, key) pairs on one scene that may hold a cached path."""
+    yield scene, "cover_local"
+    studio = scene.get("studio")
+    if isinstance(studio, dict):
+        yield studio, "image_local"
+    for performer in scene.get("performers") or []:
+        if isinstance(performer, dict):
+            yield performer, "image_local"
+    for url in scene.get("urls") or []:
+        if isinstance(url, dict):
+            yield url, "icon_local"
+
+
+def _verify_images(conn, plugin_dir, scenes):
+    """Blank the cached paths this read cannot serve, and drop their rows."""
+    if not plugin_dir or not scenes:
+        return scenes
+    holders = [pair for scene in scenes for pair in _image_fields(scene)]
+    root = image_service.asset_root(plugin_dir)
+    live = _live_local(conn, root, [holder.get(key) for holder, key in holders])
+    for holder, key in holders:
+        value = holder.get(key)
+        if value and value not in live:
+            holder[key] = ""
+    return scenes
+
+
+def verify_performer_images(conn, plugin_dir, performers):
+    """The same check for a performer list (the ranking's cards)."""
+    if not plugin_dir or not performers:
+        return performers
+    rows = [item for item in performers if isinstance(item, dict)]
+    if not rows:
+        return performers
+    root = image_service.asset_root(plugin_dir)
+    live = _live_local(conn, root, [item.get("image_local") for item in rows])
+    for item in rows:
+        value = item.get("image_local")
+        if value and value not in live:
+            item["image_local"] = ""
+    return performers
 
 
 def _upsert_box_performer(conn, endpoint, performer, now):
@@ -621,7 +694,7 @@ def count_existing(conn, endpoint, scene_ids):
     return int(row[0] if row else 0)
 
 
-def scenes(conn, payload, _plugin_dir=None):
+def scenes(conn, payload, plugin_dir=None):
     """The local read every view shares: one card per row, newest first."""
     clauses, params = _where(payload)
     where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
@@ -668,11 +741,13 @@ def scenes(conn, payload, _plugin_dir=None):
     return {
         "count": count,
         "hidden_ignored": hidden_ignored,
-        "scenes": states(conn, _list_rows(conn, rows)),
+        "scenes": states(
+            conn, _verify_images(conn, plugin_dir, _list_rows(conn, rows))
+        ),
     }
 
 
-def scene(conn, payload, _plugin_dir=None):
+def scene(conn, payload, plugin_dir=None):
     """One scene with everything the modal shows, for a catalog-only open."""
     endpoint = fields.part(payload, "endpoint")
     scene_id = fields.text(payload, "scene_id").strip()
@@ -680,10 +755,16 @@ def scene(conn, payload, _plugin_dir=None):
         _SELECT + " WHERE s.endpoint=? AND s.box_scene_id=?",
         (endpoint, scene_id),
     ).fetchone()
-    return {"scene": (_scene_rows(conn, [row])[0] if row else None)}
+    return {
+        "scene": (
+            _verify_images(conn, plugin_dir, _scene_rows(conn, [row]))[0]
+            if row
+            else None
+        )
+    }
 
 
-def card(conn, endpoint, scene_id):
+def card(conn, endpoint, scene_id, plugin_dir=None):
     """The list projection for one stored row, or None."""
     endpoint = (endpoint or "").strip().lower()
     scene_id = (scene_id or "").strip()
@@ -691,10 +772,14 @@ def card(conn, endpoint, scene_id):
         _SELECT + " WHERE s.endpoint=? AND s.box_scene_id=?",
         (endpoint, scene_id),
     ).fetchone()
-    return _list_rows(conn, [row])[0] if row else None
+    return (
+        _verify_images(conn, plugin_dir, _list_rows(conn, [row]))[0]
+        if row
+        else None
+    )
 
 
-def cards_for(conn, pairs):
+def cards_for(conn, pairs, plugin_dir=None):
     """The card projection for `(endpoint, id)` pairs, keyed by pair."""
     found = {}
     for start in range(0, len(pairs), _BATCH):
@@ -706,7 +791,7 @@ def cards_for(conn, pairs):
         for row in conn.execute(_SELECT + " WHERE " + conditions, params):
             found[(row[0], row[1])] = row
     rows = [found[pair] for pair in pairs if pair in found]
-    cards = _list_rows(conn, rows)
+    cards = _verify_images(conn, plugin_dir, _list_rows(conn, rows))
     return {(row[0], row[1]): card for row, card in zip(rows, cards)}
 
 

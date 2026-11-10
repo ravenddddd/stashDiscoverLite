@@ -20,9 +20,6 @@ import { PLUGIN_ID } from "@/constants";
 const ASSET_ROOT = `/plugin/${PLUGIN_ID}/assets/`;
 /** Matches the backend's own batch; the backend parallelises inside one op. */
 const PREFETCH_BATCH = 6;
-/** One reconcile per session; a plugin update wipes the cache directory. */
-const RECONCILE_KEY = "SDR:imagesReconciledAt";
-const RECONCILE_EVERY_MS = 6 * 3600 * 1000;
 
 const locals = new Map<string, string>();
 const prefetchSeen = new Set<string>();
@@ -126,21 +123,4 @@ async function runPrefetch(): Promise<void> {
   } finally {
     prefetching = false;
   }
-}
-
-/**
- * Drops ledger rows whose files are gone and files nothing references —
- * a plugin update replaces the whole plugin directory, cache included.
- */
-export function reconcileImages(): void {
-  try {
-    const last = Number(sessionStorage.getItem(RECONCILE_KEY) ?? 0);
-    if (last && Date.now() - last < RECONCILE_EVERY_MS) return;
-    sessionStorage.setItem(RECONCILE_KEY, String(Date.now()));
-  } catch {
-    // No sessionStorage: reconcile on every load, which is cheap enough.
-  }
-  runPluginOp({ mode: "image", op: "image.reconcile", payload: {} }).catch(
-    () => undefined
-  );
 }
