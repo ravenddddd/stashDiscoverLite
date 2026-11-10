@@ -484,6 +484,38 @@ projections still carry no icon URLs, so an icon is cached when its scene is
 opened, not when a list renders — the list-time batch in the first bullet is
 still open.
 
+## Image cache: a per-image cap, and failures that say why (2026-11-11)
+
+`IMAGE_MAX_BYTES` is a hard-coded 4 MiB (`backend/services/images.py`): an
+image over it is dropped, the card falls back to the default image, and the
+ledger records only `status='error'` — the reason is not stored, so the
+failure count cannot say whether the cap, a timeout, an unsupported type or a
+404 caused it. Nothing today can answer "how many covers does 4 MiB cost us",
+which is what should decide the number.
+
+Order that makes the setting worth having:
+
+1. **Store the failure reason** (a column, or a finer status) and group the
+   image cache card's failures by it: too large / timed out / unsupported
+   type / not found. This is evidence, not a knob.
+2. **Then add `imageMaxMb`**, beside the budget in the image cache card,
+   clamped 1–32 like `imageCacheMb` is clamped at 16, four locales, and passed
+   with the prefetch payload the way `cache_mb` is. The whole-library budget
+   remains the real dial; the per-image cap exists for pathological files and
+   for readers whose sources serve large originals.
+3. **Stream the download to a temp file** (`copyfileobj` with a byte counter)
+   instead of `read(cap + 1)` into memory before raising the cap: today eight
+   workers × cap is the memory ceiling, so a bigger cap is a bigger burst on
+   the NAS.
+4. A cap change only affects *new* fetches: files already cached above the new
+   cap stay until evicted, and URLs that failed on size wait out the error TTL
+   (an hour) before being retried. Say both in the setting's hint.
+
+Whether step 1 alone is enough — raise the constant to 8–12 MiB and skip the
+setting — depends on what it counts. The budget-staleness bug this section sat
+next to was fixed 2026-11-11 (`src/lib/image-cache.ts` no longer keeps its own
+copy of `imageCacheMb`).
+
 ## Cold start / imports
 
 Every plugin call is a fresh Python process, so the import graph is paid on

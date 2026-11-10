@@ -63,19 +63,20 @@ export function prefetchImages(
  * The image cache budget, from the plugin setting.
  *
  * The backend enforces it (it is the one that writes the files); the page only
- * passes the number so the trim uses what the reader set.
+ * passes the number so the trim uses what the reader set. Read on every batch
+ * rather than remembered here: `readPluginSettings` is already the cache, and
+ * it is the copy a settings write updates — a second copy in this module went
+ * stale, so a budget changed on the settings page did not reach the trim until
+ * the page was reloaded.
  */
-let cacheMbValue: number | null = null;
 async function cacheMb(): Promise<number> {
-  if (cacheMbValue !== null) return cacheMbValue;
   try {
     const cfg = await readPluginSettings();
     const parsed = Number.parseInt(String(cfg.imageCacheMb ?? ""), 10);
-    cacheMbValue = Number.isFinite(parsed) && parsed > 0 ? parsed : 512;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 512;
   } catch {
-    cacheMbValue = 512;
+    return 512;
   }
-  return cacheMbValue;
 }
 
 async function runPrefetch(): Promise<void> {

@@ -7,8 +7,14 @@ vi.mock("@/api/plugin-op", () => ({
   runPluginOp: (...args: unknown[]) => runPluginOp(...args),
 }));
 
+// Mutable so a test can change the budget the way the settings page does.
+const settings = vi.hoisted(() => ({
+  imageCacheMb: "512" as string | undefined,
+}));
+
 vi.mock("@/config/plugin-settings", () => ({
-  readPluginSettings: () => Promise.resolve({ imageCacheMb: "512" }),
+  readPluginSettings: () =>
+    Promise.resolve({ imageCacheMb: settings.imageCacheMb }),
 }));
 
 type Cache = typeof import("@/lib/image-cache");
@@ -22,6 +28,7 @@ const ASSET = "/plugin/stashDiscover-ravend/assets/";
 
 beforeEach(() => {
   runPluginOp.mockReset();
+  settings.imageCacheMb = "512";
 });
 
 describe("the local image cache", () => {
@@ -56,6 +63,23 @@ describe("the local image cache", () => {
         cache_mb: 512,
       },
     });
+  });
+
+  it("passes a budget changed on the settings page, without a reload", async () => {
+    runPluginOp.mockResolvedValue({ files: {}, errors: {} });
+    const cache = await load();
+
+    cache.prefetchImages(["https://box/a.jpg"]);
+    await vi.waitFor(() => expect(runPluginOp).toHaveBeenCalledTimes(1));
+
+    settings.imageCacheMb = "256";
+    cache.prefetchImages(["https://box/b.jpg"]);
+    await vi.waitFor(() => expect(runPluginOp).toHaveBeenCalledTimes(2));
+
+    expect(
+      (runPluginOp.mock.calls[1]?.[0] as { payload: { cache_mb: number } })
+        .payload.cache_mb
+    ).toBe(256);
   });
 
   it("skips URLs it already has or has queued", async () => {
