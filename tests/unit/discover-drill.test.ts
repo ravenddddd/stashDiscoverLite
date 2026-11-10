@@ -231,7 +231,7 @@ describe("the drill view", () => {
         count: 90,
         total: 5000,
         stored: 200,
-        fetchedAt: Date.now() - 2 * 3_600_000,
+        confirmedAt: Date.now() - 2 * 3_600_000,
       },
     };
     const content = renderTree(

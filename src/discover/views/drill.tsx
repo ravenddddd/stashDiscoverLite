@@ -40,6 +40,8 @@ interface DrillData {
   latest?: unknown[];
   items?: unknown[];
   fetchedAt?: number;
+  /** The stream head's confirmation, from the server (not the read time). */
+  confirmedAt?: number;
   complete?: boolean;
   cacheTrim?: { kept: number; seen: number } | null;
 }
@@ -243,9 +245,9 @@ export function DrillView(props: { view: string }): unknown {
               cached: extent.cached,
               reach: extent.total,
             }),
-        data.fetchedAt
+        data.confirmedAt
           ? t("dp.pager.confirmed", {
-              age: ageText(Date.now() - data.fetchedAt),
+              age: ageText(Date.now() - data.confirmedAt),
             })
           : t("dp.pager.unconfirmed"),
       ].join(" · ")

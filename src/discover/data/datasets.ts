@@ -221,6 +221,11 @@ export interface TrendingResult {
   /** The stored pages cover the source's whole list. */
   complete: boolean;
   /**
+   * When the list's head was last confirmed against the source — the server's
+   * 12-hour clock, not the time this read happened (`fetchedAt`).
+   */
+  confirmedAt: number;
+  /**
    * The source's released count, when the read reported one: the honest
    * reach of a "released only" list.
    */
@@ -463,6 +468,7 @@ function getStreamData(
         total: toInt(result?.total),
         stored: toInt(result?.stored),
         complete: result?.complete === true,
+        confirmedAt: toInt(result?.fetched_at),
         releasedTotal:
           typeof result?.released_total === "number"
             ? toInt(result.released_total)
