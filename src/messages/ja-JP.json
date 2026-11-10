@@ -125,7 +125,6 @@
   "dp.settings.modalStay": "そのまま",
   "dp.settings.open": "設定",
   "dp.settings.plugin": "プラグイン設定",
-  "dp.settings.reset": "既定に戻す",
   "dp.settings.sceneFilter": "シーンフィルター",
   "dp.settings.sceneFilterHint": "既定のシーンフィルター：通常・ウォッチ・非表示。",
   "dp.settings.saveFailed": "保存できませんでした",

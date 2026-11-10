@@ -9,7 +9,7 @@ import { act } from "react";
 import { installReactDom } from "./helpers/react-dom";
 import { resetPluginSettingsCache } from "@/config/plugin-settings";
 import { setPageActions } from "@/discover/context";
-import { LS_PREFIX, pageState } from "@/discover/state";
+import { pageState } from "@/discover/state";
 import { SettingsView } from "@/discover/views/settings";
 
 /**
@@ -158,19 +158,5 @@ describe("renderSettings", () => {
     );
     expect(downloader).toBeDefined();
     expect(downloader?.querySelectorAll("option")).toHaveLength(1);
-  });
-
-  it("clears the stored preferences on reset", () => {
-    localStorage.setItem(
-      `${LS_PREFIX}prefs`,
-      JSON.stringify({ perPage: 48, mode: "list" })
-    );
-    const content = render();
-    const reset = [...content.querySelectorAll("button")].find(
-      (button) => button.textContent === "Reset to defaults"
-    );
-    expect(reset).toBeDefined();
-    (reset as HTMLButtonElement).click();
-    expect(localStorage.getItem(`${LS_PREFIX}prefs`)).toBeNull();
   });
 });

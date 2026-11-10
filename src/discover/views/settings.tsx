@@ -40,7 +40,7 @@ import { getStashBoxes } from "@/config/boxes";
 import { runPluginOp } from "@/api/plugin-op";
 import { pageActions } from "../context";
 import type { BoxLike } from "../data/source";
-import { LS_PREFIX, notifyPage, pageState as state } from "../state";
+import { notifyPage, pageState as state } from "../state";
 import { Setting, SettingSection } from "../ui/setting-section";
 import { RequestStatsSection } from "./request-stats";
 import { ImageCacheSection } from "./image-cache-stats";
@@ -698,26 +698,6 @@ export function SettingsView(): unknown {
       <RequestStatsSection />
 
       <ImageCacheSection />
-
-      {/* Reset to defaults: clears the page's display preferences (order,
-          modules, rows, perPage, sort, mode). Plugin settings are edited
-          above and are not touched. */}
-      <div className="sdr-dp-reset">
-        <Button
-          variant="secondary"
-          onClick={() => {
-            try {
-              localStorage.removeItem(`${LS_PREFIX}prefs`);
-            } catch {
-              /* the reset below still applies */
-            }
-            state.sort = "date-desc";
-            reloadDatasets();
-          }}
-        >
-          {t("dp.settings.reset")}
-        </Button>
-      </div>
     </div>
   );
 }

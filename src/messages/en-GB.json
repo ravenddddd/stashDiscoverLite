@@ -125,7 +125,6 @@
   "dp.settings.modalStay": "Stay on the scene",
   "dp.settings.open": "Settings",
   "dp.settings.plugin": "Plugin settings",
-  "dp.settings.reset": "Reset to defaults",
   "dp.settings.sceneFilter": "Scene filter",
   "dp.settings.sceneFilterHint": "The default scene filter: normal, wanted or hidden.",
   "dp.settings.saveFailed": "Could not save",

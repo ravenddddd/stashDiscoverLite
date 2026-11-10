@@ -1353,7 +1353,6 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   color: var(--sdr-sx-tx2);
   font-size: 12px;
 }
-.sdr-dp-reset { text-align: right; margin-top: 1em; }
 
 /* The settings statistics: a native heading row, label/value grids, the bare
    bar strip, the collapsible details and the scraper page's table look. */
