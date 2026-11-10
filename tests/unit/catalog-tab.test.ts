@@ -121,6 +121,7 @@ describe("loadCatalogTabPage", () => {
       stored: 100,
       fetched_at: 1,
       complete: false,
+      refreshed: false,
     });
     const page = await loadCatalogTabPage({
       box: BOX,
@@ -161,6 +162,7 @@ describe("loadCatalogTabPage", () => {
       stored: 0,
       fetched_at: 0,
       complete: false,
+      refreshed: false,
     });
     await loadCatalogTabPage({
       box: BOX,
@@ -189,6 +191,7 @@ describe("loadCatalogTabPage", () => {
       stored: 0,
       fetched_at: 0,
       complete: false,
+      refreshed: false,
     });
     await loadCatalogTabPage({
       box: BOX,

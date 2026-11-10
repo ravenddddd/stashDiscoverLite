@@ -122,6 +122,15 @@ export function loadDataset(key: string, force?: boolean): Promise<void> {
       const rows = (result as { items?: unknown[] }).items;
       if (
         PAGED_DATASETS.has(key) &&
+        (result as { refreshed?: boolean }).refreshed
+      ) {
+        // The list had expired, so the server answered the head whatever page
+        // was asked for — and the reach it measured belongs to the old state.
+        // Restart at page 1 with the rows it just re-confirmed.
+        state.page = 1;
+        delete state.ceilings[key];
+      } else if (
+        PAGED_DATASETS.has(key) &&
         window.page > 1 &&
         Array.isArray(rows) &&
         rows.length === 0

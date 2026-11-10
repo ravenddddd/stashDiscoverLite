@@ -56,55 +56,89 @@ function streamLimit(opts: DatasetOptions): number {
   return Math.min(Math.max(integer, 1), MAX_STREAM_PAGE_SIZE);
 }
 
+/** What a stream's pager needs: the reach it shows, and the pages it offers. */
+export interface StreamExtent {
+  /** What the index and the pager's page count read. */
+  total: number;
+  /** The pages a jump may open; "next" may walk past them. */
+  jumpPages: number;
+}
+
 /**
- * Rows a streamed list can page through.
+ * Rows a streamed list can answer right now.
  *
- * Newest answers a slice of the stored catalog, so `count` is how many
- * matching rows the store holds. Trending answers from the stored ranking,
- * where `count` is only this page's length: its range is what the stored
- * source pages hold (`stored`), capped by the source's own `total` when that
- * is smaller.
- *
- * A read fills exactly the window it was asked for, so those numbers would
- * leave the pager on the page it just drew. While the source has not been
- * walked to its end (`complete`), the store still has room for another page,
- * and the list is not one the store already holds whole (`exhaustive` — a
- * wanted/ignored view never walks the source), one more page is on offer: the
- * next turn is what finds out whether it holds anything.
+ * Newest reads the catalog, so `count` is how many matching rows the store
+ * holds — exact, and zero is a list with nothing in it. A wanted or ignored
+ * view (`exhaustive`) is answered wholly from the store, so its count is the
+ * whole list; otherwise a row past the pages this stream has fetched would
+ * have to be walked for. Trending answers from the stored ranking, where
+ * `count` is only this page's length: its reach is what the stored source
+ * pages hold, capped by the source's own `total` when that is smaller.
  */
-export function streamRowCount(
+export function servableRows(
   result:
     | Pick<
         TrendingResult,
-        "count" | "total" | "stored" | "items" | "complete" | "exhaustive"
+        "count" | "total" | "stored" | "complete" | "exhaustive"
       >
     | null
     | undefined,
-  stream: "newest" | "trending",
-  perPage: number
+  stream: "newest" | "trending"
 ): number {
-  const shown = Array.isArray(result?.items) ? result.items.length : 0;
   const count = toInt(result?.count);
   const stored = toInt(result?.stored);
   const total = toInt(result?.total);
-  // Newest's count is the number of matching rows the store holds, exact —
-  // including zero, which is a list with nothing in it rather than a reason
-  // to fall back on how many rows happen to be stored.
-  const known =
-    stream === "newest"
-      ? count
-      : stored > 0
-        ? total > 0
-          ? Math.min(stored, total)
-          : stored
-        : count;
-  const exhausted =
-    result?.complete === true ||
-    result?.exhaustive === true ||
-    stored >= STREAM_MAX_STORED ||
-    perPage <= 0 ||
-    known <= 0;
-  return Math.max(known + (exhausted ? 0 : perPage), shown);
+  if (stream === "trending") {
+    return stored > 0 ? (total > 0 ? Math.min(stored, total) : stored) : count;
+  }
+  if (result?.exhaustive === true) return count;
+  return stored > 0 ? Math.min(count, stored) : count;
+}
+
+/**
+ * The two numbers the pager draws.
+ *
+ * The index shows the list's *reach*, not the rows in hand: the source's own
+ * count capped at what a stream will ever store (2,000), or the exact size
+ * once the store holds the list whole. Big numbers the reader can never
+ * reach would be worse than the cap, and a list that filtering ends early is
+ * only known to be short once a read has proved it (`ceiling`) or the stream
+ * turns `complete`.
+ *
+ * `jumpPages` is how far the pager's jump control may go: the pages the rows
+ * in the store already cover. "Next" is not limited by it, so the list grows
+ * one page at a time — which is what lets a stream stay honest about what it
+ * has confirmed without refusing to move.
+ */
+export function streamExtent(
+  result:
+    | (Pick<
+        TrendingResult,
+        "count" | "total" | "stored" | "complete" | "exhaustive"
+      > & {
+        /** The source's released count, when the read reported one. */
+        releasedTotal?: number | null;
+      })
+    | null
+    | undefined,
+  stream: "newest" | "trending",
+  perPage: number,
+  ceiling?: number
+): StreamExtent {
+  const rows = servableRows(result, stream);
+  const whole = result?.complete === true || result?.exhaustive === true;
+  const source = toInt(result?.releasedTotal) || toInt(result?.total);
+  const cap =
+    source > 0 ? Math.min(source, STREAM_MAX_STORED) : STREAM_MAX_STORED;
+  // The page on screen must stay drawable even if the counters lag…
+  let total = Math.max(whole ? rows : cap, rows);
+  // …but a read that came back empty is the last word on where the list ends.
+  if (ceiling && ceiling > 0) total = Math.min(total, ceiling);
+  const size = perPage > 0 ? perPage : 1;
+  return {
+    total,
+    jumpPages: Math.max(1, Math.ceil(rows / size)),
+  };
 }
 
 export interface DatasetDeps {
@@ -183,6 +217,16 @@ export interface TrendingResult {
   stored: number;
   /** The stored pages cover the source's whole list. */
   complete: boolean;
+  /**
+   * The source's released count, when the read reported one: the honest
+   * reach of a "released only" list.
+   */
+  releasedTotal: number | null;
+  /**
+   * The 12-hour TTL had run out, so this read answered the head whatever page
+   * was asked for. The caller restarts at page 1.
+   */
+  refreshed: boolean;
   /**
    * The store holds this list whole, so a page turn cannot fetch more.
    *
@@ -416,6 +460,11 @@ function getStreamData(
         total: toInt(result?.total),
         stored: toInt(result?.stored),
         complete: result?.complete === true,
+        releasedTotal:
+          typeof result?.released_total === "number"
+            ? toInt(result.released_total)
+            : null,
+        refreshed: result?.refreshed === true,
         // A decision view is a view of the plugin's own records; the server
         // does not walk the source for it (see `streams.decision_view`).
         exhaustive: base.sceneState !== "normal",

@@ -26,7 +26,7 @@ import {
 } from "@/config/scene-state";
 import { syncStickyEnv } from "@/features/discover/sticky";
 import { sweepOrphanCaches } from "./data/cache";
-import { refreshStreams } from "./data/live";
+import { syncIfDue } from "./data/live";
 import { ensureData, doRefresh, viewDataKeys } from "./page-data";
 import {
   dpPrefs,
@@ -52,15 +52,6 @@ import { StudioFilterView } from "./views/studio-panel";
 import { TagFilterView } from "./views/tag-panel";
 import { PerformersView } from "./views/performers";
 import { SettingsView } from "./views/settings";
-
-/** The source the page is showing, once a dataset has told us. */
-function sourceEndpoint(): string | undefined {
-  const latest = _dp.d.latest as
-    | { source?: { endpoint?: string } }
-    | null
-    | undefined;
-  return latest?.source?.endpoint;
-}
 
 /** Re-renders the shell whenever `pageState` changes. */
 function usePageVersion(): number {
@@ -865,11 +856,12 @@ export function Page(props: PageRouteProps = {}): unknown {
     // other views ask for their data; the first load is started here. A later
     // view switch starts its own (`switchView`).
     ensureData(viewDataKeys(_dp.view));
-    // What this page is about to show: the feed and the ranking refresh
-    // themselves when they are older than their cooldowns. The work is a
-    // server-side job, so the first paint does not wait for it.
-    void refreshStreams(sourceEndpoint()).then((changed) => {
-      if (!changed || !_dp.refs.content?.isConnected) return;
+    // The subscription feed is the `Sync` task's, and it is only asked for
+    // when it is due; the two source lists refresh on their own 12-hour TTL
+    // when they are read, so opening the page forces nothing (doc/todo.md
+    // #24 — the refresh button's own meaning is still open).
+    void syncIfDue().then((ran) => {
+      if (!ran || !_dp.refs.content?.isConnected) return;
       _dp.d = {};
       _dp.err = {};
       _dp.fetchedAt = 0;

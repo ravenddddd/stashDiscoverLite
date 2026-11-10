@@ -112,9 +112,11 @@ def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
            pause=READ_PAUSE, on_page=None):
     """Make sure the first `need_pages` pages of `key` are in the store.
 
-    Returns `(state, fetched_pages)`. A fresh page-1 fetch is what refreshes
-    the TTL; a deeper fetch only adds pages (and does not push `fetched_at`
-    forward, or the top of the list would never be re-read).
+    Returns `(state, fetched_pages, refreshed)`. A fresh page-1 fetch is what
+    refreshes the TTL; a deeper fetch only adds pages (and does not push
+    `fetched_at` forward, or the top of the list would never be re-read).
+    `refreshed` says the head was re-read on this call — the caller answers
+    the head in that case, since the pages it had are no longer confirmed.
     """
     now = db.now_ms()
     state = streams.get(conn, endpoint, key)
@@ -127,12 +129,12 @@ def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
             trend.clear(conn, endpoint)
         state = streams.get(conn, endpoint, key)
     if state and streams.locked(state) and not ignore_lock:
-        return state, 0
+        return state, 0, False
 
     refresh = streams.stale(state)
     stored = state["pages"] if state else 0
     if not refresh and stored >= need_pages:
-        return state, 0
+        return state, 0, False
 
     if refresh:
         first, last = 1, 1
@@ -145,7 +147,7 @@ def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
         first, last = stored + 1, min(need_pages, budget)
         total_released = state.get("total_released")
         if first > last:
-            return state, 0
+            return state, 0, False
 
     # A fresh page 1 is a new observation of the ranking, not an append.
     if kind == "trend" and refresh:
@@ -153,12 +155,13 @@ def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
     pages, total = walk(
         conn, box, endpoint, kind, target_id, first, last, pause, on_page
     )
-    # A trend refresh cleared the ranking and rewrote page 1, so the store
-    # holds one page afterwards — not the pages an earlier walk left behind.
-    # Keeping the old count would make `stored` promise rows the ranking no
-    # longer has, and `ensure` would never refill them (`stored >= need`):
-    # the pager would offer pages that can only come back empty.
-    kept = pages if kind == "trend" and refresh else max(stored, pages)
+    # The two view streams restart their extent with the head a refresh just
+    # re-confirmed: `trend` because it cleared its ranking, `latest` because
+    # its rows survive in the catalog but are no longer confirmed. Keeping the
+    # old count would make `stored` promise rows nobody re-read, and `ensure`
+    # would never refill them (`stored >= need`).
+    restarts = refresh and kind in ("trend", "latest")
+    kept = pages if restarts else max(stored, pages)
     state = streams.save(
         conn,
         endpoint,
@@ -168,7 +171,7 @@ def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
         total_released=total_released,
         fetched_at=now if refresh else None,
     )
-    return streams.get(conn, endpoint, key), pages - first + 1
+    return streams.get(conn, endpoint, key), pages - first + 1, refresh
 
 
 def stream(conn, payload, _plugin_dir=None, stash=None):
@@ -202,7 +205,7 @@ def stream(conn, payload, _plugin_dir=None, stash=None):
             stash=stash,
         )
 
-    state, _ = ensure(
+    state, _, refreshed = ensure(
         conn,
         box,
         endpoint,
@@ -214,6 +217,15 @@ def stream(conn, payload, _plugin_dir=None, stash=None):
         ignore_lock=payload.get("force") is True,
         on_page=None,
     )
+
+    # An expired view list answers the head. Its deeper pages were stored but
+    # never re-confirmed, so serving them would promise rows this cycle has
+    # not seen; re-confirming them in the same request would mean walking up
+    # to twenty source pages, which is the slow path this shape avoids. So a
+    # refresh answers page 1 and says so — the client restarts at page 1 and
+    # walks again from a known state.
+    if refreshed and kind in ("trend", "latest"):
+        offset = 0
 
     # A decision filter ("wanted" / "hidden") is a view over the rows already
     # stored: walking the source to fill its slice would ask for the whole
@@ -310,6 +322,9 @@ def stream(conn, payload, _plugin_dir=None, stash=None):
         "stored": int(state.get("pages") or 0) * PAGE,
         "fetched_at": int(state.get("fetched_at") or 0),
         "complete": streams.complete(state),
+        # The head was re-read on this call: the rows above are page 1's,
+        # whatever offset the caller asked for.
+        "refreshed": refreshed,
     }
 
 

@@ -17,7 +17,8 @@ import {
   getTrendingData,
   getTrendingPerformers,
   resolveBase,
-  streamRowCount,
+  servableRows,
+  streamExtent,
 } from "@/discover/data/datasets";
 import { setSessionSceneState } from "@/config/scene-state";
 
@@ -278,110 +279,133 @@ describe("getLatestData", () => {
   });
 });
 
-describe("streamRowCount", () => {
-  function counted(patch: Record<string, unknown>) {
+describe("servableRows", () => {
+  function row(patch: Record<string, unknown>) {
     return {
       count: 0,
       total: 0,
       stored: 0,
-      items: [],
       complete: false,
       ...patch,
     } as never;
   }
 
-  it("newest counts the matching rows the store holds, plus the page it offers", () => {
-    // The source may have 5000 scenes; only the stored ones can be paged to,
-    // and only the ones passing the read's filters are rows. A read fills its
-    // window exactly, so one more page is offered while the stream is open.
+  it("newest answers the matching rows the store holds, up to what it fetched", () => {
+    // The catalog may hold 5,000 matching rows; this stream fetched two
+    // source pages, and a row past them would have to be walked for.
     expect(
-      streamRowCount(
-        counted({ count: 97, stored: 200, total: 5000, items: [1] }),
-        "newest",
-        40
-      )
-    ).toBe(137);
+      servableRows(row({ count: 5000, stored: 200, total: 5000 }), "newest")
+    ).toBe(200);
+    // The filter can also cut below what was fetched.
+    expect(
+      servableRows(row({ count: 97, stored: 200, total: 5000 }), "newest")
+    ).toBe(97);
   });
 
-  it("trending counts the rows the stored source pages hold", () => {
-    // Its `count` is only the page's own length, so the ranking's reach is
-    // what the stored pages put on offer.
+  it("newest answers zero for a list with nothing in it", () => {
+    // Two hundred rows stored, none belonging to this list.
     expect(
-      streamRowCount(
-        counted({ count: 40, stored: 200, total: 5000, items: new Array(40) }),
-        "trending",
-        40
-      )
-    ).toBe(240);
-  });
-
-  it("caps trending at the source's own count", () => {
-    expect(
-      streamRowCount(counted({ stored: 100, total: 37 }), "trending", 40)
-    ).toBe(77);
-  });
-
-  it("stops offering pages once the source has been walked to its end", () => {
-    expect(
-      streamRowCount(
-        counted({
-          count: 1,
-          stored: 100,
-          total: 1,
-          complete: true,
-          items: [1],
-        }),
-        "newest",
-        40
-      )
-    ).toBe(1);
-  });
-
-  it("stops at the rows the server keeps per stream", () => {
-    // A very selective filter can walk to the 20-page ceiling with more to
-    // come; past it no page turn can find anything, so none is offered.
-    expect(
-      streamRowCount(
-        counted({ count: 10, stored: 2000, total: 5000, items: [1] }),
-        "newest",
-        40
-      )
-    ).toBe(10);
-  });
-
-  it("never claims fewer rows than it drew", () => {
-    expect(streamRowCount(counted({ items: [1, 2] }), "newest", 0)).toBe(2);
-    expect(streamRowCount(undefined, "trending", 40)).toBe(0);
-  });
-
-  it("offers no page past a list the store already holds whole", () => {
-    // Three wanted scenes and nothing else: no page turn can add a fourth,
-    // so the pager must stop at 3 — not at "3 plus the page it hopes for".
-    expect(
-      streamRowCount(
-        counted({
-          count: 3,
-          stored: 100,
-          total: 5000,
-          items: [1],
-          exhaustive: true,
-        }),
-        "newest",
-        40
-      )
-    ).toBe(3);
-  });
-
-  it("reads an empty list as empty, not as the rows it happens to store", () => {
-    // The "hidden" view with nothing hidden yet: two hundred rows are stored,
-    // and none of them belongs to this list.
-    expect(
-      streamRowCount(
-        counted({ count: 0, stored: 200, total: 5000, exhaustive: true }),
-        "newest",
-        40
-      )
+      servableRows(row({ count: 0, stored: 200, total: 5000 }), "newest")
     ).toBe(0);
+  });
+
+  it("a decision view answers its whole count, fetched or not", () => {
+    expect(
+      servableRows(
+        row({ count: 40, stored: 100, total: 5000, exhaustive: true }),
+        "newest"
+      )
+    ).toBe(40);
+  });
+
+  it("trending answers the rows the stored source pages hold", () => {
+    // Its `count` is only the page's own length.
+    expect(
+      servableRows(row({ count: 40, stored: 200, total: 5000 }), "trending")
+    ).toBe(200);
+    // …capped by the source's own count when that is smaller.
+    expect(
+      servableRows(row({ count: 40, stored: 100, total: 37 }), "trending")
+    ).toBe(37);
+    // …and it falls back to the page when nothing is stored yet.
+    expect(servableRows(row({ count: 9 }), "trending")).toBe(9);
+  });
+});
+
+describe("streamExtent", () => {
+  function row(patch: Record<string, unknown>) {
+    return {
+      count: 0,
+      total: 0,
+      stored: 0,
+      complete: false,
+      ...patch,
+    } as never;
+  }
+
+  it("shows the cap while the source has more than a stream keeps", () => {
+    const extent = streamExtent(
+      row({ count: 97, stored: 100, total: 393173 }),
+      "newest",
+      40
+    );
+    expect(extent.total).toBe(2000);
+    expect(extent.jumpPages).toBe(3);
+  });
+
+  it("shows the source's released count when that is the smaller one", () => {
+    const extent = streamExtent(
+      row({ count: 240, stored: 300, total: 393173, releasedTotal: 250 }),
+      "newest",
+      40
+    );
+    expect(extent.total).toBe(250);
+  });
+
+  it("shows a small box's real size", () => {
+    const extent = streamExtent(
+      row({ count: 240, stored: 300, total: 250 }),
+      "newest",
+      40
+    );
+    expect(extent.total).toBe(250);
+    expect(extent.jumpPages).toBe(6);
+  });
+
+  it("shows what is known once the store holds the list whole", () => {
+    const done = streamExtent(
+      row({ count: 1, stored: 100, total: 1, complete: true }),
+      "newest",
+      40
+    );
+    expect(done.total).toBe(1);
+    expect(done.jumpPages).toBe(1);
+    const wanted = streamExtent(
+      row({ count: 3, stored: 100, total: 5000, exhaustive: true }),
+      "newest",
+      40
+    );
+    expect(wanted.total).toBe(3);
+    expect(wanted.jumpPages).toBe(1);
+  });
+
+  it("caps the reach at the offset a read proved empty", () => {
+    const extent = streamExtent(
+      row({ count: 97, stored: 100, total: 393173 }),
+      "newest",
+      40,
+      40
+    );
+    expect(extent.total).toBe(40);
+  });
+
+  it("never shows less than the rows it can answer", () => {
+    const extent = streamExtent(row({ count: 90, stored: 100 }), "newest", 40);
+    expect(extent.total).toBeGreaterThanOrEqual(90);
+    expect(streamExtent(undefined, "trending", 40)).toEqual({
+      total: 2000,
+      jumpPages: 1,
+    });
   });
 });
 

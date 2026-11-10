@@ -5,6 +5,7 @@ policy: which pages are fetched, what `stream_state` remembers, and how the
 "released only" toggle continues past a page of pre-orders.
 """
 
+import datetime
 import pathlib
 import sys
 import tempfile
@@ -24,12 +25,17 @@ BOXES = [{"endpoint": ENDPOINT, "api_key": "k"}]
 
 
 def make_scene(index, date=None):
+    # Newest first, like the source's own DATE sort: the catalog read orders by
+    # release date, so a fixture whose dates do not fall with the index would
+    # make "page 1" and "the newest rows" two different sets.
     return {
         "id": "s{:04d}".format(index),
         "code": "C{}".format(index),
         "title": "Scene",
-        "release_date": date if date is not None else "2025-{:02d}-01".format(
-            (index % 12) + 1
+        "release_date": (
+            date
+            if date is not None
+            else (datetime.date(2025, 12, 31) - datetime.timedelta(days=index)).isoformat()
         ),
         "duration": 100,
         "urls": [],
@@ -216,6 +222,47 @@ class StreamTest(unittest.TestCase):
         self.assertEqual(result["stored"], 100)
         # And the page the refresh refilled still answers.
         self.assertEqual([row["rank"] for row in result["scenes"]], list(range(1, 41)))
+
+    def test_an_expired_latest_read_answers_the_head(self):
+        source = FakeSource(total=350)
+        self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "offset": 150, "limit": 40},
+            source,
+        )
+        self.assertEqual(self.state("latest")["pages"], 2)
+        conn = db.connect(db.db_path(self.dir))
+        conn.execute(
+            "UPDATE stream_state SET fetched_at=0 WHERE endpoint=? AND stream='latest'",
+            (ENDPOINT,),
+        )
+        conn.commit()
+        conn.close()
+
+        source.calls = []
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "offset": 150, "limit": 40},
+            source,
+        )
+        # The head is re-read and is what the answer holds, whatever page was
+        # asked for, and the extent restarts with it: a deeper page has not
+        # been re-confirmed in this cycle.
+        self.assertTrue(result["refreshed"])
+        self.assertEqual([call[1] for call in source.calls], [1])
+        self.assertEqual(result["pages"], 1)
+        self.assertEqual(result["stored"], 100)
+        self.assertTrue(
+            all(int(row["id"][1:]) < 100 for row in result["scenes"]),
+            "the answer must be page 1's rows",
+        )
+
+    def test_a_warm_read_is_not_reported_as_refreshed(self):
+        source = FakeSource(total=350)
+        self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)
+        again = self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source
+        )
+        self.assertFalse(again["refreshed"])
 
     def test_trending_missing_only_leaves_owned_rows_out(self):
         source = FakeSource(total=150)

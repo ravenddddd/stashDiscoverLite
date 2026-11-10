@@ -19,6 +19,11 @@ test("pages the newest list in windows", async ({ page }) => {
   const pager = page.locator(".sdr-tab-footer .sdr-pager");
   await expect(pager).toBeVisible({ timeout: 30_000 });
 
+  // The index shows the list's reach — the source capped at the 2,000 rows a
+  // stream keeps — not how many rows are already in the store.
+  const index = page.locator(".sdr-dp-page .paginationIndex");
+  await expect(index).toContainText(/of 2[,\s]?000/, { timeout: 30_000 });
+
   const before = await cards.first().innerText();
   // The pager's buttons are, in order: first, previous, next, last.
   await pager.locator("button").nth(2).click();

@@ -32,7 +32,7 @@ import { Pagination, PaginationIndex } from "@/native/Pagination";
 import { FilteredToolbar } from "@/ui/filtered-toolbar";
 import { SceneGrid, SceneList } from "@/ui/scene-list";
 import { layoutCardGrid } from "@/ui/card-grid";
-import { streamRowCount, type TrendingResult } from "../data/datasets";
+import { streamExtent, type TrendingResult } from "../data/datasets";
 
 interface DrillData {
   latest?: unknown[];
@@ -170,20 +170,22 @@ export function DrillView(props: { view: string }): unknown {
     filterItems(config.items(data) as never, state.search),
     sort
   );
-  const totalItems = paged
-    ? Math.min(
-        streamRowCount(
-          data as TrendingResult,
-          config.key as "newest" | "trending",
-          perPage
-        ),
+  const extent = paged
+    ? streamExtent(
+        data as TrendingResult,
+        config.key as "newest" | "trending",
+        perPage,
         // Where the store turned out to hold nothing (see `page-data`): no
         // pager should offer a page past it again.
-        state.ceilings[config.key] ?? Number.POSITIVE_INFINITY
+        state.ceilings[config.key]
       )
-    : all.length;
+    : null;
+  const totalItems = extent ? extent.total : all.length;
+  const jumpPages = extent ? extent.jumpPages : undefined;
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
-  if (state.page > totalPages) state.page = 1;
+  // A windowed list draws the rows it was given, so its page number is a fact,
+  // not something to clamp; only a locally sliced list can point past its end.
+  if (!paged && state.page > totalPages) state.page = 1;
   const start = (state.page - 1) * perPage;
   const slice = paged ? all : all.slice(start, start + perPage);
 
@@ -302,6 +304,9 @@ export function DrillView(props: { view: string }): unknown {
               totalItems={totalItems}
               onChangePage={changePage}
               pagePopupPlacement="top"
+              // Jumps stop where the confirmed rows end; "next" walks on and
+              // the list grows a page at a time.
+              jumpLimit={jumpPages}
             />
           </div>
         ) : null

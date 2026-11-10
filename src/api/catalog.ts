@@ -104,6 +104,11 @@ export interface CatalogStreamResult {
   fetched_at: number;
   /** The stored pages cover the source's whole list. */
   complete: boolean;
+  /**
+   * The 12-hour TTL had run out and the head was re-read on this call, so the
+   * rows are page 1's whatever offset was asked for.
+   */
+  refreshed: boolean;
 }
 
 /**

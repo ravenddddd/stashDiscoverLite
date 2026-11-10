@@ -149,3 +149,29 @@ describe("the page past the store's end", () => {
     expect(pageState.ceilings.newest).toBeUndefined();
   });
 });
+
+describe("an expired list", () => {
+  it("restarts at page 1 when the read answered the head", async () => {
+    dpSetPrefs({ perPage: 40 });
+    pageState.d = { newest: { items: ["old"] } };
+    // A reach measured on the old state: it says nothing about the head the
+    // refresh just re-read.
+    pageState.ceilings = { newest: 40 };
+    getLatestData.mockResolvedValue({
+      fetchedAt: 1,
+      items: ["head"],
+      refreshed: true,
+    });
+
+    pageState.page = 10;
+    await loadDataset("newest", true);
+
+    // The server answered page 1 whatever page was asked for, so the list
+    // restarts there instead of labelling the head with page 10.
+    expect(pageState.page).toBe(1);
+    expect(pageState.ceilings.newest).toBeUndefined();
+    expect((pageState.d.newest as { items: unknown[] }).items).toEqual([
+      "head",
+    ]);
+  });
+});

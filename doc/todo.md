@@ -683,24 +683,24 @@ it; the extra sorts/filters need a concrete field list first).
     `complete` mid-read: nothing filterable responds until the local rows are
     there, then everything unlocks in one step.
 
-23. **The paging contract for the two view lists.** (Decided 2026-11-10, not
-    built yet. The read path, the server counters, the empty-window fallback,
-    the decision-view flag and the `count = 0` fix already shipped with
+23. **The paging contract for the two view lists.** (Built 2026-11-10,
+    3.31.543. The read path, the server counters, the empty-window fallback,
+    the decision-view flag and the `count = 0` fix shipped earlier, with
     3.31.536–3.31.539.)
 
-    In place now: `page-data.loadDataset` reads one window
+    `page-data.loadDataset` reads one window
     (`offset = (page − 1) × pageSize()`), `catalog.stream` stores the source
     pages that window needs, and `views/drill` draws exactly the rows it got.
-    What is left is what the pager *says*, and what a twelve-hour-old list
-    does.
+    What this item settles is what the pager *says*, and what a twelve-hour-old
+    list does.
 
-    **Four numbers, three of them new.**
+    **Four numbers.**
 
-    - **servable** — rows this list can answer right now:
+    - **servable** (`servableRows`) — rows this list can answer right now:
       `min(count, stored)` for Newest (count is the matching rows the store
-      holds), `min(stored, total)` for Trending (its `count` is only the
-      page's length). It grows one source page per fetched page and stops at
-      `MAX_PAGES × 100 = 2,000`.
+      holds; a wanted/ignored view is the whole store), `min(stored, total)`
+      for Trending (its `count` is only the page's length). It grows one
+      source page per fetched page and stops at `MAX_PAGES × 100 = 2,000`.
     - **totalItems** — what the index reads. The list's *reach*, not the local
       row count: `servable` when the store holds the list whole (`complete`,
       or a wanted/ignored view — `exhaustive`), otherwise
@@ -717,10 +717,10 @@ it; the extra sorts/filters need a concrete field list first).
 
     The index then reads `41–80 of 2000` with "50 pages" under it, while the
     jump popup offers only the pages already walked. This is the tab's model,
-    and it removes three patches the current code carries: the `+ pageSize`
-    bump on the total, an index number that climbed with every page, and the
-    clamp `page > totalPages → 1` (a leftover from the days when the list was
-    sliced locally — for a windowed list it only mislabels the page).
+    and it removed three patches: the `+ pageSize` bump on the total, an index
+    number that climbed with every page, and the clamp `page > totalPages → 1`
+    (a leftover from the days when the list was sliced locally — for a
+    windowed list it only mislabelled the page).
 
     **Expiry, for `trend` and `latest` only.**
 
@@ -735,8 +735,9 @@ it; the extra sorts/filters need a concrete field list first).
       agree immediately. The alternative, fetching `1..need` so a deep page
       can be answered, was rejected: it is up to twenty source pages in one
       request, which is the slow path this shape exists to avoid.
-    - Optional, when the requested page was not page 1: one toast saying the
-      list had expired and was restarted from the newest.
+    - Not built yet: the toast that would explain the restart when the
+      requested page was not page 1. Without it the page number and the index
+      simply change, which reads as a jump to the top of the list.
 
     **Scope.** Entity streams keep today's behaviour. Their progress belongs
     to `Scan`, and the tab's jump limit (`knownPages = floor(tabStored /
@@ -768,31 +769,29 @@ it; the extra sorts/filters need a concrete field list first).
     What needed splitting was count-versus-contract, not offset itself), and
     `1..need` on refresh (replaced by "serve the head").
 
-24. **When the 12h refresh actually happens.** (Decided 2026-11-10.) The TTL
-    rule is "the head of the list has not been confirmed for twelve hours",
-    but the page disagrees with it:
+24. **When the 12h refresh actually happens.** (Half built 2026-11-10.) The
+    TTL rule is "the head of the list has not been confirmed for twelve
+    hours", but the page disagreed with it:
 
-    - `page.tsx` calls `refreshStreams(sourceEndpoint())` on mount, which
-      sends `reset: true` for `trend` and `latest` **unconditionally** — no
-      cooldown, despite the comment there saying the lists "refresh
+    - `page.tsx` used to call `refreshStreams(sourceEndpoint())` on mount,
+      which sent `reset: true` for `trend` and `latest` **unconditionally** —
+      no cooldown, despite the comment there saying the lists "refresh
       themselves when they are older than their cooldowns". On a warm remount
-      (the module state still holds `d.latest`) that is two source requests
-      per visit; on a cold one `sourceEndpoint()` is undefined and the reset
-      is skipped, so the TTL answers instead.
+      (the module state still holds `d.latest`) that was two source requests
+      per visit; on a cold one `sourceEndpoint()` was undefined and the reset
+      was skipped, so the TTL answered instead. **Fixed:** the mount now only
+      asks for the `Sync` task when it is due (`syncIfDue`), and the two lists
+      refresh on their own TTL when they are read.
     - The refresh button (`doRefresh`) resets nothing server-side: it clears
       the client caches and re-reads, which touches the box only if
       `stored < need`.
 
-    Decided shape: the mount path stops resetting (at most it resets when the
-    stream is actually stale, which the server already reports through
-    `fetched_at`), and the button becomes the force — `reset: true` for
-    `trend` and `latest`, returning whether anything was actually refreshed so
-    the page knows whether to reload. Keep the button's double-tap guard (it
-    has one for the reload today).
-
-    This has to land before or with item 23: while the mount keeps resetting,
-    every visit starts from a fresh state and the expiry rules above are never
-    seen.
+    The force exists as `refreshStreams(endpoint)` in `discover/data/live.ts`
+    — `reset: true` for `trend` then `latest`, returning whether anything
+    changed — and **nothing calls it**: the button's meaning is still open
+    (reload the page? force the two lists? also run `Sync`?). Wiring it is
+    this item's remaining half. Keep the button's double-tap guard (it has one
+    for the reload today).
 
 ### Entities
 
