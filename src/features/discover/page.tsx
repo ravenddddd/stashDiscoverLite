@@ -367,12 +367,9 @@ const PAGED_VIEWS = new Set(["latest", "newest", "trending"]);
  * lives in one place so the shell can write it back without erasing it, and
  * so a reload or a link opens the page the reader was on.
  */
-const PAGE_VIEWS = new Set([
-  ...PAGED_VIEWS,
-  "perfFilter",
-  "studioFilter",
-  "tagFilter",
-]);
+const ENTITY_VIEWS = new Set(["perfFilter", "studioFilter", "tagFilter"]);
+
+const PAGE_VIEWS = new Set([...PAGED_VIEWS, ...ENTITY_VIEWS]);
 
 /** The address a view is shown at, the page and the filters included. */
 export function pathForView(view: string): string {
@@ -684,15 +681,10 @@ export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
   _dp.includeUpcoming = includeUpcoming;
   // A different window is a different list: page 1 of it, not page 4.
   _dp.page = 1;
-  if (
-    routableView(_dp.view) ||
-    _dp.view === "perfFilter" ||
-    _dp.view === "studioFilter" ||
-    _dp.view === "tagFilter"
-  ) {
+  if (routableView(_dp.view) || ENTITY_VIEWS.has(_dp.view)) {
     replaceAddress(pathForView(_dp.view));
   }
-  reloadViewData();
+  reloadViewDataForFilter();
   notifyPage();
 }
 
@@ -709,15 +701,10 @@ export function setSceneState(sceneState: SceneStateFilter | null): void {
   // The reload is what makes the view re-resolve page → session → default.
   _dp.sceneState = sceneState;
   _dp.page = 1;
-  if (
-    routableView(_dp.view) ||
-    _dp.view === "perfFilter" ||
-    _dp.view === "studioFilter" ||
-    _dp.view === "tagFilter"
-  ) {
+  if (routableView(_dp.view) || ENTITY_VIEWS.has(_dp.view)) {
     replaceAddress(pathForView(_dp.view));
   }
-  reloadViewData();
+  reloadViewDataForFilter();
   notifyPage();
 }
 
@@ -747,6 +734,20 @@ function reloadViewData(): void {
   _dp.loading = {};
   _dp.fetchedAt = 0;
   ensureData(viewDataKeys(_dp.view), true);
+}
+
+/**
+ * Re-read what a page-layer filter changed.
+ *
+ * The drill views carry the filter in their dataset read, so the cached rows
+ * are stale and have to go. An entity page does not: its works reader keys on
+ * the filter itself (`useEntityWorks`), while the only dataset it wants —
+ * `latest` for the subscription cutoff, and for a deep link's group — does not
+ * depend on it. Clearing the datasets there would blank the whole page (its
+ * header needs `latest`) for no gain.
+ */
+function reloadViewDataForFilter(): void {
+  if (!ENTITY_VIEWS.has(_dp.view)) reloadViewData();
 }
 
 /**

@@ -196,6 +196,36 @@ interface text is keyed. Two things are still open:
   field the catalog does not store.
 
 
+## Entity pages: repainting without blanking the page (2026-11-10, half done)
+
+The performer, studio and tag pages paint only when three things are there:
+the group's performer record, the source (`state.d.latest`, which carries it)
+and the entity. Any action that clears either one turns the whole panel into
+a loading box for a round trip.
+
+Done: **page-layer filters** (the released switch, the tri-state scene
+filter) no longer clear the datasets on an entity view. The works reader
+keys on the filter itself, and the only dataset the page wants (`latest`, for
+the subscription cutoff and a deep link's group) does not depend on it — so
+the header, the toolbar and the address stay while just the list reloads.
+See `reloadViewDataForFilter` in `discover/page.tsx`.
+
+Open:
+
+- **Switching the source** pushes the other source's box id, the router
+  effect nulls `perfGroup` (the old id belongs to the source left behind), and
+  the page blanks until the deep-link resolution rebuilds the group. The same
+  performer on two sources has the same name, portrait and local record, so
+  the old group can be carried over with only the id swapped
+  (`{...group, performer: {...group.performer, stashId: id}}`) and the profile
+  effect left to refetch that source's fields. Needs a decision on
+  `detailLoading`: keep the old fields painted, or show the header spinner.
+- **Switching the entity tab** (`recent` / `scenes`) runs
+  `dropPageFilters()`, which still clears the datasets — the same blanking.
+  Fixing it means `dropPageFilters` stops reloading and `switchView` asks for
+  the new view's data explicitly (its current `!dropped` shortcut assumes the
+  drop already reloaded).
+
 ## Discover page chrome (parked 2026-11-07)
 
 The page is header, tabs and content. The filter row that used to sit under the

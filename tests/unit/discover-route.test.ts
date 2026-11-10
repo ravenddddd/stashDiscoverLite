@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import {
   endpointFromSearch,
   pathForView,
   performerIdFromPath,
   perfTabFromPath,
+  setIncludeUpcoming,
   studioIdFromPath,
   studioTabFromPath,
   switchPerfTab,
@@ -261,5 +261,30 @@ describe("the page in the address", () => {
     switchPerfTab("scenes");
     // Another tab is another list; its pages are not the previous one's.
     expect(pageState.page).toBe(1);
+  });
+});
+
+describe("the filters and the datasets", () => {
+  it("keep an entity page's datasets, so its header stays painted", () => {
+    pageState.view = "perfFilter";
+    pageState.includeUpcoming = null;
+    pageState.d = { latest: { source: { endpoint: "https://e/graphql" } } };
+
+    setIncludeUpcoming(false);
+
+    // The works reader keys on the filter itself; the header's `latest` does
+    // not. Clearing it would blank the whole page for a round trip.
+    expect(pageState.includeUpcoming).toBe(false);
+    expect(pageState.d.latest).toBeDefined();
+  });
+
+  it("drop the drill views' rows, which were read with the old filter", () => {
+    pageState.view = "newest";
+    pageState.includeUpcoming = null;
+    pageState.d = { newest: { items: [] } };
+
+    setIncludeUpcoming(false);
+
+    expect(pageState.d.newest).toBeUndefined();
   });
 });
