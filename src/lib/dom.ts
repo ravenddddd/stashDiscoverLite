@@ -1,48 +1,29 @@
 /**
  * DOM helpers that are not tied to a feature.
  */
+import copyTextToClipboard from "copy-text-to-clipboard";
 
 /**
- * Copies text, falling back when the clipboard API is not there.
+ * Copies text, with a fallback for a Stash reached over plain HTTP.
  *
- * `navigator.clipboard` only exists in a secure context. A Stash reached over
- * the LAN by IP is plain HTTP, where it is `undefined` and calling it throws
- * synchronously — the visible symptom is a button that does nothing at all.
- * The fallback is the old textarea + `execCommand`, which works there.
+ * `navigator.clipboard` only exists in a secure context, and a Stash opened by
+ * IP on the LAN is not one — calling it there throws synchronously, which the
+ * user sees as a button that does nothing. `copy-text-to-clipboard` drives a
+ * hidden textarea with `execCommand`, which works on that host, and puts the
+ * focus and the selection back afterwards; a hand-rolled fallback tends to
+ * forget that, leaving the pressed button unfocused.
+ *
+ * Resolves when the browser accepted the copy, rejects when it refused.
  */
 export function copyText(text: string | null | undefined): Promise<void> {
-  const value = text === null || text === undefined ? "" : String(text);
-
-  const legacy = (): Promise<void> =>
-    new Promise((resolve, reject) => {
-      const area = document.createElement("textarea");
-      area.value = value;
-      area.setAttribute("readonly", "");
-      area.style.position = "fixed";
-      area.style.top = "-1000px";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-
-      let ok = false;
-      try {
-        area.select();
-        area.setSelectionRange(0, area.value.length);
-        ok = document.execCommand("copy");
-      } catch {
-        ok = false;
-      }
-      document.body.removeChild(area);
-
-      if (ok) resolve();
-      else reject(new Error("copy failed"));
-    });
-
   try {
-    if (navigator.clipboard?.writeText) {
-      return navigator.clipboard.writeText(value).catch(legacy);
-    }
-  } catch {
-    // Clipboard exists but refused to start: fall through to the fallback.
+    const value = text === null || text === undefined ? "" : String(text);
+    return copyTextToClipboard(value)
+      ? Promise.resolve()
+      : Promise.reject(new Error("copy failed"));
+  } catch (error) {
+    // A host without the APIs the library expects still gets a rejection, not
+    // a synchronous throw at the click handler.
+    return Promise.reject(error);
   }
-  return legacy();
 }

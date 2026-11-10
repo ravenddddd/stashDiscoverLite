@@ -3,42 +3,46 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { copyText } from "@/lib/dom";
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 describe("copyText", () => {
-  it("uses the clipboard API when it exists", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("navigator", { clipboard: { writeText } });
-
-    await copyText("magnet:?xt=urn:btih:x");
-    expect(writeText).toHaveBeenCalledWith("magnet:?xt=urn:btih:x");
-  });
-
-  it("falls back to a textarea when the API is missing", async () => {
-    vi.stubGlobal("navigator", {});
+  it("copies through a temporary textarea", async () => {
     const execCommand = vi.fn().mockReturnValue(true);
     document.execCommand = execCommand;
 
-    await expect(copyText("hello")).resolves.toBeUndefined();
+    await expect(copyText("magnet:?xt=urn:btih:x")).resolves.toBeUndefined();
     expect(execCommand).toHaveBeenCalledWith("copy");
     // The temporary textarea is gone again.
     expect(document.querySelector("textarea")).toBeNull();
   });
 
-  it("rejects when neither path can copy", async () => {
-    vi.stubGlobal("navigator", {});
+  it("rejects when the browser refused to copy", async () => {
     document.execCommand = vi.fn().mockReturnValue(false);
-
     await expect(copyText("hello")).rejects.toThrow("copy failed");
   });
 
   it("treats null as an empty string", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    let copied: string | null = null;
+    document.execCommand = vi.fn(() => {
+      copied = document.querySelector("textarea")?.value ?? null;
+      return true;
+    });
 
     await copyText(null);
-    expect(writeText).toHaveBeenCalledWith("");
+    expect(copied).toBe("");
+  });
+
+  it("puts the focus back where it was", async () => {
+    // The reason for the library over a hand-rolled fallback: the temporary
+    // textarea takes the focus, and the button that was pressed has to get it
+    // back for the dialog to keep responding to the keyboard.
+    const button = document.createElement("button");
+    document.body.appendChild(button);
+    button.focus();
+    document.execCommand = vi.fn().mockReturnValue(true);
+
+    await copyText("hello");
+    expect(document.activeElement).toBe(button);
   });
 });
