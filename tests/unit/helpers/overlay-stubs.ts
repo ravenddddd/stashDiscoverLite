@@ -1,11 +1,12 @@
 /**
- * Stash's Bootstrap namespace, as far as the tests need it.
+ * The overlay content a test wants to read.
  *
- * `native/stash.ts` reads its components lazily, and a component that is not
- * there renders nothing — including its children. jsdom has no Stash, so a
- * test that mounts one of those components installs this first: the overlay
- * passes its children and its overlay through, the tooltip renders its text
- * inline, and a badge renders its content with the caller's class.
+ * The base namespace comes from `tests/helpers/native-stubs` (installed once
+ * per file by `tests/setup-dom`), where an overlay trigger renders only its
+ * child — the trigger is what most assertions are about. A test that asserts
+ * the *overlay's* text needs it in the DOM, so it calls this on top: the
+ * trigger renders its overlay as a sibling, the tooltip renders its text
+ * inline, and a badge keeps the caller's class beside `badge`.
  */
 // @ts-expect-error -- React is a test-only dependency, deliberately untyped.
 import { createElement, Fragment } from "react";
@@ -13,7 +14,7 @@ import { createElement, Fragment } from "react";
 type AnyRecord = Record<string, unknown>;
 type Element = unknown;
 
-export function installBootstrapStubs(): void {
+export function installOverlayStubs(): void {
   if (typeof window === "undefined") return;
   const target = window as unknown as { PluginApi?: AnyRecord };
   if (!target.PluginApi) target.PluginApi = {};

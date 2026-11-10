@@ -6,7 +6,8 @@
  * renders a tree needs a namespace. `tests/setup-dom.ts` installs this one
  * before every test file; a test that replaces `window.PluginApi` — to add
  * `ReactDOMClient`, say — calls `installNativeStubs()` afterwards instead of
- * hand-rolling its own Button/Card/Form.
+ * hand-rolling its own Button/Card/Form. A test that asserts an overlay's text
+ * also calls `tests/unit/helpers/overlay-stubs`, which layers that on top.
  *
  * The stubs are react-bootstrap's shape narrowed to what the plugin renders,
  * with the class names the real components produce (`Button` ->

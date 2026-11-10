@@ -6,7 +6,7 @@ import { cleanup, render } from "@testing-library/react";
 import { moveSource } from "@/config/source-order";
 import { SourceOrderList } from "@/features/discover/views/source-order-list";
 import { t } from "@/lib/i18n";
-import { installBootstrapStubs } from "./helpers/bootstrap";
+import { installOverlayStubs } from "./helpers/overlay-stubs";
 
 // The drag is SortableJS's; these tests are about the rows and the switches.
 vi.mock("sortablejs", () => ({
@@ -47,7 +47,7 @@ describe("SourceOrderList", () => {
   let changed: (next: unknown) => void;
 
   beforeEach(() => {
-    installBootstrapStubs();
+    installOverlayStubs();
     changed = vi.fn();
   });
 
