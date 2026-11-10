@@ -197,3 +197,136 @@ class EntityStatesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class IgnoredScenesTest(unittest.TestCase):
+    """The lists leave out what the reader ignored (backlog #10)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+
+    def run_op(self, op, payload=None, stash=None):
+        return store_ops.run(op, payload or {}, self.dir, stash=stash)
+
+    def upsert(self, *scenes):
+        self.run_op(
+            "catalog.upsert", {"endpoint": ENDPOINT, "scenes": list(scenes)}
+        )
+
+    def mark(self, kind, box_id, state, name="x"):
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            conn.execute(
+                "INSERT INTO entity_states"
+                "(endpoint, kind, box_id, state, name, updated_at)"
+                " VALUES(?, ?, ?, ?, ?, ?)"
+                " ON CONFLICT(endpoint, kind, box_id) DO UPDATE SET"
+                " state=excluded.state",
+                (ENDPOINT, kind, box_id, state, name, db.now_ms()),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def scenes(self, **payload):
+        return self.run_op("catalog.scenes", dict({"endpoint": ENDPOINT}, **payload))
+
+    def scene(self, scene_id, performer, studio, tag):
+        return {
+            "id": scene_id,
+            "code": "ABC-" + scene_id,
+            "title": "Scene " + scene_id,
+            "release_date": "2026-01-01",
+            "duration": 60,
+            "studio": {"id": studio, "name": studio},
+            "details": "",
+            "images": [],
+            "urls": [],
+            "tags": [{"id": tag, "name": tag}],
+            "performers": [{"id": performer, "name": performer}],
+        }
+
+    def setUpScenes(self):
+        self.upsert(
+            self.scene("s1", "p1", "st1", "t1"),
+            self.scene("s2", "p2", "st2", "t2"),
+        )
+
+    def test_an_ignored_performer_hides_their_scenes(self):
+        self.setUpScenes()
+        self.assertEqual(self.scenes()["count"], 2)
+
+        self.mark("performer", "p1", "ignored")
+        result = self.scenes()
+        self.assertEqual(result["count"], 1)
+        self.assertEqual([row["id"] for row in result["scenes"]], ["s2"])
+        # Their own page is filtered too: the tab and the entity page read the
+        # same clauses.
+        self.assertEqual(self.scenes(performer="p1")["count"], 0)
+
+    def test_an_ignored_studio_hides_its_scenes(self):
+        self.setUpScenes()
+        self.mark("studio", "st1", "ignored")
+        self.assertEqual(
+            [row["id"] for row in self.scenes()["scenes"]], ["s2"]
+        )
+
+    def test_an_ignored_tag_hides_scenes_carrying_it(self):
+        self.setUpScenes()
+        self.mark("tag", "t1", "ignored")
+        self.assertEqual(
+            [row["id"] for row in self.scenes()["scenes"]], ["s2"]
+        )
+
+    def test_a_subscribed_entity_hides_nothing(self):
+        self.setUpScenes()
+        self.mark("performer", "p1", "subscribed")
+        self.assertEqual(self.scenes()["count"], 2)
+
+    def test_an_ignored_entity_wins_over_a_wanted_scene(self):
+        self.setUpScenes()
+        self.mark("tag", "t1", "ignored")
+        self.run_op(
+            "decisions.set",
+            {"kind": "wanted", "endpoint": ENDPOINT, "scene_id": "s1"},
+        )
+        self.assertEqual(self.scenes(only_wanted=True)["count"], 0)
+
+    def test_the_ranking_leaves_out_ignored_entities(self):
+        from backend.store import trend as trend_store
+
+        self.setUpScenes()
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            conn.executemany(
+                "INSERT INTO trend(endpoint, scene_id, rank, fetched_at)"
+                " VALUES(?, ?, ?, ?)",
+                [
+                    (ENDPOINT, "s1", 1, 1),
+                    (ENDPOINT, "s2", 2, 1),
+                ],
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            before = trend_store.page(conn, ENDPOINT, 10, 0)
+            self.mark("performer", "p1", "ignored")
+            after = trend_store.page(conn, ENDPOINT, 10, 0)
+            performers = self.run_op(
+                "catalog.trend_performers", {"endpoint": ENDPOINT, "limit": 10}
+            )["performers"]
+        finally:
+            conn.close()
+        self.assertEqual([scene for scene, _rank in before], ["s1", "s2"])
+        self.assertEqual([scene for scene, _rank in after], ["s2"])
+        # The ranking's performer cards follow the same rule: the ignored
+        # performer is gone, the other stays.
+        self.assertEqual([row["id"] for row in performers], ["p2"])
+
+
+if __name__ == "__main__":
+    unittest.main()

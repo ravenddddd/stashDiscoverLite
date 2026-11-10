@@ -348,6 +348,29 @@ def _where(payload):
             " AND st.box_tag_id=?)"
         )
         params.append(tag.strip().lower())
+    # The reader's own ignores. A subscribed/ignored entity is one custom
+    # field on the library record, mirrored into `entity_states` by the read
+    # that asked for it (`ops/entities.py`); an ignored column drops the row
+    # here, so every list — the entity pages, the tab, the streams — agrees.
+    clauses.append(
+        "NOT EXISTS (SELECT 1 FROM scene_performers sp"
+        " JOIN entity_states i ON i.endpoint = sp.endpoint"
+        "  AND i.kind = 'performer' AND i.box_id = sp.box_performer_id"
+        " WHERE sp.endpoint = s.endpoint"
+        "  AND sp.box_scene_id = s.box_scene_id AND i.state = 'ignored')"
+    )
+    clauses.append(
+        "NOT EXISTS (SELECT 1 FROM entity_states i"
+        " WHERE i.endpoint = s.endpoint AND i.kind = 'studio'"
+        "  AND i.box_id = s.studio_id AND i.state = 'ignored')"
+    )
+    clauses.append(
+        "NOT EXISTS (SELECT 1 FROM scene_tags st"
+        " JOIN entity_states i ON i.endpoint = st.endpoint"
+        "  AND i.kind = 'tag' AND i.box_id = st.box_tag_id"
+        " WHERE st.endpoint = s.endpoint"
+        "  AND st.box_scene_id = s.box_scene_id AND i.state = 'ignored')"
+    )
     # The subscription scope: the caller resolved the followed entities into
     # box ids, and a row matches when it has one of the performers, is from one
     # of the studios, or carries one of the tags. Empty lists mean "nothing

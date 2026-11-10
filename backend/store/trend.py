@@ -69,6 +69,25 @@ def page(conn, endpoint, limit, offset, missing_only=False, decision=None,
             " AND NOT EXISTS (SELECT 1 FROM decisions d"
             " WHERE d.key = lower(t.endpoint || ':' || t.scene_id))"
         )
+    # The reader's ignores, before LIMIT/OFFSET like the decision filter: a
+    # ranking is a slice of what is left, and its order does not move.
+    clause += (
+        " AND NOT EXISTS (SELECT 1 FROM scene_performers sp"
+        " JOIN entity_states i ON i.endpoint = sp.endpoint"
+        "  AND i.kind = 'performer' AND i.box_id = sp.box_performer_id"
+        " WHERE sp.endpoint = t.endpoint AND sp.box_scene_id = t.scene_id"
+        "  AND i.state = 'ignored')"
+        " AND NOT EXISTS (SELECT 1 FROM scenes s"
+        " JOIN entity_states i ON i.endpoint = s.endpoint"
+        "  AND i.kind = 'studio' AND i.box_id = s.studio_id"
+        " WHERE s.endpoint = t.endpoint AND s.box_scene_id = t.scene_id"
+        "  AND i.state = 'ignored')"
+        " AND NOT EXISTS (SELECT 1 FROM scene_tags st"
+        " JOIN entity_states i ON i.endpoint = st.endpoint"
+        "  AND i.kind = 'tag' AND i.box_id = st.box_tag_id"
+        " WHERE st.endpoint = t.endpoint AND st.box_scene_id = t.scene_id"
+        "  AND i.state = 'ignored')"
+    )
     params = [endpoint]
     if released_before:
         clause += (
@@ -123,6 +142,9 @@ def performers(conn, endpoint, limit, genders=()):
         "  AND bp.box_performer_id = sp.box_performer_id"
         " LEFT JOIN image_files f ON f.source_url = bp.image"
         " WHERE t.endpoint = ?"
+        " AND NOT EXISTS (SELECT 1 FROM entity_states i"
+        "  WHERE i.endpoint = sp.endpoint AND i.kind = 'performer'"
+        "  AND i.box_id = sp.box_performer_id AND i.state = 'ignored')"
         " ORDER BY t.rank, sp.box_performer_id",
         (endpoint,),
     ).fetchall()
