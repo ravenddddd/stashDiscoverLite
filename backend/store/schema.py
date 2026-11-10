@@ -25,12 +25,16 @@ v27 adds `entity_states`, the mirror of the subscribed/ignored custom field
 on the library's performers, studios and tags: one row per (source, entity),
 so a list read can filter without touching Stash's database.
 
+v28 adds `entity_states.local_id`, the local record the settings list
+restores a state on. A v27 table built before the column existed claims to
+be current, so the version check cannot repair it; this step can.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
 import sqlite3
 
-SCHEMA_VERSION = 27
+SCHEMA_VERSION = 28
 
 _TABLES = (
     "scenes",
@@ -437,6 +441,25 @@ def _migrate_v27(conn):
         )
 
 
+def _migrate_v28(conn):
+    """`entity_states.local_id`: the local record a state is written on.
+
+    v27 shipped its table without the column for a few development builds. A
+    database that adopted one has the table, so it claims to be current and
+    the completeness check has nothing to complain about — only the column is
+    missing, and only a step that looks at the columns can fix it.
+    """
+    _create(conn)
+    columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(entity_states)")
+    }
+    if "local_id" not in columns:
+        conn.execute(
+            "ALTER TABLE entity_states"
+            " ADD COLUMN local_id TEXT NOT NULL DEFAULT ''"
+        )
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
@@ -446,6 +469,7 @@ MIGRATIONS = (
     (25, _migrate_v25),
     (26, _migrate_v26),
     (27, _migrate_v27),
+    (28, _migrate_v28),
 )
 
 

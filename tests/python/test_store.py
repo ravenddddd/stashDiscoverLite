@@ -346,6 +346,45 @@ class StoreTest(unittest.TestCase):
         self.assertNotIn("feed", columns)
         self.assertEqual(rows, 1)
 
+    def test_a_v27_mirror_gains_the_local_id_column(self):
+        # v27 shipped its table without `local_id` for a few development
+        # builds. Such a database claims to be current (the table is there),
+        # so only a step that inspects the columns can repair it.
+        self.run_op("decisions.list")
+        conn = self.connect()
+        try:
+            conn.execute("DROP TABLE entity_states")
+            conn.execute(
+                "CREATE TABLE entity_states ("
+                " endpoint TEXT NOT NULL, kind TEXT NOT NULL,"
+                " box_id TEXT NOT NULL, state TEXT NOT NULL,"
+                " name TEXT NOT NULL DEFAULT '',"
+                " updated_at INTEGER NOT NULL,"
+                " PRIMARY KEY (endpoint, kind, box_id)) WITHOUT ROWID"
+            )
+            conn.execute(
+                "INSERT INTO entity_states VALUES(?, ?, ?, ?, ?, ?)",
+                (ENDPOINT, "performer", "p1", "ignored", "A", 1),
+            )
+            conn.execute("PRAGMA user_version = 27")
+            conn.commit()
+        finally:
+            conn.close()
+        self.upsert(scene("s1"))
+        conn = self.connect()
+        try:
+            columns = {
+                row[1] for row in conn.execute("PRAGMA table_info(entity_states)")
+            }
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+            row = conn.execute("SELECT local_id FROM entity_states").fetchone()
+        finally:
+            conn.close()
+        self.assertEqual(version, schema.SCHEMA_VERSION)
+        self.assertIn("local_id", columns)
+        # The row survives the upgrade; the column starts empty.
+        self.assertEqual(row[0], "")
+
     def test_a_v25_database_gains_the_request_log(self):
         # v26 adds `box_requests`; the upgrade is additive and keeps the rows.
         self.run_op("decisions.list")
