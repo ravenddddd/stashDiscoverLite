@@ -11,7 +11,7 @@
  * The body itself is built by `main.ts` and mounted into the host below; see
  * `buildModalBody`.
  */
-import { bindModalBackdropClose, guardScrollChain } from "@/lib/overlay";
+import { guardScrollChain } from "@/lib/overlay";
 import { t } from "@/lib/i18n";
 import {
   Modal,
@@ -303,18 +303,15 @@ export function SceneModal(): unknown {
     };
   }, [snapshot.open, snapshot.seq]);
 
-  // Backdrop click, wheel containment and arrow placement, rebound per open.
-  // The element only exists after the modal has rendered, so each pass looks
-  // it up rather than holding a ref across renders.
+  // Wheel containment and arrow placement, rebound per open. The element
+  // only exists after the modal has rendered, so each pass looks it up
+  // rather than holding a ref across renders.
   React.useEffect(() => {
     if (!snapshot.open) return;
     const modal = document.querySelector<HTMLElement>(".sdr-scene-modal");
     const body = modal?.querySelector<HTMLElement>(".modal-body");
     if (!modal || !body) return;
 
-    const unbindBackdrop = bindModalBackdropClose(modal, () =>
-      handlers?.onClose()
-    );
     guardScrollChain(modal);
 
     // Swipe on the body navigates scenes; the carousel owns swipes that start
@@ -346,7 +343,6 @@ export function SceneModal(): unknown {
     body.addEventListener("touchend", onEnd, { passive: true });
 
     return () => {
-      unbindBackdrop();
       body.removeEventListener("touchstart", onStart);
       body.removeEventListener("touchend", onEnd);
     };
@@ -459,9 +455,9 @@ export function SceneModal(): unknown {
       <Modal
         show={snapshot.open}
         onHide={() => handlers?.onClose()}
-        // The backdrop's job is decided by bindModalBackdropClose; letting
-        // React-Bootstrap act as well would close on a drag.
-        backdrop="static"
+        // Clicking the backdrop closes, as React-Bootstrap does by default;
+        // Esc is handled by the dialog's own shortcut handler below.
+        backdrop
         keyboard={false}
         className="sdr-scene-modal"
         dialogClassName="sdr-scene-modal-dialog"

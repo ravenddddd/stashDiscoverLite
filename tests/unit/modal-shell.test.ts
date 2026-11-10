@@ -292,47 +292,4 @@ describe("the modal frame", () => {
     expect(onNext).not.toHaveBeenCalled();
     expect(ignore).not.toHaveBeenCalled();
   });
-
-  it("closes on a backdrop click but not on a drag", () => {
-    open({ index: -1, count: 0 });
-    const modal = document.querySelector(".sdr-scene-modal") as HTMLElement;
-
-    act(() => {
-      modal.dispatchEvent(
-        new MouseEvent("pointerdown", {
-          bubbles: true,
-          clientX: 10,
-          clientY: 10,
-        })
-      );
-      modal.dispatchEvent(
-        new MouseEvent("click", {
-          bubbles: true,
-          detail: 1,
-          clientX: 10,
-          clientY: 10,
-        })
-      );
-    });
-    expect(onClose).toHaveBeenCalledTimes(1);
-
-    act(() => {
-      modal.dispatchEvent(
-        new MouseEvent("pointerdown", {
-          bubbles: true,
-          clientX: 10,
-          clientY: 10,
-        })
-      );
-      modal.dispatchEvent(
-        new MouseEvent("click", {
-          bubbles: true,
-          detail: 1,
-          clientX: 40,
-          clientY: 10,
-        })
-      );
-    });
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
 });

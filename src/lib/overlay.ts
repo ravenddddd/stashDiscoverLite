@@ -1,6 +1,5 @@
 /**
- * Overlay behaviour for the scene modal: a wheel that cannot escape it, and a
- * backdrop click that only closes on a deliberate press.
+ * Overlay behaviour for the scene modal.
  */
 
 /**
@@ -33,50 +32,4 @@ export function guardScrollChain(overlay: HTMLElement): void {
     },
     { passive: false }
   );
-}
-
-/**
- * Close a Bootstrap modal on a backdrop click, without the drag misfire.
- *
- * React-Bootstrap closes on any click whose target is the `.modal` element,
- * which includes the press-inside / release-outside gesture. The press must
- * start on the backdrop, stay within 8px and finish within 700ms; every
- * backdrop-targeted click is swallowed so the component's own handler cannot
- * close on a drag.
- *
- * `backdrop="static"` is the caller's half of the contract: it keeps
- * React-Bootstrap from acting on the click before this runs.
- */
-export function bindModalBackdropClose(
-  modal: HTMLElement,
-  close: () => void
-): () => void {
-  let downOn = false;
-  let startX = 0;
-  let startY = 0;
-  let startedAt = 0;
-
-  const onPointerDown = (event: PointerEvent) => {
-    downOn = event.target === modal;
-    startX = event.clientX;
-    startY = event.clientY;
-    startedAt = Date.now();
-  };
-
-  const onClick = (event: MouseEvent) => {
-    if (event.target !== modal) return;
-    event.stopPropagation();
-    if (event.detail === 0 || !downOn) return;
-    if (Math.abs(event.clientX - startX) > 8) return;
-    if (Math.abs(event.clientY - startY) > 8) return;
-    if (Date.now() - startedAt > 700) return;
-    close();
-  };
-
-  modal.addEventListener("pointerdown", onPointerDown, true);
-  modal.addEventListener("click", onClick, true);
-  return () => {
-    modal.removeEventListener("pointerdown", onPointerDown, true);
-    modal.removeEventListener("click", onClick, true);
-  };
 }
