@@ -12,48 +12,6 @@ import { setPageActions } from "@/features/discover/context";
 import { pageState } from "@/features/discover/state";
 import { SettingsView } from "@/features/discover/views/settings";
 
-/**
- * The page is native-Bootstrap markup now, and jsdom has no Bootstrap
- * namespace; these stubs are the few components the page renders. The real
- * markup is covered by the browser.
- */
-function StubCard(props: Record<string, unknown>): unknown {
-  return React.createElement("div", { className: "card" }, props.children);
-}
-
-function StubButton(props: Record<string, unknown>): unknown {
-  return React.createElement(
-    "button",
-    { type: "button", onClick: props.onClick, disabled: props.disabled },
-    props.children
-  );
-}
-
-function StubControl(props: Record<string, unknown>): unknown {
-  const type = props.as === "select" ? "select" : props.type || "text";
-  return React.createElement(
-    type,
-    {
-      className: props.className,
-      value: props.value,
-      onChange: props.onChange,
-      onBlur: props.onBlur,
-      min: props.min,
-      max: props.max,
-      step: props.step,
-    },
-    props.children
-  );
-}
-
-function StubSwitch(props: Record<string, unknown>): unknown {
-  return React.createElement("input", {
-    type: "checkbox",
-    checked: props.checked,
-    onChange: props.onChange,
-  });
-}
-
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
@@ -61,17 +19,6 @@ beforeEach(() => {
   pageState.d = {};
   pageState.err = {};
   pageState.boxes = [];
-  (window as unknown as { PluginApi?: Record<string, unknown> }).PluginApi = {
-    React,
-    libraries: {
-      Bootstrap: {
-        Card: StubCard,
-        Button: StubButton,
-        Alert: StubCard,
-        Form: { Control: StubControl, Switch: StubSwitch },
-      },
-    },
-  };
   installReactDom();
   setPageActions({
     render: vi.fn(),

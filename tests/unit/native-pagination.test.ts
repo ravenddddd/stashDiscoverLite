@@ -7,41 +7,9 @@ import { cleanup, fireEvent, render } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { Pagination, PaginationIndex } from "@/native/Pagination";
 
-/**
- * The wrapper is Stash's own `Pagination`, which builds React-Bootstrap
- * buttons. jsdom has no Bootstrap namespace, so this stubs the two components
- * a two-page list needs; the real markup is covered by the E2E suite.
- */
-function StubButton(props: Record<string, unknown>): unknown {
-  return React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: props.onClick,
-      disabled: props.disabled,
-      className: props.className,
-    },
-    props.children
-  );
-}
-
-function StubButtonGroup(props: Record<string, unknown>): unknown {
-  return React.createElement(
-    "div",
-    { className: props.className },
-    props.children
-  );
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
   setLocale("");
-  (window as unknown as { PluginApi?: Record<string, unknown> }).PluginApi = {
-    React,
-    libraries: {
-      Bootstrap: { Button: StubButton, ButtonGroup: StubButtonGroup },
-    },
-  };
 });
 
 afterEach(() => {

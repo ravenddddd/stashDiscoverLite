@@ -14,35 +14,8 @@ import { cleanup, render } from "@testing-library/react";
 import type { ListPager } from "@/ui/list-pager";
 import { SceneListView, SceneGrid } from "@/ui/scene-list";
 
-function StubButton(props: Record<string, unknown>): unknown {
-  return React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: props.onClick,
-      disabled: props.disabled,
-      className: props.className,
-    },
-    props.children
-  );
-}
-
-function StubButtonGroup(props: Record<string, unknown>): unknown {
-  return React.createElement(
-    "div",
-    { className: props.className },
-    props.children
-  );
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
-  (window as unknown as { PluginApi?: Record<string, unknown> }).PluginApi = {
-    React,
-    libraries: {
-      Bootstrap: { Button: StubButton, ButtonGroup: StubButtonGroup },
-    },
-  };
 });
 
 afterEach(() => {

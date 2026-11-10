@@ -14,38 +14,8 @@ import {
 } from "@/features/discover/ui/status";
 import { useRowTrim } from "@/features/discover/ui/row-trim";
 
-function StubSpinner(): unknown {
-  return React.createElement("span", { className: "spinner-border" });
-}
-
-function StubAlert(props: Record<string, unknown>): unknown {
-  return React.createElement("div", { className: "alert" }, props.children);
-}
-
-function StubAlertHeading(props: Record<string, unknown>): unknown {
-  return React.createElement("div", null, props.children);
-}
-
-function StubButton(props: Record<string, unknown>): unknown {
-  return React.createElement(
-    "button",
-    { type: "button", onClick: props.onClick },
-    props.children
-  );
-}
-
 beforeEach(() => {
   setLocale("");
-  (window as unknown as { PluginApi?: Record<string, unknown> }).PluginApi = {
-    React,
-    libraries: {
-      Bootstrap: {
-        Spinner: StubSpinner,
-        Alert: Object.assign(StubAlert, { Heading: StubAlertHeading }),
-        Button: StubButton,
-      },
-    },
-  };
   pageState.progress = null;
   pageState.refs.content = null;
 });

@@ -29,38 +29,6 @@ afterEach(() => {
 });
 
 beforeEach(() => {
-  // The empty state's action is a native Button; jsdom has no Bootstrap.
-  (window as unknown as { PluginApi?: Record<string, unknown> }).PluginApi = {
-    React,
-    libraries: {
-      Bootstrap: {
-        Button: (props: Record<string, unknown>) =>
-          React.createElement("button", { type: "button" }, props.children),
-        Card: (props: Record<string, unknown>) =>
-          React.createElement(
-            "div",
-            {
-              className: ["card", props.className].filter(Boolean).join(" "),
-            },
-            props.children
-          ),
-        Form: {
-          Control: (props: Record<string, unknown>) =>
-            React.createElement("input", props),
-        },
-        Spinner: () =>
-          React.createElement("span", { className: "spinner-border" }),
-        Alert: Object.assign(
-          (props: Record<string, unknown>) =>
-            React.createElement("div", null, props.children),
-          {
-            Heading: (props: Record<string, unknown>) =>
-              React.createElement("div", null, props.children),
-          }
-        ),
-      },
-    },
-  };
   installReactDom();
   localStorage.clear();
   setLocale("");
