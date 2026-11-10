@@ -1,0 +1,25 @@
+/**
+ * The quiet note beside the list's controls.
+ *
+ * Two facts, in the same words wherever a windowed list is drawn: how many
+ * rows the stored source pages can answer right now, and when its head was
+ * last confirmed against the source. The injected tab draws it from its view
+ * model, the Discover drill views from the read's extent — the sentence is
+ * one, so the two cannot drift apart.
+ */
+import { ageText } from "@/lib/age";
+import { t } from "@/lib/i18n";
+
+export function listNoteText(input: {
+  /** Rows the stored source pages hold. */
+  cached: number;
+  /** When the head was confirmed; 0 when it never was. */
+  confirmedAt?: number;
+}): string {
+  const confirmed = input.confirmedAt
+    ? t("dp.pager.confirmed", { age: ageText(Date.now() - input.confirmedAt) })
+    : t("dp.pager.unconfirmed");
+  return [t("dp.pager.cached", { cached: input.cached }), confirmed].join(
+    " · "
+  );
+}

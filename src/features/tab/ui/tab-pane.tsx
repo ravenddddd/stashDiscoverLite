@@ -13,13 +13,11 @@ import { DISCOVER_PATH } from "@/constants";
 import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";
-import { LoadingIndicator } from "@/native/LoadingIndicator";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
-import { SceneList } from "@/ui/scene-list";
-import { retryLoad } from "../controller";
+import { SceneListView } from "@/ui/scene-list";
+import { goToPage, retryLoad } from "../controller";
 import { sessionState as _state } from "../state/session";
 import { useTabView } from "../state/tab-view";
-import { TabFooter } from "./footer";
 import { SceneGrid } from "./scene-card";
 import { TabToolbar } from "./toolbar";
 
@@ -107,27 +105,34 @@ function SourceNotice(props: { title: string; hint: string }): unknown {
 export function TabPane(): unknown {
   const notice = useTabView((view) => view.sourceNotice);
   const hint = useTabView((view) => view.sourceNoticeHint);
+  const footer = useTabView((view) => view.footer);
   if (notice) return <SourceNotice title={notice} hint={hint} />;
-  return (
-    <SceneList
-      toolbar={<TabToolbar />}
-      index={<TabFooter part="index" />}
-      notice={<ContentHeader />}
-      pager={<TabFooter part="pager" />}
-    >
-      <TabContent />
-    </SceneList>
-  );
-}
 
-/**
- * The grid, or Stash's loading panel while a page is read — native's
- * `PagedList` swaps its content for `LoadingIndicator` the same way, and
- * hides the index with it.
- */
-function TabContent(): unknown {
-  const loading = useTabView((view) => view.footer.loading);
-  return loading ? <LoadingIndicator /> : <SceneGrid />;
+  // Native's "matched X of Y" line, drawn under the index while a search is
+  // on. The search only unlocks once the whole list is stored, which is what
+  // `searching` reports.
+  const byline = footer.searching
+    ? t("tab.footer.matched", {
+        matched: footer.total,
+        found: footer.discovered,
+      })
+    : "";
+
+  return (
+    <SceneListView
+      toolbar={<TabToolbar />}
+      notice={<ContentHeader />}
+      page={footer.page}
+      perPage={footer.perPage}
+      total={footer.total}
+      jumpPages={footer.knownPages}
+      loading={footer.loading}
+      byline={byline}
+      onPage={(page) => void goToPage(page)}
+    >
+      <SceneGrid />
+    </SceneListView>
+  );
 }
 
 interface Root {

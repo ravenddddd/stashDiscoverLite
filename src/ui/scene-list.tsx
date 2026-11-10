@@ -1,14 +1,19 @@
 /**
- * The card grid and the list shell, shared by the injected tab and the
- * Discover performer page.
+ * The card grid and the list shell every scene list on the plugin draws in.
  *
- * Both used to draw their own chrome. The injected tab's shape won: the same
- * `filtered-list-toolbar` above, the same "1-24 of 100" index line, the same
- * flex grid whose card widths `layoutCardGrid` writes (`data-zoom`), and the
- * same sticky footer pager. The callers own the behaviour — which cards, what
- * a click does, how paging loads — and hand the pieces in.
+ * The injected tab, the Discover page's drill views and the entity pages'
+ * lists used to assemble the same pieces by hand — Stash's `PaginationIndex`
+ * above the cards, the sticky footer pager, the panel that replaces the grid
+ * while a read runs, the dialog's page turn, and the native card-width pass.
+ * This is those pieces once. The callers hand in the cards and the numbers;
+ * they still own what differs: which rows a page holds, what a click opens,
+ * and how a page is written back to the address.
  */
-// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
+import type { ListPager } from "@/ui/list-pager";
+import { nextFrame } from "@/lib/next-frame";
+import { LoadingIndicator } from "@/native/LoadingIndicator";
+import { Pagination, PaginationIndex } from "@/native/Pagination";
+import { layoutCardGrid } from "@/ui/card-grid";
 import { React } from "@/ui/react";
 
 export function SceneGrid(props: {
@@ -29,23 +34,130 @@ export function SceneGrid(props: {
   );
 }
 
-export function SceneList(props: {
+/** The page edges a list offers the scene dialog. */
+export interface ListTurn {
+  /** Move to `page`; resolve once its rows are on screen. */
+  turnTo(page: number): Promise<void> | void;
+  /** Whether page `page` exists. */
+  canTurn(page: number): boolean;
+  /** Whether the card the dialog was opened from belongs to this list. */
+  owns?(anchor: Element | null): boolean;
+}
+
+export function SceneListView(props: {
   toolbar?: unknown;
-  /** A one-line notice between the toolbar and the list (errors, ignored). */
+  /** A one-line notice between the index and the list (errors). */
   notice?: unknown;
-  /** The result index: Stash's `PaginationIndex`. */
-  index?: unknown;
-  /** The sticky footer pager. */
-  pager?: unknown;
+  /** The cards' grid — the caller renders the cards. */
   children?: unknown;
+  page: number;
+  perPage: number;
+  total: number;
+  /** The pages a jump may open; "next" walks past them. */
+  jumpPages?: number;
+  /** A read is in flight: Stash's panel replaces the grid, index and all. */
+  loading?: boolean;
+  /** A note under the index (native's `metadataByline`). */
+  byline?: unknown;
+  onPage(page: number): void;
+  /** The list's grid, for the dialog's page turn (see `ListTurn`). */
+  gridRef?: { current: HTMLDivElement | null };
+  /** The dialog's page edges; absent when the list does not offer them. */
+  turn?: ListTurn;
+  /** The host's pager registry (the Discover page's; see `discover/context`). */
+  registerPager?: (pager: ListPager) => (() => void) | undefined;
 }): unknown {
+  // The dialog turns pages from outside React: it reads the list's page and
+  // its turn through refs, so the registration below happens once while
+  // mounted rather than on every repaint.
+  const pageRef = React.useRef(props.page);
+  pageRef.current = props.page;
+  const turnRef = React.useRef(props.turn);
+  turnRef.current = props.turn;
+  const gridRef = React.useRef(props.gridRef);
+  gridRef.current = props.gridRef;
+  const registerRef = React.useRef(props.registerPager);
+  registerRef.current = props.registerPager;
+
+  React.useEffect(() => {
+    const register = registerRef.current;
+    if (!register) return;
+    const unregister = register({
+      owns: (anchor) => {
+        const turn = turnRef.current;
+        if (!turn) return false;
+        return turn.owns ? turn.owns(anchor) : true;
+      },
+      canTurn: (delta) => {
+        const turn = turnRef.current;
+        return !!turn && turn.canTurn(pageRef.current + delta);
+      },
+      turn: async (delta) => {
+        const turn = turnRef.current;
+        if (!turn) return null;
+        const next = pageRef.current + delta;
+        if (!turn.canTurn(next)) return null;
+        await turn.turnTo(next);
+        // The turn's own repaint is what puts the new page's cards in the DOM
+        // (a windowed list has to read its rows first); look after it lands.
+        await nextFrame();
+        const cards =
+          gridRef.current?.current?.querySelectorAll<HTMLElement>(
+            ".sdr-scene-card"
+          );
+        if (!cards?.length) return null;
+        return delta > 0
+          ? (cards[0] ?? null)
+          : (cards[cards.length - 1] ?? null);
+      },
+    });
+    return () => {
+      if (typeof unregister === "function") unregister();
+    };
+  }, []);
+
+  // Native sizes each card with an inline width, and the pass that writes it
+  // has to run after the cards land: a new page brings cards with no width,
+  // and a filter or a zoom change resizes the ones already there. Running it
+  // after every render is what the tab's publish callback and the drill
+  // views' effects each did by hand.
+  React.useLayoutEffect(() => {
+    layoutCardGrid();
+  });
+  React.useEffect(() => {
+    const relayout = () => layoutCardGrid();
+    window.addEventListener("resize", relayout);
+    return () => window.removeEventListener("resize", relayout);
+  }, []);
+
   return (
     <>
       {props.toolbar}
-      <div className="sdr-tab-index">{props.index}</div>
+      <div className="sdr-tab-index">
+        <PaginationIndex
+          loading={props.loading === true}
+          itemsPerPage={props.perPage}
+          currentPage={props.page}
+          totalItems={props.total}
+          metadataByline={props.byline}
+        />
+      </div>
       {props.notice}
-      {props.children}
-      <div className="sdr-tab-footer">{props.pager}</div>
+      {props.loading ? <LoadingIndicator /> : props.children}
+      {props.total > props.perPage ? (
+        <div className="sdr-tab-footer">
+          <div className="sdr-pager">
+            <Pagination
+              itemsPerPage={props.perPage}
+              currentPage={props.page}
+              totalItems={props.total}
+              onChangePage={props.onPage}
+              pagePopupPlacement="top"
+              jumpLimit={props.jumpPages}
+            />
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

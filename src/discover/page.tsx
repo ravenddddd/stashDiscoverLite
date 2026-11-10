@@ -37,7 +37,7 @@ import {
   subscribePage,
   toNum,
 } from "./state";
-import type { ListPager } from "./list-pager";
+import type { ListPager } from "@/ui/list-pager";
 import { SourcePicker } from "./ui/source-picker";
 import { ReleasedPicker } from "./ui/released-picker";
 import { SceneStatePicker } from "./ui/scene-state-picker";

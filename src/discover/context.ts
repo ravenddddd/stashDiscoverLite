@@ -7,7 +7,7 @@
  * registry. The page installs it after the functions exist.
  */
 import type { SceneStateFilter } from "@/config/scene-state";
-import type { ListPager } from "./list-pager";
+import type { ListPager } from "@/ui/list-pager";
 
 export interface PageActions {
   /** Rebuild the content area from the current state. */

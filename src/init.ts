@@ -135,9 +135,6 @@ export function installPlugin(): void {
       if (getSelection().on) tabSelToggle(target as SelectionItem);
       else openModal(target, element);
     },
-    afterLayout: () => {
-      layoutCardGrid();
-    },
     onSelectedChanged: (item, selected, _shiftKey) => {
       const target = item as SelectionItem;
       if (!getSelection().on) tabSelEnter();

@@ -15,11 +15,11 @@
 import { readPluginSettings } from "@/config/plugin-settings";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import { effectiveSceneState } from "@/config/scene-state";
+import { listNoteText } from "@/ui/list-note";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
-import { nextFrame } from "@/lib/next-frame";
 import {
   dpSetPrefs,
   MAX_STREAM_PAGE_SIZE,
@@ -28,14 +28,10 @@ import {
 } from "../state";
 import { filterItems, sortItems } from "../ui/dom";
 import { errText, loadingText, StateBox } from "../ui/status";
-import { Pagination, PaginationIndex } from "@/native/Pagination";
-import { LoadingIndicator } from "@/native/LoadingIndicator";
 import { FilteredToolbar } from "@/ui/filtered-toolbar";
-import { SceneGrid, SceneList } from "@/ui/scene-list";
-import { layoutCardGrid } from "@/ui/card-grid";
+import { SceneGrid, SceneListView } from "@/ui/scene-list";
 import { streamExtent, type TrendingResult } from "../data/datasets";
 import { DrillSourceSwitch } from "../ui/drill-source-switch";
-import { ageText } from "@/lib/age";
 
 interface DrillData {
   latest?: unknown[];
@@ -91,14 +87,10 @@ export function streamNoteText(
   extent: { cached: number } | null
 ): string {
   if (!extent) return "";
-  return [
-    t("dp.pager.cached", { cached: extent.cached }),
-    data.confirmedAt
-      ? t("dp.pager.confirmed", {
-          age: ageText(Date.now() - data.confirmedAt),
-        })
-      : t("dp.pager.unconfirmed"),
-  ].join(" · ");
+  return listNoteText({
+    cached: extent.cached,
+    confirmedAt: data.confirmedAt,
+  });
 }
 
 export function DrillView(props: { view: string }): unknown {
@@ -131,43 +123,9 @@ export function DrillView(props: { view: string }): unknown {
   );
   const sceneState = effectiveSceneState(state.sceneState, settings);
 
-  // The scene dialog's page edges (discover/list-pager): registered once, and
-  // the ref below is rebuilt each render with the page it can turn to.
+  // The scene dialog's page edges: the shared list shell registers them, and
+  // finds the cards through this ref (see `ui/scene-list`).
   const gridRef = React.useRef<HTMLDivElement | null>(null);
-  const turnRef = React.useRef<(delta: 1 | -1) => Promise<Element | null>>(
-    async () => null
-  );
-  const canRef = React.useRef<(delta: 1 | -1) => boolean>(() => false);
-  React.useEffect(() => {
-    const unregister = pageActions().registerListPager?.({
-      owns: () => true,
-      canTurn: (delta) => canRef.current(delta),
-      turn: (delta) => turnRef.current(delta),
-    });
-    return () => {
-      if (typeof unregister === "function") unregister();
-    };
-  }, []);
-
-  // The native card width, written by the same pass the injected tab uses.
-  // The key includes the page and the filter: a new page brings new cards
-  // with no inline width, and without this pass they fall back to their
-  // natural size (huge).
-  const layoutKey = [
-    state.page,
-    state.search,
-    state.sort,
-    zoom,
-    config ? config.key : "",
-  ].join("|");
-  React.useLayoutEffect(() => {
-    layoutCardGrid();
-  }, [data, layoutKey]);
-  React.useEffect(() => {
-    const relayout = () => layoutCardGrid();
-    window.addEventListener("resize", relayout);
-    return () => window.removeEventListener("resize", relayout);
-  }, []);
 
   if (!config) return null;
   if (!data) {
@@ -234,25 +192,16 @@ export function DrillView(props: { view: string }): unknown {
       : Promise.resolve();
   };
 
-  canRef.current = (delta) => {
-    const next = state.page + delta;
-    return next >= 1 && next <= totalPages;
-  };
-
-  turnRef.current = async (delta) => {
-    const next = state.page + delta;
-    if (next < 1 || next > totalPages) return null;
-    pageActions().setPage?.(next);
-    state.page = next;
-    // The dialog's edge is a page the list has not read yet: wait for its
-    // rows before looking for the first card on it.
-    await rereadWindow();
-    pageActions().render();
-    await nextFrame();
-    const cards =
-      gridRef.current?.querySelectorAll<HTMLElement>(".sdr-scene-card");
-    if (!cards?.length) return null;
-    return delta > 0 ? (cards[0] ?? null) : (cards[cards.length - 1] ?? null);
+  // The dialog's edge is a page the list has not read yet: the turn waits for
+  // its rows before the shell looks for the first card on it.
+  const turn = {
+    canTurn: (next: number) => next >= 1 && next <= totalPages,
+    turnTo: async (next: number) => {
+      pageActions().setPage?.(next);
+      state.page = next;
+      await rereadWindow();
+      pageActions().render();
+    },
   };
 
   const streamNote = streamNoteText(data, extent);
@@ -292,7 +241,7 @@ export function DrillView(props: { view: string }): unknown {
   };
 
   return (
-    <SceneList
+    <SceneListView
       toolbar={
         <FilteredToolbar
           search={state.search}
@@ -328,39 +277,22 @@ export function DrillView(props: { view: string }): unknown {
           sourceSwitch={<DrillSourceSwitch />}
         />
       }
-      index={
-        <PaginationIndex
-          loading={busy}
-          itemsPerPage={perPage}
-          currentPage={state.page}
-          totalItems={totalItems}
-          metadataByline={trimNote}
-        />
-      }
-      pager={
-        totalItems > perPage ? (
-          <div className="sdr-pager">
-            <Pagination
-              itemsPerPage={perPage}
-              currentPage={state.page}
-              totalItems={totalItems}
-              onChangePage={changePage}
-              pagePopupPlacement="top"
-              // Jumps stop where the confirmed rows end; "next" walks on and
-              // the list grows a page at a time.
-              jumpLimit={jumpPages}
-            />
-          </div>
-        ) : null
-      }
+      page={state.page}
+      perPage={perPage}
+      total={totalItems}
+      // Jumps stop where the confirmed rows end; "next" walks on and the
+      // list grows a page at a time.
+      jumpPages={jumpPages}
+      loading={busy}
+      byline={trimNote}
+      onPage={changePage}
+      gridRef={gridRef}
+      turn={turn}
+      registerPager={(pager) => pageActions().registerListPager?.(pager)}
     >
-      {busy ? (
-        // The same swap the entity tab makes: Stash's loading panel in place
-        // of the grid, and the index hidden with it (`PaginationIndex`). A
-        // page read is a query like any other; dimming the old rows made the
-        // wait look like a hover state.
-        <LoadingIndicator />
-      ) : !all.length ? (
+      {/* The shell swaps the grid for Stash's loading panel while a page is
+          read; a click on an empty ranking still needs its own sentence. */}
+      {!all.length ? (
         <StateBox
           kind="empty"
           message={state.search ? t("dp.drill.noMatch") : t("dp.state.empty")}
@@ -387,6 +319,6 @@ export function DrillView(props: { view: string }): unknown {
           ))}
         </SceneGrid>
       )}
-    </SceneList>
+    </SceneListView>
   );
 }

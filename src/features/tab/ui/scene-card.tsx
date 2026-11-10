@@ -41,10 +41,6 @@ export function SceneGrid(): unknown {
   const state = useTabView((view) => view.cards);
   const gridRef = React.useRef<HTMLDivElement | null>(null);
 
-  React.useEffect(() => {
-    if (state.visible) getTabViewHandlers().afterLayout?.();
-  }, [state.revision, state.visible]);
-
   if (!state.visible) return null;
 
   return (
