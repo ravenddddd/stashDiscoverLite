@@ -5,8 +5,13 @@ import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error -- untyped on purpose
 import { act } from "react";
-import { cleanup, render as renderTree } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render as renderTree,
+} from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
+import { writePluginSetting } from "@/config/plugin-settings";
 import { ImageCacheSection } from "@/features/discover/views/image-cache-stats";
 
 vi.mock("@/api/stats", () => {
@@ -32,6 +37,7 @@ vi.mock("@/api/stats", () => {
 
 vi.mock("@/config/plugin-settings", () => ({
   readPluginSettings: () => Promise.resolve({ imageCacheMb: 128 }),
+  writePluginSetting: vi.fn(() => Promise.resolve()),
 }));
 
 beforeEach(() => {
@@ -87,5 +93,21 @@ describe("ImageCacheSection", () => {
     expect(
       container.querySelector(".sdr-cache-remaining")?.textContent
     ).toContain("127.0 MB");
+  });
+
+  it("edits the budget in place, and writes the setting the trim reads", async () => {
+    const container = await mount();
+    const input = container.querySelector(
+      "input[type=number]"
+    ) as HTMLInputElement;
+    expect(input.value).toBe("128");
+
+    fireEvent.change(input, { target: { value: "256" } });
+    fireEvent.blur(input);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(writePluginSetting).toHaveBeenCalledWith("imageCacheMb", 256);
   });
 });

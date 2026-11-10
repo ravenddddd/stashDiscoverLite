@@ -5,15 +5,20 @@
  * the catalogue still wants (the prefetch backlog).
  *
  * `stats.images` is a ledger read — opening the page downloads nothing. The
- * budget comes from the same `imageCacheMb` setting the trim uses, so the
- * usage figure and the eviction rule can never disagree.
+ * budget is also edited here: it comes from the same `imageCacheMb` setting
+ * the trim uses, so the usage figure, the eviction rule and the field the
+ * reader types into can never disagree.
  */
 import { readImageStats, type ImageStats } from "@/api/stats";
-import { readPluginSettings } from "@/config/plugin-settings";
+import {
+  readPluginSettings,
+  writePluginSetting,
+} from "@/config/plugin-settings";
 import { t } from "@/lib/i18n";
 import { ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
-import { SettingSection } from "../ui/setting-section";
+import { Setting, SettingSection } from "../ui/setting-section";
+import { NumberInput } from "../ui/number-input";
 import {
   countText,
   dateText,
@@ -32,6 +37,8 @@ function budgetFrom(settings: Record<string, unknown>): number {
 export function ImageCacheSection(): unknown {
   const [stats, setStats] = React.useState<ImageStats | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [budgetMb, setBudgetMb] = React.useState<number | null>(null);
+  const [note, setNote] = React.useState("");
   const [tick, setTick] = React.useState(0);
 
   React.useEffect(() => {
@@ -40,7 +47,10 @@ export function ImageCacheSection(): unknown {
     readPluginSettings()
       .then((settings) => budgetFrom(settings))
       .catch(() => 512)
-      .then((budget) => readImageStats(budget))
+      .then((budget) => {
+        if (live) setBudgetMb(budget);
+        return readImageStats(budget);
+      })
       .then((value) => {
         if (live) setStats(value);
       })
@@ -56,6 +66,21 @@ export function ImageCacheSection(): unknown {
   }, [tick]);
 
   const refresh = (): void => setTick((value) => value + 1);
+
+  /**
+   * Save the budget and re-read: the stats answer for the budget they were
+   * asked with, so the bar has to be asked again, not just redrawn.
+   */
+  const saveBudget = (next: number): void => {
+    setNote("");
+    writePluginSetting("imageCacheMb", next)
+      .then(refresh)
+      .catch(() => {
+        setNote(t("dp.settings.saveFailed"));
+        refresh();
+      });
+  };
+
   const heading = t("dp.images.heading");
   const refreshControl = (
     <StatsRefresh
@@ -65,6 +90,18 @@ export function ImageCacheSection(): unknown {
     />
   );
 
+  // The budget the reader set, under the bar it moves: any change re-reads the
+  // stats, because the usage figure is measured against the budget.
+  const budgetRow =
+    budgetMb === null ? null : (
+      <Setting
+        heading={t("dp.images.budgetMb")}
+        sub={note || t("dp.settings.imageCacheHint")}
+      >
+        <NumberInput value={String(budgetMb)} onApply={saveBudget} />
+      </Setting>
+    );
+
   if (!stats) {
     return (
       <SettingSection heading={heading} action={refreshControl}>
@@ -73,6 +110,7 @@ export function ImageCacheSection(): unknown {
             {loading ? "…" : t("dp.images.unavailable")}
           </span>
         </div>
+        {budgetRow}
       </SettingSection>
     );
   }
@@ -134,6 +172,8 @@ export function ImageCacheSection(): unknown {
           </div>
         </div>
       </div>
+
+      {budgetRow}
     </SettingSection>
   );
 }

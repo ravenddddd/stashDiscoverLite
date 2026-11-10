@@ -53,6 +53,7 @@ import { pageActions } from "../context";
 import type { BoxLike } from "../data/source";
 import { notifyPage, pageState as state } from "../state";
 import { Setting, SettingSection } from "../ui/setting-section";
+import { NumberInput } from "../ui/number-input";
 import { RequestStatsSection } from "./request-stats";
 import { ImageCacheSection } from "./image-cache-stats";
 
@@ -299,15 +300,6 @@ function PluginSettingsSection(): unknown {
             </span>
           ) : null}
         </Setting>
-        <Setting
-          heading={t("dp.settings.imageCache")}
-          sub={t("dp.settings.imageCacheHint")}
-        >
-          <NumberInput
-            value={String(number("imageCacheMb", 512))}
-            onApply={(next) => save("imageCacheMb", next)}
-          />
-        </Setting>
       </SettingSection>
 
       {/* A reading preference, stored in this browser (config/modal-behavior):
@@ -466,31 +458,6 @@ interface WorkerStatus {
 }
 
 /** "6 minutes" and friends, for the heartbeat line. */
-/** A number input that applies on blur, like the lookback field. */
-function NumberInput(props: {
-  value: string;
-  onApply: (value: number) => void;
-}): unknown {
-  const [text, setText] = React.useState(props.value);
-  React.useEffect(() => {
-    setText(props.value);
-  }, [props.value]);
-  return (
-    <FormControl
-      className="input-control"
-      type="number"
-      min={0}
-      value={text}
-      onChange={(event: Event) => {
-        setText((event.target as HTMLInputElement).value);
-      }}
-      onBlur={() => {
-        const parsed = Number.parseInt(text, 10);
-        props.onApply(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
-      }}
-    />
-  );
-}
 
 /**
  * The background side: what the worker is, what it should do, and what it
