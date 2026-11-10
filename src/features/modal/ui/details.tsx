@@ -8,7 +8,7 @@
 import { lookupPerformers, type LocalPerformer } from "@/data/performer-links";
 import { lookupStudios, type LocalStudio } from "@/data/studio-links";
 import { lookupTags, type LocalTag } from "@/data/tag-links";
-import { copyText } from "@/lib/dom";
+import copyTextToClipboard from "copy-text-to-clipboard";
 import { formatDuration } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { localImage } from "@/lib/image-cache";
@@ -273,13 +273,12 @@ export function ModalDetails(): unknown {
 
   const copyCode = () => {
     if (!scene.code) return;
-    copyText(scene.code).then(
-      () => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 800);
-      },
-      () => handlers?.toast(t("detail.copyFailed"), { variant: "danger" })
-    );
+    if (copyTextToClipboard(String(scene.code))) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 800);
+      return;
+    }
+    handlers?.toast(t("detail.copyFailed"), { variant: "danger" });
   };
 
   const boxPerformers = React.useMemo(

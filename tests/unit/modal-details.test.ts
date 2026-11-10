@@ -5,8 +5,8 @@ import { installBootstrapStubs } from "./helpers/bootstrap";
 const copyText = vi.fn();
 const lookupPerformers = vi.fn();
 const lookupTags = vi.fn();
-vi.mock("@/lib/dom", () => ({
-  copyText: (...args: unknown[]) => copyText(...args),
+vi.mock("copy-text-to-clipboard", () => ({
+  default: (...args: unknown[]) => copyText(...args),
 }));
 vi.mock("@/data/performer-links", () => ({
   lookupPerformers: (...args: unknown[]) => lookupPerformers(...args),
@@ -63,7 +63,7 @@ beforeEach(() => {
       values?.[name] === undefined ? match : String(values[name])
     );
   });
-  copyText.mockResolvedValue(undefined);
+  copyText.mockReturnValue(true);
   lookupPerformers.mockResolvedValue(new Map());
   lookupTags.mockResolvedValue(new Map());
   document.body.innerHTML = "";
@@ -371,9 +371,6 @@ describe("the details block", () => {
     act(() => {
       code.click();
     });
-    await act(async () => {
-      await Promise.resolve();
-    });
     expect(copyText).toHaveBeenCalledWith("ABC-001");
     expect(code.className).toContain("sdr-copied");
 
@@ -384,7 +381,7 @@ describe("the details block", () => {
   });
 
   it("reports a failed copy", async () => {
-    copyText.mockRejectedValue(new Error("no clipboard"));
+    copyText.mockReturnValue(false);
     renderDetails({ boxName: "StashDB" }, { code: "ABC-001" });
 
     act(() => {

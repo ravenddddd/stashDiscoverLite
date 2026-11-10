@@ -16,7 +16,7 @@ import {
 } from "@/api/plugin-op";
 import { readPluginSettings } from "@/config/plugin-settings";
 import { integrationsOf } from "@/lib/integrations";
-import { copyText } from "@/lib/dom";
+import copyTextToClipboard from "copy-text-to-clipboard";
 import { t } from "@/lib/i18n";
 import { Pagination } from "@/native/Pagination";
 import {
@@ -200,15 +200,12 @@ function SearchBar(props: {
 function CopyMagnetButton(props: { magnet: string }): unknown {
   const [state, setState] = React.useState<"idle" | "ok">("idle");
   const onClick = () => {
-    copyText(props.magnet).then(
-      () => {
-        setState("ok");
-        setTimeout(() => setState("idle"), 2000);
-      },
-      () => {
-        handlers?.toast(t("search.copyFailed"), { variant: "danger" });
-      }
-    );
+    if (copyTextToClipboard(props.magnet)) {
+      setState("ok");
+      setTimeout(() => setState("idle"), 2000);
+      return;
+    }
+    handlers?.toast(t("search.copyFailed"), { variant: "danger" });
   };
   const label = state === "ok" ? t("search.copied") : t("search.copyMagnet");
   return (
