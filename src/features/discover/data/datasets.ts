@@ -322,7 +322,9 @@ function currentSearch(): string {
 function loadLinked(host: string, endpoints: readonly string[] | null) {
   if (!localMemosDirty()) {
     try {
-      const raw = localStorage.getItem(LS_PREFIX + host + ":linked.v2");
+      // v3 carries each performer's subscribed/ignored state; a v2 entry
+      // (no `state`) would silently drop every group as unsubscribed.
+      const raw = localStorage.getItem(LS_PREFIX + host + ":linked.v3");
       if (raw) {
         const entry = JSON.parse(raw) as {
           fetchedAt?: number;
@@ -343,7 +345,7 @@ function loadLinked(host: string, endpoints: readonly string[] | null) {
     .then((linked) => {
       try {
         localStorage.setItem(
-          LS_PREFIX + host + ":linked.v2",
+          LS_PREFIX + host + ":linked.v3",
           JSON.stringify({ fetchedAt: Date.now(), linked })
         );
       } catch {

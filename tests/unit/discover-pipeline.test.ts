@@ -17,6 +17,7 @@ const linked: LinkedPerformer[] = [
     name: "A",
     image: null,
     favorite: false,
+    state: "subscribed",
   },
   {
     localId: "2",
@@ -24,6 +25,7 @@ const linked: LinkedPerformer[] = [
     name: "B",
     image: null,
     favorite: false,
+    state: "subscribed",
   },
 ];
 
@@ -100,6 +102,58 @@ describe("filterPipeline", () => {
       scene("a", { performers: [{ performer: { id: "p9", name: "X" } }] }),
     ]);
     expect(result.actorsWithNew).toEqual([]);
+  });
+
+  it("lists only performers the reader follows, not every co-star", () => {
+    // The feed selects scenes by the subscription scope; a scene can enter
+    // because one performer on it is followed. The others are in the library
+    // and in `latest`, but they are not "new releases" of their own.
+    const mixed: LinkedPerformer[] = [
+      {
+        localId: "1",
+        stashId: "p1",
+        name: "A",
+        image: null,
+        favorite: false,
+        state: "subscribed",
+      },
+      {
+        localId: "2",
+        stashId: "p2",
+        name: "B",
+        image: null,
+        favorite: false,
+        state: null,
+      },
+      {
+        localId: "3",
+        stashId: "p3",
+        name: "C",
+        image: null,
+        favorite: false,
+        state: "ignored",
+      },
+    ];
+    const result = run(
+      [
+        scene("a"),
+        scene("b", { performers: [{ performer: { id: "p2", name: "B" } }] }),
+        scene("c", { performers: [{ performer: { id: "p3", name: "C" } }] }),
+      ],
+      { linked: mixed }
+    );
+    expect(
+      result.actorsWithNew.map((group) => group.performer.localId)
+    ).toEqual(["1"]);
+    expect(result.actorsWithNew[0]?.items.map((item) => item.scene.id)).toEqual(
+      ["a"]
+    );
+    // The feed itself is not narrowed: the scenes stay in the stream.
+    expect(result.latest.map((item) => item.scene.id).sort()).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
   });
 
   it("shapes each item with its own source", () => {

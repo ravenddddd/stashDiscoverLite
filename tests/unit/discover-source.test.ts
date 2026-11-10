@@ -95,7 +95,48 @@ describe("local queries", () => {
         name: "Yua",
         image: "/p1.jpg",
         favorite: true,
+        state: null,
       },
+    ]);
+  });
+
+  it("carries the subscribed/ignored state with the snapshot", async () => {
+    const call = graphql({
+      findPerformers: {
+        performers: [
+          {
+            id: 1,
+            name: "Followed",
+            custom_fields: { "plugin.stashDiscoverLite.state": "subscribed" },
+            stash_ids: [
+              { endpoint: "https://javstash.org/graphql", stash_id: "s1" },
+            ],
+          },
+          {
+            id: 2,
+            name: "Hidden",
+            custom_fields: { "plugin.stashDiscoverLite.state": "ignored" },
+            stash_ids: [
+              { endpoint: "https://javstash.org/graphql", stash_id: "s2" },
+            ],
+          },
+          {
+            // A value Stash's editor let through is not a state.
+            id: 3,
+            name: "Typo",
+            custom_fields: { "plugin.stashDiscoverLite.state": "Subscribed" },
+            stash_ids: [
+              { endpoint: "https://javstash.org/graphql", stash_id: "s3" },
+            ],
+          },
+        ],
+      },
+    });
+    const linked = await loadLinkedPerformers(null, call);
+    expect(linked.map((entry) => [entry.stashId, entry.state])).toEqual([
+      ["s1", "subscribed"],
+      ["s2", "ignored"],
+      ["s3", null],
     ]);
   });
 

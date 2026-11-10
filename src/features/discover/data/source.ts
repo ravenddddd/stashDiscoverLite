@@ -8,6 +8,7 @@
  */
 import { hostOf } from "@/lib/box-url";
 import { firstEnabledSource } from "@/config/source-order";
+import { STATE_FIELD } from "@/features/entity/entity-state-api";
 import type { Box } from "./box";
 
 export interface BoxLike {
@@ -60,6 +61,13 @@ export interface LinkedPerformer {
   gender?: string | null;
   birthDate?: string | null;
   country?: string | null;
+  /**
+   * The plugin's own state on the local record (`plugin.stashDiscoverLite
+   * .state`), read with the snapshot. The "new releases" groups are drawn
+   * only for `subscribed` performers; being in the library is not the same
+   * question as being followed.
+   */
+  state?: "subscribed" | "ignored" | null;
 }
 
 /** Local performers linked to this source, and every owned key. */
@@ -111,7 +119,7 @@ export function loadLinkedPerformers(
   const cached = memo.linked[key];
   if (cached) return cached;
   const request = callGQL(
-    "query{findPerformers(filter:{per_page:-1}){performers{id name favorite image_path scene_count image_count gender birthdate country stash_ids{endpoint stash_id}}}}"
+    "query{findPerformers(filter:{per_page:-1}){performers{id name favorite image_path scene_count image_count gender birthdate country custom_fields stash_ids{endpoint stash_id}}}}"
   ).then((data) => {
     const out: LinkedPerformer[] = [];
     const block = (data?.findPerformers ?? {}) as {
@@ -125,6 +133,7 @@ export function loadLinkedPerformers(
         gender?: string | null;
         birthdate?: string | null;
         country?: string | null;
+        custom_fields?: Record<string, unknown> | null;
         stash_ids?: Array<{ endpoint?: string; stash_id?: string }>;
       }>;
     };
@@ -133,6 +142,7 @@ export function loadLinkedPerformers(
         const endpoint = String(link.endpoint ?? "").toLowerCase();
         if (!link.stash_id) continue;
         if (wanted && !wanted.has(endpoint)) continue;
+        const state = String(performer.custom_fields?.[STATE_FIELD] ?? "");
         out.push({
           localId: String(performer.id),
           stashId: String(link.stash_id),
@@ -145,6 +155,7 @@ export function loadLinkedPerformers(
           gender: performer.gender,
           birthDate: performer.birthdate,
           country: performer.country,
+          state: state === "subscribed" || state === "ignored" ? state : null,
         });
         // One entry per performer per source, as before; every link when the
         // caller asked for all of them.

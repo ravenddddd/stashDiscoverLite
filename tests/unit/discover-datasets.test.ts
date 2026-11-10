@@ -36,6 +36,8 @@ const linked = [
     name: "A",
     image: null,
     favorite: false,
+    // The groups are drawn for followed performers only.
+    state: "subscribed" as const,
   },
 ];
 
