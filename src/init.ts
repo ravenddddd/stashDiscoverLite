@@ -23,6 +23,7 @@ import { reload as reloadDecisions } from "./stores/decisions";
 import { installSubscriptionUI } from "./features/entity/subscribe";
 import { installNativeStateFilters } from "./features/entity/native-filters";
 import { installBulkStateRow } from "./features/entity/bulk-state";
+import { installEditFilterCard } from "./features/entity/edit-filter-card";
 import {
   type ModalItem,
   installModalController,
@@ -86,6 +87,8 @@ export function installPlugin(): void {
   installNativeStateFilters();
   // The state row inside Stash's bulk edit dialogs.
   installBulkStateRow();
+  // The state card in Stash's "edit filters" dialog.
+  installEditFilterCard();
 
   // The crawl is a Stash plugin task. Opening any Stash page is a chance to
   // notice the feed is due, so ask and dispatch `Sync`; `syncEnabled` only

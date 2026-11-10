@@ -33,10 +33,17 @@ export interface FilterCriterion {
   value?: CustomFieldCondition[];
 }
 
-/** One entry of the filter's criterion options, which can mint a criterion. */
+/**
+ * One entry of the filter's criterion options, which can mint a criterion.
+ *
+ * The return is left open on purpose: this plugin registers an option of its
+ * own, whose criterion is a different shape from the one this module edits.
+ */
 export interface CriterionOption {
   type?: string;
-  makeCriterion(): FilterCriterion;
+  /** The dialog's card title, in Stash's catalog. */
+  messageID?: string;
+  makeCriterion(): unknown;
 }
 
 /** Stash's ListFilterModel, as far as this plugin needs one. */
@@ -72,7 +79,7 @@ const CUSTOM_FIELDS_TYPE = "custom_fields";
  * another case and Stash will still match it; recognising only our spelling
  * would leave two conditions for one field.
  */
-function isStateCondition(condition: CustomFieldCondition): boolean {
+export function isStateCondition(condition: CustomFieldCondition): boolean {
   return (
     String(condition?.field ?? "")
       .trim()
@@ -101,7 +108,9 @@ export function readStateSelection(filter: ListFilterModel): StateSelection {
     excluded: [],
   };
   const criterion = customFieldsCriterion(filter);
-  if (!criterion?.value) return selection;
+  // A criterion's value is not always a list — see patchStateCriteria — so a
+  // malformed filter answers "no selection" rather than throwing.
+  if (!Array.isArray(criterion?.value)) return selection;
 
   for (const condition of criterion.value) {
     if (!isStateCondition(condition)) continue;
@@ -114,13 +123,6 @@ export function readStateSelection(filter: ListFilterModel): StateSelection {
     }
   }
   return selection;
-}
-
-/** This field's conditions, in the order Stash draws their filter chips. */
-export function stateConditionsOf(
-  filter: ListFilterModel
-): CustomFieldCondition[] {
-  return (customFieldsCriterion(filter)?.value ?? []).filter(isStateCondition);
 }
 
 /** Add a value to the include side, or take it out again. */
@@ -176,6 +178,19 @@ export function withoutModifier(selection: StateSelection): StateSelection {
   };
 }
 
+/** Are these the same request? Compared as sets, so click order cannot matter. */
+export function sameSelection(
+  left: StateSelection,
+  right: StateSelection
+): boolean {
+  if (left.modifier !== right.modifier) return false;
+  const same = (a: string[], b: string[]): boolean =>
+    a.length === b.length && a.every((one) => b.includes(one));
+  return (
+    same(left.included, right.included) && same(left.excluded, right.excluded)
+  );
+}
+
 /** The conditions the selection turns into. */
 function selectionConditions(
   selection: StateSelection
@@ -225,9 +240,8 @@ export function stateFilterQuery(
 
   const next = filter.clone();
   let criterion = customFieldsCriterion(next);
-  const kept = (criterion?.value ?? []).filter(
-    (condition) => !isStateCondition(condition)
-  );
+  const conditions = Array.isArray(criterion?.value) ? criterion.value : [];
+  const kept = conditions.filter((condition) => !isStateCondition(condition));
   const all = kept.concat(selectionConditions(selection));
 
   if (!all.length) {
@@ -236,7 +250,7 @@ export function stateFilterQuery(
     next.criteria = (next.criteria ?? []).filter((one) => one !== criterion);
   } else {
     if (!criterion) {
-      criterion = option.makeCriterion();
+      criterion = option.makeCriterion() as FilterCriterion;
       next.criteria = (next.criteria ?? []).concat([criterion]);
     }
     criterion.value = all;

@@ -14,15 +14,18 @@ import {
   type FilterCriterion,
   type ListFilterModel,
   readStateSelection,
-  stateConditionsOf,
   stateFilterQuery,
   toggleExcluded,
   toggleIncluded,
   withModifier,
   withoutModifier,
 } from "@/features/entity/state-filter-model";
-import { relabelStateTags } from "@/features/entity/state-filter-tags";
-import { setNativeFormatter } from "@/lib/i18n";
+import {
+  isStateChip,
+  relabelStateTags,
+} from "@/features/entity/state-filter-tags";
+import { patchStateCriteria } from "@/features/entity/state-filter-words";
+import { setLocale, setNativeFormatter } from "@/lib/i18n";
 import { STATE_FIELD } from "@/features/entity/entity-state-api";
 
 function cloneCriterion(criterion: FilterCriterion): FilterCriterion {
@@ -234,22 +237,6 @@ describe("stateFilterQuery", () => {
   });
 });
 
-describe("stateConditionsOf", () => {
-  it("lists this field's conditions in the order Stash draws their chips", () => {
-    const conditions = stateConditionsOf(
-      withCriterion([
-        { field: "plugin.other.field", modifier: "EQUALS", value: ["x"] },
-        { field: STATE_FIELD, modifier: "NOT_NULL" },
-        { field: STATE_FIELD, modifier: "EQUALS", value: ["ignored"] },
-      ])
-    );
-    expect(conditions.map((one) => one.modifier)).toEqual([
-      "NOT_NULL",
-      "EQUALS",
-    ]);
-  });
-});
-
 describe("findListFilter", () => {
   it("finds the model on a nested element's props", () => {
     const filter = model();
@@ -274,65 +261,163 @@ describe("relabelStateTags", () => {
   const native: Record<string, string> = {
     "criterion_modifier.equals": "是",
     "criterion_modifier.not_equals": "不是",
-    "criterion_modifier.is_null": "为空",
-    "criterion_modifier.not_null": "不为空",
   };
 
   beforeAll(() => {
+    setLocale("zh-CN");
     setNativeFormatter((descriptor) => native[descriptor.id] ?? descriptor.id);
   });
 
   afterAll(() => {
+    setLocale("");
     setNativeFormatter(null);
   });
 
-  function tag(text: string): HTMLElement {
+  function tag(text: string, host = ".filter-tags"): HTMLElement {
     const li = document.createElement("li");
     li.className = "tag-item";
     li.appendChild(document.createTextNode(`${text} `));
-    const remove = document.createElement("button");
-    li.appendChild(remove);
-    document.querySelector(".filter-tags")?.appendChild(li);
+    li.appendChild(document.createElement("button"));
+    document.querySelector(host)?.appendChild(li);
     return li;
   }
 
-  it("re-words Stash's tag for the field, and recognises its own wording afterwards", () => {
+  it("re-words the field's name and its values, keeping Stash's own modifier word", () => {
     document.body.innerHTML = '<ul class="filter-tags"></ul>';
-    const ours = tag(`${STATE_FIELD} (custom field) is subscribed`);
-    const other = tag("Tags: something");
+    const listChip = tag(
+      `${STATE_FIELD} (custom field) 是 ignored, subscribed`
+    );
+    const other = tag("标签 是 某物");
 
-    relabelStateTags(["状态 是 订阅"]);
-    expect(ours.firstChild?.nodeValue).toBe("状态 是 订阅");
-    expect(other.firstChild?.nodeValue).toBe("Tags: something ");
-
-    // The second pass finds it through the marker, not the raw key.
-    relabelStateTags(["状态 是 忽略"]);
-    expect(ours.firstChild?.nodeValue).toBe("状态 是 忽略");
+    relabelStateTags();
+    expect(listChip.firstChild?.nodeValue).toBe("状态 是 忽略, 订阅");
+    expect(other.firstChild?.nodeValue).toBe("标签 是 某物 ");
   });
 
-  it("re-words a tag React reused: a stale mark must not hide it", () => {
-    document.body.innerHTML = '<ul class="filter-tags"></ul>';
-    const ours = tag(`${STATE_FIELD} (custom field) is subscribed`);
+  it("words the card's pill too, where the text runs the words together", () => {
+    document.body.innerHTML =
+      '<div class="edit-filter-dialog"><div class="criterion-list"><div class="filter-tags"></div></div></div>';
+    const pill = tag(
+      `${STATE_FIELD}是ignored, subscribed`,
+      ".edit-filter-dialog .criterion-list .filter-tags"
+    );
 
-    relabelStateTags(["状态 是 订阅"]);
+    relabelStateTags();
+    expect(pill.firstChild?.nodeValue).toBe("状态 是 忽略, 订阅");
+  });
+
+  it("re-words a chip React reused: a stale mark must not hide it", () => {
+    document.body.innerHTML = '<ul class="filter-tags"></ul>';
+    const ours = tag(`${STATE_FIELD} (custom field) 是 subscribed`);
+
+    relabelStateTags();
     expect(ours.firstChild?.nodeValue).toBe("状态 是 订阅");
 
     // Stash rewrites the same node's text; our mark is still the old wording.
     if (ours.firstChild)
-      ours.firstChild.nodeValue = `${STATE_FIELD} is subscribed, ignored `;
+      ours.firstChild.nodeValue = `${STATE_FIELD} 是 subscribed, ignored `;
     expect(ours.getAttribute("data-sdr-state")).toBe("状态 是 订阅");
 
-    relabelStateTags(["状态 是 订阅, 忽略"]);
+    relabelStateTags();
     expect(ours.firstChild?.nodeValue).toBe("状态 是 订阅, 忽略");
   });
 
-  it("leaves the edit dialog's own tag row alone", () => {
-    document.body.innerHTML =
-      '<div class="edit-filter-dialog"><ul class="filter-tags"></ul></div>';
-    const dialogTag = tag(`${STATE_FIELD} (custom field) is subscribed`);
-    relabelStateTags(["状态 是 订阅"]);
-    expect(dialogTag.firstChild?.nodeValue).toBe(
-      `${STATE_FIELD} (custom field) is subscribed `
+  it("recognises a chip Stash drew with the criterion's own words", () => {
+    document.body.innerHTML = '<ul class="filter-tags"></ul>';
+    const worded = tag("状态 是 订阅");
+    // The card hides Stash's chip for this field by this test; the field's
+    // heading is the one word no other criterion's label starts with.
+    expect(isStateChip(worded)).toBe(true);
+  });
+
+  it("leaves a chip that is not about this field alone", () => {
+    document.body.innerHTML = '<ul class="filter-tags"></ul>';
+    const other = tag("plugin.other.field (custom field) 是 x");
+    relabelStateTags();
+    expect(other.firstChild?.nodeValue).toBe(
+      "plugin.other.field (custom field) 是 x "
     );
+  });
+});
+
+describe("patchStateCriteria", () => {
+  function criterion(conditions: Array<Record<string, unknown>>): {
+    value: Array<Record<string, unknown>>;
+    getLabel(intl?: unknown): string;
+    getValueLabel(intl?: unknown, condition?: Record<string, unknown>): string;
+  } {
+    return {
+      value: conditions,
+      getLabel: () => `raw got ${conditions.length}`,
+      getValueLabel: (_intl, condition) =>
+        `raw value ${String(condition?.field ?? "")}`,
+    };
+  }
+
+  it("words this field's labels where Stash asks for them", () => {
+    setLocale("zh-CN");
+    const words: Record<string, string> = {
+      "criterion_modifier.equals": "是",
+      "criterion_modifier.not_equals": "不是",
+      "criterion_modifier.not_null": "不为空",
+      "criterion_modifier.is_null": "为空",
+    };
+    setNativeFormatter((descriptor) => words[descriptor.id] ?? descriptor.id);
+
+    const ours = criterion([
+      { field: STATE_FIELD, modifier: "EQUALS", value: ["ignored"] },
+    ]);
+    const other = criterion([
+      { field: "plugin.other.field", modifier: "EQUALS", value: ["x"] },
+    ]);
+    const filter = { criteria: [ours, other] } as unknown as ListFilterModel;
+
+    patchStateCriteria(filter);
+
+    expect(ours.getLabel()).toBe("状态 是 忽略");
+    expect(other.getLabel()).toBe("raw got 1");
+
+    // A multi-condition criterion is drawn one tag per condition.
+    expect(
+      ours.getValueLabel(undefined, {
+        field: STATE_FIELD,
+        modifier: "NOT_EQUALS",
+        value: ["subscribed"],
+      })
+    ).toBe("状态 不是 订阅");
+    expect(
+      ours.getValueLabel(undefined, {
+        field: "plugin.other.field",
+        modifier: "EQUALS",
+        value: ["x"],
+      })
+    ).toBe("raw value plugin.other.field");
+
+    setLocale("");
+    setNativeFormatter(null);
+  });
+
+  it("leaves criteria whose value is not a list alone", () => {
+    // `rating100` holds `{value: 100}`, not an array: reaching into it must not
+    // throw while Stash renders a list of performers.
+    const rating = {
+      value: { value: 100 },
+      getLabel: () => "raw rating",
+    };
+    const filter = {
+      criteria: [rating],
+    } as unknown as ListFilterModel;
+
+    expect(() => patchStateCriteria(filter)).not.toThrow();
+    expect(rating.getLabel()).toBe("raw rating");
+  });
+
+  it("wraps a criterion once", () => {
+    const ours = criterion([{ field: STATE_FIELD, modifier: "NOT_NULL" }]);
+    const filter = { criteria: [ours] } as unknown as ListFilterModel;
+    patchStateCriteria(filter);
+    const patched = ours.getLabel;
+    patchStateCriteria(filter);
+    expect(ours.getLabel).toBe(patched);
   });
 });

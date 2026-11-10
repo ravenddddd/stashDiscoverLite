@@ -1743,3 +1743,32 @@ button.sdr-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 .sdr-filter-row .sdr-filter-leading {
   margin-right: 0.35em;
 }
+
+/* The state card in Stash's "edit filters" dialog (features/entity/edit-filter-card).
+   Its rows are Stash's own `SelectableFilter` markup and classes, so nothing is
+   styled here beyond the card's own top spacing. */
+.sdr-state-card {
+  margin-top: 0.5rem;
+}
+
+/* The ✕ on the dialog's state chip. `iconSvg` builds a bare <svg> with no size
+   or fill — the tab's icon is sized by its own class — so this is the class the
+   chip needs for its glyph to be visible at all. */
+.sdr-state-chip .sdr-chip-cross {
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+  vertical-align: -0.125em;
+}
+
+/* The plugin's mark beside the dialog card's title, matching the sidebar's
+   section mark: `iconSvg` builds an unsized <svg>, so the size and fill are
+   the class's job. */
+.sdr-card-mark {
+  width: 0.85em;
+  height: 0.85em;
+  fill: currentColor;
+  opacity: 0.6;
+  margin-left: 0.35em;
+  vertical-align: -0.08em;
+}

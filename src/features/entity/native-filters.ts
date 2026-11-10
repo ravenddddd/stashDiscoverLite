@@ -18,6 +18,8 @@
 import { patchApi, patchedComponents } from "@/native/stash";
 import { React } from "@/ui/react";
 import { findListFilter, type ListFilterModel } from "./state-filter-model";
+import { registerStateCriterionOption } from "./edit-filter-card";
+import { patchStateCriteria } from "./state-filter-words";
 import { StateFilterSection } from "./state-filter-section";
 
 interface ListPatch {
@@ -51,6 +53,11 @@ const LISTS: ListPatch[] = [
  */
 let published: ListFilterModel | null = null;
 
+/** The model from the list render in progress, for the dialog card. */
+export function publishedListFilter(): ListFilterModel | null {
+  return published;
+}
+
 /** The last argument of an `after` patch: what the patched component returned. */
 function resultOf(args: unknown[]): unknown {
   return args[args.length - 1];
@@ -69,8 +76,16 @@ export function installNativeStateFilters(): void {
       // sidebar is not drawn on that pass either — so a miss is not an error
       // and must not clear the model the last real pass published.
       const found = findListFilter(result);
-      if (found) published = found;
-      else if (!patchedComponents()?.[sections] && !warnedMissing) {
+      if (found) {
+        published = found;
+        // The dialog builds its cards from this list; the state option joins
+        // them the first time a list of this mode renders.
+        registerStateCriterionOption(found);
+        // And every model the list renders is worded before React descends
+        // into it, so its chip is drawn with our words rather than rewritten
+        // after Stash has measured it.
+        patchStateCriteria(found);
+      } else if (!patchedComponents()?.[sections] && !warnedMissing) {
         // The container's module loads with the list's; if it is still missing
         // when the list has rendered, this Stash predates the container and the
         // section cannot mount anywhere.

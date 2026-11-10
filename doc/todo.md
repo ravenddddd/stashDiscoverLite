@@ -967,7 +967,7 @@ it; the extra sorts/filters need a concrete field list first).
       10-minute memo) and after a Sync pass. The precedent is `owned_keys`.
     - *Local entities only*: a custom field needs a local record, so a
       box-only entity cannot be ignored — its scenes are source ids. Building
-      an import path is item 24; until then the control is not shown on
+      an import path is item 25; until then the control is not shown on
       box-only entities.
     - *UI*: two buttons (subscribe / ignore), both grey when the state is
       empty; pressing one fills it and hides the other. Same control on
@@ -975,10 +975,47 @@ it; the extra sorts/filters need a concrete field list first).
       returns to *empty*, not to subscribed. A hidden entity is otherwise
       unreachable, so two surfaces point at it: the entity page's own note
       (with Restore), and a settings section that counts what is ignored per
-      source and links into Stash's own lists (`?c=` custom-field filter). The
-      link cannot name the source — the filter answers for the whole library —
-      but it opens the list where the field can be cleared from the edit
-      panel.
+      source and links into Stash's own lists (`?c=` custom-field filter;
+      built with a second criterion for the source, see below).
+
+    **Built 2026-11-11.** The field and its mirror are live, and there is no
+    migration code: the test server was fixed by hand, so the temporary
+    migration this item planned was never written. What exists:
+
+    - the two buttons on Stash's own entity page and on the Discover entity
+      page, a mark on both kinds of card, the injected tab showing the note
+      and Restore instead of a list, and `Sync` skipping ignored entities;
+    - the mirror feeding the catalog's scene reads, `trend`'s pages and the
+      performer ranking, so an ignored entity's scenes are out of every
+      Discover list whichever source they arrived through;
+    - a 状态 section in Stash's own performer/studio/tag list sidebars
+      (任意/无/订阅/忽略 with include and exclude), drawn in Stash's classes
+      and written by cloning its live filter model, with the chips re-worded
+      from the text of each chip;
+    - a 状态 row in Stash's bulk edit dialogs (react-select, matching the
+      dialog's other fields); the value rides in the bulk update's
+      `custom_fields` through an Apollo link once the server accepts it, and
+      the session store is refreshed so the card marks and buttons follow;
+    - a 状态 card in Stash's "edit filters" dialog — an empty criterion plus
+      our own rows, and a chip in the dialog's row that mirrors the card
+      (choosing makes it appear, its ✕ clears the card). Apply merges through
+      the sidebar section, the one place with the router's history; Cancel
+      leaves it unused. The URL keeps writing `custom_fields`, so a filter
+      set here comes back as a custom-field condition;
+    - the settings section now links with **two** criteria — the state field
+      AND a stash id on that source (`stash_id_endpoint`, NOT_NULL) — so a
+      count and the list it opens agree.
+
+    **Open (2026-11-11):** the dialog's Apply merge can make the list flicker
+    and lock up (seen on /studios with a `child_count` filter): the URL and
+    the filter take turns being rewritten. That is the loop `useFilterURL` in
+    `components/List/util.ts` is built to fall into when an encode/decode
+    round trip does not settle — the old, the committed and the merged filter
+    are three different things. Being traced by logging every
+    `replaceState`/`pushState` with its caller. Two smaller notes: after a
+    reload the dialog's state card does not light up (the condition shows
+    under Stash's generic custom-fields card), and a direct page load can
+    render the state buttons in English until the locale bridge lands.
 
 25. **Importing an entity into the library** — needed before a box-only
     performer, studio or tag can be ignored (the state lives on the local
@@ -993,11 +1030,12 @@ it; the extra sorts/filters need a concrete field list first).
 19. **One click subscribes every favourite.** Stash's `favorite` flag is on
     performers, studios and tags, and each list filter can read it
     (`findPerformers(performer_filter: {favorite: true})` and the equivalents),
-    so finding the set is one query per kind. The write is the slow half: the
-    bulk update mutations do **not** take `custom_fields`, so the subscription
-    flag has to be set with one `performerUpdate` / `studioUpdate` / `tagUpdate`
-    per entity — draw progress, and skip entities that are already subscribed so
-    a second click is cheap. Placement open: the settings page (next to the
+    so finding the set is one query per kind. The write is the cheap half:
+    the bulk update inputs **do** take `custom_fields`
+    (`BulkPerformerUpdateInput.custom_fields`, and the same on studio and tag
+    — the state row in the bulk dialog uses exactly that), so one mutation per
+    kind sets the flag. Skip entities that are already subscribed so a second
+    click is cheap. Placement open: the settings page (next to the
     integrations) reads better than a button on the Discover page.
 
 ### Layout
