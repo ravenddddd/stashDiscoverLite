@@ -70,6 +70,7 @@ beforeEach(() => {
   pageState.search = "";
   pageState.page = 1;
   pageState.sort = "";
+  pageState.ceilings = {};
   setPageActions({
     render,
     refresh: vi.fn(),
@@ -174,5 +175,26 @@ describe("the drill view", () => {
       React.createElement(DrillView, { view: "newest" })
     ).container;
     expect(single.querySelector(".sdr-tab-footer .sdr-pager")).toBeNull();
+  });
+
+  it("stops offering a page the store had nothing for", () => {
+    dpSetPrefs({ perPage: 40 });
+    pageState.ceilings = { newest: 40 };
+    pageState.d = {
+      newest: {
+        items: [scene(1)],
+        offset: 0,
+        limit: 40,
+        count: 40,
+        total: 90,
+        stored: 100,
+      },
+    };
+    const content = renderTree(
+      React.createElement(DrillView, { view: "newest" })
+    ).container;
+    // Without the ceiling the count would offer a second page; the store has
+    // already answered that window with nothing.
+    expect(content.querySelector(".sdr-tab-footer .sdr-pager")).toBeNull();
   });
 });

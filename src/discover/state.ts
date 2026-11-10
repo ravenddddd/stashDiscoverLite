@@ -27,6 +27,16 @@ export interface PageState {
   fetchedAt: number;
   search: string;
   page: number;
+  /**
+   * Per streamed dataset, the first offset the store answered with nothing.
+   *
+   * The pager offers one page past the rows it knows (a read fills exactly
+   * the window it was asked for, so the count alone would stop it on the page
+   * it just drew). When that extra page comes back empty, this is where the
+   * list really ends — the view caps the pager there instead of offering a
+   * page that can only be empty again. Cleared when the dataset is.
+   */
+  ceilings: Record<string, number>;
   /** The drill view's sort key, from the toolbar. */
   sort: string;
   /** The configured stash-boxes, for the source select. */
@@ -87,6 +97,7 @@ export const pageState: PageState = {
   fetchedAt: 0,
   search: "",
   page: 1,
+  ceilings: {},
   sort: "date-desc",
   boxes: [],
   refreshing: false,

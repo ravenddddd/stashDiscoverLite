@@ -171,10 +171,15 @@ export function DrillView(props: { view: string }): unknown {
     sort
   );
   const totalItems = paged
-    ? streamRowCount(
-        data as TrendingResult,
-        config.key as "newest" | "trending",
-        perPage
+    ? Math.min(
+        streamRowCount(
+          data as TrendingResult,
+          config.key as "newest" | "trending",
+          perPage
+        ),
+        // Where the store turned out to hold nothing (see `page-data`): no
+        // pager should offer a page past it again.
+        state.ceilings[config.key] ?? Number.POSITIVE_INFINITY
       )
     : all.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));

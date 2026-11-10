@@ -153,11 +153,17 @@ def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
     pages, total = walk(
         conn, box, endpoint, kind, target_id, first, last, pause, on_page
     )
+    # A trend refresh cleared the ranking and rewrote page 1, so the store
+    # holds one page afterwards — not the pages an earlier walk left behind.
+    # Keeping the old count would make `stored` promise rows the ranking no
+    # longer has, and `ensure` would never refill them (`stored >= need`):
+    # the pager would offer pages that can only come back empty.
+    kept = pages if kind == "trend" and refresh else max(stored, pages)
     state = streams.save(
         conn,
         endpoint,
         key,
-        pages=max(stored, pages),
+        pages=kept,
         total=total or (state or {}).get("total") or 0,
         total_released=total_released,
         fetched_at=now if refresh else None,

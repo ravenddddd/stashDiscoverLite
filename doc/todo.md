@@ -611,6 +611,20 @@ it; the extra sorts/filters need a concrete field list first).
     edge awaits the same read before it looks for the first card. The source
     switch, the released toggle and a view switch reset the page to 1.
 
+    The offered page can come back empty (the store's filtered rows may end
+    exactly on a page boundary). Two rules keep that from turning into a dead
+    end:
+    - an empty window past page 1 falls back to the page that had rows, and
+      the offset it came back empty at is remembered in
+      `pageState.ceilings[key]`, which caps the pager until the dataset is
+      reloaded (a refresh, a source switch, a filter change);
+    - a **trend** refresh (the 12h TTL) clears the ranking and rewrites page
+      1, so the store now holds one page. `ensure()` used to keep the old page
+      count there, which made `stored` promise 2000 rows while the ranking had
+      100 — the pager offered pages that could only be empty, and `ensure`
+      never refilled them (`stored >= need`). It now writes the page count the
+      refresh actually left behind.
+
     Still bounded, not buggy: `MAX_PAGES` (raise it, or let an offset past
     `stored` fetch more), and the source's own `TRENDING`/`DATE` sort depth —
     some boxes stop paging a sort at N rows, which is worth checking against

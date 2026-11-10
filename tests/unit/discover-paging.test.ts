@@ -22,6 +22,7 @@ beforeEach(() => {
   pageState.d = {};
   pageState.err = {};
   pageState.loading = {};
+  pageState.ceilings = {};
   pageState.page = 1;
   getLatestData.mockResolvedValue({ fetchedAt: 1, items: [] });
   getTrendingData.mockResolvedValue({ fetchedAt: 1, items: [] });
@@ -107,5 +108,44 @@ describe("the reads a page turn runs", () => {
     await loadDataset("newest");
 
     expect(getLatestData).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the page past the store's end", () => {
+  it("falls back to the page that had rows, and remembers where it ended", async () => {
+    dpSetPrefs({ perPage: 40 });
+    pageState.d = { newest: { items: ["page-1"] } };
+    getLatestData.mockImplementation((options: unknown) => {
+      const { offset } = options as { offset?: number };
+      return Promise.resolve({
+        fetchedAt: 1,
+        items: (offset ?? 0) >= 40 ? [] : ["page-1"],
+      });
+    });
+
+    pageState.page = 2;
+    await loadDataset("newest", true);
+
+    // The window was read, found empty, and page 1 was read again.
+    expect(getLatestData).toHaveBeenCalledTimes(2);
+    expect(pageState.page).toBe(1);
+    expect(pageState.ceilings.newest).toBe(40);
+    expect((pageState.d.newest as { items: unknown[] }).items).toEqual([
+      "page-1",
+    ]);
+  });
+
+  it("keeps the ceiling across page turns and drops it with the dataset", async () => {
+    dpSetPrefs({ perPage: 40 });
+    pageState.ceilings = { newest: 40 };
+    pageState.d = { newest: { items: ["page-1"] } };
+
+    await loadDataset("newest", true);
+    expect(pageState.ceilings.newest).toBe(40);
+
+    // A refresh drops the dataset, and with it the measurement.
+    pageState.d = {};
+    await loadDataset("newest", true);
+    expect(pageState.ceilings.newest).toBeUndefined();
   });
 });

@@ -59,14 +59,18 @@ const PAGED_DATASETS = new Set(["newest", "trending"]);
  *
  * The read and the pager must agree on both numbers, so they come from the
  * same place: `pageSize()` and the list's own page number. The server clamps
- * one call at `MAX_STREAM_LIMIT` rows, so a larger page size is read in
+ * one call at `MAX_STREAM_PAGE_SIZE` rows, so a larger page size is read in
  * chunks of that.
  */
-function windowFor(key: string): { offset?: number; limit?: number } {
-  if (!PAGED_DATASETS.has(key)) return {};
+function windowFor(key: string): {
+  page: number;
+  offset?: number;
+  limit?: number;
+} {
+  if (!PAGED_DATASETS.has(key)) return { page: 1 };
   const limit = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);
   const page = Math.max(1, toNum(state.page, 1));
-  return { offset: (page - 1) * limit, limit };
+  return { page, offset: (page - 1) * limit, limit };
 }
 
 /** A dataset's latest read; a key only ever keeps the last one to land. */
@@ -96,6 +100,9 @@ export function loadDataset(key: string, force?: boolean): Promise<void> {
   generations[key] = (generations[key] ?? 0) + 1;
   const generation = generations[key];
   const current = (): boolean => generations[key] === generation;
+  // A dataset that is not loaded yet is a new list, and a ceiling belongs to
+  // the list it was measured on. A page turn keeps it: the rows did not move.
+  if (!state.d[key]) delete state.ceilings[key];
   state.loading[key] = true;
   state.err[key] = null;
   if (key === "latest") state.progress = null;
@@ -103,13 +110,32 @@ export function loadDataset(key: string, force?: boolean): Promise<void> {
   // without rows draws the loading panel from the same fact.
   if (state.d[key]) repaint();
 
+  const window = windowFor(key);
   const read = load({
     force: !!force,
     onProgress: key === "latest" ? updateFetchProgress : null,
-    ...windowFor(key),
+    offset: window.offset,
+    limit: window.limit,
   })
     .then((result) => {
       if (!current()) return;
+      const rows = (result as { items?: unknown[] }).items;
+      if (
+        PAGED_DATASETS.has(key) &&
+        window.page > 1 &&
+        Array.isArray(rows) &&
+        rows.length === 0
+      ) {
+        // The pager offered one page past the rows it knew of, and the store
+        // has nothing there. Remember where the list really ends — so the
+        // pager stops offering this page — and go back to the page that had
+        // rows instead of drawing an empty one.
+        if (typeof window.offset === "number") {
+          state.ceilings[key] = window.offset;
+        }
+        state.page = window.page - 1;
+        return loadDataset(key, true);
+      }
       state.d[key] = result;
       state.loading[key] = false;
       if (key === "latest") state.progress = null;

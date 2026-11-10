@@ -188,6 +188,35 @@ class StreamTest(unittest.TestCase):
             [row["rank"] for row in deeper["scenes"]], list(range(91, 131))
         )
 
+    def test_a_trend_refresh_leaves_one_stored_page(self):
+        # The refresh clears the ranking and rewrites page 1, so `stored` has
+        # to drop with it: a stale page count would offer pages the ranking
+        # can no longer answer, and `ensure` would never refill them.
+        source = FakeSource(total=350)
+        self.run_op({"endpoint": ENDPOINT, "stream": "trend", "limit": 40}, source)
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": "trend", "offset": 150, "limit": 40},
+            source,
+        )
+        self.assertEqual(self.state("trend")["pages"], 2)
+        conn = db.connect(db.db_path(self.dir))
+        conn.execute(
+            "UPDATE stream_state SET fetched_at=0 WHERE endpoint=? AND stream='trend'",
+            (ENDPOINT,),
+        )
+        conn.commit()
+        conn.close()
+
+        source.calls = []
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": "trend", "limit": 40}, source
+        )
+        self.assertEqual([call[1] for call in source.calls], [1])
+        self.assertEqual(result["pages"], 1)
+        self.assertEqual(result["stored"], 100)
+        # And the page the refresh refilled still answers.
+        self.assertEqual([row["rank"] for row in result["scenes"]], list(range(1, 41)))
+
     def test_trending_missing_only_leaves_owned_rows_out(self):
         source = FakeSource(total=150)
         conn = db.connect(db.db_path(self.dir))
