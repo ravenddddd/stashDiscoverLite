@@ -21,12 +21,16 @@ v26 adds `box_requests`, one row per HTTP attempt to a source: the settings
 page's request statistics. The table is a log with seven-day retention, not
 part of the catalog.
 
+v27 adds `entity_states`, the mirror of the subscribed/ignored custom field
+on the library's performers, studios and tags: one row per (source, entity),
+so a list read can filter without touching Stash's database.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
 import sqlite3
 
-SCHEMA_VERSION = 26
+SCHEMA_VERSION = 27
 
 _TABLES = (
     "scenes",
@@ -42,6 +46,7 @@ _TABLES = (
     "box_tags",
     "box_requests",
     "image_files",
+    "entity_states",
 )
 
 # Names earlier builds created. v20 deletes them and then creates the target
@@ -131,6 +136,16 @@ CREATE TABLE IF NOT EXISTS stream_state (
   fetched_at INTEGER NOT NULL DEFAULT 0,
   lock_at INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (endpoint, stream)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS entity_states (
+  endpoint TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  box_id TEXT NOT NULL,
+  state TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (endpoint, kind, box_id)
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS scene_performers (

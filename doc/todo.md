@@ -947,13 +947,44 @@ it; the extra sorts/filters need a concrete field list first).
 
 ### Entities
 
-10. Performers, studios and tags can be ignored ("not subscribed"), and the
-    Discover pages stop showing them. **Decided 2026-11-09: global hiding** —
+10. Performers, studios and tags can be subscribed, ignored, or neither — and
+    the ignored ones stop appearing. **Decided 2026-11-09: global hiding** —
     an ignored entity's scenes stay out of every Discover list even when they
     arrive through another subscription (a tag or a studio), and Sync stops
-    crawling it. The scene-keyed `decisions` table cannot hold this: it needs
-    an entity-level mark (a new table or a third kind with the entity key) and
-    a filter in the read path, which is the expensive half of the item.
+    crawling it. **Design settled 2026-11-10:**
+
+    - *State*: one tri-state custom field `plugin.stashDiscoverLite.state`
+      (`subscribed` / `ignored` / absent), so the two are exclusive by
+      construction and Stash's native UI can show, edit and filter them (its
+      detail panel renders custom fields and its list filters take a
+      `CustomFieldCriterionInput`). The old `subscribed` field is migrated
+      once (`subscribed` -> `state=subscribed`); the migration code is
+      temporary and goes after the first release writes the new field.
+    - *Reads*: a mirror table (`entity_states`, schema v27) because catalog
+      filters cannot join Stash's database + JSON fields + `*_stash_ids` on
+      every list read. Field = truth, table = cache; refreshed on our own
+      writes, on page load (same query shape as `subscriptions_service`,
+      10-minute memo) and after a Sync pass. The precedent is `owned_keys`.
+    - *Local entities only*: a custom field needs a local record, so a
+      box-only entity cannot be ignored — its scenes are source ids. Building
+      an import path is item 24; until then the control is not shown on
+      box-only entities.
+    - *UI*: two buttons (subscribe / ignore), both grey when the state is
+      empty; pressing one fills it and hides the other. Same control on
+      Stash's native entity page and on the Discover entity page. Un-ignoring
+      returns to *empty*, not to subscribed. Management lives in a settings
+      section ("ignored entities"), because a hidden entity is otherwise
+      unreachable.
+
+25. **Importing an entity into the library** — needed before a box-only
+    performer, studio or tag can be ignored (the state lives on the local
+    record, see item 10). Today the plugin issues no create mutation at all:
+    the only entity write is the subscribe field, and the old import UI's
+    `sdr-import-*` styles are already deleted. The work is a create with its
+    `stash_ids` link, name and image; dedupe against an entity that already
+    exists under another source; what to copy; what to do when the source is
+    unreachable; and a "import and ignore" action on the box-only entity's
+    page. Its own feature, not a side effect of item 10.
 
 19. **One click subscribes every favourite.** Stash's `favorite` flag is on
     performers, studios and tags, and each list filter can read it

@@ -20,7 +20,7 @@ from ..services import box as box_service
 from ..services import queries, sources
 from ..services import subscriptions as subscriptions_service
 from ..store import catalog, db, images, streams, sync_state
-from . import owned
+from . import entities, owned
 
 PAGE = queries.PER_PAGE
 DEFAULT_RECENT_DAYS = 30
@@ -148,6 +148,9 @@ def sync(conn, ctx):
         ctx.plugin_dir,
         stash=ctx.stash,
     )
+    # The states a list read filters on; refreshed alongside ownership so a
+    # state edited in Stash's own UI lands without waiting for a page.
+    entities.refresh(conn, {}, ctx.plugin_dir, stash=ctx.stash)
 
     groups = _groups(subscriptions)
     # A group that is gone leaves its clock behind; keeping it would hold the

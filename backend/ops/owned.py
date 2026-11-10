@@ -19,35 +19,23 @@ import os
 
 from ..services import sources
 from ..store import catalog
+from . import stash_db
 
 logger = logging.getLogger("stashDiscover-ravend")
-
-# Attach under a name of our own so a call site cannot collide with `main`.
-ATTACHED = "stash_source"
-
 
 def _read_links(conn, path, endpoints):
     """`<endpoint>:<stash id>` for the configured endpoints, from Stash's DB."""
     marks = ",".join("?" * len(endpoints))
-    # A SQLite URI wants forward slashes even on Windows, and `mode=ro` is
-    # what makes "never write Stash's database" a property of the connection.
-    uri = "file:{}?mode=ro".format(path.replace("\\", "/"))
-    conn.execute("ATTACH DATABASE ? AS " + ATTACHED, (uri,))
-    try:
+    with stash_db.reading(conn, path) as source:
         rows = conn.execute(
             "SELECT DISTINCT lower(endpoint), lower(stash_id)"
             " FROM {}.scene_stash_ids"
             " WHERE lower(endpoint) IN ({})"
             " AND stash_id IS NOT NULL AND stash_id <> ''".format(
-                ATTACHED, marks
+                source, marks
             ),
             endpoints,
         ).fetchall()
-    finally:
-        try:
-            conn.execute("DETACH DATABASE " + ATTACHED)
-        except Exception:  # noqa: BLE001 - the read already has its answer
-            pass
     return sorted(
         "{}:{}".format(endpoint, stash_id)
         for endpoint, stash_id in rows

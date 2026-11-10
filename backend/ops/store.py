@@ -12,7 +12,7 @@ The background work is not here: `Sync` and `Scan` are Stash plugin tasks
 from ..services import subscriptions as subscriptions_service
 from ..store import catalog, db, decisions, images, schema, shots
 from ..store import fields, sync_state, trend
-from . import box_profile, box_scene, owned
+from . import box_profile, box_scene, entities, owned
 from . import stats as stats_ops
 from . import streams as stream_ops
 from . import sync_daemon
@@ -23,6 +23,8 @@ WITH_STASH = (
     "catalog.scenes",
     "catalog.stream",
     "catalog.refresh_owned",
+    "entities.refresh",
+    "entities.list",
     "box.profile",
     "box.studio",
     "box.tag",
@@ -72,6 +74,7 @@ def catalog_scenes(conn, payload, plugin_dir=None, stash=None):
     """
     if payload.get("missing_only") is True:
         owned.refresh(conn, payload, plugin_dir, stash=stash)
+        entities.refresh(conn, payload, plugin_dir, stash=stash)
     if payload.get("subscribed_only") is True:
         performers, studios, tags = _subscribed_ids(payload, stash)
         payload = dict(
@@ -215,6 +218,8 @@ OPS = {
     "decisions.clear": decisions.clear_op,
     "decisions.list": decisions.list_op,
     "shots.fetch": shots.fetch,
+    "entities.refresh": entities.refresh,
+    "entities.list": entities.list_states,
     "image.ensure": images.ensure,
     "image.reconcile": images.reconcile,
     "box.refresh_scene": box_scene.refresh_scene,

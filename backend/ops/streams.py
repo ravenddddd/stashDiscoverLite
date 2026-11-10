@@ -16,7 +16,7 @@ import time
 from ..services import box as box_service
 from ..services import queries, sources
 from ..store import catalog, db, fields, streams, trend
-from . import owned
+from . import entities, owned
 
 PAGE = queries.PER_PAGE
 # A background walk leaves the source alone between pages; an interactive read
@@ -248,6 +248,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             plugin_dir,
             stash=stash,
         )
+        entities.refresh(conn, {}, plugin_dir, stash=stash)
 
     state, _, refreshed = ensure(
         conn,
