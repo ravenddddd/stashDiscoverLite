@@ -1703,3 +1703,43 @@ button.sdr-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   flex-wrap: wrap;
   justify-content: center;
 }
+/*
+ * The state section in Stash's list sidebars (features/entity/state-filter-*).
+ *
+ * The markup is Stash's own section markup, so almost nothing is styled here —
+ * only the two things that are ours. The heading carries the plugin's mark,
+ * dimmed, because the sidebar's sections look identical and nothing else says
+ * which one a plugin drew. The rows fix one Stash behaviour: `.label-group` is
+ * a flex box and `.fa-icon` may shrink when a label is long, which squeezes the
+ * plus into a sliver instead of truncating the label — the same rule Stash's
+ * own rows rely on (`flex-shrink: 0`) written here for our rows only, so
+ * Stash's list is not restyled.
+ */
+.sdr-filter-row .label-group .fa-icon {
+  flex-shrink: 0;
+}
+.sdr-filter-row a {
+  cursor: pointer;
+}
+.sidebar-list-filter .collapse-button .sdr-sidebar-mark {
+  color: rgba(191, 204, 214, 0.6);
+  margin-left: 0.35em;
+}
+
+/* The state row in Stash's bulk edit dialogs (features/entity/bulk-state).
+   The row itself is Stash's `.form-group.row` markup, so only the option line
+   needs a rule: a flex box that spaces a choice's glyph off its word, in the
+   value box and in the menu alike (react-select draws both through the same
+   option formatter). The plain-select fallback gets the column's width. */
+.sdr-option {
+  align-items: center;
+  display: flex;
+  gap: 0.45rem;
+}
+.sdr-bulk-state .input-control {
+  width: 100%;
+}
+/* The value's own glyph, in the place a flag holds in Stash's language row. */
+.sdr-filter-row .sdr-filter-leading {
+  margin-right: 0.35em;
+}

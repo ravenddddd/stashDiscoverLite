@@ -21,6 +21,8 @@ import { syncStickyEnv } from "./features/discover/sticky";
 import { sessionState as _state } from "./features/tab/state/session";
 import { reload as reloadDecisions } from "./stores/decisions";
 import { installSubscriptionUI } from "./features/entity/subscribe";
+import { installNativeStateFilters } from "./features/entity/native-filters";
+import { installBulkStateRow } from "./features/entity/bulk-state";
 import {
   type ModalItem,
   installModalController,
@@ -80,6 +82,10 @@ export function installPlugin(): void {
   void reloadDecisions();
   // The subscription switch on Stash's own performer and studio pages.
   installSubscriptionUI();
+  // The state section in those pages' lists, through Stash's patch containers.
+  installNativeStateFilters();
+  // The state row inside Stash's bulk edit dialogs.
+  installBulkStateRow();
 
   // The crawl is a Stash plugin task. Opening any Stash page is a chance to
   // notice the feed is due, so ask and dispatch `Sync`; `syncEnabled` only

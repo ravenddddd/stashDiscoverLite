@@ -14,17 +14,130 @@ interface Libraries {
     unbind(keys: string): void;
   };
   FontAwesomeSolid?: Record<string, unknown>;
+  FontAwesomeRegular?: Record<string, unknown>;
   ReactFontAwesome?: { FontAwesomeIcon?: unknown };
   /** Stash's own react-intl module. */
   Intl?: Record<string, unknown>;
   /** Stash's react-router-dom namespace. */
   ReactRouterDOM?: Record<string, unknown>;
+  /** Stash's Apollo namespace, for the bulk link. */
+  Apollo?: Record<string, unknown>;
+  /** react-select, which Stash's own dropdowns in the bulk dialogs are drawn with. */
+  ReactSelect?: Record<string, unknown>;
+}
+
+interface PluginApiLike {
+  libraries?: Libraries;
+  utils?: Record<string, unknown>;
+  /** The components Stash has opened to `patch`, by their patch name. */
+  components?: Record<string, unknown>;
+  patch?: PatchApiLike;
+}
+
+/**
+ * Stash's component-patch API: a plugin wraps a component Stash registered with
+ * `PatchComponent` and is handed its props and result. The hook into
+ * `utils.StashService.getClient().link` is the same idea one layer down, for
+ * the mutations a plugin cannot add fields to.
+ */
+export interface PatchApiLike {
+  before(name: string, fn: (...args: unknown[]) => unknown): void;
+  after(name: string, fn: (...args: unknown[]) => unknown): void;
+  instead(name: string, fn: (...args: unknown[]) => unknown): void;
+}
+
+function pluginApi(): PluginApiLike | undefined {
+  if (typeof window === "undefined") return undefined;
+  return (window as Window & { PluginApi?: PluginApiLike }).PluginApi;
 }
 
 function libraries(): Libraries | undefined {
-  if (typeof window === "undefined") return undefined;
-  return (window as Window & { PluginApi?: { libraries?: Libraries } })
-    .PluginApi?.libraries;
+  return pluginApi()?.libraries;
+}
+
+/** The patch API, or undefined on a Stash that does not offer it. */
+export function patchApi(): PatchApiLike | undefined {
+  return pluginApi()?.patch;
+}
+
+/**
+ * The components Stash has registered for patching, by name.
+ *
+ * A `after` patch on a name nobody registered simply never fires, so a plugin
+ * that depends on one checks it is there first and can say why it is not.
+ */
+export function patchedComponents(): Record<string, unknown> | undefined {
+  return pluginApi()?.components;
+}
+
+/** A router history: the location it is at, and the way to put a new one there. */
+export interface HistoryLike {
+  location: {
+    pathname?: string;
+    search?: string;
+    state?: Record<string, unknown>;
+  };
+  replace(next: {
+    pathname?: string;
+    search?: string;
+    state?: Record<string, unknown>;
+  }): void;
+}
+
+/**
+ * Stash's router history.
+ *
+ * A hook, and only ever called from a component inside Stash's router. The
+ * namespace is `react-router-dom` as Stash loaded it (v5, so `useHistory`).
+ */
+export function useStashHistory(): HistoryLike | null {
+  const hook = libraries()?.ReactRouterDOM?.useHistory as
+    | (() => HistoryLike)
+    | undefined;
+  return hook ? hook() : null;
+}
+
+/**
+ * react-select, as Stash ships it.
+ *
+ * The bulk edit dialog's own fields are drawn with it, and a plain `<select>`
+ * beside them reads as something bolted on: different height, no clear
+ * indicator, no icon in the value. This is the same component Stash uses, so
+ * the row has the same look and behaviour without copying any of its CSS.
+ */
+export function reactSelect():
+  | ((props: Record<string, unknown>) => unknown)
+  | null {
+  const namespace = libraries()?.ReactSelect;
+  const component = namespace?.default ?? namespace?.Select ?? null;
+  if (!component) return null;
+  // react-select's export is a `forwardRef` object, not a plain function: the
+  // callable check would reject the one thing Stash actually ships.
+  return typeof component === "function" || typeof component === "object"
+    ? (component as (props: Record<string, unknown>) => unknown)
+    : null;
+}
+
+/** Stash's Apollo namespace, which carries `ApolloLink`. */
+export function apolloLibraries(): Record<string, unknown> | undefined {
+  return libraries()?.Apollo;
+}
+
+/** Stash's own Apollo client, the one every request on the page goes through. */
+export interface StashClientLike {
+  link?: unknown;
+  setLink?(link: unknown): void;
+}
+
+export function stashClient(): StashClientLike | undefined {
+  const service = pluginApi()?.utils?.StashService as
+    | { getClient?: () => StashClientLike }
+    | undefined;
+  try {
+    return service?.getClient?.();
+  } catch {
+    return undefined;
+  }
 }
 
 function bootstrapComponent(
@@ -63,6 +176,7 @@ export const NavLink = bootstrapChild("Nav", "Link");
 export const Table = bootstrapComponent("Table");
 export const ButtonToolbar = bootstrapComponent("ButtonToolbar");
 export const ProgressBar = bootstrapComponent("ProgressBar");
+export const Collapse = bootstrapComponent("Collapse");
 
 /**
  * React-Bootstrap's `Modal` and its statics.
@@ -225,6 +339,11 @@ export function iconSvg(name: string): SVGSVGElement | null {
 export const faCheck = iconDefinition("faCheck");
 export const faChevronDown = iconDefinition("faChevronDown");
 export const faChevronUp = iconDefinition("faChevronUp");
+export const faChevronRight = iconDefinition("faChevronRight");
+export const faPlus = iconDefinition("faPlus");
+export const faMinus = iconDefinition("faMinus");
+export const faCheckCircle = iconDefinition("faCheckCircle");
+export const faTimesCircle = iconDefinition("faTimesCircle");
 export const faUser = iconDefinition("faUser");
 export const faTimes = iconDefinition("faTimes");
 export const faCaretUp = iconDefinition("faCaretUp");
