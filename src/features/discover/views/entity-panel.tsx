@@ -1,0 +1,333 @@
+/**
+ * The shared body of the three entity pages.
+ *
+ * A performer, a studio and a tag page are the same page: a native detail
+ * header, then two tabs — the subscription window ("recent") and everything
+ * the catalog holds ("scenes") — and the same scene list under each. Only the
+ * header and the profile lookup belong to the kind; everything below them is
+ * here, so the released/scene filters, the works read and the tab wiring are
+ * written once.
+ */
+import { catalogScenes } from "@/api/catalog";
+import { readPluginSettings } from "@/config/plugin-settings";
+import { effectiveIncludeUpcoming } from "@/config/released-preference";
+import {
+  effectiveSceneState,
+  type SceneStateFilter,
+  sceneStateQuery,
+} from "@/config/scene-state";
+import { boxNameForEndpoint } from "@/lib/box-name";
+import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
+import type { StashID } from "@/native/details";
+import { React } from "@/ui/react";
+import { pageActions } from "../context";
+import { catalogSceneItem } from "../data/catalog";
+import { pageState as state } from "../state";
+import { EntitySourceSwitch } from "../ui/entity-source-switch";
+import { StateBox } from "../ui/status";
+import { FilterScenes, type SceneItemLike } from "./entity-scenes";
+
+export type EntityKind = "performer" | "studio" | "tag";
+
+/** The source the page's datasets were built from. */
+export function currentSource():
+  | { endpoint: string; apiKey?: string; name?: string }
+  | undefined {
+  const latest = state.d.latest as
+    | { source: { endpoint: string; apiKey?: string; name?: string } }
+    | undefined;
+  return latest?.source;
+}
+
+/** The subscription window's cutoff, as the `latest` dataset reports it. */
+export function subscriptionSince(): string | null | undefined {
+  return (state.d.latest as { since?: string | null } | undefined)?.since;
+}
+
+/**
+ * The works released inside the subscription window, newest first is the
+ * list's own sort. `since` is the same cutoff the "subscribed recent" view
+ * reads with, so the two always agree.
+ */
+export function recentWorks(
+  works: SceneItemLike[] | null,
+  since: string | null | undefined
+): SceneItemLike[] | null {
+  if (!works) return null;
+  const cutoff = String(since ?? "").slice(0, 10);
+  if (!cutoff) return works;
+  return works.filter((item) => {
+    const date = String(item.scene?.release_date ?? "").slice(0, 10);
+    return !!date && date >= cutoff;
+  });
+}
+
+/**
+ * The two filters the pages read, and whether the settings that answer for
+ * them have landed. The released filter is the page's own choice, then this
+ * tab's, then the setting (config/released-preference); the tri-state scene
+ * filter resolves the same way.
+ */
+export function usePanelFilters(): {
+  includeUpcoming: boolean;
+  sceneState: SceneStateFilter;
+  ready: boolean;
+} {
+  const [settings, setSettings] = React.useState<Record<
+    string,
+    unknown
+  > | null>(null);
+  const [ready, setReady] = React.useState(false);
+
+  React.useEffect(() => {
+    let live = true;
+    readPluginSettings()
+      .then((value) => {
+        if (live) setSettings(value);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (live) setReady(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const includeUpcoming = effectiveIncludeUpcoming(
+    state.includeUpcoming,
+    settings
+  );
+  const sceneState = effectiveSceneState(state.sceneState, settings);
+  return { includeUpcoming, sceneState, ready };
+}
+
+/**
+ * The entity's works, as the catalog already knows them: a local read, no
+ * source request. Discover is "missing only" everywhere, and the unreleased
+ * rows follow the released filter.
+ */
+export function useEntityWorks(input: {
+  endpoint: string;
+  entity: EntityKind;
+  /** The entity's id on that source; empty when the address names none. */
+  target: string;
+  includeUpcoming: boolean;
+  sceneState: SceneStateFilter;
+  /** The settings have landed: the filters are final. */
+  ready: boolean;
+}): SceneItemLike[] | null {
+  const { endpoint, entity, target, includeUpcoming, sceneState, ready } =
+    input;
+  const [works, setWorks] = React.useState<SceneItemLike[] | null>(null);
+
+  React.useEffect(() => {
+    if (!endpoint || !target || !ready) return;
+    let live = true;
+    setWorks(null);
+    const entityFilter =
+      entity === "performer"
+        ? { performer: target }
+        : entity === "studio"
+          ? { studio: target }
+          : { tag: target };
+    catalogScenes({
+      endpoint,
+      ...entityFilter,
+      missingOnly: true,
+      ...sceneStateQuery(sceneState),
+      releasedOnly: !includeUpcoming,
+      limit: 0,
+    })
+      .then((result) => {
+        if (!live || !result) return;
+        const box = {
+          endpoint,
+          name: boxNameForEndpoint(endpoint),
+          apiKey: "",
+        };
+        setWorks(
+          (result?.scenes ?? []).map(
+            (row) => catalogSceneItem(box, row) as unknown as SceneItemLike
+          )
+        );
+      })
+      .catch(() => {
+        if (live) setWorks([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, [endpoint, entity, target, includeUpcoming, sceneState, ready]);
+
+  return works;
+}
+
+/**
+ * One entity's profile: the library's record when there is one, the source's
+ * otherwise, cached for a week on the server.
+ *
+ * A record that arrives after the page moved to another entity is dropped —
+ * the page keeps its component when the address names a new id, and the old
+ * header must not paint under the new one's spinner. A source-only record
+ * carries no stash id of its own, so the address it was opened with becomes
+ * the link the page and its source pill are keyed by.
+ */
+export function useEntityProfile<
+  Profile extends { stashIds?: StashID[] },
+>(input: {
+  endpoint: string;
+  wantedId: string | null;
+  loadLocal(endpoint: string, id: string): Promise<Profile | null>;
+  loadBox(endpoint: string, id: string): Promise<Profile | null>;
+}): { profile: Profile | undefined; loading: boolean; sourceOnly: boolean } {
+  const [profile, setProfile] = React.useState<Profile | undefined>(undefined);
+  const [loading, setLoading] = React.useState(true);
+  // True when the record came from the source: the name then carries the
+  // cloud marker, as it does on the cards.
+  const [sourceOnly, setSourceOnly] = React.useState(false);
+  // The loaders are rebuilt on every render; the effect re-runs on the id.
+  const loaders = React.useRef(input);
+  loaders.current = input;
+  const { endpoint, wantedId } = input;
+
+  React.useEffect(() => {
+    if (!endpoint || !wantedId) return;
+    let live = true;
+    setProfile(undefined);
+    setSourceOnly(false);
+    setLoading(true);
+    const done = () => {
+      if (live) setLoading(false);
+    };
+
+    const load = loaders.current;
+    load
+      .loadLocal(endpoint, wantedId)
+      .then((local) => {
+        if (local || !live) return local;
+        return load.loadBox(endpoint, wantedId).then((box) => {
+          if (live && box) setSourceOnly(true);
+          return box;
+        });
+      })
+      .then((next) => {
+        if (!live || !next) return;
+        if (!next.stashIds?.length) {
+          next.stashIds = [
+            {
+              endpoint,
+              stash_id: wantedId,
+              name: boxNameForEndpoint(endpoint),
+            },
+          ];
+        }
+        setProfile(next);
+      })
+      .catch(() => undefined)
+      .finally(done);
+
+    return () => {
+      live = false;
+    };
+  }, [endpoint, wantedId]);
+
+  return { profile, loading, sourceOnly };
+}
+
+/** The page-level switch between the sources this entity is linked to. */
+export function entitySourceSwitch(
+  kind: EntityKind,
+  links:
+    | ReadonlyArray<{ endpoint?: string | null; stash_id?: string | null }>
+    | null
+    | undefined,
+  endpoint: string
+): unknown {
+  return (
+    <EntitySourceSwitch
+      stashIds={links ?? []}
+      value={endpoint}
+      onPick={(candidate) =>
+        pageActions().openEntitySource?.(
+          kind,
+          candidate.boxId,
+          candidate.endpoint
+        )
+      }
+    />
+  );
+}
+
+/**
+ * The two tabs every entity page ends with.
+ *
+ * A pane is mounted only while it is shown (`mountOnEnter`/`unmountOnExit`),
+ * so the card grid underneath lays itself out again whenever the reader comes
+ * back to it. The title is Stash's `TabTitleCounter` shape — the label plus a
+ * pill with the list's size.
+ */
+export function EntitySceneTabs(props: {
+  /** Stash's `Tabs` wants a unique id per page. */
+  id: string;
+  activeTab: "recent" | "scenes";
+  onSelect(tab: string | null): void;
+  /** The recent tab's label, e.g. `dp.studio.recent`. */
+  recentLabel: string;
+  recent: SceneItemLike[] | null;
+  works: SceneItemLike[] | null;
+  includeUpcoming: boolean;
+  sceneState: SceneStateFilter;
+  sourceSwitch: unknown;
+}): unknown {
+  const tabTitle = (label: unknown, list: SceneItemLike[] | null): unknown => (
+    <>
+      {label}
+      {list ? (
+        <Badge
+          className="left-spacing"
+          pill
+          variant="secondary"
+          data-value={String(list.length)}
+        >
+          {new Intl.NumberFormat().format(list.length)}
+        </Badge>
+      ) : null}
+    </>
+  );
+
+  // Both tabs are the same list; only the items and the label differ.
+  const list = (items: SceneItemLike[]): unknown => (
+    <FilterScenes
+      items={items}
+      releasedOnly={!props.includeUpcoming}
+      onReleasedOnly={(releasedOnly) => {
+        // The page layer: the address carries it, the shell re-reads with it.
+        pageActions().setIncludeUpcoming?.(!releasedOnly);
+      }}
+      sceneState={props.sceneState}
+      onSceneState={(next) => pageActions().setSceneState?.(next)}
+      sourceSwitch={props.sourceSwitch}
+    />
+  );
+
+  return (
+    <Tabs
+      id={props.id}
+      activeKey={props.activeTab}
+      onSelect={props.onSelect}
+      mountOnEnter
+      unmountOnExit
+    >
+      <Tab eventKey="recent" title={tabTitle(props.recentLabel, props.recent)}>
+        {props.recent ? list(props.recent) : <StateBox kind="loading" />}
+      </Tab>
+      <Tab
+        eventKey="scenes"
+        title={tabTitle(<FormattedMessage id="scenes" />, props.works)}
+      >
+        {props.works ? list(props.works) : <StateBox kind="loading" />}
+      </Tab>
+    </Tabs>
+  );
+}

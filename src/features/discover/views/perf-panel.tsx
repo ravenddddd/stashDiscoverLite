@@ -2,25 +2,30 @@
  * One performer's page.
  *
  * Cards used to open a floating panel; v20 opens the full page instead, so a
- * performer can be linked, reloaded and gone back to like any other view.
+ * performer can be linked, reloaded and gone back to like any other view. The
+ * header and the profile lookup are the performer's own; the tabs below are
+ * the shared entity page (`entity-panel`).
  */
-import { boxPerformerProfile, catalogScenes } from "@/api/catalog";
-import { readPluginSettings } from "@/config/plugin-settings";
-import { effectiveIncludeUpcoming } from "@/config/released-preference";
-import { effectiveSceneState, sceneStateQuery } from "@/config/scene-state";
-import { catalogSceneItem } from "../data/catalog";
+import { boxPerformerProfile } from "@/api/catalog";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { pageActions } from "../context";
 import { pageState as state } from "../state";
 import { loadLinkedPerformers } from "../data/source";
-import { FilterScenes, type SceneItemLike } from "./entity-scenes";
-import { EntitySourceSwitch } from "../ui/entity-source-switch";
-import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
+import type { SceneItemLike } from "./entity-scenes";
 import { StateBox } from "../ui/status";
 import type { PerformerDetail } from "@/native/PerformerPage";
 import { PerformerPage } from "@/native/PerformerPage";
+import {
+  currentSource,
+  EntitySceneTabs,
+  entitySourceSwitch,
+  recentWorks,
+  subscriptionSince,
+  useEntityWorks,
+  usePanelFilters,
+} from "./entity-panel";
 
 interface PanelPerformer {
   stashId: string;
@@ -48,16 +53,6 @@ interface PerfGroup {
   performer: PanelPerformer;
   items: SceneItemLike[];
   newest?: string;
-}
-
-/** The source the page's datasets were built from. */
-function currentSource():
-  | { endpoint: string; apiKey?: string; name?: string }
-  | undefined {
-  const latest = state.d.latest as
-    | { source: { endpoint: string; apiKey?: string; name?: string } }
-    | undefined;
-  return latest?.source;
 }
 
 /** Open one performer's page (the filter view) from a card. */
@@ -221,76 +216,19 @@ export function PerfFilterView(): unknown {
     };
   }, [localId, state.perfEndpoint, source?.endpoint, performer?.stashId]);
 
-  // The list is the performer's works as this plugin already knows them: a
-  // local read, no source request. Discover is "missing only" everywhere, and
-  // the unreleased rows follow the released filter — the page's own choice,
-  // this tab's, then the setting (config/released-preference).
+  // The list is the performer's works as this plugin already knows them; see
+  // `useEntityWorks`.
   const endpoint = String(state.perfEndpoint || source?.endpoint || "");
   const stashId = String(performer?.stashId ?? "");
-  const [works, setWorks] = React.useState<SceneItemLike[] | null>(null);
-  const [settings, setSettings] = React.useState<Record<
-    string,
-    unknown
-  > | null>(null);
-  const [settingsLoaded, setSettingsLoaded] = React.useState(false);
-
-  React.useEffect(() => {
-    let live = true;
-    readPluginSettings()
-      .then((value) => {
-        if (live) setSettings(value);
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (live) setSettingsLoaded(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  const includeUpcoming = effectiveIncludeUpcoming(
-    state.includeUpcoming,
-    settings
-  );
-  const sceneState = effectiveSceneState(state.sceneState, settings);
-
-  React.useEffect(() => {
-    if (!endpoint || !stashId || !settingsLoaded) return;
-    let live = true;
-    catalogScenes({
-      endpoint,
-      performer: stashId,
-      missingOnly: true,
-      ...sceneStateQuery(sceneState),
-      releasedOnly: !includeUpcoming,
-      limit: 0,
-    })
-      .then((result) => {
-        if (!live || !result) return;
-        const box = {
-          endpoint,
-          name: boxNameForEndpoint(endpoint),
-          apiKey: "",
-        };
-        setWorks(
-          (result?.scenes ?? []).map(
-            (row) => catalogSceneItem(box, row) as unknown as SceneItemLike
-          )
-        );
-      })
-      .catch(() => {
-        if (live) setWorks([]);
-      });
-    return () => {
-      live = false;
-    };
-  }, [endpoint, stashId, includeUpcoming, state.sceneState, settingsLoaded]);
-
-  // The page layer: the address carries it, the shell re-reads with it.
-  const toggleReleased = (releasedOnly: boolean): void => {
-    pageActions().setIncludeUpcoming?.(!releasedOnly);
-  };
+  const filters = usePanelFilters();
+  const works = useEntityWorks({
+    endpoint,
+    entity: "performer",
+    target: stashId,
+    includeUpcoming: filters.includeUpcoming,
+    sceneState: filters.sceneState,
+    ready: filters.ready,
+  });
 
   if (!group || !source || !performer) {
     return wantedId ? (
@@ -299,33 +237,12 @@ export function PerfFilterView(): unknown {
       <StateBox kind="empty" message={t("dp.panel.openFromPerformer")} />
     );
   }
+
   // The recent tab is the subscription window applied to this performer's
   // works: the same scenes the dashboards counted as new. It is a slice of
   // what the local catalog holds, so a performer who is not followed can
   // still show some (and only some) of their latest.
   const activeTab = state.perfTab === "recent" ? "recent" : "scenes";
-  const since = (state.d.latest as { since?: string | null } | undefined)
-    ?.since;
-  const recent = recentWorks(works, since);
-  const changeTab = (key: string | null): void => {
-    if (!key) return;
-    pageActions().switchPerfTab?.(key);
-  };
-  const tabTitle = (label: unknown, list: SceneItemLike[] | null): unknown => (
-    <>
-      {label}
-      {list ? (
-        <Badge
-          className="left-spacing"
-          pill
-          variant="secondary"
-          data-value={String(list.length)}
-        >
-          {new Intl.NumberFormat().format(list.length)}
-        </Badge>
-      ) : null}
-    </>
-  );
   // The sources this performer is linked to, and the page-level switch
   // between them. A source-only performer has just the one.
   const sourceLinks = (
@@ -340,19 +257,6 @@ export function PerfFilterView(): unknown {
     : endpoint && performer?.stashId
       ? [{ endpoint, stash_id: String(performer.stashId) }]
       : [];
-  const sourceSwitch = (
-    <EntitySourceSwitch
-      stashIds={resolvedLinks}
-      value={endpoint}
-      onPick={(candidate) =>
-        pageActions().openEntitySource?.(
-          "performer",
-          candidate.boxId,
-          candidate.endpoint
-        )
-      }
-    />
-  );
 
   return (
     <PerformerPage
@@ -392,71 +296,21 @@ export function PerfFilterView(): unknown {
             })),
       }}
     >
-      {/* react-bootstrap's own tabs (`PerformerTabs`): ids, aria, href and
-          the click handling come from it. The title is Stash's
-          `TabTitleCounter` shape — message plus a pill badge. A pane is
-          mounted only while it is shown (`mountOnEnter`/`unmountOnExit`), so
-          the card grid underneath lays itself out again whenever the reader
-          comes back to it. */}
-      <Tabs
+      <EntitySceneTabs
         id="sdr-perf-tabs"
-        activeKey={activeTab}
-        onSelect={changeTab}
-        mountOnEnter
-        unmountOnExit
-      >
-        <Tab eventKey="recent" title={tabTitle(t("dp.perf.recent"), recent)}>
-          {recent ? (
-            <FilterScenes
-              items={recent}
-              releasedOnly={!includeUpcoming}
-              onReleasedOnly={toggleReleased}
-              sceneState={sceneState}
-              onSceneState={(next) => pageActions().setSceneState?.(next)}
-              sourceSwitch={sourceSwitch}
-            />
-          ) : (
-            <StateBox kind="loading" />
-          )}
-        </Tab>
-        <Tab
-          eventKey="scenes"
-          title={tabTitle(<FormattedMessage id="scenes" />, works)}
-        >
-          {works ? (
-            <FilterScenes
-              items={works}
-              releasedOnly={!includeUpcoming}
-              onReleasedOnly={toggleReleased}
-              sceneState={sceneState}
-              onSceneState={(next) => pageActions().setSceneState?.(next)}
-              sourceSwitch={sourceSwitch}
-            />
-          ) : (
-            <StateBox kind="loading" />
-          )}
-        </Tab>
-      </Tabs>
+        activeTab={activeTab}
+        onSelect={(key) => {
+          if (key) pageActions().switchPerfTab?.(key);
+        }}
+        recentLabel={t("dp.perf.recent")}
+        recent={recentWorks(works, subscriptionSince())}
+        works={works}
+        includeUpcoming={filters.includeUpcoming}
+        sceneState={filters.sceneState}
+        sourceSwitch={entitySourceSwitch("performer", resolvedLinks, endpoint)}
+      />
     </PerformerPage>
   );
-}
-
-/**
- * The works released inside the subscription window, newest first is the
- * list's own sort. `since` is the same cutoff the "subscribed recent" view
- * reads with, so the two always agree.
- */
-function recentWorks(
-  works: SceneItemLike[] | null,
-  since: string | null | undefined
-): SceneItemLike[] | null {
-  if (!works) return null;
-  const cutoff = String(since ?? "").slice(0, 10);
-  if (!cutoff) return works;
-  return works.filter((item) => {
-    const date = String(item.scene?.release_date ?? "").slice(0, 10);
-    return !!date && date >= cutoff;
-  });
 }
 
 /**
