@@ -87,9 +87,12 @@ export function streamRowCount(
   const count = toInt(result?.count);
   const stored = toInt(result?.stored);
   const total = toInt(result?.total);
+  // Newest's count is the number of matching rows the store holds, exact —
+  // including zero, which is a list with nothing in it rather than a reason
+  // to fall back on how many rows happen to be stored.
   const known =
     stream === "newest"
-      ? count || stored
+      ? count
       : stored > 0
         ? total > 0
           ? Math.min(stored, total)

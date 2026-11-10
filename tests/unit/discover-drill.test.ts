@@ -219,4 +219,26 @@ describe("the drill view", () => {
     expect(content.querySelectorAll(".scene-card")).toHaveLength(3);
     expect(content.querySelector(".sdr-tab-footer .sdr-pager")).toBeNull();
   });
+
+  it("draws no pager for a decision view with nothing in it", () => {
+    // Two hundred rows are stored and none of them is hidden: an empty list,
+    // not "1-40 of 200".
+    dpSetPrefs({ perPage: 40 });
+    pageState.d = {
+      newest: {
+        items: [],
+        offset: 0,
+        limit: 40,
+        count: 0,
+        total: 5000,
+        stored: 200,
+        exhaustive: true,
+      },
+    };
+    const content = renderTree(
+      React.createElement(DrillView, { view: "newest" })
+    ).container;
+    expect(content.textContent).toContain("Nothing here yet");
+    expect(content.querySelector(".sdr-tab-footer .sdr-pager")).toBeNull();
+  });
 });

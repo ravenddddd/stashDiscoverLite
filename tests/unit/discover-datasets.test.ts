@@ -371,6 +371,18 @@ describe("streamRowCount", () => {
       )
     ).toBe(3);
   });
+
+  it("reads an empty list as empty, not as the rows it happens to store", () => {
+    // The "hidden" view with nothing hidden yet: two hundred rows are stored,
+    // and none of them belongs to this list.
+    expect(
+      streamRowCount(
+        counted({ count: 0, stored: 200, total: 5000, exhaustive: true }),
+        "newest",
+        40
+      )
+    ).toBe(0);
+  });
 });
 
 describe("getTrendingPerformers", () => {
