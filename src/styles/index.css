@@ -1006,46 +1006,20 @@ body.sdr-modal-metrics.modal-open {
   margin-bottom: 2.1rem;
 }
 .sdr-dp-sec:last-child { margin-bottom: 0; }
-.sdr-dp-sec-head {
-  display: flex;
-  align-items: baseline;
-  gap: 0.7rem;
-  flex-wrap: wrap; /* §7.2 */
-}
-.sdr-dp-sec-title {
-  font-size: 15px;
-  font-weight: 650;
-  color: var(--sdr-sx-hi);
-  display: inline-flex;
-  /* 基线对齐而不是居中：标题右侧还有「0 位演员 · 回看 30 天」这类小字，
-     只有按文字基线对齐才看着是一行（用户 2026-10-27 反馈错位）。 */
-  align-items: baseline;
-  gap: 0.45rem;
-  margin: 0;
-}
-.sdr-dp-sec-title svg { width: 1em; height: 1em; color: var(--sdr-sx-acc); align-self: center; }
-.sdr-dp-sec[data-mod="actors"] .sdr-dp-sec-title svg     { color: color-mix(in srgb, #f472b6 78%, var(--sdr-sx-tx1b)); }
-.sdr-dp-sec[data-mod="latest"] .sdr-dp-sec-title svg     { color: color-mix(in srgb, #34d399 78%, var(--sdr-sx-tx1b)); }
-.sdr-dp-sec[data-mod="trending"] .sdr-dp-sec-title svg   { color: color-mix(in srgb, #fb923c 78%, var(--sdr-sx-tx1b)); }
-.sdr-dp-sec[data-mod="preview"] .sdr-dp-sec-title svg    { color: color-mix(in srgb, #60a5fa 78%, var(--sdr-sx-tx1b)); }
-.sdr-dp-sec[data-mod="performers"] .sdr-dp-sec-title svg { color: color-mix(in srgb, #a78bfa 78%, var(--sdr-sx-tx1b)); }
-.sdr-dp-sec-count { font-size: 12px; color: var(--sdr-sx-tx2); }
+/* The module header is Stash's `.recommendation-row-head` (front page): the
+   bar, its spacing, the 1.25rem heading and the link are all that class's
+   rules. The only thing left is the action's keyboard behaviour — it switches
+   a view, so it is an anchor without an address. */
 .sdr-dp-sec-more {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  background: none;
-  border: 0;
-  color: var(--sdr-sx-acc);
-  font-size: 12px;
-  font-weight: 600;
+  /* The colour, size and hover underline are Stash's `a` and
+     `.recommendation-row-head a` rules; an anchor without an href only needs
+     the pointer and a visible focus. */
   cursor: pointer;
-  padding: 2px 4px;
-  border-radius: 6px;
-  transition: color 0.15s, background 0.15s;
 }
-.sdr-dp-sec-more:hover { color: var(--sdr-sx-hi); background: color-mix(in srgb, var(--sdr-sx-acc) 12%, transparent); }
+.sdr-dp-sec-more:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
 /* The panels themselves are Stash's `LoadingIndicator` / `ErrorMessage`; the
    wrapper only centres them and gives the E2E suite a stable hook. Copied
    from Shared/styles.scss because the plugin does not receive that chunk. */

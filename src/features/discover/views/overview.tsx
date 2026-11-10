@@ -13,12 +13,11 @@
 import { t } from "@/lib/i18n";
 import { discoverPerformerPath } from "@/lib/url";
 import { noteImage } from "@/lib/image-cache";
-import { faClock, faFire, faStar, faUsers, Icon } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
 import { SceneGrid, type SceneItem } from "../render/scene-cards";
-import { dpSetPrefs, lookbackText, pageState as state } from "../state";
+import { dpSetPrefs, pageState as state } from "../state";
 
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
 import { useRowTrim } from "../ui/row-trim";
@@ -62,30 +61,36 @@ export function subLatest(day: string): unknown {
 
 function Section(props: {
   mod: string;
-  icon?: unknown;
   title: string;
-  count?: string;
   more?: () => void;
   children?: unknown;
 }): unknown {
   return (
     <section className="sdr-dp-sec" data-mod={props.mod}>
-      <div className="sdr-dp-sec-head">
-        <h2 className="sdr-dp-sec-title">
-          {props.icon ? <Icon icon={props.icon} /> : null}
-          <span>{props.title}</span>
-        </h2>
-        {props.count ? (
-          <span className="sdr-dp-sec-count">{props.count}</span>
-        ) : null}
+      {/* Stash's own front-page row header, classes and all: the heading at
+          1.25rem/600 in a bar with 15px of air, the action a plain link at the
+          far end. Nothing here is styled as a plugin control — the row reads
+          like the home page's. */}
+      <div className="recommendation-row-head">
+        <div>
+          <h2>{props.title}</h2>
+        </div>
         {props.more ? (
-          <button
-            type="button"
+          // An action, not an address: the "more" view is a page state, so the
+          // anchor carries the role and the keyboard the link look implies.
+          <a
             className="sdr-dp-sec-more"
-            onClick={props.more}
+            role="button"
+            tabIndex={0}
+            onClick={() => props.more?.()}
+            onKeyDown={(event: KeyboardEvent) => {
+              if (event.key !== "Enter" && event.key !== " ") return;
+              event.preventDefault();
+              props.more?.();
+            }}
           >
             {t("dp.overview.more")}
-          </button>
+          </a>
         ) : null}
       </div>
       {props.children}
@@ -159,10 +164,6 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
     const groups = (latest?.actorsWithNew || []).filter(
       (group) => group.items.length > 0
     );
-    const sceneCount = groups.reduce(
-      (total, group) => total + group.items.length,
-      0
-    );
     let body: unknown;
     if (!latest) {
       body = (
@@ -219,17 +220,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
     return (
       <Section
         mod="actors"
-        icon={faStar}
         title={t("dp.overview.mod.actors")}
-        count={
-          latest
-            ? t("dp.overview.count.actors", {
-                performers: groups.length,
-                scenes: sceneCount,
-                lookback: lookbackText(latest.recentDays ?? 0),
-              })
-            : ""
-        }
         more={() => {
           dpSetPrefs({ perfSrc: "local" });
           pageActions().switchView("performers");
@@ -248,15 +239,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
     return (
       <Section
         mod="latest"
-        icon={faClock}
         title={t("dp.overview.mod.latest")}
-        count={
-          newest
-            ? t("dp.overview.count.latest", {
-                n: (newest.items || []).length,
-              })
-            : ""
-        }
         more={() => {
           pageActions().switchView("newest");
         }}
@@ -288,9 +271,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
     return (
       <Section
         mod="trending"
-        icon={faFire}
         title={t("dp.overview.mod.trending")}
-        count={trending ? t("dp.overview.count.trending") : ""}
         more={() => {
           pageActions().switchView("trending");
         }}
@@ -367,9 +348,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
   return (
     <Section
       mod="performers"
-      icon={faUsers}
       title={t("dp.overview.mod.performers")}
-      count={t("dp.overview.count.performers")}
       more={() => {
         pageActions().switchView("performers");
       }}
