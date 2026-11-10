@@ -683,6 +683,55 @@ it; the extra sorts/filters need a concrete field list first).
     `complete` mid-read: nothing filterable responds until the local rows are
     there, then everything unlocks in one step.
 
+23. **Newest's paging extent should stop where Trending's does.**
+    (Decided 2026-11-10, not built yet.) The two lists mean the same thing to
+    the reader — "what the box has, newest" and "what the box has, in its
+    ranking" — but their extents are measured on different things:
+    - Newest (`streamRowCount(..., "newest")`) uses `count`, which is every
+      matching row in the whole catalog for that endpoint. That number grows
+      with every sync (5,637 on the test instance, of a 6,247-row catalog)
+      and owes nothing to the stream: it includes rows another path stored, and
+      rows the box's newest list no longer carries.
+    - Trending uses `min(stored, total)`, where `stored` is the source pages
+      this stream fetched — bounded by `MAX_PAGES` (2,000).
+
+    Change Newest to `min(count, stored)`: the window then grows one source
+    page per fetched page (100 → 2,000) exactly as Trending's does, and the
+    index stops reading like a catalog size. Keep Trending's `total` term —
+    it only matters when the source itself is smaller than the cap.
+
+    Why not a `latest` table (a position table like `trend`): the source's
+    newest list is queried with `sort: DATE DESC` (`services/queries.py`), the
+    same order the catalog read uses (`ORDER BY release_date DESC,
+    box_scene_id`), so a position table would reproduce the ordering the
+    catalog already has. What it would add is *membership* — a scene the box
+    delisted would leave the view — and that is not wanted: a row the store
+    keeps is still a valid missing scene. Recorded so the trade is not
+    re-litigated.
+
+    Visible consequence to expect: the index count climbs as pages are walked
+    (1–40 of 100, then … of 200), the same way Trending already behaves.
+
+24. **When the 12h refresh actually happens.** (Open, 2026-11-10.) The TTL
+    rule is "the head of the list has not been confirmed for 12 hours", but
+    the page disagrees with it:
+    - `page.tsx` calls `refreshStreams(sourceEndpoint())` on mount, and that
+      sends `reset: true` for `trend` and `latest` **unconditionally** — no
+      cooldown, despite the comment there saying the lists "refresh themselves
+      when they are older than their cooldowns". On a warm remount (the page's
+      module state still holds `d.latest`) that is two source requests per
+      visit; on a cold one `sourceEndpoint()` is undefined and the reset is
+      skipped, so the TTL answers instead.
+    - The refresh button (`doRefresh`) does not reset anything server-side: it
+      clears the client caches and re-reads, which hits the box only if
+      `stored < need`.
+
+    To make "12h TTL + an explicit refresh" true, the mount path has to stop
+    resetting (or reset only when the stream is actually stale — the server
+    already reports `fetched_at`), and the button becomes the force. Decide
+    whether the button also gets a double-tap guard for the reset (it has one
+    for the reload today).
+
 ### Entities
 
 10. Performers, studios and tags can be ignored ("not subscribed"), and the
