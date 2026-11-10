@@ -95,7 +95,6 @@ export interface SessionState {
   tabPages: number;
   tabFetchedAt: number;
   /** Rows the ignore filter took out of the current read. */
-  hiddenIgnored: number;
   /** Rows the current read returned after all filters (paged mode total). */
   filteredCount: number;
 }
@@ -133,6 +132,5 @@ export const sessionState: SessionState = {
   pageLoading: false,
   tabPages: 0,
   tabFetchedAt: 0,
-  hiddenIgnored: 0,
   filteredCount: 0,
 };

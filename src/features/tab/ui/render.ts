@@ -98,7 +98,6 @@ export function renderTabContent(): void {
       total,
       discovered: local ? filtered.length : pageItems.length,
       perPage: _state.perPage,
-      ignoredShown: _state.sceneState === "normal" ? _state.hiddenIgnored : 0,
       searching,
       cached: _state.filteredCount,
       reach: total,

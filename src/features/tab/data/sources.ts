@@ -97,7 +97,6 @@ function applyPage(result: CatalogTabPage): void {
   _state.tabStored = result.stored;
   _state.tabPages = result.pages;
   _state.tabFetchedAt = result.fetchedAt;
-  _state.hiddenIgnored = result.hiddenIgnored;
   _state.filteredCount = result.count;
   if (!_state.tabComplete) sortCachedMissing();
 }
@@ -133,7 +132,6 @@ export async function confirmTabHead(): Promise<boolean> {
   _state.tabFetchedAt = result.fetchedAt;
   _state.tabComplete = result.complete;
   _state.filteredCount = result.count;
-  _state.hiddenIgnored = result.hiddenIgnored;
   return true;
 }
 
@@ -164,7 +162,6 @@ export async function loadTabAll(): Promise<boolean> {
     state: row.state ?? "none",
     key: row.key,
   }));
-  _state.hiddenIgnored = result.hidden_ignored ?? 0;
   sortCachedMissing();
   return true;
 }

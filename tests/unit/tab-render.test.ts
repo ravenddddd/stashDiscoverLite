@@ -144,7 +144,6 @@ beforeEach(() => {
     tabPages: 0,
     tabFetchedAt: 0,
     filteredCount: 0,
-    hiddenIgnored: 0,
   });
 
   (
@@ -432,22 +431,6 @@ describe("the pane", () => {
     expect(notice?.textContent).toContain("backend unavailable");
     (notice?.querySelector(".btn") as HTMLElement).click();
     expect(retryLoad).toHaveBeenCalled();
-  });
-
-  it("says how many scenes the ignore list hides", () => {
-    mountPane();
-    const ignored = item({ id: "ignored" });
-    decisionState.ignored.add("https://stashdb.org/graphql:ignored");
-    sessionState.cachedMissing = [ignored];
-    sessionState.sceneState = "normal";
-    sessionState.hiddenIgnored = 1;
-    renderTabContent();
-    renderUI(React.createElement(TabPane, null));
-
-    // The toolbar's tri-state filter owns showing them; the strip only counts.
-    const strip = container.querySelector(".sdr-window-row");
-    expect(strip?.textContent).toContain("1 ignored");
-    expect(strip?.querySelector(".btn")).toBeNull();
   });
 });
 

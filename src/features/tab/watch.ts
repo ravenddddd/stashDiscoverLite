@@ -58,7 +58,6 @@ export function resetPerformerState(): void {
   sessionState.tabStored = 0;
   sessionState.tabPages = 0;
   sessionState.tabFetchedAt = 0;
-  sessionState.hiddenIgnored = 0;
   sessionState.pageLoading = false;
 }
 

@@ -57,30 +57,6 @@ body.sdr-modal-metrics.modal-open {
 .sdr-released-session svg,
 .sdr-state-toggle svg { width: 14px; height: 14px; }
 @keyframes sdr-spin { to { transform: rotate(360deg); } }
-.sdr-chip {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  border: 1px solid rgba(128, 128, 128, 0.35);
-  border-radius: 999px;
-  font-size: 11px;
-  line-height: 1;
-  white-space: nowrap;
-}
-.sdr-chip--muted { opacity: 0.75; }
-.sdr-window-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0 4px 10px;
-}
-.sdr-window-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .sdr-notice-bar {
   display: flex;
   align-items: center;

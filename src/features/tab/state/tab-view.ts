@@ -48,7 +48,6 @@ export interface FooterView {
   total: number;
   discovered: number;
   perPage: number;
-  ignoredShown: number;
   searching: boolean;
   /** Rows the stored source pages hold, against the list's size. */
   cached: number;
@@ -99,7 +98,6 @@ const EMPTY_FOOTER: FooterView = {
   total: 0,
   discovered: 0,
   perPage: 40,
-  ignoredShown: 0,
   searching: false,
   cached: 0,
   reach: 0,

@@ -23,14 +23,6 @@ import { TabFooter } from "./footer";
 import { SceneGrid } from "./scene-card";
 import { TabToolbar } from "./toolbar";
 
-function Chip(props: { text: string; title?: string }): unknown {
-  return (
-    <span className="sdr-chip sdr-chip--muted" title={props.title}>
-      {props.text}
-    </span>
-  );
-}
-
 function SmallButton(props: {
   label: string;
   kind: "primary" | "secondary";
@@ -44,19 +36,17 @@ function SmallButton(props: {
 }
 
 /**
- * The one compact strip above the grid: a catalog-read failure, and the ignore
- * toggle when rows are being hidden (otherwise they could not be brought
- * back).
+ * The one compact strip above the grid: a catalog-read failure.
+ *
+ * The count of hidden rows used to sit here as well; the toolbar's tri-state
+ * filter now says what the view leaves out, and a second number saying it was
+ * redundant.
  */
 function ContentHeader(): unknown {
   // Re-render on every publish; the fields come straight from sessionState.
   const view = useTabView((state) => state);
 
-  // The count belongs to the normal view: the other two states are about one
-  // list, and "ignored" shows those rows rather than hiding them.
-  const hiddenIgnored =
-    _state.sceneState === "normal" ? _state.hiddenIgnored : 0;
-  if (!view.errorText && hiddenIgnored === 0) return null;
+  if (!view.errorText) return null;
 
   return (
     <>
@@ -68,16 +58,6 @@ function ContentHeader(): unknown {
             label={t("tab.partial.retry")}
             onClick={retryLoad}
           />
-        </div>
-      ) : null}
-
-      {/* The toolbar's tri-state filter owns showing ignored rows now; the
-          strip only says how many the current view left out. */}
-      {hiddenIgnored > 0 ? (
-        <div className="sdr-window-row">
-          <div className="sdr-window-group">
-            <Chip text={t("tab.ignored.hidden", { count: hiddenIgnored })} />
-          </div>
         </div>
       ) : null}
     </>

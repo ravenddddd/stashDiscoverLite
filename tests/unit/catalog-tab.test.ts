@@ -145,7 +145,6 @@ describe("loadCatalogTabPage", () => {
     expect(page.items[0]?.key).toBe(`${BOX.endpoint}:s1`);
     expect(page.items[0]?.boxName).toBe("StashDB");
     expect(page.total).toBe(120);
-    expect(page.hiddenIgnored).toBe(2);
     expect(page.complete).toBe(false);
   });
 
