@@ -15,8 +15,8 @@ import {
   tagIdFromPath,
   tagTabFromPath,
   viewFromPath,
-} from "@/discover/page";
-import { pageState } from "@/discover/state";
+} from "@/features/discover/page";
+import { pageState } from "@/features/discover/state";
 
 describe("the Discover page's address", () => {
   it("reads a view from the path", () => {

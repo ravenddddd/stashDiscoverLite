@@ -17,9 +17,9 @@ import {
   render as renderTree,
 } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { setPageActions } from "@/discover/context";
-import { pageState } from "@/discover/state";
-import { FilterScenes } from "@/discover/views/entity-scenes";
+import { setPageActions } from "@/features/discover/context";
+import { pageState } from "@/features/discover/state";
+import { FilterScenes } from "@/features/discover/views/entity-scenes";
 import { installReactDom } from "./helpers/react-dom";
 
 const render = vi.fn();

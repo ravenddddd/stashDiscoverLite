@@ -64,7 +64,7 @@ export function SceneListView(props: {
   gridRef?: { current: HTMLDivElement | null };
   /** The dialog's page edges; absent when the list does not offer them. */
   turn?: ListTurn;
-  /** The host's pager registry (the Discover page's; see `discover/context`). */
+  /** The host's pager registry (the Discover page's; see `features/discover/context`). */
   registerPager?: (pager: ListPager) => (() => void) | undefined;
 }): unknown {
   // The dialog turns pages from outside React: it reads the list's page and

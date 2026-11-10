@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { filterPipeline } from "@/discover/data/pipeline";
-import type { LinkedPerformer } from "@/discover/data/source";
+import { filterPipeline } from "@/features/discover/data/pipeline";
+import type { LinkedPerformer } from "@/features/discover/data/source";
 
 const box = {
   endpoint: "https://javstash.org/graphql",

@@ -19,7 +19,7 @@ import {
   faRotate,
   faStar,
 } from "@/native/stash";
-import { usePluginSettings } from "@/discover/use-plugin-settings";
+import { usePluginSettings } from "@/features/discover/use-plugin-settings";
 import { React } from "@/ui/react";
 import { setJackettDown, useModalSearch } from "../search-state";
 

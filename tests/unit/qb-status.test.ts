@@ -10,8 +10,11 @@ vi.mock("@/api/downloader", () => ({
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { act, cleanup, render } from "@testing-library/react";
-import { setPageActions } from "@/discover/context";
-import { QbStatus, resetQbStatusCache } from "@/discover/views/qb-status";
+import { setPageActions } from "@/features/discover/context";
+import {
+  QbStatus,
+  resetQbStatusCache,
+} from "@/features/discover/views/qb-status";
 
 const toast = vi.hoisted(() => vi.fn());
 

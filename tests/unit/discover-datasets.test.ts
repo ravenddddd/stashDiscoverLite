@@ -19,9 +19,9 @@ import {
   resolveBase,
   servableRows,
   streamExtent,
-} from "@/discover/data/datasets";
+} from "@/features/discover/data/datasets";
 import { setSessionSceneState } from "@/config/scene-state";
-import { pageState } from "@/discover/state";
+import { pageState } from "@/features/discover/state";
 
 const box = {
   name: "JavStash",

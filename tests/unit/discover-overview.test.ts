@@ -6,14 +6,14 @@ import * as React from "react";
 import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
-import { setPageActions } from "@/discover/context";
-import { pageState } from "@/discover/state";
+import { setPageActions } from "@/features/discover/context";
+import { pageState } from "@/features/discover/state";
 import {
   buildCoStars,
   coStat,
   coSub,
   OverviewView,
-} from "@/discover/views/overview";
+} from "@/features/discover/views/overview";
 
 const render = vi.fn();
 

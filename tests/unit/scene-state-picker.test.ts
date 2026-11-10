@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/discover/use-plugin-settings", () => ({
+vi.mock("@/features/discover/use-plugin-settings", () => ({
   usePluginSettings: () => ({}),
 }));
 
-import { setPageActions } from "@/discover/context";
-import { pageState } from "@/discover/state";
-import { SceneStatePicker } from "@/discover/ui/scene-state-picker";
+import { setPageActions } from "@/features/discover/context";
+import { pageState } from "@/features/discover/state";
+import { SceneStatePicker } from "@/features/discover/ui/scene-state-picker";
 import { setSessionSceneState } from "@/config/scene-state";
 import { t } from "@/lib/i18n";
 

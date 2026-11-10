@@ -8,9 +8,9 @@ import { cleanup, render as renderTree } from "@testing-library/react";
 import { act } from "react";
 import { installReactDom } from "./helpers/react-dom";
 import { resetPluginSettingsCache } from "@/config/plugin-settings";
-import { setPageActions } from "@/discover/context";
-import { pageState } from "@/discover/state";
-import { SettingsView } from "@/discover/views/settings";
+import { setPageActions } from "@/features/discover/context";
+import { pageState } from "@/features/discover/state";
+import { SettingsView } from "@/features/discover/views/settings";
 
 /**
  * The page is native-Bootstrap markup now, and jsdom has no Bootstrap

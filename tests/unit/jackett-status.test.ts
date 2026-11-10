@@ -13,7 +13,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import {
   JackettStatus,
   resetJackettStatusCache,
-} from "@/discover/views/jackett-status";
+} from "@/features/discover/views/jackett-status";
 
 const OK = {
   state: "ok" as const,

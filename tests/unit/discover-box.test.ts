@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Box, shapeBoxItem } from "@/discover/data/box";
+import { type Box, shapeBoxItem } from "@/features/discover/data/box";
 
 const box: Box = {
   endpoint: "https://javstash.org/graphql",

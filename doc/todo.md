@@ -174,7 +174,7 @@ basis that survives the next session.
 
 ## Discover page — what remains
 
-The page has been split and is fully React: `src/discover/index.ts` composes the
+The page has been split and is fully React: `src/features/discover/index.ts` composes the
 shell, `page.tsx` renders the header, tabs and views, and all of the page's
 interface text is keyed. Two things are still open:
 
@@ -230,7 +230,7 @@ their subscribers are, not a matter of taste:
 - **session facts** (`features/tab/state/session.ts`): read synchronously on
   the request path, rendered by nobody.
 
-The Discover page's `pageState` (`discover/state.ts`) is a plain external store
+The Discover page's `pageState` (`features/discover/state.ts`) is a plain external store
 with `usePageVersion` for the same reason, not zustand.
 
 A store would add a wrapper around `getState()` with no selector to serve, and
@@ -908,7 +908,7 @@ it; the extra sorts/filters need a concrete field list first).
       the client caches and re-reads, which touches the box only if
       `stored < need`.
 
-    The force exists as `refreshStreams(endpoint)` in `discover/data/live.ts`
+    The force exists as `refreshStreams(endpoint)` in `features/discover/data/live.ts`
     — `reset: true` for `trend` then `latest`, returning whether anything
     changed — and **nothing calls it**: the button's meaning is still open
     (reload the page? force the two lists? also run `Sync`?). Wiring it is

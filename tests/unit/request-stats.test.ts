@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { RequestStatsSection } from "@/discover/views/request-stats";
+import { RequestStatsSection } from "@/features/discover/views/request-stats";
 
 vi.mock("@/api/stats", () => {
   const day = {

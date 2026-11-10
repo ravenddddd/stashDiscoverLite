@@ -5,10 +5,10 @@ import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { setPageActions } from "@/discover/context";
+import { setPageActions } from "@/features/discover/context";
 import { installReactDom } from "./helpers/react-dom";
-import { pageState } from "@/discover/state";
-import { StudioFilterView } from "@/discover/views/studio-panel";
+import { pageState } from "@/features/discover/state";
+import { StudioFilterView } from "@/features/discover/views/studio-panel";
 
 const render = vi.fn();
 const switchView = vi.fn();

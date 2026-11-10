@@ -17,7 +17,7 @@ import {
   canTurnDiscoverListPage,
   installDiscoverPage,
   turnDiscoverListPage,
-} from "./discover/index";
+} from "./features/discover/index";
 import { setupObservers } from "./features/tab/watch";
 import { syncStickyEnv } from "./features/discover/sticky";
 import { sessionState as _state } from "./features/tab/state/session";

@@ -5,14 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { pageState } from "@/discover/state";
+import { pageState } from "@/features/discover/state";
 import {
   errText,
   loadingText,
   prefetchLimit,
   StateBox,
-} from "@/discover/ui/status";
-import { useRowTrim } from "@/discover/ui/row-trim";
+} from "@/features/discover/ui/status";
+import { useRowTrim } from "@/features/discover/ui/row-trim";
 
 function StubSpinner(): unknown {
   return React.createElement("span", { className: "spinner-border" });

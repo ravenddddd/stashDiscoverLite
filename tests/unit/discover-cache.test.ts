@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LS_PREFIX } from "@/discover/state";
+import { LS_PREFIX } from "@/features/discover/state";
 import {
   CACHE_FMT,
   CACHE_TTL_MS,
@@ -13,7 +13,7 @@ import {
   saneCacheEntry,
   slimSceneForCache,
   sweepOrphanCaches,
-} from "@/discover/data/cache";
+} from "@/features/discover/data/cache";
 
 const host = "javstash.org";
 

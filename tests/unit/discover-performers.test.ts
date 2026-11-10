@@ -7,9 +7,9 @@ import * as React from "react";
 import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
-import { setPageActions } from "@/discover/context";
-import { dpSetPrefs, pageState } from "@/discover/state";
-import { PerformersView } from "@/discover/views/performers";
+import { setPageActions } from "@/features/discover/context";
+import { dpSetPrefs, pageState } from "@/features/discover/state";
+import { PerformersView } from "@/features/discover/views/performers";
 
 const render = vi.fn();
 const openPerfFilter = vi.fn();

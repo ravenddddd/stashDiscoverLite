@@ -7,7 +7,7 @@ import {
   LS_PREFIX,
   lookbackText,
   toNum,
-} from "@/discover/state";
+} from "@/features/discover/state";
 
 const prefsKey = `${LS_PREFIX}prefs`;
 

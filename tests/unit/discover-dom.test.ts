@@ -6,7 +6,7 @@ import {
   itemHaystack,
   relTime,
   sortItems,
-} from "@/discover/ui/dom";
+} from "@/features/discover/ui/dom";
 
 beforeEach(() => setLocale(""));
 afterEach(() => {

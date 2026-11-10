@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { setPageActions } from "@/discover/context";
+import { setPageActions } from "@/features/discover/context";
 import { installReactDom } from "./helpers/react-dom";
-import { dpSetPrefs, pageState } from "@/discover/state";
-import { DrillView, streamNoteText } from "@/discover/views/drill";
+import { dpSetPrefs, pageState } from "@/features/discover/state";
+import { DrillView, streamNoteText } from "@/features/discover/views/drill";
 
 const render = vi.fn();
 

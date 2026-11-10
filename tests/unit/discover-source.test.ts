@@ -7,7 +7,7 @@ import {
   localMemosDirty,
   markLocalMemosFresh,
   resolveSource,
-} from "@/discover/data/source";
+} from "@/features/discover/data/source";
 
 const boxes = [
   { name: "StashDB", endpoint: "https://stashdb.org/graphql", api_key: "k1" },

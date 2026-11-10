@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { ImageCacheSection } from "@/discover/views/image-cache-stats";
+import { ImageCacheSection } from "@/features/discover/views/image-cache-stats";
 
 vi.mock("@/api/stats", () => {
   const stats = {

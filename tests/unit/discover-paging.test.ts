@@ -5,7 +5,7 @@ const getLatestData = vi.fn();
 const getTrendingData = vi.fn();
 const getDiscoverData = vi.fn();
 const getTrendingPerformers = vi.fn();
-vi.mock("@/discover/data/datasets", () => ({
+vi.mock("@/features/discover/data/datasets", () => ({
   getDiscoverData: (...args: unknown[]) => getDiscoverData(...args),
   getLatestData: (...args: unknown[]) => getLatestData(...args),
   getTrendingData: (...args: unknown[]) => getTrendingData(...args),
@@ -13,8 +13,8 @@ vi.mock("@/discover/data/datasets", () => ({
   resolveBase: () => Promise.resolve({ source: { endpoint: "e" } }),
 }));
 
-import { loadDataset } from "@/discover/page-data";
-import { dpSetPrefs, pageState } from "@/discover/state";
+import { loadDataset } from "@/features/discover/page-data";
+import { dpSetPrefs, pageState } from "@/features/discover/state";
 
 beforeEach(() => {
   localStorage.clear();

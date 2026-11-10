@@ -7,13 +7,13 @@
  * MainNavBar patch. Registration is synchronous at plugin-script load — the
  * same wave as every other plugin's patches.
  *
- * The page component is part of this bundle (src/discover/), so the route
+ * The page component is part of this bundle (src/features/discover/), so the route
  * renders it directly. Hiding the entry is the native "menu items" checkbox;
  * there is no plugin-level switch, and the URL always opens the page.
  */
 import { callGQL } from "@/api/stash";
 import { DISCOVER_PATH } from "@/constants";
-import { Page } from "@/discover/page";
+import { Page } from "./page";
 import { t } from "@/lib/i18n";
 import { type PluginApiLike, pluginApi } from "@/native/plugin-api";
 import {

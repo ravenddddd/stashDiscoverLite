@@ -4,7 +4,7 @@ import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import { moveSource } from "@/config/source-order";
-import { SourceOrderList } from "@/discover/views/source-order-list";
+import { SourceOrderList } from "@/features/discover/views/source-order-list";
 import { t } from "@/lib/i18n";
 import { installBootstrapStubs } from "./helpers/bootstrap";
 
