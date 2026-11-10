@@ -17,7 +17,13 @@ export interface PageActions {
   /** Switch the visible view, resetting the page number. */
   switchView(view: string): void;
   /** Start loading the datasets a view needs. */
-  ensureData(keys: string[]): void;
+  ensureData(keys: string[], force?: boolean): void;
+  /**
+   * The same read, as a promise, for a caller that must wait for the rows
+   * before it paints (the scene dialog's page edges). A paged list's window
+   * comes from the list's page number, so `force` re-reads it after a turn.
+   */
+  loadDataset?(key: string, force?: boolean): Promise<void>;
   /** Start loading whatever the current view needs. */
   ensureViewData(): void;
   /** Open the performer-filter view for a group of new releases. */

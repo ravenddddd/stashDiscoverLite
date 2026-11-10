@@ -16,11 +16,19 @@ import {
   resolveBase,
 } from "./data/datasets";
 import { invalidateLocalMemos } from "./data/source";
-import { pageState as state } from "./state";
+import {
+  MAX_STREAM_PAGE_SIZE,
+  pageSize,
+  pageState as state,
+  toNum,
+} from "./state";
 
 interface DatasetOptions {
   force?: boolean;
   onProgress?: ((done: number, total: number) => void) | null;
+  /** The window a streamed list is read with. */
+  offset?: number;
+  limit?: number;
 }
 
 interface DatasetResult {
@@ -41,6 +49,91 @@ const DATASETS: Record<string, Dataset> = {
   trendingPerf: (options) =>
     getTrendingPerformers(options) as unknown as Promise<DatasetResult>,
 };
+
+/** The datasets that answer one window of a source list, not the whole thing. */
+const PAGED_DATASETS = new Set(["newest", "trending"]);
+
+/**
+ * The window a paged dataset is read with: the page the list is on, at the
+ * page size the toolbar shows.
+ *
+ * The read and the pager must agree on both numbers, so they come from the
+ * same place: `pageSize()` and the list's own page number. The server clamps
+ * one call at `MAX_STREAM_LIMIT` rows, so a larger page size is read in
+ * chunks of that.
+ */
+function windowFor(key: string): { offset?: number; limit?: number } {
+  if (!PAGED_DATASETS.has(key)) return {};
+  const limit = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);
+  const page = Math.max(1, toNum(state.page, 1));
+  return { offset: (page - 1) * limit, limit };
+}
+
+/** A dataset's latest read; a key only ever keeps the last one to land. */
+const generations: Record<string, number> = {};
+const inflight: Record<string, Promise<void> | undefined> = {};
+
+/**
+ * One dataset read, as a promise.
+ *
+ * `ensureData` is the fire-and-forget loop the page uses; this is the same
+ * read with its promise, for the callers that must hold still until the rows
+ * are there (the scene dialog's page edges). A read started while another is
+ * in flight wins: the older answer is dropped rather than painted over the
+ * newer one, which is what a fast page turn would do otherwise.
+ */
+export function loadDataset(key: string, force?: boolean): Promise<void> {
+  const load = DATASETS[key];
+  if (!load) return Promise.resolve();
+  if (!force) {
+    if (state.d[key]) return Promise.resolve();
+    const running = inflight[key];
+    if (running) return running;
+    // After a failure, wait for the reader's retry instead of looping.
+    if (state.err[key]) return Promise.resolve();
+  }
+
+  generations[key] = (generations[key] ?? 0) + 1;
+  const generation = generations[key];
+  const current = (): boolean => generations[key] === generation;
+  state.loading[key] = true;
+  state.err[key] = null;
+  if (key === "latest") state.progress = null;
+  // A list that already has rows dims them while the next window lands; one
+  // without rows draws the loading panel from the same fact.
+  if (state.d[key]) repaint();
+
+  const read = load({
+    force: !!force,
+    onProgress: key === "latest" ? updateFetchProgress : null,
+    ...windowFor(key),
+  })
+    .then((result) => {
+      if (!current()) return;
+      state.d[key] = result;
+      state.loading[key] = false;
+      if (key === "latest") state.progress = null;
+      state.fetchedAt = Math.max(state.fetchedAt, result.fetchedAt || 0);
+      if (key === "latest") {
+        state.boxes = result.boxes || [];
+        syncSource();
+      }
+      repaint();
+    })
+    .catch((error: unknown) => {
+      if (!current()) return;
+      state.loading[key] = false;
+      if (key === "latest") state.progress = null;
+      state.err[key] = error;
+      repaint();
+    });
+
+  inflight[key] = read;
+  void read.then(() => {
+    if (inflight[key] === read) inflight[key] = undefined;
+  });
+  return read;
+}
 
 let repaint: () => void = () => undefined;
 let syncSource: () => void = () => undefined;
@@ -80,36 +173,7 @@ export function viewDataKeys(view: string): string[] {
 
 export function ensureData(keys: string[], force?: boolean): void {
   for (const key of keys) {
-    const load = DATASETS[key];
-    if (!load) continue;
-    if (state.d[key] && !force) continue;
-    if (state.loading[key]) continue;
-    // After a failure, wait for the reader's retry instead of looping.
-    if (state.err[key] && !force) continue;
-    state.loading[key] = true;
-    state.err[key] = null;
-    if (key === "latest") state.progress = null;
-    load({
-      force: !!force,
-      onProgress: key === "latest" ? updateFetchProgress : null,
-    })
-      .then((result) => {
-        state.d[key] = result;
-        state.loading[key] = false;
-        if (key === "latest") state.progress = null;
-        state.fetchedAt = Math.max(state.fetchedAt, result.fetchedAt || 0);
-        if (key === "latest") {
-          state.boxes = result.boxes || [];
-          syncSource();
-        }
-        repaint();
-      })
-      .catch((error: unknown) => {
-        state.loading[key] = false;
-        if (key === "latest") state.progress = null;
-        state.err[key] = error;
-        repaint();
-      });
+    void loadDataset(key, force);
   }
 }
 

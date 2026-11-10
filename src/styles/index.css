@@ -1727,3 +1727,10 @@ button.sdr-sub-switch.is-off { color: rgba(191, 204, 214, 0.5); }
   flex-wrap: wrap;
   justify-content: center;
 }
+
+/* A window being read: the page it replaces stays up, dimmed, instead of the
+ * whole panel falling back to the loading state and jumping the scroll. */
+.sdr-dp-page .sdr-native-grid.sdr-dp-pagebusy {
+  opacity: 0.55;
+  transition: opacity 120ms ease-in;
+}

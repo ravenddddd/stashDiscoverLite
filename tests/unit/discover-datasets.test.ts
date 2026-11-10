@@ -17,6 +17,7 @@ import {
   getTrendingData,
   getTrendingPerformers,
   resolveBase,
+  streamRowCount,
 } from "@/discover/data/datasets";
 
 const box = {
@@ -178,6 +179,7 @@ describe("getTrendingData", () => {
     expect(catalogStream).toHaveBeenCalledWith({
       endpoint: "https://javstash.org/graphql",
       stream: "trend",
+      offset: 0,
       limit: 30,
       missingOnly: true,
       excludeWanted: true,
@@ -200,12 +202,47 @@ describe("getLatestData", () => {
     expect(catalogStream).toHaveBeenCalledWith({
       endpoint: "https://javstash.org/graphql",
       stream: "latest",
+      offset: 0,
       limit: 30,
       missingOnly: true,
       excludeWanted: true,
       includeUpcoming: false,
     });
     expect(result.items).toHaveLength(1);
+  });
+
+  it("asks for the window it is given, and keeps the counters", async () => {
+    catalogStream.mockResolvedValue({
+      ...streamResult([sceneRow]),
+      count: 97,
+      total: 5000,
+      stored: 200,
+      complete: false,
+    });
+
+    const result = await getLatestData({ offset: 80, limit: 40 });
+
+    expect(catalogStream).toHaveBeenCalledWith(
+      expect.objectContaining({ offset: 80, limit: 40 })
+    );
+    expect(result).toMatchObject({
+      offset: 80,
+      limit: 40,
+      count: 97,
+      total: 5000,
+      stored: 200,
+      complete: false,
+    });
+  });
+
+  it("never asks for more than one call answers", async () => {
+    catalogStream.mockResolvedValue(streamResult([]));
+
+    await getLatestData({ offset: 0, limit: 1000 });
+
+    expect(catalogStream).toHaveBeenCalledWith(
+      expect.objectContaining({ limit: 500 })
+    );
   });
 
   it("follows the include-unreleased setting", async () => {
@@ -217,6 +254,83 @@ describe("getLatestData", () => {
     expect(catalogStream).toHaveBeenCalledWith(
       expect.objectContaining({ includeUpcoming: true })
     );
+  });
+});
+
+describe("streamRowCount", () => {
+  function counted(patch: Record<string, unknown>) {
+    return {
+      count: 0,
+      total: 0,
+      stored: 0,
+      items: [],
+      complete: false,
+      ...patch,
+    } as never;
+  }
+
+  it("newest counts the matching rows the store holds, plus the page it offers", () => {
+    // The source may have 5000 scenes; only the stored ones can be paged to,
+    // and only the ones passing the read's filters are rows. A read fills its
+    // window exactly, so one more page is offered while the stream is open.
+    expect(
+      streamRowCount(
+        counted({ count: 97, stored: 200, total: 5000, items: [1] }),
+        "newest",
+        40
+      )
+    ).toBe(137);
+  });
+
+  it("trending counts the rows the stored source pages hold", () => {
+    // Its `count` is only the page's own length, so the ranking's reach is
+    // what the stored pages put on offer.
+    expect(
+      streamRowCount(
+        counted({ count: 40, stored: 200, total: 5000, items: new Array(40) }),
+        "trending",
+        40
+      )
+    ).toBe(240);
+  });
+
+  it("caps trending at the source's own count", () => {
+    expect(
+      streamRowCount(counted({ stored: 100, total: 37 }), "trending", 40)
+    ).toBe(77);
+  });
+
+  it("stops offering pages once the source has been walked to its end", () => {
+    expect(
+      streamRowCount(
+        counted({
+          count: 1,
+          stored: 100,
+          total: 1,
+          complete: true,
+          items: [1],
+        }),
+        "newest",
+        40
+      )
+    ).toBe(1);
+  });
+
+  it("stops at the rows the server keeps per stream", () => {
+    // A very selective filter can walk to the 20-page ceiling with more to
+    // come; past it no page turn can find anything, so none is offered.
+    expect(
+      streamRowCount(
+        counted({ count: 10, stored: 2000, total: 5000, items: [1] }),
+        "newest",
+        40
+      )
+    ).toBe(10);
+  });
+
+  it("never claims fewer rows than it drew", () => {
+    expect(streamRowCount(counted({ items: [1, 2] }), "newest", 0)).toBe(2);
+    expect(streamRowCount(undefined, "trending", 40)).toBe(0);
   });
 });
 

@@ -153,6 +153,23 @@ export function toNum(value: unknown, fallback: number): number {
   return Number.isNaN(parsed) ? fallback : parsed;
 }
 
+/** The list page size when the preference names none (Stash's own default). */
+export const DEFAULT_PAGE_SIZE = 40;
+
+/** The most rows one `catalog.stream` call answers; the server clamps here. */
+export const MAX_STREAM_PAGE_SIZE = 500;
+
+/**
+ * The page size the lists are drawn at.
+ *
+ * One reader, so the paged reads (`page-data`) and the lists that show their
+ * windows (`views/drill`) cannot ask for different sizes.
+ */
+export function pageSize(): number {
+  const size = toNum(dpPrefs().perPage, DEFAULT_PAGE_SIZE);
+  return size > 0 ? size : DEFAULT_PAGE_SIZE;
+}
+
 export function lookbackText(days: number): string {
   return days > 0
     ? t("dp.lookback.days", { n: days })

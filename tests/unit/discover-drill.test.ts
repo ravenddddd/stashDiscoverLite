@@ -119,4 +119,60 @@ describe("the drill view", () => {
     ).container;
     expect(empty.textContent).toContain("Nothing here yet");
   });
+
+  it("draws the window a streamed read answered, uncut", () => {
+    // The read is keyed by the page, so its rows are exactly one page's worth:
+    // slicing them again by the page size would drop half of them.
+    dpSetPrefs({ perPage: 1 });
+    pageState.d = {
+      newest: {
+        items: [scene(1), scene(2)],
+        offset: 0,
+        limit: 1,
+        count: 90,
+        total: 90,
+        stored: 100,
+      },
+    };
+    const content = renderTree(
+      React.createElement(DrillView, { view: "newest" })
+    ).container;
+    expect(content.querySelectorAll(".scene-card")).toHaveLength(2);
+  });
+
+  it("takes the pager's extent from the server, not from the rows in hand", () => {
+    dpSetPrefs({ perPage: 40 });
+    pageState.d = {
+      newest: {
+        items: [scene(1)],
+        offset: 0,
+        limit: 40,
+        count: 90,
+        total: 90,
+        stored: 100,
+      },
+    };
+    const paged = renderTree(
+      React.createElement(DrillView, { view: "newest" })
+    ).container;
+    expect(paged.querySelector(".sdr-tab-footer .sdr-pager")).not.toBeNull();
+
+    // A source that has been walked to its end keeps one page, however few
+    // rows it turned out to have.
+    pageState.d = {
+      newest: {
+        items: [scene(1)],
+        offset: 0,
+        limit: 40,
+        count: 1,
+        total: 1,
+        stored: 100,
+        complete: true,
+      },
+    };
+    const single = renderTree(
+      React.createElement(DrillView, { view: "newest" })
+    ).container;
+    expect(single.querySelector(".sdr-tab-footer .sdr-pager")).toBeNull();
+  });
 });

@@ -578,39 +578,46 @@ it; the extra sorts/filters need a concrete field list first).
    (datasets, the tab, the entity panels) resolves it once and passes the
    effective value on.
 
-11. **Paging on Newest and Trending — keep loading, ideally without a
-    ceiling.** (2026-11-10 request.) Today neither view can leave page 1:
-    `DrillView` (`discover/views/drill.tsx`) computes `totalPages` from the
-    items it already has, and the read asks for 30 rows, so the pager is one
-    page. The read path (`discover/data/datasets.ts`):
-    - `getLatestData` / `getTrendingData` go through `getStreamData`, which
-      calls `catalogStream` **without `offset`**, requests `max(perPage, 30)`
-      rows, and discards the answer's `count` / `total` / `stored` /
-      `complete`.
-    - The server is already paged: `backend/ops/streams.py` takes
-      `offset` + `limit` (`_clamp(…, 100, 500)`), fetches the source pages a
-      slice needs (`need = ceil((offset + limit) / 100)`), and caps a stream at
-      `MAX_PAGES = 20` (2000 rows) stored per key; past that `complete` reports
-      the end it knows. `trend.page` and `catalog.scenes` both take
-      offset/limit.
-    - The two streams answer counts differently: Newest's `count` is the
-      filtered total (missing-only and released-only are applied in the
-      catalog read); Trending's `count` is only the page length — its signal
-      for "more" is `stored` vs `total`, plus `complete`.
-    - “Infinite” is therefore bounded by two decisions, not bugs: `MAX_PAGES`
-      (raise it, or let an offset past `stored` fetch more), and the source's
-      own `TRENDING`/`DATE` sort depth (some boxes stop paging a sort at N
-      rows — check the live source before promising a bottomless list).
-    Client work: keep the loaded rows per view, fetch the slice a page change
-    needs, append and dedupe on `endpoint + scene id`, then re-run
-    `filterPipeline` on the merged list; take the pager's page count from the
-    server (`count` on Newest; `total`/`stored` on Trending), not from
-    `all.length`. Reset the rows when the source, the released toggle or a
-    refresh changes the dataset. The pager is the first cut (a jump to page N
-    needs rows up to `N * perPage`); a sentinel / "load more" can share the
-    same append path afterwards. Verify: page 2 differs, no duplicate cards
-    after going back and forward, a refresh does not append twice, and a short
-    source keeps one page and says it is complete.
+11. **Paging on Newest and Trending — done (2026-11-10).** (Request of the
+    same day.) The two views read one window at a time instead of asking for
+    30 rows and paging locally.
+
+    The read: `page-data.loadDataset` builds the window from `pageSize()`
+    (the toolbar's page size, clamped to the server's 500-row cap) and
+    `pageState.page` — `offset = (page − 1) × limit` — and passes it to
+    `getLatestData` / `getTrendingData`, which hand it to `catalog.stream`.
+    The server already knew how to answer: `backend/ops/streams.py` takes
+    `offset` + `limit`, stores the source pages the slice needs
+    (`need = ceil((offset + limit) / 100)`), and returns `count`, `total`,
+    `stored` and `complete`. `getStreamData` now keeps those four on the
+    result instead of dropping them.
+
+    The list: `DrillView` draws the read's rows as they are (no second slice),
+    dims the grid while the next window lands (`state.loading[key]` → 
+    `.sdr-dp-pagebusy`), and takes the pager's extent from
+    `streamRowCount(result, stream, perPage)`:
+    - Newest counts the matching rows the store holds (`count` — missing-only
+      and released-only are applied in the catalog read); Trending answers
+      from the stored ranking, so it counts `min(stored, total)`.
+    - A read fills exactly its window, so those numbers would leave the pager
+      on the page it just drew; one more page is offered while `complete` is
+      false and the store is under `STREAM_MAX_STORED` (20 × 100 = 2000 rows,
+      the backend's `MAX_PAGES`). The next turn is what finds out whether it
+      holds anything.
+    - `complete` on a short source keeps it to one page.
+
+    A page turn, a page-size change and a search all re-read the window
+    (`loadDataset(key, true)`, the last read wins); the scene dialog's page
+    edge awaits the same read before it looks for the first card. The source
+    switch, the released toggle and a view switch reset the page to 1.
+
+    Still bounded, not buggy: `MAX_PAGES` (raise it, or let an offset past
+    `stored` fetch more), and the source's own `TRENDING`/`DATE` sort depth —
+    some boxes stop paging a sort at N rows, which is worth checking against
+    the live source before promising a bottomless list. The rows are not
+    accumulated client-side: each page is read on demand, so going back and
+    forth re-reads the store (a DB read, not a source read) and there is
+    nothing to dedupe.
 
 12. The co-star row shows 12 and stops; make it expandable, draw it as icons,
     and say who the co-stars are and how many shared scenes each has (the

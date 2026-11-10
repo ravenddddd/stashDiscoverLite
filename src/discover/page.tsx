@@ -100,6 +100,9 @@ function PageHead(): unknown {
     _dp.d = {};
     _dp.err = {};
     _dp.fetchedAt = 0;
+    // Another source is another list, and its page 1 has nothing in common
+    // with the page this one was on.
+    _dp.page = 1;
     ensureData(viewDataKeys(_dp.view), true);
     notifyPage();
   };
@@ -560,6 +563,8 @@ export function switchView(view: string): void {
  */
 export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
   _dp.includeUpcoming = includeUpcoming;
+  // A different window is a different list: page 1 of it, not page 4.
+  _dp.page = 1;
   try {
     if (
       routableView(_dp.view) ||

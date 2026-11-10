@@ -23,6 +23,7 @@ import { setPageActions } from "./context";
 import {
   doRefresh,
   ensureData,
+  loadDataset,
   setDataHandlers,
   viewDataKeys,
 } from "./page-data";
@@ -76,9 +77,10 @@ export function installDiscoverPage(): void {
     switchView: (view) => {
       switchView(view);
     },
-    ensureData: (keys) => {
-      ensureData(keys);
+    ensureData: (keys, force) => {
+      ensureData(keys, force);
     },
+    loadDataset: (key, force) => loadDataset(key, force),
     ensureViewData: () => {
       ensureData(viewDataKeys(_dp.view));
     },

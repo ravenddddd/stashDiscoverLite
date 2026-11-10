@@ -20,13 +20,19 @@ import { React } from "@/ui/react";
 import { pageActions } from "../context";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
 import { nextFrame } from "@/lib/next-frame";
-import { dpPrefs, dpSetPrefs, pageState as state, toNum } from "../state";
+import {
+  dpSetPrefs,
+  MAX_STREAM_PAGE_SIZE,
+  pageSize,
+  pageState as state,
+} from "../state";
 import { filterItems, sortItems } from "../ui/dom";
 import { errText, loadingText, StateBox } from "../ui/status";
 import { Pagination, PaginationIndex } from "@/native/Pagination";
 import { FilteredToolbar } from "@/ui/filtered-toolbar";
 import { SceneGrid, SceneList } from "@/ui/scene-list";
 import { layoutCardGrid } from "@/ui/card-grid";
+import { streamRowCount, type TrendingResult } from "../data/datasets";
 
 interface DrillData {
   latest?: unknown[];
@@ -151,17 +157,43 @@ export function DrillView(props: { view: string }): unknown {
     );
   }
 
-  const prefs = dpPrefs();
+  // Newest and Trending are read one window at a time: the dataset already
+  // holds the page's rows, and the pager's extent comes from the server. The
+  // subscriptions feed is one read of the whole window, so it still slices
+  // locally.
+  const paged = config.key !== "latest";
   const sort = state.sort || config.sort;
-  const perPage = toNum(prefs.perPage, 40);
+  const perPage = paged
+    ? Math.min(pageSize(), MAX_STREAM_PAGE_SIZE)
+    : pageSize();
   const all = sortItems(
     filterItems(config.items(data) as never, state.search),
     sort
   );
-  const totalPages = Math.max(1, Math.ceil(all.length / perPage));
+  const totalItems = paged
+    ? streamRowCount(
+        data as TrendingResult,
+        config.key as "newest" | "trending",
+        perPage
+      )
+    : all.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
   if (state.page > totalPages) state.page = 1;
   const start = (state.page - 1) * perPage;
-  const slice = all.slice(start, start + perPage);
+  const slice = paged ? all : all.slice(start, start + perPage);
+
+  /**
+   * Read the page the list is on again.
+   *
+   * A page turn, a page-size change and a search all move the window, and the
+   * window is what the read is keyed by — a plain repaint would draw the old
+   * page's rows under the new page number.
+   */
+  const rereadWindow = (): Promise<void> => {
+    return paged
+      ? (pageActions().loadDataset?.(config.key, true) ?? Promise.resolve())
+      : Promise.resolve();
+  };
 
   canRef.current = (delta) => {
     const next = state.page + delta;
@@ -172,6 +204,9 @@ export function DrillView(props: { view: string }): unknown {
     const next = state.page + delta;
     if (next < 1 || next > totalPages) return null;
     state.page = next;
+    // The dialog's edge is a page the list has not read yet: wait for its
+    // rows before looking for the first card on it.
+    await rereadWindow();
     pageActions().render();
     await nextFrame();
     const cards =
@@ -200,7 +235,10 @@ export function DrillView(props: { view: string }): unknown {
 
   const changePage = (next: number): void => {
     state.page = next;
+    // The page number is painted at once (the pager moves under the click);
+    // the rows follow when the read lands.
     pageActions().render();
+    void rereadWindow();
   };
 
   // The button is the page layer: it rides in the address and is forgotten
@@ -218,6 +256,7 @@ export function DrillView(props: { view: string }): unknown {
             state.search = value;
             state.page = 1;
             pageActions().render();
+            void rereadWindow();
           }}
           sortDirection={sort === "date-asc" ? "asc" : "desc"}
           onSortDirection={(direction) => {
@@ -230,6 +269,7 @@ export function DrillView(props: { view: string }): unknown {
             dpSetPrefs({ perPage: size });
             state.page = 1;
             pageActions().render();
+            void rereadWindow();
           }}
           zoom={zoom}
           onZoom={setZoom}
@@ -244,17 +284,17 @@ export function DrillView(props: { view: string }): unknown {
         <PaginationIndex
           itemsPerPage={perPage}
           currentPage={state.page}
-          totalItems={all.length}
+          totalItems={totalItems}
           metadataByline={trimNote}
         />
       }
       pager={
-        all.length > perPage ? (
+        totalItems > perPage ? (
           <div className="sdr-pager">
             <Pagination
               itemsPerPage={perPage}
               currentPage={state.page}
-              totalItems={all.length}
+              totalItems={totalItems}
               onChangePage={changePage}
               pagePopupPlacement="top"
             />
@@ -270,7 +310,11 @@ export function DrillView(props: { view: string }): unknown {
       ) : (
         <SceneGrid
           zoom={zoom}
-          className="sdr-native-grid"
+          className={
+            state.loading[config.key]
+              ? "sdr-native-grid sdr-dp-pagebusy"
+              : "sdr-native-grid"
+          }
           gridRef={(element) => {
             gridRef.current = element;
           }}

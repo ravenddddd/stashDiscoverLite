@@ -32,12 +32,72 @@ import {
   resolveSource,
   type Source,
 } from "./source";
-import { LS_PREFIX } from "../state";
+import { LS_PREFIX, MAX_STREAM_PAGE_SIZE } from "../state";
 
 /** The catalog read caps a page; the newest one is what the page shows. */
 export const DISCOVER_FILM_LIMIT = 200;
-/** The source's trending list is one page of thirty. */
+/** The fallback window for a stream read the caller gave no window for. */
 export const TRENDING_LIMIT = 30;
+/**
+ * Rows the server keeps for one stream: `streams.MAX_PAGES` (20) source pages
+ * of `queries.PER_PAGE` (100) rows. Past this a stream stops growing.
+ */
+export const STREAM_MAX_STORED = 2000;
+
+function toInt(value: unknown): number {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? Math.floor(number) : 0;
+}
+
+/** The window one stream read asks for: the caller's, or the fallback one. */
+function streamLimit(opts: DatasetOptions): number {
+  const asked = opts.limit ?? opts.perPage ?? TRENDING_LIMIT;
+  const integer = Number.isFinite(asked) ? Math.floor(asked) : 0;
+  return Math.min(Math.max(integer, 1), MAX_STREAM_PAGE_SIZE);
+}
+
+/**
+ * Rows a streamed list can page through.
+ *
+ * Newest answers a slice of the stored catalog, so `count` is how many
+ * matching rows the store holds. Trending answers from the stored ranking,
+ * where `count` is only this page's length: its range is what the stored
+ * source pages hold (`stored`), capped by the source's own `total` when that
+ * is smaller.
+ *
+ * A read fills exactly the window it was asked for, so those numbers would
+ * leave the pager on the page it just drew. While the source has not been
+ * walked to its end (`complete`) and the store still has room for another
+ * page, one more page is on offer — the next turn is what finds out whether
+ * it holds anything.
+ */
+export function streamRowCount(
+  result:
+    | Pick<TrendingResult, "count" | "total" | "stored" | "items" | "complete">
+    | null
+    | undefined,
+  stream: "newest" | "trending",
+  perPage: number
+): number {
+  const shown = Array.isArray(result?.items) ? result.items.length : 0;
+  const count = toInt(result?.count);
+  const stored = toInt(result?.stored);
+  const total = toInt(result?.total);
+  const known =
+    stream === "newest"
+      ? count || stored
+      : stored > 0
+        ? total > 0
+          ? Math.min(stored, total)
+          : stored
+        : count;
+  const exhausted =
+    result?.complete === true ||
+    stored >= STREAM_MAX_STORED ||
+    perPage <= 0 ||
+    known <= 0;
+  return Math.max(known + (exhausted ? 0 : perPage), shown);
+}
 
 export interface DatasetDeps {
   getStashBoxes(): Promise<BoxLike[]>;
@@ -76,6 +136,9 @@ export interface DatasetOptions {
   noStale?: boolean;
   onProgress?: ((done: number, total: number) => void) | null;
   perPage?: number;
+  /** The window a streamed list is read with (see `page-data`). */
+  offset?: number;
+  limit?: number;
 }
 
 /** The shapes the three entry points answer with. */
@@ -101,6 +164,17 @@ export interface TrendingResult {
   fromCache: string;
   items: CatalogItem[];
   cacheTrim: { kept: number; seen: number } | null;
+  /** The window this read answered. */
+  offset: number;
+  limit: number;
+  /** Newest: the matching rows the store holds. Trending: this page's rows. */
+  count: number;
+  /** The count the source reported, as the stream last saw it. */
+  total: number;
+  /** Rows the stored source pages hold — the range the pager may jump within. */
+  stored: number;
+  /** The stored pages cover the source's whole list. */
+  complete: boolean;
 }
 
 export interface TrendingPerformersView {
@@ -279,10 +353,8 @@ function getStreamData(
   extra: { upcomingFromSetting?: boolean } = {}
 ): Promise<TrendingResult> {
   opts = opts || {};
-  const limit =
-    opts.perPage && opts.perPage > TRENDING_LIMIT
-      ? opts.perPage
-      : TRENDING_LIMIT;
+  const limit = streamLimit(opts);
+  const offset = Math.max(0, toInt(opts.offset));
   return resolveBase().then((base) => {
     const source = base.source;
     return Promise.all([
@@ -290,6 +362,7 @@ function getStreamData(
       catalogStream({
         endpoint: source.endpoint,
         stream,
+        offset,
         limit,
         // Every list the page draws is a list of what the library lacks; the
         // server answers from its ownership mirror (owned keys).
@@ -321,6 +394,12 @@ function getStreamData(
         fromCache: "store",
         items: items,
         cacheTrim: null,
+        offset,
+        limit,
+        count: toInt(result?.count),
+        total: toInt(result?.total),
+        stored: toInt(result?.stored),
+        complete: result?.complete === true,
       };
     });
   });
