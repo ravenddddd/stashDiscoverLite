@@ -180,6 +180,27 @@ class StreamTest(unittest.TestCase):
         self.assertEqual(len(result["scenes"]), 10)
         self.assertEqual([call[1] for call in source.calls], [1])
 
+    def test_trending_drops_unreleased_rows(self):
+        # A ranking can carry a pre-order. The default view hides it, by the
+        # same rule the catalog read applies.
+        source = FakeSource(total=20, dates={0: "2999-01-01"})
+        shown = self.run_op(
+            {"endpoint": ENDPOINT, "stream": "trend", "limit": 10}, source
+        )
+        self.assertNotIn("s0000", [row["id"] for row in shown["scenes"]])
+        self.assertEqual(len(shown["scenes"]), 10)
+
+        kept = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "trend",
+                "limit": 10,
+                "include_upcoming": True,
+            },
+            source,
+        )
+        self.assertIn("s0000", [row["id"] for row in kept["scenes"]])
+
     def test_trending_writes_absolute_ranks(self):
         source = FakeSource(total=150)
         result = self.run_op(

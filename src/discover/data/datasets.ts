@@ -409,8 +409,7 @@ export function getDiscoverData(
 /** One source list read on demand, with the library badge attached. */
 function getStreamData(
   stream: "trend" | "latest",
-  opts: DatasetOptions = {},
-  extra: { upcomingFromSetting?: boolean } = {}
+  opts: DatasetOptions = {}
 ): Promise<TrendingResult> {
   opts = opts || {};
   const limit = streamLimit(opts);
@@ -428,8 +427,9 @@ function getStreamData(
         // server answers from its ownership mirror (owned keys).
         missingOnly: true,
         ...sceneStateQuery(base.sceneState),
-        includeUpcoming:
-          extra.upcomingFromSetting === true && base.includeUpcoming,
+        // The released window answers for both lists: a ranking can carry a
+        // pre-order, and "hide unreleased" means the same thing there.
+        includeUpcoming: base.includeUpcoming,
       }),
     ]).then(([linked, result]) => {
       const library: Record<string, true> = {};
@@ -485,7 +485,7 @@ export function getTrendingData(
 export function getLatestData(
   opts: DatasetOptions = {}
 ): Promise<TrendingResult> {
-  return getStreamData("latest", opts, { upcomingFromSetting: true });
+  return getStreamData("latest", opts);
 }
 
 // Discover performers, hot tab: the ranking's performers.

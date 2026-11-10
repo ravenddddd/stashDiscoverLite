@@ -196,6 +196,21 @@ describe("getTrendingData", () => {
   });
 });
 
+describe("getTrendingData and the released window", () => {
+  it("carries the window the reader chose, like the newest list", async () => {
+    configure({
+      getPluginSettings: () => Promise.resolve({ includeUpcoming: "true" }),
+    });
+    catalogStream.mockResolvedValue(streamResult([]));
+
+    await getTrendingData({});
+
+    expect(catalogStream).toHaveBeenCalledWith(
+      expect.objectContaining({ includeUpcoming: true })
+    );
+  });
+});
+
 describe("getLatestData", () => {
   it("reads the source's newest list, missing only", async () => {
     catalogStream.mockResolvedValue(streamResult([sceneRow]));

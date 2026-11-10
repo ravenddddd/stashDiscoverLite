@@ -5,8 +5,8 @@
  * They share their shape: the injected tab's toolbar, index line, grid and
  * sticky footer pager (see `src/ui/scene-list`). What differs is where the
  * items come from and how they sort; Trending hides the date sort (its own
- * ranking is the order) and the released switch (the ranking is not a date
- * window).
+ * ranking is the order) but keeps the released switch, which the server
+ * applies to the ranking by dropping the pre-orders it can carry.
  *
  * Studio releases used to be a third drill page. It duplicated the Discover tab
  * on a local studio page — same question ("which of this studio's scenes am I
@@ -287,7 +287,9 @@ export function DrillView(props: { view: string }): unknown {
           }}
           zoom={zoom}
           onZoom={setZoom}
-          showReleased={config.key !== "trending"}
+          // The ranking answers to the released window too: the server drops
+          // the pre-orders it can carry, so the toggle means the same here.
+          showReleased
           releasedOnly={!includeUpcoming}
           onReleasedOnly={toggleReleased}
           sceneState={sceneState}

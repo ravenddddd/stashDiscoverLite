@@ -282,6 +282,10 @@ def stream(conn, payload, _plugin_dir=None, stash=None):
             offset,
             missing_only=payload.get("missing_only") is True,
             decision=_decision_mode(payload),
+            # A ranking is not a date window, but it can hold a pre-order:
+            # "released only" (the default) drops those, the same way the
+            # catalog read does.
+            released_before=None if include_upcoming else _today(),
         )
         cards = catalog.cards_for(conn, [(endpoint, scene_id) for scene_id, _ in pairs])
         ordered = []

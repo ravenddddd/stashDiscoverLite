@@ -32,7 +32,8 @@ def clear(conn, endpoint):
     conn.commit()
 
 
-def page(conn, endpoint, limit, offset, missing_only=False, decision=None):
+def page(conn, endpoint, limit, offset, missing_only=False, decision=None,
+         released_before=None):
     """`(scene_id, rank)` in rank order.
 
     `missing_only` leaves out the rows the library owns, by the same
@@ -41,7 +42,9 @@ def page(conn, endpoint, limit, offset, missing_only=False, decision=None):
     same keys, from the `decisions` table — `wanted` keeps only wanted rows,
     `ignored` only ignored ones, and `normal` drops both, which is the plain
     unfiltered ranking. Both clauses run before LIMIT/OFFSET, so the page is a
-    slice of the filtered ranking and its order is unchanged.
+    slice of the filtered ranking and its order is unchanged. `released_before`
+    drops the rows dated after that day (a ranking can carry a pre-order), by the
+    same rule the catalog read applies; a row with no date is not a release.
     """
     clause = ""
     if missing_only:
@@ -66,13 +69,23 @@ def page(conn, endpoint, limit, offset, missing_only=False, decision=None):
             " AND NOT EXISTS (SELECT 1 FROM decisions d"
             " WHERE d.key = lower(t.endpoint || ':' || t.scene_id))"
         )
+    params = [endpoint]
+    if released_before:
+        clause += (
+            " AND EXISTS (SELECT 1 FROM scenes s"
+            " WHERE s.endpoint = t.endpoint AND s.box_scene_id = t.scene_id"
+            " AND s.release_date IS NOT NULL AND s.release_date <> ''"
+            " AND s.release_date <= ?)"
+        )
+        params.append(released_before)
+    params.extend([limit, offset])
     return [
         (row[0], int(row[1]))
         for row in conn.execute(
             "SELECT t.scene_id, t.rank FROM trend t WHERE t.endpoint=?"
             + clause
             + " ORDER BY t.rank LIMIT ? OFFSET ?",
-            (endpoint, limit, offset),
+            params,
         )
     ]
 
