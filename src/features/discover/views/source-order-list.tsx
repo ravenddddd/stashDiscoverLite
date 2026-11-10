@@ -144,7 +144,14 @@ export function SourceOrderList(props: {
           (candidate) => candidate.endpoint === entry.endpoint
         );
         const name = boxNameForEndpoint(entry.endpoint, box?.name);
-        const countsFor = props.counts?.[entry.endpoint.toLowerCase()];
+        // Zero is an answer: a source with nothing subscribed still shows the
+        // three counts, so the row reads the same whether the number is
+        // missing from the answer or simply nothing is there.
+        const countsFor = props.counts?.[entry.endpoint.toLowerCase()] ?? {
+          performers: 0,
+          studios: 0,
+          tags: 0,
+        };
         return (
           <div
             className={"sdr-source-row" + (entry.enabled ? "" : " is-off")}
@@ -175,31 +182,29 @@ export function SourceOrderList(props: {
               </span>
               <span className="sdr-source-endpoint">{entry.endpoint}</span>
             </span>
-            {countsFor ? (
-              <span className="sdr-source-counts">
-                <Count
-                  kind="performer"
-                  endpoint={entry.endpoint}
-                  icon={faUser}
-                  value={countsFor.performers}
-                  label={t("dp.settings.countPerformers")}
-                />
-                <Count
-                  kind="studio"
-                  endpoint={entry.endpoint}
-                  icon={faVideo}
-                  value={countsFor.studios}
-                  label={t("dp.settings.countStudios")}
-                />
-                <Count
-                  kind="tag"
-                  endpoint={entry.endpoint}
-                  icon={faTags}
-                  value={countsFor.tags}
-                  label={t("dp.settings.countTags")}
-                />
-              </span>
-            ) : null}
+            <span className="sdr-source-counts">
+              <Count
+                kind="performer"
+                endpoint={entry.endpoint}
+                icon={faUser}
+                value={countsFor.performers}
+                label={t("dp.settings.countPerformers")}
+              />
+              <Count
+                kind="studio"
+                endpoint={entry.endpoint}
+                icon={faVideo}
+                value={countsFor.studios}
+                label={t("dp.settings.countStudios")}
+              />
+              <Count
+                kind="tag"
+                endpoint={entry.endpoint}
+                icon={faTags}
+                value={countsFor.tags}
+                label={t("dp.settings.countTags")}
+              />
+            </span>
             <FormSwitch
               id={`sdr-source-${entry.endpoint}`}
               checked={entry.enabled}

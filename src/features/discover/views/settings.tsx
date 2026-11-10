@@ -705,6 +705,12 @@ function IgnoredEntitiesSection(): unknown {
   }, []);
 
   const bySource = new Map<string, Record<EntityKind, number>>();
+  // Every configured source gets a row, zero or not: the section is a view of
+  // the sources, and a source that only disappears when it has nothing to say
+  // makes the reader wonder whether it was counted at all.
+  for (const box of state.boxes as BoxLike[]) {
+    bySource.set(box.endpoint, { performer: 0, studio: 0, tag: 0 });
+  }
   for (const row of rows ?? []) {
     if (row.state !== "ignored") continue;
     const counts = bySource.get(row.endpoint) ?? {

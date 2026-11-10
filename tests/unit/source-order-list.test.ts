@@ -101,7 +101,8 @@ describe("SourceOrderList", () => {
       t("dp.settings.countPerformers")
     );
 
-    // A source with no subscriptions keeps the space free.
+    // A source with nothing subscribed still shows the three counts as
+    // zeroes: a row that vanished would read as "not counted".
     const other = Array.from(
       container.querySelectorAll(".sdr-source-row")
     ).find(
@@ -109,7 +110,12 @@ describe("SourceOrderList", () => {
         candidate.getAttribute("data-endpoint") ===
         "https://javstash.org/graphql"
     );
-    expect(other?.querySelector(".sdr-source-counts")).toBeNull();
+    const zeroes = Array.from(
+      other?.querySelectorAll(".sdr-source-count") ?? []
+    );
+    expect(zeroes.map((cell) => cell.textContent)).toEqual(["0", "0", "0"]);
+    // Zero is not a link: there is no list to open.
+    expect(zeroes.every((cell) => cell.tagName !== "A")).toBe(true);
   });
 
   it("marks the source the order puts first", () => {
