@@ -71,12 +71,18 @@ const ModalBootstrap = Object.assign(modalStub, {
   Title: withChildren("h4", "modal-title"),
 });
 
-function open(nav: { index: number; count: number; title?: string }): void {
+function open(nav: {
+  index: number;
+  count: number;
+  title?: string;
+  upcoming?: boolean;
+}): void {
   act(() => {
     openSceneModal({
       index: nav.index,
       count: nav.count,
       title: nav.title ?? "",
+      upcoming: nav.upcoming,
     });
   });
 }
@@ -88,11 +94,18 @@ beforeEach(() => {
   (
     globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
-  (
+  // The stub namespace from setup-dom stays: the header's badge is one of its
+  // components, and replacing the namespace wholesale would draw nothing.
+  const api = (
     window as unknown as {
       PluginApi: { libraries?: Record<string, unknown> };
     }
-  ).PluginApi.libraries = { Bootstrap: { Modal: ModalBootstrap } };
+  ).PluginApi;
+  const bootstrap = (api.libraries?.Bootstrap ?? {}) as Record<string, unknown>;
+  api.libraries = {
+    ...(api.libraries ?? {}),
+    Bootstrap: { ...bootstrap, Modal: ModalBootstrap },
+  };
   setSceneModalHandlers({ onClose, onPrev, onNext });
   setSceneActionHandlers({
     search: vi.fn(),
@@ -114,6 +127,15 @@ afterEach(() => {
 });
 
 describe("the modal frame", () => {
+  it("marks a scene that is not out yet in the header", () => {
+    open({ index: 0, count: 1, title: "Soon", upcoming: true });
+    const badge = document.querySelector(".modal-title .sdr-modal-upcoming");
+    expect(badge?.textContent).toBe("Preview");
+
+    open({ index: 0, count: 1, title: "Out" });
+    expect(document.querySelector(".sdr-modal-upcoming")).toBeNull();
+  });
+
   it("renders nothing until opened, then the native modal and body", () => {
     expect(document.querySelector(".sdr-scene-modal")).toBeNull();
 

@@ -17,6 +17,7 @@ import {
   ModalBody,
   ModalFooter,
   ModalHeader,
+  Badge,
   ModalTitle,
 } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
@@ -29,6 +30,8 @@ export interface SceneModalNav {
   count: number;
   /** In the header, so it can update when the detail arrives. */
   title: string;
+  /** The release date is still in the future: the header says so. */
+  upcoming?: boolean;
   /**
    * Whether a neighbouring page exists beyond the edge of this one. The
    * caller answers; the dialog only knows the cards it collected.
@@ -462,7 +465,14 @@ export function SceneModal(): unknown {
         centered={false}
       >
         <ModalHeader closeButton closeLabel={t("modal.close")}>
-          <ModalTitle>{snapshot.nav.title}</ModalTitle>
+          <ModalTitle>
+            {snapshot.nav.title}
+            {snapshot.nav.upcoming ? (
+              <Badge variant="secondary" className="ml-2 sdr-modal-upcoming">
+                {t("card.preview")}
+              </Badge>
+            ) : null}
+          </ModalTitle>
         </ModalHeader>
         <ModalBody className="sdr-modal-body">
           <SceneModalBody key={String(snapshot.seq)} />

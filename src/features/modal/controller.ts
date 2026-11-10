@@ -19,6 +19,7 @@ import { dedupeUrls } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { localImage, prefetchImages } from "@/lib/image-cache";
 import { useCarousel } from "./carousel-state";
+import { localDateStr } from "@/lib/dates";
 import {
   openModalSearch,
   requestModalSearch,
@@ -236,6 +237,11 @@ export function openModal(
     index: nav.idx,
     count: nav.list.length,
     title: (item.scene.title || item.scene.code) ?? "",
+    // The dialog's header marks a scene that is not out yet, the same word
+    // its card wears.
+    upcoming:
+      !!item.scene.release_date &&
+      item.scene.release_date > localDateStr(new Date()),
     canPrev: nav.idx > 0 || canTurn(-1),
     canNext: nav.idx < nav.list.length - 1 || canTurn(1),
   });
