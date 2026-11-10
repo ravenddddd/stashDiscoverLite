@@ -683,85 +683,116 @@ it; the extra sorts/filters need a concrete field list first).
     `complete` mid-read: nothing filterable responds until the local rows are
     there, then everything unlocks in one step.
 
-23. **Newest's paging extent should stop where Trending's does.**
-    (Decided 2026-11-10, not built yet.) The two lists mean the same thing to
-    the reader — "what the box has, newest" and "what the box has, in its
-    ranking" — but their extents are measured on different things:
-    - Newest (`streamRowCount(..., "newest")`) uses `count`, which is every
-      matching row in the whole catalog for that endpoint. That number grows
-      with every sync (5,637 on the test instance, of a 6,247-row catalog)
-      and owes nothing to the stream: it includes rows another path stored, and
-      rows the box's newest list no longer carries.
-    - Trending uses `min(stored, total)`, where `stored` is the source pages
-      this stream fetched — bounded by `MAX_PAGES` (2,000).
+23. **The paging contract for the two view lists.** (Decided 2026-11-10, not
+    built yet. The read path, the server counters, the empty-window fallback,
+    the decision-view flag and the `count = 0` fix already shipped with
+    3.31.536–3.31.539.)
 
-    Change Newest to `min(count, stored)`: the window then grows one source
-    page per fetched page (100 → 2,000) exactly as Trending's does, and the
-    index stops reading like a catalog size. Keep Trending's `total` term —
-    it only matters when the source itself is smaller than the cap.
+    In place now: `page-data.loadDataset` reads one window
+    (`offset = (page − 1) × pageSize()`), `catalog.stream` stores the source
+    pages that window needs, and `views/drill` draws exactly the rows it got.
+    What is left is what the pager *says*, and what a twelve-hour-old list
+    does.
 
-    **The extent alone is not enough.** Trimming `count` does not change what
-    `pages` is after a refresh, so Newest would still offer every page it had
-    stored before the 12-hour TTL ran out, while Trending drops to the one
-    page a refresh rewrites. The reader's rule is "what the box has, confirmed
-    within the last twelve hours", so both streams need three changes:
+    **Four numbers, three of them new.**
 
-    1. `totalItems = min(count, stored)` (the line above).
-    2. A refresh resets `pages` to what that refresh fetched — not only for
-       `trend` (which clears its ranking) but for `latest` too, whose rows
-       live in the catalog and survive. Expired, the pager then starts at
-       three pages and grows one page per turn, exactly as Trending's does.
-    3. A refresh fetches pages `1 .. min(need, budget)` instead of page 1
-       alone. With (2) in place, "expired, jump to page 4" would otherwise
-       refetch the head, shrink the extent to one page, and still cut page 4
-       out of the catalogue — rows nobody re-confirmed. Fetching up to `need`
-       makes every page a reader can reach one the source re-confirmed in
-       this cycle.
+    - **servable** — rows this list can answer right now:
+      `min(count, stored)` for Newest (count is the matching rows the store
+      holds), `min(stored, total)` for Trending (its `count` is only the
+      page's length). It grows one source page per fetched page and stops at
+      `MAX_PAGES × 100 = 2,000`.
+    - **totalItems** — what the index reads. The list's *reach*, not the local
+      row count: `servable` when the store holds the list whole (`complete`,
+      or a wanted/ignored view — `exhaustive`), otherwise
+      `min(sourceTotal || CAP, CAP)` with `CAP = 2,000` and `sourceTotal =
+      released_total ?? total` (already cached in `stream_state` for twelve
+      hours). A box whose list is shorter than the cap shows its real size.
+    - **jumpLimit** — `ceil(servable / pageSize)`: the pages the pager's jump
+      popup may open. `Pagination` takes this prop already; the entity tab
+      uses it the same way (`knownPages`). "Next" is not limited by it, so
+      the reader walks one page at a time and the list grows as they go.
+    - **ceiling** — the offset an empty read came back at. While it is set,
+      `totalItems` is capped there, so a list that filtering ends early stops
+      growing once a read has proved it.
 
-    Scope: rules 2 and 3 apply to the two view streams (`trend`, `latest`)
-    only. An entity stream's progress is driven by `Scan`, and the tab's jump
-    limit (`knownPages = floor(tabStored / perPage)`) would collapse from ten
-    pages to two after every 12-hour idle — a convenience loss the tab's
-    readers would feel and the Discover page's would not.
+    The index then reads `41–80 of 2000` with "50 pages" under it, while the
+    jump popup offers only the pages already walked. This is the tab's model,
+    and it removes three patches the current code carries: the `+ pageSize`
+    bump on the total, an index number that climbed with every page, and the
+    clamp `page > totalPages → 1` (a leftover from the days when the list was
+    sliced locally — for a windowed list it only mislabels the page).
 
-    Two consequences to accept: the index will visibly shrink after a refresh
-    ("… of 300" back to "… of 100") and grow again as pages are walked; and a
-    deep first read after a refresh can fetch up to `MAX_PAGES` source pages
-    at once (the same walk the next read would have done, just earlier).
+    **Expiry, for `trend` and `latest` only.**
 
-    Why not a `latest` table (a position table like `trend`): the source's
-    newest list is queried with `sort: DATE DESC` (`services/queries.py`), the
-    same order the catalog read uses (`ORDER BY release_date DESC,
+    - A refresh resets `pages` to what it fetched — `latest` included, whose
+      rows live in the catalog and survive the refresh. (`trend` already
+      resets: it clears its ranking and rewrites page 1, which is what
+      3.31.538 fixed.)
+    - An expired read answers the head. The server forces the window to
+      `offset = 0` and returns `refreshed: true`; the client sets `page = 1`
+      and clears `ceilings` (the old reach was measured on the old state).
+      One cheap request — one source page — and page, content and page count
+      agree immediately. The alternative, fetching `1..need` so a deep page
+      can be answered, was rejected: it is up to twenty source pages in one
+      request, which is the slow path this shape exists to avoid.
+    - Optional, when the requested page was not page 1: one toast saying the
+      list had expired and was restarted from the newest.
+
+    **Scope.** Entity streams keep today's behaviour. Their progress belongs
+    to `Scan`, and the tab's jump limit (`knownPages = floor(tabStored /
+    perPage)`) would collapse from ten pages to two after every twelve-hour
+    idle — a loss its readers would feel and the Discover page's would not.
+    The tab keeps showing a real total (`tabTotal − tabOwned`) with a jump
+    limit of its own: the same model with a different meaning for "total",
+    because a performer's scene count is a number its reader cares about and a
+    box's newest list is not.
+
+    **Consequences to accept.** No deep jumping: the popup stops at the walked
+    edge and the reader walks ("jumping" would mean confirming up to twenty
+    source pages, or promising rows nobody confirmed). An expired deep click
+    lands on page 1. And a list whose filtered rows end early is only known to
+    be short after a read comes back empty (the ceiling) or the stream turns
+    `complete`.
+
+    **Why not a `latest` table** (a position table like `trend`): the source's
+    newest list is queried with `sort: DATE DESC` (`services/queries.py`),
+    the same order the catalog read uses (`ORDER BY release_date DESC,
     box_scene_id`), so a position table would reproduce the ordering the
     catalog already has. What it would add is *membership* — a scene the box
     delisted would leave the view — and that is not wanted: a row the store
-    keeps is still a valid missing scene. Recorded so the trade is not
-    re-litigated. (Rules 1–3 get the expiry semantics without it; the only
-    gap left is a delisted scene still appearing while it sorts inside the
-    window.)
+    keeps is still a valid missing scene. The only gap it would close is a
+    delisted scene still appearing while it sorts inside the window.
 
-    Visible consequence to expect: the index count climbs as pages are walked
-    (1–40 of 100, then … of 200), the same way Trending already behaves.
+    Not doing, for the same reasons: `cursor + has_more` (all three surfaces
+    have page numbers and a jump control; cursor cannot open page N directly.
+    What needed splitting was count-versus-contract, not offset itself), and
+    `1..need` on refresh (replaced by "serve the head").
 
-24. **When the 12h refresh actually happens.** (Open, 2026-11-10.) The TTL
-    rule is "the head of the list has not been confirmed for 12 hours", but
-    the page disagrees with it:
-    - `page.tsx` calls `refreshStreams(sourceEndpoint())` on mount, and that
+24. **When the 12h refresh actually happens.** (Decided 2026-11-10.) The TTL
+    rule is "the head of the list has not been confirmed for twelve hours",
+    but the page disagrees with it:
+
+    - `page.tsx` calls `refreshStreams(sourceEndpoint())` on mount, which
       sends `reset: true` for `trend` and `latest` **unconditionally** — no
-      cooldown, despite the comment there saying the lists "refresh themselves
-      when they are older than their cooldowns". On a warm remount (the page's
-      module state still holds `d.latest`) that is two source requests per
-      visit; on a cold one `sourceEndpoint()` is undefined and the reset is
-      skipped, so the TTL answers instead.
-    - The refresh button (`doRefresh`) does not reset anything server-side: it
-      clears the client caches and re-reads, which hits the box only if
+      cooldown, despite the comment there saying the lists "refresh
+      themselves when they are older than their cooldowns". On a warm remount
+      (the module state still holds `d.latest`) that is two source requests
+      per visit; on a cold one `sourceEndpoint()` is undefined and the reset
+      is skipped, so the TTL answers instead.
+    - The refresh button (`doRefresh`) resets nothing server-side: it clears
+      the client caches and re-reads, which touches the box only if
       `stored < need`.
 
-    To make "12h TTL + an explicit refresh" true, the mount path has to stop
-    resetting (or reset only when the stream is actually stale — the server
-    already reports `fetched_at`), and the button becomes the force. Decide
-    whether the button also gets a double-tap guard for the reset (it has one
-    for the reload today).
+    Decided shape: the mount path stops resetting (at most it resets when the
+    stream is actually stale, which the server already reports through
+    `fetched_at`), and the button becomes the force — `reset: true` for
+    `trend` and `latest`, returning whether anything was actually refreshed so
+    the page knows whether to reload. Keep the button's double-tap guard (it
+    has one for the reload today).
+
+    This has to land before or with item 23: while the mount keeps resetting,
+    every visit starts from a fresh state and the expiry rules above are never
+    seen.
 
 ### Entities
 
