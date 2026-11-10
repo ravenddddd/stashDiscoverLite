@@ -8,10 +8,9 @@
  * `name-icons` row beside the title and the `card-popovers` row under a card —
  * and puts a small React tree in each.
  *
- * **Two buttons, one state.** With no state both are dimmed; pressing one
- * fills it and the other is not drawn at all, so "subscribed" and "ignored"
- * can never both look true. Pressing the filled one clears the state (back to
- * neither) — the same "click again to undo" the single switch had.
+ * **Two buttons, one state.** The pair itself is `entity-state-buttons.tsx`,
+ * shared with the Discover entity page; this module only owns where it goes
+ * and what a click writes.
  *
  * **Drawn the way Stash draws its own.** A `minimal btn btn-secondary` button
  * with the glyph centred — no padding, margin or size of ours — dimmed while
@@ -30,6 +29,7 @@
 import { t } from "@/lib/i18n";
 import { Button, faEyeSlash, faRss, Icon } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
+import { EntityStateButtons } from "./entity-state-buttons";
 import {
   type EntityKind,
   type EntityState,
@@ -152,72 +152,6 @@ function mount(parent: Element, node: unknown): Root | null {
 
 // ───────────────────────────── The buttons ─────────────────────────────
 
-/**
- * The pair beside the title, built exactly as Stash builds the organized
- * button — the one it puts in the same row on a studio page: `minimal`
- * buttons, one icon each, and a class that says which state each is in.
- * Everything else is Stash's: the on colour, the hover chip that brings the
- * glyph to full brightness, focus. The only rule this plugin adds is the
- * dimmed colour of the inactive state, which is the organized button's own
- * `.not-organized` rule written for our class.
- */
-function StateButtons(props: {
-  state: EntityState | null;
-  onSet(next: EntityState | null): void;
-}): unknown {
-  const subscribed = props.state === "subscribed";
-  const ignored = props.state === "ignored";
-
-  const button = (
-    icon: unknown,
-    active: boolean,
-    label: string,
-    next: EntityState | null
-  ): unknown =>
-    React.createElement(
-      Button,
-      {
-        className: `minimal sdr-state-btn${active ? " is-on" : " is-off"}`,
-        variant: "secondary",
-        title: label,
-        "aria-label": label,
-        "aria-pressed": active,
-        onClick: (event: Event) => {
-          event.preventDefault();
-          // Stash's organized button is swapped for a spinner while it saves,
-          // so it comes back unfocused. Ours stays mounted, and Bootstrap keeps
-          // the focus ring and background on it until something else takes
-          // focus — so it lets go itself, which is what the click looks like
-          // next door.
-          (event.currentTarget as HTMLElement | null)?.blur();
-          props.onSet(next);
-        },
-      },
-      React.createElement(Icon, { icon })
-    );
-
-  return React.createElement(
-    React.Fragment,
-    null,
-    ignored
-      ? null
-      : button(
-          faRss,
-          subscribed,
-          subscribed ? t("sub.state.subscribed") : t("sub.state.subscribe"),
-          subscribed ? null : "subscribed"
-        ),
-    subscribed
-      ? null
-      : button(
-          faEyeSlash,
-          ignored,
-          ignored ? t("sub.state.ignored") : t("sub.state.ignore"),
-          ignored ? null : "ignored"
-        )
-  );
-}
-
 let switchRoot: Root | null = null;
 let switchNode: HTMLElement | null = null;
 let switchFor = "";
@@ -280,7 +214,7 @@ function updateSwitch(): void {
   const state = states.get(key) ?? null;
   if (!switchNode || state === switchDrawn) return;
   switchDrawn = state;
-  const node = StateButtons({
+  const node = EntityStateButtons({
     state,
     onSet: (next) => {
       // The address is the truth at click time. Stash can have navigated while

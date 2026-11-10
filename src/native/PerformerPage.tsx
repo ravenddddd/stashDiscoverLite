@@ -175,6 +175,8 @@ export function PerformerPage(props: {
   sourceOnly?: boolean;
   /** The tab area: the scene list. */
   children?: unknown;
+  /** Drawn beside the title, after the collapse button: the state buttons. */
+  titleExtra?: unknown;
 }): unknown {
   const profile = props.profile;
   const [collapsed, setCollapsed] = React.useState(false);
@@ -222,6 +224,7 @@ export function PerformerPage(props: {
                       collapsed={collapsed}
                       setCollapsed={setCollapsed}
                     />
+                    {props.titleExtra}
                   </DetailTitle>
                   <AliasList aliases={profile.aliases} />
                   <PerformerDetailsPanel profile={profile} />

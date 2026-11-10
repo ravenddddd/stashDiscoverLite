@@ -18,10 +18,13 @@ import { pageActions } from "../context";
 import { pageState as state } from "../state";
 import { StudioPage, type StudioProfile } from "@/native/StudioPage";
 import { StateBox } from "../ui/status";
+import { EntityStateButtons } from "@/features/entity/entity-state-buttons";
+import { useEntityState } from "../ui/entity-state-control";
 import {
   currentSource,
   EntitySceneTabs,
   entitySourceSwitch,
+  IgnoredNotice,
   recentWorks,
   subscriptionSince,
   useEntityProfile,
@@ -107,29 +110,36 @@ export function StudioFilterView(): unknown {
   const wantedId = state.studioId;
   const endpoint = String(state.studioEndpoint || source?.endpoint || "");
 
-  const { profile, loading, sourceOnly } = useEntityProfile<StudioProfile>({
-    endpoint,
-    wantedId,
-    loadLocal: async (target, id) => {
-      const local = (await lookupStudios(target, [id])).get(id);
-      if (!local) return null;
-      const data = await pageActions().callGQL<{
-        findStudio?: Record<string, unknown> | null;
-      }>(
-        "query($id:ID!){findStudio(id:$id){id name aliases image_path urls" +
-          " details parent_studio{id name} tags{id name}" +
-          " stash_ids{endpoint stash_id}}}",
-        { id: local.id }
-      );
-      const found = data?.findStudio;
-      return found ? fromLocalStudio(found, target) : null;
-    },
-    loadBox: (target, id) =>
-      boxStudioProfile(target, id).then((box) =>
-        box ? fromBoxStudio(box) : null
-      ),
-  });
+  const { profile, loading, sourceOnly, localId } =
+    useEntityProfile<StudioProfile>({
+      endpoint,
+      wantedId,
+      loadLocal: async (target, id) => {
+        const local = (await lookupStudios(target, [id])).get(id);
+        if (!local) return null;
+        const data = await pageActions().callGQL<{
+          findStudio?: Record<string, unknown> | null;
+        }>(
+          "query($id:ID!){findStudio(id:$id){id name aliases image_path urls" +
+            " details parent_studio{id name} tags{id name}" +
+            " stash_ids{endpoint stash_id}}}",
+          { id: local.id }
+        );
+        const found = data?.findStudio;
+        return found
+          ? {
+              profile: fromLocalStudio(found, target),
+              localId: String(local.id),
+            }
+          : null;
+      },
+      loadBox: (target, id) =>
+        boxStudioProfile(target, id).then((box) =>
+          box ? fromBoxStudio(box) : null
+        ),
+    });
 
+  const entityState = useEntityState("studio", localId);
   const filters = usePanelFilters();
   const works = useEntityWorks({
     endpoint,
@@ -150,20 +160,36 @@ export function StudioFilterView(): unknown {
       loading={loading}
       endpoint={endpoint}
       sourceOnly={sourceOnly}
+      titleExtra={
+        localId ? (
+          <EntityStateButtons
+            state={entityState.state}
+            onSet={entityState.set}
+          />
+        ) : null
+      }
     >
-      <EntitySceneTabs
-        id="sdr-studio-tabs"
-        activeTab={state.studioTab === "recent" ? "recent" : "scenes"}
-        onSelect={(key) => {
-          if (key) pageActions().switchStudioTab?.(key);
-        }}
-        recentLabel={t("dp.studio.recent")}
-        recent={recentWorks(works, subscriptionSince())}
-        works={works}
-        includeUpcoming={filters.includeUpcoming}
-        sceneState={filters.sceneState}
-        sourceSwitch={entitySourceSwitch("studio", profile?.stashIds, endpoint)}
-      />
+      {entityState.state === "ignored" ? (
+        <IgnoredNotice onRestore={() => entityState.set(null)} />
+      ) : (
+        <EntitySceneTabs
+          id="sdr-studio-tabs"
+          activeTab={state.studioTab === "recent" ? "recent" : "scenes"}
+          onSelect={(key) => {
+            if (key) pageActions().switchStudioTab?.(key);
+          }}
+          recentLabel={t("dp.studio.recent")}
+          recent={recentWorks(works, subscriptionSince())}
+          works={works}
+          includeUpcoming={filters.includeUpcoming}
+          sceneState={filters.sceneState}
+          sourceSwitch={entitySourceSwitch(
+            "studio",
+            profile?.stashIds,
+            endpoint
+          )}
+        />
+      )}
     </StudioPage>
   );
 }

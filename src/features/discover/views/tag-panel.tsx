@@ -18,10 +18,13 @@ import { pageActions } from "../context";
 import { pageState as state } from "../state";
 import { TagPage, type TagProfile } from "@/native/TagPage";
 import { StateBox } from "../ui/status";
+import { EntityStateButtons } from "@/features/entity/entity-state-buttons";
+import { useEntityState } from "../ui/entity-state-control";
 import {
   currentSource,
   EntitySceneTabs,
   entitySourceSwitch,
+  IgnoredNotice,
   recentWorks,
   subscriptionSince,
   useEntityProfile,
@@ -86,27 +89,31 @@ export function TagFilterView(): unknown {
   const wantedId = state.tagId;
   const endpoint = String(state.tagEndpoint || source?.endpoint || "");
 
-  const { profile, loading, sourceOnly } = useEntityProfile<TagProfile>({
-    endpoint,
-    wantedId,
-    loadLocal: async (target, id) => {
-      const local = (await lookupTags(target, [id])).get(id);
-      if (!local) return null;
-      const data = await pageActions().callGQL<{
-        findTag?: Record<string, unknown> | null;
-      }>(
-        "query($id:ID!){findTag(id:$id){id name description aliases" +
-          " image_path parents{id name} children{id name}" +
-          " stash_ids{endpoint stash_id}}}",
-        { id: local.id }
-      );
-      const found = data?.findTag;
-      return found ? fromLocalTag(found, target) : null;
-    },
-    loadBox: (target, id) =>
-      boxTagProfile(target, id).then((box) => (box ? fromBoxTag(box) : null)),
-  });
+  const { profile, loading, sourceOnly, localId } =
+    useEntityProfile<TagProfile>({
+      endpoint,
+      wantedId,
+      loadLocal: async (target, id) => {
+        const local = (await lookupTags(target, [id])).get(id);
+        if (!local) return null;
+        const data = await pageActions().callGQL<{
+          findTag?: Record<string, unknown> | null;
+        }>(
+          "query($id:ID!){findTag(id:$id){id name description aliases" +
+            " image_path parents{id name} children{id name}" +
+            " stash_ids{endpoint stash_id}}}",
+          { id: local.id }
+        );
+        const found = data?.findTag;
+        return found
+          ? { profile: fromLocalTag(found, target), localId: String(local.id) }
+          : null;
+      },
+      loadBox: (target, id) =>
+        boxTagProfile(target, id).then((box) => (box ? fromBoxTag(box) : null)),
+    });
 
+  const entityState = useEntityState("tag", localId);
   const filters = usePanelFilters();
   const works = useEntityWorks({
     endpoint,
@@ -127,20 +134,32 @@ export function TagFilterView(): unknown {
       loading={loading}
       endpoint={endpoint}
       sourceOnly={sourceOnly}
+      titleExtra={
+        localId ? (
+          <EntityStateButtons
+            state={entityState.state}
+            onSet={entityState.set}
+          />
+        ) : null
+      }
     >
-      <EntitySceneTabs
-        id="sdr-tag-tabs"
-        activeTab={state.tagTab === "recent" ? "recent" : "scenes"}
-        onSelect={(key) => {
-          if (key) pageActions().switchTagTab?.(key);
-        }}
-        recentLabel={t("dp.tag.recent")}
-        recent={recentWorks(works, subscriptionSince())}
-        works={works}
-        includeUpcoming={filters.includeUpcoming}
-        sceneState={filters.sceneState}
-        sourceSwitch={entitySourceSwitch("tag", profile?.stashIds, endpoint)}
-      />
+      {entityState.state === "ignored" ? (
+        <IgnoredNotice onRestore={() => entityState.set(null)} />
+      ) : (
+        <EntitySceneTabs
+          id="sdr-tag-tabs"
+          activeTab={state.tagTab === "recent" ? "recent" : "scenes"}
+          onSelect={(key) => {
+            if (key) pageActions().switchTagTab?.(key);
+          }}
+          recentLabel={t("dp.tag.recent")}
+          recent={recentWorks(works, subscriptionSince())}
+          works={works}
+          includeUpcoming={filters.includeUpcoming}
+          sceneState={filters.sceneState}
+          sourceSwitch={entitySourceSwitch("tag", profile?.stashIds, endpoint)}
+        />
+      )}
     </TagPage>
   );
 }

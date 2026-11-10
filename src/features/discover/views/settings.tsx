@@ -39,6 +39,9 @@ import { runPluginTask } from "@/api/catalog";
 import { readSubscriptionCounts, type SourceCounts } from "@/api/subscriptions";
 import { getStashBoxes } from "@/config/boxes";
 import { runPluginOp } from "@/api/plugin-op";
+import { entityStates, type EntityStateRow } from "@/api/entities";
+import { writeState } from "@/features/entity/entity-state-api";
+import { boxNameForEndpoint } from "@/lib/box-name";
 import { pageActions } from "../context";
 import type { BoxLike } from "../data/source";
 import { notifyPage, pageState as state } from "../state";
@@ -676,12 +679,91 @@ function SyncSection(): unknown {
   );
 }
 
+/**
+ * The entities whose state is "ignored", with the way back.
+ *
+ * A hidden entity is otherwise unreachable — the filters remove it from every
+ * list — so this is where a state can be cleared without first finding the
+ * entity somewhere. The rows come from the mirror, which the op refreshes from
+ * Stash's database before answering.
+ */
+function IgnoredEntitiesSection(): unknown {
+  const [rows, setRows] = React.useState<EntityStateRow[] | null>(null);
+  const [revision, setRevision] = React.useState(0);
+
+  React.useEffect(() => {
+    let live = true;
+    entityStates()
+      .then((found) => {
+        if (live) setRows(found);
+      })
+      .catch(() => {
+        if (live) setRows([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, [revision]);
+
+  // One local entity can be linked on several sources: clear it once.
+  const unique = new Map<string, EntityStateRow>();
+  for (const row of rows ?? []) {
+    if (row.state !== "ignored") continue;
+    const key = `${row.kind}:${row.local_id || row.box_id}`;
+    if (!unique.has(key)) unique.set(key, row);
+  }
+  const list = [...unique.values()];
+
+  const restore = (row: EntityStateRow): void => {
+    if (!row.local_id) return;
+    void writeState(row.kind, row.local_id, null).then(() => {
+      setRevision((value) => value + 1);
+    });
+  };
+
+  return (
+    <SettingSection heading={t("dp.settings.ignored.heading")}>
+      {rows === null ? null : list.length === 0 ? (
+        <p className="text-muted">{t("dp.settings.ignored.empty")}</p>
+      ) : (
+        <div className="sdr-dp-ignored">
+          {list.map((row) => (
+            <div
+              className="sdr-dp-ignored-row"
+              key={`${row.kind}:${row.local_id || row.box_id}`}
+            >
+              <span className="sdr-dp-ignored-name">
+                {row.name || row.box_id}
+              </span>
+              <span className="text-muted sdr-dp-ignored-kind">
+                {t(`dp.kind.${row.kind}`)}
+              </span>
+              <span className="text-muted sdr-dp-ignored-source">
+                {boxNameForEndpoint(row.endpoint)}
+              </span>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => restore(row)}
+              >
+                {t("dp.settings.ignored.restore")}
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+    </SettingSection>
+  );
+}
+
 export function SettingsView(): unknown {
   return (
     <div className="sdr-dp-settings">
       <PluginSettingsSection />
 
       <SyncSection />
+
+      <IgnoredEntitiesSection />
 
       <RequestStatsSection />
 

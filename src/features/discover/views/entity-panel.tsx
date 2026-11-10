@@ -17,6 +17,8 @@ import {
   sceneStateQuery,
 } from "@/config/scene-state";
 import { boxNameForEndpoint } from "@/lib/box-name";
+import { t } from "@/lib/i18n";
+import { Button } from "@/native/stash";
 import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
 import type { StashID } from "@/native/details";
 import { React } from "@/ui/react";
@@ -178,14 +180,25 @@ export function useEntityProfile<
 >(input: {
   endpoint: string;
   wantedId: string | null;
-  loadLocal(endpoint: string, id: string): Promise<Profile | null>;
+  loadLocal(
+    endpoint: string,
+    id: string
+  ): Promise<{ profile: Profile; localId: string } | null>;
   loadBox(endpoint: string, id: string): Promise<Profile | null>;
-}): { profile: Profile | undefined; loading: boolean; sourceOnly: boolean } {
+}): {
+  profile: Profile | undefined;
+  loading: boolean;
+  sourceOnly: boolean;
+  /** The local record's id, when the profile came from the library. */
+  localId: string | null;
+} {
   const [profile, setProfile] = React.useState<Profile | undefined>(undefined);
   const [loading, setLoading] = React.useState(true);
   // True when the record came from the source: the name then carries the
   // cloud marker, as it does on the cards.
   const [sourceOnly, setSourceOnly] = React.useState(false);
+  // The local record's id, which is what a custom field is written on.
+  const [localId, setLocalId] = React.useState<string | null>(null);
   // The loaders are rebuilt on every render; the effect re-runs on the id.
   const loaders = React.useRef(input);
   loaders.current = input;
@@ -196,6 +209,7 @@ export function useEntityProfile<
     let live = true;
     setProfile(undefined);
     setSourceOnly(false);
+    setLocalId(null);
     setLoading(true);
     const done = () => {
       if (live) setLoading(false);
@@ -205,7 +219,11 @@ export function useEntityProfile<
     load
       .loadLocal(endpoint, wantedId)
       .then((local) => {
-        if (local || !live) return local;
+        if (local) {
+          if (live) setLocalId(local.localId);
+          return local.profile;
+        }
+        if (!live) return null;
         return load.loadBox(endpoint, wantedId).then((box) => {
           if (live && box) setSourceOnly(true);
           return box;
@@ -232,7 +250,7 @@ export function useEntityProfile<
     };
   }, [endpoint, wantedId]);
 
-  return { profile, loading, sourceOnly };
+  return { profile, loading, sourceOnly, localId };
 }
 
 /** The page-level switch between the sources this entity is linked to. */
@@ -329,5 +347,25 @@ export function EntitySceneTabs(props: {
         {props.works ? list(props.works) : <StateBox kind="loading" />}
       </Tab>
     </Tabs>
+  );
+}
+
+/**
+ * What an ignored entity's own page says instead of a list.
+ *
+ * The filter hides the entity everywhere, so this page would otherwise be an
+ * empty result set with no explanation. The action is the way back: clearing
+ * the state is one write, and the page reloads its list through the normal
+ * read.
+ */
+export function IgnoredNotice(props: { onRestore(): void }): unknown {
+  return (
+    <div className="sdr-source-hint">
+      <h4>{t("dp.entity.ignored.title")}</h4>
+      <p className="text-muted">{t("dp.entity.ignored.hint")}</p>
+      <Button variant="primary" onClick={props.onRestore}>
+        {t("dp.entity.ignored.restore")}
+      </Button>
+    </div>
   );
 }

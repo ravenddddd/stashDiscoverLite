@@ -17,10 +17,13 @@ import type { SceneItemLike } from "./entity-scenes";
 import { StateBox } from "../ui/status";
 import type { PerformerDetail } from "@/native/PerformerPage";
 import { PerformerPage } from "@/native/PerformerPage";
+import { EntityStateButtons } from "@/features/entity/entity-state-buttons";
+import { useEntityState } from "../ui/entity-state-control";
 import {
   currentSource,
   EntitySceneTabs,
   entitySourceSwitch,
+  IgnoredNotice,
   recentWorks,
   subscriptionSince,
   useEntityWorks,
@@ -220,6 +223,8 @@ export function PerfFilterView(): unknown {
   // `useEntityWorks`.
   const endpoint = String(state.perfEndpoint || source?.endpoint || "");
   const stashId = String(performer?.stashId ?? "");
+  // The state lives on the local record, so a source-only performer has none.
+  const entityState = useEntityState("performer", performer?.localId ?? null);
   const filters = usePanelFilters();
   const works = useEntityWorks({
     endpoint,
@@ -262,6 +267,14 @@ export function PerfFilterView(): unknown {
     <PerformerPage
       loading={detailLoading}
       sourceOnly={!localId}
+      titleExtra={
+        localId ? (
+          <EntityStateButtons
+            state={entityState.state}
+            onSet={entityState.set}
+          />
+        ) : null
+      }
       profile={{
         name: performer.name || detail?.name || undefined,
         image: performer.image || detail?.image || undefined,
@@ -296,19 +309,27 @@ export function PerfFilterView(): unknown {
             })),
       }}
     >
-      <EntitySceneTabs
-        id="sdr-perf-tabs"
-        activeTab={activeTab}
-        onSelect={(key) => {
-          if (key) pageActions().switchPerfTab?.(key);
-        }}
-        recentLabel={t("dp.perf.recent")}
-        recent={recentWorks(works, subscriptionSince())}
-        works={works}
-        includeUpcoming={filters.includeUpcoming}
-        sceneState={filters.sceneState}
-        sourceSwitch={entitySourceSwitch("performer", resolvedLinks, endpoint)}
-      />
+      {entityState.state === "ignored" ? (
+        <IgnoredNotice onRestore={() => entityState.set(null)} />
+      ) : (
+        <EntitySceneTabs
+          id="sdr-perf-tabs"
+          activeTab={activeTab}
+          onSelect={(key) => {
+            if (key) pageActions().switchPerfTab?.(key);
+          }}
+          recentLabel={t("dp.perf.recent")}
+          recent={recentWorks(works, subscriptionSince())}
+          works={works}
+          includeUpcoming={filters.includeUpcoming}
+          sceneState={filters.sceneState}
+          sourceSwitch={entitySourceSwitch(
+            "performer",
+            resolvedLinks,
+            endpoint
+          )}
+        />
+      )}
     </PerformerPage>
   );
 }
