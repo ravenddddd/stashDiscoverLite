@@ -700,6 +700,35 @@ it; the extra sorts/filters need a concrete field list first).
     index stops reading like a catalog size. Keep Trending's `total` term —
     it only matters when the source itself is smaller than the cap.
 
+    **The extent alone is not enough.** Trimming `count` does not change what
+    `pages` is after a refresh, so Newest would still offer every page it had
+    stored before the 12-hour TTL ran out, while Trending drops to the one
+    page a refresh rewrites. The reader's rule is "what the box has, confirmed
+    within the last twelve hours", so both streams need three changes:
+
+    1. `totalItems = min(count, stored)` (the line above).
+    2. A refresh resets `pages` to what that refresh fetched — not only for
+       `trend` (which clears its ranking) but for `latest` too, whose rows
+       live in the catalog and survive. Expired, the pager then starts at
+       three pages and grows one page per turn, exactly as Trending's does.
+    3. A refresh fetches pages `1 .. min(need, budget)` instead of page 1
+       alone. With (2) in place, "expired, jump to page 4" would otherwise
+       refetch the head, shrink the extent to one page, and still cut page 4
+       out of the catalogue — rows nobody re-confirmed. Fetching up to `need`
+       makes every page a reader can reach one the source re-confirmed in
+       this cycle.
+
+    Scope: rules 2 and 3 apply to the two view streams (`trend`, `latest`)
+    only. An entity stream's progress is driven by `Scan`, and the tab's jump
+    limit (`knownPages = floor(tabStored / perPage)`) would collapse from ten
+    pages to two after every 12-hour idle — a convenience loss the tab's
+    readers would feel and the Discover page's would not.
+
+    Two consequences to accept: the index will visibly shrink after a refresh
+    ("… of 300" back to "… of 100") and grow again as pages are walked; and a
+    deep first read after a refresh can fetch up to `MAX_PAGES` source pages
+    at once (the same walk the next read would have done, just earlier).
+
     Why not a `latest` table (a position table like `trend`): the source's
     newest list is queried with `sort: DATE DESC` (`services/queries.py`), the
     same order the catalog read uses (`ORDER BY release_date DESC,
@@ -707,7 +736,9 @@ it; the extra sorts/filters need a concrete field list first).
     catalog already has. What it would add is *membership* — a scene the box
     delisted would leave the view — and that is not wanted: a row the store
     keeps is still a valid missing scene. Recorded so the trade is not
-    re-litigated.
+    re-litigated. (Rules 1–3 get the expiry semantics without it; the only
+    gap left is a delisted scene still appearing while it sorts inside the
+    window.)
 
     Visible consequence to expect: the index count climbs as pages are walked
     (1–40 of 100, then … of 200), the same way Trending already behaves.
