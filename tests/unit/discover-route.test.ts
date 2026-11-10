@@ -238,14 +238,28 @@ describe("the page in the address", () => {
     expect(pathForView("newest")).toBe("/plugins/stashDiscoverLite/newest");
   });
 
-  it("leaves the entity pages' own pager alone", () => {
+  it("names the page of an entity page's list too", () => {
+    // The entity pages slice locally, but the page is still the address's:
+    // one `p` for every list, so a rewrite from elsewhere cannot drop it.
     pageState.page = 3;
     pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
     pageState.perfEndpoint = null;
     pageState.perfTab = null;
     expect(pathForView("perfFilter")).toBe(
-      "/plugins/stashDiscoverLite/performer/abc"
+      "/plugins/stashDiscoverLite/performer/abc?p=3"
     );
     pageState.page = 1;
+    expect(pathForView("perfFilter")).toBe(
+      "/plugins/stashDiscoverLite/performer/abc"
+    );
+  });
+
+  it("starts a tab's list on page one", () => {
+    pageState.page = 4;
+    pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
+    pageState.perfTab = "recent";
+    switchPerfTab("scenes");
+    // Another tab is another list; its pages are not the previous one's.
+    expect(pageState.page).toBe(1);
   });
 });

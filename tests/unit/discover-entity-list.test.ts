@@ -1,61 +1,156 @@
 // @vitest-environment jsdom
 /**
- * The entity pages' list keeps its page in the address like every other list.
+ * The entity pages' list and the shell's page number.
  *
- * It used to read and write `?page=`, while the injected tab and the drill
- * views use `?p=`. One page parameter, one reader (`lib/url`); these two
- * helpers are the entity list's half of that contract.
+ * The list used to keep its own page in component state and write `?page=`
+ * itself. The number is the shell's now (`pageState.page`, the same `?p=` the
+ * injected tab and the drill views use), so a rewrite of the address from
+ * anywhere else in the page cannot drop it.
  */
-import { beforeEach, describe, expect, it } from "vitest";
-import { pageFromUrl, writePageToUrl } from "@/discover/views/entity-scenes";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
+import {
+  cleanup,
+  fireEvent,
+  render as renderTree,
+} from "@testing-library/react";
+import { setLocale } from "@/lib/i18n";
+import { setPageActions } from "@/discover/context";
+import { pageState } from "@/discover/state";
+import { FilterScenes } from "@/discover/views/entity-scenes";
+import { installReactDom } from "./helpers/react-dom";
 
-function visit(search: string): void {
-  window.history.replaceState({}, "", `/plugins/stashDiscoverLite/x${search}`);
+const render = vi.fn();
+const setPage = vi.fn();
+
+function scene(id: number) {
+  return {
+    endpoint: "https://javstash.org/graphql",
+    scene: {
+      id: String(id),
+      release_date: `2026-01-${String((id % 28) + 1).padStart(2, "0")}`,
+      title: `S ${id}`,
+    },
+  };
 }
 
+function items(count: number) {
+  return Array.from({ length: count }, (_, index) => scene(index + 1));
+}
+
+function list(rows: ReturnType<typeof items>): unknown {
+  return React.createElement(FilterScenes, {
+    items: rows,
+    releasedOnly: true,
+    onReleasedOnly: vi.fn(),
+    sceneState: "normal",
+    onSceneState: vi.fn(),
+  });
+}
+
+afterEach(() => {
+  cleanup();
+  setLocale("");
+});
+
 beforeEach(() => {
-  visit("");
+  // The empty state's action is a native Button; jsdom has no Bootstrap.
+  (window as unknown as { PluginApi?: Record<string, unknown> }).PluginApi = {
+    React,
+    libraries: {
+      Bootstrap: {
+        Button: (props: Record<string, unknown>) =>
+          React.createElement(
+            "button",
+            { type: "button", onClick: props.onClick },
+            props.children
+          ),
+        ButtonGroup: (props: Record<string, unknown>) =>
+          React.createElement(
+            "div",
+            { className: props.className },
+            props.children
+          ),
+        Card: (props: Record<string, unknown>) =>
+          React.createElement(
+            "div",
+            {
+              className: ["card", props.className].filter(Boolean).join(" "),
+            },
+            props.children
+          ),
+        Form: {
+          Control: (props: Record<string, unknown>) =>
+            React.createElement("input", props),
+        },
+        Spinner: () =>
+          React.createElement("span", { className: "spinner-border" }),
+        Alert: Object.assign(
+          (props: Record<string, unknown>) =>
+            React.createElement("div", null, props.children),
+          {
+            Heading: (props: Record<string, unknown>) =>
+              React.createElement("div", null, props.children),
+          }
+        ),
+      },
+    },
+  };
+  installReactDom();
+  localStorage.clear();
+  setLocale("");
+  vi.clearAllMocks();
+  pageState.page = 1;
+  pageState.search = "";
+  setPageActions({
+    render,
+    refresh: vi.fn(),
+    switchView: vi.fn(),
+    ensureData: vi.fn(),
+    ensureViewData: vi.fn(),
+    openPerfFilter: vi.fn(),
+    openPerformer: vi.fn(),
+    ignoredPerformers: () => ({}),
+    layoutCards: vi.fn(),
+    restoreIgnore: () => true,
+    toast: vi.fn(),
+    callGQL: vi.fn(),
+    setPage,
+  });
 });
 
-describe("pageFromUrl", () => {
-  it("reads the shared p parameter", () => {
-    visit("?p=3");
-    expect(pageFromUrl()).toBe(3);
-  });
+describe("the entity pages' list", () => {
+  it("draws the page the shell names", () => {
+    pageState.page = 2;
+    const content = renderTree(list(items(45))).container;
 
-  it("counts an absent or first page as page 1", () => {
-    expect(pageFromUrl()).toBe(1);
-    visit("?p=1");
-    expect(pageFromUrl()).toBe(1);
-  });
-
-  it("ignores the retired page parameter", () => {
-    // The old name is not a second spelling; a stale link opens page one.
-    visit("?page=3");
-    expect(pageFromUrl()).toBe(1);
-  });
-});
-
-describe("writePageToUrl", () => {
-  it("writes the shared p parameter beside the others", () => {
-    visit("?endpoint=https%3A%2F%2Fbox%2Fgraphql");
-    writePageToUrl(2);
-    expect(window.location.search).toBe(
-      "?endpoint=https%3A%2F%2Fbox%2Fgraphql&p=2"
+    expect(content.querySelector(".paginationIndex")?.textContent).toContain(
+      "41-45 of 45"
     );
+    expect(content.querySelectorAll(".scene-card")).toHaveLength(5);
   });
 
-  it("drops the parameter on page one", () => {
-    visit("?p=5");
-    writePageToUrl(1);
+  it("asks the shell to move instead of writing the address itself", () => {
+    const content = renderTree(list(items(45))).container;
+    const next = [...content.querySelectorAll(".sdr-pager button")].find(
+      (button) => button.textContent === ">"
+    );
+    expect(next).toBeDefined();
+    if (next) fireEvent.click(next);
+
+    expect(setPage).toHaveBeenCalledWith(2);
+    // The list does not touch the address; the shell owns that write.
     expect(window.location.search).toBe("");
   });
 
-  it("replaces the address instead of stacking history", () => {
-    // The back button should leave the page, not step through its pages.
-    const before = window.history.length;
-    writePageToUrl(2);
-    expect(window.history.length).toBe(before);
-    expect(window.location.search).toBe("?p=2");
+  it("drops a page past the end from the address", () => {
+    // A stale link (or a filter that shrank the list) cannot leave the page
+    // number saying something the list has no rows for.
+    pageState.page = 9;
+    renderTree(list(items(45)));
+
+    expect(setPage).toHaveBeenCalledWith(2);
   });
 });

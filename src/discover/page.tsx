@@ -356,18 +356,36 @@ function routableView(view: string): boolean {
 /** The views that read one window per page; the others page locally. */
 const PAGED_VIEWS = new Set(["latest", "newest", "trending"]);
 
+/**
+ * The views whose address carries the list's page (`?p=`).
+ *
+ * Every list has one, however it pages: the drill views read a window from
+ * the store, and the entity pages slice a list they already hold. The number
+ * lives in one place so the shell can write it back without erasing it, and
+ * so a reload or a link opens the page the reader was on.
+ */
+const PAGE_VIEWS = new Set([
+  ...PAGED_VIEWS,
+  "perfFilter",
+  "studioFilter",
+  "tagFilter",
+]);
+
 /** The address a view is shown at, the page and the filters included. */
 export function pathForView(view: string): string {
   const base = withSceneStateParam(
     withUpcomingParam(viewPath(view), _dp.includeUpcoming),
     _dp.sceneState
   );
-  // The page and the source ride in the address only where they are the
-  // read's own window and source; the entity pages keep their own pager and
-  // name their entity's source through `endpoint` too, so the two never mix.
-  return PAGED_VIEWS.has(view)
-    ? withPageParam(withSourceParam(base, _dp.sourceEndpoint), _dp.page)
-    : base;
+  // The page-layer source belongs to the windowed views, which choose it on
+  // the page; an entity page names the source its card came from through
+  // `endpoint` in `viewPath`, so the two never mix. The page is every list's.
+  let target = base;
+  if (PAGED_VIEWS.has(view)) {
+    target = withSourceParam(target, _dp.sourceEndpoint);
+  }
+  if (PAGE_VIEWS.has(view)) target = withPageParam(target, _dp.page);
+  return target;
 }
 
 /** The view's own address, before the page-layer parameters are added. */
@@ -443,6 +461,8 @@ export function switchPerfTab(tab: string): void {
   if (!(PERF_TABS as readonly string[]).includes(tab)) return;
   if (_dp.perfTab === tab) return;
   _dp.perfTab = tab;
+  // Another tab is another list: its pages are not this one's.
+  _dp.page = 1;
   dropPageFilters();
   try {
     const target = pathForView("perfFilter");
@@ -465,6 +485,7 @@ export function switchStudioTab(tab: string): void {
   if (!(STUDIO_TABS as readonly string[]).includes(tab)) return;
   if (_dp.studioTab === tab) return;
   _dp.studioTab = tab;
+  _dp.page = 1;
   dropPageFilters();
   try {
     const target = pathForView("studioFilter");
@@ -487,6 +508,7 @@ export function switchTagTab(tab: string): void {
   if (!(TAG_TABS as readonly string[]).includes(tab)) return;
   if (_dp.tagTab === tab) return;
   _dp.tagTab = tab;
+  _dp.page = 1;
   dropPageFilters();
   try {
     const target = pathForView("tagFilter");
@@ -529,7 +551,7 @@ function beginPage(pathname: string): void {
     _dp.view = viewFromPath(pathname || "") ?? "overview";
     // A list address may name the page it opens on (`?p=3`); the first read
     // asks for that window, so nothing has to be applied afterwards.
-    _dp.page = PAGED_VIEWS.has(_dp.view)
+    _dp.page = PAGE_VIEWS.has(_dp.view)
       ? (pageFromSearch(String(window.location.search || "")) ?? 1)
       : 1;
     locSeen =
@@ -775,13 +797,20 @@ export function syncViewFromLocation(): void {
   _dp.tagId = tagIdFromPath(pathname);
   // The address may name another page of the same list (back/forward, an
   // edited link): that is a new window, not a repaint.
-  const page = PAGED_VIEWS.has(view)
+  const page = PAGE_VIEWS.has(view)
     ? (pageFromSearch(String(window.location.search || "")) ?? 1)
     : 1;
   const pageChanged = page !== _dp.page;
   if (_dp.view === view) {
     if (pageChanged) _dp.page = page;
-    if (upcomingChanged || sceneStateChanged || pageChanged || sourceChanged) {
+    // A windowed list has to read the page it moved to; a local slice does
+    // not — the view draws the page the state now names.
+    if (
+      upcomingChanged ||
+      sceneStateChanged ||
+      sourceChanged ||
+      (pageChanged && PAGED_VIEWS.has(view))
+    ) {
       reloadViewData();
     }
     if (
@@ -882,21 +911,34 @@ export function Page(props: PageRouteProps = {}): unknown {
     const sceneStateChanged = sceneState !== _dp.sceneState;
     _dp.sceneState = sceneState;
     if (!view) return;
+    // A list address may name another page (back/forward, an edited link).
+    const page = PAGE_VIEWS.has(view)
+      ? (pageFromSearch(String(locationSearch || "")) ?? 1)
+      : 1;
+    const pageChanged = page !== _dp.page;
     if (view === _dp.view && samePerformer && sameStudio && sameTag) {
-      if (upcomingChanged || sceneStateChanged) reloadViewData();
+      if (pageChanged) _dp.page = page;
+      if (
+        upcomingChanged ||
+        sceneStateChanged ||
+        (pageChanged && PAGED_VIEWS.has(view))
+      ) {
+        reloadViewData();
+      }
       if (
         tabChanged ||
         studioTabChanged ||
         tagTabChanged ||
         upcomingChanged ||
-        sceneStateChanged
+        sceneStateChanged ||
+        pageChanged
       ) {
         notifyPage();
       }
       return;
     }
     _dp.view = view;
-    _dp.page = 1;
+    _dp.page = page;
     if (view === "perfFilter" && id) {
       const current = _dp.perfGroup as {
         performer?: { stashId?: string };

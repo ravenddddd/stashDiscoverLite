@@ -6,11 +6,15 @@
  * live here once. The caller supplies the items and the released-only switch;
  * everything below is the local slice, and the shell (`ui/scene-list`) draws
  * the index, the pager and the dialog's page edges.
+ *
+ * The page number is the shell's, not this component's: it rides in the
+ * address (`?p=`) with the other page-layer choices, so writing the address
+ * from elsewhere cannot drop it, and back/forward move the list.
  */
 import type { SceneStateFilter } from "@/config/scene-state";
-import { pageFromSearch, withPageParam } from "@/lib/url";
 import { React } from "@/ui/react";
-import { dpPrefs, toNum } from "../state";
+import { pageActions } from "../context";
+import { dpPrefs, pageState, toNum } from "../state";
 import { filterItems, sortItems } from "../ui/dom";
 import { FilteredToolbar } from "@/ui/filtered-toolbar";
 import { SceneGrid, SceneListView } from "@/ui/scene-list";
@@ -34,30 +38,6 @@ export interface SceneItemLike {
   [key: string]: unknown;
 }
 
-/** The page the address names, in the one `p` parameter the lists share. */
-export function pageFromUrl(): number {
-  try {
-    return pageFromSearch(String(window.location.search || "")) ?? 1;
-  } catch {
-    return 1;
-  }
-}
-
-export function writePageToUrl(page: number): void {
-  try {
-    // Page one leaves the parameter out, like every other list address.
-    // `replace`, not `push`: the back button should leave the page, not step
-    // through its pages (Stash's list filters do the same).
-    window.history.replaceState(
-      {},
-      "",
-      withPageParam(String(window.location.href), page)
-    );
-  } catch {
-    /* a blocked history write only loses the address */
-  }
-}
-
 /** The paginated scene list both entity pages end with. */
 export function FilterScenes(props: {
   items: SceneItemLike[];
@@ -78,7 +58,7 @@ export function FilterScenes(props: {
     toNum(dpPrefs().perPage, 40)
   );
   const [zoom, setZoom] = React.useState(1);
-  const [page, setPage] = React.useState(pageFromUrl);
+  const page = pageState.page;
 
   // The scene dialog's page edges. The shared shell registers them; a
   // performer page can mount this list twice (one per tab), so `owns`
@@ -97,21 +77,24 @@ export function FilterScenes(props: {
   const start = (current - 1) * perPage;
   const slice = all.slice(start, start + perPage);
 
+  // A page past the list's end — a stale link, or a filter that shrank the
+  // list — is dropped from the address rather than left there saying
+  // something the list cannot show.
+  React.useEffect(() => {
+    if (page > totalPages) pageActions().setPage?.(totalPages);
+  }, [page, totalPages]);
+
+  const goTo = (next: number): void => {
+    pageActions().setPage?.(next);
+  };
+
   const turn = {
     canTurn: (next: number) => next >= 1 && next <= totalPages,
-    turnTo: (next: number) => {
-      setPage(next);
-      writePageToUrl(next);
-    },
+    turnTo: goTo,
     owns: (anchor: Element | null) => {
       const item = (anchor as { __sdrItem?: unknown } | null)?.__sdrItem;
       return !!item && itemsRef.current.some((entry) => entry === item);
     },
-  };
-
-  const changePage = (next: number): void => {
-    setPage(next);
-    writePageToUrl(next);
   };
 
   return (
@@ -121,14 +104,14 @@ export function FilterScenes(props: {
           search={search}
           onSearch={(value) => {
             setSearch(value);
-            setPage(1);
+            goTo(1);
           }}
           sortDirection={sortDirection}
           onSortDirection={setSortDirection}
           perPage={perPage}
           onPerPage={(size) => {
             setPerPage(size);
-            setPage(1);
+            goTo(1);
           }}
           zoom={zoom}
           onZoom={setZoom}
@@ -143,7 +126,7 @@ export function FilterScenes(props: {
       page={current}
       perPage={perPage}
       total={all.length}
-      onPage={changePage}
+      onPage={goTo}
       gridRef={gridRef}
       turn={turn}
       registerPager={registerListPager}
