@@ -23,6 +23,27 @@ beforeEach(() => {
   localStorage.clear();
   setLocale("");
   installReactDom();
+  // The glyphs: Stash's namespaces are absent in jsdom, so the two decisions
+  // get a stub that reports which definition it was handed. That is the only
+  // way a test can tell a star from an eye — the icon is an SVG, not text.
+  const target = window as unknown as {
+    PluginApi: Record<string, unknown>;
+  };
+  // Merge, never replace: `installNativeStubs` puts Stash's Bootstrap
+  // components in the same namespace, and dropping them unmounts the card.
+  target.PluginApi.libraries = {
+    ...(target.PluginApi.libraries as Record<string, unknown> | undefined),
+    FontAwesomeSolid: {
+      faStar: { iconName: "star" },
+      faEyeSlash: { iconName: "eye-slash" },
+    },
+    ReactFontAwesome: {
+      FontAwesomeIcon: (props: { icon?: { iconName?: string } }) =>
+        React.createElement("svg", {
+          "data-icon": String(props.icon?.iconName ?? ""),
+        }),
+    },
+  };
 });
 
 afterEach(cleanup);
@@ -81,19 +102,31 @@ describe("the scene card's popover row", () => {
     expect(directButtons).toHaveLength(0);
   });
 
-  it("draws the decision glyph the row's tooltip names", () => {
+  it("draws the glyph the toolbar and the footer draw: a star, not an eye", () => {
+    // "Wanted" is a star everywhere else; the struck eye means "ignored". An
+    // eye for a wanted scene reads as "normal", which is the one thing it is
+    // not.
     const wanted = row("wanted");
     expect(
       wanted
         ?.querySelector(".sdr-card-decision .btn")
         ?.getAttribute("aria-label")
     ).toBe("Wanted");
+    expect(
+      wanted?.querySelector(".sdr-card-decision svg")?.getAttribute("data-icon")
+    ).toBe("star");
+
     const ignored = row("ignored");
     expect(
       ignored
         ?.querySelector(".sdr-card-decision .btn")
         ?.getAttribute("aria-label")
     ).toBe("Ignored");
+    expect(
+      ignored
+        ?.querySelector(".sdr-card-decision svg")
+        ?.getAttribute("data-icon")
+    ).toBe("eye-slash");
   });
 
   it("leaves the row untouched when there is no decision", () => {

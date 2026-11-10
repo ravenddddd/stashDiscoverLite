@@ -33,8 +33,8 @@ import {
   OverlayTrigger,
   Tooltip,
   faCloud,
-  faEye,
   faEyeSlash,
+  faStar,
   faTags,
   faUser,
 } from "@/native/stash";
@@ -256,7 +256,11 @@ function CardPopovers(props: {
                   view.decision === "ignored" ? "card.ignored" : "modal.wanted"
                 )}
               >
-                <Icon icon={view.decision === "ignored" ? faEyeSlash : faEye} />
+                {/* The glyphs are the ones the toolbar and the dialog's footer
+                    use: a star for "wanted", the struck eye for "ignored". */}
+                <Icon
+                  icon={view.decision === "ignored" ? faEyeSlash : faStar}
+                />
               </Button>
             </OverlayTrigger>
           </div>
