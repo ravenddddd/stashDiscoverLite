@@ -1579,7 +1579,6 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   position: relative;
 }
 .sdr-toolbar-status {
-  color: var(--sdr-sx-tx2);
   font-size: 13px;
   position: absolute;
   right: 0;

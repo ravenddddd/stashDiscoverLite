@@ -166,8 +166,10 @@ export function FilteredToolbar(props: {
         <ZoomSelect zoomIndex={props.zoom} onChangeZoom={props.onZoom} />
       </div>
 
+      {/* Stash's own muted text colour: the line is a note beside the
+          controls, and native's secondary text is what "quiet" means here. */}
       {props.status ? (
-        <span className="sdr-toolbar-status">{props.status}</span>
+        <span className="sdr-toolbar-status text-muted">{props.status}</span>
       ) : null}
     </ButtonToolbar>
   );
