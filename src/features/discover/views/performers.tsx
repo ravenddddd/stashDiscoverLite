@@ -46,6 +46,8 @@ export function PerformersView(): unknown {
             gender?: string | null;
             birthDate?: string | null;
             country?: string | null;
+            /** The local record's state; the card wears it as a mark. */
+            state?: "subscribed" | "ignored" | null;
           };
           items: unknown[];
           newest?: string;
@@ -142,6 +144,8 @@ export function PerformersView(): unknown {
         sceneCountTitle: t("dp.card.newWorks", { n: count }),
         imageCount: group.performer.imageCount,
         localId: group.performer.localId,
+        inLibrary: true,
+        state: group.performer.state,
         onOpen: () => {
           pageActions().openPerfFilter(group);
         },
@@ -161,6 +165,7 @@ export function PerformersView(): unknown {
         badge: t("dp.overview.coStar"),
         badgeTone: "co",
         sceneCount: coStar.scenes,
+        inLibrary: false,
         onOpen: () => {
           pageActions().openPerformer({
             src: "co",

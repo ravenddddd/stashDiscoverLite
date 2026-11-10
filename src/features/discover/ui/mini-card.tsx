@@ -32,6 +32,9 @@ export interface MiniCardOptions {
   localId?: string | null;
   /** Who this performer appeared with, for the card's count popover. */
   partners?: Array<{ name?: string; image?: string }>;
+  /** Status marks in the count row: not in the library, followed, ignored. */
+  inLibrary?: boolean;
+  state?: "subscribed" | "ignored" | null;
   /** The scene count is "new works": where it opens and what it says. */
   sceneCountUrl?: string | null;
   sceneCountTitle?: string;
@@ -64,6 +67,8 @@ export function MiniPerfCard(props: MiniCardOptions): unknown {
       sceneCountUrl={props.sceneCountUrl}
       sceneCountTitle={props.sceneCountTitle}
       partners={props.partners}
+      inLibrary={props.inLibrary}
+      state={props.state}
       onOpen={() => {
         props.onOpen?.();
       }}

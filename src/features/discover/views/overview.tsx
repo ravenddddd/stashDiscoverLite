@@ -137,6 +137,8 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
             gender?: string | null;
             birthDate?: string | null;
             country?: string | null;
+            /** The local record's state; the card wears it as a mark. */
+            state?: "subscribed" | "ignored" | null;
           };
           items: Array<{ scene?: { release_date?: string | null } }>;
           newest?: string;
@@ -211,6 +213,10 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
             sceneCountTitle: t("dp.card.newWorks", { n: count }),
             imageCount: group.performer.imageCount,
             localId: group.performer.localId,
+            // These groups come from the library snapshot, so the performer is
+            // in the library by definition; the state is what the card marks.
+            inLibrary: true,
+            state: group.performer.state,
             onOpen: () => {
               pageActions().openPerfFilter(group);
             },
@@ -316,6 +322,8 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
         badge: t("dp.overview.coStar"),
         badgeTone: "co",
         sceneCount: coStar.scenes,
+        // A co-star is by definition not in the library; the cloud says so.
+        inLibrary: false,
         onOpen: () => {
           pageActions().openPerformer({
             src: "co",
@@ -560,6 +568,8 @@ export function trendingPerfCards(options: {
       badge: t("dp.overview.rank", { rank }),
       badgeTone: "rank",
       sceneCount: performer.sceneCount,
+      // Only performers the library does not have are listed here.
+      inLibrary: false,
       onOpen: () => {
         pageActions().openPerformer({
           src: "hot",

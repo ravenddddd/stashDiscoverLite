@@ -31,12 +31,15 @@ import { PartnersPopoverButton } from "@/features/discover/ui/partners-popover";
 import { PopoverCountButton } from "./PopoverCountButton";
 import { performerImagesUrl, performerScenesUrl } from "./nav";
 import {
+  Button,
   ButtonGroup,
   Icon,
   React,
   faCloud,
+  faEyeSlash,
   faMars,
   faNonBinary,
+  faRss,
   faTransgenderAlt,
   faVenus,
 } from "./stash";
@@ -105,6 +108,33 @@ function PerformerCardImage(props: { name: string; src: string }): unknown {
   );
 }
 
+/**
+ * One status mark in the card's count row.
+ *
+ * Wrapped in its own div for the same reason the scene card's decision button
+ * is: the row is a `.btn-group`, and Bootstrap's
+ * `.btn-group > .btn { flex: 1 1 auto }` would stretch a bare Button across
+ * the row. Inside a wrapper it keeps its size and sits beside the counts.
+ */
+function StateMark(props: {
+  icon: unknown;
+  title: string;
+  variant?: "primary" | "secondary";
+}): unknown {
+  return (
+    <div className="sdr-performer-mark">
+      <Button
+        className="minimal"
+        variant={props.variant ?? "secondary"}
+        title={props.title}
+        aria-label={props.title}
+      >
+        <Icon icon={props.icon} />
+      </Button>
+    </div>
+  );
+}
+
 export function PerformerCard(props: {
   performer: PerformerCardData;
   /** The scene's date, for the "age at production" line. */
@@ -133,6 +163,13 @@ export function PerformerCard(props: {
   sceneCountTitle?: string;
   /** Who this performer appeared with, for the card's hover popover. */
   partners?: Array<{ name?: string; image?: string }>;
+  /**
+   * Whether the performer is in the local library. `undefined` means "not
+   * known" — the row then says nothing rather than guessing.
+   */
+  inLibrary?: boolean;
+  /** The local record's own subscribed/ignored state, when it has one. */
+  state?: "subscribed" | "ignored" | null;
 }): unknown {
   const performer = props.performer;
   const name = performer.name ?? "";
@@ -145,6 +182,28 @@ export function PerformerCard(props: {
     .replace(/[^A-Z]/g, "")
     .slice(0, 2);
   const age = ageAtDate(performer.birthDate, props.ageFromDate);
+
+  // The status marks, in the card's own count row: not in the library (the
+  // cloud the scene card's performer popover already uses), followed (the
+  // feed) and ignored (the struck eye), each only when it is true.
+  const marks =
+    props.inLibrary === false || props.state ? (
+      <>
+        {props.inLibrary === false ? (
+          <StateMark icon={faCloud} title={t("detail.notInLibrary")} />
+        ) : null}
+        {props.state === "subscribed" ? (
+          <StateMark
+            icon={faRss}
+            title={t("sub.mark.subscribed")}
+            variant="primary"
+          />
+        ) : null}
+        {props.state === "ignored" ? (
+          <StateMark icon={faEyeSlash} title={t("sub.mark.ignored")} />
+        ) : null}
+      </>
+    ) : null;
 
   const open = () => props.onOpen();
 
@@ -209,7 +268,10 @@ export function PerformerCard(props: {
           ) : null
         }
         popovers={
-          props.sceneCount || props.imageCount || props.partners?.length ? (
+          props.sceneCount ||
+          props.imageCount ||
+          props.partners?.length ||
+          marks ? (
             <>
               <hr />
               <ButtonGroup className="card-popovers">
@@ -247,6 +309,7 @@ export function PerformerCard(props: {
                     }
                   />
                 ) : null}
+                {marks}
               </ButtonGroup>
             </>
           ) : null
