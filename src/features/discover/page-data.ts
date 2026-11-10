@@ -7,7 +7,6 @@
  * this module never imports the shell that imports it.
  */
 import { clearAllImgFail } from "@/stores/image-fail";
-import { cacheInvalidate } from "./data/cache";
 import {
   getDiscoverData,
   getLatestData,
@@ -258,13 +257,12 @@ export function pollSettled(keys: string[], done: () => void): void {
 }
 
 /**
- * The refresh entry point: drop the cache and the local memos, then refetch.
+ * The refresh entry point: drop the local memos, then refetch.
  * The image-failure cache is cleared too — a transient network error would
  * otherwise keep the new cards' covers empty after the refresh (2026-10-31).
  */
 export function refreshAll(): Promise<unknown> {
   return resolveBase().then((base: { source: { host: string } }) => {
-    cacheInvalidate(base.source.host);
     invalidateLocalMemos();
     clearAllImgFail();
     return base;

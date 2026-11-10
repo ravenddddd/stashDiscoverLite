@@ -81,8 +81,6 @@
   "dp.overview.statOne": "{name} と共演 · {n} 本",
   "dp.overview.withMore": "{name} ほか {n} 人と共演",
   "dp.overview.withOne": "{name} と共演",
-  "dp.pager.cacheIncomplete": "キャッシュ未完了",
-  "dp.pager.cacheTitle": "ブラウザのキャッシュには最新の {kept} / {seen} 件しか入りません。クリックで再取得。",
   "dp.pager.cached": "{cached} 件取得済み",
   "dp.pager.confirmed": "{age}に更新",
   "dp.pager.unconfirmed": "まだ更新していません",

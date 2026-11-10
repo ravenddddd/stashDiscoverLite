@@ -25,7 +25,6 @@ import {
   withSceneStateParam,
 } from "@/config/scene-state";
 import { syncStickyEnv } from "@/features/discover/sticky";
-import { sweepOrphanCaches } from "./data/cache";
 import { syncIfDue } from "./data/live";
 import { pageFromSearch, withPageParam, withSourceParam } from "@/lib/url";
 import { ensureData, doRefresh, viewDataKeys } from "./page-data";
@@ -525,10 +524,9 @@ export function switchTagTab(tab: string): void {
 
 /**
  * One-time page start, before the first render: persisted preferences back
- * into the state, the URL's view, and the cache sweep.
+ * into the state and the view the address names.
  */
 function beginPage(pathname: string): void {
-  sweepOrphanCaches();
   try {
     _dp.perfId = performerIdFromPath(pathname || "");
     _dp.perfTab = perfTabFromPath(pathname || "");

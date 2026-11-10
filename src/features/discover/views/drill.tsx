@@ -41,7 +41,6 @@ interface DrillData {
   /** The stream head's confirmation, from the server (not the read time). */
   confirmedAt?: number;
   complete?: boolean;
-  cacheTrim?: { kept: number; seen: number } | null;
 }
 
 interface DrillConfig {
@@ -207,24 +206,6 @@ export function DrillView(props: { view: string }): unknown {
 
   const streamNote = streamNoteText(data, extent);
 
-  const trimNote = data.cacheTrim ? (
-    <button
-      type="button"
-      className="sdr-dp-cachetrim"
-      title={t("dp.pager.cacheTitle", {
-        kept: data.cacheTrim.kept,
-        seen: data.cacheTrim.seen,
-      })}
-      aria-label={t("dp.pager.cacheTitle", {
-        kept: data.cacheTrim.kept,
-        seen: data.cacheTrim.seen,
-      })}
-      onClick={() => pageActions().refresh()}
-    >
-      {t("dp.pager.cacheIncomplete")}
-    </button>
-  ) : null;
-
   const changePage = (next: number): void => {
     // The number is named in the address (`?p=`), so a reload or a link opens
     // this page; the view paints it at once (the pager moves under the click)
@@ -285,7 +266,6 @@ export function DrillView(props: { view: string }): unknown {
       // list grows a page at a time.
       jumpPages={jumpPages}
       loading={busy}
-      byline={trimNote}
       onPage={changePage}
       gridRef={gridRef}
       turn={turn}

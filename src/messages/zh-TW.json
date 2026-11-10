@@ -81,8 +81,6 @@
   "dp.overview.statOne": "與 {name} 同場 · {n} 部",
   "dp.overview.withMore": "與 {name} 等 {n} 位同場",
   "dp.overview.withOne": "與 {name} 同場",
-  "dp.pager.cacheIncomplete": "快取不完整",
-  "dp.pager.cacheTitle": "瀏覽器快取只裝得下最新的 {kept} / {seen} 部，點擊重新拉取。",
   "dp.pager.cached": "已抓取 {cached} 部",
   "dp.pager.confirmed": "{age}重新整理",
   "dp.pager.unconfirmed": "尚未重新整理",

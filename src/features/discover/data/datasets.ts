@@ -197,7 +197,6 @@ export interface DiscoverResult {
   includeUpcoming: boolean;
   fetchedAt?: number;
   fromCache: string;
-  cacheTrim: { kept: number; seen: number } | null;
   linked: LinkedPerformer[];
   latest: unknown[];
   actorsWithNew: unknown[];
@@ -208,7 +207,6 @@ export interface TrendingResult {
   fetchedAt?: number;
   fromCache: string;
   items: CatalogItem[];
-  cacheTrim: { kept: number; seen: number } | null;
   /** The window this read answered. */
   offset: number;
   limit: number;
@@ -382,7 +380,6 @@ function buildResult(
     includeUpcoming: base.includeUpcoming,
     fetchedAt: Date.now(),
     fromCache: "store",
-    cacheTrim: null,
     // `linked` travels with the result: the co-star derivation and the
     // view's avatars and the cards' local performer mapping all need it.
     linked: linked,
@@ -467,8 +464,7 @@ function getStreamData(
         fetchedAt: Date.now(),
         fromCache: "store",
         items: items,
-        cacheTrim: null,
-        offset,
+            offset,
         limit,
         count: toInt(result?.count),
         total: toInt(result?.total),
