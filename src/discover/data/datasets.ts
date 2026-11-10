@@ -67,13 +67,17 @@ function streamLimit(opts: DatasetOptions): number {
  *
  * A read fills exactly the window it was asked for, so those numbers would
  * leave the pager on the page it just drew. While the source has not been
- * walked to its end (`complete`) and the store still has room for another
- * page, one more page is on offer — the next turn is what finds out whether
- * it holds anything.
+ * walked to its end (`complete`), the store still has room for another page,
+ * and the list is not one the store already holds whole (`exhaustive` — a
+ * wanted/ignored view never walks the source), one more page is on offer: the
+ * next turn is what finds out whether it holds anything.
  */
 export function streamRowCount(
   result:
-    | Pick<TrendingResult, "count" | "total" | "stored" | "items" | "complete">
+    | Pick<
+        TrendingResult,
+        "count" | "total" | "stored" | "items" | "complete" | "exhaustive"
+      >
     | null
     | undefined,
   stream: "newest" | "trending",
@@ -93,6 +97,7 @@ export function streamRowCount(
         : count;
   const exhausted =
     result?.complete === true ||
+    result?.exhaustive === true ||
     stored >= STREAM_MAX_STORED ||
     perPage <= 0 ||
     known <= 0;
@@ -175,6 +180,14 @@ export interface TrendingResult {
   stored: number;
   /** The stored pages cover the source's whole list. */
   complete: boolean;
+  /**
+   * The store holds this list whole, so a page turn cannot fetch more.
+   *
+   * A wanted or ignored view reads the plugin's own decisions: the server
+   * never walks the source to fill one (there would be nothing to find), so
+   * the rows in the store are the whole answer and `count` is exact.
+   */
+  exhaustive: boolean;
 }
 
 export interface TrendingPerformersView {
@@ -400,6 +413,9 @@ function getStreamData(
         total: toInt(result?.total),
         stored: toInt(result?.stored),
         complete: result?.complete === true,
+        // A decision view is a view of the plugin's own records; the server
+        // does not walk the source for it (see `streams.decision_view`).
+        exhaustive: base.sceneState !== "normal",
       };
     });
   });

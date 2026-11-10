@@ -19,6 +19,7 @@ import {
   resolveBase,
   streamRowCount,
 } from "@/discover/data/datasets";
+import { setSessionSceneState } from "@/config/scene-state";
 
 const box = {
   name: "JavStash",
@@ -82,6 +83,7 @@ function configure(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  setSessionSceneState(null);
   configure();
 });
 
@@ -255,6 +257,25 @@ describe("getLatestData", () => {
       expect.objectContaining({ includeUpcoming: true })
     );
   });
+
+  it("marks a wanted view as the whole list, not a page to walk", async () => {
+    // The server never walks the source for a decision view: the store holds
+    // every scene the reader marked, so its count is the end of the list.
+    setSessionSceneState("wanted");
+    catalogStream.mockResolvedValue({ ...streamResult([sceneRow]), count: 1 });
+
+    const result = await getLatestData({});
+
+    expect(catalogStream).toHaveBeenCalledWith(
+      expect.objectContaining({ onlyWanted: true })
+    );
+    expect(result.exhaustive).toBe(true);
+  });
+
+  it("leaves a normal read open to the source", async () => {
+    catalogStream.mockResolvedValue(streamResult([sceneRow]));
+    expect((await getLatestData({})).exhaustive).toBe(false);
+  });
 });
 
 describe("streamRowCount", () => {
@@ -331,6 +352,24 @@ describe("streamRowCount", () => {
   it("never claims fewer rows than it drew", () => {
     expect(streamRowCount(counted({ items: [1, 2] }), "newest", 0)).toBe(2);
     expect(streamRowCount(undefined, "trending", 40)).toBe(0);
+  });
+
+  it("offers no page past a list the store already holds whole", () => {
+    // Three wanted scenes and nothing else: no page turn can add a fourth,
+    // so the pager must stop at 3 — not at "3 plus the page it hopes for".
+    expect(
+      streamRowCount(
+        counted({
+          count: 3,
+          stored: 100,
+          total: 5000,
+          items: [1],
+          exhaustive: true,
+        }),
+        "newest",
+        40
+      )
+    ).toBe(3);
   });
 });
 

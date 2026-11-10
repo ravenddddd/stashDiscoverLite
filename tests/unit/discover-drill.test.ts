@@ -197,4 +197,26 @@ describe("the drill view", () => {
     // already answered that window with nothing.
     expect(content.querySelector(".sdr-tab-footer .sdr-pager")).toBeNull();
   });
+
+  it("keeps a decision view to the rows the store holds", () => {
+    // Three wanted scenes: a page turn has nothing more to find, so the
+    // index counts three and no pager is drawn.
+    dpSetPrefs({ perPage: 40 });
+    pageState.d = {
+      newest: {
+        items: [scene(1), scene(2), scene(3)],
+        offset: 0,
+        limit: 40,
+        count: 3,
+        total: 5000,
+        stored: 100,
+        exhaustive: true,
+      },
+    };
+    const content = renderTree(
+      React.createElement(DrillView, { view: "newest" })
+    ).container;
+    expect(content.querySelectorAll(".scene-card")).toHaveLength(3);
+    expect(content.querySelector(".sdr-tab-footer .sdr-pager")).toBeNull();
+  });
 });
