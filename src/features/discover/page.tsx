@@ -40,9 +40,9 @@ import { SourcePicker } from "./ui/source-picker";
 import { ReleasedPicker } from "./ui/released-picker";
 import { SceneStatePicker } from "./ui/scene-state-picker";
 import { StateBox, errText } from "./ui/status";
-import { relTime } from "./ui/dom";
 import { Tabs } from "./ui/tabs";
 import { DISCOVER_PATH } from "@/constants";
+import { ageText } from "@/lib/age";
 import { EXTRA_VIEWS, VIEWS } from "./views/nav";
 import { DrillView } from "./views/drill";
 import { OverviewView } from "./views/overview";
@@ -114,7 +114,11 @@ function PageHead(): unknown {
 
   const updated = _dp.refreshing
     ? t("dp.shell.updating")
-    : relTime(_dp.fetchedAt);
+    : _dp.fetchedAt
+      ? t("dp.shell.updated", {
+          age: ageText(Date.now() - _dp.fetchedAt),
+        })
+      : "";
 
   return (
     <div className="sdr-dp-head">

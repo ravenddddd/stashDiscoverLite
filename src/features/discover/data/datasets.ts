@@ -464,7 +464,7 @@ function getStreamData(
         fetchedAt: Date.now(),
         fromCache: "store",
         items: items,
-            offset,
+        offset,
         limit,
         count: toInt(result?.count),
         total: toInt(result?.total),

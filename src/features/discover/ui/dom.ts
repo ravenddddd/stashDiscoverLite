@@ -25,18 +25,6 @@ export interface DiscoverItemLike {
   boxName?: string | null;
 }
 
-/** "updated 3 min ago", in the reader's language. */
-export function relTime(ts: number | null | undefined): string {
-  if (!ts) return "";
-  const seconds = Math.floor((Date.now() - ts) / 1000);
-  if (seconds < 60) return t("dp.relTime.now");
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return t("dp.relTime.minutes", { n: minutes });
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return t("dp.relTime.hours", { n: hours });
-  return t("dp.relTime.days", { n: Math.floor(hours / 24) });
-}
-
 /**
  * "today" / "in 3d" — short on purpose: the badge sits on a card cover, and
  * "in 3 days" took a quarter of a 217px cover.

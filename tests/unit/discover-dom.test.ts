@@ -4,7 +4,6 @@ import { setLocale } from "@/lib/i18n";
 import {
   daysUntilText,
   itemHaystack,
-  relTime,
   sortItems,
 } from "@/features/discover/ui/dom";
 
@@ -12,32 +11,6 @@ beforeEach(() => setLocale(""));
 afterEach(() => {
   vi.useRealTimers();
   setLocale("");
-});
-
-describe("relTime", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-11-07T12:00:00Z"));
-  });
-
-  const now = () => Date.parse("2026-11-07T12:00:00Z");
-
-  it("says nothing without a timestamp", () => {
-    expect(relTime(0)).toBe("");
-    expect(relTime(null)).toBe("");
-  });
-
-  it("counts up in the unit that reads best", () => {
-    expect(relTime(now() - 30_000)).toBe("updated just now");
-    expect(relTime(now() - 5 * 60_000)).toBe("updated 5 min ago");
-    expect(relTime(now() - 3 * 3_600_000)).toBe("updated 3 h ago");
-    expect(relTime(now() - 2 * 86_400_000)).toBe("updated 2 d ago");
-  });
-
-  it("follows the UI language", () => {
-    setLocale("zh-CN");
-    expect(relTime(now() - 5 * 60_000)).toBe("更新于 5 分钟前");
-  });
 });
 
 describe("daysUntilText", () => {
