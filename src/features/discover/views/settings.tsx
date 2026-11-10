@@ -43,12 +43,9 @@ import { readSubscriptionCounts, type SourceCounts } from "@/api/subscriptions";
 import { getStashBoxes } from "@/config/boxes";
 import { runPluginOp } from "@/api/plugin-op";
 import { entityStates, type EntityStateRow } from "@/api/entities";
-import {
-  STATE_FIELD,
-  type EntityKind,
-} from "@/features/entity/entity-state-api";
+import type { EntityKind } from "@/features/entity/entity-state-api";
 import { boxNameForEndpoint } from "@/lib/box-name";
-import { stashListUrl } from "@/lib/stash-list";
+import { entityStateListUrl } from "@/features/entity/native-list-link";
 import { pageActions } from "../context";
 import type { BoxLike } from "../data/source";
 import { notifyPage, pageState as state } from "../state";
@@ -653,35 +650,6 @@ function SyncSection(): unknown {
   );
 }
 
-const LIST_OF: Record<EntityKind, string> = {
-  performer: "performers",
-  studio: "studios",
-  tag: "tags",
-};
-
-/**
- * The native list for one kind on one source, filtered to what that source's
- * row counted.
- *
- * Two criteria, ANDed: the state field (which lives on the library record) and
- * a link to this source (which is what the row counts). Without the second,
- * the link would open every ignored entity in the library — the same names on
- * whoever else linked them — instead of the row the reader clicked.
- */
-function nativeIgnoredUrl(kind: EntityKind, endpoint: string): string {
-  return stashListUrl(LIST_OF[kind], [
-    {
-      type: "custom_fields",
-      value: [{ field: STATE_FIELD, value: ["ignored"], modifier: "EQUALS" }],
-    },
-    {
-      type: "stash_id_endpoint",
-      value: { endpoint, stashID: "" },
-      modifier: "NOT_NULL",
-    },
-  ]);
-}
-
 /** One kind's ignored count; a link into Stash's list when it is not zero. */
 function IgnoredCount(props: {
   kind: EntityKind;
@@ -701,7 +669,7 @@ function IgnoredCount(props: {
   return (
     <a
       className="sdr-source-count"
-      href={nativeIgnoredUrl(props.kind, props.endpoint)}
+      href={entityStateListUrl(props.kind, "ignored", props.endpoint)}
       title={props.label}
       aria-label={props.label}
     >

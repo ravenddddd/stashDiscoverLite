@@ -20,6 +20,8 @@ import {
 } from "@/config/source-order";
 import { clearSessionSource, sessionSource } from "@/config/session-source";
 import { boxNameForEndpoint } from "@/lib/box-name";
+import { type EntityKind } from "@/features/entity/entity-state-api";
+import { entityStateListUrl } from "@/features/entity/native-list-link";
 import { t } from "@/lib/i18n";
 import {
   Badge,
@@ -31,17 +33,38 @@ import {
 } from "@/native/stash";
 import { React } from "@/ui/react";
 
-/** One subscribed count: the glyph and the number, on the row's line. */
+/**
+ * One subscribed count: the glyph and the number, on the row's line.
+ *
+ * A count that is not zero is a link into Stash's own list for that kind,
+ * filtered to the same thing the number counts — this state on this source —
+ * so the page behind it agrees with the number that opened it.
+ */
 function Count(props: {
+  kind: EntityKind;
+  endpoint: string;
   icon: unknown;
   value: number;
   label: string;
 }): unknown {
+  if (!props.value) {
+    return (
+      <span className="sdr-source-count" title={props.label}>
+        <Icon icon={props.icon} />
+        <span>{props.value}</span>
+      </span>
+    );
+  }
   return (
-    <span className="sdr-source-count" title={props.label}>
+    <a
+      className="sdr-source-count"
+      href={entityStateListUrl(props.kind, "subscribed", props.endpoint)}
+      title={props.label}
+      aria-label={props.label}
+    >
       <Icon icon={props.icon} />
       <span>{props.value}</span>
-    </span>
+    </a>
   );
 }
 
@@ -155,16 +178,22 @@ export function SourceOrderList(props: {
             {countsFor ? (
               <span className="sdr-source-counts">
                 <Count
+                  kind="performer"
+                  endpoint={entry.endpoint}
                   icon={faUser}
                   value={countsFor.performers}
                   label={t("dp.settings.countPerformers")}
                 />
                 <Count
+                  kind="studio"
+                  endpoint={entry.endpoint}
                   icon={faVideo}
                   value={countsFor.studios}
                   label={t("dp.settings.countStudios")}
                 />
                 <Count
+                  kind="tag"
+                  endpoint={entry.endpoint}
                   icon={faTags}
                   value={countsFor.tags}
                   label={t("dp.settings.countTags")}
