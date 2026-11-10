@@ -228,26 +228,38 @@ function CardPopovers(props: {
             </Button>
           </HoverPopover>
         ) : null}
+        {/*
+          Wrapped like the count buttons: they sit inside a HoverPopover's
+          div, so they are not direct `.btn` children of the group. A bare
+          Button here *would* be one, and Bootstrap's
+          `.btn-group > .btn { flex: 1 1 auto }` would then stretch it across
+          the row and fling the glyph to the far edge. The wrapper keeps it at
+          its natural size beside the counts, as native draws its row.
+        */}
         {view.decision ? (
-          <OverlayTrigger
-            placement="bottom"
-            overlay={
-              <Tooltip id="sdr-decision-tooltip">
-                {t(
+          <div className="sdr-card-decision">
+            <OverlayTrigger
+              placement="bottom"
+              overlay={
+                <Tooltip id="sdr-decision-tooltip">
+                  {t(
+                    view.decision === "ignored"
+                      ? "card.ignored"
+                      : "modal.wanted"
+                  )}
+                </Tooltip>
+              }
+            >
+              <Button
+                className="minimal"
+                aria-label={t(
                   view.decision === "ignored" ? "card.ignored" : "modal.wanted"
                 )}
-              </Tooltip>
-            }
-          >
-            <Button
-              className="minimal"
-              aria-label={t(
-                view.decision === "ignored" ? "card.ignored" : "modal.wanted"
-              )}
-            >
-              <Icon icon={view.decision === "ignored" ? faEyeSlash : faEye} />
-            </Button>
-          </OverlayTrigger>
+              >
+                <Icon icon={view.decision === "ignored" ? faEyeSlash : faEye} />
+              </Button>
+            </OverlayTrigger>
+          </div>
         ) : null}
       </ButtonGroup>
     </>

@@ -1,0 +1,104 @@
+// @vitest-environment jsdom
+/**
+ * The card's popover row is a `.btn-group`, and Bootstrap's
+ * `.btn-group > .btn { flex: 1 1 auto }` only reaches *direct* button
+ * children. Stash wraps each of its count buttons in a `HoverPopover` div, so
+ * nothing in a native row is a direct `.btn`; a decision button added without
+ * such a wrapper is, and the rule then stretches it across the whole row and
+ * flings its glyph to the far edge. These tests pin the row's shape, because
+ * jsdom cannot see the layout the rule causes.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render } from "@testing-library/react";
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
+import { setLocale } from "@/lib/i18n";
+import { installReactDom } from "./helpers/react-dom";
+import { SceneCard } from "@/ui/scene-card";
+import { buildSceneCardView } from "@/ui/scene-card-view";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  setLocale("");
+  installReactDom();
+});
+
+afterEach(cleanup);
+
+function view(decision: "wanted" | "ignored" | null) {
+  return buildSceneCardView(
+    {
+      scene: {
+        id: "s1",
+        title: "T",
+        code: "ABC-001",
+        details: "",
+        release_date: "2024-01-01",
+        duration: 3600,
+        urls: [],
+        studio: { id: "st", name: "Studio" },
+        performers: [
+          { as: "", performer: { id: "p1", name: "A", images: [] } },
+        ],
+        tags: [{ id: "t1", name: "Tag" }],
+        images: [],
+      },
+    },
+    {
+      zoom: 0,
+      sourceCount: 1,
+      showIgnored: true,
+      ignored: false,
+      decision,
+      today: "2026-01-01",
+    }
+  );
+}
+
+function row(decision: "wanted" | "ignored" | null): HTMLElement | null {
+  const container = render(
+    React.createElement(SceneCard, {
+      view: view(decision),
+      endpoint: "https://box.test/graphql",
+    })
+  ).container;
+  return container.querySelector<HTMLElement>(".card-popovers");
+}
+
+describe("the scene card's popover row", () => {
+  it("keeps the decision button out of Bootstrap's flex stretch", () => {
+    const popovers = row("wanted");
+    expect(popovers).not.toBeNull();
+    const button = popovers?.querySelector(".sdr-card-decision .btn");
+    expect(button).not.toBeNull();
+    // No direct `.btn` child anywhere in the row: that is exactly what keeps
+    // `.btn-group > .btn { flex: 1 1 auto }` from stretching any of them.
+    const directButtons = Array.from(popovers?.children ?? []).filter((el) =>
+      el.classList.contains("btn")
+    );
+    expect(directButtons).toHaveLength(0);
+  });
+
+  it("draws the decision glyph the row's tooltip names", () => {
+    const wanted = row("wanted");
+    expect(
+      wanted
+        ?.querySelector(".sdr-card-decision .btn")
+        ?.getAttribute("aria-label")
+    ).toBe("Wanted");
+    const ignored = row("ignored");
+    expect(
+      ignored
+        ?.querySelector(".sdr-card-decision .btn")
+        ?.getAttribute("aria-label")
+    ).toBe("Ignored");
+  });
+
+  it("leaves the row untouched when there is no decision", () => {
+    const popovers = row(null);
+    expect(popovers).not.toBeNull();
+    expect(popovers?.querySelector(".sdr-card-decision")).toBeNull();
+  });
+});
