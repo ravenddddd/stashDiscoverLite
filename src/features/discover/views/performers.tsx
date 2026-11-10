@@ -130,6 +130,7 @@ export function PerformersView(): unknown {
         country: group.performer.country,
         sub: subLatest(group.newest || ""),
         badge: t("dp.overview.new", { n: count }),
+        badgeTone: "new",
         // On this card the count is the new works: that is what the reader is
         // looking at, and the page it opens lists exactly them.
         sceneCount: count,
@@ -158,6 +159,7 @@ export function PerformersView(): unknown {
         country: coStar.meta.country,
         partners: coStar.coWith,
         badge: t("dp.overview.coStar"),
+        badgeTone: "co",
         sceneCount: coStar.scenes,
         onOpen: () => {
           pageActions().openPerformer({

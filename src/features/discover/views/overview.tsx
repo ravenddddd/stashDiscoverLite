@@ -198,6 +198,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
             country: group.performer.country,
             sub: subLatest(group.newest || ""),
             badge: t("dp.overview.new", { n: count }),
+            badgeTone: "new",
             // The count is the new works, and it opens the page that lists
             // them (the performer's recent tab) rather than the library's
             // whole scene list.
@@ -313,6 +314,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
         country: coStar.meta.country,
         partners: coStar.coWith,
         badge: t("dp.overview.coStar"),
+        badgeTone: "co",
         sceneCount: coStar.scenes,
         onOpen: () => {
           pageActions().openPerformer({
@@ -556,6 +558,7 @@ export function trendingPerfCards(options: {
       birthDate: performer.birthDate,
       country: performer.country,
       badge: t("dp.overview.rank", { rank }),
+      badgeTone: "rank",
       sceneCount: performer.sceneCount,
       onOpen: () => {
         pageActions().openPerformer({

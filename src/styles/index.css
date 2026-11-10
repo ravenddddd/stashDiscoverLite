@@ -118,19 +118,6 @@ body.sdr-modal-metrics.modal-open {
   white-space: nowrap;
   pointer-events: none;
 }
-.sdr-overlay-preview {
-  position: absolute;
-  top: 0.7rem;
-  left: 0.7rem;
-  z-index: 9;
-  background: rgba(121, 80, 242, 0.92);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 3px;
-  pointer-events: none;
-}
 .sdr-card-grid .scene-card.sdr-scene-card .card-section .card-popovers {
   display: flex !important;
 }
@@ -1085,27 +1072,46 @@ body.sdr-modal-metrics.modal-open {
   height: 100%;
   min-width: 0;
 }
+/* The card's badge, in Stash's corner-ribbon shape: `rating-banner` gives the
+   geometry (rotated, uppercase, over the portrait); only the colour is ours,
+   because no native class names this state. */
+.sdr-card-ribbon {
+  background: color-mix(in srgb, var(--sdr-sx-acc) 82%, #000);
+  font-size: 0.85rem;
+  letter-spacing: 0;
+  /* A fixed band with the word centred in it: the native padding is sized for
+     "Rating: 5", and a shorter word in that padding sits off-centre once the
+     band is rotated into the corner. */
+  width: 160px;
+  padding: 4px 0;
+  text-align: center;
+  pointer-events: none;
+}
+/* Three things wear a ribbon; the colour says which. The hues are the ones the
+   old module icons used, so the page keeps its own palette. */
+.sdr-card-ribbon-new {
+  background: color-mix(in srgb, #34d399 62%, #000);
+}
+.sdr-card-ribbon-co {
+  background: color-mix(in srgb, #f472b6 58%, #000);
+}
+.sdr-card-ribbon-rank {
+  background: color-mix(in srgb, #fb923c 62%, #000);
+}
+/* The scene card's preview/countdown: the pill's purple, darkened the way the
+   other ribbons are — a bright hue over a cover reads as a sticker rather than
+   a stamp. */
+.sdr-card-ribbon-preview {
+  /* 72% of the hue over black, then a little transparency so the cover shows
+     through the way the native banners' do. */
+  background: rgba(87, 58, 174, 0.9);
+}
 .sdr-performer-sub {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .sdr-dp-nw { white-space: nowrap; }
-.sdr-overlay-days {
-  position: absolute;
-  top: 0.7rem;
-  left: 0.7rem;
-  /* 与 .sdr-overlay-box / -preview 一样显式抬层：封面上不止一个角标，
-     层叠顺序不该依赖 DOM 插入先后（原生 .studio-overlay 是 z-index:8）。 */
-  z-index: 9;
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--sdr-sx-gr) 85%, black 15%);
-  color: #fff;
-  font-size: 10.5px;
-  font-weight: 700;
-  pointer-events: none;
-}
 .sdr-overlay-inlib {
   position: absolute;
   top: 0.7rem;
@@ -1135,7 +1141,6 @@ body.sdr-modal-metrics.modal-open {
   letter-spacing: 0.02em;
   pointer-events: none;
 }
-.sdr-overlay-ignored ~ .sdr-overlay-preview { top: 2.45rem; }
 .sdr-dp-subtabs { margin: 0 0 14px; }
 .sdr-dp-extbtn {
   position: absolute;

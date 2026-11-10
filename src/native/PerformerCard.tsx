@@ -115,6 +115,8 @@ export function PerformerCard(props: {
   onOpen(): void;
   /** A short label for the line under the name (new releases, co-star, rank). */
   badge?: string | null;
+  /** What the badge is about; it picks the ribbon's colour. */
+  badgeTone?: "new" | "co" | "rank";
   /** The line under the name; the age line when absent. */
   sub?: unknown;
   /** The performer's scene and image counts, shown in the native count row. */
@@ -172,24 +174,34 @@ export function PerformerCard(props: {
         }
         image={<PerformerCardImage name={name} src={imageSrc} />}
         overlays={
-          country ? (
-            <span className="sdr-performer-country">
-              <CountryFlag
-                className="performer-card__country-flag"
-                country={country}
-                includeOverlay
-              />
-              <span className="performer-card__country-string">{country}</span>
-            </span>
-          ) : null
+          <>
+            {props.badge ? (
+              // Stash's corner ribbon, the shape its rating banner is drawn
+              // with; only the colour is ours, since no native class names
+              // this state.
+              <div
+                className={`rating-banner sdr-card-ribbon sdr-card-ribbon-${props.badgeTone ?? "new"}`}
+              >
+                {props.badge}
+              </div>
+            ) : null}
+            {country ? (
+              <span className="sdr-performer-country">
+                <CountryFlag
+                  className="performer-card__country-flag"
+                  country={country}
+                  includeOverlay
+                />
+                <span className="performer-card__country-string">
+                  {country}
+                </span>
+              </span>
+            ) : null}
+          </>
         }
         details={
-          props.badge || props.sub ? (
-            <div className="sdr-performer-sub">
-              {props.badge ? <span>{props.badge}</span> : null}
-              {props.badge && props.sub ? " · " : null}
-              {props.sub}
-            </div>
+          props.sub ? (
+            <div className="sdr-performer-sub">{props.sub}</div>
           ) : age ? (
             <div className="performer-card__age">
               {tn("age_on_date", { age })}

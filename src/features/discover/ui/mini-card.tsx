@@ -23,6 +23,8 @@ export interface MiniCardOptions {
   sub?: unknown;
   /** A short label for the line under the name. */
   badge?: string;
+  /** What the badge is about, for the ribbon's colour. */
+  badgeTone?: "new" | "co" | "rank";
   /** The performer's scene and image counts, for the native count row. */
   sceneCount?: number;
   imageCount?: number;
@@ -54,6 +56,7 @@ export function MiniPerfCard(props: MiniCardOptions): unknown {
         country: props.country,
       }}
       badge={props.badge}
+      badgeTone={props.badgeTone}
       sub={props.sub}
       sceneCount={props.sceneCount}
       imageCount={props.imageCount}

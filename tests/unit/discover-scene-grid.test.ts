@@ -93,7 +93,10 @@ describe("sceneGrid", () => {
       days: true,
     });
     const card = grid.querySelectorAll(".sdr-scene-card")[0] as HTMLElement;
-    expect(card.querySelector(".sdr-overlay-days")?.textContent).toBe("in 3d");
+    // Both marks are one ribbon now: the countdown takes the preview's place,
+    // in the shape Stash draws its rating banner with.
+    const ribbon = card.querySelector(".rating-banner.sdr-card-ribbon-preview");
+    expect(ribbon?.textContent).toBe("in 3d");
     expect(card.querySelector(".sdr-overlay-preview")).toBeNull();
   });
 

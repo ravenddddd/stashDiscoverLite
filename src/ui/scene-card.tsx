@@ -235,6 +235,15 @@ export function SceneCard(props: SceneCardProps): unknown {
     `scene-card zoom-${view.zoom} sdr-scene-card` +
     (props.selected ? " is-sel" : "");
 
+  // The countdown ("3 days") takes the preview pill's place where the page
+  // asks for one; both are the same mark and now the same ribbon.
+  const upcomingMark =
+    props.countdown !== undefined
+      ? props.countdown || null
+      : view.previewBadge
+        ? t("card.preview")
+        : null;
+
   return (
     <GridCard
       className={className}
@@ -260,12 +269,13 @@ export function SceneCard(props: SceneCardProps): unknown {
           {view.ignoredBadge ? (
             <span className="sdr-overlay-ignored">{t("card.ignored")}</span>
           ) : null}
-          {props.countdown !== undefined ? (
-            props.countdown ? (
-              <span className="sdr-overlay-days">{props.countdown}</span>
-            ) : null
-          ) : view.previewBadge ? (
-            <span className="sdr-overlay-preview">{t("card.preview")}</span>
+          {upcomingMark ? (
+            // Stash's corner ribbon, the shape its rating banner is drawn
+            // with: the preview's own badge was a fifth visual language over
+            // a cover that native gives two.
+            <div className="rating-banner sdr-card-ribbon sdr-card-ribbon-preview">
+              {upcomingMark}
+            </div>
           ) : null}
           {props.inLib ? (
             <span className="sdr-overlay-inlib" title={t("dp.card.knownTitle")}>
