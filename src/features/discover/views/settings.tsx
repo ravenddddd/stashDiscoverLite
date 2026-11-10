@@ -46,6 +46,10 @@ import { entityStates, type EntityStateRow } from "@/api/entities";
 import type { EntityKind } from "@/features/entity/entity-state-api";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { entityStateListUrl } from "@/features/entity/native-list-link";
+import {
+  ImportFavoritesSection,
+  type ImportFavoritesResult,
+} from "@/features/entity/import-favorites";
 import { pageActions } from "../context";
 import type { BoxLike } from "../data/source";
 import { notifyPage, pageState as state } from "../state";
@@ -770,10 +774,39 @@ function IgnoredEntitiesSection(): unknown {
   );
 }
 
+export /**
+ * "Import favourites": Stash's own heart, turned into this plugin's follow.
+ *
+ * The dialog does the work; this only says what came of it and refetches the
+ * page behind it, because the subscriptions the reader just made are what the
+ * dashboards read.
+ */
+function FavoritesSection(): unknown {
+  return (
+    <SettingSection heading={t("dp.favorites.heading")}>
+      <ImportFavoritesSection
+        onDone={(result: ImportFavoritesResult) => {
+          pageActions().toast(
+            result.skipped
+              ? t("dp.favorites.doneSkipped", {
+                  n: result.subscribed,
+                  skipped: result.skipped,
+                })
+              : t("dp.favorites.done", { n: result.subscribed })
+          );
+          reloadDatasets();
+        }}
+      />
+    </SettingSection>
+  );
+}
+
 export function SettingsView(): unknown {
   return (
     <div className="sdr-dp-settings">
       <PluginSettingsSection />
+
+      <FavoritesSection />
 
       <SyncSection />
 

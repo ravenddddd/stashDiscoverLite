@@ -153,6 +153,50 @@ function StubFormCheck(props: AnyProps): unknown {
   );
 }
 
+/**
+ * react-bootstrap's `Modal` and its statics.
+ *
+ * Rendered in place (no portal): jsdom has no stacking to reproduce, and the
+ * assertions are about the dialog's content. `show` false renders nothing,
+ * as the real component does without its transition.
+ */
+function StubModal(props: AnyProps): unknown {
+  const {
+    show = true,
+    onHide,
+    className,
+    dialogClassName,
+    size,
+    centered,
+    keyboard,
+    children,
+    ...rest
+  } = props;
+  if (!show) return null;
+  return React.createElement(
+    "div",
+    { ...rest, className: cx("modal", "show", className as string) },
+    React.createElement(
+      "div",
+      {
+        className: cx(
+          "modal-dialog",
+          size && `modal-${String(size)}`,
+          dialogClassName as string
+        ),
+      },
+      React.createElement("div", { className: "modal-content" }, children)
+    )
+  );
+}
+
+const StubModalComponent = Object.assign(StubModal, {
+  Header: withPrefix("div", "modal-header"),
+  Body: withPrefix("div", "modal-body"),
+  Footer: withPrefix("div", "modal-footer"),
+  Title: withPrefix("div", "modal-title"),
+});
+
 const NavContext = React.createContext<{
   activeKey?: unknown;
   onSelect?: (key: unknown) => void;
@@ -229,6 +273,7 @@ export function nativeBootstrapStubs(): Record<string, unknown> {
     ButtonToolbar: withPrefix("div", "btn-toolbar"),
     Card: StubCard,
     Form: StubForm,
+    Modal: StubModalComponent,
     Nav: StubNavComponent,
     // A tooltip trigger is its child: the overlay never shows in jsdom, and
     // the child is the button the assertions are about.
