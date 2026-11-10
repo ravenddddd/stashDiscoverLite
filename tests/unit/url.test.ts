@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appUrl, pageFromSearch, withPageParam } from "@/lib/url";
+import {
+  appUrl,
+  pageFromSearch,
+  withPageParam,
+  withSourceParam,
+} from "@/lib/url";
 
 function withBase(baseURI: string) {
   vi.stubGlobal("document", { baseURI });
@@ -66,5 +71,20 @@ describe("the list page in the address", () => {
       "/x?upcoming=0&p=3#top"
     );
     expect(withPageParam("/x?upcoming=0", 1)).toBe("/x?upcoming=0");
+  });
+});
+
+describe("the source in the address", () => {
+  it("writes it, and drops it for null", () => {
+    expect(withSourceParam("/x", "https://b/graphql")).toBe(
+      "/x?endpoint=https%3A%2F%2Fb%2Fgraphql"
+    );
+    expect(withSourceParam("/x?p=2", "https://b/graphql")).toBe(
+      "/x?p=2&endpoint=https%3A%2F%2Fb%2Fgraphql"
+    );
+    expect(
+      withSourceParam("/x?endpoint=https%3A%2F%2Fa%2Fgraphql&p=2", null)
+    ).toBe("/x?p=2");
+    expect(withSourceParam("/x#top", "")).toBe("/x#top");
   });
 });

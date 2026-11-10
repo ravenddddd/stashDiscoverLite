@@ -34,6 +34,7 @@ import { FilteredToolbar } from "@/ui/filtered-toolbar";
 import { SceneGrid, SceneList } from "@/ui/scene-list";
 import { layoutCardGrid } from "@/ui/card-grid";
 import { streamExtent, type TrendingResult } from "../data/datasets";
+import { DrillSourceSwitch } from "../ui/drill-source-switch";
 import { ageText } from "@/lib/age";
 
 interface DrillData {
@@ -324,6 +325,7 @@ export function DrillView(props: { view: string }): unknown {
           sceneState={sceneState}
           onSceneState={(next) => pageActions().setSceneState?.(next)}
           status={streamNote}
+          sourceSwitch={<DrillSourceSwitch />}
         />
       }
       index={

@@ -65,6 +65,12 @@ export interface PageState {
   /** The tag page's tab, as the address names it (`scenes`, `recent`). */
   tagTab: string | null;
   /**
+   * The page layer of the source choice for the list views: the address's
+   * `endpoint` parameter, or null when the session pick (or the settings'
+   * order) answers. Never saved.
+   */
+  sourceEndpoint: string | null;
+  /**
    * The page layer of the released filter: what the address's `upcoming`
    * parameter says, or null when it names nothing (see
    * `config/released-preference`). Never saved.
@@ -112,6 +118,7 @@ export const pageState: PageState = {
   tagId: null,
   tagEndpoint: null,
   tagTab: null,
+  sourceEndpoint: null,
   includeUpcoming: null,
   sceneState: null,
   csize: 1,

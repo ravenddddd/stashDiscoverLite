@@ -32,7 +32,7 @@ import {
   resolveSource,
   type Source,
 } from "./source";
-import { LS_PREFIX, MAX_STREAM_PAGE_SIZE } from "../state";
+import { LS_PREFIX, MAX_STREAM_PAGE_SIZE, pageState } from "../state";
 
 /** The catalog read caps a page; the newest one is what the page shows. */
 export const DISCOVER_FILM_LIMIT = 200;
@@ -278,7 +278,13 @@ export function resolveBase(): Promise<DiscoverBase> {
   ]).then((r) => {
     const boxes = (r[0] || []).filter((b) => b?.endpoint);
     const yml = r[1] || {};
-    const src = resolveSource(boxes, yml, sessionSource());
+    // The list views' own source first (the address), then this tab's pick,
+    // then the settings' order.
+    const src = resolveSource(
+      boxes,
+      yml,
+      pageState.sourceEndpoint || sessionSource()
+    );
     if (!src) throw { sdrKind: "no-box", message: "no stash-box configured" };
     // One window for both jobs: `Sync` crawls it, and the feed shows it. The
     // old page-level lookback was a second number that could disagree with

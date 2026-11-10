@@ -49,6 +49,11 @@ export interface PageActions {
    */
   setSceneState?(sceneState: SceneStateFilter | null): void;
   /**
+   * Name the source the list views read in the address (`endpoint=…`), or
+   * drop it (null) so the session pick and the settings' order answer.
+   */
+  setSourceEndpoint?(endpoint: string | null): void;
+  /**
    * Name the list's page in the address (`?p=3`). The view re-reads the window
    * itself; this only moves the number so a reload or a link opens it.
    */

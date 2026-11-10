@@ -21,6 +21,7 @@ import {
   streamExtent,
 } from "@/discover/data/datasets";
 import { setSessionSceneState } from "@/config/scene-state";
+import { pageState } from "@/discover/state";
 
 const box = {
   name: "JavStash",
@@ -123,6 +124,27 @@ describe("resolveBase", () => {
   it("reports a missing source as a typed failure", async () => {
     configure({ getStashBoxes: () => Promise.resolve([]) });
     await expect(resolveBase()).rejects.toMatchObject({ sdrKind: "no-box" });
+  });
+});
+
+describe("resolveBase and the source", () => {
+  const twoBoxes = () =>
+    Promise.resolve([
+      { name: "A", endpoint: "https://a/graphql", api_key: "k" },
+      { name: "B", endpoint: "https://b/graphql", api_key: "k" },
+    ]);
+
+  it("lets the list's own pick answer above the settings' order", async () => {
+    configure({ getStashBoxes: twoBoxes });
+    pageState.sourceEndpoint = "https://b/graphql";
+    expect((await resolveBase()).source.endpoint).toBe("https://b/graphql");
+    pageState.sourceEndpoint = null;
+  });
+
+  it("falls back to the settings' order when the address names none", async () => {
+    configure({ getStashBoxes: twoBoxes });
+    pageState.sourceEndpoint = null;
+    expect((await resolveBase()).source.endpoint).toBe("https://a/graphql");
   });
 });
 

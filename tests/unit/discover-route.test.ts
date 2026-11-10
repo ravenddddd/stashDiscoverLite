@@ -191,11 +191,13 @@ describe("the toolbars' filters", () => {
     pageState.view = "newest";
     pageState.includeUpcoming = false;
     pageState.sceneState = "ignored";
+    pageState.sourceEndpoint = "https://b/graphql";
     switchView("trending");
     // The session pick (or the default behind it) answers again, and the
     // address the view is entered by carries neither parameter.
     expect(pageState.includeUpcoming).toBeNull();
     expect(pageState.sceneState).toBeNull();
+    expect(pageState.sourceEndpoint).toBeNull();
     expect(pathForView("trending")).toBe("/plugins/stashDiscoverLite/trending");
   });
 
@@ -222,6 +224,17 @@ describe("the page in the address", () => {
     pageState.page = 3;
     expect(pathForView("newest")).toBe("/plugins/stashDiscoverLite/newest?p=3");
     pageState.page = 1;
+    expect(pathForView("newest")).toBe("/plugins/stashDiscoverLite/newest");
+  });
+
+  it("names the list's source for the windowed views", () => {
+    pageState.view = "newest";
+    pageState.page = 1;
+    pageState.sourceEndpoint = "https://b/graphql";
+    expect(pathForView("newest")).toBe(
+      "/plugins/stashDiscoverLite/newest?endpoint=https%3A%2F%2Fb%2Fgraphql"
+    );
+    pageState.sourceEndpoint = null;
     expect(pathForView("newest")).toBe("/plugins/stashDiscoverLite/newest");
   });
 

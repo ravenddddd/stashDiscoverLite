@@ -27,7 +27,7 @@ import {
 import { syncStickyEnv } from "@/features/discover/sticky";
 import { sweepOrphanCaches } from "./data/cache";
 import { syncIfDue } from "./data/live";
-import { pageFromSearch, withPageParam } from "@/lib/url";
+import { pageFromSearch, withPageParam, withSourceParam } from "@/lib/url";
 import { ensureData, doRefresh, viewDataKeys } from "./page-data";
 import {
   dpPrefs,
@@ -363,9 +363,12 @@ export function pathForView(view: string): string {
     withUpcomingParam(viewPath(view), _dp.includeUpcoming),
     _dp.sceneState
   );
-  // The page rides in the address only where it is the read's window; the
-  // entity pages keep their own pager.
-  return PAGED_VIEWS.has(view) ? withPageParam(base, _dp.page) : base;
+  // The page and the source ride in the address only where they are the
+  // read's own window and source; the entity pages keep their own pager and
+  // name their entity's source through `endpoint` too, so the two never mix.
+  return PAGED_VIEWS.has(view)
+    ? withPageParam(withSourceParam(base, _dp.sourceEndpoint), _dp.page)
+    : base;
 }
 
 /** The view's own address, before the page-layer parameters are added. */
@@ -417,9 +420,16 @@ function viewPath(view: string): string {
  * re-read; without one there is nothing to drop and nothing to reload.
  */
 function dropPageFilters(): boolean {
-  if (_dp.includeUpcoming === null && _dp.sceneState === null) return false;
+  if (
+    _dp.includeUpcoming === null &&
+    _dp.sceneState === null &&
+    _dp.sourceEndpoint === null
+  ) {
+    return false;
+  }
   _dp.includeUpcoming = null;
   _dp.sceneState = null;
+  _dp.sourceEndpoint = null;
   reloadViewData();
   return true;
 }
@@ -510,6 +520,9 @@ function beginPage(pathname: string): void {
     _dp.tagId = tagIdFromPath(pathname || "");
     _dp.tagTab = tagTabFromPath(pathname || "");
     _dp.tagEndpoint = endpointFromSearch(String(window.location.search || ""));
+    _dp.sourceEndpoint = endpointFromSearch(
+      String(window.location.search || "")
+    );
     _dp.includeUpcoming = includeUpcomingFromSearch(
       String(window.location.search || "")
     );
@@ -605,6 +618,22 @@ function replaceAddress(target: string): void {
   } catch {
     /* a blocked history write still applies the choice on screen */
   }
+}
+
+/**
+ * Names the source the list views read, in the address (`endpoint=…`).
+ *
+ * The page layer of the source choice: it belongs to this address, above the
+ * session pick and the settings' order, and a view switch drops it with the
+ * other page layers. `null` returns to the lower layers.
+ */
+export function setSourceEndpoint(endpoint: string | null): void {
+  const next = String(endpoint ?? "").trim() || null;
+  if (_dp.sourceEndpoint === next) return;
+  _dp.sourceEndpoint = next;
+  replaceAddress(pathForView(_dp.view));
+  reloadViewData();
+  notifyPage();
 }
 
 /**
@@ -758,6 +787,11 @@ export function syncViewFromLocation(): void {
   _dp.perfEndpoint = endpointFromSearch(String(window.location.search || ""));
   _dp.studioEndpoint = endpointFromSearch(String(window.location.search || ""));
   _dp.tagEndpoint = endpointFromSearch(String(window.location.search || ""));
+  const sourceEndpoint = endpointFromSearch(
+    String(window.location.search || "")
+  );
+  const sourceChanged = sourceEndpoint !== _dp.sourceEndpoint;
+  _dp.sourceEndpoint = sourceEndpoint;
   const upcoming = includeUpcomingFromSearch(
     String(window.location.search || "")
   );
@@ -777,14 +811,17 @@ export function syncViewFromLocation(): void {
   const pageChanged = page !== _dp.page;
   if (_dp.view === view) {
     if (pageChanged) _dp.page = page;
-    if (upcomingChanged || sceneStateChanged || pageChanged) reloadViewData();
+    if (upcomingChanged || sceneStateChanged || pageChanged || sourceChanged) {
+      reloadViewData();
+    }
     if (
       tabChanged ||
       studioTabChanged ||
       tagTabChanged ||
       upcomingChanged ||
       sceneStateChanged ||
-      pageChanged
+      pageChanged ||
+      sourceChanged
     ) {
       notifyPage();
     }

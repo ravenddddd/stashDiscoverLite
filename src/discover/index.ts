@@ -33,6 +33,7 @@ import {
   setIncludeUpcoming,
   setPage,
   setSceneState,
+  setSourceEndpoint,
   switchPerfTab,
   switchStudioTab,
   switchTagTab,
@@ -83,6 +84,7 @@ export function installDiscoverPage(): void {
     },
     loadDataset: (key, force) => loadDataset(key, force),
     setPage: (page) => setPage(page),
+    setSourceEndpoint: (endpoint) => setSourceEndpoint(endpoint),
     ensureViewData: () => {
       ensureData(viewDataKeys(_dp.view));
     },
