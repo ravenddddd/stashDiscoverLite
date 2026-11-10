@@ -57,7 +57,7 @@ def _rows(conn, path):
                 source=source, table=table, fields=fields, links=links,
                 id=id_col,
             )
-            for _local_id, name, value, endpoint, stash_id in conn.execute(
+            for local_id, name, value, endpoint, stash_id in conn.execute(
                 sql, (STATE_FIELD,)
             ):
                 state = str(value or "").strip().lower()
@@ -68,7 +68,8 @@ def _rows(conn, path):
                 if state not in STATES or not endpoint or not box_id:
                     continue
                 rows.append(
-                    (endpoint, kind, box_id, state, str(name or "").strip())
+                    (endpoint, kind, box_id, state, str(name or "").strip(),
+                     str(local_id))
                 )
     return rows
 

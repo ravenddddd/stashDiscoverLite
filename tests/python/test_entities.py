@@ -133,6 +133,8 @@ class EntityStatesTest(unittest.TestCase):
                 "box_id": "p1",
                 "state": "subscribed",
                 "name": "Aoi",
+                # The settings list restores by writing the field on this id.
+                "local_id": "1",
             },
         )
         self.assertEqual(by_key[("performer", "p9")]["state"], "subscribed")

@@ -144,6 +144,7 @@ CREATE TABLE IF NOT EXISTS entity_states (
   box_id TEXT NOT NULL,
   state TEXT NOT NULL,
   name TEXT NOT NULL DEFAULT '',
+  local_id TEXT NOT NULL DEFAULT '',
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (endpoint, kind, box_id)
 ) WITHOUT ROWID;
@@ -417,6 +418,25 @@ def _migrate_v26(conn):
         conn.execute(statement)
 
 
+def _migrate_v27(conn):
+    """`entity_states`: the subscribed/ignored mirror, one row per source link.
+
+    `_create` is idempotent and builds the table on a database that never had
+    it; the column check repairs a development database that was opened
+    between the version bump and this migration, where the table exists
+    without `local_id`.
+    """
+    _create(conn)
+    columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(entity_states)")
+    }
+    if "local_id" not in columns:
+        conn.execute(
+            "ALTER TABLE entity_states"
+            " ADD COLUMN local_id TEXT NOT NULL DEFAULT ''"
+        )
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
@@ -425,6 +445,7 @@ MIGRATIONS = (
     (24, _migrate_v24),
     (25, _migrate_v25),
     (26, _migrate_v26),
+    (27, _migrate_v27),
 )
 
 
