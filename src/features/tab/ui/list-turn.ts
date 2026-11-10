@@ -7,8 +7,10 @@
  * decides whether to draw a live arrow before anything is read.
  */
 import type { ListTurn } from "@/ui/scene-list";
+import { flushSyncWork } from "@/ui/react";
 import { goToPage } from "../controller";
 import { missingPageCount } from "../data/sources";
+import { requestTabRepaint } from "../data/runtime";
 import { sessionState as _state } from "../state/session";
 
 export function tabListTurn(): ListTurn {
@@ -22,6 +24,9 @@ export function tabListTurn(): ListTurn {
       if (_state.currentPage !== next || _state.loadError) {
         throw new Error("the page was not read");
       }
+      // The read repainted on the way, but that paint only scheduled React:
+      // the shell looks for the new page's cards the moment this resolves.
+      flushSyncWork(() => requestTabRepaint());
     },
     // The pane is one list; anything outside it belongs to another surface.
     owns: (anchor: Element | null) => !!anchor?.closest?.(".sdr-tab-pane"),

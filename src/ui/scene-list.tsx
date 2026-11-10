@@ -10,7 +10,6 @@
  * and how a page is written back to the address.
  */
 import type { ListPager } from "@/ui/list-pager";
-import { nextFrame } from "@/lib/next-frame";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
 import { Pagination, PaginationIndex } from "@/native/Pagination";
 import { layoutCardGrid } from "@/ui/card-grid";
@@ -97,10 +96,9 @@ export function SceneListView(props: {
         if (!turn) return null;
         const next = pageRef.current + delta;
         if (!turn.canTurn(next)) return null;
+        // The turn repaints inside `flushSync` where the host supports it, so
+        // the new page's cards are in the DOM by the time it resolves.
         await turn.turnTo(next);
-        // The turn's own repaint is what puts the new page's cards in the DOM
-        // (a windowed list has to read its rows first); look after it lands.
-        await nextFrame();
         const cards =
           gridRef.current?.current?.querySelectorAll<HTMLElement>(
             ".sdr-scene-card"

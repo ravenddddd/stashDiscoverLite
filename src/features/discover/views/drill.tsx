@@ -17,7 +17,7 @@ import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import { effectiveSceneState } from "@/config/scene-state";
 import { listNoteText } from "@/ui/list-note";
 import { t } from "@/lib/i18n";
-import { React } from "@/ui/react";
+import { flushSyncWork, React } from "@/ui/react";
 import { pageActions } from "../context";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
 import {
@@ -200,7 +200,8 @@ export function DrillView(props: { view: string }): unknown {
       pageActions().setPage?.(next);
       state.page = next;
       await rereadWindow();
-      pageActions().render();
+      // Commit the new window before the shell looks for its first card.
+      flushSyncWork(() => pageActions().render());
     },
   };
 

@@ -12,7 +12,7 @@
  * from elsewhere cannot drop it, and back/forward move the list.
  */
 import type { SceneStateFilter } from "@/config/scene-state";
-import { React } from "@/ui/react";
+import { flushSyncWork, React } from "@/ui/react";
 import { pageActions } from "../context";
 import { dpPrefs, pageState, toNum } from "../state";
 import { filterItems, sortItems } from "../ui/dom";
@@ -85,7 +85,8 @@ export function FilterScenes(props: {
   }, [page, totalPages]);
 
   const goTo = (next: number): void => {
-    pageActions().setPage?.(next);
+    // The dialog's page turn reads the new cards as soon as this returns.
+    flushSyncWork(() => pageActions().setPage?.(next));
   };
 
   const turn = {

@@ -51,8 +51,14 @@ export interface ReactDOMClientLike {
   };
 }
 
+/** react-dom, as far as the plugin needs it (`flushSync` is React 18's). */
+export interface ReactDOMLike {
+  flushSync?(update: () => void): void;
+}
+
 interface PluginApiLike {
   React?: ReactLike;
+  ReactDOM?: ReactDOMLike;
   ReactDOMClient?: ReactDOMClientLike;
 }
 
@@ -67,6 +73,24 @@ export function hasReact(): boolean {
 
 export function getReactDOMClient(): ReactDOMClientLike | undefined {
   return pluginApi()?.ReactDOMClient;
+}
+
+/**
+ * Runs `update` and, when react-dom can, lets React commit it before
+ * returning.
+ *
+ * A state update only schedules a render; a caller that has to read the
+ * resulting DOM straight after the call (the dialog's page turn looks for the
+ * new page's first card) needs the commit, not the schedule. Stash ships
+ * react-dom 18 and hands the whole module to plugins as `PluginApi.ReactDOM`,
+ * so `flushSync` is there; the check stays because the plugin's own type
+ * declares only what it uses, and an older host simply keeps the update
+ * asynchronous.
+ */
+export function flushSyncWork(update: () => void): void {
+  const flush = pluginApi()?.ReactDOM?.flushSync;
+  if (typeof flush === "function") flush(update);
+  else update();
 }
 
 /**
