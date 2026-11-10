@@ -1,23 +1,23 @@
-"""Subscriptions: a flag Stash itself carries, not a table of ours.
+"""Subscriptions: a state Stash itself carries, not a table of ours.
 
-A subscription is a custom field on the performer, studio or tag —
-`plugin.stashDiscoverLite.subscribed` — so it is visible and editable in
-Stash's own UI, survives anything the plugin does, and has exactly one source
-of truth. The mark is the key's presence (written as `"true"`), the same shape
-Watchtower-style plugins use: clearing it removes the key rather than storing
-`"false"`.
+The state is one custom field on the performer, studio or tag —
+`plugin.stashDiscoverLite.state`, `subscribed` or `ignored` — so it is visible
+and editable in Stash's own UI, survives anything the plugin does, and has
+exactly one source of truth. One field rather than two flags because the two
+states are exclusive: ignoring an entity is what stops it being followed, and
+clearing the field is what leaves it as neither.
 
 Stash stores custom fields per entity as a JSON map and its update inputs take
-`{partial, remove}`, so a write is a merge or a delete — there is no need to
-read the map back and rewrite it.
+`{partial, remove}`; the page writes them directly through GraphQL (see
+`features/entity/entity-state-api.ts`), so this module only reads.
 
-The sync asks for the subscribed entities with a custom-field filter: the key
-must exist and hold a non-empty value, which `MATCHES_REGEX ".+"` expresses
-(a hand-edited `yes` counts, as it should).
+The sync asks for the entities whose value is `subscribed`, with a custom-field
+filter: `MATCHES_REGEX "^subscribed$"` is the exact word, so an `ignored`
+entity — or a value Stash's editor let a typo through — is not followed.
 """
 
-SUBSCRIBED_FIELD = "plugin.stashDiscoverLite.subscribed"
-SUBSCRIBED_VALUE = "true"
+STATE_FIELD = "plugin.stashDiscoverLite.state"
+SUBSCRIBED = "^subscribed$"
 
 _QUERIES = {
     "performer": (
@@ -60,8 +60,8 @@ def subscribed(stash):
             "f": {
                 "custom_fields": [
                     {
-                        "field": SUBSCRIBED_FIELD,
-                        "value": [".+"],
+                        "field": STATE_FIELD,
+                        "value": [SUBSCRIBED],
                         "modifier": "MATCHES_REGEX",
                     }
                 ]
@@ -83,23 +83,3 @@ def subscribed(stash):
                     "stash_id": stash_id,
                 })
     return rows
-
-
-def set_subscribed(stash, entity_type, local_id, on=True):
-    """Mark an entity, or clear the mark. Only the one key is touched."""
-    entity_type = str(entity_type or "").strip().lower()
-    if entity_type not in _MUTATIONS:
-        raise ValueError("entity_type must be performer, studio or tag")
-    local_id = str(local_id or "").strip()
-    if not local_id:
-        raise ValueError("local_id is required")
-    custom_fields = (
-        {"partial": {SUBSCRIBED_FIELD: SUBSCRIBED_VALUE}}
-        if on
-        else {"remove": [SUBSCRIBED_FIELD]}
-    )
-    stash.graphql(
-        _MUTATIONS[entity_type],
-        {"input": {"id": local_id, "custom_fields": custom_fields}},
-    )
-    return {"entity_type": entity_type, "local_id": local_id, "subscribed": bool(on)}

@@ -62,7 +62,7 @@ class SubscribedTest(unittest.TestCase):
             ],
         )
 
-    def test_the_tag_query_reads_the_same_flag(self):
+    def test_the_tag_query_reads_the_same_state(self):
         stash = FakeStash()
         subscriptions.subscribed(stash)
         tag_query, tag_variables = next(
@@ -70,65 +70,23 @@ class SubscribedTest(unittest.TestCase):
         )
         self.assertIn("tag_filter", tag_query)
         criterion = tag_variables["f"]["custom_fields"][0]
-        self.assertEqual(criterion["field"], subscriptions.SUBSCRIBED_FIELD)
+        self.assertEqual(criterion["field"], subscriptions.STATE_FIELD)
         self.assertEqual(criterion["modifier"], "MATCHES_REGEX")
 
-    def test_the_query_asks_for_presence_not_a_value(self):
+    def test_the_query_asks_for_the_subscribed_value(self):
+        # Not presence: an `ignored` entity carries the same field, and the
+        # sync must not follow it.
         stash = FakeStash()
         subscriptions.subscribed(stash)
         _query, variables = stash.calls[0]
         criterion = variables["f"]["custom_fields"][0]
-        self.assertEqual(criterion["field"], subscriptions.SUBSCRIBED_FIELD)
+        self.assertEqual(criterion["field"], subscriptions.STATE_FIELD)
+        self.assertEqual(criterion["value"], ["^subscribed$"])
         self.assertEqual(criterion["modifier"], "MATCHES_REGEX")
 
     def test_an_entity_without_links_contributes_nothing(self):
         stash = FakeStash(performers=[entity("1", "A", [])])
         self.assertEqual(subscriptions.subscribed(stash), [])
-
-
-class SetSubscribedTest(unittest.TestCase):
-    def test_marking_writes_only_the_one_key(self):
-        stash = FakeStash()
-        subscriptions.set_subscribed(stash, "performer", "7", True)
-        query, variables = stash.calls[0]
-        self.assertIn("performerUpdate", query)
-        self.assertEqual(
-            variables["input"],
-            {
-                "id": "7",
-                "custom_fields": {
-                    "partial": {subscriptions.SUBSCRIBED_FIELD: "true"}
-                },
-            },
-        )
-
-    def test_clearing_removes_the_key(self):
-        stash = FakeStash()
-        subscriptions.set_subscribed(stash, "studio", "3", False)
-        query, variables = stash.calls[0]
-        self.assertIn("studioUpdate", query)
-        self.assertEqual(
-            variables["input"]["custom_fields"],
-            {"remove": [subscriptions.SUBSCRIBED_FIELD]},
-        )
-
-    def test_a_tag_is_marked_through_tag_update(self):
-        stash = FakeStash()
-        subscriptions.set_subscribed(stash, "tag", "9", True)
-        query, variables = stash.calls[0]
-        self.assertIn("tagUpdate", query)
-        self.assertEqual(
-            variables["input"]["custom_fields"],
-            {"partial": {subscriptions.SUBSCRIBED_FIELD: "true"}},
-        )
-
-    def test_an_unknown_kind_is_rejected(self):
-        with self.assertRaises(ValueError):
-            subscriptions.set_subscribed(FakeStash(), "scene", "1", True)
-
-    def test_a_missing_id_is_rejected(self):
-        with self.assertRaises(ValueError):
-            subscriptions.set_subscribed(FakeStash(), "performer", "", True)
 
 
 if __name__ == "__main__":
