@@ -1046,6 +1046,27 @@ body.sdr-modal-metrics.modal-open {
 }
 
 .sdr-dp-page .sdr-card-grid .scene-card { margin: 0; }
+/* The overview's modules are rows, not a browsable grid: five across reads as
+   one, where auto-fill gave six or seven depending on the window. Narrower
+   screens step down rather than squeeze. */
+.sdr-dp-page .sdr-card-grid.sdr-module-grid {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+@media (max-width: 1200px) {
+  .sdr-dp-page .sdr-card-grid.sdr-module-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 900px) {
+  .sdr-dp-page .sdr-card-grid.sdr-module-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .sdr-dp-page .sdr-card-grid.sdr-module-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .sdr-dp-sec > .sdr-dp-grid { width: 100%; }
 .sdr-dp-grid { margin-top: 4px; }
 .sdr-dp-grid.mini {
