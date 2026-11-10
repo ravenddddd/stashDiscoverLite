@@ -8,7 +8,7 @@
  * are pure address logic.
  */
 
-import { withParam } from "@/lib/url";
+import { withPageParam, withParam } from "@/lib/url";
 
 /** The two address fields these helpers read. `window.location` fits. */
 export interface PathSource {
@@ -91,8 +91,7 @@ export function discoverUrl(base: string, on: boolean): string {
  * (`p` is what Stash's own list filters read; page one leaves it out).
  */
 export function discoverPageUrl(base: string, page: number): string {
-  if (!(page > 1)) return discoverUrl(base, true);
-  return `${base}?tab=discover&p=${Math.floor(page)}`;
+  return withPageParam(discoverUrl(base, true), page);
 }
 
 /** `url` with the source parameter set, or removed when the value is null. */
@@ -101,16 +100,6 @@ export function withEndpointParam(
   endpoint: string | null
 ): string {
   return withParam(url, "endpoint", endpoint);
-}
-
-/** The page the address names, or null. Native's `p`, 1-based. */
-export function pageFromSearch(search: string): number | null {
-  try {
-    const value = Number(new URLSearchParams(search).get("p"));
-    return Number.isFinite(value) && value > 1 ? Math.floor(value) : null;
-  } catch {
-    return null;
-  }
 }
 
 /** True when the address asks for the Discover tab (Stash ignores the param). */

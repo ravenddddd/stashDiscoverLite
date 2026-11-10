@@ -8,6 +8,7 @@
  * click handler is what restores a native tab when React skips a re-render.
  */
 import { t } from "@/lib/i18n";
+import { pageFromSearch } from "@/lib/url";
 import { iconSvg } from "@/native/stash";
 import { layoutCardGrid } from "@/ui/card-grid";
 import {
@@ -35,7 +36,6 @@ import {
   isPerformerPath,
   isStudioPath,
   isTagPath,
-  pageFromSearch,
   performerIdFrom,
   replaceUrlSilently,
   studioIdFrom,

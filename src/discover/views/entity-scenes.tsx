@@ -8,6 +8,7 @@
  */
 import type { SceneStateFilter } from "@/config/scene-state";
 import { nextFrame } from "@/lib/next-frame";
+import { pageFromSearch, withPageParam } from "@/lib/url";
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
 import { dpPrefs, toNum } from "../state";
@@ -35,26 +36,25 @@ export interface SceneItemLike {
   [key: string]: unknown;
 }
 
-/** Page number in the address, the way Stash's list filters keep it. */
-function pageFromUrl(): number {
+/** The page the address names, in the one `p` parameter the lists share. */
+export function pageFromUrl(): number {
   try {
-    const value = Number(
-      new URLSearchParams(window.location.search).get("page")
-    );
-    return Number.isFinite(value) && value > 1 ? Math.floor(value) : 1;
+    return pageFromSearch(String(window.location.search || "")) ?? 1;
   } catch {
     return 1;
   }
 }
 
-function writePageToUrl(page: number): void {
+export function writePageToUrl(page: number): void {
   try {
-    const url = new URL(window.location.href);
-    if (page > 1) url.searchParams.set("page", String(page));
-    else url.searchParams.delete("page");
+    // Page one leaves the parameter out, like every other list address.
     // `replace`, not `push`: the back button should leave the page, not step
     // through its pages (Stash's list filters do the same).
-    window.history.replaceState({}, "", url.toString());
+    window.history.replaceState(
+      {},
+      "",
+      withPageParam(String(window.location.href), page)
+    );
   } catch {
     /* a blocked history write only loses the address */
   }

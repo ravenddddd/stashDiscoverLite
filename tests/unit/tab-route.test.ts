@@ -7,7 +7,6 @@ import {
   isPerformerPath,
   isStudioPath,
   isTagPath,
-  pageFromSearch,
   performerIdFrom,
   replaceUrlSilently,
   studioIdFrom,
@@ -71,10 +70,6 @@ describe("the Discover address", () => {
     expect(discoverPageUrl("/performers/12", 5)).toBe(
       "/performers/12?tab=discover&p=5"
     );
-    expect(pageFromSearch("?tab=discover&p=5")).toBe(5);
-    expect(pageFromSearch("?p=1")).toBeNull();
-    expect(pageFromSearch("?tab=discover")).toBeNull();
-    expect(pageFromSearch("?p=abc")).toBeNull();
   });
 
   it("recognises the marker and nothing else", () => {
