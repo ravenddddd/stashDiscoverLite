@@ -20,6 +20,8 @@ import { PerformerPage } from "@/native/PerformerPage";
 import { EntityStateButtons } from "@/features/entity/entity-state-buttons";
 import { useEntityState } from "@/features/entity/use-entity-state";
 import { IgnoredNotice } from "@/features/entity/ignored-notice";
+import { EntityActions } from "@/features/entity/entity-actions";
+import { ImportEntityButton } from "@/features/entity/import-entity";
 import {
   currentSource,
   EntitySceneTabs,
@@ -105,7 +107,10 @@ export function PerfFilterView(): unknown {
   const source = currentSource();
   const wantedId = state.perfId;
   const performer = group?.performer;
-  const localId = performer?.localId;
+  // Set once an import has given the source-only performer a local record; the
+  // group itself is immutable and still says "no local id".
+  const [importedId, setImportedId] = React.useState<string | null>(null);
+  const localId = performer?.localId || importedId;
   const [detail, setDetail] = React.useState<PerformerDetail | null>(null);
   // The header paints immediately from what the card carried; the source's
   // fuller profile arrives a moment later and fills the fields in place.
@@ -224,7 +229,7 @@ export function PerfFilterView(): unknown {
   const endpoint = String(state.perfEndpoint || source?.endpoint || "");
   const stashId = String(performer?.stashId ?? "");
   // The state lives on the local record, so a source-only performer has none.
-  const entityState = useEntityState("performer", performer?.localId ?? null);
+  const entityState = useEntityState("performer", localId ?? null);
   const filters = usePanelFilters();
   const works = useEntityWorks({
     endpoint,
@@ -272,6 +277,37 @@ export function PerfFilterView(): unknown {
           <EntityStateButtons
             state={entityState.state}
             onSet={entityState.set}
+          />
+        ) : null
+      }
+      detailsActions={
+        localId ? (
+          <EntityActions kind="performer" id={localId} />
+        ) : detail && stashId ? (
+          <ImportEntityButton
+            kind="performer"
+            endpoint={endpoint}
+            stashId={stashId}
+            profile={{
+              name: detail.name || performer.name,
+              image: detail.image || performer.image,
+              gender: detail.gender || performer.gender,
+              birthDate:
+                detail.birth_date || detail.birthdate || performer.birthdate,
+              country: detail.country || performer.country,
+              aliases: detail.alias_list || detail.aliases || performer.aliases,
+              ethnicity: detail.ethnicity,
+              hairColor: detail.hair_color,
+              eyeColor: detail.eye_color,
+              heightCm: detail.height_cm,
+              measurements: detail.measurements,
+              fakeTits: detail.fake_tits,
+              careerStart: detail.career_start,
+              careerEnd: detail.career_end,
+              tattoos: detail.tattoos,
+              piercings: detail.piercings,
+            }}
+            onImported={(id) => setImportedId(id)}
           />
         ) : null
       }

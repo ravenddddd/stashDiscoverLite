@@ -51,6 +51,11 @@ function matches(
   );
 }
 
+/** Forgets one answer: an import makes an earlier "not in the library" wrong. */
+export function forgetStudioLink(endpoint: string, boxId: string): void {
+  cache.delete(key(endpoint, boxId));
+}
+
 export async function lookupStudios(
   endpoint: string,
   boxIds: string[]

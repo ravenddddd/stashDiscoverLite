@@ -1772,3 +1772,9 @@ button.sdr-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   margin-left: 0.35em;
   vertical-align: -0.08em;
 }
+
+/* The action row under the entity pages' details: Stash's own `details-edit`
+   row, spaced off the last field. */
+.sdr-detail-actions {
+  margin-top: 0.75rem;
+}

@@ -48,6 +48,11 @@ function matches(row: LocalTagRow, endpoint: string, boxId: string): boolean {
   );
 }
 
+/** Forgets one answer: an import makes an earlier "not in the library" wrong. */
+export function forgetTagLink(endpoint: string, boxId: string): void {
+  cache.delete(key(endpoint, boxId));
+}
+
 export async function lookupTags(
   endpoint: string,
   boxIds: string[]

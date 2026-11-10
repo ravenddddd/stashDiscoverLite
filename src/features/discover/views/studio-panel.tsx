@@ -7,7 +7,6 @@
  * the library the way the scene modal does — a linked studio shows the local
  * record, a source-only one asks the source once.
  */
-// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 import { boxStudioProfile } from "@/api/catalog";
 import { lookupStudios } from "@/data/studio-links";
@@ -21,6 +20,8 @@ import { StateBox } from "../ui/status";
 import { EntityStateButtons } from "@/features/entity/entity-state-buttons";
 import { useEntityState } from "@/features/entity/use-entity-state";
 import { IgnoredNotice } from "@/features/entity/ignored-notice";
+import { EntityActions } from "@/features/entity/entity-actions";
+import { ImportEntityButton } from "@/features/entity/import-entity";
 import {
   currentSource,
   EntitySceneTabs,
@@ -110,6 +111,7 @@ export function StudioFilterView(): unknown {
   const wantedId = state.studioId;
   const endpoint = String(state.studioEndpoint || source?.endpoint || "");
 
+  const [importVersion, setImportVersion] = React.useState(0);
   const { profile, loading, sourceOnly, localId } =
     useEntityProfile<StudioProfile>({
       endpoint,
@@ -137,6 +139,7 @@ export function StudioFilterView(): unknown {
         boxStudioProfile(target, id).then((box) =>
           box ? fromBoxStudio(box) : null
         ),
+      version: importVersion,
     });
 
   const entityState = useEntityState("studio", localId);
@@ -165,6 +168,19 @@ export function StudioFilterView(): unknown {
           <EntityStateButtons
             state={entityState.state}
             onSet={entityState.set}
+          />
+        ) : null
+      }
+      detailsActions={
+        localId ? (
+          <EntityActions kind="studio" id={localId} />
+        ) : sourceOnly && profile && wantedId ? (
+          <ImportEntityButton
+            kind="studio"
+            endpoint={endpoint}
+            stashId={wantedId}
+            profile={profile as unknown as Record<string, unknown>}
+            onImported={() => setImportVersion((v) => v + 1)}
           />
         ) : null
       }

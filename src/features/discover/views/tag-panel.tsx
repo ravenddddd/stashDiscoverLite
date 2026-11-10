@@ -7,7 +7,6 @@
  * (description, aliases, parents, children, stash ids), a source-only one the
  * source's record (description, aliases).
  */
-// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 import { boxTagProfile } from "@/api/catalog";
 import { lookupTags } from "@/data/tag-links";
@@ -21,6 +20,8 @@ import { StateBox } from "../ui/status";
 import { EntityStateButtons } from "@/features/entity/entity-state-buttons";
 import { useEntityState } from "@/features/entity/use-entity-state";
 import { IgnoredNotice } from "@/features/entity/ignored-notice";
+import { EntityActions } from "@/features/entity/entity-actions";
+import { ImportEntityButton } from "@/features/entity/import-entity";
 import {
   currentSource,
   EntitySceneTabs,
@@ -89,6 +90,7 @@ export function TagFilterView(): unknown {
   const wantedId = state.tagId;
   const endpoint = String(state.tagEndpoint || source?.endpoint || "");
 
+  const [importVersion, setImportVersion] = React.useState(0);
   const { profile, loading, sourceOnly, localId } =
     useEntityProfile<TagProfile>({
       endpoint,
@@ -111,6 +113,7 @@ export function TagFilterView(): unknown {
       },
       loadBox: (target, id) =>
         boxTagProfile(target, id).then((box) => (box ? fromBoxTag(box) : null)),
+      version: importVersion,
     });
 
   const entityState = useEntityState("tag", localId);
@@ -139,6 +142,19 @@ export function TagFilterView(): unknown {
           <EntityStateButtons
             state={entityState.state}
             onSet={entityState.set}
+          />
+        ) : null
+      }
+      detailsActions={
+        localId ? (
+          <EntityActions kind="tag" id={localId} />
+        ) : sourceOnly && profile && wantedId ? (
+          <ImportEntityButton
+            kind="tag"
+            endpoint={endpoint}
+            stashId={wantedId}
+            profile={profile as unknown as Record<string, unknown>}
+            onImported={() => setImportVersion((v) => v + 1)}
           />
         ) : null
       }

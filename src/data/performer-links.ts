@@ -55,6 +55,11 @@ function matches(row: LocalPerformerRow, endpoint: string, boxId: string) {
   );
 }
 
+/** Forgets one answer: an import makes an earlier "not in the library" wrong. */
+export function forgetPerformerLink(endpoint: string, boxId: string): void {
+  cache.delete(key(endpoint, boxId));
+}
+
 export async function lookupPerformers(
   endpoint: string,
   boxIds: string[]

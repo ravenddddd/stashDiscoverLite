@@ -177,6 +177,8 @@ export function PerformerPage(props: {
   children?: unknown;
   /** Drawn beside the title, after the collapse button: the state buttons. */
   titleExtra?: unknown;
+  /** Drawn under the details, in Stash's `details-edit` row: the page's actions. */
+  detailsActions?: unknown;
 }): unknown {
   const profile = props.profile;
   const [collapsed, setCollapsed] = React.useState(false);
@@ -228,6 +230,11 @@ export function PerformerPage(props: {
                   </DetailTitle>
                   <AliasList aliases={profile.aliases} />
                   <PerformerDetailsPanel profile={profile} />
+                  {props.detailsActions ? (
+                    <div className="details-edit mb-2 sdr-detail-actions">
+                      {props.detailsActions}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             </>

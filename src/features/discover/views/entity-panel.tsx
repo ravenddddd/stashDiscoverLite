@@ -183,6 +183,8 @@ export function useEntityProfile<
     id: string
   ): Promise<{ profile: Profile; localId: string } | null>;
   loadBox(endpoint: string, id: string): Promise<Profile | null>;
+  /** Bumped when the entity gains a local record (an import): re-resolve. */
+  version?: number;
 }): {
   profile: Profile | undefined;
   loading: boolean;
@@ -200,7 +202,7 @@ export function useEntityProfile<
   // The loaders are rebuilt on every render; the effect re-runs on the id.
   const loaders = React.useRef(input);
   loaders.current = input;
-  const { endpoint, wantedId } = input;
+  const { endpoint, wantedId, version } = input;
 
   React.useEffect(() => {
     if (!endpoint || !wantedId) return;
@@ -246,7 +248,7 @@ export function useEntityProfile<
     return () => {
       live = false;
     };
-  }, [endpoint, wantedId]);
+  }, [endpoint, wantedId, version]);
 
   return { profile, loading, sourceOnly, localId };
 }
