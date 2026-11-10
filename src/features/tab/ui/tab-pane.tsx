@@ -10,6 +10,8 @@
  * why.
  */
 import { DISCOVER_PATH } from "@/constants";
+import { IgnoredNotice } from "@/features/entity/ignored-notice";
+import { useEntityState } from "@/features/entity/use-entity-state";
 import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";
@@ -105,11 +107,18 @@ function SourceNotice(props: { title: string; hint: string }): unknown {
 }
 
 export function TabPane(): unknown {
+  // An ignored entity has no list to show: the state is what took its scenes
+  // out of every Discover list, this tab included. Drawn first, because it
+  // answers "why is this empty" before any read can.
+  const entityState = useEntityState(_state.entityType, _state.performerId);
   const notice = useTabView((view) => view.sourceNotice);
   const hint = useTabView((view) => view.sourceNoticeHint);
   const footer = useTabView((view) => view.footer);
   // Hooks stay unconditional: the notice below returns before the chrome.
   const gridRef = React.useRef<HTMLDivElement | null>(null);
+  if (entityState.state === "ignored") {
+    return <IgnoredNotice onRestore={() => entityState.set(null)} />;
+  }
   if (notice) return <SourceNotice title={notice} hint={hint} />;
 
   // Native's "matched X of Y" line, drawn under the index while a search is

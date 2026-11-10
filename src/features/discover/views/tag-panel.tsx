@@ -19,12 +19,12 @@ import { pageState as state } from "../state";
 import { TagPage, type TagProfile } from "@/native/TagPage";
 import { StateBox } from "../ui/status";
 import { EntityStateButtons } from "@/features/entity/entity-state-buttons";
-import { useEntityState } from "../ui/entity-state-control";
+import { useEntityState } from "@/features/entity/use-entity-state";
+import { IgnoredNotice } from "@/features/entity/ignored-notice";
 import {
   currentSource,
   EntitySceneTabs,
   entitySourceSwitch,
-  IgnoredNotice,
   recentWorks,
   subscriptionSince,
   useEntityProfile,

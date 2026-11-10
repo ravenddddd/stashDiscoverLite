@@ -17,8 +17,6 @@ import {
   sceneStateQuery,
 } from "@/config/scene-state";
 import { boxNameForEndpoint } from "@/lib/box-name";
-import { t } from "@/lib/i18n";
-import { Button } from "@/native/stash";
 import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
 import type { StashID } from "@/native/details";
 import { React } from "@/ui/react";
@@ -347,25 +345,5 @@ export function EntitySceneTabs(props: {
         {props.works ? list(props.works) : <StateBox kind="loading" />}
       </Tab>
     </Tabs>
-  );
-}
-
-/**
- * What an ignored entity's own page says instead of a list.
- *
- * The filter hides the entity everywhere, so this page would otherwise be an
- * empty result set with no explanation. The action is the way back: clearing
- * the state is one write, and the page reloads its list through the normal
- * read.
- */
-export function IgnoredNotice(props: { onRestore(): void }): unknown {
-  return (
-    <div className="sdr-source-hint">
-      <h4>{t("dp.entity.ignored.title")}</h4>
-      <p className="text-muted">{t("dp.entity.ignored.hint")}</p>
-      <Button variant="primary" onClick={props.onRestore}>
-        {t("dp.entity.ignored.restore")}
-      </Button>
-    </div>
   );
 }

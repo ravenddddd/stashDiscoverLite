@@ -30,62 +30,23 @@ import { t } from "@/lib/i18n";
 import { Button, faEyeSlash, faRss, Icon } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { EntityStateButtons } from "./entity-state-buttons";
+import type { EntityKind, EntityState } from "./entity-state-api";
+import { entityStateKey } from "./entity-state-api";
 import {
-  type EntityKind,
-  type EntityState,
-  entityStateKey,
-  fetchState,
-  fetchStates,
-  writeState,
-} from "./entity-state-api";
+  entityStateOf,
+  knownEntityStates,
+  loadCachedEntityStates,
+  refreshEntityStates,
+  refreshOne,
+  setEntityState,
+  subscribeEntityStates,
+} from "./entity-state-store";
 
 type EntityType = EntityKind;
 
 interface EntityRef {
   type: EntityType;
   id: string;
-}
-
-/** What this session last knew, so a page load starts with an answer. */
-const CACHE_KEY = "sdr:entityStates";
-
-/** `performer:12` -> the state this session knows for that entity. */
-const states = new Map<string, EntityState>();
-
-/**
- * Writes still on the wire, per entity.
- *
- * Two clicks in a row must reach Stash in the order they were made, and a
- * failure has to be answered with the server's truth *after* the earlier
- * write has settled — otherwise a slow failed write undoes the click that
- * followed it.
- */
-const writes = new Map<string, Promise<void>>();
-
-function readCache(): void {
-  try {
-    const raw = sessionStorage.getItem(CACHE_KEY);
-    if (!raw) return;
-    const pairs = JSON.parse(raw) as unknown;
-    if (!Array.isArray(pairs)) return;
-    for (const pair of pairs) {
-      if (!Array.isArray(pair)) continue;
-      const [key, state] = pair as [unknown, unknown];
-      if (typeof key !== "string" || !key) continue;
-      if (state === "subscribed" || state === "ignored") states.set(key, state);
-    }
-  } catch {
-    // No sessionStorage (private mode, or a value another version wrote): the
-    // server is asked again and the buttons start empty.
-  }
-}
-
-function writeCache(): void {
-  try {
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify([...states]));
-  } catch {
-    // The cache is a head start, not the truth; losing it costs one round trip.
-  }
 }
 
 /** The entity the address names, if the address names one. */
@@ -206,12 +167,12 @@ function updateSwitch(): void {
     switchNode = document.createElement("span");
     switchNode.className = "sdr-state-slot";
     // A new page is a new question: ask Stash what this entity's state is now.
-    void refreshState(entity);
+    void refreshOne(entity.type, entity.id);
   }
 
   placeSwitch();
 
-  const state = states.get(key) ?? null;
+  const state = entityStateOf(entity.type, entity.id);
   if (!switchNode || state === switchDrawn) return;
   switchDrawn = state;
   const node = EntityStateButtons({
@@ -223,7 +184,7 @@ function updateSwitch(): void {
       // reader is no longer looking at.
       const current = entityFromPath(window.location.pathname);
       if (!current) return;
-      setEntityState(current, next);
+      setEntityState(current.type, current.id, next);
     },
   });
   if (switchRoot) switchRoot.render(node);
@@ -322,7 +283,7 @@ function pruneMarkers(): void {
     return false;
   });
   markers = markers.filter((marker) => {
-    if (states.has(marker.node.dataset.key ?? "")) return true;
+    if (knownEntityStates().has(marker.node.dataset.key ?? "")) return true;
     dropMarker(marker);
     return false;
   });
@@ -338,7 +299,7 @@ function pruneMarkers(): void {
  */
 function drawMarkers(): void {
   pruneMarkers();
-  if (!states.size) return;
+  if (!knownEntityStates().size) return;
 
   const handled = new Set<Element>();
   const rows = document.querySelectorAll<HTMLElement>(".card-popovers");
@@ -350,7 +311,7 @@ function drawMarkers(): void {
     const entity = entityFromCard(card);
     if (!entity) continue;
     const key = entityStateKey(entity.type, entity.id);
-    const state = states.get(key);
+    const state = entityStateOf(entity.type, entity.id);
     if (!state) continue;
 
     const own = rowsOf(card);
@@ -384,7 +345,7 @@ function drawMarkers(): void {
  * prunes the mark out of ours, and the row we made goes with it.
  */
 function sweepCards(): void {
-  if (!states.size) return;
+  if (!knownEntityStates().size) return;
   const cards = document.querySelectorAll<HTMLElement>(
     ".performer-card, .studio-card, .tag-card"
   );
@@ -393,7 +354,7 @@ function sweepCards(): void {
     const entity = entityFromCard(card);
     if (!entity) continue;
     const key = entityStateKey(entity.type, entity.id);
-    const state = states.get(key);
+    const state = entityStateOf(entity.type, entity.id);
     if (!state) continue;
 
     const rule = document.createElement("hr");
@@ -402,69 +363,6 @@ function sweepCards(): void {
     card.append(rule, row);
     addMark(row, key, state, [rule, row]);
   }
-}
-
-// ─────────────────────────── The state itself ───────────────────────────
-
-/** Puts one answer on screen, everywhere it is asked for. */
-function apply(key: string, state: EntityState | null): void {
-  if (state) states.set(key, state);
-  else states.delete(key);
-  writeCache();
-  updateSwitch();
-  drawMarkers();
-}
-
-function setEntityState(entity: EntityRef, next: EntityState | null): void {
-  const key = entityStateKey(entity.type, entity.id);
-  // The click lands now: the buttons follow it, and the write either confirms
-  // this or is answered by refreshState below.
-  apply(key, next);
-
-  const previous = writes.get(key) ?? Promise.resolve();
-  const run = previous
-    .then(() => writeState(entity.type, entity.id, next))
-    .catch(() => refreshState(entity));
-  writes.set(key, run);
-  void run.then(() => {
-    if (writes.get(key) === run) writes.delete(key);
-  });
-}
-
-/** Asks Stash what one entity's state is, and puts the answer on screen. */
-async function refreshState(entity: EntityRef): Promise<void> {
-  let state: EntityState | null;
-  try {
-    state = await fetchState(entity.type, entity.id);
-  } catch {
-    // No answer is not an answer: leave what is on screen alone rather than
-    // flipping a button the server never disagreed with.
-    return;
-  }
-  apply(entityStateKey(entity.type, entity.id), state);
-}
-
-/**
- * Every entity with a state, which is what the card marks are drawn from.
- *
- * Merged rather than replaced: an entity whose write is still on the wire was
- * answered by a query that started before the click, and letting its answer
- * win would put the click back on screen as though it had failed.
- */
-async function refreshStates(): Promise<void> {
-  let found: Map<string, EntityState>;
-  try {
-    found = await fetchStates();
-  } catch {
-    return;
-  }
-  for (const key of Array.from(states.keys())) {
-    if (!found.has(key) && !writes.has(key)) states.delete(key);
-  }
-  for (const [key, state] of found) states.set(key, state);
-  writeCache();
-  updateSwitch();
-  drawMarkers();
 }
 
 // ───────────────────────────── Watching ─────────────────────────────
@@ -516,10 +414,16 @@ function installObservers(): void {
 
 export function installSubscriptionUI(): void {
   if (typeof window === "undefined") return;
-  readCache();
+  loadCachedEntityStates();
+  // One store, several surfaces: a write from any of them repaints the
+  // buttons and the card marks here.
+  subscribeEntityStates(() => {
+    updateSwitch();
+    drawMarkers();
+  });
   updateSwitch();
   drawMarkers();
   sweepCards();
   installObservers();
-  void refreshStates();
+  void refreshEntityStates();
 }

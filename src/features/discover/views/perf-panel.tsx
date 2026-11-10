@@ -18,12 +18,12 @@ import { StateBox } from "../ui/status";
 import type { PerformerDetail } from "@/native/PerformerPage";
 import { PerformerPage } from "@/native/PerformerPage";
 import { EntityStateButtons } from "@/features/entity/entity-state-buttons";
-import { useEntityState } from "../ui/entity-state-control";
+import { useEntityState } from "@/features/entity/use-entity-state";
+import { IgnoredNotice } from "@/features/entity/ignored-notice";
 import {
   currentSource,
   EntitySceneTabs,
   entitySourceSwitch,
-  IgnoredNotice,
   recentWorks,
   subscriptionSince,
   useEntityWorks,
