@@ -231,8 +231,6 @@ scene.
   the `OPS` registry lazily by module path, and import `traceback` in the
   exception branch only. Expected: network-free ops (`load`, `catalog.scenes`,
   `catalog.stream`) from ~110 ms to ~20 ms.
-- **Server maintenance.** `PRAGMA optimize` after the ops that write many rows;
-  `VACUUM` after `debug.reset`; nothing explicitly checkpoints the WAL.
 - **Image cache: failures that say why, then a per-image cap.**
   `IMAGE_MAX_BYTES` (4 MiB) drops oversized images and records only
   `status='error'`. Order: store the failure reason (too large / timed out /
