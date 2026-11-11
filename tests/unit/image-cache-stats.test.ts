@@ -131,6 +131,8 @@ describe("ImageCacheSection", () => {
       "input[type=number]"
     ) as HTMLInputElement;
     expect(input.value).toBe("128");
+    // The unit sits after the field; the heading no longer repeats it.
+    expect(container.querySelector(".sdr-number-unit")?.textContent).toBe("MB");
 
     fireEvent.change(input, { target: { value: "256" } });
     fireEvent.blur(input);

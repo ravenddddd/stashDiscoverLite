@@ -1431,6 +1431,12 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
    label; the flex gap already spaces this one icon. */
 .sdr-metric-link .fa-icon { margin: 0; }
 .sdr-metric-link:hover { opacity: 1; }
+/* The unit after a number field: plain text, not an input-group addon. */
+.sdr-number-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .sdr-metric-value {
   color: var(--sdr-sx-hi);
   font-size: 0.9rem;

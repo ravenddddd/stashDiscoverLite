@@ -156,7 +156,7 @@ export function ImageCacheSection(): unknown {
         heading={t("dp.images.budgetMb")}
         sub={note || t("dp.settings.imageCacheHint")}
       >
-        <NumberInput value={String(budgetMb)} onApply={saveBudget} />
+        <NumberInput value={String(budgetMb)} onApply={saveBudget} unit="MB" />
       </Setting>
     );
 
