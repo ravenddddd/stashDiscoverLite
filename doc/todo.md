@@ -14,10 +14,6 @@ The page's controls, typography and spacing come from Stash; the hub layout
 (tabs over modules) stays, because native has no equivalent page. Done so far:
 tabs, buttons, state panels, form controls and the performer cards. Open:
 
-- **Page head — needs a decision.** Native list pages have a toolbar, not a
-  title. Either keep the title as the page's identity (lower weight, refresh
-  folded into a toolbar look) or replace the head with one toolbar row. Decide
-  with a screenshot before writing it.
 - **Bespoke rows and cards.** Align type, spacing and badges with native
   (`Badge`, native type scale). The performer card's own badge is plain text on
   the sub line; its designed form (a chip over the portrait was the first
@@ -148,18 +144,19 @@ scene.
     and say who the co-stars are and how many shared scenes each has (the
     pipeline already carries `coWith` and the per-co-star scene count).
 
-14. More sort and filter options for the lists (the fields are already on the
-    rows; this is the toolbar and the read payload). Deferred: needs a concrete
-    field list before it can be sized.
+14. More **filters** for the lists. The sort side landed 2026-11-12 (date,
+    marked, duration, studio, code, title, tag and performer counts, random,
+    and the ranking on Trending), and the sort is a page layer in the address.
+    The fields are already on the rows; what remains is the filter controls
+    and their read payload. Deferred: needs a concrete field list before it
+    can be sized.
 
 15. An editable overview layout: which modules show, and in what order. The
     module list is fixed in `page-data.viewDataKeys` and the overview's
     renderer; the order would live in the page preferences (localStorage).
 
-17. The disabled search box in the tab toolbar looks wrong. When the list is
-    one page (search and sort locked), the input is `disabled` and inherits
-    Bootstrap's disabled form-control colours; style it like Stash's own
-    disabled fields without touching the enabled state.
+17. _Retired 2026-11-12: the tab's search and sort no longer lock, so there is
+    no disabled input to style. A search is a stored-rows read._
 
 20. **Bring back the list (table) display mode.** The pre-rewrite table renderer
     (`scene-table`) survives in git history (`git log -- legacy/`; the
@@ -170,25 +167,23 @@ scene.
     #14.
 
 22. **The injected tab's toolbar should spend the load in the "not fully
-    scanned" state.** Today the toolbar's only input is `filterable`
-    (`_state.tabComplete`), so loading facts never reach it. Two gaps:
-    `applyPage` sets `tabComplete` before `loadTabAll` has the full list (the
-    toolbar unlocks while `cachedMissing` holds one page), and only search and
-    sort are ever disabled. Shape: publish one `busy` fact from the renderer
-    (`viewState === "loading" || pageLoading || wholeListLoading`) and let the
-    toolbar disable on `busy || !filterable`; decide which controls are
-    meaningfully usable during a read (the Scan button must not start a second
-    walk). Verify on a slow first visit and on a list that turns `complete`
-    mid-read.
+    scanned" state.** Search and sort no longer wait for the whole
+    filmography (both read the store), so the remaining control is the Scan
+    button: it must not start a second walk while a read is in flight.
+    `applyPage` still sets `tabComplete` before `loadTabAll` has the full
+    list. Shape: publish one `busy` fact from the renderer
+    (`viewState === "loading" || pageLoading || wholeListLoading`) and let
+    that button wait on `busy`. Verify on a slow first visit and on a list
+    that turns `complete` mid-read.
 
 23. **Remaining:** a toast explaining the restart when an expired read answers
     page 1 for a request that asked for a deeper page. Without it the page
-    number and the index simply change, which reads as a jump to the top.
+    number and the index simply change, which reads as a jump to the top. This
+    is the non-cache path only: a cache-only read never refreshes.
 
-27. **A force-refresh button on the Discover page.** The page head's refresh
-    button only clears the client caches and re-reads (touching the box only
-    when `stored < need`), so a list whose twelve-hour clock has not run out
-    keeps its old head. The new button calls `refreshStreams(endpoint)` —
+27. **A force-refresh button on a list's toolbar.** The page head's refresh
+    button is gone; freshness is each list's own note, so the forced re-read
+    belongs to the toolbar beside it. It calls `refreshStreams(endpoint)` —
     `reset: true` for `trend` then `latest`, re-reading page 1 whatever the
     clock says, returning whether anything changed.
 
@@ -210,17 +205,13 @@ scene.
     `stored`, `total`, `complete`, `pages`, `rows`, `refreshed`) with
     `tabOwned`/`tabOwnedKnown`.
 
-31. **A view of every film, with sorts — "by marked time" first.** (Requested
-    2026-11-11.) A Discover view listing the whole catalog (not a source window
-    or subscription feed), with a sort control; the first requested sort is
-    when the reader marked a scene wanted or ignored (`decisions.created_at`).
-
-    Open: what "all films" means (every catalog row, the stored source lists,
-    or the missing-only set every current view uses); the paging model (a
-    per-window read needs the server to know the sort — the trend read's
-    positional table is the precedent); whether "marked time" is the decision's
-    `created_at`, the row's own `fetched_at`, or both; and how unmarked rows
-    sort. The decisions table already stores `created_at`.
+31. **A view of every film, with sorts — mostly landed 2026-11-12.** The
+    cached view lists the catalog with date, marked, duration, studio, code,
+    title, tag/performer count and random sorts, server-paged; every other
+    list sorts by marked time too. Open: whether the cached view should
+    include the library's own rows (it is `missing_only` today, like every
+    Discover view), and whether "all films" should mean the stored source
+    lists rather than the catalog.
 
 ## Entities
 
