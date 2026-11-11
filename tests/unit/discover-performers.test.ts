@@ -16,6 +16,7 @@ const openPerfFilter = vi.fn();
 const openPerfModal = vi.fn();
 const setPerformerMode = vi.fn();
 const setPerformerSort = vi.fn();
+const setPerformerFilter = vi.fn();
 const setSearch = vi.fn();
 
 const latest = {
@@ -40,6 +41,11 @@ beforeEach(() => {
   pageState.perfSource = "co";
   pageState.perfSort = "";
   pageState.perfSortDir = "asc";
+  pageState.perfGender = null;
+  pageState.perfTrans = null;
+  pageState.perfLib = null;
+  pageState.includeUpcoming = null;
+  pageState.sceneState = null;
   pageState.page = 1;
   setPageActions({
     render,
@@ -48,6 +54,9 @@ beforeEach(() => {
     ensureViewData: vi.fn(),
     setPerformerMode,
     setPerformerSort,
+    setPerformerFilter,
+    setIncludeUpcoming: vi.fn(),
+    setSceneState: vi.fn(),
     setSearch,
     openPerfFilter,
     openPerformer: openPerfModal,
@@ -261,5 +270,129 @@ describe("renderPerformers", () => {
     pageState.d = { latest };
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.querySelector(".sdr-dp-state")).not.toBeNull();
+  });
+
+  it("draws the discovery filters", () => {
+    pageState.d = { latest, trendingPerf: { performers: [] } };
+    const content = renderTree(React.createElement(PerformersView)).container;
+    const gender = content.querySelector(
+      "[data-sdr-perf-gender]"
+    ) as HTMLButtonElement;
+    expect(gender.getAttribute("data-sdr-perf-gender")).toBe("both");
+    gender.click();
+    expect(setPerformerFilter).toHaveBeenCalledWith({ gender: "male" });
+
+    const trans = content.querySelector(
+      "[data-sdr-perf-trans]"
+    ) as HTMLButtonElement;
+    expect(trans.getAttribute("data-sdr-perf-trans")).toBe("1");
+    trans.click();
+    expect(setPerformerFilter).toHaveBeenCalledWith({ trans: false });
+  });
+
+  it("locks the library switch on the local list", () => {
+    pageState.perfSource = "local";
+    pageState.d = { latest, trendingPerf: { performers: [] } };
+    const content = renderTree(React.createElement(PerformersView)).container;
+    const lib = content.querySelector(
+      "[data-sdr-perf-lib]"
+    ) as HTMLButtonElement;
+    expect(lib.disabled).toBe(true);
+  });
+
+  it("narrows the local list by gender", () => {
+    pageState.perfSource = "local";
+    pageState.perfGender = "male";
+    pageState.d = {
+      latest: {
+        ...latest,
+        actorsWithNew: [
+          {
+            performer: {
+              stashId: "p1",
+              name: "A",
+              gender: "FEMALE",
+            },
+            newest: "2026-01-02",
+            items: [{ scene: {} }],
+          },
+        ],
+      },
+      trendingPerf: { performers: [] },
+    };
+    const content = renderTree(React.createElement(PerformersView)).container;
+    expect(content.querySelector(".performer-card")).toBeNull();
+  });
+
+  it("adds library co-stars when the library switch is on", () => {
+    pageState.perfSource = "co";
+    pageState.perfLib = true;
+    pageState.d = {
+      latest: {
+        ...latest,
+        linked: [{ stashId: "co1" }],
+        actorsWithNew: [
+          {
+            performer: { stashId: "p1", name: "A" },
+            items: [
+              {
+                scene: {
+                  performers: [
+                    { performer: { id: "p1", name: "A" } },
+                    {
+                      performer: {
+                        id: "co1",
+                        name: "C1",
+                        gender: "FEMALE",
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        ],
+      },
+      trendingPerf: { performers: [] },
+    };
+    const content = renderTree(React.createElement(PerformersView)).container;
+    expect(content.textContent).toContain("C1");
+    // The library co-star does not wear the cloud; the other card may.
+    const card = [...content.querySelectorAll(".performer-card")].find((node) =>
+      node.textContent?.includes("C1")
+    );
+    expect(card?.querySelector('[title="Not in library"]')).toBeNull();
+  });
+
+  it("narrows the trending list by gender and renumbers the rank", () => {
+    pageState.perfSource = "hot";
+    pageState.perfGender = "female";
+    pageState.d = {
+      latest: { linked: [], actorsWithNew: [] },
+      trendingPerf: {
+        performers: [
+          {
+            stashId: "h1",
+            name: "F1",
+            gender: "FEMALE",
+            sceneCount: 3,
+          },
+          { stashId: "h2", name: "M1", gender: "MALE", sceneCount: 2 },
+          {
+            stashId: "h3",
+            name: "F2",
+            gender: "FEMALE",
+            sceneCount: 1,
+          },
+        ],
+      },
+    };
+    const content = renderTree(React.createElement(PerformersView)).container;
+    expect(content.textContent).toContain("F1");
+    expect(content.textContent).toContain("F2");
+    expect(content.textContent).not.toContain("M1");
+    // The ranks are the filtered list's positions, not gaps.
+    expect(content.textContent).toContain("#1");
+    expect(content.textContent).toContain("#2");
   });
 });

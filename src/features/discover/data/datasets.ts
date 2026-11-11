@@ -628,14 +628,19 @@ export function getTrendingPerformers(
 ): Promise<TrendingPerformersView> {
   opts = opts || {};
   return resolveBase().then((base) => {
-    const genders = ["FEMALE", "TRANSGENDER_FEMALE"];
     return catalogTrendPerformers(
       base.source.endpoint,
-      genders,
+      // The gender filter is a page layer now: the read returns every gender
+      // and the view narrows it, so switching the filter needs no round trip.
+      [],
       // The performers view pages in the browser, so the read asks for the
       // server's whole (clamped) list once and the search narrows it there.
       opts.limit || 200,
-      opts.q
+      opts.q,
+      {
+        includeUpcoming: base.includeUpcoming,
+        ...sceneStateQuery(base.sceneState),
+      }
     ).then((performers) => ({
       source: base.source,
       fromCache: "store",

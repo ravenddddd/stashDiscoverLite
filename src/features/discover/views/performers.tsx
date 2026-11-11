@@ -15,9 +15,21 @@ import {
   performerSortOptions,
   type PerformerSortKey,
 } from "@/config/performer-route";
+import {
+  effectiveSceneState,
+  type SceneStateFilter,
+} from "@/config/scene-state";
+import { effectiveIncludeUpcoming } from "@/config/released-preference";
+import {
+  effectivePerformerFilter,
+  genderMatches,
+  type PerformerFilter,
+} from "@/config/performer-filter";
 import { pageActions } from "../context";
 import { dpPrefs, dpSetPrefs, pageState as state, toNum } from "../state";
+import { usePluginSettings } from "../use-plugin-settings";
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
+import { PerformerFilterButtons } from "../ui/performer-filters";
 import { errText, loadingText, StateBox } from "../ui/status";
 import { Tabs } from "../ui/tabs";
 import { FilteredToolbar } from "@/ui/filtered-toolbar";
@@ -35,16 +47,32 @@ function PerformerToolbar(props: {
   search: string;
   perPage: number;
   zoom: number;
+  includeUpcoming: boolean;
+  sceneState: SceneStateFilter;
+  filter: PerformerFilter;
+  libraryLocked: boolean;
   onZoom(zoom: number): void;
 }): unknown {
   return (
     <FilteredToolbar
       search={props.search}
       onSearch={(query) => pageActions().setSearch?.(query)}
-      // A performer list has none of the scene filters.
-      showReleased={false}
-      releasedOnly
-      onReleasedOnly={() => undefined}
+      // The lists are derived from the same scenes, so the scene filters are
+      // the reader's to change here too.
+      showReleased
+      releasedOnly={!props.includeUpcoming}
+      onReleasedOnly={(only) => pageActions().setIncludeUpcoming?.(!only)}
+      filters={
+        <PerformerFilterButtons
+          filter={props.filter}
+          libraryLocked={props.libraryLocked}
+          onGender={(gender) => pageActions().setPerformerFilter?.({ gender })}
+          onTrans={(trans) => pageActions().setPerformerFilter?.({ trans })}
+          onLibrary={(lib) => pageActions().setPerformerFilter?.({ lib })}
+        />
+      }
+      sceneState={props.sceneState}
+      onSceneState={(next) => pageActions().setSceneState?.(next)}
       sortBy={state.perfSort}
       sortOptions={performerSortOptions()}
       onSortBy={(key) => {
@@ -113,11 +141,31 @@ export function PerformersView(): unknown {
 
   const [zoom, setZoom] = React.useState(1);
   const perPage = Math.max(1, toNum(dpPrefs().perPage, 40));
+  const settings = usePluginSettings();
+  // The performers are derived from the stored scenes, so the scene filters
+  // answer here exactly as they do on the films page.
+  const includeUpcoming = effectiveIncludeUpcoming(
+    state.includeUpcoming,
+    settings
+  );
+  const sceneState = effectiveSceneState(state.sceneState, settings);
+  const filter = effectivePerformerFilter(
+    {
+      gender: state.perfGender,
+      trans: state.perfTrans,
+      lib: state.perfLib,
+    },
+    settings
+  );
   const toolbar = (
     <PerformerToolbar
       search={state.search}
       perPage={perPage}
       zoom={zoom}
+      includeUpcoming={includeUpcoming}
+      sceneState={sceneState}
+      filter={filter}
+      libraryLocked={source === "local"}
       onZoom={setZoom}
     />
   );
@@ -154,6 +202,9 @@ export function PerformersView(): unknown {
     for (const group of latest.actorsWithNew || []) {
       const name = group.performer.name || "";
       if (query && !name.toLowerCase().includes(query)) continue;
+      // The local list is the library's own performers, so the library switch
+      // is a fact here; only the gender filter narrows it.
+      if (!genderMatches(group.performer.gender, filter)) continue;
       const count = group.items.length;
       cards.push({
         name,
@@ -184,8 +235,9 @@ export function PerformersView(): unknown {
       });
     }
   } else if (source === "co") {
-    for (const coStar of buildCoStars()) {
+    for (const coStar of buildCoStars({ includeLibrary: filter.lib })) {
       if (query && !coStar.meta.name.toLowerCase().includes(query)) continue;
+      if (!genderMatches(coStar.meta.gender, filter)) continue;
       cards.push({
         name: coStar.meta.name,
         image: coStar.meta.image,
@@ -197,7 +249,7 @@ export function PerformersView(): unknown {
         badge: t("dp.overview.coStar"),
         badgeTone: "co",
         sceneCount: coStar.scenes,
-        inLibrary: false,
+        inLibrary: coStar.meta.inLibrary === true,
         onOpen: () => {
           pageActions().openPerformer({
             src: "co",
@@ -214,7 +266,9 @@ export function PerformersView(): unknown {
   } else {
     // The source narrowed the ranking by the query already; filtering the
     // cards by name again would drop alias matches.
-    cards.push(...trendingPerfCards({}));
+    cards.push(
+      ...trendingPerfCards({ includeLibrary: filter.lib, gender: filter })
+    );
     if (!cards.length && trendingPerf?.degraded) {
       emptyMessage = t("dp.performers.empty.noHot");
     }

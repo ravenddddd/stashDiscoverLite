@@ -343,7 +343,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             limit,
             offset,
             missing_only=payload.get("missing_only") is True,
-            decision=_decision_mode(payload),
+            decision=decision_mode(payload),
             # A ranking is not a date window, but it can hold a pre-order:
             # "released only" (the default) drops those, the same way the
             # catalog read does.
@@ -366,7 +366,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             conn,
             endpoint,
             missing_only=payload.get("missing_only") is True,
-            decision=_decision_mode(payload),
+            decision=decision_mode(payload),
             released_before=None if include_upcoming else _today(),
             q=payload.get("q") if cached_only else None,
         )
@@ -473,7 +473,7 @@ def _read_payload(payload, base):
     return out
 
 
-def _decision_mode(payload):
+def decision_mode(payload):
     """The tri-state scene filter, as the ranking read needs it.
 
     `None` when the request names no filter (the plain ranking read): the

@@ -13,6 +13,7 @@ import type {
   PerformerSortKey,
   PerformerSource,
 } from "@/config/performer-route";
+import type { PerformerGender } from "@/config/performer-filter";
 
 export interface PageActions {
   /** Rebuild the content area from the current state. */
@@ -79,6 +80,18 @@ export interface PageActions {
   setPerformerMode?(mode: PerformerSource): void;
   /** Write the performers sort control's choice to the address. */
   setPerformerSort?(key: PerformerSortKey, dir: PerformerSortDir): void;
+  /**
+   * Set the performers discovery filters (config/performer-filter): the
+   * gender bucket, the other genders, the library. They ride in the address
+   * and only narrow the cards on screen.
+   */
+  setPerformerFilter?(
+    patch: Partial<{
+      gender: PerformerGender | null;
+      trans: boolean | null;
+      lib: boolean | null;
+    }>
+  ): void;
   /**
    * Open one entity on another source's page, the address naming both the
    * entity's id there and that source.

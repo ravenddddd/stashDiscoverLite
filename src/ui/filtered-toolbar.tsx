@@ -79,6 +79,12 @@ export function FilteredToolbar(props: {
   onReleasedOnly(on: boolean): void;
   /** A surface-specific control, e.g. the tab's "scan" button. */
   extra?: unknown;
+  /**
+   * A surface's own filter group, drawn before the scene filters with a
+   * divider between the two. The performers page puts its library/gender/trans
+   * controls here.
+   */
+  filters?: unknown;
   /** The tri-state scene filter: normal, wanted or ignored. */
   sceneState?: SceneStateFilter;
   onSceneState?(next: SceneStateFilter): void;
@@ -174,6 +180,13 @@ export function FilteredToolbar(props: {
       />
 
       {props.sourceSwitch}
+
+      {/* A surface's own filters come first; the divider separates them from
+          the scene filters that follow. */}
+      {props.filters}
+      {props.filters ? (
+        <span className="sdr-filter-divider" aria-hidden="true" />
+      ) : null}
 
       {/* The released-only switch: on by default, matching the catalogue's
           own default. Turning it off adds the not-yet-released rows, which

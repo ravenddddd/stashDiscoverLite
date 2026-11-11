@@ -45,7 +45,8 @@ body.sdr-modal-metrics.modal-open {
 .sdr-released-toggle,
 .sdr-released-session,
 .sdr-state-toggle,
-.sdr-cache-toggle {
+.sdr-cache-toggle,
+.sdr-perf-toggle {
   width: 34px;
   min-width: 34px;
   height: 34px;
@@ -57,10 +58,19 @@ body.sdr-modal-metrics.modal-open {
 .sdr-released-toggle svg,
 .sdr-released-session svg,
 .sdr-state-toggle svg,
-.sdr-cache-toggle svg { width: 14px; height: 14px; }
+.sdr-cache-toggle svg,
+.sdr-perf-toggle svg { width: 14px; height: 14px; }
 /* A locked cache switch keeps the tooltip alive: disabled buttons eat the
    pointer events the overlay would listen for. */
 .sdr-locked-toggle { display: inline-flex; }
+/* The performers toolbar separates its own filters from the scene filters. */
+.sdr-filter-divider {
+  width: 0;
+  height: 24px;
+  align-self: center;
+  border-left: 1px solid var(--bs-border-color, rgba(255, 255, 255, 0.15));
+  margin: 0 6px;
+}
 @keyframes sdr-spin { to { transform: rotate(360deg); } }
 .sdr-notice-bar {
   display: flex;

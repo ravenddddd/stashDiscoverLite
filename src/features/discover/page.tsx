@@ -56,6 +56,11 @@ import {
   type PerformerSource,
 } from "@/config/performer-route";
 import {
+  performerFilterFromSearch,
+  withPerformerFilterParams,
+  type PerformerGender,
+} from "@/config/performer-filter";
+import {
   defaultSortFor,
   randomSeed,
   sameSort,
@@ -367,6 +372,15 @@ export function pathForView(view: string): string {
       _dp.perfSort,
       _dp.perfSortDir
     );
+    // The performer lists are derived from the same scenes as the films
+    // lists, so the scene filters are page layers here too.
+    performers = withUpcomingParam(performers, _dp.includeUpcoming);
+    performers = withSceneStateParam(performers, _dp.sceneState);
+    performers = withPerformerFilterParams(performers, {
+      gender: _dp.perfGender,
+      trans: _dp.perfTrans,
+      lib: _dp.perfLib,
+    });
     performers = withPageParam(performers, _dp.page);
     return withSourceParam(performers, _dp.sourceEndpoint);
   }
@@ -470,6 +484,9 @@ function dropPageFilters(): boolean {
     _dp.sceneState === null &&
     _dp.sourceEndpoint === null &&
     _dp.cacheOnly === null &&
+    _dp.perfGender === null &&
+    _dp.perfTrans === null &&
+    _dp.perfLib === null &&
     !sortCarried &&
     !_dp.search &&
     !_dp.perfSort
@@ -480,6 +497,9 @@ function dropPageFilters(): boolean {
   _dp.sceneState = null;
   _dp.sourceEndpoint = null;
   _dp.cacheOnly = null;
+  _dp.perfGender = null;
+  _dp.perfTrans = null;
+  _dp.perfLib = null;
   _dp.sortKey = fallback.key;
   _dp.sortDir = fallback.dir;
   _dp.sortSeed = 0;
@@ -611,6 +631,12 @@ function beginPage(pathname: string): void {
       );
       _dp.perfSort = performerSort?.key ?? "";
       _dp.perfSortDir = performerSort?.dir ?? defaultPerformerDir(_dp.perfSort);
+      const filters = performerFilterFromSearch(
+        String(window.location.search || "")
+      );
+      _dp.perfGender = filters.gender;
+      _dp.perfTrans = filters.trans;
+      _dp.perfLib = filters.lib;
     }
     locSeen =
       String(window.location.pathname || "") +
@@ -801,6 +827,39 @@ export function setPerformerSort(
   _dp.perfSortDir = dir;
   _dp.page = 1;
   replaceAddress(pathForView("performers"));
+  notifyPage();
+}
+
+/**
+ * Sets one of the performers view's discovery filters and names it in the
+ * address.
+ *
+ * These are page layers (config/performer-filter) with no session layer; a
+ * null returns that choice to the saved default. They only narrow the cards
+ * already on screen, so no dataset is re-read.
+ */
+export function setPerformerFilter(
+  patch: Partial<{
+    gender: PerformerGender | null;
+    trans: boolean | null;
+    lib: boolean | null;
+  }>
+): void {
+  const gender = patch.gender === undefined ? _dp.perfGender : patch.gender;
+  const trans = patch.trans === undefined ? _dp.perfTrans : patch.trans;
+  const lib = patch.lib === undefined ? _dp.perfLib : patch.lib;
+  if (
+    gender === _dp.perfGender &&
+    trans === _dp.perfTrans &&
+    lib === _dp.perfLib
+  ) {
+    return;
+  }
+  _dp.perfGender = gender;
+  _dp.perfTrans = trans;
+  _dp.perfLib = lib;
+  _dp.page = 1;
+  if (_dp.view === "performers") replaceAddress(pathForView("performers"));
   notifyPage();
 }
 
@@ -1181,6 +1240,7 @@ export function Page(props: PageRouteProps = {}): unknown {
     const searchChanged = query !== _dp.search;
     _dp.search = query;
     let performerChanged = false;
+    let performerFilterChanged = false;
     if (view === "performers") {
       const mode =
         performerSourceFromSearch(String(locationSearch || "")) ??
@@ -1197,6 +1257,14 @@ export function Page(props: PageRouteProps = {}): unknown {
       _dp.perfSource = mode;
       _dp.perfSort = key;
       _dp.perfSortDir = dir;
+      const filters = performerFilterFromSearch(String(locationSearch || ""));
+      performerFilterChanged =
+        filters.gender !== _dp.perfGender ||
+        filters.trans !== _dp.perfTrans ||
+        filters.lib !== _dp.perfLib;
+      _dp.perfGender = filters.gender;
+      _dp.perfTrans = filters.trans;
+      _dp.perfLib = filters.lib;
     }
     // A list address may name another page (back/forward, an edited link).
     const page = PAGE_VIEWS.has(view)
@@ -1223,6 +1291,7 @@ export function Page(props: PageRouteProps = {}): unknown {
         sortChanged ||
         searchChanged ||
         performerChanged ||
+        performerFilterChanged ||
         pageChanged
       ) {
         notifyPage();

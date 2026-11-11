@@ -15,7 +15,14 @@ import {
 } from "@/config/plugin-settings";
 import { cacheOnlyForced } from "@/config/cache-preference";
 import { defaultSceneState, nextSceneState } from "@/config/scene-state";
+import { defaultPerformerFilter } from "@/config/performer-filter";
 import { STATE_LOOK } from "@/ui/state-filter-button";
+import {
+  genderLabel,
+  PerformerGenderButton,
+  PerformerLibraryButton,
+  PerformerTransButton,
+} from "../ui/performer-filters";
 import { t, tn } from "@/lib/i18n";
 import { ageText } from "@/lib/age";
 import { React } from "@/ui/react";
@@ -208,6 +215,7 @@ function PluginSettingsSection(): unknown {
     includeUpcoming ? "released.shown" : "released.hidden"
   );
   const sceneDefault = defaultSceneState(value);
+  const perfFilter = defaultPerformerFilter(value);
   const cacheDefault = settingFlag(value.cachedOnly);
   // A wanted or ignored default makes every list read the decisions, so the
   // cache row states that instead of offering a switch with no effect.
@@ -324,6 +332,73 @@ function PluginSettingsSection(): unknown {
               >
                 <Icon icon={STATE_LOOK[sceneDefault].icon} />
               </Button>
+            </span>
+          ) : null}
+        </Setting>
+        <Setting
+          heading={t("dp.settings.perfGender")}
+          sub={t("dp.settings.perfGenderHint")}
+        >
+          {/* The performers page's gender bucket default. The toolbar's
+              control cycles the same three values. */}
+          {cfg ? (
+            <span className="sdr-dp-setting-controls">
+              <span className="sdr-dp-setting-state">
+                {genderLabel(perfFilter.gender)}
+              </span>
+              <PerformerGenderButton
+                gender={perfFilter.gender}
+                onSelect={(gender) => {
+                  save("perfGender", gender);
+                  reloadDatasets();
+                }}
+              />
+            </span>
+          ) : null}
+        </Setting>
+        <Setting
+          heading={t("dp.settings.perfTrans")}
+          sub={t("dp.settings.perfTransHint")}
+        >
+          {cfg ? (
+            <span className="sdr-dp-setting-controls">
+              <span className="sdr-dp-setting-state">
+                {t(
+                  perfFilter.trans
+                    ? "dp.perfFilter.trans.on"
+                    : "dp.perfFilter.trans.off"
+                )}
+              </span>
+              <PerformerTransButton
+                trans={perfFilter.trans}
+                onSelect={(trans) => {
+                  save("perfTrans", trans);
+                  reloadDatasets();
+                }}
+              />
+            </span>
+          ) : null}
+        </Setting>
+        <Setting
+          heading={t("dp.settings.perfLib")}
+          sub={t("dp.settings.perfLibHint")}
+        >
+          {cfg ? (
+            <span className="sdr-dp-setting-controls">
+              <span className="sdr-dp-setting-state">
+                {t(
+                  perfFilter.lib
+                    ? "dp.perfFilter.lib.on"
+                    : "dp.perfFilter.lib.off"
+                )}
+              </span>
+              <PerformerLibraryButton
+                lib={perfFilter.lib}
+                onSelect={(lib) => {
+                  save("perfLib", lib);
+                  reloadDatasets();
+                }}
+              />
             </span>
           ) : null}
         </Setting>

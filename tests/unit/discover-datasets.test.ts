@@ -591,9 +591,13 @@ describe("getTrendingPerformers", () => {
 
     expect(catalogTrendPerformers).toHaveBeenCalledWith(
       "https://javstash.org/graphql",
-      ["FEMALE", "TRANSGENDER_FEMALE"],
+      [],
       200,
-      "Hot"
+      "Hot",
+      {
+        includeUpcoming: false,
+        excludeWanted: true,
+      }
     );
     expect(result.performers).toEqual([
       {

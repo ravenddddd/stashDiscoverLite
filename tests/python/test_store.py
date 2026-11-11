@@ -562,6 +562,96 @@ class StoreTest(unittest.TestCase):
         self.assertEqual([p["id"] for p in by_alias], ["p1"])
         self.assertEqual([p["id"] for p in everything], ["p1", "p2"])
 
+    def test_ranking_performers_are_ordered_by_coverage(self):
+        # A performer carried by three of the hottest scenes outranks one who
+        # appears once at the top; the old first-seen order had it the other
+        # way around.
+        from backend.store import trend
+
+        self.upsert(
+            scene("s1", performers=[{"id": "p1", "name": "One"}]),
+            scene("s2", performers=[{"id": "p2", "name": "Two"}]),
+            scene("s3", performers=[{"id": "p2", "name": "Two"}]),
+            scene("s4", performers=[{"id": "p2", "name": "Two"}]),
+        )
+        conn = self.connect()
+        try:
+            trend.replace(
+                conn,
+                ENDPOINT,
+                [("s1", 1), ("s2", 2), ("s3", 3), ("s4", 4)],
+            )
+            ranked = trend.performers(conn, ENDPOINT, 10)
+        finally:
+            conn.close()
+
+        self.assertEqual([p["id"] for p in ranked], ["p2", "p1"])
+        self.assertEqual(ranked[0]["scene_count"], 3)
+        self.assertEqual(ranked[0]["best_rank"], 2)
+        self.assertEqual(ranked[1]["scene_count"], 1)
+
+    def test_ranking_performers_use_the_scene_filters(self):
+        # The performers ride on the same rows the ranking read filters, so a
+        # pre-order cannot smuggle its performers into a "released only" list.
+        from backend.store import trend
+
+        self.upsert(
+            scene(
+                "s1",
+                release_date="2026-01-01",
+                performers=[{"id": "p1", "name": "One"}],
+            ),
+            scene(
+                "s2",
+                release_date="2099-01-01",
+                performers=[{"id": "p2", "name": "Two"}],
+            ),
+        )
+        conn = self.connect()
+        try:
+            trend.replace(conn, ENDPOINT, [("s1", 1), ("s2", 2)])
+            released = trend.performers(
+                conn, ENDPOINT, 10, released_before="2026-11-12"
+            )
+        finally:
+            conn.close()
+
+        self.assertEqual([p["id"] for p in released], ["p1"])
+
+    def test_the_trend_performers_op_honours_the_released_filter(self):
+        self.upsert(
+            scene(
+                "s1",
+                release_date="2026-01-01",
+                performers=[{"id": "p1", "name": "One"}],
+            ),
+            scene(
+                "s2",
+                release_date="2099-01-01",
+                performers=[{"id": "p2", "name": "Two"}],
+            ),
+        )
+        conn = self.connect()
+        try:
+            conn.executemany(
+                "INSERT INTO trend(endpoint, scene_id, rank, fetched_at)"
+                " VALUES(?, ?, ?, 1)",
+                [(ENDPOINT, "s1", 1), (ENDPOINT, "s2", 2)],
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        hidden = self.run_op(
+            "catalog.trend_performers", {"endpoint": ENDPOINT, "limit": 10}
+        )
+        shown = self.run_op(
+            "catalog.trend_performers",
+            {"endpoint": ENDPOINT, "limit": 10, "include_upcoming": True},
+        )
+        self.assertEqual([p["id"] for p in hidden["performers"]], ["p1"])
+        self.assertEqual([p["id"] for p in shown["performers"]], ["p1", "p2"])
+
     def test_the_scene_carries_the_cached_studio_logo(self):
         self.upsert(
             scene(

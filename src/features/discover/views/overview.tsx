@@ -15,9 +15,15 @@ import { appUrl, discoverEntityPath, discoverPerformerPath } from "@/lib/url";
 import { noteImage } from "@/lib/image-cache";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
+import {
+  defaultPerformerFilter,
+  genderMatches,
+  type PerformerFilter,
+} from "@/config/performer-filter";
 import { pageActions } from "../context";
 import { SceneGrid, type SceneItem } from "../render/scene-cards";
 import { dpSetPrefs, pageState as state } from "../state";
+import { usePluginSettings } from "../use-plugin-settings";
 
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
 import { useRowTrim } from "../ui/row-trim";
@@ -124,6 +130,9 @@ function EmptyBody(props: { message: string }): unknown {
 function Module(props: { id: string; rows: Record<string, number> }): unknown {
   const rows = props.rows;
   const trim = useRowTrim(rows[props.id]);
+  // The performers module follows the saved filter defaults, not any page's
+  // address: the overview is not the performers page.
+  const settings = usePluginSettings();
   const latest = state.d.latest as
     | {
         actorsWithNew?: Array<{
@@ -308,8 +317,12 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
   if (!latest || !trendingPerf) {
     body = <StateBox kind="loading" />;
   } else {
+    const filter = defaultPerformerFilter(settings);
     const limit = (rows.performers as number) * 12;
-    const cards: MiniCardOptions[] = buildCoStars()
+    const cards: MiniCardOptions[] = buildCoStars({
+      includeLibrary: filter.lib,
+    })
+      .filter((coStar) => genderMatches(coStar.meta.gender, filter))
       .slice(0, limit)
       .map((coStar) => ({
         name: coStar.meta.name,
@@ -322,8 +335,9 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
         badge: t("dp.overview.coStar"),
         badgeTone: "co",
         sceneCount: coStar.scenes,
-        // A co-star is by definition not in the library; the cloud says so.
-        inLibrary: false,
+        // The cloud says "not in the library"; the default library switch
+        // decides whether library co-stars can appear here at all.
+        inLibrary: coStar.meta.inLibrary === true,
         onOpen: () => {
           pageActions().openPerformer({
             src: "co",
@@ -340,6 +354,8 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
     cards.push(
       ...trendingPerfCards({
         limit: Math.max(0, limit - cards.length),
+        includeLibrary: filter.lib,
+        gender: filter,
       })
     );
     body = cards.length ? (
@@ -400,14 +416,23 @@ export interface CoStar {
     gender?: string | null;
     birthDate?: string | null;
     country?: string | null;
+    /** Whether the library already has this performer. */
+    inLibrary?: boolean;
   };
   scenes: number;
   items: unknown[];
   coWith: Array<{ name: string; n: number; image?: string; href?: string }>;
 }
 
-/** Performers in the subscribed performers' scenes who are not in the library. */
-export function buildCoStars(): CoStar[] {
+/**
+ * Performers in the subscribed performers' scenes.
+ *
+ * `includeLibrary` adds the ones the library already has; the performers page
+ * passes its page layer, the overview the saved default.
+ */
+export function buildCoStars(
+  options: { includeLibrary?: boolean } = {}
+): CoStar[] {
   const latest = state.d.latest as
     | {
         linked?: Array<{ stashId: string }>;
@@ -451,8 +476,10 @@ export function buildCoStars(): CoStar[] {
     for (const item of group.items || []) {
       for (const entry of item.scene?.performers || []) {
         const performer = entry?.performer;
-        if (!performer?.id || library[String(performer.id)]) continue;
+        if (!performer?.id) continue;
         const id = String(performer.id);
+        const inLibrary = !!library[id];
+        if (inLibrary && !options.includeLibrary) continue;
         if (!meta[id]) {
           meta[id] = {
             stashId: id,
@@ -462,6 +489,7 @@ export function buildCoStars(): CoStar[] {
             gender: performer.gender,
             birthDate: performer.birth_date,
             country: performer.country,
+            inLibrary: inLibrary,
           };
         }
         if (!counts[id]) counts[id] = { n: 0, items: [] };
@@ -520,9 +548,17 @@ export function coStat(coStar: {
   return t("dp.overview.statOne", { name, n: scenes });
 }
 
-/** The trending performers the library does not have, as card props. */
+/**
+ * The trending performers, as card props.
+ *
+ * The rank is the position in the filtered list, so a hidden library
+ * performer or a gender the reader filtered out does not leave a gap. The
+ * overview passes the saved defaults; the performers page its page layer.
+ */
 export function trendingPerfCards(options: {
   limit?: number | null;
+  includeLibrary?: boolean;
+  gender?: PerformerFilter;
 }): MiniCardOptions[] {
   const latest = state.d.latest as
     | { linked?: Array<{ stashId: string }> }
@@ -548,12 +584,14 @@ export function trendingPerfCards(options: {
     library[String(performer.stashId)] = true;
   }
   const out: MiniCardOptions[] = [];
-  let rank = 0;
   for (const performer of trendingPerf.performers || []) {
-    if (library[String(performer.stashId)]) continue;
-    rank++;
-    if (options.limit != null && out.length >= options.limit) continue;
-    if (options.limit != null && rank > options.limit * 3) continue;
+    const inLibrary = !!library[String(performer.stashId)];
+    if (inLibrary && !options.includeLibrary) continue;
+    if (options.gender && !genderMatches(performer.gender, options.gender)) {
+      continue;
+    }
+    if (options.limit != null && out.length >= options.limit) break;
+    const rank = out.length + 1;
     // The ranking read carries the cached file too, so a photo the plugin
     // already downloaded is used instead of the source URL.
     noteImage(performer.image, performer.imageLocal);
@@ -567,8 +605,10 @@ export function trendingPerfCards(options: {
       badge: t("dp.overview.rank", { rank }),
       badgeTone: "rank",
       sceneCount: performer.sceneCount,
-      // Only performers the library does not have are listed here.
-      inLibrary: false,
+      sceneCountTitle: t("dp.card.trendingScenes", {
+        n: performer.sceneCount || 0,
+      }),
+      inLibrary: inLibrary,
       onOpen: () => {
         pageActions().openPerformer({
           src: "hot",

@@ -248,21 +248,43 @@ export interface TrendPerformer {
   scene_count: number;
 }
 
+/** The scene conditions the ranking's performers are derived under. */
+export interface TrendPerformerFilters {
+  includeUpcoming?: boolean;
+  missingOnly?: boolean;
+  onlyWanted?: boolean;
+  onlyIgnored?: boolean;
+  excludeWanted?: boolean;
+}
+
 /**
- * The performers in the stored ranking, in first-seen rank order.
+ * The performers in the stored ranking, by how much of it they carry.
  *
- * This is a local read: the ranking was written by `catalog.stream`.
+ * This is a local read: the ranking was written by `catalog.stream`. The
+ * filters are the ranking read's own, so the performers are drawn from the
+ * same trending scenes the films list would show.
  */
 export async function catalogTrendPerformers(
   endpoint: string,
   genders: string[] = [],
   limit = 24,
-  q?: string
+  q?: string,
+  filters: TrendPerformerFilters = {}
 ): Promise<TrendPerformer[]> {
   const result = await runPluginOp<{ performers: TrendPerformer[] }>({
     mode: "store",
     op: "catalog.trend_performers",
-    payload: { endpoint, genders, limit, q },
+    payload: {
+      endpoint,
+      genders,
+      limit,
+      q,
+      include_upcoming: filters.includeUpcoming === true,
+      missing_only: filters.missingOnly === true,
+      only_wanted: filters.onlyWanted === true,
+      only_ignored: filters.onlyIgnored === true,
+      exclude_wanted: filters.excludeWanted === true,
+    },
   });
   return result?.performers ?? [];
 }

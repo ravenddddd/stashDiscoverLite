@@ -240,24 +240,40 @@ def fetched_at(conn, endpoint):
     return int((row[0] if row else 0) or 0)
 
 
-def performers(conn, endpoint, limit, genders=(), q=None):
-    """The performers in the ranking, in first-seen rank order."""
+def performers(conn, endpoint, limit, genders=(), q=None, missing_only=False,
+               decision=None, released_before=None):
+    """The performers in the ranking, by how much of it they carry.
+
+    A performer's place is the number of trending scenes they appear in; the
+    best rank among those scenes breaks ties. Appearing in several of the
+    hottest scenes is a stronger signal than appearing once at the top, which
+    is what the old first-seen order got wrong.
+
+    The scene conditions are the ranking read's own (`missing_only`, the
+    decision filter and `released_before`), so "which scenes are trending" and
+    "which performers are in them" always answer with the same rows. The
+    ranking's ignored performers, studios and tags are excluded by the same
+    clause the scene list uses.
+    """
     allowed = None
     if genders:
         allowed = {str(gender).strip().upper() for gender in genders if gender}
-    clause = ""
-    params = [endpoint]
-    # A name search is answered here, not by filtering the whole list in the
-    # browser: the name and the source aliases, one LIKE per term.
+    # The name search is answered here, not by filtering the whole list in the
+    # browser: the name and the source aliases, one LIKE per term. The scene
+    # clause gets no query — its q searches scene fields, not performer names.
+    scene_clause, params = _filter_clause(
+        missing_only, decision, released_before, None
+    )
+    performer_clause = ""
     for term in search.terms(q):
         like = "%" + term + "%"
-        clause += " AND (bp.name LIKE ? OR bp.aliases_json LIKE ?)"
+        performer_clause += " AND (bp.name LIKE ? OR bp.aliases_json LIKE ?)"
         params.extend([like, like])
     rows = conn.execute(
         "SELECT sp.box_performer_id, COALESCE(bp.name, ''),"
         " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
         " COALESCE(bp.birth_date, ''), COALESCE(bp.country, ''),"
-        " COALESCE(f.rel_path, '')"
+        " COALESCE(f.rel_path, ''), t.rank"
         " FROM trend t"
         " JOIN scene_performers sp"
         "   ON sp.box_scene_id = t.scene_id AND sp.endpoint = t.endpoint"
@@ -266,17 +282,24 @@ def performers(conn, endpoint, limit, genders=(), q=None):
         "  AND bp.box_performer_id = sp.box_performer_id"
         " LEFT JOIN image_files f ON f.source_url = bp.image"
         " WHERE t.endpoint = ?"
-        + clause
-        + " AND NOT EXISTS (SELECT 1 FROM entity_states i"
-        "  WHERE i.endpoint = sp.endpoint AND i.kind = 'performer'"
-        "  AND i.box_id = sp.box_performer_id AND i.state = 'ignored')"
-        " ORDER BY t.rank, sp.box_performer_id",
-        params,
+        + scene_clause
+        + performer_clause
+        + " ORDER BY t.rank, sp.box_performer_id",
+        [endpoint, *params],
     ).fetchall()
 
     order = []
     found = {}
-    for performer_id, name, image, gender, birth_date, country, image_local in rows:
+    for (
+        performer_id,
+        name,
+        image,
+        gender,
+        birth_date,
+        country,
+        image_local,
+        rank,
+    ) in rows:
         if allowed is not None and (gender or "").upper() not in allowed:
             continue
         entry = found.get(performer_id)
@@ -290,9 +313,20 @@ def performers(conn, endpoint, limit, genders=(), q=None):
                 "birth_date": birth_date,
                 "country": country,
                 "scene_count": 0,
+                "best_rank": rank,
             }
             found[performer_id] = entry
             order.append(performer_id)
         entry["scene_count"] += 1
+        if rank < entry["best_rank"]:
+            entry["best_rank"] = rank
 
-    return [found[performer_id] for performer_id in order][:limit]
+    ranked = [found[performer_id] for performer_id in order]
+    ranked.sort(
+        key=lambda item: (
+            -item["scene_count"],
+            item["best_rank"],
+            item["name"],
+        )
+    )
+    return ranked[:limit]

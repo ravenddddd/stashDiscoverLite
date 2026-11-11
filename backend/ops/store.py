@@ -9,6 +9,8 @@ The background work is not here: `Sync` and `Scan` are Stash plugin tasks
 (`ops/tasks.py`) and `sync.daemon` only starts or stops the heartbeat.
 """
 
+import datetime
+
 from ..services import subscriptions as subscriptions_service
 from ..store import catalog, db, decisions, images, schema, shots
 from ..store import fields, sync_state, sync_summary, trend
@@ -159,7 +161,7 @@ def sync_status(conn, payload, _plugin_dir=None, stash=None):
 
 
 def trend_performers(conn, payload, plugin_dir=None):
-    """The performers in the stored ranking, in first-seen rank order."""
+    """The performers in the stored ranking, by how much of it they carry."""
     endpoint = fields.part(payload, "endpoint")
     limit = payload.get("limit", 24)
     if not isinstance(limit, int) or limit <= 0:
@@ -167,13 +169,26 @@ def trend_performers(conn, payload, plugin_dir=None):
     limit = min(limit, 200)
     genders = payload.get("genders")
     genders = genders if isinstance(genders, list) else []
+    # The same scene conditions the ranking read applies, so the performers
+    # are drawn from exactly the trending scenes the films list would show.
+    include_upcoming = payload.get("include_upcoming") is True
+    released_before = (
+        None if include_upcoming else datetime.date.today().isoformat()
+    )
     return {
         "endpoint": endpoint,
         "performers": catalog.verify_performer_images(
             conn,
             plugin_dir,
             trend.performers(
-                conn, endpoint, limit, genders, q=payload.get("q")
+                conn,
+                endpoint,
+                limit,
+                genders,
+                q=payload.get("q"),
+                missing_only=payload.get("missing_only") is True,
+                decision=stream_ops.decision_mode(payload),
+                released_before=released_before,
             ),
         ),
         "fetched_at": trend.fetched_at(conn, endpoint),

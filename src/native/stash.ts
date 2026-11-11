@@ -390,8 +390,11 @@ export const faStar = iconDefinition("faStar");
 export const faArrowLeft = iconDefinition("faArrowLeft");
 
 export const faMars = iconDefinition("faMars");
+export const faVenusMars = iconDefinition("faVenusMars");
 export const faNonBinary = iconDefinition("faNonBinary");
+export const faTransgender = iconDefinition("faTransgender");
 export const faTransgenderAlt = iconDefinition("faTransgenderAlt");
+export const faBox = iconDefinition("faBox");
 
 export function Icon(props: Record<string, unknown>): unknown {
   const component = libraries()?.ReactFontAwesome?.FontAwesomeIcon;

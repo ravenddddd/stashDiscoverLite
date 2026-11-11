@@ -285,6 +285,11 @@ describe("the page in the address", () => {
     pageState.search = "a";
     pageState.page = 2;
     pageState.sourceEndpoint = null;
+    pageState.includeUpcoming = null;
+    pageState.sceneState = null;
+    pageState.perfGender = null;
+    pageState.perfTrans = null;
+    pageState.perfLib = null;
     expect(pathForView("performers")).toBe(
       "/plugins/stashDiscoverLite/performers?mode=local&q=a&sort=name&dir=asc&p=2"
     );
@@ -298,6 +303,29 @@ describe("the page in the address", () => {
     expect(pathForView("performers")).toBe(
       "/plugins/stashDiscoverLite/performers?mode=co"
     );
+  });
+
+  it("names the performers list's scene and discovery filters", () => {
+    pageState.view = "performers";
+    pageState.perfSource = "hot";
+    pageState.perfSort = "";
+    pageState.perfSortDir = "asc";
+    pageState.search = "";
+    pageState.page = 1;
+    pageState.sourceEndpoint = null;
+    pageState.includeUpcoming = false;
+    pageState.sceneState = "wanted";
+    pageState.perfGender = "male";
+    pageState.perfTrans = false;
+    pageState.perfLib = true;
+    expect(pathForView("performers")).toBe(
+      "/plugins/stashDiscoverLite/performers?mode=hot&upcoming=0&state=wanted&gender=male&trans=0&lib=1"
+    );
+    pageState.includeUpcoming = null;
+    pageState.sceneState = null;
+    pageState.perfGender = null;
+    pageState.perfTrans = null;
+    pageState.perfLib = null;
   });
 
   it("keeps the page's datasets when only the entity tab changes", () => {

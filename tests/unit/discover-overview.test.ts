@@ -97,6 +97,16 @@ describe("co-stars", () => {
     expect(coStars[0]?.coWith?.[0]?.href).toContain("/performer/p1");
   });
 
+  it("keeps library performers when the library switch is on", () => {
+    pageState.d = { latest };
+    const all = buildCoStars({ includeLibrary: true });
+    expect(all.map((c) => c.meta.stashId)).toContain("p1");
+    expect(all.find((c) => c.meta.stashId === "p1")?.meta.inLibrary).toBe(true);
+    expect(all.find((c) => c.meta.stashId === "co1")?.meta.inLibrary).toBe(
+      false
+    );
+  });
+
   it("says who they appeared with in the modal's sentence", () => {
     // The card itself has no sentence any more: that fact moved to its hover
     // popover. The modal keeps the sentence — it has the width for it.
