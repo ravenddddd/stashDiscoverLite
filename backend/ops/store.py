@@ -170,7 +170,11 @@ def trend_performers(conn, payload, plugin_dir=None):
     return {
         "endpoint": endpoint,
         "performers": catalog.verify_performer_images(
-            conn, plugin_dir, trend.performers(conn, endpoint, limit, genders)
+            conn,
+            plugin_dir,
+            trend.performers(
+                conn, endpoint, limit, genders, q=payload.get("q")
+            ),
         ),
         "fetched_at": trend.fetched_at(conn, endpoint),
     }

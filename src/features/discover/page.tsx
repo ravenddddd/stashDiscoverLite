@@ -45,6 +45,17 @@ import { Tabs } from "./ui/tabs";
 import { cacheOnlyFromSearch, withCacheParam } from "@/config/cache-preference";
 import { searchFromSearch, withSearchParam } from "@/config/search";
 import {
+  DEFAULT_PERFORMER_SOURCE,
+  defaultPerformerDir,
+  performerSortFromSearch,
+  performerSourceFromSearch,
+  withPerformerModeParam,
+  withPerformerSortParams,
+  type PerformerSortDir,
+  type PerformerSortKey,
+  type PerformerSource,
+} from "@/config/performer-route";
+import {
   defaultSortFor,
   randomSeed,
   sameSort,
@@ -334,13 +345,31 @@ const PAGED_VIEWS = new Set(["latest", "newest", "trending"]);
  */
 const ENTITY_VIEWS = new Set(["perfFilter", "studioFilter", "tagFilter"]);
 
-const PAGE_VIEWS = new Set([...PAGED_VIEWS, ...ENTITY_VIEWS]);
+const PAGE_VIEWS = new Set([...PAGED_VIEWS, ...ENTITY_VIEWS, "performers"]);
 
 /** The views whose address names a sort (every list, not overview/settings). */
 const SORT_VIEWS = new Set([...MODE_VIEWS, ...ENTITY_VIEWS]);
 
+/** The views that carry the page-layer source in the address. */
+const SOURCE_VIEWS = new Set([...PAGED_VIEWS, "performers"]);
+
 /** The address a view is shown at, the page and the filters included. */
 export function pathForView(view: string): string {
+  // The performers view has its own mode/search/sort/page set; the scene
+  // filters below do not apply to it.
+  if (view === "performers") {
+    if (view !== _dp.view) return viewPath(view);
+    let performers = viewPath(view);
+    performers = withPerformerModeParam(performers, _dp.perfSource);
+    performers = withSearchParam(performers, _dp.search);
+    performers = withPerformerSortParams(
+      performers,
+      _dp.perfSort,
+      _dp.perfSortDir
+    );
+    performers = withPageParam(performers, _dp.page);
+    return withSourceParam(performers, _dp.sourceEndpoint);
+  }
   const filtered = withCacheParam(
     withSceneStateParam(
       withUpcomingParam(viewPath(view), _dp.includeUpcoming),
@@ -366,7 +395,7 @@ export function pathForView(view: string): string {
   // the page; an entity page names the source its card came from through
   // `endpoint` in `viewPath`, so the two never mix. The page is every list's.
   let target = base;
-  if (PAGED_VIEWS.has(view)) {
+  if (SOURCE_VIEWS.has(view)) {
     target = withSourceParam(target, _dp.sourceEndpoint);
   }
   if (PAGE_VIEWS.has(view)) target = withPageParam(target, _dp.page);
@@ -442,7 +471,8 @@ function dropPageFilters(): boolean {
     _dp.sourceEndpoint === null &&
     _dp.cacheOnly === null &&
     !sortCarried &&
-    !_dp.search
+    !_dp.search &&
+    !_dp.perfSort
   ) {
     return false;
   }
@@ -454,6 +484,8 @@ function dropPageFilters(): boolean {
   _dp.sortDir = fallback.dir;
   _dp.sortSeed = 0;
   _dp.search = "";
+  _dp.perfSort = "";
+  _dp.perfSortDir = "asc";
   return true;
 }
 
@@ -570,6 +602,16 @@ function beginPage(pathname: string): void {
     _dp.sortDir = usable?.dir ?? fallback.dir;
     _dp.sortSeed = usable?.seed ?? 0;
     _dp.search = searchFromSearch(String(window.location.search || "")) ?? "";
+    if (_dp.view === "performers") {
+      _dp.perfSource =
+        performerSourceFromSearch(String(window.location.search || "")) ??
+        DEFAULT_PERFORMER_SOURCE;
+      const performerSort = performerSortFromSearch(
+        String(window.location.search || "")
+      );
+      _dp.perfSort = performerSort?.key ?? "";
+      _dp.perfSortDir = performerSort?.dir ?? defaultPerformerDir(_dp.perfSort);
+    }
     locSeen =
       String(window.location.pathname || "") +
       String(window.location.search || "");
@@ -600,12 +642,15 @@ export function switchView(view: string): void {
   _dp.page = 1;
   if (changed) {
     // The sort and the search belong to the list they were chosen on: another
-    // view opens in its own order, with its own (empty) query.
+    // view opens in its own order, with its own (empty) query. The performers
+    // view's sort is a list of its own.
     const fallback = defaultSortFor(view);
     _dp.sortKey = fallback.key;
     _dp.sortDir = fallback.dir;
     _dp.sortSeed = 0;
     _dp.search = "";
+    _dp.perfSort = "";
+    _dp.perfSortDir = "asc";
   }
   // The toolbars' filters belong to the list they were pressed in. Carrying
   // one to another view would make the session pick — or the default behind
@@ -714,8 +759,48 @@ export function setSearch(query: string): void {
   if (_dp.search === next) return;
   _dp.search = next;
   _dp.page = 1;
-  if (SORT_VIEWS.has(_dp.view)) replaceAddress(pathForView(_dp.view));
+  if (SORT_VIEWS.has(_dp.view) || _dp.view === "performers") {
+    replaceAddress(pathForView(_dp.view));
+  }
   reloadViewDataForFilter();
+  notifyPage();
+}
+
+/**
+ * Sets the performers view's list (local, co-starred or trending).
+ *
+ * A different list opens at page 1 with an empty query and the natural order;
+ * the search and the sort are page layers of the list they were chosen on.
+ */
+export function setPerformerMode(mode: PerformerSource): void {
+  if (_dp.perfSource === mode) return;
+  const hadSearch = _dp.search.trim().length > 0;
+  _dp.perfSource = mode;
+  _dp.page = 1;
+  _dp.search = "";
+  _dp.perfSort = "";
+  _dp.perfSortDir = "asc";
+  replaceAddress(pathForView("performers"));
+  // The search narrowed the datasets at the server; clearing it is a re-read.
+  if (hadSearch) reloadViewData();
+  else notifyPage();
+}
+
+/**
+ * Sets the performers sort control's value.
+ *
+ * The choice is a page layer and rides in the address next to the other
+ * filters; the lists keep their natural order until the sort itself lands.
+ */
+export function setPerformerSort(
+  key: PerformerSortKey,
+  dir: PerformerSortDir
+): void {
+  if (_dp.perfSort === key && _dp.perfSortDir === dir) return;
+  _dp.perfSort = key;
+  _dp.perfSortDir = dir;
+  _dp.page = 1;
+  replaceAddress(pathForView("performers"));
   notifyPage();
 }
 
@@ -931,6 +1016,25 @@ export function syncViewFromLocation(): void {
   const query = searchFromSearch(String(window.location.search || "")) ?? "";
   const searchChanged = query !== _dp.search;
   _dp.search = query;
+  // The performers view's mode and sort are page layers of their own.
+  let performerChanged = false;
+  if (view === "performers") {
+    const mode =
+      performerSourceFromSearch(String(window.location.search || "")) ??
+      DEFAULT_PERFORMER_SOURCE;
+    const performerSort = performerSortFromSearch(
+      String(window.location.search || "")
+    );
+    const key = performerSort?.key ?? "";
+    const dir = performerSort?.dir ?? defaultPerformerDir(key);
+    performerChanged =
+      mode !== _dp.perfSource ||
+      key !== _dp.perfSort ||
+      dir !== _dp.perfSortDir;
+    _dp.perfSource = mode;
+    _dp.perfSort = key;
+    _dp.perfSortDir = dir;
+  }
   _dp.perfId = performerIdFromPath(pathname);
   _dp.studioId = studioIdFromPath(pathname);
   _dp.tagId = tagIdFromPath(pathname);
@@ -964,6 +1068,7 @@ export function syncViewFromLocation(): void {
       cacheOnlyChanged ||
       sortChanged ||
       searchChanged ||
+      performerChanged ||
       pageChanged ||
       sourceChanged
     ) {
@@ -1075,6 +1180,24 @@ export function Page(props: PageRouteProps = {}): unknown {
     const query = searchFromSearch(String(locationSearch || "")) ?? "";
     const searchChanged = query !== _dp.search;
     _dp.search = query;
+    let performerChanged = false;
+    if (view === "performers") {
+      const mode =
+        performerSourceFromSearch(String(locationSearch || "")) ??
+        DEFAULT_PERFORMER_SOURCE;
+      const performerSort = performerSortFromSearch(
+        String(locationSearch || "")
+      );
+      const key = performerSort?.key ?? "";
+      const dir = performerSort?.dir ?? defaultPerformerDir(key);
+      performerChanged =
+        mode !== _dp.perfSource ||
+        key !== _dp.perfSort ||
+        dir !== _dp.perfSortDir;
+      _dp.perfSource = mode;
+      _dp.perfSort = key;
+      _dp.perfSortDir = dir;
+    }
     // A list address may name another page (back/forward, an edited link).
     const page = PAGE_VIEWS.has(view)
       ? (pageFromSearch(String(locationSearch || "")) ?? 1)
@@ -1099,6 +1222,7 @@ export function Page(props: PageRouteProps = {}): unknown {
         sceneStateChanged ||
         sortChanged ||
         searchChanged ||
+        performerChanged ||
         pageChanged
       ) {
         notifyPage();

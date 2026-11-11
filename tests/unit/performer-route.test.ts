@@ -1,0 +1,68 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from "vitest";
+import {
+  defaultPerformerDir,
+  performerSortFromSearch,
+  performerSourceFromSearch,
+  withPerformerModeParam,
+  withPerformerSortParams,
+} from "@/config/performer-route";
+
+describe("performerSourceFromSearch", () => {
+  it("reads the three lists", () => {
+    expect(performerSourceFromSearch("?mode=local")).toBe("local");
+    expect(performerSourceFromSearch("?mode=co")).toBe("co");
+    expect(performerSourceFromSearch("?mode=hot")).toBe("hot");
+  });
+
+  it("names nothing for another mode or no parameter", () => {
+    expect(performerSourceFromSearch("")).toBeNull();
+    expect(performerSourceFromSearch("?mode=newest")).toBeNull();
+  });
+});
+
+describe("performerSortFromSearch", () => {
+  it("reads the key and the direction", () => {
+    expect(performerSortFromSearch("?sort=name&dir=asc")).toEqual({
+      key: "name",
+      dir: "asc",
+    });
+    expect(performerSortFromSearch("?sort=scenes")).toEqual({
+      key: "scenes",
+      dir: "asc",
+    });
+    expect(performerSortFromSearch("?sort=newest&dir=desc")).toEqual({
+      key: "newest",
+      dir: "desc",
+    });
+  });
+
+  it("treats an unknown key as the natural order", () => {
+    expect(performerSortFromSearch("?sort=title")).toEqual({
+      key: "",
+      dir: "asc",
+    });
+    expect(performerSortFromSearch("")).toBeNull();
+  });
+});
+
+describe("the address", () => {
+  it("writes the list, and removes the sort for the natural order", () => {
+    expect(withPerformerModeParam("/performers", "local")).toBe(
+      "/performers?mode=local"
+    );
+    expect(
+      withPerformerSortParams("/performers?mode=local", "name", "asc")
+    ).toBe("/performers?mode=local&sort=name&dir=asc");
+    expect(
+      withPerformerSortParams("/performers?sort=name&dir=asc", "", "asc")
+    ).toBe("/performers");
+  });
+
+  it("starts each key in its natural direction", () => {
+    expect(defaultPerformerDir("name")).toBe("asc");
+    expect(defaultPerformerDir("scenes")).toBe("desc");
+    expect(defaultPerformerDir("newest")).toBe("desc");
+    expect(defaultPerformerDir("")).toBe("desc");
+  });
+});

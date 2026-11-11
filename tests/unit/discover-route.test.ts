@@ -277,6 +277,29 @@ describe("the page in the address", () => {
     pageState.perfEndpoint = null;
   });
 
+  it("names the performers list's mode, search, sort and page", () => {
+    pageState.view = "performers";
+    pageState.perfSource = "local";
+    pageState.perfSort = "name";
+    pageState.perfSortDir = "asc";
+    pageState.search = "a";
+    pageState.page = 2;
+    pageState.sourceEndpoint = null;
+    expect(pathForView("performers")).toBe(
+      "/plugins/stashDiscoverLite/performers?mode=local&q=a&sort=name&dir=asc&p=2"
+    );
+    // The natural order carries neither sort parameter, and the default list
+    // is still named.
+    pageState.perfSort = "";
+    pageState.perfSortDir = "asc";
+    pageState.perfSource = "co";
+    pageState.search = "";
+    pageState.page = 1;
+    expect(pathForView("performers")).toBe(
+      "/plugins/stashDiscoverLite/performers?mode=co"
+    );
+  });
+
   it("keeps the page's datasets when only the entity tab changes", () => {
     // The entity header reads its source from `latest`; switching recent ↔
     // scenes must not blank it while the list refetches its own rows.

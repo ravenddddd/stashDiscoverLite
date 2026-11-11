@@ -8,6 +8,11 @@
  * page registers (the store bridge belongs to the main bundle).
  */
 import type { SceneStateFilter } from "@/config/scene-state";
+import type {
+  PerformerSortDir,
+  PerformerSortKey,
+  PerformerSource,
+} from "@/config/performer-route";
 import type { SortDir, SortKey } from "@/config/sort";
 import { t } from "@/lib/i18n";
 
@@ -19,6 +24,11 @@ export interface PageState {
   view: string;
   /** The films tab's last mode (latest|newest|trending). */
   filmsMode: string;
+  /** The performers tab's list (local|co|hot), a page layer from `?mode=`. */
+  perfSource: PerformerSource;
+  /** The performers sort control's key; empty is the list's natural order. */
+  perfSort: PerformerSortKey;
+  perfSortDir: PerformerSortDir;
   /** Dataset cache: latest, trending, trendingPerf. */
   d: Record<string, unknown>;
   /** Per-dataset failures; a retry clears the entry. */
@@ -102,6 +112,9 @@ export interface PageRefs {
 export const pageState: PageState = {
   view: "overview",
   filmsMode: "latest",
+  perfSource: "co",
+  perfSort: "",
+  perfSortDir: "asc",
   d: {},
   err: {},
   loading: {},

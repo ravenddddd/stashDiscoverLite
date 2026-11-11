@@ -8,12 +8,15 @@ import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 import { setPageActions } from "@/features/discover/context";
-import { dpSetPrefs, pageState } from "@/features/discover/state";
+import { pageState } from "@/features/discover/state";
 import { PerformersView } from "@/features/discover/views/performers";
 
 const render = vi.fn();
 const openPerfFilter = vi.fn();
 const openPerfModal = vi.fn();
+const setPerformerMode = vi.fn();
+const setPerformerSort = vi.fn();
+const setSearch = vi.fn();
 
 const latest = {
   linked: [{ stashId: "p1" }],
@@ -34,11 +37,18 @@ beforeEach(() => {
   pageState.d = {};
   pageState.err = {};
   pageState.search = "";
+  pageState.perfSource = "co";
+  pageState.perfSort = "";
+  pageState.perfSortDir = "asc";
+  pageState.page = 1;
   setPageActions({
     render,
     switchView: vi.fn(),
     ensureData: vi.fn(),
     ensureViewData: vi.fn(),
+    setPerformerMode,
+    setPerformerSort,
+    setSearch,
     openPerfFilter,
     openPerformer: openPerfModal,
     ignoredPerformers: () => ({}),
@@ -58,18 +68,18 @@ describe("renderPerformers", () => {
   it("offers the three sources and remembers the choice", () => {
     pageState.d = { latest, trendingPerf: { performers: [] } };
     const content = renderTree(React.createElement(PerformersView)).container;
-    const tabs = [...content.querySelectorAll(".sdr-dp-subtabs .sdr-dp-tab")];
+    const tabs = [...content.querySelectorAll(".sdr-dp-modes .sdr-dp-tab")];
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Local",
       "Co-starred",
       "Trending",
     ]);
     (tabs[0] as HTMLButtonElement).click();
-    expect(render).toHaveBeenCalled();
+    expect(setPerformerMode).toHaveBeenCalledWith("local");
   });
 
   it("lists the local performers with new releases", () => {
-    dpSetPrefs({ perfSrc: "local" });
+    pageState.perfSource = "local";
     pageState.d = { latest, trendingPerf: { performers: [] } };
     const content = renderTree(React.createElement(PerformersView)).container;
     const card = content.querySelector(".performer-card");
@@ -81,7 +91,7 @@ describe("renderPerformers", () => {
   });
 
   it("counts the new works and opens the page that lists them", () => {
-    dpSetPrefs({ perfSrc: "local" });
+    pageState.perfSource = "local";
     pageState.d = {
       latest: {
         ...latest,
@@ -112,7 +122,7 @@ describe("renderPerformers", () => {
   });
 
   it("filters the local list by the search box", () => {
-    dpSetPrefs({ perfSrc: "local" });
+    pageState.perfSource = "local";
     pageState.d = { latest, trendingPerf: { performers: [] } };
     pageState.search = "zzz";
     const content = renderTree(React.createElement(PerformersView)).container;
@@ -121,7 +131,7 @@ describe("renderPerformers", () => {
   });
 
   it("opens the modal from a co-star card", () => {
-    dpSetPrefs({ perfSrc: "co" });
+    pageState.perfSource = "co";
     pageState.d = {
       latest: {
         ...latest,
@@ -152,14 +162,14 @@ describe("renderPerformers", () => {
   });
 
   it("explains a source with no trending list", () => {
-    dpSetPrefs({ perfSrc: "hot" });
+    pageState.perfSource = "hot";
     pageState.d = { latest, trendingPerf: { performers: [], degraded: true } };
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.textContent).toContain("no trending performers list");
   });
 
   it("shows the country of a co-star", () => {
-    dpSetPrefs({ perfSrc: "co" });
+    pageState.perfSource = "co";
     pageState.d = {
       latest: {
         ...latest,
@@ -197,7 +207,7 @@ describe("renderPerformers", () => {
   });
 
   it("shows the country of a trending performer", () => {
-    dpSetPrefs({ perfSrc: "hot" });
+    pageState.perfSource = "hot";
     pageState.d = {
       latest,
       trendingPerf: {
@@ -221,7 +231,7 @@ describe("renderPerformers", () => {
   });
 
   it("uses the cached photo for a trending performer", () => {
-    dpSetPrefs({ perfSrc: "hot" });
+    pageState.perfSource = "hot";
     const image = "https://box.example/h1.jpg";
     pageState.d = {
       latest,
@@ -247,7 +257,7 @@ describe("renderPerformers", () => {
   });
 
   it("shows the loading panel while a needed dataset is missing", () => {
-    dpSetPrefs({ perfSrc: "hot" });
+    pageState.perfSource = "hot";
     pageState.d = { latest };
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.querySelector(".sdr-dp-state")).not.toBeNull();

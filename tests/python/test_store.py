@@ -537,6 +537,31 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(empty["scenes"], [])
         self.assertEqual(empty["count"], 0)
 
+    def test_ranking_performers_can_be_searched_by_name(self):
+        from backend.store import trend
+
+        self.upsert(
+            scene("s1", performers=[{"id": "p1", "name": "Alpha"}]),
+            scene("s2", performers=[{"id": "p2", "name": "Beta"}]),
+        )
+        conn = self.connect()
+        try:
+            trend.replace(conn, ENDPOINT, [("s1", 1), ("s2", 2)])
+            conn.execute(
+                "UPDATE box_performers SET aliases_json='[\"Alias A\"]'"
+                " WHERE box_performer_id='p1'"
+            )
+            conn.commit()
+            found = trend.performers(conn, ENDPOINT, 10, q="Alpha")
+            by_alias = trend.performers(conn, ENDPOINT, 10, q="Alias")
+            everything = trend.performers(conn, ENDPOINT, 10)
+        finally:
+            conn.close()
+
+        self.assertEqual([p["id"] for p in found], ["p1"])
+        self.assertEqual([p["id"] for p in by_alias], ["p1"])
+        self.assertEqual([p["id"] for p in everything], ["p1", "p2"])
+
     def test_the_scene_carries_the_cached_studio_logo(self):
         self.upsert(
             scene(

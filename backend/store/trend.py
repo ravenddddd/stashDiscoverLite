@@ -240,11 +240,19 @@ def fetched_at(conn, endpoint):
     return int((row[0] if row else 0) or 0)
 
 
-def performers(conn, endpoint, limit, genders=()):
+def performers(conn, endpoint, limit, genders=(), q=None):
     """The performers in the ranking, in first-seen rank order."""
     allowed = None
     if genders:
         allowed = {str(gender).strip().upper() for gender in genders if gender}
+    clause = ""
+    params = [endpoint]
+    # A name search is answered here, not by filtering the whole list in the
+    # browser: the name and the source aliases, one LIKE per term.
+    for term in search.terms(q):
+        like = "%" + term + "%"
+        clause += " AND (bp.name LIKE ? OR bp.aliases_json LIKE ?)"
+        params.extend([like, like])
     rows = conn.execute(
         "SELECT sp.box_performer_id, COALESCE(bp.name, ''),"
         " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
@@ -258,11 +266,12 @@ def performers(conn, endpoint, limit, genders=()):
         "  AND bp.box_performer_id = sp.box_performer_id"
         " LEFT JOIN image_files f ON f.source_url = bp.image"
         " WHERE t.endpoint = ?"
-        " AND NOT EXISTS (SELECT 1 FROM entity_states i"
+        + clause
+        + " AND NOT EXISTS (SELECT 1 FROM entity_states i"
         "  WHERE i.endpoint = sp.endpoint AND i.kind = 'performer'"
         "  AND i.box_id = sp.box_performer_id AND i.state = 'ignored')"
         " ORDER BY t.rank, sp.box_performer_id",
-        (endpoint,),
+        params,
     ).fetchall()
 
     order = []

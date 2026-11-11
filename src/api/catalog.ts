@@ -256,12 +256,13 @@ export interface TrendPerformer {
 export async function catalogTrendPerformers(
   endpoint: string,
   genders: string[] = [],
-  limit = 24
+  limit = 24,
+  q?: string
 ): Promise<TrendPerformer[]> {
   const result = await runPluginOp<{ performers: TrendPerformer[] }>({
     mode: "store",
     op: "catalog.trend_performers",
-    payload: { endpoint, genders, limit },
+    payload: { endpoint, genders, limit, q },
   });
   return result?.performers ?? [];
 }

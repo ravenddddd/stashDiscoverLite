@@ -632,7 +632,10 @@ export function getTrendingPerformers(
     return catalogTrendPerformers(
       base.source.endpoint,
       genders,
-      opts.perPage || 40
+      // The performers view pages in the browser, so the read asks for the
+      // server's whole (clamped) list once and the search narrows it there.
+      opts.limit || 200,
+      opts.q
     ).then((performers) => ({
       source: base.source,
       fromCache: "store",

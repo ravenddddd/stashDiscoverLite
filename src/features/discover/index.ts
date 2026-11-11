@@ -31,6 +31,8 @@ import {
   setCacheOnly,
   setIncludeUpcoming,
   setPage,
+  setPerformerMode,
+  setPerformerSort,
   setSceneState,
   setSearch,
   setSort,
@@ -84,6 +86,8 @@ export function installDiscoverPage(): void {
     setPage: (page) => setPage(page),
     setSort: (key, dir) => setSort(key, dir),
     setSearch: (query) => setSearch(query),
+    setPerformerMode: (mode) => setPerformerMode(mode),
+    setPerformerSort: (key, dir) => setPerformerSort(key, dir),
     setSourceEndpoint: (endpoint) => setSourceEndpoint(endpoint),
     ensureViewData: () => {
       ensureData(viewDataKeys(_dp.view));

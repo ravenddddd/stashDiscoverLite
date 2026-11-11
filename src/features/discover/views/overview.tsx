@@ -502,8 +502,7 @@ export function buildCoStars(): CoStar[] {
         coWith: list,
       };
     })
-    .sort((a, b) => b.scenes - a.scenes)
-    .slice(0, 12);
+    .sort((a, b) => b.scenes - a.scenes);
 }
 
 /** The modal has the width for the full sentence. */

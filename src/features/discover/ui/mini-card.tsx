@@ -80,10 +80,18 @@ export function MiniPerfCard(props: MiniCardOptions): unknown {
 export function MiniGrid(props: {
   rows?: number | null;
   cards: MiniCardOptions[];
+  /** Native performer zoom level; omitted for the overview's module rows. */
+  zoom?: number;
 }): unknown {
   const trim = useRowTrim(props.rows);
   return (
-    <div className="sdr-dp-grid mini" ref={trim}>
+    <div
+      className={
+        "sdr-dp-grid mini" + (props.zoom === undefined ? "" : " sdr-perf-grid")
+      }
+      data-zoom={props.zoom === undefined ? undefined : String(props.zoom)}
+      ref={trim}
+    >
       {props.cards.map((card, index) => (
         <MiniPerfCard
           key={card.stashId || `${card.name || "card"}:${index}`}

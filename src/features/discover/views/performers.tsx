@@ -2,34 +2,70 @@
  * The Discover performers view: local performers with new releases, co-stars
  * of the performers the reader subscribes to, or the source's trending list.
  *
- * It is a grid of the same mini cards the overview uses; a search box narrows
- * by name. Opening one goes to the performer filter (local) or the floating
- * performer modal (co-star and trending).
+ * It is the films page's shape around performer cards: the list's mode tabs,
+ * a toolbar (search, the sort control, page size, source, zoom), the index and
+ * a pager. The three lists are read whole, so the paging is local; the search
+ * is a page layer that narrows the reads at the server.
  */
 import { t } from "@/lib/i18n";
 import { discoverPerformerPath } from "@/lib/url";
-// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
+import {
+  defaultPerformerDir,
+  performerSortOptions,
+  type PerformerSortKey,
+} from "@/config/performer-route";
 import { pageActions } from "../context";
-import { dpPrefs, dpSetPrefs, pageState as state } from "../state";
+import { dpPrefs, dpSetPrefs, pageState as state, toNum } from "../state";
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
 import { errText, loadingText, StateBox } from "../ui/status";
 import { Tabs } from "../ui/tabs";
+import { FilteredToolbar } from "@/ui/filtered-toolbar";
+import { SceneListView } from "@/ui/scene-list";
+import { DrillSourceSwitch } from "../ui/drill-source-switch";
 import { buildCoStars, subLatest, trendingPerfCards } from "./overview";
 
-type PerformerSource = "local" | "co" | "hot";
-
-function chooseSource(): PerformerSource {
-  const stored = String(dpPrefs().perfSrc ?? "");
-  return stored === "local" || stored === "co" || stored === "hot"
-    ? stored
-    : "co";
-}
-
-/** Clears a dataset's error and asks for a refetch. */
 function retryDataset(key: string): void {
   (state.err as Record<string, unknown>)[key] = null;
   pageActions().ensureData([key]);
+}
+
+/** The toolbar above the performer grid; the scene-only controls are hidden. */
+function PerformerToolbar(props: {
+  search: string;
+  perPage: number;
+  zoom: number;
+  onZoom(zoom: number): void;
+}): unknown {
+  return (
+    <FilteredToolbar
+      search={props.search}
+      onSearch={(query) => pageActions().setSearch?.(query)}
+      // A performer list has none of the scene filters.
+      showReleased={false}
+      releasedOnly
+      onReleasedOnly={() => undefined}
+      sortBy={state.perfSort}
+      sortOptions={performerSortOptions()}
+      onSortBy={(key) => {
+        const next = key as PerformerSortKey;
+        pageActions().setPerformerSort?.(next, defaultPerformerDir(next));
+      }}
+      sortDirection={state.perfSortDir}
+      onSortDirection={(dir) =>
+        pageActions().setPerformerSort?.(state.perfSort, dir)
+      }
+      perPage={props.perPage}
+      onPerPage={(size) => {
+        dpSetPrefs({ perPage: size });
+        pageActions().setPage?.(1);
+        pageActions().render();
+      }}
+      zoom={props.zoom}
+      onZoom={props.onZoom}
+      sourceSwitch={<DrillSourceSwitch />}
+    />
+  );
 }
 
 export function PerformersView(): unknown {
@@ -59,18 +95,14 @@ export function PerformersView(): unknown {
   const trendingPerf = state.d.trendingPerf as
     | { performers?: unknown[]; degraded?: boolean }
     | undefined;
-  const source = chooseSource();
+  const source = state.perfSource;
 
-  // English labels are short on purpose: the tabs must not overflow on a
-  // narrow screen and are allowed to wrap.
+  // The page's own mode row, in the films page's shape.
   const tabs = (
     <Tabs
-      className="sdr-dp-subtabs"
+      className="sdr-dp-modes"
       active={source}
-      onSelect={(id) => {
-        dpSetPrefs({ perfSrc: id });
-        pageActions().render();
-      }}
+      onSelect={(id) => pageActions().setPerformerMode?.(id as never)}
       entries={[
         { id: "local", label: t("dp.performers.tab.local") },
         { id: "co", label: t("dp.performers.tab.co") },
@@ -79,35 +111,35 @@ export function PerformersView(): unknown {
     />
   );
 
+  const [zoom, setZoom] = React.useState(1);
+  const perPage = Math.max(1, toNum(dpPrefs().perPage, 40));
+  const toolbar = (
+    <PerformerToolbar
+      search={state.search}
+      perPage={perPage}
+      zoom={zoom}
+      onZoom={setZoom}
+    />
+  );
+
   const errors = state.err as Record<string, unknown>;
-  if (!latest) {
+  const needsTrending = source === "hot";
+  if (!latest || (needsTrending && !trendingPerf)) {
+    const error = needsTrending ? errors.trendingPerf : errors.latest;
     return (
       <>
         {tabs}
-        {errors.latest ? (
+        {toolbar}
+        {error ? (
           <StateBox
             kind="error"
-            message={errText(errors.latest)}
-            retry={() => retryDataset("latest")}
+            message={errText(error)}
+            retry={() =>
+              retryDataset(needsTrending ? "trendingPerf" : "latest")
+            }
           />
         ) : (
           <StateBox kind="loading" message={loadingText()} />
-        )}
-      </>
-    );
-  }
-  if (source === "hot" && !trendingPerf) {
-    return (
-      <>
-        {tabs}
-        {errors.trendingPerf ? (
-          <StateBox
-            kind="error"
-            message={errText(errors.trendingPerf)}
-            retry={() => retryDataset("trendingPerf")}
-          />
-        ) : (
-          <StateBox kind="loading" />
         )}
       </>
     );
@@ -180,20 +212,35 @@ export function PerformersView(): unknown {
       });
     }
   } else {
+    // The source narrowed the ranking by the query already; filtering the
+    // cards by name again would drop alias matches.
     cards.push(...trendingPerfCards({}));
     if (!cards.length && trendingPerf?.degraded) {
       emptyMessage = t("dp.performers.empty.noHot");
     }
   }
 
+  const totalPages = Math.max(1, Math.ceil(cards.length / perPage));
+  const page = Math.min(Math.max(1, state.page), totalPages);
+  const start = (page - 1) * perPage;
+  const slice = cards.slice(start, start + perPage);
+
   return (
     <>
       {tabs}
-      {cards.length ? (
-        <MiniGrid cards={cards} />
-      ) : (
-        <StateBox kind="empty" message={emptyMessage} />
-      )}
+      <SceneListView
+        toolbar={toolbar}
+        page={page}
+        perPage={perPage}
+        total={cards.length}
+        onPage={(next) => pageActions().setPage?.(next)}
+      >
+        {slice.length ? (
+          <MiniGrid cards={slice} zoom={zoom} />
+        ) : (
+          <StateBox kind="empty" message={emptyMessage} />
+        )}
+      </SceneListView>
     </>
   );
 }

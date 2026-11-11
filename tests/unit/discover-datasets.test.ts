@@ -587,12 +587,13 @@ describe("getTrendingPerformers", () => {
       },
     ]);
 
-    const result = await getTrendingPerformers({ perPage: 12 });
+    const result = await getTrendingPerformers({ q: "Hot" });
 
     expect(catalogTrendPerformers).toHaveBeenCalledWith(
       "https://javstash.org/graphql",
       ["FEMALE", "TRANSGENDER_FEMALE"],
-      12
+      200,
+      "Hot"
     );
     expect(result.performers).toEqual([
       {

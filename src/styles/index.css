@@ -1222,7 +1222,6 @@ body.sdr-modal-metrics.modal-open {
   letter-spacing: 0.02em;
   pointer-events: none;
 }
-.sdr-dp-subtabs { margin: 0 0 14px; }
 .sdr-dp-extbtn {
   position: absolute;
   top: 10px;

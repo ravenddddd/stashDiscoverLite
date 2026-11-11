@@ -8,6 +8,11 @@
  */
 import type { SceneStateFilter } from "@/config/scene-state";
 import type { SortDir, SortKey } from "@/config/sort";
+import type {
+  PerformerSortDir,
+  PerformerSortKey,
+  PerformerSource,
+} from "@/config/performer-route";
 
 export interface PageActions {
   /** Rebuild the content area from the current state. */
@@ -70,6 +75,10 @@ export interface PageActions {
    * source-backed list reads the cache.
    */
   setSearch?(query: string): void;
+  /** Switch the performers list; the address names it (`?mode=`). */
+  setPerformerMode?(mode: PerformerSource): void;
+  /** Write the performers sort control's choice to the address. */
+  setPerformerSort?(key: PerformerSortKey, dir: PerformerSortDir): void;
   /**
    * Open one entity on another source's page, the address naming both the
    * entity's id there and that source.

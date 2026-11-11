@@ -11,6 +11,8 @@
 //   cols      = ceil(maxUsable / zoomWidths[zoom])
 //   cardWidth = maxUsable / cols - 10   (cards carry 5px margins → 10px gap)
 const ZOOM_WIDTHS = [280, 340, 480, 640];
+/** Native PerformerCardGrid's widths (`lib/PerformerCardGrid`). */
+const PERF_ZOOM_WIDTHS = [240, 300, 375, 470];
 
 /**
  * Layout every rendered card grid (performer tab + discover page). Each grid
@@ -70,5 +72,24 @@ export function layoutCardGrid(): void {
     cards.forEach((card) => {
       (card as HTMLElement).style.width = cardW + "px";
     });
+  });
+
+  // The performers view's grid is CSS grid (the cards are Stash's performer
+  // cards, sized by their track) but its zoom still changes the column count,
+  // with the native performer widths. The overview's module rows have no zoom
+  // and no marker class, so they keep the stylesheet's tracks.
+  document.querySelectorAll(".sdr-perf-grid").forEach((grid) => {
+    const element = grid as HTMLElement;
+    // A hidden grid has no width; the narrow layout is the stylesheet's.
+    if (!element.clientWidth || window.innerWidth <= 576) {
+      element.style.gridTemplateColumns = "";
+      return;
+    }
+    let zoom = parseInt(element.getAttribute("data-zoom") || "0", 10);
+    if (Number.isNaN(zoom)) zoom = 0;
+    const width = PERF_ZOOM_WIDTHS[zoom] ?? PERF_ZOOM_WIDTHS[0] ?? 240;
+    const usable = Math.max(120, element.clientWidth + scrollbar - 30);
+    const cols = Math.max(1, Math.ceil(usable / width));
+    element.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
   });
 }
