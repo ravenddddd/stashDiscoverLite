@@ -26,7 +26,7 @@
  * adds to, a MutationObserver re-places the same node before the browser
  * paints — the buttons never blink out and back.
  */
-import { t } from "@/lib/i18n";
+import { LOCALE_CHANGED_EVENT, t } from "@/lib/i18n";
 import { appUrl, discoverEntityPath } from "@/lib/url";
 import { Button, faEyeSlash, faRss, Icon, iconSvg } from "@/native/stash";
 import { callGQL } from "@/api/stash";
@@ -527,6 +527,25 @@ function installObservers(): void {
   window.addEventListener("popstate", schedule);
 }
 
+/**
+ * Redraw after the interface language changes.
+ *
+ * The state buttons, the marks and the Discover link bake their words when
+ * their roots mount. A direct load can paint them before Stash's app has
+ * reported its language — the bridge only runs with the app — and nothing
+ * else would ever re-render them, so the English first frame would stay.
+ * The bridge fires this event on mount and on a language change.
+ */
+function redrawForLocale(): void {
+  switchDrawn = undefined;
+  for (const marker of markers) dropMarker(marker);
+  markers = [];
+  discoverNode?.remove();
+  discoverNode = null;
+  discoverFor = "";
+  schedule();
+}
+
 export function installSubscriptionUI(): void {
   if (typeof window === "undefined") return;
   loadCachedEntityStates();
@@ -536,6 +555,7 @@ export function installSubscriptionUI(): void {
     updateSwitch();
     drawMarkers();
   });
+  window.addEventListener(LOCALE_CHANGED_EVENT, redrawForLocale);
   updateSwitch();
   drawMarkers();
   sweepCards();

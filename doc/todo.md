@@ -232,13 +232,6 @@ scene.
     source is unreachable; and an "import and ignore" action on the box-only
     entity's page.
 
-### State surfaces — small notes
-
-- After a reload, the "edit filters" dialog's state card does not light up (the
-  condition shows under Stash's generic custom-fields card).
-- A direct page load can render the state buttons in English until the locale
-  bridge lands.
-
 ## Integrations and security
 
 - **qBittorrent auto check vs login bans.** The WebUI bans an IP after too many

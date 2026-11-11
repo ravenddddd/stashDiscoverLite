@@ -73,7 +73,27 @@ function interpolate(text: string, params?: MessageParams): string {
   });
 }
 
-let locale = "";
+/**
+ * The language the page's HTML declares, read at module load.
+ *
+ * Stash serves `<html lang="en">` and sets the real language once its app has
+ * booted, so this is only a head start for deployments that render the
+ * attribute correctly. What makes the plugin's own roots follow the language
+ * is the bridge plus `LOCALE_CHANGED_EVENT`: a root that painted before the
+ * app did re-renders (or redraws) when the event lands — see
+ * `features/entity/subscribe.ts`.
+ */
+function declaredLocale(): string {
+  try {
+    return typeof document === "undefined"
+      ? ""
+      : String(document.documentElement?.lang ?? "");
+  } catch {
+    return "";
+  }
+}
+
+let locale = declaredLocale();
 
 /**
  * Sets the locale the rest of the plugin reads. Called during the bridge's
