@@ -33,12 +33,16 @@ v31 adds `trailer_files`, the preview-trailer cache: data18's mp4 needs a
 data18 Referer, so it is downloaded once into `assets/cache/trailers/` and
 served from the plugin's own assets.
 
+v32 adds `scenes.trailer_url`, the preview URL the last shot fetch discovered.
+Storing it keeps a cached read from asking r18 or data18 again just to find
+the same mp4.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
 import sqlite3
 
-SCHEMA_VERSION = 31
+SCHEMA_VERSION = 32
 
 _TABLES = (
     "scenes",
@@ -103,6 +107,7 @@ CREATE TABLE IF NOT EXISTS scenes (
   shots_json TEXT NOT NULL DEFAULT '[]',
   shots_at INTEGER NOT NULL DEFAULT 0,
   shots_status TEXT NOT NULL DEFAULT '',
+  trailer_url TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (endpoint, box_scene_id)
 ) WITHOUT ROWID;
 
@@ -520,6 +525,23 @@ def _migrate_v31(conn):
     _create(conn)
 
 
+def _migrate_v32(conn):
+    """v32 adds `scenes.trailer_url`.
+
+    A v31 `scenes` table already satisfies `_complete`, so the version check
+    cannot repair the missing column; this step adds it in place.
+    """
+    _create(conn)
+    columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(scenes)")
+    }
+    if "trailer_url" not in columns:
+        conn.execute(
+            "ALTER TABLE scenes"
+            " ADD COLUMN trailer_url TEXT NOT NULL DEFAULT ''"
+        )
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
@@ -533,6 +555,7 @@ MIGRATIONS = (
     (29, _migrate_v29),
     (30, _migrate_v30),
     (31, _migrate_v31),
+    (32, _migrate_v32),
 )
 
 

@@ -202,10 +202,10 @@ scene.
 ## Media scrapers (shots and trailers)
 
 Shots and trailers are hard-coded providers: `shots.fetch` knows r18.dev
-(JAV), then data18.com (Western, 2026-11-11); the DMM preview mp4 is the
-separate item under Infrastructure. Adding a site is a code change, and the
-data18 rule needed a per-host `Referer` that the image cache had to learn.
-Shape them like Stash's own scraper configuration instead:
+(JAV, whose JSON also carries DMM's free preview) and data18.com (Western,
+2026-11-11). Adding a site is a code change, and the data18 rule needed a
+per-host `Referer` that the image cache had to learn. Shape them like Stash's
+own scraper configuration instead:
 
 - **A rule is data.** A URL pattern picks a scene link; the rule describes the
   request (method and headers such as a Referer), the extraction (JSON path or
@@ -259,14 +259,13 @@ versioned so a plugin update does not overwrite a reader's edits.
   (or a `sync_runs` table) and a per-pass summary; sync events through a small
   `src/lib/log.ts`, an event store on the server, and a short log panel in the
   settings page.
-- **DMM trailer (preview video).** r18.dev's `sample_url` can hold the DMM
-  preview mp4; a browser cannot play it when only the NAS has a route. Shape: a
-  Python op downloads it into `assets/cache/trailers/`, the path is recorded on
-  the scene row, the page plays it from `/plugin/<id>/assets/...`. Open: a
-  background job plus status poll (an op cannot outlive the proxy timeout);
-  whether Stash's static handler supports Range; a size budget and eviction
-  (plugin updates may clear `assets/`); and that `assets/` is anonymously
-  readable.
+- **Trailer cache lifecycle.** The DMM preview now downloads through
+  `trailer.ensure` like data18's (2026-11-12), but the cache's open questions
+  remain: whether Stash's static handler supports Range; whether a plugin
+  update clears `assets/` (the ledger would then point at missing files, which
+  `lookup` already drops); and that `assets/` is anonymously readable. A
+  background download plus status poll is still needed if a preview ever
+  outlives the proxy timeout.
 - **Explaining freshness to readers (to write).** A short page (README section
   or a settings help block) covering: the twelve-hour number (the head's last
   confirmation, not the sync's clock); the two numbers (fetched rows vs the

@@ -33,7 +33,8 @@ recreates the schema**. There is no data migration and no backfill.
 | `studio_id`, `studio_name`, `details`, `production_date`, `director` | modal fields |
 | `images_json`, `urls_json`, `tags_json`, `cover_url` | as the card and modal draw them |
 | `stash_key` | `lower(endpoint || ':' || box_scene_id)`, indexed; the ownership key |
-| `shots_json`, `shots_at`, `shots_status` | r18 screenshots, fetched by the backend |
+| `shots_json`, `shots_at`, `shots_status` | r18.dev or data18 screenshots, fetched by the backend |
+| `trailer_url` (v32) | the preview mp4 the last shot fetch discovered |
 
 Indexes: `(endpoint, release_date DESC)`, `(stash_key)`.
 
@@ -161,6 +162,15 @@ every ensure, against the `imageCacheMb` budget (512 MB by default). The
 settings page's image-cache card reads this table through `stats.images`
 (files and bytes against the budget, the last 24 hours' fetches and accesses,
 the missing backlog).
+
+### trailer_files (v31) — the preview-trailer ledger
+
+The preview mp4s from data18 and DMM are downloaded on demand by
+`trailer.ensure` into `assets/cache/trailers/` and served through the same
+asset route; `trailer_files` records the file per source URL and the last
+access, and the LRU trim runs against a constant 512 MB budget (the setting
+belongs to the scraper work). A row whose file has disappeared is dropped on
+the next lookup.
 
 ### box_requests (v26)
 

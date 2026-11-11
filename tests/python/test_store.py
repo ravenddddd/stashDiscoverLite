@@ -1004,6 +1004,86 @@ class StoreTest(unittest.TestCase):
         card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"][0]
         self.assertEqual(card["shots_status"], "ok")
 
+    def test_the_shots_fetch_carries_the_dmm_preview(self):
+        from unittest import mock
+
+        from backend.services import r18
+
+        self.upsert(
+            scene(
+                "s1",
+                urls=[
+                    {
+                        "url": (
+                            "https://r18.dev/videos/vod/movies/detail/-"
+                            "/id=ipx00123/"
+                        )
+                    }
+                ],
+            )
+        )
+        shots = [
+            "https://pics.dmm.co.jp/digital/video/ipx00123/ipx00123jp-1.jpg"
+        ]
+        sample = (
+            "https://cc3001.dmm.co.jp/litevideo/freepv/i/ipx/ipx00123/"
+            "ipx00123_dmb_w.mp4"
+        )
+        with mock.patch.object(
+            r18, "r18_media", return_value=(shots, sample)
+        ) as media:
+            first = self.run_op(
+                "shots.fetch", {"endpoint": ENDPOINT, "scene_id": "s1"}
+            )
+            second = self.run_op(
+                "shots.fetch", {"endpoint": ENDPOINT, "scene_id": "s1"}
+            )
+
+        self.assertEqual(first["status"], "ok")
+        self.assertEqual(first["trailer"], sample)
+        self.assertEqual(second["trailer"], sample)
+        self.assertTrue(second["cached"])
+        # The URL is stored on the row, so the cached read does not ask again.
+        self.assertEqual(media.call_count, 1)
+
+    def test_a_dmm_only_scene_gets_a_trailer_and_no_shots(self):
+        from unittest import mock
+
+        from backend.services import r18
+
+        self.upsert(
+            scene(
+                "s1",
+                urls=[
+                    {
+                        "url": (
+                            "https://www.dmm.co.jp/digital/videoa/-/detail/"
+                            "=/cid=ipx00123/"
+                        )
+                    }
+                ],
+            )
+        )
+        sample = (
+            "https://cc3001.dmm.co.jp/litevideo/freepv/i/ipx/ipx00123/"
+            "ipx00123_dmb_w.mp4"
+        )
+        with mock.patch.object(
+            r18, "r18_media", return_value=([], sample)
+        ) as media:
+            first = self.run_op(
+                "shots.fetch", {"endpoint": ENDPOINT, "scene_id": "s1"}
+            )
+            second = self.run_op(
+                "shots.fetch", {"endpoint": ENDPOINT, "scene_id": "s1"}
+            )
+
+        self.assertEqual(first["status"], "nosource")
+        self.assertEqual(first["urls"], [])
+        self.assertEqual(first["trailer"], sample)
+        self.assertEqual(second["trailer"], sample)
+        self.assertEqual(media.call_count, 1)
+
     def test_the_trailer_op_downloads_once(self):
         from unittest import mock
 
@@ -1052,12 +1132,120 @@ class StoreTest(unittest.TestCase):
             os.path.exists(os.path.join(self.dir, "assets", rel_path))
         )
 
-    def test_the_trailer_op_needs_a_data18_link(self):
+    def test_the_trailer_op_needs_a_link(self):
         self.upsert(scene("s1", urls=[]))
         result = self.run_op(
             "trailer.ensure", {"endpoint": ENDPOINT, "scene_id": "s1"}
         )
         self.assertEqual(result["status"], "nosource")
+
+    def test_the_trailer_op_accepts_a_dmm_preview(self):
+        from unittest import mock
+
+        from backend.store import trailers
+
+        self.upsert(
+            scene(
+                "s1",
+                urls=[
+                    {
+                        "url": (
+                            "https://r18.dev/videos/vod/movies/detail/-"
+                            "/id=ipx00123/"
+                        )
+                    }
+                ],
+            )
+        )
+        sample = (
+            "https://cc3001.dmm.co.jp/litevideo/freepv/i/ipx/ipx00123/"
+            "ipx00123_dmb_w.mp4"
+        )
+        with mock.patch.object(
+            trailers, "_download", return_value=b"fake-mp4"
+        ) as download:
+            result = self.run_op(
+                "trailer.ensure",
+                {"endpoint": ENDPOINT, "scene_id": "s1", "url": sample},
+            )
+
+        self.assertEqual(result["status"], "ok")
+        self.assertTrue(result["url"].startswith("/plugin/"))
+        download.assert_called_once_with(sample)
+
+    def test_the_trailer_op_finds_the_preview_when_the_caller_has_none(self):
+        from unittest import mock
+
+        from backend.services import r18
+        from backend.store import trailers
+
+        self.upsert(
+            scene(
+                "s1",
+                urls=[
+                    {
+                        "url": (
+                            "https://r18.dev/videos/vod/movies/detail/-"
+                            "/id=ipx00123/"
+                        )
+                    }
+                ],
+            )
+        )
+        sample = (
+            "https://cc3001.dmm.co.jp/litevideo/freepv/i/ipx/ipx00123/"
+            "ipx00123_dmb_w.mp4"
+        )
+        with mock.patch.object(
+            r18, "r18_media", return_value=([], sample)
+        ):
+            with mock.patch.object(
+                trailers, "_download", return_value=b"fake-mp4"
+            ):
+                result = self.run_op(
+                    "trailer.ensure",
+                    {"endpoint": ENDPOINT, "scene_id": "s1"},
+                )
+
+        self.assertEqual(result["status"], "ok")
+
+    def test_the_download_sends_the_referer_its_host_wants(self):
+        import urllib.request
+        from unittest import mock
+
+        from backend.store import trailers
+
+        class Response:
+            headers = {"Content-Type": "video/mp4"}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def read(self, _size=-1):
+                body, self.body = getattr(self, "body", b"x"), b""
+                return body
+
+        dmm = (
+            "https://cc3001.dmm.co.jp/litevideo/freepv/i/ipx/ipx00123/"
+            "ipx00123_dmb_w.mp4"
+        )
+        data18 = "https://cvs.dt18.com/scenes/3/6/2546/137737.mp4"
+        with mock.patch.object(
+            urllib.request, "urlopen", side_effect=lambda *_a, **_k: Response()
+        ) as opened:
+            trailers._download(dmm)
+            trailers._download(data18)
+
+        requests = [call[0][0] for call in opened.call_args_list]
+        self.assertEqual(
+            requests[0].headers.get("Referer"), "https://www.dmm.co.jp/"
+        )
+        self.assertEqual(
+            requests[1].headers.get("Referer"), "https://www.data18.com/"
+        )
 
     def test_every_data18_shot_gets_a_local_file(self):
         from unittest import mock

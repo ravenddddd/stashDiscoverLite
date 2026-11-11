@@ -551,7 +551,7 @@ export interface SceneShots {
   fetched_at: number;
   cached: boolean;
   error?: string;
-  /** The data18 preview mp4, when the scene has one. */
+  /** The preview mp4 (DMM's free preview or data18's), when it has one. */
   trailer?: string;
   /** The cached local file for `trailer`, once it has been downloaded. */
   trailer_local?: string;
@@ -567,9 +567,9 @@ export interface TrailerResult {
 /**
  * Download one scene's preview trailer into the plugin's assets.
  *
- * The browser cannot fetch it itself: the host refuses a request without a
- * data18 Referer. The call is synchronous and only made when the reader
- * presses play.
+ * The browser cannot fetch it itself: data18 refuses a request without a
+ * data18 Referer, and a reader's browser may have no route to DMM's host. The
+ * call is synchronous and only made when the reader presses play.
  */
 export async function ensureTrailer(
   endpoint: string,
