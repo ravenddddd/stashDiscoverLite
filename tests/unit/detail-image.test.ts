@@ -61,6 +61,28 @@ describe("DetailImage while the picture downloads", () => {
     expect(spinner(container)).toBeNull();
   });
 
+  it("settles when the picture was already in the browser's cache", () => {
+    // A portrait the list already drew (or a local asset) can finish before
+    // this component mounts; `load` never fires again, so the placeholder
+    // must read the image's own state instead of waiting for the event.
+    const descriptor = Object.getOwnPropertyDescriptor(
+      HTMLImageElement.prototype,
+      "complete"
+    );
+    Object.defineProperty(HTMLImageElement.prototype, "complete", {
+      configurable: true,
+      get: () => true,
+    });
+    const { container } = render(image());
+    expect(spinner(container)).toBeNull();
+    if (descriptor) {
+      Object.defineProperty(HTMLImageElement.prototype, "complete", descriptor);
+    } else {
+      delete (HTMLImageElement.prototype as unknown as { complete?: boolean })
+        .complete;
+    }
+  });
+
   it("is pending again for a new source", () => {
     const { container, rerender } = render(image());
     fireEvent.load(container.querySelector("img") as HTMLImageElement);

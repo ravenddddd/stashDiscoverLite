@@ -158,6 +158,12 @@ export function DetailImage(props: {
   // box open in the meantime.
   React.useEffect(() => {
     setLoaded(false);
+    // A cached picture (the same portrait the list already drew, or a local
+    // asset) can finish before this handler is attached. The `load` event
+    // will not fire again, so the placeholder would spin forever over an
+    // image that is on screen. `complete` also covers a failed load, which is
+    // settled for the same reason the error handler is.
+    if (ref.current?.complete) setLoaded(true);
   }, [props.src]);
 
   const className =
