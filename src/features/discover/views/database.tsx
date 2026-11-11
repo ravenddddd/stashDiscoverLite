@@ -192,7 +192,6 @@ export function DatabaseSection(): unknown {
           />
           <Button
             variant="danger"
-            size="sm"
             disabled={busy !== "" || resetWord.trim() !== "RESET"}
             onClick={() => clear(t("dp.db.reset"), "all", { confirm: "RESET" })}
           >

@@ -1234,6 +1234,13 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   margin-inline: auto;
   width: 100%;
 }
+/* Stash's global `select` rule draws the caret 2px from the right edge and
+   leaves Bootstrap's padding in place, so a long option runs into it. The
+   plugin's settings selects give the glyph room; the select grows with the
+   added padding because its width is content-sized. */
+.sdr-dp-settings select.input-control {
+  padding-right: 1.75rem;
+}
 .setting-section:not(:first-child) { margin-top: 1.5em; }
 .setting-section .card { padding: 0; }
 .setting-section h1 { font-size: 2rem; }
@@ -1364,6 +1371,12 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
    to the row's own width and pushes the switch and arrows onto their own
    lines. The select sizes to its content here, as a native setting select. */
 .sdr-dp-setting-controls select.input-control { width: auto; }
+/* The reset-word field: a fixed, small width, so it and its button share the
+   row — Bootstrap's `width: 100%` would push the button onto a second line. */
+.sdr-dp-settings .sdr-db-reset-word {
+  flex: 0 0 auto;
+  width: 8rem;
+}
 /* A control's current state, worded: the label sits before its switch. */
 .sdr-dp-setting-state {
   color: var(--sdr-sx-tx2);
