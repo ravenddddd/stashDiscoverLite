@@ -13,7 +13,7 @@
  */
 import { callGQL } from "@/api/stash";
 import { pluginErrorMessage } from "@/api/plugin-op";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import {
   Button,
   faRss,
@@ -208,7 +208,7 @@ function KindRow(props: {
     <div className="setting" data-kind={props.kind}>
       <div>
         <h3>
-          <Icon icon={ICONS[props.kind]} /> {t(`dp.kind.${props.kind}`)}
+          <Icon icon={ICONS[props.kind]} /> {tn(props.kind)}
         </h3>
         <div className="sub-heading">{favoriteSummary(props.plan)}</div>
       </div>

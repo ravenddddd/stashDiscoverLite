@@ -15,7 +15,7 @@ import {
 } from "@/config/plugin-settings";
 import { defaultSceneState, nextSceneState } from "@/config/scene-state";
 import { STATE_LOOK } from "@/ui/state-filter-button";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { ageText } from "@/lib/age";
 import { React } from "@/ui/react";
 import {
@@ -814,21 +814,21 @@ function IgnoredEntitiesSection(): unknown {
                   endpoint={endpoint}
                   icon={faUser}
                   value={counts.performer}
-                  label={t("dp.kind.performer")}
+                  label={tn("performer")}
                 />
                 <IgnoredCount
                   kind="studio"
                   endpoint={endpoint}
                   icon={faVideo}
                   value={counts.studio}
-                  label={t("dp.kind.studio")}
+                  label={tn("studio")}
                 />
                 <IgnoredCount
                   kind="tag"
                   endpoint={endpoint}
                   icon={faTags}
                   value={counts.tag}
-                  label={t("dp.kind.tag")}
+                  label={tn("tag")}
                 />
               </span>
             </div>
