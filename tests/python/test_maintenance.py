@@ -74,7 +74,19 @@ class MaintenanceTest(unittest.TestCase):
         self.assertTrue(result["healthy"])
         self.assertEqual(result["quick_check"], ["ok"])
         self.assertEqual(result["schema_version"], schema.SCHEMA_VERSION)
+        self.assertEqual(result["schema_expected"], schema.SCHEMA_VERSION)
+        self.assertTrue(result["schema_ok"])
         self.assertGreater(result["page_count"], 0)
+
+    def test_stats_reads_the_version_the_file_carries(self):
+        # The tile is diagnostic: a database whose migration stopped short
+        # must not be reported as the version the code expects.
+        self.conn.execute(
+            "PRAGMA user_version = {}".format(schema.SCHEMA_VERSION - 1)
+        )
+        result = self.state()
+        self.assertEqual(result["schema_version"], schema.SCHEMA_VERSION - 1)
+        self.assertFalse(result["schema_ok"])
 
     def test_the_request_log_clears_whole(self):
         # The log prunes itself at seven days (`store/requests.py`); the

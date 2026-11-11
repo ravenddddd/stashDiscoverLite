@@ -44,6 +44,10 @@ def stats(conn, payload, _plugin_dir=None):
     free_pages = int(conn.execute("PRAGMA freelist_count").fetchone()[0] or 0)
     journal = str(conn.execute("PRAGMA journal_mode").fetchone()[0] or "")
     check = [str(row[0]) for row in conn.execute("PRAGMA quick_check").fetchall()]
+    # The file's own migration mark, not the code's constant: a database whose
+    # `user_version` lags means an upgrade did not finish, and `quick_check`
+    # would still call it sound.
+    version = int(conn.execute("PRAGMA user_version").fetchone()[0] or 0)
     disk_free = 0
     try:
         disk_free = int(shutil.disk_usage(_plugin_dir).free)
@@ -59,7 +63,9 @@ def stats(conn, payload, _plugin_dir=None):
         "journal_mode": journal,
         "quick_check": check,
         "healthy": check == ["ok"],
-        "schema_version": schema.SCHEMA_VERSION,
+        "schema_version": version,
+        "schema_expected": schema.SCHEMA_VERSION,
+        "schema_ok": version == schema.SCHEMA_VERSION,
         "disk_free_bytes": disk_free,
     }
 

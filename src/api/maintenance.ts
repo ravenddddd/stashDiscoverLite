@@ -17,7 +17,10 @@ export interface DatabaseStats {
   journal_mode: string;
   quick_check: string[];
   healthy: boolean;
+  /** The file's own `PRAGMA user_version`, and the version this code expects. */
   schema_version: number;
+  schema_expected: number;
+  schema_ok: boolean;
   disk_free_bytes: number;
 }
 

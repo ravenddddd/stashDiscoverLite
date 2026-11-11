@@ -66,6 +66,7 @@
   "dp.db.check": "Integrity",
   "dp.db.checkOk": "ok",
   "dp.db.schema": "Schema",
+  "dp.db.schemaHint": "The plugin's own table-structure version, migrated automatically when the plugin is upgraded.",
   "dp.db.requests": "Request log",
   "dp.db.requestsHint": "Entries older than 7 days are pruned automatically.",
   "dp.db.vacuum": "Compact",

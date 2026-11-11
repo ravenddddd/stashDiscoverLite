@@ -7,6 +7,14 @@ import { defineConfig } from "vitest/config";
  * this config so `pnpm test` never needs a server.
  */
 export default defineConfig({
+  // The one substitution build.mjs makes. Tests use a fixed repository so
+  // they never depend on this checkout's `origin`; the artifact test reads
+  // the real bundle instead.
+  define: {
+    __SDR_SCHEMA_DOC__: JSON.stringify(
+      "https://example.test/repo/blob/main/doc/schema.md"
+    ),
+  },
   resolve: {
     // Mirrors tsconfig's `paths` and build.mjs's alias.
     alias: { "@": path.resolve(import.meta.dirname, "src") },

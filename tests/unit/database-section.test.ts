@@ -44,6 +44,8 @@ const stats = {
   quick_check: ["ok"],
   healthy: true,
   schema_version: 28,
+  schema_expected: 28,
+  schema_ok: true,
   disk_free_bytes: 500 * 1024 * 1024,
 };
 
@@ -131,5 +133,28 @@ describe("DatabaseSection", () => {
     readDatabaseStats.mockRejectedValue(new Error("unavailable"));
     const container = await mount();
     expect(container.textContent).toContain("Database unavailable");
+  });
+
+  it("links the schema version to its documentation", async () => {
+    const container = await mount();
+    const link = container.querySelector(
+      ".sdr-metric-link"
+    ) as HTMLAnchorElement | null;
+    expect(link).not.toBeNull();
+    expect(link?.getAttribute("href")).toContain("/doc/schema.md");
+    expect(link?.target).toBe("_blank");
+  });
+
+  it("shows both versions when the file lags the code", async () => {
+    readDatabaseStats.mockResolvedValue({
+      ...stats,
+      schema_version: 27,
+      schema_ok: false,
+    });
+    const container = await mount();
+    const values = [...container.querySelectorAll(".sdr-metric-value")].map(
+      (node) => node.textContent
+    );
+    expect(values).toContain("27 ≠ 28");
   });
 });

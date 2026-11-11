@@ -1415,10 +1415,22 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   white-space: nowrap;
 }
 .sdr-metric-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--sdr-sx-tx3);
   font-size: 0.9rem;
   letter-spacing: 0.02em;
 }
+.sdr-metric-link {
+  color: inherit;
+  opacity: 0.55;
+  font-size: 0.8em;
+}
+/* Stash's `.fa-icon { margin: 0 .4rem }` would put a blank gutter inside the
+   label; the flex gap already spaces this one icon. */
+.sdr-metric-link .fa-icon { margin: 0; }
+.sdr-metric-link:hover { opacity: 1; }
 .sdr-metric-value {
   color: var(--sdr-sx-hi);
   font-size: 0.9rem;

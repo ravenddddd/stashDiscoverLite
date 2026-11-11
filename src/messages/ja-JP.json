@@ -66,6 +66,7 @@
   "dp.db.check": "整合性",
   "dp.db.checkOk": "正常",
   "dp.db.schema": "スキーマ",
+  "dp.db.schemaHint": "プラグイン自身のテーブル構造のバージョンで、更新時に自動で移行されます。",
   "dp.db.requests": "リクエストログ",
   "dp.db.requestsHint": "7 日を超えた記録は自動で削除されます。",
   "dp.db.vacuum": "圧縮",

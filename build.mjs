@@ -22,6 +22,7 @@ import { buildSync } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 import { load } from "js-yaml";
+import { repoFor, schemaDocUrlFrom } from "./tools/repo.mjs";
 
 const ROOT = import.meta.dirname;
 const SRC = path.join(ROOT, "src");
@@ -35,7 +36,8 @@ const STYLES_SRC = path.join(SRC, "styles", "index.css");
 const ENTRY = "stashDiscoverRavend.py";
 
 const manifestPath = path.join(ROOT, MANIFEST);
-const manifest = load(fs.readFileSync(manifestPath, "utf8"));
+const manifestText = fs.readFileSync(manifestPath, "utf8");
+const manifest = load(manifestText);
 if (!manifest || typeof manifest !== "object") {
   console.error(`${MANIFEST} did not parse to a mapping`);
   process.exit(1);
@@ -56,9 +58,23 @@ if (
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(path.join(DIST, "assets"), { recursive: true });
 
+/**
+ * The repository this build reports.
+ *
+ * `origin` wins over the manifest's own `url`, so a fork's plugin card and
+ * docs link point at the fork. Both come from one derivation: the url the
+ * shipped manifest carries and the doc link the bundle embeds cannot drift.
+ */
+const repo = repoFor(ROOT, manifest.url);
+if (!repo) {
+  console.error(`cannot resolve a repository url from ${MANIFEST}`);
+  process.exit(1);
+}
+
 /** The options both scripts share. */
 const common = {
   bundle: true,
+  define: { __SDR_SCHEMA_DOC__: JSON.stringify(schemaDocUrlFrom(repo)) },
   // A plain script, not a module: Stash loads plugin files with a <script> tag,
   // so a module's top-level import/export would not parse there.
   format: "iife",
@@ -105,7 +121,17 @@ function copyPackage(from, to) {
 }
 
 copyPackage(path.join(ROOT, BACKEND_DIR), path.join(DIST, BACKEND_DIR));
-fs.copyFileSync(path.join(ROOT, MANIFEST), path.join(DIST, MANIFEST));
+// The shipped manifest keeps the file's own text — comments, key order — and
+// only its `url:` line is replaced: what Stash shows as the project link is
+// the repository that built the plugin.
+if (!/^url:.*$/m.test(manifestText)) {
+  console.error(`${MANIFEST}: no url line to rewrite`);
+  process.exit(1);
+}
+fs.writeFileSync(
+  path.join(DIST, MANIFEST),
+  manifestText.replace(/^url:.*$/m, `url: ${repo}`)
+);
 // The entry point imports the package above, so the two must ship together.
 fs.copyFileSync(path.join(ROOT, ENTRY), path.join(DIST, ENTRY));
 // The stylesheet is ours: src/styles/index.css, not a copied upstream file.

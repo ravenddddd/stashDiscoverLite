@@ -4,7 +4,13 @@
  * render them: a label/value grid inside a `setting` row, a small button
  * group, a bare bar strip, and a minimal icon button in the section head.
  */
-import { Button, ButtonGroup, faRotate, Icon } from "@/native/stash";
+import {
+  Button,
+  ButtonGroup,
+  faArrowUpRightFromSquare,
+  faRotate,
+  Icon,
+} from "@/native/stash";
 import { React } from "@/ui/react";
 
 export function countText(value: number): string {
@@ -45,10 +51,26 @@ export function Metric(props: {
   label: string;
   value: string;
   title?: string;
+  /** A documentation page, shown as a link icon beside the label. */
+  link?: { href: string; title: string };
 }): unknown {
   return (
     <span className="sdr-metric" title={props.title}>
-      <span className="sdr-metric-label">{props.label}</span>
+      <span className="sdr-metric-label">
+        {props.label}
+        {props.link ? (
+          <a
+            className="sdr-metric-link"
+            href={props.link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={props.link.title}
+            aria-label={props.link.title}
+          >
+            <Icon icon={faArrowUpRightFromSquare} />
+          </a>
+        ) : null}
+      </span>
       <span className="sdr-metric-value">{props.value}</span>
     </span>
   );

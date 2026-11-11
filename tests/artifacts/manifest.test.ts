@@ -122,6 +122,22 @@ describe("the version", () => {
 });
 
 describe("the bundles", () => {
+  it("names the repository that built it, in the manifest and the bundle", () => {
+    // `origin` wins over the manifest's own url (see tools/repo.mjs), so a
+    // fork publishes its own project link and its own docs. Both are read
+    // here from what actually ships, not from the sources.
+    const bundle = fs.readFileSync(
+      path.join(DIST, ui.javascript[0] ?? ""),
+      "utf8"
+    );
+    const url = String(manifest.url ?? "");
+    expect(url).toMatch(/^https:\/\/[^/]+\/[^/]+\/[^/]+$/);
+    expect(
+      bundle.includes(`${url}/blob/main/doc/schema.md`) ||
+        bundle.includes(`${url}/-/blob/main/doc/schema.md`)
+    ).toBe(true);
+  });
+
   it("parses as a script", () => {
     for (const file of ui.javascript) {
       const source = fs.readFileSync(path.join(DIST, file), "utf8");
