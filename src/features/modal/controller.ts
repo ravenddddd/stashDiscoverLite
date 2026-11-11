@@ -84,6 +84,19 @@ export interface ModalActions {
 interface NavEntry {
   item: ModalItem;
   el: Element;
+  /**
+   * The decision kind this card had the first time the dialog saw it.
+   *
+   * The dialog's snapshot is taken at open, and a decision made while it is
+   * open only removes the card from the grid when the dialog closes — so
+   * stepping has to know which cards the list behind no longer shows. A card
+   * whose kind differs from the one recorded here was decided during this
+   * dialog, and every decision takes the scene out of the view it was opened
+   * under (normal hides both kinds; the wanted and ignored views hide
+   * everything else). A second press that lands back on the recorded kind —
+   * clearing it in the normal view, say — is visible again.
+   */
+  kind: "wanted" | "ignored" | null;
 }
 
 let actions: ModalActions | null = null;
@@ -99,6 +112,11 @@ let nav: { list: NavEntry[]; idx: number } = {
 /** A page turn is in flight: further steps would land on the old page. */
 let turning = false;
 let modalSeq = 0;
+/**
+ * The kind each card had when this dialog first saw it. Reset for a fresh
+ * dialog, kept across the scene changes made while it stays open.
+ */
+let seenKinds: Map<string, "wanted" | "ignored" | null> | null = null;
 const preloaded: Record<string, true> = Object.create(null);
 
 // Back leaves the page now; keep the modal from outliving the route it was
@@ -129,6 +147,48 @@ function itemOf(node: Element): ModalItem | null {
   return item?.scene ? item : null;
 }
 
+/** `<endpoint>:<scene id>` for an item, empty when it names no scene. */
+function itemKey(item: ModalItem): string {
+  const box = item.box as { endpoint?: unknown } | undefined;
+  const endpoint = String(item.endpoint ?? box?.endpoint ?? "").toLowerCase();
+  const id = String(item.scene?.id ?? "").toLowerCase();
+  return endpoint && id ? `${endpoint}:${id}` : "";
+}
+
+/** The decision kind an item carries now. */
+function itemKind(item: ModalItem): "wanted" | "ignored" | null {
+  const box = item.box as { endpoint?: unknown } | undefined;
+  const endpoint = String(item.endpoint ?? box?.endpoint ?? "");
+  const id = String(item.scene?.id ?? "");
+  if (!endpoint || !id) return null;
+  return kindOf(endpoint, id);
+}
+
+/**
+ * The nearest card in one direction whose decision kind still matches the
+ * one recorded when the dialog saw it — i.e. one the list still shows.
+ *
+ * Exported for the test: the rule is the fix for a decided scene being
+ * stepped back into, and it is easy to state without the dialog's machinery.
+ */
+export function nextVisibleEntry(
+  from: number,
+  delta: 1 | -1,
+  list: readonly NavEntry[] = nav.list,
+  kindNow: (item: ModalItem) => "wanted" | "ignored" | null = itemKind
+): NavEntry | null {
+  for (let i = from + delta; i >= 0 && i < list.length; i += delta) {
+    const entry = list[i];
+    if (entry && kindNow(entry.item) === entry.kind) return entry;
+  }
+  return null;
+}
+
+/** The nearest visible card in one direction, skipping decided ones. */
+function nextVisible(from: number, delta: 1 | -1): NavEntry | null {
+  return nextVisibleEntry(from, delta);
+}
+
 /**
  * The pages the modal can step through are the sibling cards in the same
  * container. Cards and table rows both carry `__sdrItem`, so the performer tab,
@@ -143,12 +203,22 @@ function collectNav(anchor: Element | null): void {
 
   const nodes = host.querySelectorAll(".sdr-scene-card, tr");
   const list: NavEntry[] = [];
+  if (!seenKinds) seenKinds = new Map();
+  const seen = seenKinds;
   let idx = -1;
   for (const node of nodes) {
     const item = itemOf(node);
     if (!item) continue;
+    const key = itemKey(item);
+    // First sighting wins: a later collection happens after decisions have
+    // been written, and would otherwise bless the new kind as the baseline.
+    if (key && !seen.has(key)) seen.set(key, itemKind(item));
     if (node === anchor || node.contains(anchor)) idx = list.length;
-    list.push({ item, el: node });
+    list.push({
+      item,
+      el: node,
+      kind: key ? (seen.get(key) ?? null) : itemKind(item),
+    });
   }
   nav = { list, idx };
 }
@@ -157,8 +227,8 @@ function collectNav(anchor: Element | null): void {
 export function modalNavStep(delta: number): boolean {
   if (turning) return true;
   if (!nav.list.length || nav.idx < 0) return false;
-  const target = nav.idx + delta;
-  if (target < 0 || target >= nav.list.length) {
+  const target = nextVisible(nav.idx, delta < 0 ? -1 : 1);
+  if (!target) {
     // The edge of a page: whichever list registered the card's grid turns it
     // and hands back the card the dialog opens.
     const anchor = nav.list[nav.idx]?.el ?? null;
@@ -178,9 +248,7 @@ export function modalNavStep(delta: number): boolean {
       });
     return true;
   }
-  const entry = nav.list[target];
-  if (!entry) return false;
-  openModal(entry.item, entry.el);
+  openModal(target.item, target.el);
   return true;
 }
 
@@ -188,6 +256,9 @@ export function openModal(
   item: ModalItem,
   anchor: Element | null = null
 ): void {
+  // A closed dialog is a new session: the kinds recorded for the previous
+  // one mean nothing here. Changes made while a dialog stays open keep them.
+  if (!sessionState.modal) seenKinds = null;
   const seq = ++modalSeq;
   sessionState.modal = item;
   sessionState.modalDetail = null;
@@ -242,8 +313,11 @@ export function openModal(
     upcoming:
       !!item.scene.release_date &&
       item.scene.release_date > localDateStr(new Date()),
-    canPrev: nav.idx > 0 || canTurn(-1),
-    canNext: nav.idx < nav.list.length - 1 || canTurn(1),
+    // "More cards this way" counts only the ones the list still shows: a
+    // card decided while the dialog was open is out of the view, and the
+    // arrows must not promise it.
+    canPrev: nextVisible(nav.idx, -1) !== null || canTurn(-1),
+    canNext: nextVisible(nav.idx, 1) !== null || canTurn(1),
   });
 
   const sceneId = item.scene.id;
@@ -293,6 +367,7 @@ export function closeModal(): void {
   sessionState.modal = null;
   sessionState.modalDetail = null;
   nav = { list: [], idx: -1 };
+  seenKinds = null;
   actions?.closed?.();
 }
 
