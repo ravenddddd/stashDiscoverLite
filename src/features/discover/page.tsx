@@ -81,9 +81,11 @@ function PageHead(): unknown {
         <span>{t("dp.shell.title")}</span>
       </h2>
       <PageTabs />
-      <SourcePicker onChanged={reloadForSource} />
-      <ReleasedPicker />
-      <SceneStatePicker />
+      <span className="sdr-dp-head-tools">
+        <SourcePicker onChanged={reloadForSource} />
+        <ReleasedPicker />
+        <SceneStatePicker />
+      </span>
     </div>
   );
 }

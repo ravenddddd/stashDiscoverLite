@@ -1009,6 +1009,13 @@ body.sdr-modal-metrics.modal-open {
   flex-wrap: wrap; /* §7.2: wrap on narrow screens */
   padding-top: 0.5rem;
 }
+/* The list controls sit at the far right of the head row. */
+.sdr-dp-head-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+}
 .sdr-dp-title {
   display: flex;
   align-items: center;
