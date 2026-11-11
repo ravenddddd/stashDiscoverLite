@@ -54,6 +54,8 @@ export function resetPerformerState(): void {
   // the index both read them).
   sessionState.tabTotal = 0;
   sessionState.tabOwned = 0;
+  sessionState.tabOwnedKnown = false;
+  sessionState.tabCeiling = null;
   sessionState.tabComplete = false;
   sessionState.tabStored = 0;
   sessionState.tabPages = 0;

@@ -135,10 +135,16 @@ export async function loadMissingScenes(): Promise<void> {
         entityType: _state.entityType,
         localId: performerId,
         endpoint: box.endpoint,
-      }).catch(() => 0),
+      }).catch(() => null),
       loadTabPage(1),
     ]);
-    _state.tabOwned = owned;
+    // A failed count is not "the library owns nothing": without it the reach
+    // falls back to the rows the read answered (see `missingTotal`), so a
+    // one-row list cannot present itself as "1 of 800".
+    if (typeof owned === "number") {
+      _state.tabOwned = owned;
+      _state.tabOwnedKnown = true;
+    }
 
     _state.viewState =
       _state.tabTotal === 0 && _state.cachedMissing.length === 0

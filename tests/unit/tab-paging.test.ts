@@ -23,6 +23,8 @@ function session(overrides: Record<string, unknown> = {}): void {
     currentPage: 1,
     tabTotal: 1000,
     tabOwned: 0,
+    // The controller reads this count before the tab content paints.
+    tabOwnedKnown: true,
     tabComplete: false,
     tabStored: 0,
     pendingPage: null,

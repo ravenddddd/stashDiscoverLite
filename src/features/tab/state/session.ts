@@ -86,6 +86,18 @@ export interface SessionState {
   tabTotal: number;
   /** How many the library owns on this source. */
   tabOwned: number;
+  /**
+   * The owned count arrived. Without it the reach cannot be
+   * `total - owned`, and a failed count must not read as "the library owns
+   * nothing" (that turns a one-row list into "1 of 800").
+   */
+  tabOwnedKnown: boolean;
+  /**
+   * The item offset a read past the end proved, or null. The pager caps its
+   * reach there until the tab is opened again — the equivalent of the
+   * Discover page's `ceilings`.
+   */
+  tabCeiling: number | null;
   /** The stored source pages cover the whole list: filter and sort unlock. */
   tabComplete: boolean;
   /** Rows the stored source pages hold: how far the pager may jump. */
@@ -127,6 +139,8 @@ export const sessionState: SessionState = {
   cachedMissing: [],
   tabTotal: 0,
   tabOwned: 0,
+  tabOwnedKnown: false,
+  tabCeiling: null,
   tabComplete: false,
   tabStored: 0,
   pageLoading: false,

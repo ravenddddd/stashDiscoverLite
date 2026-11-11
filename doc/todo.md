@@ -781,22 +781,31 @@ it; the extra sorts/filters need a concrete field list first).
 ### Lists
 
 29. **A list that holds one row but promises hundreds, then pages empty.**
-    (Reported 2026-11-11, Discover page.) A view drew one card while its index
-    read something like `1-1 of 8xx`, and every page past the first came back
-    empty. The reach and the rows disagree: `servableRows` answers what the
-    store can draw, but `streamExtent` still takes the reach from the source
-    counter (capped at 2,000), and a `ceiling` is only recorded once an empty
-    read has proved where the list ends — so the pager keeps offering pages to
-    a list that has one row.
+    (Reported 2026-11-11, the injected Discover tab.) A view drew one card
+    while its index read something like `1-1 of 8xx`, and every page past the
+    first came back empty. The reporter believes it happens on the first visit,
+    before the twelve-hour head read has run: the tab then has a page of rows,
+    while its reach comes from the source's count.
 
-    What to capture when it recurs: the address (view, `state`, `upcoming`,
-    `p`, source), the index text, the toolbar's fetched-rows note, the
-    `catalog.stream` answer for that window (`count`, `matched`, `stored`,
-    `total`, `complete`, `pages`, `refreshed`), and whether a refresh makes
-    the reach collapse. The 2026-11-11 trending fix (`matched`) is the same
-    class of bug on the decision views; check whether this one is a normal
-    view whose `count` is small while `stored`/`total` are large, or an entity
-    stream where `rows` and the pager's `knownPages` disagree.
+    **Defensive fixes (2026-11-11).** Both are in the injected tab, where the
+    reach `total - owned` and the pager's pages are decided; the Discover
+    page's own lists already had the ceiling rule.
+
+    - A failed owned count (`countOwnedOnSource`) used to fall back to `0`,
+      which reads as "the library owns nothing" and turns a one-row list into
+      `1 of 800`. The count's failure now leaves `tabOwnedKnown` false, and
+      `missingTotal` falls back to the rows the read answered (`filteredCount`).
+    - A page read past page 1 that comes back empty now records its offset in
+      `tabCeiling` and goes back to the page that had rows, and
+      `missingTotal` caps the reach there — the Discover page's `ceilings`,
+      same rule. Before this, an empty read painted an empty page and the
+      pager kept offering the rest.
+
+    The exact trigger is still unconfirmed (the reporter could not reproduce
+    it on demand). If it recurs, capture: the entity page and tab, the index
+    text, the toolbar's fetched-rows note, and the `catalog.stream` answer for
+    that window (`count`, `stored`, `total`, `complete`, `pages`, `rows`,
+    `refreshed`) — with `tabOwned`/`tabOwnedKnown` from the controller.
 
 31. **A view of every film, with sorts — "by marked time" first.** (Requested
     2026-11-11.) A Discover view that lists the whole catalog (not a source

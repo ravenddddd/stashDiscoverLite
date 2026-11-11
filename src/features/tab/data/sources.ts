@@ -70,6 +70,15 @@ export async function loadTabPage(page: number): Promise<boolean> {
     releasedOnly: _state.releasedOnly,
   });
   applyPage(result);
+  // A page past the rows this list holds: remember where it proved to end, go
+  // back to the page that had them, and stop offering this one. Same rule as
+  // the Discover page's ceiling — without it the pager keeps promising pages
+  // that only ever come back empty.
+  if (offset > 0 && result.items.length === 0) {
+    _state.tabCeiling = offset;
+    await loadTabPage(page - 1);
+    return true;
+  }
   prefetchImages(
     result.items.map((item) => (item.images?.[0] as { url?: string })?.url)
   );
@@ -252,11 +261,19 @@ export function missingTotal(): number {
   // A decision filter narrows the list, and only the read knows how far: the
   // source's total minus owned still counts rows the filter took out.
   if (_state.sceneState !== "normal") return _state.filteredCount;
-  // The source's count is only as fresh as the last head check, so it may lag
-  // behind rows another path (Sync) has just stored. It can only ever be a
-  // lower bound on what the list holds: taking the larger of the two keeps
-  // the last page reachable when the count has not caught up.
-  return Math.max(0, _state.tabTotal - _state.tabOwned, _state.filteredCount);
+  // Without an owned count the source's total says nothing about this list:
+  // `total - 0` would read as "the library owns nothing" and turn a one-row
+  // list into "1 of 800". The read's own count is the honest reach then.
+  const base = _state.tabOwnedKnown
+    ? // The source's count is only as fresh as the last head check, so it may
+      // lag behind rows another path (Sync) has just stored. It can only ever
+      // be a lower bound on what the list holds: taking the larger of the two
+      // keeps the last page reachable when the count has not caught up.
+      Math.max(0, _state.tabTotal - _state.tabOwned, _state.filteredCount)
+    : _state.filteredCount;
+  // A read past the end proved where this list stops; keep the reach there
+  // until the tab is opened again.
+  return _state.tabCeiling === null ? base : Math.min(base, _state.tabCeiling);
 }
 
 /** The pages the list has, once every page is known. */

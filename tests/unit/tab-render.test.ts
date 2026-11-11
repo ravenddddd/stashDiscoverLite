@@ -141,6 +141,8 @@ beforeEach(() => {
     tabStored: 0,
     tabTotal: 0,
     tabOwned: 0,
+    tabOwnedKnown: true,
+    tabCeiling: null,
     tabPages: 0,
     tabFetchedAt: 0,
     filteredCount: 0,
