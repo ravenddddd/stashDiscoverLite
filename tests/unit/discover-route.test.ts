@@ -37,6 +37,12 @@ describe("the Discover page's address", () => {
     expect(viewFromPath("/plugins/stashDiscoverLite/films")).toBe("trending");
     window.history.replaceState({}, "", "/plugins/stashDiscoverLite/films");
     expect(viewFromPath("/plugins/stashDiscoverLite/films")).toBe("latest");
+    window.history.replaceState(
+      {},
+      "",
+      "/plugins/stashDiscoverLite/films?mode=cached"
+    );
+    expect(viewFromPath("/plugins/stashDiscoverLite/films")).toBe("cached");
     // The lists have one address now; an old path is just unknown.
     expect(viewFromPath("/plugins/stashDiscoverLite/newest")).toBe("overview");
   });

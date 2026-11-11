@@ -242,6 +242,46 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(card["title"], "Renamed")
         self.assertEqual(card["studio"]["image"], "https://box.test/studio.png")
 
+    def test_catalog_read_sorts_by_date_and_marked_time(self):
+        self.upsert(
+            scene("s1", release_date="2026-01-01"),
+            scene("s2", release_date="2026-01-02"),
+            scene("s3", release_date="2026-01-03"),
+        )
+        keys = ["{}:{}".format(ENDPOINT, sid) for sid in ("s1", "s2", "s3")]
+        conn = self.connect()
+        try:
+            conn.execute(
+                "INSERT INTO decisions(kind,key,created_at)"
+                " VALUES('wanted',?,300)",
+                (keys[0],),
+            )
+            conn.execute(
+                "INSERT INTO decisions(kind,key,created_at)"
+                " VALUES('ignored',?,100)",
+                (keys[2],),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        def ids(sort):
+            return [
+                row["id"]
+                for row in self.run_op(
+                    "catalog.scenes",
+                    {
+                        "endpoint": ENDPOINT,
+                        "include_ignored": True,
+                        **({"sort": sort} if sort else {}),
+                    },
+                )["scenes"]
+            ]
+
+        self.assertEqual(ids("date-asc"), ["s1", "s2", "s3"])
+        self.assertEqual(ids("marked-desc"), ["s1", "s3", "s2"])
+        self.assertEqual(ids(None), ["s3", "s2", "s1"])
+
     def test_the_scene_carries_the_cached_studio_logo(self):
         self.upsert(
             scene(

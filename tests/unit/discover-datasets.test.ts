@@ -12,6 +12,7 @@ vi.mock("@/api/catalog", () => ({
 
 import {
   configureDatasets,
+  getCachedData,
   getDiscoverData,
   getLatestData,
   getTrendingData,
@@ -89,6 +90,39 @@ beforeEach(() => {
   localStorage.clear();
   setSessionSceneState(null);
   configure();
+});
+
+describe("the cached mode", () => {
+  it("reads one window of the local catalog, missing only", async () => {
+    catalogScenes.mockResolvedValue({ count: 42, scenes: [sceneRow] });
+    const result = await getCachedData({ offset: 40, limit: 20 });
+    expect(catalogScenes).toHaveBeenCalledWith(
+      expect.objectContaining({
+        endpoint: box.endpoint,
+        missingOnly: true,
+        releasedOnly: true,
+        since: "since-30",
+        sort: "date-desc",
+        offset: 40,
+        limit: 20,
+      })
+    );
+    expect(result.items).toHaveLength(1);
+    expect(result.count).toBe(42);
+    expect(result.total).toBe(42);
+    expect(result.stored).toBe(42);
+    expect(result.exhaustive).toBe(true);
+    // The pager reads the server's count, and offers its pages.
+    const extent = streamExtent(result, "newest", 20);
+    expect(extent.total).toBe(42);
+    expect(extent.jumpPages).toBe(3);
+
+    catalogScenes.mockClear();
+    await getCachedData({ sort: "marked-desc", offset: 0, limit: 20 });
+    expect(catalogScenes).toHaveBeenCalledWith(
+      expect.objectContaining({ sort: "marked-desc" })
+    );
+  });
 });
 
 describe("resolveBase", () => {

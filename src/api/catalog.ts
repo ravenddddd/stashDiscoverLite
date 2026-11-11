@@ -33,6 +33,8 @@ export interface CatalogScenesQuery {
   onlyIgnored?: boolean;
   /** The "normal" half of the tri-state filter: drop wanted rows. */
   excludeWanted?: boolean;
+  /** date-desc (default), date-asc, marked-desc or marked-asc. */
+  sort?: string;
   limit?: number;
   offset?: number;
 }
@@ -64,6 +66,7 @@ export async function catalogScenes(
       only_wanted: query.onlyWanted === true,
       only_ignored: query.onlyIgnored === true,
       exclude_wanted: query.excludeWanted === true,
+      sort: query.sort,
       limit: query.limit,
       offset: query.offset,
     },

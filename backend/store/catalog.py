@@ -743,7 +743,28 @@ def scenes(conn, payload, plugin_dir=None):
     count = conn.execute(
         "SELECT COUNT(*) FROM scenes s" + where, params
     ).fetchone()[0]
-    sql = _SELECT + where + " ORDER BY s.release_date DESC, s.box_scene_id"
+
+    # The list's order. `marked-*` puts the reader's newest decision first and
+    # leaves unmarked rows after it (SQLite sorts NULL last in DESC); the
+    # default is the feed's newest-first date order.
+    sort = str(payload.get("sort") or "date-desc").strip().lower()
+    join = ""
+    if sort in ("marked-desc", "marked-asc"):
+        join = (
+            " LEFT JOIN (SELECT key, MAX(created_at) AS marked_at"
+            " FROM decisions GROUP BY key) dm ON dm.key = s.stash_key"
+        )
+        direction = "ASC" if sort == "marked-asc" else "DESC"
+        order = (
+            " ORDER BY dm.marked_at IS NULL, dm.marked_at "
+            + direction
+            + ", s.release_date DESC, s.box_scene_id"
+        )
+    elif sort == "date-asc":
+        order = " ORDER BY s.release_date ASC, s.box_scene_id"
+    else:
+        order = " ORDER BY s.release_date DESC, s.box_scene_id"
+    sql = _SELECT + join + where + order
     if limit is None:
         rows = conn.execute(sql, params).fetchall()
     else:

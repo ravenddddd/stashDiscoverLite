@@ -7,6 +7,7 @@
  * this module never imports the shell that imports it.
  */
 import {
+  getCachedData,
   getDiscoverData,
   getLatestData,
   getTrendingData,
@@ -27,6 +28,8 @@ interface DatasetOptions {
   /** The window a streamed list is read with. */
   offset?: number;
   limit?: number;
+  /** The cached mode's server-side order. */
+  sort?: string;
 }
 
 interface DatasetResult {
@@ -46,10 +49,12 @@ const DATASETS: Record<string, Dataset> = {
     getTrendingData(options) as unknown as Promise<DatasetResult>,
   trendingPerf: (options) =>
     getTrendingPerformers(options) as unknown as Promise<DatasetResult>,
+  cached: (options) =>
+    getCachedData(options) as unknown as Promise<DatasetResult>,
 };
 
 /** The datasets that answer one window of a source list, not the whole thing. */
-const PAGED_DATASETS = new Set(["newest", "trending"]);
+const PAGED_DATASETS = new Set(["newest", "trending", "cached"]);
 
 /**
  * The window a paged dataset is read with: the page the list is on, at the
@@ -119,6 +124,7 @@ export function loadDataset(key: string, force?: boolean): Promise<void> {
       onProgress: key === "latest" ? updateFetchProgress : null,
       offset: window.offset,
       limit: window.limit,
+      sort: key === "cached" ? state.cachedSort : undefined,
     });
   } catch (error) {
     pending = Promise.reject(error);
@@ -200,6 +206,8 @@ export function viewDataKeys(view: string): string[] {
       return ["newest"];
     case "trending":
       return ["trending"];
+    case "cached":
+      return ["cached"];
     case "performers":
       return ["latest", "trendingPerf"];
     case "perfFilter":

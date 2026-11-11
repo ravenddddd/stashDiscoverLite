@@ -41,6 +41,8 @@ export interface PageState {
   ceilings: Record<string, number>;
   /** The drill view's sort key, from the toolbar. */
   sort: string;
+  /** The cached list's sort (date-desc|date-asc|marked-desc|marked-asc). */
+  cachedSort: string;
   /** The configured stash-boxes, for the source select. */
   boxes: unknown[];
   refreshing: boolean;
@@ -108,6 +110,7 @@ export const pageState: PageState = {
   page: 1,
   ceilings: {},
   sort: "date-desc",
+  cachedSort: "date-desc",
   boxes: [],
   refreshing: false,
   perfGroup: null,

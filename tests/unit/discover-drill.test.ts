@@ -57,11 +57,17 @@ beforeEach(() => {
 });
 
 describe("the drill view", () => {
-  it("shows the loading panel without its dataset", () => {
+  it("shows the loading panel without its dataset, and keeps the mode row", () => {
     const content = renderTree(
       React.createElement(DrillView, { view: "latest" })
     ).container;
     expect(content.querySelector(".sdr-dp-state")).not.toBeNull();
+    // The switch stays: only the list is loading.
+    const tabs = content.querySelectorAll(".sdr-dp-modes .sdr-dp-tab");
+    expect(tabs).toHaveLength(4);
+    expect(content.querySelector(".sdr-dp-modes")?.textContent).toContain(
+      "Cached"
+    );
   });
 
   it("pages the list", () => {

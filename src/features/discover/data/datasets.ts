@@ -187,6 +187,8 @@ export interface DatasetOptions {
   /** The window a streamed list is read with (see `page-data`). */
   offset?: number;
   limit?: number;
+  /** The cached mode's server-side order. */
+  sort?: string;
 }
 
 /** The shapes the three entry points answer with. */
@@ -507,6 +509,66 @@ export function getTrendingData(
   opts: DatasetOptions = {}
 ): Promise<TrendingResult> {
   return getStreamData("trend", opts);
+}
+
+// The cached mode: the plugin's own catalog for the selected source, newest
+// first. Missing only, like every Discover list; the server pages it.
+export function getCachedData(
+  opts: DatasetOptions = {}
+): Promise<TrendingResult> {
+  opts = opts || {};
+  const limit = streamLimit(opts);
+  const offset = Math.max(0, toInt(opts.offset));
+  return resolveBase().then((base) => {
+    const source = base.source;
+    return Promise.all([
+      requireDeps().loadLinked([source.endpoint]),
+      catalogScenes({
+        endpoint: source.endpoint,
+        since: base.since ?? undefined,
+        releasedOnly: !base.includeUpcoming,
+        missingOnly: true,
+        ...sceneStateQuery(base.sceneState),
+        sort: opts.sort || "date-desc",
+        offset,
+        limit,
+      }),
+    ]).then(([linked, result]) => {
+      const library: Record<string, true> = {};
+      for (const performer of linked) library[performer.stashId] = true;
+      const items = (result?.scenes ?? []).map((row) => {
+        const item = catalogSceneItem(source, row);
+        const performers =
+          (
+            item.scene as {
+              performers?: Array<{ performer?: { id?: string } }>;
+            }
+          ).performers ?? [];
+        item.hasLocalPerformer = performers.some((entry) => {
+          const id = entry.performer?.id;
+          return !!id && !!library[id];
+        });
+        return item;
+      });
+      const count = toInt(result?.count);
+      return {
+        source: source,
+        fetchedAt: Date.now(),
+        fromCache: "store",
+        items: items,
+        offset,
+        limit,
+        count,
+        total: count,
+        stored: count,
+        complete: true,
+        confirmedAt: 0,
+        releasedTotal: null,
+        refreshed: false,
+        exhaustive: true,
+      };
+    });
+  });
 }
 
 // The newest drill: the source's own newest page (not the subscriptions).

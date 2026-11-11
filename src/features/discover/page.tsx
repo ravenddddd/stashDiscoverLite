@@ -228,6 +228,7 @@ const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
   latest: DrillView,
   newest: DrillView,
   trending: DrillView,
+  cached: DrillView,
   performers: PerformersView,
   perfFilter: PerfFilterView,
   studioFilter: StudioFilterView,
@@ -265,6 +266,7 @@ const FILM_MODES: Record<string, string> = {
   recent: "latest",
   newest: "newest",
   trending: "trending",
+  cached: "cached",
 };
 
 /** `?mode=recent|newest|trending` -> the internal view; default recent. */
@@ -278,6 +280,7 @@ function modeFromSearch(search: string): string {
 function modeParam(view: string): string {
   if (view === "latest") return "recent";
   if (view === "trending") return "trending";
+  if (view === "cached") return "cached";
   return "newest";
 }
 

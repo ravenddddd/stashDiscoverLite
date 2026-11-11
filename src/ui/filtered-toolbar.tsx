@@ -11,8 +11,15 @@ import type { SceneStateFilter } from "@/config/scene-state";
 import { t, tn } from "@/lib/i18n";
 import {
   Button,
+  ButtonGroup,
   ButtonToolbar,
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  DropdownToggle,
   faCalendarCheck,
+  faCaretDown,
+  faCaretUp,
   Icon,
   OverlayTrigger,
   Tooltip,
@@ -40,6 +47,15 @@ export function FilteredToolbar(props: {
   selecting?: boolean;
   /** Hide the date sort (a ranking's own order is the sort). */
   showSort?: boolean;
+  /** The sort key in use, when it is not the native `date`. */
+  sortBy?: string;
+  /**
+   * Sort keys the plugin names itself (the native select only formats Stash's
+   * own message ids). Provided, the toolbar draws the same dropdown with
+   * these labels; omitted, it draws Stash's `SortBySelect`.
+   */
+  sortOptions?: Array<{ value: string; label: string }>;
+  onSortBy?(value: string): void;
   /** Hide the released switch (a surface that is not date-windowed). */
   showReleased?: boolean;
   releasedOnly: boolean;
@@ -107,7 +123,39 @@ export function FilteredToolbar(props: {
         title={lockTitle}
       />
 
-      {props.showSort === false ? null : (
+      {props.showSort === false ? null : props.sortOptions ? (
+        <Dropdown as={ButtonGroup} className="sort-by-select">
+          <DropdownToggle variant="secondary">
+            {
+              props.sortOptions.find((option) => option.value === props.sortBy)
+                ?.label
+            }
+          </DropdownToggle>
+          <DropdownMenu>
+            {props.sortOptions.map((option) => (
+              <DropdownItem
+                key={option.value}
+                active={option.value === props.sortBy}
+                onClick={() => props.onSortBy?.(option.value)}
+              >
+                {option.label}
+              </DropdownItem>
+            ))}
+          </DropdownMenu>
+          <Button
+            variant="secondary"
+            onClick={() =>
+              props.onSortDirection(
+                props.sortDirection === "desc" ? "asc" : "desc"
+              )
+            }
+          >
+            <Icon
+              icon={props.sortDirection === "desc" ? faCaretDown : faCaretUp}
+            />
+          </Button>
+        </Dropdown>
+      ) : (
         <SortBySelect
           sortBy="date"
           sortDirection={props.sortDirection}

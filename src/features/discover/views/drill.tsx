@@ -51,6 +51,8 @@ interface DrillConfig {
   sort: string;
   days?: boolean;
   inlib?: boolean;
+  /** The server pages the list; the toolbar must not sort a single page. */
+  sortable?: boolean;
 }
 
 /** The films tab's modes, in tab order. */
@@ -58,6 +60,7 @@ const MODES = [
   { id: "latest", label: "dp.nav.subscribed" },
   { id: "newest", label: "dp.nav.latest" },
   { id: "trending", label: "dp.nav.trending" },
+  { id: "cached", label: "dp.nav.cached", title: "dp.nav.cachedHint" },
 ] as const;
 
 /** The drill configurations; the chrome uses the titles. */
@@ -80,6 +83,15 @@ export const DRILL: Record<string, DrillConfig> = {
     items: (data) => data.items || [],
     sort: "hot",
     inlib: true,
+  },
+  cached: {
+    title: "Cached",
+    key: "cached",
+    items: (data) => data.items || [],
+    sort: "date-desc",
+    // The server pages this list by release date; sorting one page in the
+    // browser would disagree with the pager.
+    sortable: false,
   },
 };
 
@@ -136,19 +148,40 @@ export function DrillView(props: { view: string }): unknown {
   const gridRef = React.useRef<HTMLDivElement | null>(null);
 
   if (!config) return null;
+
+  // The mode row stays on screen while a mode loads: it is the switch, not
+  // the list, and replacing it with the spinner looks like the page broke.
+  const modeTabs = (
+    <Tabs
+      className="sdr-dp-modes"
+      active={props.view}
+      onSelect={(id) => pageActions().switchView(id)}
+      entries={MODES.map((mode) => ({
+        id: mode.id,
+        label: t(mode.label),
+        title: "title" in mode ? t(mode.title) : undefined,
+      }))}
+    />
+  );
+
   if (!data) {
     const error = (state.err as Record<string, unknown>)[config.key];
-    return error ? (
-      <StateBox
-        kind="error"
-        message={errText(error)}
-        retry={() => {
-          (state.err as Record<string, unknown>)[config.key] = null;
-          pageActions().ensureData([config.key]);
-        }}
-      />
-    ) : (
-      <StateBox kind="loading" message={loadingText()} />
+    return (
+      <>
+        {modeTabs}
+        {error ? (
+          <StateBox
+            kind="error"
+            message={errText(error)}
+            retry={() => {
+              (state.err as Record<string, unknown>)[config.key] = null;
+              pageActions().ensureData([config.key]);
+            }}
+          />
+        ) : (
+          <StateBox kind="loading" message={loadingText()} />
+        )}
+      </>
     );
   }
 
@@ -157,18 +190,23 @@ export function DrillView(props: { view: string }): unknown {
   // subscriptions feed is one read of the whole window, so it still slices
   // locally.
   const paged = config.key !== "latest";
-  const sort = state.sort || config.sort;
+  const cached = config.key === "cached";
+  const sort = cached
+    ? state.cachedSort
+    : config.sortable === false
+      ? config.sort
+      : state.sort || config.sort;
   const perPage = paged
     ? Math.min(pageSize(), MAX_STREAM_PAGE_SIZE)
     : pageSize();
-  const all = sortItems(
-    filterItems(config.items(data) as never, state.search),
-    sort
-  );
+  // The cached list arrives in the order the server read it; sorting the
+  // window in the browser would disagree with the pager.
+  const filtered = filterItems(config.items(data) as never, state.search);
+  const all = cached ? filtered : sortItems(filtered, sort);
   const extent = paged
     ? streamExtent(
         data as TrendingResult,
-        config.key as "newest" | "trending",
+        config.key === "trending" ? "trending" : "newest",
         perPage,
         // Where the store turned out to hold nothing (see `page-data`): no
         // pager should offer a page past it again.
@@ -213,8 +251,24 @@ export function DrillView(props: { view: string }): unknown {
     },
   };
 
-  const streamNote = streamNoteText(data, extent);
+  // The cached list is the store itself, not a source head with a 12-hour
+  // confirmation; the pager's own count says everything it has to.
+  const streamNote =
+    config.key === "cached" ? "" : streamNoteText(data, extent);
 
+  /** Re-read the cached window in another order, from page one. */
+  const changeCachedSort = (next: string): void => {
+    state.cachedSort = next;
+    state.page = 1;
+    pageActions().setPage?.(1);
+    pageActions().render();
+    void rereadWindow();
+  };
+  const cachedKey = state.cachedSort.startsWith("marked") ? "marked" : "date";
+  const cachedDesc = !state.cachedSort.endsWith("asc");
+  const changeCachedKey = (key: string): void => {
+    changeCachedSort(`${key}-${cachedDesc ? "desc" : "asc"}`);
+  };
   const changePage = (next: number): void => {
     // The number is named in the address (`?p=`), so a reload or a link opens
     // this page; the view paints it at once (the pager moves under the click)
@@ -233,15 +287,7 @@ export function DrillView(props: { view: string }): unknown {
 
   return (
     <>
-      <Tabs
-        className="sdr-dp-modes"
-        active={props.view}
-        onSelect={(id) => pageActions().switchView(id)}
-        entries={MODES.map((mode) => ({
-          id: mode.id,
-          label: t(mode.label),
-        }))}
-      />
+      {modeTabs}
       <SceneListView
         toolbar={
           <FilteredToolbar
@@ -252,12 +298,34 @@ export function DrillView(props: { view: string }): unknown {
               pageActions().render();
               void rereadWindow();
             }}
-            sortDirection={sort === "date-asc" ? "asc" : "desc"}
+            sortDirection={
+              cached
+                ? cachedDesc
+                  ? "desc"
+                  : "asc"
+                : sort === "date-asc"
+                  ? "asc"
+                  : "desc"
+            }
             onSortDirection={(direction) => {
+              if (cached) {
+                changeCachedSort(`${cachedKey}-${direction}`);
+                return;
+              }
               state.sort = direction === "asc" ? "date-asc" : "date-desc";
               pageActions().render();
             }}
             showSort={config.sort !== "hot"}
+            sortBy={cached ? cachedKey : undefined}
+            sortOptions={
+              cached
+                ? [
+                    { value: "date", label: t("dp.sort.byDate") },
+                    { value: "marked", label: t("dp.sort.byMarked") },
+                  ]
+                : undefined
+            }
+            onSortBy={cached ? changeCachedKey : undefined}
             perPage={perPage}
             onPerPage={(size) => {
               dpSetPrefs({ perPage: size });

@@ -22,7 +22,7 @@ export const VIEWS: NavView[] = [
 ];
 
 /** The films tab's internal views; they are what the address resolves to. */
-export const MODE_VIEWS = ["latest", "newest", "trending"] as const;
+export const MODE_VIEWS = ["latest", "newest", "trending", "cached"] as const;
 
 /** Views without a tab; reached from cards, notices and the settings view. */
 export const EXTRA_VIEWS: Record<string, 1> = { settings: 1 };
