@@ -18,6 +18,15 @@ const ZOOM_WIDTHS = [280, 340, 480, 640];
  * from the window resize handler — relayouts them all.
  */
 export function layoutCardGrid(): void {
+  // The page's vertical scrollbar narrows the grid when its content is long
+  // enough to scroll. Counting with that 15px missing can put two lists of the
+  // same width in different column buckets (a short tag page scrolled into
+  // four columns, the long films list into three), so the count is computed
+  // from the width the page would have without it; the card width still uses
+  // the real one, so the row fits either way.
+  const viewport = document.documentElement?.clientWidth ?? 0;
+  const scrollbar =
+    viewport > 0 ? Math.max(0, window.innerWidth - viewport) : 0;
   document.querySelectorAll(".sdr-card-grid").forEach((grid) => {
     const cards = grid.querySelectorAll(".scene-card");
     // CSS grid containers (discover modules, narrow performer modal) size their
@@ -54,7 +63,8 @@ export function layoutCardGrid(): void {
     } else {
       const maxUsable = Math.max(120, grid.clientWidth - 30);
       const baseWidth = ZOOM_WIDTHS[zoom] ?? ZOOM_WIDTHS[0] ?? 280;
-      const cols = Math.max(1, Math.ceil(maxUsable / baseWidth));
+      const counting = Math.max(120, grid.clientWidth + scrollbar - 30);
+      const cols = Math.max(1, Math.ceil(counting / baseWidth));
       cardW = maxUsable / cols - 10;
     }
     cards.forEach((card) => {

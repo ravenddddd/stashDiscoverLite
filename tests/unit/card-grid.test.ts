@@ -56,6 +56,34 @@ describe("layoutCardGrid", () => {
     expect(cards.map((card) => card.style.width)).toEqual(["", ""]);
   });
 
+  it("counts columns as if the page's scrollbar were not there", () => {
+    // The same grid width must give the same column count whether or not the
+    // page happens to scroll: 1456 is just under the four-column bucket at
+    // 480, and the 15px a scrollbar costs used to keep it at three.
+    const originalInner = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", {
+      value: 1471,
+      configurable: true,
+    });
+    Object.defineProperty(document.documentElement, "clientWidth", {
+      value: 1456,
+      configurable: true,
+    });
+    const { grid, cards } = makeGrid({ width: 1456 });
+    grid.setAttribute("data-zoom", "2");
+    layoutCardGrid();
+    // 1456 + 15 - 30 = 1441 → four columns; cards size to the real width.
+    expect(cards[0]?.style.width).toBe("346.5px");
+    Object.defineProperty(document.documentElement, "clientWidth", {
+      value: 0,
+      configurable: true,
+    });
+    Object.defineProperty(window, "innerWidth", {
+      value: originalInner,
+      configurable: true,
+    });
+  });
+
   it("uses the single-column width on a phone", () => {
     const original = window.innerWidth;
     Object.defineProperty(window, "innerWidth", {
