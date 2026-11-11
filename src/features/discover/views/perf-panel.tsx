@@ -44,7 +44,7 @@ interface PanelPerformer {
 }
 
 export interface PerfTarget extends PanelPerformer {
-  src: "co" | "hot";
+  src: "co" | "hot" | "cached";
   /** The source the performer's id belongs to; ids are per source. */
   endpoint?: string;
   scenes?: number;

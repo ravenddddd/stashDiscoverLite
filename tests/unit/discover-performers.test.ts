@@ -82,6 +82,7 @@ describe("renderPerformers", () => {
       "Subscribed",
       "Co-starred",
       "Trending",
+      "Cached",
     ]);
     (tabs[0] as HTMLButtonElement).click();
     expect(setPerformerMode).toHaveBeenCalledWith("local");
@@ -375,6 +376,45 @@ describe("renderPerformers", () => {
       node.textContent?.includes("C1")
     );
     expect(card?.querySelector('[title="Not in library"]')).toBeNull();
+  });
+
+  it("lists the performers the cached scenes carry", () => {
+    pageState.perfSource = "cached";
+    pageState.d = {
+      latest,
+      cachedPerf: {
+        source: { endpoint: "https://javstash.org/graphql" },
+        performers: [
+          { stashId: "c1", name: "C1", gender: "FEMALE", sceneCount: 3 },
+          { stashId: "p1", name: "P1", gender: "FEMALE", sceneCount: 2 },
+        ],
+      },
+    };
+    const content = renderTree(React.createElement(PerformersView)).container;
+    expect(content.textContent).toContain("C1");
+    // p1 is in the linked library and the library switch is off.
+    expect(content.textContent).not.toContain("P1");
+    const count = content.querySelector("a.scene-count") as HTMLElement;
+    expect(count?.textContent).toBe("3");
+    expect(
+      content.querySelector(".performer-card a")?.getAttribute("href")
+    ).toContain("/plugins/stashDiscoverLite/performer/c1");
+  });
+
+  it("adds library performers to the cached list when asked", () => {
+    pageState.perfSource = "cached";
+    pageState.perfLib = true;
+    pageState.d = {
+      latest,
+      cachedPerf: {
+        source: { endpoint: "https://javstash.org/graphql" },
+        performers: [
+          { stashId: "p1", name: "P1", gender: "FEMALE", sceneCount: 2 },
+        ],
+      },
+    };
+    const content = renderTree(React.createElement(PerformersView)).container;
+    expect(content.textContent).toContain("P1");
   });
 
   it("narrows the trending list by gender and renumbers the rank", () => {

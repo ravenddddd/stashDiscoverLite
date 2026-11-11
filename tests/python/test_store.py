@@ -652,6 +652,55 @@ class StoreTest(unittest.TestCase):
         self.assertEqual([p["id"] for p in hidden["performers"]], ["p1"])
         self.assertEqual([p["id"] for p in shown["performers"]], ["p1", "p2"])
 
+    def test_cached_performers_count_the_stored_scenes(self):
+        self.upsert(
+            scene("s1", performers=[{"id": "p1", "name": "One"}]),
+            scene(
+                "s2",
+                performers=[
+                    {"id": "p1", "name": "One"},
+                    {"id": "p2", "name": "Two"},
+                ],
+            ),
+            scene("s3", performers=[{"id": "p2", "name": "Two"}]),
+            scene("s4", performers=[{"id": "p2", "name": "Two"}]),
+            scene(
+                "s5",
+                release_date="2099-01-01",
+                performers=[{"id": "p3", "name": "Three"}],
+            ),
+        )
+        conn = self.connect()
+        try:
+            conn.execute(
+                "UPDATE box_performers SET aliases_json='[\"Alias\"]'"
+                " WHERE endpoint=? AND box_performer_id='p1'",
+                (ENDPOINT,),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        result = self.run_op(
+            "catalog.cached_performers", {"endpoint": ENDPOINT}
+        )
+        performers = result["performers"]
+        self.assertEqual([p["id"] for p in performers], ["p2", "p1", "p3"])
+        self.assertEqual([p["scene_count"] for p in performers], [3, 2, 1])
+
+        released = self.run_op(
+            "catalog.cached_performers",
+            {"endpoint": ENDPOINT, "released_only": True},
+        )
+        self.assertEqual(
+            [p["id"] for p in released["performers"]], ["p2", "p1"]
+        )
+
+        by_alias = self.run_op(
+            "catalog.cached_performers", {"endpoint": ENDPOINT, "q": "Alias"}
+        )
+        self.assertEqual([p["id"] for p in by_alias["performers"]], ["p1"])
+
     def test_the_scene_carries_the_cached_studio_logo(self):
         self.upsert(
             scene(

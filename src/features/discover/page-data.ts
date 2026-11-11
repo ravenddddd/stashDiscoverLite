@@ -8,6 +8,7 @@
  */
 import {
   getCachedData,
+  getCachedPerformers,
   getDiscoverData,
   getLatestData,
   getTrendingData,
@@ -52,6 +53,8 @@ const DATASETS: Record<string, Dataset> = {
     getTrendingData(options) as unknown as Promise<DatasetResult>,
   trendingPerf: (options) =>
     getTrendingPerformers(options) as unknown as Promise<DatasetResult>,
+  cachedPerf: (options) =>
+    getCachedPerformers(options) as unknown as Promise<DatasetResult>,
   cached: (options) =>
     getCachedData(options) as unknown as Promise<DatasetResult>,
 };
@@ -215,7 +218,7 @@ export function viewDataKeys(view: string): string[] {
     case "cached":
       return ["cached"];
     case "performers":
-      return ["latest", "trendingPerf"];
+      return ["latest", "trendingPerf", "cachedPerf"];
     case "perfFilter":
       return ["latest"];
     case "studioFilter":

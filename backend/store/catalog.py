@@ -979,6 +979,65 @@ def performer(conn, payload, _plugin_dir=None):
     }
 
 
+def cached_performers(conn, payload, plugin_dir=None):
+    """The performers the stored scenes carry, by how many scenes carry them.
+
+    A cached read: no source request. The scene clauses are the cached films
+    list's own (`_where`), so "which scenes are cached" and "who is in them"
+    answer with the same rows. The search is over the performer's name and
+    aliases; the gender and library switches are the page's.
+    """
+    endpoint = fields.part(payload, "endpoint").strip().lower()
+    if not endpoint:
+        raise ValueError("catalog.cached_performers needs an endpoint")
+    payload = dict(payload, endpoint=endpoint)
+    clauses, params = _where(payload)
+    for term in search.terms(payload.get("q")):
+        like = "%" + term + "%"
+        clauses.append("(bp.name LIKE ? OR bp.aliases_json LIKE ?)")
+        params.extend([like, like])
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    limit = payload.get("limit", 2000)
+    if not isinstance(limit, int) or limit <= 0:
+        limit = 2000
+    limit = min(limit, 5000)
+    rows = conn.execute(
+        "SELECT sp.box_performer_id, COALESCE(bp.name, ''),"
+        " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
+        " COALESCE(bp.birth_date, ''), COALESCE(bp.country, ''),"
+        " COALESCE(f.rel_path, ''),"
+        " COUNT(DISTINCT sp.box_scene_id) AS scene_count"
+        " FROM scenes s"
+        " JOIN scene_performers sp"
+        "   ON sp.endpoint = s.endpoint"
+        "  AND sp.box_scene_id = s.box_scene_id"
+        " LEFT JOIN box_performers bp"
+        "   ON bp.endpoint = sp.endpoint"
+        "  AND bp.box_performer_id = sp.box_performer_id"
+        " LEFT JOIN image_files f ON f.source_url = bp.image"
+        + where
+        + " GROUP BY sp.box_performer_id, bp.name, bp.image, bp.gender,"
+        " bp.birth_date, bp.country, f.rel_path"
+        " ORDER BY scene_count DESC, bp.name COLLATE NOCASE ASC"
+        " LIMIT ?",
+        [*params, limit],
+    ).fetchall()
+    performers = [
+        {
+            "id": row[0],
+            "name": row[1],
+            "image": row[2],
+            "gender": row[3],
+            "birth_date": row[4],
+            "country": row[5],
+            "image_local": row[6],
+            "scene_count": int(row[7]),
+        }
+        for row in rows
+    ]
+    return verify_performer_images(conn, plugin_dir, performers)
+
+
 def remove(conn, payload, _plugin_dir=None):
     """Remove catalog rows (used by tests and cleanup tools).
 

@@ -3,16 +3,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const catalogScenes = vi.fn();
 const catalogStream = vi.fn();
 const catalogTrendPerformers = vi.fn();
+const catalogCachedPerformers = vi.fn();
 vi.mock("@/api/catalog", () => ({
   catalogScenes: (...args: unknown[]) => catalogScenes(...args),
   catalogStream: (...args: unknown[]) => catalogStream(...args),
   catalogTrendPerformers: (...args: unknown[]) =>
     catalogTrendPerformers(...args),
+  catalogCachedPerformers: (...args: unknown[]) =>
+    catalogCachedPerformers(...args),
 }));
 
 import {
   configureDatasets,
   getCachedData,
+  getCachedPerformers,
   getDiscoverData,
   getLatestData,
   getTrendingData,
@@ -93,7 +97,7 @@ beforeEach(() => {
 });
 
 describe("the cached mode", () => {
-  it("reads one window of the local catalog, missing only", async () => {
+  it("reads one window of the whole local catalog, missing only", async () => {
     catalogScenes.mockResolvedValue({ count: 42, scenes: [sceneRow] });
     const result = await getCachedData({ offset: 40, limit: 20 });
     expect(catalogScenes).toHaveBeenCalledWith(
@@ -101,7 +105,6 @@ describe("the cached mode", () => {
         endpoint: box.endpoint,
         missingOnly: true,
         releasedOnly: true,
-        since: "since-30",
         sort: "date",
         direction: "desc",
         offset: 40,
@@ -612,5 +615,46 @@ describe("getTrendingPerformers", () => {
       },
     ]);
     expect(result.degraded).toBe(false);
+  });
+});
+
+describe("getCachedPerformers", () => {
+  it("maps the catalog's cached performers", async () => {
+    catalogCachedPerformers.mockResolvedValue([
+      {
+        id: "p1",
+        name: "Cached",
+        image: "https://img.test/c.jpg",
+        image_local: "cache/c.jpg",
+        gender: "FEMALE",
+        birth_date: "1991-02-03",
+        country: "JP",
+        scene_count: 3,
+      },
+    ]);
+
+    const result = await getCachedPerformers({ q: "Cached" });
+
+    expect(catalogCachedPerformers).toHaveBeenCalledWith(
+      "https://javstash.org/graphql",
+      "Cached",
+      2000,
+      {
+        includeUpcoming: false,
+        excludeWanted: true,
+      }
+    );
+    expect(result.performers).toEqual([
+      {
+        stashId: "p1",
+        name: "Cached",
+        image: "https://img.test/c.jpg",
+        imageLocal: "cache/c.jpg",
+        gender: "FEMALE",
+        birthDate: "1991-02-03",
+        country: "JP",
+        sceneCount: 3,
+      },
+    ]);
   });
 });

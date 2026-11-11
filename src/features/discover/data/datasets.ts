@@ -7,6 +7,7 @@
  * lookup is still the little Stash session read it was.
  */
 import {
+  catalogCachedPerformers,
   catalogScenes,
   catalogStream,
   catalogTrendPerformers,
@@ -293,6 +294,12 @@ export interface TrendingPerformersView {
   degraded?: boolean;
 }
 
+export interface CachedPerformersView {
+  source: Source;
+  fromCache: string;
+  performers: TrendingPerformersView["performers"];
+}
+
 function parseDays(value: unknown, fallback: number): number {
   const parsed =
     typeof value === "number"
@@ -552,8 +559,9 @@ export function getTrendingData(
   return getStreamData("trend", opts);
 }
 
-// The cached mode: the plugin's own catalog for the selected source, newest
-// first. Missing only, like every Discover list; the server pages it.
+// The cached mode: the plugin's whole catalog for the selected source, newest
+// first. It is not limited to the recent feed's window — "cached" means what
+// the store holds. Missing only, like every Discover list; the server pages it.
 export function getCachedData(
   opts: DatasetOptions = {}
 ): Promise<TrendingResult> {
@@ -566,7 +574,6 @@ export function getCachedData(
       requireDeps().loadLinked([source.endpoint]),
       catalogScenes({
         endpoint: source.endpoint,
-        since: base.since ?? undefined,
         releasedOnly: !base.includeUpcoming,
         missingOnly: true,
         ...sceneStateQuery(base.sceneState),
@@ -655,6 +662,38 @@ export function getTrendingPerformers(
         imageLocal: performer.image_local || null,
       })),
       degraded: false,
+    }));
+  });
+}
+
+// Discover performers, cached tab: the performers the stored scenes carry.
+export function getCachedPerformers(
+  opts: DatasetOptions = {}
+): Promise<CachedPerformersView> {
+  opts = opts || {};
+  return resolveBase().then((base) => {
+    return catalogCachedPerformers(
+      base.source.endpoint,
+      opts.q,
+      // The view pages in the browser, like the other performer lists.
+      2000,
+      {
+        includeUpcoming: base.includeUpcoming,
+        ...sceneStateQuery(base.sceneState),
+      }
+    ).then((performers) => ({
+      source: base.source,
+      fromCache: "store",
+      performers: performers.map((performer) => ({
+        stashId: performer.id,
+        name: performer.name,
+        gender: performer.gender || null,
+        birthDate: performer.birth_date || null,
+        country: performer.country || null,
+        sceneCount: performer.scene_count || 0,
+        image: performer.image || null,
+        imageLocal: performer.image_local || null,
+      })),
     }));
   });
 }

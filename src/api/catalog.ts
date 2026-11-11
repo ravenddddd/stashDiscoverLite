@@ -288,6 +288,58 @@ export async function catalogTrendPerformers(
   });
   return result?.performers ?? [];
 }
+
+/** A performer the stored scenes carry, with how many of them they are in. */
+export interface CachedPerformer {
+  id: string;
+  name: string;
+  image: string;
+  /** The cached file for `image`, when the plugin has downloaded it. */
+  image_local?: string;
+  gender: string;
+  birth_date: string;
+  country: string;
+  /** How many cached scenes the performer appears in. */
+  scene_count: number;
+}
+
+/** The scene conditions the cached performers are derived under. */
+export interface CachedPerformerFilters {
+  includeUpcoming?: boolean;
+  includeIgnored?: boolean;
+  onlyWanted?: boolean;
+  onlyIgnored?: boolean;
+  excludeWanted?: boolean;
+}
+
+/**
+ * The performers in the plugin's stored catalog, by cached scene count.
+ *
+ * This is a local read over the whole catalog for the source — no source
+ * request. The scene filters are the cached films list's own.
+ */
+export async function catalogCachedPerformers(
+  endpoint: string,
+  q?: string,
+  limit = 2000,
+  filters: CachedPerformerFilters = {}
+): Promise<CachedPerformer[]> {
+  const result = await runPluginOp<{ performers: CachedPerformer[] }>({
+    mode: "store",
+    op: "catalog.cached_performers",
+    payload: {
+      endpoint,
+      q,
+      limit,
+      released_only: filters.includeUpcoming !== true,
+      include_ignored: filters.includeIgnored === true,
+      only_wanted: filters.onlyWanted === true,
+      only_ignored: filters.onlyIgnored === true,
+      exclude_wanted: filters.excludeWanted === true,
+    },
+  });
+  return result?.performers ?? [];
+}
 /**
  * The performer's profile fields from `box_performers`.
  *

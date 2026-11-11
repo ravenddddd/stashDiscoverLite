@@ -13,6 +13,7 @@ describe("performerSourceFromSearch", () => {
     expect(performerSourceFromSearch("?mode=local")).toBe("local");
     expect(performerSourceFromSearch("?mode=co")).toBe("co");
     expect(performerSourceFromSearch("?mode=hot")).toBe("hot");
+    expect(performerSourceFromSearch("?mode=cached")).toBe("cached");
   });
 
   it("names nothing for another mode or no parameter", () => {

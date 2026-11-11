@@ -116,12 +116,26 @@ export function PerformersView(): unknown {
           items: unknown[];
           newest?: string;
         }>;
-        linked?: unknown[];
+        linked?: Array<{ stashId: string }>;
         source?: { endpoint?: string };
       }
     | undefined;
   const trendingPerf = state.d.trendingPerf as
     | { performers?: unknown[]; degraded?: boolean }
+    | undefined;
+  const cachedPerf = state.d.cachedPerf as
+    | {
+        source?: { endpoint?: string };
+        performers?: Array<{
+          stashId: string;
+          name?: string;
+          image?: string | null;
+          gender?: string | null;
+          birthDate?: string | null;
+          country?: string | null;
+          sceneCount?: number;
+        }>;
+      }
     | undefined;
   const source = state.perfSource;
 
@@ -135,6 +149,7 @@ export function PerformersView(): unknown {
         { id: "local", label: t("dp.performers.tab.local") },
         { id: "co", label: t("dp.performers.tab.co") },
         { id: "hot", label: t("dp.performers.tab.hot") },
+        { id: "cached", label: t("dp.performers.tab.cached") },
       ]}
     />
   );
@@ -172,8 +187,18 @@ export function PerformersView(): unknown {
 
   const errors = state.err as Record<string, unknown>;
   const needsTrending = source === "hot";
-  if (!latest || (needsTrending && !trendingPerf)) {
-    const error = needsTrending ? errors.trendingPerf : errors.latest;
+  const needsCached = source === "cached";
+  if (
+    !latest ||
+    (needsTrending && !trendingPerf) ||
+    (needsCached && !cachedPerf)
+  ) {
+    const key = needsTrending
+      ? "trendingPerf"
+      : needsCached
+        ? "cachedPerf"
+        : "latest";
+    const error = errors[key];
     return (
       <>
         {tabs}
@@ -182,9 +207,7 @@ export function PerformersView(): unknown {
           <StateBox
             kind="error"
             message={errText(error)}
-            retry={() =>
-              retryDataset(needsTrending ? "trendingPerf" : "latest")
-            }
+            retry={() => retryDataset(key)}
           />
         ) : (
           <StateBox kind="loading" message={loadingText()} />
@@ -273,7 +296,7 @@ export function PerformersView(): unknown {
         },
       });
     }
-  } else {
+  } else if (source === "hot") {
     // The source narrowed the ranking by the query already; filtering the
     // cards by name again would drop alias matches.
     cards.push(
@@ -281,6 +304,48 @@ export function PerformersView(): unknown {
     );
     if (!cards.length && trendingPerf?.degraded) {
       emptyMessage = t("dp.performers.empty.noHot");
+    }
+  } else {
+    // The cached list comes from the stored catalog; the search already
+    // narrowed it at the server, so only the page filters run here.
+    emptyMessage = t("dp.performers.empty.cached");
+    const library = new Set(
+      (latest.linked || []).map((performer) => String(performer.stashId))
+    );
+    for (const performer of cachedPerf?.performers || []) {
+      const inLibrary = library.has(performer.stashId);
+      if (inLibrary && !filter.lib) continue;
+      if (!genderMatches(performer.gender, filter)) continue;
+      const endpoint = cachedPerf?.source?.endpoint;
+      cards.push({
+        name: performer.name,
+        image: performer.image ?? undefined,
+        stashId: performer.stashId,
+        href: appUrl(discoverPerformerPath(performer.stashId, endpoint)),
+        gender: performer.gender,
+        birthDate: performer.birthDate,
+        country: performer.country,
+        sceneCount: performer.sceneCount,
+        sceneCountUrl: discoverPerformerPath(
+          performer.stashId,
+          endpoint,
+          "recent"
+        ),
+        sceneCountTitle: t("dp.card.cachedScenes", {
+          n: performer.sceneCount || 0,
+        }),
+        inLibrary,
+        onOpen: () => {
+          pageActions().openPerformer({
+            src: "cached",
+            endpoint,
+            stashId: performer.stashId,
+            name: performer.name,
+            image: performer.image ?? undefined,
+            sceneCount: performer.sceneCount,
+          });
+        },
+      });
     }
   }
 

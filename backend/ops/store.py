@@ -195,6 +195,14 @@ def trend_performers(conn, payload, plugin_dir=None):
     }
 
 
+def cached_performers(conn, payload, plugin_dir=None):
+    """The performers the stored scenes carry, by cached scene count."""
+    return {
+        "endpoint": fields.part(payload, "endpoint"),
+        "performers": catalog.cached_performers(conn, payload, plugin_dir),
+    }
+
+
 def debug_reset(conn, payload, plugin_dir=None):
     """Drop every business table and recreate the schema.
 
@@ -231,6 +239,7 @@ OPS = {
     "catalog.refresh_owned": owned.refresh,
     "catalog.scene": catalog.scene,
     "catalog.performer": catalog.performer,
+    "catalog.cached_performers": cached_performers,
     "catalog.trend_performers": trend_performers,
     "catalog.remove": catalog.remove,
     "catalog.replace_owned": catalog.replace_owned,

@@ -9,13 +9,13 @@
 import { t } from "@/lib/i18n";
 import { withParam } from "@/lib/url";
 
-export type PerformerSource = "local" | "co" | "hot";
+export type PerformerSource = "local" | "co" | "hot" | "cached";
 export type PerformerSortDir = "asc" | "desc";
 export type PerformerSortKey = "" | "name" | "scenes" | "newest";
 
 export const DEFAULT_PERFORMER_SOURCE: PerformerSource = "co";
 
-const SOURCES: readonly PerformerSource[] = ["local", "co", "hot"];
+const SOURCES: readonly PerformerSource[] = ["local", "co", "hot", "cached"];
 const SORTS: readonly PerformerSortKey[] = ["", "name", "scenes", "newest"];
 
 export function isPerformerSource(value: unknown): value is PerformerSource {
