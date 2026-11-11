@@ -22,10 +22,10 @@ export function pad(value: number): string {
 /**
  * The earliest date that still counts as recent, or null for "no limit".
  *
- * `recentDays` is a plugin setting, so it arrives as a string from Stash in
- * practice — callers coerce it first. Zero, a negative number and a missing
- * value all mean "unlimited", which is upstream's behaviour and is what an
- * unset setting does.
+ * The setting has no unlimited value any more — the feed and Sync always use a
+ * finite range — so callers clamp before they get here. The null return stays
+ * as a guard for the one case a caller forgot; nothing in the plugin asks for
+ * an open-ended window.
  */
 export function recentCutoffDate(
   recentDays: number | null | undefined

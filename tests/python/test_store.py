@@ -346,6 +346,64 @@ class StoreTest(unittest.TestCase):
         self.assertNotIn("feed", columns)
         self.assertEqual(rows, 1)
 
+    def test_a_v28_database_gains_the_sync_summary(self):
+        # v29 adds one row of counts beside the last-pass clock; the upgrade is
+        # additive, so the clocks and catalog survive it.
+        self.run_op("decisions.list")
+        conn = self.connect()
+        try:
+            conn.execute("DROP TABLE IF EXISTS sync_summary")
+            conn.execute("PRAGMA user_version = 28")
+            conn.commit()
+        finally:
+            conn.close()
+        # Any op opens with `ensure_schema`, which is what runs the migration.
+        self.run_op("decisions.list")
+        conn = self.connect()
+        try:
+            names = {
+                row[0]
+                for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(version, schema.SCHEMA_VERSION)
+        self.assertIn("sync_summary", names)
+
+    def test_a_v29_summary_gains_the_truncated_column(self):
+        # v30 adds one column; the table already exists, so only a step that
+        # inspects the columns can add it.
+        self.run_op("decisions.list")
+        conn = self.connect()
+        try:
+            conn.execute("DROP TABLE IF EXISTS sync_summary")
+            conn.execute(
+                "CREATE TABLE sync_summary ("
+                " id INTEGER PRIMARY KEY CHECK (id = 1),"
+                " at INTEGER NOT NULL DEFAULT 0,"
+                " groups_count INTEGER NOT NULL DEFAULT 0,"
+                " pages_count INTEGER NOT NULL DEFAULT 0,"
+                " rows_count INTEGER NOT NULL DEFAULT 0)"
+            )
+            conn.execute("PRAGMA user_version = 29")
+            conn.commit()
+        finally:
+            conn.close()
+        self.run_op("decisions.list")
+        conn = self.connect()
+        try:
+            columns = {
+                row[1] for row in conn.execute("PRAGMA table_info(sync_summary)")
+            }
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(version, schema.SCHEMA_VERSION)
+        self.assertIn("truncated_count", columns)
+
     def test_a_v27_mirror_gains_the_local_id_column(self):
         # v27 shipped its table without `local_id` for a few development
         # builds. Such a database claims to be current (the table is there),
@@ -783,7 +841,7 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(missing["count"], 0)
 
     def test_sync_status_reads_the_last_pass(self):
-        from backend.store import sync_state
+        from backend.store import sync_state, sync_summary
 
         conn = db.connect(db.db_path(self.dir))
         try:
@@ -791,11 +849,16 @@ class StoreTest(unittest.TestCase):
             sync_state.mark(conn, "recent:{}:performer".format(ENDPOINT), now=1000)
             # A stale group must not drag the reading down to its own date.
             sync_state.mark(conn, "last", now=5000)
+            sync_summary.record(conn, 2, 3, 4, now=5000)
         finally:
             conn.close()
 
         result = self.run_op("sync.status", {})
         self.assertEqual(result["at"], 5000)
+        self.assertEqual(
+            result["summary"],
+            {"at": 5000, "groups": 2, "pages": 3, "rows": 4, "truncated": 0},
+        )
 
     def test_sync_status_falls_back_to_the_oldest_group(self):
         from backend.store import sync_state

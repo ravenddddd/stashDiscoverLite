@@ -124,6 +124,29 @@ class DaemonOpsTest(unittest.TestCase):
         self.assertEqual(sync_daemon._api_key(NoKey()), "")
         self.assertEqual(sync_daemon._api_key(None), "")
 
+    def test_ensure_is_governed_by_the_one_setting(self):
+        # One setting now decides both the process and its work. Absent means
+        # the reader never touched it, and the default is on.
+        class FakeStash:
+            def __init__(self, cfg):
+                self.cfg = cfg
+
+            def config(self):
+                return self.cfg
+
+        with mock.patch.object(sync_daemon, "start") as start:
+            start.return_value = {"running": True}
+            sync_daemon.action(self.conn, {"action": "ensure"}, self.dir, FakeStash({}))
+            start.assert_called_once()
+            start.reset_mock()
+            sync_daemon.action(
+                self.conn,
+                {"action": "ensure"},
+                self.dir,
+                FakeStash({"syncEnabled": False}),
+            )
+            start.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

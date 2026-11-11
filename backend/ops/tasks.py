@@ -19,15 +19,16 @@ from .. import settings as settings_service
 from ..services import box as box_service
 from ..services import queries, sources
 from ..services import subscriptions as subscriptions_service
-from ..store import catalog, db, images, streams, sync_state
+from ..store import catalog, db, images, streams, sync_state, sync_summary
 from . import entities, owned
 
 PAGE = queries.PER_PAGE
 DEFAULT_RECENT_DAYS = 30
-DEFAULT_REFRESH_MINUTES = 720
+DEFAULT_REFRESH_HOURS = 24
 # The clock the settings page reads as "last sync"; `recent:*` stays per group.
 LAST_PASS_KEY = "last"
-DEFAULT_PAGES_PER_PASS = 20
+# One request per page, so the request limit is the page budget.
+DEFAULT_REQUESTS_PER_PASS = 10
 SCAN_PAUSE = 0.5
 
 
@@ -74,9 +75,14 @@ def _walk_recent(conn, box, endpoint, kind, ids, cutoff, page_budget):
     Stops at the budget, at a short page, or at the first page that reaches
     past the window — the rest of the filmography is what the tab or `Scan`
     is for.
+
+    `truncated` is true only for the budget case: the window still had more
+    when the pages ran out, so the group is not fully refreshed and the
+    settings page warns about it.
     """
     pages = 0
     upserted = 0
+    truncated = True
     for page in range(1, page_budget + 1):
         if page > 1:
             time.sleep(0.25)
@@ -101,10 +107,12 @@ def _walk_recent(conn, box, endpoint, kind, ids, cutoff, page_budget):
         pages += 1
         _progress(min(page / float(page_budget), 0.99))
         if len(scenes) < PAGE:
+            truncated = False
             break
         if any((scene.get("release_date") or "") < cutoff for scene in scenes):
+            truncated = False
             break
-    return pages, upserted
+    return pages, upserted, truncated
 
 
 def sync(conn, ctx):
@@ -128,10 +136,10 @@ def sync(conn, ctx):
         _int_setting(config, "recentDays", DEFAULT_RECENT_DAYS)
     )
     interval = _int_setting(
-        config, "recentRefreshMinutes", DEFAULT_REFRESH_MINUTES
-    ) * 60 * 1000
+        config, "recentRefreshHours", DEFAULT_REFRESH_HOURS
+    ) * 60 * 60 * 1000
     page_budget = _int_setting(
-        config, "syncPagesPerPass", DEFAULT_PAGES_PER_PASS
+        config, "syncRequestLimit", DEFAULT_REQUESTS_PER_PASS
     )
 
     # The library mirror is what "missing" is answered from; refresh it before
@@ -162,6 +170,7 @@ def sync(conn, ctx):
     pages = 0
     upserted = 0
     ran = 0
+    truncated = 0
     for (endpoint, kind), ids in sorted(groups.items()):
         box = boxes.get(endpoint)
         if box is None:
@@ -171,18 +180,32 @@ def sync(conn, ctx):
         if not due:
             continue
         _message("Refreshing {} {}".format(kind, endpoint))
-        walked, written = _walk_recent(
+        walked, written, cut = _walk_recent(
             conn, box, endpoint, kind, ids, cutoff, page_budget
         )
         sync_state.mark(conn, key)
         pages += walked
         upserted += written
         ran += 1
+        if cut:
+            truncated += 1
 
     # The page reports this as "last sync": the pass that actually refreshed
     # something, not the oldest group underneath it.
     if ran:
-        sync_state.mark(conn, LAST_PASS_KEY)
+        sync_state.mark(conn, LAST_PASS_KEY, now)
+        # The same numbers this pass logs, kept for the settings page.
+        sync_summary.record(conn, ran, pages, upserted, truncated, now)
+        if truncated:
+            log.info(
+                "Sync: {} group(s) hit the request limit of {}".format(
+                    truncated, page_budget
+                )
+            )
+            _message(
+                "{} group(s) hit the request limit; raise it or narrow the "
+                "recent range".format(truncated)
+            )
     _progress(1.0)
     log.info(
         "Sync: {} groups, {} pages, {} rows".format(ran, pages, upserted)
@@ -191,6 +214,7 @@ def sync(conn, ctx):
         "pages": pages,
         "upserted": upserted,
         "groups": ran,
+        "truncated": truncated,
         "owned": known["count"],
     }
 

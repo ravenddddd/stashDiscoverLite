@@ -94,6 +94,22 @@ Keys: `recent:<endpoint>:<kind>` for a subscription group, `heartbeat` /
 `dispatch` for the resident process. `Sync` reads these to decide whether a
 group is due; nothing else schedules crawl work.
 
+### sync_summary (v29) — what the last pass refreshed
+
+```sql
+sync_summary(id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER,
+             groups_count INTEGER, pages_count INTEGER, rows_count INTEGER,
+             truncated_count INTEGER)
+```
+
+One row, replaced by each `Sync` pass that refreshed at least one group — the
+same counts the task logs. `truncated_count` (v30) counts the groups whose
+walk stopped at the request budget while the recent range still had more; that
+gap is invisible in the other numbers, so the settings page warns from it. A
+pass with nothing due leaves the row alone, like the `last` clock in
+`sync_state`; the page reads it beside that clock so "2 hours ago" can say what
+those two hours produced.
+
 ### stream_state — how much of a source list is stored
 
 ```sql

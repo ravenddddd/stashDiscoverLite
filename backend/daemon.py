@@ -53,7 +53,7 @@ if _PLUGIN_DIR not in sys.path:
 
 MANIFEST = "stashDiscover-ravend.yml"
 DEFAULT_INTERVAL = 300
-DEFAULT_REFRESH_MINUTES = 720
+DEFAULT_REFRESH_HOURS = 24
 HEARTBEAT_KEY = "heartbeat"
 DISPATCH_KEY = "dispatch"
 
@@ -78,7 +78,7 @@ def _truthy(value):
     return str(value or "").strip().lower() in ("true", "1", "yes", "on")
 
 
-def _minutes(value, default):
+def _positive_int(value, default):
     try:
         number = int(str(value or "").strip())
     except (TypeError, ValueError):
@@ -140,11 +140,16 @@ def tick_once(runtime):
         schema.ensure_schema(conn)
         sync_state.mark(conn, HEARTBEAT_KEY)
         config = ctx.stash.config()
-        if not _truthy(config.get("syncEnabled")):
+        # Absent or blank means the setting was never touched: on by default,
+        # so a fresh install syncs between visits.
+        wanted = config.get("syncEnabled", True)
+        if isinstance(wanted, str) and not wanted.strip():
+            wanted = True
+        if not _truthy(wanted):
             return {"dispatched": False, "reason": "disabled"}
-        interval = _minutes(
-            config.get("recentRefreshMinutes"), DEFAULT_REFRESH_MINUTES
-        ) * 60 * 1000
+        interval = _positive_int(
+            config.get("recentRefreshHours"), DEFAULT_REFRESH_HOURS
+        ) * 60 * 60 * 1000
         if not _due(conn, interval):
             return {"dispatched": False, "reason": "fresh"}
         if _busy(ctx.stash):

@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
-import { cleanup, render as renderTree } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render as renderTree,
+} from "@testing-library/react";
 // @ts-expect-error -- untyped on purpose
 import { act } from "react";
 import { installReactDom } from "./helpers/react-dom";
@@ -12,10 +16,43 @@ import { setPageActions } from "@/features/discover/context";
 import { pageState } from "@/features/discover/state";
 import { SettingsView } from "@/features/discover/views/settings";
 
+const runPluginOp = vi.hoisted(() => vi.fn());
+const syncStatus = vi.hoisted(() => ({ truncated: 0 }));
+
+vi.mock("@/api/plugin-op", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/api/plugin-op")>();
+  return { ...actual, runPluginOp };
+});
+
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
   resetPluginSettingsCache();
+  syncStatus.truncated = 0;
+  runPluginOp.mockReset();
+  runPluginOp.mockImplementation((args: { op?: string }) => {
+    if (args?.op === "sync.daemon") {
+      return Promise.resolve({
+        running: true,
+        pid: 123,
+        heartbeat_age_ms: 900,
+      });
+    }
+    if (args?.op === "sync.status") {
+      return Promise.resolve({
+        at: Date.now() - 60_000,
+        summary: {
+          groups: 2,
+          pages: 3,
+          rows: 4,
+          truncated: syncStatus.truncated,
+        },
+      });
+    }
+    // Mirrors the fetch stub: an op the page does not care about answers
+    // `undefined`, which is what a real call returns without a backend.
+    return Promise.resolve(undefined);
+  });
   pageState.d = {};
   pageState.err = {};
   pageState.boxes = [];
@@ -72,13 +109,43 @@ async function renderLoaded(): Promise<HTMLElement> {
   return content as unknown as HTMLElement;
 }
 
+/** Renders and drains the several microtasks the sync section awaits. */
+async function renderSettled(): Promise<HTMLElement> {
+  let content: HTMLElement | null = null;
+  await act(async () => {
+    content = render();
+    for (let i = 0; i < 8; i += 1) await Promise.resolve();
+  });
+  return content as unknown as HTMLElement;
+}
+
+/** The setting row whose heading is exactly `heading`. */
+function settingRow(
+  content: HTMLElement,
+  heading: string
+): Element | undefined {
+  return [...content.querySelectorAll(".setting")].find(
+    (node) => (node.querySelector("h3")?.textContent || "").trim() === heading
+  );
+}
+
+/** The request bodies the page sent, for asserting a settings write. */
+function fetchBodies(): string[] {
+  return (fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.map(
+    (call) => {
+      const init = call[1] as { body?: string } | undefined;
+      return String(init?.body ?? "");
+    }
+  );
+}
+
 describe("renderSettings", () => {
   it("renders every section with catalog labels", () => {
     const content = render();
     const text = content.textContent || "";
     expect(text).toContain("Plugin settings");
     expect(text).toContain("Jackett and downloader");
-    expect(text).toContain("Background sync");
+    expect(text).toContain("Subscription sync");
     // The module labels come from the catalog, not from a missing `en` field.
     expect(text).toContain("Sync now");
     expect(text).toContain("Scan all subscriptions");
@@ -105,5 +172,177 @@ describe("renderSettings", () => {
     );
     expect(downloader).toBeDefined();
     expect(downloader?.querySelectorAll("option")).toHaveLength(1);
+  });
+
+  it("says what the last sync pass refreshed", async () => {
+    stubSettings({});
+    const content = await renderSettled();
+    expect(content.textContent).toContain("2 groups · 3 pages · 4 rows");
+  });
+
+  it("warns when the last sync hit the request limit", async () => {
+    syncStatus.truncated = 1;
+    stubSettings({});
+    const content = await renderSettled();
+    expect(content.textContent).toContain("2 groups · 3 pages · 4 rows");
+    expect(content.textContent).toContain("hit the request limit");
+  });
+
+  it("defaults the request limit to ten and writes a change", async () => {
+    stubSettings({});
+    const content = await renderSettled();
+    const row = settingRow(content, "Max requests");
+    expect(row).toBeDefined();
+    const input = row?.querySelector("input[type=number]") as HTMLInputElement;
+    expect(input.value).toBe("10");
+    await act(async () => {
+      fireEvent.change(input, { target: { value: "25" } });
+      fireEvent.blur(input);
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    });
+    expect(
+      fetchBodies().some(
+        (body) =>
+          body.includes("configurePlugin") &&
+          body.includes('"syncRequestLimit":25')
+      )
+    ).toBe(true);
+  });
+
+  it("turns a zero recent range into the default", async () => {
+    stubSettings({});
+    const content = await renderSettled();
+    const row = settingRow(content, "Recent range");
+    const input = row?.querySelector("input[type=number]") as HTMLInputElement;
+    expect(input.value).toBe("30");
+    await act(async () => {
+      fireEvent.change(input, { target: { value: "0" } });
+      fireEvent.blur(input);
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    });
+    expect(
+      fetchBodies().some(
+        (body) =>
+          body.includes("configurePlugin") && body.includes('"recentDays":"30"')
+      )
+    ).toBe(true);
+    // The field shows what was committed, not the discarded zero.
+    expect(input.value).toBe("30");
+  });
+
+  it("puts the subscription sync rows in reading order", async () => {
+    // What happened, then the three knobs, then the switch, then the process
+    // and the manual actions.
+    stubSettings({});
+    const content = await renderSettled();
+    const section = [...content.querySelectorAll(".setting-section")].find(
+      (node) => node.querySelector("h1")?.textContent === "Subscription sync"
+    );
+    const order = [...(section?.querySelectorAll(".setting h3") ?? [])].map(
+      (node) => node.textContent?.trim()
+    );
+    expect(order).toEqual([
+      "Last sync",
+      "Recent range",
+      "Sync interval",
+      "Max requests",
+      "Sync subscriptions in the background",
+      "Run now",
+    ]);
+  });
+
+  it("shows the process state inside the switch row", async () => {
+    stubSettings({});
+    const content = await renderSettled();
+    const row = settingRow(content, "Sync subscriptions in the background");
+    expect(row?.querySelector(".sdr-dp-syncstate")?.textContent).toContain(
+      "Running (PID 123)"
+    );
+    expect(row?.querySelector("#sdr-dp-sync-enabled")).not.toBeNull();
+    // No separate process row: the state belongs to the switch.
+    expect(content.textContent).not.toContain("Sync worker");
+  });
+
+  it("edits the sync interval in hours, a day by default", async () => {
+    stubSettings({});
+    const content = await renderSettled();
+    const row = settingRow(content, "Sync interval");
+    const input = row?.querySelector("input[type=number]") as HTMLInputElement;
+    expect(input.value).toBe("24");
+    expect(row?.querySelector(".sdr-number-unit")?.textContent).toBe("hours");
+    await act(async () => {
+      fireEvent.change(input, { target: { value: "6" } });
+      fireEvent.blur(input);
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    });
+    expect(
+      fetchBodies().some(
+        (body) =>
+          body.includes("configurePlugin") &&
+          body.includes('"recentRefreshHours":6')
+      )
+    ).toBe(true);
+  });
+
+  it("shows the multiplication for the configured sources", async () => {
+    // The formula is an example, not a promise: all kinds in use and every
+    // group at the cap. It only appears when there is a source to multiply.
+    pageState.boxes = [
+      { endpoint: "https://a.test/graphql" },
+      { endpoint: "https://b.test/graphql" },
+    ] as never;
+    const content = render();
+    expect(content.textContent).toContain("2 × 3 × 10 = 60 requests");
+    // The example sits on its own line under the scope sentence.
+    const row = settingRow(content, "Max requests");
+    expect(row?.querySelector(".sub-heading")?.textContent).toContain(
+      "\nWith the current 2 sources"
+    );
+  });
+
+  it("says the section only touches subscriptions", async () => {
+    stubSettings({});
+    const content = await renderSettled();
+    expect(content.textContent).toContain(
+      "Refreshes only the performers, studios and tags you subscribe to"
+    );
+  });
+
+  it("turns background sync off with the switch, and stops the process", async () => {
+    // The switch is the only control: it writes the setting (visible) before
+    // asking the backend, so a stop the next page load undoes cannot happen.
+    stubSettings({});
+    const content = await renderSettled();
+    const toggle = content.querySelector(
+      "#sdr-dp-sync-enabled"
+    ) as HTMLInputElement;
+    // On by default: a fresh install syncs between visits.
+    expect(toggle.checked).toBe(true);
+    // No separate process row with its own Start/Stop buttons.
+    expect(
+      [...content.querySelectorAll("button")].some(
+        (node) => (node.textContent || "").trim() === "Stop"
+      )
+    ).toBe(false);
+    await act(async () => {
+      fireEvent.click(toggle);
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    });
+    expect(
+      fetchBodies().some(
+        (body) =>
+          body.includes("configurePlugin") &&
+          body.includes('"syncEnabled":false')
+      )
+    ).toBe(true);
+    expect(
+      runPluginOp.mock.calls.some(
+        (call) =>
+          (call[0] as { op?: string; payload?: { action?: string } }).op ===
+            "sync.daemon" &&
+          (call[0] as { payload?: { action?: string } }).payload?.action ===
+            "stop"
+      )
+    ).toBe(true);
   });
 });

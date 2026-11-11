@@ -98,12 +98,13 @@ describe("resolveBase", () => {
     expect(base.since).toBe("since-30");
   });
 
-  it("has no date window when the plugin setting is 0", async () => {
+  it("treats a zero range as the default, not as unlimited", async () => {
     configure({
       getPluginSettings: () => Promise.resolve({ recentDays: "0" }),
     });
     const base = await resolveBase();
-    expect(base.since).toBeNull();
+    expect(base.since).toBe("since-30");
+    expect(base.recentDays).toBe(30);
   });
 
   it("reads the window from the plugin settings", async () => {

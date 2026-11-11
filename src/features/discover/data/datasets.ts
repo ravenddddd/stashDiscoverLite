@@ -275,7 +275,9 @@ function parseDays(value: unknown, fallback: number): number {
     typeof value === "number"
       ? value
       : Number.parseInt(String(value ?? ""), 10);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+  // There is no "unlimited": the range always truncates, and Sync would walk
+  // until the request limit on every pass. Zero and junk take the default.
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 // resolveBase: the source and the window from the plugin settings.
@@ -298,8 +300,7 @@ export function resolveBase(): Promise<DiscoverBase> {
     // old page-level lookback was a second number that could disagree with
     // what had actually been fetched.
     const recentDays = parseDays(yml.recentDays, 30);
-    const since =
-      recentDays > 0 ? requireDeps().recentCutoffDate(recentDays) : null;
+    const since = requireDeps().recentCutoffDate(recentDays);
     return {
       boxes: boxes,
       yml: yml,

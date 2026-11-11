@@ -87,12 +87,14 @@ function Select(props: {
 function Switch(props: {
   id: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (on: boolean) => void;
 }): unknown {
   return (
     <FormSwitch
       id={props.id}
       checked={props.checked}
+      disabled={props.disabled}
       onChange={() => props.onChange(!props.checked)}
     />
   );
@@ -178,10 +180,6 @@ function PluginSettingsSection(): unknown {
     const raw = value[key];
     return raw === undefined || raw === null ? "" : String(raw);
   };
-  const number = (key: string, fallback: number): number => {
-    const parsed = Number.parseInt(text(key), 10);
-    return Number.isFinite(parsed) ? parsed : fallback;
-  };
   const save = (key: string, next: unknown): void => {
     writePluginSetting(key, next)
       .then(() => {
@@ -244,15 +242,6 @@ function PluginSettingsSection(): unknown {
           />
         ) : null}
 
-        <Setting
-          heading={t("dp.settings.window")}
-          sub={t("dp.settings.windowHint")}
-        >
-          <NumberInput
-            value={String(number("recentDays", 30))}
-            onApply={(next) => save("recentDays", String(next))}
-          />
-        </Setting>
         <Setting heading={t("dp.settings.upcoming")}>
           {/* Only draw the switch once the stored value is in: a click on a
               placeholder renders the opposite of what the reader sees. */}
@@ -469,10 +458,26 @@ interface WorkerStatus {
  * preferences, because the worker reads them without a browser and has to see
  * the same numbers the reader set.
  */
+interface SyncStatus {
+  at?: number;
+  summary?: {
+    groups?: number;
+    pages?: number;
+    rows?: number;
+    truncated?: number;
+  };
+}
+
 function SyncSection(): unknown {
   const [cfg, setCfg] = React.useState<Record<string, unknown> | null>(null);
   const [worker, setWorker] = React.useState<WorkerStatus | null>(null);
   const [lastSync, setLastSync] = React.useState<number>(0);
+  const [summary, setSummary] = React.useState<{
+    groups: number;
+    pages: number;
+    rows: number;
+    truncated: number;
+  }>({ groups: 0, pages: 0, rows: 0, truncated: 0 });
   const [busy, setBusy] = React.useState("");
   const [note, setNote] = React.useState("");
 
@@ -495,16 +500,23 @@ function SyncSection(): unknown {
       .catch(() => {
         setWorker(null);
       });
-    runPluginOp<{ at?: number }>({
+    runPluginOp<SyncStatus>({
       mode: "store",
       op: "sync.status",
       payload: {},
     })
       .then((value) => {
         setLastSync(Number(value?.at ?? 0));
+        setSummary({
+          groups: Number(value?.summary?.groups ?? 0),
+          pages: Number(value?.summary?.pages ?? 0),
+          rows: Number(value?.summary?.rows ?? 0),
+          truncated: Number(value?.summary?.truncated ?? 0),
+        });
       })
       .catch(() => {
         setLastSync(0);
+        setSummary({ groups: 0, pages: 0, rows: 0, truncated: 0 });
       });
   }, []);
 
@@ -527,8 +539,27 @@ function SyncSection(): unknown {
     return text === "true" || text === "1";
   };
 
-  const save = (key: string, next: unknown) => {
-    writePluginSetting(key, next)
+  // A page load starts the process just after this section has asked for its
+  // status, so an update can briefly read "on but stopped". One delayed
+  // re-read hides that; there is no polling, since every status call is a
+  // plugin process of its own.
+  const syncOn = flag("syncEnabled", true);
+  React.useEffect(() => {
+    if (!syncOn || worker?.running) return;
+    const timer = window.setTimeout(() => {
+      runPluginOp<WorkerStatus>({
+        mode: "store",
+        op: "sync.daemon",
+        payload: { action: "status" },
+      })
+        .then((status) => setWorker(status ?? null))
+        .catch(() => undefined);
+    }, 2000);
+    return () => window.clearTimeout(timer);
+  }, [syncOn, worker?.running]);
+
+  const save = (key: string, next: unknown): Promise<void> => {
+    return writePluginSetting(key, next)
       .then(() => {
         setCfg((current) => ({ ...(current ?? {}), [key]: next }));
         setNote("");
@@ -560,13 +591,24 @@ function SyncSection(): unknown {
       });
   };
 
+  /**
+   * Start or stop the resident process, and the one setting that governs it.
+   *
+   * `syncEnabled` is both the permission to dispatch and the reason a page
+   * load keeps the process alive (see `ops/sync_daemon.py`), so the switch,
+   * the buttons and the process are one state: each click writes the setting
+   * first, then acts, and a stop that the next page load undoes cannot happen.
+   */
   const daemon = (action: "start" | "stop") => {
     setBusy(action);
-    runPluginOp({
-      mode: "store",
-      op: "sync.daemon",
-      payload: { action },
-    })
+    save("syncEnabled", action === "start")
+      .then(() =>
+        runPluginOp({
+          mode: "store",
+          op: "sync.daemon",
+          payload: { action },
+        })
+      )
       .catch(() => undefined)
       .finally(() => {
         setBusy("");
@@ -574,65 +616,101 @@ function SyncSection(): unknown {
       });
   };
 
+  // There is no unlimited range: zero and junk take the default, the same
+  // rule the backend's own setting reader uses.
+  const storedDays = number("recentDays", 30);
+  const rangeDays = storedDays > 0 ? storedDays : 30;
+
+  // The request limit is per source and per kind; the example keeps the
+  // multiplication visible, and only when there is a source to multiply.
+  const sourceCount = new Set(
+    ((state.boxes as BoxLike[]) ?? [])
+      .map((box) => String(box.endpoint))
+      .filter(Boolean)
+  ).size;
+  const storedLimit = number("syncRequestLimit", 10);
+  const requestLimit = storedLimit > 0 ? storedLimit : 10;
+  const limitExample = sourceCount
+    ? t("dp.sync.maxRequestsExample", {
+        sources: sourceCount,
+        limit: requestLimit,
+        total: sourceCount * 3 * requestLimit,
+      })
+    : "";
+
   return (
-    <SettingSection heading={t("dp.sync.heading")}>
-      <Setting heading={t("dp.sync.worker")} sub={t("dp.sync.workerHint")}>
-        <span className="sdr-dp-setting-controls">
-          <span className="sdr-dp-syncstate">
-            {worker?.running
-              ? t("dp.sync.running", { pid: worker.pid ?? "?" })
-              : t("dp.sync.stopped")}
-            {worker ? ` · ${ageText(worker.heartbeat_age_ms)}` : ""}
-          </span>
-          <Button
-            className="minimal"
-            disabled={busy !== ""}
-            onClick={() => daemon(worker?.running ? "stop" : "start")}
-          >
-            {worker?.running ? t("dp.sync.stop") : t("dp.sync.start")}
-          </Button>
-        </span>
-      </Setting>
-      <Setting heading={t("dp.sync.lastSync")}>
+    <SettingSection heading={t("dp.sync.heading")} sub={t("dp.sync.scopeHint")}>
+      <Setting
+        heading={t("dp.sync.lastSync")}
+        sub={
+          summary.groups
+            ? [
+                t("dp.sync.lastSummary", {
+                  groups: summary.groups,
+                  pages: summary.pages,
+                  rows: summary.rows,
+                }),
+                summary.truncated ? t("dp.sync.truncated") : "",
+              ]
+                .filter(Boolean)
+                .join("；")
+            : undefined
+        }
+      >
         <span className="sdr-dp-syncstate">
           {ageText(lastSync ? Date.now() - lastSync : null)}
         </span>
       </Setting>
+      <Setting
+        heading={t("dp.settings.window")}
+        sub={t("dp.settings.windowHint")}
+      >
+        <NumberInput
+          value={String(rangeDays)}
+          onApply={(next) => save("recentDays", String(next > 0 ? next : 30))}
+          unit={t("dp.unit.days")}
+        />
+      </Setting>
+      <Setting
+        heading={t("dp.sync.recentRefresh")}
+        sub={t("dp.sync.recentRefreshHint")}
+      >
+        <NumberInput
+          value={String(number("recentRefreshHours", 24))}
+          onApply={(next) => save("recentRefreshHours", next)}
+          unit={t("dp.unit.hours")}
+        />
+      </Setting>
+      <Setting
+        heading={t("dp.sync.maxRequests")}
+        sub={[t("dp.sync.maxRequestsHint"), limitExample]
+          .filter(Boolean)
+          .join("\n")}
+      >
+        <NumberInput
+          value={String(requestLimit)}
+          onApply={(next) => save("syncRequestLimit", next)}
+          unit={t("dp.unit.requests")}
+        />
+      </Setting>
       <Setting heading={t("dp.sync.enabled")} sub={t("dp.sync.enabledHint")}>
-        <Switch
-          id="sdr-dp-sync-enabled"
-          checked={flag("syncEnabled", false)}
-          onChange={(on) => save("syncEnabled", on)}
-        />
-      </Setting>
-      <Setting
-        heading={t("dp.sync.autoStart")}
-        sub={t("dp.sync.autoStartHint")}
-      >
-        <Switch
-          id="sdr-dp-daemon-autostart"
-          checked={flag("daemonAutoStart", true)}
-          onChange={(on) => save("daemonAutoStart", on)}
-        />
-      </Setting>
-      <Setting
-        heading={t("dp.sync.pagesPerPass")}
-        sub={t("dp.sync.pagesPerPassHint")}
-      >
-        <NumberInput
-          value={String(number("syncPagesPerPass", 20))}
-          onApply={(next) => save("syncPagesPerPass", next)}
-        />
-      </Setting>
-      <Setting heading={t("dp.sync.recentRefresh")}>
-        <NumberInput
-          value={String(number("recentRefreshMinutes", 720))}
-          onApply={(next) => save("recentRefreshMinutes", next)}
-        />
+        <span className="sdr-dp-setting-controls sdr-sync-controls">
+          <span className="sdr-dp-syncstate">
+            {worker?.running
+              ? t("dp.sync.running", { pid: worker.pid ?? "?" })
+              : t("dp.sync.stopped")}
+          </span>
+          <Switch
+            id="sdr-dp-sync-enabled"
+            checked={flag("syncEnabled", true)}
+            disabled={busy !== ""}
+            onChange={(on) => daemon(on ? "start" : "stop")}
+          />
+        </span>
       </Setting>
       <Setting
         heading={t("dp.sync.actions")}
-        sub={busy ? t("dp.sync.working") : note}
+        sub={busy ? t("dp.sync.working") : note || t("dp.sync.actionsHint")}
       >
         <span className="sdr-dp-setting-controls">
           <Button

@@ -114,6 +114,10 @@ class TaskTest(unittest.TestCase):
 
         conn = self.connect()
         schema.ensure_schema(conn)
+        stash = self.stash
+        if config is not None:
+            # The task reads its numbers from Stash's plugin configuration.
+            stash = FakeStash(config=config)
         try:
             with mock.patch.object(
                 tasks.subscriptions_service, "subscribed", return_value=subscriptions or []
@@ -124,7 +128,7 @@ class TaskTest(unittest.TestCase):
             ):
                 return handler(
                     conn,
-                    ctx or FakeContext(self.stash, {"scope": self.scope}),
+                    ctx or FakeContext(stash, {"scope": self.scope}),
                 )
         finally:
             conn.close()
@@ -195,6 +199,8 @@ class TaskTest(unittest.TestCase):
             conn.close()
 
     def test_sync_marks_the_pass_it_ran(self):
+        from backend.store import sync_summary
+
         self.run_task(
             tasks.sync,
             subscriptions=[
@@ -206,8 +212,13 @@ class TaskTest(unittest.TestCase):
         try:
             ran = sync_state.get(conn, "last")
             self.assertGreater(ran, 0)
+            summary = sync_summary.read(conn)
         finally:
             conn.close()
+        # The settings page's second line: what that pass actually refreshed.
+        self.assertEqual(summary["groups"], 1)
+        self.assertGreater(summary["pages"], 0)
+        self.assertGreater(summary["rows"], 0)
 
         # Everything is fresh now: a pass with nothing to do does not move it.
         self.run_task(
@@ -220,8 +231,101 @@ class TaskTest(unittest.TestCase):
         conn = self.connect()
         try:
             self.assertEqual(sync_state.get(conn, "last"), ran)
+            self.assertEqual(sync_summary.read(conn), summary)
         finally:
             conn.close()
+
+    def test_sync_marks_a_group_cut_by_the_request_limit(self):
+        # A full page with nothing older than the window: the budget is what
+        # stopped the walk, so the group is reported as truncated.
+        from backend.store import sync_summary
+
+        full = page(*["s{}".format(i) for i in range(100)])
+        result = self.run_task(
+            tasks.sync,
+            subscriptions=[
+                {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"}
+            ],
+            pages=[full],
+            config={"syncRequestLimit": "1"},
+        )
+        self.assertEqual(result["truncated"], 1)
+        conn = self.connect()
+        try:
+            summary = sync_summary.read(conn)
+        finally:
+            conn.close()
+        self.assertEqual(summary["truncated"], 1)
+
+    def test_sync_does_not_mark_a_group_stopped_by_the_recent_range(self):
+        old = (datetime.date.today() - datetime.timedelta(days=90)).isoformat()
+        full = page(*["s{}".format(i) for i in range(99)])
+        full["scenes"].append({
+            "id": "old",
+            "code": "old",
+            "title": "old",
+            "release_date": old,
+            "urls": [],
+            "images": [],
+            "tags": [],
+            "performers": [],
+        })
+        result = self.run_task(
+            tasks.sync,
+            subscriptions=[
+                {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"}
+            ],
+            pages=[full],
+            config={"syncRequestLimit": "5"},
+        )
+        self.assertEqual(result["truncated"], 0)
+
+    def test_sync_treats_a_zero_range_as_the_default(self):
+        # There is no unlimited range: a zero (or junk) stored value takes the
+        # default, on this side and in the page's own reader.
+        from backend import settings as settings_service
+
+        self.run_task(
+            tasks.sync,
+            subscriptions=[
+                {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"}
+            ],
+            pages=[page("s1")],
+            config={"recentDays": "0"},
+        )
+        self.assertEqual(
+            self.calls[0]["date"]["value"], settings_service.cutoff_date(30)
+        )
+
+    def test_sync_uses_a_daily_default_interval(self):
+        # The interval is in hours now; 13 hours after a pass is still fresh.
+        now = db.now_ms()
+        conn = self.connect()
+        schema.ensure_schema(conn)
+        sync_state.mark(
+            conn,
+            "recent:{}:performer".format(ENDPOINT),
+            now=now - 13 * 60 * 60 * 1000,
+        )
+        conn.close()
+        subscription = {
+            "entity_type": "performer",
+            "endpoint": ENDPOINT,
+            "stash_id": "p1",
+        }
+        fresh = self.run_task(
+            tasks.sync, subscriptions=[subscription], pages=[page("s1")]
+        )
+        self.assertEqual(fresh["groups"], 0)
+
+        # A six-hour setting makes the same clock due.
+        due = self.run_task(
+            tasks.sync,
+            subscriptions=[subscription],
+            pages=[page("s1")],
+            config={"recentRefreshHours": "6"},
+        )
+        self.assertEqual(due["groups"], 1)
 
     def test_sync_reads_subscribed_tags_in_one_query(self):
         subscriptions = [

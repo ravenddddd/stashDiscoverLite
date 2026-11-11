@@ -11,7 +11,7 @@ The background work is not here: `Sync` and `Scan` are Stash plugin tasks
 
 from ..services import subscriptions as subscriptions_service
 from ..store import catalog, db, decisions, images, schema, shots
-from ..store import fields, sync_state, trend
+from ..store import fields, sync_state, sync_summary, trend
 from . import box_profile, box_scene, entities, maintenance, owned
 from . import stats as stats_ops
 from . import streams as stream_ops
@@ -33,7 +33,7 @@ WITH_STASH = (
     "sync.status",
 )
 
-DEFAULT_REFRESH_MINUTES = 720
+DEFAULT_REFRESH_HOURS = 24
 
 
 def _subscribed_ids(payload, stash):
@@ -123,10 +123,10 @@ def sync_status(conn, payload, _plugin_dir=None, stash=None):
     """
     interval = payload.get("interval_ms")
     if not isinstance(interval, int) or interval <= 0:
-        minutes = payload.get("refresh_minutes")
-        if not isinstance(minutes, int) or minutes <= 0:
-            minutes = DEFAULT_REFRESH_MINUTES
-        interval = minutes * 60 * 1000
+        hours = payload.get("refresh_hours")
+        if not isinstance(hours, int) or hours <= 0:
+            hours = DEFAULT_REFRESH_HOURS
+        interval = hours * 60 * 60 * 1000
     keys = [
         row[0]
         for row in conn.execute(
@@ -154,6 +154,7 @@ def sync_status(conn, payload, _plugin_dir=None, stash=None):
         "at": at,
         "age_ms": None if not at else now - at,
         "keys": keys,
+        "summary": sync_summary.read(conn),
     }
 
 

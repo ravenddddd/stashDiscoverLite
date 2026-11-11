@@ -1244,7 +1244,13 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 .setting-section:not(:first-child) { margin-top: 1.5em; }
 .setting-section .card { padding: 0; }
 .setting-section h1 { font-size: 2rem; }
-.setting-section .sub-heading { font-size: 0.8rem; margin-top: 0.5rem; }
+.setting-section .sub-heading {
+  font-size: 0.8rem;
+  margin-top: 0.5rem;
+  /* A few rows carry a second sentence on its own line (the request-limit
+     example); ordinary descriptions are unaffected. */
+  white-space: pre-line;
+}
 .setting-section .setting {
   align-items: center;
   display: flex;
@@ -1359,6 +1365,13 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
 
 /* The sync status line: a value, not a control. */
 .sdr-dp-syncstate { font-size: 12px; color: var(--sdr-sx-tx2); }
+/* State and switch are one line even when the row's description is long: the
+   description wraps, the control does not. */
+.sdr-sync-controls {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
 
 .sdr-dp-setting-controls {
   display: inline-flex;
@@ -1431,11 +1444,16 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
    label; the flex gap already spaces this one icon. */
 .sdr-metric-link .fa-icon { margin: 0; }
 .sdr-metric-link:hover { opacity: 1; }
-/* The unit after a number field: plain text, not an input-group addon. */
+/* The unit after a number field: plain text, not an input-group addon. It
+   must not shrink or wrap — the row's flex width is decided by the field. */
 .sdr-number-input {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+.sdr-number-unit {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 .sdr-metric-value {
   color: var(--sdr-sx-hi);

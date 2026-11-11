@@ -91,9 +91,16 @@ runPluginTask(plugin_id, task_name: "Sync" | "Scan", args_map)
 
 The resident process (started by `sync.daemon {action: ensure}`) is only a
 heartbeat: every few minutes it checks whether a subscription group is due and
-calls `runPluginTask("Sync")`. `syncEnabled` gates the heartbeat only; opening
-any Stash page performs the same due check in the browser and dispatches the
-task.
+calls `runPluginTask("Sync")`. One setting governs it: `syncEnabled` (on by
+default) is both the permission to dispatch and the reason `ensure` starts the
+process at all — turning it off stops the process at the next click. Opening
+any Stash page performs the same due check in the browser regardless, and
+dispatches the task when something is due.
+
+Each group's walk is capped by the max-requests setting (one request per page); a group cut
+off by that cap while the recent range still had more is counted in
+`sync_summary.truncated_count` and shown on the settings page. The cap is a
+safety valve, not a schedule: `Scan` is what fills a gap deeper than it.
 
 ## 7. Reading
 

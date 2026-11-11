@@ -34,7 +34,7 @@ The reasoning is in doc/schema.md and doc/architecture.md.
 
 import sqlite3
 
-SCHEMA_VERSION = 28
+SCHEMA_VERSION = 30
 
 _TABLES = (
     "scenes",
@@ -42,6 +42,7 @@ _TABLES = (
     "owned_keys",
     "decisions",
     "sync_state",
+    "sync_summary",
     "stream_state",
     "scene_performers",
     "scene_tags",
@@ -130,6 +131,15 @@ CREATE TABLE IF NOT EXISTS sync_state (
   key TEXT PRIMARY KEY,
   at INTEGER NOT NULL
 ) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS sync_summary (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  at INTEGER NOT NULL DEFAULT 0,
+  groups_count INTEGER NOT NULL DEFAULT 0,
+  pages_count INTEGER NOT NULL DEFAULT 0,
+  rows_count INTEGER NOT NULL DEFAULT 0,
+  truncated_count INTEGER NOT NULL DEFAULT 0
+);
 
 CREATE TABLE IF NOT EXISTS stream_state (
   endpoint TEXT NOT NULL,
@@ -460,6 +470,33 @@ def _migrate_v28(conn):
         )
 
 
+def _migrate_v29(conn):
+    """`sync_summary`: what the last pass refreshed, for the settings page.
+
+    One row, overwritten each time a pass refreshes anything. `_create` builds
+    it on both a fresh and an existing database; there is nothing to rewrite
+    in the old rows.
+    """
+    _create(conn)
+
+
+def _migrate_v30(conn):
+    """`sync_summary.truncated_count`: groups cut off by the request budget.
+
+    v29's table has no column; only a step that looks at the columns can add
+    it, since the table's presence already satisfies the completeness check.
+    """
+    _create(conn)
+    columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(sync_summary)")
+    }
+    if "truncated_count" not in columns:
+        conn.execute(
+            "ALTER TABLE sync_summary"
+            " ADD COLUMN truncated_count INTEGER NOT NULL DEFAULT 0"
+        )
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
@@ -470,6 +507,8 @@ MIGRATIONS = (
     (26, _migrate_v26),
     (27, _migrate_v27),
     (28, _migrate_v28),
+    (29, _migrate_v29),
+    (30, _migrate_v30),
 )
 
 

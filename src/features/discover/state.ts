@@ -189,9 +189,8 @@ export function pageSize(): number {
 }
 
 export function lookbackText(days: number): string {
-  return days > 0
-    ? t("dp.lookback.days", { n: days })
-    : t("dp.lookback.unlimited");
+  // The range is always finite; zero takes the default, as everywhere else.
+  return t("dp.lookback.days", { n: days > 0 ? days : 30 });
 }
 
 export function dpSetPrefs(patch: Prefs): boolean {

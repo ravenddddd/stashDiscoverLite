@@ -64,13 +64,13 @@ describe("numbers", () => {
 });
 
 describe("lookbackText", () => {
-  it("names the window, or its absence", () => {
-    expect(lookbackText(30)).toBe("lookback 30d");
-    expect(lookbackText(0)).toBe("lookback: unlimited");
+  it("names the range; zero takes the default", () => {
+    expect(lookbackText(30)).toBe("last 30d");
+    expect(lookbackText(0)).toBe("last 30d");
   });
 
   it("follows the UI language", () => {
     setLocale("zh-CN");
-    expect(lookbackText(30)).toBe("回看 30 天");
+    expect(lookbackText(30)).toBe("近 30 天");
   });
 });

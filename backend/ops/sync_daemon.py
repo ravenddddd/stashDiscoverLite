@@ -264,8 +264,16 @@ def action(conn, payload, plugin_dir, stash=None):
         return stop(conn, payload, plugin_dir)
     if what == "ensure":
         cfg = stash.config() if stash is not None else {}
-        wanted = str(cfg.get("daemonAutoStart", "true")).strip().lower()
-        if wanted in ("false", "0", "no", "off"):
+        # One setting governs both the process and its work: unattended sync
+        # on means a page load keeps the heartbeat alive; off means no process
+        # is started. The page-open due check is separate (see ops/store.py).
+        wanted = cfg.get("syncEnabled", True)
+        enabled = (
+            wanted
+            if isinstance(wanted, bool)
+            else str(wanted).strip().lower() not in ("false", "0", "no", "off")
+        )
+        if not enabled:
             return status(conn, plugin_dir)
         return start(conn, payload, plugin_dir, stash)
     return status(conn, plugin_dir)
