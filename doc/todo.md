@@ -199,6 +199,34 @@ scene.
 - **SortableJS adds ~128 KB** to the unminified bundle — the minify decision is
   due.
 
+## Media scrapers (shots and trailers)
+
+Shots and trailers are hard-coded providers: `shots.fetch` knows r18.dev
+(JAV), then data18.com (Western, 2026-11-11); the DMM preview mp4 is the
+separate item under Infrastructure. Adding a site is a code change, and the
+data18 rule needed a per-host `Referer` that the image cache had to learn.
+Shape them like Stash's own scraper configuration instead:
+
+- **A rule is data.** A URL pattern picks a scene link; the rule describes the
+  request (method and headers such as a Referer), the extraction (JSON path or
+  XPath over the response), and optional thumbnail → full-size substitutions.
+  No arbitrary code in a rule.
+- **Defaults plus overrides.** Ship the r18.dev and data18.com rules as the
+  built-ins; the settings page lets the reader add a site or override one, and
+  test it against a pasted scene URL before saving.
+- **One fetch, two kinds of media.** A rule says whether it yields screenshots,
+  a trailer URL, or both; the result is cached on the scene row like
+  `shots_json`/`status` today, with the same TTL and a manual retry.
+- **Headers follow the media.** The image cache must send the same per-host
+  headers the rule used (data18's Referer is the first case); trailers need a
+  download path and a size/eviction budget (see the DMM trailer item).
+
+Open: the rule format (XPath + JSON path, or a small declarative matcher);
+whether a rule may set cookies and how they are stored; how a rule is tested
+without opening a scene modal; whether a trailer is shown from its source URL,
+downloaded into `assets/cache/trailers/`, or both; and how the built-ins are
+versioned so a plugin update does not overwrite a reader's edits.
+
 ## Infrastructure
 
 - **No auto-refresh after Sync (decided 2026-11-11).** An open Discover page
