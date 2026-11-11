@@ -159,7 +159,6 @@ export function loadDataset(key: string, force?: boolean): Promise<void> {
       state.d[key] = result;
       state.loading[key] = false;
       if (key === "latest") state.progress = null;
-      state.fetchedAt = Math.max(state.fetchedAt, result.fetchedAt || 0);
       if (key === "latest") {
         state.boxes = result.boxes || [];
         syncSource();

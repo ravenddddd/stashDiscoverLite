@@ -1,13 +1,12 @@
 /**
  * "2 h ago", the plugin's one relative-time sentence.
  *
- * The Discover header, the settings page's last-sync line and the status note
- * beside every list all read this; the header wraps it in its own verb
- * (`dp.shell.updated`) rather than keeping a second formatter.
+ * The settings page's last-sync line and the status note beside every list
+ * read this; a caller that needs a verb adds the word.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { ageText } from "@/lib/age";
-import { setLocale, t } from "@/lib/i18n";
+import { setLocale } from "@/lib/i18n";
 
 afterEach(() => {
   setLocale("");
@@ -38,11 +37,5 @@ describe("ageText", () => {
   it("follows the UI language", () => {
     setLocale("zh-CN");
     expect(ageText(5 * 60_000)).toBe("5 分钟前");
-  });
-
-  it("carries the header's verb without a second formatter", () => {
-    expect(t("dp.shell.updated", { age: ageText(3 * 3_600_000) })).toBe(
-      "updated 3 h ago"
-    );
   });
 });

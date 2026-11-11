@@ -191,7 +191,6 @@
   "dp.shell.settings": "设置",
   "dp.shell.sourcePickHint": "在这个标签页里改用另一个数据源",
   "dp.shell.title": "发现",
-  "dp.shell.updated": "更新于 {age}",
   "dp.sourceSwitch.title": "切换数据源",
   "dp.state.empty": "暂时没有内容",
   "dp.state.error": "加载失败",

@@ -191,7 +191,6 @@
   "dp.shell.settings": "設定",
   "dp.shell.sourcePickHint": "このタブで別のデータソースを使う",
   "dp.shell.title": "発見",
-  "dp.shell.updated": "{age}に更新",
   "dp.sourceSwitch.title": "ソースを切り替え",
   "dp.state.empty": "まだ何もありません",
   "dp.state.error": "読み込みに失敗",

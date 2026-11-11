@@ -2,10 +2,10 @@
  * "2 hours ago", from a duration.
  *
  * One reader for every place the plugin reports how old something is — the
- * settings page's last-sync line, the status note beside each list, and the
- * Discover header's "updated …" — so the same age never reads two ways. The
+ * settings page's last-sync line and the status note beside each list — so
+ * the same age never reads two ways. The
  * catalog keys live under `dp.sync`; a caller that needs its own verb adds
- * the word, not a second formatter (the header uses `dp.shell.updated`).
+ * the word, not a second formatter.
  */
 import { t } from "./i18n";
 

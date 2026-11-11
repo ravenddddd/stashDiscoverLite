@@ -42,7 +42,6 @@ import { SceneStatePicker } from "./ui/scene-state-picker";
 import { StateBox, errText } from "./ui/status";
 import { Tabs } from "./ui/tabs";
 import { DISCOVER_PATH } from "@/constants";
-import { ageText } from "@/lib/age";
 import { EXTRA_VIEWS, MODE_VIEWS, VIEWS } from "./views/nav";
 import { DrillView } from "./views/drill";
 import { OverviewView } from "./views/overview";
@@ -68,30 +67,12 @@ function PageHead(): unknown {
   const reloadForSource = () => {
     _dp.d = {};
     _dp.err = {};
-    _dp.fetchedAt = 0;
     // Another source is another list, and its page 1 has nothing in common
     // with the page this one was on.
     _dp.page = 1;
     ensureData(viewDataKeys(_dp.view), true);
     notifyPage();
   };
-
-  // The relative time is the only thing that goes stale without a fetch.
-  const [, setTick] = React.useState(0);
-  React.useEffect(() => {
-    const id = setInterval(() => {
-      setTick((value) => value + 1);
-    }, 60_000);
-    return () => {
-      clearInterval(id);
-    };
-  }, []);
-
-  const updated = _dp.fetchedAt
-    ? t("dp.shell.updated", {
-        age: ageText(Date.now() - _dp.fetchedAt),
-      })
-    : "";
 
   return (
     <div className="sdr-dp-head">
@@ -100,7 +81,6 @@ function PageHead(): unknown {
         <span>{t("dp.shell.title")}</span>
       </h2>
       <PageTabs />
-      <span className="sdr-dp-updated">{updated}</span>
       <SourcePicker onChanged={reloadForSource} />
       <ReleasedPicker />
       <SceneStatePicker />
@@ -714,7 +694,6 @@ function reloadViewData(): void {
   _dp.d = {};
   _dp.err = {};
   _dp.loading = {};
-  _dp.fetchedAt = 0;
   ensureData(viewDataKeys(_dp.view), true);
 }
 
@@ -959,7 +938,6 @@ export function Page(props: PageRouteProps = {}): unknown {
       if (!ran || !_dp.refs.content?.isConnected) return;
       _dp.d = {};
       _dp.err = {};
-      _dp.fetchedAt = 0;
       ensureData(viewDataKeys(_dp.view));
       notifyPage();
     });

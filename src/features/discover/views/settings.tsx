@@ -435,7 +435,6 @@ function PluginSettingsSection(): unknown {
 function reloadDatasets(): void {
   state.d = {};
   state.err = {};
-  state.fetchedAt = 0;
   state.page = 1;
   pageActions().ensureViewData();
   pageActions().render();

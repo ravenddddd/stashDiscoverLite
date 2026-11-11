@@ -191,7 +191,6 @@
   "dp.shell.settings": "Settings",
   "dp.shell.sourcePickHint": "Use another source in this tab",
   "dp.shell.title": "Discover",
-  "dp.shell.updated": "updated {age}",
   "dp.sourceSwitch.title": "Switch source",
   "dp.state.empty": "Nothing here yet",
   "dp.state.error": "Load failed",

@@ -26,7 +26,6 @@ export interface PageState {
   /** Latest fetch progress, for the loading line. */
   progress: { done: number; total: number } | null;
   /** Newest fetch, for the header's relative time. */
-  fetchedAt: number;
   search: string;
   page: number;
   /**
@@ -102,7 +101,6 @@ export const pageState: PageState = {
   err: {},
   loading: {},
   progress: null,
-  fetchedAt: 0,
   search: "",
   page: 1,
   ceilings: {},

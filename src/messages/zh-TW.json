@@ -191,7 +191,6 @@
   "dp.shell.settings": "設定",
   "dp.shell.sourcePickHint": "在這個分頁改用另一個資料來源",
   "dp.shell.title": "發現",
-  "dp.shell.updated": "更新於 {age}",
   "dp.sourceSwitch.title": "切換資料來源",
   "dp.state.empty": "暫時沒有內容",
   "dp.state.error": "載入失敗",
