@@ -8,7 +8,7 @@
  * is a page layer that narrows the reads at the server.
  */
 import { t } from "@/lib/i18n";
-import { discoverPerformerPath } from "@/lib/url";
+import { appUrl, discoverPerformerPath } from "@/lib/url";
 import { React } from "@/ui/react";
 import {
   defaultPerformerDir,
@@ -210,6 +210,13 @@ export function PerformersView(): unknown {
         name,
         image: group.performer.image,
         stashId: group.performer.stashId,
+        href: appUrl(
+          discoverPerformerPath(
+            group.performer.stashId,
+            latest.source?.endpoint,
+            "recent"
+          )
+        ),
         gender: group.performer.gender,
         birthDate: group.performer.birthDate,
         country: group.performer.country,
@@ -242,6 +249,9 @@ export function PerformersView(): unknown {
         name: coStar.meta.name,
         image: coStar.meta.image,
         stashId: coStar.meta.stashId,
+        href: appUrl(
+          discoverPerformerPath(coStar.meta.stashId, coStar.meta.endpoint)
+        ),
         gender: coStar.meta.gender,
         birthDate: coStar.meta.birthDate,
         country: coStar.meta.country,

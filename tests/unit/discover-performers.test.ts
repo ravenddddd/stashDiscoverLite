@@ -99,6 +99,19 @@ describe("renderPerformers", () => {
     expect(openPerfFilter).toHaveBeenCalled();
   });
 
+  it("gives the card a real destination for a middle click", () => {
+    pageState.perfSource = "local";
+    pageState.d = { latest, trendingPerf: { performers: [] } };
+    const content = renderTree(React.createElement(PerformersView)).container;
+    const link = content.querySelector(
+      ".performer-card a"
+    ) as HTMLAnchorElement;
+    // Not "#": the browser must be able to open it in a new tab.
+    expect(link.getAttribute("href")).toContain(
+      "/plugins/stashDiscoverLite/performer/p1/recent"
+    );
+  });
+
   it("counts the new works and opens the page that lists them", () => {
     pageState.perfSource = "local";
     pageState.d = {

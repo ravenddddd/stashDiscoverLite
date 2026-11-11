@@ -204,6 +204,13 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
             name: group.performer.name,
             image: group.performer.image,
             stashId: group.performer.stashId,
+            href: appUrl(
+              discoverPerformerPath(
+                group.performer.stashId,
+                latest?.source?.endpoint,
+                "recent"
+              )
+            ),
             gender: group.performer.gender,
             birthDate: group.performer.birthDate,
             country: group.performer.country,
@@ -328,6 +335,9 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
         name: coStar.meta.name,
         image: coStar.meta.image,
         stashId: coStar.meta.stashId,
+        href: appUrl(
+          discoverPerformerPath(coStar.meta.stashId, coStar.meta.endpoint)
+        ),
         gender: coStar.meta.gender,
         birthDate: coStar.meta.birthDate,
         country: coStar.meta.country,
@@ -599,6 +609,9 @@ export function trendingPerfCards(options: {
       name: performer.name,
       image: performer.image,
       stashId: performer.stashId,
+      href: appUrl(
+        discoverPerformerPath(performer.stashId, trendingPerf.source?.endpoint)
+      ),
       gender: performer.gender,
       birthDate: performer.birthDate,
       country: performer.country,

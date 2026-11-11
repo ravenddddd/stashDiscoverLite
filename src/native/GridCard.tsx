@@ -46,8 +46,24 @@ function CardLink(props: {
     <a
       href={props.url}
       className={props.linkClassName}
-      onClick={(event: { preventDefault(): void; stopPropagation(): void }) => {
-        if (props.onClick) {
+      onClick={(event: {
+        preventDefault(): void;
+        stopPropagation(): void;
+        metaKey?: boolean;
+        ctrlKey?: boolean;
+        shiftKey?: boolean;
+        altKey?: boolean;
+      }) => {
+        // A modified click is the browser's: it opens the real href in a new
+        // tab or window, which is the point of giving the card one. A plain
+        // click stays the plugin's in-page action.
+        if (
+          props.onClick &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.shiftKey &&
+          !event.altKey
+        ) {
           event.preventDefault();
           event.stopPropagation();
           props.onClick();

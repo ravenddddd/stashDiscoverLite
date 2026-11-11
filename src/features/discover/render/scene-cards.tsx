@@ -8,6 +8,7 @@
  */
 import { React } from "@/ui/react";
 import { SceneCard } from "@/ui/scene-card";
+import { boxWebBase } from "@/lib/box-url";
 import { useCardWidth, useContainerDimensions } from "@/native/GridCard";
 import { buildSceneCardView } from "@/ui/scene-card-view";
 import { openModal } from "@/features/modal/controller";
@@ -74,12 +75,19 @@ export function DiscoverSceneCard({
   function onOpen(): void {
     openModal(item, cardRef.current);
   }
+  // The middle-click destination is the source's own scene page; a plain
+  // click still opens the modal.
+  const url =
+    item.endpoint && scene.id !== undefined && scene.id !== null
+      ? `${boxWebBase(item.endpoint)}/scenes/${encodeURIComponent(String(scene.id))}`
+      : undefined;
 
   return (
     <SceneCard
       view={viewFor(item, options)}
       width={width}
       endpoint={item.endpoint}
+      url={url}
       durationSeconds={Number((scene as { duration?: number }).duration) || 0}
       countdown={countdown}
       inLib={!!options.inlib && !!item.hasLocalPerformer}

@@ -28,6 +28,8 @@ export interface StudioCardData {
 
 export function StudioCard(props: {
   studio: StudioCardData;
+  /** The card's real destination, for a middle click or a modified click. */
+  url?: string;
   /** True when the studio only exists on the source, with no local page. */
   sourceOnly?: boolean;
   /** The local record's state, drawn where the source cloud would be. */
@@ -49,7 +51,7 @@ export function StudioCard(props: {
     <GridCard
       className="studio-card sdr-studio-card"
       linkClassName="studio-card-header"
-      url="#"
+      url={props.url || "#"}
       title={name}
       pretitleIcon={
         <>

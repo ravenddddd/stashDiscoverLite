@@ -12,7 +12,12 @@ import copyTextToClipboard from "copy-text-to-clipboard";
 import { formatDuration } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { localImage } from "@/lib/image-cache";
-import { appUrl, discoverStudioPath, discoverTagPath } from "@/lib/url";
+import {
+  appUrl,
+  discoverPerformerPath,
+  discoverStudioPath,
+  discoverTagPath,
+} from "@/lib/url";
 import { groupSceneUrls } from "../link-groups";
 import { PerformerCard } from "@/native/PerformerCard";
 import { StashIdPill } from "@/native/StashIdPill";
@@ -146,6 +151,8 @@ export function setModalDetails(item: unknown, scene: unknown): void {
 function PerformerRow(props: {
   performers: DetailPerformer[];
   ageFromDate: string;
+  /** The card's real destination, for middle and modified clicks. */
+  href?(performer: DetailPerformer): string;
   onOpen(performer: DetailPerformer): void;
 }): unknown {
   const rowRef = React.useRef<HTMLDivElement | null>(null);
@@ -192,6 +199,7 @@ function PerformerRow(props: {
               country: performer.country,
             }}
             ageFromDate={props.ageFromDate}
+            url={props.href?.(performer) || undefined}
             showSourceBadge={!performer.localId}
             titleState={performer.state ?? null}
             onOpen={() => props.onOpen(performer)}
@@ -467,6 +475,11 @@ export function ModalDetails(): unknown {
                     name: studioName,
                     image: scene.studio?.image,
                   }}
+                  url={
+                    studioBoxId
+                      ? appUrl(discoverStudioPath(studioBoxId, endpoint))
+                      : undefined
+                  }
                   sourceOnly={!localStudio}
                   titleState={entityStateIn(
                     knownStates,
@@ -494,6 +507,13 @@ export function ModalDetails(): unknown {
                   ageFromDate={String(
                     scene.production_date || scene.release_date || ""
                   )}
+                  href={(performer) =>
+                    performer.id && endpoint
+                      ? appUrl(
+                          discoverPerformerPath(String(performer.id), endpoint)
+                        )
+                      : ""
+                  }
                   onOpen={(performer) =>
                     handlers?.onPerformer(current.item, performer)
                   }

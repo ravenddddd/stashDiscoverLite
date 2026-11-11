@@ -15,6 +15,8 @@ import { useRowTrim } from "./row-trim";
 export interface MiniCardOptions {
   name?: string;
   image?: string;
+  /** The card's real destination, for a middle click or a modified click. */
+  href?: string;
   gender?: string | null;
   birthDate?: string | null;
   country?: string | null;
@@ -58,6 +60,7 @@ export function MiniPerfCard(props: MiniCardOptions): unknown {
         birthDate: props.birthDate,
         country: props.country,
       }}
+      url={props.href}
       badge={props.badge}
       badgeTone={props.badgeTone}
       sub={props.sub}

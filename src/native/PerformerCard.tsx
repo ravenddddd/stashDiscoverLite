@@ -137,6 +137,11 @@ function StateMark(props: {
 
 export function PerformerCard(props: {
   performer: PerformerCardData;
+  /**
+   * The card's real destination, for a middle click or a modified click. The
+   * plain click still runs `onOpen` (the page's own view).
+   */
+  url?: string;
   /** The scene's date, for the "age at production" line. */
   ageFromDate?: string;
   /** True when the performer only exists on the source, with no local page. */
@@ -221,7 +226,7 @@ export function PerformerCard(props: {
     <div className="sdr-performer-tile">
       <GridCard
         className="performer-card"
-        url="#"
+        url={props.url || "#"}
         title={<PerformerCardTitle name={name} />}
         pretitleIcon={
           <>

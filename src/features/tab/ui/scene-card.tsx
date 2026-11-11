@@ -6,20 +6,30 @@
  */
 import type { CardEntry } from "@/features/tab/state/tab-view";
 import { getTabViewHandlers, useTabView } from "@/features/tab/state/tab-view";
+import { boxWebBase } from "@/lib/box-url";
 import { React } from "@/ui/react";
 import { SceneCard } from "@/ui/scene-card";
 import { SceneGrid as SharedSceneGrid } from "@/ui/scene-list";
 
 function TabSceneCard({ entry }: { entry: CardEntry }): unknown {
   const cardRef = React.useRef<HTMLDivElement | null>(null);
-  const item = entry.item as { scene?: { duration?: number } } | null;
+  const item = entry.item as {
+    endpoint?: string;
+    scene?: { id?: string | number; duration?: number };
+  } | null;
+  const endpoint = String(item?.endpoint ?? "");
+  // The middle-click destination is the source's own scene page; a plain
+  // click still opens the modal.
+  const url =
+    endpoint && item?.scene?.id !== undefined && item.scene.id !== null
+      ? `${boxWebBase(endpoint)}/scenes/${encodeURIComponent(String(item.scene.id))}`
+      : undefined;
 
   return (
     <SceneCard
       view={entry.view}
-      endpoint={String(
-        (entry.item as { endpoint?: string } | null)?.endpoint ?? ""
-      )}
+      endpoint={endpoint}
+      url={url}
       durationSeconds={Number(item?.scene?.duration) || 0}
       selected={entry.selected}
       onClick={() => getTabViewHandlers().onCard?.(entry.item, cardRef.current)}

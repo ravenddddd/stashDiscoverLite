@@ -48,6 +48,8 @@ export interface SceneCardProps {
   view: SceneCardView;
   /** The source, for the popovers' box links. */
   endpoint?: string;
+  /** The card's real destination, for a middle click or a modified click. */
+  url?: string;
   /** Seconds, for the native duration overlay. */
   durationSeconds?: number;
   selected?: boolean;
@@ -290,7 +292,7 @@ export function SceneCard(props: SceneCardProps): unknown {
       className={className}
       width={props.width}
       thumbnailSectionClassName="video-section"
-      url="#"
+      url={props.url || "#"}
       title={view.title || t("card.untitled")}
       image={
         <SceneCardImage
