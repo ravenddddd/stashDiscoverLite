@@ -22,8 +22,6 @@
   "dp.cache.sorted": "Sorted locally: this list reads the cache",
   "dp.cache.stored": "Stored whole: this list no longer reads the source",
   "dp.card.images": "{n} images",
-  "dp.card.known": "Known",
-  "dp.card.knownTitle": "Features a performer in your library",
   "dp.card.newWorks": "{n} new works",
   "dp.card.cachedScenes": "{n} cached scenes",
   "dp.card.trendingScenes": "{n} trending scenes",

@@ -64,7 +64,6 @@ interface DrillConfig {
   key: string;
   items(data: DrillData): unknown[];
   days?: boolean;
-  inlib?: boolean;
 }
 
 /** The films tab's modes, in tab order. */
@@ -91,7 +90,6 @@ export const DRILL: Record<string, DrillConfig> = {
     title: "Trending",
     key: "trending",
     items: (data) => data.items || [],
-    inlib: true,
   },
   cached: {
     title: "Cached",
@@ -393,7 +391,7 @@ export function DrillView(props: { view: string }): unknown {
                     index
                 )}`}
                 item={item as unknown as SceneItem}
-                options={{ days: config.days, inlib: config.inlib }}
+                options={{ days: config.days }}
               />
             ))}
           </SceneGrid>

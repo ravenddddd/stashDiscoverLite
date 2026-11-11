@@ -22,8 +22,6 @@
   "dp.cache.sorted": "並べ替えにはローカルデータが必要です：このリストはキャッシュから表示",
   "dp.cache.stored": "保存済み：このリストはソースを読みません",
   "dp.card.images": "{n} 枚の画像",
-  "dp.card.known": "ライブラリの出演者",
-  "dp.card.knownTitle": "ライブラリの出演者が出演しています",
   "dp.card.newWorks": "新作 {n} 本",
   "dp.card.cachedScenes": "キャッシュ済みシーン {n} 件",
   "dp.card.trendingScenes": "トレンドシーン {n} 件",

@@ -969,9 +969,9 @@ body.sdr-modal-metrics.modal-open {
   box-sizing: border-box;
 }
 /* The discover page uses Stash's own colours: text inherits the page colour,
-   surfaces and borders are that colour at low alpha, and the accent and
-   success marks read Stash's `--primary` / `--success`, so a theme that
-   repaints them repaints the plugin too. */
+   surfaces and borders are that colour at low alpha, and the accent marks
+   read Stash's `--primary`, so a theme that repaints it repaints the plugin
+   too. */
 .sdr-dp-page,
 .sdr-nav-item,
 .sdr-scene-modal {
@@ -1202,22 +1202,6 @@ body.sdr-modal-metrics.modal-open {
   text-overflow: ellipsis;
 }
 .sdr-dp-nw { white-space: nowrap; }
-.sdr-overlay-inlib {
-  position: absolute;
-  top: 0.7rem;
-  left: 0.7rem;
-  z-index: 9; /* Same as .sdr-overlay-days: one layer with the other corner marks, not relying on DOM order */
-  padding: 2px 7px;
-  border-radius: 6px;
-  /* A 20% green with green text was nearly invisible on a cover; a solid
-     plate close to `.sdr-overlay-days`, one step lighter, with white text,
-     keeps the contrast. */
-  background: color-mix(in srgb, var(--success) 72%, black 28%);
-  color: #fff;
-  font-size: 10.5px;
-  font-weight: 700;
-  pointer-events: none;
-}
 .sdr-overlay-ignored {
   position: absolute;
   top: 0.7rem;

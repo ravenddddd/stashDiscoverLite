@@ -59,8 +59,6 @@ export interface SceneCardProps {
    * "countdown" mode shows nothing for a scene that is not in the future).
    */
   countdown?: string | null;
-  /** Marks a scene that features a performer in the local library. */
-  inLib?: boolean;
   onSelectedChanged?: (selected: boolean, shiftKey: boolean) => void;
   onClick?: () => void;
   elementRef?: (element: HTMLDivElement | null) => void;
@@ -319,11 +317,6 @@ export function SceneCard(props: SceneCardProps): unknown {
             <div className="rating-banner sdr-card-ribbon sdr-card-ribbon-preview">
               {upcomingMark}
             </div>
-          ) : null}
-          {props.inLib ? (
-            <span className="sdr-overlay-inlib" title={t("dp.card.knownTitle")}>
-              {t("dp.card.known")}
-            </span>
           ) : null}
           <StudioLine view={view} endpoint={props.endpoint} />
         </>

@@ -22,8 +22,6 @@
   "dp.cache.sorted": "排序需要本機資料：此列表只讀快取",
   "dp.cache.stored": "已完整儲存：此列表不再讀取來源站",
   "dp.card.images": "{n} 張圖片",
-  "dp.card.known": "庫內演員",
-  "dp.card.knownTitle": "這部片裡有你庫內的演員",
   "dp.card.newWorks": "{n} 部新作",
   "dp.card.cachedScenes": "{n} 部快取短片",
   "dp.card.trendingScenes": "{n} 個熱門場景",

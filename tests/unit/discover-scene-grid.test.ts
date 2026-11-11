@@ -98,15 +98,4 @@ describe("sceneGrid", () => {
     expect(ribbon?.textContent).toBe("in 3d");
     expect(card.querySelector(".sdr-overlay-preview")).toBeNull();
   });
-
-  it("marks a scene that features a library performer", () => {
-    const entry = item("a") as ReturnType<typeof item> & {
-      hasLocalPerformer?: boolean;
-    };
-    entry.hasLocalPerformer = true;
-    const grid = sceneGrid([entry], { inlib: true });
-    const badge = grid.querySelector(".sdr-overlay-inlib") as HTMLElement;
-    expect(badge.textContent).toBe("Known");
-    expect(badge.title).toBe("Features a performer in your library");
-  });
 });

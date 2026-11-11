@@ -311,7 +311,6 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
           <SceneGrid
             className="sdr-dp-grid sdr-module-grid"
             items={items as unknown as SceneItem[]}
-            options={{ inlib: true }}
             gridRef={trim}
           />
         )}

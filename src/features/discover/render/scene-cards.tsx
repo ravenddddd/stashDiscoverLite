@@ -31,8 +31,6 @@ export interface SceneItem {
 export interface GridOptions {
   /** Show the countdown badge instead of the preview pill. */
   days?: boolean;
-  /** Mark scenes whose performer is in the library. */
-  inlib?: boolean;
 }
 
 function viewFor(item: SceneItem, options: GridOptions) {
@@ -90,7 +88,6 @@ export function DiscoverSceneCard({
       url={url}
       durationSeconds={Number((scene as { duration?: number }).duration) || 0}
       countdown={countdown}
-      inLib={!!options.inlib && !!item.hasLocalPerformer}
       onClick={onOpen}
       elementRef={(element) => {
         cardRef.current = element;
