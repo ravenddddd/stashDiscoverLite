@@ -35,8 +35,14 @@ vi.mock("@/api/stats", () => {
   };
 });
 
+const config = vi.hoisted(() => ({ imageCacheEnabled: true }));
+
 vi.mock("@/config/plugin-settings", () => ({
-  readPluginSettings: () => Promise.resolve({ imageCacheMb: 128 }),
+  readPluginSettings: () =>
+    Promise.resolve({
+      imageCacheMb: 128,
+      imageCacheEnabled: config.imageCacheEnabled,
+    }),
   writePluginSetting: vi.fn(() => Promise.resolve()),
 }));
 
@@ -46,6 +52,7 @@ vi.mock("@/api/maintenance", () => ({ clearDatabase }));
 beforeEach(() => {
   setLocale("");
   vi.clearAllMocks();
+  config.imageCacheEnabled = true;
 });
 
 afterEach(() => {
@@ -133,5 +140,23 @@ describe("ImageCacheSection", () => {
     });
 
     expect(writePluginSetting).toHaveBeenCalledWith("imageCacheMb", 256);
+  });
+
+  it("writes the cache switch and pauses the backlog when it is off", async () => {
+    const container = await mount();
+    const toggle = container.querySelector(
+      "#sdr-image-cache-enabled"
+    ) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+
+    fireEvent.click(toggle);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(writePluginSetting).toHaveBeenCalledWith("imageCacheEnabled", false);
+
+    config.imageCacheEnabled = false;
+    const paused = await mount();
+    expect(values(paused)).toContain("Paused");
   });
 });

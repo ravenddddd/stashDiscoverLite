@@ -10,11 +10,15 @@ vi.mock("@/api/plugin-op", () => ({
 // Mutable so a test can change the budget the way the settings page does.
 const settings = vi.hoisted(() => ({
   imageCacheMb: "512" as string | undefined,
+  imageCacheEnabled: true as boolean | undefined,
 }));
 
 vi.mock("@/config/plugin-settings", () => ({
   readPluginSettings: () =>
-    Promise.resolve({ imageCacheMb: settings.imageCacheMb }),
+    Promise.resolve({
+      imageCacheMb: settings.imageCacheMb,
+      imageCacheEnabled: settings.imageCacheEnabled,
+    }),
 }));
 
 type Cache = typeof import("@/lib/image-cache");
@@ -29,6 +33,7 @@ const ASSET = "/plugin/stashDiscover-ravend/assets/";
 beforeEach(() => {
   runPluginOp.mockReset();
   settings.imageCacheMb = "512";
+  settings.imageCacheEnabled = true;
 });
 
 describe("the local image cache", () => {
@@ -61,6 +66,7 @@ describe("the local image cache", () => {
       payload: {
         urls: ["https://box/a.jpg", "https://box/b.jpg"],
         cache_mb: 512,
+        enabled: true,
       },
     });
   });
@@ -98,7 +104,7 @@ describe("the local image cache", () => {
     expect(runPluginOp).toHaveBeenCalledWith({
       mode: "image",
       op: "image.ensure",
-      payload: { urls: ["https://box/b.jpg"], cache_mb: 512 },
+      payload: { urls: ["https://box/b.jpg"], cache_mb: 512, enabled: true },
     });
   });
 
@@ -118,5 +124,26 @@ describe("the local image cache", () => {
     await vi.waitFor(() =>
       expect(cache.localImage("https://box/c.jpg")).toBe(`${ASSET}cache/c.jpg`)
     );
+  });
+
+  it("queues nothing when the cache is switched off", async () => {
+    const cache = await load();
+    cache.setImageCacheEnabled(false);
+    cache.prefetchImages(["https://box/a.jpg"]);
+    await Promise.resolve();
+    expect(runPluginOp).not.toHaveBeenCalled();
+    expect(cache.localImage("https://box/a.jpg")).toBeUndefined();
+  });
+
+  it("tells the backend whether the cache is on", async () => {
+    runPluginOp.mockResolvedValue({ files: {}, errors: {} });
+    const cache = await load();
+    cache.setImageCacheEnabled(true);
+    cache.prefetchImages(["https://box/a.jpg"]);
+    await vi.waitFor(() => expect(runPluginOp).toHaveBeenCalled());
+    const call = runPluginOp.mock.calls[0]?.[0] as {
+      payload?: { enabled?: boolean };
+    };
+    expect(call.payload?.enabled).toBe(true);
   });
 });

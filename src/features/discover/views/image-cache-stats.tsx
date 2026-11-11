@@ -17,7 +17,8 @@ import {
   writePluginSetting,
 } from "@/config/plugin-settings";
 import { t } from "@/lib/i18n";
-import { Button, ProgressBar } from "@/native/stash";
+import { setImageCacheEnabled } from "@/lib/image-cache";
+import { Button, FormSwitch, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
 import { ConfirmDialog } from "../ui/confirm-dialog";
 import { Setting, SettingSection } from "../ui/setting-section";
@@ -44,13 +45,21 @@ export function ImageCacheSection(): unknown {
   const [note, setNote] = React.useState("");
   const [clearing, setClearing] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
+  /** The `imageCacheEnabled` switch, as this page currently knows it. */
+  const [enabled, setEnabled] = React.useState(true);
   const [tick, setTick] = React.useState(0);
 
   React.useEffect(() => {
     let live = true;
     setLoading(true);
     readPluginSettings()
-      .then((settings) => budgetFrom(settings))
+      .then((settings) => {
+        const on = settings.imageCacheEnabled !== false;
+        if (live) setEnabled(on);
+        // The page's own switch and the prefetch queue agree at once.
+        setImageCacheEnabled(on);
+        return budgetFrom(settings);
+      })
       .catch(() => 512)
       .then((budget) => {
         if (live) setBudgetMb(budget);
@@ -109,6 +118,24 @@ export function ImageCacheSection(): unknown {
       });
   };
 
+  /**
+   * The cache switch. Off means "no new images": the prefetch queue stops and
+   * the backend refuses batches; the files already on disk keep being served
+   * until the reader clears them.
+   */
+  const toggleCache = (on: boolean): void => {
+    setEnabled(on);
+    setImageCacheEnabled(on);
+    setNote("");
+    writePluginSetting("imageCacheEnabled", on)
+      .then(refresh)
+      .catch(() => {
+        setNote(t("dp.settings.saveFailed"));
+        setEnabled(!on);
+        setImageCacheEnabled(!on);
+      });
+  };
+
   const heading = t("dp.images.heading");
   const refreshControl = (
     <StatsRefresh
@@ -151,12 +178,20 @@ export function ImageCacheSection(): unknown {
 
   return (
     <SettingSection heading={heading} action={refreshControl}>
+      <Setting heading={t("dp.images.enable")} sub={t("dp.images.enableHint")}>
+        <FormSwitch
+          id="sdr-image-cache-enabled"
+          checked={enabled}
+          onChange={() => toggleCache(!enabled)}
+        />
+      </Setting>
+
       <div className="setting">
         <Metrics>
           <Metric label={t("dp.images.files")} value={countText(stats.files)} />
           <Metric
             label={t("dp.images.missing")}
-            value={countText(stats.missing)}
+            value={enabled ? countText(stats.missing) : t("dp.images.paused")}
           />
           <Metric
             label={t("dp.images.failed")}

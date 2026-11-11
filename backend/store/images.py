@@ -123,6 +123,11 @@ def missing_count(conn, now=None):
 
 
 def ensure(conn, payload, plugin_dir):
+    # The reader switched the cache off: nothing may be written, even if a
+    # caller missed the page's own check. Existing files keep being served by
+    # the ledger; clearing them is a separate, explicit action.
+    if payload.get("enabled") is False:
+        return {"files": {}, "errors": {}, "evicted": 0, "disabled": True}
     root = image_service.asset_root(plugin_dir)
     urls = payload.get("urls")
     urls = urls if isinstance(urls, list) else []

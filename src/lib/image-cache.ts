@@ -43,13 +43,41 @@ export function localImage(url: string | null | undefined): string | undefined {
 }
 
 /**
+ * Whether the cache may take new images, from the `imageCacheEnabled` setting.
+ *
+ * `null` means "not read yet"; the first prefetch starts the read and assumes
+ * on until it answers. `setImageCacheEnabled` is what the settings page calls
+ * the moment its switch changes, so this session follows without a reload.
+ */
+let enabled: boolean | null = null;
+
+export function setImageCacheEnabled(on: boolean): void {
+  enabled = on;
+}
+
+function ensureEnabled(): void {
+  if (enabled !== null) return;
+  enabled = true;
+  readPluginSettings()
+    .then((cfg) => {
+      enabled = cfg.imageCacheEnabled !== false;
+    })
+    .catch(() => undefined);
+}
+
+/**
  * Queues source URLs for the background prefetch. The queue is drained one
  * operation at a time while the sync loop keeps going; a URL is attempted once
  * per session, and the backend remembers failures for an hour.
+ *
+ * With the cache switched off nothing is queued: the lists fall back to the
+ * source's own URLs and the cached files already on disk stay in use.
  */
 export function prefetchImages(
   urls: readonly (string | null | undefined)[]
 ): void {
+  ensureEnabled();
+  if (enabled === false) return;
   for (const raw of urls) {
     const url = raw?.trim();
     if (!url || locals.has(url) || prefetchSeen.has(url)) continue;
@@ -84,6 +112,12 @@ async function runPrefetch(): Promise<void> {
   prefetching = true;
   try {
     while (prefetchQueue.length) {
+      // The switch may have turned off while a batch was in flight.
+      const on = enabled !== false;
+      if (!on) {
+        prefetchQueue.length = 0;
+        break;
+      }
       const batch = prefetchQueue.splice(0, PREFETCH_BATCH);
       try {
         const result = await runPluginOp<{
@@ -92,7 +126,11 @@ async function runPrefetch(): Promise<void> {
         }>({
           mode: "image",
           op: "image.ensure",
-          payload: { urls: batch, cache_mb: await cacheMb() },
+          payload: {
+            urls: batch,
+            cache_mb: await cacheMb(),
+            enabled: on,
+          },
         });
         for (const [url, relPath] of Object.entries(result?.files ?? {})) {
           if (relPath && !locals.has(url)) locals.set(url, relPath);
