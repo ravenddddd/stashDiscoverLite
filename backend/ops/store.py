@@ -12,7 +12,7 @@ The background work is not here: `Sync` and `Scan` are Stash plugin tasks
 from ..services import subscriptions as subscriptions_service
 from ..store import catalog, db, decisions, images, schema, shots
 from ..store import fields, sync_state, trend
-from . import box_profile, box_scene, entities, owned
+from . import box_profile, box_scene, entities, maintenance, owned
 from . import stats as stats_ops
 from . import streams as stream_ops
 from . import sync_daemon
@@ -231,6 +231,11 @@ OPS = {
     "sync.status": sync_status,
     "stats.box": stats_ops.box_stats,
     "stats.images": stats_ops.image_stats,
+    # The settings page's database section: what the file holds, and the
+    # operations on it (see ops/maintenance.py).
+    "db.stats": maintenance.stats,
+    "db.maintenance": maintenance.maintenance,
+    "db.clear": maintenance.clear,
     "debug.reset": debug_reset,
 }
 

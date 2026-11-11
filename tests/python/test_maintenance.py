@@ -1,0 +1,157 @@
+"""Tests for `db.stats` / `db.maintenance` / `db.clear`.
+
+The rules worth pinning: the numbers are the file's own (size, pages, and the
+free pages VACUUM would return), a catalog clear is scoped to one source and
+never takes the reader's decisions, and the full reset refuses to run without
+its confirmation word.
+"""
+
+import os
+import pathlib
+import sys
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from backend.ops import maintenance  # noqa: E402
+from backend.store import db  # noqa: E402
+from backend.store import schema  # noqa: E402
+
+A = "https://a.test/graphql"
+B = "https://b.test/graphql"
+
+
+class MaintenanceTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+        self.conn = db.connect(db.db_path(self.dir))
+        self.addCleanup(self.conn.close)
+        schema.ensure_schema(self.conn)
+
+    def scene(self, endpoint, scene_id):
+        self.conn.execute(
+            "INSERT INTO scenes(endpoint, box_scene_id) VALUES(?, ?)",
+            (endpoint, scene_id),
+        )
+
+    def decision(self, key):
+        self.conn.execute(
+            "INSERT INTO decisions(kind, key, created_at) VALUES('wanted', ?, 1)",
+            (key,),
+        )
+
+    def request(self, at):
+        self.conn.execute(
+            "INSERT INTO box_requests(at, endpoint, op) VALUES(?, ?, 'scene_page')",
+            (at, A),
+        )
+
+    def state(self):
+        return maintenance.stats(self.conn, {}, self.dir)
+
+    def count(self, table):
+        return self.conn.execute(
+            "SELECT COUNT(*) FROM {}".format(table)
+        ).fetchone()[0]
+
+    def test_stats_reports_the_file_and_the_tables(self):
+        self.scene(A, "s1")
+        self.scene(B, "s2")
+        self.decision("{}:s1".format(A))
+        self.request(db.now_ms())
+        self.conn.commit()
+
+        result = self.state()
+        self.assertGreater(result["file_bytes"], 0)
+        self.assertEqual(self.count("scenes"), 2)
+        self.assertEqual(self.count("decisions"), 1)
+        self.assertEqual(self.count("box_requests"), 1)
+        self.assertTrue(result["healthy"])
+        self.assertEqual(result["quick_check"], ["ok"])
+        self.assertEqual(result["schema_version"], schema.SCHEMA_VERSION)
+        self.assertGreater(result["page_count"], 0)
+
+    def test_the_request_log_clears_whole(self):
+        # The log prunes itself at seven days (`store/requests.py`); the
+        # manual action is "start from a clean slate", not a second retention.
+        self.request(1)
+        self.request(db.now_ms())
+        self.conn.commit()
+
+        removed = maintenance.clear(self.conn, {"what": "requests"}, self.dir)
+        self.assertEqual(removed["removed"], 2)
+        self.assertEqual(self.count("box_requests"), 0)
+
+    def test_a_catalog_clear_is_one_source_and_keeps_the_decisions(self):
+        self.scene(A, "s1")
+        self.scene(B, "s2")
+        self.conn.execute(
+            "INSERT INTO trend(endpoint, scene_id, rank, fetched_at)"
+            " VALUES(?, 's1', 1, 1)",
+            (A,),
+        )
+        self.decision("{}:s1".format(A))
+        self.conn.commit()
+
+        result = maintenance.clear(
+            self.conn, {"what": "catalog", "endpoint": A}, self.dir
+        )
+        self.assertGreater(result["removed"], 0)
+        self.assertEqual(self.count("scenes"), 1)  # B's row survives
+        self.assertEqual(self.count("trend"), 0)
+        self.assertEqual(self.count("decisions"), 1)  # the reader's work stays
+
+    def test_the_full_reset_needs_its_word(self):
+        self.scene(A, "s1")
+        self.conn.commit()
+
+        with self.assertRaises(ValueError):
+            maintenance.clear(self.conn, {"what": "all"}, self.dir)
+        with self.assertRaises(ValueError):
+            maintenance.clear(
+                self.conn, {"what": "all", "confirm": "reset"}, self.dir
+            )
+
+        maintenance.clear(
+            self.conn, {"what": "all", "confirm": "RESET"}, self.dir
+        )
+        self.assertEqual(self.count("scenes"), 0)
+        self.assertEqual(self.count("decisions"), 0)
+
+    def test_clearing_the_images_removes_the_files_too(self):
+        cache = os.path.join(self.dir, "assets", "cache")
+        os.makedirs(cache)
+        path = os.path.join(cache, "one.jpg")
+        with open(path, "wb") as handle:
+            handle.write(b"x")
+        self.conn.execute(
+            "INSERT INTO image_files(source_url, rel_path, bytes)"
+            " VALUES('u', 'cache/one.jpg', 1)"
+        )
+        self.conn.commit()
+
+        maintenance.clear(self.conn, {"what": "images"}, self.dir)
+        self.assertFalse(os.path.exists(path))
+        self.assertEqual(self.count("image_files"), 0)
+
+    def test_maintenance_compacts_and_reports_sizes(self):
+        self.scene(A, "s1")
+        self.conn.commit()
+        result = maintenance.maintenance(
+            self.conn, {"action": "vacuum"}, self.dir
+        )
+        self.assertEqual(result["action"], "vacuum")
+        self.assertIn("before_bytes", result)
+        self.assertIn("after_bytes", result)
+        for action in ("optimize", "checkpoint", "nope"):
+            with self.assertRaises(ValueError):
+                maintenance.maintenance(self.conn, {"action": action}, self.dir)
+
+
+if __name__ == "__main__":
+    unittest.main()

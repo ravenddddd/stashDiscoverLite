@@ -57,6 +57,7 @@ import { Setting, SettingSection } from "../ui/setting-section";
 import { NumberInput } from "../ui/number-input";
 import { RequestStatsSection } from "./request-stats";
 import { ImageCacheSection } from "./image-cache-stats";
+import { DatabaseSection } from "./database";
 
 /** `SelectSetting` from Stash: a `Form.Control` rendered as a select. */
 function Select(props: {
@@ -815,6 +816,8 @@ export function SettingsView(): unknown {
       <RequestStatsSection />
 
       <ImageCacheSection />
+
+      <DatabaseSection />
     </div>
   );
 }

@@ -1,0 +1,130 @@
+// @vitest-environment jsdom
+/**
+ * The settings page's database section.
+ *
+ * The numbers are the server's; what this pins is the page's own rules: a
+ * destructive action arms before it runs, the full reset stays disabled until
+ * the word RESET is typed, and the reset goes out with that word so the
+ * backend can refuse a bare click.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
+// @ts-expect-error -- untyped on purpose
+import { act } from "react";
+import {
+  cleanup,
+  fireEvent,
+  render as renderTree,
+} from "@testing-library/react";
+import { setLocale } from "@/lib/i18n";
+import { DatabaseSection } from "@/features/discover/views/database";
+
+const { readDatabaseStats, runDatabaseMaintenance, clearDatabase } = vi.hoisted(
+  () => ({
+    readDatabaseStats: vi.fn(),
+    runDatabaseMaintenance: vi.fn(),
+    clearDatabase: vi.fn(),
+  })
+);
+
+vi.mock("@/api/maintenance", () => ({
+  readDatabaseStats,
+  runDatabaseMaintenance,
+  clearDatabase,
+}));
+
+const stats = {
+  file_bytes: 2 * 1024 * 1024,
+  wal_bytes: 400 * 1024,
+  page_count: 512,
+  free_bytes: 64 * 1024,
+  journal_mode: "wal",
+  quick_check: ["ok"],
+  healthy: true,
+  schema_version: 28,
+  disk_free_bytes: 500 * 1024 * 1024,
+};
+
+beforeEach(() => {
+  setLocale("");
+  vi.clearAllMocks();
+  readDatabaseStats.mockResolvedValue(stats);
+  runDatabaseMaintenance.mockResolvedValue({
+    action: "vacuum",
+    before_bytes: 1,
+    after_bytes: 1,
+    wal_bytes: 0,
+  });
+  clearDatabase.mockResolvedValue({ what: "all", removed: -1 });
+});
+
+afterEach(cleanup);
+
+async function mount(): Promise<HTMLElement> {
+  let container: HTMLElement = document.createElement("div");
+  await act(async () => {
+    container = renderTree(React.createElement(DatabaseSection)).container;
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+  return container;
+}
+
+function button(container: HTMLElement, label: string): HTMLButtonElement {
+  const found = [...container.querySelectorAll("button")].find(
+    (node) => (node.textContent || "").trim() === label
+  );
+  if (!found) throw new Error(`no button ${label}`);
+  return found as HTMLButtonElement;
+}
+
+describe("DatabaseSection", () => {
+  it("draws the file's numbers and its tables", async () => {
+    const container = await mount();
+    const values = [...container.querySelectorAll(".sdr-metric-value")].map(
+      (node) => node.textContent
+    );
+    expect(values).toContain("2.0 MB");
+    expect(values).toContain("400 KB");
+    expect(values).toContain("wal");
+    expect(values).toContain("512");
+  });
+
+  it("arms a destructive action before it runs", async () => {
+    const container = await mount();
+    fireEvent.click(button(container, "Compact"));
+    expect(runDatabaseMaintenance).not.toHaveBeenCalled();
+    fireEvent.click(button(container, "Confirm"));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(runDatabaseMaintenance).toHaveBeenCalledWith("vacuum");
+  });
+
+  it("keeps the full reset disabled until the word is typed", async () => {
+    const container = await mount();
+    const reset = button(container, "Reset everything");
+    expect(reset.disabled).toBe(true);
+    const input = container.querySelector(
+      ".sdr-db-reset-word"
+    ) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "RESET" } });
+    expect(button(container, "Reset everything").disabled).toBe(false);
+    fireEvent.click(button(container, "Reset everything"));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(clearDatabase).toHaveBeenCalledWith({
+      what: "all",
+      confirm: "RESET",
+    });
+  });
+
+  it("says when the database cannot be read", async () => {
+    readDatabaseStats.mockRejectedValue(new Error("unavailable"));
+    const container = await mount();
+    expect(container.textContent).toContain("Database unavailable");
+  });
+});

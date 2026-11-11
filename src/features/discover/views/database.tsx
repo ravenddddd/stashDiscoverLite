@@ -1,0 +1,211 @@
+// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
+/**
+ * The settings page's database section.
+ *
+ * The plugin's own SQLite file: what it holds, and the operations that are
+ * worth having on a NAS. Deleting rows does not shrink the file, so the
+ * reclaimable figure sits beside the compact action; and the one operation
+ * that destroys what cannot be fetched again — the reader's decisions — needs
+ * the word RESET, not a click.
+ */
+import {
+  clearDatabase,
+  type ClearTarget,
+  readDatabaseStats,
+  runDatabaseMaintenance,
+  type DatabaseStats,
+} from "@/api/maintenance";
+import { pluginErrorMessage } from "@/api/plugin-op";
+import { boxNameForEndpoint } from "@/lib/box-name";
+import { t } from "@/lib/i18n";
+import { Button, FormControl } from "@/native/stash";
+import { React } from "@/ui/react";
+import type { BoxLike } from "../data/source";
+import { pageState as state } from "../state";
+import { ArmedButton } from "../ui/armed-button";
+import { Setting, SettingSection } from "../ui/setting-section";
+import {
+  countText,
+  Metric,
+  Metrics,
+  sizeText,
+  StatsRefresh,
+} from "../ui/stat-tile";
+
+export function DatabaseSection(): unknown {
+  const [stats, setStats] = React.useState<DatabaseStats | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [busy, setBusy] = React.useState("");
+  const [note, setNote] = React.useState("");
+  const [tick, setTick] = React.useState(0);
+  const [resetWord, setResetWord] = React.useState("");
+  const [source, setSource] = React.useState("");
+
+  React.useEffect(() => {
+    let live = true;
+    setLoading(true);
+    readDatabaseStats()
+      .then((value) => {
+        if (live) setStats(value);
+      })
+      .catch(() => {
+        if (live) setStats(null);
+      })
+      .finally(() => {
+        if (live) setLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [tick]);
+
+  const refresh = (): void => setTick((value) => value + 1);
+
+  const boxes = (state.boxes as BoxLike[]) ?? [];
+  const endpoints = boxes.map((box) => String(box.endpoint)).filter(Boolean);
+  const chosen = source || endpoints[0] || "";
+
+  /** Runs one operation, reports it, and re-reads the numbers. */
+  const run = (label: string, work: Promise<unknown>): void => {
+    setBusy(label);
+    setNote("");
+    work
+      .then(() => {
+        setNote(t("dp.db.done"));
+        refresh();
+      })
+      .catch((error: unknown) => {
+        setNote(t("dp.db.failed", { message: pluginErrorMessage(error) }));
+      })
+      .finally(() => setBusy(""));
+  };
+
+  const clear = (label: string, what: ClearTarget, extra = {}): void => {
+    run(label, clearDatabase({ what, ...extra }));
+  };
+
+  const heading = t("dp.db.heading");
+  const refreshControl = (
+    <StatsRefresh
+      label={t("dp.db.refresh")}
+      disabled={loading || busy !== ""}
+      onClick={refresh}
+    />
+  );
+
+  if (!stats) {
+    return (
+      <SettingSection heading={heading} action={refreshControl}>
+        <Setting heading={loading ? "…" : t("dp.db.unavailable")}>
+          <span />
+        </Setting>
+      </SettingSection>
+    );
+  }
+
+  return (
+    <SettingSection heading={heading} action={refreshControl}>
+      <div className="setting">
+        <Metrics>
+          <Metric label={t("dp.db.file")} value={sizeText(stats.file_bytes)} />
+          <Metric label={t("dp.db.wal")} value={sizeText(stats.wal_bytes)} />
+          <Metric
+            label={t("dp.db.reclaimable")}
+            value={sizeText(stats.free_bytes)}
+            title={t("dp.db.reclaimableHint")}
+          />
+          <Metric
+            label={t("dp.db.diskFree")}
+            value={sizeText(stats.disk_free_bytes)}
+          />
+          <Metric
+            label={t("dp.db.pages")}
+            value={countText(stats.page_count)}
+          />
+          <Metric label={t("dp.db.journal")} value={stats.journal_mode} />
+          <Metric
+            label={t("dp.db.check")}
+            value={
+              stats.healthy ? t("dp.db.checkOk") : stats.quick_check.join("; ")
+            }
+          />
+          <Metric
+            label={t("dp.db.schema")}
+            value={String(stats.schema_version)}
+          />
+        </Metrics>
+      </div>
+
+      <Setting heading={t("dp.db.vacuum")} sub={t("dp.db.vacuumHint")}>
+        <ArmedButton
+          label={t("dp.db.vacuum")}
+          disabled={busy !== ""}
+          onRun={() => run(t("dp.db.vacuum"), runDatabaseMaintenance("vacuum"))}
+        />
+      </Setting>
+
+      {endpoints.length ? (
+        <Setting
+          heading={t("dp.db.clearCatalog")}
+          sub={t("dp.db.clearCatalogHint")}
+        >
+          <span className="sdr-dp-setting-controls">
+            <FormControl
+              className="input-control"
+              as="select"
+              value={chosen}
+              disabled={busy !== ""}
+              onChange={(event: Event) => {
+                setSource((event.target as HTMLSelectElement).value);
+              }}
+            >
+              {endpoints.map((endpoint) => (
+                <option key={endpoint} value={endpoint}>
+                  {boxNameForEndpoint(endpoint)}
+                </option>
+              ))}
+            </FormControl>
+            <ArmedButton
+              label={t("dp.db.clear")}
+              disabled={busy !== "" || !chosen}
+              onRun={() =>
+                clear(t("dp.db.clearCatalog"), "catalog", {
+                  endpoint: chosen,
+                })
+              }
+            />
+          </span>
+        </Setting>
+      ) : null}
+
+      <Setting heading={t("dp.db.reset")} sub={t("dp.db.resetHint")}>
+        <span className="sdr-dp-setting-controls">
+          <FormControl
+            className="input-control sdr-db-reset-word"
+            type="text"
+            placeholder={t("dp.db.resetWord")}
+            value={resetWord}
+            disabled={busy !== ""}
+            onChange={(event: Event) => {
+              setResetWord((event.target as HTMLInputElement).value);
+            }}
+          />
+          <Button
+            variant="danger"
+            size="sm"
+            disabled={busy !== "" || resetWord.trim() !== "RESET"}
+            onClick={() => clear(t("dp.db.reset"), "all", { confirm: "RESET" })}
+          >
+            {t("dp.db.reset")}
+          </Button>
+        </span>
+      </Setting>
+
+      {busy || note ? (
+        <Setting heading={busy ? t("dp.db.busy") : ""}>
+          <span className="sdr-metric-value">{busy ? "…" : note}</span>
+        </Setting>
+      ) : null}
+    </SettingSection>
+  );
+}

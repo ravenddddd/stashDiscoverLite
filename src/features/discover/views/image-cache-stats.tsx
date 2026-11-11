@@ -9,6 +9,8 @@
  * the trim uses, so the usage figure, the eviction rule and the field the
  * reader types into can never disagree.
  */
+import { clearDatabase } from "@/api/maintenance";
+import { pluginErrorMessage } from "@/api/plugin-op";
 import { readImageStats, type ImageStats } from "@/api/stats";
 import {
   readPluginSettings,
@@ -17,6 +19,7 @@ import {
 import { t } from "@/lib/i18n";
 import { ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
+import { ArmedButton } from "../ui/armed-button";
 import { Setting, SettingSection } from "../ui/setting-section";
 import { NumberInput } from "../ui/number-input";
 import {
@@ -39,6 +42,7 @@ export function ImageCacheSection(): unknown {
   const [loading, setLoading] = React.useState(true);
   const [budgetMb, setBudgetMb] = React.useState<number | null>(null);
   const [note, setNote] = React.useState("");
+  const [clearing, setClearing] = React.useState(false);
   const [tick, setTick] = React.useState(0);
 
   React.useEffect(() => {
@@ -79,6 +83,26 @@ export function ImageCacheSection(): unknown {
         setNote(t("dp.settings.saveFailed"));
         refresh();
       });
+  };
+
+  /**
+   * Empty the cache: the ledger and the files on disk. The images are fetched
+   * again when a list needs them, so this is safe but costs bandwidth; the
+   * stats are re-read afterwards, since the card counts what is left.
+   */
+  const clearCache = (): void => {
+    setNote("");
+    setClearing(true);
+    clearDatabase({ what: "images" })
+      .then(() => {
+        setNote(t("dp.images.cleared"));
+        refresh();
+      })
+      .catch((error: unknown) => {
+        setNote(t("dp.db.failed", { message: pluginErrorMessage(error) }));
+        refresh();
+      })
+      .finally(() => setClearing(false));
   };
 
   const heading = t("dp.images.heading");
@@ -174,6 +198,19 @@ export function ImageCacheSection(): unknown {
       </div>
 
       {budgetRow}
+
+      <Setting
+        heading={t("dp.images.clearHeading")}
+        sub={
+          note || t("dp.images.clearHint", { files: countText(stats.files) })
+        }
+      >
+        <ArmedButton
+          label={t("dp.images.clear")}
+          disabled={loading || clearing || stats.files === 0}
+          onRun={clearCache}
+        />
+      </Setting>
     </SettingSection>
   );
 }

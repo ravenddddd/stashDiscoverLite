@@ -12,6 +12,8 @@
  * section (the same DOM `SettingGroup` renders), and tables in the scraper
  * page's look.
  */
+import { clearDatabase } from "@/api/maintenance";
+import { pluginErrorMessage } from "@/api/plugin-op";
 import { readRequestStats, type RequestStats } from "@/api/stats";
 import { getStashBoxes } from "@/config/boxes";
 import { boxNameForEndpoint } from "@/lib/box-name";
@@ -26,7 +28,8 @@ import {
   Tooltip,
 } from "@/native/stash";
 import { React } from "@/ui/react";
-import { SettingSection } from "../ui/setting-section";
+import { ArmedButton } from "../ui/armed-button";
+import { Setting, SettingSection } from "../ui/setting-section";
 import {
   Bars,
   countText,
@@ -136,6 +139,8 @@ export function RequestStatsSection(): unknown {
   const [names, setNames] = React.useState<Record<string, string>>({});
   const [window, setWindow] = React.useState<WindowId>("day");
   const [details, setDetails] = React.useState(false);
+  const [clearing, setClearing] = React.useState(false);
+  const [note, setNote] = React.useState("");
   const [tick, setTick] = React.useState(0);
 
   React.useEffect(() => {
@@ -173,6 +178,25 @@ export function RequestStatsSection(): unknown {
   }, []);
 
   const refresh = (): void => setTick((value) => value + 1);
+
+  /**
+   * Empty the log. It prunes itself at seven days, so this is not upkeep — it
+   * is a clean slate before a measured run, or dropping the recorded URLs.
+   */
+  const clearLog = (): void => {
+    setClearing(true);
+    setNote("");
+    clearDatabase({ what: "requests" })
+      .then(() => {
+        setNote(t("dp.db.done"));
+        refresh();
+      })
+      .catch((error: unknown) => {
+        setNote(t("dp.db.failed", { message: pluginErrorMessage(error) }));
+      })
+      .finally(() => setClearing(false));
+  };
+
   const nameOf = (endpoint: string): string =>
     names[endpoint] || boxNameForEndpoint(endpoint);
 
@@ -382,6 +406,17 @@ export function RequestStatsSection(): unknown {
           </Table>
         </div>
       ) : null}
+
+      <Setting
+        heading={t("dp.db.requests")}
+        sub={note || t("dp.db.requestsHint")}
+      >
+        <ArmedButton
+          label={t("dp.db.clear")}
+          disabled={clearing}
+          onRun={clearLog}
+        />
+      </Setting>
     </SettingSection>
   );
 }

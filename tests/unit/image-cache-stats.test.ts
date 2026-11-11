@@ -40,6 +40,9 @@ vi.mock("@/config/plugin-settings", () => ({
   writePluginSetting: vi.fn(() => Promise.resolve()),
 }));
 
+const clearDatabase = vi.hoisted(() => vi.fn());
+vi.mock("@/api/maintenance", () => ({ clearDatabase }));
+
 beforeEach(() => {
   setLocale("");
   vi.clearAllMocks();
@@ -93,6 +96,27 @@ describe("ImageCacheSection", () => {
     expect(
       container.querySelector(".sdr-cache-remaining")?.textContent
     ).toContain("127.0 MB");
+  });
+
+  it("clears the cache from this card, after a confirming click", async () => {
+    clearDatabase.mockResolvedValue({ what: "images", removed: 12 });
+    const container = await mount();
+    const find = (label: string): HTMLButtonElement | undefined =>
+      [...container.querySelectorAll("button")].find(
+        (node) => (node.textContent || "").trim() === label
+      ) as HTMLButtonElement | undefined;
+
+    const clear = find("Clear");
+    expect(clear).not.toBeUndefined();
+    fireEvent.click(clear as HTMLButtonElement);
+    expect(clearDatabase).not.toHaveBeenCalled();
+    fireEvent.click(find("Confirm") as HTMLButtonElement);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(clearDatabase).toHaveBeenCalledWith({ what: "images" });
+    expect(container.textContent).toContain("Cache cleared.");
   });
 
   it("edits the budget in place, and writes the setting the trim reads", async () => {
