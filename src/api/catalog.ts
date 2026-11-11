@@ -8,6 +8,7 @@
  * tasks (`Sync`, `Scan`) are Stash jobs, not calls from this module.
  */
 import { PLUGIN_ID } from "@/constants";
+import { readPluginSettings } from "@/config/plugin-settings";
 import { callGQL } from "./stash";
 import { runPluginOp } from "./plugin-op";
 import type { CatalogListRow, CatalogSceneRow } from "@/data/catalog-rows";
@@ -540,7 +541,10 @@ export function scanScope(
 }
 
 export interface SceneShots {
-  /** The r18.dev JSON endpoint the scene's page URL was mapped to. */
+  /**
+   * The source endpoint the scene's page URL was mapped to: r18.dev's JSON or
+   * data18's photo-list URL.
+   */
   json_url: string;
   urls: string[];
   status: "ok" | "none" | "nosource" | "error" | "missing";
@@ -550,18 +554,35 @@ export interface SceneShots {
 }
 
 /**
- * Screenshot URLs for one scene: the backend rewrites the scene's r18.dev page
- * URL, fetches the JSON through the Stash host's network and caches the result
- * on the scene row.
+ * Screenshot URLs for one scene: the backend rewrites the scene's r18.dev (or
+ * data18) page URL, fetches the gallery through the Stash host's network and
+ * caches the result on the scene row.
+ *
+ * The data18 image host needs a data18 Referer, so the backend downloads those
+ * images into the plugin's own image cache and answers with local asset URLs.
+ * The image cache's own switch and budget travel with the request.
  */
 export async function sceneShots(
   endpoint: string,
   sceneId: string,
   force = false
 ): Promise<SceneShots> {
+  let settings: Record<string, unknown> = {};
+  try {
+    settings = await readPluginSettings();
+  } catch {
+    // The backend's defaults answer when the settings cannot be read.
+  }
+  const cacheMb = Number.parseInt(String(settings.imageCacheMb ?? ""), 10);
   return runPluginOp<SceneShots>({
     mode: "store",
     op: "shots.fetch",
-    payload: { endpoint, scene_id: sceneId, force },
+    payload: {
+      endpoint,
+      scene_id: sceneId,
+      force,
+      cache_enabled: settings.imageCacheEnabled !== false,
+      cache_mb: Number.isFinite(cacheMb) && cacheMb > 0 ? cacheMb : undefined,
+    },
   });
 }

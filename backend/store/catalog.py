@@ -13,6 +13,7 @@ import datetime
 import json
 import os
 
+from ..services import data18
 from ..services import images as image_service
 from ..services import r18
 from . import db, fields, search, shuffle
@@ -235,8 +236,10 @@ def _upsert_scene(conn, endpoint, scene, now):
     )
 
     # No usable source means no gallery, ever: record that on the row so the
-    # UI knows before asking. A scene that gains a link goes back to "unknown".
-    if r18.r18_json_url(urls):
+    # UI knows before asking. A scene that gains a link (r18 or data18) goes
+    # back to "unknown".
+    has_source = bool(r18.r18_json_url(urls) or data18.data18_scene(urls))
+    if has_source:
         conn.execute(
             "UPDATE scenes SET shots_status = ''"
             " WHERE endpoint = ? AND box_scene_id = ?"

@@ -954,6 +954,101 @@ class StoreTest(unittest.TestCase):
         card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"][0]
         self.assertEqual(card["shots_status"], "nosource")
 
+    def test_a_data18_link_is_a_usable_shots_source(self):
+        self.upsert(
+            scene(
+                "s1",
+                urls=[{"url": "https://www.data18.com/scenes/3137737"}],
+            )
+        )
+        card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"][0]
+        self.assertEqual(card["shots_status"], "")
+
+    def test_the_shots_fetch_falls_back_to_data18(self):
+        from unittest import mock
+
+        from backend.services import data18
+
+        self.upsert(
+            scene(
+                "s1",
+                urls=[{"url": "https://www.data18.com/scenes/3137737"}],
+            )
+        )
+        urls = [
+            "https://cvs.dt18.com/img/3/6/137737/01.jpg",
+            "https://cvs.dt18.com/img/3/6/137737/02.jpg",
+        ]
+        with mock.patch.object(data18, "gallery", return_value=urls):
+            first = self.run_op(
+                "shots.fetch",
+                {
+                    "endpoint": ENDPOINT,
+                    "scene_id": "s1",
+                    "cache_enabled": False,
+                },
+            )
+            second = self.run_op(
+                "shots.fetch",
+                {
+                    "endpoint": ENDPOINT,
+                    "scene_id": "s1",
+                    "cache_enabled": False,
+                },
+            )
+        self.assertEqual(first["status"], "ok")
+        self.assertEqual(first["urls"], urls)
+        self.assertFalse(first["cached"])
+        self.assertTrue(second["cached"])
+        self.assertEqual(second["urls"], urls)
+        card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"][0]
+        self.assertEqual(card["shots_status"], "ok")
+
+    def test_every_data18_shot_gets_a_local_file(self):
+        from unittest import mock
+
+        from backend.services import data18
+        from backend.store import images
+
+        self.upsert(
+            scene(
+                "s1",
+                urls=[{"url": "https://www.data18.com/scenes/3137737"}],
+            )
+        )
+        shot_urls = [
+            "https://cvs.dt18.com/img/3/6/137737/{:02d}.jpg".format(index)
+            for index in range(1, 26)
+        ]
+        calls = []
+
+        def fake_ensure(_conn, payload, _plugin_dir):
+            calls.append(payload)
+            return {
+                "files": {
+                    url: "cache/{}.jpg".format(index)
+                    for index, url in enumerate(payload.get("urls") or [])
+                }
+            }
+
+        with mock.patch.object(data18, "gallery", return_value=shot_urls):
+            with mock.patch.object(images, "ensure", side_effect=fake_ensure):
+                result = self.run_op(
+                    "shots.fetch",
+                    {
+                        "endpoint": ENDPOINT,
+                        "scene_id": "s1",
+                        "cache_enabled": True,
+                    },
+                )
+
+        # 25 shots are walked in windows of the image cache's own limit.
+        self.assertEqual([call["limit"] for call in calls], [20, 5])
+        self.assertEqual(len(result["urls"]), 25)
+        self.assertTrue(
+            all(url.startswith("/plugin/") for url in result["urls"])
+        )
+
     def test_the_detail_read_keeps_the_full_synopsis(self):
         long_details = "x" * 1200
         self.upsert(scene("s1", details=long_details))
