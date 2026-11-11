@@ -49,10 +49,12 @@ import { cleanup, render } from "@testing-library/react";
 const setSceneState = vi.fn();
 const retryLoad = vi.fn();
 const setReleasedOnly = vi.fn();
+const setCacheOnly = vi.fn();
 vi.mock("@/features/tab/controller", () => ({
   setSceneState: (...args: unknown[]) => setSceneState(...args),
   retryLoad: () => retryLoad(),
   setReleasedOnly: (...args: unknown[]) => setReleasedOnly(...args),
+  setCacheOnly: (...args: unknown[]) => setCacheOnly(...args),
   setSearchQuery: vi.fn(),
   setZoom: vi.fn(),
   goToPage: vi.fn(),
@@ -133,6 +135,7 @@ beforeEach(() => {
     zoom: 1,
     searchQuery: "",
     sceneState: "normal",
+    cacheOnly: false,
     windowRelaxed: false,
     queryBoxes: [],
     cachedMissing: [],
@@ -403,6 +406,42 @@ describe("the pane", () => {
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
     toggle.click();
     expect(setReleasedOnly).toHaveBeenCalledWith(false);
+  });
+
+  it("toggles cache-only from the toolbar", () => {
+    mountPane();
+    sessionState.cacheOnly = false;
+    renderTabContent();
+    renderUI(React.createElement(TabPane, null));
+
+    const toggle = container.querySelector(
+      "[data-sdr-cache-toggle]"
+    ) as HTMLElement;
+    expect(toggle).not.toBeNull();
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    toggle.click();
+    expect(setCacheOnly).toHaveBeenCalledWith(true);
+  });
+
+  it("locks the cache toggle once the whole list is stored", () => {
+    // A complete filmography is read from the store; there is no source
+    // answer to switch to, so the button states that.
+    mountPane();
+    sessionState.tabComplete = true;
+    sessionState.cachedMissing = [item({ id: "a" })];
+    renderTabContent();
+    renderUI(React.createElement(TabPane, null));
+
+    const toggle = container.querySelector(
+      "[data-sdr-cache-toggle]"
+    ) as HTMLButtonElement;
+    expect(toggle).not.toBeNull();
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.className).toContain("btn-primary");
+    // The reason is the stored list, not a cache-only pick the reader made.
+    expect(toggle.getAttribute("aria-label")).toBe(
+      "Stored whole: this list no longer reads the source"
+    );
   });
 
   it("cycles the tri-state scene filter from the toolbar", () => {

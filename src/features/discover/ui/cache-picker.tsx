@@ -9,10 +9,12 @@
  * parameter, or the page layer would keep answering.
  */
 import {
+  cacheOnlyForced,
   defaultCacheOnly,
   sessionCacheOnly,
   setSessionCacheOnly,
 } from "@/config/cache-preference";
+import { effectiveSceneState } from "@/config/scene-state";
 import { t } from "@/lib/i18n";
 import {
   Button,
@@ -28,14 +30,39 @@ import { usePluginSettings } from "../use-plugin-settings";
 export function CachePicker(): unknown {
   const settings = usePluginSettings();
   const fallback = defaultCacheOnly(settings);
-  const cacheOnly = sessionCacheOnly() ?? fallback;
-  const label = t(cacheOnly ? "dp.cache.on" : "dp.cache.off");
+  // This tab's scene filter, page layer aside: a wanted or ignored pick makes
+  // every list read the decisions, so the switch names that instead.
+  const forced = cacheOnlyForced(effectiveSceneState(null, settings));
+  const cacheOnly = forced ? true : (sessionCacheOnly() ?? fallback);
+  const label = forced
+    ? t("dp.cache.locked")
+    : t(cacheOnly ? "dp.cache.on" : "dp.cache.off");
 
   const flip = (): void => {
     const next = !cacheOnly;
     setSessionCacheOnly(next === fallback ? null : next);
     pageActions().setCacheOnly?.(null);
   };
+
+  if (forced) {
+    return (
+      <OverlayTrigger
+        overlay={<Tooltip id="sdr-cache-session-tip">{label}</Tooltip>}
+      >
+        <span className="sdr-locked-toggle">
+          <Button
+            variant="primary"
+            className="sdr-cache-toggle"
+            aria-pressed={true}
+            aria-label={label}
+            disabled
+          >
+            <Icon icon={faHardDrive} />
+          </Button>
+        </span>
+      </OverlayTrigger>
+    );
+  }
 
   return (
     <OverlayTrigger

@@ -17,6 +17,7 @@
   "dp.cache.locked": "只看缓存：此列表只读缓存",
   "dp.cache.off": "只看缓存：关",
   "dp.cache.on": "只看缓存：开",
+  "dp.cache.stored": "已完整存储：此列表不再读取源站",
   "dp.card.images": "{n} 张图片",
   "dp.card.known": "库内演员",
   "dp.card.knownTitle": "这部片里有你库内的演员",

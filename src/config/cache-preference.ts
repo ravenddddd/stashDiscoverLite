@@ -13,9 +13,21 @@
  */
 import { settingFlag } from "@/config/plugin-settings";
 import { withParam } from "@/lib/url";
+import type { SceneStateFilter } from "@/config/scene-state";
 
 const SESSION_KEY = "SDR:cachePick";
 const PARAM = "cached";
+
+/**
+ * A wanted or ignored list reads the plugin's own decisions, never a source.
+ *
+ * Cache-only is then a fact of the list, not a choice: every control that
+ * draws the switch shows it on and disabled while the scene filter names one
+ * of those two states.
+ */
+export function cacheOnlyForced(sceneState: SceneStateFilter): boolean {
+  return sceneState !== "normal";
+}
 
 /** The `cached` parameter's value, or null when the address names none. */
 export function cacheOnlyFromSearch(search: string): boolean | null {

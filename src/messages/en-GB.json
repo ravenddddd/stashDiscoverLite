@@ -17,6 +17,7 @@
   "dp.cache.locked": "Cache only: this list reads the cache",
   "dp.cache.off": "Cache only: off",
   "dp.cache.on": "Cache only: on",
+  "dp.cache.stored": "Stored whole: this list no longer reads the source",
   "dp.card.images": "{n} images",
   "dp.card.known": "Known",
   "dp.card.knownTitle": "Features a performer in your library",

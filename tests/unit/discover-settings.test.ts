@@ -150,6 +150,30 @@ describe("renderSettings", () => {
     expect(text).not.toContain("Scan all subscriptions");
   });
 
+  it("locks the cache default while the scene filter default is a decision view", async () => {
+    // A wanted or hidden default makes every list read the decisions, so the
+    // cache row says so instead of offering a switch with no effect.
+    stubSettings({ sceneState: "wanted" });
+    const content = await renderLoaded();
+    const locked = settingRow(content, "Cache only")?.querySelector(
+      "button"
+    ) as HTMLButtonElement;
+    expect(locked.disabled).toBe(true);
+    expect(locked.className).toContain("btn-primary");
+    expect(locked.getAttribute("aria-label")).toBe(
+      "Cache only: this list reads the cache"
+    );
+
+    // Back to the normal default: the stored cache answer returns.
+    stubSettings({});
+    const plain = await renderLoaded();
+    const live = settingRow(plain, "Cache only")?.querySelector(
+      "button"
+    ) as HTMLButtonElement;
+    expect(live.disabled).toBe(false);
+    expect(live.className).toContain("btn-secondary");
+  });
+
   it("keeps the integration fields hidden while their switch is off", async () => {
     const content = await renderLoaded();
     const headings = [...content.querySelectorAll("h3")].map((node) =>

@@ -65,9 +65,11 @@ export function FilteredToolbar(props: {
   /**
    * The list is cache-only by nature (it reads stored rows and never asks a
    * source), so the switch is drawn on and disabled — a fact about the list,
-   * not a control. The tooltip says why it cannot be turned off.
+   * not a control. The tooltip says why it cannot be turned off; a surface
+   * with a more specific reason passes its own sentence.
    */
   cacheOnlyLocked?: boolean;
+  cacheOnlyLockedHint?: string;
   releasedOnly: boolean;
   onReleasedOnly(on: boolean): void;
   /** A surface-specific control, e.g. the tab's "scan" button. */
@@ -115,6 +117,7 @@ export function FilteredToolbar(props: {
   const releasedLabel = props.releasedOnly
     ? t("released.hidden")
     : t("released.shown");
+  const cacheLockedLabel = props.cacheOnlyLockedHint ?? t("dp.cache.locked");
 
   return (
     <ButtonToolbar
@@ -216,7 +219,7 @@ export function FilteredToolbar(props: {
         // hangs on this wrapper instead of the button itself.
         <OverlayTrigger
           overlay={
-            <Tooltip id="sdr-cache-locked-tip">{t("dp.cache.locked")}</Tooltip>
+            <Tooltip id="sdr-cache-locked-tip">{cacheLockedLabel}</Tooltip>
           }
         >
           <span className="sdr-locked-toggle">
@@ -225,7 +228,7 @@ export function FilteredToolbar(props: {
               className="sdr-cache-toggle"
               data-sdr-cache-toggle=""
               aria-pressed={true}
-              aria-label={t("dp.cache.locked")}
+              aria-label={cacheLockedLabel}
               disabled
             >
               <Icon icon={faHardDrive} />

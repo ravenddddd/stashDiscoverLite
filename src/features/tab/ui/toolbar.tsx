@@ -20,12 +20,14 @@ import {
   changePerPage,
   changeSort,
   scanEntity,
+  setCacheOnly,
   setReleasedOnly,
   setSceneState,
   setSearchQuery,
   setSource,
   setZoom,
 } from "../controller";
+import { cacheOnlyForced } from "@/config/cache-preference";
 
 export function TabToolbar(): unknown {
   const state = useTabView((view) => view.toolbar);
@@ -33,6 +35,12 @@ export function TabToolbar(): unknown {
   if (!state.visible) return null;
 
   const locked = !state.filterable;
+  // Two reasons lock the cache switch, and they read differently: a stored
+  // whole list has nothing left to fetch, while a decision view is a view of
+  // the plugin's own records.
+  const cacheLockedHint = t(
+    state.filterable ? "dp.cache.stored" : "dp.cache.locked"
+  );
 
   return (
     <FilteredToolbar
@@ -50,6 +58,13 @@ export function TabToolbar(): unknown {
       selecting={state.selecting}
       releasedOnly={state.releasedOnly}
       onReleasedOnly={(on) => void setReleasedOnly(on)}
+      // The page layer, like the released and scene filters: the read
+      // restarts at page 1 when it changes. A decision filter or a stored
+      // whole list has no source answer to switch to, so it is drawn locked.
+      cacheOnly={state.cacheOnly}
+      cacheOnlyLocked={cacheOnlyForced(state.sceneState) || state.filterable}
+      cacheOnlyLockedHint={cacheLockedHint}
+      onCacheOnly={(on) => void setCacheOnly(on)}
       sceneState={state.sceneState}
       onSceneState={(next) => void setSceneState(next)}
       extra={

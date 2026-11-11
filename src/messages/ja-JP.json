@@ -17,6 +17,7 @@
   "dp.cache.locked": "キャッシュのみ：このリストはキャッシュから表示",
   "dp.cache.off": "キャッシュのみ：オフ",
   "dp.cache.on": "キャッシュのみ：オン",
+  "dp.cache.stored": "保存済み：このリストはソースを読みません",
   "dp.card.images": "{n} 枚の画像",
   "dp.card.known": "ライブラリの出演者",
   "dp.card.knownTitle": "ライブラリの出演者が出演しています",

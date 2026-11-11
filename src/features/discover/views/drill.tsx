@@ -13,7 +13,7 @@
  * missing?"), different window — so it now lives only on the studio page.
  */
 import { readPluginSettings } from "@/config/plugin-settings";
-import { effectiveCacheOnly } from "@/config/cache-preference";
+import { cacheOnlyForced, effectiveCacheOnly } from "@/config/cache-preference";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import { effectiveSceneState } from "@/config/scene-state";
 import { listNoteText } from "@/ui/list-note";
@@ -207,7 +207,7 @@ export function DrillView(props: { view: string }): unknown {
   const cacheLocked =
     config.key === "latest" ||
     config.key === "cached" ||
-    sceneState !== "normal";
+    cacheOnlyForced(sceneState);
   // The cached list arrives in the order the server read it; sorting the
   // window in the browser would disagree with the pager.
   const filtered = filterItems(config.items(data) as never, state.search);

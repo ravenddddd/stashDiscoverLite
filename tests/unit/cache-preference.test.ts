@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  cacheOnlyForced,
   cacheOnlyFromSearch,
   defaultCacheOnly,
   effectiveCacheOnly,
@@ -44,6 +45,14 @@ describe("withCacheParam", () => {
     expect(withCacheParam("/f?mode=recent&cached=1", null)).toBe(
       "/f?mode=recent"
     );
+  });
+});
+
+describe("cacheOnlyForced", () => {
+  it("forces cache-only for the two decision views", () => {
+    expect(cacheOnlyForced("normal")).toBe(false);
+    expect(cacheOnlyForced("wanted")).toBe(true);
+    expect(cacheOnlyForced("ignored")).toBe(true);
   });
 });
 

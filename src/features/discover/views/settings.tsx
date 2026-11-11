@@ -13,6 +13,7 @@ import {
   settingFlag,
   writePluginSetting,
 } from "@/config/plugin-settings";
+import { cacheOnlyForced } from "@/config/cache-preference";
 import { defaultSceneState, nextSceneState } from "@/config/scene-state";
 import { STATE_LOOK } from "@/ui/state-filter-button";
 import { t, tn } from "@/lib/i18n";
@@ -208,6 +209,16 @@ function PluginSettingsSection(): unknown {
   );
   const sceneDefault = defaultSceneState(value);
   const cacheDefault = settingFlag(value.cachedOnly);
+  // A wanted or ignored default makes every list read the decisions, so the
+  // cache row states that instead of offering a switch with no effect.
+  const cacheForced = cacheOnlyForced(sceneDefault);
+  const cacheLabel = t(
+    cacheForced
+      ? "dp.cache.locked"
+      : cacheDefault
+        ? "dp.cache.on"
+        : "dp.cache.off"
+  );
 
   return (
     <>
@@ -274,14 +285,13 @@ function PluginSettingsSection(): unknown {
         >
           {cfg ? (
             <span className="sdr-dp-setting-controls">
-              <span className="sdr-dp-setting-state">
-                {t(cacheDefault ? "dp.cache.on" : "dp.cache.off")}
-              </span>
+              <span className="sdr-dp-setting-state">{cacheLabel}</span>
               <Button
-                variant={cacheDefault ? "primary" : "secondary"}
+                variant={cacheForced || cacheDefault ? "primary" : "secondary"}
                 className="sdr-cache-toggle"
-                aria-pressed={cacheDefault}
-                aria-label={t(cacheDefault ? "dp.cache.on" : "dp.cache.off")}
+                aria-pressed={cacheForced || cacheDefault}
+                aria-label={cacheLabel}
+                disabled={cacheForced}
                 onClick={() => {
                   save("cachedOnly", !cacheDefault);
                   reloadDatasets();
