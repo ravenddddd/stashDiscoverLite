@@ -100,7 +100,9 @@ dispatches the task when something is due.
 Each group's walk is capped by the max-requests setting (one request per page); a group cut
 off by that cap while the recent range still had more is counted in
 `sync_summary.truncated_count` and shown on the settings page. The cap is a
-safety valve, not a schedule: `Scan` is what fills a gap deeper than it.
+safety valve, not a schedule: `Scan` is what fills a gap deeper than it. A
+`Sync` run can be forced (`force: true`), which ignores a group's clock but
+still respects the range and the cap.
 
 ## 7. Reading
 

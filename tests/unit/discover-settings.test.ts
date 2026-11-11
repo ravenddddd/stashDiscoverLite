@@ -148,7 +148,7 @@ describe("renderSettings", () => {
     expect(text).toContain("Subscription sync");
     // The module labels come from the catalog, not from a missing `en` field.
     expect(text).toContain("Sync now");
-    expect(text).toContain("Scan all subscriptions");
+    expect(text).not.toContain("Scan all subscriptions");
   });
 
   it("keeps the integration fields hidden while their switch is off", async () => {
@@ -177,14 +177,14 @@ describe("renderSettings", () => {
   it("says what the last sync pass refreshed", async () => {
     stubSettings({});
     const content = await renderSettled();
-    expect(content.textContent).toContain("2 groups · 3 pages · 4 rows");
+    expect(content.textContent).toContain("3 requests · 4 scenes");
   });
 
   it("warns when the last sync hit the request limit", async () => {
     syncStatus.truncated = 1;
     stubSettings({});
     const content = await renderSettled();
-    expect(content.textContent).toContain("2 groups · 3 pages · 4 rows");
+    expect(content.textContent).toContain("3 requests · 4 scenes");
     expect(content.textContent).toContain("hit the request limit");
   });
 
@@ -247,7 +247,7 @@ describe("renderSettings", () => {
       "Sync interval",
       "Max requests",
       "Sync subscriptions in the background",
-      "Run now",
+      "Sync now",
     ]);
   });
 
@@ -298,6 +298,26 @@ describe("renderSettings", () => {
     expect(row?.querySelector(".sub-heading")?.textContent).toContain(
       "\nWith the current 2 sources"
     );
+  });
+
+  it("queues a forced sync from the row", async () => {
+    stubSettings({});
+    const content = await renderSettled();
+    const row = settingRow(content, "Sync now");
+    const button = [...(row?.querySelectorAll("button") ?? [])].find(
+      (node) => (node.textContent || "").trim() === "Sync"
+    );
+    expect(button).toBeDefined();
+    await act(async () => {
+      fireEvent.click(button as HTMLButtonElement);
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    });
+    expect(
+      fetchBodies().some(
+        (body) =>
+          body.includes("runPluginTask") && body.includes('"force":true')
+      )
+    ).toBe(true);
   });
 
   it("says the section only touches subscriptions", async () => {

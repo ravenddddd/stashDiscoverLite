@@ -569,14 +569,12 @@ function SyncSection(): unknown {
       });
   };
 
-  /** Queue a Stash plugin task; the job queue shows it from then on. */
-  const dispatch = (task: "Sync" | "Scan", scope?: string) => {
-    setBusy(task);
-    runPluginTask(task, scope ? { scope } : {})
+  /** Queue a pass that ignores the interval; the job queue shows it. */
+  const dispatchForceSync = () => {
+    setBusy("Sync");
+    runPluginTask("Sync", { force: true })
       .then(() => {
-        const text = t(
-          task === "Sync" ? "dp.sync.taskSync" : "dp.sync.taskScan"
-        );
+        const text = t("dp.sync.taskForceSync");
         setNote(text);
         pageActions().toast(text);
       })
@@ -646,8 +644,7 @@ function SyncSection(): unknown {
           summary.groups
             ? [
                 t("dp.sync.lastSummary", {
-                  groups: summary.groups,
-                  pages: summary.pages,
+                  requests: summary.pages,
                   rows: summary.rows,
                 }),
                 summary.truncated ? t("dp.sync.truncated") : "",
@@ -657,9 +654,7 @@ function SyncSection(): unknown {
             : undefined
         }
       >
-        <span className="sdr-dp-syncstate">
-          {ageText(lastSync ? Date.now() - lastSync : null)}
-        </span>
+        <span>{ageText(lastSync ? Date.now() - lastSync : null)}</span>
       </Setting>
       <Setting
         heading={t("dp.settings.window")}
@@ -709,25 +704,16 @@ function SyncSection(): unknown {
         </span>
       </Setting>
       <Setting
-        heading={t("dp.sync.actions")}
-        sub={busy ? t("dp.sync.working") : note || t("dp.sync.actionsHint")}
+        heading={t("dp.sync.forceSync")}
+        sub={busy ? t("dp.sync.working") : note || t("dp.sync.forceSyncHint")}
       >
-        <span className="sdr-dp-setting-controls">
-          <Button
-            className="minimal"
-            disabled={busy !== ""}
-            onClick={() => dispatch("Sync")}
-          >
-            {t("dp.sync.syncNow")}
-          </Button>
-          <Button
-            className="minimal"
-            disabled={busy !== ""}
-            onClick={() => dispatch("Scan", "subscribed")}
-          >
-            {t("dp.sync.scanSubscribed")}
-          </Button>
-        </span>
+        <Button
+          variant="primary"
+          disabled={busy !== ""}
+          onClick={dispatchForceSync}
+        >
+          {t("dp.sync.forceSyncButton")}
+        </Button>
       </Setting>
     </SettingSection>
   );

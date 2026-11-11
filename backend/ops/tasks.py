@@ -115,8 +115,18 @@ def _walk_recent(conn, box, endpoint, kind, ids, cutoff, page_budget):
     return pages, upserted, truncated
 
 
+def _flag(ctx, key):
+    """A task argument as a boolean, however the caller sent it."""
+    return str(ctx.arg(key) or "").strip().lower() in ("true", "1", "yes", "on")
+
+
 def sync(conn, ctx):
-    """Refresh each due subscription group's recent window."""
+    """Refresh each due subscription group's recent window.
+
+    `force` runs every group regardless of its clock: the reader asked now.
+    It still respects the recent range and the request limit — this is a
+    normal pass brought forward, not a full crawl (`Scan` is that).
+    """
     # The read path drops ledger rows whose file is gone; this is the other
     # direction — files nothing references. It runs before the early return
     # below so an install with no subscriptions still sweeps.
@@ -171,14 +181,16 @@ def sync(conn, ctx):
     upserted = 0
     ran = 0
     truncated = 0
+    force = _flag(ctx, "force")
     for (endpoint, kind), ids in sorted(groups.items()):
         box = boxes.get(endpoint)
         if box is None:
             continue
         key = "recent:{}:{}".format(endpoint, kind)
-        due, _at = sync_state.due(conn, key, interval, now)
-        if not due:
-            continue
+        if not force:
+            due, _at = sync_state.due(conn, key, interval, now)
+            if not due:
+                continue
         _message("Refreshing {} {}".format(kind, endpoint))
         walked, written, cut = _walk_recent(
             conn, box, endpoint, kind, ids, cutoff, page_budget

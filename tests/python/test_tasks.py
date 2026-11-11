@@ -327,6 +327,33 @@ class TaskTest(unittest.TestCase):
         )
         self.assertEqual(due["groups"], 1)
 
+    def test_a_forced_sync_ignores_the_group_clock(self):
+        # The page's "sync now" asks for a pass regardless of the interval;
+        # everything else about the pass is unchanged.
+        now = db.now_ms()
+        conn = self.connect()
+        schema.ensure_schema(conn)
+        sync_state.mark(conn, "recent:{}:performer".format(ENDPOINT), now=now)
+        conn.close()
+        subscription = {
+            "entity_type": "performer",
+            "endpoint": ENDPOINT,
+            "stash_id": "p1",
+        }
+        fresh = self.run_task(
+            tasks.sync, subscriptions=[subscription], pages=[page("s1")]
+        )
+        self.assertEqual(fresh["groups"], 0)
+        forced = self.run_task(
+            tasks.sync,
+            subscriptions=[subscription],
+            pages=[page("s1")],
+            ctx=FakeContext(
+                self.stash, {"scope": self.scope}, {"force": "true"}
+            ),
+        )
+        self.assertEqual(forced["groups"], 1)
+
     def test_sync_reads_subscribed_tags_in_one_query(self):
         subscriptions = [
             {"entity_type": "tag", "endpoint": ENDPOINT, "stash_id": "t1"},
