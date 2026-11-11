@@ -123,7 +123,6 @@ describe("ImageCacheSection", () => {
       await Promise.resolve();
     });
     expect(clearDatabase).toHaveBeenCalledWith({ what: "images" });
-    expect(container.textContent).toContain("Cache cleared.");
   });
 
   it("edits the budget in place, and writes the setting the trim reads", async () => {

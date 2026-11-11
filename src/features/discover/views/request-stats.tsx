@@ -28,6 +28,7 @@ import {
   Tooltip,
 } from "@/native/stash";
 import { React } from "@/ui/react";
+import { toast } from "@/ui/toast";
 import { ConfirmDialog } from "../ui/confirm-dialog";
 import { Setting, SettingSection } from "../ui/setting-section";
 import {
@@ -141,7 +142,6 @@ export function RequestStatsSection(): unknown {
   const [details, setDetails] = React.useState(false);
   const [clearing, setClearing] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
-  const [note, setNote] = React.useState("");
   const [tick, setTick] = React.useState(0);
 
   React.useEffect(() => {
@@ -186,14 +186,15 @@ export function RequestStatsSection(): unknown {
    */
   const clearLog = (): void => {
     setClearing(true);
-    setNote("");
     clearDatabase({ what: "requests" })
       .then(() => {
-        setNote(t("dp.db.done"));
+        toast(t("dp.db.done"));
         refresh();
       })
       .catch((error: unknown) => {
-        setNote(t("dp.db.failed", { message: pluginErrorMessage(error) }));
+        toast(t("dp.db.failed", { message: pluginErrorMessage(error) }), {
+          variant: "danger",
+        });
       })
       .finally(() => {
         setClearing(false);
@@ -411,10 +412,7 @@ export function RequestStatsSection(): unknown {
         </div>
       ) : null}
 
-      <Setting
-        heading={t("dp.db.requests")}
-        sub={note || t("dp.db.requestsHint")}
-      >
+      <Setting heading={t("dp.db.requests")} sub={t("dp.db.requestsHint")}>
         <Button
           variant="danger"
           disabled={clearing}

@@ -20,6 +20,7 @@ import { t } from "@/lib/i18n";
 import { setImageCacheEnabled } from "@/lib/image-cache";
 import { Button, FormSwitch, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
+import { toast } from "@/ui/toast";
 import { ConfirmDialog } from "../ui/confirm-dialog";
 import { Setting, SettingSection } from "../ui/setting-section";
 import { NumberInput } from "../ui/number-input";
@@ -105,11 +106,13 @@ export function ImageCacheSection(): unknown {
     setClearing(true);
     clearDatabase({ what: "images" })
       .then(() => {
-        setNote(t("dp.images.cleared"));
+        toast(t("dp.db.done"));
         refresh();
       })
       .catch((error: unknown) => {
-        setNote(t("dp.db.failed", { message: pluginErrorMessage(error) }));
+        toast(t("dp.db.failed", { message: pluginErrorMessage(error) }), {
+          variant: "danger",
+        });
         refresh();
       })
       .finally(() => {

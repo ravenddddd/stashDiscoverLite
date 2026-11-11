@@ -20,6 +20,7 @@ import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
 import { Button, FormControl } from "@/native/stash";
 import { React } from "@/ui/react";
+import { toast } from "@/ui/toast";
 import type { BoxLike } from "../data/source";
 import { pageState as state } from "../state";
 import { ConfirmDialog } from "../ui/confirm-dialog";
@@ -36,7 +37,6 @@ export function DatabaseSection(): unknown {
   const [stats, setStats] = React.useState<DatabaseStats | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [busy, setBusy] = React.useState("");
-  const [note, setNote] = React.useState("");
   const [tick, setTick] = React.useState(0);
   const [resetWord, setResetWord] = React.useState("");
   const [source, setSource] = React.useState("");
@@ -69,23 +69,40 @@ export function DatabaseSection(): unknown {
   const endpoints = boxes.map((box) => String(box.endpoint)).filter(Boolean);
   const chosen = source || endpoints[0] || "";
 
-  /** Runs one operation, reports it, and re-reads the numbers. */
-  const run = (label: string, work: Promise<unknown>): void => {
+  /**
+   * Runs one operation, reports it with a toast, re-reads the numbers, and
+   * lets the caller close whatever asked for it (the dialog stays open with
+   * its spinner until then).
+   */
+  const run = (
+    label: string,
+    work: Promise<unknown>,
+    done?: () => void
+  ): void => {
     setBusy(label);
-    setNote("");
     work
       .then(() => {
-        setNote(t("dp.db.done"));
+        toast(t("dp.db.done"));
         refresh();
       })
       .catch((error: unknown) => {
-        setNote(t("dp.db.failed", { message: pluginErrorMessage(error) }));
+        toast(t("dp.db.failed", { message: pluginErrorMessage(error) }), {
+          variant: "danger",
+        });
       })
-      .finally(() => setBusy(""));
+      .finally(() => {
+        setBusy("");
+        done?.();
+      });
   };
 
-  const clear = (label: string, what: ClearTarget, extra = {}): void => {
-    run(label, clearDatabase({ what, ...extra }));
+  const clear = (
+    label: string,
+    what: ClearTarget,
+    extra = {},
+    done?: () => void
+  ): void => {
+    run(label, clearDatabase({ what, ...extra }), done);
   };
 
   const heading = t("dp.db.heading");
@@ -205,13 +222,18 @@ export function DatabaseSection(): unknown {
           disabled={confirm === "reset" && resetWord.trim() !== "RESET"}
           onConfirm={() => {
             const action = confirm;
-            setConfirm(null);
+            const close = () => setConfirm(null);
             if (action === "vacuum") {
-              run(t("dp.db.vacuum"), runDatabaseMaintenance("vacuum"));
+              run(t("dp.db.vacuum"), runDatabaseMaintenance("vacuum"), close);
             } else if (action === "catalog") {
-              clear(t("dp.db.clearCatalog"), "catalog", { endpoint: chosen });
+              clear(
+                t("dp.db.clearCatalog"),
+                "catalog",
+                { endpoint: chosen },
+                close
+              );
             } else {
-              clear(t("dp.db.reset"), "all", { confirm: "RESET" });
+              clear(t("dp.db.reset"), "all", { confirm: "RESET" }, close);
             }
           }}
           onClose={() => setConfirm(null)}
@@ -240,12 +262,6 @@ export function DatabaseSection(): unknown {
             />
           ) : null}
         </ConfirmDialog>
-      ) : null}
-
-      {busy || note ? (
-        <Setting heading={busy ? t("dp.db.busy") : ""}>
-          <span className="sdr-metric-value">{busy ? "…" : note}</span>
-        </Setting>
       ) : null}
     </SettingSection>
   );
