@@ -4,9 +4,9 @@
  *
  * They share their shape: the injected tab's toolbar, index line, grid and
  * sticky footer pager (see `src/ui/scene-list`). What differs is where the
- * items come from and how they sort; Trending hides the date sort (its own
- * ranking is the order) but keeps the released switch, which the server
- * applies to the ranking by dropping the pre-orders it can carry.
+ * items come from. The sort is the page layer (config/sort): the newest feed
+ * and the ranking can be served by the source in their own order, while every
+ * other key reads stored rows and makes the list cache-only.
  *
  * Studio releases used to be a third drill page. It duplicated the Discover tab
  * on a local studio page — same question ("which of this studio's scenes am I
@@ -16,6 +16,14 @@ import { readPluginSettings } from "@/config/plugin-settings";
 import { cacheOnlyForced, effectiveCacheOnly } from "@/config/cache-preference";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import { effectiveSceneState } from "@/config/scene-state";
+import {
+  defaultDirFor,
+  sortNeedsCache,
+  sortOptions,
+  type SortKey,
+} from "@/config/sort";
+import { searchNeedsCache } from "@/config/search";
+import { markedAt } from "@/stores/decisions";
 import { listNoteText } from "@/ui/list-note";
 import { t } from "@/lib/i18n";
 import { flushSyncWork, React } from "@/ui/react";
@@ -27,7 +35,7 @@ import {
   pageSize,
   pageState as state,
 } from "../state";
-import { filterItems, sortItems } from "../ui/dom";
+import { sortItems } from "../ui/dom";
 import { errText, loadingText, StateBox } from "../ui/status";
 import { FilteredToolbar } from "@/ui/filtered-toolbar";
 import { SceneGrid, SceneListView } from "@/ui/scene-list";
@@ -49,11 +57,8 @@ interface DrillConfig {
   title: string;
   key: string;
   items(data: DrillData): unknown[];
-  sort: string;
   days?: boolean;
   inlib?: boolean;
-  /** The server pages the list; the toolbar must not sort a single page. */
-  sortable?: boolean;
 }
 
 /** The films tab's modes, in tab order. */
@@ -70,29 +75,22 @@ export const DRILL: Record<string, DrillConfig> = {
     title: "Subscribed",
     key: "latest",
     items: (data) => data.latest || [],
-    sort: "date-desc",
   },
   newest: {
     title: "Newest",
     key: "newest",
     items: (data) => data.items || [],
-    sort: "date-desc",
   },
   trending: {
     title: "Trending",
     key: "trending",
     items: (data) => data.items || [],
-    sort: "hot",
     inlib: true,
   },
   cached: {
     title: "Cached",
     key: "cached",
     items: (data) => data.items || [],
-    sort: "date-desc",
-    // The server pages this list by release date; sorting one page in the
-    // browser would disagree with the pager.
-    sortable: false,
   },
 };
 
@@ -192,26 +190,40 @@ export function DrillView(props: { view: string }): unknown {
   // subscriptions feed is one read of the whole window, so it still slices
   // locally.
   const paged = config.key !== "latest";
-  const cached = config.key === "cached";
-  const sort = cached
-    ? state.cachedSort
-    : config.sortable === false
-      ? config.sort
-      : state.sort || config.sort;
+  const choice = { key: state.sortKey, dir: state.sortDir };
   const perPage = paged
     ? Math.min(pageSize(), MAX_STREAM_PAGE_SIZE)
     : pageSize();
-  // The subscription feed, the cached list and the decision views (wanted or
-  // ignored) read the store itself; there is no source answer to switch to, so
-  // their button states the fact instead of pretending it has a second state.
+  // A stored-rows order makes a source list local: the newest feed only comes
+  // as date-descending, and the ranking only as itself. The subscription feed
+  // and the cached list are local anyway.
+  const sortForcesCache = sortNeedsCache(props.view, choice);
+  const searchForcesCache = searchNeedsCache(props.view, state.search);
+  // These lists read the store itself; there is no source answer to switch to,
+  // so their button states that instead of pretending it has a second state.
   const cacheLocked =
     config.key === "latest" ||
     config.key === "cached" ||
+    searchForcesCache ||
+    sortForcesCache ||
     cacheOnlyForced(sceneState);
-  // The cached list arrives in the order the server read it; sorting the
-  // window in the browser would disagree with the pager.
-  const filtered = filterItems(config.items(data) as never, state.search);
-  const all = cached ? filtered : sortItems(filtered, sort);
+  const cacheLockedHint = searchForcesCache
+    ? t("dp.cache.searched")
+    : sortForcesCache
+      ? t("dp.cache.sorted")
+      : undefined;
+  // The read already carries the page's search (config/search). A paged list
+  // arrives in the server's order; the subscriptions feed is one local window
+  // and sorts here.
+  const rows = config.items(data) as never;
+  const all = paged
+    ? rows
+    : sortItems(rows, choice, (item) =>
+        markedAt(
+          String((item as { endpoint?: string }).endpoint ?? ""),
+          String((item as { scene?: { id?: string | number } }).scene?.id ?? "")
+        )
+      );
   const extent = paged
     ? streamExtent(
         data as TrendingResult,
@@ -265,19 +277,6 @@ export function DrillView(props: { view: string }): unknown {
   const streamNote =
     config.key === "cached" ? "" : streamNoteText(data, extent);
 
-  /** Re-read the cached window in another order, from page one. */
-  const changeCachedSort = (next: string): void => {
-    state.cachedSort = next;
-    state.page = 1;
-    pageActions().setPage?.(1);
-    pageActions().render();
-    void rereadWindow();
-  };
-  const cachedKey = state.cachedSort.startsWith("marked") ? "marked" : "date";
-  const cachedDesc = !state.cachedSort.endsWith("asc");
-  const changeCachedKey = (key: string): void => {
-    changeCachedSort(`${key}-${cachedDesc ? "desc" : "asc"}`);
-  };
   const changePage = (next: number): void => {
     // The number is named in the address (`?p=`), so a reload or a link opens
     // this page; the view paints it at once (the pager moves under the click)
@@ -301,43 +300,24 @@ export function DrillView(props: { view: string }): unknown {
         toolbar={
           <FilteredToolbar
             search={state.search}
-            onSearch={(value) => {
-              state.search = value;
-              state.page = 1;
-              pageActions().render();
-              void rereadWindow();
+            onSearch={(value) => pageActions().setSearch?.(value)}
+            sortBy={choice.key}
+            sortOptions={sortOptions(props.view)}
+            onSortBy={(key) => {
+              const next = key as SortKey;
+              pageActions().setSort?.(next, defaultDirFor(next));
             }}
-            sortDirection={
-              cached
-                ? cachedDesc
-                  ? "desc"
-                  : "asc"
-                : sort === "date-asc"
-                  ? "asc"
-                  : "desc"
+            onReshuffleSort={() =>
+              pageActions().setSort?.("random", choice.dir)
             }
-            onSortDirection={(direction) => {
-              if (cached) {
-                changeCachedSort(`${cachedKey}-${direction}`);
-                return;
-              }
-              state.sort = direction === "asc" ? "date-asc" : "date-desc";
-              pageActions().render();
-            }}
-            showSort={config.sort !== "hot"}
+            sortDirection={choice.dir}
+            onSortDirection={(direction) =>
+              pageActions().setSort?.(choice.key, direction)
+            }
             cacheOnly={cacheLocked ? true : cacheOnly}
             cacheOnlyLocked={cacheLocked}
+            cacheOnlyLockedHint={cacheLockedHint}
             onCacheOnly={(on) => pageActions().setCacheOnly?.(on)}
-            sortBy={cached ? cachedKey : undefined}
-            sortOptions={
-              cached
-                ? [
-                    { value: "date", label: t("dp.sort.byDate") },
-                    { value: "marked", label: t("dp.sort.byMarked") },
-                  ]
-                : undefined
-            }
-            onSortBy={cached ? changeCachedKey : undefined}
             perPage={perPage}
             onPerPage={(size) => {
               dpSetPrefs({ perPage: size });

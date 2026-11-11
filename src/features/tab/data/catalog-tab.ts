@@ -155,6 +155,12 @@ export async function loadCatalogTabPage(input: {
   releasedOnly: boolean;
   /** Cache-only: the server answers from the store, no source walk. */
   cacheOnly: boolean;
+  /** The stored-rows order (config/sort); only read when `cacheOnly`. */
+  sort?: string;
+  direction?: "asc" | "desc";
+  seed?: number;
+  /** The stored-rows search (config/search); only read when `cacheOnly`. */
+  q?: string;
 }): Promise<CatalogTabPage> {
   const result = await catalogStream({
     endpoint: input.box.endpoint,
@@ -165,6 +171,10 @@ export async function loadCatalogTabPage(input: {
     ...sceneStateQuery(input.sceneState),
     includeUpcoming: !input.releasedOnly,
     cachedOnly: input.cacheOnly,
+    sort: input.sort,
+    direction: input.direction,
+    seed: input.seed,
+    q: input.q,
   });
   const rows = Array.isArray(result?.scenes) ? result.scenes : [];
   const items: CatalogTabItem[] = rows.map((row) => ({

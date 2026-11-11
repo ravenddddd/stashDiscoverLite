@@ -33,8 +33,14 @@ export interface CatalogScenesQuery {
   onlyIgnored?: boolean;
   /** The "normal" half of the tri-state filter: drop wanted rows. */
   excludeWanted?: boolean;
-  /** date-desc (default), date-asc, marked-desc or marked-asc. */
+  /** date (default), marked, duration, studio or code. */
   sort?: string;
+  /** asc or desc (default). */
+  direction?: "asc" | "desc";
+  /** The shuffle seed, for `sort=random`. */
+  seed?: number;
+  /** Free-text search over the stored fields (see `backend/store/search.py`). */
+  q?: string;
   limit?: number;
   offset?: number;
 }
@@ -67,6 +73,9 @@ export async function catalogScenes(
       only_ignored: query.onlyIgnored === true,
       exclude_wanted: query.excludeWanted === true,
       sort: query.sort,
+      direction: query.direction,
+      seed: query.seed,
+      q: query.q,
       limit: query.limit,
       offset: query.offset,
     },
@@ -88,6 +97,13 @@ export interface CatalogStreamQuery {
   onlyIgnored?: boolean;
   /** The "normal" half of the tri-state filter: drop wanted rows. */
   excludeWanted?: boolean;
+  /** A stored-rows order (`cachedOnly` reads only); date is the default. */
+  sort?: string;
+  direction?: "asc" | "desc";
+  /** The shuffle seed, for `sort=random`. */
+  seed?: number;
+  /** A stored-rows search (`cachedOnly` reads only). */
+  q?: string;
   /** Start the stream over (the manual refresh). */
   reset?: boolean;
 }
@@ -152,6 +168,10 @@ export async function catalogStream(
       only_wanted: query.onlyWanted === true,
       only_ignored: query.onlyIgnored === true,
       exclude_wanted: query.excludeWanted === true,
+      sort: query.sort,
+      direction: query.direction,
+      seed: query.seed,
+      q: query.q,
       reset: query.reset === true,
     },
   });

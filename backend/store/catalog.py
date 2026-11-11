@@ -15,7 +15,7 @@ import os
 
 from ..services import images as image_service
 from ..services import r18
-from . import db, fields
+from . import db, fields, search, shuffle
 
 DETAIL_CLIP_CHARS = 4000
 MAX_PAGE_SCENES = 500
@@ -724,9 +724,45 @@ def count_existing(conn, endpoint, scene_ids):
     return int(row[0] if row else 0)
 
 
+def _shuffled_rows(conn, where, params, limit, offset, seed, direction):
+    """One page of the filtered rows in the seeded shuffle.
+
+    The key set is read first (the filters have already narrowed it), ranked
+    in Python and sliced; the page's rows are then fetched by key and put
+    back in that order. The shuffle stays a list-wide one: paging never
+    re-ranks a window.
+    """
+    keys = [
+        (row[0], row[1])
+        for row in conn.execute(
+            "SELECT s.endpoint, s.box_scene_id FROM scenes s" + where,
+            params,
+        )
+    ]
+    keys = shuffle.order_keys(keys, seed, direction == "DESC")
+    page = keys if limit is None else keys[offset:offset + limit]
+    if not page:
+        return []
+    placeholders = ", ".join(["(?, ?)"] * len(page))
+    args = [value for pair in page for value in pair]
+    found = {}
+    for row in conn.execute(
+        _SELECT
+        + " WHERE (s.endpoint, s.box_scene_id) IN (VALUES "
+        + placeholders
+        + ")",
+        args,
+    ):
+        found[(row[0], row[1])] = row
+    return [found[key] for key in page if key in found]
+
+
 def scenes(conn, payload, plugin_dir=None):
     """The local read every view shares: one card per row, newest first."""
     clauses, params = _where(payload)
+    # The free-text search: every term must match one of the catalog's text
+    # fields or an entity it carries (see `search.clause`).
+    search.apply(clauses, params, payload.get("q"))
     where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
 
     limit = payload.get("limit", 100)
@@ -744,33 +780,70 @@ def scenes(conn, payload, plugin_dir=None):
         "SELECT COUNT(*) FROM scenes s" + where, params
     ).fetchone()[0]
 
-    # The list's order. `marked-*` puts the reader's newest decision first and
-    # leaves unmarked rows after it (SQLite sorts NULL last in DESC); the
-    # default is the feed's newest-first date order.
-    sort = str(payload.get("sort") or "date-desc").strip().lower()
+    # The list's order. The key names a column (or the decision join); the
+    # direction is applied to it alone. Unmarked rows and empty text values go
+    # last either way. The default is the feed's newest-first date order.
+    sort = str(payload.get("sort") or "date").strip().lower()
+    direction = "ASC" if str(
+        payload.get("direction") or "desc"
+    ).strip().lower() == "asc" else "DESC"
     join = ""
-    if sort in ("marked-desc", "marked-asc"):
+    if sort == "marked":
         join = (
             " LEFT JOIN (SELECT key, MAX(created_at) AS marked_at"
             " FROM decisions GROUP BY key) dm ON dm.key = s.stash_key"
         )
-        direction = "ASC" if sort == "marked-asc" else "DESC"
         order = (
             " ORDER BY dm.marked_at IS NULL, dm.marked_at "
             + direction
             + ", s.release_date DESC, s.box_scene_id"
         )
-    elif sort == "date-asc":
-        order = " ORDER BY s.release_date ASC, s.box_scene_id"
+    elif sort == "duration":
+        order = (
+            " ORDER BY s.duration "
+            + direction
+            + ", s.release_date DESC, s.box_scene_id"
+        )
+    elif sort in ("studio", "code", "title"):
+        column = {
+            "studio": "s.studio_name",
+            "code": "s.code",
+            "title": "s.title",
+        }[sort]
+        order = (
+            " ORDER BY ({0} IS NULL OR {0} = '') ASC, {0} {1},"
+            " s.release_date DESC, s.box_scene_id".format(column, direction)
+        )
+    elif sort in ("tag_count", "performer_count"):
+        table = "scene_tags" if sort == "tag_count" else "scene_performers"
+        order = (
+            " ORDER BY (SELECT COUNT(*) FROM " + table + " x"
+            " WHERE x.endpoint = s.endpoint"
+            " AND x.box_scene_id = s.box_scene_id) "
+            + direction
+            + ", s.release_date DESC, s.box_scene_id"
+        )
+    elif sort == "random":
+        # Handled below: the shuffle is ranked in Python (see `shuffle`).
+        order = " ORDER BY s.box_scene_id"
+    elif sort == "date":
+        order = (
+            " ORDER BY s.release_date " + direction + ", s.box_scene_id"
+        )
     else:
         order = " ORDER BY s.release_date DESC, s.box_scene_id"
-    sql = _SELECT + join + where + order
-    if limit is None:
-        rows = conn.execute(sql, params).fetchall()
+    if sort == "random":
+        rows = _shuffled_rows(
+            conn, where, params, limit, offset, payload.get("seed"), direction
+        )
     else:
-        rows = conn.execute(
-            sql + " LIMIT ? OFFSET ?", params + [limit, offset]
-        ).fetchall()
+        sql = _SELECT + join + where + order
+        if limit is None:
+            rows = conn.execute(sql, params).fetchall()
+        else:
+            rows = conn.execute(
+                sql + " LIMIT ? OFFSET ?", params + [limit, offset]
+            ).fetchall()
 
     # How many rows the ignore filter took out of this view. It is a count,
     # not a list: the UI says "N hidden" and offers the toggle.

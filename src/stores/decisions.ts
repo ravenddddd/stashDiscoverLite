@@ -27,6 +27,8 @@ export function decisionParts(key: string): { endpoint: string; id: string } {
 }
 
 let kinds = new Map<string, DecisionKind>();
+/** When each decision was made — the lists' "marked" order. */
+let marks = new Map<string, number>();
 let loading: Promise<void> | null = null;
 
 /** Load (or reload) the decisions. Safe to call more than once. */
@@ -35,10 +37,15 @@ export function reload(): Promise<void> {
   loading = decisionsList()
     .then((rows) => {
       const next = new Map<string, DecisionKind>();
+      const times = new Map<string, number>();
       for (const row of rows) {
-        if (row?.key) next.set(String(row.key).toLowerCase(), row.kind);
+        if (!row?.key) continue;
+        const key = String(row.key).toLowerCase();
+        next.set(key, row.kind);
+        times.set(key, Number(row.created_at) || 0);
       }
       kinds = next;
+      marks = times;
     })
     .catch(() => {
       // The store is unavailable (no Python): every answer is "none" and the
@@ -52,6 +59,11 @@ export function reload(): Promise<void> {
 
 export function kindOf(endpoint: string, sceneId: string): DecisionKind | null {
   return kinds.get(decisionKey(endpoint, sceneId)) ?? null;
+}
+
+/** The decision's timestamp, or 0 when the scene carries none. */
+export function markedAt(endpoint: string, sceneId: string): number {
+  return marks.get(decisionKey(endpoint, sceneId)) ?? 0;
 }
 
 export function isIgnored(endpoint: string, sceneId: string): boolean {
@@ -70,12 +82,14 @@ export async function set(
   const key = decisionKey(endpoint, sceneId);
   const previous = kinds.get(key);
   kinds.set(key, kind);
+  marks.set(key, Date.now());
   try {
     await decisionSet(kind, endpoint, sceneId);
     return { ok: true, key };
   } catch (error) {
     if (previous) kinds.set(key, previous);
     else kinds.delete(key);
+    marks.delete(key);
     return {
       ok: false,
       key,
@@ -92,12 +106,17 @@ export async function clear(
 ): Promise<{ ok: boolean; key: string }> {
   const key = decisionKey(endpoint, sceneId);
   const previous = kinds.get(key);
+  const previousMark = marks.get(key);
   if (previous === kind) kinds.delete(key);
+  marks.delete(key);
   try {
     await decisionClear(kind, endpoint, sceneId);
     return { ok: true, key };
   } catch {
-    if (previous) kinds.set(key, previous);
+    if (previous) {
+      kinds.set(key, previous);
+      if (previousMark !== undefined) marks.set(key, previousMark);
+    }
     return { ok: false, key };
   }
 }

@@ -6,9 +6,9 @@
  *
  * Adaptations: imports from ./stash; no configuration context (sfw mode off,
  * no pinned options); ScreenUtils.isTouch replaced by a media query; the
- * random-sort branch is kept but never enabled; a `disabled` state with the
- * reason in `title` (the plugin locks sorting while only one page of a list
- * is stored).
+ * random-sort branch is enabled by the plugin's own callback; a `disabled`
+ * state with the reason in `title` (the plugin locks sorting while only one
+ * page of a list is stored).
  */
 import { ClearableInput } from "./ClearableInput";
 import {
@@ -26,6 +26,7 @@ import {
   Tooltip,
   faCaretDown,
   faCaretUp,
+  faRandom,
   useFocus,
   useIntl,
 } from "./stash";
@@ -33,6 +34,12 @@ import {
 export interface SortOption {
   value: string;
   messageID: string;
+  /**
+   * A plugin-supplied label, used instead of Stash's message. The discover
+   * lists name their own keys (marked, ranking) and there is no host message
+   * to format; the markup stays the native one.
+   */
+  label?: string;
 }
 
 const isTouch = () => window.matchMedia("(hover: none)").matches;
@@ -60,12 +67,13 @@ export const SortBySelect = PatchComponent(
     const currentSortBy = props.options.find(
       (option) => option.value === props.sortBy
     );
-    const currentSortByMessageID = currentSortBy ? currentSortBy.messageID : "";
+    const labelOf = (option: SortOption): string =>
+      option.label ?? intl.formatMessage({ id: option.messageID });
 
     const sortedOptions = React.useMemo(() => {
       return props.options
         .map((option) => ({
-          message: intl.formatMessage({ id: option.messageID }),
+          message: option.label ?? intl.formatMessage({ id: option.messageID }),
           value: option.value,
         }))
         .sort((a, b) => a.message.localeCompare(b.message));
@@ -106,9 +114,7 @@ export const SortBySelect = PatchComponent(
             disabled={props.disabled}
             title={props.title}
           >
-            {currentSortBy
-              ? intl.formatMessage({ id: currentSortByMessageID })
-              : ""}
+            {currentSortBy ? labelOf(currentSortBy) : ""}
           </DropdownToggle>
         </InputGroupPrepend>
         <DropdownMenu className="bg-secondary text-white">
@@ -142,6 +148,26 @@ export const SortBySelect = PatchComponent(
             />
           </Button>
         </OverlayTrigger>
+        {/* Native's reshuffle: the shuffle's seed is the list's, so the reader
+            asks for a new one without leaving the random order. */}
+        {props.sortBy === "random" && props.onReshuffleRandomSort ? (
+          <OverlayTrigger
+            overlay={
+              <Tooltip id="sort-reshuffle-tooltip">
+                {intl.formatMessage({ id: "actions.reshuffle" })}
+              </Tooltip>
+            }
+          >
+            <Button
+              variant="secondary"
+              onClick={props.onReshuffleRandomSort}
+              disabled={props.disabled}
+              title={props.title}
+            >
+              <Icon icon={faRandom} />
+            </Button>
+          </OverlayTrigger>
+        ) : null}
       </Dropdown>
     );
   }

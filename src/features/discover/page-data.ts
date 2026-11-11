@@ -26,8 +26,13 @@ interface DatasetOptions {
   /** The window a streamed list is read with. */
   offset?: number;
   limit?: number;
-  /** The cached mode's server-side order. */
+  /** The stored-rows order (config/sort); paged lists are server-ordered. */
   sort?: string;
+  direction?: "asc" | "desc";
+  /** The shuffle seed, for `sort=random`. */
+  seed?: number;
+  /** The page layer's search (config/search). */
+  q?: string;
 }
 
 interface DatasetResult {
@@ -122,7 +127,11 @@ export function loadDataset(key: string, force?: boolean): Promise<void> {
       onProgress: key === "latest" ? updateFetchProgress : null,
       offset: window.offset,
       limit: window.limit,
-      sort: key === "cached" ? state.cachedSort : undefined,
+      // Every paged list is ordered by the store, in the page's sort.
+      sort: PAGED_DATASETS.has(key) ? state.sortKey : undefined,
+      direction: PAGED_DATASETS.has(key) ? state.sortDir : undefined,
+      seed: PAGED_DATASETS.has(key) ? state.sortSeed : undefined,
+      q: state.search || undefined,
     });
   } catch (error) {
     pending = Promise.reject(error);

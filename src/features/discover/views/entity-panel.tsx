@@ -119,6 +119,7 @@ export function useEntityWorks(input: {
 }): SceneItemLike[] | null {
   const { endpoint, entity, target, includeUpcoming, sceneState, ready } =
     input;
+  const query = state.search;
   const [works, setWorks] = React.useState<SceneItemLike[] | null>(null);
 
   React.useEffect(() => {
@@ -137,6 +138,7 @@ export function useEntityWorks(input: {
       missingOnly: true,
       ...sceneStateQuery(sceneState),
       releasedOnly: !includeUpcoming,
+      q: query || undefined,
       limit: 0,
     })
       .then((result) => {
@@ -158,7 +160,7 @@ export function useEntityWorks(input: {
     return () => {
       live = false;
     };
-  }, [endpoint, entity, target, includeUpcoming, sceneState, ready]);
+  }, [endpoint, entity, target, includeUpcoming, sceneState, ready, query]);
 
   return works;
 }

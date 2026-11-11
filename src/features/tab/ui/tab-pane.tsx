@@ -121,16 +121,6 @@ export function TabPane(): unknown {
   }
   if (notice) return <SourceNotice title={notice} hint={hint} />;
 
-  // Native's "matched X of Y" line, drawn under the index while a search is
-  // on. The search only unlocks once the whole list is stored, which is what
-  // `searching` reports.
-  const byline = footer.searching
-    ? t("tab.footer.matched", {
-        matched: footer.total,
-        found: footer.discovered,
-      })
-    : "";
-
   // The scene dialog's page edges. The pane registers with the same registry
   // the Discover page's lists use (`ui/list-pager`), so the dialog no longer
   // has to know which host it was opened on.
@@ -145,7 +135,6 @@ export function TabPane(): unknown {
       total={footer.total}
       jumpPages={footer.knownPages}
       loading={footer.loading}
-      byline={byline}
       onPage={(page) => void goToPage(page)}
       gridRef={gridRef}
       turn={turn}

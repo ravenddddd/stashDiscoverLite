@@ -16,6 +16,8 @@ import { catalogRowToScene, catalogSceneItem } from "./catalog";
 import { filterPipeline, type PipelineScene } from "./pipeline";
 import { prefetchImages } from "@/lib/image-cache";
 import { resolveCacheOnly } from "@/config/cache-preference";
+import { searchNeedsCache } from "@/config/search";
+import { sortNeedsCache } from "@/config/sort";
 import { resolveIncludeUpcoming } from "@/config/released-preference";
 import {
   effectiveSceneState,
@@ -201,8 +203,13 @@ export interface DatasetOptions {
   /** The window a streamed list is read with (see `page-data`). */
   offset?: number;
   limit?: number;
-  /** The cached mode's server-side order. */
+  /** The stored-rows order a local read uses (config/sort). */
   sort?: string;
+  direction?: "asc" | "desc";
+  /** The shuffle seed, for `random`. */
+  seed?: number;
+  /** The page layer's free-text search (config/search). */
+  q?: string;
 }
 
 /** The shapes the three entry points answer with. */
@@ -330,7 +337,16 @@ export function resolveBase(): Promise<DiscoverBase> {
         sceneStateFromSearch(currentSearch()),
         yml
       ),
-      cacheOnly: resolveCacheOnly(yml, currentSearch()),
+      // A stored-rows order or search implies the cache (config/sort,
+      // config/search): the source only serves its own date feed or ranking,
+      // and has no search at all.
+      cacheOnly:
+        sortNeedsCache(pageState.view, {
+          key: pageState.sortKey,
+          dir: pageState.sortDir,
+        }) ||
+        searchNeedsCache(pageState.view, pageState.search) ||
+        resolveCacheOnly(yml, currentSearch()),
     };
   });
 }
@@ -438,6 +454,7 @@ export function getDiscoverData(
         releasedOnly: !base.includeUpcoming,
         missingOnly: true,
         ...sceneStateQuery(base.sceneState),
+        q: opts.q || undefined,
         limit: DISCOVER_FILM_LIMIT,
       }).then((result) => {
         opts.onProgress?.(1, 1);
@@ -472,6 +489,14 @@ function getStreamData(
         // pre-order, and "hide unreleased" means the same thing there.
         includeUpcoming: base.includeUpcoming,
         cachedOnly: base.cacheOnly,
+        // A cache-only list reads stored rows in the chosen order. The
+        // ranking takes a direction even when it is served from the store
+        // without a source walk (`hot` reversed).
+        sort: base.cacheOnly || stream === "trend" ? opts.sort : undefined,
+        direction:
+          base.cacheOnly || stream === "trend" ? opts.direction : undefined,
+        seed: base.cacheOnly || stream === "trend" ? opts.seed : undefined,
+        q: base.cacheOnly ? opts.q : undefined,
       }),
     ]).then(([linked, result]) => {
       const library: Record<string, true> = {};
@@ -545,7 +570,10 @@ export function getCachedData(
         releasedOnly: !base.includeUpcoming,
         missingOnly: true,
         ...sceneStateQuery(base.sceneState),
-        sort: opts.sort || "date-desc",
+        q: opts.q || undefined,
+        sort: opts.sort || "date",
+        direction: opts.direction || "desc",
+        seed: opts.seed || undefined,
         offset,
         limit,
       }),

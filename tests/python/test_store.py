@@ -265,7 +265,63 @@ class StoreTest(unittest.TestCase):
         finally:
             conn.close()
 
-        def ids(sort):
+        def ids(sort=None, direction=None):
+            payload = {"endpoint": ENDPOINT, "include_ignored": True}
+            if sort:
+                payload["sort"] = sort
+            if direction:
+                payload["direction"] = direction
+            return [
+                row["id"]
+                for row in self.run_op("catalog.scenes", payload)["scenes"]
+            ]
+
+        self.assertEqual(ids("date", "asc"), ["s1", "s2", "s3"])
+        self.assertEqual(ids("marked", "desc"), ["s1", "s3", "s2"])
+        self.assertEqual(ids(), ["s3", "s2", "s1"])
+
+    def test_catalog_search_matches_the_stored_text_fields(self):
+        self.upsert(
+            scene(
+                "s1",
+                title="Alpha One",
+                code="AAA-001",
+                details="quiet",
+                director="DirAlpha",
+                studio={"id": "st1", "name": "Studio One"},
+                performers=[{"id": "p1", "name": "Perf One"}],
+                tags=[{"id": "t1", "name": "Tag One"}],
+            ),
+            scene(
+                "s2",
+                title="Beta Two",
+                code="BBB-002",
+                details="loud",
+                director="DirBeta",
+                studio={"id": "st2", "name": "Studio Two"},
+                performers=[{"id": "p2", "name": "Perf Two"}],
+                tags=[{"id": "t2", "name": "Tag Two"}],
+            ),
+        )
+        conn = self.connect()
+        try:
+            conn.execute(
+                "UPDATE box_performers SET aliases_json='[\"Alias P\"]'"
+                " WHERE box_performer_id='p1'"
+            )
+            conn.execute(
+                "UPDATE box_studios SET profile_json='{\"aliases\":[\"Alias S\"]}'"
+                " WHERE box_studio_id='st1'"
+            )
+            conn.execute(
+                "UPDATE box_tags SET profile_json='{\"aliases\":[\"Alias T\"]}'"
+                " WHERE box_tag_id='t1'"
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        def ids(q):
             return [
                 row["id"]
                 for row in self.run_op(
@@ -273,14 +329,185 @@ class StoreTest(unittest.TestCase):
                     {
                         "endpoint": ENDPOINT,
                         "include_ignored": True,
-                        **({"sort": sort} if sort else {}),
+                        "q": q,
                     },
                 )["scenes"]
             ]
 
-        self.assertEqual(ids("date-asc"), ["s1", "s2", "s3"])
-        self.assertEqual(ids("marked-desc"), ["s1", "s3", "s2"])
-        self.assertEqual(ids(None), ["s3", "s2", "s1"])
+        self.assertEqual(ids("Alpha"), ["s1"])
+        self.assertEqual(ids("BBB-002"), ["s2"])
+        self.assertEqual(ids("loud"), ["s2"])
+        self.assertEqual(ids("DirAlpha"), ["s1"])
+        self.assertEqual(ids("Studio Two"), ["s2"])
+        self.assertEqual(ids("Perf One"), ["s1"])
+        self.assertEqual(ids("Alias P"), ["s1"])
+        self.assertEqual(ids("Alias S"), ["s1"])
+        self.assertEqual(ids("Alias T"), ["s1"])
+        # Terms are ANDed: neither row holds both words.
+        self.assertEqual(ids("Alpha loud"), [])
+
+    def test_catalog_read_orders_by_duration_studio_and_code(self):
+        self.upsert(
+            scene(
+                "s1",
+                duration=600,
+                code="ZZZ-001",
+                studio={"id": "st2", "name": "Beta"},
+            ),
+            scene(
+                "s2",
+                duration=1800,
+                code="AAA-001",
+                studio={"id": "st1", "name": "Alpha"},
+            ),
+            scene(
+                "s3",
+                duration=3600,
+                code="MMM-001",
+                studio={"id": "st3", "name": "Gamma"},
+            ),
+        )
+
+        def ids(sort, direction):
+            return [
+                row["id"]
+                for row in self.run_op(
+                    "catalog.scenes",
+                    {
+                        "endpoint": ENDPOINT,
+                        "include_ignored": True,
+                        "sort": sort,
+                        "direction": direction,
+                    },
+                )["scenes"]
+            ]
+
+        self.assertEqual(ids("duration", "asc"), ["s1", "s2", "s3"])
+        self.assertEqual(ids("duration", "desc"), ["s3", "s2", "s1"])
+        self.assertEqual(ids("studio", "asc"), ["s2", "s1", "s3"])
+        self.assertEqual(ids("code", "asc"), ["s2", "s3", "s1"])
+
+    def test_ranking_read_orders_by_its_own_or_a_stored_key(self):
+        from backend.store import trend
+
+        self.upsert(
+            scene("s1", duration=600),
+            scene("s2", duration=1800),
+            scene("s3", duration=3600),
+        )
+        conn = self.connect()
+        try:
+            trend.replace(
+                conn, ENDPOINT, [("s1", 1), ("s2", 2), ("s3", 3)]
+            )
+            ranked = [row[0] for row in trend.page(conn, ENDPOINT, 10, 0)]
+            hottest = [
+                row[0]
+                for row in trend.page(
+                    conn, ENDPOINT, 10, 0, sort="hot", direction="desc"
+                )
+            ]
+            coldest = [
+                row[0]
+                for row in trend.page(
+                    conn, ENDPOINT, 10, 0, sort="hot", direction="asc"
+                )
+            ]
+            by_duration = [
+                row[0]
+                for row in trend.page(
+                    conn, ENDPOINT, 10, 0,
+                    sort="duration", direction="asc",
+                )
+            ]
+            by_search = [
+                row[0]
+                for row in trend.page(conn, ENDPOINT, 10, 0, q="Scene s2")
+            ]
+            by_title = [
+                row[0]
+                for row in trend.page(
+                    conn, ENDPOINT, 10, 0,
+                    sort="title", direction="asc",
+                )
+            ]
+            shuffled = [
+                row[0]
+                for row in trend.page(
+                    conn, ENDPOINT, 10, 0,
+                    sort="random", direction="desc", seed=9,
+                )
+            ]
+            shuffled_again = [
+                row[0]
+                for row in trend.page(
+                    conn, ENDPOINT, 10, 0,
+                    sort="random", direction="desc", seed=9,
+                )
+            ]
+        finally:
+            conn.close()
+
+        self.assertEqual(ranked, ["s1", "s2", "s3"])
+        self.assertEqual(hottest, ["s1", "s2", "s3"])
+        self.assertEqual(coldest, ["s3", "s2", "s1"])
+        self.assertEqual(by_duration, ["s1", "s2", "s3"])
+        self.assertEqual(by_search, ["s2"])
+        self.assertEqual(by_title, ["s1", "s2", "s3"])
+        self.assertEqual(shuffled, shuffled_again)
+
+    def test_catalog_read_orders_by_title_relation_counts_and_seed(self):
+        self.upsert(
+            scene(
+                "s1",
+                title="Beta",
+                tags=[{"id": "t1", "name": "A"}],
+                performers=[],
+            ),
+            scene(
+                "s2",
+                title="Alpha",
+                tags=[{"id": "t1", "name": "A"}, {"id": "t2", "name": "B"}],
+                performers=[{"id": "p1", "name": "P"}],
+            ),
+            scene(
+                "s3",
+                title="Gamma",
+                tags=[],
+                performers=[
+                    {"id": "p1", "name": "P"},
+                    {"id": "p2", "name": "Q"},
+                    {"id": "p3", "name": "R"},
+                ],
+            ),
+        )
+
+        def ids(sort, direction, seed=None):
+            payload = {
+                "endpoint": ENDPOINT,
+                "include_ignored": True,
+                "sort": sort,
+                "direction": direction,
+            }
+            if seed is not None:
+                payload["seed"] = seed
+            return [
+                row["id"]
+                for row in self.run_op("catalog.scenes", payload)["scenes"]
+            ]
+
+        self.assertEqual(ids("title", "asc"), ["s2", "s1", "s3"])
+        self.assertEqual(ids("tag_count", "desc"), ["s2", "s1", "s3"])
+        self.assertEqual(ids("performer_count", "desc"), ["s3", "s2", "s1"])
+        # The shuffle is deterministic for a seed, so page turns agree.
+        self.assertEqual(
+            ids("random", "desc", seed=7), ids("random", "desc", seed=7)
+        )
+        self.assertEqual(sorted(ids("random", "desc", seed=7)), ["s1", "s2", "s3"])
+        # A new seed is a new shuffle.
+        self.assertNotEqual(
+            ids("random", "desc", seed=7), ids("random", "desc", seed=9)
+        )
 
     def test_the_scene_carries_the_cached_studio_logo(self):
         self.upsert(

@@ -54,7 +54,6 @@ export function renderTabContent(): void {
     pageItems = filtered;
   }
 
-  const searching = local && (_state.searchQuery || "").trim().length > 0;
   const pageCount = Math.max(1, Math.ceil(total / _state.perPage));
   // How far the pager's jumps may go: the pages the stored rows cover whole.
   // A jump past them is a read that walks the source for a slice it cannot
@@ -86,6 +85,7 @@ export function renderTabContent(): void {
       // content instead of flashing above the loading panel.
       visible: _state.viewState !== "loading",
       searchQuery: _state.searchQuery || "",
+      sortKey: _state.sortKey,
       sortDir: _state.sortDir,
       perPage: _state.perPage,
       zoom: _state.zoom,
@@ -103,9 +103,7 @@ export function renderTabContent(): void {
       pageCount,
       knownPages,
       total,
-      discovered: local ? filtered.length : pageItems.length,
       perPage: _state.perPage,
-      searching,
       cached: _state.filteredCount,
       reach: total,
       complete: local,

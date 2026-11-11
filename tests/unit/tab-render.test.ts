@@ -22,6 +22,7 @@ vi.mock("../../src/stores/decisions", () => ({
   isIgnored: (endpoint: string, id: string) =>
     decisionState.ignored.has(`${endpoint}:${id}`.toLowerCase()),
   isWanted: () => false,
+  markedAt: () => 0,
   keysOf: () => [...decisionState.ignored],
   set: async (_kind: string, endpoint: string, id: string) => {
     const key = `${endpoint}:${id}`.toLowerCase();
@@ -58,7 +59,7 @@ vi.mock("@/features/tab/controller", () => ({
   setSearchQuery: vi.fn(),
   setZoom: vi.fn(),
   goToPage: vi.fn(),
-  changeSort: vi.fn(),
+  setSort: vi.fn(),
   changePerPage: vi.fn(),
 }));
 
@@ -136,6 +137,7 @@ beforeEach(() => {
     searchQuery: "",
     sceneState: "normal",
     cacheOnly: false,
+    sortKey: "date",
     windowRelaxed: false,
     queryBoxes: [],
     cachedMissing: [],
@@ -359,20 +361,31 @@ describe("the pane", () => {
     expect(getTabView().footer.knownPages).toBe(50);
   });
 
-  it("locks the search box until the whole filmography is stored", () => {
+  it("lets the search read the store while the filmography is paged", () => {
     mountPane();
     sessionState.tabComplete = false;
     sessionState.cachedMissing = [];
     renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
-    // Each control carries the state and the reason, not a wrapper around
-    // them: there is no wrapper to carry it in the first place.
+    // A source has no search, so a query reads stored rows instead of waiting
+    // for the whole filmography.
     const input = container.querySelector(
       ".filtered-list-toolbar > .search-term-input .clearable-text-field"
     );
-    expect(input?.hasAttribute("disabled")).toBe(true);
-    expect(input?.getAttribute("title")).toContain("full filmography");
+    expect(input?.hasAttribute("disabled")).toBe(false);
+
+    sessionState.searchQuery = "abc";
+    renderTabContent();
+    renderUI(React.createElement(TabPane, null));
+    const toggle = container.querySelector(
+      "[data-sdr-cache-toggle]"
+    ) as HTMLButtonElement;
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.getAttribute("aria-label")).toBe(
+      "Search needs stored rows: this list reads the cache"
+    );
+    sessionState.searchQuery = "";
   });
 
   it("shows Stash's loading panel in place of the grid while a page is read", () => {

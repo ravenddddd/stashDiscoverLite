@@ -11,15 +11,8 @@ import type { SceneStateFilter } from "@/config/scene-state";
 import { t, tn } from "@/lib/i18n";
 import {
   Button,
-  ButtonGroup,
   ButtonToolbar,
-  Dropdown,
-  DropdownItem,
-  DropdownMenu,
-  DropdownToggle,
   faCalendarCheck,
-  faCaretDown,
-  faCaretUp,
   faHardDrive,
   Icon,
   OverlayTrigger,
@@ -48,15 +41,27 @@ export function FilteredToolbar(props: {
   selecting?: boolean;
   /** Hide the date sort (a ranking's own order is the sort). */
   showSort?: boolean;
-  /** The sort key in use, when it is not the native `date`. */
+  /** The sort key in use (config/sort). */
   sortBy?: string;
-  /**
-   * Sort keys the plugin names itself (the native select only formats Stash's
-   * own message ids). Provided, the toolbar draws the same dropdown with
-   * these labels; omitted, it draws Stash's `SortBySelect`.
-   */
-  sortOptions?: Array<{ value: string; label: string }>;
+  /** The keys the control offers: Stash's own message ids, or plugin labels. */
+  sortOptions?: Array<{ value: string; messageID?: string; label?: string }>;
   onSortBy?(value: string): void;
+  /**
+   * Draws Stash's reshuffle button beside the direction arrow while the sort
+   * is `random`: a new shuffle seed, same key.
+   */
+  onReshuffleSort?(): void;
+  /**
+   * Whether the sort control is locked. Defaults to the list's own lock; a
+   * paged list that can sort from the store passes false while its search box
+   * stays locked.
+   */
+  sortLocked?: boolean;
+  /**
+   * Whether the search box is locked. Defaults to the list's own lock; a tab
+   * whose search reads the store passes false.
+   */
+  searchLocked?: boolean;
   /** Hide the released switch (a surface that is not date-windowed). */
   showReleased?: boolean;
   /** Cache-only at the page layer; the button appears only when wired. */
@@ -132,55 +137,32 @@ export function FilteredToolbar(props: {
         placeholder={tn("actions.search") + "…"}
         onCompositionStart={() => setComposing(true)}
         onCompositionEnd={() => setComposing(false)}
-        disabled={locked}
-        title={lockTitle}
+        disabled={props.searchLocked ?? locked}
+        title={props.searchLocked === false ? undefined : lockTitle}
       />
 
-      {props.showSort === false ? null : props.sortOptions ? (
-        <Dropdown as={ButtonGroup} className="sort-by-select">
-          <DropdownToggle variant="secondary">
-            {
-              props.sortOptions.find((option) => option.value === props.sortBy)
-                ?.label
-            }
-          </DropdownToggle>
-          <DropdownMenu>
-            {props.sortOptions.map((option) => (
-              <DropdownItem
-                key={option.value}
-                active={option.value === props.sortBy}
-                onClick={() => props.onSortBy?.(option.value)}
-              >
-                {option.label}
-              </DropdownItem>
-            ))}
-          </DropdownMenu>
-          <Button
-            variant="secondary"
-            onClick={() =>
-              props.onSortDirection(
-                props.sortDirection === "desc" ? "asc" : "desc"
-              )
-            }
-          >
-            <Icon
-              icon={props.sortDirection === "desc" ? faCaretDown : faCaretUp}
-            />
-          </Button>
-        </Dropdown>
-      ) : (
+      {props.showSort === false ? null : (
         <SortBySelect
-          sortBy="date"
+          sortBy={props.sortBy ?? "date"}
           sortDirection={props.sortDirection}
-          options={[{ value: "date", messageID: "date" }]}
-          onChangeSortBy={() => undefined}
+          options={
+            props.sortOptions?.length
+              ? props.sortOptions.map((option) => ({
+                  value: option.value,
+                  messageID: option.messageID ?? "",
+                  label: option.label,
+                }))
+              : [{ value: "date", messageID: "date" }]
+          }
+          onChangeSortBy={(value) => props.onSortBy?.(String(value ?? ""))}
+          onReshuffleRandomSort={props.onReshuffleSort}
           onChangeSortDirection={() =>
             props.onSortDirection(
               props.sortDirection === "desc" ? "asc" : "desc"
             )
           }
-          disabled={locked}
-          title={lockTitle}
+          disabled={props.sortLocked ?? locked}
+          title={props.sortLocked === false ? undefined : lockTitle}
         />
       )}
 

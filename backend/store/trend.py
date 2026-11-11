@@ -6,7 +6,7 @@ refresh of page one replaces the previous ordering, because a rank is an
 observation of one moment, not a property of the row.
 """
 
-from . import db
+from . import db, search, shuffle
 
 MAX_ROWS = 5000
 
@@ -32,7 +32,9 @@ def clear(conn, endpoint):
     conn.commit()
 
 
-def _filter_clause(missing_only=False, decision=None, released_before=None):
+def _filter_clause(
+    missing_only=False, decision=None, released_before=None, q=None
+):
     """The WHERE continuation `page` and `filtered_count` share.
 
     `missing_only` leaves out the rows the library owns, by the same
@@ -97,37 +99,124 @@ def _filter_clause(missing_only=False, decision=None, released_before=None):
             " AND s.release_date <= ?)"
         )
         params.append(released_before)
+    # The free-text search runs over the ranking's own scenes, with the same
+    # fields the catalog read uses.
+    for term in search.terms(q):
+        field_sql, values = search.clause(term)
+        clause += (
+            " AND EXISTS (SELECT 1 FROM scenes s"
+            " WHERE s.endpoint = t.endpoint AND s.box_scene_id = t.scene_id"
+            " AND " + field_sql + ")"
+        )
+        params.extend(values)
     return clause, params
 
 
+def _order(sort, direction):
+    """The JOIN and ORDER BY a ranking read uses for `sort` and `direction`.
+
+    The ranking's own order is `hot` with `desc` — hottest first, which is
+    `rank` ascending. Every other key orders the same rows by the catalog
+    column of that name, which needs the `scenes` join. Text keys keep empty
+    values last; decision time is the same join the catalog read uses.
+    """
+    key = str(sort or "hot").strip().lower()
+    ascending = str(direction or "desc").strip().lower() == "asc"
+    if key == "hot":
+        return "", " ORDER BY t.rank" if not ascending else " ORDER BY t.rank DESC"
+    turn = "ASC" if ascending else "DESC"
+    if key == "marked":
+        join = (
+            " LEFT JOIN (SELECT key, MAX(created_at) AS marked_at"
+            " FROM decisions GROUP BY key) dm"
+            " ON dm.key = lower(t.endpoint || ':' || t.scene_id)"
+        )
+        return join, (
+            " ORDER BY dm.marked_at IS NULL, dm.marked_at "
+            + turn
+            + ", t.rank"
+        )
+    if key in ("duration", "studio", "code", "title"):
+        join = (
+            " JOIN scenes s ON s.endpoint = t.endpoint"
+            " AND s.box_scene_id = t.scene_id"
+        )
+        if key == "duration":
+            return join, " ORDER BY s.duration " + turn + ", t.rank"
+        column = {
+            "studio": "s.studio_name",
+            "code": "s.code",
+            "title": "s.title",
+        }[key]
+        return join, (
+            " ORDER BY ({0} IS NULL OR {0} = '') ASC, {0} {1},"
+            " t.rank".format(column, turn)
+        )
+    if key in ("tag_count", "performer_count"):
+        table = "scene_tags" if key == "tag_count" else "scene_performers"
+        return "", (
+            " ORDER BY (SELECT COUNT(*) FROM " + table + " x"
+            " WHERE x.endpoint = t.endpoint"
+            " AND x.box_scene_id = t.scene_id) "
+            + turn
+            + ", t.rank"
+        )
+    return "", " ORDER BY t.rank"
+
+
 def page(conn, endpoint, limit, offset, missing_only=False, decision=None,
-         released_before=None):
-    """`(scene_id, rank)` in rank order, under the shared filters.
+         released_before=None, sort=None, direction=None, seed=None, q=None):
+    """`(scene_id, rank)` in the requested order, under the shared filters.
 
     Both clauses run before LIMIT/OFFSET, so the page is a slice of the
-    filtered ranking and its order is unchanged.
+    filtered ranking and its order is stable across page turns.
     """
-    clause, params = _filter_clause(missing_only, decision, released_before)
+    clause, params = _filter_clause(
+        missing_only, decision, released_before, q
+    )
+    if str(sort or "").strip().lower() == "random":
+        # Ranked here: SQLite has no seedable hash (see `shuffle`).
+        pairs = [
+            (row[0], int(row[1]))
+            for row in conn.execute(
+                "SELECT t.scene_id, t.rank FROM trend t"
+                " WHERE t.endpoint=?"
+                + clause,
+                [endpoint, *params],
+            )
+        ]
+        descending = str(direction or "desc").strip().lower() == "desc"
+        pairs.sort(
+            key=lambda pair: shuffle.rank(endpoint, pair[0], seed),
+            reverse=descending,
+        )
+        return pairs[offset:offset + limit]
+    join, order = _order(sort, direction)
     return [
         (row[0], int(row[1]))
         for row in conn.execute(
-            "SELECT t.scene_id, t.rank FROM trend t WHERE t.endpoint=?"
+            "SELECT t.scene_id, t.rank FROM trend t"
+            + join
+            + " WHERE t.endpoint=?"
             + clause
-            + " ORDER BY t.rank LIMIT ? OFFSET ?",
+            + order
+            + " LIMIT ? OFFSET ?",
             [endpoint, *params, limit, offset],
         )
     ]
 
 
 def filtered_count(conn, endpoint, missing_only=False, decision=None,
-                   released_before=None):
+                   released_before=None, q=None):
     """How many stored ranking rows the same filters leave.
 
     The page's `count` is its own length; this is the list's size, which the
     pager needs — "wanted" on a 200-row ranking may hold four rows, and the
     index must say four, not two hundred.
     """
-    clause, params = _filter_clause(missing_only, decision, released_before)
+    clause, params = _filter_clause(
+        missing_only, decision, released_before, q
+    )
     return int(
         conn.execute(
             "SELECT COUNT(*) FROM trend t WHERE t.endpoint=?" + clause,

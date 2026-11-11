@@ -348,6 +348,16 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             # "released only" (the default) drops those, the same way the
             # catalog read does.
             released_before=None if include_upcoming else _today(),
+            # A local order (duration, studio, decision time) reads the same
+            # stored ranking; the source only ever gives its own rank order.
+            # Reversing the rank needs no source read either.
+            sort=payload.get("sort"),
+            direction=payload.get("direction"),
+            # The shuffle seed rides with the page layer; a ranking served
+            # without a source walk keeps the same shuffle across turns.
+            seed=payload.get("seed") if cached_only else None,
+            # A search is a stored-rows filter too: the source has no search.
+            q=payload.get("q") if cached_only else None,
         )
         # What the filters leave of the stored ranking. A trend page's `count`
         # is its own length, so without this a "wanted" view of a 200-row
@@ -358,6 +368,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             missing_only=payload.get("missing_only") is True,
             decision=_decision_mode(payload),
             released_before=None if include_upcoming else _today(),
+            q=payload.get("q") if cached_only else None,
         )
         cards = catalog.cards_for(
             conn, [(endpoint, scene_id) for scene_id, _ in pairs], plugin_dir
@@ -380,6 +391,12 @@ def stream(conn, payload, plugin_dir=None, stash=None):
                 "offset": offset,
                 "released_only": not include_upcoming,
                 "today": _today(),
+                # A local order only makes sense over the stored rows; the
+                # caller asks for it together with `cached_only`.
+                "sort": payload.get("sort") if cached_only else None,
+                "direction": payload.get("direction") if cached_only else None,
+                "seed": payload.get("seed") if cached_only else None,
+                "q": payload.get("q") if cached_only else None,
                 **_entity_filter(kind, target_id),
             }),
         )

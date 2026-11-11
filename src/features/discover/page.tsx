@@ -43,6 +43,17 @@ import { SceneStatePicker } from "./ui/scene-state-picker";
 import { StateBox, errText } from "./ui/status";
 import { Tabs } from "./ui/tabs";
 import { cacheOnlyFromSearch, withCacheParam } from "@/config/cache-preference";
+import { searchFromSearch, withSearchParam } from "@/config/search";
+import {
+  defaultSortFor,
+  randomSeed,
+  sameSort,
+  sortAllowed,
+  sortFromSearch,
+  withSortParams,
+  type SortDir,
+  type SortKey,
+} from "@/config/sort";
 import { DISCOVER_PATH } from "@/constants";
 import { EXTRA_VIEWS, MODE_VIEWS, VIEWS } from "./views/nav";
 import { DrillView } from "./views/drill";
@@ -325,15 +336,32 @@ const ENTITY_VIEWS = new Set(["perfFilter", "studioFilter", "tagFilter"]);
 
 const PAGE_VIEWS = new Set([...PAGED_VIEWS, ...ENTITY_VIEWS]);
 
+/** The views whose address names a sort (every list, not overview/settings). */
+const SORT_VIEWS = new Set([...MODE_VIEWS, ...ENTITY_VIEWS]);
+
 /** The address a view is shown at, the page and the filters included. */
 export function pathForView(view: string): string {
-  const base = withCacheParam(
+  const filtered = withCacheParam(
     withSceneStateParam(
       withUpcomingParam(viewPath(view), _dp.includeUpcoming),
       _dp.sceneState
     ),
     _dp.cacheOnly
   );
+  // The sort and the search name the list on screen; an address built for
+  // another view (a tab helper, a stale caller) must not borrow them, and a
+  // sort key that view does not offer is not written.
+  let base = filtered;
+  if (SORT_VIEWS.has(view) && view === _dp.view) {
+    base = withSearchParam(base, _dp.search);
+    if (sortAllowed(view, _dp.sortKey)) {
+      base = withSortParams(
+        base,
+        { key: _dp.sortKey, dir: _dp.sortDir, seed: _dp.sortSeed },
+        defaultSortFor(view)
+      );
+    }
+  }
   // The page-layer source belongs to the windowed views, which choose it on
   // the page; an entity page names the source its card came from through
   // `endpoint` in `viewPath`, so the two never mix. The page is every list's.
@@ -400,11 +428,18 @@ function viewPath(view: string): string {
  * re-read; without one there is nothing to drop and nothing to reload.
  */
 function dropPageFilters(): boolean {
+  const fallback = defaultSortFor(_dp.view);
+  const sortCarried = !sameSort(
+    { key: _dp.sortKey, dir: _dp.sortDir },
+    fallback
+  );
   if (
     _dp.includeUpcoming === null &&
     _dp.sceneState === null &&
     _dp.sourceEndpoint === null &&
-    _dp.cacheOnly === null
+    _dp.cacheOnly === null &&
+    !sortCarried &&
+    !_dp.search
   ) {
     return false;
   }
@@ -412,6 +447,10 @@ function dropPageFilters(): boolean {
   _dp.sceneState = null;
   _dp.sourceEndpoint = null;
   _dp.cacheOnly = null;
+  _dp.sortKey = fallback.key;
+  _dp.sortDir = fallback.dir;
+  _dp.sortSeed = 0;
+  _dp.search = "";
   reloadViewData();
   return true;
 }
@@ -522,6 +561,13 @@ function beginPage(pathname: string): void {
     _dp.page = PAGE_VIEWS.has(_dp.view)
       ? (pageFromSearch(String(window.location.search || "")) ?? 1)
       : 1;
+    const picked = sortFromSearch(String(window.location.search || ""));
+    const fallback = defaultSortFor(_dp.view);
+    const usable = picked && sortAllowed(_dp.view, picked.key) ? picked : null;
+    _dp.sortKey = usable?.key ?? fallback.key;
+    _dp.sortDir = usable?.dir ?? fallback.dir;
+    _dp.sortSeed = usable?.seed ?? 0;
+    _dp.search = searchFromSearch(String(window.location.search || "")) ?? "";
     locSeen =
       String(window.location.pathname || "") +
       String(window.location.search || "");
@@ -529,7 +575,6 @@ function beginPage(pathname: string): void {
     /* no location: the default view */
   }
   const prefs = dpPrefs();
-  if (prefs.sort) _dp.sort = String(prefs.sort);
   const size = toNum(prefs.csize, 1);
   _dp.csize = size >= 0 && size <= 2 ? size : 1;
 }
@@ -551,6 +596,15 @@ export function switchView(view: string): void {
   const changed = _dp.view !== view;
   _dp.view = view;
   _dp.page = 1;
+  if (changed) {
+    // The sort and the search belong to the list they were chosen on: another
+    // view opens in its own order, with its own (empty) query.
+    const fallback = defaultSortFor(view);
+    _dp.sortKey = fallback.key;
+    _dp.sortDir = fallback.dir;
+    _dp.sortSeed = 0;
+    _dp.search = "";
+  }
   // The toolbars' filters belong to the list they were pressed in. Carrying
   // one to another view would make the session pick — or the default behind
   // it — look ignored, so a view change starts from the lower layers. A view
@@ -641,6 +695,48 @@ export function setPage(page: number): void {
   if (_dp.page === next) return;
   _dp.page = next;
   replaceAddress(pathForView(_dp.view));
+  notifyPage();
+}
+
+/**
+ * Sets the list's free-text search and re-reads it.
+ *
+ * The query is the page layer (config/search): it rides in the address and is
+ * forgotten with the list. A different query is a different list, so the read
+ * restarts at page 1. A source has no search, so a source-backed list answers
+ * from the store — `resolveBase` derives the cache, and the toolbar says why.
+ */
+export function setSearch(query: string): void {
+  const next = String(query ?? "").trim();
+  if (_dp.search === next) return;
+  _dp.search = next;
+  _dp.page = 1;
+  if (SORT_VIEWS.has(_dp.view)) replaceAddress(pathForView(_dp.view));
+  reloadViewDataForFilter();
+  notifyPage();
+}
+
+/**
+ * Sets the list's sort and re-reads it.
+ *
+ * The choice is the page layer (config/sort): it rides in the address and is
+ * forgotten with the list. A different order is a different list, so the read
+ * restarts at page 1. A key the source cannot serve makes the list read the
+ * cache (`resolveBase`), and the toolbar draws the cache switch locked.
+ */
+export function setSort(key: SortKey, dir: SortDir): void {
+  const sameChoice = _dp.sortKey === key && _dp.sortDir === dir;
+  // Picking random again draws a new seed — that is the reshuffle. Any other
+  // key carries no seed.
+  if (sameChoice && key !== "random") return;
+  _dp.sortKey = key;
+  _dp.sortDir = dir;
+  _dp.sortSeed = key === "random" ? randomSeed() : 0;
+  _dp.page = 1;
+  if (SORT_VIEWS.has(_dp.view)) replaceAddress(pathForView(_dp.view));
+  // Entity pages sort the rows they hold; blanking their datasets would blank
+  // the header for no reason (the same rule the other page filters follow).
+  reloadViewDataForFilter();
   notifyPage();
 }
 
@@ -789,6 +885,23 @@ export function syncViewFromLocation(): void {
   const cacheOnly = cacheOnlyFromSearch(String(window.location.search || ""));
   const cacheOnlyChanged = cacheOnly !== _dp.cacheOnly;
   _dp.cacheOnly = cacheOnly;
+  // The list's order is a page layer too (config/sort). An address that names
+  // none — another entity, another tab — opens in the view's own order.
+  const pickedSort = sortFromSearch(String(window.location.search || ""));
+  const fallbackSort = defaultSortFor(view);
+  const sort =
+    pickedSort && sortAllowed(view, pickedSort.key) ? pickedSort : fallbackSort;
+  const sortChanged = !sameSort(
+    { key: _dp.sortKey, dir: _dp.sortDir, seed: _dp.sortSeed },
+    sort
+  );
+  _dp.sortKey = sort.key;
+  _dp.sortDir = sort.dir;
+  _dp.sortSeed = sort.seed ?? 0;
+  // The search is a page layer too.
+  const query = searchFromSearch(String(window.location.search || "")) ?? "";
+  const searchChanged = query !== _dp.search;
+  _dp.search = query;
   _dp.perfId = performerIdFromPath(pathname);
   _dp.studioId = studioIdFromPath(pathname);
   _dp.tagId = tagIdFromPath(pathname);
@@ -807,6 +920,8 @@ export function syncViewFromLocation(): void {
       sceneStateChanged ||
       cacheOnlyChanged ||
       sourceChanged ||
+      sortChanged ||
+      searchChanged ||
       (pageChanged && PAGED_VIEWS.has(view))
     ) {
       reloadViewData();
@@ -818,6 +933,8 @@ export function syncViewFromLocation(): void {
       upcomingChanged ||
       sceneStateChanged ||
       cacheOnlyChanged ||
+      sortChanged ||
+      searchChanged ||
       pageChanged ||
       sourceChanged
     ) {
@@ -911,6 +1028,24 @@ export function Page(props: PageRouteProps = {}): unknown {
     const sceneStateChanged = sceneState !== _dp.sceneState;
     _dp.sceneState = sceneState;
     if (!view) return;
+    // The sort is a page layer as well: the address names it, or the view's
+    // own order answers.
+    const pickedSort = sortFromSearch(String(locationSearch || ""));
+    const fallbackSort = defaultSortFor(view);
+    const sort =
+      pickedSort && sortAllowed(view, pickedSort.key)
+        ? pickedSort
+        : fallbackSort;
+    const sortChanged = !sameSort(
+      { key: _dp.sortKey, dir: _dp.sortDir, seed: _dp.sortSeed },
+      sort
+    );
+    _dp.sortKey = sort.key;
+    _dp.sortDir = sort.dir;
+    _dp.sortSeed = sort.seed ?? 0;
+    const query = searchFromSearch(String(locationSearch || "")) ?? "";
+    const searchChanged = query !== _dp.search;
+    _dp.search = query;
     // A list address may name another page (back/forward, an edited link).
     const page = PAGE_VIEWS.has(view)
       ? (pageFromSearch(String(locationSearch || "")) ?? 1)
@@ -921,6 +1056,8 @@ export function Page(props: PageRouteProps = {}): unknown {
       if (
         upcomingChanged ||
         sceneStateChanged ||
+        sortChanged ||
+        searchChanged ||
         (pageChanged && PAGED_VIEWS.has(view))
       ) {
         reloadViewData();
@@ -931,6 +1068,8 @@ export function Page(props: PageRouteProps = {}): unknown {
         tagTabChanged ||
         upcomingChanged ||
         sceneStateChanged ||
+        sortChanged ||
+        searchChanged ||
         pageChanged
       ) {
         notifyPage();

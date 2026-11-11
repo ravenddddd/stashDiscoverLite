@@ -121,16 +121,19 @@ still respects the range and the cap.
   absent, and every read maps it to one set of flags (`config/scene-state`).
 - The "released only" toggle is a filter, not a second stream: when the first
   pages are pre-orders, the operation keeps fetching until the filtered slice
-  is full or the twenty-page cap is reached.
+  is full or the list's page cap is reached (two for the view lists, twenty
+  for an entity).
 - A decision view (`only_wanted` / `only_ignored`) is a view over the rows
   already stored — it never walks the source to fill its slice. Walking a
   large filmography for the few marked rows is a request storm that made the
   tab look stuck; the page simply shows what the store has.
 - The performer/studio/tag tab counts two things — the source's total (cached
   in `stream_state.total`) and the library's own count (a Stash query, the tag
-  criterion for a tag) — and pages the difference. Filtering and sorting stay
-  disabled until `pages * 100 >= total`, because sorting one page of a
-  date-ordered list is not sorting the list.
+  criterion for a tag) — and pages the difference. Search stays disabled until
+  `pages * 100 >= total`; the sort works in both modes. A stored-rows order
+  (anything but the stream's own date-descending order, or the newest list's
+  or ranking's source order on the Discover page) reads the cache instead of a
+  source page, and the cache switch shows that as its lock reason.
 - Every `missing_only` read reconciles the ownership mirror first. The mirror
   is read from Stash's own SQLite file (`scene_stash_ids`), not from GraphQL:
   the path comes from `configuration.general.databasePath` and the file is
@@ -167,6 +170,10 @@ still respects the range and the cap.
 - A ranking or the newest list keeps at most two source pages (~200 scenes)
   in the store on its own; an entity's filmography may keep twenty, and the
   deeper reaches need `Scan`.
+- The search is a page-layer query (`?q=`) over the stored card fields and the
+  entities they carry: title, code, details, director, studio, performer and
+  tag names with their aliases (`backend/store/search.py`). A searched
+  source-backed list reads the cache, because a source has no search.
 - "Subscribed recent" covers the subscription window only (30 days by
   default); older scenes need the tab or a manual `Scan`.
 - The "newest" view is the source's own newest list (`catalog.stream:

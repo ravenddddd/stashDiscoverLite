@@ -32,6 +32,8 @@ import {
   setIncludeUpcoming,
   setPage,
   setSceneState,
+  setSearch,
+  setSort,
   setSourceEndpoint,
   switchPerfTab,
   switchStudioTab,
@@ -80,6 +82,8 @@ export function installDiscoverPage(): void {
     },
     loadDataset: (key, force) => loadDataset(key, force),
     setPage: (page) => setPage(page),
+    setSort: (key, dir) => setSort(key, dir),
+    setSearch: (query) => setSearch(query),
     setSourceEndpoint: (endpoint) => setSourceEndpoint(endpoint),
     ensureViewData: () => {
       ensureData(viewDataKeys(_dp.view));

@@ -12,10 +12,12 @@
  * from elsewhere cannot drop it, and back/forward move the list.
  */
 import type { SceneStateFilter } from "@/config/scene-state";
+import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
+import { markedAt } from "@/stores/decisions";
 import { flushSyncWork, React } from "@/ui/react";
 import { pageActions } from "../context";
 import { dpPrefs, pageState, toNum } from "../state";
-import { filterItems, sortItems } from "../ui/dom";
+import { sortItems } from "../ui/dom";
 import { FilteredToolbar } from "@/ui/filtered-toolbar";
 import { SceneGrid, SceneListView } from "@/ui/scene-list";
 import { registerListPager } from "@/ui/list-pager";
@@ -50,15 +52,14 @@ export function FilterScenes(props: {
   /** The entity's source switch, drawn after the page size. */
   sourceSwitch?: unknown;
 }): unknown {
-  const [search, setSearch] = React.useState("");
-  const [sortDirection, setSortDirection] = React.useState<"asc" | "desc">(
-    "desc"
-  );
   const [perPage, setPerPage] = React.useState(() =>
     toNum(dpPrefs().perPage, 40)
   );
   const [zoom, setZoom] = React.useState(1);
   const page = pageState.page;
+  // The page layers (config/sort, config/search): the entity pages are local
+  // lists, and their rows already carry the server's search.
+  const choice = { key: pageState.sortKey, dir: pageState.sortDir };
 
   // The scene dialog's page edges. The shared shell registers them; a
   // performer page can mount this list twice (one per tab), so `owns`
@@ -68,9 +69,11 @@ export function FilterScenes(props: {
   const itemsRef = React.useRef(props.items);
   itemsRef.current = props.items;
 
-  const all = sortItems(
-    filterItems(props.items, search),
-    sortDirection === "asc" ? "date-asc" : "date-desc"
+  const all = sortItems(props.items, choice, (item) =>
+    markedAt(
+      String((item as { endpoint?: string }).endpoint ?? ""),
+      String((item as { scene?: { id?: string | number } }).scene?.id ?? "")
+    )
   );
   const totalPages = Math.max(1, Math.ceil(all.length / perPage));
   const current = Math.min(page, totalPages);
@@ -102,13 +105,19 @@ export function FilterScenes(props: {
     <SceneListView
       toolbar={
         <FilteredToolbar
-          search={search}
-          onSearch={(value) => {
-            setSearch(value);
-            goTo(1);
+          search={pageState.search}
+          onSearch={(value) => pageActions().setSearch?.(value)}
+          sortBy={choice.key}
+          sortOptions={sortOptions(pageState.view)}
+          onSortBy={(key) => {
+            const next = key as SortKey;
+            pageActions().setSort?.(next, defaultDirFor(next));
           }}
-          sortDirection={sortDirection}
-          onSortDirection={setSortDirection}
+          onReshuffleSort={() => pageActions().setSort?.("random", choice.dir)}
+          sortDirection={choice.dir}
+          onSortDirection={(direction) =>
+            pageActions().setSort?.(choice.key, direction)
+          }
           perPage={perPage}
           onPerPage={(size) => {
             setPerPage(size);

@@ -18,16 +18,18 @@ import { SourceSwitch } from "@/ui/source-switch";
 import { SelectionBar } from "./selection-bar";
 import {
   changePerPage,
-  changeSort,
   scanEntity,
   setCacheOnly,
   setReleasedOnly,
   setSceneState,
   setSearchQuery,
+  setSort,
   setSource,
   setZoom,
 } from "../controller";
 import { cacheOnlyForced } from "@/config/cache-preference";
+import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
+import { tabSortImplied } from "../data/sources";
 
 export function TabToolbar(): unknown {
   const state = useTabView((view) => view.toolbar);
@@ -35,21 +37,47 @@ export function TabToolbar(): unknown {
   if (!state.visible) return null;
 
   const locked = !state.filterable;
-  // Two reasons lock the cache switch, and they read differently: a stored
-  // whole list has nothing left to fetch, while a decision view is a view of
-  // the plugin's own records.
+  // The cache switch locks for a reason the reader can see: a stored whole
+  // list, a search or a stored-rows sort (both need local rows), or a decision
+  // view over the plugin's own records.
+  const sortImplied = tabSortImplied();
+  const searching = (state.searchQuery || "").trim().length > 0;
+  const cacheLocked =
+    cacheOnlyForced(state.sceneState) ||
+    state.filterable ||
+    sortImplied ||
+    searching;
   const cacheLockedHint = t(
-    state.filterable ? "dp.cache.stored" : "dp.cache.locked"
+    state.filterable
+      ? "dp.cache.stored"
+      : searching
+        ? "dp.cache.searched"
+        : sortImplied
+          ? "dp.cache.sorted"
+          : "dp.cache.locked"
   );
 
   return (
     <FilteredToolbar
       search={state.searchQuery}
-      onSearch={setSearchQuery}
-      sortDirection={state.sortDir === "ASC" ? "asc" : "desc"}
-      onSortDirection={(direction) =>
-        changeSort(direction === "asc" ? "ASC" : "DESC")
+      onSearch={(query) => void setSearchQuery(query)}
+      // A search and a sort both read the store, so neither waits for the
+      // whole filmography; only the scan button's mode does.
+      searchLocked={false}
+      sortBy={state.sortKey}
+      sortOptions={sortOptions("tab")}
+      onSortBy={(key) => {
+        const next = key as SortKey;
+        void setSort(next, defaultDirFor(next));
+      }}
+      onReshuffleSort={() =>
+        void setSort("random", state.sortDir === "ASC" ? "asc" : "desc")
       }
+      sortDirection={state.sortDir === "ASC" ? "asc" : "desc"}
+      onSortDirection={(direction) => void setSort(state.sortKey, direction)}
+      // A paged list can sort from the store; only its search box waits for
+      // the whole filmography.
+      sortLocked={false}
       perPage={state.perPage}
       onPerPage={(size) => void changePerPage(size)}
       zoom={state.zoom}
@@ -59,10 +87,9 @@ export function TabToolbar(): unknown {
       releasedOnly={state.releasedOnly}
       onReleasedOnly={(on) => void setReleasedOnly(on)}
       // The page layer, like the released and scene filters: the read
-      // restarts at page 1 when it changes. A decision filter or a stored
-      // whole list has no source answer to switch to, so it is drawn locked.
-      cacheOnly={state.cacheOnly}
-      cacheOnlyLocked={cacheOnlyForced(state.sceneState) || state.filterable}
+      // restarts at page 1 when it changes.
+      cacheOnly={state.cacheOnly || sortImplied || searching}
+      cacheOnlyLocked={cacheLocked}
       cacheOnlyLockedHint={cacheLockedHint}
       onCacheOnly={(on) => void setCacheOnly(on)}
       sceneState={state.sceneState}

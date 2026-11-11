@@ -8,6 +8,7 @@
  * page registers (the store bridge belongs to the main bundle).
  */
 import type { SceneStateFilter } from "@/config/scene-state";
+import type { SortDir, SortKey } from "@/config/sort";
 import { t } from "@/lib/i18n";
 
 export const LS_PREFIX = "SDR:dp:";
@@ -38,10 +39,12 @@ export interface PageState {
    * page that can only be empty again. Cleared when the dataset is.
    */
   ceilings: Record<string, number>;
-  /** The drill view's sort key, from the toolbar. */
-  sort: string;
-  /** The cached list's sort (date-desc|date-asc|marked-desc|marked-asc). */
-  cachedSort: string;
+  /** The list's sort key, from the address or the view's default. */
+  sortKey: SortKey;
+  /** Its direction (`asc` or `desc`). */
+  sortDir: SortDir;
+  /** The shuffle seed, when the sort is `random`; 0 otherwise. */
+  sortSeed: number;
   /** The configured stash-boxes, for the source select. */
   boxes: unknown[];
   /** Performer-filter view: the actorsWithNew group it came from. */
@@ -106,8 +109,9 @@ export const pageState: PageState = {
   search: "",
   page: 1,
   ceilings: {},
-  sort: "date-desc",
-  cachedSort: "date-desc",
+  sortKey: "date",
+  sortDir: "desc",
+  sortSeed: 0,
   boxes: [],
   perfGroup: null,
   perfId: null,

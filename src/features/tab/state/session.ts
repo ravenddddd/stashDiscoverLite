@@ -1,5 +1,6 @@
 import type { StashBox } from "@/config/boxes";
 import type { SceneStateFilter } from "@/config/scene-state";
+import type { SortKey } from "@/config/sort";
 import type { EntitySource } from "@/config/source-order";
 import type { MissingSceneItem } from "@/features/tab/data/catalog-tab";
 
@@ -38,7 +39,11 @@ export interface SessionState {
   // view
   perPage: number;
   currentPage: number;
+  /** The list's sort key (config/sort), a page layer from the address. */
+  sortKey: SortKey;
   sortDir: SortDirection;
+  /** The shuffle seed, when the sort is `random`; 0 otherwise. */
+  sortSeed: number;
   /** A page the address asked for, applied once the first read answers. */
   pendingPage: number | null;
   /** The Discover tab is the pane on screen: only then does it own the URL. */
@@ -123,7 +128,9 @@ export const sessionState: SessionState = {
   loadInitiated: false,
   perPage: 40,
   currentPage: 1,
+  sortKey: "date",
   sortDir: "DESC",
+  sortSeed: 0,
   pendingPage: null,
   tabActive: false,
   zoom: 1,

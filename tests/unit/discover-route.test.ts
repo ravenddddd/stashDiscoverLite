@@ -263,6 +263,48 @@ describe("the page in the address", () => {
     );
   });
 
+  it("names the list's sort, and leaves the default out", () => {
+    pageState.view = "newest";
+    pageState.sortKey = "marked";
+    pageState.sortDir = "asc";
+    expect(pathForView("newest")).toBe(
+      "/plugins/stashDiscoverLite/films?mode=newest&sort=marked&dir=asc"
+    );
+    // The view's own order needs no parameters, and a key it cannot offer
+    // (the ranking's) is not written at all.
+    pageState.sortKey = "date";
+    pageState.sortDir = "desc";
+    expect(pathForView("newest")).toBe(
+      "/plugins/stashDiscoverLite/films?mode=newest"
+    );
+    pageState.sortKey = "hot";
+    expect(pathForView("newest")).toBe(
+      "/plugins/stashDiscoverLite/films?mode=newest"
+    );
+    pageState.sortKey = "random";
+    pageState.sortDir = "desc";
+    pageState.sortSeed = 42;
+    expect(pathForView("newest")).toBe(
+      "/plugins/stashDiscoverLite/films?mode=newest&sort=random&dir=desc&seed=42"
+    );
+    pageState.sortKey = "date";
+    pageState.sortSeed = 0;
+  });
+
+  it("names the list's search, and drops it when empty", () => {
+    pageState.view = "newest";
+    pageState.sortKey = "date";
+    pageState.sortDir = "desc";
+    pageState.search = "alpha";
+    expect(pathForView("newest")).toBe(
+      "/plugins/stashDiscoverLite/films?mode=newest&q=alpha"
+    );
+    pageState.search = "";
+    expect(pathForView("newest")).toBe(
+      "/plugins/stashDiscoverLite/films?mode=newest"
+    );
+  });
+
   it("names the list's source for the windowed views", () => {
     pageState.view = "newest";
     pageState.page = 1;

@@ -7,6 +7,7 @@
  * registry. The page installs it after the functions exist.
  */
 import type { SceneStateFilter } from "@/config/scene-state";
+import type { SortDir, SortKey } from "@/config/sort";
 
 export interface PageActions {
   /** Rebuild the content area from the current state. */
@@ -57,6 +58,18 @@ export interface PageActions {
    * itself; this only moves the number so a reload or a link opens it.
    */
   setPage?(page: number): void;
+  /**
+   * Set the list's sort (config/sort): it rides in the address, starts the
+   * list over at page 1 and re-reads it. A sort the source cannot serve makes
+   * the list read the cache.
+   */
+  setSort?(key: SortKey, dir: SortDir): void;
+  /**
+   * Set the list's free-text search (config/search): it rides in the address,
+   * starts the list at page 1 and re-reads it. A source has no search, so a
+   * source-backed list reads the cache.
+   */
+  setSearch?(query: string): void;
   /**
    * Open one entity on another source's page, the address naming both the
    * entity's id there and that source.

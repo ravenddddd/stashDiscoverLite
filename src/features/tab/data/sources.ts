@@ -3,15 +3,15 @@
  *
  * Only one source is shown at a time (the tab is about the entity on Stash's
  * own page), and the list is the source's filmography minus what the library
- * already owns. The catalog filters ownership and decisions; this module only
- * applies the search query, and only once the whole list is stored.
+ * already owns. The catalog filters ownership, decisions, search and order;
+ * this module only drops the reader's own ignored scenes.
  */
-import type { BoxScene } from "@/api/box-types";
 import { catalogScenes } from "@/api/catalog";
 import { sceneStateQuery } from "@/config/scene-state";
 import { prefetchImages } from "@/lib/image-cache";
 import { sortMissingScenes } from "@/data/scenes";
-import { isIgnored, kindOf } from "@/stores/decisions";
+import { sortNeedsCache } from "@/config/sort";
+import { isIgnored, kindOf, markedAt } from "@/stores/decisions";
 import { sessionState as _state } from "@/features/tab/state/session";
 import {
   type CatalogTabPage,
@@ -20,9 +20,92 @@ import {
 } from "./catalog-tab";
 import type { MissingSceneItem } from "./catalog-tab";
 
-/** Re-sorts the cache by release date in the current direction. */
+/** The tab's sort as the shared model sees it. */
+function tabSort() {
+  return {
+    key: _state.sortKey,
+    dir: _state.sortDir === "ASC" ? ("asc" as const) : ("desc" as const),
+  };
+}
+
+/**
+ * Whether the sort needs stored rows: the entity stream is date-descending
+ * only, so every other order makes the tab read the cache.
+ */
+export function tabSortImplied(): boolean {
+  return sortNeedsCache("newest", tabSort());
+}
+
+/** Cache-only in use: the reader's pick, or a sort/search needing local rows. */
+export function tabCacheOnly(): boolean {
+  return (
+    _state.cacheOnly || tabSortImplied() || !!(_state.searchQuery || "").trim()
+  );
+}
+
+/** A deterministic rank for one key and seed (FNV-1a, seed mixed twice). */
+function shuffleRank(key: string, seed: number): number {
+  const mixed = seed >>> 0;
+  let hash = (2166136261 ^ mixed) >>> 0;
+  for (let index = 0; index < key.length; index += 1) {
+    hash = Math.imul(hash ^ key.charCodeAt(index), 16777619) >>> 0;
+  }
+  return Math.imul(hash ^ mixed, 16777619) >>> 0;
+}
+
+/** Re-sorts the cache by the current key and direction. */
 export function sortCachedMissing(): void {
-  sortMissingScenes(_state.cachedMissing, _state.sortDir);
+  if (_state.sortKey === "date") {
+    sortMissingScenes(_state.cachedMissing, _state.sortDir);
+    return;
+  }
+  const asc = _state.sortDir === "ASC";
+  const turn = asc ? 1 : -1;
+  const seed = _state.sortSeed;
+  _state.cachedMissing.sort((a, b) => {
+    if (_state.sortKey === "random") {
+      return (
+        (shuffleRank(`${a.endpoint}:${String(a.scene.id ?? "")}`, seed) -
+          shuffleRank(`${b.endpoint}:${String(b.scene.id ?? "")}`, seed)) *
+        turn
+      );
+    }
+    if (_state.sortKey === "marked") {
+      const av = markedAt(a.endpoint, String(a.scene.id ?? ""));
+      const bv = markedAt(b.endpoint, String(b.scene.id ?? ""));
+      if (!av || !bv) {
+        if (!av && !bv) return 0;
+        return av ? -1 : 1;
+      }
+      return (av - bv) * turn;
+    }
+    if (_state.sortKey === "duration") {
+      return ((a.scene.duration || 0) - (b.scene.duration || 0)) * turn;
+    }
+    if (
+      _state.sortKey === "tag_count" ||
+      _state.sortKey === "performer_count"
+    ) {
+      const count = (item: MissingSceneItem): number =>
+        _state.sortKey === "tag_count"
+          ? (item.scene.tags?.length ?? 0)
+          : (item.scene.performers?.length ?? 0);
+      return (count(a) - count(b)) * turn;
+    }
+    const pick = (item: MissingSceneItem): string =>
+      _state.sortKey === "studio"
+        ? String(item.scene.studio?.name ?? "")
+        : _state.sortKey === "title"
+          ? String(item.scene.title || item.scene.code || "")
+          : String(item.scene.code ?? "");
+    const av = pick(a);
+    const bv = pick(b);
+    if (!av || !bv) {
+      if (!av && !bv) return 0;
+      return av ? -1 : 1;
+    }
+    return av.localeCompare(bv) * turn;
+  });
 }
 
 /** The catalog filter that names one entity of each kind. */
@@ -68,7 +151,11 @@ export async function loadTabPage(page: number): Promise<boolean> {
     limit: _state.perPage,
     sceneState: _state.sceneState,
     releasedOnly: _state.releasedOnly,
-    cacheOnly: _state.cacheOnly,
+    cacheOnly: tabCacheOnly(),
+    sort: _state.sortKey,
+    direction: _state.sortDir === "ASC" ? "asc" : "desc",
+    seed: _state.sortSeed,
+    q: _state.searchQuery || undefined,
   });
   applyPage(result);
   // A page past the rows this list holds: remember where it proved to end, go
@@ -135,7 +222,11 @@ export async function confirmTabHead(): Promise<boolean> {
     limit: _state.perPage,
     sceneState: _state.sceneState,
     releasedOnly: _state.releasedOnly,
-    cacheOnly: _state.cacheOnly,
+    cacheOnly: tabCacheOnly(),
+    sort: _state.sortKey,
+    direction: _state.sortDir === "ASC" ? "asc" : "desc",
+    seed: _state.sortSeed,
+    q: _state.searchQuery || undefined,
   });
   if (!result.refreshed) return false;
   // The head moved: everything the counters say came with it.
@@ -163,6 +254,7 @@ export async function loadTabAll(): Promise<boolean> {
     missingOnly: true,
     ...sceneStateQuery(_state.sceneState),
     releasedOnly: _state.releasedOnly,
+    q: _state.searchQuery || undefined,
     limit: 0,
   });
   _state.cachedMissing = result.scenes.map((row) => ({
@@ -220,39 +312,12 @@ function matchesState(item: MissingSceneItem): boolean {
 /**
  * The scenes the current view shows.
  *
- * In the paged mode (the list is not fully stored) the server already returned
- * one page with the ownership and decision filters applied, so the search only
- * runs in the local mode — filtering a page would be a lie about the count.
+ * The server already applied the ownership, decision and search filters (the
+ * search is a stored-rows read, see `tabCacheOnly`), so only the reader's own
+ * ignore records are left to drop.
  */
 export function getFilteredMissing(): MissingSceneItem[] {
-  const local = _state.tabComplete;
-  const base = _state.cachedMissing.filter(matchesState);
-  const query = local ? (_state.searchQuery || "").trim().toLowerCase() : "";
-  if (!query) return base;
-
-  return base.filter((item) => {
-    const scene = item.scene as BoxScene & { director?: string | null };
-    const haystack = [
-      scene.title,
-      scene.code,
-      scene.details,
-      scene.studio?.name,
-      scene.director,
-      (scene.performers ?? [])
-        .map((entry) => entry.performer?.name)
-        .filter(Boolean)
-        .join(" "),
-      (scene.tags ?? [])
-        .map((tag) => tag.name)
-        .filter(Boolean)
-        .join(" "),
-      item.boxName,
-    ]
-      .filter(Boolean)
-      .join(" ")
-      .toLowerCase();
-    return haystack.includes(query);
-  });
+  return _state.cachedMissing.filter(matchesState);
 }
 
 /** The pager's total: the source's count minus what the library owns. */

@@ -11,6 +11,7 @@ import { dpSetPrefs, pageState } from "@/features/discover/state";
 import { DrillView, streamNoteText } from "@/features/discover/views/drill";
 
 const render = vi.fn();
+const setSort = vi.fn();
 
 function scene(id: number) {
   return {
@@ -38,7 +39,9 @@ beforeEach(() => {
   pageState.loading = {};
   pageState.search = "";
   pageState.page = 1;
-  pageState.sort = "";
+  pageState.sortKey = "date";
+  pageState.sortDir = "desc";
+  pageState.sortSeed = 0;
   pageState.ceilings = {};
   setPageActions({
     render,
@@ -52,6 +55,7 @@ beforeEach(() => {
     restoreIgnore: () => true,
     toast: vi.fn(),
     callGQL: vi.fn(),
+    setSort,
   });
 });
 
@@ -129,16 +133,94 @@ describe("the drill view", () => {
     pageState.sceneState = null;
   });
 
+  it("locks the cache switch when the sort needs stored rows", () => {
+    // The newest feed is date-descending only; any other order — another key,
+    // or the same date reversed — reads the store instead.
+    pageState.d = {
+      newest: { items: [scene(1)], count: 1, total: 1, stored: 1 },
+    };
+    pageState.sortKey = "duration";
+    pageState.sortDir = "desc";
+    const sorted = renderTree(
+      React.createElement(DrillView, { view: "newest" })
+    ).container;
+    const toggle = sorted.querySelector(
+      ".sdr-cache-toggle"
+    ) as HTMLButtonElement;
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.className).toContain("btn-primary");
+    expect(toggle.getAttribute("aria-label")).toBe(
+      "Sorted locally: this list reads the cache"
+    );
+    pageState.sortKey = "date";
+
+    pageState.sortDir = "asc";
+    const reversed = renderTree(
+      React.createElement(DrillView, { view: "newest" })
+    ).container;
+    expect(
+      (reversed.querySelector(".sdr-cache-toggle") as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
+    pageState.sortDir = "desc";
+  });
+
+  it("locks the cache switch when a search needs stored rows", () => {
+    // A source has no search; the newest list answers from the store instead.
+    pageState.d = {
+      newest: { items: [scene(1)], count: 1, total: 1, stored: 1 },
+    };
+    pageState.search = "alpha";
+    const content = renderTree(
+      React.createElement(DrillView, { view: "newest" })
+    ).container;
+    const toggle = content.querySelector(
+      ".sdr-cache-toggle"
+    ) as HTMLButtonElement;
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.getAttribute("aria-label")).toBe(
+      "Search needs stored rows: this list reads the cache"
+    );
+    pageState.search = "";
+  });
+
+  it("offers the reshuffle button only while the sort is random", () => {
+    pageState.d = {
+      newest: { items: [scene(1)], count: 1, total: 1, stored: 1 },
+    };
+    pageState.sortKey = "random";
+    pageState.sortDir = "desc";
+    pageState.sortSeed = 5;
+    const content = renderTree(
+      React.createElement(DrillView, { view: "newest" })
+    ).container;
+    const bar = content.querySelector(".sort-by-select");
+    // Toggle, direction, and the reshuffle Stash draws for a random sort.
+    expect(bar?.querySelectorAll("button")).toHaveLength(3);
+    const reshuffle = bar?.querySelectorAll("button")[2] as HTMLButtonElement;
+    reshuffle.click();
+    expect(setSort).toHaveBeenCalledWith("random", "desc");
+
+    pageState.sortKey = "date";
+    const plain = renderTree(
+      React.createElement(DrillView, { view: "newest" })
+    ).container;
+    expect(
+      plain.querySelector(".sort-by-select")?.querySelectorAll("button")
+    ).toHaveLength(2);
+  });
+
   it("reports an empty search, and an empty window differently", () => {
-    pageState.d = { latest: { latest: [scene(1)] } };
+    // The search runs in the store, so the view is told whether the rows it
+    // got are an empty result or an empty list.
     pageState.search = "nothing-matches";
+    pageState.d = { latest: { latest: [] } };
     const searched = renderTree(
       React.createElement(DrillView, { view: "latest" })
     ).container;
     expect(searched.textContent).toContain("No matching scenes");
 
     pageState.search = "";
-    pageState.d = { latest: { latest: [] } };
     const empty = renderTree(
       React.createElement(DrillView, { view: "latest" })
     ).container;

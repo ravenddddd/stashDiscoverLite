@@ -87,6 +87,43 @@ function StubBadge(props: AnyProps): unknown {
   );
 }
 
+function StubDropdown(props: AnyProps): unknown {
+  return React.createElement(
+    "div",
+    { className: cx("dropdown", props.className as string) },
+    props.children
+  );
+}
+StubDropdown.Toggle = (props: AnyProps): unknown =>
+  React.createElement(
+    "button",
+    {
+      type: "button",
+      disabled: props.disabled,
+      title: props.title,
+      className: cx(
+        "dropdown-toggle btn btn-secondary",
+        props.className as string
+      ),
+    },
+    props.children
+  );
+StubDropdown.Menu = withPrefix("div", "dropdown-menu");
+StubDropdown.Item = (props: AnyProps): unknown =>
+  React.createElement(
+    "a",
+    {
+      href: "#",
+      role: "button",
+      className: cx("dropdown-item", props.className as string),
+      onClick: () =>
+        typeof props.onSelect === "function"
+          ? (props.onSelect as (key: unknown) => void)(props.eventKey)
+          : undefined,
+    },
+    props.children
+  );
+
 function StubAlert(props: AnyProps): unknown {
   const { variant = "primary", className, children, ...rest } = props;
   return React.createElement(
@@ -272,7 +309,9 @@ export function nativeBootstrapStubs(): Record<string, unknown> {
     ButtonGroup: withPrefix("div", "btn-group"),
     ButtonToolbar: withPrefix("div", "btn-toolbar"),
     Card: StubCard,
+    Dropdown: StubDropdown,
     Form: StubForm,
+    InputGroup: { Prepend: withPrefix("div", "input-group-prepend") },
     Modal: StubModalComponent,
     Nav: StubNavComponent,
     // A tooltip trigger is its child: the overlay never shows in jsdom, and

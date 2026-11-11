@@ -22,6 +22,15 @@ import {
   sceneStateFromSearch,
   withSceneStateParam,
 } from "@/config/scene-state";
+import {
+  DATE_DESC,
+  randomSeed,
+  sortFromSearch,
+  withSortParams,
+  type SortDir,
+  type SortKey,
+} from "@/config/sort";
+import { searchFromSearch, withSearchParam } from "@/config/search";
 import { type PluginSettings, getPluginSettings } from "@/config/settings";
 import { entitySources, pickEntitySource } from "@/config/source-order";
 import { sessionSource } from "@/config/session-source";
@@ -105,6 +114,19 @@ export async function loadMissingScenes(): Promise<void> {
     const cacheFromAddress = cacheOnlyFromSearch(search);
     if (cacheFromAddress !== null) _state.pageCacheOnly = cacheFromAddress;
     _state.cacheOnly = effectiveCacheOnly(_state.pageCacheOnly, settings);
+    // The sort is this page's own: the address names it, or the list opens at
+    // date-descending. `hot` belongs to the Discover ranking, not the tab.
+    const sortFromAddress = sortFromSearch(search);
+    const tabSort =
+      sortFromAddress && sortFromAddress.key !== "hot"
+        ? sortFromAddress
+        : DATE_DESC;
+    _state.sortKey = tabSort.key;
+    _state.sortDir = tabSort.dir === "asc" ? "ASC" : "DESC";
+    _state.sortSeed = tabSort.seed ?? 0;
+    // The search is this page's own as well: the address names it, or the tab
+    // opens with an empty query.
+    _state.searchQuery = searchFromSearch(search) ?? "";
 
     if (!performer) {
       throw new Error(
@@ -261,18 +283,29 @@ function syncPageUrl(): void {
   if (!_state.tabActive) return;
   const base = discoverPathBase(_state.entityType, _state.performerId);
   if (!base) return;
-  const target = withCacheParam(
-    withSceneStateParam(
-      withEndpointParam(
-        withUpcomingParam(
-          discoverPageUrl(base, _state.currentPage),
-          _state.pageIncludeUpcoming
+  const target = withSearchParam(
+    withSortParams(
+      withCacheParam(
+        withSceneStateParam(
+          withEndpointParam(
+            withUpcomingParam(
+              discoverPageUrl(base, _state.currentPage),
+              _state.pageIncludeUpcoming
+            ),
+            _state.pageEndpoint
+          ),
+          _state.pageSceneState
         ),
-        _state.pageEndpoint
+        _state.pageCacheOnly
       ),
-      _state.pageSceneState
+      {
+        key: _state.sortKey,
+        dir: _state.sortDir === "ASC" ? "asc" : "desc",
+        seed: _state.sortSeed,
+      },
+      DATE_DESC
     ),
-    _state.pageCacheOnly
+    _state.searchQuery
   );
   replaceUrlSilently(target);
 }
@@ -385,16 +418,31 @@ export async function setReleasedOnly(value: boolean): Promise<void> {
 }
 
 /**
- * Re-sort. Only unlocked once the whole list is stored: sorting one page of a
- * date-ordered list is not sorting the list (doc/architecture.md §9.2).
+ * Set the list's sort (config/sort): the page layer of this tab.
+ *
+ * The choice rides in the address and is forgotten with the tab. Anything but
+ * the source's own date-descending order reads stored rows, so a paged list
+ * re-reads page 1 from the store (the cache switch shows why); a complete list
+ * sorts the rows it holds.
  */
-export async function changeSort(dir: "ASC" | "DESC"): Promise<void> {
-  if (!_state.tabComplete) return;
-  if (_state.sortDir === dir) return;
-  _state.sortDir = dir;
-  sortCachedMissing();
+export async function setSort(key: SortKey, dir: SortDir): Promise<void> {
+  const upper: "ASC" | "DESC" = dir === "asc" ? "ASC" : "DESC";
+  const sameChoice = _state.sortKey === key && _state.sortDir === upper;
+  // Picking random again draws a new seed — that is the reshuffle.
+  if (sameChoice && key !== "random") return;
+  _state.sortKey = key;
+  _state.sortDir = upper;
+  _state.sortSeed = key === "random" ? randomSeed() : 0;
   _state.currentPage = 1;
   syncPageUrl();
+  requestTabRepaint();
+  try {
+    if (_state.tabComplete) sortCachedMissing();
+    else await queuePageRead(1);
+  } catch (error) {
+    console.error("[SDR] sort change failed:", error);
+    _state.loadError = (error as Error | null)?.message ?? String(error);
+  }
   requestTabRepaint();
 }
 
@@ -472,10 +520,27 @@ export async function retryLoad(): Promise<void> {
   await loadMissingScenes();
 }
 
-/** Commit a toolbar search and return to the first page. */
-export function setSearchQuery(query: string): void {
-  _state.searchQuery = query;
+/**
+ * Commit a toolbar search: the page layer, page 1, and a re-read.
+ *
+ * The query rides in the address and is forgotten with the tab. A source has
+ * no search, so a searched tab reads the cache: `tabCacheOnly` includes it and
+ * the first page comes from the store.
+ */
+export async function setSearchQuery(query: string): Promise<void> {
+  const next = String(query ?? "").trim();
+  if (_state.searchQuery === next) return;
+  _state.searchQuery = next;
   _state.currentPage = 1;
+  syncPageUrl();
+  requestTabRepaint();
+  try {
+    if (_state.tabComplete) await loadTabAll();
+    else await queuePageRead(1);
+  } catch (error) {
+    console.error("[SDR] search failed:", error);
+    _state.loadError = (error as Error | null)?.message ?? String(error);
+  }
   requestTabRepaint();
 }
 

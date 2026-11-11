@@ -102,7 +102,8 @@ describe("the cached mode", () => {
         missingOnly: true,
         releasedOnly: true,
         since: "since-30",
-        sort: "date-desc",
+        sort: "date",
+        direction: "desc",
         offset: 40,
         limit: 20,
       })
@@ -118,9 +119,14 @@ describe("the cached mode", () => {
     expect(extent.jumpPages).toBe(3);
 
     catalogScenes.mockClear();
-    await getCachedData({ sort: "marked-desc", offset: 0, limit: 20 });
+    await getCachedData({
+      sort: "marked",
+      direction: "asc",
+      offset: 0,
+      limit: 20,
+    });
     expect(catalogScenes).toHaveBeenCalledWith(
-      expect.objectContaining({ sort: "marked-desc" })
+      expect.objectContaining({ sort: "marked", direction: "asc" })
     );
   });
 });

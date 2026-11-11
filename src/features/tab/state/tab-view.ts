@@ -7,6 +7,7 @@
  */
 import { create } from "zustand";
 import type { SceneStateFilter } from "@/config/scene-state";
+import type { SortKey } from "@/config/sort";
 import type { EntitySource } from "@/config/source-order";
 import type { SceneCardView } from "@/ui/scene-card-view";
 
@@ -24,6 +25,7 @@ export interface CardEntry {
 export interface ToolbarView {
   visible: boolean;
   searchQuery: string;
+  sortKey: SortKey;
   sortDir: SortDirection;
   perPage: number;
   zoom: number;
@@ -48,9 +50,7 @@ export interface FooterView {
   pageCount: number;
   knownPages: number;
   total: number;
-  discovered: number;
   perPage: number;
-  searching: boolean;
   /** Rows the stored source pages hold, against the list's size. */
   cached: number;
   reach: number;
@@ -98,9 +98,7 @@ const EMPTY_FOOTER: FooterView = {
   pageCount: 1,
   knownPages: 1,
   total: 0,
-  discovered: 0,
   perPage: 40,
-  searching: false,
   cached: 0,
   reach: 0,
   complete: false,
@@ -112,6 +110,7 @@ export const useTabView = create<TabViewStore>((set) => ({
   toolbar: {
     visible: false,
     searchQuery: "",
+    sortKey: "date",
     sortDir: "DESC",
     perPage: 40,
     zoom: 1,
