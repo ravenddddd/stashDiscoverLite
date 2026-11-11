@@ -10,6 +10,7 @@ import { React } from "@/ui/react";
 import type { EntityKind, EntityState } from "./entity-state-api";
 import {
   entityStateOf,
+  knownEntityStates,
   refreshOne,
   setEntityState,
   subscribeEntityStates,
@@ -20,6 +21,27 @@ export interface EntityStateView {
   set(next: EntityState | null): void;
   /** The server answered (or refused); before that the state reads empty. */
   ready: boolean;
+}
+
+/**
+ * Every state this session knows, as one map.
+ *
+ * A surface listing several entities at once (the scene dialog's performers,
+ * studio and tags) must not run `useEntityState` per row: each of those asks
+ * the server once. The install already asked for every entity with a state
+ * (`refreshEntityStates`), so the store is the answer, and this only
+ * re-renders when one of those answers changes.
+ */
+export function useKnownEntityStates(): ReadonlyMap<string, EntityState> {
+  const [snapshot, setSnapshot] = React.useState<
+    ReadonlyMap<string, EntityState>
+  >(() => new Map(knownEntityStates()));
+  React.useEffect(
+    () =>
+      subscribeEntityStates(() => setSnapshot(new Map(knownEntityStates()))),
+    []
+  );
+  return snapshot;
 }
 
 export function useEntityState(

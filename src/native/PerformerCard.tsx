@@ -170,6 +170,12 @@ export function PerformerCard(props: {
   inLibrary?: boolean;
   /** The local record's own subscribed/ignored state, when it has one. */
   state?: "subscribed" | "ignored" | null;
+  /**
+   * The same state, drawn by the title instead of the count row (the scene
+   * dialog's cards use this: their count row is not drawn). Separate from
+   * `state` so a card can carry one, the other, or both.
+   */
+  titleState?: "subscribed" | "ignored" | null;
 }): unknown {
   const performer = props.performer;
   const name = performer.name ?? "";
@@ -226,6 +232,27 @@ export function PerformerCard(props: {
                 aria-label={t("detail.notInLibrary")}
               >
                 <Icon icon={faCloud} />
+              </span>
+            ) : null}
+            {/* The cloud and the state are exclusive in practice: the state
+                lives on the local record, so a source-only card has none. */}
+            {props.titleState ? (
+              <span
+                className="sdr-title-cloud"
+                title={t(
+                  props.titleState === "subscribed"
+                    ? "sub.mark.subscribed"
+                    : "sub.mark.ignored"
+                )}
+                aria-label={t(
+                  props.titleState === "subscribed"
+                    ? "sub.mark.subscribed"
+                    : "sub.mark.ignored"
+                )}
+              >
+                <Icon
+                  icon={props.titleState === "subscribed" ? faRss : faEyeSlash}
+                />
               </span>
             ) : null}
             <PerformerCardGender gender={gender} />

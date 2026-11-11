@@ -18,7 +18,7 @@
 import { t } from "@/lib/i18n";
 import { localImage } from "@/lib/image-cache";
 import { GridCard } from "./GridCard";
-import { Icon, React, faCloud, faVideo } from "./stash";
+import { Icon, React, faCloud, faEyeSlash, faRss, faVideo } from "./stash";
 
 export interface StudioCardData {
   id?: string;
@@ -30,12 +30,21 @@ export function StudioCard(props: {
   studio: StudioCardData;
   /** True when the studio only exists on the source, with no local page. */
   sourceOnly?: boolean;
+  /** The local record's state, drawn where the source cloud would be. */
+  titleState?: "subscribed" | "ignored" | null;
   onOpen?: () => void;
 }): unknown {
   const name = props.studio.name ?? "";
   const url = String(props.studio.image ?? "").trim();
   // The cache's local file first; the source URL while it is not downloaded.
   const src = localImage(url) ?? url;
+  const stateTitle = props.titleState
+    ? t(
+        props.titleState === "subscribed"
+          ? "sub.mark.subscribed"
+          : "sub.mark.ignored"
+      )
+    : "";
   return (
     <GridCard
       className="studio-card sdr-studio-card"
@@ -43,15 +52,28 @@ export function StudioCard(props: {
       url="#"
       title={name}
       pretitleIcon={
-        props.sourceOnly ? (
-          <span
-            className="sdr-title-cloud"
-            title={t("detail.notInLibrary")}
-            aria-label={t("detail.notInLibrary")}
-          >
-            <Icon icon={faCloud} />
-          </span>
-        ) : null
+        <>
+          {props.sourceOnly ? (
+            <span
+              className="sdr-title-cloud"
+              title={t("detail.notInLibrary")}
+              aria-label={t("detail.notInLibrary")}
+            >
+              <Icon icon={faCloud} />
+            </span>
+          ) : null}
+          {props.titleState ? (
+            <span
+              className="sdr-title-cloud"
+              title={stateTitle}
+              aria-label={stateTitle}
+            >
+              <Icon
+                icon={props.titleState === "subscribed" ? faRss : faEyeSlash}
+              />
+            </span>
+          ) : null}
+        </>
       }
       image={
         src ? (

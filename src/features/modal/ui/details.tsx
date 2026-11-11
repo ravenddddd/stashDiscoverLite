@@ -17,9 +17,15 @@ import { groupSceneUrls } from "../link-groups";
 import { PerformerCard } from "@/native/PerformerCard";
 import { StashIdPill } from "@/native/StashIdPill";
 import { StudioCard } from "@/native/StudioCard";
-import { Badge, Icon, faCloud } from "@/native/stash";
+import { Badge, Icon, faCloud, faEyeSlash, faRss } from "@/native/stash";
 import { React } from "@/ui/react";
 import { create } from "zustand";
+import {
+  type EntityKind,
+  type EntityState,
+  entityStateKey,
+} from "@/features/entity/entity-state-api";
+import { useKnownEntityStates } from "@/features/entity/use-entity-state";
 
 export interface DetailPerformer {
   id?: string | number;
@@ -30,6 +36,23 @@ export interface DetailPerformer {
   images?: Array<{ url?: string | null }> | null;
   /** Set when the box performer is linked to a local library performer. */
   localId?: string;
+  /** The local record's subscribed/ignored state, when it has one. */
+  state?: EntityState | null;
+}
+
+/**
+ * One entity's state out of the shared map, by local id.
+ *
+ * The dialog's entities are identified by their box ids; the state lives on
+ * the local record, so a row without a `localId` has none (it shows the cloud
+ * instead).
+ */
+export function entityStateIn(
+  states: ReadonlyMap<string, EntityState>,
+  kind: EntityKind,
+  localId: string | null | undefined
+): EntityState | null {
+  return localId ? (states.get(entityStateKey(kind, localId)) ?? null) : null;
 }
 
 const EMPTY_LINKS = new Map<string, LocalPerformer>();
@@ -170,6 +193,7 @@ function PerformerRow(props: {
             }}
             ageFromDate={props.ageFromDate}
             showSourceBadge={!performer.localId}
+            titleState={performer.state ?? null}
             onOpen={() => props.onOpen(performer)}
           />
         ))}
@@ -205,10 +229,19 @@ function PerformerRow(props: {
 function TagChip(props: {
   tag: { id?: string; name?: string | null; localId?: string };
   endpoint: string;
+  /** The local tag's state, drawn where the source cloud would be. */
+  state?: EntityState | null;
 }): unknown {
   const name = props.tag.name ?? "";
   const id = props.tag.id ?? "";
   const localId = props.tag.localId;
+  const stateTitle = props.state
+    ? t(
+        props.state === "subscribed"
+          ? "sub.mark.subscribed"
+          : "sub.mark.ignored"
+      )
+    : "";
   // Always the plugin's tag page: the box id is what it is keyed by, and a
   // local tag's page is one pill away on it.
   const href =
@@ -223,7 +256,14 @@ function TagChip(props: {
           rel="noopener noreferrer"
           title={localId ? undefined : t("detail.notInLibrary")}
         >
-          {localId ? null : (
+          {props.state ? (
+            <span title={stateTitle} aria-label={stateTitle}>
+              <Icon
+                className="sdr-tag-source-icon"
+                icon={props.state === "subscribed" ? faRss : faEyeSlash}
+              />
+            </span>
+          ) : localId ? null : (
             <Icon className="sdr-tag-source-icon" icon={faCloud} />
           )}
           {name}
@@ -270,6 +310,9 @@ export function ModalDetails(): unknown {
   }>({ endpoint: "", byId: EMPTY_STUDIOS });
   const scene = current.scene;
   const endpoint = String(current.item.endpoint ?? "");
+  // One read of the session's states; the dialog lists several entities and
+  // must not ask the server once per row (see `useKnownEntityStates`).
+  const knownStates = useKnownEntityStates();
 
   const copyCode = () => {
     if (!scene.code) return;
@@ -309,7 +352,8 @@ export function ModalDetails(): unknown {
     localLinks.endpoint === endpoint ? localLinks.byId : EMPTY_LINKS;
   const performers = boxPerformers.map((performer) => {
     const local = links.get(String(performer.id ?? ""));
-    if (!local) return performer;
+    const state = entityStateIn(knownStates, "performer", local?.id);
+    if (!local) return { ...performer, state };
     return {
       ...performer,
       localId: local.id,
@@ -318,6 +362,7 @@ export function ModalDetails(): unknown {
       birth_date: local.birth_date || performer.birth_date,
       country: local.country || performer.country,
       images: local.image_path ? [{ url: local.image_path }] : performer.images,
+      state,
     };
   });
 
@@ -423,6 +468,11 @@ export function ModalDetails(): unknown {
                     image: scene.studio?.image,
                   }}
                   sourceOnly={!localStudio}
+                  titleState={entityStateIn(
+                    knownStates,
+                    "studio",
+                    localStudio?.id
+                  )}
                   onOpen={
                     studioBoxId
                       ? () =>
@@ -464,6 +514,7 @@ export function ModalDetails(): unknown {
                   key={`${tag.id ?? tag.name}-${index}`}
                   tag={tag}
                   endpoint={endpoint}
+                  state={entityStateIn(knownStates, "tag", tag.localId)}
                 />
               ))}
           </div>

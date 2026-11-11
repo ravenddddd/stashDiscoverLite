@@ -85,4 +85,17 @@ describe("PerformerCard's status marks", () => {
     expect(directButtons).toHaveLength(0);
     expect(row?.querySelector(".sdr-performer-mark .btn")).not.toBeNull();
   });
+
+  it("draws the state by the title too, where the scene dialog's cards have no count row", () => {
+    const followed = card({ inLibrary: true, titleState: "subscribed" });
+    expect(
+      followed.querySelector(".sdr-title-cloud svg")?.getAttribute("data-icon")
+    ).toBe("rss");
+    const ignored = card({ inLibrary: true, titleState: "ignored" });
+    expect(
+      ignored.querySelector(".sdr-title-cloud svg")?.getAttribute("data-icon")
+    ).toBe("eye-slash");
+    // The title-only variant does not also grow a count row.
+    expect(followed.querySelector(".card-popovers")).toBeNull();
+  });
 });
