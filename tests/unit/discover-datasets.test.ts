@@ -463,27 +463,50 @@ describe("streamExtent", () => {
       "newest",
       40
     );
-    expect(extent.total).toBe(2000);
+    expect(extent.total).toBe(200);
     expect(extent.jumpPages).toBe(3);
   });
 
   it("shows the source's released count when that is the smaller one", () => {
     const extent = streamExtent(
-      row({ count: 240, stored: 300, total: 393173, releasedTotal: 250 }),
+      row({ count: 180, stored: 200, total: 393173, releasedTotal: 190 }),
       "newest",
       40
     );
-    expect(extent.total).toBe(250);
+    expect(extent.total).toBe(190);
+  });
+
+  it("ends a capped ranking at the rows its filters leave", () => {
+    // Both source pages are stored; the ranking knows its filtered size, so
+    // that is the reach. The cap would offer a page the filters emptied.
+    const extent = streamExtent(
+      row({ count: 4, stored: 200, total: 12196, matched: 124 }),
+      "trending",
+      40
+    );
+    expect(extent.total).toBe(124);
+    expect(extent.jumpPages).toBe(4);
+  });
+
+  it("keeps a ranking's reach until its pages are stored", () => {
+    // One page in: a deeper turn can still walk the second, so the page count
+    // stays the cap rather than shrinking to what is stored so far.
+    const extent = streamExtent(
+      row({ count: 40, stored: 100, total: 12196, matched: 60 }),
+      "trending",
+      40
+    );
+    expect(extent.total).toBe(200);
   });
 
   it("shows a small box's real size", () => {
     const extent = streamExtent(
-      row({ count: 240, stored: 300, total: 250 }),
+      row({ count: 140, stored: 160, total: 150 }),
       "newest",
       40
     );
-    expect(extent.total).toBe(250);
-    expect(extent.jumpPages).toBe(6);
+    expect(extent.total).toBe(150);
+    expect(extent.jumpPages).toBe(4);
   });
 
   it("shows what is known once the store holds the list whole", () => {
@@ -536,7 +559,7 @@ describe("streamExtent", () => {
     const extent = streamExtent(row({ count: 90, stored: 100 }), "newest", 40);
     expect(extent.total).toBeGreaterThanOrEqual(90);
     expect(streamExtent(undefined, "trending", 40)).toEqual({
-      total: 2000,
+      total: 200,
       jumpPages: 1,
       cached: 0,
     });

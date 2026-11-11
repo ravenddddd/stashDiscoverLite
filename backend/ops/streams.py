@@ -140,7 +140,7 @@ def _walk_until_overlap(conn, box, endpoint, kind, target_id, budget, pause):
 
 
 def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
-           reset=False, ignore_lock=False, budget=streams.MAX_PAGES,
+           reset=False, ignore_lock=False, budget=None,
            pause=READ_PAUSE, on_page=None):
     """Make sure the first `need_pages` pages of `key` are in the store.
 
@@ -151,6 +151,8 @@ def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
     the head in that case, since the pages it had are no longer confirmed.
     """
     now = db.now_ms()
+    if budget is None:
+        budget = streams.max_pages(key)
     state = streams.get(conn, endpoint, key)
     if reset:
         streams.save(
@@ -273,8 +275,8 @@ def stream(conn, payload, plugin_dir=None, stash=None):
 
     # An expired view list answers the head. Its deeper pages were stored but
     # never re-confirmed, so serving them would promise rows this cycle has
-    # not seen; re-confirming them in the same request would mean walking up
-    # to twenty source pages, which is the slow path this shape avoids. So a
+    # not seen; re-confirming them in the same request would mean walking
+    # the list's whole ceiling, which is the slow path this shape avoids. So a
     # refresh answers page 1 and says so — the client restarts at page 1 and
     # walks again from a known state.
     if refreshed and kind in ("trend", "latest"):
@@ -292,7 +294,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
 
     # "Released only" can empty the page a source ordered newest-first (it
     # lists pre-orders at the top). Keep fetching until the filtered slice is
-    # full, or the walk reaches the same 20-page ceiling. A fresh `Scan` lock
+    # full, or the walk reaches this list's ceiling. A fresh `Scan` lock
     # means someone is walking this stream already: read what is stored.
     locked = streams.locked(streams.get(conn, endpoint, key))
     if (
@@ -315,7 +317,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             count = catalog.scenes(conn, _read_payload(payload, read))["count"]
             if (
                 count >= offset + limit
-                or state["pages"] >= streams.MAX_PAGES
+                or state["pages"] >= streams.max_pages(key)
                 # Every page the source has is stored: an entity with fewer
                 # rows than one request must not be walked to the ceiling.
                 or streams.complete(state)

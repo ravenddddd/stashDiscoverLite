@@ -40,10 +40,11 @@ export const DISCOVER_FILM_LIMIT = 200;
 /** The fallback window for a stream read the caller gave no window for. */
 export const TRENDING_LIMIT = 30;
 /**
- * Rows the server keeps for one stream: `streams.MAX_PAGES` (20) source pages
- * of `queries.PER_PAGE` (100) rows. Past this a stream stops growing.
+ * Rows the server keeps for the newest list or the ranking:
+ * `streams.VIEW_MAX_PAGES` (2) source pages of 100 rows. Past this a view list
+ * stops growing; an entity's filmography keeps its own, deeper ceiling.
  */
-export const STREAM_MAX_STORED = 2000;
+export const STREAM_MAX_STORED = 200;
 
 function toInt(value: unknown): number {
   const number = Number(value);
@@ -105,7 +106,8 @@ export function servableRows(
  * The two numbers the pager draws.
  *
  * The index shows the list's *reach*, not the rows in hand: the source's own
- * count capped at what a stream will ever store (2,000), or the exact size
+ * count capped at what the newest list or the ranking will ever store (200),
+ * or the exact size
  * once the store holds the list whole. Big numbers the reader can never
  * reach would be worse than the cap, and a list that filtering ends early is
  * only known to be short once a read has proved it (`ceiling`) or the stream
@@ -136,8 +138,17 @@ export function streamExtent(
   const source = toInt(result?.releasedTotal) || toInt(result?.total);
   const cap =
     source > 0 ? Math.min(source, STREAM_MAX_STORED) : STREAM_MAX_STORED;
+  const stored = toInt(result?.stored);
+  // A ranking keeps the cap's worth of source pages and reports how many rows
+  // its filters leave. Once those pages are stored there is nothing left to
+  // walk, so that size is the list's whole reach; the cap would offer pages
+  // the filters have already emptied (a "121-160 of 200" page holding four).
+  const settled =
+    stream === "trending" &&
+    typeof result?.matched === "number" &&
+    stored >= cap;
   // The page on screen must stay drawable even if the counters lag…
-  let total = Math.max(whole ? rows : cap, rows);
+  let total = settled ? rows : Math.max(whole ? rows : cap, rows);
   // …but a read that came back empty is the last word on where the list ends.
   if (ceiling && ceiling > 0) total = Math.min(total, ceiling);
   const size = perPage > 0 ? perPage : 1;

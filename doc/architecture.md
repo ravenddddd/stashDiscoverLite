@@ -164,8 +164,9 @@ still respects the range and the cap.
   of the same scene as missing.
 - There is no per-performer ignore; a future version would extend
   `decisions.kind` without adding a table.
-- A ranking or the newest list reads at most twenty source pages (~2000
-  scenes) on its own; the rest needs `Scan`.
+- A ranking or the newest list keeps at most two source pages (~200 scenes)
+  in the store on its own; an entity's filmography may keep twenty, and the
+  deeper reaches need `Scan`.
 - "Subscribed recent" covers the subscription window only (30 days by
   default); older scenes need the tab or a manual `Scan`.
 - The "newest" view is the source's own newest list (`catalog.stream:

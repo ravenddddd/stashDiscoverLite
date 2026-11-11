@@ -295,7 +295,7 @@ scene.
 - **Explaining freshness to readers (to write).** A short page (README section
   or a settings help block) covering: the twelve-hour number (the head's last
   confirmation, not the sync's clock); the two numbers (fetched rows vs the
-  reach `1-40 of 2000`); why a list stops early and what Scan does; where new
+  reach `1-40 of 200`); why a list stops early and what Scan does; where new
   releases come from. Decide the surface first.
 - **Native tooltips for the chrome.** ~15 control hints still use `title`
   (cards and tables stay). Shape: `src/ui/tip.tsx` wrapping `OverlayTrigger` +

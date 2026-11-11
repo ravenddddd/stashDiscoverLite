@@ -613,6 +613,40 @@ class StreamTest(unittest.TestCase):
         )
         self.assertEqual([call[1] for call in source.calls], [1])
 
+    def test_a_view_list_stops_at_two_source_pages(self):
+        # The newest list and the ranking keep two source pages. A third page
+        # is answered from what is stored, without another request.
+        source = FakeSource(total=500)
+        self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "offset": 100, "limit": 40},
+            source,
+        )
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "offset": 200, "limit": 40},
+            source,
+        )
+        self.assertEqual([call[1] for call in source.calls], [1, 2])
+        self.assertEqual(self.state("latest")["pages"], 2)
+        self.assertEqual(len(result["scenes"]), 0)
+
+    def test_an_entity_stream_may_walk_deeper(self):
+        # A filmography keeps its deeper ceiling: the same three page turns
+        # reach page 3.
+        source = FakeSource(total=500, performers=lambda index: ["p1"])
+        for offset in (0, 100, 200):
+            self.run_op(
+                {
+                    "endpoint": ENDPOINT,
+                    "stream": "entity:performer:p1",
+                    "offset": offset,
+                    "limit": 40,
+                },
+                source,
+            )
+        self.assertEqual([call[1] for call in source.calls], [1, 2, 3])
+        self.assertEqual(self.state("entity:performer:p1")["pages"], 3)
+
     def test_complete_is_judged_by_rows_not_pages(self):
         # A shortcut filmography: three pages read, 250 rows stored, and the
         # source agrees — whole.
@@ -652,7 +686,8 @@ class StreamTest(unittest.TestCase):
 
     def test_a_short_entity_stream_is_not_walked_to_the_ceiling(self):
         # Four rows on one source page, fewer than `limit`: the released-only
-        # top-up must stop at page 1 instead of fetching pages until MAX_PAGES.
+        # top-up must stop at page 1 instead of fetching pages until the
+        # stream's ceiling.
         source = FakeSource(total=4, performers=lambda index: ["p1"])
         result = self.run_op(
             {

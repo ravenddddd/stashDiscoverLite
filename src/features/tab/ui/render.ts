@@ -58,8 +58,9 @@ export function renderTabContent(): void {
   const pageCount = Math.max(1, Math.ceil(total / _state.perPage));
   // How far the pager's jumps may go: the pages the stored rows cover whole.
   // A jump past them is a read that walks the source for a slice it cannot
-  // reach (the walk stops at streams.MAX_PAGES and the page comes back empty),
-  // so the jump control stops at the loaded edge while "next" still walks on.
+  // reach (the walk stops at the stream's ceiling and the page comes back
+  // empty), so the jump control stops at the loaded edge while "next" still
+  // walks on.
   const knownPages = knownPageCount();
 
   const notice = sourceNoticeText();

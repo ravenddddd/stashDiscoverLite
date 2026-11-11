@@ -12,13 +12,21 @@ from . import db
 
 # Both source counts and the page-1 refresh share this clock.
 TTL_MS = 12 * 60 * 60 * 1000
-# A stream read never walks further than this on its own: twenty pages of a
-# hundred is more than any screen shows, and the rest is what `Scan` is for.
-MAX_PAGES = 20
+# A view list (the newest list and the ranking) never walks further than this:
+# two pages of a hundred is more than its pager ever shows, and anything more
+# would only cost requests.
+VIEW_MAX_PAGES = 2
+# An entity's filmography may be deeper: `Scan` walks it page by page.
+ENTITY_MAX_PAGES = 20
 # How long a lock stays believable without a renewal.
 LOCK_MS = 60 * 1000
 
 _PER_PAGE = 100
+
+
+def max_pages(stream):
+    """How many source pages one stream may keep in the store."""
+    return VIEW_MAX_PAGES if stream in ("latest", "trend") else ENTITY_MAX_PAGES
 
 
 def per_page():
