@@ -68,7 +68,6 @@
   "dp.db.vacuum": "壓縮回收空間",
   "dp.db.vacuumHint": "重寫資料庫檔案，把空閒頁歸還卷。會阻塞寫入，且需要約等於資料庫大小的剩餘空間。",
   "dp.db.clear": "清空",
-  "dp.db.confirm": "確認",
   "dp.db.clearCatalog": "按源清空目錄",
   "dp.db.clearCatalogHint": "刪除該源的影片與串流狀態；想看/忽略記錄保留。之後請執行 Sync。",
   "dp.db.reset": "完全重設",

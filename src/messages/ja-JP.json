@@ -68,7 +68,6 @@
   "dp.db.vacuum": "圧縮",
   "dp.db.vacuumHint": "ファイルを書き直して空きページをボリュームへ返します。書き込みを止め、DB と同程度の空き容量が必要です。",
   "dp.db.clear": "クリア",
-  "dp.db.confirm": "確認",
   "dp.db.clearCatalog": "1ソースのカタログ",
   "dp.db.clearCatalogHint": "このソースの作品とストリーム状態を削除します。ウォッチ/無視の記録は残ります。後で Sync を実行してください。",
   "dp.db.reset": "すべてリセット",

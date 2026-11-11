@@ -22,7 +22,7 @@ import { Button, FormControl } from "@/native/stash";
 import { React } from "@/ui/react";
 import type { BoxLike } from "../data/source";
 import { pageState as state } from "../state";
-import { ArmedButton } from "../ui/armed-button";
+import { ConfirmDialog } from "../ui/confirm-dialog";
 import { Setting, SettingSection } from "../ui/setting-section";
 import {
   countText,
@@ -40,6 +40,10 @@ export function DatabaseSection(): unknown {
   const [tick, setTick] = React.useState(0);
   const [resetWord, setResetWord] = React.useState("");
   const [source, setSource] = React.useState("");
+  /** Which action's confirmation dialog is open, if any. */
+  const [confirm, setConfirm] = React.useState<
+    "vacuum" | "catalog" | "reset" | null
+  >(null);
 
   React.useEffect(() => {
     let live = true;
@@ -137,11 +141,13 @@ export function DatabaseSection(): unknown {
       </div>
 
       <Setting heading={t("dp.db.vacuum")} sub={t("dp.db.vacuumHint")}>
-        <ArmedButton
-          label={t("dp.db.vacuum")}
+        <Button
+          variant="danger"
           disabled={busy !== ""}
-          onRun={() => run(t("dp.db.vacuum"), runDatabaseMaintenance("vacuum"))}
-        />
+          onClick={() => setConfirm("vacuum")}
+        >
+          {t("dp.db.vacuum")}
+        </Button>
       </Setting>
 
       {endpoints.length ? (
@@ -165,40 +171,76 @@ export function DatabaseSection(): unknown {
                 </option>
               ))}
             </FormControl>
-            <ArmedButton
-              label={t("dp.db.clear")}
+            <Button
+              variant="danger"
               disabled={busy !== "" || !chosen}
-              onRun={() =>
-                clear(t("dp.db.clearCatalog"), "catalog", {
-                  endpoint: chosen,
-                })
-              }
-            />
+              onClick={() => setConfirm("catalog")}
+            >
+              {t("dp.db.clear")}
+            </Button>
           </span>
         </Setting>
       ) : null}
 
       <Setting heading={t("dp.db.reset")} sub={t("dp.db.resetHint")}>
-        <span className="sdr-dp-setting-controls">
-          <FormControl
-            className="input-control sdr-db-reset-word"
-            type="text"
-            placeholder={t("dp.db.resetWord")}
-            value={resetWord}
-            disabled={busy !== ""}
-            onChange={(event: Event) => {
-              setResetWord((event.target as HTMLInputElement).value);
-            }}
-          />
-          <Button
-            variant="danger"
-            disabled={busy !== "" || resetWord.trim() !== "RESET"}
-            onClick={() => clear(t("dp.db.reset"), "all", { confirm: "RESET" })}
-          >
-            {t("dp.db.reset")}
-          </Button>
-        </span>
+        <Button
+          variant="danger"
+          disabled={busy !== ""}
+          onClick={() => setConfirm("reset")}
+        >
+          {t("dp.db.reset")}
+        </Button>
       </Setting>
+
+      {confirm ? (
+        <ConfirmDialog
+          title={t(
+            confirm === "vacuum"
+              ? "dp.db.vacuum"
+              : confirm === "catalog"
+                ? "dp.db.clearCatalog"
+                : "dp.db.reset"
+          )}
+          busy={busy !== ""}
+          disabled={confirm === "reset" && resetWord.trim() !== "RESET"}
+          onConfirm={() => {
+            const action = confirm;
+            setConfirm(null);
+            if (action === "vacuum") {
+              run(t("dp.db.vacuum"), runDatabaseMaintenance("vacuum"));
+            } else if (action === "catalog") {
+              clear(t("dp.db.clearCatalog"), "catalog", { endpoint: chosen });
+            } else {
+              clear(t("dp.db.reset"), "all", { confirm: "RESET" });
+            }
+          }}
+          onClose={() => setConfirm(null)}
+        >
+          <p>
+            {t(
+              confirm === "vacuum"
+                ? "dp.db.vacuumHint"
+                : confirm === "catalog"
+                  ? "dp.db.clearCatalogHint"
+                  : "dp.db.resetHint"
+            )}
+          </p>
+          {confirm === "catalog" && chosen ? (
+            <p className="sdr-confirm-detail">{boxNameForEndpoint(chosen)}</p>
+          ) : null}
+          {confirm === "reset" ? (
+            <FormControl
+              className="input-control sdr-db-reset-word"
+              type="text"
+              placeholder={t("dp.db.resetWord")}
+              value={resetWord}
+              onChange={(event: Event) => {
+                setResetWord((event.target as HTMLInputElement).value);
+              }}
+            />
+          ) : null}
+        </ConfirmDialog>
+      ) : null}
 
       {busy || note ? (
         <Setting heading={busy ? t("dp.db.busy") : ""}>

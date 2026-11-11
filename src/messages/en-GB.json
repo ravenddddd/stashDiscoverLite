@@ -68,7 +68,6 @@
   "dp.db.vacuum": "Compact",
   "dp.db.vacuumHint": "Rewrites the file so freed pages return to the volume. It blocks writes and needs free space about the size of the database.",
   "dp.db.clear": "Clear",
-  "dp.db.confirm": "Confirm",
   "dp.db.clearCatalog": "Catalog of one source",
   "dp.db.clearCatalogHint": "Deletes this source's scenes and stream state. Wanted/ignored decisions are kept; run Sync afterwards.",
   "dp.db.reset": "Reset everything",

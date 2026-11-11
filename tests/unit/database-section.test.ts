@@ -92,7 +92,7 @@ describe("DatabaseSection", () => {
     expect(values).toContain("512");
   });
 
-  it("arms a destructive action before it runs", async () => {
+  it("runs a destructive action only after the dialog says so", async () => {
     const container = await mount();
     fireEvent.click(button(container, "Compact"));
     expect(runDatabaseMaintenance).not.toHaveBeenCalled();
@@ -103,16 +103,21 @@ describe("DatabaseSection", () => {
     expect(runDatabaseMaintenance).toHaveBeenCalledWith("vacuum");
   });
 
-  it("keeps the full reset disabled until the word is typed", async () => {
+  it("asks for the reset word in the confirmation dialog", async () => {
     const container = await mount();
-    const reset = button(container, "Reset everything");
-    expect(reset.disabled).toBe(true);
+    fireEvent.click(button(container, "Reset everything"));
+
+    // The dialog is open, and its confirm starts disabled: the row's button
+    // only opens the dialog.
     const input = container.querySelector(
       ".sdr-db-reset-word"
     ) as HTMLInputElement;
+    expect(input).not.toBeNull();
+    expect(button(container, "Confirm").disabled).toBe(true);
+
     fireEvent.change(input, { target: { value: "RESET" } });
-    expect(button(container, "Reset everything").disabled).toBe(false);
-    fireEvent.click(button(container, "Reset everything"));
+    expect(button(container, "Confirm").disabled).toBe(false);
+    fireEvent.click(button(container, "Confirm"));
     await act(async () => {
       await Promise.resolve();
     });

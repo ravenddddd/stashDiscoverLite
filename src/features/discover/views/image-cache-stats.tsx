@@ -17,9 +17,9 @@ import {
   writePluginSetting,
 } from "@/config/plugin-settings";
 import { t } from "@/lib/i18n";
-import { ProgressBar } from "@/native/stash";
+import { Button, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
-import { ArmedButton } from "../ui/armed-button";
+import { ConfirmDialog } from "../ui/confirm-dialog";
 import { Setting, SettingSection } from "../ui/setting-section";
 import { NumberInput } from "../ui/number-input";
 import {
@@ -43,6 +43,7 @@ export function ImageCacheSection(): unknown {
   const [budgetMb, setBudgetMb] = React.useState<number | null>(null);
   const [note, setNote] = React.useState("");
   const [clearing, setClearing] = React.useState(false);
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [tick, setTick] = React.useState(0);
 
   React.useEffect(() => {
@@ -102,7 +103,10 @@ export function ImageCacheSection(): unknown {
         setNote(t("dp.db.failed", { message: pluginErrorMessage(error) }));
         refresh();
       })
-      .finally(() => setClearing(false));
+      .finally(() => {
+        setClearing(false);
+        setConfirmOpen(false);
+      });
   };
 
   const heading = t("dp.images.heading");
@@ -205,12 +209,25 @@ export function ImageCacheSection(): unknown {
           note || t("dp.images.clearHint", { files: countText(stats.files) })
         }
       >
-        <ArmedButton
-          label={t("dp.images.clear")}
+        <Button
+          variant="danger"
           disabled={loading || clearing || stats.files === 0}
-          onRun={clearCache}
-        />
+          onClick={() => setConfirmOpen(true)}
+        >
+          {t("dp.images.clear")}
+        </Button>
       </Setting>
+
+      {confirmOpen ? (
+        <ConfirmDialog
+          title={t("dp.images.clearHeading")}
+          busy={clearing}
+          onConfirm={clearCache}
+          onClose={() => setConfirmOpen(false)}
+        >
+          <p>{t("dp.images.clearHint", { files: countText(stats.files) })}</p>
+        </ConfirmDialog>
+      ) : null}
     </SettingSection>
   );
 }

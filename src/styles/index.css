@@ -1377,6 +1377,10 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   flex: 0 0 auto;
   width: 8rem;
 }
+/* The same field inside the confirmation dialog, where there is room. */
+.sdr-confirm-modal .sdr-db-reset-word {
+  width: 12rem;
+}
 /* A control's current state, worded: the label sits before its switch. */
 .sdr-dp-setting-state {
   color: var(--sdr-sx-tx2);

@@ -28,7 +28,7 @@ import {
   Tooltip,
 } from "@/native/stash";
 import { React } from "@/ui/react";
-import { ArmedButton } from "../ui/armed-button";
+import { ConfirmDialog } from "../ui/confirm-dialog";
 import { Setting, SettingSection } from "../ui/setting-section";
 import {
   Bars,
@@ -140,6 +140,7 @@ export function RequestStatsSection(): unknown {
   const [window, setWindow] = React.useState<WindowId>("day");
   const [details, setDetails] = React.useState(false);
   const [clearing, setClearing] = React.useState(false);
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [note, setNote] = React.useState("");
   const [tick, setTick] = React.useState(0);
 
@@ -194,7 +195,10 @@ export function RequestStatsSection(): unknown {
       .catch((error: unknown) => {
         setNote(t("dp.db.failed", { message: pluginErrorMessage(error) }));
       })
-      .finally(() => setClearing(false));
+      .finally(() => {
+        setClearing(false);
+        setConfirmOpen(false);
+      });
   };
 
   const nameOf = (endpoint: string): string =>
@@ -411,12 +415,25 @@ export function RequestStatsSection(): unknown {
         heading={t("dp.db.requests")}
         sub={note || t("dp.db.requestsHint")}
       >
-        <ArmedButton
-          label={t("dp.db.clear")}
+        <Button
+          variant="danger"
           disabled={clearing}
-          onRun={clearLog}
-        />
+          onClick={() => setConfirmOpen(true)}
+        >
+          {t("dp.db.clear")}
+        </Button>
       </Setting>
+
+      {confirmOpen ? (
+        <ConfirmDialog
+          title={t("dp.db.requests")}
+          busy={clearing}
+          onConfirm={clearLog}
+          onClose={() => setConfirmOpen(false)}
+        >
+          <p>{t("dp.db.requestsHint")}</p>
+        </ConfirmDialog>
+      ) : null}
     </SettingSection>
   );
 }
