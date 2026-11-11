@@ -39,7 +39,7 @@ component lands it moves into `src/native/` and the hand-written port goes.
 | List table | `List/ListTable` + scene columns | removed | the tab is grid-only; the discover page keeps its legacy table |
 | Selection bar | `ListOperationButtons` | done | React bar inside the toolbar |
 | Filter sidebar | `List/ListFilter`, `FilterTags`, `SavedFilterList` | pending | largest piece; needs a local filter model |
-| Scene modal | `Scenes/SceneDetails`… | pending | still DOM |
+| Scene modal | `Scenes/SceneDetails`… | done | React throughout: frame, carousel, details block, search panel; native modal/header/footer classes |
 
 ## Constraints found so far
 
@@ -72,8 +72,7 @@ Deferred work and what unblocks it: [todo.md](todo.md).
 
 1. Decide the sidebar's scope: a small catalog filter bar, or a faithful
    `ListFilterModel` port (much larger).
-2. Scene modal.
-3. Re-check every surface against the native DOM with the pinned E2E.
+2. Re-check every surface against the native DOM with the pinned E2E.
 
 ## Next: the SceneCard copy
 

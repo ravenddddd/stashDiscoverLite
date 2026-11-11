@@ -104,32 +104,32 @@ and is the last native-parity item tracked in `doc/ui-parity.md`.
 
 ## Scene dialog
 
-28. **Subscribe/ignore on the dialog's own entities.** (Requested 2026-11-11.)
-    The dialog lists its performers (`ui/performer-tag-row`), tags (`TagChip` in
-    `features/modal/ui/details.tsx`) and studio (`native/StudioCard`); each
-    shows a small cloud when the entity is not in the library. That slot should
-    also carry the entity's state.
+28. **Subscribe/ignore on the dialog's own entities.** (Requested 2026-11-11;
+    the marks are built, the controls are not.) The dialog lists its performers
+    (`ui/performer-tag-row`), tags (`TagChip` in `features/modal/ui/details.tsx`)
+    and studio (`native/StudioCard`); each shows a cloud when the entity is not
+    in the library.
 
-    The state is a custom field on the **local** record, so a source-only
-    entity has nowhere to write:
+    **Built (2026-11-11):** local entities with a state now wear the RSS /
+    struck-eye glyph in exactly that slot — `PerformerCard`/`StudioCard` take
+    `titleState`, the tag chip reads its own — and the dialog reads the
+    session's state map once (`useKnownEntityStates`) instead of asking the
+    server per row. Cloud and state are exclusive in practice (the state lives
+    on the local record).
 
-    - **In the library** (no cloud today): draw the state control in the
-      cloud's place — the RSS / struck-eye glyphs the cards use, through
-      `setEntityState`/`useEntityState`; the name still opens the entity's
-      page. One shared read of `knownEntityStates` for all rows, not a hook per
-      row.
-    - **Source only** (the cloud): either the slot offers the import action
-      (item 25's "import and ignore" shape — create the local record, then
-      write the state), or it keeps the cloud and the controls live on the
-      entity page after import. Decide before building.
+    **Remaining: make the mark a control.** Clicking toggles subscribe/ignore
+    through `setEntityState` (the store is already read here), or opens a small
+    choice; the name must keep opening the entity's page. Source-only entities
+    have no local record: either the slot offers the import action (item 25's
+    "import and ignore" shape), or the cloud stays and the controls live on the
+    entity page after import — decide before building.
 
-    Open: two buttons or one toggling control (both grey when empty);
-    whether an ignore needs a confirm; whether the scene card's performer
-    popover (the same `PerformerTagRow` on a hover surface, where clicks fight
-    navigation) gets them too; and whether the studio card's logo overlay or the
-    name row is the host. The footer already carries the **scene's own**
-    want/ignore — these are the entities *on* the scene, and must not read as
-    the same action.
+    Open: two buttons or one toggling control (both grey when empty); whether an
+    ignore needs a confirm; whether the scene card's performer popover (the same
+    `PerformerTagRow` on a hover surface, where clicks fight navigation) gets
+    them too; and whether the studio card's logo overlay or the name row is the
+    host. The footer already carries the **scene's own** want/ignore — these are
+    the entities *on* the scene, and must not read as the same action.
 
 32. **The dialog keeps a scene the normal view no longer shows.** (Reported
     2026-11-11.) With the normal scene filter, marking the open scene wanted or
