@@ -14,8 +14,10 @@ export const LS_PREFIX = "SDR:dp:";
 
 /** The dataset cache, errors and loading marks live in `pageState`. */
 export interface PageState {
-  /** overview|latest|trending|performers|settings|perfFilter */
+  /** overview|latest|newest|trending|performers|settings|perfFilter */
   view: string;
+  /** The films tab's last mode (latest|newest|trending). */
+  filmsMode: string;
   /** Dataset cache: latest, trending, trendingPerf. */
   d: Record<string, unknown>;
   /** Per-dataset failures; a retry clears the entry. */
@@ -96,6 +98,7 @@ export interface PageRefs {
 
 export const pageState: PageState = {
   view: "overview",
+  filmsMode: "latest",
   d: {},
   err: {},
   loading: {},

@@ -13,7 +13,7 @@ test("the dialog turns the list's page and opens its first card", async ({
   page,
 }) => {
   await installGraphQLRouter(page);
-  await page.goto("/plugins/stashDiscoverLite/newest");
+  await page.goto("/plugins/stashDiscoverLite/films?mode=newest");
   await expect(page.locator(".sdr-dp-page")).toBeVisible({ timeout: 20_000 });
 
   const cards = page.locator(".sdr-dp-page .sdr-scene-card");

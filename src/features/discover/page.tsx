@@ -12,7 +12,7 @@
  * refresh state or a fetched dataset is one render pass.
  */
 import { t } from "@/lib/i18n";
-import { Button, faRotate, faSatelliteDish, Icon } from "@/native/stash";
+import { Button, faCog, faRotate, faSatelliteDish, Icon } from "@/native/stash";
 import { React } from "@/ui/react";
 import { appUrl } from "@/lib/url";
 import {
@@ -43,7 +43,7 @@ import { StateBox, errText } from "./ui/status";
 import { Tabs } from "./ui/tabs";
 import { DISCOVER_PATH } from "@/constants";
 import { ageText } from "@/lib/age";
-import { EXTRA_VIEWS, VIEWS } from "./views/nav";
+import { EXTRA_VIEWS, MODE_VIEWS, VIEWS } from "./views/nav";
 import { DrillView } from "./views/drill";
 import { OverviewView } from "./views/overview";
 import { PerfFilterView } from "./views/perf-panel";
@@ -145,6 +145,7 @@ function PageHead(): unknown {
         />
         <span>{t("dp.shell.title")}</span>
       </h2>
+      <PageTabs />
       <span
         className="sdr-dp-updated"
         aria-busy={_dp.refreshing ? "true" : "false"}
@@ -173,17 +174,22 @@ function PageHead(): unknown {
 }
 
 function PageTabs(): unknown {
+  // The three lists are one tab; whichever mode is on screen keeps it active.
+  const active = (MODE_VIEWS as readonly string[]).includes(_dp.view)
+    ? "films"
+    : _dp.view;
   return (
     <Tabs
       className="sdr-dp-tabs"
-      active={_dp.view}
+      active={active}
       onSelect={switchView}
       entries={[
         ...VIEWS.map((entry) => ({
           id: entry.id,
           label: t(entry.label),
+          icon: entry.icon,
         })),
-        { id: "settings", label: t("dp.shell.settings") },
+        { id: "settings", label: t("dp.shell.settings"), icon: faCog },
       ]}
     />
   );
@@ -254,24 +260,43 @@ function ViewHost(): unknown {
 /** The last location the page looked at, so the poller can tell it changed. */
 let locSeen: string | null = null;
 
-/** `/plugins/stashDiscoverLite/latest` -> `latest`; the root -> `overview`. */
+/** The films tab's URL modes, and the internal views they name. */
+const FILM_MODES: Record<string, string> = {
+  recent: "latest",
+  newest: "newest",
+  trending: "trending",
+};
+
+/** `?mode=recent|newest|trending` -> the internal view; default recent. */
+function modeFromSearch(search: string): string {
+  const match = /[?&]mode=([a-z]+)/i.exec(search || "");
+  const mode = match ? String(match[1]).toLowerCase() : "";
+  return FILM_MODES[mode] || "latest";
+}
+
+/** The internal view as the address names it. */
+function modeParam(view: string): string {
+  if (view === "latest") return "recent";
+  if (view === "trending") return "trending";
+  return "newest";
+}
+
+/** `/plugins/stashDiscoverLite/films` -> a films mode; the root -> `overview`. */
 export function viewFromPath(pathname: string): string | null {
   // The deployment may carry a base path (`/stash`), so find the page's own
   // segment rather than assuming the path starts with it.
   const at = pathname.indexOf(DISCOVER_PATH);
   const rest = at >= 0 ? pathname.slice(at + DISCOVER_PATH.length) : "";
-  let candidate = rest.replace(/^\/+/, "").split("/")[0] ?? "";
-  // The old `?view=` form still resolves, so a stale bookmark keeps working.
-  if (!candidate) {
-    const match = /[?&]view=([a-z]+)/i.exec(
-      String(window.location.search || "")
-    );
-    candidate = match ? String(match[1]).toLowerCase() : "";
-  }
+  const candidate = rest.replace(/^\/+/, "").split("/")[0] ?? "";
   if (candidate === "performer") return "perfFilter";
   if (candidate === "studio") return "studioFilter";
   if (candidate === "tag") return "tagFilter";
   if (!candidate) return "overview";
+  // The films tab names its mode in the query (`?mode=…`); there is no
+  // second address for the lists, and an old one is just unknown now.
+  if (candidate === "films") {
+    return modeFromSearch(String(window.location.search || ""));
+  }
   return EXTRA_VIEWS[candidate] || VIEWS.some((entry) => entry.id === candidate)
     ? candidate
     : "overview";
@@ -353,7 +378,11 @@ export function tagTabFromPath(pathname: string): string | null {
 }
 
 function routableView(view: string): boolean {
-  return !!EXTRA_VIEWS[view] || VIEWS.some((entry) => entry.id === view);
+  return (
+    (MODE_VIEWS as readonly string[]).includes(view) ||
+    !!EXTRA_VIEWS[view] ||
+    VIEWS.some((entry) => entry.id === view)
+  );
 }
 
 /** The views that read one window per page; the others page locally. */
@@ -421,6 +450,12 @@ function viewPath(view: string): string {
       ? `?endpoint=${encodeURIComponent(_dp.tagEndpoint)}`
       : "";
     return `${DISCOVER_PATH}/tag/${encodeURIComponent(id)}${tab}${suffix}`;
+  }
+  if (view === "films") {
+    return `${DISCOVER_PATH}/films?mode=${modeParam(_dp.filmsMode || "latest")}`;
+  }
+  if ((MODE_VIEWS as readonly string[]).includes(view)) {
+    return `${DISCOVER_PATH}/films?mode=${modeParam(view)}`;
   }
   if (!routableView(view) || view === "overview") return DISCOVER_PATH;
   return `${DISCOVER_PATH}/${view}`;
@@ -548,6 +583,9 @@ function beginPage(pathname: string): void {
     );
     _dp.sceneState = sceneStateFromSearch(String(window.location.search || ""));
     _dp.view = viewFromPath(pathname || "") ?? "overview";
+    if ((MODE_VIEWS as readonly string[]).includes(_dp.view)) {
+      _dp.filmsMode = _dp.view;
+    }
     // A list address may name the page it opens on (`?p=3`); the first read
     // asks for that window, so nothing has to be applied afterwards.
     _dp.page = PAGE_VIEWS.has(_dp.view)
@@ -573,6 +611,12 @@ interface PageHistory {
 let router: PageHistory | null = null;
 
 export function switchView(view: string): void {
+  // The films tab opens the mode it last showed; its three modes are the
+  // views the rest of the page (data, pager, address) already knows.
+  if (view === "films") view = _dp.filmsMode || "latest";
+  if ((MODE_VIEWS as readonly string[]).includes(view)) {
+    _dp.filmsMode = view;
+  }
   const changed = _dp.view !== view;
   _dp.view = view;
   _dp.page = 1;
@@ -830,6 +874,7 @@ export function syncViewFromLocation(): void {
     return;
   }
   _dp.view = view;
+  if ((MODE_VIEWS as readonly string[]).includes(view)) _dp.filmsMode = view;
   _dp.page = page;
   ensureData(viewDataKeys(view));
   notifyPage();
@@ -1015,7 +1060,6 @@ export function Page(props: PageRouteProps = {}): unknown {
       }}
     >
       <PageHead />
-      <PageTabs />
       <ViewHost />
     </div>
   );

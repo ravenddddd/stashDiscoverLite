@@ -10,7 +10,7 @@ import { installGraphQLRouter } from "../graphql-router";
  */
 test("pages the newest list in windows", async ({ page }) => {
   await installGraphQLRouter(page);
-  await page.goto("/plugins/stashDiscoverLite/newest");
+  await page.goto("/plugins/stashDiscoverLite/films?mode=newest");
   await expect(page.locator(".sdr-dp-page")).toBeVisible({ timeout: 20_000 });
 
   const cards = page.locator(".sdr-dp-page .sdr-scene-card");

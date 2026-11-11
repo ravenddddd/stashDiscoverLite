@@ -83,6 +83,7 @@
   "dp.images.used": "Used",
   "dp.loading.batches": "Loading… {done}/{total} batches",
   "dp.lookback.days": "last {n}d",
+  "dp.nav.films": "Scenes",
   "dp.nav.latest": "Latest",
   "dp.nav.overview": "Overview",
   "dp.nav.performers": "Performers",

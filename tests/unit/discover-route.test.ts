@@ -22,15 +22,37 @@ describe("the Discover page's address", () => {
   it("reads a view from the path", () => {
     expect(viewFromPath("/plugins/stashDiscoverLite")).toBe("overview");
     expect(viewFromPath("/plugins/stashDiscoverLite/")).toBe("overview");
-    expect(viewFromPath("/plugins/stashDiscoverLite/latest")).toBe("latest");
+    expect(viewFromPath("/plugins/stashDiscoverLite/latest")).toBe("overview");
     expect(viewFromPath("/plugins/stashDiscoverLite/settings")).toBe(
       "settings"
     );
   });
 
+  it("opens the films tab by mode; old list paths are gone", () => {
+    window.history.replaceState(
+      {},
+      "",
+      "/plugins/stashDiscoverLite/films?mode=trending"
+    );
+    expect(viewFromPath("/plugins/stashDiscoverLite/films")).toBe("trending");
+    window.history.replaceState({}, "", "/plugins/stashDiscoverLite/films");
+    expect(viewFromPath("/plugins/stashDiscoverLite/films")).toBe("latest");
+    // The lists have one address now; an old path is just unknown.
+    expect(viewFromPath("/plugins/stashDiscoverLite/newest")).toBe("overview");
+  });
+
+  it("opens the last films mode from the films tab", () => {
+    pageState.view = "trending";
+    pageState.filmsMode = "trending";
+    switchView("films");
+    expect(pageState.view).toBe("trending");
+    // The next test's tab switch resolves its address against this one.
+    window.history.replaceState({}, "", "/");
+  });
+
   it("tolerates a deployment prefix", () => {
-    expect(viewFromPath("/stash/plugins/stashDiscoverLite/trending")).toBe(
-      "trending"
+    expect(viewFromPath("/stash/plugins/stashDiscoverLite/settings")).toBe(
+      "settings"
     );
   });
 
@@ -65,7 +87,9 @@ describe("the Discover page's address", () => {
 
   it("builds the address for a view", () => {
     expect(pathForView("overview")).toBe("/plugins/stashDiscoverLite");
-    expect(pathForView("latest")).toBe("/plugins/stashDiscoverLite/latest");
+    expect(pathForView("latest")).toBe(
+      "/plugins/stashDiscoverLite/films?mode=recent"
+    );
   });
 
   it("keeps the performer tab in the path, as Stash's own page does", () => {
@@ -198,7 +222,9 @@ describe("the toolbars' filters", () => {
     expect(pageState.includeUpcoming).toBeNull();
     expect(pageState.sceneState).toBeNull();
     expect(pageState.sourceEndpoint).toBeNull();
-    expect(pathForView("trending")).toBe("/plugins/stashDiscoverLite/trending");
+    expect(pathForView("trending")).toBe(
+      "/plugins/stashDiscoverLite/films?mode=trending"
+    );
   });
 
   it("stay put when the same view is selected again", () => {
@@ -222,9 +248,13 @@ describe("the page in the address", () => {
   it("names the list's page for the views that read one window", () => {
     pageState.view = "newest";
     pageState.page = 3;
-    expect(pathForView("newest")).toBe("/plugins/stashDiscoverLite/newest?p=3");
+    expect(pathForView("newest")).toBe(
+      "/plugins/stashDiscoverLite/films?mode=newest&p=3"
+    );
     pageState.page = 1;
-    expect(pathForView("newest")).toBe("/plugins/stashDiscoverLite/newest");
+    expect(pathForView("newest")).toBe(
+      "/plugins/stashDiscoverLite/films?mode=newest"
+    );
   });
 
   it("names the list's source for the windowed views", () => {
@@ -232,10 +262,12 @@ describe("the page in the address", () => {
     pageState.page = 1;
     pageState.sourceEndpoint = "https://b/graphql";
     expect(pathForView("newest")).toBe(
-      "/plugins/stashDiscoverLite/newest?endpoint=https%3A%2F%2Fb%2Fgraphql"
+      "/plugins/stashDiscoverLite/films?mode=newest&endpoint=https%3A%2F%2Fb%2Fgraphql"
     );
     pageState.sourceEndpoint = null;
-    expect(pathForView("newest")).toBe("/plugins/stashDiscoverLite/newest");
+    expect(pathForView("newest")).toBe(
+      "/plugins/stashDiscoverLite/films?mode=newest"
+    );
   });
 
   it("names the page of an entity page's list too", () => {

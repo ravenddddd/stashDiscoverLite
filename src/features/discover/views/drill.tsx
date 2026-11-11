@@ -33,6 +33,7 @@ import { SceneGrid, SceneListView } from "@/ui/scene-list";
 import { registerListPager } from "@/ui/list-pager";
 import { streamExtent, type TrendingResult } from "../data/datasets";
 import { DrillSourceSwitch } from "../ui/drill-source-switch";
+import { Tabs } from "../ui/tabs";
 
 interface DrillData {
   latest?: unknown[];
@@ -51,6 +52,13 @@ interface DrillConfig {
   days?: boolean;
   inlib?: boolean;
 }
+
+/** The films tab's modes, in tab order. */
+const MODES = [
+  { id: "latest", label: "dp.nav.subscribed" },
+  { id: "newest", label: "dp.nav.latest" },
+  { id: "trending", label: "dp.nav.trending" },
+] as const;
 
 /** The drill configurations; the chrome uses the titles. */
 export const DRILL: Record<string, DrillConfig> = {
@@ -224,83 +232,94 @@ export function DrillView(props: { view: string }): unknown {
   };
 
   return (
-    <SceneListView
-      toolbar={
-        <FilteredToolbar
-          search={state.search}
-          onSearch={(value) => {
-            state.search = value;
-            state.page = 1;
-            pageActions().render();
-            void rereadWindow();
-          }}
-          sortDirection={sort === "date-asc" ? "asc" : "desc"}
-          onSortDirection={(direction) => {
-            state.sort = direction === "asc" ? "date-asc" : "date-desc";
-            pageActions().render();
-          }}
-          showSort={config.sort !== "hot"}
-          perPage={perPage}
-          onPerPage={(size) => {
-            dpSetPrefs({ perPage: size });
-            state.page = 1;
-            pageActions().render();
-            void rereadWindow();
-          }}
-          zoom={zoom}
-          onZoom={setZoom}
-          // The ranking answers to the released window too: the server drops
-          // the pre-orders it can carry, so the toggle means the same here.
-          showReleased
-          releasedOnly={!includeUpcoming}
-          onReleasedOnly={toggleReleased}
-          sceneState={sceneState}
-          onSceneState={(next) => pageActions().setSceneState?.(next)}
-          status={streamNote}
-          sourceSwitch={<DrillSourceSwitch />}
-        />
-      }
-      page={state.page}
-      perPage={perPage}
-      total={totalItems}
-      // Jumps stop where the confirmed rows end; "next" walks on and the
-      // list grows a page at a time.
-      jumpPages={jumpPages}
-      loading={busy}
-      onPage={changePage}
-      gridRef={gridRef}
-      turn={turn}
-      registerPager={registerListPager}
-    >
-      {/* The shell swaps the grid for Stash's loading panel while a page is
+    <>
+      <Tabs
+        className="sdr-dp-modes"
+        active={props.view}
+        onSelect={(id) => pageActions().switchView(id)}
+        entries={MODES.map((mode) => ({
+          id: mode.id,
+          label: t(mode.label),
+        }))}
+      />
+      <SceneListView
+        toolbar={
+          <FilteredToolbar
+            search={state.search}
+            onSearch={(value) => {
+              state.search = value;
+              state.page = 1;
+              pageActions().render();
+              void rereadWindow();
+            }}
+            sortDirection={sort === "date-asc" ? "asc" : "desc"}
+            onSortDirection={(direction) => {
+              state.sort = direction === "asc" ? "date-asc" : "date-desc";
+              pageActions().render();
+            }}
+            showSort={config.sort !== "hot"}
+            perPage={perPage}
+            onPerPage={(size) => {
+              dpSetPrefs({ perPage: size });
+              state.page = 1;
+              pageActions().render();
+              void rereadWindow();
+            }}
+            zoom={zoom}
+            onZoom={setZoom}
+            // The ranking answers to the released window too: the server drops
+            // the pre-orders it can carry, so the toggle means the same here.
+            showReleased
+            releasedOnly={!includeUpcoming}
+            onReleasedOnly={toggleReleased}
+            sceneState={sceneState}
+            onSceneState={(next) => pageActions().setSceneState?.(next)}
+            status={streamNote}
+            sourceSwitch={<DrillSourceSwitch />}
+          />
+        }
+        page={state.page}
+        perPage={perPage}
+        total={totalItems}
+        // Jumps stop where the confirmed rows end; "next" walks on and the
+        // list grows a page at a time.
+        jumpPages={jumpPages}
+        loading={busy}
+        onPage={changePage}
+        gridRef={gridRef}
+        turn={turn}
+        registerPager={registerListPager}
+      >
+        {/* The shell swaps the grid for Stash's loading panel while a page is
           read; a click on an empty ranking still needs its own sentence. */}
-      {!all.length ? (
-        <StateBox
-          kind="empty"
-          message={state.search ? t("dp.drill.noMatch") : t("dp.state.empty")}
-        />
-      ) : (
-        <SceneGrid
-          zoom={zoom}
-          className="sdr-native-grid"
-          gridRef={(element) => {
-            gridRef.current = element;
-          }}
-        >
-          {slice.map((item, index) => (
-            <DiscoverSceneCard
-              key={`${String(
-                (item as { endpoint?: string }).endpoint
-              )}:${String(
-                (item as { scene?: { id?: string | number } }).scene?.id ??
-                  index
-              )}`}
-              item={item as unknown as SceneItem}
-              options={{ days: config.days, inlib: config.inlib }}
-            />
-          ))}
-        </SceneGrid>
-      )}
-    </SceneListView>
+        {!all.length ? (
+          <StateBox
+            kind="empty"
+            message={state.search ? t("dp.drill.noMatch") : t("dp.state.empty")}
+          />
+        ) : (
+          <SceneGrid
+            zoom={zoom}
+            className="sdr-native-grid"
+            gridRef={(element) => {
+              gridRef.current = element;
+            }}
+          >
+            {slice.map((item, index) => (
+              <DiscoverSceneCard
+                key={`${String(
+                  (item as { endpoint?: string }).endpoint
+                )}:${String(
+                  (item as { scene?: { id?: string | number } }).scene?.id ??
+                    index
+                )}`}
+                item={item as unknown as SceneItem}
+                options={{ days: config.days, inlib: config.inlib }}
+              />
+            ))}
+          </SceneGrid>
+        )}
+      </SceneListView>
+    </>
   );
 }

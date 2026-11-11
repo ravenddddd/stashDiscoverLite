@@ -994,6 +994,14 @@ body.sdr-modal-metrics.modal-open {
 .sdr-dp-page .nav-link {
   border-bottom: 2px solid transparent;
 }
+/* The page's own tab row: icon + label (option A of the nav mock). */
+.sdr-dp-tabs .nav-link { display: flex; align-items: center; gap: 6px; }
+/* The tab row sits beside the page title, not under it; the native row's
+   auto margins would otherwise stretch inside the flex head. */
+.sdr-dp-head .sdr-dp-tabs { margin: 0; flex: 0 0 auto; }
+.sdr-dp-tabs .nav-link .fa-icon { margin: 0; font-size: 0.9em; }
+/* The films page's mode tabs sit above its toolbar, centred. */
+.sdr-dp-modes { margin: 0 0 14px; justify-content: center; }
 .sdr-dp-head {
   display: flex;
   align-items: center;

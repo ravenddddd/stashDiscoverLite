@@ -10,7 +10,7 @@
  * `sdr-dp-tab` stays on the link as the stable hook for the stylesheet and the
  * tests; the native classes carry the look.
  */
-import { Nav, NavItem, NavLink } from "@/native/stash";
+import { Icon, Nav, NavItem, NavLink } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 
@@ -18,6 +18,8 @@ export interface TabEntry {
   /** The view id; it also becomes `data-view` on the link. */
   id: string;
   label: string;
+  /** A nav glyph drawn before the label (the page's own tab row). */
+  icon?: unknown;
   /** A tooltip, for a tab whose label cannot carry the whole story. */
   title?: string;
 }
@@ -46,7 +48,8 @@ export function Tabs(props: {
             data-view={entry.id}
             title={entry.title}
           >
-            {entry.label}
+            {entry.icon ? <Icon icon={entry.icon} /> : null}
+            <span>{entry.label}</span>
           </NavLink>
         </NavItem>
       ))}
