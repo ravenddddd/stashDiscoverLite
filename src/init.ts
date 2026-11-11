@@ -8,7 +8,7 @@
  */
 import { installIntlBridge } from "./lib/i18n";
 import { appUrl, discoverPerformerPath } from "./lib/url";
-import { CATALOG_SYNCED_EVENT, PLUGIN_VERSION } from "./constants";
+import { PLUGIN_VERSION } from "./constants";
 import { installDiscoverEntry } from "./features/discover/nav";
 import { installSettingsCardLink } from "./features/settings-card";
 import {
@@ -18,7 +18,6 @@ import {
 } from "./features/discover/index";
 import { setupObservers } from "./features/tab/watch";
 import { syncStickyEnv } from "./features/discover/sticky";
-import { sessionState as _state } from "./features/tab/state/session";
 import { reload as reloadDecisions } from "./stores/decisions";
 import { installSubscriptionUI } from "./features/entity/subscribe";
 import { installNativeStateFilters } from "./features/entity/native-filters";
@@ -102,12 +101,6 @@ export function installPlugin(): void {
   // A page load brings the heartbeat up if the setting asks for it; it starts
   // nothing else.
   ensureSyncDaemon();
-
-  // A sync pass writes into the catalog; the tab reads it again so the cards
-  // reflect what was just fetched instead of waiting for the next visit.
-  window.addEventListener(CATALOG_SYNCED_EVENT, () => {
-    if (_state.performerId) loadMissingScenes();
-  });
 
   // The React pane calls back for the two things still owned here: opening
   // the modal (or toggling a card in selection mode) and a selection change.

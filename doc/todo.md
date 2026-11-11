@@ -252,6 +252,12 @@ scene.
 
 ## Infrastructure
 
+- **No auto-refresh after Sync (decided 2026-11-11).** An open Discover page
+  keeps the list the reader is on; a browser reload is the refresh, and the
+  per-list toolbar note carries freshness. The `sdr:catalog-synced` event had
+  no dispatcher and was removed with its listener. A forced re-read, if added,
+  belongs to each list's toolbar (#27).
+
 - **Cold start / imports.** Every plugin call is a fresh Python process;
   `import backend.main` costs ~110 ms. Resolve `MODES` in `backend/main.py` and
   the `OPS` registry lazily by module path, and import `traceback` in the
