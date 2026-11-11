@@ -5,7 +5,7 @@ promise; the order is the order they become cheap.
 
 Completed work is in the commit history, not here. The numbers carried over
 from the old backlog (#10, #12, #14, #15, #17, #18, #20, #22, #23, #25, #27,
-#28, #29, #31, #32) stay stable so old references still point at the right
+#28, #29, #31) stay stable so old references still point at the right
 item.
 
 ## Discover page — native Stash style (remaining)
@@ -25,10 +25,11 @@ tabs, buttons, state panels, form controls and the performer cards. Open:
 - **Page tabs could drive `?view=`**, retiring the one-second
   `syncViewFromLocation` poll (the injected tab and the performer page already
   put their counts in a `Badge`).
-- **Theme.** `--sdr-sx-*` is a static CSS block: correct for the default theme
-  and for anything that changes the page's text colour, but a theme plugin that
-  only swaps classes is not adapted to. Check a light body when the coloured
-  icons and gradients are gone.
+- **Theme.** Text, surfaces and borders derive from `currentColor`, so they
+  follow any theme that changes the page's text colour; the accent and success
+  marks read Stash's `--primary` / `--success` directly (2026-11-11), so a
+  theme that repaints those is followed too. Still worth checking a light body
+  and a theme that only swaps Stash's classes rather than its variables.
 
 ## CSS partials
 
@@ -130,20 +131,6 @@ and is the last native-parity item tracked in `doc/ui-parity.md`.
     them too; and whether the studio card's logo overlay or the name row is the
     host. The footer already carries the **scene's own** want/ignore — these are
     the entities *on* the scene, and must not read as the same action.
-
-32. **The dialog keeps a scene the normal view no longer shows.** (Reported
-    2026-11-11.) With the normal scene filter, marking the open scene wanted or
-    ignored leaves the dialog on it; stepping to the previous scene lands on
-    that same marked film, which the list behind has already dropped. The
-    dialog's navigation is a snapshot taken at open (`collectNav`), and a
-    decision does not rebuild it; the list applies the change when the dialog
-    closes (`actions.closed()`).
-
-    Expected: the marked scene is out of the dialog's navigation as soon as it
-    is out of the view. Options: rebuild the snapshot after a decision, or
-    filter it through `kindOf` when stepping. Both directions and the page-edge
-    turn have the same hole; a blank target must not be opened. Test: normal
-    view, mark wanted, step back, expect the neighbour.
 
 ### Explaining the dialog shortcuts
 
