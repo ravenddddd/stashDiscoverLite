@@ -32,6 +32,7 @@ import {
   Icon,
   OverlayTrigger,
   Tooltip,
+  faCalendarDays,
   faCloud,
   faEyeSlash,
   faStar,
@@ -86,6 +87,8 @@ function StudioLine(props: {
 function CardPopovers(props: {
   view: SceneCardView;
   endpoint: string;
+  /** "Preview" or the countdown sentence for an unreleased scene. */
+  upcoming?: string | null;
 }): unknown {
   const view = props.view;
   const endpoint = props.endpoint;
@@ -126,7 +129,11 @@ function CardPopovers(props: {
     };
   }, [endpoint, tagKey]);
 
-  if (!view.tags.length && !view.performers.length) return null;
+  // An unreleased scene keeps its calendar mark even when it has no tags or
+  // performers to put in the row.
+  if (!view.tags.length && !view.performers.length && !props.upcoming) {
+    return null;
+  }
 
   const tags = view.tags.map((tag) => {
     const local = localTags.get(tag.id);
@@ -227,6 +234,18 @@ function CardPopovers(props: {
               <span>{view.performers.length}</span>
             </Button>
           </HoverPopover>
+        ) : null}
+        {props.upcoming ? (
+          // The decision marks' own shape: a quiet square beside the counts.
+          <div className="sdr-card-decision">
+            <Button
+              variant="primary"
+              className="minimal"
+              aria-label={props.upcoming}
+            >
+              <Icon icon={faCalendarDays} />
+            </Button>
+          </div>
         ) : null}
         {/*
           Wrapped like the count buttons: they sit inside a HoverPopover's
@@ -335,7 +354,13 @@ export function SceneCard(props: SceneCardProps): unknown {
           ) : null}
         </div>
       }
-      popovers={<CardPopovers view={view} endpoint={props.endpoint || ""} />}
+      popovers={
+        <CardPopovers
+          view={view}
+          endpoint={props.endpoint || ""}
+          upcoming={upcomingMark}
+        />
+      }
       selected={props.selected}
       onSelectedChanged={props.onSelectedChanged}
       onClick={props.onClick}

@@ -98,4 +98,24 @@ describe("sceneGrid", () => {
     expect(ribbon?.textContent).toBe("in 3d");
     expect(card.querySelector(".sdr-overlay-preview")).toBeNull();
   });
+
+  it("puts a calendar in the popover row for a preview", () => {
+    const release = new Date();
+    release.setDate(release.getDate() + 3);
+    const pad = (value: number) => String(value).padStart(2, "0");
+    const date = [
+      release.getFullYear(),
+      pad(release.getMonth() + 1),
+      pad(release.getDate()),
+    ].join("-");
+    const grid = sceneGrid([item("a", { release_date: date })], {
+      days: true,
+    });
+    const card = grid.querySelectorAll(".sdr-scene-card")[0] as HTMLElement;
+    // The scene has no tags or performers; the mark still gets a row. It is
+    // drawn in the decision marks' own shape.
+    const mark = card.querySelector(".sdr-card-decision button") as HTMLElement;
+    expect(mark?.getAttribute("aria-label")).toBe("in 3d");
+    expect(mark?.className).toContain("btn-primary");
+  });
 });
