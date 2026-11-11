@@ -138,6 +138,20 @@ describe("the bundles", () => {
     expect(css).toContain(".sdr-");
     expect(css).not.toContain(".ssd-");
   });
+
+  it("takes its accent and success colours from Stash's own variables", () => {
+    // A theme repaints `--primary` / `--success`; the plugin reads them
+    // directly, with no intermediate token and no literal fallback.
+    const css = ui.css
+      .map((file) => fs.readFileSync(path.join(DIST, file), "utf8"))
+      .join("\n");
+    expect(css).toContain("var(--primary)");
+    expect(css).toContain("var(--success)");
+    expect(css).not.toContain("#137cbd");
+    expect(css).not.toContain("#0f9960");
+    expect(css).not.toContain("--sdr-sx-acc");
+    expect(css).not.toContain("--sdr-sx-gr");
+  });
 });
 
 describe("the rename", () => {

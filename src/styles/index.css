@@ -156,7 +156,7 @@ body.sdr-modal-metrics.modal-open {
 
 /* Native .page-count's padding ("5.25px 5px 5.25px 15px") plus Stash's own
    ".pagination .btn.page-count { padding-right: 5px }" are tuned for the
-   "第X页，共Y页 ⌄" label — a bare page number needs symmetric padding
+   the "page X of Y ⌄" label — a bare page number needs symmetric padding
    to stay visually centered inside the button */
 .sdr-pager .pagination .btn.page-count {
   padding-left: 10.5px;
@@ -954,9 +954,9 @@ body.sdr-modal-metrics.modal-open {
   box-sizing: border-box;
 }
 /* The discover page uses Stash's own colours: text inherits the page colour,
-   surfaces and borders are that colour at low alpha, and the accent is the
-   default theme's primary. Nothing is measured at runtime, so a theme that
-   replaces Stash's rules is followed through those rules. */
+   surfaces and borders are that colour at low alpha, and the accent and
+   success marks read Stash's `--primary` / `--success`, so a theme that
+   repaints them repaints the plugin too. */
 .sdr-dp-page,
 .sdr-nav-item,
 .sdr-scene-modal {
@@ -966,9 +966,6 @@ body.sdr-modal-metrics.modal-open {
   --sdr-sx-hi: currentColor;
   --sdr-sx-ui2: color-mix(in srgb, currentColor 9%, transparent);
   --sdr-sx-ui3: color-mix(in srgb, currentColor 14%, transparent);
-  /* Stash's default theme colours (`styles/_theme.scss`). */
-  --sdr-sx-acc: #137cbd;
-  --sdr-sx-gr: #0f9960;
 }
 .sdr-dp-page {
   max-width: 1600px;
@@ -1001,7 +998,7 @@ body.sdr-modal-metrics.modal-open {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  flex-wrap: wrap; /* §7.2 窄屏换行 */
+  flex-wrap: wrap; /* §7.2: wrap on narrow screens */
   padding-top: 0.5rem;
 }
 .sdr-dp-title {
@@ -1016,7 +1013,7 @@ body.sdr-modal-metrics.modal-open {
 .sdr-dp-title svg {
   width: 1.15em;
   height: 1.15em;
-  color: var(--sdr-sx-acc);
+  color: var(--primary);
 }
 .sdr-dp-updated {
   font-size: 12px;
@@ -1033,7 +1030,7 @@ body.sdr-modal-metrics.modal-open {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  /* 模块间隔开 — 用户 2026-10-25：总览各模块之间需要明显间隔 */
+  /* Module separation — user 2026-10-25: the overview's modules need a clear gap */
   margin-bottom: 2.1rem;
 }
 .sdr-dp-sec:last-child { margin-bottom: 0; }
@@ -1141,7 +1138,7 @@ body.sdr-modal-metrics.modal-open {
    geometry (rotated, uppercase, over the portrait); only the colour is ours,
    because no native class names this state. */
 .sdr-card-ribbon {
-  background: color-mix(in srgb, var(--sdr-sx-acc) 82%, #000);
+  background: color-mix(in srgb, var(--primary) 82%, #000);
   font-size: 0.85rem;
   letter-spacing: 0;
   /* A fixed band with the word centred in it: the native padding is sized for
@@ -1181,12 +1178,13 @@ body.sdr-modal-metrics.modal-open {
   position: absolute;
   top: 0.7rem;
   left: 0.7rem;
-  z-index: 9; /* 同 .sdr-overlay-days：与其它角标保持同一层，不依赖 DOM 顺序 */
+  z-index: 9; /* Same as .sdr-overlay-days: one layer with the other corner marks, not relying on DOM order */
   padding: 2px 7px;
   border-radius: 6px;
-  /* 原先 20% 绿 + 绿字压在封面上几乎看不见（用户 2026-10-28 反馈）。
-     改成接近 .sdr-overlay-days 的实心底但略淡一档，白字保证对比。 */
-  background: color-mix(in srgb, var(--sdr-sx-gr) 72%, black 28%);
+  /* A 20% green with green text was nearly invisible on a cover; a solid
+     plate close to `.sdr-overlay-days`, one step lighter, with white text,
+     keeps the contrast. */
+  background: color-mix(in srgb, var(--success) 72%, black 28%);
   color: #fff;
   font-size: 10.5px;
   font-weight: 700;
@@ -1222,7 +1220,7 @@ body.sdr-modal-metrics.modal-open {
   background: var(--sdr-sx-ui2);
   transition: color 0.15s, border-color 0.15s;
 }
-.sdr-dp-extbtn:hover { color: var(--sdr-sx-acc); border-color: var(--sdr-sx-acc); }
+.sdr-dp-extbtn:hover { color: var(--primary); border-color: var(--primary); }
 .sdr-dp-extbtn svg { width: 14px; height: 14px; }
 button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 /* The ignore action in the scene modal and the performer panel: one look. */
@@ -1420,7 +1418,7 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   flex: 1 1 0;
   min-height: 2px;
   border-radius: 2px 2px 0 0;
-  background: var(--sdr-sx-acc);
+  background: var(--primary);
   opacity: 0.8;
 }
 .sdr-bars-labels {
@@ -1506,7 +1504,7 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   .sdr-dp-page .sdr-card-grid,
   .sdr-dp-modal-scenes .sdr-card-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));   /* 中档 = 2 列 */
+    grid-template-columns: repeat(2, minmax(0, 1fr));   /* middle width = 2 columns */
     column-gap: 6px;
     row-gap: 10px;
   }
@@ -1559,7 +1557,7 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
 .sdr-dp-title:active,
   .sdr-dp-updated:active { color: var(--sdr-sx-hi); }
 .sdr-dp-title:focus-visible {
-    outline: 2px solid var(--sdr-sx-acc);
+    outline: 2px solid var(--primary);
     outline-offset: 2px;
     border-radius: 6px;
   }
@@ -1589,9 +1587,6 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   .sdr-dp-modal-scenes .sdr-card-grid .scene-specs-overlay .overlay-duration {
     font-size: 10.5px;
   }}
-.sdr-tab-pane {
-  --sdr-sel-acc: #137cbd; /* = 原生 .btn-primary 底色，选中态和按钮同一色系 */
-}
 .sdr-tabsel {
   display: flex;
   align-items: center;
@@ -1604,7 +1599,7 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
 .sdr-tabsel .sdr-tabsel-x,
 .sdr-tabsel .sdr-tabsel-all {
   width: 36px;
-  height: 33px;   /* 不写就是内容高（× 只有 22px），一排按钮高低不齐 */
+  height: 33px;   /* Without it the height is the content's (the × is 22px), so the row's buttons do not line up */
   padding: 0;
   display: inline-flex;
   align-items: center;
@@ -1638,12 +1633,13 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
 
 .sdr-tab-pane.is-selecting .filtered-list-toolbar {
   position: sticky;
-  /* 桌面端 Stash 顶栏是 fixed 48.75px / z-index 1030，sticky top:0 会被它整个
-     盖住；--sdr-stick-top 由 JS 量顶栏高度后写入（移动端同样是 fixed） */
+  /* Stash's top bar is fixed, 48.75px tall at z-index 1030 on desktop; a sticky
+     top:0 sits entirely under it. --sdr-stick-top is written by JS after measuring
+     the bar (fixed on mobile too). */
   top: var(--sdr-stick-top, 0px);
   z-index: 25;
-  /* justify-content 原生就是 center，这里跟着写一遍只是防止别处的 shorthand
-     把它改掉，不引入新值 */
+  /* justify-content is already center natively; restating it only guards against
+     another shorthand changing it — no new value. */
   justify-content: center;
 }
 .sdr-tab-pane.is-selecting .filtered-list-toolbar .search-term-input,
@@ -1676,7 +1672,7 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   inset: 0;
   z-index: 13;
   pointer-events: none;
-  border: 2px solid var(--sdr-sel-acc);
+  border: 2px solid var(--primary);
   border-radius: inherit;
 }
 .sdr-tab-index {
