@@ -1004,6 +1004,61 @@ class StoreTest(unittest.TestCase):
         card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"][0]
         self.assertEqual(card["shots_status"], "ok")
 
+    def test_the_trailer_op_downloads_once(self):
+        from unittest import mock
+
+        from backend.services import data18
+        from backend.store import trailers
+
+        self.upsert(
+            scene(
+                "s1",
+                urls=[{"url": "https://www.data18.com/scenes/3137737"}],
+            )
+        )
+        trailer_url = "https://cvs.dt18.com/scenes/3/6/2546/137737.mp4"
+        with mock.patch.object(data18, "trailer", return_value=trailer_url):
+            with mock.patch.object(
+                trailers, "_download", return_value=b"fake-mp4"
+            ):
+                first = self.run_op(
+                    "trailer.ensure",
+                    {
+                        "endpoint": ENDPOINT,
+                        "scene_id": "s1",
+                        "url": trailer_url,
+                    },
+                )
+                second = self.run_op(
+                    "trailer.ensure",
+                    {
+                        "endpoint": ENDPOINT,
+                        "scene_id": "s1",
+                        "url": trailer_url,
+                    },
+                )
+
+        self.assertEqual(first["status"], "ok")
+        self.assertFalse(first.get("cached"))
+        self.assertTrue(
+            first["url"].startswith(
+                "/plugin/stashDiscover-ravend/assets/cache/trailers/"
+            )
+        )
+        self.assertTrue(second.get("cached"))
+        self.assertEqual(second["url"], first["url"])
+        rel_path = first["url"].split("/assets/", 1)[1]
+        self.assertTrue(
+            os.path.exists(os.path.join(self.dir, "assets", rel_path))
+        )
+
+    def test_the_trailer_op_needs_a_data18_link(self):
+        self.upsert(scene("s1", urls=[]))
+        result = self.run_op(
+            "trailer.ensure", {"endpoint": ENDPOINT, "scene_id": "s1"}
+        )
+        self.assertEqual(result["status"], "nosource")
+
     def test_every_data18_shot_gets_a_local_file(self):
         from unittest import mock
 

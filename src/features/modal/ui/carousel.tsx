@@ -5,13 +5,29 @@
  * controls and the indicator strip; the stage stays a fixed 800×538 dark frame
  * with the image contained, so slides of different shapes do not resize the
  * dialog. The page counter is hidden while the indicators are being tried.
+ *
+ * A data18 preview trailer sits between the cover and the shots. Its file is
+ * on a hotlink-protected host, so nothing plays until the reader presses the
+ * slide's play button; `trailer.ensure` downloads it into the plugin's assets
+ * and the same slide then renders a native video element.
  */
+import { ensureTrailer } from "@/api/catalog";
 import { localImage } from "@/lib/image-cache";
 import { t } from "@/lib/i18n";
-import { Badge, Carousel, CarouselItem, Spinner } from "@/native/stash";
-// biome-ignore lint/correctness/noUnusedImports: JSX uses it (classic transform)
+import {
+  Badge,
+  Carousel,
+  CarouselItem,
+  faPlay,
+  Icon,
+  Spinner,
+} from "@/native/stash";
 import { React } from "@/ui/react";
 import { useCarousel } from "../carousel-state";
+
+function isVideo(url: string): boolean {
+  return /\.mp4($|\?)/i.test(url);
+}
 
 /**
  * The image inside one slide: the cached file when the last sync downloaded
@@ -20,9 +36,83 @@ import { useCarousel } from "../carousel-state";
  * component would swallow them.
  */
 function SlideImage(props: { url: string }): unknown {
+  const trailer = useCarousel((state) => state.trailer);
+  // The trailer item is a URL in the same list, so the arrows and indicators
+  // count it without a second slide model.
+  if (
+    isVideo(props.url) ||
+    (trailer && (props.url === trailer.external || props.url === trailer.local))
+  ) {
+    return <TrailerSlide url={props.url} />;
+  }
   const src = localImage(props.url) || props.url;
   if (!src) return null;
   return <img className="sdr-carousel-img" src={src} alt="" />;
+}
+
+function TrailerSlide(props: { url: string }): unknown {
+  const trailer = useCarousel((state) => state.trailer);
+  const images = useCarousel((state) => state.images);
+  const setTrailerLocal = useCarousel((state) => state.setTrailerLocal);
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState("");
+
+  const local =
+    trailer?.local || (props.url.startsWith("/plugin/") ? props.url : "");
+  const cover = images.find((url) => !!url && !isVideo(url)) || "";
+  const poster = localImage(cover) || cover;
+
+  if (local) {
+    return (
+      <video
+        className="sdr-carousel-video"
+        src={local}
+        controls
+        autoPlay
+        muted
+        playsInline
+      />
+    );
+  }
+
+  const play = (): void => {
+    if (!trailer || loading) return;
+    setLoading(true);
+    setError("");
+    ensureTrailer(trailer.endpoint, trailer.sceneId, trailer.external)
+      .then((result) => {
+        if (result?.url) setTrailerLocal(result.url);
+        else setError(t("carousel.noTrailer"));
+      })
+      .catch(() => setError(t("carousel.trailerFailed")))
+      .finally(() => setLoading(false));
+  };
+
+  return (
+    <button
+      type="button"
+      className="sdr-carousel-trailer"
+      aria-label={t("carousel.playTrailer")}
+      onClick={(event: { stopPropagation(): void }) => {
+        event.stopPropagation();
+        play();
+      }}
+    >
+      {poster ? <img className="sdr-carousel-img" src={poster} alt="" /> : null}
+      <span className="sdr-carousel-trailer-play">
+        {loading ? (
+          <Spinner animation="border" size="sm" />
+        ) : (
+          <Icon icon={faPlay} />
+        )}
+        <span>
+          {loading
+            ? t("carousel.fetchingTrailer")
+            : error || t("carousel.playTrailer")}
+        </span>
+      </span>
+    </button>
+  );
 }
 
 export function SceneCarousel(): unknown {

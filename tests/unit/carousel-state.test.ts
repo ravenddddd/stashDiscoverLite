@@ -15,6 +15,22 @@ describe("the carousel store", () => {
     expect(state().shots).toBe("unknown");
   });
 
+  it("carries the trailer and clears it on a fresh scene", () => {
+    state().setTrailer({
+      external: "https://x/trailer.mp4",
+      local: "",
+      endpoint: "e",
+      sceneId: "s",
+    });
+    expect(state().trailer?.external).toBe("https://x/trailer.mp4");
+
+    state().setTrailerLocal("/plugin/x/assets/cache/trailer.mp4");
+    expect(state().trailer?.local).toBe("/plugin/x/assets/cache/trailer.mp4");
+
+    state().reset(["cover.jpg"]);
+    expect(state().trailer).toBeNull();
+  });
+
   it("keeps the viewed slide while it still exists", () => {
     state().reset(["a", "b"]);
     state().select(1);

@@ -29,12 +29,16 @@ v28 adds `entity_states.local_id`, the local record the settings list
 restores a state on. A v27 table built before the column existed claims to
 be current, so the version check cannot repair it; this step can.
 
+v31 adds `trailer_files`, the preview-trailer cache: data18's mp4 needs a
+data18 Referer, so it is downloaded once into `assets/cache/trailers/` and
+served from the plugin's own assets.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
 import sqlite3
 
-SCHEMA_VERSION = 30
+SCHEMA_VERSION = 31
 
 _TABLES = (
     "scenes",
@@ -51,6 +55,7 @@ _TABLES = (
     "box_tags",
     "box_requests",
     "image_files",
+    "trailer_files",
     "entity_states",
 )
 
@@ -256,6 +261,14 @@ CREATE TABLE IF NOT EXISTS image_files (
   content_type TEXT NOT NULL DEFAULT '',
   bytes INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'ok',
+  fetched_at INTEGER NOT NULL DEFAULT 0,
+  accessed_at INTEGER NOT NULL DEFAULT 0
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS trailer_files (
+  source_url TEXT PRIMARY KEY,
+  rel_path TEXT NOT NULL DEFAULT '',
+  bytes INTEGER NOT NULL DEFAULT 0,
   fetched_at INTEGER NOT NULL DEFAULT 0,
   accessed_at INTEGER NOT NULL DEFAULT 0
 ) WITHOUT ROWID;
@@ -497,6 +510,16 @@ def _migrate_v30(conn):
         )
 
 
+def _migrate_v31(conn):
+    """v31 adds `trailer_files`, the preview-trailer cache.
+
+    `_create` is idempotent and adds the new table; the step exists so an
+    existing catalog is upgraded in place rather than being mistaken for a
+    partial current schema and recreated.
+    """
+    _create(conn)
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
@@ -509,6 +532,7 @@ MIGRATIONS = (
     (28, _migrate_v28),
     (29, _migrate_v29),
     (30, _migrate_v30),
+    (31, _migrate_v31),
 )
 
 

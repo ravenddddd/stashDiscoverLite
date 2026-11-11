@@ -16,7 +16,7 @@ import json
 from .. import PLUGIN_ID
 from ..services import data18
 from ..services import r18
-from . import db, fields, images
+from . import db, fields, images, trailers
 
 SHOTS_TTL_MS = 30 * 24 * 3600 * 1000
 SHOTS_MISS_TTL_MS = 24 * 3600 * 1000
@@ -71,6 +71,19 @@ def _local_urls(conn, payload, plugin_dir, urls):
     return out
 
 
+def _trailer(conn, plugin_dir, data18_id, urls, page_url=""):
+    """The data18 preview URL and its cached file, when the scene has one."""
+    if not data18_id:
+        return "", ""
+    try:
+        trailer_url = data18.trailer(data18_id, urls, page_url)
+    except Exception:
+        return "", ""
+    if not trailer_url:
+        return "", ""
+    return trailer_url, trailers.lookup(conn, plugin_dir, trailer_url)
+
+
 def fetch(conn, payload, plugin_dir=None):
     endpoint = fields.part(payload, "endpoint")
     scene_id = fields.text(payload, "scene_id").strip()
@@ -87,6 +100,8 @@ def fetch(conn, payload, plugin_dir=None):
             "status": "missing",
             "fetched_at": 0,
             "cached": False,
+            "trailer": "",
+            "trailer_local": "",
         }
 
     now = db.now_ms()
@@ -114,12 +129,21 @@ def fetch(conn, payload, plugin_dir=None):
             for url in cached
             if isinstance(url, str) and url.startswith("https://")
         ]
+        trailer_url, trailer_local = _trailer(
+            conn,
+            plugin_dir,
+            data18_id,
+            urls,
+            data18.data18_page(links),
+        )
         return {
             "json_url": source_url,
             "urls": _local_urls(conn, payload, plugin_dir, urls),
             "status": status,
             "fetched_at": fetched_at,
             "cached": True,
+            "trailer": trailer_url,
+            "trailer_local": trailer_local,
         }
 
     if not source_url:
@@ -130,6 +154,8 @@ def fetch(conn, payload, plugin_dir=None):
             "status": "nosource",
             "fetched_at": now,
             "cached": False,
+            "trailer": "",
+            "trailer_local": "",
         }
 
     error = ""
@@ -144,6 +170,9 @@ def fetch(conn, payload, plugin_dir=None):
         status = "error"
         error = str(exc)[:300]
     _write(conn, endpoint, scene_id, urls, status, now)
+    trailer_url, trailer_local = _trailer(
+        conn, plugin_dir, data18_id, urls, data18.data18_page(links)
+    )
     return {
         "json_url": source_url,
         "urls": _local_urls(conn, payload, plugin_dir, urls),
@@ -151,4 +180,6 @@ def fetch(conn, payload, plugin_dir=None):
         "fetched_at": now,
         "cached": False,
         "error": error,
+        "trailer": trailer_url,
+        "trailer_local": trailer_local,
     }

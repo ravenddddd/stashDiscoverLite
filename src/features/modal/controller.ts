@@ -383,6 +383,8 @@ function recomputeImages(): void {
 /** Preloads each slide's actual source: the cached file or the URL. */
 function preloadImages(urls: readonly string[]): void {
   for (const url of urls) {
+    // The preview trailer is a video slide, not an image to preload.
+    if (!url || /\.mp4($|\?)/i.test(url)) continue;
     const src = localImage(url) || url;
     if (!src || preloaded[src]) continue;
     preloaded[src] = true;
@@ -422,8 +424,20 @@ function probeGallery(item: ModalItem): void {
       // starts with the right badge instead of waiting again.
       if (result?.status) item.shotsStatus = result.status;
       const urls = result?.urls ?? [];
-      if (urls.length) {
-        extra = dedupeUrls(extra.concat(urls));
+      const trailer = result?.trailer_local || result?.trailer || "";
+      if (trailer) {
+        // The trailer is a slide between the cover and the shots; its file is
+        // fetched only when the reader presses play.
+        useCarousel.getState().setTrailer({
+          external: String(result?.trailer ?? ""),
+          local: String(result?.trailer_local ?? ""),
+          endpoint: String(item.endpoint ?? ""),
+          sceneId: String(sceneId),
+        });
+      }
+      const slides = (trailer ? [trailer] : []).concat(urls);
+      if (slides.length) {
+        extra = dedupeUrls(extra.concat(slides));
         useCarousel.getState().setShots("found");
       } else {
         // "none", "nosource", or a failed/missing answer: no gallery. Settle
@@ -507,7 +521,16 @@ async function refreshCurrentScene(): Promise<void> {
       if (shotSeq === gallerySeq) {
         if (shots?.status) item.shotsStatus = shots.status;
         const urls = shots?.urls ?? [];
-        extra = dedupeUrls(urls);
+        const trailer = shots?.trailer_local || shots?.trailer || "";
+        if (trailer) {
+          useCarousel.getState().setTrailer({
+            external: String(shots?.trailer ?? ""),
+            local: String(shots?.trailer_local ?? ""),
+            endpoint: String(item.endpoint ?? ""),
+            sceneId: String(sceneId),
+          });
+        }
+        extra = dedupeUrls((trailer ? [trailer] : []).concat(urls));
         useCarousel.getState().setShots(urls.length ? "found" : "none");
         recomputeImages();
       }

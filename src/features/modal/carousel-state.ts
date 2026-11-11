@@ -15,16 +15,29 @@ import { create } from "zustand";
 /** Whether the backend found an r18 shot gallery for this scene. */
 export type ShotsState = "unknown" | "none" | "found";
 
+/** The preview trailer: its source URL and the local file once downloaded. */
+export interface CarouselTrailer {
+  external: string;
+  local: string;
+  endpoint: string;
+  sceneId: string;
+}
+
 interface CarouselStore {
   images: string[];
   index: number;
   shots: ShotsState;
+  trailer: CarouselTrailer | null;
   /** A fresh scene: one provisional image, no shot knowledge yet. */
   reset(images: string[]): void;
   /** The backend answered: "none" drives the corner label. */
   setShots(state: ShotsState): void;
   /** Replaces the list, keeping the viewed image when it still exists. */
   setImages(images: string[]): void;
+  /** The backend found a trailer slide for this scene. */
+  setTrailer(trailer: CarouselTrailer | null): void;
+  /** The trailer's local file landed. */
+  setTrailerLocal(local: string): void;
   /** Moves to a slide; a no-op when it is already there. */
   select(index: number): void;
 }
@@ -33,9 +46,10 @@ export const useCarousel = create<CarouselStore>((set, get) => ({
   images: [],
   index: 0,
   shots: "unknown",
+  trailer: null,
 
   reset(images) {
-    set({ images, index: 0, shots: "unknown" });
+    set({ images, index: 0, shots: "unknown", trailer: null });
   },
 
   setShots(shots) {
@@ -47,6 +61,17 @@ export const useCarousel = create<CarouselStore>((set, get) => ({
       images,
       index: state.index >= images.length ? 0 : state.index,
     }));
+  },
+
+  setTrailer(trailer) {
+    set({ trailer });
+  },
+
+  setTrailerLocal(local) {
+    const trailer = get().trailer;
+    if (trailer && trailer.local !== local) {
+      set({ trailer: { ...trailer, local } });
+    }
   },
 
   select(index) {

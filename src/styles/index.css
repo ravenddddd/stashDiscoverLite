@@ -339,6 +339,43 @@ body.sdr-modal-metrics.modal-open {
   gap: 8px;
   font-size: 14px;
 }
+.sdr-carousel-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+.sdr-carousel-trailer {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: #000;
+  cursor: pointer;
+}
+.sdr-carousel-trailer .sdr-carousel-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.55;
+}
+.sdr-carousel-trailer-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #fff;
+  font-size: 14px;
+  pointer-events: none;
+}
+.sdr-carousel-trailer-play .fa-icon,
+.sdr-carousel-trailer-play .spinner-border { font-size: 28px; }
 .sdr-carousel-hero-empty {
   display: flex;
   align-items: center;

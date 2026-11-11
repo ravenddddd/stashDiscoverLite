@@ -551,6 +551,36 @@ export interface SceneShots {
   fetched_at: number;
   cached: boolean;
   error?: string;
+  /** The data18 preview mp4, when the scene has one. */
+  trailer?: string;
+  /** The cached local file for `trailer`, once it has been downloaded. */
+  trailer_local?: string;
+}
+
+export interface TrailerResult {
+  url: string;
+  status: "ok" | "none" | "nosource" | "error" | "missing";
+  cached?: boolean;
+  error?: string;
+}
+
+/**
+ * Download one scene's preview trailer into the plugin's assets.
+ *
+ * The browser cannot fetch it itself: the host refuses a request without a
+ * data18 Referer. The call is synchronous and only made when the reader
+ * presses play.
+ */
+export async function ensureTrailer(
+  endpoint: string,
+  sceneId: string,
+  url?: string
+): Promise<TrailerResult> {
+  return runPluginOp<TrailerResult>({
+    mode: "store",
+    op: "trailer.ensure",
+    payload: { endpoint, scene_id: sceneId, url },
+  });
 }
 
 /**

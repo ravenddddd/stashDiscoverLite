@@ -12,7 +12,7 @@ The background work is not here: `Sync` and `Scan` are Stash plugin tasks
 import datetime
 
 from ..services import subscriptions as subscriptions_service
-from ..store import catalog, db, decisions, images, schema, shots
+from ..store import catalog, db, decisions, images, schema, shots, trailers
 from ..store import fields, sync_state, sync_summary, trend
 from . import box_profile, box_scene, entities, maintenance, owned
 from . import stats as stats_ops
@@ -247,6 +247,7 @@ OPS = {
     "decisions.clear": decisions.clear_op,
     "decisions.list": decisions.list_op,
     "shots.fetch": shots.fetch,
+    "trailer.ensure": trailers.ensure,
     "entities.refresh": entities.refresh,
     "entities.list": entities.list_states,
     "image.ensure": images.ensure,
