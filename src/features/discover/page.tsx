@@ -423,9 +423,12 @@ function viewPath(view: string): string {
  * Both filters have three layers (page, session, default): the toolbar writes
  * the page layer into the address, and the page it was pressed on is the only
  * list it speaks for. Changing view — the Discover tabs or an entity page's
- * tabs — is a different list, so the lower layers answer again. When a layer
- * was actually carried off, the cached rows were read with it and have to be
- * re-read; without one there is nothing to drop and nothing to reload.
+ * tabs — is a different list, so the lower layers answer again.
+ *
+ * This only moves the state. What has to be re-read is the caller's call:
+ * `switchView` forces its view's datasets, while an entity tab switch leaves
+ * them alone (its list follows the filter values itself). Reloading here
+ * blanked the entity header, whose source lives in the `latest` dataset.
  */
 function dropPageFilters(): boolean {
   const fallback = defaultSortFor(_dp.view);
@@ -451,7 +454,6 @@ function dropPageFilters(): boolean {
   _dp.sortDir = fallback.dir;
   _dp.sortSeed = 0;
   _dp.search = "";
-  reloadViewData();
   return true;
 }
 
@@ -610,9 +612,10 @@ export function switchView(view: string): void {
   // it — look ignored, so a view change starts from the lower layers. A view
   // re-selected in place keeps what it has.
   const dropped = changed ? dropPageFilters() : false;
-  // A carried filter also means the cached rows were read with it; the drop
-  // re-reads them (`reloadViewData`), so only the other path asks for data.
-  if (!dropped) ensureData(viewDataKeys(view));
+  // A carried filter changed the read parameters, so this view's datasets are
+  // stale and are asked for again; the entity pages' own rows are not datasets
+  // and keep painting while their hooks refetch.
+  ensureData(viewDataKeys(view), dropped);
   notifyPage();
   try {
     // The performer filter is a page of its own; other internal states are
@@ -805,6 +808,32 @@ export function openEntitySource(
   boxId: string,
   endpoint: string
 ): void {
+  // The same entity on another source is the same page. Carry what is painted
+  // over with the new id: the local record (and its other source links) stays
+  // the same, so the header and the source switch keep their links while the
+  // new source's profile and list load behind them. The old source's rows are
+  // dropped — they are not this source's list.
+  if (kind === "performer") {
+    _dp.perfId = boxId;
+    _dp.perfEndpoint = endpoint;
+    const group = _dp.perfGroup as {
+      performer?: Record<string, unknown>;
+      items?: unknown[];
+    } | null;
+    if (group?.performer) {
+      _dp.perfGroup = {
+        ...group,
+        performer: { ...group.performer, stashId: boxId },
+        items: [],
+      };
+    }
+  } else if (kind === "studio") {
+    _dp.studioId = boxId;
+    _dp.studioEndpoint = endpoint;
+  } else {
+    _dp.tagId = boxId;
+    _dp.tagEndpoint = endpoint;
+  }
   const path = `${DISCOVER_PATH}/${kind}/${encodeURIComponent(boxId)}?endpoint=${encodeURIComponent(endpoint)}`;
   try {
     if (router?.push) router.push(path);

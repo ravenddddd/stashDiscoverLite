@@ -67,25 +67,6 @@ and `sdr-import-*` are already unreferenced); later, remove the `!important`s
 one at a time. Do the native-style pass first — it rewrites a large part of
 `.sdr-dp-*`.
 
-## Entity pages: repainting without blanking the page
-
-The performer, studio and tag pages paint only when the group record, the
-source (`state.d.latest`) and the entity are all there; any action that clears
-them turns the panel into a loading box. Page-layer filters no longer do this
-(`reloadViewDataForFilter` in `discover/page.tsx`). Still open:
-
-- **Switching the source** pushes the other source's box id, the router effect
-  nulls `perfGroup`, and the page blanks until the deep-link resolution rebuilds
-  the group. The same entity on two sources has the same name, portrait and
-  local record, so the old group can be carried over with only the id swapped
-  (`{...group, performer: {...group.performer, stashId: id}}`) and the profile
-  effect left to refetch that source's fields. Needs a decision on
-  `detailLoading`: keep the old fields painted, or show the header spinner.
-- **Switching the entity tab** (`recent` / `scenes`) runs `dropPageFilters()`,
-  which still clears the datasets. Fixing it means `dropPageFilters` stops
-  reloading and `switchView` asks for the new view's data explicitly (its
-  current `!dropped` shortcut assumes the drop already reloaded).
-
 ## Discover page chrome
 
 The page's multi-select bar (exit / count / select-all / follow / ignore) was

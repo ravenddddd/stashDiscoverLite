@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   endpointFromSearch,
+  openEntitySource,
   pathForView,
   performerIdFromPath,
   perfTabFromPath,
@@ -251,6 +252,46 @@ describe("the toolbars' filters", () => {
 });
 
 describe("the page in the address", () => {
+  it("keeps the entity painted when its source changes", () => {
+    // The same person on another source keeps the same local record; carrying
+    // the group over with the new id keeps the header and the source links on
+    // screen while the new source's profile and list load.
+    pageState.view = "perfFilter";
+    pageState.perfId = "a";
+    pageState.perfGroup = {
+      performer: { stashId: "a", localId: "local-1", name: "A" },
+      items: [{ endpoint: "ep-a", scene: { id: "s1" } }],
+    };
+    openEntitySource("performer", "b", "ep-b");
+    const group = pageState.perfGroup as {
+      performer: { stashId: string; localId: string; name: string };
+      items: unknown[];
+    };
+    expect(group.performer.stashId).toBe("b");
+    expect(group.performer.localId).toBe("local-1");
+    expect(group.performer.name).toBe("A");
+    expect(group.items).toEqual([]);
+    expect(pageState.perfEndpoint).toBe("ep-b");
+    expect(pageState.perfId).toBe("b");
+    pageState.perfGroup = null;
+    pageState.perfEndpoint = null;
+  });
+
+  it("keeps the page's datasets when only the entity tab changes", () => {
+    // The entity header reads its source from `latest`; switching recent ↔
+    // scenes must not blank it while the list refetches its own rows.
+    pageState.view = "perfFilter";
+    pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
+    pageState.perfTab = "recent";
+    const latest = { source: { endpoint: "e" }, latest: [] };
+    pageState.d = { latest };
+    switchPerfTab("scenes");
+    expect(pageState.perfTab).toBe("scenes");
+    expect(pageState.d.latest).toBe(latest);
+    pageState.d = {};
+    pageState.perfGroup = null;
+  });
+
   it("names the list's page for the views that read one window", () => {
     pageState.view = "newest";
     pageState.page = 3;

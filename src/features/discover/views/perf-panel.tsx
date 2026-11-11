@@ -134,7 +134,10 @@ export function PerfFilterView(): unknown {
       return;
     }
     let live = true;
-    const endpoint = source?.endpoint;
+    // The address names the source as well as the id: resolving against the
+    // settings' first source would look for this id among another source's
+    // links and miss the local record (its other source links then vanish).
+    const endpoint = String(state.perfEndpoint || source?.endpoint || "");
     if (!endpoint) return;
     loadLinkedPerformers([endpoint], pageActions().callGQL)
       .then((linked) => {
@@ -156,7 +159,7 @@ export function PerfFilterView(): unknown {
     return () => {
       live = false;
     };
-  }, [group, wantedId, state.d.latest, source?.endpoint]);
+  }, [group, wantedId, state.d.latest, source?.endpoint, state.perfEndpoint]);
 
   React.useEffect(() => {
     setDetailLoading(true);

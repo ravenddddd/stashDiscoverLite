@@ -334,6 +334,7 @@ export function EntitySceneTabs(props: {
   return (
     <Tabs
       id={props.id}
+      className="sdr-entity-tabs"
       activeKey={props.activeTab}
       onSelect={props.onSelect}
       mountOnEnter

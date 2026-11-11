@@ -999,6 +999,13 @@ body.sdr-modal-metrics.modal-open {
 .sdr-dp-page .nav-link {
   border-bottom: 2px solid transparent;
 }
+/* The entity pages' own tab row needs the gap the films modes already have
+   (`.sdr-dp-modes` carries 14px). The list toolbar below it has Stash's -7px
+   top margin, which otherwise sits on the row's 2px hover underline and hides
+   it. */
+.sdr-dp-page .sdr-entity-tabs {
+  margin-bottom: 14px;
+}
 /* The page's own tab row: icon + label (option A of the nav mock). */
 .sdr-dp-tabs .nav-link { display: flex; align-items: center; gap: 6px; }
 /* The tab row sits beside the page title, not under it; the native row's
