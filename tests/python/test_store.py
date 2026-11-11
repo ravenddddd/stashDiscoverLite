@@ -509,6 +509,34 @@ class StoreTest(unittest.TestCase):
             ids("random", "desc", seed=7), ids("random", "desc", seed=9)
         )
 
+    def test_catalog_read_can_be_limited_to_the_newest_window(self):
+        self.upsert(
+            scene("s1", release_date="2026-01-01"),
+            scene("s2", release_date="2026-01-02"),
+            scene("s3", release_date="2026-01-03"),
+        )
+        result = self.run_op(
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "include_ignored": True,
+                "newest_rows": 2,
+            },
+        )
+        self.assertEqual([row["id"] for row in result["scenes"]], ["s3", "s2"])
+        self.assertEqual(result["count"], 2)
+        # Zero rows is an empty window, not "no limit".
+        empty = self.run_op(
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "include_ignored": True,
+                "newest_rows": 0,
+            },
+        )
+        self.assertEqual(empty["scenes"], [])
+        self.assertEqual(empty["count"], 0)
+
     def test_the_scene_carries_the_cached_studio_logo(self):
         self.upsert(
             scene(

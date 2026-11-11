@@ -14,6 +14,7 @@
   "detail.previousPerformers": "上一组演员",
   "detail.releaseDate": "发行日期",
   "detail.source": "来源",
+  "dp.cache.capped": "已存满 {n} 条：此列表不再抓取更多",
   "dp.cache.locked": "只看缓存：此列表只读缓存",
   "dp.cache.off": "只看缓存：关",
   "dp.cache.on": "只看缓存：开",

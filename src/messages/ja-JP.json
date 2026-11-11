@@ -14,6 +14,7 @@
   "detail.previousPerformers": "前の出演者",
   "detail.releaseDate": "発売日",
   "detail.source": "ソース",
+  "dp.cache.capped": "上限（{n} 件）まで保存済み：これ以上は取得しません",
   "dp.cache.locked": "キャッシュのみ：このリストはキャッシュから表示",
   "dp.cache.off": "キャッシュのみ：オフ",
   "dp.cache.on": "キャッシュのみ：オン",

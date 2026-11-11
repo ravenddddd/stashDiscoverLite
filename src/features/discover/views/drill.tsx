@@ -40,7 +40,11 @@ import { errText, loadingText, StateBox } from "../ui/status";
 import { FilteredToolbar } from "@/ui/filtered-toolbar";
 import { SceneGrid, SceneListView } from "@/ui/scene-list";
 import { registerListPager } from "@/ui/list-pager";
-import { streamExtent, type TrendingResult } from "../data/datasets";
+import {
+  STREAM_MAX_STORED,
+  streamExtent,
+  type TrendingResult,
+} from "../data/datasets";
 import { DrillSourceSwitch } from "../ui/drill-source-switch";
 import { Tabs } from "../ui/tabs";
 
@@ -51,6 +55,8 @@ interface DrillData {
   /** The stream head's confirmation, from the server (not the read time). */
   confirmedAt?: number;
   complete?: boolean;
+  /** Rows the stored source pages hold (the newest view's window). */
+  stored?: number;
 }
 
 interface DrillConfig {
@@ -199,6 +205,14 @@ export function DrillView(props: { view: string }): unknown {
   // and the cached list are local anyway.
   const sortForcesCache = sortNeedsCache(props.view, choice);
   const searchForcesCache = searchNeedsCache(props.view, state.search);
+  // The stored pages have taken everything this view will ever hold: either
+  // the source list is stored whole or the two-page cap is reached. The
+  // switch then has no rows left to fetch, so it reads as a fact. The read
+  // still follows the effective cache-only value: with it off, a 12-hour
+  // refresh can make the list incomplete again and unlock the switch.
+  const fullyStored =
+    (config.key === "newest" || config.key === "trending") &&
+    (data.complete === true || (data.stored ?? 0) >= STREAM_MAX_STORED);
   // These lists read the store itself; there is no source answer to switch to,
   // so their button states that instead of pretending it has a second state.
   const cacheLocked =
@@ -206,12 +220,17 @@ export function DrillView(props: { view: string }): unknown {
     config.key === "cached" ||
     searchForcesCache ||
     sortForcesCache ||
+    fullyStored ||
     cacheOnlyForced(sceneState);
   const cacheLockedHint = searchForcesCache
     ? t("dp.cache.searched")
     : sortForcesCache
       ? t("dp.cache.sorted")
-      : undefined;
+      : fullyStored
+        ? data.complete === true
+          ? t("dp.cache.stored")
+          : t("dp.cache.capped", { n: STREAM_MAX_STORED })
+        : undefined;
   // The read already carries the page's search (config/search). A paged list
   // arrives in the server's order; the subscriptions feed is one local window
   // and sorts here.

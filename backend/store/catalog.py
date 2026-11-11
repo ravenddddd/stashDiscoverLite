@@ -763,6 +763,17 @@ def scenes(conn, payload, plugin_dir=None):
     # The free-text search: every term must match one of the catalog's text
     # fields or an entity it carries (see `search.clause`).
     search.apply(clauses, params, payload.get("q"))
+    # A "newest" view served from the store is the newest window the source
+    # pages stored, not the whole catalog: `newest_rows` caps the list to the
+    # first N rows of its own order (`catalog.stream` passes the stored pages
+    # for a cache-only read). The cap applies after the filters, so a
+    # released-only list still starts at its newest released row.
+    newest_rows = payload.get("newest_rows")
+    window = (
+        newest_rows
+        if isinstance(newest_rows, int) and newest_rows >= 0
+        else None
+    )
     where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
 
     limit = payload.get("limit", 100)
@@ -779,6 +790,16 @@ def scenes(conn, payload, plugin_dir=None):
     count = conn.execute(
         "SELECT COUNT(*) FROM scenes s" + where, params
     ).fetchone()[0]
+    # The window is the list's reach: `newest_rows` says how many rows the
+    # stored pages cover. The page never reads past it, and the index stops
+    # there too.
+    page_limit = limit
+    if window is not None:
+        count = min(int(count), window)
+        remaining = max(0, window - offset)
+        page_limit = (
+            remaining if page_limit is None else min(page_limit, remaining)
+        )
 
     # The list's order. The key names a column (or the decision join); the
     # direction is applied to it alone. Unmarked rows and empty text values go
@@ -834,15 +855,21 @@ def scenes(conn, payload, plugin_dir=None):
         order = " ORDER BY s.release_date DESC, s.box_scene_id"
     if sort == "random":
         rows = _shuffled_rows(
-            conn, where, params, limit, offset, payload.get("seed"), direction
+            conn,
+            where,
+            params,
+            page_limit,
+            offset,
+            payload.get("seed"),
+            direction,
         )
     else:
         sql = _SELECT + join + where + order
-        if limit is None:
+        if page_limit is None:
             rows = conn.execute(sql, params).fetchall()
         else:
             rows = conn.execute(
-                sql + " LIMIT ? OFFSET ?", params + [limit, offset]
+                sql + " LIMIT ? OFFSET ?", params + [page_limit, offset]
             ).fetchall()
 
     # How many rows the ignore filter took out of this view. It is a count,
@@ -860,6 +887,8 @@ def scenes(conn, payload, plugin_dir=None):
         matched = conn.execute(
             "SELECT COUNT(*) FROM scenes s" + hidden_where, params
         ).fetchone()[0]
+        if window is not None:
+            matched = min(int(matched), window)
         hidden_ignored = max(0, int(matched) - int(count))
 
     return {

@@ -174,6 +174,11 @@ still respects the range and the cap.
   entities they carry: title, code, details, director, studio, performer and
   tag names with their aliases (`backend/store/search.py`). A searched
   source-backed list reads the cache, because a source has no search.
+- A cache-only "newest" read is the stored pages' window, not the whole
+  catalog: `catalog.stream` passes their row count as `newest_rows`, the read
+  caps its first N (filtered) rows there, and the pager stops at the same
+  number. When the stored pages have taken everything a view will hold, the
+  cache switch is drawn locked (a statement, not a read mode).
 - "Subscribed recent" covers the subscription window only (30 days by
   default); older scenes need the tab or a manual `Scan`.
 - The "newest" view is the source's own newest list (`catalog.stream:

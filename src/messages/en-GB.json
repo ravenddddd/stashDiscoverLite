@@ -14,6 +14,7 @@
   "detail.previousPerformers": "Previous performers",
   "detail.releaseDate": "Release Date",
   "detail.source": "Source",
+  "dp.cache.capped": "Stored to the limit ({n}): this list will not fetch more",
   "dp.cache.locked": "Cache only: this list reads the cache",
   "dp.cache.off": "Cache only: off",
   "dp.cache.on": "Cache only: on",

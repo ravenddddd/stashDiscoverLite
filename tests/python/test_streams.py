@@ -16,6 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend.ops import store as store_ops  # noqa: E402
 from backend.ops import streams as stream_ops  # noqa: E402
 from backend.store import db  # noqa: E402
 from backend.store import schema  # noqa: E402
@@ -462,6 +463,35 @@ class StreamTest(unittest.TestCase):
         # The stored page still answers the head; the point is that it was
         # the store, not the source.
         self.assertEqual(len(cold["scenes"]), 40)
+
+    def test_a_cache_only_latest_read_keeps_to_the_stored_window(self):
+        # The latest stream stored page 1 (100 rows). Another read left one
+        # more row in the catalog beyond it; cache-only "latest" must answer
+        # only the stored pages, which are the rows known to be the source's
+        # newest, not the whole catalog.
+        source = FakeSource(total=300)
+        self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)
+        store_ops.run(
+            "catalog.upsert",
+            {
+                "endpoint": ENDPOINT,
+                "scenes": [make_scene(900, date="2000-01-01")],
+            },
+            self.dir,
+        )
+        source.calls = []
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "latest",
+                "limit": 500,
+                "cached_only": True,
+            },
+            source,
+        )
+        self.assertEqual(source.calls, [])
+        self.assertEqual(result["count"], 100)
+        self.assertNotIn("s0900", [scene["id"] for scene in result["scenes"]])
 
     def test_a_cache_only_trend_read_serves_the_stored_ranking(self):
         source = FakeSource()

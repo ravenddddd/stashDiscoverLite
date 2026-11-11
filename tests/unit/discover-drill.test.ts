@@ -210,6 +210,49 @@ describe("the drill view", () => {
     ).toHaveLength(2);
   });
 
+  it("locks the cache switch once the view's rows are all stored", () => {
+    // Two stored pages are everything this view will ever hold, so the switch
+    // is a statement — while the read keeps following the effective setting,
+    // so a 12-hour refresh can make the list incomplete and unlock it again.
+    pageState.d = {
+      newest: {
+        items: [scene(1)],
+        count: 1,
+        total: 5000,
+        stored: 200,
+        complete: false,
+      },
+    };
+    const capped = renderTree(
+      React.createElement(DrillView, { view: "newest" })
+    ).container;
+    const toggle = capped.querySelector(
+      ".sdr-cache-toggle"
+    ) as HTMLButtonElement;
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.getAttribute("aria-label")).toBe(
+      "Stored to the limit (200): this list will not fetch more"
+    );
+
+    pageState.d = {
+      newest: {
+        items: [scene(1)],
+        count: 1,
+        total: 1,
+        stored: 100,
+        complete: true,
+      },
+    };
+    const whole = renderTree(
+      React.createElement(DrillView, { view: "newest" })
+    ).container;
+    expect(
+      (
+        whole.querySelector(".sdr-cache-toggle") as HTMLButtonElement
+      ).getAttribute("aria-label")
+    ).toBe("Stored whole: this list no longer reads the source");
+  });
+
   it("reports an empty search, and an empty window differently", () => {
     // The search runs in the store, so the view is told whether the rows it
     // got are an empty result or an empty list.

@@ -397,6 +397,14 @@ def stream(conn, payload, plugin_dir=None, stash=None):
                 "direction": payload.get("direction") if cached_only else None,
                 "seed": payload.get("seed") if cached_only else None,
                 "q": payload.get("q") if cached_only else None,
+                # "Newest" in the store means the newest list's stored pages,
+                # not the whole catalog: the paged rows are the ones that are
+                # certainly the source's newest (see `catalog.scenes`).
+                "newest_rows": (
+                    int((state or {}).get("pages") or 0) * PAGE
+                    if cached_only and kind == "latest"
+                    else None
+                ),
                 **_entity_filter(kind, target_id),
             }),
         )
