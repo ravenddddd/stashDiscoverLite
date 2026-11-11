@@ -6,6 +6,7 @@
   "carousel.nextImage": "Next image",
   "carousel.noCover": "No cover image",
   "carousel.noShots": "No screenshots",
+  "carousel.fetchingShots": "Fetching screenshots…",
   "carousel.previousImage": "Previous image",
   "detail.copyFailed": "Copy failed — select the code and copy it manually",
   "detail.nextPerformers": "Next performers",

@@ -6,6 +6,7 @@
   "carousel.nextImage": "下一张",
   "carousel.noCover": "无封面图片",
   "carousel.noShots": "无剧照",
+  "carousel.fetchingShots": "获取剧照…",
   "carousel.previousImage": "上一张",
   "detail.copyFailed": "复制失败：请手动选中番号复制",
   "detail.nextPerformers": "下一组演员",

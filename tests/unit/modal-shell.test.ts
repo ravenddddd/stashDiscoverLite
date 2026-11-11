@@ -166,6 +166,24 @@ describe("the modal frame", () => {
     expect(document.querySelector(".sdr-modal-body-host")).toBeNull();
   });
 
+  it("shows the fetching-shots label until the gallery answers", () => {
+    open({ index: 0, count: 1, title: "A Scene" });
+    expect(
+      document.querySelector(".sdr-carousel-shots-loading")
+    ).not.toBeNull();
+
+    // The corner badge needs an image on the stage; the empty hero has its
+    // own "no cover" branch.
+    act(() => {
+      useCarousel.getState().setImages(["https://img.example/a.jpg"]);
+      useCarousel.getState().setShots("none");
+    });
+    expect(document.querySelector(".sdr-carousel-shots-loading")).toBeNull();
+    expect(document.querySelector(".sdr-carousel-noshots")?.textContent).toBe(
+      "No screenshots"
+    );
+  });
+
   it("remounts the body for every open", () => {
     open({ index: 0, count: 1 });
     const panel = document.querySelector(".sdr-search-panel");

@@ -8,7 +8,7 @@
  */
 import { localImage } from "@/lib/image-cache";
 import { t } from "@/lib/i18n";
-import { Badge, Carousel, CarouselItem } from "@/native/stash";
+import { Badge, Carousel, CarouselItem, Spinner } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: JSX uses it (classic transform)
 import { React } from "@/ui/react";
 import { useCarousel } from "../carousel-state";
@@ -37,7 +37,17 @@ export function SceneCarousel(): unknown {
   if (!total) {
     return (
       <div className="sdr-carousel" data-sdr-carousel-hero="">
-        <div className="sdr-carousel-hero-empty">{t("carousel.noCover")}</div>
+        {shots === "unknown" ? (
+          <div
+            className="sdr-carousel-hero-empty sdr-carousel-shots-loading"
+            role="status"
+          >
+            <Spinner animation="border" size="sm" />
+            <span>{t("carousel.fetchingShots")}</span>
+          </div>
+        ) : (
+          <div className="sdr-carousel-hero-empty">{t("carousel.noCover")}</div>
+        )}
       </div>
     );
   }
@@ -63,7 +73,16 @@ export function SceneCarousel(): unknown {
         ))}
       </Carousel>
 
-      {shots === "none" ? (
+      {shots === "unknown" ? (
+        <Badge
+          variant="secondary"
+          className="sdr-carousel-noshots sdr-carousel-shots-loading"
+          role="status"
+        >
+          <Spinner animation="border" size="sm" />
+          {t("carousel.fetchingShots")}
+        </Badge>
+      ) : shots === "none" ? (
         <Badge variant="secondary" className="sdr-carousel-noshots">
           {t("carousel.noShots")}
         </Badge>

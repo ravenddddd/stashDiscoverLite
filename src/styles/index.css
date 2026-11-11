@@ -323,6 +323,22 @@ body.sdr-modal-metrics.modal-open {
   font-size: 1.2rem;
   line-height: 1.2;
 }
+/* The same corner while the shots URL is being fetched: a spinner and the
+   sentence, in the no-shots badge's shape. Both labels share the base size. */
+.sdr-carousel .sdr-carousel-shots-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sdr-carousel .sdr-carousel-shots-loading .spinner-border {
+  width: 0.9em;
+  height: 0.9em;
+  border-width: 0.15em;
+}
+.sdr-carousel .sdr-carousel-hero-empty.sdr-carousel-shots-loading {
+  gap: 8px;
+  font-size: 14px;
+}
 .sdr-carousel-hero-empty {
   display: flex;
   align-items: center;

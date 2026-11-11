@@ -409,6 +409,8 @@ function probeGallery(item: ModalItem): void {
 
   const sceneId = item.scene.id;
   if (sceneId === undefined || sceneId === null || !item.endpoint) {
+    // Nothing to ask: stop the fetching label and settle on "no shots".
+    useCarousel.getState().setShots("none");
     flush();
     return;
   }
@@ -423,7 +425,9 @@ function probeGallery(item: ModalItem): void {
       if (urls.length) {
         extra = dedupeUrls(extra.concat(urls));
         useCarousel.getState().setShots("found");
-      } else if (result?.status === "none") {
+      } else {
+        // "none", "nosource", or a failed/missing answer: no gallery. Settle
+        // the corner instead of leaving the fetching label up forever.
         useCarousel.getState().setShots("none");
       }
       flush();
@@ -434,6 +438,8 @@ function probeGallery(item: ModalItem): void {
         "[SDR] shot fetch failed:",
         (error as Error | null)?.message ?? error
       );
+      // A failed probe is not a reason to keep the fetching label up.
+      useCarousel.getState().setShots("none");
       flush();
     });
 }
@@ -502,15 +508,7 @@ async function refreshCurrentScene(): Promise<void> {
         if (shots?.status) item.shotsStatus = shots.status;
         const urls = shots?.urls ?? [];
         extra = dedupeUrls(urls);
-        useCarousel
-          .getState()
-          .setShots(
-            urls.length
-              ? "found"
-              : shots?.status === "none"
-                ? "none"
-                : "unknown"
-          );
+        useCarousel.getState().setShots(urls.length ? "found" : "none");
         recomputeImages();
       }
     } catch (error) {

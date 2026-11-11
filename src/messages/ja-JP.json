@@ -6,6 +6,7 @@
   "carousel.nextImage": "次の画像",
   "carousel.noCover": "カバー画像なし",
   "carousel.noShots": "スクリーンショットなし",
+  "carousel.fetchingShots": "スクリーンショットを取得中…",
   "carousel.previousImage": "前の画像",
   "detail.copyFailed": "コピーできませんでした。品番を選択して手動でコピーしてください",
   "detail.nextPerformers": "次の出演者",
