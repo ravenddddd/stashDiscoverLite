@@ -1272,37 +1272,37 @@ the test instance runs):
   failure. A disabled plugin never runs its script, so its card simply has no
   link.
 
-## The plugin sometimes hides Stash's own UI (reported 2026-11-11, to investigate)
+## The plugin sometimes hides Stash's own UI — fixed (2026-11-11)
 
-30. **Plugin settings and the About page's version/update block go missing.**
-    Observed: the plugin settings section (Stash's Settings → Plugins panel)
-    and the About page's version and "check for updates" area sometimes
-    disappear while the plugin is enabled; other surfaces may be affected too
-    — unknown scope.
+30. **Plugin settings and the About page's version/update block went missing.**
+    Observed on the live library (`:9998`, not `:9997`): the Settings →
+    Plugins cards and the About page's version and "check for updates" area
+    rendered their headings but no contents, while the plugin was enabled.
 
-    Suspects, cheapest to check first:
+    **Cause: the plugin's `patch.before` hooks returned only `[props]`.**
+    React calls a function component with `(props, legacyContext)`, and
+    Stash's patch chain threads the whole argument list on:
+    `args = beforeHook(...args); result = component(...args); result =
+    afterHook(...args, result)`. A before-hook that returns a one-element
+    array drops the legacy context, so every later `after` hook written as
+    `(props, context, original)` reads the render as its `context` and
+    `undefined` as its `original` — and returning that `original` blanks the
+    component. On `:9998` the user's external-player-launcher has such an
+    after-hook on `SettingGroup`, so every SettingGroup (the About version
+    blocks, the plugin cards) rendered nothing; `:9997` has no plugin with
+    that hook, which is why it looked fine there.
 
-    - **stylesheet selectors that reach Stash's classes.** The plugin ships
-      ~800 `.sdr-*` rules, but it also touches native classes
-      (`.card-popovers`, `.detail-header-image`, `.detail-group`,
-      `.recommendation-row-head`, `.btn-group > …`). A `display: none` or a
-      structural override on `.setting*`/`.version*`/`.about*` would explain
-      a section going blank while its header stays. Diff every native-class
-      selector in `src/styles/index.css` against Stash's markup for the
-      settings and About routes.
-    - **patches that can render null.** A `before`/`after` patch that returns
-      null (or drops `children`) takes the subtree with it;
-      `settings-card.tsx` is the only patch today, but a copy in `native/*`
-      that fails to resolve a library would too.
-    - **DOM moves.** The subscribe injector re-places nodes every frame; a
-      re-placement that grabs a Stash node or an element Stash reuses across
-      routes could move a section out of view.
-    - **an exception in a patched render** (React unmounts the subtree).
+    Found by blocking each plugin's script in Playwright (read-only: no
+    server writes) until the block that restored the version block —
+    external-player-launcher — and then isolating JS from CSS (only the
+    script mattered).
 
-    Reproduce with the plugin enabled vs disabled on the settings and About
-    routes; check the browser console for thrown render errors and the plugin
-    log for patch failures; then bisect the stylesheet by disabling our
-    stylesheet only.
+    **Fix:** `beforeProps` in `native/plugin-api.ts` rewrites the props and
+    returns the whole argument list; all four before-hooks use it
+    (`SettingGroup`, `CheckboxGroup`, `MainNavBar.MenuItems`, and `App` in
+    both the i18n and toast bridges). Tests in
+    `tests/unit/patch-before.test.ts` simulate Stash's apply order and assert
+    an after-hook still receives the context and the render result.
 
 ## Scene dialog shortcuts — where to explain them (2026-11-10)
 
