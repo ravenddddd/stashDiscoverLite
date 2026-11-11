@@ -219,10 +219,7 @@ export type NativeFormatter = (
 interface PluginApiLike {
   React?: ReactLike;
   patch?: {
-    before(
-      name: string,
-      fn: (props: { children?: unknown }) => unknown[]
-    ): void;
+    before(name: string, fn: (...args: unknown[]) => unknown[]): void;
   };
   libraries?: { Intl?: IntlLibraryLike & { useIntl(): IntlLike } };
 }
@@ -271,16 +268,24 @@ export function installIntlBridge(api = pluginApi()): void {
       return null;
     }
 
-    patch.before("App", (props) => [
-      {
-        children: React.createElement(
-          React.Fragment,
-          null,
-          React.createElement(IntlBridge, null),
-          props.children
-        ),
-      },
-    ]);
+    // The whole argument list comes back: React hands a function component
+    // `(props, legacyContext)`, and later `after` hooks read the render from
+    // the last position — dropping the context shifts them (see
+    // `native/plugin-api.beforeProps`).
+    patch.before("App", (...args: unknown[]) => {
+      const props = args[0] as { children?: unknown } | undefined;
+      return [
+        {
+          children: React.createElement(
+            React.Fragment,
+            null,
+            React.createElement(IntlBridge, null),
+            props?.children
+          ),
+        },
+        ...args.slice(1),
+      ];
+    });
   } catch (e) {
     console.warn("[SDR] i18n bridge unavailable:", e);
   }

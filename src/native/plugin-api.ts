@@ -20,13 +20,51 @@ export interface LibrariesLike {
   Intl?: Record<string, unknown>;
 }
 
-/** The patch hooks: an "after" hook sees the props, the context and the render. */
+/**
+ * The patch hooks: an "after" hook sees the props, the context and the render.
+ *
+ * A "before" hook returns the **whole argument list** it wants the component
+ * called with, not just the props; see `beforeProps`.
+ */
 export interface PatchLike {
   after(
     component: string,
     hook: (props: unknown, context: unknown, original: unknown) => unknown
   ): void;
-  before(component: string, hook: (props: unknown) => unknown): unknown;
+  before(component: string, hook: (...args: unknown[]) => unknown): unknown;
+}
+
+/**
+ * A `patch.before` hook that rewrites the props and keeps every other
+ * argument.
+ *
+ * React calls a function component with `(props, legacyContext)`, and Stash's
+ * patch chain threads the argument list to every later hook:
+ *
+ *     args = beforeHook(...args);
+ *     result = component(...args);
+ *     result = afterHook(...args, result);
+ *
+ * Returning only `[props]` therefore truncates the list. An `after` hook
+ * written as `(props, context, original)` then reads the render as its
+ * `context` and `undefined` as its `original`; returning that `original`
+ * blanks the component. This is not hypothetical: the user's
+ * external-player-launcher patches `SettingGroup` with such an `after` hook,
+ * and the plugin's before-hook on the same component made Stash's About page
+ * lose its version block and the plugin cards lose their settings.
+ *
+ * `rewrite` returns `undefined` to mean "leave the arguments untouched".
+ */
+export function beforeProps(
+  rewrite: (
+    props: Record<string, unknown> | null | undefined
+  ) => Record<string, unknown> | null | undefined
+): (...args: unknown[]) => unknown[] {
+  return (...args: unknown[]) => {
+    const next = rewrite(args[0] as Record<string, unknown> | null | undefined);
+    if (next === undefined || next === null) return args;
+    return [next, ...args.slice(1)];
+  };
 }
 
 /** The GraphQL hooks Stash exposes to plugin components. */

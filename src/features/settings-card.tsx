@@ -18,7 +18,11 @@
  */
 import { DISCOVER_PATH, PLUGIN_ID } from "@/constants";
 import { t } from "@/lib/i18n";
-import { type PluginApiLike, pluginApi } from "@/native/plugin-api";
+import {
+  beforeProps,
+  type PluginApiLike,
+  pluginApi,
+} from "@/native/plugin-api";
 import { faCog, Icon, RouterLink } from "@/native/stash";
 import { React } from "@/ui/react";
 
@@ -86,24 +90,29 @@ export function installSettingsCardLink(): void {
   const Api: PluginApiLike | undefined = pluginApi();
   if (!Api?.React) return;
   try {
-    Api.patch.before("SettingGroup", (rawProps) => {
-      const props = rawProps as SettingGroupProps | null | undefined;
-      // This runs inside Stash's own render: a throw replaces the whole page
-      // with an error screen, so every failure returns the props untouched.
-      try {
-        if (!props || !isOurCard(props.children)) return [props];
-        return [
-          Object.assign({}, props, {
+    // `beforeProps`, not a bare `[props]`: Stash threads the whole argument
+    // list to every later hook, and other plugins' `after` hooks on
+    // `SettingGroup` read the render from the third position (see
+    // `native/plugin-api.ts`).
+    Api.patch.before(
+      "SettingGroup",
+      beforeProps((rawProps) => {
+        const props = rawProps as SettingGroupProps | null | undefined;
+        // This runs inside Stash's own render: a throw replaces the whole
+        // page with an error screen, so every failure leaves props untouched.
+        try {
+          if (!props || !isOurCard(props.children)) return props;
+          return Object.assign({}, props, {
             // One element in the slot Stash types as a single element: the
             // native controls, with our link spliced in.
             topLevel: rowWithLink(props.topLevel),
-          }),
-        ];
-      } catch (e) {
-        console.warn("[SDR] settings card link failed:", e);
-        return [props];
-      }
-    });
+          });
+        } catch (e) {
+          console.warn("[SDR] settings card link failed:", e);
+          return props;
+        }
+      })
+    );
   } catch (e) {
     console.warn("[SDR] settings card link patch unavailable:", e);
   }

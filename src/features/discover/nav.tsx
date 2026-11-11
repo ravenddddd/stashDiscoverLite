@@ -15,7 +15,11 @@ import { callGQL } from "@/api/stash";
 import { DISCOVER_PATH } from "@/constants";
 import { Page } from "./page";
 import { t } from "@/lib/i18n";
-import { type PluginApiLike, pluginApi } from "@/native/plugin-api";
+import {
+  beforeProps,
+  type PluginApiLike,
+  pluginApi,
+} from "@/native/plugin-api";
 import {
   Button,
   faSatelliteDish,
@@ -75,27 +79,29 @@ export function installDiscoverEntry(): void {
   }
 
   try {
-    Api.patch.before("CheckboxGroup", (rawProps) => {
-      const props = rawProps as PatchProps | null | undefined;
-      // This runs inside Stash's own render: a throw replaces the whole UI
-      // with an error page, settings page included, so always return as-is.
-      try {
-        if (props?.groupId !== "menu-items" || !Array.isArray(props.items))
-          return [props];
-        const has = props.items.some((item) => item?.id === NAV_ID);
-        if (has) return [props];
-        return [
-          Object.assign({}, props, {
+    // Every before-hook returns the whole argument list; see `beforeProps`.
+    Api.patch.before(
+      "CheckboxGroup",
+      beforeProps((rawProps) => {
+        const props = rawProps as PatchProps | null | undefined;
+        // This runs inside Stash's own render: a throw replaces the whole UI
+        // with an error page, settings page included, so always return as-is.
+        try {
+          if (props?.groupId !== "menu-items" || !Array.isArray(props.items))
+            return props;
+          const has = props.items.some((item) => item?.id === NAV_ID);
+          if (has) return props;
+          return Object.assign({}, props, {
             items: props.items.concat([
               { id: NAV_ID, headingID: navHeading() },
             ]),
-          }),
-        ];
-      } catch (e) {
-        console.warn("[SDR] menu-items patch failed:", e);
-        return [props];
-      }
-    });
+          });
+        } catch (e) {
+          console.warn("[SDR] menu-items patch failed:", e);
+          return props;
+        }
+      })
+    );
   } catch (e) {
     console.warn("[SDR] CheckboxGroup patch unavailable:", e);
   }
@@ -240,24 +246,27 @@ export function installDiscoverEntry(): void {
     // under Stash's top error boundary, so a throw is a white screen:
     // everything inside is try/catch and any failure returns the props
     // untouched.
-    Api.patch.before("MainNavBar.MenuItems", (rawProps) => {
-      const props = rawProps as PatchProps | null | undefined;
-      try {
-        if (!props) return [props];
-        if (!navEnabled()) return [props];
-        const children: unknown[] = React.Children.toArray(props.children);
-        const has = children.some(
-          (child) =>
-            (child as { type?: unknown } | null)?.type === DiscoverNavItem
-        );
-        if (has) return [props];
-        children.push(<DiscoverNavItem key="sdr-discover" />);
-        return [Object.assign({}, props, { children: children })];
-      } catch (e) {
-        console.warn("[SDR] nav patch failed:", e);
-        return [props];
-      }
-    });
+    Api.patch.before(
+      "MainNavBar.MenuItems",
+      beforeProps((rawProps) => {
+        const props = rawProps as PatchProps | null | undefined;
+        try {
+          if (!props) return props;
+          if (!navEnabled()) return props;
+          const children: unknown[] = React.Children.toArray(props.children);
+          const has = children.some(
+            (child) =>
+              (child as { type?: unknown } | null)?.type === DiscoverNavItem
+          );
+          if (has) return props;
+          children.push(<DiscoverNavItem key="sdr-discover" />);
+          return Object.assign({}, props, { children: children });
+        } catch (e) {
+          console.warn("[SDR] nav patch failed:", e);
+          return props;
+        }
+      })
+    );
     // The view is a path segment (`/overview`, `/latest`, ...), so a view can
     // be linked and reloaded; the page itself reads it from the location.
     Api.register.route(`${DISCOVER_PATH}/:view?`, DiscoverRoute as never);

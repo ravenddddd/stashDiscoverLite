@@ -8,7 +8,7 @@
  * calls the imperative `toast()` below. The provider draws the toast — position,
  * animation, colours, autohide and the error dialog all stay native.
  */
-import { pluginApi } from "@/native/plugin-api";
+import { beforeProps, pluginApi } from "@/native/plugin-api";
 import { React } from "@/ui/react";
 
 export type ToastVariant = "success" | "danger" | "warning";
@@ -55,16 +55,19 @@ export function installToastBridge(): void {
   }
 
   try {
-    instance.patch.before("App", (props) => [
-      {
+    // The whole argument list comes back: see `beforeProps` — other plugins'
+    // after-hooks on `App` read the render from the argument list's end.
+    instance.patch.before(
+      "App",
+      beforeProps((props) => ({
         children: React.createElement(
           React.Fragment,
           null,
           React.createElement(ToastBridge, null),
-          (props as { children?: unknown }).children
+          props?.children
         ),
-      },
-    ]);
+      }))
+    );
   } catch (e) {
     console.warn("[SDR] toast bridge unavailable:", e);
   }
