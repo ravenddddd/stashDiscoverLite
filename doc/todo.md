@@ -101,32 +101,9 @@ and is the last native-parity item tracked in `doc/ui-parity.md`.
 
 ## Scene dialog
 
-28. **Subscribe/ignore on the dialog's own entities.** (Requested 2026-11-11;
-    the marks are built, the controls are not.) The dialog lists its performers
-    (`ui/performer-tag-row`), tags (`TagChip` in `features/modal/ui/details.tsx`)
-    and studio (`native/StudioCard`); each shows a cloud when the entity is not
-    in the library.
-
-    **Built (2026-11-11):** local entities with a state now wear the RSS /
-    struck-eye glyph in exactly that slot — `PerformerCard`/`StudioCard` take
-    `titleState`, the tag chip reads its own — and the dialog reads the
-    session's state map once (`useKnownEntityStates`) instead of asking the
-    server per row. Cloud and state are exclusive in practice (the state lives
-    on the local record).
-
-    **Remaining: make the mark a control.** Clicking toggles subscribe/ignore
-    through `setEntityState` (the store is already read here), or opens a small
-    choice; the name must keep opening the entity's page. Source-only entities
-    have no local record: either the slot offers the import action (item 25's
-    "import and ignore" shape), or the cloud stays and the controls live on the
-    entity page after import — decide before building.
-
-    Open: two buttons or one toggling control (both grey when empty); whether an
-    ignore needs a confirm; whether the scene card's performer popover (the same
-    `PerformerTagRow` on a hover surface, where clicks fight navigation) gets
-    them too; and whether the studio card's logo overlay or the name row is the
-    host. The footer already carries the **scene's own** want/ignore — these are
-    the entities *on* the scene, and must not read as the same action.
+28. _Retired 2026-11-12: not needed. The dialog's entities keep the RSS /
+    struck-eye mark as a read-only indicator (2026-11-11); the name still opens
+    the entity page, where the controls live._
 
 ### Explaining the dialog shortcuts
 
