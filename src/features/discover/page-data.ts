@@ -12,9 +12,7 @@ import {
   getLatestData,
   getTrendingData,
   getTrendingPerformers,
-  resolveBase,
 } from "./data/datasets";
-import { invalidateLocalMemos } from "./data/source";
 import {
   MAX_STREAM_PAGE_SIZE,
   pageSize,
@@ -246,55 +244,4 @@ function updateFetchProgress(done: number, total: number): void {
       repaint();
     }
   }, 400);
-}
-
-/** Calls `done` once none of `keys` is loading; a minute caps the wait. */
-export function pollSettled(keys: string[], done: () => void): void {
-  const timer = setInterval(() => {
-    const busy = keys.some((key) => state.loading[key]);
-    if (!busy) {
-      clearInterval(timer);
-      done();
-    }
-  }, 150);
-  setTimeout(() => {
-    clearInterval(timer);
-    done();
-  }, 60_000);
-}
-
-/** The refresh entry point: drop the local memos, then refetch. */
-export function refreshAll(): Promise<unknown> {
-  return resolveBase().then((base: { source: { host: string } }) => {
-    invalidateLocalMemos();
-    return base;
-  });
-}
-
-export function doRefresh(): void {
-  if (state.refreshing) return;
-  // The narrow screen makes the whole title clickable; a second click within
-  // two seconds is a double tap, not a second refresh (2026-10-27).
-  const now = Date.now();
-  if (now - (state.lastRefreshAt || 0) < 2000) return;
-  state.lastRefreshAt = now;
-  state.refreshing = true;
-  repaint();
-  refreshAll()
-    .then(() => {
-      const keys = viewDataKeys("overview");
-      state.d = {};
-      state.err = {};
-      state.fetchedAt = 0;
-      ensureData(keys, true);
-      pollSettled(keys, () => {
-        state.refreshing = false;
-        repaint();
-      });
-    })
-    .catch((error: unknown) => {
-      state.refreshing = false;
-      state.err.latest = error;
-      repaint();
-    });
 }

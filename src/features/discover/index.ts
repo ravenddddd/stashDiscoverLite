@@ -21,7 +21,6 @@ import {
 } from "./data/source";
 import { setPageActions } from "./context";
 import {
-  doRefresh,
   ensureData,
   loadDataset,
   setDataHandlers,
@@ -72,9 +71,6 @@ export function installDiscoverPage(): void {
   // the data module and the views.
   setPageActions({
     render: notifyPage,
-    refresh: () => {
-      doRefresh();
-    },
     switchView: (view) => {
       switchView(view);
     },

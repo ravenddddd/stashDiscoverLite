@@ -11,8 +11,6 @@ import type { SceneStateFilter } from "@/config/scene-state";
 export interface PageActions {
   /** Rebuild the content area from the current state. */
   render(): void;
-  /** The refresh button: clear every cache for the source and reload. */
-  refresh(): void;
   /** Switch the visible view, resetting the page number. */
   switchView(view: string): void;
   /** Start loading the datasets a view needs. */

@@ -1031,8 +1031,6 @@ body.sdr-modal-metrics.modal-open {
   text-align: right;
 }
 /* The refresh action is a native button; only the layout stays ours. */
-.sdr-dp-refresh { flex: none; white-space: nowrap; }
-.sdr-dp-refresh svg.spinning { animation: sdr-dp-spin 0.9s linear infinite; }
 @keyframes sdr-dp-spin { to { transform: rotate(360deg); } }
 .sdr-dp-sec {
   display: flex;
@@ -1546,7 +1544,6 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
 }
 .sdr-card-grid .card-section-title .TruncatedText { -webkit-line-clamp: 2; }
 .sdr-card-grid .scene-card__description { -webkit-line-clamp: 3; }
-.sdr-dp-title svg.spinning { animation: sdr-dp-spin 0.9s linear infinite; }
 @media (min-width: 481px) and (max-width: 720px) {.sdr-dp-page { padding-left: 10px; padding-right: 10px; }}
 @media (max-width: 480px) {.sdr-dp-page {
     padding-left: max(8px, env(safe-area-inset-left));
@@ -1607,7 +1604,6 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
     font-size: 10px;
   }
 .sdr-dp-head { gap: 6px; }
-.sdr-dp-head .sdr-dp-refresh { display: none; }
 .sdr-dp-title,
   .sdr-dp-updated {
     display: inline-flex;

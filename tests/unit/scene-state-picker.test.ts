@@ -29,7 +29,6 @@ beforeEach(() => {
   setSceneState.mockClear();
   setPageActions({
     render: vi.fn(),
-    refresh: vi.fn(),
     switchView: vi.fn(),
     ensureData: vi.fn(),
     ensureViewData: vi.fn(),

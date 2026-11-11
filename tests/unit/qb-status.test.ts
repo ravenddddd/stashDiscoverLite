@@ -21,7 +21,6 @@ const toast = vi.hoisted(() => vi.fn());
 function installActions(): void {
   setPageActions({
     render: vi.fn(),
-    refresh: vi.fn(),
     switchView: vi.fn(),
     ensureData: vi.fn(),
     ensureViewData: vi.fn(),

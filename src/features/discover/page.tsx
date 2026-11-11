@@ -12,7 +12,7 @@
  * refresh state or a fetched dataset is one render pass.
  */
 import { t } from "@/lib/i18n";
-import { Button, faCog, faRotate, faSatelliteDish, Icon } from "@/native/stash";
+import { Button, faCog, faSatelliteDish, Icon } from "@/native/stash";
 import { React } from "@/ui/react";
 import { appUrl } from "@/lib/url";
 import {
@@ -27,7 +27,7 @@ import {
 import { syncStickyEnv } from "@/features/discover/sticky";
 import { syncIfDue } from "./data/live";
 import { pageFromSearch, withPageParam, withSourceParam } from "@/lib/url";
-import { ensureData, doRefresh, viewDataKeys } from "./page-data";
+import { ensureData, viewDataKeys } from "./page-data";
 import {
   dpPrefs,
   notifyPage,
@@ -61,31 +61,10 @@ function usePageVersion(): number {
  * Whether the reader is on a phone-width screen (≤480px), where the whole
  * title block is the refresh control.
  */
-function useNarrow(): boolean {
-  const [narrow, setNarrow] = React.useState(
-    () =>
-      !window.matchMedia ||
-      window.matchMedia("(max-width: 480px)").matches === true
-  );
-  React.useEffect(() => {
-    if (!window.matchMedia) return () => undefined;
-    const query = window.matchMedia("(max-width: 480px)");
-    const sync = () => {
-      setNarrow(query.matches);
-    };
-    sync();
-    query.addEventListener?.("change", sync);
-    return () => {
-      query.removeEventListener?.("change", sync);
-    };
-  }, []);
-  return narrow;
-}
 
 function PageHead(): unknown {
-  const narrow = useNarrow();
-  // The source pick and the refresh both re-read the page: drop what the old
-  // source answered and start the datasets again.
+  // The source pick re-reads the page: drop what the old source answered and
+  // start the datasets again.
   const reloadForSource = () => {
     _dp.d = {};
     _dp.err = {};
@@ -108,64 +87,20 @@ function PageHead(): unknown {
     };
   }, []);
 
-  const refresh = () => {
-    doRefresh();
-  };
-
-  const updated = _dp.refreshing
-    ? t("dp.shell.updating")
-    : _dp.fetchedAt
-      ? t("dp.shell.updated", {
-          age: ageText(Date.now() - _dp.fetchedAt),
-        })
-      : "";
+  const updated = _dp.fetchedAt
+    ? t("dp.shell.updated", {
+        age: ageText(Date.now() - _dp.fetchedAt),
+      })
+    : "";
 
   return (
     <div className="sdr-dp-head">
-      <h2
-        className="sdr-dp-title"
-        role={narrow ? "button" : undefined}
-        tabIndex={narrow ? 0 : undefined}
-        aria-label={narrow ? t("dp.shell.refreshAria") : undefined}
-        onClick={narrow ? refresh : undefined}
-        onKeyDown={
-          narrow
-            ? (event: KeyboardEvent) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  refresh();
-                }
-              }
-            : undefined
-        }
-      >
-        <Icon
-          icon={faSatelliteDish}
-          className={_dp.refreshing ? "spinning" : undefined}
-        />
+      <h2 className="sdr-dp-title">
+        <Icon icon={faSatelliteDish} />
         <span>{t("dp.shell.title")}</span>
       </h2>
       <PageTabs />
-      <span
-        className="sdr-dp-updated"
-        aria-busy={_dp.refreshing ? "true" : "false"}
-        onClick={narrow ? refresh : undefined}
-      >
-        {updated}
-      </span>
-      <Button
-        variant="secondary"
-        className="sdr-dp-refresh"
-        aria-label={t("dp.shell.refreshAria")}
-        disabled={_dp.refreshing}
-        onClick={refresh}
-      >
-        <Icon
-          icon={faRotate}
-          className={_dp.refreshing ? "spinning" : undefined}
-        />
-        <span>{t("dp.shell.refresh")}</span>
-      </Button>
+      <span className="sdr-dp-updated">{updated}</span>
       <SourcePicker onChanged={reloadForSource} />
       <ReleasedPicker />
       <SceneStatePicker />

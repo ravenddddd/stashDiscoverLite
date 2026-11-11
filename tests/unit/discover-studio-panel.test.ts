@@ -86,7 +86,6 @@ beforeEach(() => {
   pageState.studioTab = null;
   setPageActions({
     render,
-    refresh: vi.fn(),
     switchView,
     ensureData: vi.fn(),
     ensureViewData: vi.fn(),

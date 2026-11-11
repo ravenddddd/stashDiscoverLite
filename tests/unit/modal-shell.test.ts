@@ -109,11 +109,11 @@ beforeEach(() => {
   setSceneModalHandlers({ onClose, onPrev, onNext });
   setSceneActionHandlers({
     search: vi.fn(),
+    refresh: vi.fn(),
     ignore,
     want,
     wanted: () => false,
     ignored: () => false,
-    refresh: vi.fn(),
   });
   act(() => {
     closeSceneModal();

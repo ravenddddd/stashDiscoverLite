@@ -45,9 +45,6 @@ export interface PageState {
   cachedSort: string;
   /** The configured stash-boxes, for the source select. */
   boxes: unknown[];
-  refreshing: boolean;
-  /** When the last manual refresh started, for the double-tap guard. */
-  lastRefreshAt?: number;
   /** Performer-filter view: the actorsWithNew group it came from. */
   perfGroup: unknown;
   /** The performer id the URL names, for a deep link into the filter view. */
@@ -112,7 +109,6 @@ export const pageState: PageState = {
   sort: "date-desc",
   cachedSort: "date-desc",
   boxes: [],
-  refreshing: false,
   perfGroup: null,
   perfId: null,
   perfEndpoint: null,

@@ -90,7 +90,6 @@ beforeEach(() => {
   pageState.search = "";
   setPageActions({
     render,
-    refresh: vi.fn(),
     switchView,
     ensureData: vi.fn(),
     ensureViewData: vi.fn(),
