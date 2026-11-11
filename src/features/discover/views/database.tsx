@@ -138,6 +138,7 @@ export function DatabaseSection(): unknown {
           <Metric
             label={t("dp.db.diskFree")}
             value={sizeText(stats.disk_free_bytes)}
+            title={t("dp.db.diskFreeHint")}
           />
           <Metric
             label={t("dp.db.pages")}
