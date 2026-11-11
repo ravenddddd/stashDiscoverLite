@@ -250,18 +250,26 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         )
         entities.refresh(conn, {}, plugin_dir, stash=stash)
 
-    state, _, refreshed = ensure(
-        conn,
-        box,
-        endpoint,
-        key,
-        kind,
-        target_id,
-        need,
-        reset=payload.get("reset") is True,
-        ignore_lock=payload.get("force") is True,
-        on_page=None,
-    )
+    # Cache-only lists never read the source: no head refresh, no missing
+    # pages. They answer from what the store already holds, and the pager's
+    # reach follows those rows.
+    cached_only = payload.get("cached_only") is True
+    if cached_only:
+        state = streams.get(conn, endpoint, key)
+        refreshed = False
+    else:
+        state, _, refreshed = ensure(
+            conn,
+            box,
+            endpoint,
+            key,
+            kind,
+            target_id,
+            need,
+            reset=payload.get("reset") is True,
+            ignore_lock=payload.get("force") is True,
+            on_page=None,
+        )
 
     # An expired view list answers the head. Its deeper pages were stored but
     # never re-confirmed, so serving them would promise rows this cycle has
@@ -287,7 +295,13 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     # full, or the walk reaches the same 20-page ceiling. A fresh `Scan` lock
     # means someone is walking this stream already: read what is stored.
     locked = streams.locked(streams.get(conn, endpoint, key))
-    if kind != "trend" and not include_upcoming and not locked and not decision_view:
+    if (
+        kind != "trend"
+        and not include_upcoming
+        and not locked
+        and not decision_view
+        and not cached_only
+    ):
         read = {
             "endpoint": endpoint,
             "limit": 1,
@@ -391,11 +405,21 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         # Ranking only: the rows the filters leave in the stored ranking.
         "matched": matched,
         "hidden_ignored": hidden_ignored,
-        "total": int(state.get("total") or 0),
-        "released_total": state.get("total_released"),
+        # Cache-only lists end where the stored rows do: a source count or a
+        # page count would offer pages this read can never fill.
+        "total": (
+            int(matched or 0)
+            if cached_only and kind == "trend"
+            else (count if cached_only else int(state.get("total") or 0))
+        ),
+        "released_total": None if cached_only else state.get("total_released"),
         "pages": int(state.get("pages") or 0),
         # Rows the stored pages put on offer: what the pager may jump within.
-        "stored": int(state.get("pages") or 0) * PAGE,
+        "stored": (
+            int(matched or count or 0)
+            if cached_only
+            else int(state.get("pages") or 0) * PAGE
+        ),
         # Rows stored for this entity, with no filter: what "complete" is
         # judged by, and what the index byline names. Null for the view lists.
         "rows": rows,

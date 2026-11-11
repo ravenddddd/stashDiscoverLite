@@ -7,6 +7,11 @@
  */
 import { type StashBox, getStashBoxes } from "@/config/boxes";
 import {
+  cacheOnlyFromSearch,
+  effectiveCacheOnly,
+  withCacheParam,
+} from "@/config/cache-preference";
+import {
   effectiveIncludeUpcoming,
   includeUpcomingFromSearch,
   withUpcomingParam,
@@ -97,6 +102,9 @@ export async function loadMissingScenes(): Promise<void> {
       _state.pageIncludeUpcoming,
       settings
     );
+    const cacheFromAddress = cacheOnlyFromSearch(search);
+    if (cacheFromAddress !== null) _state.pageCacheOnly = cacheFromAddress;
+    _state.cacheOnly = effectiveCacheOnly(_state.pageCacheOnly, settings);
 
     if (!performer) {
       throw new Error(
@@ -253,15 +261,18 @@ function syncPageUrl(): void {
   if (!_state.tabActive) return;
   const base = discoverPathBase(_state.entityType, _state.performerId);
   if (!base) return;
-  const target = withSceneStateParam(
-    withEndpointParam(
-      withUpcomingParam(
-        discoverPageUrl(base, _state.currentPage),
-        _state.pageIncludeUpcoming
+  const target = withCacheParam(
+    withSceneStateParam(
+      withEndpointParam(
+        withUpcomingParam(
+          discoverPageUrl(base, _state.currentPage),
+          _state.pageIncludeUpcoming
+        ),
+        _state.pageEndpoint
       ),
-      _state.pageEndpoint
+      _state.pageSceneState
     ),
-    _state.pageSceneState
+    _state.pageCacheOnly
   );
   replaceUrlSilently(target);
 }
@@ -332,6 +343,28 @@ export async function changePerPage(newPerPage: number): Promise<void> {
  * include them. The read itself carries the filter, so both the paged and the
  * fully-stored modes have to be asked again.
  */
+/**
+ * The toolbar's cache-only toggle: the page layer, forgotten with the page.
+ *
+ * A different data scope is a different list, so the read restarts at page 1.
+ */
+export async function setCacheOnly(value: boolean): Promise<void> {
+  if (_state.cacheOnly === value) return;
+  _state.cacheOnly = value;
+  _state.pageCacheOnly = value;
+  _state.currentPage = 1;
+  syncPageUrl();
+  requestTabRepaint();
+  try {
+    if (_state.tabComplete) await loadTabAll();
+    else await queuePageRead(1);
+  } catch (error) {
+    console.error("[SDR] cache-only toggle failed:", error);
+    _state.loadError = (error as Error | null)?.message ?? String(error);
+  }
+  requestTabRepaint();
+}
+
 export async function setReleasedOnly(value: boolean): Promise<void> {
   if (_state.releasedOnly === value) return;
   _state.releasedOnly = value;

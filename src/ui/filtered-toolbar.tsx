@@ -20,6 +20,7 @@ import {
   faCalendarCheck,
   faCaretDown,
   faCaretUp,
+  faHardDrive,
   Icon,
   OverlayTrigger,
   Tooltip,
@@ -58,6 +59,15 @@ export function FilteredToolbar(props: {
   onSortBy?(value: string): void;
   /** Hide the released switch (a surface that is not date-windowed). */
   showReleased?: boolean;
+  /** Cache-only at the page layer; the button appears only when wired. */
+  cacheOnly?: boolean;
+  onCacheOnly?(on: boolean): void;
+  /**
+   * The list is cache-only by nature (it reads stored rows and never asks a
+   * source), so the switch is drawn on and disabled — a fact about the list,
+   * not a control. The tooltip says why it cannot be turned off.
+   */
+  cacheOnlyLocked?: boolean;
   releasedOnly: boolean;
   onReleasedOnly(on: boolean): void;
   /** A surface-specific control, e.g. the tab's "scan" button. */
@@ -200,6 +210,48 @@ export function FilteredToolbar(props: {
           </Button>
         </OverlayTrigger>
       )}
+
+      {props.cacheOnlyLocked ? (
+        // A disabled Bootstrap button swallows pointer events, so the tooltip
+        // hangs on this wrapper instead of the button itself.
+        <OverlayTrigger
+          overlay={
+            <Tooltip id="sdr-cache-locked-tip">{t("dp.cache.locked")}</Tooltip>
+          }
+        >
+          <span className="sdr-locked-toggle">
+            <Button
+              variant="primary"
+              className="sdr-cache-toggle"
+              data-sdr-cache-toggle=""
+              aria-pressed={true}
+              aria-label={t("dp.cache.locked")}
+              disabled
+            >
+              <Icon icon={faHardDrive} />
+            </Button>
+          </span>
+        </OverlayTrigger>
+      ) : props.cacheOnly !== undefined && props.onCacheOnly ? (
+        <OverlayTrigger
+          overlay={
+            <Tooltip id="sdr-cache-tooltip">
+              {t(props.cacheOnly ? "dp.cache.on" : "dp.cache.off")}
+            </Tooltip>
+          }
+        >
+          <Button
+            variant={props.cacheOnly ? "primary" : "secondary"}
+            className="sdr-cache-toggle"
+            data-sdr-cache-toggle=""
+            aria-pressed={props.cacheOnly}
+            aria-label={t(props.cacheOnly ? "dp.cache.on" : "dp.cache.off")}
+            onClick={() => props.onCacheOnly?.(!props.cacheOnly)}
+          >
+            <Icon icon={faHardDrive} />
+          </Button>
+        </OverlayTrigger>
+      ) : null}
 
       {props.sceneState && props.onSceneState ? (
         <StateFilterButton

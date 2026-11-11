@@ -426,6 +426,62 @@ class StreamTest(unittest.TestCase):
         self.assertEqual(source.calls, [])
         self.assertEqual(result["count"], 0)
 
+    def test_a_cache_only_read_never_walks_the_source(self):
+        # The list answers from the stored rows; a page past them is empty,
+        # and neither a missing page nor an expired clock causes a request.
+        source = FakeSource()
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source
+        )
+        source.calls = []
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "latest",
+                "offset": 150,
+                "limit": 40,
+                "cached_only": True,
+            },
+            source,
+        )
+        self.assertEqual(source.calls, [])
+        self.assertEqual(result["scenes"], [])
+        self.assertFalse(result["refreshed"])
+
+        cold = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "latest",
+                "offset": 0,
+                "limit": 40,
+                "cached_only": True,
+            },
+            source,
+        )
+        self.assertEqual(source.calls, [])
+        # The stored page still answers the head; the point is that it was
+        # the store, not the source.
+        self.assertEqual(len(cold["scenes"]), 40)
+
+    def test_a_cache_only_trend_read_serves_the_stored_ranking(self):
+        source = FakeSource()
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": "trend", "limit": 40}, source
+        )
+        source.calls = []
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "trend",
+                "offset": 0,
+                "limit": 40,
+                "cached_only": True,
+            },
+            source,
+        )
+        self.assertEqual(source.calls, [])
+        self.assertGreater(len(result["scenes"]), 0)
+
     def test_a_reset_starts_the_stream_over(self):
         source = FakeSource()
         self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)

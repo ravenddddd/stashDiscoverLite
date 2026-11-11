@@ -81,6 +81,8 @@ export interface CatalogStreamQuery {
   limit?: number;
   includeUpcoming?: boolean;
   missingOnly?: boolean;
+  /** Read the stored rows only; no source walk or head refresh. */
+  cachedOnly?: boolean;
   includeIgnored?: boolean;
   onlyWanted?: boolean;
   onlyIgnored?: boolean;
@@ -145,6 +147,7 @@ export async function catalogStream(
       limit: query.limit,
       include_upcoming: query.includeUpcoming === true,
       missing_only: query.missingOnly === true,
+      cached_only: query.cachedOnly === true,
       include_ignored: query.includeIgnored === true,
       only_wanted: query.onlyWanted === true,
       only_ignored: query.onlyIgnored === true,

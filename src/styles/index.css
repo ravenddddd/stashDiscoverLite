@@ -44,7 +44,8 @@ body.sdr-modal-metrics.modal-open {
    height, so they read as one more control and not as a stray glyph. */
 .sdr-released-toggle,
 .sdr-released-session,
-.sdr-state-toggle {
+.sdr-state-toggle,
+.sdr-cache-toggle {
   width: 34px;
   min-width: 34px;
   height: 34px;
@@ -55,7 +56,11 @@ body.sdr-modal-metrics.modal-open {
 }
 .sdr-released-toggle svg,
 .sdr-released-session svg,
-.sdr-state-toggle svg { width: 14px; height: 14px; }
+.sdr-state-toggle svg,
+.sdr-cache-toggle svg { width: 14px; height: 14px; }
+/* A locked cache switch keeps the tooltip alive: disabled buttons eat the
+   pointer events the overlay would listen for. */
+.sdr-locked-toggle { display: inline-flex; }
 @keyframes sdr-spin { to { transform: rotate(360deg); } }
 .sdr-notice-bar {
   display: flex;

@@ -79,6 +79,56 @@ describe("the drill view", () => {
     expect(content.querySelector(".sdr-tab-footer .sdr-pager")).not.toBeNull();
   });
 
+  it("locks the cache switch on the lists that only read the store", () => {
+    // The subscription feed and the cached list never ask a source, so their
+    // switch is drawn on and disabled: it states the list's nature instead of
+    // offering a choice the read would ignore.
+    pageState.d = { latest: { latest: [scene(1)] } };
+    const subscribed = renderTree(
+      React.createElement(DrillView, { view: "latest" })
+    ).container;
+    const locked = subscribed.querySelector(
+      ".sdr-cache-toggle"
+    ) as HTMLButtonElement | null;
+    expect(locked).not.toBeNull();
+    expect(locked?.disabled).toBe(true);
+    expect(locked?.className).toContain("btn-primary");
+    expect(locked?.getAttribute("aria-pressed")).toBe("true");
+
+    pageState.d = { cached: { items: [scene(1)] } };
+    const cachedView = renderTree(
+      React.createElement(DrillView, { view: "cached" })
+    ).container;
+    expect(
+      (cachedView.querySelector(".sdr-cache-toggle") as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
+
+    // The source-backed lists keep the switch as a switch.
+    pageState.d = {
+      newest: { items: [scene(1)], count: 1, total: 1, stored: 1 },
+    };
+    const newest = renderTree(
+      React.createElement(DrillView, { view: "newest" })
+    ).container;
+    const live = newest.querySelector(
+      ".sdr-cache-toggle"
+    ) as HTMLButtonElement | null;
+    expect(live).not.toBeNull();
+    expect(live?.disabled).toBe(false);
+
+    // A wanted or ignored view reads the plugin's own decisions; the server
+    // never walks a source for one, so the switch locks there too.
+    pageState.sceneState = "wanted";
+    const wanted = renderTree(
+      React.createElement(DrillView, { view: "newest" })
+    ).container;
+    expect(
+      (wanted.querySelector(".sdr-cache-toggle") as HTMLButtonElement).disabled
+    ).toBe(true);
+    pageState.sceneState = null;
+  });
+
   it("reports an empty search, and an empty window differently", () => {
     pageState.d = { latest: { latest: [scene(1)] } };
     pageState.search = "nothing-matches";

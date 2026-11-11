@@ -82,6 +82,8 @@ export interface PageState {
    * session pick and the setting answer then).
    */
   sceneState: SceneStateFilter | null;
+  /** The page layer of cache-only (config/cache-preference). */
+  cacheOnly: boolean | null;
   /** Card size: 0 compact, 1 standard, 2 large (scene grids only). */
   csize: number;
   /** The React shell's root and the container the current view paints into. */
@@ -121,6 +123,7 @@ export const pageState: PageState = {
   sourceEndpoint: null,
   includeUpcoming: null,
   sceneState: null,
+  cacheOnly: null,
   csize: 1,
   refs: {
     page: null,

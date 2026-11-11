@@ -32,6 +32,8 @@ export interface ToolbarView {
   filterable: boolean;
   /** "Released only" is on: scenes that are not out yet are hidden. */
   releasedOnly: boolean;
+  /** Cache-only: the list reads the stored rows and no source. */
+  cacheOnly: boolean;
   /** The tri-state scene filter: normal, wanted or ignored. */
   sceneState: SceneStateFilter;
   /** The sources this entity is linked to, when there is a choice. */
@@ -116,6 +118,7 @@ export const useTabView = create<TabViewStore>((set) => ({
     selecting: false,
     filterable: false,
     releasedOnly: true,
+    cacheOnly: false,
     sceneState: "normal",
     sourceOptions: [],
     sourceEndpoint: "",

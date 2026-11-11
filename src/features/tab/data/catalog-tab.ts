@@ -153,6 +153,8 @@ export async function loadCatalogTabPage(input: {
   sceneState: SceneStateFilter;
   /** The toolbar toggle: false includes scenes that are not out yet. */
   releasedOnly: boolean;
+  /** Cache-only: the server answers from the store, no source walk. */
+  cacheOnly: boolean;
 }): Promise<CatalogTabPage> {
   const result = await catalogStream({
     endpoint: input.box.endpoint,
@@ -162,6 +164,7 @@ export async function loadCatalogTabPage(input: {
     missingOnly: true,
     ...sceneStateQuery(input.sceneState),
     includeUpcoming: !input.releasedOnly,
+    cachedOnly: input.cacheOnly,
   });
   const rows = Array.isArray(result?.scenes) ? result.scenes : [];
   const items: CatalogTabItem[] = rows.map((row) => ({

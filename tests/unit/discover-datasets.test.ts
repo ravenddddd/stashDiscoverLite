@@ -149,6 +149,20 @@ describe("resolveBase", () => {
     expect(base.since).toBe("since-90");
   });
 
+  it("passes cache-only to the stream read and marks it exhaustive", async () => {
+    sessionStorage.clear();
+    configure({
+      getPluginSettings: () => Promise.resolve({ cachedOnly: true }),
+    });
+    expect((await resolveBase()).cacheOnly).toBe(true);
+    catalogStream.mockResolvedValue(streamResult([sceneRow]));
+    const result = await getLatestData({});
+    expect(catalogStream).toHaveBeenCalledWith(
+      expect.objectContaining({ cachedOnly: true })
+    );
+    expect(result.exhaustive).toBe(true);
+  });
+
   it("reads the include-unreleased switch", async () => {
     configure({
       getPluginSettings: () => Promise.resolve({ includeUpcoming: true }),
@@ -246,6 +260,7 @@ describe("getTrendingData", () => {
       missingOnly: true,
       excludeWanted: true,
       includeUpcoming: false,
+      cachedOnly: false,
     });
     expect(result.fromCache).toBe("store");
     expect(result.items.map((item) => item.hasLocalPerformer)).toEqual([
@@ -284,6 +299,7 @@ describe("getLatestData", () => {
       missingOnly: true,
       excludeWanted: true,
       includeUpcoming: false,
+      cachedOnly: false,
     });
     expect(result.items).toHaveLength(1);
   });

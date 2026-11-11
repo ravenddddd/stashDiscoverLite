@@ -33,6 +33,8 @@ export interface PageActions {
   switchStudioTab?(tab: string): void;
   /** Switch the tag page's tab, naming it in the address. */
   switchTagTab?(tab: string): void;
+  /** Set the page layer of cache-only (config/cache-preference). */
+  setCacheOnly?(value: boolean | null): void;
   /**
    * Set the page layer of the released filter and re-read the view with it
    * (null drops the address's parameter and falls back to the session and

@@ -28,6 +28,7 @@ import {
 } from "./page-data";
 import {
   openEntitySource,
+  setCacheOnly,
   setIncludeUpcoming,
   setPage,
   setSceneState,
@@ -96,6 +97,9 @@ export function installDiscoverPage(): void {
     },
     setIncludeUpcoming: (includeUpcoming) => {
       setIncludeUpcoming(includeUpcoming);
+    },
+    setCacheOnly: (cacheOnly) => {
+      setCacheOnly(cacheOnly);
     },
     setSceneState: (sceneState) => {
       setSceneState(sceneState);

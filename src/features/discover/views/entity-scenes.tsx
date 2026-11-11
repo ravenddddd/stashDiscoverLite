@@ -116,6 +116,9 @@ export function FilterScenes(props: {
           }}
           zoom={zoom}
           onZoom={setZoom}
+          // These rows are the catalog's local read (see `useEntityWorks`):
+          // the list never asks a source, so the switch is a statement.
+          cacheOnlyLocked
           releasedOnly={props.releasedOnly}
           onReleasedOnly={props.onReleasedOnly}
           sceneState={props.sceneState}

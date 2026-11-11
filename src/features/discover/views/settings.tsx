@@ -21,6 +21,7 @@ import { React } from "@/ui/react";
 import {
   Button,
   faCalendarCheck,
+  faHardDrive,
   faTags,
   faUser,
   faVideo,
@@ -206,6 +207,7 @@ function PluginSettingsSection(): unknown {
     includeUpcoming ? "released.shown" : "released.hidden"
   );
   const sceneDefault = defaultSceneState(value);
+  const cacheDefault = settingFlag(value.cachedOnly);
 
   return (
     <>
@@ -262,6 +264,30 @@ function PluginSettingsSection(): unknown {
                 }}
               >
                 <Icon icon={faCalendarCheck} />
+              </Button>
+            </span>
+          ) : null}
+        </Setting>
+        <Setting
+          heading={t("dp.settings.cacheOnly")}
+          sub={t("dp.settings.cacheOnlyHint")}
+        >
+          {cfg ? (
+            <span className="sdr-dp-setting-controls">
+              <span className="sdr-dp-setting-state">
+                {t(cacheDefault ? "dp.cache.on" : "dp.cache.off")}
+              </span>
+              <Button
+                variant={cacheDefault ? "primary" : "secondary"}
+                className="sdr-cache-toggle"
+                aria-pressed={cacheDefault}
+                aria-label={t(cacheDefault ? "dp.cache.on" : "dp.cache.off")}
+                onClick={() => {
+                  save("cachedOnly", !cacheDefault);
+                  reloadDatasets();
+                }}
+              >
+                <Icon icon={faHardDrive} />
               </Button>
             </span>
           ) : null}

@@ -13,6 +13,7 @@
  * missing?"), different window — so it now lives only on the studio page.
  */
 import { readPluginSettings } from "@/config/plugin-settings";
+import { effectiveCacheOnly } from "@/config/cache-preference";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import { effectiveSceneState } from "@/config/scene-state";
 import { listNoteText } from "@/ui/list-note";
@@ -142,6 +143,7 @@ export function DrillView(props: { view: string }): unknown {
     settings
   );
   const sceneState = effectiveSceneState(state.sceneState, settings);
+  const cacheOnly = effectiveCacheOnly(state.cacheOnly, settings);
 
   // The scene dialog's page edges: the shared list shell registers them, and
   // finds the cards through this ref (see `ui/scene-list`).
@@ -199,6 +201,13 @@ export function DrillView(props: { view: string }): unknown {
   const perPage = paged
     ? Math.min(pageSize(), MAX_STREAM_PAGE_SIZE)
     : pageSize();
+  // The subscription feed, the cached list and the decision views (wanted or
+  // ignored) read the store itself; there is no source answer to switch to, so
+  // their button states the fact instead of pretending it has a second state.
+  const cacheLocked =
+    config.key === "latest" ||
+    config.key === "cached" ||
+    sceneState !== "normal";
   // The cached list arrives in the order the server read it; sorting the
   // window in the browser would disagree with the pager.
   const filtered = filterItems(config.items(data) as never, state.search);
@@ -316,6 +325,9 @@ export function DrillView(props: { view: string }): unknown {
               pageActions().render();
             }}
             showSort={config.sort !== "hot"}
+            cacheOnly={cacheLocked ? true : cacheOnly}
+            cacheOnlyLocked={cacheLocked}
+            onCacheOnly={(on) => pageActions().setCacheOnly?.(on)}
             sortBy={cached ? cachedKey : undefined}
             sortOptions={
               cached

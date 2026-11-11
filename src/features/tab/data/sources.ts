@@ -68,6 +68,7 @@ export async function loadTabPage(page: number): Promise<boolean> {
     limit: _state.perPage,
     sceneState: _state.sceneState,
     releasedOnly: _state.releasedOnly,
+    cacheOnly: _state.cacheOnly,
   });
   applyPage(result);
   // A page past the rows this list holds: remember where it proved to end, go
@@ -134,6 +135,7 @@ export async function confirmTabHead(): Promise<boolean> {
     limit: _state.perPage,
     sceneState: _state.sceneState,
     releasedOnly: _state.releasedOnly,
+    cacheOnly: _state.cacheOnly,
   });
   if (!result.refreshed) return false;
   // The head moved: everything the counters say came with it.

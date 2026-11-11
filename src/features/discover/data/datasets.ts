@@ -15,6 +15,7 @@ import type { CatalogItem } from "./catalog";
 import { catalogRowToScene, catalogSceneItem } from "./catalog";
 import { filterPipeline, type PipelineScene } from "./pipeline";
 import { prefetchImages } from "@/lib/image-cache";
+import { resolveCacheOnly } from "@/config/cache-preference";
 import { resolveIncludeUpcoming } from "@/config/released-preference";
 import {
   effectiveSceneState,
@@ -176,6 +177,8 @@ interface DiscoverBase {
   includeUpcoming: boolean;
   /** The tri-state scene filter: normal, wanted or ignored. */
   sceneState: SceneStateFilter;
+  /** The lists read the stored rows only (config/cache-preference). */
+  cacheOnly: boolean;
 }
 
 /** What a caller may pass to any dataset entry point. */
@@ -316,6 +319,7 @@ export function resolveBase(): Promise<DiscoverBase> {
         sceneStateFromSearch(currentSearch()),
         yml
       ),
+      cacheOnly: resolveCacheOnly(yml, currentSearch()),
     };
   });
 }
@@ -456,6 +460,7 @@ function getStreamData(
         // The released window answers for both lists: a ranking can carry a
         // pre-order, and "hide unreleased" means the same thing there.
         includeUpcoming: base.includeUpcoming,
+        cachedOnly: base.cacheOnly,
       }),
     ]).then(([linked, result]) => {
       const library: Record<string, true> = {};
@@ -497,7 +502,7 @@ function getStreamData(
         refreshed: result?.refreshed === true,
         // A decision view is a view of the plugin's own records; the server
         // does not walk the source for it (see `streams.decision_view`).
-        exhaustive: base.sceneState !== "normal",
+        exhaustive: base.cacheOnly || base.sceneState !== "normal",
       };
     });
   });

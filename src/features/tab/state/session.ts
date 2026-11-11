@@ -60,6 +60,10 @@ export interface SessionState {
    * says (see `config/released-preference`), or null when it names nothing.
    */
   pageIncludeUpcoming: boolean | null;
+  /** Cache-only in use (config/cache-preference). */
+  cacheOnly: boolean;
+  /** The page layer of cache-only: the address's `cached` parameter. */
+  pageCacheOnly: boolean | null;
   // modal (the DOM renderer)
   modal: unknown;
   modalDetail: unknown;
@@ -128,6 +132,8 @@ export const sessionState: SessionState = {
   sceneState: "normal",
   releasedOnly: true,
   pageIncludeUpcoming: null,
+  cacheOnly: false,
+  pageCacheOnly: null,
   modal: null,
   modalDetail: null,
   queryBoxes: [],

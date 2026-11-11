@@ -36,11 +36,13 @@ import {
   subscribePage,
   toNum,
 } from "./state";
+import { CachePicker } from "./ui/cache-picker";
 import { SourcePicker } from "./ui/source-picker";
 import { ReleasedPicker } from "./ui/released-picker";
 import { SceneStatePicker } from "./ui/scene-state-picker";
 import { StateBox, errText } from "./ui/status";
 import { Tabs } from "./ui/tabs";
+import { cacheOnlyFromSearch, withCacheParam } from "@/config/cache-preference";
 import { DISCOVER_PATH } from "@/constants";
 import { EXTRA_VIEWS, MODE_VIEWS, VIEWS } from "./views/nav";
 import { DrillView } from "./views/drill";
@@ -82,8 +84,11 @@ function PageHead(): unknown {
       </h2>
       <PageTabs />
       <span className="sdr-dp-head-tools">
+        {/* The source first, then the three filters in the order every toolbar
+            draws them: released, cached, state. */}
         <SourcePicker onChanged={reloadForSource} />
         <ReleasedPicker />
+        <CachePicker />
         <SceneStatePicker />
       </span>
     </div>
@@ -322,9 +327,12 @@ const PAGE_VIEWS = new Set([...PAGED_VIEWS, ...ENTITY_VIEWS]);
 
 /** The address a view is shown at, the page and the filters included. */
 export function pathForView(view: string): string {
-  const base = withSceneStateParam(
-    withUpcomingParam(viewPath(view), _dp.includeUpcoming),
-    _dp.sceneState
+  const base = withCacheParam(
+    withSceneStateParam(
+      withUpcomingParam(viewPath(view), _dp.includeUpcoming),
+      _dp.sceneState
+    ),
+    _dp.cacheOnly
   );
   // The page-layer source belongs to the windowed views, which choose it on
   // the page; an entity page names the source its card came from through
@@ -395,13 +403,15 @@ function dropPageFilters(): boolean {
   if (
     _dp.includeUpcoming === null &&
     _dp.sceneState === null &&
-    _dp.sourceEndpoint === null
+    _dp.sourceEndpoint === null &&
+    _dp.cacheOnly === null
   ) {
     return false;
   }
   _dp.includeUpcoming = null;
   _dp.sceneState = null;
   _dp.sourceEndpoint = null;
+  _dp.cacheOnly = null;
   reloadViewData();
   return true;
 }
@@ -502,6 +512,7 @@ function beginPage(pathname: string): void {
       String(window.location.search || "")
     );
     _dp.sceneState = sceneStateFromSearch(String(window.location.search || ""));
+    _dp.cacheOnly = cacheOnlyFromSearch(String(window.location.search || ""));
     _dp.view = viewFromPath(pathname || "") ?? "overview";
     if ((MODE_VIEWS as readonly string[]).includes(_dp.view)) {
       _dp.filmsMode = _dp.view;
@@ -653,6 +664,23 @@ export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
 }
 
 /**
+ * Sets the page layer of cache-only and re-reads the list.
+ *
+ * Null drops the address's parameter, so the session pick or the setting
+ * answers again (the head button uses that). A different data scope is a
+ * different list: page 1 of it.
+ */
+export function setCacheOnly(cacheOnly: boolean | null): void {
+  _dp.cacheOnly = cacheOnly;
+  _dp.page = 1;
+  if (routableView(_dp.view) || ENTITY_VIEWS.has(_dp.view)) {
+    replaceAddress(pathForView(_dp.view));
+  }
+  reloadViewDataForFilter();
+  notifyPage();
+}
+
+/**
  * The tri-state scene filter's page layer: normal, wanted or ignored.
  *
  * Same shape as the released filter above: the address carries the page layer
@@ -758,6 +786,9 @@ export function syncViewFromLocation(): void {
   const sceneState = sceneStateFromSearch(String(window.location.search || ""));
   const sceneStateChanged = sceneState !== _dp.sceneState;
   _dp.sceneState = sceneState;
+  const cacheOnly = cacheOnlyFromSearch(String(window.location.search || ""));
+  const cacheOnlyChanged = cacheOnly !== _dp.cacheOnly;
+  _dp.cacheOnly = cacheOnly;
   _dp.perfId = performerIdFromPath(pathname);
   _dp.studioId = studioIdFromPath(pathname);
   _dp.tagId = tagIdFromPath(pathname);
@@ -774,6 +805,7 @@ export function syncViewFromLocation(): void {
     if (
       upcomingChanged ||
       sceneStateChanged ||
+      cacheOnlyChanged ||
       sourceChanged ||
       (pageChanged && PAGED_VIEWS.has(view))
     ) {
@@ -785,6 +817,7 @@ export function syncViewFromLocation(): void {
       tagTabChanged ||
       upcomingChanged ||
       sceneStateChanged ||
+      cacheOnlyChanged ||
       pageChanged ||
       sourceChanged
     ) {

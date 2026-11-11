@@ -91,6 +91,7 @@ export function renderTabContent(): void {
       selecting: !!getSelection().on,
       filterable: local,
       releasedOnly: _state.releasedOnly,
+      cacheOnly: _state.cacheOnly,
       sceneState: _state.sceneState,
       sourceOptions: _state.sourceOptions,
       sourceEndpoint: _state.sourceEndpoint,

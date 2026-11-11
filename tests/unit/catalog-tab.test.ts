@@ -131,6 +131,7 @@ describe("loadCatalogTabPage", () => {
       limit: 40,
       sceneState: "normal",
       releasedOnly: true,
+      cacheOnly: false,
     });
     expect(mockStream).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -139,6 +140,7 @@ describe("loadCatalogTabPage", () => {
         missingOnly: true,
         excludeWanted: true,
         includeUpcoming: false,
+        cachedOnly: false,
       })
     );
     expect(page.items).toHaveLength(1);
@@ -171,9 +173,40 @@ describe("loadCatalogTabPage", () => {
       limit: 40,
       sceneState: "normal",
       releasedOnly: false,
+      cacheOnly: false,
     });
     expect(mockStream).toHaveBeenCalledWith(
       expect.objectContaining({ includeUpcoming: true })
+    );
+  });
+
+  it("passes cache-only to the entity stream", async () => {
+    mockStream.mockResolvedValue({
+      endpoint: BOX.endpoint,
+      stream: "entity:performer:p1",
+      scenes: [],
+      count: 0,
+      hidden_ignored: 0,
+      total: 0,
+      released_total: null,
+      pages: 0,
+      stored: 0,
+      fetched_at: 0,
+      complete: false,
+      refreshed: false,
+    });
+    await loadCatalogTabPage({
+      box: BOX,
+      entityType: "performer",
+      stashId: "p1",
+      offset: 0,
+      limit: 40,
+      sceneState: "normal",
+      releasedOnly: true,
+      cacheOnly: true,
+    });
+    expect(mockStream).toHaveBeenCalledWith(
+      expect.objectContaining({ cachedOnly: true })
     );
   });
 
@@ -200,6 +233,7 @@ describe("loadCatalogTabPage", () => {
       limit: 40,
       sceneState: "ignored",
       releasedOnly: true,
+      cacheOnly: false,
     });
     expect(mockStream).toHaveBeenCalledWith(
       expect.objectContaining({

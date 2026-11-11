@@ -102,6 +102,19 @@ describe("the entity pages' list", () => {
     expect(window.location.search).toBe("");
   });
 
+  it("states that its rows come from the catalog, not a source", () => {
+    // The entity pages read the stored catalog (`useEntityWorks`), so the
+    // cache switch is on and disabled rather than offering a live read.
+    const content = renderTree(list(items(3))).container;
+    const toggle = content.querySelector(
+      ".sdr-cache-toggle"
+    ) as HTMLButtonElement | null;
+    expect(toggle).not.toBeNull();
+    expect(toggle?.disabled).toBe(true);
+    expect(toggle?.className).toContain("btn-primary");
+    expect(toggle?.getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("drops a page past the end from the address", () => {
     // A stale link (or a filter that shrank the list) cannot leave the page
     // number saying something the list has no rows for.
