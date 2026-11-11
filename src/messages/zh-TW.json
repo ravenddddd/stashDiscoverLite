@@ -141,7 +141,7 @@
   "dp.performers.sort.newest": "最新",
   "dp.performers.tab.co": "共同出演",
   "dp.performers.tab.hot": "熱門",
-  "dp.performers.tab.local": "本機",
+  "dp.performers.tab.local": "訂閱近期",
   "dp.settings.cacheOnly": "只看快取",
   "dp.settings.cacheOnlyHint": "預設只顯示已快取的影片，不向來源站讀取列表；後台同步不受影響。",
   "dp.settings.checkChecking": "檢查中",

@@ -141,7 +141,7 @@
   "dp.performers.sort.newest": "最新",
   "dp.performers.tab.co": "共同出演",
   "dp.performers.tab.hot": "热门",
-  "dp.performers.tab.local": "本地",
+  "dp.performers.tab.local": "订阅近期",
   "dp.settings.cacheOnly": "只看缓存",
   "dp.settings.cacheOnlyHint": "默认只显示已缓存的影片，不向源站读取列表；后台同步不受影响。",
   "dp.settings.checkChecking": "检查中",

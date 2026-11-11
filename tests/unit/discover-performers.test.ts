@@ -79,7 +79,7 @@ describe("renderPerformers", () => {
     const content = renderTree(React.createElement(PerformersView)).container;
     const tabs = [...content.querySelectorAll(".sdr-dp-modes .sdr-dp-tab")];
     expect(tabs.map((tab) => tab.textContent)).toEqual([
-      "Local",
+      "Subscribed",
       "Co-starred",
       "Trending",
     ]);

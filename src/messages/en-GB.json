@@ -141,7 +141,7 @@
   "dp.performers.sort.newest": "Newest",
   "dp.performers.tab.co": "Co-starred",
   "dp.performers.tab.hot": "Trending",
-  "dp.performers.tab.local": "Local",
+  "dp.performers.tab.local": "Subscribed",
   "dp.settings.cacheOnly": "Cache only",
   "dp.settings.cacheOnlyHint": "Show only scenes already cached; lists do not read the source. Background sync is unaffected.",
   "dp.settings.checkChecking": "Checking…",

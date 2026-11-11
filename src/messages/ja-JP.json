@@ -141,7 +141,7 @@
   "dp.performers.sort.newest": "最新",
   "dp.performers.tab.co": "共演",
   "dp.performers.tab.hot": "人気",
-  "dp.performers.tab.local": "ローカル",
+  "dp.performers.tab.local": "フォロー中",
   "dp.settings.cacheOnly": "キャッシュのみ",
   "dp.settings.cacheOnlyHint": "キャッシュ済みの作品だけを表示し、一覧ではソースを読みません。バックグラウンド同期には影響しません。",
   "dp.settings.checkChecking": "確認中",
