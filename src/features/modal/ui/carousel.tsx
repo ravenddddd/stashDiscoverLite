@@ -13,8 +13,10 @@
  * element.
  */
 import { ensureTrailer } from "@/api/catalog";
+import { pluginErrorMessage } from "@/api/plugin-op";
 import { localImage } from "@/lib/image-cache";
 import { t } from "@/lib/i18n";
+import { toast } from "@/ui/toast";
 import {
   Badge,
   Carousel,
@@ -82,10 +84,26 @@ function TrailerSlide(props: { url: string }): unknown {
     setError("");
     ensureTrailer(trailer.endpoint, trailer.sceneId, trailer.external)
       .then((result) => {
-        if (result?.url) setTrailerLocal(result.url);
-        else setError(t("carousel.noTrailer"));
+        if (result?.url) {
+          setTrailerLocal(result.url);
+          return;
+        }
+        setError(t("carousel.noTrailer"));
+        if (result?.status === "error") {
+          toast(
+            result.error
+              ? `${t("carousel.trailerFailed")}: ${result.error}`
+              : t("carousel.trailerFailed"),
+            { variant: "danger" }
+          );
+        }
       })
-      .catch(() => setError(t("carousel.trailerFailed")))
+      .catch((error: unknown) => {
+        setError(t("carousel.trailerFailed"));
+        toast(`${t("carousel.trailerFailed")}: ${pluginErrorMessage(error)}`, {
+          variant: "danger",
+        });
+      })
       .finally(() => setLoading(false));
   };
 

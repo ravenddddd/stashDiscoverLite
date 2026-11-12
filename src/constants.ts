@@ -25,7 +25,7 @@ export const DISCOVER_PATH = "/plugins/stashDiscoverLite";
  */
 export const SCHEMA_DOC_URL =
   typeof __SDR_SCHEMA_DOC__ === "string" ? __SDR_SCHEMA_DOC__ : "";
-export const PLUGIN_VERSION = "3.31.819";
+export const PLUGIN_VERSION = "3.31.820";
 
 export const SCENE_SAVED_EVENT = "sdr:scene-saved";
 /** Fired after a catalog sync wrote at least one page. */
