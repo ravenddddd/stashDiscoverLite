@@ -262,6 +262,19 @@ describe("ScraperChainSection", () => {
     expect(line?.textContent ?? "").toContain("Unavailable");
   });
 
+  it("turns off a cache-only rule under the direct-only route", async () => {
+    // data18's gallery can only be served from the cache; direct-only leaves
+    // it no route, so the row says so instead of naming the cache.
+    settingsApi.read = { shotsRoute: "direct" };
+    const container = await mount();
+    const data18 = container
+      .querySelectorAll(".sdl-scraper-row")[1]
+      ?.querySelector(".sdl-scraper-line");
+    const text = data18?.textContent ?? "";
+    expect(text).toContain("Off");
+    expect(text).not.toContain("Server cache");
+  });
+
   it("saves the media scope", async () => {
     const container = await mount();
     const select = container.querySelector("#sdl-scraper-media-scope");

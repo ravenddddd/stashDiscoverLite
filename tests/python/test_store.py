@@ -1142,6 +1142,70 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(result["urls"], shots)
         self.assertEqual(result["route"], "direct")
 
+    def test_the_direct_route_withholds_a_cache_only_gallery(self):
+        from unittest import mock
+
+        from backend.store import shots as shots_store
+
+        self.upsert(
+            scene(
+                "s1",
+                urls=[{"url": "https://data18.com/scenes/1398922-x"}],
+            )
+        )
+        shots = ["https://imb.dt18.com/338/3018/398922/t01.jpg"]
+        box = mock.Mock()
+        box.config.return_value = {"shotsRoute": "direct"}
+        with mock.patch.object(
+            shots_store.scrapers,
+            "find",
+            return_value=(shots, "", "always", "data18", True),
+        ), mock.patch.object(
+            shots_store, "_write", side_effect=AssertionError("must not store")
+        ):
+            result = self.run_op(
+                "shots.fetch",
+                {"endpoint": ENDPOINT, "scene_id": "s1", "force": True},
+                stash=box,
+            )
+        # The gallery can only be served from the cache, and the reader chose
+        # direct-only: nothing is offered, and nothing is stored.
+        self.assertEqual(result["urls"], [])
+        self.assertEqual(result["status"], "none")
+
+    def test_the_direct_route_withholds_a_stored_cache_only_gallery(self):
+        from unittest import mock
+
+        self.upsert(
+            scene(
+                "s1",
+                urls=[{"url": "https://data18.com/scenes/1398922-x"}],
+            )
+        )
+        conn = self.connect()
+        try:
+            with conn:
+                conn.execute(
+                    "UPDATE scenes SET shots_json=?, shots_at=?,"
+                    " shots_status='ok', shots_cache='always'"
+                    " WHERE endpoint=? AND box_scene_id=?",
+                    (
+                        '["https://imb.dt18.com/a/t01.jpg"]',
+                        db.now_ms(),
+                        ENDPOINT,
+                        "s1",
+                    ),
+                )
+        finally:
+            conn.close()
+        box = mock.Mock()
+        box.config.return_value = {"shotsRoute": "direct"}
+        result = self.run_op(
+            "shots.fetch", {"endpoint": ENDPOINT, "scene_id": "s1"}, stash=box
+        )
+        # The row keeps its URLs for when the route changes back.
+        self.assertEqual(result["urls"], [])
+
     def test_the_shot_route_cache_localizes(self):
         from unittest import mock
 

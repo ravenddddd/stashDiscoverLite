@@ -124,7 +124,13 @@ function mediaLine(
   checking: boolean,
   route: ShotsRoute
 ): unknown {
-  if (!kindEnabled) {
+  // Only shots have a browser policy; a trailer is always backend-cached.
+  const shots = kind === "shots" ? (media as ScraperShots) : undefined;
+  // A rule that can only be served from the cache has no route left when the
+  // reader chose direct-only; the backend withholds its gallery, so the row
+  // is off rather than naming a cache the reader refused.
+  const closedByRoute = shots?.cache === "always" && route === "direct";
+  if (!kindEnabled || closedByRoute) {
     return (
       <span className="sdl-scraper-line" key={kind}>
         <span className="sdl-scraper-cell sdl-scraper-kind">
@@ -141,8 +147,6 @@ function mediaLine(
       </span>
     );
   }
-  // Only shots have a browser policy; a trailer is always backend-cached.
-  const shots = kind === "shots" ? (media as ScraperShots) : undefined;
   const auto = shots?.cache === "auto";
   const host = auto && shots?.sample ? hostOf(shots.sample) : "";
   const verdict = auto && host ? verdicts[host] : undefined;

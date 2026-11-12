@@ -505,7 +505,7 @@
   "dp.media.trailersHeading": "予告キャッシュ",
   "dp.media.budgetHint": "上限を超えた分は、このプール内で最も古いものから削除されます。",
   "dp.settings.scraper.route": "スクリーンショットの読み込み",
-  "dp.settings.scraper.routeHint": "直接のみではスクリーンショットキャッシュに書き込みません。data18 の画像はキャッシュが必要です。",
+  "dp.settings.scraper.routeHint": "直接のみではスクリーンショットキャッシュに書き込みません。キャッシュでしか配信できないルール（data18）はこの設定ではオフになります。",
   "dp.settings.scraper.routePreferDirect": "自動：直接優先",
   "dp.settings.scraper.routePreferCache": "自動：キャッシュ優先",
   "dp.settings.scraper.routeDirect": "直接のみ",

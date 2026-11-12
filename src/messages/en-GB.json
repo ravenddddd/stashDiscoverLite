@@ -505,7 +505,7 @@
   "dp.media.trailersHeading": "Trailer cache",
   "dp.media.budgetHint": "Files beyond the limit evict the least recently used ones in this pool only.",
   "dp.settings.scraper.route": "Shot loading",
-  "dp.settings.scraper.routeHint": "Direct never writes the shot cache; data18 stills need the cache.",
+  "dp.settings.scraper.routeHint": "Direct never writes the shot cache; a rule that only the cache can serve (data18) is off under it.",
   "dp.settings.scraper.routePreferDirect": "Auto — direct first",
   "dp.settings.scraper.routePreferCache": "Auto — cache first",
   "dp.settings.scraper.routeDirect": "Direct only",

@@ -62,6 +62,17 @@ def _needs_cache(policy):
     )
 
 
+def _closed_for_route(policy):
+    """A gallery only the cache can serve, under a direct-only route.
+
+    A rule with `cache: always` says the page cannot load its media at all
+    (data18's CDN wants a Referer the browser cannot send). With the reader's
+    route set to direct-only there is no route left for it, so its shots are
+    withheld rather than quietly coming from the cache the reader refused.
+    """
+    return policy == "always" and scrapers.shots_route() == "direct"
+
+
 def _route_for(policy, urls):
     """The route the page should use for the URLs it received."""
     route = scrapers.shots_route()
@@ -196,6 +207,8 @@ def fetch(conn, payload, plugin_dir=None, stash=None):
         cache = stored_cache or scrapers.shots_cache_for(
             plugin_dir or "", cached_urls
         )
+        if _closed_for_route(cache):
+            urls = []
         trailer_url = ""
         if scrapers.trailers_enabled():
             trailer_url = stored_trailer or scrapers.trailer_only(
@@ -254,6 +267,25 @@ def fetch(conn, payload, plugin_dir=None, stash=None):
     if not scrapers.trailers_enabled():
         returned_trailer = ""
         stored_after = found_trailer or stored_trailer
+    if _closed_for_route(cache):
+        # The rule's gallery cannot reach the page under a direct-only route.
+        # Its trailer is still worth caching; the shots are withheld and the
+        # row is left as it was, so switching the route back restores them.
+        if stored_after:
+            _write_trailer(conn, endpoint, scene_id, stored_after)
+        return {
+            "json_url": source,
+            "urls": [],
+            "status": "none",
+            "fetched_at": now,
+            "cached": False,
+            "cache": cache,
+            "route": "cache",
+            "trailer": returned_trailer,
+            "trailer_local": trailers.lookup(
+                conn, plugin_dir, returned_trailer
+            ),
+        }
     if shots:
         status = "ok"
     elif matched:
