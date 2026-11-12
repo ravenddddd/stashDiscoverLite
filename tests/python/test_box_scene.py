@@ -103,6 +103,21 @@ class RefreshSceneTest(unittest.TestCase):
         self.assertEqual(row[1], "Director")
         self.assertIn("page.test", row[2])
 
+    def test_its_write_carries_the_plugin_dir(self):
+        # The stored row's shots status is decided from the scraper rules in
+        # the plugin directory; dropping it marks the scene `nosource`.
+        with mock.patch.object(
+            box_service, "scene_detail", return_value=DETAIL
+        ), mock.patch.object(
+            box_scene.catalog, "upsert", wraps=box_scene.catalog.upsert
+        ) as upsert:
+            box_scene.refresh_scene(
+                self.conn,
+                {"endpoint": ENDPOINT, "api_key": "k", "scene_id": "sc1"},
+                self.dir,
+            )
+        self.assertEqual(upsert.call_args[0][2], self.dir)
+
     def test_a_missing_scene_is_an_error(self):
         with mock.patch.object(box_service, "scene_detail", return_value=None):
             with self.assertRaises(ValueError):

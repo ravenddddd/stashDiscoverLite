@@ -273,7 +273,10 @@ export function openModal(
     .map((image) => image?.url)
     .filter((url): url is string => typeof url === "string" && !!url);
   galleryDone = false;
-  gallerySeq = seq;
+  // The gallery generation is its own counter, not the modal's number: a
+  // refresh bumps it too, and reusing `seq` let a refresh's generation equal
+  // the next open's, so an old shots answer could pass the guard.
+  gallerySeq += 1;
   keep = [];
   extra = [];
 
@@ -517,9 +520,16 @@ async function refreshCurrentScene(): Promise<void> {
     actions?.toast(t("modal.refresh.unavailable"), { variant: "warning" });
     return;
   }
+  // The refresh is several round trips. If the reader steps to another scene
+  // (or closes the dialog) while it runs, the answer describes a scene that is
+  // no longer on screen and must not paint it.
+  const mySeq = modalSeq;
+  const stillCurrent = (): boolean =>
+    mySeq === modalSeq && sessionState.modal === item;
 
   try {
     const boxes = await getStashBoxes();
+    if (!stillCurrent()) return;
     const box = boxes.find(
       (entry) => String(entry.endpoint).toLowerCase() === endpoint.toLowerCase()
     );
@@ -530,9 +540,11 @@ async function refreshCurrentScene(): Promise<void> {
       apiKey: boxKey(box),
       sceneId: String(sceneId),
     });
+    if (!stillCurrent()) return;
     if (!card) throw new Error("scene not found on the source");
 
     const row = await catalogScene(box.endpoint, String(sceneId));
+    if (!stillCurrent()) return;
     if (!row) throw new Error("catalog row is missing");
 
     const imageUrls: string[] = [];
@@ -566,7 +578,7 @@ async function refreshCurrentScene(): Promise<void> {
       const shots = await sceneShots(box.endpoint, String(sceneId), true);
       const urls = shots?.urls ?? [];
       await probeShots(shots?.route, urls);
-      if (shotSeq === gallerySeq) {
+      if (shotSeq === gallerySeq && stillCurrent()) {
         if (shots?.status) item.shotsStatus = shots.status;
         const trailer = shots?.trailer_local || shots?.trailer || "";
         if (trailer) {
@@ -593,10 +605,11 @@ async function refreshCurrentScene(): Promise<void> {
         "[SDL] refresh shots failed:",
         (error as Error | null)?.message ?? error
       );
-      toastShotsFailed(pluginErrorMessage(error));
+      if (stillCurrent()) toastShotsFailed(pluginErrorMessage(error));
     }
-    actions?.toast(t("modal.refreshed"));
+    if (stillCurrent()) actions?.toast(t("modal.refreshed"));
   } catch (error) {
+    if (!stillCurrent()) return;
     actions?.toast(
       t("modal.refreshFailed", {
         message: pluginErrorMessage(error),

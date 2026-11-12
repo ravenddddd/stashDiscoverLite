@@ -57,7 +57,7 @@ def _clamp(payload, key, default, hi):
     return min(value, hi)
 
 
-def _fetch_page(conn, box, endpoint, kind, target_id, page):
+def _fetch_page(conn, box, endpoint, kind, target_id, page, plugin_dir=""):
     """Fetch one source page, write its rows and (for a ranking) its order.
 
     Returns `(rows_on_page, source_count, overlap)`, where `overlap` is how
@@ -73,7 +73,10 @@ def _fetch_page(conn, box, endpoint, kind, target_id, page):
     overlap = catalog.count_existing(
         conn, endpoint, [row.get("id") for row in rows]
     )
-    catalog.upsert(conn, {"endpoint": endpoint, "scenes": rows})
+    # The plugin directory decides whether a row has a shots source; without
+    # it every synced scene would be recorded as `nosource` (see the note in
+    # `store/catalog._upsert_scene`).
+    catalog.upsert(conn, {"endpoint": endpoint, "scenes": rows}, plugin_dir)
     if kind == "trend":
         offset = (page - 1) * PAGE
         trend.replace(
@@ -96,7 +99,7 @@ def _count(conn, box, kind, target_id, released):
 
 
 def walk(conn, box, endpoint, kind, target_id, first, last, pause=READ_PAUSE,
-         on_page=None):
+         on_page=None, plugin_dir=""):
     """Fetch pages `first..last`; stop early on a short page.
 
     Returns `(last_page_written, total_from_source)`.
@@ -107,7 +110,7 @@ def walk(conn, box, endpoint, kind, target_id, first, last, pause=READ_PAUSE,
         if page > first and pause:
             time.sleep(pause)
         count, reported, _ = _fetch_page(
-            conn, box, endpoint, kind, target_id, page
+            conn, box, endpoint, kind, target_id, page, plugin_dir
         )
         pages = page
         total = reported or total
@@ -118,7 +121,8 @@ def walk(conn, box, endpoint, kind, target_id, first, last, pause=READ_PAUSE,
     return pages, total
 
 
-def _walk_until_overlap(conn, box, endpoint, kind, target_id, budget, pause):
+def _walk_until_overlap(conn, box, endpoint, kind, target_id, budget, pause,
+                       plugin_dir=""):
     """Read pages from the head until one meets what the store already holds.
 
     Returns `(last_page_read, total_from_source)`. A short page also stops it
@@ -130,7 +134,7 @@ def _walk_until_overlap(conn, box, endpoint, kind, target_id, budget, pause):
         if page > 1:
             time.sleep(pause)
         count, reported, overlap = _fetch_page(
-            conn, box, endpoint, kind, target_id, page
+            conn, box, endpoint, kind, target_id, page, plugin_dir
         )
         pages = page
         total = reported or total
@@ -141,7 +145,7 @@ def _walk_until_overlap(conn, box, endpoint, kind, target_id, budget, pause):
 
 def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
            reset=False, ignore_lock=False, budget=None,
-           pause=READ_PAUSE, on_page=None):
+           pause=READ_PAUSE, on_page=None, plugin_dir=""):
     """Make sure the first `need_pages` pages of `key` are in the store.
 
     Returns `(state, fetched_pages, refreshed)`. A fresh page-1 fetch is what
@@ -195,11 +199,12 @@ def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
         # is what we had. The page that overlaps is written too, so a page
         # holding fifty new and fifty known closes the gap in one request.
         pages, total = _walk_until_overlap(
-            conn, box, endpoint, kind, target_id, budget, pause
+            conn, box, endpoint, kind, target_id, budget, pause, plugin_dir
         )
     else:
         pages, total = walk(
-            conn, box, endpoint, kind, target_id, first, last, pause, on_page
+            conn, box, endpoint, kind, target_id, first, last, pause,
+            on_page, plugin_dir,
         )
     # The two view streams restart their extent with the head a refresh just
     # re-confirmed: `trend` because it cleared its ranking, `latest` because
@@ -273,6 +278,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             reset=payload.get("reset") is True,
             ignore_lock=payload.get("force") is True,
             on_page=None,
+            plugin_dir=plugin_dir or "",
         )
 
     # An expired view list answers the head. Its deeper pages were stored but
@@ -328,6 +334,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             pages, total = walk(
                 conn, box, endpoint, kind, target_id,
                 state["pages"] + 1, state["pages"] + 1, READ_PAUSE,
+                plugin_dir=plugin_dir or "",
             )
             if pages == state["pages"]:
                 break

@@ -133,6 +133,33 @@ class StreamTest(unittest.TestCase):
         self.assertEqual(result["stored"], 100)
         self.assertEqual([call[1] for call in source.calls], [1])
 
+    def test_a_page_write_carries_the_plugin_dir(self):
+        # The row's shot status depends on the rule files under the plugin
+        # directory; a write without it records every scene as `nosource`.
+        source = FakeSource()
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            with mock.patch.object(
+                stream_ops.box_service, "scene_page", source.page
+            ), mock.patch.object(
+                stream_ops.box_service, "scene_count", source.count
+            ), mock.patch.object(
+                stream_ops.catalog, "upsert", wraps=stream_ops.catalog.upsert
+            ) as upsert:
+                stream_ops.stream(
+                    conn,
+                    {
+                        "endpoint": ENDPOINT,
+                        "stream": "latest",
+                        "limit": 40,
+                        "boxes": BOXES,
+                    },
+                    self.dir,
+                )
+        finally:
+            conn.close()
+        self.assertEqual(upsert.call_args_list[0][0][2], self.dir)
+
     def test_a_deeper_page_fetches_only_the_missing_page(self):
         source = FakeSource()
         self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)

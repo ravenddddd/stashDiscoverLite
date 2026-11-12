@@ -80,6 +80,13 @@ def push(base_url, username, password, source, savepath=""):
             )
         except (AttributeError, TypeError, ValueError):
             pass
+    elif accepted and status == 200:
+        # qBittorrent ≤5.2 answers a rejected add with 200 and "Fails." —
+        # the same body `_login` already reads as a failure. An empty or
+        # unknown body stays a success: some versions answer 200 with
+        # nothing and rejecting them would break those pushes.
+        if (body or "").strip().lower().startswith("fail"):
+            accepted = False
     if not accepted:
         raise PluginError(
             "qb.addFailed", status=status, detail=body[:200]

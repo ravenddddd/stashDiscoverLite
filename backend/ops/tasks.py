@@ -69,7 +69,8 @@ def _groups(subscriptions):
     return out
 
 
-def _walk_recent(conn, box, endpoint, kind, ids, cutoff, page_budget):
+def _walk_recent(conn, box, endpoint, kind, ids, cutoff, page_budget,
+                 plugin_dir=""):
     """One subscription group's window, newest first.
 
     Stops at the budget, at a short page, or at the first page that reaches
@@ -102,7 +103,7 @@ def _walk_recent(conn, box, endpoint, kind, ids, cutoff, page_budget):
         written = catalog.upsert(conn, {
             "endpoint": endpoint,
             "scenes": rows,
-        })
+        }, plugin_dir)
         upserted += written.get("upserted", 0)
         pages += 1
         _progress(min(page / float(page_budget), 0.99))
@@ -194,7 +195,8 @@ def sync(conn, ctx):
                 continue
         _message("Refreshing {} {}".format(kind, endpoint))
         walked, written, cut = _walk_recent(
-            conn, box, endpoint, kind, ids, cutoff, page_budget
+            conn, box, endpoint, kind, ids, cutoff, page_budget,
+            ctx.plugin_dir,
         )
         sync_state.mark(conn, key)
         pages += walked
@@ -312,7 +314,7 @@ def scan(conn, ctx):
             catalog.upsert(conn, {
                 "endpoint": endpoint,
                 "scenes": rows,
-            })
+            }, ctx.plugin_dir)
             streams.save(conn, endpoint, key, pages=page, total=count)
             done_pages += 1
             _progress(min(done_pages / float(total_pages), 0.99))

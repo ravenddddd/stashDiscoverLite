@@ -30,7 +30,8 @@ def refresh_scene(conn, payload, plugin_dir=None, stash=None):
     rows = catalog_rows({"scenes": [detail]})
     if not rows:
         raise ValueError("scene not found on the source")
-    result = catalog.upsert(conn, {"endpoint": endpoint, "scenes": rows})
+    result = catalog.upsert(conn, {"endpoint": endpoint, "scenes": rows},
+                            plugin_dir)
     if not result.get("upserted"):
         errors = result.get("errors") or []
         raise ValueError(errors[0] if errors else "scene was not stored")

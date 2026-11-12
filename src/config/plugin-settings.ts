@@ -56,11 +56,29 @@ export async function readPluginSettings(force = false): Promise<Settings> {
   return pending;
 }
 
-/** Read-modify-write one key; the rest of the map is sent back as it was. */
-export async function writePluginSetting(
-  key: string,
-  value: unknown
-): Promise<void> {
+/**
+ * Writes are serialized because `configurePlugin` replaces the whole map:
+ * two read-modify-write passes started from the same snapshot would each
+ * send their own key plus the old rest, and the later response silently
+ * drops the other one. The queue makes the second pass read the first
+ * pass's result.
+ */
+let writeQueue: Promise<void> = Promise.resolve();
+
+/**
+ * Read-modify-write one key; the rest of the map is sent back as it was.
+ *
+ * The read is forced (not the cached map): a write is the one moment the
+ * caller cannot afford to miss a value set elsewhere — another browser, or
+ * a write that queued behind this one.
+ */
+export function writePluginSetting(key: string, value: unknown): Promise<void> {
+  const next = writeQueue.then(() => performWrite(key, value));
+  writeQueue = next.catch(() => undefined);
+  return next;
+}
+
+async function performWrite(key: string, value: unknown): Promise<void> {
   const current = await readPluginSettings(true);
   const next = { ...current, [key]: value };
   await callGQL(

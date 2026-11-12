@@ -492,6 +492,21 @@ class QbittorrentAddTest(unittest.TestCase):
             )
         self.assertEqual(caught.exception.code, "qb.addFailed")
 
+    def test_a_200_fails_is_an_error(self):
+        # qBittorrent ≤5.2 rejects with 200 + "Fails." rather than an error
+        # status; the login path already treats that body the same way.
+        with self.assertRaises(PluginError) as caught:
+            self.write(200, "Fails.")
+        self.assertEqual(caught.exception.code, "qb.addFailed")
+
+    def test_a_200_ok_is_a_success(self):
+        self.write(200, "Ok.")
+
+    def test_a_200_with_no_body_stays_a_success(self):
+        # Some versions answer 200 with nothing; only an explicit failure
+        # string is a rejection.
+        self.write(200, "")
+
     def test_a_204_is_a_success(self):
         self.write(204, "")
 

@@ -179,6 +179,40 @@ class TaskTest(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_the_sync_write_carries_the_plugin_dir(self):
+        ctx = FakeContext(self.stash, {"scope": self.scope})
+        ctx.plugin_dir = self.dir
+        with mock.patch.object(
+            tasks.catalog, "upsert", wraps=tasks.catalog.upsert
+        ) as upsert:
+            self.run_task(
+                tasks.sync,
+                subscriptions=[
+                    {
+                        "entity_type": "performer",
+                        "endpoint": ENDPOINT,
+                        "stash_id": "p1",
+                    }
+                ],
+                pages=[page("s1")],
+                ctx=ctx,
+            )
+        self.assertEqual(upsert.call_args[0][2], self.dir)
+
+    def test_the_scan_write_carries_the_plugin_dir(self):
+        self.scope = "entity:{}|performer|p1".format(ENDPOINT)
+        ctx = FakeContext(self.stash, {"scope": self.scope})
+        ctx.plugin_dir = self.dir
+        with mock.patch.object(
+            tasks.catalog, "upsert", wraps=tasks.catalog.upsert
+        ) as upsert:
+            self.run_task(
+                tasks.scan,
+                pages=[page("s1"), {"count": 0, "scenes": []}],
+                ctx=ctx,
+            )
+        self.assertEqual(upsert.call_args[0][2], self.dir)
+
     def test_sync_drops_the_clock_of_a_group_that_is_gone(self):
         # A tag was unsubscribed between passes; its clock would otherwise
         # hold "last sync" at the day it stopped and make every pass due.
