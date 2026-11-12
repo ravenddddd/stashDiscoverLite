@@ -1912,6 +1912,55 @@ class StoreTest(unittest.TestCase):
         )
         self.assertEqual([row["id"] for row in result["scenes"]], ["s3"])
 
+    def test_hidden_ignored_counts_the_decision_rows(self):
+        self.upsert(scene("s1"), scene("s2"), scene("s3"))
+        self.run_op(
+            "decisions.set",
+            {"kind": "ignored", "endpoint": ENDPOINT, "scene_id": "s2"},
+        )
+
+        normal = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})
+        self.assertEqual(normal["count"], 2)
+        self.assertEqual(normal["hidden_ignored"], 1)
+
+        everything = self.run_op(
+            "catalog.scenes",
+            {"endpoint": ENDPOINT, "include_ignored": True},
+        )
+        self.assertEqual(everything["count"], 3)
+        self.assertEqual(everything["hidden_ignored"], 0)
+
+        # The "ignored only" view turns the default exclusion off; the two
+        # flags travel together, as the list payloads send them.
+        ignored = self.run_op(
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "only_ignored": True,
+                "include_ignored": True,
+            },
+        )
+        self.assertEqual(ignored["count"], 1)
+        self.assertEqual(ignored["hidden_ignored"], 0)
+
+    def test_hidden_ignored_with_a_bound_filter(self):
+        # The one-scan count moves the ignore clause into a CASE; the other
+        # clauses keep their placeholders and parameters where they were.
+        self.upsert(
+            scene("s1", release_date="2026-01-01"),
+            scene("s2", release_date="2025-01-01"),
+        )
+        self.run_op(
+            "decisions.set",
+            {"kind": "ignored", "endpoint": ENDPOINT, "scene_id": "s1"},
+        )
+        result = self.run_op(
+            "catalog.scenes",
+            {"endpoint": ENDPOINT, "since": "2025-06-01"},
+        )
+        self.assertEqual(result["count"], 0)
+        self.assertEqual(result["hidden_ignored"], 1)
+
     def test_owned_keys_hide_rows(self):
         self.upsert(scene("s1"), scene("s2"))
         self.run_op(

@@ -791,9 +791,42 @@ def scenes(conn, payload, plugin_dir=None):
     if not isinstance(offset, int) or offset < 0:
         offset = 0
 
-    count = conn.execute(
-        "SELECT COUNT(*) FROM scenes s" + where, params
-    ).fetchone()[0]
+    # One scan answers both numbers. The decision-ignore clause has no
+    # placeholders, so it moves into a CASE and the base query keeps every
+    # other clause; "matched" is the same list without that one filter, which
+    # is what `hidden_ignored` is the difference of. A second COUNT would
+    # evaluate the performer/tag/decision EXISTS joins all over again.
+    ignore_hidden = (
+        payload.get("include_ignored") is not True
+        and payload.get("only_ignored") is not True
+    )
+    ignored_clause = None
+    counted = clauses
+    if ignore_hidden:
+        counted = []
+        for clause in clauses:
+            if "d.kind='ignored'" in clause:
+                ignored_clause = clause
+            else:
+                counted.append(clause)
+    matched = None
+    if ignored_clause is not None:
+        counted_where = (
+            " WHERE " + " AND ".join(counted) if counted else ""
+        )
+        matched, count = conn.execute(
+            "SELECT COUNT(*),"
+            " COALESCE(SUM(CASE WHEN " + ignored_clause
+            + " THEN 1 ELSE 0 END), 0)"
+            " FROM scenes s" + counted_where,
+            params,
+        ).fetchone()
+    else:
+        count = conn.execute(
+            "SELECT COUNT(*) FROM scenes s" + where, params
+        ).fetchone()[0]
+    count = int(count or 0)
+    matched = int(matched) if matched is not None else None
     # The window is the list's reach: `newest_rows` says how many rows the
     # stored pages cover. The page never reads past it, and the index stops
     # there too.
@@ -879,21 +912,10 @@ def scenes(conn, payload, plugin_dir=None):
     # How many rows the ignore filter took out of this view. It is a count,
     # not a list: the UI says "N hidden" and offers the toggle.
     hidden_ignored = 0
-    if payload.get("include_ignored") is not True and payload.get(
-        "only_ignored"
-    ) is not True:
-        without = [
-            clause
-            for clause in clauses
-            if "d.kind='ignored'" not in clause
-        ]
-        hidden_where = (" WHERE " + " AND ".join(without)) if without else ""
-        matched = conn.execute(
-            "SELECT COUNT(*) FROM scenes s" + hidden_where, params
-        ).fetchone()[0]
+    if matched is not None:
         if window is not None:
-            matched = min(int(matched), window)
-        hidden_ignored = max(0, int(matched) - int(count))
+            matched = min(matched, window)
+        hidden_ignored = max(0, matched - count)
 
     return {
         "count": count,
