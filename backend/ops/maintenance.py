@@ -10,10 +10,10 @@ checkpoints are SQLite's own job.
 `db.clear` is the destructive half: the request log, the image cache, one
 source's catalog, or everything. The request log prunes itself at seven days
 (`store/requests.py`), so clearing it is the only manual action it needs — for
-a clean slate before a measured run, or to drop the recorded URLs. Deleting rows does not shrink the file, so the
-page offers VACUUM beside them; and a reader record (`decisions`) is never part
-of a catalog clear — those keys survive a re-sync and losing them is losing the
-reader's work.
+a clean slate before a measured run, or to drop the recorded URLs. Deleting
+rows does not shrink the file, so the page offers VACUUM beside them; and a
+reader record (`decisions`) is never part of a catalog clear — those keys
+survive a re-sync and losing them is losing the reader's work.
 """
 
 import os

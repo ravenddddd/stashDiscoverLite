@@ -172,8 +172,9 @@ class StoreTest(unittest.TestCase):
         self.assertIn("scenes", tables)
 
     def test_a_partial_schema_at_the_current_version_is_repaired(self):
-        # A racing upgrade (or a killed process) can leave user_version at the current version
-        # with tables missing; every read would then fail with "no such table".
+        # A racing upgrade (or a killed process) can leave user_version at the
+        # current version with tables missing; every read would then fail
+        # with "no such table".
         self.run_op("decisions.list")
         conn = self.connect()
         try:
@@ -795,7 +796,10 @@ class StoreTest(unittest.TestCase):
         conn = self.connect()
         try:
             conn.execute("PRAGMA user_version = 21")
-            conn.execute("ALTER TABLE scenes ADD COLUMN feed INTEGER NOT NULL DEFAULT 0")
+            conn.execute(
+                "ALTER TABLE scenes"
+                " ADD COLUMN feed INTEGER NOT NULL DEFAULT 0"
+            )
             conn.commit()
         finally:
             conn.close()
@@ -1057,7 +1061,6 @@ class StoreTest(unittest.TestCase):
         from unittest import mock
 
         from backend.store import shots as shots_store
-        from backend.store import trailers as trailers_store
 
         self.upsert(
             scene(

@@ -371,12 +371,27 @@ Remaining:
   the `OPS` registry lazily by module path, and import `traceback` in the
   exception branch only. Expected: network-free ops (`load`, `catalog.scenes`,
   `catalog.stream`) from ~110 ms to ~20 ms.
-- **Media cache: delete the v34 migration once the live catalog upgrades.**
-  The split (shot_files, the trailer status/error pair, the two budgets and
-  `stats.media`) landed 2026-11-12. When the live catalog has upgraded, remove
-  `_migrate_v34`, raise the minimum schema version, and make sure nothing still
-  reads the old mixed `image_files` shape. The migration is the only piece that
-  knows about the old layout.
+- **Python type hints (measured 2026-11-13: not now).** mypy 2.4 finds 2 things
+  on the backend by default and 36 with `--check-untyped-defs`; of those, 21
+  are "annotate this empty list/dict", 11 are dynamic-call false positives
+  (`Popen(**kwargs)`, `int(x)` inside try/except) and one is the `OPS`
+  dispatch table's union of handler signatures — none was a bug. Everything
+  that crosses a boundary here is a dict or a tuple (payloads, YAML rules,
+  GraphQL bodies, SQLite rows), so hints without TypedDicts would only say
+  `dict[str, Any]`; and mypy 2.4 no longer supports Python 3.9, the ruff
+  target. Ruff covers the cheap mistakes in the meantime. The narrow version,
+  if a payload shape ever mismatches the page: TypedDict for
+  `backend/protocol.py` and the rule object in `services/scrapers.py`, mypy on
+  `backend/ops` only with `disallow_untyped_defs`, and the target moved to
+  3.10 (or an older mypy pinned).
+- **Media cache: delete the v34/v35 migrations once the live catalog
+  upgrades.** The split (shot_files, the trailer status/error pair, the two
+  budgets and `stats.media`) landed 2026-11-12; v35 added
+  `trailer_files.total_bytes` for the download progress the next day. When the
+  live catalog has upgraded, remove `_migrate_v34` and `_migrate_v35`, raise the
+  minimum schema version, and make sure nothing still reads the old mixed
+  `image_files` shape. The migrations are the only pieces that know about the
+  old layouts.
 - **Image cache: failures that say why, then a per-image cap.**
   `IMAGE_MAX_BYTES` (4 MiB) drops oversized images and records only
   `status='error'`. Order: store the failure reason (too large / timed out /
@@ -399,14 +414,19 @@ Remaining:
 - **Trailer cache lifecycle.** Both previews are `cache: always`: Stash's page
   CSP sets `media-src blob: 'self'`, so an external `<video>` cannot play in
   the page at all, and data18's CDN additionally wants a Referer the browser
-  cannot send. `trailer.ensure` downloads on play. Two facts checked on the
+  cannot send. A streaming proxy is not an option: Stash's plugin routes are
+  static only (`internal/api/routes_plugin.go` serves `assets/` through
+  `http.FileServer`), and a Python plugin cannot register an HTTP endpoint.
+  Since 2026-11-13 the download is the `Trailer` task: `trailer.ensure` is a
+  lookup (`ok`/`downloading`/`ready`/`error`), the task writes progress rows
+  and Stash's stderr markers, and the carousel polls. Two facts checked on the
   test instance on 2026-11-12: Stash's asset route answers a Range request
   (206), so seeking works; and it is **not** anonymous — a request without the
   session or the API key gets 401, so the plugin's assets are no more open
   than Stash itself. Still open: whether a plugin update clears `assets/`
   (the ledger would then point at missing files, which `lookup` already
-  drops), and a background download plus status poll if a preview ever
-  outlives the proxy timeout.
+  drops), and what a cancelled job should do to its `downloading` row (today
+  it is trusted until the ten-minute TTL expires).
 - **Explaining freshness to readers (to write).** A short page (README section
   or a settings help block) covering: the twelve-hour number (the head's last
   confirmation, not the sync's clock); the two numbers (fetched rows vs the

@@ -1,0 +1,32 @@
+# Python lint for the backend and its tests.
+#
+# The runtime code has no third-party dependencies; this file is read only by
+# the development tool (`pnpm lint:py`), which is pinned in
+# requirements-dev.txt. The frontend has its own linter (biome).
+
+target-version = "py39"
+line-length = 88
+
+exclude = [
+  "dist",
+  "data",
+  "assets",
+  "_site",
+  "node_modules",
+]
+
+[lint]
+# F    pyflakes: undefined names, unused imports and variables, duplicate keys
+# E9   runtime errors: syntax, `==` against a literal, etc.
+# I    import order (auto-fixable)
+# B    bugbear: except/raise mistakes, mutable defaults, loop-variable closures
+# E501 line length, at the width the code is already written to
+#
+# Deliberately off: `UP` (would rewrite every `.format`), `BLE` (the plugin
+# catches broad exceptions on purpose at every boundary), `SIM` (mostly
+# opinions about `with` and ternaries).
+select = ["F", "E9", "I", "B", "E501"]
+
+[lint.isort]
+# The backend is a package; the tests import it after adding the repo root.
+known-first-party = ["backend"]

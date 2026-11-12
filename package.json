@@ -1,6 +1,6 @@
 {
   "name": "stashdiscover-ravend",
-  "version": "3.31.823",
+  "version": "3.31.825",
   "private": true,
   "type": "module",
   "description": "A fork of stashDiscover — finds scenes on your stash-box instances that your library does not own yet",
@@ -17,8 +17,9 @@
     "build": "node build.mjs",
     "test:unit": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "lint:py": "python -m ruff check backend stashDiscoverRavend.py tests/python",
     "test:py": "python -m unittest discover -s tests/python -t .",
-    "test": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm build && pnpm test:unit && pnpm test:py",
+    "test": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm build && pnpm test:unit && pnpm lint:py && pnpm test:py",
     "test:e2e": "playwright test",
     "dev:install": "node tools/dev-install.mjs",
     "dev:serve": "node tools/dev-install.mjs --serve-only",

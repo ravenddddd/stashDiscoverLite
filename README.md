@@ -67,7 +67,8 @@ Stash's own and Stash never reads it; the layout is documented in
 
 ```bash
 pnpm install
-pnpm test        # lint, format check, typecheck, build, unit tests, Python tests
+python -m pip install -r requirements-dev.txt   # ruff, for `pnpm lint:py`
+pnpm test        # lint, format check, typecheck, build, unit tests, Python lint and tests
 ```
 
 The end-to-end tests need a real instance with this plugin installed:

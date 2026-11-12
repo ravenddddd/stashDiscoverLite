@@ -237,7 +237,7 @@ def query(
                 variables=variables,
                 error=message,
             )
-            raise BoxError(kind, message)
+            raise BoxError(kind, message) from error
         except urllib.error.URLError as error:
             message = str(error.reason or error)
             _record(
@@ -253,7 +253,7 @@ def query(
                 variables=variables,
                 error=message,
             )
-            raise BoxError("network", message)
+            raise BoxError("network", message) from error
         except Exception as error:  # a timeout surfaces as OSError here
             message = "{}: {}".format(type(error).__name__, error)
             _record(
@@ -269,11 +269,11 @@ def query(
                 variables=variables,
                 error=message,
             )
-            raise BoxError("network", message)
+            raise BoxError("network", message) from error
 
     try:
         parsed = json.loads(body)
-    except ValueError:
+    except ValueError as error:
         _record(
             endpoint,
             op,
@@ -288,7 +288,7 @@ def query(
             variables=variables,
             error="non-JSON response",
         )
-        raise BoxError("parse", "non-JSON response")
+        raise BoxError("parse", "non-JSON response") from error
     if isinstance(parsed, dict) and parsed.get("errors"):
         message = json.dumps(parsed["errors"])[:300]
         _record(

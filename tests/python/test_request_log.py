@@ -222,7 +222,9 @@ class RequestLogTest(unittest.TestCase):
             conn.close()
 
         with mock.patch.object(
-            box_service.urllib.request, "urlopen", return_value=FakeResponse(page_body())
+            box_service.urllib.request,
+            "urlopen",
+            return_value=FakeResponse(page_body()),
         ):
             box_service.scene_page(BOX, {"page": 1, "per_page": 40})
 

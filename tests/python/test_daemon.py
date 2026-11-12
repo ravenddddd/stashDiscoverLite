@@ -24,7 +24,9 @@ class DaemonRunTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.dir = self._tmp.name
-        with open(os.path.join(self.dir, daemon.MANIFEST), "w", encoding="utf-8") as handle:
+        with open(
+            os.path.join(self.dir, daemon.MANIFEST), "w", encoding="utf-8"
+        ) as handle:
             handle.write(MANIFEST)
 
     def runtime(self, **overrides):
@@ -84,7 +86,11 @@ class DaemonOpsTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.dir = self._tmp.name
-        with open(os.path.join(self.dir, sync_daemon.MANIFEST), "w", encoding="utf-8") as handle:
+        with open(
+            os.path.join(self.dir, sync_daemon.MANIFEST),
+            "w",
+            encoding="utf-8",
+        ) as handle:
             handle.write(MANIFEST)
         self.conn = db.connect(db.db_path(self.dir))
         self.addCleanup(self.conn.close)
@@ -99,7 +105,11 @@ class DaemonOpsTest(unittest.TestCase):
     def test_a_dead_pid_reads_as_not_running(self):
         path = os.path.join(self.dir, "data")
         os.makedirs(path, exist_ok=True)
-        with open(os.path.join(path, sync_daemon.PID_FILE), "w", encoding="utf-8") as handle:
+        with open(
+            os.path.join(path, sync_daemon.PID_FILE),
+            "w",
+            encoding="utf-8",
+        ) as handle:
             json.dump({"pid": 999999, "version": "1.2.3"}, handle)
         state = sync_daemon.status(self.conn, self.dir)
         self.assertEqual(state["running"], False)

@@ -13,14 +13,24 @@ import datetime
 
 from ..services import scrapers as scrapers_service
 from ..services import subscriptions as subscriptions_service
-from ..store import catalog, db, decisions, images, schema, shot_cache
-from ..store import shots, trailers
-from ..store import fields, sync_state, sync_summary, trend
-from . import box_profile, box_scene, entities, maintenance, owned
+from ..store import (
+    catalog,
+    db,
+    decisions,
+    fields,
+    images,
+    schema,
+    shot_cache,
+    shots,
+    sync_state,
+    sync_summary,
+    trailers,
+    trend,
+)
+from . import box_profile, box_scene, entities, maintenance, owned, sync_daemon
 from . import scrapers as scraper_ops
 from . import stats as stats_ops
 from . import streams as stream_ops
-from . import sync_daemon
 
 # These talk to Stash (config, library, job queue) or to a source, so the
 # dispatcher hands them the instance this process was started by.

@@ -78,7 +78,6 @@ def ensure(conn, payload, plugin_dir):
     """Localizes the URLs; the answer is `{files, errors, evicted}`."""
     if not plugin_dir:
         return {"files": {}, "errors": {}, "evicted": 0}
-    assets = image_service.asset_root(plugin_dir)
     urls = payload.get("urls")
     urls = urls if isinstance(urls, list) else []
     limit = payload.get("limit")

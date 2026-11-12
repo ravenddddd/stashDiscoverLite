@@ -18,8 +18,10 @@ if str(ROOT) not in sys.path:
 
 from backend.ops import store as store_ops  # noqa: E402
 from backend.ops import streams as stream_ops  # noqa: E402
-from backend.store import db  # noqa: E402
-from backend.store import schema  # noqa: E402
+from backend.store import (
+    db,  # noqa: E402
+    schema,  # noqa: E402
+)
 
 ENDPOINT = "https://stashdb.org/graphql"
 BOXES = [{"endpoint": ENDPOINT, "api_key": "k"}]
@@ -36,7 +38,10 @@ def make_scene(index, date=None):
         "release_date": (
             date
             if date is not None
-            else (datetime.date(2025, 12, 31) - datetime.timedelta(days=index)).isoformat()
+            else (
+                datetime.date(2025, 12, 31)
+                - datetime.timedelta(days=index)
+            ).isoformat()
         ),
         "duration": 100,
         "urls": [],
@@ -171,7 +176,12 @@ class StreamTest(unittest.TestCase):
         )
         self.assertEqual([call[1] for call in source.calls], [1, 2])
         self.assertEqual(len(result["scenes"]), 10)
-        self.assertTrue(all(row["release_date"] == "2020-01-01" for row in result["scenes"]))
+        self.assertTrue(
+            all(
+                row["release_date"] == "2020-01-01"
+                for row in result["scenes"]
+            )
+        )
 
     def test_include_upcoming_returns_the_future_rows(self):
         dates = {index: "2999-01-01" for index in range(250)}

@@ -5,9 +5,8 @@ written by `services/box.py`, the image rows by `store/images.py`, and both
 ops read them back as aggregates.
 """
 
-from ..store import db
+from ..store import db, requests, shot_cache, trailers
 from ..store import images as image_store
-from ..store import requests, shot_cache, trailers
 
 
 def box_stats(conn, payload, _plugin_dir=None):

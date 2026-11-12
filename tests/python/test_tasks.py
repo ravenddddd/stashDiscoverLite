@@ -17,8 +17,12 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.ops import tasks  # noqa: E402
-from backend.store import db, streams, sync_state  # noqa: E402
-from backend.store import schema  # noqa: E402
+from backend.store import (  # noqa: E402
+    db,
+    schema,  # noqa: E402
+    streams,
+    sync_state,
+)
 
 ENDPOINT = "https://stashdb.org/graphql"
 BOXES = [{"endpoint": ENDPOINT, "api_key": "k"}]
@@ -120,7 +124,9 @@ class TaskTest(unittest.TestCase):
             stash = FakeStash(config=config)
         try:
             with mock.patch.object(
-                tasks.subscriptions_service, "subscribed", return_value=subscriptions or []
+                tasks.subscriptions_service,
+                "subscribed",
+                return_value=subscriptions or [],
             ), mock.patch.object(
                 tasks.box_service, "scene_page", fake_page
             ), mock.patch.object(

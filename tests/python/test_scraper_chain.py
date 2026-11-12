@@ -9,7 +9,6 @@ from unittest import mock
 from backend.ops import scrapers as op
 from backend.store import db, schema
 
-
 RULES = [
     {
         "id": "r18",

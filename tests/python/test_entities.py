@@ -111,7 +111,11 @@ class EntityStatesTest(unittest.TestCase):
         result = self.refresh(
             {
                 "performers": [
-                    ("Aoi", "subscribed", [(ENDPOINT, "p1"), ("https://b/graphql", "p9")]),
+                    (
+                        "Aoi",
+                        "subscribed",
+                        [(ENDPOINT, "p1"), ("https://b/graphql", "p9")],
+                    ),
                     ("B", "ignored", [(ENDPOINT, "p2")]),
                     ("C", None, [(ENDPOINT, "p3")]),
                 ],

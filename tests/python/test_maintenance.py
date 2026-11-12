@@ -17,8 +17,10 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.ops import maintenance  # noqa: E402
-from backend.store import db  # noqa: E402
-from backend.store import schema  # noqa: E402
+from backend.store import (
+    db,  # noqa: E402
+    schema,  # noqa: E402
+)
 
 A = "https://a.test/graphql"
 B = "https://b.test/graphql"

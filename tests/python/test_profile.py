@@ -10,10 +10,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend.ops import box_profile  # noqa: E402
 from backend.ops import store as store_ops  # noqa: E402
 from backend.services import box as box_service  # noqa: E402
-from backend.store import db, schema  # noqa: E402
+from backend.store import db  # noqa: E402
 
 ENDPOINT = "https://javstash.org/graphql"
 BOXES = [{"endpoint": ENDPOINT, "api_key": "k"}]

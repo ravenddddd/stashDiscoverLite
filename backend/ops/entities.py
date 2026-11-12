@@ -16,8 +16,9 @@ ownership mirror (`owned.py`), and refreshed at the same points. A box-only
 entity has no local record and therefore no state; the ignore control is not
 offered for one (doc/todo.md #25 is the import that would change that).
 
-The old boolean field (`...stashDiscoverLite.subscribed`) is not read any more: the plugin has
-not been released, so there is no data to migrate, and a state written by hand
+The old boolean field (`...stashDiscoverLite.subscribed`) is not read any more:
+the plugin has not been released, so there is no data to migrate, and a state
+written by hand
 in Stash's edit panel is enough for a test instance.
 """
 
