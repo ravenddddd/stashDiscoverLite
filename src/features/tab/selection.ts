@@ -98,10 +98,13 @@ export function selectionBarModel(): SelectionBarModel {
   const state = useSelection.getState();
   const count = state.items.length;
   const pageCount = selectionPageCount();
+  const page = pageItems();
   return {
     count,
     pageCount,
-    allOn: pageCount > 0 && count >= pageCount,
+    // The button acts on this page (`selectionAll`), so its state must too:
+    // picks carried from another page do not make this one fully selected.
+    allOn: pageCount > 0 && page.every(selectionHas),
     busy: state.busy,
     progress: state.prog || "…",
   };

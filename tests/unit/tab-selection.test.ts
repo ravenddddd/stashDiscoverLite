@@ -154,6 +154,23 @@ describe("selection state", () => {
     expect(getTabView().cards.visible).toBe(true);
   });
 
+  it("does not light select-all from another page's picks", () => {
+    publishPage([item("a"), item("b")]);
+    selectionAll();
+    // Page 2, nothing selected here.
+    publishPage([item("c"), item("d")]);
+
+    expect(selectionBarModel()).toMatchObject({
+      count: 2,
+      pageCount: 2,
+      allOn: false,
+    });
+
+    // The first click on the button selects this page, as its title says.
+    selectionAll();
+    expect(selectionBarModel()).toMatchObject({ count: 4, allOn: true });
+  });
+
   it("has no page when the grid is not showing", () => {
     publishPage([item("a")], false);
     expect(selectionBarModel().pageCount).toBe(0);
