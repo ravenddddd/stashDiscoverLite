@@ -58,7 +58,8 @@ function megabytes(bytes: number): string {
   return (bytes / (1024 * 1024)).toFixed(1);
 }
 
-function TrailerSlide(props: { url: string }): unknown {
+/** One trailer slide; exported for its in-flight-answer tests. */
+export function TrailerSlide(props: { url: string }): unknown {
   const trailer = useCarousel((state) => state.trailer);
   const images = useCarousel((state) => state.images);
   const setTrailerLocal = useCarousel((state) => state.setTrailerLocal);
@@ -69,6 +70,9 @@ function TrailerSlide(props: { url: string }): unknown {
     total: number;
   } | null>(null);
   const timer = React.useRef<number | null>(null);
+  // The download is a Stash job and outlives the slide; its answers must not
+  // reach a dead component, nor a slide that now shows another scene.
+  const cancelled = React.useRef(false);
 
   const stopPolling = (): void => {
     if (timer.current !== null) {
@@ -76,9 +80,13 @@ function TrailerSlide(props: { url: string }): unknown {
       timer.current = null;
     }
   };
-  // The download is a Stash job and outlives the slide; the interval does
-  // not, and would keep polling with a dead component's state.
-  React.useEffect(() => stopPolling, []);
+  React.useEffect(() => {
+    cancelled.current = false;
+    return () => {
+      cancelled.current = true;
+      stopPolling();
+    };
+  }, []);
 
   const local =
     trailer?.local || (props.url.startsWith("/plugin/") ? props.url : "");
@@ -109,6 +117,17 @@ function TrailerSlide(props: { url: string }): unknown {
     // wait in Stash's serial queue), so the job is queued once per play, not
     // once per poll.
     let started = false;
+    // Answers are only useful while this slide is mounted and still shows the
+    // trailer this play started for.
+    const active = (): boolean => {
+      if (done || cancelled.current) return false;
+      const current = useCarousel.getState().trailer;
+      return (
+        !!current &&
+        current.endpoint === endpoint &&
+        current.sceneId === sceneId
+      );
+    };
 
     const finish = (): void => {
       done = true;
@@ -118,15 +137,19 @@ function TrailerSlide(props: { url: string }): unknown {
     };
 
     const fail = (inline: string, message: string): void => {
-      if (done) return;
+      if (!active()) return;
       setError(inline);
       toast(message, { variant: "danger" });
       finish();
     };
 
     const startPolling = (): void => {
-      if (done || timer.current !== null) return;
+      if (!active() || timer.current !== null) return;
       timer.current = window.setInterval(() => {
+        if (!active()) {
+          stopPolling();
+          return;
+        }
         ensureTrailer(endpoint, sceneId, external)
           .then((result) => {
             missed = 0;
@@ -144,7 +167,7 @@ function TrailerSlide(props: { url: string }): unknown {
     };
 
     const handle = (result: TrailerResult | null | undefined): void => {
-      if (done) return;
+      if (!active()) return;
       if (result?.url) {
         finish();
         setTrailerLocal(result.url);
