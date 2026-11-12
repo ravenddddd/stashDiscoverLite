@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionState } from "@/features/tab/state/session";
-import { resetPerformerState } from "@/features/tab/watch";
+import { onUrlChange, resetPerformerState } from "@/features/tab/watch";
 
 beforeEach(() => {
   Object.assign(sessionState, {
@@ -35,5 +35,47 @@ describe("resetPerformerState", () => {
     expect(sessionState.tabStored).toBe(0);
     expect(sessionState.tabPages).toBe(0);
     expect(sessionState.pageLoading).toBe(false);
+  });
+});
+
+describe("onUrlChange", () => {
+  it("keeps the read state for the same entity", () => {
+    vi.useFakeTimers();
+    try {
+      sessionState.performerId = "5";
+      sessionState.entityType = "performer";
+      sessionState.loadInitiated = true;
+      window.history.replaceState({}, "", "/performers/5");
+
+      onUrlChange();
+
+      expect(sessionState.loadInitiated).toBe(true);
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
+  });
+
+  it("resets when the same id belongs to another entity type", () => {
+    // Stash ids are per table: performer 5 and studio 5 are different
+    // entities, and the tab must not keep the performer's read state.
+    vi.useFakeTimers();
+    try {
+      sessionState.performerId = "5";
+      sessionState.entityType = "studio";
+      sessionState.loadInitiated = true;
+      sessionState.pageIncludeUpcoming = true;
+      window.history.replaceState({}, "", "/performers/5");
+
+      onUrlChange();
+
+      expect(sessionState.entityType).toBe("performer");
+      expect(sessionState.performerId).toBe("5");
+      expect(sessionState.loadInitiated).toBe(false);
+      expect(sessionState.pageIncludeUpcoming).toBeNull();
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
   });
 });

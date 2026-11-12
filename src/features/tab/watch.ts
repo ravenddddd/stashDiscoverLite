@@ -16,7 +16,7 @@ import {
   studioIdFrom,
   tagIdFrom,
 } from "./route";
-import { sessionState } from "./state/session";
+import { type EntityType, sessionState } from "./state/session";
 import { ensureTabInjected, resetTabInjection } from "./ui/inject";
 
 let observerTimer: ReturnType<typeof setTimeout> | undefined;
@@ -35,6 +35,12 @@ function entityIdNow(): string | null {
   return isStudioPath(window.location)
     ? studioIdFrom(window.location)
     : performerIdFrom(window.location);
+}
+
+function entityTypeNow(): EntityType {
+  if (isTagPath(window.location)) return "tag";
+  if (isStudioPath(window.location)) return "studio";
+  return "performer";
 }
 
 /** Drop everything tied to the previous performer, so a new one starts clean. */
@@ -70,9 +76,17 @@ export function onUrlChange(): void {
     return;
   }
   const id = entityIdNow();
-  if (id && id !== sessionState.performerId) {
+  const type = entityTypeNow();
+  // Stash's ids are per-table: /performers/5 and /studios/5 are different
+  // entities with the same string. The type is part of the identity, or a
+  // cross-type jump reuses the previous entity's read state and never loads.
+  if (
+    id &&
+    (id !== sessionState.performerId || type !== sessionState.entityType)
+  ) {
     resetPerformerState();
     sessionState.performerId = id;
+    sessionState.entityType = type;
     resetTabInjection();
   }
   // The tab bar is often mounted a beat after the address changes.

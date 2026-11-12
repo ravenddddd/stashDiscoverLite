@@ -16,7 +16,10 @@ import {
   confirmTabHeadOnShow,
   loadMissingScenes,
 } from "@/features/tab/controller";
-import { sessionState as _state } from "@/features/tab/state/session";
+import {
+  type EntityType,
+  sessionState as _state,
+} from "@/features/tab/state/session";
 import { subscribeTabView } from "@/features/tab/state/tab-view";
 import {
   includeUpcomingFromSearch,
@@ -48,6 +51,8 @@ type WatchableNav = HTMLElement & { _sdlWatchBound?: boolean };
 
 let tabInjected = false;
 let tabPerformerId: string | null = null;
+/** The type the injected tab belongs to; ids are per-table, not global. */
+let tabEntityType: EntityType | null = null;
 let previousLink: Element | null = null;
 let previousPane: Element | null = null;
 
@@ -156,6 +161,7 @@ let tabIntent: TabIntent | null = captureTabIntent();
 export function resetTabInjection(): void {
   tabInjected = false;
   tabPerformerId = null;
+  tabEntityType = null;
   // Page-layer values: the next entity's tab starts from the defaults. The
   // toolbar's released-only and source switches are page state too (the
   // address carries them), so they are not carried over to another entity.
@@ -195,7 +201,11 @@ export function ensureTabInjected(): void {
       ? studioIdFrom(window.location)
       : performerIdFrom(window.location);
   if (!performerId) return;
-  _state.entityType = tagPage ? "tag" : studioPage ? "studio" : "performer";
+  const entityType: EntityType = tagPage
+    ? "tag"
+    : studioPage
+      ? "studio"
+      : "performer";
 
   const nav = (document.querySelector(".performer-tabs .nav-tabs") ??
     document.querySelector(".performer-page .nav-tabs") ??
@@ -208,10 +218,15 @@ export function ensureTabInjected(): void {
   if (
     tabInjected &&
     tabPerformerId === performerId &&
+    tabEntityType === entityType &&
     document.querySelector(".sdl-tab")
   ) {
     return;
   }
+  // Only now is this page's type the session's type: the guard above compares
+  // against the type the tab was injected for, and Stash's ids are per-table
+  // (a performer 5 and a studio 5 are different entities).
+  _state.entityType = entityType;
 
   document.querySelector(".sdl-tab")?.remove();
   const oldPane = document.querySelector(".sdl-tab-pane");
@@ -267,6 +282,7 @@ export function ensureTabInjected(): void {
 
   tabInjected = true;
   tabPerformerId = performerId;
+  tabEntityType = entityType;
   _state.performerId = performerId;
 
   scheduleCountLoad(performerId);

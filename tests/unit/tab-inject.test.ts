@@ -125,6 +125,21 @@ describe("injecting the tab", () => {
     expect(document.querySelectorAll(".sdl-tab-pane")).toHaveLength(1);
   });
 
+  it("re-injects when the same id is another entity type", () => {
+    // The old tab is still in the DOM; only the route changed. Its id alone
+    // matches, so the guard has to compare the entity type too.
+    performerPage();
+    ensureTabInjected();
+
+    window.history.replaceState({}, "", "/studios/1");
+    ensureTabInjected();
+
+    expect(document.querySelector(".sdl-nav-link")?.getAttribute("href")).toBe(
+      "/studios/1?tab=discover"
+    );
+    expect(sessionState.entityType).toBe("studio");
+  });
+
   it("injects the studio variant", () => {
     studioPage();
     window.history.replaceState({}, "", "/studios/3");
