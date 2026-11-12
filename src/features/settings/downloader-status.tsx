@@ -21,7 +21,7 @@ import { ConnectionStatus } from "./connection-status";
 import { useAutoCheck } from "./use-auto-check";
 import { React } from "@/ui/react";
 
-export function QbStatus(props: {
+export function DownloaderStatus(props: {
   url: string;
   username: string;
   password: string;
@@ -65,4 +65,4 @@ export function QbStatus(props: {
   );
 }
 
-export { resetConnectionStatusCache as resetQbStatusCache } from "./connection-status";
+export { resetConnectionStatusCache as resetDownloaderStatusCache } from "./connection-status";

@@ -18,6 +18,7 @@ PARAMS = {
     "downloader.notConfigured": (),
     "downloader.disabled": (),
     "downloader.unsupported": ("type",),
+    "indexer.unsupported": ("type",),
     "push.noSource": (),
     "push.unsupportedURL": (),
     "qb.loginFailed": ("status", "detail"),

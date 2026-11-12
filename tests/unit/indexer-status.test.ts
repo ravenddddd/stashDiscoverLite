@@ -25,9 +25,9 @@ vi.mock("@/config/plugin-settings", () => ({
 import * as React from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import {
-  JackettStatus,
-  resetJackettStatusCache,
-} from "@/features/settings/jackett-status";
+  IndexerStatus,
+  resetIndexerStatusCache,
+} from "@/features/settings/indexer-status";
 import { autoFingerprint } from "@/features/settings/auto-check";
 
 const OK = {
@@ -49,7 +49,7 @@ function arm(fingerprint = FINGERPRINT): void {
 }
 
 function mount(overrides: Partial<typeof props> = {}) {
-  return render(React.createElement(JackettStatus, { ...props, ...overrides }));
+  return render(React.createElement(IndexerStatus, { ...props, ...overrides }));
 }
 
 async function settle(): Promise<void> {
@@ -75,7 +75,7 @@ function button(view: ReturnType<typeof render>): HTMLElement | null {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
-  resetJackettStatusCache();
+  resetIndexerStatusCache();
   settings.value = {};
 });
 
@@ -84,7 +84,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("the Jackett switch row's check", () => {
+describe("the indexer switch row's check", () => {
   it("draws nothing while the integration is off", () => {
     const view = mount({ on: false });
     expect(view.container.textContent).toBe("");
@@ -210,7 +210,7 @@ describe("the Jackett switch row's check", () => {
     const view = mount({ url: "http://a/graphql" });
     await settle();
     view.rerender(
-      React.createElement(JackettStatus, { ...props, url: "http://b/graphql" })
+      React.createElement(IndexerStatus, { ...props, url: "http://b/graphql" })
     );
 
     await settle();

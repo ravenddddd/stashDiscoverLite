@@ -40,8 +40,8 @@ import {
   RouterLink,
 } from "@/native/stash";
 import { SourceOrderList } from "./source-order-list";
-import { JackettStatus } from "./jackett-status";
-import { QbStatus } from "./qb-status";
+import { IndexerStatus } from "./indexer-status";
+import { DownloaderStatus } from "./downloader-status";
 import {
   type AfterDecision,
   afterDecision,
@@ -436,7 +436,7 @@ function PluginSettingsSection(): unknown {
         >
           {cfg ? (
             <span className="sdr-dp-setting-controls">
-              <JackettStatus
+              <IndexerStatus
                 url={text("jackettUrl")}
                 apiKey={text("jackettApiKey")}
                 on={enabled(
@@ -482,7 +482,7 @@ function PluginSettingsSection(): unknown {
         >
           {cfg ? (
             <span className="sdr-dp-setting-controls">
-              <QbStatus
+              <DownloaderStatus
                 url={text("downloaderUrl")}
                 username={text("downloaderUsername")}
                 password={text("downloaderPassword")}

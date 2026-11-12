@@ -25,7 +25,10 @@ vi.mock("@/config/plugin-settings", () => ({
 import * as React from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { setPageActions } from "@/features/discover/context";
-import { QbStatus, resetQbStatusCache } from "@/features/settings/qb-status";
+import {
+  DownloaderStatus,
+  resetDownloaderStatusCache,
+} from "@/features/settings/downloader-status";
 import { autoFingerprint } from "@/features/settings/auto-check";
 
 const toast = vi.hoisted(() => vi.fn());
@@ -77,7 +80,9 @@ function arm(fingerprint = FINGERPRINT): void {
 }
 
 function mount(overrides: Partial<typeof props> = {}) {
-  return render(React.createElement(QbStatus, { ...props, ...overrides }));
+  return render(
+    React.createElement(DownloaderStatus, { ...props, ...overrides })
+  );
 }
 
 async function settle(): Promise<void> {
@@ -103,7 +108,7 @@ function button(view: ReturnType<typeof render>): HTMLElement | null {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
-  resetQbStatusCache();
+  resetDownloaderStatusCache();
   settings.value = {};
   installActions();
 });
@@ -270,7 +275,7 @@ describe("the downloader switch row's check", () => {
     const view = mount({ url: "http://a:8080" });
     await settle();
     view.rerender(
-      React.createElement(QbStatus, { ...props, url: "http://b:8080" })
+      React.createElement(DownloaderStatus, { ...props, url: "http://b:8080" })
     );
 
     await settle();

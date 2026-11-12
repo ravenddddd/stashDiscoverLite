@@ -400,6 +400,7 @@
   "server.downloader.missing": "URL が未入力です",
   "server.downloader.notConfigured": "ダウンローダーの URL が設定されていません。",
   "server.downloader.unsupported": "未対応のダウンローダーの種類です：{type}。現在は qBittorrent のみ対応しています。",
+  "server.indexer.unsupported": "未対応のインデクサーの種類です：{type}。現在は Jackett のみ対応しています。",
   "server.jackett.disabled": "Jackett はプラグイン設定でオフになっています。",
   "server.jackett.errorResponse": "Jackett がエラーを返しました：{description}",
   "server.jackett.keyRejected": "API キーが拒否されました（HTTP {status}）",

@@ -400,6 +400,7 @@
   "server.downloader.missing": "URL is missing",
   "server.downloader.notConfigured": "Downloader URL is not configured.",
   "server.downloader.unsupported": "Unsupported downloader type: {type}. Only qBittorrent is supported.",
+  "server.indexer.unsupported": "Unsupported indexer type: {type}. Only Jackett is supported.",
   "server.jackett.disabled": "Jackett is turned off in the plugin settings.",
   "server.jackett.errorResponse": "Jackett answered with an error: {description}",
   "server.jackett.keyRejected": "API key rejected (HTTP {status})",

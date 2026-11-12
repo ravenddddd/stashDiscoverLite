@@ -400,6 +400,7 @@
   "server.downloader.missing": "URL 未填寫",
   "server.downloader.notConfigured": "下載器位址未填寫。",
   "server.downloader.unsupported": "不支援下載器類型 {type}，目前只支援 qBittorrent。",
+  "server.indexer.unsupported": "不支援索引器類型 {type}，目前只支援 Jackett。",
   "server.jackett.disabled": "Jackett 已在外掛設定裡關閉。",
   "server.jackett.errorResponse": "Jackett 傳回了錯誤：{description}",
   "server.jackett.keyRejected": "API Key 無效（HTTP {status}）",

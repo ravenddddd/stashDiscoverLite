@@ -1,9 +1,11 @@
 // biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
- * The Jackett switch row's own connection check.
+ * The indexer switch row's own connection check.
  *
  * The shared control does the work (connection-status.tsx); this file only
- * says what "configured" means for Jackett and how the answer is worded.
+ * says what "configured" means for the indexer and how the answer is worded.
+ * Jackett holds the only provider today; a second one would move the check
+ * behind the provider's own module.
  *
  * Jackett's API-key check carries no ban risk, but the row uses the
  * downloader's manual-reset shape (`auto-check.ts`) so the two switch rows
@@ -17,7 +19,7 @@ import { ConnectionStatus } from "./connection-status";
 import { useAutoCheck } from "./use-auto-check";
 import { React } from "@/ui/react";
 
-export function JackettStatus(props: {
+export function IndexerStatus(props: {
   url: string;
   apiKey: string;
   /** The integration switch, after its "configured means on" fallback. */
@@ -50,4 +52,4 @@ export function JackettStatus(props: {
   );
 }
 
-export { resetConnectionStatusCache as resetJackettStatusCache } from "./connection-status";
+export { resetConnectionStatusCache as resetIndexerStatusCache } from "./connection-status";
