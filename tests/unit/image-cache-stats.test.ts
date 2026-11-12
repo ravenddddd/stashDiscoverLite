@@ -12,7 +12,7 @@ import {
 } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { writePluginSetting } from "@/config/plugin-settings";
-import { ImageCacheSection } from "@/features/settings/image-cache-stats";
+import { ImageCacheBody } from "@/features/settings/image-cache-stats";
 
 vi.mock("@/api/stats", () => {
   const stats = {
@@ -62,7 +62,9 @@ afterEach(() => {
 async function mount(): Promise<HTMLElement> {
   let container: HTMLElement = document.createElement("div");
   await act(async () => {
-    container = renderTree(React.createElement(ImageCacheSection)).container;
+    container = renderTree(
+      React.createElement(ImageCacheBody, { tick: 0, refresh: () => {} })
+    ).container;
     // The settings read, then the stats read, each a microtask.
     await Promise.resolve();
     await Promise.resolve();
@@ -77,7 +79,7 @@ function values(container: HTMLElement): string[] {
   );
 }
 
-describe("ImageCacheSection", () => {
+describe("ImageCacheBody", () => {
   it("shows the ledger against the configured budget", async () => {
     const container = await mount();
     const shown = values(container);

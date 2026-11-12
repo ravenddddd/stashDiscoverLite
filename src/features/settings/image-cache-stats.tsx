@@ -22,16 +22,9 @@ import { Button, FormSwitch, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
 import { ConfirmDialog } from "./confirm-dialog";
-import { Setting, SettingSection } from "./setting-section";
+import { Setting } from "./setting-section";
 import { NumberInput } from "./number-input";
-import {
-  countText,
-  dateText,
-  Metric,
-  Metrics,
-  sizeText,
-  StatsRefresh,
-} from "./stat-tile";
+import { countText, dateText, Metric, Metrics, sizeText } from "./stat-tile";
 
 /** The `imageCacheMb` setting, clamped the way `store/images.py` clamps it. */
 function budgetFrom(settings: Record<string, unknown>): number {
@@ -39,7 +32,11 @@ function budgetFrom(settings: Record<string, unknown>): number {
   return Number.isFinite(parsed) && parsed >= 16 ? parsed : 512;
 }
 
-export function ImageCacheSection(): unknown {
+export function ImageCacheBody(props: {
+  /** The card's refresh clock; a new value re-reads the ledger. */
+  tick: number;
+  refresh(): void;
+}): unknown {
   const [stats, setStats] = React.useState<ImageStats | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [budgetMb, setBudgetMb] = React.useState<number | null>(null);
@@ -48,7 +45,6 @@ export function ImageCacheSection(): unknown {
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   /** The `imageCacheEnabled` switch, as this page currently knows it. */
   const [enabled, setEnabled] = React.useState(true);
-  const [tick, setTick] = React.useState(0);
 
   React.useEffect(() => {
     let live = true;
@@ -78,9 +74,7 @@ export function ImageCacheSection(): unknown {
     return () => {
       live = false;
     };
-  }, [tick]);
-
-  const refresh = (): void => setTick((value) => value + 1);
+  }, [props.tick]);
 
   /**
    * Save the budget and re-read: the stats answer for the budget they were
@@ -89,10 +83,10 @@ export function ImageCacheSection(): unknown {
   const saveBudget = (next: number): void => {
     setNote("");
     writePluginSetting("imageCacheMb", next)
-      .then(refresh)
+      .then(props.refresh)
       .catch(() => {
         setNote(t("dp.settings.saveFailed"));
-        refresh();
+        props.refresh();
       });
   };
 
@@ -107,13 +101,13 @@ export function ImageCacheSection(): unknown {
     clearDatabase({ what: "images" })
       .then(() => {
         toast(t("dp.db.done"));
-        refresh();
+        props.refresh();
       })
       .catch((error: unknown) => {
         toast(t("dp.db.failed", { message: pluginErrorMessage(error) }), {
           variant: "danger",
         });
-        refresh();
+        props.refresh();
       })
       .finally(() => {
         setClearing(false);
@@ -131,22 +125,13 @@ export function ImageCacheSection(): unknown {
     setImageCacheEnabled(on);
     setNote("");
     writePluginSetting("imageCacheEnabled", on)
-      .then(refresh)
+      .then(props.refresh)
       .catch(() => {
         setNote(t("dp.settings.saveFailed"));
         setEnabled(!on);
         setImageCacheEnabled(!on);
       });
   };
-
-  const heading = t("dp.images.heading");
-  const refreshControl = (
-    <StatsRefresh
-      label={t("dp.images.refresh")}
-      disabled={loading}
-      onClick={refresh}
-    />
-  );
 
   // The budget the reader set, under the bar it moves: any change re-reads the
   // stats, because the usage figure is measured against the budget.
@@ -162,14 +147,14 @@ export function ImageCacheSection(): unknown {
 
   if (!stats) {
     return (
-      <SettingSection heading={heading} action={refreshControl}>
+      <>
         <div className="sdr-stats-empty">
           <span className="sdr-stats-none">
             {loading ? "…" : t("dp.images.unavailable")}
           </span>
         </div>
         {budgetRow}
-      </SettingSection>
+      </>
     );
   }
 
@@ -180,7 +165,7 @@ export function ImageCacheSection(): unknown {
   const remaining = Math.max(0, stats.budget_bytes - stats.bytes);
 
   return (
-    <SettingSection heading={heading} action={refreshControl}>
+    <>
       <Setting heading={t("dp.images.enable")} sub={t("dp.images.enableHint")}>
         <FormSwitch
           id="sdr-image-cache-enabled"
@@ -266,6 +251,6 @@ export function ImageCacheSection(): unknown {
           <p>{t("dp.images.clearHint", { files: countText(stats.files) })}</p>
         </ConfirmDialog>
       ) : null}
-    </SettingSection>
+    </>
   );
 }

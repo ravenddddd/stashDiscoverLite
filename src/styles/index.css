@@ -1312,6 +1312,17 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 }
 .setting-section:not(:first-child) { margin-top: 1.5em; }
 .setting-section .card { padding: 0; }
+/* The cache card's tab row: the card has no padding of its own, so the nav
+   carries the inset and the rows below it keep theirs. Stash's own rule is
+   `.nav-tabs { margin: auto }`, which leaves the row wherever its parent
+   puts it (centred on the page-level rows); this one is pinned to the card's
+   left edge and spans it, so the bottom border runs the full width. */
+.sdr-cache-tabs {
+  padding: 10px 15px 0;
+  margin: 0;
+  width: 100%;
+  justify-content: flex-start;
+}
 .setting-section h1 { font-size: 2rem; }
 .setting-section .sub-heading {
   font-size: 0.8rem;

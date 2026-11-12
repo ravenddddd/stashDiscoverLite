@@ -54,6 +54,7 @@
   "dp.images.fetchedCount": "24h 新增數量",
   "dp.images.fetchedSize": "24h 新增大小",
   "dp.images.files": "快取檔案",
+  "dp.cache.heading": "快取",
   "dp.images.heading": "圖像快取",
   "dp.images.enable": "啟用快取",
   "dp.images.enableHint": "關閉後不再下載新圖片，列表使用源站直連；已快取的檔案繼續使用，直到手動清空。",

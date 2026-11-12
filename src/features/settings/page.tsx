@@ -65,8 +65,7 @@ import { notifyPage, pageState as state } from "@/features/discover/state";
 import { Setting, SettingSection } from "./setting-section";
 import { NumberInput } from "./number-input";
 import { RequestStatsSection } from "./request-stats";
-import { ImageCacheSection } from "./image-cache-stats";
-import { MediaCacheSection } from "./media-cache";
+import { CacheSection } from "./cache-section";
 import { ScraperChainSection } from "./scrapers";
 import { DatabaseSection } from "./database";
 
@@ -1021,9 +1020,7 @@ export function SettingsView(): unknown {
 
       <RequestStatsSection />
 
-      <ImageCacheSection />
-
-      <MediaCacheSection />
+      <CacheSection />
 
       <ScraperChainSection />
 

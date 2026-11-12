@@ -11,7 +11,7 @@ import {
   render as renderTree,
 } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { MediaCacheSection } from "@/features/settings/media-cache";
+import { MediaCachePool } from "@/features/settings/media-cache";
 
 const stats = vi.hoisted(() => ({
   value: {
@@ -75,53 +75,67 @@ afterEach(() => {
   cleanup();
 });
 
-async function mount(): Promise<HTMLElement> {
+async function mount(pool: "shots" | "trailers"): Promise<HTMLElement> {
   let container: HTMLElement = document.createElement("div");
   await act(async () => {
-    container = renderTree(React.createElement(MediaCacheSection)).container;
+    container = renderTree(
+      React.createElement(MediaCachePool, {
+        pool,
+        tick: 0,
+        refresh: () => {},
+      })
+    ).container;
     for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
   });
   return container;
 }
 
-describe("MediaCacheSection", () => {
-  it("draws both pools against their own budgets", async () => {
-    const container = await mount();
-    const text = container.textContent ?? "";
-    expect(text).toContain("Shot cache");
-    expect(text).toContain("Trailer cache");
+describe("MediaCachePool", () => {
+  it("draws the shot pool against its own budget", async () => {
+    const text = (await mount("shots")).textContent ?? "";
     expect(text).toContain("2.0 MB");
-    expect(text).toContain("40.0 MB");
     expect(text).toContain("512.0 MB");
-    expect(text).toContain("2.0 GB");
+    expect(text).not.toContain("40.0 MB");
   });
 
-  it("edits each budget through its own setting", async () => {
-    const container = await mount();
-    const inputs = [
-      ...container.querySelectorAll("input[type=number]"),
-    ] as HTMLInputElement[];
-    expect(inputs).toHaveLength(2);
-    const shotsInput = inputs[0] as HTMLInputElement;
-    const trailersInput = inputs[1] as HTMLInputElement;
+  it("draws the trailer pool against its own budget", async () => {
+    const text = (await mount("trailers")).textContent ?? "";
+    expect(text).toContain("40.0 MB");
+    expect(text).toContain("2.0 GB");
+    expect(text).not.toContain("512.0 MB");
+  });
 
-    fireEvent.change(shotsInput, { target: { value: "256" } });
-    fireEvent.blur(shotsInput);
+  it("edits the pool's own budget setting", async () => {
+    const shots = await mount("shots");
+    const shotsInput = shots.querySelector(
+      "input[type=number]"
+    ) as HTMLInputElement | null;
+    expect(shotsInput).not.toBeNull();
+    fireEvent.change(shotsInput as HTMLInputElement, {
+      target: { value: "256" },
+    });
+    fireEvent.blur(shotsInput as HTMLInputElement);
     await act(async () => {
       await Promise.resolve();
     });
     expect(config.write).toHaveBeenCalledWith("shotsCacheMb", 256);
 
-    fireEvent.change(trailersInput, { target: { value: "1024" } });
-    fireEvent.blur(trailersInput);
+    const trailers = await mount("trailers");
+    const trailersInput = trailers.querySelector(
+      "input[type=number]"
+    ) as HTMLInputElement | null;
+    fireEvent.change(trailersInput as HTMLInputElement, {
+      target: { value: "1024" },
+    });
+    fireEvent.blur(trailersInput as HTMLInputElement);
     await act(async () => {
       await Promise.resolve();
     });
     expect(config.write).toHaveBeenCalledWith("trailersCacheMb", 1024);
   });
 
-  it("clears one pool at a time", async () => {
-    const container = await mount();
+  it("clears only the pool the tab shows", async () => {
+    const container = await mount("trailers");
     const find = (label: string): HTMLButtonElement | undefined =>
       [...container.querySelectorAll("button")].find(
         (node) => (node.textContent || "").trim() === label
@@ -134,6 +148,6 @@ describe("MediaCacheSection", () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(clearDatabase).toHaveBeenCalledWith({ what: "shots" });
+    expect(clearDatabase).toHaveBeenCalledWith({ what: "trailers" });
   });
 });

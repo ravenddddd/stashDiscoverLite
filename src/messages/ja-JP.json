@@ -54,6 +54,7 @@
   "dp.images.fetchedCount": "24時間の追加数",
   "dp.images.fetchedSize": "24時間の追加サイズ",
   "dp.images.files": "キャッシュ済み",
+  "dp.cache.heading": "キャッシュ",
   "dp.images.heading": "画像キャッシュ",
   "dp.images.enable": "キャッシュを有効化",
   "dp.images.enableHint": "オフにすると新しい画像を取得せず、一覧はソースの直リンクを使います。既存のキャッシュは消去するまで使われます。",
