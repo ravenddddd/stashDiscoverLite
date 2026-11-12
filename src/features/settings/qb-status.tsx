@@ -6,10 +6,19 @@
  * says what "configured" means for qBittorrent and how the answer is worded.
  * The check logs in with the account and password (the WebUI API across the
  * versions the docs name); an API key is not tried.
+ *
+ * Automatic checks are dangerous here: qBittorrent bans an IP after repeated
+ * failed logins. The row therefore starts paused. A manual test that succeeds
+ * arms the automatic check for exactly that configuration (`qbAutoCheck` in
+ * the plugin settings, fingerprinted by the values); any failure disarms it
+ * again. Editing a value changes the fingerprint, which pauses the check
+ * without a write on every keystroke.
  */
 import { qbittorrentCheck } from "@/api/downloader";
 import { t } from "@/lib/i18n";
+import { autoFingerprint } from "./auto-check";
 import { ConnectionStatus } from "./connection-status";
+import { useAutoCheck } from "./use-auto-check";
 import { React } from "@/ui/react";
 
 export function QbStatus(props: {
@@ -20,6 +29,11 @@ export function QbStatus(props: {
   /** The integration switch, after its "configured means on" fallback. */
   on: boolean;
 }): unknown {
+  const { armed, settle } = useAutoCheck(
+    "qb",
+    autoFingerprint([props.url, props.username, props.password, props.type])
+  );
+
   return (
     <ConnectionStatus
       name="qBittorrent"
@@ -42,6 +56,10 @@ export function QbStatus(props: {
         ok: t("dp.settings.checkOk"),
         fail: t("dp.settings.checkFail"),
       }}
+      auto={armed}
+      manualLabel={t("dp.settings.checkNow")}
+      pausedLabel={t("dp.settings.checkPaused")}
+      onResult={settle}
       className="sdr-dp-downloader-state"
     />
   );

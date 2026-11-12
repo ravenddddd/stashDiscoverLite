@@ -6,15 +6,27 @@ vi.mock("@/api/downloader", () => ({
   qbittorrentCheck: (...args: unknown[]) => qbittorrentCheck(...args),
 }));
 
+const settings = vi.hoisted(() => ({
+  value: {} as Record<string, unknown>,
+}));
+const writePluginSetting = vi.hoisted(() =>
+  vi.fn(async (key: string, value: unknown) => {
+    settings.value = { ...settings.value, [key]: value };
+  })
+);
+vi.mock("@/config/plugin-settings", () => ({
+  readPluginSettings: async () => settings.value,
+  writePluginSetting: (...args: [string, unknown]) =>
+    writePluginSetting(...args),
+}));
+
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { setPageActions } from "@/features/discover/context";
-import {
-  QbStatus,
-  resetQbStatusCache,
-} from "@/features/discover/views/qb-status";
+import { QbStatus, resetQbStatusCache } from "@/features/settings/qb-status";
+import { autoFingerprint } from "@/features/settings/auto-check";
 
 const toast = vi.hoisted(() => vi.fn());
 
@@ -51,8 +63,27 @@ const props = {
   on: true,
 };
 
+const FINGERPRINT = autoFingerprint([
+  props.url,
+  props.username,
+  props.password,
+  props.type,
+]);
+
+function arm(fingerprint = FINGERPRINT): void {
+  settings.value = {
+    qbAutoCheck: { armed: true, config: fingerprint, at: Date.now() },
+  };
+}
+
 function mount(overrides: Partial<typeof props> = {}) {
   return render(React.createElement(QbStatus, { ...props, ...overrides }));
+}
+
+async function settle(): Promise<void> {
+  await act(async () => {
+    await Promise.resolve();
+  });
 }
 
 async function advance(ms = 800): Promise<void> {
@@ -61,10 +92,19 @@ async function advance(ms = 800): Promise<void> {
   });
 }
 
+function badge(view: ReturnType<typeof render>): string {
+  return view.container.querySelector(".badge")?.textContent ?? "";
+}
+
+function button(view: ReturnType<typeof render>): HTMLElement | null {
+  return view.container.querySelector(".sdr-dp-check-now");
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   resetQbStatusCache();
+  settings.value = {};
   installActions();
 });
 
@@ -81,11 +121,50 @@ describe("the downloader switch row's check", () => {
     expect(qbittorrentCheck).not.toHaveBeenCalled();
   });
 
-  it("says it is checking, then shows the result", async () => {
+  it("starts paused and never checks until the reader tests", async () => {
     qbittorrentCheck.mockResolvedValue(OK);
     const view = mount();
 
-    expect(view.container.textContent).toBe("Checking…");
+    await settle();
+    await advance();
+
+    expect(badge(view)).toBe("Auto-check paused — test manually");
+    expect(button(view)?.textContent).toBe("Test now");
+    expect(qbittorrentCheck).not.toHaveBeenCalled();
+  });
+
+  it("a manual success arms the automatic check for these values", async () => {
+    qbittorrentCheck.mockResolvedValue(OK);
+    const view = mount();
+
+    await settle();
+    const test = button(view);
+    expect(test).not.toBeNull();
+    await act(async () => {
+      if (test) fireEvent.click(test);
+    });
+    await settle();
+
+    expect(qbittorrentCheck).toHaveBeenCalledTimes(1);
+    expect(badge(view)).toBe("Connected");
+    expect(writePluginSetting).toHaveBeenLastCalledWith("qbAutoCheck", {
+      armed: true,
+      config: FINGERPRINT,
+      at: expect.any(Number),
+    });
+
+    // Arming must not spend a second login for the same configuration.
+    await advance();
+    expect(qbittorrentCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it("checks on mount when these values were armed", async () => {
+    arm();
+    qbittorrentCheck.mockResolvedValue(OK);
+    const view = mount();
+
+    await settle();
+    expect(badge(view)).toBe("Checking…");
     await advance();
 
     expect(qbittorrentCheck).toHaveBeenCalledWith({
@@ -94,71 +173,107 @@ describe("the downloader switch row's check", () => {
       password: "p",
       type: "qbittorrent",
     });
-    expect(view.container.textContent).toBe("Connected");
-    expect(view.container.querySelector(".badge-success")).not.toBeNull();
-    // A working integration stays quiet.
+    expect(badge(view)).toBe("Connected");
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it("shows a failure with the reason in the tooltip", async () => {
+  it("a failure disarms the automatic check", async () => {
+    arm();
     qbittorrentCheck.mockResolvedValue(FAIL);
     const view = mount();
 
+    await settle();
     await advance();
 
-    expect(view.container.textContent).toBe("No connection");
+    expect(badge(view)).toBe("No connection");
     expect(view.container.querySelector(".badge-danger")).not.toBeNull();
-    expect(view.container.querySelector(".badge")?.getAttribute("title")).toBe(
-      "Can't reach qb:8080"
-    );
-    // …and says it out loud once.
+    expect(writePluginSetting).toHaveBeenLastCalledWith("qbAutoCheck", {
+      armed: false,
+      config: FINGERPRINT,
+      at: expect.any(Number),
+    });
     expect(toast).toHaveBeenCalledWith(expect.stringContaining("qBittorrent"), {
       variant: "danger",
     });
   });
 
-  it("says a failure once per configuration", async () => {
-    qbittorrentCheck.mockResolvedValue(FAIL);
-    const first = mount();
-    await advance();
-    expect(toast).toHaveBeenCalledTimes(1);
-    first.unmount();
+  it("a changed value pauses the check without a request", async () => {
+    arm();
+    qbittorrentCheck.mockResolvedValue(OK);
+    const view = mount({ password: "different" });
 
-    mount();
+    await settle();
     await advance();
-    // The same broken values on the next visit stay quiet.
-    expect(toast).toHaveBeenCalledTimes(1);
+
+    expect(badge(view)).toBe("Auto-check paused — test manually");
+    expect(qbittorrentCheck).not.toHaveBeenCalled();
+  });
+
+  it("a manual failure says why and stays paused", async () => {
+    qbittorrentCheck.mockResolvedValue(FAIL);
+    const view = mount();
+
+    await settle();
+    const test = button(view);
+    await act(async () => {
+      if (test) fireEvent.click(test);
+    });
+    await settle();
+
+    expect(badge(view)).toBe("No connection");
+    expect(view.container.querySelector(".badge")?.getAttribute("title")).toBe(
+      "Can't reach qb:8080"
+    );
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining("qBittorrent"), {
+      variant: "danger",
+    });
+    // Nothing to disarm: it was never armed.
+    expect(writePluginSetting).not.toHaveBeenCalled();
   });
 
   it("fails without a request when the URL is empty", async () => {
     const view = mount({ url: "" });
 
+    await settle();
     await advance();
 
     expect(qbittorrentCheck).not.toHaveBeenCalled();
-    expect(view.container.textContent).toBe("No connection");
+    expect(badge(view)).toBe("No connection");
   });
 
   it("reuses a fresh answer instead of asking again", async () => {
+    arm();
     qbittorrentCheck.mockResolvedValue(OK);
     const first = mount();
+    await settle();
     await advance();
     expect(qbittorrentCheck).toHaveBeenCalledTimes(1);
     first.unmount();
 
     const second = mount();
-    expect(second.container.textContent).toBe("Connected");
+    await settle();
+    expect(badge(second)).toBe("Connected");
     await advance();
     expect(qbittorrentCheck).toHaveBeenCalledTimes(1);
   });
 
   it("coalesces rapid changes into one request", async () => {
+    arm(
+      autoFingerprint([
+        "http://b:8080",
+        props.username,
+        props.password,
+        props.type,
+      ])
+    );
     qbittorrentCheck.mockResolvedValue(OK);
     const view = mount({ url: "http://a:8080" });
+    await settle();
     view.rerender(
       React.createElement(QbStatus, { ...props, url: "http://b:8080" })
     );
 
+    await settle();
     await advance();
 
     expect(qbittorrentCheck).toHaveBeenCalledTimes(1);

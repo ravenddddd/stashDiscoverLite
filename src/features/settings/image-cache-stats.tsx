@@ -21,9 +21,9 @@ import { setImageCacheEnabled } from "@/lib/image-cache";
 import { Button, FormSwitch, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
-import { ConfirmDialog } from "../ui/confirm-dialog";
-import { Setting, SettingSection } from "../ui/setting-section";
-import { NumberInput } from "../ui/number-input";
+import { ConfirmDialog } from "./confirm-dialog";
+import { Setting, SettingSection } from "./setting-section";
+import { NumberInput } from "./number-input";
 import {
   countText,
   dateText,
@@ -31,7 +31,7 @@ import {
   Metrics,
   sizeText,
   StatsRefresh,
-} from "../ui/stat-tile";
+} from "./stat-tile";
 
 /** The `imageCacheMb` setting, clamped the way `store/images.py` clamps it. */
 function budgetFrom(settings: Record<string, unknown>): number {

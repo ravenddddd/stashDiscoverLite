@@ -4,10 +4,17 @@
  *
  * The shared control does the work (connection-status.tsx); this file only
  * says what "configured" means for Jackett and how the answer is worded.
+ *
+ * Jackett's API-key check carries no ban risk, but the row uses the
+ * downloader's manual-reset shape (`auto-check.ts`) so the two switch rows
+ * read alike: automatic checks wait for a manual success, and any failure
+ * pauses them again.
  */
 import { jackettCheck } from "@/api/jackett";
 import { t } from "@/lib/i18n";
+import { autoFingerprint } from "./auto-check";
 import { ConnectionStatus } from "./connection-status";
+import { useAutoCheck } from "./use-auto-check";
 import { React } from "@/ui/react";
 
 export function JackettStatus(props: {
@@ -16,6 +23,11 @@ export function JackettStatus(props: {
   /** The integration switch, after its "configured means on" fallback. */
   on: boolean;
 }): unknown {
+  const { armed, settle } = useAutoCheck(
+    "jackett",
+    autoFingerprint([props.url, props.apiKey])
+  );
+
   return (
     <ConnectionStatus
       name="Jackett"
@@ -29,6 +41,10 @@ export function JackettStatus(props: {
         ok: t("dp.settings.checkOk"),
         fail: t("dp.settings.checkFail"),
       }}
+      auto={armed}
+      manualLabel={t("dp.settings.checkNow")}
+      pausedLabel={t("dp.settings.checkPaused")}
+      onResult={settle}
       className="sdr-dp-jackett-state"
     />
   );

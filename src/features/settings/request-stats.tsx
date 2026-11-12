@@ -29,8 +29,8 @@ import {
 } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
-import { ConfirmDialog } from "../ui/confirm-dialog";
-import { Setting, SettingSection } from "../ui/setting-section";
+import { ConfirmDialog } from "./confirm-dialog";
+import { Setting, SettingSection } from "./setting-section";
 import {
   Bars,
   countText,
@@ -40,7 +40,7 @@ import {
   Segmented,
   sizeText,
   StatsRefresh,
-} from "../ui/stat-tile";
+} from "./stat-tile";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;

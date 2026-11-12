@@ -19,7 +19,7 @@ import {
   render as renderTree,
 } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { DatabaseSection } from "@/features/discover/views/database";
+import { DatabaseSection } from "@/features/settings/database";
 
 const { readDatabaseStats, runDatabaseMaintenance, clearDatabase } = vi.hoisted(
   () => ({

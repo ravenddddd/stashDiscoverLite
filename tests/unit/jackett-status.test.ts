@@ -6,14 +6,29 @@ vi.mock("@/api/jackett", () => ({
   jackettCheck: (...args: unknown[]) => jackettCheck(...args),
 }));
 
+const settings = vi.hoisted(() => ({
+  value: {} as Record<string, unknown>,
+}));
+const writePluginSetting = vi.hoisted(() =>
+  vi.fn(async (key: string, value: unknown) => {
+    settings.value = { ...settings.value, [key]: value };
+  })
+);
+vi.mock("@/config/plugin-settings", () => ({
+  readPluginSettings: async () => settings.value,
+  writePluginSetting: (...args: [string, unknown]) =>
+    writePluginSetting(...args),
+}));
+
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import {
   JackettStatus,
   resetJackettStatusCache,
-} from "@/features/discover/views/jackett-status";
+} from "@/features/settings/jackett-status";
+import { autoFingerprint } from "@/features/settings/auto-check";
 
 const OK = {
   state: "ok" as const,
@@ -24,8 +39,23 @@ const FAIL = {
   detail: { code: "common.unreachable", params: { host: "jackett:9117" } },
 };
 
-function mount(props: { url: string; apiKey: string; on: boolean }) {
-  return render(React.createElement(JackettStatus, props));
+const props = { url: "http://j/graphql", apiKey: "k", on: true };
+const FINGERPRINT = autoFingerprint([props.url, props.apiKey]);
+
+function arm(fingerprint = FINGERPRINT): void {
+  settings.value = {
+    jackettAutoCheck: { armed: true, config: fingerprint, at: Date.now() },
+  };
+}
+
+function mount(overrides: Partial<typeof props> = {}) {
+  return render(React.createElement(JackettStatus, { ...props, ...overrides }));
+}
+
+async function settle(): Promise<void> {
+  await act(async () => {
+    await Promise.resolve();
+  });
 }
 
 async function advance(ms = 800): Promise<void> {
@@ -34,10 +64,19 @@ async function advance(ms = 800): Promise<void> {
   });
 }
 
+function badge(view: ReturnType<typeof render>): string {
+  return view.container.querySelector(".badge")?.textContent ?? "";
+}
+
+function button(view: ReturnType<typeof render>): HTMLElement | null {
+  return view.container.querySelector(".sdr-dp-check-now");
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   resetJackettStatusCache();
+  settings.value = {};
 });
 
 afterEach(() => {
@@ -47,73 +86,134 @@ afterEach(() => {
 
 describe("the Jackett switch row's check", () => {
   it("draws nothing while the integration is off", () => {
-    const view = mount({ url: "http://j/graphql", apiKey: "k", on: false });
+    const view = mount({ on: false });
     expect(view.container.textContent).toBe("");
     expect(jackettCheck).not.toHaveBeenCalled();
   });
 
-  it("says it is checking, then shows the result", async () => {
+  it("starts paused and never checks until the reader tests", async () => {
     jackettCheck.mockResolvedValue(OK);
-    const view = mount({ url: "http://j/graphql", apiKey: "k", on: true });
+    const view = mount();
 
-    expect(view.container.textContent).toBe("Checking…");
+    await settle();
+    await advance();
+
+    expect(badge(view)).toBe("Auto-check paused — test manually");
+    expect(button(view)?.textContent).toBe("Test now");
+    expect(jackettCheck).not.toHaveBeenCalled();
+  });
+
+  it("a manual success arms the automatic check for these values", async () => {
+    jackettCheck.mockResolvedValue(OK);
+    const view = mount();
+
+    await settle();
+    const test = button(view);
+    await act(async () => {
+      if (test) fireEvent.click(test);
+    });
+    await settle();
+
+    expect(jackettCheck).toHaveBeenCalledWith({
+      url: "http://j/graphql",
+      key: "k",
+    });
+    expect(badge(view)).toBe("Connected");
+    expect(writePluginSetting).toHaveBeenLastCalledWith("jackettAutoCheck", {
+      armed: true,
+      config: FINGERPRINT,
+      at: expect.any(Number),
+    });
+
+    await advance();
+    expect(jackettCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it("checks on mount when these values were armed", async () => {
+    arm();
+    jackettCheck.mockResolvedValue(OK);
+    const view = mount();
+
+    await settle();
+    expect(badge(view)).toBe("Checking…");
     await advance();
 
     expect(jackettCheck).toHaveBeenCalledWith({
       url: "http://j/graphql",
       key: "k",
     });
-    expect(view.container.textContent).toBe("Connected");
+    expect(badge(view)).toBe("Connected");
     expect(view.container.querySelector(".badge-success")).not.toBeNull();
   });
 
-  it("shows a failure with the reason in the tooltip", async () => {
+  it("a failure disarms the automatic check", async () => {
+    arm();
     jackettCheck.mockResolvedValue(FAIL);
-    const view = mount({ url: "http://j/graphql", apiKey: "k", on: true });
+    const view = mount();
 
+    await settle();
     await advance();
 
-    expect(view.container.textContent).toBe("No connection");
+    expect(badge(view)).toBe("No connection");
     expect(view.container.querySelector(".badge-danger")).not.toBeNull();
     expect(view.container.querySelector(".badge")?.getAttribute("title")).toBe(
       "Can't reach jackett:9117"
     );
+    expect(writePluginSetting).toHaveBeenLastCalledWith("jackettAutoCheck", {
+      armed: false,
+      config: FINGERPRINT,
+      at: expect.any(Number),
+    });
+  });
+
+  it("a changed key pauses the check without a request", async () => {
+    arm();
+    jackettCheck.mockResolvedValue(OK);
+    const view = mount({ apiKey: "other" });
+
+    await settle();
+    await advance();
+
+    expect(badge(view)).toBe("Auto-check paused — test manually");
+    expect(jackettCheck).not.toHaveBeenCalled();
   });
 
   it("fails without a request when the values are empty", async () => {
-    const view = mount({ url: "", apiKey: "", on: true });
+    const view = mount({ url: "", apiKey: "" });
 
+    await settle();
     await advance();
 
     expect(jackettCheck).not.toHaveBeenCalled();
-    expect(view.container.textContent).toBe("No connection");
+    expect(badge(view)).toBe("No connection");
   });
 
   it("reuses a fresh answer instead of asking again", async () => {
+    arm();
     jackettCheck.mockResolvedValue(OK);
-    const first = mount({ url: "http://j/graphql", apiKey: "k", on: true });
+    const first = mount();
+    await settle();
     await advance();
     expect(jackettCheck).toHaveBeenCalledTimes(1);
     first.unmount();
 
-    const second = mount({ url: "http://j/graphql", apiKey: "k", on: true });
-    // A cache hit is drawn at once, without waiting for the debounce.
-    expect(second.container.textContent).toBe("Connected");
+    const second = mount();
+    await settle();
+    expect(badge(second)).toBe("Connected");
     await advance();
     expect(jackettCheck).toHaveBeenCalledTimes(1);
   });
 
   it("coalesces rapid changes into one request", async () => {
+    arm(autoFingerprint(["http://b/graphql", props.apiKey]));
     jackettCheck.mockResolvedValue(OK);
-    const view = mount({ url: "http://a/graphql", apiKey: "k", on: true });
+    const view = mount({ url: "http://a/graphql" });
+    await settle();
     view.rerender(
-      React.createElement(JackettStatus, {
-        url: "http://b/graphql",
-        apiKey: "k",
-        on: true,
-      })
+      React.createElement(JackettStatus, { ...props, url: "http://b/graphql" })
     );
 
+    await settle();
     await advance();
 
     expect(jackettCheck).toHaveBeenCalledTimes(1);

@@ -78,7 +78,7 @@ import { PerfFilterView } from "./views/perf-panel";
 import { StudioFilterView } from "./views/studio-panel";
 import { TagFilterView } from "./views/tag-panel";
 import { PerformersView } from "./views/performers";
-import { SettingsView } from "./views/settings";
+import { SettingsView } from "@/features/settings/page";
 
 /** Re-renders the shell whenever `pageState` changes. */
 function usePageVersion(): number {

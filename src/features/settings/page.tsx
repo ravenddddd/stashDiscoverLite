@@ -22,7 +22,7 @@ import {
   PerformerGenderButton,
   PerformerLibraryButton,
   PerformerTransButton,
-} from "../ui/performer-filters";
+} from "@/features/discover/ui/performer-filters";
 import { t, tn } from "@/lib/i18n";
 import { ageText } from "@/lib/age";
 import { React } from "@/ui/react";
@@ -59,11 +59,11 @@ import {
   ImportFavoritesSection,
   type ImportFavoritesResult,
 } from "@/features/entity/import-favorites";
-import { pageActions } from "../context";
-import type { BoxLike } from "../data/source";
-import { notifyPage, pageState as state } from "../state";
-import { Setting, SettingSection } from "../ui/setting-section";
-import { NumberInput } from "../ui/number-input";
+import { pageActions } from "@/features/discover/context";
+import type { BoxLike } from "@/features/discover/data/source";
+import { notifyPage, pageState as state } from "@/features/discover/state";
+import { Setting, SettingSection } from "./setting-section";
+import { NumberInput } from "./number-input";
 import { RequestStatsSection } from "./request-stats";
 import { ImageCacheSection } from "./image-cache-stats";
 import { DatabaseSection } from "./database";

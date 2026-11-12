@@ -19,9 +19,9 @@ import {
   type ServerText,
 } from "@/api/plugin-op";
 import { t } from "@/lib/i18n";
-import { Badge } from "@/native/stash";
+import { Badge, Button } from "@/native/stash";
 import { React } from "@/ui/react";
-import { pageActions } from "../context";
+import { pageActions } from "@/features/discover/context";
 
 export interface ConnectionResult {
   state: "ok" | "fail";
@@ -75,16 +75,22 @@ function ask(
   return promise;
 }
 
-type Phase = "checking" | "ok" | "fail";
+type Phase = "checking" | "ok" | "fail" | "paused";
 
-/** One failure, said out loud once per configuration and page session. */
+/**
+ * One failure, said out loud once per configuration and page session.
+ *
+ * A manual test always says it: the reader asked, and the earlier automatic
+ * one may already have spent the session's toast.
+ */
 function toastFailure(
   name: string,
   key: string,
-  result: ConnectionResult
+  result: ConnectionResult,
+  force = false
 ): void {
   if (result.state !== "fail") return;
-  if (toasted.has(key)) return;
+  if (!force && toasted.has(key)) return;
   toasted.add(key);
   const reason =
     [serverText(result.detail), serverText(result.hint)]
@@ -113,15 +119,36 @@ export function ConnectionStatus(props: {
   cacheKey: string;
   check(): Promise<ConnectionResult>;
   labels: { checking: string; ok: string; fail: string };
+  /**
+   * Run the check on mount. False is the manual-reset breaker's paused state:
+   * only the button (and a cached answer) speaks until the reader tests.
+   */
+  auto?: boolean;
+  /** The manual test's label; when set, the row draws the button. */
+  manualLabel?: string;
+  /** The badge's word while automatic checks wait for a manual test. */
+  pausedLabel?: string;
+  /** Every answer, and whether the reader asked for it. */
+  onResult?(result: ConnectionResult, manual: boolean): void;
   className?: string;
 }): unknown {
-  const [phase, setPhase] = React.useState<Phase>("checking");
+  const [phase, setPhase] = React.useState<Phase>("paused");
   const [result, setResult] = React.useState<ConnectionResult | null>(null);
+  const auto = props.auto !== false;
   // The callbacks change every render; the effect must not re-run for that.
   const checkRef = React.useRef(props.check);
   checkRef.current = props.check;
   const missingRef = React.useRef(props.missingDetail);
   missingRef.current = props.missingDetail;
+  const onResultRef = React.useRef(props.onResult);
+  onResultRef.current = props.onResult;
+  // A manual result owns the badge from the moment the reader asks: an
+  // automatic request that started earlier must not land on top of it.
+  const seq = React.useRef(0);
+  const manualSeq = React.useRef(0);
+  // The configuration a manual success already answered; the automatic check
+  // arms on that result and must not spend a second login for the same values.
+  const manualOk = React.useRef("");
 
   React.useEffect(() => {
     if (!props.enabled) return;
@@ -132,27 +159,33 @@ export function ConnectionStatus(props: {
       };
       setResult(missing);
       setPhase("fail");
-      toastFailure(props.name, props.cacheKey, missing);
       return;
     }
+    if (manualOk.current === props.cacheKey) return;
     const hit = cached(props.cacheKey);
     if (hit) {
       setResult(hit);
       setPhase(hit.state);
       return;
     }
+    if (!auto) {
+      setPhase("paused");
+      return;
+    }
     setPhase("checking");
+    const mySeq = ++seq.current;
     let alive = true;
     const timer = setTimeout(() => {
       void ask(props.cacheKey, () => checkRef.current())
         .then((answer) => {
-          if (!alive) return;
+          if (!alive || mySeq < manualSeq.current) return;
           setResult(answer);
           setPhase(answer.state);
           toastFailure(props.name, props.cacheKey, answer);
+          onResultRef.current?.(answer, false);
         })
         .catch((error: unknown) => {
-          if (!alive) return;
+          if (!alive || mySeq < manualSeq.current) return;
           const failure: ConnectionResult = {
             state: "fail",
             detail: pluginErrorMessage(error),
@@ -160,13 +193,54 @@ export function ConnectionStatus(props: {
           setResult(failure);
           setPhase("fail");
           toastFailure(props.name, props.cacheKey, failure);
+          onResultRef.current?.(failure, false);
         });
     }, DEBOUNCE_MS);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [props.enabled, props.ready, props.cacheKey]);
+  }, [props.enabled, props.ready, props.cacheKey, auto]);
+
+  const testNow = (): void => {
+    if (!props.enabled || phase === "checking") return;
+    const mySeq = ++seq.current;
+    manualSeq.current = mySeq;
+    if (!props.ready) {
+      const missing: ConnectionResult = {
+        state: "fail",
+        detail: missingRef.current,
+      };
+      setResult(missing);
+      setPhase("fail");
+      return;
+    }
+    setPhase("checking");
+    // A unique key skips the 60-second cache: the reader asked to ask again.
+    const key = `${props.cacheKey}\n#manual${mySeq}`;
+    void ask(key, () => checkRef.current())
+      .then((answer) => {
+        if (mySeq !== manualSeq.current) return;
+        if (answer.state === "ok") manualOk.current = props.cacheKey;
+        else manualOk.current = "";
+        setResult(answer);
+        setPhase(answer.state);
+        toastFailure(props.name, props.cacheKey, answer, true);
+        onResultRef.current?.(answer, true);
+      })
+      .catch((error: unknown) => {
+        if (mySeq !== manualSeq.current) return;
+        manualOk.current = "";
+        const failure: ConnectionResult = {
+          state: "fail",
+          detail: pluginErrorMessage(error),
+        };
+        setResult(failure);
+        setPhase("fail");
+        toastFailure(props.name, props.cacheKey, failure, true);
+        onResultRef.current?.(failure, true);
+      });
+  };
 
   if (!props.enabled) return null;
 
@@ -175,7 +249,9 @@ export function ConnectionStatus(props: {
       ? props.labels.checking
       : phase === "ok"
         ? props.labels.ok
-        : props.labels.fail;
+        : phase === "paused"
+          ? (props.pausedLabel ?? t("dp.settings.checkPaused"))
+          : props.labels.fail;
   const variant =
     phase === "ok" ? "success" : phase === "fail" ? "danger" : "secondary";
   const title = result
@@ -185,12 +261,24 @@ export function ConnectionStatus(props: {
     : undefined;
 
   return (
-    <Badge
-      variant={variant}
-      className={props.className ?? "sdr-dp-connection-state"}
-      title={title}
-    >
-      {label}
-    </Badge>
+    <>
+      <Badge
+        variant={variant}
+        className={props.className ?? "sdr-dp-connection-state"}
+        title={title}
+      >
+        {label}
+      </Badge>
+      {props.manualLabel ? (
+        <Button
+          variant="secondary"
+          className="minimal sdr-dp-check-now"
+          disabled={phase === "checking"}
+          onClick={testNow}
+        >
+          {props.manualLabel}
+        </Button>
+      ) : null}
+    </>
   );
 }

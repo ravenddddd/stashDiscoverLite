@@ -22,17 +22,17 @@ import { t } from "@/lib/i18n";
 import { Button, FormControl } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
-import type { BoxLike } from "../data/source";
-import { pageState as state } from "../state";
-import { ConfirmDialog } from "../ui/confirm-dialog";
-import { Setting, SettingSection } from "../ui/setting-section";
+import type { BoxLike } from "@/features/discover/data/source";
+import { pageState as state } from "@/features/discover/state";
+import { ConfirmDialog } from "./confirm-dialog";
+import { Setting, SettingSection } from "./setting-section";
 import {
   countText,
   Metric,
   Metrics,
   sizeText,
   StatsRefresh,
-} from "../ui/stat-tile";
+} from "./stat-tile";
 
 export function DatabaseSection(): unknown {
   const [stats, setStats] = React.useState<DatabaseStats | null>(null);

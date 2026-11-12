@@ -11,7 +11,7 @@ import {
   render as renderTree,
 } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { RequestStatsSection } from "@/features/discover/views/request-stats";
+import { RequestStatsSection } from "@/features/settings/request-stats";
 
 const clearDatabase = vi.hoisted(() => vi.fn());
 vi.mock("@/api/maintenance", () => ({ clearDatabase }));

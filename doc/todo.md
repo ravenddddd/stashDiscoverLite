@@ -269,13 +269,6 @@ scene.
 
 ## Integrations and security
 
-- **qBittorrent auto check vs login bans.** The WebUI bans an IP after too many
-  failed logins (`MaxAuthenticationFailCount` 5, `BanDuration` 1 h); each
-  automatic check is an attempt. Options, cheapest first: make the downloader
-  check manual only (recommended); keep it automatic but cache failures much
-  longer and never retry on a bare page load; or check on save only. Whichever:
-  recognise the 403 "banned" body (`qb.loginRefused`) and stop retrying
-  automatically once it is seen.
 - **Jackett API key is write-only — parked.** `configuration{plugins}` returns
   the key to any authenticated client, and Stash's `PluginSetting` has no secret
   type. Design if picked up: a `secrets` table in the plugin SQLite, a

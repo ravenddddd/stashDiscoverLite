@@ -14,7 +14,7 @@ import { installReactDom } from "./helpers/react-dom";
 import { resetPluginSettingsCache } from "@/config/plugin-settings";
 import { setPageActions } from "@/features/discover/context";
 import { pageState } from "@/features/discover/state";
-import { SettingsView } from "@/features/discover/views/settings";
+import { SettingsView } from "@/features/settings/page";
 
 const runPluginOp = vi.hoisted(() => vi.fn());
 const syncStatus = vi.hoisted(() => ({ truncated: 0 }));
