@@ -13,7 +13,8 @@ import datetime
 
 from ..services import scrapers as scrapers_service
 from ..services import subscriptions as subscriptions_service
-from ..store import catalog, db, decisions, images, schema, shots, trailers
+from ..store import catalog, db, decisions, images, schema, shot_cache
+from ..store import shots, trailers
 from ..store import fields, sync_state, sync_summary, trend
 from . import box_profile, box_scene, entities, maintenance, owned
 from . import scrapers as scraper_ops
@@ -266,6 +267,7 @@ OPS = {
     "decisions.clear": decisions.clear_op,
     "decisions.list": decisions.list_op,
     "shots.fetch": shots.fetch,
+    "shots.cache": shot_cache.ensure,
     "scrapers.list": scraper_ops.list_rules,
     "scrapers.check": scraper_ops.check_rules,
     "trailer.ensure": trailers.ensure,
@@ -282,6 +284,7 @@ OPS = {
     "sync.status": sync_status,
     "stats.box": stats_ops.box_stats,
     "stats.images": stats_ops.image_stats,
+    "stats.media": stats_ops.media_stats,
     # The settings page's database section: what the file holds, and the
     # operations on it (see ops/maintenance.py).
     "db.stats": maintenance.stats,

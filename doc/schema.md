@@ -162,16 +162,27 @@ box CDN. `image_files` records the file per source URL; the LRU trim runs after
 every ensure, against the `imageCacheMb` budget (512 MB by default). The
 settings page's image-cache card reads this table through `stats.images`
 (files and bytes against the budget, the last 24 hours' fetches and accesses,
-the missing backlog).
+the missing backlog). Scene shots moved to `shot_files` in v34.
+
+### shot_files (v34) — the shot pool
+
+Scene galleries that need the backend (`data18`'s Referer-protected CDN, or a
+browser that cannot reach DMM) are downloaded by `shot_cache.ensure` into
+`assets/cache/shots/` and served through the same asset route. The pool has its
+own ledger, its own `shotsCacheMb` budget (512 MB by default) and its own
+`stats.media` / `media.clear` surfaces. v34 moved the rows and files that were
+in `image_files` here; the migration matches a still's source URL against the
+catalog's `shots_json`.
 
 ### trailer_files (v31) — the preview-trailer ledger
 
 The preview mp4s from data18 and DMM are downloaded on demand by
 `trailer.ensure` into `assets/cache/trailers/` and served through the same
 asset route; `trailer_files` records the file per source URL and the last
-access, and the LRU trim runs against a constant 512 MB budget (the setting
-belongs to the scraper work). A row whose file has disappeared is dropped on
-the next lookup.
+access. The LRU trim runs against `trailersCacheMb` (2048 MB by default). A
+failed download is recorded with `status='error'` and its message, and is not
+retried for an hour; `status='ok'` rows whose file has disappeared are dropped
+on the next lookup.
 
 ### box_requests (v26)
 

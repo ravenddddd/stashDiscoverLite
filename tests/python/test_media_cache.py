@@ -1,0 +1,194 @@
+"""The shot and trailer pools: migration, budget, failure record and clear."""
+
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+from backend.services import images as image_service
+from backend.services import scrapers
+from backend.store import db, schema, shot_cache, trailers
+
+
+class MediaCacheTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+        self.conn = db.connect(db.db_path(self.dir))
+        self.addCleanup(self.conn.close)
+        schema.ensure_schema(self.conn)
+        from .scraper_rules import install_rules
+
+        install_rules(self.dir)
+        scrapers.set_config({})
+
+    def asset(self, rel_path):
+        return os.path.join(self.dir, "assets", rel_path)
+
+    def write(self, rel_path, data=b"x"):
+        path = self.asset(rel_path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as handle:
+            handle.write(data)
+        return path
+
+    def test_v34_moves_shot_rows_and_files_out_of_the_image_pool(self):
+        self.write("cache/a.jpg")
+        self.write("cache/b.jpg")
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, shots_json)"
+                " VALUES('e', 's1', ?)",
+                ('["https://pics.test/a.jpg"]',),
+            )
+            for source, rel in (
+                ("https://pics.test/a.jpg", "cache/a.jpg"),
+                ("https://pics.test/b.jpg", "cache/b.jpg"),
+            ):
+                self.conn.execute(
+                    "INSERT INTO image_files(source_url, rel_path,"
+                    " content_type, bytes, status)"
+                    " VALUES(?, ?, 'image/jpeg', 1, 'ok')",
+                    (source, rel),
+                )
+
+        schema._migrate_v34(self.conn)
+
+        rows = self.conn.execute(
+            "SELECT source_url, rel_path FROM shot_files"
+        ).fetchall()
+        self.assertEqual(
+            rows, [("https://pics.test/a.jpg", "cache/shots/a.jpg")]
+        )
+        self.assertTrue(os.path.exists(self.asset("cache/shots/a.jpg")))
+        self.assertFalse(os.path.exists(self.asset("cache/a.jpg")))
+        images = [
+            row[0]
+            for row in self.conn.execute(
+                "SELECT source_url FROM image_files"
+            ).fetchall()
+        ]
+        self.assertEqual(images, ["https://pics.test/b.jpg"])
+        # A rerun is harmless and idempotent.
+        schema._migrate_v34(self.conn)
+        self.assertEqual(
+            self.conn.execute("SELECT COUNT(*) FROM shot_files").fetchone()[0],
+            1,
+        )
+
+    def test_the_shot_pool_downloads_once_then_serves_the_ledger(self):
+        with mock.patch.object(
+            image_service,
+            "image_fetch",
+            return_value=(b"x", "image/jpeg", "jpg"),
+        ) as fetch:
+            first = shot_cache.ensure(
+                self.conn,
+                {"urls": ["https://pics.test/a.jpg"], "cache_mb": 16},
+                self.dir,
+            )
+        self.assertEqual(fetch.call_count, 1)
+        rel_path = first["files"]["https://pics.test/a.jpg"]
+        self.assertTrue(os.path.exists(self.asset(rel_path)))
+        self.assertTrue(rel_path.startswith("cache/shots/"))
+
+        with mock.patch.object(
+            image_service,
+            "image_fetch",
+            side_effect=AssertionError("must not fetch"),
+        ):
+            second = shot_cache.ensure(
+                self.conn,
+                {"urls": ["https://pics.test/a.jpg"], "cache_mb": 16},
+                self.dir,
+            )
+        self.assertEqual(second["files"], first["files"])
+
+    def test_the_shot_pool_trims_to_its_own_budget(self):
+        self.write("cache/shots/big.jpg")
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO shot_files(source_url, rel_path, bytes, status)"
+                " VALUES('https://pics.test/big.jpg',"
+                " 'cache/shots/big.jpg', ?, 'ok')",
+                (20 * 1024 * 1024,),
+            )
+        shot_cache.ensure(self.conn, {"urls": [], "cache_mb": 16}, self.dir)
+        self.assertEqual(
+            self.conn.execute("SELECT COUNT(*) FROM shot_files").fetchone()[0],
+            0,
+        )
+        self.assertFalse(os.path.exists(self.asset("cache/shots/big.jpg")))
+
+    def test_the_shot_pool_stats_and_clear(self):
+        with mock.patch.object(
+            image_service,
+            "image_fetch",
+            return_value=(b"x", "image/jpeg", "jpg"),
+        ):
+            shot_cache.ensure(
+                self.conn,
+                {"urls": ["https://pics.test/a.jpg"], "cache_mb": 64},
+                self.dir,
+            )
+        stats = shot_cache.stats(self.conn, 64)
+        self.assertEqual(stats["files"], 1)
+        self.assertEqual(stats["budget_bytes"], 64 * 1024 * 1024)
+        removed = shot_cache.clear(self.conn, self.dir)
+        self.assertEqual(removed, 1)
+        self.assertEqual(shot_cache.stats(self.conn, 64)["files"], 0)
+
+    def test_the_trailer_failure_is_kept_for_an_hour(self):
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, urls_json)"
+                " VALUES('e', 's1', '[]')"
+            )
+        url = "https://cc3001.dmm.co.jp/litevideo/p.mp4"
+        payload = {"endpoint": "e", "scene_id": "s1", "url": url}
+        with mock.patch.object(
+            trailers, "_download", side_effect=ValueError("gone")
+        ) as download:
+            first = trailers.ensure(self.conn, payload, self.dir)
+            second = trailers.ensure(self.conn, payload, self.dir)
+        self.assertEqual(first["status"], "error")
+        self.assertEqual(second["status"], "error")
+        self.assertEqual(download.call_count, 1)
+        stats = trailers.stats(self.conn, 16)
+        self.assertEqual(stats["failed"], 1)
+
+    def test_the_trailer_pool_budget_and_clear(self):
+        self.write("cache/trailers/p.mp4")
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO trailer_files(source_url, rel_path, bytes,"
+                " status) VALUES('https://cc3001.dmm.co.jp/p.mp4',"
+                " 'cache/trailers/p.mp4', ?, 'ok')",
+                (20 * 1024 * 1024,),
+            )
+        trailers._trim(self.conn, self.dir, 16 * 1024 * 1024)
+        self.assertEqual(trailers.stats(self.conn, 16)["files"], 0)
+        self.assertFalse(os.path.exists(self.asset("cache/trailers/p.mp4")))
+
+        self.write("cache/trailers/q.mp4")
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO trailer_files(source_url, rel_path, bytes,"
+                " status) VALUES('https://cc3001.dmm.co.jp/q.mp4',"
+                " 'cache/trailers/q.mp4', 1, 'ok')"
+            )
+        self.assertEqual(trailers.clear(self.conn, self.dir), 1)
+        self.assertEqual(trailers.stats(self.conn, 16)["files"], 0)
+
+    def test_the_media_stats_op_uses_each_budget(self):
+        from backend.ops import stats as stats_ops
+
+        result = stats_ops.media_stats(
+            self.conn,
+            {"shots_budget_mb": 64, "trailers_budget_mb": 128},
+        )
+        self.assertEqual(result["shots"]["budget_bytes"], 64 * 1024 * 1024)
+        self.assertEqual(
+            result["trailers"]["budget_bytes"], 128 * 1024 * 1024
+        )

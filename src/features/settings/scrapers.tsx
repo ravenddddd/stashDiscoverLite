@@ -49,6 +49,8 @@ const KINDS = ["shots", "trailer"] as const;
 type Kind = (typeof KINDS)[number];
 const SCOPES = ["all", "shots", "trailers", "off"] as const;
 type Scope = (typeof SCOPES)[number];
+const ROUTES = ["prefer-direct", "prefer-cache", "direct", "cache"] as const;
+type ShotsRoute = (typeof ROUTES)[number];
 
 function mediaScopeOf(settings: Record<string, unknown>): Scope {
   const value = String(settings.mediaScope ?? "all")
@@ -57,6 +59,15 @@ function mediaScopeOf(settings: Record<string, unknown>): Scope {
   return (SCOPES as readonly string[]).includes(value)
     ? (value as Scope)
     : "all";
+}
+
+function shotsRouteOf(settings: Record<string, unknown>): ShotsRoute {
+  const value = String(settings.shotsRoute ?? "prefer-direct")
+    .trim()
+    .toLowerCase();
+  return (ROUTES as readonly string[]).includes(value)
+    ? (value as ShotsRoute)
+    : "prefer-direct";
 }
 
 /** Whether a media kind runs under the scope. */
@@ -221,6 +232,8 @@ export function ScraperChainSection(): unknown {
   const [backend, setBackend] = React.useState<BackendRecords>({});
   const [checking, setChecking] = React.useState(false);
   const [mediaScope, setMediaScope] = React.useState<Scope>("all");
+  const [shotsRoute, setShotsRoute] =
+    React.useState<ShotsRoute>("prefer-direct");
   const listRef = React.useRef<HTMLDivElement | null>(null);
   const latest = React.useRef<ScraperRule[]>([]);
   latest.current = rules ?? [];
@@ -319,6 +332,7 @@ export function ScraperChainSection(): unknown {
         setBackend(stored);
         const scope = mediaScopeOf(settings);
         setMediaScope(scope);
+        setShotsRoute(shotsRouteOf(settings));
         // Off: no probes and no HEADs for a feature that will not be used.
         if (!list.length || scope === "off") return;
         // The browser answer is reused for a day; the backend is asked once
@@ -374,6 +388,41 @@ export function ScraperChainSection(): unknown {
               {t("dp.settings.scraper.mediaTrailers")}
             </option>
             <option value="off">{t("dp.settings.scraper.mediaOff")}</option>
+          </FormControl>
+        )}
+      </Setting>
+      <Setting
+        heading={t("dp.settings.scraper.route")}
+        sub={t("dp.settings.scraper.routeHint")}
+      >
+        {rules === null ? null : (
+          <FormControl
+            id="sdr-scraper-shots-route"
+            className="input-control"
+            as="select"
+            value={shotsRoute}
+            disabled={mediaScope === "off" || mediaScope === "trailers"}
+            onChange={(event: Event) => {
+              const next = (event.target as HTMLSelectElement)
+                .value as ShotsRoute;
+              const previous = shotsRoute;
+              setShotsRoute(next);
+              void writePluginSetting("shotsRoute", next).catch(() => {
+                setShotsRoute(previous);
+                console.warn("[SDR] shots route not saved");
+              });
+            }}
+          >
+            <option value="prefer-direct">
+              {t("dp.settings.scraper.routePreferDirect")}
+            </option>
+            <option value="prefer-cache">
+              {t("dp.settings.scraper.routePreferCache")}
+            </option>
+            <option value="direct">
+              {t("dp.settings.scraper.routeDirect")}
+            </option>
+            <option value="cache">{t("dp.settings.scraper.routeCache")}</option>
           </FormControl>
         )}
       </Setting>

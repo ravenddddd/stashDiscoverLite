@@ -17,7 +17,11 @@ import { catalogDetailToScene } from "@/features/tab/data/catalog-tab";
 import { sessionState } from "@/features/tab/state/session";
 import { dedupeUrls } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { ensureImages, localImage, prefetchImages } from "@/lib/image-cache";
+import {
+  ensureShotImages,
+  localImage,
+  prefetchImages,
+} from "@/lib/image-cache";
 import { ensureHostVerdict, hostOf } from "@/lib/scraper-network";
 import { useCarousel } from "./carousel-state";
 import { localDateStr } from "@/lib/dates";
@@ -395,24 +399,24 @@ function preloadImages(urls: readonly string[]): void {
 }
 
 /**
- * The browser-side pass a `cache: auto` rule asks for: use the host's stored
- * verdict, check it once when it is unknown, and let the backend cache the
- * list only when this browser cannot reach it.
+ * The browser-side pass an `auto` route asks for: use the host's stored
+ * verdict, check it once when it is unknown, and put the list in the shot
+ * pool only when this browser cannot reach it.
  *
  * The URLs stay in the slide list either way; `localImage` picks the cached
  * file up once the download lands.
  */
 async function probeShots(
-  cache: string | undefined,
+  route: string | undefined,
   urls: readonly string[]
 ): Promise<void> {
-  if (cache !== "auto") return;
+  if (route !== "auto") return;
   const first = urls.find((url) => /^https?:\/\//i.test(url));
   if (!first) return;
   const host = hostOf(first);
   if (!host) return;
   if (await ensureHostVerdict(host, first)) return;
-  await ensureImages(urls);
+  await ensureShotImages(urls);
 }
 
 /**
@@ -452,7 +456,7 @@ function probeGallery(item: ModalItem): void {
         return;
       }
       const urls = result?.urls ?? [];
-      await probeShots(result?.cache, urls);
+      await probeShots(result?.route, urls);
       if (mySeq !== gallerySeq) return;
       const trailer = result?.trailer_local || result?.trailer || "";
       if (trailer) {
@@ -549,7 +553,7 @@ async function refreshCurrentScene(): Promise<void> {
     try {
       const shots = await sceneShots(box.endpoint, String(sceneId), true);
       const urls = shots?.urls ?? [];
-      await probeShots(shots?.cache, urls);
+      await probeShots(shots?.route, urls);
       if (shotSeq === gallerySeq) {
         if (shots?.status) item.shotsStatus = shots.status;
         const trailer = shots?.trailer_local || shots?.trailer || "";

@@ -40,6 +40,10 @@ _CHAIN = {"order": [], "disabled": set()}
 # The media scope (`mediaScope`): all, shots, trailers or off. Unset means
 # all, so an install that predates the setting keeps scraping.
 _MEDIA_SCOPE = "all"
+# How shots are delivered (`shotsRoute`): auto with a direct or cache bias,
+# or one route only. Unset means the historic behaviour: probe, then cache.
+_SHOTS_ROUTE = "prefer-direct"
+_ROUTES = ("prefer-direct", "prefer-cache", "direct", "cache")
 
 
 def rules_path(plugin_dir):
@@ -70,14 +74,22 @@ def chain_from_config(config):
 
 
 def set_media(config):
-    """The media scope: all, shots, trailers or off."""
-    global _MEDIA_SCOPE
+    """The media scope and the shot route."""
+    global _MEDIA_SCOPE, _SHOTS_ROUTE
     raw = str((config or {}).get("mediaScope") or "").strip().lower()
     _MEDIA_SCOPE = raw if raw in ("all", "shots", "trailers", "off") else "all"
+    raw_route = str((config or {}).get("shotsRoute") or "").strip().lower()
+    _SHOTS_ROUTE = (
+        raw_route if raw_route in _ROUTES else "prefer-direct"
+    )
 
 
 def media_scope():
     return _MEDIA_SCOPE
+
+
+def shots_route():
+    return _SHOTS_ROUTE
 
 
 def shots_enabled():
@@ -392,10 +404,12 @@ def find(plugin_dir, urls):
         if not _probe(rule, ctx):
             continue
         # "none" means a shots rule answered with nothing; a rule that only
-        # offers a trailer (DMM) leaves the shots source as "nosource".
-        if rule.get("shots"):
+        # offers a trailer (DMM) leaves the shots source as "nosource". A rule
+        # whose media needs the cache is not a shot source in direct-only mode.
+        usable_shots = bool(rule.get("shots")) and _shots_rule_usable(rule)
+        if usable_shots:
             matched = True
-        if not shots and rule.get("shots"):
+        if not shots and usable_shots:
             try:
                 values = _run_media(rule, rule["shots"], ctx)
             except Exception as exc:
@@ -426,12 +440,26 @@ def matches(plugin_dir, urls):
     )
 
 
-def has_shots_source(plugin_dir, urls):
-    """Whether a rule that provides shots matches one of the scene's links."""
+def _shots_rule_usable(rule):
+    """Whether the route can deliver this rule's shots.
+
+    A rule whose stills need the server cache (`cache: always`) cannot answer
+    in direct-only mode; an `auto` rule can follow either route.
+    """
     if not shots_enabled():
         return False
+    policy = str((rule.get("shots") or {}).get("cache") or "auto")
+    return not (policy == "always" and _SHOTS_ROUTE == "direct")
+
+
+def has_shots_source(plugin_dir, urls):
+    """Whether a usable rule that provides shots matches a scene link."""
     for rule in load_rules(plugin_dir):
-        if rule.get("shots") and _rule_context(rule, urls):
+        if (
+            rule.get("shots")
+            and _shots_rule_usable(rule)
+            and _rule_context(rule, urls)
+        ):
             return True
     return False
 

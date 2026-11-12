@@ -496,5 +496,14 @@
   "dp.settings.scraper.mediaAll": "全部",
   "dp.settings.scraper.mediaShots": "僅劇照",
   "dp.settings.scraper.mediaTrailers": "僅預告",
-  "dp.settings.scraper.mediaOff": "已關閉"
+  "dp.settings.scraper.mediaOff": "已關閉",
+  "dp.media.shotsHeading": "劇照快取",
+  "dp.media.trailersHeading": "預告快取",
+  "dp.media.budgetHint": "超過上限後，只在這個池裡按最久未使用淘汰。",
+  "dp.settings.scraper.route": "劇照載入方式",
+  "dp.settings.scraper.routeHint": "僅直連不會寫入劇照快取；data18 的劇照只能透過快取載入。",
+  "dp.settings.scraper.routePreferDirect": "自動：優先直連",
+  "dp.settings.scraper.routePreferCache": "自動：優先快取",
+  "dp.settings.scraper.routeDirect": "僅直連",
+  "dp.settings.scraper.routeCache": "僅快取"
 }

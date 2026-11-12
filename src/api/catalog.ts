@@ -556,6 +556,11 @@ export interface SceneShots {
    * with local assets; `auto` means the page probes them first.
    */
   cache?: "auto" | "always" | "";
+  /**
+   * What the page should do with `urls`: `auto` probes and falls back to the
+   * shot cache, `cache` answered with local assets, `direct` is source only.
+   */
+  route?: "auto" | "direct" | "cache";
   /** The preview mp4 (DMM's free preview or data18's), when it has one. */
   trailer?: string;
   /** The cached local file for `trailer`, once it has been downloaded. */
@@ -581,10 +586,22 @@ export async function ensureTrailer(
   sceneId: string,
   url?: string
 ): Promise<TrailerResult> {
+  let settings: Record<string, unknown> = {};
+  try {
+    settings = await readPluginSettings();
+  } catch {
+    // The backend's default budget answers.
+  }
+  const mb = Number.parseInt(String(settings.trailersCacheMb ?? ""), 10);
   return runPluginOp<TrailerResult>({
     mode: "store",
     op: "trailer.ensure",
-    payload: { endpoint, scene_id: sceneId, url },
+    payload: {
+      endpoint,
+      scene_id: sceneId,
+      url,
+      cache_mb: Number.isFinite(mb) && mb >= 16 ? mb : 2048,
+    },
   });
 }
 
@@ -623,7 +640,7 @@ export async function sceneShots(
       cached: false,
     };
   }
-  const cacheMb = Number.parseInt(String(settings.imageCacheMb ?? ""), 10);
+  const shotsMb = Number.parseInt(String(settings.shotsCacheMb ?? ""), 10);
   return runPluginOp<SceneShots>({
     mode: "store",
     op: "shots.fetch",
@@ -631,8 +648,8 @@ export async function sceneShots(
       endpoint,
       scene_id: sceneId,
       force,
-      cache_enabled: settings.imageCacheEnabled !== false,
-      cache_mb: Number.isFinite(cacheMb) && cacheMb > 0 ? cacheMb : undefined,
+      shots_cache_mb:
+        Number.isFinite(shotsMb) && shotsMb > 0 ? shotsMb : undefined,
     },
   });
 }

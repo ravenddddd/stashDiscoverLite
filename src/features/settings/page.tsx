@@ -66,6 +66,7 @@ import { Setting, SettingSection } from "./setting-section";
 import { NumberInput } from "./number-input";
 import { RequestStatsSection } from "./request-stats";
 import { ImageCacheSection } from "./image-cache-stats";
+import { MediaCacheSection } from "./media-cache";
 import { ScraperChainSection } from "./scrapers";
 import { DatabaseSection } from "./database";
 
@@ -1021,6 +1022,8 @@ export function SettingsView(): unknown {
       <RequestStatsSection />
 
       <ImageCacheSection />
+
+      <MediaCacheSection />
 
       <ScraperChainSection />
 

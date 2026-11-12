@@ -23,10 +23,19 @@ from .. import PLUGIN_ID
 from ..services import scrapers
 from . import db, fields
 
-TRAILER_CACHE_BYTES = 512 * 1024 * 1024
+DEFAULT_CACHE_MB = 2048
+ERROR_TTL_MS = 3600 * 1000
 MAX_TRAILER_BYTES = 64 * 1024 * 1024
 TRAILER_TIMEOUT_S = 60
 TRAILER_UA = "stashDiscover-ravend"
+
+
+def _budget(payload):
+    try:
+        mb = int(payload.get("cache_mb"))
+    except (TypeError, ValueError):
+        mb = DEFAULT_CACHE_MB
+    return max(16, mb) * 1024 * 1024
 
 
 def _asset(rel_path):
@@ -48,7 +57,9 @@ def lookup(conn, plugin_dir, url):
     if not url or not plugin_dir:
         return ""
     row = conn.execute(
-        "SELECT rel_path FROM trailer_files WHERE source_url=?", (url,)
+        "SELECT rel_path FROM trailer_files"
+        " WHERE source_url=? AND status='ok'",
+        (url,),
     ).fetchone()
     if not row:
         return ""
@@ -67,13 +78,14 @@ def lookup(conn, plugin_dir, url):
     return _asset(rel_path)
 
 
-def _trim(conn, plugin_dir):
+def _trim(conn, plugin_dir, budget):
     total = conn.execute(
         "SELECT COALESCE(SUM(bytes), 0) FROM trailer_files"
+        " WHERE status='ok'"
     ).fetchone()[0] or 0
-    if total <= TRAILER_CACHE_BYTES:
+    if total <= budget:
         return 0
-    target = int(TRAILER_CACHE_BYTES * 0.9)
+    target = int(budget * 0.9)
     removed = 0
     for url, rel_path, size in conn.execute(
         "SELECT source_url, rel_path, bytes FROM trailer_files"
@@ -171,9 +183,27 @@ def ensure(conn, payload, plugin_dir=None, stash=None):
     if local:
         return {"status": "ok", "url": local, "cached": True}
 
+    now = db.now_ms()
+    failed = conn.execute(
+        "SELECT status, error, fetched_at FROM trailer_files"
+        " WHERE source_url=?",
+        (trailer_url,),
+    ).fetchone()
+    if (
+        failed
+        and failed[0] != "ok"
+        and now - (failed[2] or 0) < ERROR_TTL_MS
+    ):
+        return {
+            "status": "error",
+            "url": "",
+            "error": failed[1] or "download failed",
+        }
+
     try:
         data = _download(trailer_url, (policy or {}).get("headers") or {})
     except Exception as exc:  # network, content type, size
+        _record_error(conn, trailer_url, str(exc)[:200], now)
         return {"status": "error", "url": "", "error": str(exc)[:200]}
 
     root = _root(plugin_dir)
@@ -185,15 +215,92 @@ def ensure(conn, payload, plugin_dir=None, stash=None):
         handle.write(data)
     os.replace(temp, target)
 
-    now = db.now_ms()
     conn.execute(
-        "INSERT INTO trailer_files(source_url, rel_path, bytes, fetched_at,"
-        " accessed_at) VALUES(?, ?, ?, ?, ?)"
+        "INSERT INTO trailer_files(source_url, rel_path, bytes, status,"
+        " error, fetched_at, accessed_at) VALUES(?, ?, ?, 'ok', '', ?, ?)"
         " ON CONFLICT(source_url) DO UPDATE SET"
         " rel_path=excluded.rel_path, bytes=excluded.bytes,"
+        " status='ok', error='',"
         " fetched_at=excluded.fetched_at, accessed_at=excluded.accessed_at",
         (trailer_url, rel_path, len(data), now, now),
     )
     conn.commit()
-    _trim(conn, plugin_dir)
+    _trim(conn, plugin_dir, _budget(payload))
     return {"status": "ok", "url": _asset(rel_path), "cached": False}
+
+
+def _record_error(conn, url, message, now):
+    """Keeps a failed preview out of the way for an hour."""
+    conn.execute(
+        "INSERT INTO trailer_files(source_url, rel_path, bytes, status,"
+        " error, fetched_at, accessed_at) VALUES(?, '', 0, 'error', ?, ?, ?)"
+        " ON CONFLICT(source_url) DO UPDATE SET"
+        " rel_path='', bytes=0, status='error', error=excluded.error,"
+        " fetched_at=excluded.fetched_at, accessed_at=excluded.accessed_at",
+        (url, message, now, now),
+    )
+    conn.commit()
+
+
+def stats(conn, budget_mb=None):
+    """The trailer pool as the settings page draws it."""
+    try:
+        mb = int(budget_mb)
+    except (TypeError, ValueError):
+        mb = DEFAULT_CACHE_MB
+    budget = max(16, mb) * 1024 * 1024
+    now = db.now_ms()
+    since = now - 24 * 60 * 60 * 1000
+    files, used = conn.execute(
+        "SELECT COUNT(*), COALESCE(SUM(bytes), 0) FROM trailer_files"
+        " WHERE status='ok'"
+    ).fetchone()
+    failed = conn.execute(
+        "SELECT COUNT(*) FROM trailer_files WHERE status <> 'ok'"
+    ).fetchone()[0] or 0
+    fetched, fetched_bytes = conn.execute(
+        "SELECT COUNT(*), COALESCE(SUM(bytes), 0) FROM trailer_files"
+        " WHERE fetched_at >= ?",
+        (since,),
+    ).fetchone()
+    accessed = conn.execute(
+        "SELECT COUNT(*) FROM trailer_files"
+        " WHERE status='ok' AND accessed_at >= ?",
+        (since,),
+    ).fetchone()[0] or 0
+    oldest = conn.execute(
+        "SELECT MIN(accessed_at) FROM trailer_files WHERE status='ok'"
+    ).fetchone()[0]
+    newest = conn.execute(
+        "SELECT MAX(fetched_at) FROM trailer_files"
+    ).fetchone()[0]
+    files = int(files or 0)
+    used = int(used or 0)
+    return {
+        "files": files,
+        "bytes": used,
+        "avg_bytes": int(used / files) if files else 0,
+        "failed": int(failed),
+        "budget_bytes": budget,
+        "fetched_day": int(fetched or 0),
+        "fetched_bytes_day": int(fetched_bytes or 0),
+        "accessed_day": int(accessed),
+        "oldest_access": int(oldest) if oldest else None,
+        "newest_fetch": int(newest) if newest else None,
+    }
+
+
+def clear(conn, plugin_dir):
+    """Deletes every trailer file and ledger row; returns the row count."""
+    rows = conn.execute("SELECT rel_path FROM trailer_files").fetchall()
+    removed = 0
+    for (rel_path,) in rows:
+        if rel_path and plugin_dir:
+            try:
+                os.remove(_file(plugin_dir, rel_path))
+                removed += 1
+            except OSError:
+                pass
+    conn.execute("DELETE FROM trailer_files")
+    conn.commit()
+    return len(rows)

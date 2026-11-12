@@ -65,15 +65,27 @@ function ensureEnabled(): void {
     .catch(() => undefined);
 }
 
+/** The `shotsCacheMb` setting, clamped the way the backend clamps it. */
+async function shotsCacheMb(): Promise<number> {
+  try {
+    const cfg = await readPluginSettings();
+    const parsed = Number.parseInt(String(cfg.shotsCacheMb ?? ""), 10);
+    return Number.isFinite(parsed) && parsed >= 16 ? parsed : 512;
+  } catch {
+    return 512;
+  }
+}
+
 /**
- * Downloads source URLs now and records their local paths.
+ * Downloads the probe's shot URLs into the shot pool and records their local
+ * paths.
  *
- * The modal's browser-side probe calls this when a `cache: auto` rule's media
- * does not load here; the caller keeps the same URLs, and rendering picks the
- * local file up through `localImage`. Batches match the backend's 20-URL
- * limit. A failed batch leaves those URLs on their source.
+ * The modal calls this when a `route: auto` gallery does not load here; the
+ * URLs stay in the slide list and rendering picks the local file up through
+ * `localImage`. Batches match the shot pool's 20-URL limit. A failed batch
+ * leaves those URLs on their source (the fallback the route asked for).
  */
-export async function ensureImages(
+export async function ensureShotImages(
   urls: readonly (string | null | undefined)[]
 ): Promise<void> {
   const wanted: string[] = [];
@@ -83,24 +95,15 @@ export async function ensureImages(
     wanted.push(url);
   }
   if (!wanted.length) return;
-  if (enabled === null) {
-    try {
-      enabled = (await readPluginSettings()).imageCacheEnabled !== false;
-    } catch {
-      enabled = true;
-    }
-  }
-  if (enabled === false) return;
-  const mb = await cacheMb();
+  const mb = await shotsCacheMb();
   for (let start = 0; start < wanted.length; start += 20) {
     try {
       const result = await runPluginOp<{ files?: Record<string, string> }>({
-        mode: "image",
-        op: "image.ensure",
+        mode: "store",
+        op: "shots.cache",
         payload: {
           urls: wanted.slice(start, start + 20),
           cache_mb: mb,
-          enabled: true,
         },
       });
       for (const [url, relPath] of Object.entries(result?.files ?? {})) {

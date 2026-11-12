@@ -11,6 +11,7 @@ vi.mock("@/api/plugin-op", () => ({
 const settings = vi.hoisted(() => ({
   imageCacheMb: "512" as string | undefined,
   imageCacheEnabled: true as boolean | undefined,
+  shotsCacheMb: "512" as string | undefined,
 }));
 
 vi.mock("@/config/plugin-settings", () => ({
@@ -18,6 +19,7 @@ vi.mock("@/config/plugin-settings", () => ({
     Promise.resolve({
       imageCacheMb: settings.imageCacheMb,
       imageCacheEnabled: settings.imageCacheEnabled,
+      shotsCacheMb: settings.shotsCacheMb,
     }),
 }));
 
@@ -34,6 +36,7 @@ beforeEach(() => {
   runPluginOp.mockReset();
   settings.imageCacheMb = "512";
   settings.imageCacheEnabled = true;
+  settings.shotsCacheMb = "512";
 });
 
 describe("the local image cache", () => {
@@ -126,28 +129,29 @@ describe("the local image cache", () => {
     );
   });
 
-  it("downloads a probe's URLs now and records the local paths", async () => {
+  it("downloads a probe's shots into the shot pool and records them", async () => {
     runPluginOp.mockResolvedValue({
-      files: { "https://box/a.jpg": "cache/a.jpg" },
+      files: { "https://box/a.jpg": "cache/shots/a.jpg" },
       errors: {},
     });
     const cache = await load();
 
-    await cache.ensureImages(["https://box/a.jpg", "https://box/b.jpg"]);
+    await cache.ensureShotImages(["https://box/a.jpg", "https://box/b.jpg"]);
 
-    expect(cache.localImage("https://box/a.jpg")).toBe(`${ASSET}cache/a.jpg`);
+    expect(cache.localImage("https://box/a.jpg")).toBe(
+      `${ASSET}cache/shots/a.jpg`
+    );
     expect(runPluginOp).toHaveBeenCalledWith({
-      mode: "image",
-      op: "image.ensure",
+      mode: "store",
+      op: "shots.cache",
       payload: {
         urls: ["https://box/a.jpg", "https://box/b.jpg"],
         cache_mb: 512,
-        enabled: true,
       },
     });
   });
 
-  it("splits a probe over the backend's 20-URL batch", async () => {
+  it("splits a probe over the shot pool's 20-URL batch", async () => {
     runPluginOp.mockResolvedValue({ files: {}, errors: {} });
     const cache = await load();
     const urls = Array.from(
@@ -155,7 +159,7 @@ describe("the local image cache", () => {
       (_, index) => `https://box/${index}.jpg`
     );
 
-    await cache.ensureImages(urls);
+    await cache.ensureShotImages(urls);
 
     expect(runPluginOp).toHaveBeenCalledTimes(2);
     const first = runPluginOp.mock.calls[0]?.[0] as {
@@ -164,13 +168,17 @@ describe("the local image cache", () => {
     expect(first.payload.urls).toHaveLength(20);
   });
 
-  it("probes nothing when the cache is switched off", async () => {
-    settings.imageCacheEnabled = false;
+  it("passes the shot pool's own budget", async () => {
+    settings.shotsCacheMb = "256";
+    runPluginOp.mockResolvedValue({ files: {}, errors: {} });
     const cache = await load();
 
-    await cache.ensureImages(["https://box/a.jpg"]);
+    await cache.ensureShotImages(["https://box/a.jpg"]);
 
-    expect(runPluginOp).not.toHaveBeenCalled();
+    const call = runPluginOp.mock.calls[0]?.[0] as {
+      payload: { cache_mb: number };
+    };
+    expect(call.payload.cache_mb).toBe(256);
   });
 
   it("queues nothing when the cache is switched off", async () => {

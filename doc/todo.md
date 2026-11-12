@@ -308,13 +308,17 @@ load its media and localizes it through the image cache, and the same rule's
 `shots.hosts`/`shots.headers` tell the cache which URLs it owns and what a
 Referer-protected host needs (data18's `dt18.com`). The backend probe
 (`probe.backend`) skips a rule that cannot answer; no Python dependency is
-needed at runtime. `shots.fetch` answers with the shots `cache` policy. A
-`cache: auto` gallery is decided per host, once: the browser loads a stored
-still from the catalog, remembers the answer for a day in this browser's
-localStorage, and the modal either uses the source URLs or lets the backend
-cache the gallery. The settings page lists the chain with those verdicts, a
-HEAD from the Stash host to every media host (the backend's own route), and a
-button that reruns both. The backend answers live in the plugin settings
+needed at runtime. `shots.fetch` answers with the rule's `cache` policy and
+the effective `route`: the `shotsRoute` setting picks `prefer-direct`
+(default), `prefer-cache`, `direct` or `cache`. In the direct-first auto case
+the page probes the host once, remembers the answer for a day in this
+browser's localStorage, and asks `shots.cache` for the gallery when it cannot
+load it; a cache-first auto gallery is downloaded by the backend, and a failed
+download leaves the source URL behind with `route: auto` so the probe is the
+fallback. `direct` never writes the shot pool and skips an `always` rule
+(data18's Referer-only CDN). The settings page lists the chain with those
+verdicts, a HEAD from the Stash host to every media host (the backend's own
+route), and a button that reruns both. The backend answers live in the plugin settings
 (`scraperBackend`), one per host with the time it was taken; a host is tested
 only when it has no answer, or when the button forces every host. The check is image-only: Stash's page CSP
 keeps `connect-src` at `'self'` and `media-src` at `blob:`/`'self'`, so an
@@ -366,6 +370,12 @@ Remaining:
   the `OPS` registry lazily by module path, and import `traceback` in the
   exception branch only. Expected: network-free ops (`load`, `catalog.scenes`,
   `catalog.stream`) from ~110 ms to ~20 ms.
+- **Media cache: delete the v34 migration once the live catalog upgrades.**
+  The split (shot_files, the trailer status/error pair, the two budgets and
+  `stats.media`) landed 2026-11-12. When the live catalog has upgraded, remove
+  `_migrate_v34`, raise the minimum schema version, and make sure nothing still
+  reads the old mixed `image_files` shape. The migration is the only piece that
+  knows about the old layout.
 - **Image cache: failures that say why, then a per-image cap.**
   `IMAGE_MAX_BYTES` (4 MiB) drops oversized images and records only
   `status='error'`. Order: store the failure reason (too large / timed out /

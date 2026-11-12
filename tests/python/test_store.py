@@ -1100,6 +1100,146 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(result["trailer"], "")
         self.assertEqual(trailer["status"], "off")
 
+    def test_the_shot_route_direct_uses_the_source(self):
+        from unittest import mock
+
+        from backend.services import images as image_service
+        from backend.store import shots as shots_store
+
+        self.upsert(
+            scene(
+                "s1",
+                urls=[
+                    {
+                        "url": (
+                            "https://r18.dev/videos/vod/movies/detail/-"
+                            "/id=ipx00123/"
+                        )
+                    }
+                ],
+            )
+        )
+        shots = ["https://pics.dmm.co.jp/a.jpg"]
+        box = mock.Mock()
+        box.config.return_value = {"shotsRoute": "direct"}
+        with mock.patch.object(
+            shots_store.scrapers,
+            "find",
+            return_value=(shots, "", "auto", "r18", True),
+        ), mock.patch.object(
+            image_service,
+            "image_fetch",
+            side_effect=AssertionError("must not cache"),
+        ):
+            result = self.run_op(
+                "shots.fetch",
+                {"endpoint": ENDPOINT, "scene_id": "s1", "force": True},
+                stash=box,
+            )
+        self.assertEqual(result["urls"], shots)
+        self.assertEqual(result["route"], "direct")
+
+    def test_the_shot_route_cache_localizes(self):
+        from unittest import mock
+
+        from backend.services import images as image_service
+        from backend.store import shots as shots_store
+
+        self.upsert(
+            scene(
+                "s1",
+                urls=[
+                    {
+                        "url": (
+                            "https://r18.dev/videos/vod/movies/detail/-"
+                            "/id=ipx00123/"
+                        )
+                    }
+                ],
+            )
+        )
+        shots = ["https://pics.dmm.co.jp/a.jpg"]
+        box = mock.Mock()
+        box.config.return_value = {"shotsRoute": "cache"}
+        with mock.patch.object(
+            shots_store.scrapers,
+            "find",
+            return_value=(shots, "", "auto", "r18", True),
+        ), mock.patch.object(
+            image_service,
+            "image_fetch",
+            return_value=(b"x", "image/jpeg", "jpg"),
+        ):
+            result = self.run_op(
+                "shots.fetch",
+                {"endpoint": ENDPOINT, "scene_id": "s1", "force": True},
+                stash=box,
+            )
+        self.assertTrue(result["urls"][0].startswith("/plugin/"))
+        self.assertEqual(result["route"], "cache")
+
+    def test_prefer_cache_falls_back_to_direct_when_the_download_fails(self):
+        from unittest import mock
+
+        from backend.services import images as image_service
+        from backend.store import shots as shots_store
+
+        self.upsert(
+            scene(
+                "s1",
+                urls=[
+                    {
+                        "url": (
+                            "https://r18.dev/videos/vod/movies/detail/-"
+                            "/id=ipx00123/"
+                        )
+                    }
+                ],
+            )
+        )
+        shots = ["https://pics.dmm.co.jp/a.jpg"]
+        box = mock.Mock()
+        box.config.return_value = {"shotsRoute": "prefer-cache"}
+        with mock.patch.object(
+            shots_store.scrapers,
+            "find",
+            return_value=(shots, "", "auto", "r18", True),
+        ), mock.patch.object(
+            image_service,
+            "image_fetch",
+            side_effect=OSError("no route"),
+        ):
+            result = self.run_op(
+                "shots.fetch",
+                {"endpoint": ENDPOINT, "scene_id": "s1", "force": True},
+                stash=box,
+            )
+        self.assertEqual(result["urls"], shots)
+        self.assertEqual(result["route"], "auto")
+
+    def test_the_shot_cache_op_localizes_without_a_scene(self):
+        from unittest import mock
+
+        from backend.services import images as image_service
+
+        with mock.patch.object(
+            image_service,
+            "image_fetch",
+            return_value=(b"x", "image/jpeg", "jpg"),
+        ):
+            result = self.run_op(
+                "shots.cache",
+                {"urls": ["https://pics.dmm.co.jp/a.jpg"], "cache_mb": 64},
+            )
+        self.assertIn(
+            "https://pics.dmm.co.jp/a.jpg", result["files"]
+        )
+        self.assertTrue(
+            result["files"]["https://pics.dmm.co.jp/a.jpg"].startswith(
+                "cache/shots/"
+            )
+        )
+
     def test_the_shots_fetch_falls_back_to_data18(self):
         from unittest import mock
 
@@ -1115,19 +1255,23 @@ class StoreTest(unittest.TestCase):
             "https://cvs.dt18.com/img/3/6/137737/01.jpg",
             "https://cvs.dt18.com/img/3/6/137737/02.jpg",
         ]
+        from backend.services import images as image_service
         from backend.store import shots as shots_store
 
         with mock.patch.object(
             shots_store.scrapers,
             "find",
             return_value=(urls, "", "always", "data18", True),
-        ) as find:
+        ) as find, mock.patch.object(
+            image_service,
+            "image_fetch",
+            return_value=(b"x", "image/jpeg", "jpg"),
+        ):
             first = self.run_op(
                 "shots.fetch",
                 {
                     "endpoint": ENDPOINT,
                     "scene_id": "s1",
-                    "cache_enabled": False,
                 },
             )
             second = self.run_op(
@@ -1135,15 +1279,17 @@ class StoreTest(unittest.TestCase):
                 {
                     "endpoint": ENDPOINT,
                     "scene_id": "s1",
-                    "cache_enabled": False,
                 },
             )
         self.assertEqual(find.call_count, 1)
         self.assertEqual(first["status"], "ok")
-        self.assertEqual(first["urls"], urls)
+        self.assertEqual(len(first["urls"]), 2)
+        self.assertTrue(
+            all(url.startswith("/plugin/") for url in first["urls"])
+        )
         self.assertFalse(first["cached"])
         self.assertTrue(second["cached"])
-        self.assertEqual(second["urls"], urls)
+        self.assertEqual(second["urls"], first["urls"])
         # The page needs the policy to know whether to probe at all.
         self.assertEqual(first["cache"], "always")
         self.assertEqual(second["cache"], "always")
@@ -1435,17 +1581,18 @@ class StoreTest(unittest.TestCase):
             "find",
             return_value=(shot_urls, "", "always", "data18", True),
         ):
-            with mock.patch.object(images, "ensure", side_effect=fake_ensure):
+            with mock.patch.object(
+                shots_store.shot_cache, "ensure", side_effect=fake_ensure
+            ):
                 result = self.run_op(
                     "shots.fetch",
                     {
                         "endpoint": ENDPOINT,
                         "scene_id": "s1",
-                        "cache_enabled": True,
                     },
                 )
 
-        # 25 shots are walked in windows of the image cache's own limit.
+        # 25 shots are walked in windows of the shot cache's own limit.
         self.assertEqual([call["limit"] for call in calls], [20, 5])
         self.assertEqual(len(result["urls"]), 25)
         self.assertTrue(

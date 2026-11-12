@@ -496,5 +496,14 @@
   "dp.settings.scraper.mediaAll": "All",
   "dp.settings.scraper.mediaShots": "Shots only",
   "dp.settings.scraper.mediaTrailers": "Trailers only",
-  "dp.settings.scraper.mediaOff": "Off"
+  "dp.settings.scraper.mediaOff": "Off",
+  "dp.media.shotsHeading": "Shot cache",
+  "dp.media.trailersHeading": "Trailer cache",
+  "dp.media.budgetHint": "Files beyond the limit evict the least recently used ones in this pool only.",
+  "dp.settings.scraper.route": "Shot loading",
+  "dp.settings.scraper.routeHint": "Direct never writes the shot cache; data18 stills need the cache.",
+  "dp.settings.scraper.routePreferDirect": "Auto — direct first",
+  "dp.settings.scraper.routePreferCache": "Auto — cache first",
+  "dp.settings.scraper.routeDirect": "Direct only",
+  "dp.settings.scraper.routeCache": "Cache only"
 }

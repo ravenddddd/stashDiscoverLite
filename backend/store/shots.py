@@ -19,7 +19,7 @@ import json
 
 from .. import PLUGIN_ID
 from ..services import scrapers
-from . import db, fields, images, trailers
+from . import db, fields, shot_cache, trailers
 
 SHOTS_TTL_MS = 30 * 24 * 3600 * 1000
 SHOTS_MISS_TTL_MS = 24 * 3600 * 1000
@@ -54,9 +54,35 @@ def _write_trailer(conn, endpoint, scene_id, url):
         )
 
 
-def _local_urls(conn, payload, plugin_dir, urls, cache):
-    """Localize the shots when the rule says the browser cannot load them."""
-    if cache != "always" or not plugin_dir or payload.get("cache_enabled") is False:
+def _needs_cache(policy):
+    """Whether the current route asks the shot pool to localize."""
+    return policy == "always" or scrapers.shots_route() in (
+        "cache",
+        "prefer-cache",
+    )
+
+
+def _route_for(policy, urls):
+    """The route the page should use for the URLs it received."""
+    route = scrapers.shots_route()
+    if policy == "always":
+        return "cache"
+    if route == "direct":
+        return "direct"
+    if route == "prefer-direct":
+        return "auto"
+    # Cache-first: a source URL left after a failed download means the
+    # browser gets its chance as the fallback.
+    if route == "prefer-cache" and any(
+        isinstance(url, str) and url.startswith("http") for url in urls
+    ):
+        return "auto"
+    return "cache"
+
+
+def _local_urls(conn, payload, plugin_dir, urls, cache, fallback=False):
+    """Localize the shots when the route asks the shot pool to."""
+    if not _needs_cache(cache) or not plugin_dir:
         return urls
     sources = [
         url
@@ -66,19 +92,17 @@ def _local_urls(conn, payload, plugin_dir, urls, cache):
     if not sources:
         return urls
     files = {}
-    # `image.ensure` takes at most 20 URLs per call and defaults to its own
-    # batch of 6; without an explicit limit only the first six shots would get
-    # a local file. Walk the list in windows and ask for each window's size.
+    # The shot pool takes at most 20 URLs per call; walk the list in windows
+    # and ask for each window's size.
     try:
         for start in range(0, len(sources), 20):
             chunk = sources[start:start + 20]
-            result = images.ensure(
+            result = shot_cache.ensure(
                 conn,
                 {
                     "urls": chunk,
                     "limit": len(chunk),
-                    "cache_mb": payload.get("cache_mb"),
-                    "enabled": True,
+                    "cache_mb": payload.get("shots_cache_mb"),
                 },
                 plugin_dir,
             )
@@ -93,6 +117,10 @@ def _local_urls(conn, payload, plugin_dir, urls, cache):
         if rel_path:
             out.append("/plugin/{}/assets/{}".format(PLUGIN_ID, rel_path))
         elif not isinstance(url, str) or not url.startswith("http"):
+            out.append(url)
+        elif fallback:
+            # Cache-first, download failed: the page may still load the source
+            # if this browser can reach it.
             out.append(url)
     return out
 
@@ -111,6 +139,7 @@ def fetch(conn, payload, plugin_dir=None, stash=None):
             "fetched_at": 0,
             "cached": False,
             "cache": "",
+            "route": "cache",
             "trailer": "",
             "trailer_local": "",
         }
@@ -126,6 +155,7 @@ def fetch(conn, payload, plugin_dir=None, stash=None):
             "status": "missing",
             "fetched_at": 0,
             "cached": False,
+            "route": "cache",
             "trailer": "",
             "trailer_local": "",
         }
@@ -173,13 +203,25 @@ def fetch(conn, payload, plugin_dir=None, stash=None):
             )
             if trailer_url and not stored_trailer:
                 _write_trailer(conn, endpoint, scene_id, trailer_url)
+        localized = _local_urls(
+            conn,
+            payload,
+            plugin_dir,
+            urls,
+            cache,
+            fallback=(
+                cache == "auto"
+                and scrapers.shots_route() == "prefer-cache"
+            ),
+        )
         return {
             "json_url": "",
-            "urls": _local_urls(conn, payload, plugin_dir, urls, cache),
+            "urls": localized,
             "status": status,
             "fetched_at": fetched_at,
             "cached": True,
             "cache": cache,
+            "route": _route_for(cache, localized),
             "trailer": trailer_url,
             "trailer_local": trailers.lookup(conn, plugin_dir, trailer_url),
         }
@@ -200,6 +242,7 @@ def fetch(conn, payload, plugin_dir=None, stash=None):
             "fetched_at": now,
             "cached": False,
             "cache": "",
+            "route": "cache",
             "trailer": trailer_url,
             "trailer_local": trailers.lookup(conn, plugin_dir, trailer_url),
         }
@@ -227,13 +270,22 @@ def fetch(conn, payload, plugin_dir=None, stash=None):
         stored_after,
         cache,
     )
+    localized = _local_urls(
+        conn,
+        payload,
+        plugin_dir,
+        shots,
+        cache,
+        fallback=(cache == "auto" and scrapers.shots_route() == "prefer-cache"),
+    )
     return {
         "json_url": source,
-        "urls": _local_urls(conn, payload, plugin_dir, shots, cache),
+        "urls": localized,
         "status": status,
         "fetched_at": now,
         "cached": False,
         "cache": cache,
+        "route": _route_for(cache, localized),
         "trailer": returned_trailer,
         "trailer_local": trailers.lookup(
             conn, plugin_dir, returned_trailer

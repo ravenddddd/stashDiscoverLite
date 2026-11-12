@@ -41,12 +41,19 @@ v33 adds `scenes.shots_cache`, the cache policy of the rule that produced the
 shots (`auto` or `always`), so a cached read knows whether the URLs are
 browser-loadable or have to be localized again.
 
+v34 adds the shot cache (`shot_files`, `assets/cache/shots/`) as its own pool,
+separate from covers and entity images, and moves today's shot rows and files
+out of `image_files` once. It also gives `trailer_files` a `status`/`error`
+pair so a failed preview is not retried on every play.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
+import json
+import os
 import sqlite3
 
-SCHEMA_VERSION = 33
+SCHEMA_VERSION = 34
 
 _TABLES = (
     "scenes",
@@ -63,6 +70,7 @@ _TABLES = (
     "box_tags",
     "box_requests",
     "image_files",
+    "shot_files",
     "trailer_files",
     "entity_states",
 )
@@ -275,10 +283,22 @@ CREATE TABLE IF NOT EXISTS image_files (
   accessed_at INTEGER NOT NULL DEFAULT 0
 ) WITHOUT ROWID;
 
+CREATE TABLE IF NOT EXISTS shot_files (
+  source_url TEXT PRIMARY KEY,
+  rel_path TEXT NOT NULL DEFAULT '',
+  content_type TEXT NOT NULL DEFAULT '',
+  bytes INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'ok',
+  fetched_at INTEGER NOT NULL DEFAULT 0,
+  accessed_at INTEGER NOT NULL DEFAULT 0
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS trailer_files (
   source_url TEXT PRIMARY KEY,
   rel_path TEXT NOT NULL DEFAULT '',
   bytes INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'ok',
+  error TEXT NOT NULL DEFAULT '',
   fetched_at INTEGER NOT NULL DEFAULT 0,
   accessed_at INTEGER NOT NULL DEFAULT 0
 ) WITHOUT ROWID;
@@ -564,6 +584,95 @@ def _migrate_v33(conn):
         )
 
 
+def _main_dir(conn):
+    """The plugin directory, derived from the database's own file path."""
+    for _seq, name, path in conn.execute("PRAGMA database_list"):
+        if name == "main" and path:
+            return os.path.dirname(os.path.dirname(path))
+    return ""
+
+
+def _migrate_v34(conn):
+    """v34: the shot pool, and the trailer failure record.
+
+    Today's shot rows live in `image_files`; each source URL that appears in a
+    scene's `shots_json` is moved here, and its file is moved to
+    `cache/shots/`. A rerun after a crash sees the new file already in place.
+    """
+    _create(conn)
+    columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(trailer_files)")
+    }
+    for column, ddl in (
+        ("status", "TEXT NOT NULL DEFAULT 'ok'"),
+        ("error", "TEXT NOT NULL DEFAULT ''"),
+    ):
+        if column not in columns:
+            conn.execute(
+                "ALTER TABLE trailer_files ADD COLUMN {} {}".format(
+                    column, ddl
+                )
+            )
+
+    shot_urls = set()
+    for (shots_json,) in conn.execute(
+        "SELECT shots_json FROM scenes WHERE shots_json != '[]'"
+    ):
+        try:
+            values = json.loads(shots_json or "[]")
+        except ValueError:
+            continue
+        for url in values:
+            if isinstance(url, str):
+                shot_urls.add(url)
+    if not shot_urls:
+        return
+
+    plugin_dir = _main_dir(conn)
+    rows = conn.execute(
+        "SELECT source_url, rel_path, content_type, bytes, status,"
+        " fetched_at, accessed_at FROM image_files"
+    ).fetchall()
+    for (
+        url,
+        rel_path,
+        content_type,
+        size,
+        status,
+        fetched_at,
+        accessed_at,
+    ) in rows:
+        if url not in shot_urls:
+            continue
+        rel_path = rel_path or ""
+        new_rel = rel_path
+        if plugin_dir and rel_path.startswith("cache/"):
+            new_rel = "cache/shots/" + os.path.basename(rel_path)
+            old_file = os.path.join(plugin_dir, "assets", rel_path)
+            new_file = os.path.join(plugin_dir, "assets", new_rel)
+            if os.path.exists(old_file):
+                os.makedirs(os.path.dirname(new_file), exist_ok=True)
+                try:
+                    os.replace(old_file, new_file)
+                except OSError:
+                    new_rel = rel_path
+        conn.execute(
+            "INSERT OR REPLACE INTO shot_files(source_url, rel_path,"
+            " content_type, bytes, status, fetched_at, accessed_at)"
+            " VALUES(?, ?, ?, ?, ?, ?, ?)",
+            (
+                url,
+                new_rel,
+                content_type or "",
+                size or 0,
+                status or "ok",
+                fetched_at or 0,
+                accessed_at or 0,
+            ),
+        )
+        conn.execute("DELETE FROM image_files WHERE source_url=?", (url,))
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
@@ -579,6 +688,7 @@ MIGRATIONS = (
     (31, _migrate_v31),
     (32, _migrate_v32),
     (33, _migrate_v33),
+    (34, _migrate_v34),
 )
 
 

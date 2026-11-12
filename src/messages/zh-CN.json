@@ -496,5 +496,14 @@
   "dp.settings.scraper.mediaAll": "全部",
   "dp.settings.scraper.mediaShots": "仅剧照",
   "dp.settings.scraper.mediaTrailers": "仅预告",
-  "dp.settings.scraper.mediaOff": "已关闭"
+  "dp.settings.scraper.mediaOff": "已关闭",
+  "dp.media.shotsHeading": "剧照缓存",
+  "dp.media.trailersHeading": "预告缓存",
+  "dp.media.budgetHint": "超过上限后，只在这个池里按最久未使用淘汰。",
+  "dp.settings.scraper.route": "剧照加载方式",
+  "dp.settings.scraper.routeHint": "仅直连不会写入剧照缓存；data18 的剧照只能通过缓存加载。",
+  "dp.settings.scraper.routePreferDirect": "自动：优先直连",
+  "dp.settings.scraper.routePreferCache": "自动：优先缓存",
+  "dp.settings.scraper.routeDirect": "仅直连",
+  "dp.settings.scraper.routeCache": "仅缓存"
 }

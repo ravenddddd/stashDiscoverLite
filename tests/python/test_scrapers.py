@@ -244,6 +244,30 @@ class ScraperTest(unittest.TestCase):
         self.assertFalse(matched)
         request.assert_not_called()
 
+    def test_direct_only_skips_a_rule_that_needs_the_cache(self):
+        always = {
+            "id": "always",
+            "name": "always",
+            "order": 10,
+            "match": [r"always\.test/scene/(?P<id>\w+)"],
+            "shots": {"cache": "always", "from": "json"},
+            "requests": {"json": {"url": "https://always.test/{id}"}},
+        }
+        self.install(always)
+        scrapers.set_media({"shotsRoute": "direct"})
+        self.assertFalse(
+            scrapers.has_shots_source(
+                self.dir, [{"url": "https://always.test/scene/abc"}]
+            )
+        )
+        with mock.patch.object(scrapers.net, "request") as request:
+            shots, trailer, _cache, _source, matched = scrapers.find(
+                self.dir, [{"url": "https://always.test/scene/abc"}]
+            )
+        self.assertEqual((shots, trailer), ([], ""))
+        self.assertFalse(matched)
+        request.assert_not_called()
+
     def test_the_media_switch_stops_the_source_lookup(self):
         self.install(R18)
         scrapers.set_media({"mediaScope": "off"})

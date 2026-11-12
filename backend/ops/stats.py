@@ -7,7 +7,7 @@ ops read them back as aggregates.
 
 from ..store import db
 from ..store import images as image_store
-from ..store import requests
+from ..store import requests, shot_cache, trailers
 
 
 def box_stats(conn, payload, _plugin_dir=None):
@@ -32,6 +32,19 @@ def box_stats(conn, payload, _plugin_dir=None):
         },
         "hourly": requests.buckets(conn, size=60 * 60 * 1000, span=24),
         "daily": requests.buckets(conn, size=24 * 60 * 60 * 1000, span=7),
+    }
+
+
+def media_stats(conn, payload, _plugin_dir=None):
+    """`stats.media` — the shot and trailer pools, side by side.
+
+    The two budgets come from the page (the settings), so each usage figure is
+    measured against the cap its own trim uses.
+    """
+    payload = payload if isinstance(payload, dict) else {}
+    return {
+        "shots": shot_cache.stats(conn, payload.get("shots_budget_mb")),
+        "trailers": trailers.stats(conn, payload.get("trailers_budget_mb")),
     }
 
 

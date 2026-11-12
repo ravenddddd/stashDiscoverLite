@@ -227,6 +227,21 @@ describe("ScraperChainSection", () => {
     expect(settingsApi.write).toHaveBeenCalledWith("mediaScope", "off");
   });
 
+  it("saves the shot route", async () => {
+    const container = await mount();
+    const select = container.querySelector("#sdr-scraper-shots-route");
+    expect(select).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.change(select as HTMLSelectElement, {
+        target: { value: "cache" },
+      });
+      for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
+    });
+
+    expect(settingsApi.write).toHaveBeenCalledWith("shotsRoute", "cache");
+  });
+
   it("probes nothing and disables the test while media is off", async () => {
     settingsApi.read = { mediaScope: "off" };
     const container = await mount();

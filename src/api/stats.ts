@@ -110,3 +110,39 @@ export function readImageStats(budgetMb: number): Promise<ImageStats | null> {
     .then((value) => value ?? null)
     .catch(() => null);
 }
+
+/** One media pool (shots or trailers): a ledger read, not a download. */
+export interface MediaPoolStats {
+  files: number;
+  bytes: number;
+  avg_bytes: number;
+  failed: number;
+  budget_bytes: number;
+  fetched_day: number;
+  fetched_bytes_day: number;
+  accessed_day: number;
+  oldest_access: number | null;
+  newest_fetch: number | null;
+}
+
+export interface MediaStats {
+  shots: MediaPoolStats;
+  trailers: MediaPoolStats;
+}
+
+/** Both media pools, each measured against its own budget. */
+export function readMediaStats(
+  shotsMb: number,
+  trailersMb: number
+): Promise<MediaStats | null> {
+  return runPluginOp<MediaStats | null>({
+    mode: "store",
+    op: "stats.media",
+    payload: {
+      shots_budget_mb: shotsMb,
+      trailers_budget_mb: trailersMb,
+    },
+  })
+    .then((value) => value ?? null)
+    .catch(() => null);
+}

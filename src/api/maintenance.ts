@@ -33,7 +33,13 @@ export interface MaintenanceResult {
   wal_bytes: number;
 }
 
-export type ClearTarget = "requests" | "images" | "catalog" | "all";
+export type ClearTarget =
+  | "requests"
+  | "images"
+  | "shots"
+  | "trailers"
+  | "catalog"
+  | "all";
 
 export interface ClearResult {
   what: ClearTarget;
