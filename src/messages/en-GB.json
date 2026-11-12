@@ -471,10 +471,10 @@
   "tab.source.openSettings": "Open plugin settings",
   "test.testing": "Testing…",
   "dp.settings.scrapers": "Media scrapers",
-  "dp.settings.scrapersHint": "Rules run in order; the first that answers provides a scene's shots or trailer. A reachable host is loaded by the browser; a blocked one is cached by the backend.",
+  "dp.settings.scrapersHint": "Rules run in order; the first that answers provides a scene's shots or trailer. Media a browser can load directly is loaded there; everything else is cached by the server.",
   "dp.settings.scraper.shots": "Shots",
   "dp.settings.scraper.trailer": "Trailer",
-  "dp.settings.scraper.browser": "Browser",
+  "dp.settings.scraper.browser": "Browser direct",
   "dp.settings.scraper.server": "Server cache",
   "dp.settings.scraper.unchecked": "Not checked",
   "dp.settings.scraper.checking": "Checking…",
@@ -483,5 +483,12 @@
   "dp.settings.scraper.testHint": "Checks each auto shot host in this browser (reused for 24 hours) and every media host from the Stash host (kept until the next test).",
   "dp.settings.scraper.testButton": "Connection test",
   "dp.settings.scraper.empty": "No scraper rules are installed.",
-  "dp.settings.scraper.backend": "Backend"
+  "dp.settings.scraper.backend": "Server cache",
+  "dp.settings.scraper.drag": "Drag to reorder",
+  "dp.settings.scraper.rule": "Rule",
+  "dp.settings.scraper.media": "Media",
+  "dp.settings.scraper.policy": "Route",
+  "dp.settings.scraper.frontend": "Browser direct",
+  "dp.settings.scraper.checked": "Server check",
+  "dp.settings.scraper.unavailable": "Unavailable"
 }

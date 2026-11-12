@@ -102,10 +102,17 @@ function mediaLine(
       : (media.hosts[0] ?? "").replace(/^\./, "")) || "";
   const backendVerdict = backendHost ? backend[backendHost] : undefined;
   // An auto host that failed is served by the backend, so the row states the
-  // chain that actually runs.
+  // chain that actually runs. When that route is known blocked too, neither
+  // side can load the media; the row says so rather than promising the cache.
   const server = !auto || (verdict !== undefined && !verdict.ok);
+  const unavailable =
+    server && backendVerdict !== undefined && !backendVerdict.ok;
   const policy = t(
-    server ? "dp.settings.scraper.server" : "dp.settings.scraper.browser"
+    unavailable
+      ? "dp.settings.scraper.unavailable"
+      : server
+        ? "dp.settings.scraper.server"
+        : "dp.settings.scraper.browser"
   );
   const status = verdict
     ? t(
@@ -140,21 +147,27 @@ function mediaLine(
 
   return (
     <span className="sdr-scraper-line" key={kind}>
-      <span className="sdr-scraper-kind">
+      <span className="sdr-scraper-cell sdr-scraper-kind">
         {t(`dp.settings.scraper.${kind}`)}
       </span>
-      <Badge variant="light">{policy}</Badge>
-      {auto ? <Badge variant={variant}>{status}</Badge> : null}
-      {backendHost ? (
-        <>
-          <Badge variant="light">{t("dp.settings.scraper.backend")}</Badge>
+      <span className="sdr-scraper-cell">
+        <Badge variant={unavailable ? "secondary" : "info"}>{policy}</Badge>
+      </span>
+      <span className="sdr-scraper-cell">
+        {auto ? (
+          <Badge variant={variant}>{status}</Badge>
+        ) : (
+          <span className="sdr-scraper-none">—</span>
+        )}
+      </span>
+      <span className="sdr-scraper-cell">
+        {backendHost ? (
           <Badge variant={backendVariant}>{backendStatus}</Badge>
-          {backendAge ? (
-            <span className="sdr-scraper-age">{backendAge}</span>
-          ) : null}
-        </>
-      ) : null}
-      <span className="sdr-scraper-hosts">{media.hosts.join(" · ")}</span>
+        ) : (
+          <span className="sdr-scraper-none">—</span>
+        )}
+      </span>
+      <span className="sdr-scraper-cell sdr-scraper-age">{backendAge}</span>
     </span>
   );
 }
@@ -243,32 +256,8 @@ export function ScraperChainSection(): unknown {
       heading={t("dp.settings.scrapers")}
       sub={t("dp.settings.scrapersHint")}
     >
-      {rules === null ? null : rules.length === 0 ? (
-        <p className="sdr-source-empty">{t("dp.settings.scraper.empty")}</p>
-      ) : (
-        <div className="sdr-source-list">
-          {rules.map((rule, index) => (
-            <div
-              className="sdr-source-row sdr-scraper-row"
-              key={rule.id || index}
-            >
-              <span className="sdr-source-who">
-                <span className="sdr-source-name">
-                  {index + 1}. {rule.name}
-                </span>
-                <span className="sdr-source-endpoint">{rule.id}</span>
-              </span>
-              <span className="sdr-scraper-media">
-                {KINDS.map((kind) =>
-                  rule[kind]
-                    ? mediaLine(kind, rule[kind], verdicts, backend, checking)
-                    : null
-                )}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
+      {/* The test owns the list below it: the button checks the chain, the
+          header names the columns, and the rows are the answer. */}
       <Setting
         heading={t("dp.settings.scraper.testButton")}
         sub={t("dp.settings.scraper.testHint")}
@@ -285,6 +274,50 @@ export function ScraperChainSection(): unknown {
             : t("dp.settings.scraper.testButton")}
         </Button>
       </Setting>
+      {rules === null ? null : rules.length === 0 ? (
+        <p className="sdr-source-empty">{t("dp.settings.scraper.empty")}</p>
+      ) : (
+        <div className="sdr-scraper-block">
+          <div className="sdr-scraper-head">
+            <span className="sdr-scraper-head-rule">
+              {t("dp.settings.scraper.rule")}
+            </span>
+            <span className="sdr-scraper-head-grid">
+              <span>{t("dp.settings.scraper.media")}</span>
+              <span>{t("dp.settings.scraper.policy")}</span>
+              <span>{t("dp.settings.scraper.frontend")}</span>
+              <span>{t("dp.settings.scraper.backend")}</span>
+              <span>{t("dp.settings.scraper.checked")}</span>
+            </span>
+          </div>
+          <div className="sdr-source-list">
+            {rules.map((rule) => (
+              <div className="sdr-source-row sdr-scraper-row" key={rule.id}>
+                {/* The same grip as the source order list. Dragging is not
+                    wired yet; the row shape and the handle are the
+                    placeholder for it. */}
+                <span
+                  className="sdr-source-grip"
+                  title={t("dp.settings.scraper.drag")}
+                  aria-hidden="true"
+                >
+                  ⠿
+                </span>
+                <span className="sdr-source-who">
+                  <span className="sdr-source-name">{rule.name}</span>
+                </span>
+                <span className="sdr-scraper-media">
+                  {KINDS.map((kind) =>
+                    rule[kind]
+                      ? mediaLine(kind, rule[kind], verdicts, backend, checking)
+                      : null
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </SettingSection>
   );
 }

@@ -471,11 +471,11 @@
   "tab.source.openSettings": "打開外掛設定",
   "test.testing": "測試中…",
   "dp.settings.scrapers": "媒體抓取鏈",
-  "dp.settings.scrapersHint": "規則依序執行，第一個有結果的提供劇照或預告。瀏覽器能存取的媒體直接載入，存取不到的交由後端快取。",
+  "dp.settings.scrapersHint": "規則依序執行，第一個有結果的提供劇照或預告。瀏覽器直連能載入的媒體直接載入，載入不到的交由伺服器快取。",
   "dp.settings.scraper.shots": "劇照",
   "dp.settings.scraper.trailer": "預告",
-  "dp.settings.scraper.browser": "瀏覽器",
-  "dp.settings.scraper.server": "後端快取",
+  "dp.settings.scraper.browser": "瀏覽器直連",
+  "dp.settings.scraper.server": "伺服器快取",
   "dp.settings.scraper.unchecked": "未檢測",
   "dp.settings.scraper.checking": "檢測中…",
   "dp.settings.scraper.reachable": "可存取",
@@ -483,5 +483,12 @@
   "dp.settings.scraper.testHint": "從目前瀏覽器檢測自動劇照主機（重複使用 24 小時），並從 Stash 主機檢測每個媒體主機（保留到下次測試）。",
   "dp.settings.scraper.testButton": "連線測試",
   "dp.settings.scraper.empty": "沒有安裝抓取規則。",
-  "dp.settings.scraper.backend": "後端"
+  "dp.settings.scraper.backend": "伺服器快取",
+  "dp.settings.scraper.drag": "拖曳排序",
+  "dp.settings.scraper.rule": "規則",
+  "dp.settings.scraper.media": "媒體",
+  "dp.settings.scraper.policy": "鏈路",
+  "dp.settings.scraper.frontend": "瀏覽器直連",
+  "dp.settings.scraper.checked": "伺服器檢測",
+  "dp.settings.scraper.unavailable": "不可用"
 }

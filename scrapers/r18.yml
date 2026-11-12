@@ -1,6 +1,6 @@
 # r18.dev: one JSON request provides the gallery and DMM's free preview.
 id: r18
-name: r18.dev
+name: R18.dev
 order: 10
 
 match:

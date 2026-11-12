@@ -471,11 +471,11 @@
   "tab.source.openSettings": "打开插件设置",
   "test.testing": "测试中…",
   "dp.settings.scrapers": "媒体抓取链",
-  "dp.settings.scrapersHint": "规则按顺序执行，第一个有结果的提供剧照或预告。浏览器能访问的媒体直接加载，访问不到的交由后端缓存。",
+  "dp.settings.scrapersHint": "规则按顺序执行，第一个有结果的提供剧照或预告。浏览器直连能加载的媒体直接加载，加载不到的交由服务器缓存。",
   "dp.settings.scraper.shots": "剧照",
   "dp.settings.scraper.trailer": "预告",
-  "dp.settings.scraper.browser": "浏览器",
-  "dp.settings.scraper.server": "后端缓存",
+  "dp.settings.scraper.browser": "浏览器直连",
+  "dp.settings.scraper.server": "服务器缓存",
   "dp.settings.scraper.unchecked": "未检测",
   "dp.settings.scraper.checking": "检测中…",
   "dp.settings.scraper.reachable": "可访问",
@@ -483,5 +483,12 @@
   "dp.settings.scraper.testHint": "从当前浏览器检测自动剧照主机（复用 24 小时），并从 Stash 主机检测每个媒体主机（保留到下次测试）。",
   "dp.settings.scraper.testButton": "连接测试",
   "dp.settings.scraper.empty": "没有安装抓取规则。",
-  "dp.settings.scraper.backend": "后端"
+  "dp.settings.scraper.backend": "服务器缓存",
+  "dp.settings.scraper.drag": "拖动排序",
+  "dp.settings.scraper.rule": "规则",
+  "dp.settings.scraper.media": "媒体",
+  "dp.settings.scraper.policy": "链路",
+  "dp.settings.scraper.frontend": "浏览器直连",
+  "dp.settings.scraper.checked": "服务器检测",
+  "dp.settings.scraper.unavailable": "不可用"
 }

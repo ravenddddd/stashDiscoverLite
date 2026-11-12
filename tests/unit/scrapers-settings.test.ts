@@ -17,7 +17,7 @@ const chain = vi.hoisted(() => ({
   rules: [
     {
       id: "r18",
-      name: "r18.dev",
+      name: "R18.dev",
       order: 10,
       shots: {
         cache: "auto",
@@ -28,7 +28,7 @@ const chain = vi.hoisted(() => ({
     },
     {
       id: "data18",
-      name: "data18.com",
+      name: "DATA18",
       order: 20,
       shots: { cache: "always", hosts: ["dt18.com"], sample: "" },
       trailer: { hosts: ["dt18.com"] },
@@ -114,16 +114,39 @@ describe("ScraperChainSection", () => {
     const container = await mount();
     const text = container.textContent ?? "";
 
-    expect(text).toContain("1. r18.dev");
-    expect(text).toContain("2. data18.com");
-    expect(text).toContain("pics.dmm.co.jp");
-    expect(text).toContain("dt18.com");
+    expect(text).toContain("R18.dev");
+    expect(text).toContain("DATA18");
+    // The rule id is internal; the row shows the name alone.
+    const firstRow = container.querySelector(".sdr-scraper-row");
+    expect(firstRow?.querySelector(".sdr-source-endpoint")).toBeNull();
+    expect(firstRow?.querySelector(".sdr-source-name")?.textContent).toBe(
+      "R18.dev"
+    );
+    // The hosts are the check's key, not a column of their own.
+    expect(text).not.toContain("pics.dmm.co.jp");
+    // The source list's grip, styled for the future drag; one per rule.
+    const grips = container.querySelectorAll(".sdr-source-grip");
+    expect(grips).toHaveLength(2);
+    expect(grips[0]?.getAttribute("title")).toBe("Drag to reorder");
+    // The test owns the list: the button comes first, then the column header,
+    // whose labels name the aligned columns.
+    const markup = container.innerHTML;
+    expect(markup.indexOf("Connection test")).toBeLessThan(
+      markup.indexOf("sdr-scraper-head")
+    );
+    expect(text).toContain("Rule");
+    expect(text).toContain("Media");
+    expect(text).toContain("Route");
+    expect(text).toContain("Browser direct");
+    expect(text).toContain("Server cache");
+    expect(text).toContain("Server check");
     // The one auto shot host was checked on mount; the always media was not.
     expect(net.testHost).toHaveBeenCalledTimes(1);
     expect(text).toContain("Reachable");
     expect(text).toContain("Blocked");
     expect(text).toContain("Server cache");
-    expect(text).toContain("Backend");
+    // The r18 trailer's backend is blocked in the fixture: no route is left.
+    expect(text).toContain("Unavailable");
     expect(text).toContain("just now");
 
     // The first visit asks the backend for every declared host.

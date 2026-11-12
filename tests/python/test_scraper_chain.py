@@ -13,14 +13,14 @@ from backend.store import db, schema
 RULES = [
     {
         "id": "r18",
-        "name": "r18.dev",
+        "name": "R18.dev",
         "order": 10,
         "shots": {"cache": "auto", "hosts": ["pics.dmm.co.jp"]},
         "trailer": {"hosts": ["dmm.co.jp"]},
     },
     {
         "id": "data18",
-        "name": "data18.com",
+        "name": "DATA18",
         "order": 20,
         "shots": {"cache": "always", "hosts": ["dt18.com"]},
         "trailer": {"hosts": ["dt18.com"]},

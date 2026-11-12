@@ -1427,32 +1427,55 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   .sdr-source-counts { display: none; }
 }
 
-/* The scraper chain: one row per rule, its media lines on the right. Unlike
-   the source counts, the host verdict is the point, so it never gives way. */
-.sdr-scraper-media {
-  align-items: flex-end;
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  gap: 6px;
+/* The scraper chain: the connection test owns a table-like answer under it.
+   One row per rule; the five right-hand columns are shared by the header and
+   the two media lines, so their badges line up down the list. The name and
+   the grip sit on the row's centre line, against the two media lines. */
+.sdr-scraper-row { align-items: center; }
+.sdr-scraper-block {
+  --sdr-scraper-kind-w: 44px;
+  --sdr-scraper-policy-w: 88px;
+  --sdr-scraper-status-w: 84px;
+  --sdr-scraper-age-w: 76px;
+  --sdr-scraper-gap: 8px;
 }
-.sdr-scraper-line {
+.sdr-scraper-head {
+  align-items: center;
+  color: var(--sdr-sx-tx3);
+  display: flex;
+  font-size: 11px;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 8px 15px 4px;
+}
+/* The source rows start their name after the grip; the header follows. */
+.sdr-scraper-head-rule { padding-left: 24px; }
+.sdr-scraper-head-grid,
+.sdr-scraper-media {
+  align-items: center;
+  column-gap: var(--sdr-scraper-gap);
+  display: grid;
+  grid-template-columns:
+    var(--sdr-scraper-kind-w) var(--sdr-scraper-policy-w)
+    var(--sdr-scraper-status-w) var(--sdr-scraper-status-w)
+    var(--sdr-scraper-age-w);
+  justify-items: center;
+}
+.sdr-scraper-head-grid > span { text-align: center; }
+.sdr-scraper-media { flex: 0 0 auto; }
+/* The line is a wrapper only: its cells join the media grid as one row. */
+.sdr-scraper-line { display: contents; }
+.sdr-scraper-cell {
   align-items: center;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
+  justify-content: center;
 }
 .sdr-scraper-kind {
   color: var(--sdr-sx-tx2);
   font-size: 12px;
-  min-width: 52px;
-  text-align: right;
 }
-.sdr-scraper-hosts {
-  color: var(--sdr-sx-tx3);
-  font-size: 11.5px;
-}
+/* A column that does not apply to this media (a trailer has no browser pass). */
+.sdr-scraper-none { color: var(--sdr-sx-tx3); }
 /* When the backend's answer was taken: the value is kept, not re-probed. */
 .sdr-scraper-age {
   color: var(--sdr-sx-tx3);
@@ -1464,8 +1487,26 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
     flex-direction: column;
     gap: 6px;
   }
-  .sdr-scraper-media { align-items: flex-start; width: 100%; }
-  .sdr-scraper-line { justify-content: flex-start; }
+  /* There is no drag on a phone, and the handle would take a line of its own. */
+  .sdr-scraper-row .sdr-source-grip { display: none; }
+  /* The column header needs the width it does not have; the lines go back to
+     a wrapped row, with the status words still in the same order. */
+  .sdr-scraper-head { display: none; }
+  .sdr-scraper-media {
+    align-items: flex-start;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+  }
+  .sdr-scraper-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-start;
+    width: 100%;
+  }
+  .sdr-scraper-cell { justify-content: flex-start; }
   .sdr-scraper-kind { text-align: left; }
 }
 

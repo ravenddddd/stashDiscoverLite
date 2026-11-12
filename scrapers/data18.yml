@@ -1,7 +1,7 @@
 # data18.com: the photo list is a standalone endpoint; the preview sits in
 # the scene's media frame behind the age gate.
 id: data18
-name: data18.com
+name: DATA18
 order: 20
 
 match:
