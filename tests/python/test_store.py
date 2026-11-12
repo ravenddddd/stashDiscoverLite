@@ -1687,6 +1687,28 @@ class StoreTest(unittest.TestCase):
         )
         self.assertEqual([row["id"] for row in scope["scenes"]], ["s2"])
 
+    def test_a_reupsert_rebuilds_the_tag_links(self):
+        self.upsert(
+            scene(
+                "s1",
+                tags=[
+                    {"id": "t1", "name": "VR"},
+                    {"id": "t2", "name": "Solowork"},
+                ],
+            )
+        )
+        # The source drops t2 the next time the scene is read.
+        self.upsert(scene("s1", tags=[{"id": "t1", "name": "VR"}]))
+
+        dropped = self.run_op(
+            "catalog.scenes", {"endpoint": ENDPOINT, "tag": "t2"}
+        )
+        self.assertEqual(dropped["count"], 0)
+        kept = self.run_op(
+            "catalog.scenes", {"endpoint": ENDPOINT, "tag": "t1"}
+        )
+        self.assertEqual([row["id"] for row in kept["scenes"]], ["s1"])
+
     def test_removing_scenes_drops_their_tag_links(self):
         self.upsert(scene("s1", tags=[{"id": "t1", "name": "VR"}]))
         result = self.run_op(

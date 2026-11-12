@@ -272,7 +272,13 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir=""):
         _upsert_box_performer(conn, endpoint, performer, now)
 
     # Tags keep their JSON on the row (the card shows them) and an indexed
-    # link here, so a subscribed tag can be read like a performer.
+    # link here, so a subscribed tag can be read like a performer. The links
+    # are rebuilt like the performers': a tag the source has dropped must stop
+    # answering the tag filter, the tag counts and the tag pages.
+    conn.execute(
+        "DELETE FROM scene_tags WHERE endpoint=? AND box_scene_id=?",
+        (endpoint, scene_id),
+    )
     for tag in tags:
         tag_id = str(tag.get("id") or "").strip()
         if not tag_id:
