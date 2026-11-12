@@ -1243,8 +1243,6 @@ class StoreTest(unittest.TestCase):
     def test_the_shots_fetch_falls_back_to_data18(self):
         from unittest import mock
 
-        from backend.services import data18
-
         self.upsert(
             scene(
                 "s1",
@@ -1549,9 +1547,6 @@ class StoreTest(unittest.TestCase):
 
     def test_every_data18_shot_gets_a_local_file(self):
         from unittest import mock
-
-        from backend.services import data18
-        from backend.store import images
 
         self.upsert(
             scene(

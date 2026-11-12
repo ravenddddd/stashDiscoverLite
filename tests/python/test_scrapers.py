@@ -38,13 +38,25 @@ DATA18 = {
     "name": "data18.com",
     "order": 20,
     "match": [r"data18\.(?:com|test)/scenes/(?P<site>\d)(?P<scene>\d{2,})"],
+    "session": {
+        "headers": {"User-Agent": "test-agent"},
+        "cookies": [
+            {
+                "url": "https://data18.test",
+                "domain": ".data18.test",
+                "path": "/",
+                "name": "data_user_captcha",
+                "value": "1",
+            }
+        ],
+    },
     "requests": {
         "photos": {
             "url": "https://data18.test/photos?s={site}&id={scene}",
             "headers": {"Referer": "https://data18.test/"},
-            "transport": "data18",
+            "session": True,
         },
-        "page": {"url": "{url}", "transport": "data18"},
+        "page": {"url": "{url}", "session": True},
     },
     "shots": {
         "from": "photos",
@@ -76,14 +88,41 @@ DATA18 = {
                 "request": {
                     "url": "https://data18.test{loadPath}",
                     "headers": {"Referer": "{url}"},
-                    "transport": "data18",
-                    "public": True,
+                    "session": True,
+                    "cookies": {"last_media": "scene-0"},
                 },
                 "extract": {"html_regex": r"var videoURL = '([^']+\.mp4[^']*)'"},
             },
         ],
         "hosts": ["dt18.test"],
         "headers": {"Referer": "https://data18.test/"},
+        "fallback": {
+            "capture": {
+                "gallery": [
+                    {
+                        "from": "page",
+                        "regex": r"data18\.com/g/scenes/\d+/(\d+)",
+                    },
+                    {
+                        "from": "shots",
+                        "regex": r"imb\.dt18\.com/\d+/(\d+)/\d+/",
+                    },
+                ],
+                "shard": {
+                    "from": "shots",
+                    "regex": (
+                        r"(?:cvs\.dt18\.com/img/\d+/|imb\.dt18\.com/)"
+                        r"([^/]+)/\d+/\d+/"
+                    ),
+                },
+            },
+            "url": (
+                "https://cvs.dt18.com/scenes/"
+                "{site}/{shard}/{gallery}/{scene}.mp4"
+            ),
+            "headers": {"Referer": "https://www.data18.com/"},
+            "method": "HEAD",
+        },
     },
 }
 
@@ -157,7 +196,7 @@ class ScraperTest(unittest.TestCase):
             '<img src="https://imb.dt18.test/338/3018/398922/th8_2/01.jpg">'
         )
         with mock.patch.object(
-            scrapers.data18, "fetch", return_value=body
+            scrapers, "_session_request", return_value=body
         ):
             shots, _trailer, cache, _source, _matched = scrapers.find(
                 self.dir, [{"url": "https://data18.test/scenes/1398922-x"}]
@@ -172,15 +211,66 @@ class ScraperTest(unittest.TestCase):
         )
         self.assertEqual(cache, "always")
 
+    def test_the_data18_fallback_rebuilds_the_mp4(self):
+        ctx = {
+            "url": "https://data18.test/scenes/1398922-x",
+            "site": "1",
+            "scene": "398922",
+            "_shots": ["https://imb.dt18.com/338/12345/398922/t01.jpg"],
+            "_requests": {
+                "data18:page": (
+                    '<a href="https://www.data18.com/g/scenes/1398922/12345">'
+                    "gallery</a>"
+                )
+            },
+        }
+        with mock.patch.object(
+            scrapers.net, "request", return_value=(200, "", {})
+        ) as request:
+            url = scrapers._fallback(DATA18, DATA18["trailer"], ctx)
+        self.assertEqual(
+            url, "https://cvs.dt18.com/scenes/1/338/12345/398922.mp4"
+        )
+        request.assert_called_once()
+        self.assertEqual(request.call_args.kwargs["method"], "HEAD")
+
+    def test_the_data18_fallback_takes_the_gallery_from_the_stills(self):
+        ctx = {
+            "url": "https://data18.test/scenes/1398685-x",
+            "site": "1",
+            "scene": "398685",
+            "_shots": ["https://imb.dt18.com/344/3009/398685/t01.jpg"],
+            "_requests": {"data18:page": "<html>no gallery link</html>"},
+        }
+        with mock.patch.object(
+            scrapers.net, "request", return_value=(200, "", {})
+        ):
+            url = scrapers._fallback(DATA18, DATA18["trailer"], ctx)
+        self.assertEqual(
+            url, "https://cvs.dt18.com/scenes/1/344/3009/398685.mp4"
+        )
+
+    def test_the_data18_fallback_skips_an_incomplete_path(self):
+        ctx = {
+            "url": "https://data18.test/scenes/1398922-x",
+            "site": "1",
+            "scene": "398922",
+            "_shots": ["https://example.test/no-shard.jpg"],
+            "_requests": {"data18:page": "<html>no gallery link</html>"},
+        }
+        with mock.patch.object(scrapers.net, "request") as request:
+            self.assertEqual(
+                scrapers._fallback(DATA18, DATA18["trailer"], ctx), ""
+            )
+        request.assert_not_called()
+
     def test_the_data18_trailer_walks_two_steps(self):
         self.install(DATA18)
         page = '<script>$("#sinit").load("/frame/1")</script>'
         frame = "var videoURL = 'https://cvs.dt18.test/scenes/1/399097.mp4'"
         with mock.patch.object(
-            scrapers.data18, "fetch", return_value=page
-        ), mock.patch.object(
-            scrapers.data18, "fetch_public", return_value=frame
-        ) as frame_get:
+            scrapers, "_session_request", side_effect=[page, frame]
+        ) as fetch:
             trailer = scrapers.trailer_only(
                 self.dir, [{"url": "https://data18.test/scenes/1399097-y"}]
             )
@@ -188,7 +278,12 @@ class ScraperTest(unittest.TestCase):
         self.assertEqual(
             trailer, "https://cvs.dt18.test/scenes/1/399097.mp4"
         )
-        self.assertIn("/frame/1", frame_get.call_args[0][0])
+        self.assertEqual(fetch.call_count, 2)
+        self.assertIn("/frame/1", fetch.call_args_list[1][0][1])
+        # The frame asks for the real video with the stale media cookie.
+        self.assertEqual(
+            fetch.call_args_list[1][0][4], {"last_media": "scene-0"}
+        )
 
     def test_a_dmm_only_scene_yields_a_trailer_and_no_shots(self):
         self.install(DMM)
@@ -376,8 +471,8 @@ class ScraperTest(unittest.TestCase):
         with mock.patch.object(
             scrapers.net, "request", side_effect=fetch
         ), mock.patch.object(
-            scrapers.data18,
-            "fetch",
+            scrapers,
+            "_session_request",
             return_value=(
                 '<img src="https://cvs.dt18.test/img/3/6/th8/01.jpg">'
             ),

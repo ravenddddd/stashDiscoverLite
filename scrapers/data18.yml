@@ -7,6 +7,21 @@ order: 20
 match:
   - 'data18\.com/scenes/(?P<site>\d)(?P<scene>\d{2,})'
 
+# Stash's own data18 scraper answers with one static captcha cookie; the page
+# and photo requests work with it. The UA matters too: data18 only answers
+# browser-shaped requests.
+session:
+  headers:
+    User-Agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36'
+    Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+    Accept-Language: 'en-US,en;q=0.9'
+  cookies:
+    - url: 'https://www.data18.com'
+      domain: '.data18.com'
+      path: '/'
+      name: 'data_user_captcha'
+      value: '1'
+
 probe:
   backend:
     request: photos
@@ -22,10 +37,10 @@ requests:
     headers:
       Referer: 'https://www.data18.com/'
     ajax: true
-    transport: data18
+    session: true
   page:
     url: '{url}'
-    transport: data18
+    session: true
 
 shots:
   from: photos
@@ -60,11 +75,35 @@ trailer:
         headers:
           Referer: '{url}'
         ajax: true
-        transport: data18
-        public: true
+        session: true
+        # The frame answers the trailer-preload variant when `last_media`
+        # names the scene just visited; the stale value asks for the real
+        # video URL instead.
+        cookies:
+          last_media: scene-0
       extract:
         html_regex: >-
           var videoURL = '([^']+\.mp4[^']*)'
+  # The media frame no longer always carries the player. The scene page links
+  # its gallery and the stills carry the shard, so the mp4 path is
+  # deterministic; a HEAD confirms it.
+  fallback:
+    capture:
+      gallery:
+        # Older pages link the gallery; newer `imb` stills carry it in the
+        # path (`imb.dt18.com/<shard>/<gallery>/<scene>/`).
+        - from: page
+          regex: 'data18\.com/g/scenes/\d+/(\d+)'
+        - from: shots
+          regex: 'imb\.dt18\.com/\d+/(\d+)/\d+/'
+      shard:
+        from: shots
+        regex: '(?:cvs\.dt18\.com/img/\d+/|imb\.dt18\.com/)([^/]+)/\d+/\d+/'
+    url: 'https://cvs.dt18.com/scenes/{site}/{shard}/{gallery}/{scene}.mp4'
+    headers:
+      User-Agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36'
+      Referer: 'https://www.data18.com/'
+    method: HEAD
   # The backend always downloads the preview: Stash's page cannot play an
   # external video, and this CDN wants a Referer a <video> cannot send.
   hosts:

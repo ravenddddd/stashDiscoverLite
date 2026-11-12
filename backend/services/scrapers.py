@@ -24,7 +24,6 @@ import re
 import urllib.parse
 
 from .. import log, net
-from . import data18
 
 RULES_DIR = "assets/scrapers"
 REQUEST_TIMEOUT_S = 25
@@ -226,17 +225,59 @@ def _http(url, headers=None, ajax=False, public=False):
     return body
 
 
-def _data18(url, headers=None, ajax=False, public=False):
-    """The data18 transport: its age-gate opener and stale-cookie frame."""
-    referer = (headers or {}).get("Referer")
-    if public:
-        return data18.fetch_public(
-            url, ajax=ajax, referer=referer, cookie=data18.cookie_header()
+TRANSPORTS = {"http": _http}
+
+
+def _cookie_applies(spec, url):
+    """Whether a declared cookie belongs on this request's URL."""
+    try:
+        parsed = urllib.parse.urlsplit(url)
+        host = (parsed.hostname or "").lower()
+        path = parsed.path or "/"
+    except ValueError:
+        return False
+    try:
+        declared = urllib.parse.urlsplit(str(spec.get("url") or ""))
+    except ValueError:
+        declared = None
+    domain = str(
+        spec.get("domain") or (declared.hostname if declared else "") or ""
+    ).strip().lower()
+    if not domain or not host:
+        return False
+    if domain.startswith("."):
+        if host != domain[1:] and not host.endswith(domain):
+            return False
+    elif host != domain:
+        return False
+    return path.startswith(str(spec.get("path") or "/"))
+
+
+def _session_request(rule, url, headers, ajax, cookies):
+    """A request with the rule's declared cookies and one-shot overrides."""
+    session = rule.get("session") or {}
+    merged = {
+        str(name): str(value)
+        for name, value in (session.get("headers") or {}).items()
+    }
+    merged.update(headers or {})
+    if ajax:
+        merged.setdefault("X-Requested-With", "XMLHttpRequest")
+    pairs = {}
+    for spec in session.get("cookies") or []:
+        if not isinstance(spec, dict):
+            continue
+        name = str(spec.get("name") or "").strip()
+        if name and _cookie_applies(spec, url):
+            pairs[name] = str(spec.get("value") or "")
+    for name, value in (cookies or {}).items():
+        if str(name).strip():
+            pairs[str(name)] = str(value)
+    if pairs:
+        merged["Cookie"] = "; ".join(
+            f"{name}={value}" for name, value in pairs.items()
         )
-    return data18.fetch(url, ajax=ajax, referer=referer)
-
-
-TRANSPORTS = {"http": _http, "data18": _data18}
+    return _http(url, headers=merged)
 
 
 def _fetch(rule, spec, ctx):
@@ -254,17 +295,26 @@ def _fetch(rule, spec, ctx):
 
     url = _fill(request.get("url"), ctx)
     headers = {
-        str(key): _fill(value, ctx)
-        for key, value in (request.get("headers") or {}).items()
+        str(header): _fill(value, ctx)
+        for header, value in (request.get("headers") or {}).items()
     }
-    transport = str(request.get("transport") or "http").lower()
-    fetch = TRANSPORTS.get(transport) or _http
-    body = fetch(
-        url,
-        headers=headers,
-        ajax=request.get("ajax") is True,
-        public=request.get("public") is True,
-    )
+    if request.get("session") is True:
+        body = _session_request(
+            rule,
+            url,
+            headers,
+            request.get("ajax") is True,
+            request.get("cookies") or {},
+        )
+    else:
+        transport = str(request.get("transport") or "http").lower()
+        fetch = TRANSPORTS.get(transport) or _http
+        body = fetch(
+            url,
+            headers=headers,
+            ajax=request.get("ajax") is True,
+            public=request.get("public") is True,
+        )
     if key:
         cache[key] = body
     return body
@@ -350,7 +400,11 @@ def _run_media(rule, spec, ctx):
     if "steps" in spec:
         values = []
         for step in spec.get("steps") or []:
-            body = _fetch(rule, step.get("from") or step.get("request") or {}, ctx)
+            body = _fetch(
+                rule,
+                step.get("from") or step.get("request") or {},
+                ctx,
+            )
             values = _post(_extract(step, body), step)
             if not values:
                 return []
@@ -359,7 +413,11 @@ def _run_media(rule, spec, ctx):
                 continue
             return values
         return []
-    body = _fetch(rule, spec.get("from") or spec.get("request") or {}, ctx)
+    body = _fetch(
+        rule,
+        spec.get("from") or spec.get("request") or {},
+        ctx,
+    )
     return _post(_extract(spec, body), spec)
 
 
@@ -379,6 +437,107 @@ def _probe(rule, ctx):
         return True
     except Exception:
         return False
+
+
+def _fallback(rule, spec, ctx):
+    """Builds and probes a media URL when the page no longer carries it.
+
+    A rule can describe where the pieces live (`capture`) and the URL they
+    form. A capture may be a list of attempts: a page link first, the stills
+    as the fallback. The probe is a HEAD; a 2xx answer is the media URL.
+    """
+    fallback = spec.get("fallback") or {}
+    if not fallback:
+        return ""
+    captures = fallback.get("capture") or {}
+    template = str(fallback.get("url") or "")
+
+    def specs_of(value):
+        return value if isinstance(value, list) else [value]
+
+    def of_source(value, source):
+        return [
+            item
+            for item in specs_of(value)
+            if isinstance(item, dict) and item.get("from") == source
+        ]
+
+    def capture(name, capture_spec):
+        source = str(capture_spec.get("from") or "")
+        pattern = str(capture_spec.get("regex") or "")
+        if not pattern:
+            return
+        if source == "shots":
+            values = [str(url) for url in ctx.get("_shots") or []]
+        else:
+            body = (ctx.get("_requests") or {}).get(
+                "{}:{}".format(rule.get("id"), source)
+            )
+            if body is None:
+                try:
+                    body = _fetch(rule, source, ctx)
+                except Exception:
+                    body = ""
+            values = [str(body)] if body else []
+        for value in values:
+            try:
+                found = re.search(pattern, value)
+            except re.error:
+                found = None
+            if found and found.groups():
+                ctx[name] = found.group(1)
+                return
+
+    # The page/request attempts come first: they are already cached, and a
+    # missing piece that only the page can supply means there is no path.
+    for name, value in captures.items():
+        if str(ctx.get(name) or ""):
+            continue
+        for capture_spec in specs_of(value):
+            if not isinstance(capture_spec, dict):
+                continue
+            if capture_spec.get("from") == "shots":
+                continue
+            capture(str(name), capture_spec)
+            if ctx.get(name):
+                break
+    for key in _PLACEHOLDER_RE.findall(template):
+        if key == "url" or str(ctx.get(key) or "").strip():
+            continue
+        if of_source(captures.get(key), "shots"):
+            continue
+        return ""
+    if (
+        any(of_source(value, "shots") for value in captures.values())
+        and not ctx.get("_shots")
+        and rule.get("shots")
+    ):
+        try:
+            ctx["_shots"] = _run_media(rule, rule["shots"], ctx)
+        except Exception:
+            ctx["_shots"] = []
+    for name, value in captures.items():
+        if str(ctx.get(name) or ""):
+            continue
+        for capture_spec in of_source(value, "shots"):
+            capture(str(name), capture_spec)
+            if ctx.get(name):
+                break
+    for key in _PLACEHOLDER_RE.findall(template):
+        if key != "url" and not str(ctx.get(key) or "").strip():
+            return ""
+    url = _fill(template, ctx)
+    if not url:
+        return ""
+    headers = {
+        str(header): _fill(value, ctx)
+        for header, value in (fallback.get("headers") or {}).items()
+    }
+    method = str(fallback.get("method") or "HEAD").upper()
+    status, _body, _headers = net.request(
+        url, method=method, headers=headers, timeout=REQUEST_TIMEOUT_S
+    )
+    return url if 200 <= status < 300 else ""
 
 
 def _rule_context(rule, urls):
@@ -409,12 +568,14 @@ def find(plugin_dir, urls):
         usable_shots = bool(rule.get("shots")) and _shots_rule_usable(rule)
         if usable_shots:
             matched = True
+        ctx["_shots"] = []
         if not shots and usable_shots:
             try:
                 values = _run_media(rule, rule["shots"], ctx)
             except Exception as exc:
                 log.warn(f"scraper {rule.get('id')} shots: {exc}")
                 values = []
+            ctx["_shots"] = values
             if values:
                 shots = values
                 shots_cache = str(rule["shots"].get("cache") or "auto")
@@ -425,6 +586,12 @@ def find(plugin_dir, urls):
             except Exception as exc:
                 log.warn(f"scraper {rule.get('id')} trailer: {exc}")
                 values = []
+            if not values and rule["trailer"].get("fallback"):
+                values = [
+                    url
+                    for url in [_fallback(rule, rule["trailer"], ctx)]
+                    if url
+                ]
             if values:
                 trailer = values[0]
                 source = source or str(rule.get("id") or "")
@@ -529,6 +696,7 @@ def trailer_only(plugin_dir, urls):
             continue
         if not _probe(rule, ctx):
             continue
+        fallback = rule["trailer"].get("fallback") or {}
         try:
             values = _run_media(rule, rule["trailer"], ctx)
         except Exception as exc:
@@ -536,4 +704,8 @@ def trailer_only(plugin_dir, urls):
             values = []
         if values:
             return values[0]
+        if fallback:
+            found = _fallback(rule, rule["trailer"], ctx)
+            if found:
+                return found
     return ""
