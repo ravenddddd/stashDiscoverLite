@@ -206,6 +206,14 @@ function PluginSettingsSection(): unknown {
    */
   const enabled = (key: string, fallback: boolean): boolean =>
     settingFlag(value[key], fallback);
+  // The indexer's provider and its values.
+  const indexerType = text("indexerType") || "jackett";
+  const indexerUrl = text("indexerUrl");
+  const indexerKey = text("indexerKey");
+  const indexerOn = (): boolean => {
+    const configured = Boolean(indexerUrl.trim() && indexerKey.trim());
+    return enabled("indexerEnabled", configured);
+  };
   // The unreleased default: the word before its toggle names the current
   // state, and the toggle's pressed look repeats the toolbar's filter — on
   // means released only, so the two buttons read the same way.
@@ -431,47 +439,48 @@ function PluginSettingsSection(): unknown {
             only when it is on. Unset reads as "on when it was configured", so
             an existing setup is not hidden behind a switch on upgrade. */}
         <Setting
-          heading={t("dp.settings.jackett")}
-          sub={t("dp.settings.jackettHint")}
+          heading={t("dp.settings.indexer")}
+          sub={t("dp.settings.indexerHint")}
         >
           {cfg ? (
             <span className="sdr-dp-setting-controls">
               <IndexerStatus
-                url={text("jackettUrl")}
-                apiKey={text("jackettApiKey")}
-                on={enabled(
-                  "jackettEnabled",
-                  Boolean(text("jackettUrl") && text("jackettApiKey"))
-                )}
+                type={indexerType}
+                url={indexerUrl}
+                apiKey={indexerKey}
+                on={indexerOn()}
               />
               <Switch
-                id="sdr-dp-jackett-enabled"
-                checked={enabled(
-                  "jackettEnabled",
-                  Boolean(text("jackettUrl") && text("jackettApiKey"))
-                )}
-                onChange={(on) => save("jackettEnabled", on)}
+                id="sdr-dp-indexer-enabled"
+                checked={indexerOn()}
+                onChange={(on) => save("indexerEnabled", on)}
               />
             </span>
           ) : null}
         </Setting>
-        {cfg &&
-        enabled(
-          "jackettEnabled",
-          Boolean(text("jackettUrl") && text("jackettApiKey"))
-        ) ? (
+        {cfg && indexerOn() ? (
           <>
-            <Setting heading={t("dp.settings.jackettUrl")}>
-              <TextSetting
-                value={text("jackettUrl")}
-                onApply={(next) => save("jackettUrl", next)}
+            <Setting heading={t("dp.settings.indexerType")}>
+              <Select
+                value={indexerType}
+                options={[
+                  ["jackett", "Jackett"],
+                  ["prowlarr", "Prowlarr"],
+                ]}
+                onChange={(next) => save("indexerType", next)}
               />
             </Setting>
-            <Setting heading={t("dp.settings.jackettKey")}>
+            <Setting heading={t("dp.settings.indexerUrl")}>
               <TextSetting
-                value={text("jackettApiKey")}
+                value={indexerUrl}
+                onApply={(next) => save("indexerUrl", next)}
+              />
+            </Setting>
+            <Setting heading={t("dp.settings.indexerKey")}>
+              <TextSetting
+                value={indexerKey}
                 secret
-                onApply={(next) => save("jackettApiKey", next)}
+                onApply={(next) => save("indexerKey", next)}
               />
             </Setting>
           </>

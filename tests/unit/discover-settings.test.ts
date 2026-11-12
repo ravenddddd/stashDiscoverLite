@@ -143,7 +143,7 @@ describe("renderSettings", () => {
     const content = render();
     const text = content.textContent || "";
     expect(text).toContain("Plugin settings");
-    expect(text).toContain("Jackett and downloader");
+    expect(text).toContain("Indexer and downloader");
     expect(text).toContain("Subscription sync");
     // The module labels come from the catalog, not from a missing `en` field.
     expect(text).toContain("Sync now");
@@ -179,10 +179,11 @@ describe("renderSettings", () => {
     const headings = [...content.querySelectorAll("h3")].map((node) =>
       node.textContent?.trim()
     );
-    expect(headings).toContain("Jackett");
+    expect(headings).toContain("Indexer");
     expect(headings).toContain("Downloader");
     // Nothing configured: both start off, and the fields follow the switches.
-    expect(headings).not.toContain("Jackett URL");
+    expect(headings).not.toContain("Indexer URL");
+    expect(headings).not.toContain("Indexer type");
     expect(headings).not.toContain("Downloader URL");
   });
 

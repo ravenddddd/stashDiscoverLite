@@ -1,10 +1,10 @@
 /**
- * The categories each Jackett indexer understands.
+ * The categories each indexer understands.
  *
- * Jackett's Torznab surface answers `t=caps` per indexer with the categories
- * that site maps, including ids outside the standard Newznab range (M-Team
- * has 100401 among others). The panel asks only for the sites the user
- * selected and caches an answer for the page's lifetime.
+ * Jackett answers `t=caps` per indexer; Prowlarr answers the same ids from its
+ * indexer list. Either way the list includes ids outside the standard Newznab
+ * range (M-Team has 100401 among others). The panel asks only for the sites
+ * the user selected and caches an answer for the page's lifetime.
  */
 import { runPluginOp } from "./plugin-op";
 
@@ -16,7 +16,7 @@ export interface CategoryOption {
 const cache = new Map<string, CategoryOption[]>();
 
 /** Drops the session cache. Tests use it to keep cases independent. */
-export function resetJackettCaps(): void {
+export function resetIndexerCaps(): void {
   cache.clear();
 }
 
@@ -40,10 +40,10 @@ function parseCategories(value: unknown): CategoryOption[] {
 
 /**
  * The categories for every requested site, keyed by indexer id. Sites whose
- * answer was empty are asked again on the next call: Jackett may have been
+ * answer was empty are asked again on the next call: the indexer may have been
  * starting up, and an empty list is not worth remembering.
  */
-export async function jackettCaps(
+export async function indexerCaps(
   indexerIds: string[]
 ): Promise<Record<string, CategoryOption[]>> {
   const missing = indexerIds.filter((id) => !cache.has(id));

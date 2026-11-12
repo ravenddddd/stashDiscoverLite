@@ -7,8 +7,8 @@ from backend.errors import PluginError
 from backend.services import downloader, indexer, jackett, qbittorrent
 
 CFG = {
-    "jackettUrl": "http://j",
-    "jackettApiKey": "k",
+    "indexerUrl": "http://j",
+    "indexerKey": "k",
     "downloaderUrl": "http://qb:8080/",
     "downloaderUsername": "u",
     "downloaderPassword": "p",
@@ -31,7 +31,7 @@ class IndexerProviderTest(unittest.TestCase):
 
     def test_an_unknown_provider_is_refused(self):
         with self.assertRaises(PluginError) as caught:
-            indexer.provider({"indexerType": "prowlarr"})
+            indexer.provider({"indexerType": "torznab"})
         self.assertEqual(caught.exception.code, "indexer.unsupported")
 
 

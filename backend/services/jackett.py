@@ -5,21 +5,26 @@ import urllib.parse
 
 from .. import log, net
 from ..errors import PluginError
-from ..settings import int_setting, jackett_enabled
+from ..settings import (
+    indexer_enabled,
+    indexer_key,
+    indexer_timeout,
+    indexer_url,
+)
 from . import torznab
 
 
 def endpoint(cfg):
     return (
-        torznab.normalize_torznab_url(cfg.get("jackettUrl") or ""),
-        (cfg.get("jackettApiKey") or "").strip(),
+        torznab.normalize_torznab_url(indexer_url(cfg)),
+        indexer_key(cfg),
     )
 
 
 def require_enabled(cfg):
     """The settings switch, checked before any request is made."""
-    if not jackett_enabled(cfg):
-        raise PluginError("jackett.disabled")
+    if not indexer_enabled(cfg):
+        raise PluginError("indexer.disabled")
 
 
 def fetch_indexers(cfg):
@@ -27,7 +32,7 @@ def fetch_indexers(cfg):
     the first search. `t=indexers` is part of the Torznab surface and takes
     the same API key as the search; a failure returns an empty list."""
     jackett_url, jackett_key = endpoint(cfg)
-    if not jackett_enabled(cfg) or not jackett_url or not jackett_key:
+    if not indexer_enabled(cfg) or not jackett_url or not jackett_key:
         return []
     sep = "&" if "?" in jackett_url else "?"
     url = (
@@ -52,7 +57,7 @@ def fetch_caps(cfg, indexers):
     jackett_url, jackett_key = endpoint(cfg)
     indexers = torznab.sanitize_indexers(indexers)
     if (
-        not jackett_enabled(cfg)
+        not indexer_enabled(cfg)
         or not jackett_url
         or not jackett_key
         or not indexers
@@ -99,10 +104,10 @@ def search(cfg, query, cat="", indexers=None):
     # timed out reliably, so the default is 120. The key is not on the settings
     # page — nobody tunes it in practice — but configurePlugin can still set it
     # for a setup that needs longer.
-    jackett_timeout = int_setting(cfg, "jackettTimeout", 120, 10, 600)
+    jackett_timeout = indexer_timeout(cfg)
 
     if not jackett_url or not jackett_key:
-        raise PluginError("jackett.notConfigured")
+        raise PluginError("indexer.notConfigured")
 
     log.info(f"Jackett endpoint: {jackett_url}")
 
@@ -149,7 +154,7 @@ def search(cfg, query, cat="", indexers=None):
             continue
         results.extend(torznab.parse_torznab(body))
     if not results and failures:
-        raise PluginError("jackett.requestFailed", detail=failures[0])
+        raise PluginError("indexer.requestFailed", detail=failures[0])
     if failures:
         log.warn(f"Jackett: {len(failures)} of {len(urls)} request(s) failed")
     results = torznab.dedupe_results(results)

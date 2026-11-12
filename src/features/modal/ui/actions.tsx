@@ -21,7 +21,7 @@ import {
 } from "@/native/stash";
 import { usePluginSettings } from "@/features/discover/use-plugin-settings";
 import { React } from "@/ui/react";
-import { setJackettDown, useModalSearch } from "../search-state";
+import { setIndexerDown, useModalSearch } from "../search-state";
 
 export interface SceneActionHandlers {
   search(): void;
@@ -163,17 +163,17 @@ export function SceneActions(): unknown {
   // optimistic, so a configured setup does not flash the button out.
   const settings = usePluginSettings();
   const jackettOn = Object.keys(settings).length
-    ? integrationsOf(settings).jackett
+    ? integrationsOf(settings).indexer
     : true;
-  const jackettDown = useModalSearch((state) => state.jackettDown);
+  const indexerDown = useModalSearch((state) => state.indexerDown);
   // Turning the integration back on is the way out; merely opening another
   // scene is not — the failure is remembered until something changes.
   const wasOn = React.useRef(jackettOn);
   React.useEffect(() => {
-    if (jackettOn && !wasOn.current) setJackettDown(false);
+    if (jackettOn && !wasOn.current) setIndexerDown(false);
     wasOn.current = jackettOn;
   }, [jackettOn]);
-  const showSearch = jackettOn && !jackettDown;
+  const showSearch = jackettOn && !indexerDown;
 
   const refresh = () => {
     if (refreshing) return;

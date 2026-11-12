@@ -5,8 +5,8 @@ turns the message objects into sentences in the UI language:
 
     qbittorrent  login → app/version, plus the default save path
 
-Jackett is not tested here: its switch row checks itself (`jackett_check`
-above), and the real proof is a search from a scene. A stash-box is not tested
+The indexer is tested through `indexer_check`, which picks Jackett's caps
+probe or Prowlarr's status probe from the provider. A stash-box is not tested
 either — Stash owns its connection, and this plugin reads the box only through
 the cached catalog.
 
@@ -14,6 +14,7 @@ the cached catalog.
 response body, which is data and not text — a plain string that is shown as-is.
 """
 
+import json
 import time
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -106,6 +107,58 @@ def jackett_probe(url, key, timeout=8):
     )
 
 
+def prowlarr_probe(url, key, timeout=8):
+    """Prowlarr's `system/status` check, shared by the manual and auto tests.
+
+    `(ok, detail, hint)`. A missing URL or key fails with the same sentence the
+    manual row uses and sends no request. A 200 that is not JSON is not
+    Prowlarr (a proxy login page, say), so the body decides.
+    """
+    base = (url or "").strip().rstrip("/")
+    for suffix in ("/api/v1", "/api"):
+        if base.lower().endswith(suffix):
+            base = base[: -len(suffix)].rstrip("/")
+    key = (key or "").strip()
+    if not base or not key:
+        return False, message("prowlarr.missing"), None
+    host = _host_of(base)
+    status, body, _ = net.request(
+        f"{base}/api/v1/system/status",
+        headers={"X-Api-Key": key},
+        timeout=timeout,
+    )
+    if status == 200:
+        try:
+            data = json.loads(body)
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            return (
+                False,
+                message("prowlarr.errorResponse", description=body[:150]),
+                None,
+            )
+        version = str(data.get("version") or "?")
+        return (
+            True,
+            message("prowlarr.reachable", host=host, version=version),
+            None,
+        )
+    if status in (401, 403):
+        return (
+            False,
+            message("prowlarr.keyRejected", status=status),
+            message("prowlarr.keyRejectedHint"),
+        )
+    if status == 0:
+        return False, message("common.unreachable", host=host), _body_hint(body)
+    return (
+        False,
+        message("common.httpStatus", status=status),
+        _body_hint(body),
+    )
+
+
 def qbittorrent_probe(url, user, password, dl_type="qbittorrent", timeout=8):
     """The qBittorrent WebUI login check, shared by the manual and auto tests.
 
@@ -167,28 +220,41 @@ def _timeout(value, fallback=8):
     return max(1, min(15, seconds))
 
 
-def jackett_check(ctx):
-    """One Jackett check for the settings row (the automatic test).
+def indexer_check(ctx):
+    """One indexer check: the provider the payload names, else the saved one.
 
-    The payload's values win over the saved settings — a field that was just
-    saved is what gets checked — and an explicit empty value is checked as
-    empty rather than falling back. One caps request, a short timeout, and
-    nothing else is touched.
+    The payload's values win over the saved settings (a field that was just
+    saved is what gets checked); an explicit empty value is checked as empty
+    rather than falling back.
     """
     cfg = ctx.config
-    raw_url = ctx.raw_arg("url", None)
-    raw_key = ctx.raw_arg("key", None)
-    url = cfg.get("jackettUrl") or "" if raw_url is None else str(raw_url or "")
-    key = (
-        cfg.get("jackettApiKey") or ""
-        if raw_key is None
-        else str(raw_key or "")
-    )
-    ok, detail, hint = jackett_probe(
-        str(url), str(key), timeout=_timeout(ctx.raw_arg("timeout", 8))
-    )
+
+    def value(name, *keys, default=""):
+        raw = ctx.raw_arg(name, None)
+        if raw is not None:
+            return str(raw or "")
+        for key in keys:
+            found = str(cfg.get(key) or "")
+            if found:
+                return found
+        return default
+
+    kind = value("type", "indexerType", default="jackett").strip().lower()
+    url = value("url", "indexerUrl")
+    key = value("key", "indexerKey")
+    timeout = _timeout(ctx.raw_arg("timeout", 8))
+    if kind == "prowlarr":
+        ok, detail, hint = prowlarr_probe(url, key, timeout=timeout)
+    elif kind == "jackett":
+        ok, detail, hint = jackett_probe(url, key, timeout=timeout)
+    else:
+        ok, detail, hint = (
+            False,
+            message("indexer.unsupported", type=kind),
+            None,
+        )
     return {
-        "mode": "test_jackett",
+        "mode": "test_indexer",
         "state": "ok" if ok else "fail",
         "detail": detail,
         "hint": hint,

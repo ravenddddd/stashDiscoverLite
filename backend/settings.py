@@ -47,14 +47,32 @@ def flag(cfg, key, default=False):
     return raw in ("true", "1", "yes", "on")
 
 
-def jackett_enabled(cfg):
-    """The Jackett switch.
+def indexer_type(cfg):
+    """The configured provider; the pre-Prowlarr install is Jackett."""
+    return text(cfg, "indexerType", "jackett").lower()
+
+
+def indexer_url(cfg):
+    return text(cfg, "indexerUrl")
+
+
+def indexer_key(cfg):
+    return text(cfg, "indexerKey")
+
+
+def indexer_enabled(cfg):
+    """The indexer switch.
 
     Unset means "on if it was configured": an existing setup keeps working
     without a migration, and a fresh install reads as off.
     """
-    configured = bool(text(cfg, "jackettUrl") and text(cfg, "jackettApiKey"))
-    return flag(cfg, "jackettEnabled", configured)
+    configured = bool(indexer_url(cfg) and indexer_key(cfg))
+    return flag(cfg, "indexerEnabled", configured)
+
+
+def indexer_timeout(cfg):
+    """The search timeout, in seconds."""
+    return int_setting(cfg, "indexerTimeout", 120, 10, 600)
 
 
 def downloader_enabled(cfg):

@@ -13,8 +13,8 @@ vi.mock("@/api/plugin-op", () => ({
     String((error as { message?: string })?.message ?? error),
 }));
 
-import { resetJackettCaps } from "@/api/caps";
-import { resetJackettIndexers } from "@/api/jackett";
+import { resetIndexerCaps } from "@/api/caps";
+import { resetIndexerSites } from "@/api/indexers";
 import type { QueryScene } from "@/features/modal/search-query";
 import {
   SearchPanel,
@@ -264,8 +264,8 @@ function bootstrapStub(): Record<string, unknown> {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  resetJackettIndexers();
-  resetJackettCaps();
+  resetIndexerSites();
+  resetIndexerCaps();
   resetModalSearch();
   sessionStorage.clear();
   localStorage.clear();
@@ -783,18 +783,18 @@ describe("the search panel", () => {
     });
     // Nothing is drawn in the dialog for it.
     expect(document.querySelectorAll(".alert")).toHaveLength(0);
-    expect(getModalSearchState().jackettDown).toBe(false);
+    expect(getModalSearchState().indexerDown).toBe(false);
   });
 
-  it("marks Jackett down when the failure is its connection", async () => {
-    pluginErrorCode.mockReturnValue("jackett.requestFailed");
-    runPluginOp.mockRejectedValue(new Error("jackett down"));
+  it("marks the indexer down when the failure is its connection", async () => {
+    pluginErrorCode.mockReturnValue("indexer.requestFailed");
+    runPluginOp.mockRejectedValue(new Error("indexer down"));
 
     await startSearch({}, { code: "SSIS-001" });
 
     expect(toast).toHaveBeenCalled();
     // The action row hides its search button from this flag.
-    expect(getModalSearchState().jackettDown).toBe(true);
+    expect(getModalSearchState().indexerDown).toBe(true);
   });
 
   it("pages a long list", async () => {

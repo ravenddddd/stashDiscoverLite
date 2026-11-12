@@ -1,5 +1,5 @@
 /**
- * The scene modal's Jackett search: the bar, the result list and its
+ * The scene modal's indexer search: the bar, the result list and its
  * paging.
  *
  * The panel owns everything a search produces — the results, the page and the
@@ -7,8 +7,8 @@
  * "Search Resources" button only leaves a request in `search-state`, which is
  * also where the "a search is running" flag comes from.
  */
-import { type CategoryOption, jackettCaps } from "@/api/caps";
-import { jackettIndexers } from "@/api/jackett";
+import { type CategoryOption, indexerCaps } from "@/api/caps";
+import { indexerSites } from "@/api/indexers";
 import {
   pluginErrorCode,
   pluginErrorMessage,
@@ -67,7 +67,7 @@ import {
   type SearchNotice,
   type SearchPayload,
   type SearchResource,
-  setJackettDown,
+  setIndexerDown,
   setSearchLoading,
   useModalSearch,
 } from "../search-state";
@@ -459,9 +459,9 @@ export function SearchPanel(): unknown {
         const data = payload ?? {};
         const effective = String(data.query || query);
         const raw = data.results ?? [];
-        // A search that answers proves Jackett is back (the settings may have
+        // A search that answers proves the indexer is back (the settings may have
         // been fixed while the dialog stayed open).
-        setJackettDown(false);
+        setIndexerDown(false);
         setResults({
           items: raw,
           count: typeof data.count === "number" ? data.count : 0,
@@ -476,7 +476,7 @@ export function SearchPanel(): unknown {
         // what went wrong, and the action row stops offering a search it
         // cannot complete until the settings change.
         const code = pluginErrorCode(failure);
-        setJackettDown(!!code?.startsWith("jackett."));
+        setIndexerDown(!!code?.startsWith("indexer."));
         handlers?.toast(
           t("search.failed", { message: pluginErrorMessage(failure) }),
           { variant: "danger" }
@@ -520,13 +520,11 @@ export function SearchPanel(): unknown {
   const showBar = Boolean(store.request);
 
   // The two integrations have switches in the plugin settings. Read once per
-  // panel (the settings module caches): an off Jackett has no search bar, an
+  // panel (the settings module caches): an off indexer has no search bar, an
   // off downloader has no push button. Optimistic until the answer arrives so
   // a configured setup does not flash an empty bar.
-  // Optimistic until the settings answer: a configured setup must not flash
-  // an empty bar.
   const [integrations, setIntegrations] = React.useState({
-    jackett: true,
+    indexer: true,
     downloader: true,
   });
   React.useEffect(() => {
@@ -544,9 +542,9 @@ export function SearchPanel(): unknown {
   // Fetch the advanced options as soon as the search bar exists, not when the
   // panel is first opened: waiting until then made the first open flash.
   React.useEffect(() => {
-    if (!showBar || !integrations.jackett || remoteIndexers) return;
+    if (!showBar || !integrations.indexer || remoteIndexers) return;
     let live = true;
-    jackettIndexers().then((list) => {
+    indexerSites().then((list) => {
       if (live) setRemoteIndexers(list);
     });
     return () => {
@@ -577,7 +575,7 @@ export function SearchPanel(): unknown {
     // Same prefetch: the persisted sites need their caps before the first open.
     if (!showBar || !ids.length) return;
     let live = true;
-    jackettCaps(ids).then((next) => {
+    indexerCaps(ids).then((next) => {
       if (!live) return;
       setCaps((previous) => ({ ...previous, ...next }));
       setCapsLoadedKey(ids.join(","));
@@ -647,7 +645,7 @@ export function SearchPanel(): unknown {
   const firstDirection = (key: SortKey): SortDirection =>
     key === "title" ? "asc" : "desc";
 
-  // Three presses: sort, reverse, back to Jackett's own order.
+  // Three presses: sort, reverse, back to the indexer's own order.
   const pressSort = (key: SortKey) => {
     if (advanced.sortKey !== key) {
       updateAdvanced({
@@ -698,7 +696,7 @@ export function SearchPanel(): unknown {
       <Notices notices={store.notices} />
 
       {showBar ? (
-        integrations.jackett ? (
+        integrations.indexer ? (
           <>
             <SearchBar
               barRef={barRef}
@@ -725,7 +723,7 @@ export function SearchPanel(): unknown {
             ) : null}
           </>
         ) : (
-          <div className="sdr-search-off">{t("search.jackettOff")}</div>
+          <div className="sdr-search-off">{t("search.indexerOff")}</div>
         )
       ) : null}
 

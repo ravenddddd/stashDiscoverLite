@@ -1,20 +1,19 @@
 """The indexer provider the settings name.
 
-One implementation today, Jackett. The facade exists so the search op and the
-site/caps lookups ask for "the indexer" rather than Jackett by name; the
-provider is chosen by `indexerType` (absent = Jackett), which a later provider
-adds to the settings page.
+Jackett and Prowlarr today. The facade exists so the search op and the
+site/caps lookups ask for "the indexer" rather than a site by name; the
+provider is chosen by `indexerType` (absent = Jackett).
 """
 
 from ..errors import PluginError
-from . import jackett
+from ..settings import indexer_type
+from . import jackett, prowlarr
 
-PROVIDERS = {"jackett": jackett}
-DEFAULT = "jackett"
+PROVIDERS = {"jackett": jackett, "prowlarr": prowlarr}
 
 
 def name(cfg):
-    return str((cfg or {}).get("indexerType") or DEFAULT).strip().lower()
+    return indexer_type(cfg)
 
 
 def provider(cfg):

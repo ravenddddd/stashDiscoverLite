@@ -32,26 +32,40 @@ describe("settingFlag", () => {
 
 describe("integrationsOf", () => {
   it("turns an integration on when it was configured, for installs that predate the switch", () => {
+    expect(integrationsOf({ indexerUrl: "http://h", indexerKey: "k" })).toEqual(
+      { indexer: true, downloader: false }
+    );
+  });
+
+  it("reads the indexer type and the new switch", () => {
     expect(
-      integrationsOf({ jackettUrl: "http://h", jackettApiKey: "k" })
-    ).toEqual({ jackett: true, downloader: false });
+      integrationsOf({
+        indexerType: "prowlarr",
+        indexerUrl: "http://p",
+        indexerKey: "k",
+        indexerEnabled: false,
+      })
+    ).toEqual({ indexer: false, downloader: false });
+    expect(integrationsOf({ indexerUrl: "http://p", indexerKey: "k" })).toEqual(
+      { indexer: true, downloader: false }
+    );
   });
 
   it("lets an explicit switch win", () => {
     expect(
       integrationsOf({
-        jackettUrl: "http://h",
-        jackettApiKey: "k",
-        jackettEnabled: false,
+        indexerUrl: "http://h",
+        indexerKey: "k",
+        indexerEnabled: false,
         downloaderUrl: "http://q",
         downloaderEnabled: true,
       })
-    ).toEqual({ jackett: false, downloader: true });
+    ).toEqual({ indexer: false, downloader: true });
   });
 
   it("reads nothing as two off switches", () => {
     expect(integrationsOf(null)).toEqual({
-      jackett: false,
+      indexer: false,
       downloader: false,
     });
   });

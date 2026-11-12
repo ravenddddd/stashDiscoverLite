@@ -115,7 +115,7 @@ export function installDiscoverEntry(): void {
   // Two traps (binge hit them; copied here):
   //  · configurePlugin *replaces* the whole map rather than merging, so the
   //    full read-back config must be sent; writing only navSeeded would
-  //    delete jackettApiKey and the rest.
+  //    delete indexerKey and the rest.
   //  · This runs while the plugin script loads, not inside render — use a
   //    plain fetch, not a GQL hook.
   function seedNavOnce(): Promise<unknown> {

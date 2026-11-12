@@ -14,15 +14,15 @@ import {
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { act, cleanup, render } from "@testing-library/react";
-import { setJackettDown } from "@/features/modal/search-state";
+import { setIndexerDown } from "@/features/modal/search-state";
 
 // The action row reads the plugin settings to decide whether the search
 // button belongs on it; a real read would go to the network.
 const settingsState = vi.hoisted(() => ({
   value: {
-    jackettEnabled: true,
-    jackettUrl: "http://jackett:9117",
-    jackettApiKey: "key",
+    indexerEnabled: true,
+    indexerUrl: "http://jackett:9117",
+    indexerKey: "key",
   } as Record<string, unknown>,
 }));
 vi.mock("@/config/plugin-settings", () => ({
@@ -66,11 +66,11 @@ beforeEach(() => {
     refresh,
   });
   settingsState.value = {
-    jackettEnabled: true,
-    jackettUrl: "http://jackett:9117",
-    jackettApiKey: "key",
+    indexerEnabled: true,
+    indexerUrl: "http://jackett:9117",
+    indexerKey: "key",
   };
-  setJackettDown(false);
+  setIndexerDown(false);
   document.body.innerHTML = "";
   act(() => {
     render(React.createElement(SceneActions));
@@ -90,9 +90,9 @@ describe("the scene action row", () => {
     expect(document.querySelector(".sdr-ban-btn")).not.toBeNull();
   });
 
-  it("hides the search action when Jackett is off", () => {
+  it("hides the search action when the indexer is off", () => {
     cleanup();
-    settingsState.value = { jackettUrl: "", jackettApiKey: "" };
+    settingsState.value = { indexerUrl: "", indexerKey: "" };
     act(() => {
       render(React.createElement(SceneActions));
     });
@@ -105,7 +105,7 @@ describe("the scene action row", () => {
   it("hides the search action after a Jackett connection failure", () => {
     cleanup();
     act(() => {
-      setJackettDown(true);
+      setIndexerDown(true);
     });
     act(() => {
       render(React.createElement(SceneActions));

@@ -12,9 +12,9 @@ passes an extra one fails here rather than showing a malformed sentence.
 PARAMS = {
     # Errors (raised, then printed as one JSON object in the error channel).
     "search.noQuery": (),
-    "jackett.notConfigured": (),
-    "jackett.disabled": (),
-    "jackett.requestFailed": ("detail",),
+    "indexer.notConfigured": (),
+    "indexer.disabled": (),
+    "indexer.requestFailed": ("detail",),
     "downloader.notConfigured": (),
     "downloader.disabled": (),
     "downloader.unsupported": ("type",),
@@ -33,6 +33,12 @@ PARAMS = {
     "jackett.keyRejected": ("status",),
     "jackett.keyRejectedHint": (),
     "jackett.notTorznab": (),
+    # Connection test: Prowlarr.
+    "prowlarr.missing": (),
+    "prowlarr.reachable": ("host", "version"),
+    "prowlarr.errorResponse": ("description",),
+    "prowlarr.keyRejected": ("status",),
+    "prowlarr.keyRejectedHint": (),
     # Connection test: the downloader.
     "downloader.missing": (),
     "qb.loginRefused": ("status",),

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const jackettCheck = vi.hoisted(() => vi.fn());
-vi.mock("@/api/jackett", () => ({
-  jackettCheck: (...args: unknown[]) => jackettCheck(...args),
+const indexerCheck = vi.hoisted(() => vi.fn());
+vi.mock("@/api/indexers", () => ({
+  indexerCheck: (...args: unknown[]) => indexerCheck(...args),
 }));
 
 const settings = vi.hoisted(() => ({
@@ -39,8 +39,13 @@ const FAIL = {
   detail: { code: "common.unreachable", params: { host: "jackett:9117" } },
 };
 
-const props = { url: "http://j/graphql", apiKey: "k", on: true };
-const FINGERPRINT = autoFingerprint([props.url, props.apiKey]);
+const props = {
+  type: "jackett",
+  url: "http://j/graphql",
+  apiKey: "k",
+  on: true,
+};
+const FINGERPRINT = autoFingerprint([props.type, props.url, props.apiKey]);
 
 function arm(fingerprint = FINGERPRINT): void {
   settings.value = {
@@ -88,11 +93,11 @@ describe("the indexer switch row's check", () => {
   it("draws nothing while the integration is off", () => {
     const view = mount({ on: false });
     expect(view.container.textContent).toBe("");
-    expect(jackettCheck).not.toHaveBeenCalled();
+    expect(indexerCheck).not.toHaveBeenCalled();
   });
 
   it("starts paused and never checks until the reader tests", async () => {
-    jackettCheck.mockResolvedValue(OK);
+    indexerCheck.mockResolvedValue(OK);
     const view = mount();
 
     await settle();
@@ -100,11 +105,11 @@ describe("the indexer switch row's check", () => {
 
     expect(badge(view)).toBe("Auto-check paused — test manually");
     expect(button(view)?.textContent).toBe("Test now");
-    expect(jackettCheck).not.toHaveBeenCalled();
+    expect(indexerCheck).not.toHaveBeenCalled();
   });
 
   it("a manual success arms the automatic check for these values", async () => {
-    jackettCheck.mockResolvedValue(OK);
+    indexerCheck.mockResolvedValue(OK);
     const view = mount();
 
     await settle();
@@ -114,7 +119,8 @@ describe("the indexer switch row's check", () => {
     });
     await settle();
 
-    expect(jackettCheck).toHaveBeenCalledWith({
+    expect(indexerCheck).toHaveBeenCalledWith({
+      type: "jackett",
       url: "http://j/graphql",
       key: "k",
     });
@@ -126,19 +132,20 @@ describe("the indexer switch row's check", () => {
     });
 
     await advance();
-    expect(jackettCheck).toHaveBeenCalledTimes(1);
+    expect(indexerCheck).toHaveBeenCalledTimes(1);
   });
 
   it("checks on mount when these values were armed", async () => {
     arm();
-    jackettCheck.mockResolvedValue(OK);
+    indexerCheck.mockResolvedValue(OK);
     const view = mount();
 
     await settle();
     expect(badge(view)).toBe("Checking…");
     await advance();
 
-    expect(jackettCheck).toHaveBeenCalledWith({
+    expect(indexerCheck).toHaveBeenCalledWith({
+      type: "jackett",
       url: "http://j/graphql",
       key: "k",
     });
@@ -148,7 +155,7 @@ describe("the indexer switch row's check", () => {
 
   it("a failure disarms the automatic check", async () => {
     arm();
-    jackettCheck.mockResolvedValue(FAIL);
+    indexerCheck.mockResolvedValue(FAIL);
     const view = mount();
 
     await settle();
@@ -168,14 +175,14 @@ describe("the indexer switch row's check", () => {
 
   it("a changed key pauses the check without a request", async () => {
     arm();
-    jackettCheck.mockResolvedValue(OK);
+    indexerCheck.mockResolvedValue(OK);
     const view = mount({ apiKey: "other" });
 
     await settle();
     await advance();
 
     expect(badge(view)).toBe("Auto-check paused — test manually");
-    expect(jackettCheck).not.toHaveBeenCalled();
+    expect(indexerCheck).not.toHaveBeenCalled();
   });
 
   it("fails without a request when the values are empty", async () => {
@@ -184,29 +191,56 @@ describe("the indexer switch row's check", () => {
     await settle();
     await advance();
 
-    expect(jackettCheck).not.toHaveBeenCalled();
+    expect(indexerCheck).not.toHaveBeenCalled();
     expect(badge(view)).toBe("No connection");
   });
 
   it("reuses a fresh answer instead of asking again", async () => {
     arm();
-    jackettCheck.mockResolvedValue(OK);
+    indexerCheck.mockResolvedValue(OK);
     const first = mount();
     await settle();
     await advance();
-    expect(jackettCheck).toHaveBeenCalledTimes(1);
+    expect(indexerCheck).toHaveBeenCalledTimes(1);
     first.unmount();
 
     const second = mount();
     await settle();
     expect(badge(second)).toBe("Connected");
     await advance();
-    expect(jackettCheck).toHaveBeenCalledTimes(1);
+    expect(indexerCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it("checks with the provider the row names", async () => {
+    indexerCheck.mockResolvedValue(OK);
+    const view = mount({
+      type: "prowlarr",
+      url: "http://p:9696",
+      apiKey: "pk",
+    });
+
+    await settle();
+    const test = button(view);
+    await act(async () => {
+      if (test) fireEvent.click(test);
+    });
+    await settle();
+
+    expect(indexerCheck).toHaveBeenCalledWith({
+      type: "prowlarr",
+      url: "http://p:9696",
+      key: "pk",
+    });
+    expect(writePluginSetting).toHaveBeenLastCalledWith("prowlarrAutoCheck", {
+      armed: true,
+      config: autoFingerprint(["prowlarr", "http://p:9696", "pk"]),
+      at: expect.any(Number),
+    });
   });
 
   it("coalesces rapid changes into one request", async () => {
-    arm(autoFingerprint(["http://b/graphql", props.apiKey]));
-    jackettCheck.mockResolvedValue(OK);
+    arm(autoFingerprint(["jackett", "http://b/graphql", props.apiKey]));
+    indexerCheck.mockResolvedValue(OK);
     const view = mount({ url: "http://a/graphql" });
     await settle();
     view.rerender(
@@ -216,8 +250,9 @@ describe("the indexer switch row's check", () => {
     await settle();
     await advance();
 
-    expect(jackettCheck).toHaveBeenCalledTimes(1);
-    expect(jackettCheck).toHaveBeenCalledWith({
+    expect(indexerCheck).toHaveBeenCalledTimes(1);
+    expect(indexerCheck).toHaveBeenCalledWith({
+      type: "jackett",
       url: "http://b/graphql",
       key: "k",
     });

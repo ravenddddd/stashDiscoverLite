@@ -4,15 +4,15 @@
  *
  * The shared control does the work (connection-status.tsx); this file only
  * says what "configured" means for the indexer and how the answer is worded.
- * Jackett holds the only provider today; a second one would move the check
- * behind the provider's own module.
+ * The provider is the row's `type`: Jackett or Prowlarr, each with its own
+ * probe and its own armed state (`jackettAutoCheck` / `prowlarrAutoCheck`).
  *
- * Jackett's API-key check carries no ban risk, but the row uses the
- * downloader's manual-reset shape (`auto-check.ts`) so the two switch rows
- * read alike: automatic checks wait for a manual success, and any failure
- * pauses them again.
+ * Neither check carries a ban risk, but the row uses the downloader's
+ * manual-reset shape (`auto-check.ts`) so the switch rows read alike:
+ * automatic checks wait for a manual success, and any failure pauses them
+ * again.
  */
-import { jackettCheck } from "@/api/jackett";
+import { indexerCheck } from "@/api/indexers";
 import { t } from "@/lib/i18n";
 import { autoFingerprint } from "./auto-check";
 import { ConnectionStatus } from "./connection-status";
@@ -20,24 +20,35 @@ import { useAutoCheck } from "./use-auto-check";
 import { React } from "@/ui/react";
 
 export function IndexerStatus(props: {
+  /** `jackett` or `prowlarr`; anything else is treated as Jackett. */
+  type: string;
   url: string;
   apiKey: string;
   /** The integration switch, after its "configured means on" fallback. */
   on: boolean;
 }): unknown {
+  const prowlarr = props.type.trim().toLowerCase() === "prowlarr";
   const { armed, settle } = useAutoCheck(
-    "jackett",
-    autoFingerprint([props.url, props.apiKey])
+    prowlarr ? "prowlarr" : "jackett",
+    autoFingerprint([props.type, props.url, props.apiKey])
   );
 
   return (
     <ConnectionStatus
-      name="Jackett"
+      name={prowlarr ? "Prowlarr" : "Jackett"}
       enabled={props.on}
       ready={!!props.url.trim() && !!props.apiKey.trim()}
-      missingDetail={{ code: "jackett.missing" }}
-      cacheKey={`${props.url}\n${props.apiKey}`}
-      check={() => jackettCheck({ url: props.url, key: props.apiKey })}
+      missingDetail={{
+        code: prowlarr ? "prowlarr.missing" : "jackett.missing",
+      }}
+      cacheKey={`${props.type}\n${props.url}\n${props.apiKey}`}
+      check={() =>
+        indexerCheck({
+          type: props.type,
+          url: props.url,
+          key: props.apiKey,
+        })
+      }
       labels={{
         checking: t("dp.settings.checkChecking"),
         ok: t("dp.settings.checkOk"),
@@ -47,7 +58,7 @@ export function IndexerStatus(props: {
       manualLabel={t("dp.settings.checkNow")}
       pausedLabel={t("dp.settings.checkPaused")}
       onResult={settle}
-      className="sdr-dp-jackett-state"
+      className="sdr-dp-indexer-state"
     />
   );
 }

@@ -152,11 +152,13 @@ class IntegrationSwitchTest(unittest.TestCase):
         from backend import settings as settings_module
 
         self.assertTrue(
-            settings_module.jackett_enabled(
-                {"jackettUrl": "http://j", "jackettApiKey": "k"}
+            settings_module.indexer_enabled(
+                {"indexerUrl": "http://j", "indexerKey": "k"}
             )
         )
-        self.assertFalse(settings_module.jackett_enabled({"jackettUrl": "http://j"}))
+        self.assertFalse(
+            settings_module.indexer_enabled({"indexerUrl": "http://j"})
+        )
         self.assertTrue(
             settings_module.downloader_enabled({"downloaderUrl": "http://qb"})
         )
@@ -166,8 +168,12 @@ class IntegrationSwitchTest(unittest.TestCase):
         from backend import settings as settings_module
 
         self.assertFalse(
-            settings_module.jackett_enabled(
-                {"jackettUrl": "http://j", "jackettApiKey": "k", "jackettEnabled": False}
+            settings_module.indexer_enabled(
+                {
+                    "indexerUrl": "http://j",
+                    "indexerKey": "k",
+                    "indexerEnabled": False,
+                }
             )
         )
         self.assertTrue(
@@ -181,15 +187,15 @@ class IntegrationSwitchTest(unittest.TestCase):
 
         ctx = FakeCtx(
             {
-                "jackettUrl": "http://j",
-                "jackettApiKey": "k",
-                "jackettEnabled": False,
+                "indexerUrl": "http://j",
+                "indexerKey": "k",
+                "indexerEnabled": False,
             },
             {"query": "ABC-001"},
         )
         with self.assertRaises(PluginError) as caught:
             search_ops.run(ctx)
-        self.assertEqual(caught.exception.code, "jackett.disabled")
+        self.assertEqual(caught.exception.code, "indexer.disabled")
 
     def test_the_auto_jackett_check_uses_the_typed_values(self):
         # The row checks what it holds, not only what was saved: a URL that
@@ -197,7 +203,7 @@ class IntegrationSwitchTest(unittest.TestCase):
         from backend.ops import diagnostics
 
         class Ctx:
-            config = {"jackettUrl": "http://saved:9117", "jackettApiKey": "s"}
+            config = {"indexerUrl": "http://saved:9117", "indexerKey": "s"}
 
             def __init__(self, args):
                 self._args = args
@@ -210,9 +216,10 @@ class IntegrationSwitchTest(unittest.TestCase):
             "request",
             return_value=(200, "<caps><server title='Jackett'/></caps>", {}),
         ) as request:
-            result = diagnostics.jackett_check(
+            result = diagnostics.indexer_check(
                 Ctx(
                     {
+                        "type": "jackett",
                         "url": "http://typed:9117/graphql",
                         "key": "typed",
                         "timeout": 3,
@@ -220,7 +227,7 @@ class IntegrationSwitchTest(unittest.TestCase):
                 )
             )
 
-        self.assertEqual(result["mode"], "test_jackett")
+        self.assertEqual(result["mode"], "test_indexer")
         self.assertEqual(result["state"], "ok")
         self.assertEqual(result["detail"]["code"], "jackett.reachableTitled")
         self.assertIn("typed", request.call_args[0][0])
@@ -230,7 +237,7 @@ class IntegrationSwitchTest(unittest.TestCase):
         from backend.ops import diagnostics
 
         class Ctx:
-            config = {"jackettUrl": "http://j:9117/graphql", "jackettApiKey": "k"}
+            config = {"indexerUrl": "http://j:9117/graphql", "indexerKey": "k"}
 
             def raw_arg(self, key, default=None):
                 return default
@@ -244,7 +251,7 @@ class IntegrationSwitchTest(unittest.TestCase):
             with mock.patch.object(
                 diagnostics.net, "request", return_value=(status, "", {})
             ):
-                result = diagnostics.jackett_check(Ctx())
+                result = diagnostics.indexer_check(Ctx())
             self.assertEqual(result["state"], "fail")
             self.assertEqual(result["detail"]["code"], code)
 
@@ -316,7 +323,7 @@ class IntegrationSwitchTest(unittest.TestCase):
                 return {"url": "", "key": ""}.get(key, default)
 
         with mock.patch.object(diagnostics.net, "request") as request:
-            result = diagnostics.jackett_check(Ctx())
+            result = diagnostics.indexer_check(Ctx())
 
         self.assertEqual(result["state"], "fail")
         self.assertEqual(result["detail"]["code"], "jackett.missing")
