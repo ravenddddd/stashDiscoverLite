@@ -18,6 +18,7 @@ import {
 } from "@/config/plugin-settings";
 import { t } from "@/lib/i18n";
 import { setImageCacheEnabled } from "@/lib/image-cache";
+import { LoadingIndicator } from "@/native/LoadingIndicator";
 import { Button, FormSwitch, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
@@ -148,11 +149,13 @@ export function ImageCacheBody(props: {
   if (!stats) {
     return (
       <>
-        <div className="sdl-stats-empty">
-          <span className="sdl-stats-none">
-            {loading ? "…" : t("dp.images.unavailable")}
-          </span>
-        </div>
+        {loading ? (
+          <LoadingIndicator />
+        ) : (
+          <div className="sdl-stats-empty">
+            <span className="sdl-stats-none">{t("dp.images.unavailable")}</span>
+          </div>
+        )}
         {budgetRow}
       </>
     );

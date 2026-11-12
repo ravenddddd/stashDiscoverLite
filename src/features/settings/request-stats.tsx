@@ -18,6 +18,7 @@ import { readRequestStats, type RequestStats } from "@/api/stats";
 import { getStashBoxes } from "@/config/boxes";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
+import { LoadingIndicator } from "@/native/LoadingIndicator";
 import {
   Button,
   faChevronDown,
@@ -217,11 +218,13 @@ export function RequestStatsSection(): unknown {
   if (!stats) {
     return (
       <SettingSection heading={heading} action={refreshControl}>
-        <div className="sdl-stats-empty">
-          <span className="sdl-stats-none">
-            {loading ? "…" : t("dp.stats.unavailable")}
-          </span>
-        </div>
+        {loading ? (
+          <LoadingIndicator />
+        ) : (
+          <div className="sdl-stats-empty">
+            <span className="sdl-stats-none">{t("dp.stats.unavailable")}</span>
+          </div>
+        )}
       </SettingSection>
     );
   }

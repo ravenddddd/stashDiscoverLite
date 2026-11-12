@@ -19,6 +19,7 @@ import { pluginErrorMessage } from "@/api/plugin-op";
 import { SCHEMA_DOC_URL } from "@/constants";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
+import { LoadingIndicator } from "@/native/LoadingIndicator";
 import { Button, FormControl } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
@@ -118,9 +119,13 @@ export function DatabaseSection(): unknown {
   if (!stats) {
     return (
       <SettingSection heading={heading} action={refreshControl}>
-        <Setting heading={loading ? "…" : t("dp.db.unavailable")}>
-          <span />
-        </Setting>
+        {loading ? (
+          <LoadingIndicator />
+        ) : (
+          <Setting heading={t("dp.db.unavailable")}>
+            <span />
+          </Setting>
+        )}
       </SettingSection>
     );
   }

@@ -40,10 +40,12 @@ const stats = vi.hoisted(() => ({
       newest_fetch: Date.now(),
     },
   } as unknown,
+  pending: false,
 }));
 
 vi.mock("@/api/stats", () => ({
-  readMediaStats: () => Promise.resolve(stats.value),
+  readMediaStats: () =>
+    stats.pending ? new Promise(() => undefined) : Promise.resolve(stats.value),
 }));
 
 const config = vi.hoisted(() => ({
@@ -66,6 +68,7 @@ vi.mock("@/api/maintenance", () => ({ clearDatabase }));
 
 beforeEach(() => {
   setLocale("");
+  stats.pending = false;
   config.settings = { shotsCacheMb: 512, trailersCacheMb: 2048 };
   config.write.mockClear();
   clearDatabase.mockClear();
@@ -96,6 +99,15 @@ describe("MediaCachePool", () => {
     expect(text).toContain("2.0 MB");
     expect(text).toContain("512.0 MB");
     expect(text).not.toContain("40.0 MB");
+  });
+
+  it("draws Stash's loading indicator while the ledger is still read", async () => {
+    stats.pending = true;
+    const container = await mount("shots");
+    // The same panel the page's lists show, not a bare ellipsis.
+    expect(container.querySelector(".LoadingIndicator")).not.toBeNull();
+    expect(container.querySelector(".spinner-border")).not.toBeNull();
+    expect(container.textContent ?? "").toContain("Loading");
   });
 
   it("draws the trailer pool against its own budget", async () => {
