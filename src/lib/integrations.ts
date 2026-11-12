@@ -21,7 +21,11 @@ export function integrationsOf(
   settings: Record<string, unknown> | null | undefined
 ): Integrations {
   const text = (key: string): string => String(settings?.[key] ?? "").trim();
-  const configured = Boolean(text("indexerUrl") && text("indexerKey"));
+  const kind = text("indexerType").toLowerCase() || "jackett";
+  const url = text(kind === "prowlarr" ? "prowlarrUrl" : "jackettUrl");
+  const key = text(kind === "prowlarr" ? "prowlarrApiKey" : "jackettApiKey");
+  // Jackett always needs its key; Prowlarr may not, with local auth disabled.
+  const configured = Boolean(url) && (kind === "prowlarr" || Boolean(key));
   const enabled = settingFlag(settings?.indexerEnabled, configured);
   return {
     indexer: enabled,

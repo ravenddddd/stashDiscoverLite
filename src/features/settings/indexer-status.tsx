@@ -37,7 +37,7 @@ export function IndexerStatus(props: {
     <ConnectionStatus
       name={prowlarr ? "Prowlarr" : "Jackett"}
       enabled={props.on}
-      ready={!!props.url.trim() && !!props.apiKey.trim()}
+      ready={!!props.url.trim() && (prowlarr || !!props.apiKey.trim())}
       missingDetail={{
         code: prowlarr ? "prowlarr.missing" : "jackett.missing",
       }}

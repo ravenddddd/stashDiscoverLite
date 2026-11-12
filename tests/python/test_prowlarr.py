@@ -10,8 +10,8 @@ from backend.services import prowlarr
 
 CFG = {
     "indexerType": "prowlarr",
-    "indexerUrl": "http://p:9696",
-    "indexerKey": "k",
+    "prowlarrUrl": "http://p:9696",
+    "prowlarrApiKey": "k",
 }
 
 
@@ -56,6 +56,16 @@ class ProwlarrSearchTest(unittest.TestCase):
         self.assertIn("/api/v1/search?", url)
         self.assertIn("query=ABC-123", url)
         self.assertEqual(request.call_args[1]["headers"]["X-Api-Key"], "k")
+
+    def test_a_keyless_prowlarr_works(self):
+        body = json.dumps([])
+        keyless = {**CFG, "prowlarrApiKey": ""}
+        with mock.patch.object(
+            prowlarr.net, "request", return_value=(200, body, {})
+        ) as request:
+            prowlarr.search(keyless, "ABC-123")
+        headers = request.call_args[1].get("headers") or {}
+        self.assertNotIn("X-Api-Key", headers)
 
     def test_discounts_come_from_the_flags(self):
         self.assertEqual(prowlarr._download_volume(["G_Halfleech"]), 0.5)
@@ -150,6 +160,24 @@ class IndexerCheckTest(unittest.TestCase):
         self.assertEqual(result["state"], "ok")
         self.assertEqual(result["detail"]["code"], "prowlarr.reachable")
         self.assertIn("/api/v1/system/status", request.call_args[0][0])
+
+    def test_a_keyless_check_reads_the_status(self):
+        with mock.patch.object(
+            diagnostics.net,
+            "request",
+            return_value=(200, '{"version": "1.2.3"}', {}),
+        ) as request:
+            result = diagnostics.indexer_check(
+                self.Ctx(
+                    {
+                        "type": "prowlarr",
+                        "url": "http://p:9696",
+                        "key": "",
+                    }
+                )
+            )
+        self.assertEqual(result["state"], "ok")
+        self.assertNotIn("X-Api-Key", request.call_args[1].get("headers") or {})
 
     def test_an_unknown_provider_is_a_failure(self):
         result = diagnostics.indexer_check(self.Ctx({"type": "torznab"}))

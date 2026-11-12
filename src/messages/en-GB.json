@@ -416,7 +416,7 @@
   "server.prowlarr.errorResponse": "Prowlarr answered with an error: {description}",
   "server.prowlarr.keyRejected": "API key rejected (HTTP {status})",
   "server.prowlarr.keyRejectedHint": "Use the API key from Settings → General in Prowlarr; a Jackett key will not work",
-  "server.prowlarr.missing": "URL or API key is missing",
+  "server.prowlarr.missing": "Prowlarr URL is missing",
   "server.prowlarr.reachable": "{host} · Prowlarr {version}",
   "server.main.unknownMode": "Unknown plugin mode: {mode}",
   "server.push.noSource": "No magnet link or torrent URL provided.",

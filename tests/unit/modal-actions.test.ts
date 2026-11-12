@@ -21,8 +21,8 @@ import { setIndexerDown } from "@/features/modal/search-state";
 const settingsState = vi.hoisted(() => ({
   value: {
     indexerEnabled: true,
-    indexerUrl: "http://jackett:9117",
-    indexerKey: "key",
+    jackettUrl: "http://jackett:9117",
+    jackettApiKey: "key",
   } as Record<string, unknown>,
 }));
 vi.mock("@/config/plugin-settings", () => ({
@@ -67,8 +67,8 @@ beforeEach(() => {
   });
   settingsState.value = {
     indexerEnabled: true,
-    indexerUrl: "http://jackett:9117",
-    indexerKey: "key",
+    jackettUrl: "http://jackett:9117",
+    jackettApiKey: "key",
   };
   setIndexerDown(false);
   document.body.innerHTML = "";
@@ -92,7 +92,7 @@ describe("the scene action row", () => {
 
   it("hides the search action when the indexer is off", () => {
     cleanup();
-    settingsState.value = { indexerUrl: "", indexerKey: "" };
+    settingsState.value = { jackettUrl: "", jackettApiKey: "" };
     act(() => {
       render(React.createElement(SceneActions));
     });

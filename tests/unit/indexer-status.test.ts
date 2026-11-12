@@ -238,6 +238,34 @@ describe("the indexer switch row's check", () => {
     });
   });
 
+  it("checks a keyless Prowlarr", async () => {
+    const keyless = {
+      type: "prowlarr",
+      url: "http://p:9696",
+      apiKey: "",
+      on: true,
+    };
+    settings.value = {
+      prowlarrAutoCheck: {
+        armed: true,
+        config: autoFingerprint(["prowlarr", keyless.url, keyless.apiKey]),
+        at: Date.now(),
+      },
+    };
+    indexerCheck.mockResolvedValue(OK);
+    const view = mount(keyless);
+
+    await settle();
+    await advance();
+
+    expect(indexerCheck).toHaveBeenCalledWith({
+      type: "prowlarr",
+      url: "http://p:9696",
+      key: "",
+    });
+    expect(badge(view)).toBe("Connected");
+  });
+
   it("coalesces rapid changes into one request", async () => {
     arm(autoFingerprint(["jackett", "http://b/graphql", props.apiKey]));
     indexerCheck.mockResolvedValue(OK);

@@ -32,30 +32,41 @@ describe("settingFlag", () => {
 
 describe("integrationsOf", () => {
   it("turns an integration on when it was configured, for installs that predate the switch", () => {
-    expect(integrationsOf({ indexerUrl: "http://h", indexerKey: "k" })).toEqual(
-      { indexer: true, downloader: false }
-    );
+    expect(
+      integrationsOf({ jackettUrl: "http://h", jackettApiKey: "k" })
+    ).toEqual({ indexer: true, downloader: false });
   });
 
   it("reads the indexer type and the new switch", () => {
     expect(
       integrationsOf({
         indexerType: "prowlarr",
-        indexerUrl: "http://p",
-        indexerKey: "k",
+        prowlarrUrl: "http://p",
+        prowlarrApiKey: "k",
         indexerEnabled: false,
       })
     ).toEqual({ indexer: false, downloader: false });
-    expect(integrationsOf({ indexerUrl: "http://p", indexerKey: "k" })).toEqual(
-      { indexer: true, downloader: false }
-    );
+    expect(
+      integrationsOf({
+        indexerType: "prowlarr",
+        prowlarrUrl: "http://p",
+        prowlarrApiKey: "k",
+      })
+    ).toEqual({ indexer: true, downloader: false });
+    // Prowlarr may be keyless; Jackett may not.
+    expect(
+      integrationsOf({ indexerType: "prowlarr", prowlarrUrl: "http://p" })
+    ).toEqual({ indexer: true, downloader: false });
+    expect(
+      integrationsOf({ indexerType: "jackett", jackettUrl: "http://j" })
+    ).toEqual({ indexer: false, downloader: false });
   });
 
   it("lets an explicit switch win", () => {
     expect(
       integrationsOf({
-        indexerUrl: "http://h",
-        indexerKey: "k",
+        jackettUrl: "http://h",
+        jackettApiKey: "k",
         indexerEnabled: false,
         downloaderUrl: "http://q",
         downloaderEnabled: true,

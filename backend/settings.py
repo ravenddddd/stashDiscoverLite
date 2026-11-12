@@ -48,25 +48,41 @@ def flag(cfg, key, default=False):
 
 
 def indexer_type(cfg):
-    """The configured provider; the pre-Prowlarr install is Jackett."""
+    """The configured provider; the default is Jackett."""
     return text(cfg, "indexerType", "jackett").lower()
 
 
+# One pair per provider, so both stay configured while the type switches.
+INDEXER_KEYS = {
+    "jackett": ("jackettUrl", "jackettApiKey"),
+    "prowlarr": ("prowlarrUrl", "prowlarrApiKey"),
+}
+
+
+def indexer_keys(cfg):
+    """The (url, key) names of the configured provider."""
+    return INDEXER_KEYS.get(indexer_type(cfg), INDEXER_KEYS["jackett"])
+
+
 def indexer_url(cfg):
-    return text(cfg, "indexerUrl")
+    return text(cfg, indexer_keys(cfg)[0])
 
 
 def indexer_key(cfg):
-    return text(cfg, "indexerKey")
+    return text(cfg, indexer_keys(cfg)[1])
 
 
 def indexer_enabled(cfg):
     """The indexer switch.
 
     Unset means "on if it was configured": an existing setup keeps working
-    without a migration, and a fresh install reads as off.
+    without a migration, and a fresh install reads as off. Jackett always
+    needs its API key; Prowlarr may leave it empty when its authentication is
+    disabled for local addresses.
     """
-    configured = bool(indexer_url(cfg) and indexer_key(cfg))
+    configured = bool(indexer_url(cfg)) and (
+        indexer_type(cfg) != "jackett" or bool(indexer_key(cfg))
+    )
     return flag(cfg, "indexerEnabled", configured)
 
 

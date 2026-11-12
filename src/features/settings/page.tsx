@@ -206,12 +206,19 @@ function PluginSettingsSection(): unknown {
    */
   const enabled = (key: string, fallback: boolean): boolean =>
     settingFlag(value[key], fallback);
-  // The indexer's provider and its values.
+  // The indexer's provider and its values. Each provider keeps its own pair,
+  // so switching the type does not overwrite the other setup.
   const indexerType = text("indexerType") || "jackett";
-  const indexerUrl = text("indexerUrl");
-  const indexerKey = text("indexerKey");
+  const indexerUrlKey =
+    indexerType === "prowlarr" ? "prowlarrUrl" : "jackettUrl";
+  const indexerKeyKey =
+    indexerType === "prowlarr" ? "prowlarrApiKey" : "jackettApiKey";
+  const indexerUrl = text(indexerUrlKey);
+  const indexerKey = text(indexerKeyKey);
   const indexerOn = (): boolean => {
-    const configured = Boolean(indexerUrl.trim() && indexerKey.trim());
+    const configured =
+      Boolean(indexerUrl.trim()) &&
+      (indexerType === "prowlarr" || Boolean(indexerKey.trim()));
     return enabled("indexerEnabled", configured);
   };
   // The unreleased default: the word before its toggle names the current
@@ -473,14 +480,14 @@ function PluginSettingsSection(): unknown {
             <Setting heading={t("dp.settings.indexerUrl")}>
               <TextSetting
                 value={indexerUrl}
-                onApply={(next) => save("indexerUrl", next)}
+                onApply={(next) => save(indexerUrlKey, next)}
               />
             </Setting>
             <Setting heading={t("dp.settings.indexerKey")}>
               <TextSetting
                 value={indexerKey}
                 secret
-                onApply={(next) => save("indexerKey", next)}
+                onApply={(next) => save(indexerKeyKey, next)}
               />
             </Setting>
           </>

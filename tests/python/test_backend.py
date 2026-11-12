@@ -153,11 +153,17 @@ class IntegrationSwitchTest(unittest.TestCase):
 
         self.assertTrue(
             settings_module.indexer_enabled(
-                {"indexerUrl": "http://j", "indexerKey": "k"}
+                {"jackettUrl": "http://j", "jackettApiKey": "k"}
             )
         )
         self.assertFalse(
-            settings_module.indexer_enabled({"indexerUrl": "http://j"})
+            settings_module.indexer_enabled({"jackettUrl": "http://j"})
+        )
+        # Prowlarr may run keyless behind a local-only auth switch.
+        self.assertTrue(
+            settings_module.indexer_enabled(
+                {"indexerType": "prowlarr", "prowlarrUrl": "http://p"}
+            )
         )
         self.assertTrue(
             settings_module.downloader_enabled({"downloaderUrl": "http://qb"})
@@ -170,8 +176,8 @@ class IntegrationSwitchTest(unittest.TestCase):
         self.assertFalse(
             settings_module.indexer_enabled(
                 {
-                    "indexerUrl": "http://j",
-                    "indexerKey": "k",
+                    "jackettUrl": "http://j",
+                    "jackettApiKey": "k",
                     "indexerEnabled": False,
                 }
             )
@@ -187,8 +193,8 @@ class IntegrationSwitchTest(unittest.TestCase):
 
         ctx = FakeCtx(
             {
-                "indexerUrl": "http://j",
-                "indexerKey": "k",
+                "jackettUrl": "http://j",
+                "jackettApiKey": "k",
                 "indexerEnabled": False,
             },
             {"query": "ABC-001"},
@@ -203,7 +209,7 @@ class IntegrationSwitchTest(unittest.TestCase):
         from backend.ops import diagnostics
 
         class Ctx:
-            config = {"indexerUrl": "http://saved:9117", "indexerKey": "s"}
+            config = {"jackettUrl": "http://saved:9117", "jackettApiKey": "s"}
 
             def __init__(self, args):
                 self._args = args
@@ -237,7 +243,7 @@ class IntegrationSwitchTest(unittest.TestCase):
         from backend.ops import diagnostics
 
         class Ctx:
-            config = {"indexerUrl": "http://j:9117/graphql", "indexerKey": "k"}
+            config = {"jackettUrl": "http://j:9117/graphql", "jackettApiKey": "k"}
 
             def raw_arg(self, key, default=None):
                 return default

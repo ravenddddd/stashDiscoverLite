@@ -110,8 +110,9 @@ def jackett_probe(url, key, timeout=8):
 def prowlarr_probe(url, key, timeout=8):
     """Prowlarr's `system/status` check, shared by the manual and auto tests.
 
-    `(ok, detail, hint)`. A missing URL or key fails with the same sentence the
-    manual row uses and sends no request. A 200 that is not JSON is not
+    `(ok, detail, hint)`. A missing URL fails with the same sentence the manual
+    row uses and sends no request; a missing key is allowed (Prowlarr may
+    disable authentication for local addresses). A 200 that is not JSON is not
     Prowlarr (a proxy login page, say), so the body decides.
     """
     base = (url or "").strip().rstrip("/")
@@ -119,12 +120,12 @@ def prowlarr_probe(url, key, timeout=8):
         if base.lower().endswith(suffix):
             base = base[: -len(suffix)].rstrip("/")
     key = (key or "").strip()
-    if not base or not key:
+    if not base:
         return False, message("prowlarr.missing"), None
     host = _host_of(base)
     status, body, _ = net.request(
         f"{base}/api/v1/system/status",
-        headers={"X-Api-Key": key},
+        headers={"X-Api-Key": key} if key else None,
         timeout=timeout,
     )
     if status == 200:
@@ -240,8 +241,13 @@ def indexer_check(ctx):
         return default
 
     kind = value("type", "indexerType", default="jackett").strip().lower()
-    url = value("url", "indexerUrl")
-    key = value("key", "indexerKey")
+    url_name, key_name = (
+        ("prowlarrUrl", "prowlarrApiKey")
+        if kind == "prowlarr"
+        else ("jackettUrl", "jackettApiKey")
+    )
+    url = value("url", url_name)
+    key = value("key", key_name)
     timeout = _timeout(ctx.raw_arg("timeout", 8))
     if kind == "prowlarr":
         ok, detail, hint = prowlarr_probe(url, key, timeout=timeout)

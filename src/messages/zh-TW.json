@@ -416,7 +416,7 @@
   "server.prowlarr.errorResponse": "Prowlarr 傳回錯誤：{description}",
   "server.prowlarr.keyRejected": "API key 被拒絕（HTTP {status}）",
   "server.prowlarr.keyRejectedHint": "使用 Prowlarr 設定 → 一般裡的 API key；Jackett 的 key 不適用",
-  "server.prowlarr.missing": "缺少 URL 或 API key",
+  "server.prowlarr.missing": "缺少 Prowlarr URL",
   "server.prowlarr.reachable": "{host} · Prowlarr {version}",
   "server.main.unknownMode": "未知的外掛模式：{mode}",
   "server.push.noSource": "沒有取得磁力連結或種子網址。",

@@ -7,8 +7,8 @@ from backend.errors import PluginError
 from backend.services import downloader, indexer, jackett, qbittorrent
 
 CFG = {
-    "indexerUrl": "http://j",
-    "indexerKey": "k",
+    "jackettUrl": "http://j",
+    "jackettApiKey": "k",
     "downloaderUrl": "http://qb:8080/",
     "downloaderUsername": "u",
     "downloaderPassword": "p",

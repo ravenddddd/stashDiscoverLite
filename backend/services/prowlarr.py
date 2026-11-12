@@ -49,13 +49,18 @@ def _json(body):
         return None
 
 
+def _headers(key):
+    """Prowlarr's API key, or nothing when it accepts local requests without one."""
+    return {"X-Api-Key": key} if key else {}
+
+
 def fetch_indexers(cfg):
     """The enabled indexers Prowlarr searches, for the panel's site picker."""
     base, key = endpoint(cfg)
-    if not indexer_enabled(cfg) or not base or not key:
+    if not indexer_enabled(cfg) or not base:
         return []
     status, body, _ = net.request(
-        f"{base}/api/v1/indexer", headers={"X-Api-Key": key}, timeout=20
+        f"{base}/api/v1/indexer", headers=_headers(key), timeout=20
     )
     if status != 200:
         log.warn(f"Prowlarr indexers: HTTP {status}")
@@ -108,10 +113,10 @@ def fetch_caps(cfg, indexers):
     """Each selected indexer's categories, in the panel's own shape."""
     base, key = endpoint(cfg)
     wanted = [str(item) for item in indexers or [] if str(item).isdigit()]
-    if not indexer_enabled(cfg) or not base or not key or not wanted:
+    if not indexer_enabled(cfg) or not base or not wanted:
         return {}
     status, body, _ = net.request(
-        f"{base}/api/v1/indexer", headers={"X-Api-Key": key}, timeout=20
+        f"{base}/api/v1/indexer", headers=_headers(key), timeout=20
     )
     if status != 200:
         log.warn(f"Prowlarr caps: HTTP {status}")
@@ -137,7 +142,7 @@ def _with_key(link, base, key):
     the indexer. Only the former takes the key, and only when the URL does not
     already carry one.
     """
-    if not link.startswith("http"):
+    if not link.startswith("http") or not key:
         return link
     try:
         target = urllib.parse.urlsplit(link)
@@ -224,7 +229,7 @@ def search(cfg, query, cat="", indexers=None):
     """One Prowlarr search across the selected indexers."""
     base, key = endpoint(cfg)
     timeout = indexer_timeout(cfg)
-    if not base or not key:
+    if not base:
         raise PluginError("indexer.notConfigured")
 
     log.info(f"Prowlarr endpoint: {base}")
@@ -243,7 +248,7 @@ def search(cfg, query, cat="", indexers=None):
 
     log.info(f"Prowlarr search: {query}")
     status, body, _ = net.request(
-        url, headers={"X-Api-Key": key}, timeout=timeout
+        url, headers=_headers(key), timeout=timeout
     )
     if status != 200:
         raise PluginError(
