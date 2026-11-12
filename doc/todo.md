@@ -12,15 +12,18 @@ item.
 
 The page's controls, typography and spacing come from Stash; the hub layout
 (tabs over modules) stays, because native has no equivalent page. Done so far:
-tabs, buttons, state panels, form controls and the performer cards. Open:
+tabs, buttons, state panels, form controls, the performer cards and their
+corner ribbon. Open:
 
 - **Bespoke rows and cards.** Align type, spacing and badges with native
-  (`Badge`, native type scale). The performer card's own badge is plain text on
-  the sub line; its designed form (a chip over the portrait was the first
-  attempt) is still deferred to a design pass.
-- **Page tabs could drive `?view=`**, retiring the one-second
-  `syncViewFromLocation` poll (the injected tab and the performer page already
-  put their counts in a `Badge`).
+  (`Badge`, native type scale) for the parts the plugin still draws itself —
+  the performer card's sub line and count row, and the overview's module rows.
+  The card badge itself is Stash's corner ribbon since 2026-11-11.
+- **The page tabs are controls, not links.** `PageTabs` is `Tabs` with
+  `onSelect`, so a middle click or "open in new tab" does nothing; give it the
+  same real-`href` treatment as the overview's "more" links (#34). The view is
+  already in the path, and the one-second `syncViewFromLocation` poll is only
+  the fallback for hosts without router hooks, so it is not what blocks this.
 - **Theme.** Text, surfaces and borders derive from `currentColor`, so they
   follow any theme that changes the page's text colour; the accent and success
   marks read Stash's `--primary` / `--success` directly (2026-11-11), so a
