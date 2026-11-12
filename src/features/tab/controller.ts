@@ -65,10 +65,32 @@ import {
   sortCachedMissing,
 } from "./data/sources";
 
+/**
+ * Which read is the current one.
+ *
+ * A load is several round trips; an entity change (or a second load, a retry
+ * or a source switch) must make the older one's answer unusable. `resetPerformerState`
+ * bumps this too, so leaving and returning to the same entity cannot revive a
+ * read that was already in flight.
+ */
+let loadSeq = 0;
+
+export function invalidateTabLoads(): void {
+  loadSeq += 1;
+}
+
 /** Reads what the catalog has for the current entity, one page at a time. */
 export async function loadMissingScenes(): Promise<void> {
   const performerId = _state.performerId;
   if (!performerId) return;
+  const startType = _state.entityType;
+  const seq = ++loadSeq;
+  // The load may not write into a different entity's state: every write below
+  // sits behind one of these checks.
+  const stale = (): boolean =>
+    seq !== loadSeq ||
+    _state.performerId !== performerId ||
+    _state.entityType !== startType;
 
   _state.loadInitiated = true;
   _state.loadError = "";
@@ -95,6 +117,7 @@ export async function loadMissingScenes(): Promise<void> {
       getStashBoxes(),
       readPluginSettings(),
     ]);
+    if (stale()) return;
 
     // The released filter for this tab: the address's own parameter (the page
     // layer), then this browser tab's pick, then the setting. A deep link's
@@ -171,6 +194,7 @@ export async function loadMissingScenes(): Promise<void> {
       }).catch(() => null),
       loadTabPage(1),
     ]);
+    if (stale()) return;
     // A failed count is not "the library owns nothing": without it the reach
     // falls back to the rows the read answered (see `missingTotal`), so a
     // one-row list cannot present itself as "1 of 800".
@@ -188,6 +212,7 @@ export async function loadMissingScenes(): Promise<void> {
     // has said how much of the list is stored.
     await applyPendingPage();
   } catch (error) {
+    if (stale()) return;
     console.error("[SDL] catalog read failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);
     _state.viewState = "fatal";

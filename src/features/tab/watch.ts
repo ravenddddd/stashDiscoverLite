@@ -16,6 +16,7 @@ import {
   studioIdFrom,
   tagIdFrom,
 } from "./route";
+import { invalidateTabLoads } from "./controller";
 import { type EntityType, sessionState } from "./state/session";
 import { ensureTabInjected, resetTabInjection } from "./ui/inject";
 
@@ -45,6 +46,9 @@ function entityTypeNow(): EntityType {
 
 /** Drop everything tied to the previous performer, so a new one starts clean. */
 export function resetPerformerState(): void {
+  // A read for the old entity may still be in flight; its answer is not this
+  // entity's to write.
+  invalidateTabLoads();
   sessionState.performerId = null;
   sessionState.entityType = "performer";
   sessionState.cachedMissing = [];
