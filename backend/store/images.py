@@ -129,6 +129,12 @@ def ensure(conn, payload, plugin_dir):
                 continue
         missing.append((url, None))
 
+    # The loop above updated `accessed_at` on the cached rows (and may have
+    # deleted a row whose file is gone). Persist that before the download
+    # phase: the fetch batch can take tens of seconds and must not hold the
+    # database's write lock for all of it.
+    conn.commit()
+
     # The box CDN answers slowly from the Stash host (the route may be a
     # proxy), so fetch the batch in parallel; the database stays on the main
     # thread. Sequential fetching made eight covers take over a minute.
@@ -152,6 +158,7 @@ def ensure(conn, payload, plugin_dir):
                 except Exception as exc:
                     message = str(exc)[:200] or "fetch failed"
                     POOL.record(conn, url, "", "", 0, "error", now)
+                    conn.commit()
                     errors[url] = message
                     continue
                 name = hashlib.sha1(url.encode("utf-8")).hexdigest() + "." + ext
@@ -164,6 +171,9 @@ def ensure(conn, payload, plugin_dir):
                 POOL.record(
                     conn, url, rel_path, content_type, len(data), "ok", now
                 )
+                # One commit per file: the next `.result()` may wait on a
+                # slow sibling, and the lock must not be held across it.
+                conn.commit()
                 files[url] = rel_path
 
     conn.commit()

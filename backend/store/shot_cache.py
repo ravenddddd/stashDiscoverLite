@@ -82,6 +82,11 @@ def ensure(conn, payload, plugin_dir):
                 )
         missing.append(url)
 
+    # The prefetch loop's `accessed_at` updates (and any stale-row delete)
+    # are persisted before the network phase; a download batch can take tens
+    # of seconds and must not hold the database's write lock for all of it.
+    conn.commit()
+
     if missing:
         headers = {
             url: scrapers.image_headers(plugin_dir, url) for url in missing
@@ -104,6 +109,7 @@ def ensure(conn, payload, plugin_dir):
                 except Exception as exc:
                     message = str(exc)[:200] or "fetch failed"
                     POOL.record(conn, url, "", "", 0, "error", now)
+                    conn.commit()
                     errors[url] = message
                     continue
                 name = (
@@ -121,6 +127,9 @@ def ensure(conn, payload, plugin_dir):
                 POOL.record(
                     conn, url, rel_path, content_type, len(data), "ok", now
                 )
+                # One commit per file: the next `.result()` may wait on a
+                # slow sibling, and the lock must not be held across it.
+                conn.commit()
                 files[url] = rel_path
 
     conn.commit()

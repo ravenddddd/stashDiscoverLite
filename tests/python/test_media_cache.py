@@ -430,6 +430,69 @@ class MediaCacheTest(unittest.TestCase):
             1,
         )
 
+    def test_the_image_fetch_runs_without_an_open_transaction(self):
+        # One cached row (the prefetch updates its accessed_at) and one
+        # missing URL (the fetch runs in a worker). The download must not run
+        # under the write lock the update would otherwise hold.
+        self.write("cache/cached.jpg")
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO image_files(source_url, rel_path, content_type,"
+                " bytes, status) VALUES('https://img.test/cached.jpg',"
+                " 'cache/cached.jpg', 'image/jpeg', 1, 'ok')"
+            )
+        seen = []
+        conn = self.conn
+
+        def fake_fetch(url, headers=None, max_bytes=None):
+            seen.append(conn.in_transaction)
+            return (b"x", "image/jpeg", "jpg")
+
+        with mock.patch.object(image_service, "image_fetch", fake_fetch):
+            image_store.ensure(
+                self.conn,
+                {
+                    "urls": [
+                        "https://img.test/cached.jpg",
+                        "https://img.test/new.jpg",
+                    ],
+                    "cache_mb": 64,
+                },
+                self.dir,
+            )
+
+        self.assertEqual(seen, [False])
+
+    def test_the_shot_fetch_runs_without_an_open_transaction(self):
+        self.write("cache/shots/cached.png")
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO shot_files(source_url, rel_path, content_type,"
+                " bytes, status) VALUES('https://pics.dmm.co.jp/cached.jpg',"
+                " 'cache/shots/cached.png', 'image/png', 1, 'ok')"
+            )
+        seen = []
+        conn = self.conn
+
+        def fake_fetch(url, headers=None, max_bytes=None):
+            seen.append(conn.in_transaction)
+            return (b"x", "image/png", "png")
+
+        with mock.patch.object(image_service, "image_fetch", fake_fetch):
+            shot_cache.ensure(
+                self.conn,
+                {
+                    "urls": [
+                        "https://pics.dmm.co.jp/cached.jpg",
+                        "https://pics.dmm.co.jp/new.jpg",
+                    ],
+                    "cache_mb": 64,
+                },
+                self.dir,
+            )
+
+        self.assertEqual(seen, [False])
+
     def test_reconcile_drops_dead_rows_and_orphan_files(self):
         live = self.write("cache/live.jpg")
         self.write("cache/orphan.jpg")
