@@ -156,9 +156,14 @@ let tabIntent: TabIntent | null = captureTabIntent();
 export function resetTabInjection(): void {
   tabInjected = false;
   tabPerformerId = null;
-  // Page-layer values: the next entity's tab starts from the defaults.
+  // Page-layer values: the next entity's tab starts from the defaults. The
+  // toolbar's released-only and source switches are page state too (the
+  // address carries them), so they are not carried over to another entity.
+  _state.pageIncludeUpcoming = null;
+  _state.pageEndpoint = null;
   _state.pageSceneState = null;
   _state.sceneState = "normal";
+  _state.releasedOnly = true;
   // The cache-only switch is page-layer too. It had no clearing path at all,
   // so an entity change carried it over: the next page read (and the address
   // written after it) stayed cache-only even though its URL never said so.

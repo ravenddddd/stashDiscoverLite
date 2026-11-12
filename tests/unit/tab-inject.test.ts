@@ -97,13 +97,23 @@ describe("injecting the tab", () => {
     expect(badge.style.display).toBe("none");
   });
 
-  it("drops the page-layer cache-only value with the entity", () => {
-    // The switch is page state, like the released filter: entity B must not
-    // start cache-only because entity A was.
+  it("drops every page-layer value with the entity", () => {
+    // These switches describe the list on screen, and the address carries
+    // them; entity B must not inherit entity A's filters.
+    sessionState.pageIncludeUpcoming = true;
+    sessionState.pageEndpoint = "https://b.test/graphql";
+    sessionState.pageSceneState = "wanted";
     sessionState.pageCacheOnly = true;
+    sessionState.releasedOnly = false;
     sessionState.cacheOnly = true;
+
     resetTabInjection();
+
+    expect(sessionState.pageIncludeUpcoming).toBeNull();
+    expect(sessionState.pageEndpoint).toBeNull();
+    expect(sessionState.pageSceneState).toBeNull();
     expect(sessionState.pageCacheOnly).toBeNull();
+    expect(sessionState.releasedOnly).toBe(true);
     expect(sessionState.cacheOnly).toBe(false);
   });
 
