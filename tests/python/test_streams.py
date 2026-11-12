@@ -119,6 +119,26 @@ class StreamTest(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_a_lock_creates_the_row_a_scan_has_not_saved(self):
+        # A never-read stream has no state row; Scan locks page 1 before its
+        # first save, and the lock has to exist for the read that follows.
+        from backend.store import streams
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            self.assertIsNone(
+                streams.get(conn, ENDPOINT, "entity:performer:p1")
+            )
+            streams.lock(conn, ENDPOINT, "entity:performer:p1")
+            state = streams.get(conn, ENDPOINT, "entity:performer:p1")
+        finally:
+            conn.close()
+
+        self.assertIsNotNone(state)
+        self.assertTrue(streams.locked(state))
+        self.assertEqual(state["pages"], 0)
+        self.assertEqual(state["total"], 0)
+
     def test_the_first_page_fetches_page_one(self):
         source = FakeSource()
         result = self.run_op(

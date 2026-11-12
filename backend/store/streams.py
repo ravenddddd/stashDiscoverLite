@@ -93,10 +93,18 @@ def save(conn, endpoint, stream, pages=None, total=None, total_released=None,
 
 
 def lock(conn, endpoint, stream):
-    """Say "a scan is walking this stream right now"."""
+    """Say "a scan is walking this stream right now".
+
+    The row may not exist yet: a stream that was never read has no
+    `stream_state` row, and a scan locks page 1 before the first save. The
+    upsert creates the row (`pages`/`total` 0), so the first page is covered
+    like the rest.
+    """
     conn.execute(
-        "UPDATE stream_state SET lock_at=? WHERE endpoint=? AND stream=?",
-        (db.now_ms(), endpoint, stream),
+        "INSERT INTO stream_state(endpoint, stream, pages, total, lock_at)"
+        " VALUES(?, ?, 0, 0, ?)"
+        " ON CONFLICT(endpoint, stream) DO UPDATE SET lock_at=excluded.lock_at",
+        (endpoint, stream, db.now_ms()),
     )
     conn.commit()
 
