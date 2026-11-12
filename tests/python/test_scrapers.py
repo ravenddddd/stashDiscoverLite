@@ -143,6 +143,53 @@ DMM = {
 }
 
 
+KINK = {
+    "id": "kink",
+    "name": "Kink.com",
+    "order": 30,
+    "match": [r"kink\.test/shoot/(?P<id>\d+)"],
+    "session": {
+        "cookies": [
+            {
+                "url": "https://www.kink.test",
+                "domain": "www.kink.test",
+                "path": "/",
+                "name": "age_gate_accepted",
+                "value": "1",
+            }
+        ]
+    },
+    "requests": {"page": {"url": "{url}", "session": True}},
+    "probe": {"backend": {"request": "page"}},
+    "shots": {
+        "from": "page",
+        "extract": {
+            "html_regex": (
+                r"https://cdnp\.kink\.test/v2/imagedb/shoots/\d+/"
+                r"public/galleryimage/[^\"&<> ]+_full\.png"
+            )
+        },
+        "post": {"unique": True, "limit": 30},
+        "hosts": ["cdnp.kink.test"],
+        "cache": "auto",
+    },
+    "trailer": {
+        "from": "page",
+        "extract": {
+            "html_regex": r'"contentUrl":"(https://[^"]+\.mp4)"'
+        },
+        "post": {
+            "replace": [
+                {"regex": r"_high\.mp4$", "with": "_low.mp4"},
+            ],
+            "unique": True,
+            "limit": 1,
+        },
+        "hosts": ["kink.test"],
+    },
+}
+
+
 class ScraperTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -338,6 +385,38 @@ class ScraperTest(unittest.TestCase):
         self.assertEqual((shots, trailer), ([], ""))
         self.assertFalse(matched)
         request.assert_not_called()
+
+    def test_kink_reads_the_gallery_and_the_low_preview(self):
+        base = "https://cdnp.kink.test/v2/imagedb/shoots/999/public"
+        body = (
+            '&quot;fullPath&quot;:&quot;'
+            + base
+            + '/galleryimage/999_01_full.png&quot;,'
+            '&quot;fullPath&quot;:&quot;'
+            + base
+            + '/galleryimage/999_02_full.png&quot;,'
+            '<script type="application/ld+json">{"contentUrl":"'
+            + base
+            + '/trailer/999_trailer_high.mp4"}</script>'
+        )
+        self.install(KINK)
+        with mock.patch.object(
+            scrapers, "_session_request", return_value=body
+        ):
+            shots, trailer, cache, source, matched = scrapers.find(
+                self.dir, [{"url": "https://www.kink.test/shoot/999"}]
+            )
+        self.assertEqual(
+            shots,
+            [
+                base + "/galleryimage/999_01_full.png",
+                base + "/galleryimage/999_02_full.png",
+            ],
+        )
+        self.assertEqual(trailer, base + "/trailer/999_trailer_low.mp4")
+        self.assertEqual(cache, "auto")
+        self.assertEqual(source, "kink")
+        self.assertTrue(matched)
 
     def test_direct_only_skips_a_rule_that_needs_the_cache(self):
         always = {

@@ -17,6 +17,13 @@ IMAGE_EXT = {
     "image/png": "png",
     "image/webp": "webp",
     "image/gif": "gif",
+    # Some CDNs answer the bare subtype (`png`) rather than `image/png`.
+    "jpeg": "jpg",
+    "jpg": "jpg",
+    "png": "png",
+    "webp": "webp",
+    "gif": "gif",
+    "avif": "avif",
     # Site icons: some boxes serve them as favicons, not as png/webp. The
     # category requests take the file as it comes; a browser renders `.ico`
     # in an `<img>` fine.
@@ -46,8 +53,12 @@ def _image_headers(extra=None):
     return headers
 
 
-def image_fetch(url, headers=None):
-    """Download one image; kept separate so tests can replace it."""
+def image_fetch(url, headers=None, max_bytes=IMAGE_MAX_BYTES):
+    """Download one image; kept separate so tests can replace it.
+
+    The shot pool passes a larger cap: a full-size still is often well over
+    the 4 MiB the cover/performer cache accepts.
+    """
     request = urllib.request.Request(url, headers=_image_headers(headers))
     with urllib.request.urlopen(request, timeout=IMAGE_TIMEOUT_S) as response:
         content_type = (response.headers.get("Content-Type") or "")
@@ -55,9 +66,9 @@ def image_fetch(url, headers=None):
         ext = IMAGE_EXT.get(content_type)
         if not ext:
             raise ValueError("unsupported image type: {}".format(content_type))
-        data = response.read(IMAGE_MAX_BYTES + 1)
+        data = response.read(max_bytes + 1)
     if not data:
         raise ValueError("empty image")
-    if len(data) > IMAGE_MAX_BYTES:
+    if len(data) > max_bytes:
         raise ValueError("image too large")
     return data, content_type, ext

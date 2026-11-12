@@ -301,8 +301,9 @@ The first cut landed 2026-11-12: rules are YAML under `scrapers/`, compiled
 to JSON by the build; the backend engine (`services/scrapers.py`) matches a
 scene link, fetches named requests (`http` or the data18 transport), extracts
 JSON paths or HTML regexes, and post-processes (replace / unique / limit).
-Built-ins: r18.dev (shots + DMM preview) and data18.com (shots + the two-step
-trailer). A rule's
+Built-ins: r18.dev (shots + DMM preview), data18.com (shots + the two-step
+trailer) and Kink.com (gallery JSON + JSON-LD preview; the privacy gate is
+the `age_gate_accepted` cookie Stash's own scraper seeds). A rule's
 `order` is the global order; a `cache: always` rule says the browser cannot
 load its media and localizes it through the image cache, and the same rule's
 `shots.hosts`/`shots.headers` tell the cache which URLs it owns and what a

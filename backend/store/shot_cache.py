@@ -19,6 +19,9 @@ SHOT_BATCH = 20
 SHOT_WORKERS = 4
 DEFAULT_CACHE_MB = 512
 ERROR_TTL_MS = 3600 * 1000
+# A full-size still (Kink's gallery PNGs, say) is routinely over the 4 MiB
+# the cover cache accepts.
+SHOT_MAX_BYTES = 16 * 1024 * 1024
 
 
 def _budget(payload):
@@ -83,6 +86,7 @@ def ensure(conn, payload, plugin_dir):
         limit = SHOT_BATCH
     limit = min(limit, 20)
     now = db.now_ms()
+    force = payload.get("force") is True
     files = {}
     errors = {}
     missing = []
@@ -110,7 +114,11 @@ def ensure(conn, payload, plugin_dir):
                 )
                 files[url] = rel_path
                 continue
-            if status != "ok" and now - (fetched_at or 0) < ERROR_TTL_MS:
+            if (
+                status != "ok"
+                and not force
+                and now - (fetched_at or 0) < ERROR_TTL_MS
+            ):
                 errors[url] = status
                 continue
             if status == "ok" and rel_path:
@@ -130,7 +138,10 @@ def ensure(conn, payload, plugin_dir):
         ) as pool:
             futures = {
                 url: pool.submit(
-                    image_service.image_fetch, url, headers[url]
+                    image_service.image_fetch,
+                    url,
+                    headers[url],
+                    SHOT_MAX_BYTES,
                 )
                 for url in missing
             }

@@ -1,0 +1,68 @@
+# kink.com: the shoot page carries the gallery JSON and a JSON-LD
+# VideoObject with the trailer URL. The privacy/age gate is the same cookie
+# Stash's own scraper seeds.
+id: kink
+name: Kink.com
+order: 30
+
+match:
+  - 'kink\.com/shoot/(?P<id>\d+)'
+
+session:
+  headers:
+    User-Agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36'
+    Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+    Accept-Language: 'en-US,en;q=0.9'
+  cookies:
+    - url: 'https://www.kink.com'
+      domain: 'www.kink.com'
+      path: '/'
+      name: 'age_gate_accepted'
+      value: '1'
+
+probe:
+  backend:
+    request: page
+  # The stills are plain images on the Kink CDN; the browser probes the first.
+  frontend:
+    media:
+      - shots
+
+requests:
+  page:
+    url: '{url}'
+    session: true
+
+shots:
+  from: page
+  extract:
+    html_regex: >-
+      https://cdnp\.kink\.com/v2/imagedb/shoots/\d+/public/galleryimage/[^"&<> ]+_full\.png
+  post:
+    unique: true
+    limit: 30
+  hosts:
+    - cdnp.kink.com
+  headers:
+    User-Agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36'
+    Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
+    Referer: 'https://www.kink.com/'
+    Cookie: 'age_gate_accepted=1'
+  cache: auto
+
+trailer:
+  from: page
+  extract:
+    html_regex: '"contentUrl":"(https://[^"]+\.mp4)"'
+  post:
+    replace:
+      # The high preview is over the trailer cache's 64 MB cap; the low one
+      # is the same edit at a size the cache accepts.
+      - regex: '_high\.mp4$'
+        with: '_low.mp4'
+    unique: true
+    limit: 1
+  hosts:
+    - kink.com
+  headers:
+    Referer: 'https://www.kink.com/'
