@@ -6,13 +6,15 @@
  * with the image contained, so slides of different shapes do not resize the
  * dialog. The page counter is hidden while the indicators are being tried.
  *
- * A data18 preview trailer sits between the cover and the shots. Its file is
- * on a hotlink-protected host, so nothing plays until the reader presses the
- * slide's play button; `trailer.ensure` downloads it into the plugin's assets
- * and the same slide then renders a native video element.
+ * A preview trailer sits between the cover and the shots. Its rule says how
+ * it is reached: a `cache: always` preview (data18, whose host needs a
+ * Referer the browser cannot send) is downloaded by `trailer.ensure` when the
+ * reader presses play; a `cache: auto` preview (DMM) plays from its own host
+ * first and falls back to that download when the browser cannot play it.
  */
 import { ensureTrailer } from "@/api/catalog";
 import { localImage } from "@/lib/image-cache";
+import { hostOf, hostVerdict, rememberHost } from "@/lib/scraper-network";
 import { t } from "@/lib/i18n";
 import {
   Badge,
@@ -56,11 +58,13 @@ function TrailerSlide(props: { url: string }): unknown {
   const setTrailerLocal = useCarousel((state) => state.setTrailerLocal);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState("");
+  const [direct, setDirect] = React.useState(false);
 
   const local =
     trailer?.local || (props.url.startsWith("/plugin/") ? props.url : "");
   const cover = images.find((url) => !!url && !isVideo(url)) || "";
   const poster = localImage(cover) || cover;
+  const host = trailer?.external ? hostOf(trailer.external) : "";
 
   if (local) {
     return (
@@ -75,18 +79,61 @@ function TrailerSlide(props: { url: string }): unknown {
     );
   }
 
-  const play = (): void => {
+  const download = (): void => {
     if (!trailer || loading) return;
     setLoading(true);
     setError("");
     ensureTrailer(trailer.endpoint, trailer.sceneId, trailer.external)
       .then((result) => {
+        setDirect(false);
         if (result?.url) setTrailerLocal(result.url);
         else setError(t("carousel.noTrailer"));
       })
-      .catch(() => setError(t("carousel.trailerFailed")))
+      .catch(() => {
+        setDirect(false);
+        setError(t("carousel.trailerFailed"));
+      })
       .finally(() => setLoading(false));
   };
+
+  const play = (): void => {
+    if (!trailer || loading) return;
+    // `cache: auto` lets this browser play from the preview's own host; the
+    // backend download is only the fallback when it cannot. A host already
+    // checked as unreachable goes straight to the download.
+    if (trailer.cache === "auto" && trailer.external) {
+      const known = host ? hostVerdict(host) : undefined;
+      if (known && !known.ok) {
+        download();
+        return;
+      }
+      setError("");
+      setDirect(true);
+      return;
+    }
+    download();
+  };
+
+  if (direct && trailer) {
+    return (
+      <video
+        className="sdr-carousel-video"
+        src={trailer.external}
+        controls
+        autoPlay
+        muted
+        playsInline
+        onLoadedData={() => {
+          if (host) rememberHost(host, true);
+        }}
+        onError={() => {
+          if (host) rememberHost(host, false);
+          setDirect(false);
+          download();
+        }}
+      />
+    );
+  }
 
   return (
     <button

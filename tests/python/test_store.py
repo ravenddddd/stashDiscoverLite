@@ -103,6 +103,9 @@ class StoreTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.dir = self._tmp.name
+        from .scraper_rules import install_rules
+
+        install_rules(self.dir)
 
     def run_op(self, op, payload=None, stash=None):
         return store_ops.run(op, payload or {}, self.dir, stash=stash)
@@ -979,7 +982,13 @@ class StoreTest(unittest.TestCase):
             "https://cvs.dt18.com/img/3/6/137737/01.jpg",
             "https://cvs.dt18.com/img/3/6/137737/02.jpg",
         ]
-        with mock.patch.object(data18, "gallery", return_value=urls):
+        from backend.store import shots as shots_store
+
+        with mock.patch.object(
+            shots_store.scrapers,
+            "find",
+            return_value=(urls, "", "always", "data18", True),
+        ) as find:
             first = self.run_op(
                 "shots.fetch",
                 {
@@ -996,18 +1005,21 @@ class StoreTest(unittest.TestCase):
                     "cache_enabled": False,
                 },
             )
+        self.assertEqual(find.call_count, 1)
         self.assertEqual(first["status"], "ok")
         self.assertEqual(first["urls"], urls)
         self.assertFalse(first["cached"])
         self.assertTrue(second["cached"])
         self.assertEqual(second["urls"], urls)
+        # The page needs the policy to know whether to probe at all.
+        self.assertEqual(first["cache"], "always")
+        self.assertEqual(second["cache"], "always")
         card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"][0]
         self.assertEqual(card["shots_status"], "ok")
 
     def test_the_shots_fetch_carries_the_dmm_preview(self):
         from unittest import mock
 
-        from backend.services import r18
 
         self.upsert(
             scene(
@@ -1029,8 +1041,12 @@ class StoreTest(unittest.TestCase):
             "https://cc3001.dmm.co.jp/litevideo/freepv/i/ipx/ipx00123/"
             "ipx00123_dmb_w.mp4"
         )
+        from backend.store import shots as shots_store
+
         with mock.patch.object(
-            r18, "r18_media", return_value=(shots, sample)
+            shots_store.scrapers,
+            "find",
+            return_value=(shots, sample, "auto", "r18", True),
         ) as media:
             first = self.run_op(
                 "shots.fetch", {"endpoint": ENDPOINT, "scene_id": "s1"}
@@ -1043,13 +1059,15 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(first["trailer"], sample)
         self.assertEqual(second["trailer"], sample)
         self.assertTrue(second["cached"])
+        self.assertEqual(first["cache"], "auto")
+        self.assertEqual(first["trailer_cache"], "auto")
+        self.assertEqual(second["trailer_cache"], "auto")
         # The URL is stored on the row, so the cached read does not ask again.
         self.assertEqual(media.call_count, 1)
 
     def test_a_dmm_only_scene_gets_a_trailer_and_no_shots(self):
         from unittest import mock
 
-        from backend.services import r18
 
         self.upsert(
             scene(
@@ -1068,8 +1086,12 @@ class StoreTest(unittest.TestCase):
             "https://cc3001.dmm.co.jp/litevideo/freepv/i/ipx/ipx00123/"
             "ipx00123_dmb_w.mp4"
         )
+        from backend.store import shots as shots_store
+
         with mock.patch.object(
-            r18, "r18_media", return_value=([], sample)
+            shots_store.scrapers,
+            "find",
+            return_value=([], sample, "", "dmm", False),
         ) as media:
             first = self.run_op(
                 "shots.fetch", {"endpoint": ENDPOINT, "scene_id": "s1"}
@@ -1082,12 +1104,12 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(first["urls"], [])
         self.assertEqual(first["trailer"], sample)
         self.assertEqual(second["trailer"], sample)
+        self.assertEqual(first["trailer_cache"], "auto")
         self.assertEqual(media.call_count, 1)
 
     def test_the_trailer_op_downloads_once(self):
         from unittest import mock
 
-        from backend.services import data18
         from backend.store import trailers
 
         self.upsert(
@@ -1097,26 +1119,25 @@ class StoreTest(unittest.TestCase):
             )
         )
         trailer_url = "https://cvs.dt18.com/scenes/3/6/2546/137737.mp4"
-        with mock.patch.object(data18, "trailer", return_value=trailer_url):
-            with mock.patch.object(
-                trailers, "_download", return_value=b"fake-mp4"
-            ):
-                first = self.run_op(
-                    "trailer.ensure",
-                    {
-                        "endpoint": ENDPOINT,
-                        "scene_id": "s1",
-                        "url": trailer_url,
-                    },
-                )
-                second = self.run_op(
-                    "trailer.ensure",
-                    {
-                        "endpoint": ENDPOINT,
-                        "scene_id": "s1",
-                        "url": trailer_url,
-                    },
-                )
+        with mock.patch.object(
+            trailers, "_download", return_value=b"fake-mp4"
+        ):
+            first = self.run_op(
+                "trailer.ensure",
+                {
+                    "endpoint": ENDPOINT,
+                    "scene_id": "s1",
+                    "url": trailer_url,
+                },
+            )
+            second = self.run_op(
+                "trailer.ensure",
+                {
+                    "endpoint": ENDPOINT,
+                    "scene_id": "s1",
+                    "url": trailer_url,
+                },
+            )
 
         self.assertEqual(first["status"], "ok")
         self.assertFalse(first.get("cached"))
@@ -1171,12 +1192,13 @@ class StoreTest(unittest.TestCase):
 
         self.assertEqual(result["status"], "ok")
         self.assertTrue(result["url"].startswith("/plugin/"))
-        download.assert_called_once_with(sample)
+        download.assert_called_once_with(
+            sample, {"Referer": "https://www.dmm.co.jp/"}
+        )
 
     def test_the_trailer_op_finds_the_preview_when_the_caller_has_none(self):
         from unittest import mock
 
-        from backend.services import r18
         from backend.store import trailers
 
         self.upsert(
@@ -1197,7 +1219,7 @@ class StoreTest(unittest.TestCase):
             "ipx00123_dmb_w.mp4"
         )
         with mock.patch.object(
-            r18, "r18_media", return_value=([], sample)
+            trailers.scrapers, "trailer_only", return_value=sample
         ):
             with mock.patch.object(
                 trailers, "_download", return_value=b"fake-mp4"
@@ -1209,7 +1231,7 @@ class StoreTest(unittest.TestCase):
 
         self.assertEqual(result["status"], "ok")
 
-    def test_the_download_sends_the_referer_its_host_wants(self):
+    def test_the_download_passes_the_rules_headers(self):
         import urllib.request
         from unittest import mock
 
@@ -1236,8 +1258,10 @@ class StoreTest(unittest.TestCase):
         with mock.patch.object(
             urllib.request, "urlopen", side_effect=lambda *_a, **_k: Response()
         ) as opened:
-            trailers._download(dmm)
-            trailers._download(data18)
+            trailers._download(dmm, {"Referer": "https://www.dmm.co.jp/"})
+            trailers._download(
+                data18, {"Referer": "https://www.data18.com/"}
+            )
 
         requests = [call[0][0] for call in opened.call_args_list]
         self.assertEqual(
@@ -1274,7 +1298,13 @@ class StoreTest(unittest.TestCase):
                 }
             }
 
-        with mock.patch.object(data18, "gallery", return_value=shot_urls):
+        from backend.store import shots as shots_store
+
+        with mock.patch.object(
+            shots_store.scrapers,
+            "find",
+            return_value=(shot_urls, "", "always", "data18", True),
+        ):
             with mock.patch.object(images, "ensure", side_effect=fake_ensure):
                 result = self.run_op(
                     "shots.fetch",
@@ -1819,7 +1849,7 @@ class StoreTest(unittest.TestCase):
     def test_images_are_recorded_and_trimmed_to_the_budget(self):
         from backend.services import images as image_service
 
-        def fake_fetch(url):
+        def fake_fetch(url, headers=None):
             return (b"x" * 1024, "image/jpeg", "jpg")
 
         with mock.patch.object(image_service, "image_fetch", fake_fetch):

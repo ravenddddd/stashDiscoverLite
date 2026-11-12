@@ -21,6 +21,11 @@ export interface CarouselTrailer {
   local: string;
   endpoint: string;
   sceneId: string;
+  /**
+   * The rule's policy: `auto` plays the source and falls back to a download
+   * when the browser cannot; `always` downloads before the first play.
+   */
+  cache: "auto" | "always";
 }
 
 interface CarouselStore {

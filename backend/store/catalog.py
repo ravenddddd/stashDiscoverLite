@@ -13,9 +13,8 @@ import datetime
 import json
 import os
 
-from ..services import data18
 from ..services import images as image_service
-from ..services import r18
+from ..services import scrapers
 from . import db, fields, search, shuffle
 
 DETAIL_CLIP_CHARS = 4000
@@ -171,7 +170,7 @@ def _upsert_box_performer(conn, endpoint, performer, now):
     )
 
 
-def _upsert_scene(conn, endpoint, scene, now):
+def _upsert_scene(conn, endpoint, scene, now, plugin_dir=""):
     if not isinstance(scene, dict):
         raise ValueError("scene must be an object")
     scene_id = fields.id_text(scene.get("id"), "scene id")
@@ -235,10 +234,10 @@ def _upsert_scene(conn, endpoint, scene, now):
         ),
     )
 
-    # No usable source means no gallery, ever: record that on the row so the
-    # UI knows before asking. A scene that gains a link (r18 or data18) goes
-    # back to "unknown".
-    has_source = bool(r18.r18_json_url(urls) or data18.data18_scene(urls))
+    # No shots rule matches means no gallery, ever: record that on the row so
+    # the UI knows before asking. A scene that gains a matching link goes back
+    # to "unknown".
+    has_source = scrapers.has_shots_source(plugin_dir or "", urls)
     if has_source:
         conn.execute(
             "UPDATE scenes SET shots_status = ''"
@@ -311,7 +310,9 @@ def upsert(conn, payload, _plugin_dir=None):
     with conn:
         for index, scene in enumerate(scenes[:MAX_PAGE_SCENES]):
             try:
-                if _upsert_scene(conn, endpoint, scene, now):
+                if _upsert_scene(
+                    conn, endpoint, scene, now, _plugin_dir or ""
+                ):
                     known += 1
                 upserted += 1
             except Exception as exc:  # one bad row must not lose the page

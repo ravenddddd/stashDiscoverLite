@@ -66,6 +66,7 @@ import { Setting, SettingSection } from "./setting-section";
 import { NumberInput } from "./number-input";
 import { RequestStatsSection } from "./request-stats";
 import { ImageCacheSection } from "./image-cache-stats";
+import { ScraperChainSection } from "./scrapers";
 import { DatabaseSection } from "./database";
 
 /** `SelectSetting` from Stash: a `Form.Control` rendered as a select. */
@@ -1020,6 +1021,8 @@ export function SettingsView(): unknown {
       <RequestStatsSection />
 
       <ImageCacheSection />
+
+      <ScraperChainSection />
 
       <DatabaseSection />
     </div>

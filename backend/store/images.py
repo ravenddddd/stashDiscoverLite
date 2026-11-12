@@ -12,6 +12,7 @@ import hashlib
 import os
 
 from ..services import images as image_service
+from ..services import scrapers
 from . import db
 
 IMAGE_BATCH = 6
@@ -177,11 +178,17 @@ def ensure(conn, payload, plugin_dir):
     # proxy), so fetch the batch in parallel; the database stays on the main
     # thread. Sequential fetching made eight covers take over a minute.
     if missing:
+        # A rule's image host may want a Referer the browser cannot send; the
+        # rules are read once, not per worker.
+        headers = {
+            url: scrapers.image_headers(plugin_dir or "", url)
+            for url, _ in missing
+        }
         with concurrent.futures.ThreadPoolExecutor(
             max_workers=IMAGE_WORKERS
         ) as pool:
             futures = {
-                url: pool.submit(image_service.image_fetch, url)
+                url: pool.submit(image_service.image_fetch, url, headers[url])
                 for url, _ in missing
             }
             for url, _ in missing:

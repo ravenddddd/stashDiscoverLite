@@ -1,0 +1,324 @@
+"""The rule engine: matching, extraction, order, steps and the probes."""
+
+import json
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+from backend.services import scrapers
+
+R18 = {
+    "id": "r18",
+    "name": "r18.dev",
+    "order": 10,
+    "match": [r"r18\.(?:dev|test)/.*(?:id|combined)=(?P<id>[A-Za-z0-9_-]+)"],
+    "requests": {
+        "json": {
+            "url": "https://r18.test/combined={id}/json",
+            "transport": "http",
+        }
+    },
+    "shots": {
+        "from": "json",
+        "extract": {"json": "gallery[*].image_full"},
+        "post": {"unique": True, "limit": 30},
+        "cache": "auto",
+    },
+    "trailer": {
+        "from": "json",
+        "extract": {"json": "sample_url"},
+        "hosts": ["dmm.test"],
+        "headers": {"Referer": "https://dmm.test/"},
+        "cache": "auto",
+    },
+}
+
+DATA18 = {
+    "id": "data18",
+    "name": "data18.com",
+    "order": 20,
+    "match": [r"data18\.(?:com|test)/scenes/(?P<site>\d)(?P<scene>\d{2,})"],
+    "requests": {
+        "photos": {
+            "url": "https://data18.test/photos?s={site}&id={scene}",
+            "headers": {"Referer": "https://data18.test/"},
+            "transport": "data18",
+        },
+        "page": {"url": "{url}", "transport": "data18"},
+    },
+    "shots": {
+        "from": "photos",
+        "extract": {
+            "html_regex": (
+                r'https://(?:cvs\.dt18\.test/img/[^"\' <>]+/th8/'
+                r'|imb\.dt18\.test/[^"\' <>]+/th8_2/)[^"\' <>]+\.jpg'
+            )
+        },
+        "post": {
+            "replace": [
+                {"regex": r"/th8/(\d+)\.jpg", "with": r"/$1.jpg"},
+                {"regex": r"/th8_2/(\d+)\.jpg", "with": r"/t$1.jpg"},
+            ],
+            "unique": True,
+        },
+        "hosts": ["dt18.test"],
+        "headers": {"Referer": "https://data18.test/"},
+        "cache": "always",
+    },
+    "trailer": {
+        "steps": [
+            {
+                "from": "page",
+                "extract": {"html_regex": r'\$\(\"#sinit\"\)\.load\("([^"]+)"\)'},
+                "as": "loadPath",
+            },
+            {
+                "request": {
+                    "url": "https://data18.test{loadPath}",
+                    "headers": {"Referer": "{url}"},
+                    "transport": "data18",
+                    "public": True,
+                },
+                "extract": {"html_regex": r"var videoURL = '([^']+\.mp4[^']*)'"},
+            },
+        ],
+        "cache": "always",
+        "hosts": ["dt18.test"],
+        "headers": {"Referer": "https://data18.test/"},
+    },
+}
+
+DMM = {
+    "id": "dmm",
+    "name": "DMM",
+    "order": 30,
+    "match": [r"dmm\.(?:co\.jp|test)/.*cid=(?P<id>[A-Za-z0-9_-]+)"],
+    "requests": {
+        "json": {"url": "https://r18.test/combined={id}/json", "transport": "http"}
+    },
+    "trailer": {
+        "from": "json",
+        "extract": {"json": "sample_url"},
+        "hosts": ["dmm.test"],
+        "headers": {"Referer": "https://dmm.test/"},
+        "cache": "auto",
+    },
+}
+
+
+class ScraperTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+
+    def install(self, *rules):
+        root = os.path.join(self.dir, "assets", "scrapers")
+        os.makedirs(root, exist_ok=True)
+        for rule in rules:
+            with open(os.path.join(root, rule["id"] + ".json"), "w") as handle:
+                json.dump(rule, handle)
+
+    def test_r18_answers_shots_and_the_preview_in_one_request(self):
+        self.install(R18)
+        body = json.dumps(
+            {
+                "gallery": [
+                    {"image_full": "https://pics.dmm.test/1.jpg"},
+                    {"image_full": "https://pics.dmm.test/1.jpg"},
+                    {"image_full": "https://pics.dmm.test/2.jpg"},
+                ],
+                "sample_url": "https://dmm.test/preview.mp4",
+            }
+        )
+        with mock.patch.object(
+            scrapers.net, "request", return_value=(200, body, {})
+        ) as request:
+            shots, trailer, cache, source, matched = scrapers.find(
+                self.dir, [{"url": "https://r18.test/id=ipx00123/"}]
+            )
+
+        self.assertEqual(
+            shots, ["https://pics.dmm.test/1.jpg", "https://pics.dmm.test/2.jpg"]
+        )
+        self.assertEqual(trailer, "https://dmm.test/preview.mp4")
+        self.assertEqual(cache, "auto")
+        self.assertEqual(source, "r18")
+        self.assertTrue(matched)
+        # One request answers both media.
+        self.assertEqual(request.call_count, 1)
+
+    def test_html_shots_are_extracted_and_rewritten(self):
+        self.install(DATA18)
+        body = (
+            '<img src="https://cvs.dt18.test/img/3/6/137737/th8/01.jpg">'
+            '<img src="https://imb.dt18.test/338/3018/398922/th8_2/01.jpg">'
+        )
+        with mock.patch.object(
+            scrapers.data18, "fetch", return_value=body
+        ):
+            shots, _trailer, cache, _source, _matched = scrapers.find(
+                self.dir, [{"url": "https://data18.test/scenes/1398922-x"}]
+            )
+
+        self.assertEqual(
+            shots,
+            [
+                "https://cvs.dt18.test/img/3/6/137737/01.jpg",
+                "https://imb.dt18.test/338/3018/398922/t01.jpg",
+            ],
+        )
+        self.assertEqual(cache, "always")
+
+    def test_the_data18_trailer_walks_two_steps(self):
+        self.install(DATA18)
+        page = '<script>$("#sinit").load("/frame/1")</script>'
+        frame = "var videoURL = 'https://cvs.dt18.test/scenes/1/399097.mp4'"
+        with mock.patch.object(
+            scrapers.data18, "fetch", return_value=page
+        ), mock.patch.object(
+            scrapers.data18, "fetch_public", return_value=frame
+        ) as frame_get:
+            trailer = scrapers.trailer_only(
+                self.dir, [{"url": "https://data18.test/scenes/1399097-y"}]
+            )
+
+        self.assertEqual(
+            trailer, "https://cvs.dt18.test/scenes/1/399097.mp4"
+        )
+        self.assertIn("/frame/1", frame_get.call_args[0][0])
+
+    def test_a_dmm_only_scene_yields_a_trailer_and_no_shots(self):
+        self.install(DMM)
+        body = json.dumps({"sample_url": "https://dmm.test/p.mp4"})
+        with mock.patch.object(
+            scrapers.net, "request", return_value=(200, body, {})
+        ):
+            shots, trailer, _cache, source, matched = scrapers.find(
+                self.dir, [{"url": "https://www.dmm.co.jp/x/=/cid=ipx00123/"}]
+            )
+
+        self.assertEqual(shots, [])
+        self.assertEqual(trailer, "https://dmm.test/p.mp4")
+        self.assertEqual(source, "dmm")
+        # Only a shots rule can turn a no-result into "none".
+        self.assertFalse(matched)
+
+    def test_has_shots_source_needs_a_shots_rule(self):
+        self.install(R18, DATA18)
+        self.assertTrue(
+            scrapers.has_shots_source(
+                self.dir, [{"url": "https://r18.test/id=ipx00123/"}]
+            )
+        )
+        self.assertTrue(
+            scrapers.has_shots_source(
+                self.dir, [{"url": "https://data18.test/scenes/1398922-x"}]
+            )
+        )
+        self.assertFalse(
+            scrapers.has_shots_source(
+                self.dir, [{"url": "https://example.test/x"}]
+            )
+        )
+
+    def test_the_trailer_policy_is_the_rules_hosts_and_headers(self):
+        self.install(R18, DATA18)
+        self.assertEqual(
+            scrapers.trailer_policy(
+                self.dir, "https://cd.dmm.test/preview.mp4"
+            ),
+            {
+                "rule": "r18",
+                "headers": {"Referer": "https://dmm.test/"},
+                "cache": "auto",
+            },
+        )
+        self.assertIsNone(
+            scrapers.trailer_policy(self.dir, "https://example.test/x.mp4")
+        )
+
+    def test_the_image_policy_is_the_shots_rules_hosts_and_headers(self):
+        self.install(R18, DATA18)
+        self.assertEqual(
+            scrapers.shots_policy(
+                self.dir, "https://cvs.dt18.test/img/3/6/1.jpg"
+            ),
+            {
+                "rule": "data18",
+                "headers": {"Referer": "https://data18.test/"},
+                "cache": "always",
+            },
+        )
+        self.assertIsNone(
+            scrapers.shots_policy(self.dir, "https://pics.dmm.test/1.jpg")
+        )
+        self.assertEqual(
+            scrapers.image_headers(
+                self.dir, "https://cvs.dt18.test/img/3/6/1.jpg"
+            ),
+            {"Referer": "https://data18.test/"},
+        )
+        self.assertEqual(
+            scrapers.image_headers(self.dir, "https://pics.dmm.test/1.jpg"), {}
+        )
+
+    def test_a_legacy_row_reads_the_cache_policy_from_the_rules(self):
+        self.install(R18, DATA18)
+        self.assertEqual(
+            scrapers.shots_cache_for(
+                self.dir, ["https://cvs.dt18.test/img/3/6/1.jpg"]
+            ),
+            "always",
+        )
+        self.assertEqual(
+            scrapers.shots_cache_for(self.dir, ["https://pics.dmm.test/1.jpg"]),
+            "auto",
+        )
+
+    def test_a_failed_probe_skips_the_rule(self):
+        rule = dict(R18)
+        rule["probe"] = {"backend": {"request": "json"}}
+        self.install(rule)
+        with mock.patch.object(
+            scrapers.net, "request", return_value=(500, "no", {})
+        ):
+            shots, trailer, _cache, _source, matched = scrapers.find(
+                self.dir, [{"url": "https://r18.test/id=ipx00123/"}]
+            )
+
+        self.assertEqual((shots, trailer), ([], ""))
+        self.assertFalse(matched)
+
+    def test_the_order_decides_the_winner(self):
+        self.install(R18, DATA18)
+        bodies = {
+            "https://r18.test/combined=ipx00123/json": json.dumps(
+                {"gallery": [], "sample_url": ""}
+            ),
+        }
+
+        def fetch(url, **kwargs):
+            return 200, bodies.get(url, ""), {}
+
+        with mock.patch.object(
+            scrapers.net, "request", side_effect=fetch
+        ), mock.patch.object(
+            scrapers.data18,
+            "fetch",
+            return_value=(
+                '<img src="https://cvs.dt18.test/img/3/6/th8/01.jpg">'
+            ),
+        ):
+            shots, _trailer, cache, source, _matched = scrapers.find(
+                self.dir,
+                [
+                    {"url": "https://r18.test/id=ipx00123/"},
+                    {"url": "https://data18.test/scenes/1398922-x"},
+                ],
+            )
+
+        self.assertEqual(shots, ["https://cvs.dt18.test/img/3/6/01.jpg"])
+        self.assertEqual(cache, "always")
+        self.assertEqual(source, "data18")

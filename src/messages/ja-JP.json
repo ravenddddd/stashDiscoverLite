@@ -469,5 +469,18 @@
   "tab.source.notEnabled": "リンクされたソースが無効です",
   "tab.source.notEnabledHint": "リンクされた stash-box ソースがプラグイン設定で有効になっていないため、問い合わせ先がありません。",
   "tab.source.openSettings": "プラグイン設定を開く",
-  "test.testing": "テスト中…"
+  "test.testing": "テスト中…",
+  "dp.settings.scrapers": "メディアスクレイパー",
+  "dp.settings.scrapersHint": "ルールは順に実行され、最初に結果を返したものがシーンのスクリーンショットまたは予告を提供します。ブラウザから到達できるホストは直接読み込み、到達できない場合はバックエンドがキャッシュします。",
+  "dp.settings.scraper.shots": "スクリーンショット",
+  "dp.settings.scraper.trailer": "予告",
+  "dp.settings.scraper.browser": "ブラウザ",
+  "dp.settings.scraper.server": "サーバーキャッシュ",
+  "dp.settings.scraper.unchecked": "未確認",
+  "dp.settings.scraper.checking": "確認中…",
+  "dp.settings.scraper.reachable": "到達可能",
+  "dp.settings.scraper.blocked": "到達不可",
+  "dp.settings.scraper.testHint": "自動ホストをこのブラウザから確認します。結果は 24 時間再利用されます。",
+  "dp.settings.scraper.testButton": "接続テスト",
+  "dp.settings.scraper.empty": "スクレイパールールがありません。"
 }

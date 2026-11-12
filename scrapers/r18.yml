@@ -1,0 +1,52 @@
+# r18.dev: one JSON request provides the gallery and DMM's free preview.
+id: r18
+name: r18.dev
+order: 10
+
+match:
+  - 'r18\.dev/videos/vod/movies/detail/-/(?:id|combined)=(?P<id>[A-Za-z0-9_-]+)'
+
+probe:
+  # The same request the media uses; fetched once per run.
+  backend:
+    request: json
+  # A `cache: auto` section's hosts are checked once per browser and reused
+  # for a day; the settings page lists the chain and reruns that check.
+  frontend:
+    media:
+      - shots
+      - trailer
+
+requests:
+  json:
+    url: 'https://r18.dev/videos/vod/movies/detail/-/combined={id}/json'
+    headers:
+      User-Agent: stashDiscover-ravend
+    transport: http
+
+shots:
+  from: json
+  extract:
+    json: 'gallery[*].image_full'
+  post:
+    unique: true
+    limit: 30
+  # The images load straight from pics.dmm.co.jp; the page checks that host
+  # once and asks the backend to cache the gallery only when it cannot.
+  hosts:
+    - pics.dmm.co.jp
+  cache: auto
+
+trailer:
+  from: json
+  extract:
+    json: 'sample_url'
+  # DMM answers the public preview without a Referer, so the browser tries
+  # the source first and the backend downloads it only when the browser cannot
+  # play it. The host list and header are the fallback policy.
+  hosts:
+    - dmm.co.jp
+    - dmm.com
+  headers:
+    Referer: 'https://www.dmm.co.jp/'
+  cache: auto

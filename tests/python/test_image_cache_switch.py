@@ -1,5 +1,7 @@
 """`image.ensure` with the cache switched off writes nothing."""
 
+import json
+import os
 import pathlib
 import sys
 import tempfile
@@ -58,6 +60,40 @@ class ImageCacheSwitchTest(unittest.TestCase):
             )
         self.assertIn("https://cdn/1.jpg", result["files"])
         self.assertEqual(self.count(), 1)
+
+    def test_a_rules_image_host_sends_its_headers(self):
+        root = os.path.join(self.dir, "assets", "scrapers")
+        os.makedirs(root)
+        with open(os.path.join(root, "data18.json"), "w") as handle:
+            json.dump(
+                {
+                    "id": "data18",
+                    "order": 10,
+                    "shots": {
+                        "hosts": ["dt18.com"],
+                        "headers": {"Referer": "https://www.data18.com/"},
+                        "cache": "always",
+                    },
+                },
+                handle,
+            )
+        seen = {}
+
+        def fake_fetch(url, headers=None):
+            seen[url] = headers
+            return (b"x", "image/jpeg", "jpg")
+
+        with mock.patch.object(image_service, "image_fetch", fake_fetch):
+            result = images_store.ensure(
+                self.conn,
+                {"urls": ["https://cvs.dt18.com/img/1.jpg"]},
+                self.dir,
+            )
+        self.assertIn("https://cvs.dt18.com/img/1.jpg", result["files"])
+        self.assertEqual(
+            seen["https://cvs.dt18.com/img/1.jpg"],
+            {"Referer": "https://www.data18.com/"},
+        )
 
 
 if __name__ == "__main__":

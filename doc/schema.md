@@ -33,8 +33,9 @@ recreates the schema**. There is no data migration and no backfill.
 | `studio_id`, `studio_name`, `details`, `production_date`, `director` | modal fields |
 | `images_json`, `urls_json`, `tags_json`, `cover_url` | as the card and modal draw them |
 | `stash_key` | `lower(endpoint || ':' || box_scene_id)`, indexed; the ownership key |
-| `shots_json`, `shots_at`, `shots_status` | r18.dev or data18 screenshots, fetched by the backend |
+| `shots_json`, `shots_at`, `shots_status` | screenshots from the scraper rules, fetched by the backend |
 | `trailer_url` (v32) | the preview mp4 the last shot fetch discovered |
+| `shots_cache` (v33) | the rule's cache policy (`auto` / `always`), so a cached read knows whether the URLs are browser-loadable |
 
 Indexes: `(endpoint, release_date DESC)`, `(stash_key)`.
 

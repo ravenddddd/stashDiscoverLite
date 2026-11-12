@@ -469,5 +469,18 @@
   "tab.source.notEnabled": "The linked stash-box source is not enabled",
   "tab.source.notEnabledHint": "The stash-box this entity is linked to is not enabled in the plugin settings, so there is nowhere to query.",
   "tab.source.openSettings": "Open plugin settings",
-  "test.testing": "Testing…"
+  "test.testing": "Testing…",
+  "dp.settings.scrapers": "Media scrapers",
+  "dp.settings.scrapersHint": "Rules run in order; the first that answers provides a scene's shots or trailer. A reachable host is loaded by the browser; a blocked one is cached by the backend.",
+  "dp.settings.scraper.shots": "Shots",
+  "dp.settings.scraper.trailer": "Trailer",
+  "dp.settings.scraper.browser": "Browser",
+  "dp.settings.scraper.server": "Server cache",
+  "dp.settings.scraper.unchecked": "Not checked",
+  "dp.settings.scraper.checking": "Checking…",
+  "dp.settings.scraper.reachable": "Reachable",
+  "dp.settings.scraper.blocked": "Blocked",
+  "dp.settings.scraper.testHint": "Checks each auto host from this browser; the answer is reused for 24 hours.",
+  "dp.settings.scraper.testButton": "Connection test",
+  "dp.settings.scraper.empty": "No scraper rules are installed."
 }

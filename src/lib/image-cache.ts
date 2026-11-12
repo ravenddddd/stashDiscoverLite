@@ -66,6 +66,53 @@ function ensureEnabled(): void {
 }
 
 /**
+ * Downloads source URLs now and records their local paths.
+ *
+ * The modal's browser-side probe calls this when a `cache: auto` rule's media
+ * does not load here; the caller keeps the same URLs, and rendering picks the
+ * local file up through `localImage`. Batches match the backend's 20-URL
+ * limit. A failed batch leaves those URLs on their source.
+ */
+export async function ensureImages(
+  urls: readonly (string | null | undefined)[]
+): Promise<void> {
+  const wanted: string[] = [];
+  for (const raw of urls) {
+    const url = raw?.trim();
+    if (!url || locals.has(url) || !/^https?:\/\//i.test(url)) continue;
+    wanted.push(url);
+  }
+  if (!wanted.length) return;
+  if (enabled === null) {
+    try {
+      enabled = (await readPluginSettings()).imageCacheEnabled !== false;
+    } catch {
+      enabled = true;
+    }
+  }
+  if (enabled === false) return;
+  const mb = await cacheMb();
+  for (let start = 0; start < wanted.length; start += 20) {
+    try {
+      const result = await runPluginOp<{ files?: Record<string, string> }>({
+        mode: "image",
+        op: "image.ensure",
+        payload: {
+          urls: wanted.slice(start, start + 20),
+          cache_mb: mb,
+          enabled: true,
+        },
+      });
+      for (const [url, relPath] of Object.entries(result?.files ?? {})) {
+        noteImage(url, relPath);
+      }
+    } catch {
+      // Best effort: the caller still has the source URLs.
+    }
+  }
+}
+
+/**
  * Queues source URLs for the background prefetch. The queue is drained one
  * operation at a time while the sync loop keeps going; a URL is attempted once
  * per session, and the backend remembers failures for an hour.

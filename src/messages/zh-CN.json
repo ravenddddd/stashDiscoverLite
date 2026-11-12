@@ -469,5 +469,18 @@
   "tab.source.notEnabled": "关联的源未启用",
   "tab.source.notEnabledHint": "关联的 stash-box 源没有在插件设置里启用，所以没有可查询的来源。",
   "tab.source.openSettings": "打开插件设置",
-  "test.testing": "测试中…"
+  "test.testing": "测试中…",
+  "dp.settings.scrapers": "媒体抓取链",
+  "dp.settings.scrapersHint": "规则按顺序执行，第一个有结果的提供剧照或预告。浏览器能访问的媒体直接加载，访问不到的交由后端缓存。",
+  "dp.settings.scraper.shots": "剧照",
+  "dp.settings.scraper.trailer": "预告",
+  "dp.settings.scraper.browser": "浏览器",
+  "dp.settings.scraper.server": "后端缓存",
+  "dp.settings.scraper.unchecked": "未检测",
+  "dp.settings.scraper.checking": "检测中…",
+  "dp.settings.scraper.reachable": "可访问",
+  "dp.settings.scraper.blocked": "不可访问",
+  "dp.settings.scraper.testHint": "从当前浏览器检测每个自动链路的主机，结果复用 24 小时。",
+  "dp.settings.scraper.testButton": "连接测试",
+  "dp.settings.scraper.empty": "没有安装抓取规则。"
 }

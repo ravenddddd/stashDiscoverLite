@@ -469,5 +469,18 @@
   "tab.source.notEnabled": "關聯的源未啟用",
   "tab.source.notEnabledHint": "關聯的 stash-box 源沒有在外掛設定中啟用，所以沒有可查詢的來源。",
   "tab.source.openSettings": "打開外掛設定",
-  "test.testing": "測試中…"
+  "test.testing": "測試中…",
+  "dp.settings.scrapers": "媒體抓取鏈",
+  "dp.settings.scrapersHint": "規則依序執行，第一個有結果的提供劇照或預告。瀏覽器能存取的媒體直接載入，存取不到的交由後端快取。",
+  "dp.settings.scraper.shots": "劇照",
+  "dp.settings.scraper.trailer": "預告",
+  "dp.settings.scraper.browser": "瀏覽器",
+  "dp.settings.scraper.server": "後端快取",
+  "dp.settings.scraper.unchecked": "未檢測",
+  "dp.settings.scraper.checking": "檢測中…",
+  "dp.settings.scraper.reachable": "可存取",
+  "dp.settings.scraper.blocked": "不可存取",
+  "dp.settings.scraper.testHint": "從目前瀏覽器檢測每個自動鏈路的主機，結果重複使用 24 小時。",
+  "dp.settings.scraper.testButton": "連線測試",
+  "dp.settings.scraper.empty": "沒有安裝抓取規則。"
 }

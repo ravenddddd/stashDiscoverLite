@@ -156,6 +156,27 @@ if (fs.existsSync(ASSETS)) {
   copyAssets(ASSETS, path.join(DIST, "assets"));
 }
 
+/**
+ * Media scraper rules: authored as YAML, compiled to JSON. The backend reads
+ * only the JSON, so it needs no YAML library at runtime. The source YAML is
+ * not shipped.
+ */
+const SCRAPERS = path.join(ROOT, "scrapers");
+const SCRAPERS_OUT = path.join(DIST, "assets", "scrapers");
+if (fs.existsSync(SCRAPERS)) {
+  // Start clean so a deleted rule does not leave its compiled file behind.
+  fs.rmSync(SCRAPERS_OUT, { recursive: true, force: true });
+  fs.mkdirSync(SCRAPERS_OUT, { recursive: true });
+  for (const name of fs.readdirSync(SCRAPERS)) {
+    if (!name.endsWith(".yml")) continue;
+    const rule = load(fs.readFileSync(path.join(SCRAPERS, name), "utf8"));
+    fs.writeFileSync(
+      path.join(SCRAPERS_OUT, name.replace(/\.yml$/, ".json")),
+      JSON.stringify(rule, null, 2)
+    );
+  }
+}
+
 const readme = path.join(ROOT, "README.md");
 if (fs.existsSync(readme)) {
   fs.copyFileSync(readme, path.join(DIST, "README.md"));

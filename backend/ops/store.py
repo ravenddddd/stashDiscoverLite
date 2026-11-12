@@ -15,6 +15,7 @@ from ..services import subscriptions as subscriptions_service
 from ..store import catalog, db, decisions, images, schema, shots, trailers
 from ..store import fields, sync_state, sync_summary, trend
 from . import box_profile, box_scene, entities, maintenance, owned
+from . import scrapers as scraper_ops
 from . import stats as stats_ops
 from . import streams as stream_ops
 from . import sync_daemon
@@ -247,6 +248,7 @@ OPS = {
     "decisions.clear": decisions.clear_op,
     "decisions.list": decisions.list_op,
     "shots.fetch": shots.fetch,
+    "scrapers.list": scraper_ops.list_rules,
     "trailer.ensure": trailers.ensure,
     "entities.refresh": entities.refresh,
     "entities.list": entities.list_states,

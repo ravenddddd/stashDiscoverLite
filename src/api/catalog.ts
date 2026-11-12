@@ -551,8 +551,18 @@ export interface SceneShots {
   fetched_at: number;
   cached: boolean;
   error?: string;
+  /**
+   * The rule's policy for `urls`: `always` means the backend already answered
+   * with local assets; `auto` means the page probes them first.
+   */
+  cache?: "auto" | "always" | "";
   /** The preview mp4 (DMM's free preview or data18's), when it has one. */
   trailer?: string;
+  /**
+   * The rule's policy for `trailer`: `auto` plays the source directly and
+   * downloads it only when the browser cannot.
+   */
+  trailer_cache?: "auto" | "always" | "";
   /** The cached local file for `trailer`, once it has been downloaded. */
   trailer_local?: string;
 }

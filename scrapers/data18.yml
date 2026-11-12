@@ -1,0 +1,72 @@
+# data18.com: the photo list is a standalone endpoint; the preview sits in
+# the scene's media frame behind the age gate.
+id: data18
+name: data18.com
+order: 20
+
+match:
+  - 'data18\.com/scenes/(?P<site>\d)(?P<scene>\d{2,})'
+
+probe:
+  backend:
+    request: photos
+  # `shots.cache: always` localizes the gallery anyway — the image CDN wants a
+  # Referer the browser cannot send — so no frontend verdict is used here.
+  frontend:
+    media:
+      - shots
+
+requests:
+  photos:
+    url: 'https://www.data18.com/sys/load_scenes_photos.php?s={site}&id={scene}&perms=0'
+    headers:
+      Referer: 'https://www.data18.com/'
+    ajax: true
+    transport: data18
+  page:
+    url: '{url}'
+    transport: data18
+
+shots:
+  from: photos
+  extract:
+    html_regex: >-
+      https://(?:cvs\.dt18\.com/img/[^"'\s<>]+/th8/|imb\.dt18\.com/[^"'\s<>]+/th8_2/)[^"'\s<>]+\.jpg
+  post:
+    replace:
+      - regex: '/th8/(\d+)\.jpg'
+        with: '/$1.jpg'
+      - regex: '/th8_2/(\d+)\.jpg'
+        with: '/t$1.jpg'
+    unique: true
+    limit: 30
+  # The image CDN wants a data18 Referer the browser cannot send; the cache
+  # sends the headers below when it downloads these images.
+  hosts:
+    - dt18.com
+  headers:
+    Referer: 'https://www.data18.com/'
+  cache: always
+
+trailer:
+  steps:
+    - from: page
+      extract:
+        html_regex: >-
+          \$\("#sinit"\)\.load\("([^"]+)"\)
+      as: loadPath
+    - request:
+        url: 'https://www.data18.com{loadPath}'
+        headers:
+          Referer: '{url}'
+        ajax: true
+        transport: data18
+        public: true
+      extract:
+        html_regex: >-
+          var videoURL = '([^']+\.mp4[^']*)'
+  hosts:
+    - dt18.com
+  headers:
+    Referer: 'https://www.data18.com/'
+  cache: always

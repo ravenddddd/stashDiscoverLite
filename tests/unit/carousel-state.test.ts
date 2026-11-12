@@ -21,6 +21,7 @@ describe("the carousel store", () => {
       local: "",
       endpoint: "e",
       sceneId: "s",
+      cache: "always",
     });
     expect(state().trailer?.external).toBe("https://x/trailer.mp4");
 

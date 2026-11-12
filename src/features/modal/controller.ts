@@ -17,7 +17,8 @@ import { catalogDetailToScene } from "@/features/tab/data/catalog-tab";
 import { sessionState } from "@/features/tab/state/session";
 import { dedupeUrls } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { localImage, prefetchImages } from "@/lib/image-cache";
+import { ensureImages, localImage, prefetchImages } from "@/lib/image-cache";
+import { ensureHostVerdict, hostOf } from "@/lib/scraper-network";
 import { useCarousel } from "./carousel-state";
 import { localDateStr } from "@/lib/dates";
 import {
@@ -394,6 +395,27 @@ function preloadImages(urls: readonly string[]): void {
 }
 
 /**
+ * The browser-side pass a `cache: auto` rule asks for: use the host's stored
+ * verdict, check it once when it is unknown, and let the backend cache the
+ * list only when this browser cannot reach it.
+ *
+ * The URLs stay in the slide list either way; `localImage` picks the cached
+ * file up once the download lands.
+ */
+async function probeShots(
+  cache: string | undefined,
+  urls: readonly string[]
+): Promise<void> {
+  if (cache !== "auto") return;
+  const first = urls.find((url) => /^https?:\/\//i.test(url));
+  if (!first) return;
+  const host = hostOf(first);
+  if (!host) return;
+  if (await ensureHostVerdict(host, first, "image")) return;
+  await ensureImages(urls);
+}
+
+/**
  * Screenshot URLs come from the backend: it maps the scene's r18.dev link to
  * its JSON endpoint, fetches it on the Stash host and caches the result on the
  * scene row. Nothing is derived from the code or enumerated here; covers are
@@ -418,21 +440,25 @@ function probeGallery(item: ModalItem): void {
   }
 
   sceneShots(String(item.endpoint), String(sceneId))
-    .then((result) => {
+    .then(async (result) => {
       if (mySeq !== gallerySeq) return;
       // Remember the verdict on the item: the next open of the same scene
       // starts with the right badge instead of waiting again.
       if (result?.status) item.shotsStatus = result.status;
       const urls = result?.urls ?? [];
+      await probeShots(result?.cache, urls);
+      if (mySeq !== gallerySeq) return;
       const trailer = result?.trailer_local || result?.trailer || "";
       if (trailer) {
-        // The trailer is a slide between the cover and the shots; its file is
-        // fetched only when the reader presses play.
+        // The trailer is a slide between the cover and the shots; a
+        // `cache: auto` preview plays from its source and downloads only when
+        // the browser cannot.
         useCarousel.getState().setTrailer({
           external: String(result?.trailer ?? ""),
           local: String(result?.trailer_local ?? ""),
           endpoint: String(item.endpoint ?? ""),
           sceneId: String(sceneId),
+          cache: result?.trailer_cache === "auto" ? "auto" : "always",
         });
       }
       const slides = (trailer ? [trailer] : []).concat(urls);
@@ -518,9 +544,10 @@ async function refreshCurrentScene(): Promise<void> {
     const shotSeq = ++gallerySeq;
     try {
       const shots = await sceneShots(box.endpoint, String(sceneId), true);
+      const urls = shots?.urls ?? [];
+      await probeShots(shots?.cache, urls);
       if (shotSeq === gallerySeq) {
         if (shots?.status) item.shotsStatus = shots.status;
-        const urls = shots?.urls ?? [];
         const trailer = shots?.trailer_local || shots?.trailer || "";
         if (trailer) {
           useCarousel.getState().setTrailer({
@@ -528,6 +555,7 @@ async function refreshCurrentScene(): Promise<void> {
             local: String(shots?.trailer_local ?? ""),
             endpoint: String(item.endpoint ?? ""),
             sceneId: String(sceneId),
+            cache: shots?.trailer_cache === "auto" ? "auto" : "always",
           });
         }
         extra = dedupeUrls((trailer ? [trailer] : []).concat(urls));

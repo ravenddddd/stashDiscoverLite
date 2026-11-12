@@ -297,31 +297,37 @@ scene.
 
 ## Media scrapers (shots and trailers)
 
-Shots and trailers are hard-coded providers: `shots.fetch` knows r18.dev
-(JAV, whose JSON also carries DMM's free preview) and data18.com (Western,
-2026-11-11). Adding a site is a code change, and the data18 rule needed a
-per-host `Referer` that the image cache had to learn. Shape them like Stash's
-own scraper configuration instead:
+The first cut landed 2026-11-12: rules are YAML under `scrapers/`, compiled
+to JSON by the build; the backend engine (`services/scrapers.py`) matches a
+scene link, fetches named requests (`http` or the data18 transport), extracts
+JSON paths or HTML regexes, and post-processes (replace / unique / limit).
+Built-ins: r18.dev (shots + DMM preview) and data18.com (shots + the two-step
+trailer). A rule's
+`order` is the global order; a `cache: always` rule says the browser cannot
+load its media and localizes it through the image cache, and the same rule's
+`shots.hosts`/`shots.headers` tell the cache which URLs it owns and what a
+Referer-protected host needs (data18's `dt18.com`). The backend probe
+(`probe.backend`) skips a rule that cannot answer; no Python dependency is
+needed at runtime. `shots.fetch` answers with the section's policy
+(`cache`/`trailer_cache`). A `cache: auto` section is decided per host, once:
+the browser checks the host (a stored sample from the catalog, or the host
+root), remembers the answer for a day in this browser's localStorage, and the
+modal either uses the source URLs or lets the backend cache the gallery. The
+settings page lists the chain with those verdicts and reruns the check from a
+button. An `auto` trailer plays from its source with `trailer.ensure` as the
+fallback on a media error (DMM); data18 stays `always` because its host needs
+a Referer a `<video>` cannot send.
 
-- **A rule is data.** A URL pattern picks a scene link; the rule describes the
-  request (method and headers such as a Referer), the extraction (JSON path or
-  XPath over the response), and optional thumbnail → full-size substitutions.
-  No arbitrary code in a rule.
-- **Defaults plus overrides.** Ship the r18.dev and data18.com rules as the
-  built-ins; the settings page lets the reader add a site or override one, and
-  test it against a pasted scene URL before saving.
-- **One fetch, two kinds of media.** A rule says whether it yields screenshots,
-  a trailer URL, or both; the result is cached on the scene row like
-  `shots_json`/`status` today, with the same TTL and a manual retry.
-- **Headers follow the media.** The image cache must send the same per-host
-  headers the rule used (data18's Referer is the first case); trailers need a
-  download path and a size/eviction budget (see the DMM trailer item).
+Remaining:
 
-Open: the rule format (XPath + JSON path, or a small declarative matcher);
-whether a rule may set cookies and how they are stored; how a rule is tested
-without opening a scene modal; whether a trailer is shown from its source URL,
-downloaded into `assets/cache/trailers/`, or both; and how the built-ins are
-versioned so a plugin update does not overwrite a reader's edits.
+- **Settings UI and order.** A YAML editor with validation, enable/disable,
+  and a drag-and-drop order (SortableJS), stored server-side. Built-ins carry
+  a version so an update does not overwrite a reader's edit.
+- **XPath extractor.** `html.xpath` with a lazily imported lxml; the built-ins
+  use regex today.
+- **Script step.** A Python escape hatch for the cases the declarative fields
+  cannot express (data18's old constructed-URL fallback was dropped rather
+  than scripted; add the mechanism when a real rule needs it).
 
 - **MGStage (shots and trailers).** A JAV storefront like DMM; a scene's link
   is `https://www.mgstage.com/product/product_detail/<code>/`. Measured
@@ -334,10 +340,10 @@ versioned so a plugin update does not overwrite a reader's edits.
   proxy, or leaving the fetch to the browser) before writing a
   parser. The page's own sample view and `image.mgstage.com` host are the
   expected places for the stills and the preview mp4, but their current shape
-  is unverified behind the 403. Once reachable: a `shots.fetch` provider and a
-  trailer source, with any per-host Referer taught to the image cache (the
-  data18 case), and a cap on what the provider is allowed to infer (probe
-  numbered stills rather than guess a count).
+  is unverified behind the 403. Once reachable: a shots rule and a trailer
+  source, with the host's Referer declared in `shots.headers` (the data18
+  case), and a cap on what the rule is allowed to infer (probe numbered
+  stills rather than guess a count).
 
 ## Infrastructure
 
@@ -371,15 +377,17 @@ versioned so a plugin update does not overwrite a reader's edits.
   (or a `sync_runs` table) and a per-pass summary; sync events through a small
   `src/lib/log.ts`, an event store on the server, and a short log panel in the
   settings page.
-- **Trailer cache lifecycle.** The DMM preview now downloads through
-  `trailer.ensure` like data18's (2026-11-12). Two facts checked on the test
-  instance the same day: Stash's asset route answers a Range request (206), so
-  seeking works; and it is **not** anonymous — a request without the session
-  or the API key gets 401, so the plugin's assets are no more open than Stash
-  itself. Still open: whether a plugin update clears `assets/` (the ledger
-  would then point at missing files, which `lookup` already drops), and a
-  background download plus status poll if a preview ever outlives the proxy
-  timeout.
+- **Trailer cache lifecycle.** The DMM preview plays from its source when the
+  browser can (the rule is `cache: auto` since 2026-11-12) and falls back to
+  `trailer.ensure` when it cannot; data18's stays `always` because its CDN
+  needs a Referer the browser cannot send. Two facts checked on the test
+  instance on 2026-11-12: Stash's asset route answers a Range request (206),
+  so seeking works; and it is **not** anonymous — a request without the
+  session or the API key gets 401, so the plugin's assets are no more open
+  than Stash itself. Still open: whether a plugin update clears `assets/`
+  (the ledger would then point at missing files, which `lookup` already
+  drops), and a background download plus status poll if a preview ever
+  outlives the proxy timeout.
 - **Explaining freshness to readers (to write).** A short page (README section
   or a settings help block) covering: the twelve-hour number (the head's last
   confirmation, not the sync's clock); the two numbers (fetched rows vs the

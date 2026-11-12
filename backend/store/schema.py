@@ -37,12 +37,16 @@ v32 adds `scenes.trailer_url`, the preview URL the last shot fetch discovered.
 Storing it keeps a cached read from asking r18 or data18 again just to find
 the same mp4.
 
+v33 adds `scenes.shots_cache`, the cache policy of the rule that produced the
+shots (`auto` or `always`), so a cached read knows whether the URLs are
+browser-loadable or have to be localized again.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
 import sqlite3
 
-SCHEMA_VERSION = 32
+SCHEMA_VERSION = 33
 
 _TABLES = (
     "scenes",
@@ -108,6 +112,7 @@ CREATE TABLE IF NOT EXISTS scenes (
   shots_at INTEGER NOT NULL DEFAULT 0,
   shots_status TEXT NOT NULL DEFAULT '',
   trailer_url TEXT NOT NULL DEFAULT '',
+  shots_cache TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (endpoint, box_scene_id)
 ) WITHOUT ROWID;
 
@@ -542,6 +547,23 @@ def _migrate_v32(conn):
         )
 
 
+def _migrate_v33(conn):
+    """v33 adds `scenes.shots_cache`, the rule's cache policy.
+
+    A v32 `scenes` table already satisfies `_complete`; this step adds the
+    column in place.
+    """
+    _create(conn)
+    columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(scenes)")
+    }
+    if "shots_cache" not in columns:
+        conn.execute(
+            "ALTER TABLE scenes"
+            " ADD COLUMN shots_cache TEXT NOT NULL DEFAULT ''"
+        )
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
@@ -556,6 +578,7 @@ MIGRATIONS = (
     (30, _migrate_v30),
     (31, _migrate_v31),
     (32, _migrate_v32),
+    (33, _migrate_v33),
 )
 
 

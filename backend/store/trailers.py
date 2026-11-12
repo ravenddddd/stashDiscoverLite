@@ -20,7 +20,7 @@ import os
 import urllib.request
 
 from .. import PLUGIN_ID
-from ..services import data18, r18
+from ..services import scrapers
 from . import db, fields
 
 TRAILER_CACHE_BYTES = 512 * 1024 * 1024
@@ -93,28 +93,11 @@ def _trim(conn, plugin_dir):
     return removed
 
 
-def _supported(url):
-    """A trailer URL this cache knows how to fetch."""
-    return ".mp4" in url.lower() and (
-        data18.is_cdn(url) or r18.is_sample(url)
-    )
-
-
-def _referer(url):
-    """The header the media host wants; empty when it wants none."""
-    if data18.is_cdn(url):
-        return "https://www.data18.com/"
-    if r18.is_sample(url):
-        return "https://www.dmm.co.jp/"
-    return ""
-
-
-def _download(url):
+def _download(url, extra_headers=None):
     """One trailer, read in chunks so an oversized file stops early."""
     headers = {"User-Agent": TRAILER_UA, "Accept": "video/*"}
-    referer = _referer(url)
-    if referer:
-        headers["Referer"] = referer
+    for key, value in (extra_headers or {}).items():
+        headers[str(key)] = str(value)
     request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=TRAILER_TIMEOUT_S) as response:
         content_type = (response.headers.get("Content-Type") or "").lower()
@@ -138,29 +121,12 @@ def _download(url):
     return data
 
 
-def _discover(links, data18_id):
-    """Ask one source for the preview URL: r18 (also for a DMM-only scene,
-    through the link's content id), then data18."""
-    json_url = r18.r18_json_url(links)
-    if json_url:
-        try:
-            return r18.r18_media(json_url)[1]
-        except Exception:
-            return ""
-    dmm_json = r18.dmm_json_url(links)
-    if dmm_json:
-        try:
-            return r18.r18_media(dmm_json)[1]
-        except Exception:
-            return ""
-    if data18_id:
-        try:
-            return data18.trailer(
-                data18_id, data18.gallery(data18_id), data18.data18_page(links)
-            )
-        except Exception:
-            return ""
-    return ""
+def _discover(plugin_dir, links):
+    """Ask the ordered scraper rules for the scene's preview URL."""
+    try:
+        return scrapers.trailer_only(plugin_dir or "", links)
+    except Exception:
+        return ""
 
 
 def ensure(conn, payload, plugin_dir=None):
@@ -176,23 +142,35 @@ def ensure(conn, payload, plugin_dir=None):
     links = fields.url_list(json.loads(row[0] or "[]"), fields.MAX_URLS)
 
     # The carousel already discovered the URL in `shots.fetch`; accept it when
-    # it is one this cache knows, otherwise derive it again.
+    # a rule declares its host, otherwise derive it again.
+    if not plugin_dir:
+        return {"status": "error", "url": "", "error": "no plugin dir"}
     trailer_url = fields.optional_text(payload.get("url"), 2000).strip()
-    if trailer_url and not _supported(trailer_url):
+    policy = (
+        scrapers.trailer_policy(plugin_dir, trailer_url)
+        if trailer_url
+        else None
+    )
+    if trailer_url and policy is None:
         trailer_url = ""
     if not trailer_url:
-        trailer_url = _discover(links, data18.data18_scene(links))
+        trailer_url = _discover(plugin_dir, links)
+        policy = (
+            scrapers.trailer_policy(plugin_dir, trailer_url)
+            if trailer_url
+            else None
+        )
+        if policy is None:
+            trailer_url = ""
     if not trailer_url:
         status = "nosource" if not links else "none"
         return {"status": status, "url": "", "cached": False}
-    if not plugin_dir:
-        return {"status": "error", "url": "", "error": "no plugin dir"}
     local = lookup(conn, plugin_dir, trailer_url)
     if local:
         return {"status": "ok", "url": local, "cached": True}
 
     try:
-        data = _download(trailer_url)
+        data = _download(trailer_url, (policy or {}).get("headers") or {})
     except Exception as exc:  # network, content type, size
         return {"status": "error", "url": "", "error": str(exc)[:200]}
 
