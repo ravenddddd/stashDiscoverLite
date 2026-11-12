@@ -28,11 +28,8 @@ import {
   Spinner,
 } from "@/native/stash";
 import { React } from "@/ui/react";
+import { isVideo, isTrailerSlide } from "../carousel-media";
 import { useCarousel } from "../carousel-state";
-
-function isVideo(url: string): boolean {
-  return /\.mp4($|\?)/i.test(url);
-}
 
 /**
  * The image inside one slide: the cached file when the last sync downloaded
@@ -44,10 +41,7 @@ function SlideImage(props: { url: string }): unknown {
   const trailer = useCarousel((state) => state.trailer);
   // The trailer item is a URL in the same list, so the arrows and indicators
   // count it without a second slide model.
-  if (
-    isVideo(props.url) ||
-    (trailer && (props.url === trailer.external || props.url === trailer.local))
-  ) {
+  if (isTrailerSlide(props.url, trailer)) {
     return <TrailerSlide url={props.url} />;
   }
   const src = localImage(props.url) || props.url;
@@ -255,10 +249,15 @@ export function SceneCarousel(): unknown {
   const images = useCarousel((state) => state.images);
   const index = useCarousel((state) => state.index);
   const shots = useCarousel((state) => state.shots);
+  const trailer = useCarousel((state) => state.trailer);
   const select = useCarousel((state) => state.select);
   const total = images.length;
   // A lone cover gets neither arrows nor a single-element indicator strip.
   const many = total > 1;
+  // The video element draws its own seek bar along the bottom edge, where the
+  // indicator strip would sit on top of it. The arrows stay: they are the way
+  // out of the slide.
+  const video = isTrailerSlide(images[index] ?? "", trailer);
 
   if (!total) {
     return (
@@ -284,7 +283,7 @@ export function SceneCarousel(): unknown {
         activeIndex={index}
         onSelect={(next: number) => select(next)}
         controls={many}
-        indicators={many}
+        indicators={many && !video}
         interval={null}
         keyboard={false}
         wrap
