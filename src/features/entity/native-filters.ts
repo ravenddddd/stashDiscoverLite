@@ -91,7 +91,7 @@ export function installNativeStateFilters(): void {
         // section cannot mount anywhere.
         warnedMissing = true;
         console.error(
-          `[stashDiscover] this Stash has no ${sections}, so the state filter ` +
+          `[SDL] this Stash has no ${sections}, so the state filter ` +
             "section is unavailable on that list."
         );
       }

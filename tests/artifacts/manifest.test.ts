@@ -188,6 +188,10 @@ describe("the rename", () => {
     expectAbsent(/\/plugin\/stashDiscover\//);
     expectAbsent(/stashDiscover\.(yml|js|css|py)/);
     expectAbsent(/"stashDiscover"/);
+    // A bare bracketed tag (`[stashDiscover] this Stash ...`) slipped past the
+    // patterns above once; the space keeps the README's upstream link
+    // (`[stashDiscover](https://...)`) out of this check.
+    expectAbsent(/\[stashDiscover\] /);
   });
 
   it("leaves no reference to the old sdr prefix", () => {
