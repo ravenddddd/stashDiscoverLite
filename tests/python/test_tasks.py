@@ -158,6 +158,33 @@ class TaskTest(unittest.TestCase):
         self.assertEqual(result["pages"], 0)
         self.assertEqual(self.calls, [])
 
+    def test_sync_without_subscriptions_prunes_the_leftover_clocks(self):
+        conn = self.connect()
+        try:
+            schema.ensure_schema(conn)
+            sync_state.mark(conn, "recent:{}:performer".format(ENDPOINT), now=1)
+            sync_state.mark(conn, "last", now=1)
+        finally:
+            conn.close()
+
+        result = self.run_task(tasks.sync)
+
+        self.assertEqual(result["pages"], 0)
+        conn = self.connect()
+        try:
+            keys = [
+                row[0]
+                for row in conn.execute(
+                    "SELECT key FROM sync_state WHERE key LIKE 'recent:%'"
+                )
+            ]
+            self.assertEqual(keys, [])
+            # The empty pass stamped itself, so the next check is an interval
+            # away instead of immediate.
+            self.assertGreater(sync_state.get(conn, tasks.LAST_PASS_KEY), 1)
+        finally:
+            conn.close()
+
     def test_sync_writes_the_window_rows(self):
         subscriptions = [
             {

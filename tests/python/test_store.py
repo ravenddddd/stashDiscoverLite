@@ -2093,6 +2093,28 @@ class StoreTest(unittest.TestCase):
         result = self.run_op("sync.status", {})
         self.assertEqual(result["at"], 1000)
 
+    def test_sync_status_with_no_groups_uses_the_last_pass(self):
+        from backend.store import sync_state
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            sync_state.mark(conn, "last", now=db.now_ms())
+        finally:
+            conn.close()
+        fresh = self.run_op("sync.status", {})
+        self.assertFalse(fresh["due"])
+        self.assertEqual(fresh["keys"], [])
+
+        # An old (or absent) pass is due once; the pass that follows stamps
+        # itself and starts the interval.
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            sync_state.mark(conn, "last", now=1)
+        finally:
+            conn.close()
+        self.assertTrue(self.run_op("sync.status", {})["due"])
+
     def test_sync_status_accepts_the_stash_argument(self):
         # It is in WITH_STASH, so the dispatcher always passes one; the call
         # used to raise TypeError and silently stopped the page-open Sync.

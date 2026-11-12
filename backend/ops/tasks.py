@@ -138,9 +138,16 @@ def sync(conn, ctx):
     config = ctx.stash.config() if ctx.stash is not None else {}
     scrapers.set_config(config)
     subscriptions = subscriptions_service.subscribed(ctx.stash)
+    groups = _groups(subscriptions)
     if not subscriptions:
         log.info("Sync: nothing subscribed")
         _message("No subscribed performers, studios or tags")
+        # The clocks of the last subscription outlive it. Kept, they make the
+        # feed look due forever, so every heartbeat tick and every page load
+        # dispatches an empty pass that returns here again. Prune them, and
+        # stamp the pass so the interval starts from this check.
+        sync_state.prune(conn, [])
+        sync_state.mark(conn, LAST_PASS_KEY, db.now_ms())
         return {"pages": 0, "upserted": 0, "groups": 0}
 
     boxes = sources.boxes_from({}, ctx.stash)
@@ -172,7 +179,6 @@ def sync(conn, ctx):
     # state edited in Stash's own UI lands without waiting for a page.
     entities.refresh(conn, {}, ctx.plugin_dir, stash=ctx.stash)
 
-    groups = _groups(subscriptions)
     # A group that is gone leaves its clock behind; keeping it would hold the
     # "last sync" reading at the day it stopped and make every pass look due.
     sync_state.prune(

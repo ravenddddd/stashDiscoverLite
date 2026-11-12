@@ -168,18 +168,22 @@ def sync_status(conn, payload, _plugin_dir=None, stash=None):
     now = db.now_ms()
     oldest = None
     due = False
+    # "Last sync" is the last pass, not the oldest group's clock — one stale
+    # group (or an unsubscribed one, before the prune) would otherwise say the
+    # sync had stopped. An empty pass stamps it too, which is what settles this
+    # check on an install with nothing subscribed. Older stores have no `last`
+    # row, so the oldest group is still the fallback.
+    last = sync_state.get(conn, "last")
     if not keys:
-        due = True
+        # No subscription clocks: the last pass is the only clock. A fresh
+        # install is due once; after that the interval governs, so an install
+        # with nothing subscribed stops dispatching an empty Sync per page.
+        due = last <= 0 or now - last >= interval
     for key in keys:
         at = sync_state.get(conn, key)
         oldest = at if oldest is None else min(oldest, at)
         if at <= 0 or now - at >= interval:
             due = True
-    # "Last sync" is the last pass that refreshed a group, not the oldest
-    # group's clock — one stale group (or an unsubscribed one, before the prune)
-    # would otherwise say the sync had stopped. Older stores have no `last`
-    # row, so the oldest group is still the fallback.
-    last = sync_state.get(conn, "last")
     at = last or oldest or 0
     return {
         "due": due,
