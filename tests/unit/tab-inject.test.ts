@@ -164,13 +164,6 @@ describe("activating the tab", () => {
       document.querySelector(".sdl-tab-pane")?.classList.contains("show")
     ).toBe(false);
   });
-
-  it("opens once per entity when the marker is set", () => {
-    performerPage();
-    sessionStorage.setItem("SDL:dp:openTab", "1");
-    ensureTabInjected();
-    expect(sessionStorage.getItem("SDL:dp:openTab")).toBeNull();
-  });
 });
 
 describe("resetting", () => {

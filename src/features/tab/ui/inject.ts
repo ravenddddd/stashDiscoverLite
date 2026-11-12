@@ -306,16 +306,6 @@ export function ensureTabInjected(): void {
     if (wanted !== null) _state.pendingPage = wanted;
     activateTab();
   }
-
-  // The discover page's "open tab" button leaves a marker for this tab.
-  try {
-    if (sessionStorage.getItem("SDL:dp:openTab") === String(performerId)) {
-      sessionStorage.removeItem("SDL:dp:openTab");
-      setTimeout(activateTab, 60);
-    }
-  } catch {
-    // No storage (private window): the marker simply does not exist.
-  }
 }
 
 /**
