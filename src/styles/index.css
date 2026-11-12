@@ -1462,6 +1462,23 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   justify-items: center;
 }
 .sdr-scraper-head-grid > span { text-align: center; }
+.sdr-scraper-head-right {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+}
+/* The row's switch sits after the media grid; the header reserves the same
+   width so the columns keep lining up. */
+.sdr-scraper-toggle,
+.sdr-scraper-head-toggle {
+  flex: 0 0 auto;
+  width: 36px;
+}
+.sdr-scraper-toggle {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+}
 .sdr-scraper-media { flex: 0 0 auto; }
 /* The line is a wrapper only: its cells join the media grid as one row. */
 .sdr-scraper-line { display: contents; }
@@ -1508,6 +1525,7 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   }
   .sdr-scraper-cell { justify-content: flex-start; }
   .sdr-scraper-kind { text-align: left; }
+  .sdr-scraper-toggle { align-self: flex-start; width: auto; }
 }
 
 /* The sync status line: a value, not a control. */

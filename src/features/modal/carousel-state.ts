@@ -12,8 +12,8 @@
  */
 import { create } from "zustand";
 
-/** Whether the backend found an r18 shot gallery for this scene. */
-export type ShotsState = "unknown" | "none" | "found";
+/** Whether the backend found a shot gallery; `off` is the media master switch. */
+export type ShotsState = "unknown" | "none" | "found" | "off";
 
 /** The preview trailer: its source URL and the local file once downloaded. */
 export interface CarouselTrailer {

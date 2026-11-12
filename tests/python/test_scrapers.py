@@ -109,6 +109,10 @@ class ScraperTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.dir = self._tmp.name
+        scrapers.set_config({})
+
+    def tearDown(self):
+        scrapers.set_config({})
 
     def install(self, *rules):
         root = os.path.join(self.dir, "assets", "scrapers")
@@ -201,6 +205,53 @@ class ScraperTest(unittest.TestCase):
         self.assertEqual(source, "dmm")
         # Only a shots rule can turn a no-result into "none".
         self.assertFalse(matched)
+
+    def test_the_saved_order_overrides_the_rule_order(self):
+        self.install(R18, DATA18)
+        scrapers.set_chain({"order": ["data18", "r18"], "disabled": []})
+        self.assertEqual(
+            [rule["id"] for rule in scrapers.load_rules(self.dir)],
+            ["data18", "r18"],
+        )
+        # Unlisted ids follow the listed ones in their own order.
+        scrapers.set_chain({"order": ["data18"]})
+        self.assertEqual(
+            [rule["id"] for rule in scrapers.load_rules(self.dir)],
+            ["data18", "r18"],
+        )
+
+    def test_a_disabled_rule_is_neither_loaded_nor_tried(self):
+        self.install(R18, DATA18)
+        scrapers.set_chain({"disabled": ["r18"]})
+        self.assertEqual(
+            [rule["id"] for rule in scrapers.load_rules(self.dir)],
+            ["data18"],
+        )
+        self.assertEqual(
+            [
+                rule["id"]
+                for rule in scrapers.load_rules(
+                    self.dir, include_disabled=True
+                )
+            ],
+            ["r18", "data18"],
+        )
+        with mock.patch.object(scrapers.net, "request") as request:
+            shots, trailer, _cache, _source, matched = scrapers.find(
+                self.dir, [{"url": "https://r18.test/id=ipx00123/"}]
+            )
+        self.assertEqual((shots, trailer), ([], ""))
+        self.assertFalse(matched)
+        request.assert_not_called()
+
+    def test_the_media_switch_stops_the_source_lookup(self):
+        self.install(R18)
+        scrapers.set_media({"mediaScope": "off"})
+        self.assertFalse(
+            scrapers.has_shots_source(
+                self.dir, [{"url": "https://r18.test/id=ipx00123/"}]
+            )
+        )
 
     def test_has_shots_source_needs_a_shots_rule(self):
         self.install(R18, DATA18)

@@ -490,5 +490,11 @@
   "dp.settings.scraper.policy": "経路",
   "dp.settings.scraper.frontend": "ブラウザ直結",
   "dp.settings.scraper.checked": "サーバー確認",
-  "dp.settings.scraper.unavailable": "利用不可"
+  "dp.settings.scraper.unavailable": "利用不可",
+  "dp.settings.scraper.mediaScope": "スクリーンショットと予告",
+  "dp.settings.scraper.mediaScopeHint": "オフにするとすべてのスクレイパーリクエストを停止します。スクリーンショットのみ、予告のみは片側だけを残します。キャッシュ済みのファイルは手動で消すまで残ります。",
+  "dp.settings.scraper.mediaAll": "すべて",
+  "dp.settings.scraper.mediaShots": "スクリーンショットのみ",
+  "dp.settings.scraper.mediaTrailers": "予告のみ",
+  "dp.settings.scraper.mediaOff": "オフ"
 }

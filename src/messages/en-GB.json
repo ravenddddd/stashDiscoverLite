@@ -490,5 +490,11 @@
   "dp.settings.scraper.policy": "Route",
   "dp.settings.scraper.frontend": "Browser direct",
   "dp.settings.scraper.checked": "Server check",
-  "dp.settings.scraper.unavailable": "Unavailable"
+  "dp.settings.scraper.unavailable": "Unavailable",
+  "dp.settings.scraper.mediaScope": "Shots and trailers",
+  "dp.settings.scraper.mediaScopeHint": "Off stops every scraper request. Shots only and trailers only keep one side; cached files stay on disk until cleared.",
+  "dp.settings.scraper.mediaAll": "All",
+  "dp.settings.scraper.mediaShots": "Shots only",
+  "dp.settings.scraper.mediaTrailers": "Trailers only",
+  "dp.settings.scraper.mediaOff": "Off"
 }

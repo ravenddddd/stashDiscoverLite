@@ -11,7 +11,7 @@ from ..services.queries import catalog_rows
 from ..store import catalog
 
 
-def refresh_scene(conn, payload, plugin_dir=None):
+def refresh_scene(conn, payload, plugin_dir=None, stash=None):
     """Re-read one scene from its source, store it, and return its card row."""
     endpoint = str(payload.get("endpoint") or "").strip()
     if not endpoint:

@@ -24,6 +24,8 @@ export interface ScraperRule {
   id: string;
   name: string;
   order: number;
+  /** Whether the reader has the rule in the chain; disabled rules are skipped. */
+  enabled: boolean;
   shots?: ScraperShots;
   trailer?: ScraperMedia;
 }

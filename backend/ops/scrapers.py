@@ -69,15 +69,18 @@ def _sample(hosts, seen):
     return ""
 
 
-def list_rules(conn, _payload, plugin_dir=None, _stash=None):
+def list_rules(conn, _payload, plugin_dir=None, stash=None):
     """The ordered rules with their media, policy, hosts and a shots sample."""
     seen = _samples(conn)
+    disabled = scrapers.current_chain()["disabled"]
     rules = []
-    for rule in scrapers.load_rules(plugin_dir or ""):
+    for rule in scrapers.load_rules(plugin_dir or "", include_disabled=True):
+        ident = str(rule.get("id") or "")
         entry = {
-            "id": str(rule.get("id") or ""),
-            "name": str(rule.get("name") or rule.get("id") or ""),
+            "id": ident,
+            "name": str(rule.get("name") or ident),
             "order": int(rule.get("order") or 100),
+            "enabled": ident not in disabled,
         }
         shots = rule.get("shots")
         if shots:
@@ -128,7 +131,7 @@ def _check_host(target):
     return host, {"ok": status != 0, "status": status}
 
 
-def check_rules(conn, payload, plugin_dir=None, _stash=None):
+def check_rules(conn, payload, plugin_dir=None, stash=None):
     """Reach each media host from the Stash host, one HEAD apiece.
 
     `payload.hosts` narrows the pass to the hosts the caller has no answer
@@ -137,7 +140,7 @@ def check_rules(conn, payload, plugin_dir=None, _stash=None):
     """
     samples = _samples(conn)
     declared = []
-    for rule in scrapers.load_rules(plugin_dir or ""):
+    for rule in scrapers.load_rules(plugin_dir or "", include_disabled=True):
         for host in _rule_hosts(rule):
             if host not in declared:
                 declared.append(host)

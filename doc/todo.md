@@ -324,9 +324,13 @@ and data18's host also needs a Referer a `<video>` could not send.
 
 Remaining:
 
-- **Settings UI and order.** A YAML editor with validation, enable/disable,
-  and a drag-and-drop order (SortableJS), stored server-side. Built-ins carry
-  a version so an update does not overwrite a reader's edit.
+- **Custom rule editing.** The chain's order and per-rule disable landed
+  2026-11-12: SortableJS reorders the rows, a switch disables one, and the
+  `scraperChain` plugin setting (`{order, disabled}`) is read by every
+  backend process before matching, so the reader's order decides which rule
+  answers first and a disabled rule is not tried. What remains is adding and
+  editing rules: a YAML editor with validation, user rules alongside the
+  built-ins, and a version so an update does not overwrite a reader's edit.
 - **XPath extractor.** `html.xpath` with a lazily imported lxml; the built-ins
   use regex today.
 - **Script step.** A Python escape hatch for the cases the declarative fields

@@ -30,17 +30,110 @@ RULES_DIR = "assets/scrapers"
 REQUEST_TIMEOUT_S = 25
 
 _PLACEHOLDER_RE = re.compile(r"\{(\w+)\}")
-# One parse per process and plugin dir: a sync pass asks per row.
+# One parse per process, plugin dir and chain override: a sync pass asks per
+# row, and a process never changes its settings.
 _RULES: dict = {}
+# The reader's order and disabled rules, from the `scraperChain` setting.
+# Every plugin call is its own process, so one value per process is enough;
+# the entry points set it before any rule is read (`set_chain`).
+_CHAIN = {"order": [], "disabled": set()}
+# The media scope (`mediaScope`): all, shots, trailers or off. Unset means
+# all, so an install that predates the setting keeps scraping.
+_MEDIA_SCOPE = "all"
 
 
 def rules_path(plugin_dir):
     return os.path.join(plugin_dir, RULES_DIR)
 
 
-def load_rules(plugin_dir):
-    """The rule files, ordered by `order`; a broken file is skipped."""
-    key = plugin_dir or ""
+def chain_from_config(config):
+    """The `scraperChain` setting as `{order, disabled}`."""
+    raw = (config or {}).get("scraperChain")
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (TypeError, ValueError):
+            raw = {}
+    if not isinstance(raw, dict):
+        raw = {}
+    order = []
+    for item in raw.get("order") or []:
+        value = str(item or "").strip()
+        if value and value not in order:
+            order.append(value)
+    disabled = {
+        str(item or "").strip()
+        for item in raw.get("disabled") or []
+        if str(item or "").strip()
+    }
+    return {"order": order, "disabled": disabled}
+
+
+def set_media(config):
+    """The media scope: all, shots, trailers or off."""
+    global _MEDIA_SCOPE
+    raw = str((config or {}).get("mediaScope") or "").strip().lower()
+    _MEDIA_SCOPE = raw if raw in ("all", "shots", "trailers", "off") else "all"
+
+
+def media_scope():
+    return _MEDIA_SCOPE
+
+
+def shots_enabled():
+    return _MEDIA_SCOPE in ("all", "shots")
+
+
+def trailers_enabled():
+    return _MEDIA_SCOPE in ("all", "trailers")
+
+
+def set_config(config):
+    """Applies both the chain override and the media switch."""
+    set_chain(chain_from_config(config))
+    set_media(config)
+
+
+def set_chain(chain):
+    """Sets the process's override; tests and entry points call this once."""
+    global _CHAIN
+    if not isinstance(chain, dict):
+        chain = {}
+    _CHAIN = {
+        "order": [
+            str(item)
+            for item in chain.get("order") or []
+            if str(item or "").strip()
+        ],
+        "disabled": {
+            str(item)
+            for item in chain.get("disabled") or []
+            if str(item or "").strip()
+        },
+    }
+
+
+def current_chain():
+    """The override in force, for the settings read."""
+    return {
+        "order": list(_CHAIN["order"]),
+        "disabled": set(_CHAIN["disabled"]),
+    }
+
+
+def load_rules(plugin_dir, include_disabled=False):
+    """The rule files in the reader's order; a broken file is skipped.
+
+    Disabled rules are left out unless `include_disabled` is set (the settings
+    page still has to list them). Unlisted ids follow the listed ones in the
+    rule's own `order`, so a built-in added by an update appears at its place.
+    """
+    key = (
+        plugin_dir or "",
+        tuple(_CHAIN["order"]),
+        tuple(sorted(_CHAIN["disabled"])),
+        bool(include_disabled),
+    )
     if key in _RULES:
         return _RULES[key]
     root = rules_path(plugin_dir)
@@ -61,7 +154,21 @@ def load_rules(plugin_dir):
             continue
         if isinstance(rule, dict) and rule.get("id"):
             rules.append(rule)
-    rules.sort(key=lambda rule: (int(rule.get("order") or 100), str(rule["id"])))
+    rank = {ident: index for index, ident in enumerate(_CHAIN["order"])}
+
+    def sort_key(rule):
+        ident = str(rule["id"])
+        if ident in rank:
+            return (0, rank[ident], 0, "")
+        return (1, int(rule.get("order") or 100), 0, ident)
+
+    rules.sort(key=sort_key)
+    if not include_disabled:
+        rules = [
+            rule
+            for rule in rules
+            if str(rule["id"]) not in _CHAIN["disabled"]
+        ]
     _RULES[key] = rules
     return rules
 
@@ -321,6 +428,8 @@ def matches(plugin_dir, urls):
 
 def has_shots_source(plugin_dir, urls):
     """Whether a rule that provides shots matches one of the scene's links."""
+    if not shots_enabled():
+        return False
     for rule in load_rules(plugin_dir):
         if rule.get("shots") and _rule_context(rule, urls):
             return True

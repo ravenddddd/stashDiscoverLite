@@ -106,6 +106,9 @@ class StoreTest(unittest.TestCase):
         from .scraper_rules import install_rules
 
         install_rules(self.dir)
+        from backend.services import scrapers
+
+        scrapers.set_config({})
 
     def run_op(self, op, payload=None, stash=None):
         return store_ops.run(op, payload or {}, self.dir, stash=stash)
@@ -966,6 +969,136 @@ class StoreTest(unittest.TestCase):
         )
         card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"][0]
         self.assertEqual(card["shots_status"], "")
+
+    def test_the_media_switch_answers_both_ops_without_a_source(self):
+        from unittest import mock
+
+        from backend.store import shots as shots_store
+        from backend.store import trailers as trailers_store
+
+        self.upsert(
+            scene(
+                "s1",
+                urls=[
+                    {
+                        "url": (
+                            "https://r18.dev/videos/vod/movies/detail/-"
+                            "/id=ipx00123/"
+                        )
+                    }
+                ],
+            )
+        )
+        box = mock.Mock()
+        box.config.return_value = {"mediaScope": "off"}
+        with mock.patch.object(
+            shots_store.scrapers, "find"
+        ) as find, mock.patch.object(
+            trailers_store.scrapers, "trailer_only"
+        ) as trailer_only:
+            shots = self.run_op(
+                "shots.fetch",
+                {"endpoint": ENDPOINT, "scene_id": "s1"},
+                stash=box,
+            )
+            trailer = self.run_op(
+                "trailer.ensure",
+                {"endpoint": ENDPOINT, "scene_id": "s1"},
+                stash=box,
+            )
+        self.assertEqual(shots["status"], "off")
+        self.assertEqual(shots["urls"], [])
+        self.assertEqual(trailer["status"], "off")
+        find.assert_not_called()
+        trailer_only.assert_not_called()
+
+    def test_the_scope_can_keep_only_the_trailer(self):
+        from unittest import mock
+
+        from backend.store import shots as shots_store
+
+        self.upsert(
+            scene(
+                "s1",
+                urls=[
+                    {
+                        "url": (
+                            "https://r18.dev/videos/vod/movies/detail/-"
+                            "/id=ipx00123/"
+                        )
+                    }
+                ],
+            )
+        )
+        shots = [
+            "https://pics.dmm.co.jp/digital/video/ipx00123/ipx00123jp-1.jpg"
+        ]
+        sample = (
+            "https://cc3001.dmm.co.jp/litevideo/freepv/i/ipx/ipx00123/"
+            "ipx00123_dmb_w.mp4"
+        )
+        box = mock.Mock()
+        box.config.return_value = {"mediaScope": "trailers"}
+        with mock.patch.object(
+            shots_store.scrapers,
+            "find",
+            return_value=(shots, sample, "auto", "r18", True),
+        ):
+            result = self.run_op(
+                "shots.fetch",
+                {"endpoint": ENDPOINT, "scene_id": "s1", "force": True},
+                stash=box,
+            )
+        self.assertEqual(result["urls"], [])
+        self.assertEqual(result["trailer"], sample)
+        self.assertEqual(result["status"], "none")
+
+    def test_the_scope_can_keep_only_the_shots(self):
+        from unittest import mock
+
+        from backend.store import shots as shots_store
+        from backend.store import trailers as trailers_store
+
+        self.upsert(
+            scene(
+                "s1",
+                urls=[
+                    {
+                        "url": (
+                            "https://r18.dev/videos/vod/movies/detail/-"
+                            "/id=ipx00123/"
+                        )
+                    }
+                ],
+            )
+        )
+        shots = [
+            "https://pics.dmm.co.jp/digital/video/ipx00123/ipx00123jp-1.jpg"
+        ]
+        sample = (
+            "https://cc3001.dmm.co.jp/litevideo/freepv/i/ipx/ipx00123/"
+            "ipx00123_dmb_w.mp4"
+        )
+        box = mock.Mock()
+        box.config.return_value = {"mediaScope": "shots"}
+        with mock.patch.object(
+            shots_store.scrapers,
+            "find",
+            return_value=(shots, sample, "auto", "r18", True),
+        ):
+            result = self.run_op(
+                "shots.fetch",
+                {"endpoint": ENDPOINT, "scene_id": "s1", "force": True},
+                stash=box,
+            )
+            trailer = self.run_op(
+                "trailer.ensure",
+                {"endpoint": ENDPOINT, "scene_id": "s1"},
+                stash=box,
+            )
+        self.assertEqual(result["urls"], shots)
+        self.assertEqual(result["trailer"], "")
+        self.assertEqual(trailer["status"], "off")
 
     def test_the_shots_fetch_falls_back_to_data18(self):
         from unittest import mock

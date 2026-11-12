@@ -445,6 +445,12 @@ function probeGallery(item: ModalItem): void {
       // Remember the verdict on the item: the next open of the same scene
       // starts with the right badge instead of waiting again.
       if (result?.status) item.shotsStatus = result.status;
+      if (result?.status === "off") {
+        // The master switch: no slides, no trailer, no badge.
+        useCarousel.getState().setShots("off");
+        flush();
+        return;
+      }
       const urls = result?.urls ?? [];
       await probeShots(result?.cache, urls);
       if (mySeq !== gallerySeq) return;
@@ -556,7 +562,14 @@ async function refreshCurrentScene(): Promise<void> {
           });
         }
         extra = dedupeUrls((trailer ? [trailer] : []).concat(urls));
-        useCarousel.getState().setShots(urls.length ? "found" : "none");
+        if (shots?.status === "off") {
+          useCarousel.getState().setTrailer(null);
+        }
+        useCarousel
+          .getState()
+          .setShots(
+            shots?.status === "off" ? "off" : urls.length ? "found" : "none"
+          );
         recomputeImages();
       }
     } catch (error) {

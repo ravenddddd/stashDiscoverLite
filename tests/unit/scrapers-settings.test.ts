@@ -13,12 +13,17 @@ import {
 import { setLocale } from "@/lib/i18n";
 import { ScraperChainSection } from "@/features/settings/scrapers";
 
+vi.mock("sortablejs", () => ({
+  default: { create: () => ({ destroy() {} }) },
+}));
+
 const chain = vi.hoisted(() => ({
   rules: [
     {
       id: "r18",
       name: "R18.dev",
       order: 10,
+      enabled: true,
       shots: {
         cache: "auto",
         hosts: ["pics.dmm.co.jp"],
@@ -30,6 +35,7 @@ const chain = vi.hoisted(() => ({
       id: "data18",
       name: "DATA18",
       order: 20,
+      enabled: true,
       shots: { cache: "always", hosts: ["dt18.com"], sample: "" },
       trailer: { hosts: ["dt18.com"] },
     },
@@ -52,6 +58,34 @@ vi.mock("@/api/scrapers", () => ({
   scraperRules: () => Promise.resolve(chain.rules),
   scraperCheck: (...args: unknown[]) => api.scraperCheck(...args),
 }));
+
+const settingsApi = vi.hoisted(() => ({
+  read: {} as Record<string, unknown>,
+  write: vi.fn((..._args: unknown[]) => Promise.resolve()),
+}));
+
+vi.mock("@/config/plugin-settings", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/config/plugin-settings")>();
+  return {
+    ...actual,
+    readPluginSettings: () => Promise.resolve(settingsApi.read),
+    writePluginSetting: (...args: unknown[]) => settingsApi.write(...args),
+  };
+});
+
+const chainApi = vi.hoisted(() => ({
+  saveChain: vi.fn((..._args: unknown[]) => Promise.resolve()),
+}));
+
+vi.mock("@/config/scraper-chain", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/config/scraper-chain")>();
+  return {
+    ...actual,
+    saveChain: (...args: unknown[]) => chainApi.saveChain(...args),
+  };
+});
 
 type Records = Record<string, { ok: boolean; status?: number; at: number }>;
 
@@ -91,6 +125,9 @@ beforeEach(() => {
   stored.records = {};
   stored.saved = [];
   api.scraperCheck.mockClear();
+  chainApi.saveChain.mockClear();
+  settingsApi.read = {};
+  settingsApi.write.mockClear();
   for (const key of Object.keys(net.store)) delete net.store[key];
   net.testHost.mockClear();
 });
@@ -175,6 +212,60 @@ describe("ScraperChainSection", () => {
     expect(container.textContent).toContain("2 h ago");
   });
 
+  it("saves the media scope", async () => {
+    const container = await mount();
+    const select = container.querySelector("#sdr-scraper-media-scope");
+    expect(select).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.change(select as HTMLSelectElement, {
+        target: { value: "off" },
+      });
+      for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
+    });
+
+    expect(settingsApi.write).toHaveBeenCalledWith("mediaScope", "off");
+  });
+
+  it("probes nothing and disables the test while media is off", async () => {
+    settingsApi.read = { mediaScope: "off" };
+    const container = await mount();
+
+    expect(api.scraperCheck).not.toHaveBeenCalled();
+    expect(net.testHost).not.toHaveBeenCalled();
+    const button = [...container.querySelectorAll("button")].find((node) =>
+      (node.textContent ?? "").includes("Connection test")
+    );
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("checks only the enabled side under a partial scope", async () => {
+    settingsApi.read = { mediaScope: "trailers" };
+    await mount();
+
+    expect(net.testHost).not.toHaveBeenCalled();
+    expect(api.scraperCheck).toHaveBeenCalledWith(["dmm.co.jp", "dt18.com"]);
+  });
+
+  it("saves a disabled rule and dims its row", async () => {
+    const container = await mount();
+    const input = container.querySelector(
+      "#sdr-scraper-r18"
+    ) as HTMLInputElement | null;
+    expect(input).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(input as HTMLInputElement);
+      for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
+    });
+
+    expect(chainApi.saveChain).toHaveBeenCalledWith({
+      order: ["r18", "data18"],
+      disabled: ["r18"],
+    });
+    expect(container.querySelector(".sdr-scraper-row.is-off")).toBeTruthy();
+  });
+
   it("forces both sides from the button", async () => {
     const container = await mount();
     api.scraperCheck.mockClear();
@@ -190,8 +281,12 @@ describe("ScraperChainSection", () => {
 
     expect(net.testHost).toHaveBeenCalledTimes(2);
     expect(api.scraperCheck).toHaveBeenCalledTimes(1);
-    // No filter: the button checks every declared host.
-    expect(api.scraperCheck.mock.calls[0]?.length).toBe(0);
+    // The button checks every host of the enabled media.
+    expect(api.scraperCheck.mock.calls[0]?.[0]).toEqual([
+      "pics.dmm.co.jp",
+      "dmm.co.jp",
+      "dt18.com",
+    ]);
     expect(stored.saved.length).toBeGreaterThan(0);
   });
 });

@@ -11,6 +11,7 @@ The background work is not here: `Sync` and `Scan` are Stash plugin tasks
 
 import datetime
 
+from ..services import scrapers as scrapers_service
 from ..services import subscriptions as subscriptions_service
 from ..store import catalog, db, decisions, images, schema, shots, trailers
 from ..store import fields, sync_state, sync_summary, trend
@@ -26,14 +27,31 @@ WITH_STASH = (
     "catalog.scenes",
     "catalog.stream",
     "catalog.refresh_owned",
+    "catalog.upsert",
+    "box.refresh_scene",
     "entities.refresh",
     "entities.list",
     "box.profile",
     "box.studio",
     "box.tag",
+    "shots.fetch",
+    "trailer.ensure",
+    "scrapers.list",
+    "scrapers.check",
     "subscriptions.counts",
     "sync.daemon",
     "sync.status",
+)
+
+# The ops that read the rule chain; their process sets the order and the
+# disabled list once, before the handler reads a rule.
+SCRAPER_OPS = (
+    "catalog.upsert",
+    "box.refresh_scene",
+    "shots.fetch",
+    "trailer.ensure",
+    "scrapers.list",
+    "scrapers.check",
 )
 
 DEFAULT_REFRESH_HOURS = 24
@@ -284,6 +302,10 @@ def run(op, payload, plugin_dir, stash=None):
         handler = OPS.get(op)
         if handler is None:
             raise ValueError("unknown store op: {}".format(op))
+        if op in SCRAPER_OPS:
+            scrapers_service.set_config(
+                stash.config() if stash is not None else {}
+            )
         if op in WITH_STASH:
             return handler(conn, payload, plugin_dir, stash=stash)
         if op == "debug.reset":

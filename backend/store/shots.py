@@ -97,10 +97,23 @@ def _local_urls(conn, payload, plugin_dir, urls, cache):
     return out
 
 
-def fetch(conn, payload, plugin_dir=None):
+def fetch(conn, payload, plugin_dir=None, stash=None):
     endpoint = fields.part(payload, "endpoint")
     scene_id = fields.text(payload, "scene_id").strip()
     force = payload.get("force") is True
+    # Both media are off: answer without a row read and without a source
+    # request. An old page that still asks gets the same "off".
+    if not scrapers.shots_enabled() and not scrapers.trailers_enabled():
+        return {
+            "json_url": "",
+            "urls": [],
+            "status": "off",
+            "fetched_at": 0,
+            "cached": False,
+            "cache": "",
+            "trailer": "",
+            "trailer_local": "",
+        }
     row = conn.execute(
         "SELECT urls_json, shots_json, shots_at, shots_status, trailer_url,"
         " shots_cache FROM scenes WHERE endpoint=? AND box_scene_id=?",
@@ -142,19 +155,24 @@ def fetch(conn, payload, plugin_dir=None):
             cached = json.loads(row[1] or "[]")
         except ValueError:
             cached = []
-        urls = [
+        cached_urls = [
             url
             for url in cached
             if isinstance(url, str) and url.startswith("https://")
         ]
+        urls = cached_urls if scrapers.shots_enabled() else []
         # Rows written before v33 have no policy; the rule that owns the URL's
         # host still says whether the old code localized it.
-        cache = stored_cache or scrapers.shots_cache_for(plugin_dir or "", urls)
-        trailer_url = stored_trailer or scrapers.trailer_only(
-            plugin_dir or "", links
+        cache = stored_cache or scrapers.shots_cache_for(
+            plugin_dir or "", cached_urls
         )
-        if trailer_url and not stored_trailer:
-            _write_trailer(conn, endpoint, scene_id, trailer_url)
+        trailer_url = ""
+        if scrapers.trailers_enabled():
+            trailer_url = stored_trailer or scrapers.trailer_only(
+                plugin_dir or "", links
+            )
+            if trailer_url and not stored_trailer:
+                _write_trailer(conn, endpoint, scene_id, trailer_url)
         return {
             "json_url": "",
             "urls": _local_urls(conn, payload, plugin_dir, urls, cache),
@@ -166,9 +184,33 @@ def fetch(conn, payload, plugin_dir=None):
             "trailer_local": trailers.lookup(conn, plugin_dir, trailer_url),
         }
 
-    shots, trailer_url, cache, source, matched = scrapers.find(
+    shots, found_trailer, cache, source, matched = scrapers.find(
         plugin_dir or "", links
     )
+    if not scrapers.shots_enabled():
+        # Trailers only: discover the preview, but leave the stored shots and
+        # their status alone for when the reader turns shots back on.
+        trailer_url = found_trailer if scrapers.trailers_enabled() else ""
+        if trailer_url:
+            _write_trailer(conn, endpoint, scene_id, trailer_url)
+        return {
+            "json_url": source,
+            "urls": [],
+            "status": "none",
+            "fetched_at": now,
+            "cached": False,
+            "cache": "",
+            "trailer": trailer_url,
+            "trailer_local": trailers.lookup(conn, plugin_dir, trailer_url),
+        }
+
+    # A shot write must not wipe a trailer the reader still wants, and a
+    # discovered trailer is worth keeping even while the trailer side is off.
+    stored_after = found_trailer
+    returned_trailer = found_trailer
+    if not scrapers.trailers_enabled():
+        returned_trailer = ""
+        stored_after = found_trailer or stored_trailer
     if shots:
         status = "ok"
     elif matched:
@@ -182,7 +224,7 @@ def fetch(conn, payload, plugin_dir=None):
         shots,
         status,
         now,
-        trailer_url,
+        stored_after,
         cache,
     )
     return {
@@ -192,6 +234,8 @@ def fetch(conn, payload, plugin_dir=None):
         "fetched_at": now,
         "cached": False,
         "cache": cache,
-        "trailer": trailer_url,
-        "trailer_local": trailers.lookup(conn, plugin_dir, trailer_url),
+        "trailer": returned_trailer,
+        "trailer_local": trailers.lookup(
+            conn, plugin_dir, returned_trailer
+        ),
     }

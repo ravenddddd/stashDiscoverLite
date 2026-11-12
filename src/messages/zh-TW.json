@@ -490,5 +490,11 @@
   "dp.settings.scraper.policy": "鏈路",
   "dp.settings.scraper.frontend": "瀏覽器直連",
   "dp.settings.scraper.checked": "伺服器檢測",
-  "dp.settings.scraper.unavailable": "不可用"
+  "dp.settings.scraper.unavailable": "不可用",
+  "dp.settings.scraper.mediaScope": "劇照和預告",
+  "dp.settings.scraper.mediaScopeHint": "關閉後停止所有抓取請求。僅劇照、僅預告只保留一側；已快取的檔案保留到手動清理。",
+  "dp.settings.scraper.mediaAll": "全部",
+  "dp.settings.scraper.mediaShots": "僅劇照",
+  "dp.settings.scraper.mediaTrailers": "僅預告",
+  "dp.settings.scraper.mediaOff": "已關閉"
 }

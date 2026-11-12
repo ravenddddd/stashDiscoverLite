@@ -129,8 +129,10 @@ def _discover(plugin_dir, links):
         return ""
 
 
-def ensure(conn, payload, plugin_dir=None):
+def ensure(conn, payload, plugin_dir=None, stash=None):
     """Find and download one scene's preview trailer."""
+    if not scrapers.trailers_enabled():
+        return {"status": "off", "url": "", "cached": False}
     endpoint = fields.part(payload, "endpoint")
     scene_id = fields.text(payload, "scene_id").strip()
     row = conn.execute(

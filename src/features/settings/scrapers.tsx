@@ -22,10 +22,15 @@ import {
   type ScraperShots,
 } from "@/api/scrapers";
 import {
+  readPluginSettings,
+  writePluginSetting,
+} from "@/config/plugin-settings";
+import {
   readBackendRecords,
   saveBackendRecords,
   type BackendRecords,
 } from "@/config/scraper-backend";
+import { moveRule, saveChain } from "@/config/scraper-chain";
 import { ageText } from "@/lib/age";
 import { t } from "@/lib/i18n";
 import {
@@ -35,12 +40,29 @@ import {
   testHost,
   type HostVerdict,
 } from "@/lib/scraper-network";
-import { Badge, Button } from "@/native/stash";
+import { Badge, Button, FormControl, FormSwitch } from "@/native/stash";
 import { React } from "@/ui/react";
+import Sortable from "sortablejs";
 import { Setting, SettingSection } from "./setting-section";
 
 const KINDS = ["shots", "trailer"] as const;
 type Kind = (typeof KINDS)[number];
+const SCOPES = ["all", "shots", "trailers", "off"] as const;
+type Scope = (typeof SCOPES)[number];
+
+function mediaScopeOf(settings: Record<string, unknown>): Scope {
+  const value = String(settings.mediaScope ?? "all")
+    .trim()
+    .toLowerCase();
+  return (SCOPES as readonly string[]).includes(value)
+    ? (value as Scope)
+    : "all";
+}
+
+/** Whether a media kind runs under the scope. */
+function kindOn(scope: Scope, kind: Kind): boolean {
+  return scope === "all" || scope === (kind === "shots" ? "shots" : "trailers");
+}
 
 interface Target {
   host: string;
@@ -67,11 +89,12 @@ function targetsFor(rules: ScraperRule[]): Target[] {
   return [...seen.values()];
 }
 
-/** Every host the rules declare, deduplicated, in rule order. */
-function declaredHosts(rules: ScraperRule[]): string[] {
+/** The enabled media's hosts, deduplicated, in rule order. */
+function declaredHosts(rules: ScraperRule[], scope: Scope): string[] {
   const seen = new Set<string>();
   for (const rule of rules) {
     for (const kind of KINDS) {
+      if (!kindOn(scope, kind)) continue;
       for (const host of rule[kind]?.hosts ?? []) {
         const value = String(host).replace(/^\./, "");
         if (value) seen.add(value);
@@ -84,10 +107,28 @@ function declaredHosts(rules: ScraperRule[]): string[] {
 function mediaLine(
   kind: Kind,
   media: ScraperMedia,
+  kindEnabled: boolean,
   verdicts: Record<string, HostVerdict>,
   backend: BackendRecords,
   checking: boolean
 ): unknown {
+  if (!kindEnabled) {
+    return (
+      <span className="sdr-scraper-line" key={kind}>
+        <span className="sdr-scraper-cell sdr-scraper-kind">
+          {t(`dp.settings.scraper.${kind}`)}
+        </span>
+        <span className="sdr-scraper-cell">
+          <Badge variant="secondary">{t("dp.settings.scraper.mediaOff")}</Badge>
+        </span>
+        {[0, 1, 2].map((cell) => (
+          <span className="sdr-scraper-cell" key={cell}>
+            <span className="sdr-scraper-none">—</span>
+          </span>
+        ))}
+      </span>
+    );
+  }
   // Only shots have a browser policy; a trailer is always backend-cached.
   const shots = kind === "shots" ? (media as ScraperShots) : undefined;
   const auto = shots?.cache === "auto";
@@ -179,27 +220,68 @@ export function ScraperChainSection(): unknown {
   );
   const [backend, setBackend] = React.useState<BackendRecords>({});
   const [checking, setChecking] = React.useState(false);
+  const [mediaScope, setMediaScope] = React.useState<Scope>("all");
+  const listRef = React.useRef<HTMLDivElement | null>(null);
+  const latest = React.useRef<ScraperRule[]>([]);
+  latest.current = rules ?? [];
+
+  /** Saves the new chain; a failed write restores the list the reader saw. */
+  const persist = React.useCallback(
+    (next: ScraperRule[], previous: ScraperRule[]) => {
+      setRules(next);
+      const state = {
+        order: next.map((rule) => rule.id),
+        disabled: next.filter((rule) => !rule.enabled).map((rule) => rule.id),
+      };
+      void saveChain(state).catch(() => {
+        setRules(previous);
+        console.warn("[SDR] scraper chain not saved");
+      });
+    },
+    []
+  );
+  const persistRef = React.useRef(persist);
+  persistRef.current = persist;
+
+  // The list arrives asynchronously; create the sorter when it first renders,
+  // not on every reorder (Sortable already moved the node).
+  const hasList = (rules?.length ?? 0) > 0;
+  React.useEffect(() => {
+    const host = listRef.current;
+    if (!host) return;
+    const sorter = Sortable.create(host, {
+      handle: ".sdr-source-grip",
+      animation: 150,
+      ghostClass: "sdr-source-ghost",
+      chosenClass: "sdr-source-chosen",
+      onEnd(event) {
+        const from = event.oldIndex;
+        const to = event.newIndex;
+        if (from === undefined || to === undefined || from === to) return;
+        const previous = latest.current;
+        persistRef.current(moveRule(previous, from, to), previous);
+      },
+    });
+    return () => sorter.destroy();
+  }, [hasList]);
 
   /**
    * Runs the two checks and stores the backend's answers.
    *
-   * `backendHosts` null is the button's forced pass (every declared host);
-   * a list is the mount's first-time pass. An empty list skips the backend
-   * entirely, so a page visit with stored answers makes no network call.
+   * The mount passes only the hosts it has no answer for; the button passes
+   * every host of the enabled media. An empty list skips the backend, so a
+   * page visit with stored answers makes no network call.
    */
   const runChecks = React.useCallback(
     async (
       frontend: Target[],
-      backendHosts: string[] | null,
+      backendHosts: string[],
       existing: BackendRecords
     ) => {
       setChecking(true);
-      const hosts = backendHosts === null ? undefined : backendHosts;
-      const backendJob = (() => {
-        if (hosts === undefined) return scraperCheck().catch(() => null);
-        if (hosts.length) return scraperCheck(hosts).catch(() => null);
-        return Promise.resolve(null);
-      })();
+      const backendJob = backendHosts.length
+        ? scraperCheck(backendHosts).catch(() => null)
+        : Promise.resolve(null);
       const [, checked] = await Promise.all([
         Promise.all(
           frontend.map((target) => testHost(target.host, target.sample))
@@ -225,19 +307,27 @@ export function ScraperChainSection(): unknown {
 
   React.useEffect(() => {
     let live = true;
-    Promise.all([scraperRules(), readBackendRecords()])
-      .then(([list, stored]) => {
+    Promise.all([
+      scraperRules(),
+      readBackendRecords(),
+      readPluginSettings().catch(() => ({}) as Record<string, unknown>),
+    ])
+      .then(([list, stored, settings]) => {
         if (!live) return;
         setRules(list);
         setVerdicts(freshHostVerdicts());
         setBackend(stored);
-        if (!list.length) return;
+        const scope = mediaScopeOf(settings);
+        setMediaScope(scope);
+        // Off: no probes and no HEADs for a feature that will not be used.
+        if (!list.length || scope === "off") return;
         // The browser answer is reused for a day; the backend is asked once
         // per host and kept until the reader presses the button.
-        const frontend = targetsFor(list).filter(
-          (target) => !hostVerdict(target.host)
-        );
-        const backendHosts = declaredHosts(list).filter(
+        const frontend =
+          scope === "shots" || scope === "all"
+            ? targetsFor(list).filter((target) => !hostVerdict(target.host))
+            : [];
+        const backendHosts = declaredHosts(list, scope).filter(
           (host) => !stored[host]
         );
         if (!frontend.length && !backendHosts.length) return;
@@ -256,6 +346,37 @@ export function ScraperChainSection(): unknown {
       heading={t("dp.settings.scrapers")}
       sub={t("dp.settings.scrapersHint")}
     >
+      {/* The scope: off means no scraper request at all, and no probes in
+          this section; shots/trailers only keep one side. */}
+      <Setting
+        heading={t("dp.settings.scraper.mediaScope")}
+        sub={t("dp.settings.scraper.mediaScopeHint")}
+      >
+        {rules === null ? null : (
+          <FormControl
+            id="sdr-scraper-media-scope"
+            className="input-control"
+            as="select"
+            value={mediaScope}
+            onChange={(event: Event) => {
+              const next = (event.target as HTMLSelectElement).value as Scope;
+              const previous = mediaScope;
+              setMediaScope(next);
+              void writePluginSetting("mediaScope", next).catch(() => {
+                setMediaScope(previous);
+                console.warn("[SDR] media scope not saved");
+              });
+            }}
+          >
+            <option value="all">{t("dp.settings.scraper.mediaAll")}</option>
+            <option value="shots">{t("dp.settings.scraper.mediaShots")}</option>
+            <option value="trailers">
+              {t("dp.settings.scraper.mediaTrailers")}
+            </option>
+            <option value="off">{t("dp.settings.scraper.mediaOff")}</option>
+          </FormControl>
+        )}
+      </Setting>
       {/* The test owns the list below it: the button checks the chain, the
           header names the columns, and the rows are the answer. */}
       <Setting
@@ -264,9 +385,18 @@ export function ScraperChainSection(): unknown {
       >
         <Button
           variant="secondary"
-          disabled={checking || !rules?.length}
+          disabled={checking || !rules?.length || mediaScope === "off"}
           onClick={() => {
-            void runChecks(targetsFor(rules ?? []), null, backend);
+            const current = rules ?? [];
+            const frontend =
+              mediaScope === "shots" || mediaScope === "all"
+                ? targetsFor(current)
+                : [];
+            void runChecks(
+              frontend,
+              declaredHosts(current, mediaScope),
+              backend
+            );
           }}
         >
           {checking
@@ -282,20 +412,28 @@ export function ScraperChainSection(): unknown {
             <span className="sdr-scraper-head-rule">
               {t("dp.settings.scraper.rule")}
             </span>
-            <span className="sdr-scraper-head-grid">
-              <span>{t("dp.settings.scraper.media")}</span>
-              <span>{t("dp.settings.scraper.policy")}</span>
-              <span>{t("dp.settings.scraper.frontend")}</span>
-              <span>{t("dp.settings.scraper.backend")}</span>
-              <span>{t("dp.settings.scraper.checked")}</span>
+            <span className="sdr-scraper-head-right">
+              <span className="sdr-scraper-head-grid">
+                <span>{t("dp.settings.scraper.media")}</span>
+                <span>{t("dp.settings.scraper.policy")}</span>
+                <span>{t("dp.settings.scraper.frontend")}</span>
+                <span>{t("dp.settings.scraper.backend")}</span>
+                <span>{t("dp.settings.scraper.checked")}</span>
+              </span>
+              <span className="sdr-scraper-head-toggle" aria-hidden="true" />
             </span>
           </div>
-          <div className="sdr-source-list">
+          <div className="sdr-source-list" ref={listRef}>
             {rules.map((rule) => (
-              <div className="sdr-source-row sdr-scraper-row" key={rule.id}>
-                {/* The same grip as the source order list. Dragging is not
-                    wired yet; the row shape and the handle are the
-                    placeholder for it. */}
+              <div
+                className={
+                  "sdr-source-row sdr-scraper-row" +
+                  (rule.enabled ? "" : " is-off")
+                }
+                key={rule.id}
+              >
+                {/* The same grip as the source order list; SortableJS drags
+                    the row and the new order is saved. */}
                 <span
                   className="sdr-source-grip"
                   title={t("dp.settings.scraper.drag")}
@@ -309,9 +447,31 @@ export function ScraperChainSection(): unknown {
                 <span className="sdr-scraper-media">
                   {KINDS.map((kind) =>
                     rule[kind]
-                      ? mediaLine(kind, rule[kind], verdicts, backend, checking)
+                      ? mediaLine(
+                          kind,
+                          rule[kind],
+                          kindOn(mediaScope, kind),
+                          verdicts,
+                          backend,
+                          checking
+                        )
                       : null
                   )}
+                </span>
+                <span className="sdr-scraper-toggle">
+                  <FormSwitch
+                    id={`sdr-scraper-${rule.id}`}
+                    checked={rule.enabled}
+                    onChange={() => {
+                      const previous = latest.current;
+                      const next = previous.map((entry) =>
+                        entry.id === rule.id
+                          ? { ...entry, enabled: !entry.enabled }
+                          : entry
+                      );
+                      persist(next, previous);
+                    }}
+                  />
                 </span>
               </div>
             ))}

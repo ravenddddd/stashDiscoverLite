@@ -42,6 +42,9 @@ class ScraperChainTest(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.dir = self._tmp.name
         install_rules(self.dir)
+        from backend.services import scrapers
+
+        scrapers.set_config({})
         self.conn = db.connect(db.db_path(self.dir))
         self.addCleanup(self.conn.close)
         schema.ensure_schema(self.conn)
@@ -65,6 +68,8 @@ class ScraperChainTest(unittest.TestCase):
     def test_the_chain_is_ordered_with_a_sample_for_the_auto_gallery(self):
         rules = op.list_rules(self.conn, {}, self.dir)["rules"]
         self.assertEqual([rule["id"] for rule in rules], ["r18", "data18"])
+        self.assertTrue(rules[0]["enabled"])
+        self.assertTrue(rules[1]["enabled"])
         self.assertEqual(
             rules[0]["shots"],
             {

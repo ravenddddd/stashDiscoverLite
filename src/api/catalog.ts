@@ -547,7 +547,7 @@ export interface SceneShots {
    */
   json_url: string;
   urls: string[];
-  status: "ok" | "none" | "nosource" | "error" | "missing";
+  status: "ok" | "none" | "nosource" | "error" | "missing" | "off";
   fetched_at: number;
   cached: boolean;
   error?: string;
@@ -564,7 +564,7 @@ export interface SceneShots {
 
 export interface TrailerResult {
   url: string;
-  status: "ok" | "none" | "nosource" | "error" | "missing";
+  status: "ok" | "none" | "nosource" | "error" | "missing" | "off";
   cached?: boolean;
   error?: string;
 }
@@ -607,6 +607,21 @@ export async function sceneShots(
     settings = await readPluginSettings();
   } catch {
     // The backend's defaults answer when the settings cannot be read.
+  }
+  // Off means no plugin process and no source request at all. The other
+  // scopes still ask: with trailers only the backend answers the preview and
+  // no shots, and the modal draws the trailer slide alone.
+  const scope = String(settings.mediaScope ?? "all")
+    .trim()
+    .toLowerCase();
+  if (scope === "off") {
+    return {
+      json_url: "",
+      urls: [],
+      status: "off",
+      fetched_at: 0,
+      cached: false,
+    };
   }
   const cacheMb = Number.parseInt(String(settings.imageCacheMb ?? ""), 10);
   return runPluginOp<SceneShots>({

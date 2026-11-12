@@ -490,5 +490,11 @@
   "dp.settings.scraper.policy": "链路",
   "dp.settings.scraper.frontend": "浏览器直连",
   "dp.settings.scraper.checked": "服务器检测",
-  "dp.settings.scraper.unavailable": "不可用"
+  "dp.settings.scraper.unavailable": "不可用",
+  "dp.settings.scraper.mediaScope": "剧照和预告",
+  "dp.settings.scraper.mediaScopeHint": "关闭后停止所有抓取请求。仅剧照、仅预告只保留一侧；已缓存的文件保留到手动清理。",
+  "dp.settings.scraper.mediaAll": "全部",
+  "dp.settings.scraper.mediaShots": "仅剧照",
+  "dp.settings.scraper.mediaTrailers": "仅预告",
+  "dp.settings.scraper.mediaOff": "已关闭"
 }

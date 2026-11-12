@@ -298,7 +298,7 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir=""):
     return existed
 
 
-def upsert(conn, payload, _plugin_dir=None):
+def upsert(conn, payload, _plugin_dir=None, stash=None):
     endpoint = fields.part(payload, "endpoint")
     scenes = payload.get("scenes")
     if not isinstance(scenes, list):

@@ -17,7 +17,7 @@ import time
 from .. import log
 from .. import settings as settings_service
 from ..services import box as box_service
-from ..services import queries, sources
+from ..services import queries, scrapers, sources
 from ..services import subscriptions as subscriptions_service
 from ..store import catalog, db, images, streams, sync_state, sync_summary
 from . import entities, owned
@@ -135,6 +135,7 @@ def sync(conn, ctx):
     except Exception as exc:  # noqa: BLE001 - maintenance, never fails a pass
         log.warn("Sync: image sweep failed: {}".format(exc))
     config = ctx.stash.config() if ctx.stash is not None else {}
+    scrapers.set_config(config)
     subscriptions = subscriptions_service.subscribed(ctx.stash)
     if not subscriptions:
         log.info("Sync: nothing subscribed")
@@ -270,6 +271,8 @@ def _scan_scope(ctx):
 
 def scan(conn, ctx):
     """Walk one entity, or every subscribed entity, without a page budget."""
+    config = ctx.stash.config() if ctx.stash is not None else {}
+    scrapers.set_config(config)
     scope = _scan_scope(ctx)
     subscriptions = subscriptions_service.subscribed(ctx.stash)
     targets = _scope_targets(scope, subscriptions)
