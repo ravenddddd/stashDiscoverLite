@@ -19,7 +19,7 @@ survive a re-sync and losing them is losing the reader's work.
 import os
 import shutil
 
-from ..store import db, schema, shot_cache, trailers
+from ..store import db, images, schema, shot_cache, trailers
 
 # A catalog clear takes the rows a source's lists are built from. Profiles
 # (`box_performers` and friends) are kept: they cost a source request to fetch
@@ -98,24 +98,6 @@ def maintenance(conn, payload, plugin_dir=None):
     }
 
 
-def _remove_ledger_files(conn, table, plugin_dir):
-    """Delete the files one ledger points at; the caller deletes its rows."""
-    if not plugin_dir:
-        return 0
-    removed = 0
-    for (rel_path,) in conn.execute(
-        "SELECT rel_path FROM {}".format(table)
-    ).fetchall():
-        if not rel_path:
-            continue
-        try:
-            os.remove(os.path.join(plugin_dir, "assets", rel_path))
-            removed += 1
-        except OSError:
-            pass
-    return removed
-
-
 def _remove_cache_files(plugin_dir):
     """Delete the cached image files under `assets/cache/`; returns a count."""
     if not plugin_dir:
@@ -146,9 +128,7 @@ def clear(conn, payload, plugin_dir=None):
         removed = conn.execute("DELETE FROM box_requests").rowcount
         conn.commit()
     elif what == "images":
-        removed = _remove_ledger_files(conn, "image_files", plugin_dir)
-        conn.execute("DELETE FROM image_files")
-        conn.commit()
+        removed = images.clear(conn, plugin_dir)
     elif what == "shots":
         removed = shot_cache.clear(conn, plugin_dir)
     elif what == "trailers":

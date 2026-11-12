@@ -281,7 +281,7 @@ class MediaCacheTest(unittest.TestCase):
                 " 'cache/trailers/p.mp4', ?, 'ok')",
                 (20 * 1024 * 1024,),
             )
-        trailers._trim(self.conn, self.dir, 16 * 1024 * 1024)
+        trailers.POOL.trim(self.conn, self.dir, 16 * 1024 * 1024)
         self.assertEqual(trailers.stats(self.conn, 16)["files"], 0)
         self.assertFalse(os.path.exists(self.asset("cache/trailers/p.mp4")))
 
@@ -294,6 +294,44 @@ class MediaCacheTest(unittest.TestCase):
             )
         self.assertEqual(trailers.clear(self.conn, self.dir), 1)
         self.assertEqual(trailers.stats(self.conn, 16)["files"], 0)
+
+    def test_a_downloading_row_survives_a_trim(self):
+        # The trim may only evict ok rows: a download in flight has no file
+        # and keeps its progress in `bytes`, and an error row carries the
+        # one-hour backoff. Both used to be deleted when they were the oldest.
+        self.write("cache/trailers/ok.mp4")
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO trailer_files(source_url, rel_path, bytes,"
+                " status, accessed_at) VALUES('https://qb.test/ok.mp4',"
+                " 'cache/trailers/ok.mp4', ?, 'ok', ?)",
+                (20 * 1024 * 1024, db.now_ms()),
+            )
+            self.conn.execute(
+                "INSERT INTO trailer_files(source_url, rel_path, bytes,"
+                " status, accessed_at) VALUES('https://qb.test/live.mp4',"
+                " '', ?, 'downloading', ?)",
+                (5 * 1024 * 1024, 1),
+            )
+            self.conn.execute(
+                "INSERT INTO trailer_files(source_url, rel_path, bytes,"
+                " status, accessed_at) VALUES('https://qb.test/bad.mp4',"
+                " '', 0, 'error', ?)",
+                (1,),
+            )
+
+        trailers.POOL.trim(self.conn, self.dir, 16 * 1024 * 1024)
+
+        rows = {
+            row[0]: row[1]
+            for row in self.conn.execute(
+                "SELECT source_url, status FROM trailer_files"
+            )
+        }
+        self.assertNotIn("https://qb.test/ok.mp4", rows)
+        self.assertEqual(rows.get("https://qb.test/live.mp4"), "downloading")
+        self.assertEqual(rows.get("https://qb.test/bad.mp4"), "error")
+        self.assertFalse(os.path.exists(self.asset("cache/trailers/ok.mp4")))
 
     def test_the_media_stats_op_uses_each_budget(self):
         from backend.ops import stats as stats_ops

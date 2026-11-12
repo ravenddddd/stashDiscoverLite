@@ -14,6 +14,7 @@ import os
 from ..services import images as image_service
 from ..services import scrapers
 from . import db
+from .pool import Pool
 
 IMAGE_BATCH = 6
 IMAGE_WORKERS = 4
@@ -23,53 +24,7 @@ DEFAULT_CACHE_MB = 512
 IMAGE_ERROR_TTL_MS = 3600 * 1000
 
 
-def _budget(payload):
-    value = payload.get("cache_mb")
-    try:
-        mb = int(value)
-    except (TypeError, ValueError):
-        mb = DEFAULT_CACHE_MB
-    return max(16, mb) * 1024 * 1024
-
-
-def _record(conn, url, rel_path, content_type, size, status, now):
-    conn.execute(
-        "INSERT INTO image_files"
-        "(source_url, rel_path, content_type, bytes, status, fetched_at,"
-        " accessed_at)"
-        " VALUES(?, ?, ?, ?, ?, ?, ?)"
-        " ON CONFLICT(source_url) DO UPDATE SET"
-        " rel_path=excluded.rel_path, content_type=excluded.content_type,"
-        " bytes=excluded.bytes, status=excluded.status,"
-        " fetched_at=excluded.fetched_at, accessed_at=excluded.accessed_at",
-        (url, rel_path, content_type, size, status, now, now),
-    )
-
-
-def _trim(conn, root, budget):
-    """Drop least-recently-used files until the cache is back under budget."""
-    total = conn.execute(
-        "SELECT COALESCE(SUM(bytes), 0) FROM image_files WHERE status='ok'"
-    ).fetchone()[0] or 0
-    if total <= budget:
-        return 0
-    target = int(budget * 0.9)
-    removed = 0
-    for url, rel_path, size in conn.execute(
-        "SELECT source_url, rel_path, bytes FROM image_files"
-        " WHERE status='ok' ORDER BY accessed_at ASC"
-    ).fetchall():
-        if total <= target:
-            break
-        if rel_path:
-            try:
-                os.remove(os.path.join(root, rel_path))
-            except OSError:
-                pass
-        conn.execute("DELETE FROM image_files WHERE source_url=?", (url,))
-        total -= size
-        removed += 1
-    return removed
+POOL = Pool("image_files", DEFAULT_CACHE_MB, content_type=True)
 
 
 _MISSING_SQL = (
@@ -196,7 +151,7 @@ def ensure(conn, payload, plugin_dir):
                     data, content_type, ext = futures[url].result()
                 except Exception as exc:
                     message = str(exc)[:200] or "fetch failed"
-                    _record(conn, url, "", "", 0, "error", now)
+                    POOL.record(conn, url, "", "", 0, "error", now)
                     errors[url] = message
                     continue
                 name = hashlib.sha1(url.encode("utf-8")).hexdigest() + "." + ext
@@ -206,11 +161,13 @@ def ensure(conn, payload, plugin_dir):
                 with open(temp, "wb") as handle:
                     handle.write(data)
                 os.replace(temp, target)
-                _record(conn, url, rel_path, content_type, len(data), "ok", now)
+                POOL.record(
+                    conn, url, rel_path, content_type, len(data), "ok", now
+                )
                 files[url] = rel_path
 
     conn.commit()
-    evicted = _trim(conn, root, _budget(payload))
+    evicted = POOL.trim(conn, plugin_dir, POOL.budget(payload))
     conn.commit()
     result = {"files": files, "errors": errors, "evicted": evicted}
     if missing_mode:
@@ -246,3 +203,18 @@ def reconcile(conn, _payload=None, plugin_dir=None):
         pass
     conn.commit()
     return {"rows": removed_rows, "files": removed_files}
+
+
+def stats(conn, budget_mb=None):
+    """The ledger as the settings page draws it (the shared pool fields)."""
+    return POOL.stats(conn, budget_mb)
+
+
+def by_status(conn):
+    """Per-status counts and bytes, for the image card's extra column."""
+    return POOL.by_status(conn)
+
+
+def clear(conn, plugin_dir):
+    """Deletes the ledger's files and rows; returns the row count."""
+    return POOL.clear(conn, plugin_dir)

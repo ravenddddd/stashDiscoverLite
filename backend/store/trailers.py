@@ -25,6 +25,7 @@ import urllib.request
 from .. import PLUGIN_ID
 from ..services import scrapers
 from . import db, fields
+from .pool import Pool, asset_path
 
 DEFAULT_CACHE_MB = 2048
 ERROR_TTL_MS = 3600 * 1000
@@ -39,26 +40,11 @@ TRAILER_TIMEOUT_S = 60
 TRAILER_UA = "stashDiscoverLite"
 
 
-def _budget(payload):
-    try:
-        mb = int(payload.get("cache_mb"))
-    except (TypeError, ValueError):
-        mb = DEFAULT_CACHE_MB
-    return max(16, mb) * 1024 * 1024
+POOL = Pool("trailer_files", DEFAULT_CACHE_MB, progress=True)
 
 
 def _asset(rel_path):
     return "/plugin/{}/assets/{}".format(PLUGIN_ID, rel_path)
-
-
-def _root(plugin_dir):
-    root = os.path.join(plugin_dir, "assets", "cache", "trailers")
-    os.makedirs(root, exist_ok=True)
-    return root
-
-
-def _file(plugin_dir, rel_path):
-    return os.path.join(plugin_dir, "assets", rel_path)
 
 
 def lookup(conn, plugin_dir, url):
@@ -73,7 +59,7 @@ def lookup(conn, plugin_dir, url):
     if not row:
         return ""
     rel_path = row[0] or ""
-    if not rel_path or not os.path.exists(_file(plugin_dir, rel_path)):
+    if not rel_path or not os.path.exists(asset_path(plugin_dir, rel_path)):
         conn.execute(
             "DELETE FROM trailer_files WHERE source_url=?", (url,)
         )
@@ -85,33 +71,6 @@ def lookup(conn, plugin_dir, url):
     )
     conn.commit()
     return _asset(rel_path)
-
-
-def _trim(conn, plugin_dir, budget):
-    total = conn.execute(
-        "SELECT COALESCE(SUM(bytes), 0) FROM trailer_files"
-        " WHERE status='ok'"
-    ).fetchone()[0] or 0
-    if total <= budget:
-        return 0
-    target = int(budget * 0.9)
-    removed = 0
-    for url, rel_path, size in conn.execute(
-        "SELECT source_url, rel_path, bytes FROM trailer_files"
-        " ORDER BY accessed_at ASC"
-    ).fetchall():
-        if total <= target:
-            break
-        if rel_path:
-            try:
-                os.remove(_file(plugin_dir, rel_path))
-            except OSError:
-                pass
-        conn.execute("DELETE FROM trailer_files WHERE source_url=?", (url,))
-        total -= size
-        removed += 1
-    conn.commit()
-    return removed
 
 
 def _cap(policy):
@@ -346,28 +305,27 @@ def download(conn, payload, plugin_dir, on_progress=None):
             "source": url,
         }
 
-    root = _root(plugin_dir)
     name = hashlib.sha1(url.encode("utf-8")).hexdigest() + ".mp4"
     rel_path = "cache/trailers/" + name
-    target = os.path.join(root, name)
+    target = asset_path(plugin_dir, rel_path)
+    os.makedirs(os.path.dirname(target), exist_ok=True)
     temp = target + ".tmp-" + str(os.getpid())
     with open(temp, "wb") as handle:
         handle.write(data)
     os.replace(temp, target)
 
-    now = db.now_ms()
-    conn.execute(
-        "INSERT INTO trailer_files(source_url, rel_path, bytes, total_bytes,"
-        " status, error, fetched_at, accessed_at)"
-        " VALUES(?, ?, ?, ?, 'ok', '', ?, ?)"
-        " ON CONFLICT(source_url) DO UPDATE SET"
-        " rel_path=excluded.rel_path, bytes=excluded.bytes,"
-        " total_bytes=excluded.total_bytes, status='ok', error='',"
-        " fetched_at=excluded.fetched_at, accessed_at=excluded.accessed_at",
-        (url, rel_path, len(data), len(data), now, now),
+    POOL.record(
+        conn,
+        url,
+        rel_path,
+        "",
+        len(data),
+        "ok",
+        db.now_ms(),
+        total_bytes=len(data),
     )
     conn.commit()
-    _trim(conn, plugin_dir, _budget(payload))
+    POOL.trim(conn, plugin_dir, POOL.budget(payload))
     return {
         "status": "ok",
         "url": _asset(rel_path),
@@ -378,82 +336,15 @@ def download(conn, payload, plugin_dir, on_progress=None):
 
 def _record_error(conn, url, message, now):
     """Keeps a failed preview out of the way for an hour."""
-    conn.execute(
-        "INSERT INTO trailer_files(source_url, rel_path, bytes, total_bytes,"
-        " status, error, fetched_at, accessed_at)"
-        " VALUES(?, '', 0, 0, 'error', ?, ?, ?)"
-        " ON CONFLICT(source_url) DO UPDATE SET"
-        " rel_path='', bytes=0, total_bytes=0, status='error',"
-        " error=excluded.error, fetched_at=excluded.fetched_at,"
-        " accessed_at=excluded.accessed_at",
-        (url, message, now, now),
-    )
+    POOL.record(conn, url, "", "", 0, "error", now, error=message)
     conn.commit()
 
 
 def stats(conn, budget_mb=None):
     """The trailer pool as the settings page draws it."""
-    try:
-        mb = int(budget_mb)
-    except (TypeError, ValueError):
-        mb = DEFAULT_CACHE_MB
-    budget = max(16, mb) * 1024 * 1024
-    now = db.now_ms()
-    since = now - 24 * 60 * 60 * 1000
-    files, used = conn.execute(
-        "SELECT COUNT(*), COALESCE(SUM(bytes), 0) FROM trailer_files"
-        " WHERE status='ok'"
-    ).fetchone()
-    failed = conn.execute(
-        "SELECT COUNT(*) FROM trailer_files WHERE status='error'"
-    ).fetchone()[0] or 0
-    downloading = conn.execute(
-        "SELECT COUNT(*) FROM trailer_files WHERE status='downloading'"
-    ).fetchone()[0] or 0
-    fetched, fetched_bytes = conn.execute(
-        "SELECT COUNT(*), COALESCE(SUM(bytes), 0) FROM trailer_files"
-        " WHERE fetched_at >= ?",
-        (since,),
-    ).fetchone()
-    accessed = conn.execute(
-        "SELECT COUNT(*) FROM trailer_files"
-        " WHERE status='ok' AND accessed_at >= ?",
-        (since,),
-    ).fetchone()[0] or 0
-    oldest = conn.execute(
-        "SELECT MIN(accessed_at) FROM trailer_files WHERE status='ok'"
-    ).fetchone()[0]
-    newest = conn.execute(
-        "SELECT MAX(fetched_at) FROM trailer_files"
-    ).fetchone()[0]
-    files = int(files or 0)
-    used = int(used or 0)
-    return {
-        "files": files,
-        "bytes": used,
-        "avg_bytes": int(used / files) if files else 0,
-        "failed": int(failed),
-        "downloading": int(downloading),
-        "budget_bytes": budget,
-        "fetched_day": int(fetched or 0),
-        "fetched_bytes_day": int(fetched_bytes or 0),
-        "accessed_day": int(accessed),
-        "oldest_access": int(oldest) if oldest else None,
-        "newest_fetch": int(newest) if newest else None,
-    }
+    return POOL.stats(conn, budget_mb)
 
 
 def clear(conn, plugin_dir):
     """Deletes every trailer file and ledger row; returns the row count."""
-    rows = conn.execute("SELECT rel_path FROM trailer_files").fetchall()
-    removed = 0
-    for (rel_path,) in rows:
-        if rel_path and plugin_dir:
-            try:
-                os.remove(_file(plugin_dir, rel_path))
-                removed += 1
-            except OSError:
-                pass
-    conn.execute("DELETE FROM trailer_files")
-    conn.commit()
-    return len(rows)
+    return POOL.clear(conn, plugin_dir)
