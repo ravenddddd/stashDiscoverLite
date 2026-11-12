@@ -1,0 +1,65 @@
+// @vitest-environment jsdom
+/**
+ * The page-layer filters an address names. One implementation feeds both the
+ * router effect and the polling fallback; the router path used to ignore
+ * `cached` and the list source, so Back landed on an address whose scope the
+ * list did not use.
+ */
+import { beforeEach, describe, expect, it } from "vitest";
+import { applyAddressFilters } from "@/features/discover/page";
+import { pageState } from "@/features/discover/state";
+
+beforeEach(() => {
+  pageState.view = "latest";
+  pageState.cacheOnly = null;
+  pageState.sourceEndpoint = null;
+  pageState.includeUpcoming = null;
+  pageState.sceneState = "normal";
+  pageState.sortKey = "date";
+  pageState.sortDir = "desc";
+  pageState.sortSeed = 0;
+  pageState.search = "";
+});
+
+describe("applyAddressFilters", () => {
+  it("reads the cache and list-source layers", () => {
+    const changed = applyAddressFilters(
+      "latest",
+      "?cached=1&endpoint=https%3A%2F%2Fbox.test%2Fgraphql"
+    );
+
+    expect(pageState.cacheOnly).toBe(true);
+    expect(pageState.sourceEndpoint).toBe("https://box.test/graphql");
+    expect(changed.cacheOnlyChanged).toBe(true);
+    expect(changed.sourceChanged).toBe(true);
+  });
+
+  it("reports a layer the next address drops", () => {
+    pageState.cacheOnly = true;
+    pageState.sourceEndpoint = "https://a.test/graphql";
+
+    const changed = applyAddressFilters("latest", "");
+
+    expect(pageState.cacheOnly).toBeNull();
+    expect(pageState.sourceEndpoint).toBeNull();
+    expect(changed.cacheOnlyChanged).toBe(true);
+    expect(changed.sourceChanged).toBe(true);
+  });
+
+  it("still applies the other page layers", () => {
+    const changed = applyAddressFilters(
+      "latest",
+      "?upcoming=1&state=wanted&q=abc&sort=duration&dir=asc"
+    );
+
+    expect(pageState.includeUpcoming).toBe(true);
+    expect(pageState.sceneState).toBe("wanted");
+    expect(pageState.search).toBe("abc");
+    expect(pageState.sortKey).toBe("duration");
+    expect(pageState.sortDir).toBe("asc");
+    expect(changed.upcomingChanged).toBe(true);
+    expect(changed.sceneStateChanged).toBe(true);
+    expect(changed.searchChanged).toBe(true);
+    expect(changed.sortChanged).toBe(true);
+  });
+});

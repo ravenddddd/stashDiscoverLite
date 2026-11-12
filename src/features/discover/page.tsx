@@ -1014,6 +1014,75 @@ function reloadViewDataForFilter(): void {
  * React Router changes only the search string when a nav badge links to a
  * view, so the page is not remounted; the entry polls this.
  */
+/** What applying an address's page-layer filters changed. */
+export interface AddressFilterChanges {
+  upcomingChanged: boolean;
+  sceneStateChanged: boolean;
+  cacheOnlyChanged: boolean;
+  sourceChanged: boolean;
+  sortChanged: boolean;
+  searchChanged: boolean;
+}
+
+/**
+ * The page-layer filters an address names, applied to `_dp`.
+ *
+ * One implementation for both followers of the address — the router effect and
+ * the polling fallback. They drifted once: the router path never read `cached`
+ * or the list source, so going Back to an address that named them showed the
+ * previous scope until a reload.
+ */
+export function applyAddressFilters(
+  view: string,
+  search: string
+): AddressFilterChanges {
+  const upcoming = includeUpcomingFromSearch(search);
+  const upcomingChanged = upcoming !== _dp.includeUpcoming;
+  _dp.includeUpcoming = upcoming;
+
+  const sceneState = sceneStateFromSearch(search);
+  const sceneStateChanged = sceneState !== _dp.sceneState;
+  _dp.sceneState = sceneState;
+
+  const cacheOnly = cacheOnlyFromSearch(search);
+  const cacheOnlyChanged = cacheOnly !== _dp.cacheOnly;
+  _dp.cacheOnly = cacheOnly;
+
+  // The list's source. On an entity page the same `endpoint` parameter names
+  // the entity's own source, which the per-entity fields read as well.
+  const sourceEndpoint = endpointFromSearch(search);
+  const sourceChanged = sourceEndpoint !== _dp.sourceEndpoint;
+  _dp.sourceEndpoint = sourceEndpoint;
+
+  // The list's order is a page layer too (config/sort). An address that names
+  // none — another entity, another tab — opens in the view's own order.
+  const pickedSort = sortFromSearch(search);
+  const fallbackSort = defaultSortFor(view);
+  const sort =
+    pickedSort && sortAllowed(view, pickedSort.key) ? pickedSort : fallbackSort;
+  const sortChanged = !sameSort(
+    { key: _dp.sortKey, dir: _dp.sortDir, seed: _dp.sortSeed },
+    sort
+  );
+  _dp.sortKey = sort.key;
+  _dp.sortDir = sort.dir;
+  _dp.sortSeed = sort.seed ?? 0;
+
+  // The search is a page layer too.
+  const query = searchFromSearch(search) ?? "";
+  const searchChanged = query !== _dp.search;
+  _dp.search = query;
+
+  return {
+    upcomingChanged,
+    sceneStateChanged,
+    cacheOnlyChanged,
+    sourceChanged,
+    sortChanged,
+    searchChanged,
+  };
+}
+
 export function syncViewFromLocation(): void {
   let where = "";
   try {
@@ -1042,39 +1111,8 @@ export function syncViewFromLocation(): void {
   _dp.perfEndpoint = endpointFromSearch(String(window.location.search || ""));
   _dp.studioEndpoint = endpointFromSearch(String(window.location.search || ""));
   _dp.tagEndpoint = endpointFromSearch(String(window.location.search || ""));
-  const sourceEndpoint = endpointFromSearch(
-    String(window.location.search || "")
-  );
-  const sourceChanged = sourceEndpoint !== _dp.sourceEndpoint;
-  _dp.sourceEndpoint = sourceEndpoint;
-  const upcoming = includeUpcomingFromSearch(
-    String(window.location.search || "")
-  );
-  const upcomingChanged = upcoming !== _dp.includeUpcoming;
-  _dp.includeUpcoming = upcoming;
-  const sceneState = sceneStateFromSearch(String(window.location.search || ""));
-  const sceneStateChanged = sceneState !== _dp.sceneState;
-  _dp.sceneState = sceneState;
-  const cacheOnly = cacheOnlyFromSearch(String(window.location.search || ""));
-  const cacheOnlyChanged = cacheOnly !== _dp.cacheOnly;
-  _dp.cacheOnly = cacheOnly;
-  // The list's order is a page layer too (config/sort). An address that names
-  // none — another entity, another tab — opens in the view's own order.
-  const pickedSort = sortFromSearch(String(window.location.search || ""));
-  const fallbackSort = defaultSortFor(view);
-  const sort =
-    pickedSort && sortAllowed(view, pickedSort.key) ? pickedSort : fallbackSort;
-  const sortChanged = !sameSort(
-    { key: _dp.sortKey, dir: _dp.sortDir, seed: _dp.sortSeed },
-    sort
-  );
-  _dp.sortKey = sort.key;
-  _dp.sortDir = sort.dir;
-  _dp.sortSeed = sort.seed ?? 0;
-  // The search is a page layer too.
-  const query = searchFromSearch(String(window.location.search || "")) ?? "";
-  const searchChanged = query !== _dp.search;
-  _dp.search = query;
+  const search = String(window.location.search || "");
+  const filters = applyAddressFilters(view, search);
   // The performers view's mode and sort are page layers of their own.
   let performerChanged = false;
   if (view === "performers") {
@@ -1108,12 +1146,12 @@ export function syncViewFromLocation(): void {
     // A windowed list has to read the page it moved to; a local slice does
     // not — the view draws the page the state now names.
     if (
-      upcomingChanged ||
-      sceneStateChanged ||
-      cacheOnlyChanged ||
-      sourceChanged ||
-      sortChanged ||
-      searchChanged ||
+      filters.upcomingChanged ||
+      filters.sceneStateChanged ||
+      filters.cacheOnlyChanged ||
+      filters.sourceChanged ||
+      filters.sortChanged ||
+      filters.searchChanged ||
       (pageChanged && PAGED_VIEWS.has(view))
     ) {
       reloadViewData();
@@ -1122,14 +1160,14 @@ export function syncViewFromLocation(): void {
       tabChanged ||
       studioTabChanged ||
       tagTabChanged ||
-      upcomingChanged ||
-      sceneStateChanged ||
-      cacheOnlyChanged ||
-      sortChanged ||
-      searchChanged ||
+      filters.upcomingChanged ||
+      filters.sceneStateChanged ||
+      filters.cacheOnlyChanged ||
+      filters.sortChanged ||
+      filters.searchChanged ||
       performerChanged ||
       pageChanged ||
-      sourceChanged
+      filters.sourceChanged
     ) {
       notifyPage();
     }
@@ -1213,32 +1251,8 @@ export function Page(props: PageRouteProps = {}): unknown {
     const tagTab = tagTabFromPath(locationPath);
     const tagTabChanged = tagTab !== _dp.tagTab;
     _dp.tagTab = tagTab;
-    // The page-layer filters, in the search string.
-    const upcoming = includeUpcomingFromSearch(String(locationSearch || ""));
-    const upcomingChanged = upcoming !== _dp.includeUpcoming;
-    _dp.includeUpcoming = upcoming;
-    const sceneState = sceneStateFromSearch(String(locationSearch || ""));
-    const sceneStateChanged = sceneState !== _dp.sceneState;
-    _dp.sceneState = sceneState;
     if (!view) return;
-    // The sort is a page layer as well: the address names it, or the view's
-    // own order answers.
-    const pickedSort = sortFromSearch(String(locationSearch || ""));
-    const fallbackSort = defaultSortFor(view);
-    const sort =
-      pickedSort && sortAllowed(view, pickedSort.key)
-        ? pickedSort
-        : fallbackSort;
-    const sortChanged = !sameSort(
-      { key: _dp.sortKey, dir: _dp.sortDir, seed: _dp.sortSeed },
-      sort
-    );
-    _dp.sortKey = sort.key;
-    _dp.sortDir = sort.dir;
-    _dp.sortSeed = sort.seed ?? 0;
-    const query = searchFromSearch(String(locationSearch || "")) ?? "";
-    const searchChanged = query !== _dp.search;
-    _dp.search = query;
+    const filters = applyAddressFilters(view, String(locationSearch || ""));
     let performerChanged = false;
     let performerFilterChanged = false;
     if (view === "performers") {
@@ -1274,10 +1288,12 @@ export function Page(props: PageRouteProps = {}): unknown {
     if (view === _dp.view && samePerformer && sameStudio && sameTag) {
       if (pageChanged) _dp.page = page;
       if (
-        upcomingChanged ||
-        sceneStateChanged ||
-        sortChanged ||
-        searchChanged ||
+        filters.upcomingChanged ||
+        filters.sceneStateChanged ||
+        filters.cacheOnlyChanged ||
+        filters.sourceChanged ||
+        filters.sortChanged ||
+        filters.searchChanged ||
         (pageChanged && PAGED_VIEWS.has(view))
       ) {
         reloadViewData();
@@ -1286,10 +1302,12 @@ export function Page(props: PageRouteProps = {}): unknown {
         tabChanged ||
         studioTabChanged ||
         tagTabChanged ||
-        upcomingChanged ||
-        sceneStateChanged ||
-        sortChanged ||
-        searchChanged ||
+        filters.upcomingChanged ||
+        filters.sceneStateChanged ||
+        filters.cacheOnlyChanged ||
+        filters.sourceChanged ||
+        filters.sortChanged ||
+        filters.searchChanged ||
         performerChanged ||
         performerFilterChanged ||
         pageChanged
