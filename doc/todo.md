@@ -86,6 +86,34 @@ and is the last native-parity item tracked in `doc/ui-parity.md`.
     struck-eye mark as a read-only indicator (2026-11-11); the name still opens
     the entity page, where the controls live._
 
+32. **Scene dialog: the behaviour after a wanted/ignored mark.** The decision
+    itself is not session-only: `set`/`clear` write the server's `decisions`
+    table and the store is reloaded on start (`stores/decisions`). The
+    after-decision choice (`close` / `stay` / `next`) is a browser preference
+    (`SDR:modalAfter`, default `close`), so it persists too. What waits for the
+    dialog to close is the *list* behind it: `pendingRepaint` holds one repaint
+    until then, so a decided card stays visible under the dialog. Open: is
+    `close` still the right default (the dialog moves or closes before the
+    reader can see the mark), should the card leave immediately under `stay`,
+    and should the preference move to the plugin's server settings beside the
+    other defaults.
+
+35. **Trailer player: polish, and play/pause from the keyboard.** The trailer
+    slide is a poster with a play button that becomes a native
+    `<video controls autoPlay muted playsInline>` once `trailer.ensure` has
+    the file (`features/modal/ui/carousel.tsx`). Polish: keep the 800×538
+    stage's letterboxing when the video replaces the poster (`object-fit:
+    contain`, no stage resize), match the play overlay and spinner label to
+    the shots' type size, and decide whether the video keeps native chrome
+    alone or gets a small plugin row (play, mute, fullscreen). Shortcuts: the
+    dialog's handler (`scene-modal.tsx`) currently owns only arrows and Esc, so
+    add Space/K play-pause, M mute and F fullscreen while the trailer slide is
+    active — `preventDefault` so Space does not scroll, do nothing when
+    `isTypingTarget` matches or the search panel has focus, and leave ←/→ on
+    the carousel (a native video would otherwise take them as seeks). Also
+    decide whether the click's autoplay stays muted (today it is) and what the
+    end of the clip does: stay on the slide, or move on to the first shot.
+
 ### Explaining the dialog shortcuts
 
 The dialog answers to `←/→` (carousel), `Ctrl`/`Shift`+`←/→` (previous/next
@@ -171,6 +199,61 @@ scene.
     Discover view), and whether "all films" should mean the stored source
     lists rather than the catalog.
 
+33. **The search box cannot be typed in smoothly.** Reported 2026-11-12. The
+    suspicion is that a list refresh repaints the toolbar along with the grid,
+    so the input is rebuilt under the cursor; the debounce only masks part of
+    it. Current shape: `FilteredToolbar` keeps a local `draft`, commits after
+    `SEARCH_DEBOUNCE_MS` once IME composition ends, and the page re-reads the
+    stored rows and rewrites the address. That is a read of a fresh Python
+    process, so the lag may also be the round trip rather than React. Order:
+    measure typing with the network panel and a profiler on the Discover page
+    and the injected tab (which are separate renderers); if the toolbar is the
+    cost, keep the input's state and DOM out of the list's render tree (memo
+    the toolbar, or move the field above it); if the read is, widen the
+    debounce, commit on Enter/blur as well, and drop intermediate commits that
+    a later keystroke has already superseded. Then re-check Chinese IME
+    composition, where the composition state is the second source of repaints.
+
+34. **The overview's "more" links need real `href`s.** The module headers
+    already draw an `<a class="sdr-dp-sec-more">`, but it carries
+    `role="button"` and only an `onClick` (plus an Enter/Space handler), with no
+    `href`; middle-click and "open in new tab" therefore do nothing. The cards
+    got real `href`s on 2026-11-12 (`GridCard` runs `onClick` for a plain click
+    and lets the browser follow a modified one); give the module headers the
+    same treatment, with `href` built from `appUrl` and the list's address.
+    Check the header styles: a real link needs the same focus and hover states
+    as the button-shaped one.
+
+36. **A card's context menu: the Discover view or the Stash scene page.** A
+    plain click opens the plugin's scene dialog, and the card's `href` points at
+    the source's web page (the middle-click work, 2026-11-12). Reported
+    2026-11-12: a right-click (and a long-press on touch) should offer the two
+    other places the scene lives — the plugin's own detail (the dialog, with the
+    list around it) and Stash's scene page (`/scene/<local id>`). Shape: hook
+    `contextmenu` on the card; the Stash entry exists only when the catalog row
+    has a local id (the owned/`stash_key` state), disabled with "not in the
+    library" when it does not; one menu component shared by the injected tab
+    and the Discover page; Esc and an outside click close it, and it must not
+    fight the dialog's own key handler. The same menu can later carry "open
+    source page", "copy link" and the wanted/ignored actions.
+
+37. **The Discover tab's count badge sometimes does not clear promptly.**
+    Reported 2026-11-12. The badge is the pill beside the injected tab's
+    label; `paintTabCount` (`features/tab/ui/inject.ts`) writes
+    `footer.total`, which the renderer publishes from `missingTotal()` on each
+    `renderTabContent`. Two paths can leave it stale: (a) a decision made in
+    the scene dialog only schedules one repaint (`pendingRepaint`) and that
+    runs on close, so the number stands while the dialog stays open — most
+    visible with the after-decision preference set to `stay`/`next`; (b) the
+    badge element is rebuilt on every re-injection (entity change) and starts
+    hidden, so it depends on the next publish — a read that returns early
+    without publishing leaves it wrong. Reproduce before fixing: note the
+    action (mark wanted/ignored, import, background sync, switch performer),
+    whether the count clears only on close or on reload, and whether the badge
+    is stale-high or stale-visible-at-zero. Then publish the count from the
+    same store update that changes it, or move the badge onto its own
+    subscription rather than the whole footer.
+
 ## Entities
 
 25. **Importing an entity into the library** — needed before a box-only
@@ -227,6 +310,22 @@ without opening a scene modal; whether a trailer is shown from its source URL,
 downloaded into `assets/cache/trailers/`, or both; and how the built-ins are
 versioned so a plugin update does not overwrite a reader's edits.
 
+- **MGStage (shots and trailers).** A JAV storefront like DMM; a scene's link
+  is `https://www.mgstage.com/product/product_detail/<code>/`. Measured
+  2026-11-12: 1 of 300 stored JavStash rows carried an mgstage link, and that
+  row also carried r18, so the first question is what it buys — a fallback for
+  an r18 gallery that is empty or missing, or the only source for titles r18
+  does not index. Reachability is the blocker: CloudFront answers **403** for
+  the product page from the dev machine even with a browser user agent, a
+  referer and the age cookie, so check the NAS's egress and decide the route (a
+  proxy, or leaving the fetch to the browser) before writing a
+  parser. The page's own sample view and `image.mgstage.com` host are the
+  expected places for the stills and the preview mp4, but their current shape
+  is unverified behind the 403. Once reachable: a `shots.fetch` provider and a
+  trailer source, with any per-host Referer taught to the image cache (the
+  data18 case), and a cap on what the provider is allowed to infer (probe
+  numbered stills rather than guess a count).
+
 ## Infrastructure
 
 - **No auto-refresh after Sync (decided 2026-11-11).** An open Discover page
@@ -260,12 +359,14 @@ versioned so a plugin update does not overwrite a reader's edits.
   `src/lib/log.ts`, an event store on the server, and a short log panel in the
   settings page.
 - **Trailer cache lifecycle.** The DMM preview now downloads through
-  `trailer.ensure` like data18's (2026-11-12), but the cache's open questions
-  remain: whether Stash's static handler supports Range; whether a plugin
-  update clears `assets/` (the ledger would then point at missing files, which
-  `lookup` already drops); and that `assets/` is anonymously readable. A
-  background download plus status poll is still needed if a preview ever
-  outlives the proxy timeout.
+  `trailer.ensure` like data18's (2026-11-12). Two facts checked on the test
+  instance the same day: Stash's asset route answers a Range request (206), so
+  seeking works; and it is **not** anonymous — a request without the session
+  or the API key gets 401, so the plugin's assets are no more open than Stash
+  itself. Still open: whether a plugin update clears `assets/` (the ledger
+  would then point at missing files, which `lookup` already drops), and a
+  background download plus status poll if a preview ever outlives the proxy
+  timeout.
 - **Explaining freshness to readers (to write).** A short page (README section
   or a settings help block) covering: the twelve-hour number (the head's last
   confirmation, not the sync's clock); the two numbers (fetched rows vs the
