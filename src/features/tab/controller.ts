@@ -100,6 +100,13 @@ export async function loadMissingScenes(): Promise<void> {
   _state.filteredCount = 0;
   _state.tabTotal = 0;
   _state.tabOwned = 0;
+  // The last pass's owned count belongs to the last pass: if this pass's
+  // count fails, `tabOwnedKnown` must not stay true over a zero `tabOwned`,
+  // or `missingTotal` reads the source's whole list as missing.
+  _state.tabOwnedKnown = false;
+  // A ceiling is proof about the read that recorded it; a new read starts
+  // with the reach the answer gives it.
+  _state.tabCeiling = null;
   _state.tabComplete = false;
   _state.tabStored = 0;
   _state.entityLinks = 0;

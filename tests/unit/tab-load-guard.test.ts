@@ -50,14 +50,17 @@ vi.mock("@/data/local-owned", () => ({
   countOwnedOnSource: (...args: unknown[]) => mocks.countOwned(...args),
 }));
 
-vi.mock("@/features/tab/data/sources", () => ({
-  confirmTabHead: vi.fn(),
-  knownPageCount: () => 1,
-  loadTabAll: vi.fn(),
-  loadTabPage: (...args: unknown[]) => mocks.loadTabPage(...args),
-  missingPageCount: () => 1,
-  sortCachedMissing: vi.fn(),
-}));
+vi.mock("@/features/tab/data/sources", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/features/tab/data/sources")>();
+  return {
+    ...actual,
+    confirmTabHead: vi.fn(),
+    loadTabAll: vi.fn(),
+    loadTabPage: (...args: unknown[]) => mocks.loadTabPage(...args),
+    sortCachedMissing: vi.fn(),
+  };
+});
 
 vi.mock("@/features/tab/selection", () => ({
   useSelection: { setState: (...args: unknown[]) => mocks.selection(...args) },
@@ -81,6 +84,7 @@ import {
   invalidateTabLoads,
   loadMissingScenes,
 } from "@/features/tab/controller";
+import { missingTotal } from "@/features/tab/data/sources";
 import { sessionState } from "@/features/tab/state/session";
 
 function deferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
@@ -118,6 +122,40 @@ beforeEach(() => {
 });
 
 describe("loadMissingScenes", () => {
+  it("does not reuse the last pass's owned count when this one fails", async () => {
+    mocks.performer.mockResolvedValue({
+      stash_ids: [{ endpoint: ENDPOINT, stash_id: "s1" }],
+    });
+    sessionState.performerId = "1";
+    sessionState.entityType = "performer";
+
+    // A successful pass: the source lists 800, the library owns 20.
+    mocks.countOwned.mockResolvedValue(20);
+    mocks.loadTabPage.mockImplementation(async () => {
+      sessionState.tabTotal = 800;
+      sessionState.filteredCount = 1;
+      sessionState.cachedMissing = [];
+    });
+    await loadMissingScenes();
+    expect(sessionState.tabOwned).toBe(20);
+    expect(sessionState.tabOwnedKnown).toBe(true);
+    expect(missingTotal()).toBe(780);
+
+    // Same entity, a retry: the page read answers, the count request fails.
+    mocks.countOwned.mockRejectedValue(new Error("count down"));
+    mocks.loadTabPage.mockImplementation(async () => {
+      sessionState.tabTotal = 800;
+      sessionState.filteredCount = 1;
+      sessionState.cachedMissing = [];
+    });
+    await loadMissingScenes();
+
+    expect(sessionState.tabOwned).toBe(0);
+    expect(sessionState.tabOwnedKnown).toBe(false);
+    // The honest reach is the read's own count, not the source's 800.
+    expect(missingTotal()).toBe(1);
+  });
+
   it("drops a load whose entity changed underneath it", async () => {
     const localA = deferred<{ stash_ids: unknown[] }>();
     mocks.performer.mockReturnValue(localA.promise);

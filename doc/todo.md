@@ -189,10 +189,14 @@ scene.
     read. Two defensive fixes landed 2026-11-11: a failed owned count no longer
     reads as "owns nothing" (`tabOwnedKnown`, falls back to the read's count),
     and an empty read past page 1 records `tabCeiling`, returns to the last page
-    with rows and caps the reach. If it recurs, capture the entity page and tab,
-    the index text, the fetched-rows note, and the stream answer (`count`,
-    `stored`, `total`, `complete`, `pages`, `rows`, `refreshed`) with
-    `tabOwned`/`tabOwnedKnown`.
+    with rows and caps the reach. A third cause that produces exactly this
+    symptom was fixed on 2026-11-12: a same-entity re-read (a source switch or
+    a retry) whose owned count failed kept `tabOwnedKnown` true over a zeroed
+    `tabOwned`, so `missingTotal` used the source's total; the load now clears
+    the flag (and the previous `tabCeiling`) at entry. If it still recurs,
+    capture the entity page and tab, the index text, the fetched-rows note, and
+    the stream answer (`count`, `stored`, `total`, `complete`, `pages`, `rows`,
+    `refreshed`) with `tabOwned`/`tabOwnedKnown`.
 
 31. **A view of every film, with sorts — mostly landed 2026-11-12.** The
     cached view lists the catalog with date, marked, duration, studio, code,
