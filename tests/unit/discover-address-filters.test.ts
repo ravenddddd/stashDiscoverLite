@@ -6,7 +6,11 @@
  * list did not use.
  */
 import { beforeEach, describe, expect, it } from "vitest";
-import { applyAddressFilters } from "@/features/discover/page";
+import {
+  applyAddressFilters,
+  switchPerfTab,
+  syncViewFromLocation,
+} from "@/features/discover/page";
 import { pageState } from "@/features/discover/state";
 
 beforeEach(() => {
@@ -19,6 +23,10 @@ beforeEach(() => {
   pageState.sortDir = "desc";
   pageState.sortSeed = 0;
   pageState.search = "";
+  pageState.d = {};
+  pageState.perfId = null;
+  pageState.perfTab = null;
+  pageState.perfEndpoint = null;
 });
 
 describe("applyAddressFilters", () => {
@@ -61,5 +69,34 @@ describe("applyAddressFilters", () => {
     expect(changed.sceneStateChanged).toBe(true);
     expect(changed.searchChanged).toBe(true);
     expect(changed.sortChanged).toBe(true);
+  });
+});
+
+describe("following the address on an entity page", () => {
+  it("keeps its datasets when a tab switch re-applies the address", () => {
+    // The tab switch drops the page layers, and the address it writes still
+    // names the entity's own source (`?endpoint=`); the read that followed
+    // that diff cleared `latest`, which the header needs, so the whole page
+    // blanked and re-read. The entity list follows its filters itself.
+    pageState.view = "perfFilter";
+    pageState.perfId = "perf-tab-datasets";
+    pageState.perfTab = "scenes";
+    pageState.perfEndpoint = "https://stashdb.org/graphql";
+    pageState.d = { latest: { since: null } };
+    window.history.replaceState(
+      {},
+      "",
+      "/plugins/stashDiscoverLite/performer/perf-tab-datasets/scenes?endpoint=https%3A%2F%2Fstashdb.org%2Fgraphql"
+    );
+    syncViewFromLocation();
+
+    switchPerfTab("recent");
+    syncViewFromLocation();
+
+    expect(window.location.pathname).toContain(
+      "/performer/perf-tab-datasets/recent"
+    );
+    expect(pageState.d.latest).toBeDefined();
+    expect(pageState.sourceEndpoint).toBe("https://stashdb.org/graphql");
   });
 });

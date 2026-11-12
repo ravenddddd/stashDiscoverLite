@@ -1154,7 +1154,10 @@ export function syncViewFromLocation(): void {
       filters.searchChanged ||
       (pageChanged && PAGED_VIEWS.has(view))
     ) {
-      reloadViewData();
+      // An entity page keeps its datasets: switching its tab re-applies the
+      // address's own `endpoint`, and clearing `latest` here blanked the page
+      // (its header reads it) on every tab switch on a source-only performer.
+      reloadViewDataForFilter();
     }
     if (
       tabChanged ||
@@ -1296,7 +1299,11 @@ export function Page(props: PageRouteProps = {}): unknown {
         filters.searchChanged ||
         (pageChanged && PAGED_VIEWS.has(view))
       ) {
-        reloadViewData();
+        // An entity page keeps its datasets: switching its tab re-applies the
+        // address's own `endpoint`, and clearing `latest` here blanked the
+        // page (its header reads it) on every tab switch on a source-only
+        // performer.
+        reloadViewDataForFilter();
       }
       if (
         tabChanged ||
