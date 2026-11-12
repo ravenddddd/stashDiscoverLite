@@ -1327,6 +1327,9 @@ button.sdl-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
    on that same colour, so the fill is invisible there; this card is lighter and
    the fill would read as a dark patch. The underline marks the tab instead. */
 .sdl-cache-tabs.nav-tabs .nav-link.active { background-color: transparent; }
+/* Stash's global `.tab-content` keeps a 2rem bottom gap for its own pages; in
+   this card it leaves an empty strip under the last row. */
+.sdl-cache-tabs ~ .tab-content { padding-bottom: 0; }
 .setting-section h1 { font-size: 2rem; }
 .setting-section .sub-heading {
   font-size: 0.8rem;
