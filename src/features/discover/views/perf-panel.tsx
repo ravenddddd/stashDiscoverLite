@@ -70,7 +70,7 @@ export function openPerformer(payload: PerfTarget): void {
     {
       performer: {
         stashId: payload.stashId,
-        localId: null,
+        localId: payload.localId ?? null,
         name: payload.name || "",
         image: payload.image || null,
         gender: payload.gender,
@@ -110,7 +110,20 @@ export function PerfFilterView(): unknown {
   // Set once an import has given the source-only performer a local record; the
   // group itself is immutable and still says "no local id".
   const [importedId, setImportedId] = React.useState<string | null>(null);
-  const localId = performer?.localId || importedId;
+  // Cards (co-star, trending, cached) carry no local id, so a performer who is
+  // already in the library was drawn as source-only: no state controls, and an
+  // "Import" button for a record that exists. The link is resolved once below;
+  // it is stored with its stash id so a later group cannot reuse it.
+  const [resolved, setResolved] = React.useState<{
+    stashId: string;
+    localId: string;
+  } | null>(null);
+  const performerStashId = String(performer?.stashId ?? "");
+  const resolvedId =
+    resolved && performerStashId && resolved.stashId === performerStashId
+      ? resolved.localId
+      : null;
+  const localId = performer?.localId || importedId || resolvedId;
   const [detail, setDetail] = React.useState<PerformerDetail | null>(null);
   // The header paints immediately from what the card carried; the source's
   // fuller profile arrives a moment later and fills the fields in place.
@@ -160,6 +173,37 @@ export function PerfFilterView(): unknown {
       live = false;
     };
   }, [group, wantedId, state.d.latest, source?.endpoint, state.perfEndpoint]);
+
+  // The card path: ask the library whether this source id already has a local
+  // record. The query is one per source (memoized in data/source), and a
+  // performer with no link simply stays source-only.
+  React.useEffect(() => {
+    if (!group || !performer) return;
+    if (performer.localId || importedId) return;
+    const stashId = String(performer.stashId || "");
+    if (!stashId) return;
+    const endpoint = String(state.perfEndpoint || source?.endpoint || "");
+    if (!endpoint) return;
+    let live = true;
+    loadLinkedPerformers([endpoint], pageActions().callGQL)
+      .then((linked) => {
+        if (!live) return;
+        const local = linked.find((entry) => entry.stashId === stashId);
+        if (local?.localId) setResolved({ stashId, localId: local.localId });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [
+    group,
+    performer,
+    performer?.localId,
+    performer?.stashId,
+    importedId,
+    state.perfEndpoint,
+    source?.endpoint,
+  ]);
 
   React.useEffect(() => {
     setDetailLoading(true);

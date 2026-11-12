@@ -8,6 +8,7 @@ import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/features/discover/context";
 import { installReactDom } from "./helpers/react-dom";
 import { pageState } from "@/features/discover/state";
+import { invalidateLocalMemos } from "@/features/discover/data/source";
 import {
   openPerformer,
   openPerfFilter,
@@ -80,6 +81,7 @@ beforeEach(() => {
   localStorage.clear();
   setLocale("");
   vi.clearAllMocks();
+  invalidateLocalMemos();
   settingsState.value = {};
   document.body.innerHTML = "";
   pageState.d = { latest };
@@ -228,6 +230,51 @@ describe("renderPerfFilter", () => {
       content.querySelector(".detail-item.measurements .detail-item-value")
         ?.textContent
     ).toBe("86D-58-85");
+  });
+
+  it("resolves a card's performer to the local record", async () => {
+    // A co-star/trending/cached card carries the source's id only. An already
+    // in-library performer must get the state controls, not the import button.
+    callGQL.mockImplementation((query: string) => {
+      if (String(query).includes("findPerformers")) {
+        return Promise.resolve({
+          findPerformers: {
+            performers: [
+              {
+                id: "7",
+                name: "A",
+                image_path: "a.jpg",
+                stash_ids: [
+                  {
+                    endpoint: "https://javstash.org/graphql",
+                    stash_id: "p1",
+                  },
+                ],
+              },
+            ],
+          },
+        });
+      }
+      return Promise.resolve({ findPerformer: { id: "7", gender: "FEMALE" } });
+    });
+    pageState.perfGroup = {
+      performer: { stashId: "p1", name: "A", localId: null },
+      newest: "",
+      items: [],
+    };
+    pageState.perfFrom = "performers";
+    pageState.perfEndpoint = "https://javstash.org/graphql";
+
+    let content: HTMLElement | null = null;
+    await act(async () => {
+      content = renderTree(React.createElement(PerfFilterView)).container;
+      await new Promise((done) => setTimeout(done, 0));
+      await Promise.resolve();
+    });
+    content = content as unknown as HTMLElement;
+
+    expect(content.querySelector(".sdl-state-btn")).not.toBeNull();
+    expect(content.querySelector(".sdl-import")).toBeNull();
   });
 
   it("lists the group's scenes even without a performer-ignore record", async () => {
