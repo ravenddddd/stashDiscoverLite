@@ -97,6 +97,16 @@ describe("injecting the tab", () => {
     expect(badge.style.display).toBe("none");
   });
 
+  it("drops the page-layer cache-only value with the entity", () => {
+    // The switch is page state, like the released filter: entity B must not
+    // start cache-only because entity A was.
+    sessionState.pageCacheOnly = true;
+    sessionState.cacheOnly = true;
+    resetTabInjection();
+    expect(sessionState.pageCacheOnly).toBeNull();
+    expect(sessionState.cacheOnly).toBe(false);
+  });
+
   it("does not add a second copy", () => {
     performerPage();
     ensureTabInjected();
@@ -163,6 +173,20 @@ describe("activating the tab", () => {
     expect(
       document.querySelector(".sdl-tab-pane")?.classList.contains("show")
     ).toBe(false);
+  });
+
+  it("leaves the cache-only page layer and its address param behind", () => {
+    performerPage();
+    ensureTabInjected();
+    sessionState.pageCacheOnly = true;
+    sessionState.cacheOnly = true;
+    window.history.replaceState({}, "", "/performers/1?tab=discover&cached=1");
+
+    deactivateTab();
+
+    expect(sessionState.pageCacheOnly).toBeNull();
+    expect(sessionState.cacheOnly).toBe(false);
+    expect(window.location.search).not.toContain("cached");
   });
 });
 

@@ -159,6 +159,11 @@ export function resetTabInjection(): void {
   // Page-layer values: the next entity's tab starts from the defaults.
   _state.pageSceneState = null;
   _state.sceneState = "normal";
+  // The cache-only switch is page-layer too. It had no clearing path at all,
+  // so an entity change carried it over: the next page read (and the address
+  // written after it) stayed cache-only even though its URL never said so.
+  _state.pageCacheOnly = null;
+  _state.cacheOnly = false;
   // The old number belongs to the entity we are leaving; the next page shows
   // its own only once the read answers (the injection paints nothing until
   // then). Cleared here rather than left on screen for the new page.
@@ -341,6 +346,7 @@ function syncDiscoverUrl(on: boolean): void {
   url.searchParams.delete("upcoming");
   url.searchParams.delete("endpoint");
   url.searchParams.delete("state");
+  url.searchParams.delete("cached");
   replaceUrlSilently(url.pathname + url.search + url.hash);
 }
 
@@ -421,6 +427,8 @@ export function deactivateTab(): void {
   _state.pageIncludeUpcoming = null;
   _state.pageEndpoint = null;
   _state.pageSceneState = null;
+  _state.pageCacheOnly = null;
+  _state.cacheOnly = false;
   syncDiscoverUrl(false);
   const tabLink = document.querySelector(".sdl-nav-link");
   const pane = document.querySelector<HTMLElement>(".sdl-tab-pane");
