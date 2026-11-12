@@ -24,24 +24,49 @@ const chain = vi.hoisted(() => ({
         hosts: ["pics.dmm.co.jp"],
         sample: "https://pics.dmm.co.jp/a.jpg",
       },
-      trailer: {
-        cache: "auto",
-        hosts: ["dmm.co.jp", "dmm.com"],
-        sample: "https://cc3001.dmm.co.jp/p.mp4",
-      },
+      trailer: { hosts: ["dmm.co.jp"] },
     },
     {
       id: "data18",
       name: "data18.com",
       order: 20,
       shots: { cache: "always", hosts: ["dt18.com"], sample: "" },
-      trailer: { cache: "always", hosts: ["dt18.com"], sample: "" },
+      trailer: { hosts: ["dt18.com"] },
     },
   ],
 }));
 
+const api = vi.hoisted(() => {
+  const backend = {
+    "pics.dmm.co.jp": { ok: true, status: 200 },
+    "dmm.co.jp": { ok: false, status: 0 },
+    "dt18.com": { ok: true, status: 403 },
+  };
+  return {
+    backend,
+    scraperCheck: vi.fn((..._args: unknown[]) => Promise.resolve(backend)),
+  };
+});
+
 vi.mock("@/api/scrapers", () => ({
   scraperRules: () => Promise.resolve(chain.rules),
+  scraperCheck: (...args: unknown[]) => api.scraperCheck(...args),
+}));
+
+type Records = Record<string, { ok: boolean; status?: number; at: number }>;
+
+const stored = vi.hoisted(() => ({
+  records: {} as Records,
+  saved: [] as Records[],
+}));
+
+vi.mock("@/config/scraper-backend", () => ({
+  readBackendRecords: () => Promise.resolve({ ...stored.records }),
+  saveBackendRecords: (records: Records) => {
+    stored.records = { ...records };
+    stored.saved.push(records);
+    return Promise.resolve();
+  },
 }));
 
 const net = vi.hoisted(() => {
@@ -63,6 +88,9 @@ vi.mock("@/lib/scraper-network", () => net);
 
 beforeEach(() => {
   setLocale("");
+  stored.records = {};
+  stored.saved = [];
+  api.scraperCheck.mockClear();
   for (const key of Object.keys(net.store)) delete net.store[key];
   net.testHost.mockClear();
 });
@@ -75,14 +103,14 @@ async function mount(): Promise<HTMLElement> {
   let container: HTMLElement = document.createElement("div");
   await act(async () => {
     container = renderTree(React.createElement(ScraperChainSection)).container;
-    // The rules read, then the one-time check.
-    for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
+    // The rules + stored answers, then the one-time checks and the save.
+    for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
   });
   return container;
 }
 
 describe("ScraperChainSection", () => {
-  it("lists the rules in order with their media and hosts", async () => {
+  it("checks only the hosts it has no answer for, then saves", async () => {
     const container = await mount();
     const text = container.textContent ?? "";
 
@@ -90,14 +118,43 @@ describe("ScraperChainSection", () => {
     expect(text).toContain("2. data18.com");
     expect(text).toContain("pics.dmm.co.jp");
     expect(text).toContain("dt18.com");
-    // The auto hosts were checked once on mount; the always media was not.
-    expect(net.testHost).toHaveBeenCalledTimes(2);
+    // The one auto shot host was checked on mount; the always media was not.
+    expect(net.testHost).toHaveBeenCalledTimes(1);
     expect(text).toContain("Reachable");
+    expect(text).toContain("Blocked");
     expect(text).toContain("Server cache");
+    expect(text).toContain("Backend");
+    expect(text).toContain("just now");
+
+    // The first visit asks the backend for every declared host.
+    expect(api.scraperCheck).toHaveBeenCalledTimes(1);
+    expect(api.scraperCheck.mock.calls[0]?.[0]).toEqual([
+      "pics.dmm.co.jp",
+      "dmm.co.jp",
+      "dt18.com",
+    ]);
+    const saved = stored.saved[stored.saved.length - 1] ?? {};
+    expect(saved["pics.dmm.co.jp"]?.at).toBeGreaterThan(0);
   });
 
-  it("rechecks every auto host from the button", async () => {
+  it("makes no backend request when every host already has an answer", async () => {
+    const old = Date.now() - 2 * 3600 * 1000;
+    stored.records = {
+      "pics.dmm.co.jp": { ok: true, status: 200, at: old },
+      "dmm.co.jp": { ok: false, status: 0, at: old },
+      "dt18.com": { ok: true, status: 403, at: old },
+    };
+
     const container = await mount();
+
+    expect(api.scraperCheck).not.toHaveBeenCalled();
+    expect(stored.saved).toHaveLength(0);
+    expect(container.textContent).toContain("2 h ago");
+  });
+
+  it("forces both sides from the button", async () => {
+    const container = await mount();
+    api.scraperCheck.mockClear();
     const button = [...container.querySelectorAll("button")].find((node) =>
       (node.textContent ?? "").includes("Connection test")
     );
@@ -105,9 +162,13 @@ describe("ScraperChainSection", () => {
 
     await act(async () => {
       fireEvent.click(button as HTMLElement);
-      for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
+      for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
     });
 
-    expect(net.testHost).toHaveBeenCalledTimes(4);
+    expect(net.testHost).toHaveBeenCalledTimes(2);
+    expect(api.scraperCheck).toHaveBeenCalledTimes(1);
+    // No filter: the button checks every declared host.
+    expect(api.scraperCheck.mock.calls[0]?.length).toBe(0);
+    expect(stored.saved.length).toBeGreaterThan(0);
   });
 });

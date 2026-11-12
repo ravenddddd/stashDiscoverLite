@@ -30,7 +30,6 @@ R18 = {
         "extract": {"json": "sample_url"},
         "hosts": ["dmm.test"],
         "headers": {"Referer": "https://dmm.test/"},
-        "cache": "auto",
     },
 }
 
@@ -83,7 +82,6 @@ DATA18 = {
                 "extract": {"html_regex": r"var videoURL = '([^']+\.mp4[^']*)'"},
             },
         ],
-        "cache": "always",
         "hosts": ["dt18.test"],
         "headers": {"Referer": "https://data18.test/"},
     },
@@ -102,7 +100,6 @@ DMM = {
         "extract": {"json": "sample_url"},
         "hosts": ["dmm.test"],
         "headers": {"Referer": "https://dmm.test/"},
-        "cache": "auto",
     },
 }
 
@@ -232,7 +229,6 @@ class ScraperTest(unittest.TestCase):
             {
                 "rule": "r18",
                 "headers": {"Referer": "https://dmm.test/"},
-                "cache": "auto",
             },
         )
         self.assertIsNone(

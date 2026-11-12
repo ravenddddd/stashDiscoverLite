@@ -480,7 +480,8 @@
   "dp.settings.scraper.checking": "檢測中…",
   "dp.settings.scraper.reachable": "可存取",
   "dp.settings.scraper.blocked": "不可存取",
-  "dp.settings.scraper.testHint": "從目前瀏覽器檢測每個自動鏈路的主機，結果重複使用 24 小時。",
+  "dp.settings.scraper.testHint": "從目前瀏覽器檢測自動劇照主機（重複使用 24 小時），並從 Stash 主機檢測每個媒體主機（保留到下次測試）。",
   "dp.settings.scraper.testButton": "連線測試",
-  "dp.settings.scraper.empty": "沒有安裝抓取規則。"
+  "dp.settings.scraper.empty": "沒有安裝抓取規則。",
+  "dp.settings.scraper.backend": "後端"
 }

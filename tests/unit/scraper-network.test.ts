@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const probes = vi.hoisted(() => ({ image: vi.fn(), video: vi.fn() }));
+const probes = vi.hoisted(() => ({ image: vi.fn() }));
 
 vi.mock("@/lib/media-probe", () => ({
   probeImage: (...args: unknown[]) => probes.image(...args),
-  probeVideo: (...args: unknown[]) => probes.video(...args),
 }));
 
 import {
@@ -21,8 +20,6 @@ import {
 beforeEach(() => {
   localStorage.clear();
   probes.image.mockReset();
-  probes.video.mockReset();
-  vi.unstubAllGlobals();
 });
 
 describe("the per-host scraper verdict", () => {
@@ -50,36 +47,9 @@ describe("the per-host scraper verdict", () => {
     expect(probes.image).not.toHaveBeenCalled();
   });
 
-  it("probes a trailer with the video path", async () => {
-    probes.video.mockResolvedValue(false);
-
-    await testHost(
-      "cc3001.dmm.co.jp",
-      "https://cc3001.dmm.co.jp/p.mp4",
-      "video"
-    );
-
-    expect(probes.video).toHaveBeenCalledWith("https://cc3001.dmm.co.jp/p.mp4");
-    expect(hostVerdict("cc3001.dmm.co.jp")?.ok).toBe(false);
-  });
-
-  it("falls back to the host root when there is no sample", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({});
-    vi.stubGlobal("fetch", fetchMock);
-
-    const verdict = await testHost("dmm.co.jp");
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      "https://dmm.co.jp/",
-      expect.objectContaining({ mode: "no-cors" })
-    );
-    expect(verdict.ok).toBe(true);
-  });
-
-  it("treats a rejected host root as blocked", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("no route")));
-
-    expect((await testHost("blocked.example")).ok).toBe(false);
+  it("leaves a host unchecked when there is no sample to load", async () => {
+    expect((await testHost("dmm.co.jp", "")).ok).toBe(false);
+    expect(hostVerdict("dmm.co.jp")).toBeUndefined();
   });
 
   it("ignores a verdict older than a day", () => {

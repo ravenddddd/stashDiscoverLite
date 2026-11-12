@@ -308,15 +308,19 @@ load its media and localizes it through the image cache, and the same rule's
 `shots.hosts`/`shots.headers` tell the cache which URLs it owns and what a
 Referer-protected host needs (data18's `dt18.com`). The backend probe
 (`probe.backend`) skips a rule that cannot answer; no Python dependency is
-needed at runtime. `shots.fetch` answers with the section's policy
-(`cache`/`trailer_cache`). A `cache: auto` section is decided per host, once:
-the browser checks the host (a stored sample from the catalog, or the host
-root), remembers the answer for a day in this browser's localStorage, and the
-modal either uses the source URLs or lets the backend cache the gallery. The
-settings page lists the chain with those verdicts and reruns the check from a
-button. An `auto` trailer plays from its source with `trailer.ensure` as the
-fallback on a media error (DMM); data18 stays `always` because its host needs
-a Referer a `<video>` cannot send.
+needed at runtime. `shots.fetch` answers with the shots `cache` policy. A
+`cache: auto` gallery is decided per host, once: the browser loads a stored
+still from the catalog, remembers the answer for a day in this browser's
+localStorage, and the modal either uses the source URLs or lets the backend
+cache the gallery. The settings page lists the chain with those verdicts, a
+HEAD from the Stash host to every media host (the backend's own route), and a
+button that reruns both. The backend answers live in the plugin settings
+(`scraperBackend`), one per host with the time it was taken; a host is tested
+only when it has no answer, or when the button forces every host. The check is image-only: Stash's page CSP
+keeps `connect-src` at `'self'` and `media-src` at `blob:`/`'self'`, so an
+external preview can neither be fetched nor played from the page. A trailer
+therefore has no `cache` field at all: it is always downloaded by the backend,
+and data18's host also needs a Referer a `<video>` could not send.
 
 Remaining:
 
@@ -377,12 +381,12 @@ Remaining:
   (or a `sync_runs` table) and a per-pass summary; sync events through a small
   `src/lib/log.ts`, an event store on the server, and a short log panel in the
   settings page.
-- **Trailer cache lifecycle.** The DMM preview plays from its source when the
-  browser can (the rule is `cache: auto` since 2026-11-12) and falls back to
-  `trailer.ensure` when it cannot; data18's stays `always` because its CDN
-  needs a Referer the browser cannot send. Two facts checked on the test
-  instance on 2026-11-12: Stash's asset route answers a Range request (206),
-  so seeking works; and it is **not** anonymous — a request without the
+- **Trailer cache lifecycle.** Both previews are `cache: always`: Stash's page
+  CSP sets `media-src blob: 'self'`, so an external `<video>` cannot play in
+  the page at all, and data18's CDN additionally wants a Referer the browser
+  cannot send. `trailer.ensure` downloads on play. Two facts checked on the
+  test instance on 2026-11-12: Stash's asset route answers a Range request
+  (206), so seeking works; and it is **not** anonymous — a request without the
   session or the API key gets 401, so the plugin's assets are no more open
   than Stash itself. Still open: whether a plugin update clears `assets/`
   (the ledger would then point at missing files, which `lookup` already

@@ -480,7 +480,8 @@
   "dp.settings.scraper.checking": "检测中…",
   "dp.settings.scraper.reachable": "可访问",
   "dp.settings.scraper.blocked": "不可访问",
-  "dp.settings.scraper.testHint": "从当前浏览器检测每个自动链路的主机，结果复用 24 小时。",
+  "dp.settings.scraper.testHint": "从当前浏览器检测自动剧照主机（复用 24 小时），并从 Stash 主机检测每个媒体主机（保留到下次测试）。",
   "dp.settings.scraper.testButton": "连接测试",
-  "dp.settings.scraper.empty": "没有安装抓取规则。"
+  "dp.settings.scraper.empty": "没有安装抓取规则。",
+  "dp.settings.scraper.backend": "后端"
 }

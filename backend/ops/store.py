@@ -249,6 +249,7 @@ OPS = {
     "decisions.list": decisions.list_op,
     "shots.fetch": shots.fetch,
     "scrapers.list": scraper_ops.list_rules,
+    "scrapers.check": scraper_ops.check_rules,
     "trailer.ensure": trailers.ensure,
     "entities.refresh": entities.refresh,
     "entities.list": entities.list_states,

@@ -8,8 +8,10 @@ non-empty result per media wins.
 
 The rule's `probe.backend` request runs first and a failure skips the rule.
 `probe.frontend` names the media the page may check before falling back to the
-cache; the section's `cache: auto` is what turns the browser-side probe on, and
-`shots.fetch` answers with the policy so the page can run it.
+cache; the shots `cache: auto` turns the browser-side probe on, and
+`shots.fetch` answers with the policy so the page can run it. Only shots have
+a cache policy: Stash's CSP allows images from any host but keeps media to
+`blob:`/`self`, so a trailer is always downloaded by the backend.
 
 The only dependency at import time is the stdlib. A future `html.xpath`
 extractor may lazily import lxml; nothing else here needs a third-party
@@ -378,9 +380,6 @@ def trailer_policy(plugin_dir, url):
             return {
                 "rule": str(rule.get("id") or ""),
                 "headers": dict(trailer.get("headers") or {}),
-                # An undeclared policy keeps the old behaviour: the backend
-                # downloads the preview on play.
-                "cache": str(trailer.get("cache") or "always"),
             }
     return None
 

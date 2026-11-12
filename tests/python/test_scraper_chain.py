@@ -1,11 +1,39 @@
 """The settings page's read of the scraper chain."""
 
 import json
+import os
 import tempfile
 import unittest
+from unittest import mock
 
 from backend.ops import scrapers as op
 from backend.store import db, schema
+
+
+RULES = [
+    {
+        "id": "r18",
+        "name": "r18.dev",
+        "order": 10,
+        "shots": {"cache": "auto", "hosts": ["pics.dmm.co.jp"]},
+        "trailer": {"hosts": ["dmm.co.jp"]},
+    },
+    {
+        "id": "data18",
+        "name": "data18.com",
+        "order": 20,
+        "shots": {"cache": "always", "hosts": ["dt18.com"]},
+        "trailer": {"hosts": ["dt18.com"]},
+    },
+]
+
+
+def install_rules(plugin_dir):
+    root = os.path.join(plugin_dir, "assets", "scrapers")
+    os.makedirs(root, exist_ok=True)
+    for rule in RULES:
+        with open(os.path.join(root, rule["id"] + ".json"), "w") as handle:
+            json.dump(rule, handle)
 
 
 class ScraperChainTest(unittest.TestCase):
@@ -13,8 +41,6 @@ class ScraperChainTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.dir = self._tmp.name
-        from .scraper_rules import install_rules
-
         install_rules(self.dir)
         self.conn = db.connect(db.db_path(self.dir))
         self.addCleanup(self.conn.close)
@@ -36,7 +62,7 @@ class ScraperChainTest(unittest.TestCase):
                 ),
             )
 
-    def test_the_chain_is_ordered_with_one_sample_per_media(self):
+    def test_the_chain_is_ordered_with_a_sample_for_the_auto_gallery(self):
         rules = op.list_rules(self.conn, {}, self.dir)["rules"]
         self.assertEqual([rule["id"] for rule in rules], ["r18", "data18"])
         self.assertEqual(
@@ -47,15 +73,63 @@ class ScraperChainTest(unittest.TestCase):
                 "sample": "https://pics.dmm.co.jp/a.jpg",
             },
         )
-        # The trailer sample is the preview, never a still on a matching host:
-        # the settings page probes it as a video.
+        # Only shots carry a policy and a sample; a trailer is always cached
+        # by the backend, so the chain lists its download hosts only.
         self.assertEqual(
-            rules[0]["trailer"]["sample"],
-            "https://cc3001.dmm.co.jp/p.mp4",
+            rules[0]["trailer"],
+            {"hosts": ["dmm.co.jp"]},
         )
         self.assertEqual(
             rules[1]["shots"],
             {"cache": "always", "hosts": ["dt18.com"], "sample": ""},
+        )
+        self.assertEqual(rules[1]["trailer"], {"hosts": ["dt18.com"]})
+
+    def test_the_backend_check_reaches_each_declared_host(self):
+        def answer(url, **_kwargs):
+            return (200 if "pics" in url else 0), "", {}
+
+        with mock.patch.object(op.net, "request", side_effect=answer) as request:
+            result = op.check_rules(self.conn, {}, self.dir)["hosts"]
+
+        self.assertEqual(
+            result["pics.dmm.co.jp"], {"ok": True, "status": 200}
+        )
+        # A still on the host wins over the bare root; `dmm.co.jp` is a suffix
+        # of the DMM image host, so it uses the same file.
+        self.assertEqual(result["dmm.co.jp"]["ok"], True)
+        self.assertEqual(result["dt18.com"]["ok"], False)
+        urls = sorted(call.args[0] for call in request.call_args_list)
+        self.assertEqual(
+            urls,
+            [
+                "https://cvs.dt18.com/img/1.jpg",
+                "https://pics.dmm.co.jp/a.jpg",
+                "https://pics.dmm.co.jp/a.jpg",
+            ],
+        )
+        # HEAD: the check must not download a page.
+        self.assertTrue(
+            all(
+                call.kwargs["method"] == "HEAD"
+                for call in request.call_args_list
+            )
+        )
+
+    def test_the_backend_check_can_be_narrowed_to_missing_hosts(self):
+        with mock.patch.object(
+            op.net, "request", return_value=(200, "", {})
+        ) as request:
+            result = op.check_rules(
+                self.conn,
+                {"hosts": ["pics.dmm.co.jp", "not-declared.test"]},
+                self.dir,
+            )["hosts"]
+
+        self.assertEqual(list(result), ["pics.dmm.co.jp"])
+        self.assertEqual(request.call_count, 1)
+        self.assertEqual(
+            request.call_args.args[0], "https://pics.dmm.co.jp/a.jpg"
         )
 
     def test_a_rule_without_a_stored_sample_still_lists_its_hosts(self):

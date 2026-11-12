@@ -54,14 +54,6 @@ def _write_trailer(conn, endpoint, scene_id, url):
         )
 
 
-def _trailer_cache(plugin_dir, url):
-    """The rule's trailer policy; an unknown host keeps the old default."""
-    if not url:
-        return ""
-    policy = scrapers.trailer_policy(plugin_dir or "", url)
-    return str((policy or {}).get("cache") or "always")
-
-
 def _local_urls(conn, payload, plugin_dir, urls, cache):
     """Localize the shots when the rule says the browser cannot load them."""
     if cache != "always" or not plugin_dir or payload.get("cache_enabled") is False:
@@ -171,7 +163,6 @@ def fetch(conn, payload, plugin_dir=None):
             "cached": True,
             "cache": cache,
             "trailer": trailer_url,
-            "trailer_cache": _trailer_cache(plugin_dir, trailer_url),
             "trailer_local": trailers.lookup(conn, plugin_dir, trailer_url),
         }
 
@@ -202,6 +193,5 @@ def fetch(conn, payload, plugin_dir=None):
         "cached": False,
         "cache": cache,
         "trailer": trailer_url,
-        "trailer_cache": _trailer_cache(plugin_dir, trailer_url),
         "trailer_local": trailers.lookup(conn, plugin_dir, trailer_url),
     }

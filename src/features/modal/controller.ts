@@ -411,7 +411,7 @@ async function probeShots(
   if (!first) return;
   const host = hostOf(first);
   if (!host) return;
-  if (await ensureHostVerdict(host, first, "image")) return;
+  if (await ensureHostVerdict(host, first)) return;
   await ensureImages(urls);
 }
 
@@ -450,15 +450,13 @@ function probeGallery(item: ModalItem): void {
       if (mySeq !== gallerySeq) return;
       const trailer = result?.trailer_local || result?.trailer || "";
       if (trailer) {
-        // The trailer is a slide between the cover and the shots; a
-        // `cache: auto` preview plays from its source and downloads only when
-        // the browser cannot.
+        // The trailer is a slide between the cover and the shots; its file is
+        // fetched only when the reader presses play.
         useCarousel.getState().setTrailer({
           external: String(result?.trailer ?? ""),
           local: String(result?.trailer_local ?? ""),
           endpoint: String(item.endpoint ?? ""),
           sceneId: String(sceneId),
-          cache: result?.trailer_cache === "auto" ? "auto" : "always",
         });
       }
       const slides = (trailer ? [trailer] : []).concat(urls);
@@ -555,7 +553,6 @@ async function refreshCurrentScene(): Promise<void> {
             local: String(shots?.trailer_local ?? ""),
             endpoint: String(item.endpoint ?? ""),
             sceneId: String(sceneId),
-            cache: shots?.trailer_cache === "auto" ? "auto" : "always",
           });
         }
         extra = dedupeUrls((trailer ? [trailer] : []).concat(urls));

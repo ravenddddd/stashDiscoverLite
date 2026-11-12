@@ -10,12 +10,11 @@ probe:
   # The same request the media uses; fetched once per run.
   backend:
     request: json
-  # A `cache: auto` section's hosts are checked once per browser and reused
-  # for a day; the settings page lists the chain and reruns that check.
+  # Only the shots can be checked from the page: Stash allows images from any
+  # host (`img-src data: *`) but keeps media to `blob:` and 'self'.
   frontend:
     media:
       - shots
-      - trailer
 
 requests:
   json:
@@ -41,12 +40,10 @@ trailer:
   from: json
   extract:
     json: 'sample_url'
-  # DMM answers the public preview without a Referer, so the browser tries
-  # the source first and the backend downloads it only when the browser cannot
-  # play it. The host list and header are the fallback policy.
+  # Stash's page CSP sets `media-src blob: 'self'`, so an external preview
+  # cannot play in the plugin page at all; the backend always downloads it.
+  # The host list and header are the download policy.
   hosts:
     - dmm.co.jp
-    - dmm.com
   headers:
     Referer: 'https://www.dmm.co.jp/'
-  cache: auto

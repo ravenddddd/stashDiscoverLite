@@ -2,15 +2,20 @@
  * The media-scraper chain, as the backend reads it from the rule files.
  *
  * The order is global: the first rule that answers provides a scene's shots or
- * trailer. `cache` says how its media is reached — `always` means the backend
- * caches it, `auto` means the page checks the host and decides.
+ * trailer. Only shots carry a cache policy — `always` means the backend caches
+ * them, `auto` means the page checks the host and decides. A trailer has no
+ * policy: Stash's page cannot play an external video, so the backend always
+ * downloads it.
  */
 import { runPluginOp } from "./plugin-op";
 
 export interface ScraperMedia {
-  cache: "auto" | "always" | "";
   /** The host suffixes this media may live on. */
   hosts: string[];
+}
+
+export interface ScraperShots extends ScraperMedia {
+  cache: "auto" | "always" | "";
   /** A stored source URL for the host check; empty when none was found. */
   sample: string;
 }
@@ -19,8 +24,14 @@ export interface ScraperRule {
   id: string;
   name: string;
   order: number;
-  shots?: ScraperMedia;
+  shots?: ScraperShots;
   trailer?: ScraperMedia;
+}
+
+export interface BackendVerdict {
+  /** Any HTTP answer counts; `false` means the connection never happened. */
+  ok: boolean;
+  status?: number;
 }
 
 export async function scraperRules(): Promise<ScraperRule[]> {
@@ -30,4 +41,23 @@ export async function scraperRules(): Promise<ScraperRule[]> {
     payload: {},
   });
   return result?.rules ?? [];
+}
+
+/**
+ * Reaches media hosts from the Stash host, one HEAD each.
+ *
+ * Without `hosts` every declared host is checked (the settings button); with
+ * a list, only those the caller has no answer for.
+ */
+export async function scraperCheck(
+  hosts?: string[]
+): Promise<Record<string, BackendVerdict>> {
+  const result = await runPluginOp<{
+    hosts?: Record<string, BackendVerdict>;
+  }>({
+    mode: "store",
+    op: "scrapers.check",
+    payload: hosts ? { hosts } : {},
+  });
+  return result?.hosts ?? {};
 }

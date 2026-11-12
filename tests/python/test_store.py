@@ -1060,8 +1060,6 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(second["trailer"], sample)
         self.assertTrue(second["cached"])
         self.assertEqual(first["cache"], "auto")
-        self.assertEqual(first["trailer_cache"], "auto")
-        self.assertEqual(second["trailer_cache"], "auto")
         # The URL is stored on the row, so the cached read does not ask again.
         self.assertEqual(media.call_count, 1)
 
@@ -1104,7 +1102,6 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(first["urls"], [])
         self.assertEqual(first["trailer"], sample)
         self.assertEqual(second["trailer"], sample)
-        self.assertEqual(first["trailer_cache"], "auto")
         self.assertEqual(media.call_count, 1)
 
     def test_the_trailer_op_downloads_once(self):

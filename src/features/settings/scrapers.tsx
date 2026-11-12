@@ -1,19 +1,32 @@
 // biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
- * The media-scraper chain: the rules in order, their media, and whether this
- * browser can reach each auto host.
+ * The media-scraper chain: the rules in order, their media, and whether each
+ * side can reach the media hosts.
  *
- * The check is deliberately coarse — one answer per host, reused for a day —
- * because the question is "can this browser see DMM at all", not "is this one
- * gallery complete". The modal applies the same verdict when it decides
- * between a source URL and the backend's cache, so the section and the dialog
- * describe one chain.
+ * The browser check is deliberately coarse — one answer per host, reused for a
+ * day — because the question is "can this browser see DMM at all", not "is
+ * this one gallery complete". The modal applies the same verdict when it
+ * decides between a source URL and the backend's cache. The backend check is
+ * a HEAD from the Stash host, so a rule cannot look healthy in one column
+ * while the side that actually scrapes is cut off.
+ *
+ * Only shots are checked. Stash's page CSP allows images from any host but
+ * restricts media to `blob:` and same-origin URLs, so an external trailer
+ * cannot play in the page at all and is always cached by the backend.
  */
 import {
+  scraperCheck,
   scraperRules,
   type ScraperMedia,
   type ScraperRule,
+  type ScraperShots,
 } from "@/api/scrapers";
+import {
+  readBackendRecords,
+  saveBackendRecords,
+  type BackendRecords,
+} from "@/config/scraper-backend";
+import { ageText } from "@/lib/age";
 import { t } from "@/lib/i18n";
 import {
   freshHostVerdicts,
@@ -21,7 +34,6 @@ import {
   hostVerdict,
   testHost,
   type HostVerdict,
-  type MediaKind,
 } from "@/lib/scraper-network";
 import { Badge, Button } from "@/native/stash";
 import { React } from "@/ui/react";
@@ -33,41 +45,62 @@ type Kind = (typeof KINDS)[number];
 interface Target {
   host: string;
   sample: string;
-  kind: MediaKind;
 }
 
-/** The auto hosts the browser must reach, one entry per host. */
+/**
+ * The auto shot hosts this browser must reach, one entry per host.
+ *
+ * Trailers are not here: their media cannot be loaded or fetched under
+ * Stash's CSP, so they are always backend-cached. An auto gallery without a
+ * stored still has nothing stable to probe; its host stays unchecked and the
+ * modal's first real image settles it.
+ */
 function targetsFor(rules: ScraperRule[]): Target[] {
   const seen = new Map<string, Target>();
   for (const rule of rules) {
-    for (const kind of KINDS) {
-      const media = rule[kind];
-      if (media?.cache !== "auto") continue;
-      const host =
-        (media.sample ? hostOf(media.sample) : "") ||
-        (media.hosts[0] ?? "").replace(/^\./, "");
-      if (!host || seen.has(host)) continue;
-      seen.set(host, {
-        host,
-        sample: media.sample,
-        kind: kind === "trailer" ? "video" : "image",
-      });
-    }
+    const media = rule.shots;
+    if (media?.cache !== "auto" || !media.sample) continue;
+    const host = hostOf(media.sample);
+    if (!host || seen.has(host)) continue;
+    seen.set(host, { host, sample: media.sample });
   }
   return [...seen.values()];
+}
+
+/** Every host the rules declare, deduplicated, in rule order. */
+function declaredHosts(rules: ScraperRule[]): string[] {
+  const seen = new Set<string>();
+  for (const rule of rules) {
+    for (const kind of KINDS) {
+      for (const host of rule[kind]?.hosts ?? []) {
+        const value = String(host).replace(/^\./, "");
+        if (value) seen.add(value);
+      }
+    }
+  }
+  return [...seen];
 }
 
 function mediaLine(
   kind: Kind,
   media: ScraperMedia,
   verdicts: Record<string, HostVerdict>,
+  backend: BackendRecords,
   checking: boolean
 ): unknown {
-  const auto = media.cache === "auto";
-  const host =
-    (media.sample ? hostOf(media.sample) : "") ||
-    (media.hosts[0] ?? "").replace(/^\./, "");
+  // Only shots have a browser policy; a trailer is always backend-cached.
+  const shots = kind === "shots" ? (media as ScraperShots) : undefined;
+  const auto = shots?.cache === "auto";
+  const host = auto && shots?.sample ? hostOf(shots.sample) : "";
   const verdict = auto && host ? verdicts[host] : undefined;
+  // The backend check keys by the declared host, not by the sample URL's
+  // host; a still can live on a different subdomain than the rule lists.
+  const sampleHost = shots?.sample ? hostOf(shots.sample) : "";
+  const backendHost =
+    (sampleHost && media.hosts.includes(sampleHost)
+      ? sampleHost
+      : (media.hosts[0] ?? "").replace(/^\./, "")) || "";
+  const backendVerdict = backendHost ? backend[backendHost] : undefined;
   // An auto host that failed is served by the backend, so the row states the
   // chain that actually runs.
   const server = !auto || (verdict !== undefined && !verdict.ok);
@@ -85,6 +118,25 @@ function mediaLine(
       : t("dp.settings.scraper.unchecked");
   const variant =
     auto && verdict ? (verdict.ok ? "success" : "danger") : "secondary";
+  const backendStatus = backendVerdict
+    ? t(
+        backendVerdict.ok
+          ? "dp.settings.scraper.reachable"
+          : "dp.settings.scraper.blocked"
+      )
+    : checking
+      ? t("dp.settings.scraper.checking")
+      : t("dp.settings.scraper.unchecked");
+  const backendVariant = backendVerdict
+    ? backendVerdict.ok
+      ? "success"
+      : "danger"
+    : "secondary";
+  // The time is the whole point of storing the answer: a value from last week
+  // must not read like one from a minute ago.
+  const backendAge = backendVerdict?.at
+    ? ageText(Date.now() - backendVerdict.at)
+    : "";
 
   return (
     <span className="sdr-scraper-line" key={kind}>
@@ -93,6 +145,15 @@ function mediaLine(
       </span>
       <Badge variant="light">{policy}</Badge>
       {auto ? <Badge variant={variant}>{status}</Badge> : null}
+      {backendHost ? (
+        <>
+          <Badge variant="light">{t("dp.settings.scraper.backend")}</Badge>
+          <Badge variant={backendVariant}>{backendStatus}</Badge>
+          {backendAge ? (
+            <span className="sdr-scraper-age">{backendAge}</span>
+          ) : null}
+        </>
+      ) : null}
       <span className="sdr-scraper-hosts">{media.hosts.join(" · ")}</span>
     </span>
   );
@@ -103,30 +164,71 @@ export function ScraperChainSection(): unknown {
   const [verdicts, setVerdicts] = React.useState<Record<string, HostVerdict>>(
     {}
   );
+  const [backend, setBackend] = React.useState<BackendRecords>({});
   const [checking, setChecking] = React.useState(false);
 
-  const run = React.useCallback(async (targets: Target[]) => {
-    if (!targets.length) return;
-    setChecking(true);
-    await Promise.all(
-      targets.map((target) => testHost(target.host, target.sample, target.kind))
-    );
-    setVerdicts(freshHostVerdicts());
-    setChecking(false);
-  }, []);
+  /**
+   * Runs the two checks and stores the backend's answers.
+   *
+   * `backendHosts` null is the button's forced pass (every declared host);
+   * a list is the mount's first-time pass. An empty list skips the backend
+   * entirely, so a page visit with stored answers makes no network call.
+   */
+  const runChecks = React.useCallback(
+    async (
+      frontend: Target[],
+      backendHosts: string[] | null,
+      existing: BackendRecords
+    ) => {
+      setChecking(true);
+      const hosts = backendHosts === null ? undefined : backendHosts;
+      const backendJob = (() => {
+        if (hosts === undefined) return scraperCheck().catch(() => null);
+        if (hosts.length) return scraperCheck(hosts).catch(() => null);
+        return Promise.resolve(null);
+      })();
+      const [, checked] = await Promise.all([
+        Promise.all(
+          frontend.map((target) => testHost(target.host, target.sample))
+        ),
+        backendJob,
+      ]);
+      setVerdicts(freshHostVerdicts());
+      if (checked) {
+        const now = Date.now();
+        const merged: BackendRecords = { ...existing };
+        for (const [host, verdict] of Object.entries(checked)) {
+          merged[host] = { ok: verdict.ok, status: verdict.status, at: now };
+        }
+        setBackend(merged);
+        // A settings write is best effort: the page still shows the answer
+        // this session when the store refuses it.
+        void saveBackendRecords(merged).catch(() => undefined);
+      }
+      setChecking(false);
+    },
+    []
+  );
 
   React.useEffect(() => {
     let live = true;
-    scraperRules()
-      .then((list) => {
+    Promise.all([scraperRules(), readBackendRecords()])
+      .then(([list, stored]) => {
         if (!live) return;
         setRules(list);
         setVerdicts(freshHostVerdicts());
-        // The one-time check: only when an auto host has no fresh answer.
-        const targets = targetsFor(list);
-        if (targets.some((target) => !hostVerdict(target.host))) {
-          void run(targets);
-        }
+        setBackend(stored);
+        if (!list.length) return;
+        // The browser answer is reused for a day; the backend is asked once
+        // per host and kept until the reader presses the button.
+        const frontend = targetsFor(list).filter(
+          (target) => !hostVerdict(target.host)
+        );
+        const backendHosts = declaredHosts(list).filter(
+          (host) => !stored[host]
+        );
+        if (!frontend.length && !backendHosts.length) return;
+        void runChecks(frontend, backendHosts, stored);
       })
       .catch(() => {
         if (live) setRules([]);
@@ -134,7 +236,7 @@ export function ScraperChainSection(): unknown {
     return () => {
       live = false;
     };
-  }, [run]);
+  }, [runChecks]);
 
   return (
     <SettingSection
@@ -159,7 +261,7 @@ export function ScraperChainSection(): unknown {
               <span className="sdr-scraper-media">
                 {KINDS.map((kind) =>
                   rule[kind]
-                    ? mediaLine(kind, rule[kind], verdicts, checking)
+                    ? mediaLine(kind, rule[kind], verdicts, backend, checking)
                     : null
                 )}
               </span>
@@ -175,7 +277,7 @@ export function ScraperChainSection(): unknown {
           variant="secondary"
           disabled={checking || !rules?.length}
           onClick={() => {
-            void run(targetsFor(rules ?? []));
+            void runChecks(targetsFor(rules ?? []), null, backend);
           }}
         >
           {checking

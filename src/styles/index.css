@@ -1453,6 +1453,11 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   color: var(--sdr-sx-tx3);
   font-size: 11.5px;
 }
+/* When the backend's answer was taken: the value is kept, not re-probed. */
+.sdr-scraper-age {
+  color: var(--sdr-sx-tx3);
+  font-size: 11px;
+}
 @media (max-width: 640px) {
   .sdr-source-row.sdr-scraper-row {
     align-items: flex-start;

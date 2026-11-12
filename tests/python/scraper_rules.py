@@ -18,9 +18,8 @@ RULES = [
         ],
         "shots": {"hosts": ["pics.dmm.co.jp"], "cache": "auto"},
         "trailer": {
-            "hosts": ["dmm.co.jp", "dmm.com"],
+            "hosts": ["dmm.co.jp"],
             "headers": {"Referer": "https://www.dmm.co.jp/"},
-            "cache": "auto",
         },
     },
     {
@@ -35,7 +34,6 @@ RULES = [
         "trailer": {
             "hosts": ["dt18.com"],
             "headers": {"Referer": "https://www.data18.com/"},
-            "cache": "always",
         },
     },
 ]

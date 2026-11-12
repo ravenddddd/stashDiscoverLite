@@ -480,7 +480,8 @@
   "dp.settings.scraper.checking": "Checking…",
   "dp.settings.scraper.reachable": "Reachable",
   "dp.settings.scraper.blocked": "Blocked",
-  "dp.settings.scraper.testHint": "Checks each auto host from this browser; the answer is reused for 24 hours.",
+  "dp.settings.scraper.testHint": "Checks each auto shot host in this browser (reused for 24 hours) and every media host from the Stash host (kept until the next test).",
   "dp.settings.scraper.testButton": "Connection test",
-  "dp.settings.scraper.empty": "No scraper rules are installed."
+  "dp.settings.scraper.empty": "No scraper rules are installed.",
+  "dp.settings.scraper.backend": "Backend"
 }

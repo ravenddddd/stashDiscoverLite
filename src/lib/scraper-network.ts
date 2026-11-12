@@ -1,21 +1,24 @@
 /**
  * Which media hosts this browser can reach, remembered per host.
  *
- * The verdict is coarse on purpose: one check decides whether a rule's media
- * is loaded from its own host or cached by the backend, the way an indexer's
+ * The verdict is coarse on purpose: one check decides whether a rule's shots
+ * are loaded from its own host or cached by the backend, the way an indexer's
  * connection test decides a whole chain. It is a browser fact — two readers
  * can have different routes — so it lives in this browser's localStorage, not
  * in the plugin's server settings, and it expires after a day so a changed
  * proxy or a lifted block is noticed without a page reload.
+ *
+ * The probe is an `<img>` on purpose. Stash's page CSP allows images from any
+ * host (`img-src data: *`) but keeps `connect-src` to `'self'` and
+ * `media-src` to `blob:`/'self', so a `fetch()` or an external `<video>`
+ * would be refused even on a browser that can see the site.
  */
-import { probeImage, probeVideo } from "./media-probe";
+import { probeImage } from "./media-probe";
 
 export interface HostVerdict {
   ok: boolean;
   at: number;
 }
-
-export type MediaKind = "image" | "video";
 
 const KEY = "SDR:scraperHosts";
 export const HOST_TTL_MS = 24 * 3600 * 1000;
@@ -80,50 +83,23 @@ export function rememberHost(
 }
 
 /**
- * A host's own root, asked without CORS: a network failure (no route, a wall)
- * rejects, while any HTTP answer — even a 403 — proves the host is reachable.
- */
-async function probeHost(host: string, timeoutMs = 6000): Promise<boolean> {
-  if (typeof fetch !== "function") return true;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    await fetch(`https://${host}/`, {
-      mode: "no-cors",
-      cache: "no-store",
-      signal: controller.signal,
-    });
-    return true;
-  } catch {
-    return false;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/**
- * Checks one host now, ignoring any stored answer. A sample from the catalog
- * is the accurate check (a real image or preview); without one, the host root
- * still catches a wall or a missing route.
+ * Checks one host now, ignoring any stored answer. The sample is a real image
+ * from the catalog — the only media type the page CSP lets across origins.
  */
 export async function testHost(
   host: string,
-  sample = "",
-  kind: MediaKind = "image"
+  sample: string
 ): Promise<HostVerdict> {
-  const ok = sample
-    ? await (kind === "video" ? probeVideo(sample) : probeImage(sample))
-    : await probeHost(host);
-  return rememberHost(host, ok);
+  if (!sample) return hostVerdict(host) ?? { ok: false, at: 0 };
+  return rememberHost(host, await probeImage(sample));
 }
 
 /** The stored verdict when it is fresh, otherwise a check. */
 export async function ensureHostVerdict(
   host: string,
-  sample = "",
-  kind: MediaKind = "image"
+  sample: string
 ): Promise<boolean> {
   const cached = hostVerdict(host);
   if (cached) return cached.ok;
-  return (await testHost(host, sample, kind)).ok;
+  return (await testHost(host, sample)).ok;
 }

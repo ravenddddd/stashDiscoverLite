@@ -65,8 +65,9 @@ trailer:
       extract:
         html_regex: >-
           var videoURL = '([^']+\.mp4[^']*)'
+  # The backend always downloads the preview: Stash's page cannot play an
+  # external video, and this CDN wants a Referer a <video> cannot send.
   hosts:
     - dt18.com
   headers:
     Referer: 'https://www.data18.com/'
-  cache: always
