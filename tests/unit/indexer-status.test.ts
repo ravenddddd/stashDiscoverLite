@@ -104,7 +104,7 @@ describe("the indexer switch row's check", () => {
     await advance();
 
     expect(badge(view)).toBe("Auto-check paused — test manually");
-    expect(button(view)?.textContent).toBe("Test now");
+    expect(button(view)?.textContent).toBe("Connection test");
     expect(indexerCheck).not.toHaveBeenCalled();
   });
 

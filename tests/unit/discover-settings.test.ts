@@ -189,13 +189,14 @@ describe("renderSettings", () => {
 
   it("offers the downloader type as a select, not free text", async () => {
     // Configured: the downloader switch defaults to on and its rows appear.
-    stubSettings({ downloaderUrl: "http://qb:8080" });
+    stubSettings({ qbittorrentUrl: "http://qb:8080" });
     const content = await renderLoaded();
     const downloader = [...content.querySelectorAll("select")].find((node) =>
       node.textContent?.includes("qBittorrent")
     );
     expect(downloader).toBeDefined();
-    expect(downloader?.querySelectorAll("option")).toHaveLength(1);
+    expect(downloader?.querySelectorAll("option")).toHaveLength(2);
+    expect(downloader?.textContent).toContain("Transmission");
   });
 
   it("says what the last sync pass refreshed", async () => {

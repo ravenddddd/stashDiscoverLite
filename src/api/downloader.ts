@@ -1,13 +1,12 @@
 /**
  * The downloader's connection check, for the settings row.
  *
- * One login plus one version read, from the Stash host (the browser never
- * talks to qBittorrent). The account/password pair is what gets sent; the
- * WebUI API's API-key scheme is deliberately not tried.
+ * The type picks the provider's probe on the back end; the values are what
+ * the row currently holds. The browser never talks to the downloader.
  */
 import { runPluginOp, type ServerText } from "./plugin-op";
 
-export interface QbCheck {
+export interface DownloaderCheck {
   state: "ok" | "fail";
   /** A message object (`{code, params}`) or a third-party body, as-is. */
   detail?: ServerText;
@@ -15,19 +14,19 @@ export interface QbCheck {
   checked_at?: number;
 }
 
-export function qbittorrentCheck(input: {
+export function downloaderCheck(input: {
+  type: string;
   url: string;
   username: string;
   password: string;
-  type?: string;
   timeout?: number;
-}): Promise<QbCheck> {
-  return runPluginOp<QbCheck>({
-    mode: "test_qbittorrent",
+}): Promise<DownloaderCheck> {
+  return runPluginOp<DownloaderCheck>({
+    mode: "test_downloader",
+    type: input.type,
     url: input.url,
     username: input.username,
     password: input.password,
-    type: input.type,
     timeout: input.timeout,
   });
 }

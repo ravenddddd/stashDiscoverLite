@@ -36,7 +36,7 @@ MODES = {
     "search": search.run,
     "push_download": push.run,
     "test_indexer": diagnostics.indexer_check,
-    "test_qbittorrent": diagnostics.qbittorrent_check,
+    "test_downloader": diagnostics.downloader_check,
     "indexers": jackett_ops.indexers,
     "caps": jackett_ops.caps,
     "store": _store,

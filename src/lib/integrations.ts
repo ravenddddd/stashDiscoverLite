@@ -27,11 +27,15 @@ export function integrationsOf(
   // Jackett always needs its key; Prowlarr may not, with local auth disabled.
   const configured = Boolean(url) && (kind === "prowlarr" || Boolean(key));
   const enabled = settingFlag(settings?.indexerEnabled, configured);
+  const downloaderKind = text("downloaderType").toLowerCase() || "qbittorrent";
+  const downloaderUrl = text(
+    downloaderKind === "transmission" ? "transmissionUrl" : "qbittorrentUrl"
+  );
   return {
     indexer: enabled,
     downloader: settingFlag(
       settings?.downloaderEnabled,
-      Boolean(text("downloaderUrl"))
+      Boolean(downloaderUrl)
     ),
   };
 }

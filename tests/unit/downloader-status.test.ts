@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const qbittorrentCheck = vi.hoisted(() => vi.fn());
+const downloaderCheck = vi.hoisted(() => vi.fn());
 vi.mock("@/api/downloader", () => ({
-  qbittorrentCheck: (...args: unknown[]) => qbittorrentCheck(...args),
+  downloaderCheck: (...args: unknown[]) => downloaderCheck(...args),
 }));
 
 const settings = vi.hoisted(() => ({
@@ -59,18 +59,18 @@ const FAIL = {
 };
 
 const props = {
+  type: "qbittorrent",
   url: "http://qb:8080",
   username: "u",
   password: "p",
-  type: "qbittorrent",
   on: true,
 };
 
 const FINGERPRINT = autoFingerprint([
+  props.type,
   props.url,
   props.username,
   props.password,
-  props.type,
 ]);
 
 function arm(fingerprint = FINGERPRINT): void {
@@ -123,23 +123,23 @@ describe("the downloader switch row's check", () => {
   it("draws nothing while the integration is off", () => {
     const view = mount({ on: false });
     expect(view.container.textContent).toBe("");
-    expect(qbittorrentCheck).not.toHaveBeenCalled();
+    expect(downloaderCheck).not.toHaveBeenCalled();
   });
 
   it("starts paused and never checks until the reader tests", async () => {
-    qbittorrentCheck.mockResolvedValue(OK);
+    downloaderCheck.mockResolvedValue(OK);
     const view = mount();
 
     await settle();
     await advance();
 
     expect(badge(view)).toBe("Auto-check paused — test manually");
-    expect(button(view)?.textContent).toBe("Test now");
-    expect(qbittorrentCheck).not.toHaveBeenCalled();
+    expect(button(view)?.textContent).toBe("Connection test");
+    expect(downloaderCheck).not.toHaveBeenCalled();
   });
 
   it("a manual success arms the automatic check for these values", async () => {
-    qbittorrentCheck.mockResolvedValue(OK);
+    downloaderCheck.mockResolvedValue(OK);
     const view = mount();
 
     await settle();
@@ -150,7 +150,7 @@ describe("the downloader switch row's check", () => {
     });
     await settle();
 
-    expect(qbittorrentCheck).toHaveBeenCalledTimes(1);
+    expect(downloaderCheck).toHaveBeenCalledTimes(1);
     expect(badge(view)).toBe("Connected");
     expect(writePluginSetting).toHaveBeenLastCalledWith("qbAutoCheck", {
       armed: true,
@@ -160,19 +160,19 @@ describe("the downloader switch row's check", () => {
 
     // Arming must not spend a second login for the same configuration.
     await advance();
-    expect(qbittorrentCheck).toHaveBeenCalledTimes(1);
+    expect(downloaderCheck).toHaveBeenCalledTimes(1);
   });
 
   it("checks on mount when these values were armed", async () => {
     arm();
-    qbittorrentCheck.mockResolvedValue(OK);
+    downloaderCheck.mockResolvedValue(OK);
     const view = mount();
 
     await settle();
     expect(badge(view)).toBe("Checking…");
     await advance();
 
-    expect(qbittorrentCheck).toHaveBeenCalledWith({
+    expect(downloaderCheck).toHaveBeenCalledWith({
       url: "http://qb:8080",
       username: "u",
       password: "p",
@@ -184,7 +184,7 @@ describe("the downloader switch row's check", () => {
 
   it("a failure disarms the automatic check", async () => {
     arm();
-    qbittorrentCheck.mockResolvedValue(FAIL);
+    downloaderCheck.mockResolvedValue(FAIL);
     const view = mount();
 
     await settle();
@@ -204,18 +204,18 @@ describe("the downloader switch row's check", () => {
 
   it("a changed value pauses the check without a request", async () => {
     arm();
-    qbittorrentCheck.mockResolvedValue(OK);
+    downloaderCheck.mockResolvedValue(OK);
     const view = mount({ password: "different" });
 
     await settle();
     await advance();
 
     expect(badge(view)).toBe("Auto-check paused — test manually");
-    expect(qbittorrentCheck).not.toHaveBeenCalled();
+    expect(downloaderCheck).not.toHaveBeenCalled();
   });
 
   it("a manual failure says why and stays paused", async () => {
-    qbittorrentCheck.mockResolvedValue(FAIL);
+    downloaderCheck.mockResolvedValue(FAIL);
     const view = mount();
 
     await settle();
@@ -242,36 +242,66 @@ describe("the downloader switch row's check", () => {
     await settle();
     await advance();
 
-    expect(qbittorrentCheck).not.toHaveBeenCalled();
+    expect(downloaderCheck).not.toHaveBeenCalled();
     expect(badge(view)).toBe("No connection");
   });
 
   it("reuses a fresh answer instead of asking again", async () => {
     arm();
-    qbittorrentCheck.mockResolvedValue(OK);
+    downloaderCheck.mockResolvedValue(OK);
     const first = mount();
     await settle();
     await advance();
-    expect(qbittorrentCheck).toHaveBeenCalledTimes(1);
+    expect(downloaderCheck).toHaveBeenCalledTimes(1);
     first.unmount();
 
     const second = mount();
     await settle();
     expect(badge(second)).toBe("Connected");
     await advance();
-    expect(qbittorrentCheck).toHaveBeenCalledTimes(1);
+    expect(downloaderCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the provider the row names", async () => {
+    const transmission = {
+      type: "transmission",
+      url: "http://t:9091",
+      username: "",
+      password: "",
+      on: true,
+    };
+    settings.value = {
+      transmissionAutoCheck: {
+        armed: true,
+        config: autoFingerprint(["transmission", "http://t:9091", "", ""]),
+        at: Date.now(),
+      },
+    };
+    downloaderCheck.mockResolvedValue(OK);
+    const view = mount(transmission);
+
+    await settle();
+    await advance();
+
+    expect(downloaderCheck).toHaveBeenCalledWith({
+      type: "transmission",
+      url: "http://t:9091",
+      username: "",
+      password: "",
+    });
+    expect(badge(view)).toBe("Connected");
   });
 
   it("coalesces rapid changes into one request", async () => {
     arm(
       autoFingerprint([
+        props.type,
         "http://b:8080",
         props.username,
         props.password,
-        props.type,
       ])
     );
-    qbittorrentCheck.mockResolvedValue(OK);
+    downloaderCheck.mockResolvedValue(OK);
     const view = mount({ url: "http://a:8080" });
     await settle();
     view.rerender(
@@ -281,8 +311,8 @@ describe("the downloader switch row's check", () => {
     await settle();
     await advance();
 
-    expect(qbittorrentCheck).toHaveBeenCalledTimes(1);
-    expect(qbittorrentCheck).toHaveBeenCalledWith({
+    expect(downloaderCheck).toHaveBeenCalledTimes(1);
+    expect(downloaderCheck).toHaveBeenCalledWith({
       url: "http://b:8080",
       username: "u",
       password: "p",

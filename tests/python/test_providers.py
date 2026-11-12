@@ -4,14 +4,20 @@ import unittest
 from unittest import mock
 
 from backend.errors import PluginError
-from backend.services import downloader, indexer, jackett, qbittorrent
+from backend.services import (
+    downloader,
+    indexer,
+    jackett,
+    qbittorrent,
+    transmission,
+)
 
 CFG = {
     "jackettUrl": "http://j",
     "jackettApiKey": "k",
-    "downloaderUrl": "http://qb:8080/",
-    "downloaderUsername": "u",
-    "downloaderPassword": "p",
+    "qbittorrentUrl": "http://qb:8080/",
+    "qbittorrentUsername": "u",
+    "qbittorrentPassword": "p",
 }
 
 
@@ -43,7 +49,21 @@ class DownloaderProviderTest(unittest.TestCase):
             "http://qb:8080", "u", "p", "magnet:?xt=abc", "/save"
         )
 
+    def test_transmission_uses_its_own_values(self):
+        cfg = {
+            **CFG,
+            "downloaderType": "transmission",
+            "transmissionUrl": "http://t:9091/",
+            "transmissionUsername": "tu",
+            "transmissionPassword": "tp",
+        }
+        with mock.patch.object(transmission, "push") as push:
+            downloader.push(cfg, "magnet:?xt=abc", "/save")
+        push.assert_called_once_with(
+            "http://t:9091", "tu", "tp", "magnet:?xt=abc", "/save"
+        )
+
     def test_an_unknown_provider_is_refused(self):
         with self.assertRaises(PluginError) as caught:
-            downloader.provider({"downloaderType": "transmission"})
+            downloader.provider({"downloaderType": "deluge"})
         self.assertEqual(caught.exception.code, "downloader.unsupported")

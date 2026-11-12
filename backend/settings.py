@@ -91,9 +91,48 @@ def indexer_timeout(cfg):
     return int_setting(cfg, "indexerTimeout", 120, 10, 600)
 
 
+def downloader_type(cfg):
+    """The configured downloader; the default is qBittorrent."""
+    return text(cfg, "downloaderType", "qbittorrent").lower()
+
+
+# One trio per provider, so both stay configured while the type switches.
+DOWNLOADER_KEYS = {
+    "qbittorrent": (
+        "qbittorrentUrl",
+        "qbittorrentUsername",
+        "qbittorrentPassword",
+    ),
+    "transmission": (
+        "transmissionUrl",
+        "transmissionUsername",
+        "transmissionPassword",
+    ),
+}
+
+
+def downloader_keys(cfg):
+    """The (url, username, password) names of the configured provider."""
+    return DOWNLOADER_KEYS.get(
+        downloader_type(cfg), DOWNLOADER_KEYS["qbittorrent"]
+    )
+
+
+def downloader_url(cfg):
+    return text(cfg, downloader_keys(cfg)[0])
+
+
+def downloader_username(cfg):
+    return text(cfg, downloader_keys(cfg)[1])
+
+
+def downloader_password(cfg):
+    return text(cfg, downloader_keys(cfg)[2])
+
+
 def downloader_enabled(cfg):
     """The downloader switch, with the same "configured means on" default."""
-    return flag(cfg, "downloaderEnabled", bool(text(cfg, "downloaderUrl")))
+    return flag(cfg, "downloaderEnabled", bool(downloader_url(cfg)))
 
 
 def int_setting(cfg, key, default, lo, hi):

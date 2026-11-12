@@ -84,9 +84,9 @@ class PushDownloadTest(unittest.TestCase):
         return FakeCtx(
             {
                 "downloaderType": "qbittorrent",
-                "downloaderUrl": "http://qb:8080",
-                "downloaderUsername": "u",
-                "downloaderPassword": "p",
+                "qbittorrentUrl": "http://qb:8080",
+                "qbittorrentUsername": "u",
+                "qbittorrentPassword": "p",
             },
             args,
         )
@@ -123,7 +123,7 @@ class PushDownloadTest(unittest.TestCase):
 
     def test_an_unsupported_downloader_is_rejected(self):
         ctx = FakeCtx(
-            {"downloaderType": "transmission", "downloaderUrl": "http://t"},
+            {"downloaderType": "deluge", "qbittorrentUrl": "http://t"},
             {"magnet": "magnet:?xt=abc"},
         )
         with self.assertRaises(PluginError) as caught:
@@ -133,7 +133,7 @@ class PushDownloadTest(unittest.TestCase):
     def test_a_switched_off_downloader_is_rejected(self):
         ctx = FakeCtx(
             {
-                "downloaderUrl": "http://qb:8080",
+                "qbittorrentUrl": "http://qb:8080",
                 "downloaderEnabled": False,
             },
             {"magnet": "magnet:?xt=abc"},
@@ -166,7 +166,7 @@ class IntegrationSwitchTest(unittest.TestCase):
             )
         )
         self.assertTrue(
-            settings_module.downloader_enabled({"downloaderUrl": "http://qb"})
+            settings_module.downloader_enabled({"qbittorrentUrl": "http://qb"})
         )
         self.assertFalse(settings_module.downloader_enabled({}))
 
@@ -341,9 +341,9 @@ class QbittorrentCheckTest(unittest.TestCase):
 
     class Ctx:
         config = {
-            "downloaderUrl": "http://qb:8080",
-            "downloaderUsername": "u",
-            "downloaderPassword": "p",
+            "qbittorrentUrl": "http://qb:8080",
+            "qbittorrentUsername": "u",
+            "qbittorrentPassword": "p",
             "downloaderType": "qbittorrent",
         }
 
@@ -365,9 +365,9 @@ class QbittorrentCheckTest(unittest.TestCase):
         with mock.patch.object(
             diagnostics.net, "request", side_effect=responses
         ) as request:
-            result = diagnostics.qbittorrent_check(self.Ctx())
+            result = diagnostics.downloader_check(self.Ctx())
 
-        self.assertEqual(result["mode"], "test_qbittorrent")
+        self.assertEqual(result["mode"], "test_downloader")
         self.assertEqual(result["state"], "ok")
         self.assertEqual(result["detail"]["code"], "qb.ready")
         self.assertIn("/api/v2/auth/login", request.call_args_list[0][0][0])
@@ -379,7 +379,7 @@ class QbittorrentCheckTest(unittest.TestCase):
         with mock.patch.object(
             diagnostics.net, "request", return_value=(403, "banned", {})
         ):
-            result = diagnostics.qbittorrent_check(self.Ctx())
+            result = diagnostics.downloader_check(self.Ctx())
         self.assertEqual(result["state"], "fail")
         self.assertEqual(result["detail"]["code"], "qb.loginRefused")
 
@@ -389,7 +389,7 @@ class QbittorrentCheckTest(unittest.TestCase):
         with mock.patch.object(
             diagnostics.net, "request", return_value=(200, "Fails.", {})
         ):
-            result = diagnostics.qbittorrent_check(self.Ctx())
+            result = diagnostics.downloader_check(self.Ctx())
         self.assertEqual(result["state"], "fail")
         self.assertEqual(result["detail"]["code"], "qb.loginFailed")
 
@@ -399,7 +399,7 @@ class QbittorrentCheckTest(unittest.TestCase):
         with mock.patch.object(
             diagnostics.net, "request", return_value=(0, "refused", {})
         ):
-            result = diagnostics.qbittorrent_check(self.Ctx())
+            result = diagnostics.downloader_check(self.Ctx())
         self.assertEqual(result["state"], "fail")
         self.assertEqual(result["detail"]["code"], "common.unreachable")
 
@@ -409,7 +409,7 @@ class QbittorrentCheckTest(unittest.TestCase):
         with mock.patch.object(
             diagnostics.net, "request", return_value=(200, "Ok.", {})
         ):
-            result = diagnostics.qbittorrent_check(self.Ctx())
+            result = diagnostics.downloader_check(self.Ctx())
         self.assertEqual(result["state"], "fail")
         self.assertEqual(result["detail"]["code"], "qb.noCookie")
 
@@ -420,16 +420,16 @@ class QbittorrentCheckTest(unittest.TestCase):
         with mock.patch.object(
             diagnostics.net, "request", side_effect=responses
         ):
-            result = diagnostics.qbittorrent_check(self.Ctx())
+            result = diagnostics.downloader_check(self.Ctx())
         self.assertEqual(result["state"], "fail")
         self.assertEqual(result["detail"]["code"], "qb.sessionRejected")
 
     def test_another_downloader_is_a_failure(self):
         from backend.ops import diagnostics
 
-        ctx = self.Ctx({"type": "transmission"})
+        ctx = self.Ctx({"type": "deluge"})
         with mock.patch.object(diagnostics.net, "request") as request:
-            result = diagnostics.qbittorrent_check(ctx)
+            result = diagnostics.downloader_check(ctx)
         self.assertEqual(result["state"], "fail")
         self.assertEqual(result["detail"]["code"], "downloader.unsupported")
         request.assert_not_called()
@@ -439,7 +439,7 @@ class QbittorrentCheckTest(unittest.TestCase):
 
         ctx = self.Ctx({"url": ""})
         with mock.patch.object(diagnostics.net, "request") as request:
-            result = diagnostics.qbittorrent_check(ctx)
+            result = diagnostics.downloader_check(ctx)
         self.assertEqual(result["state"], "fail")
         self.assertEqual(result["detail"]["code"], "downloader.missing")
         request.assert_not_called()
@@ -452,7 +452,7 @@ class QbittorrentCheckTest(unittest.TestCase):
         with mock.patch.object(
             diagnostics.net, "request", side_effect=responses
         ) as request:
-            diagnostics.qbittorrent_check(ctx)
+            diagnostics.downloader_check(ctx)
         self.assertIn("http://typed:8080", request.call_args_list[0][0][0])
         data = request.call_args_list[0][1]["data"]
         self.assertEqual(data["password"], "typed")

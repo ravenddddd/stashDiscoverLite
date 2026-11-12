@@ -3,18 +3,16 @@
  * The downloader switch row's own connection check.
  *
  * The shared control does the work (connection-status.tsx); this file only
- * says what "configured" means for qBittorrent and how the answer is worded.
- * The check logs in with the account and password (the WebUI API across the
- * versions the docs name); an API key is not tried.
+ * says what "configured" means for the downloader and how the answer is
+ * worded. The provider is the row's `type`: qBittorrent or Transmission, each
+ * with its own probe and its own armed state (`qbAutoCheck` /
+ * `transmissionAutoCheck`).
  *
- * Automatic checks are dangerous here: qBittorrent bans an IP after repeated
- * failed logins. The row therefore starts paused. A manual test that succeeds
- * arms the automatic check for exactly that configuration (`qbAutoCheck` in
- * the plugin settings, fingerprinted by the values); any failure disarms it
- * again. Editing a value changes the fingerprint, which pauses the check
- * without a write on every keystroke.
+ * qBittorrent bans an IP after repeated failed logins, so the row starts
+ * paused there; Transmission carries no such risk but uses the same
+ * manual-reset shape so the switch rows read alike.
  */
-import { qbittorrentCheck } from "@/api/downloader";
+import { downloaderCheck } from "@/api/downloader";
 import { t } from "@/lib/i18n";
 import { autoFingerprint } from "./auto-check";
 import { ConnectionStatus } from "./connection-status";
@@ -22,33 +20,37 @@ import { useAutoCheck } from "./use-auto-check";
 import { React } from "@/ui/react";
 
 export function DownloaderStatus(props: {
+  /** `qbittorrent` or `transmission`; anything else is treated as qB. */
+  type: string;
   url: string;
   username: string;
   password: string;
-  type: string;
   /** The integration switch, after its "configured means on" fallback. */
   on: boolean;
 }): unknown {
+  const transmission = props.type.trim().toLowerCase() === "transmission";
   const { armed, settle } = useAutoCheck(
-    "qb",
-    autoFingerprint([props.url, props.username, props.password, props.type])
+    transmission ? "transmission" : "qb",
+    autoFingerprint([props.type, props.url, props.username, props.password])
   );
 
   return (
     <ConnectionStatus
-      name="qBittorrent"
+      name={transmission ? "Transmission" : "qBittorrent"}
       enabled={props.on}
       ready={!!props.url.trim()}
-      missingDetail={{ code: "downloader.missing" }}
-      cacheKey={[props.url, props.username, props.password, props.type].join(
+      missingDetail={{
+        code: transmission ? "transmission.missing" : "downloader.missing",
+      }}
+      cacheKey={[props.type, props.url, props.username, props.password].join(
         "\n"
       )}
       check={() =>
-        qbittorrentCheck({
+        downloaderCheck({
+          type: props.type,
           url: props.url,
           username: props.username,
           password: props.password,
-          type: props.type,
         })
       }
       labels={{

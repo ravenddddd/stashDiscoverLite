@@ -48,6 +48,13 @@ PARAMS = {
     "qb.sessionRejected": ("status",),
     "qb.sessionRejectedHint": (),
     "qb.ready": ("host", "version"),
+    # Connection test: Transmission.
+    "transmission.missing": (),
+    "transmission.ready": ("host", "version"),
+    "transmission.authFailed": ("status",),
+    "transmission.authFailedHint": (),
+    "transmission.addFailed": ("status", "detail"),
+    "transmission.errorResponse": ("description",),
     # Shared.
     "common.unreachable": ("host",),
     "common.httpStatus": ("status",),

@@ -21,7 +21,8 @@ import xml.etree.ElementTree as ET
 
 from .. import log, net
 from ..messages import message
-from ..services import qbittorrent, torznab
+from ..services import qbittorrent, torznab, transmission
+from ..settings import DOWNLOADER_KEYS
 
 
 def _host_of(url):
@@ -160,7 +161,7 @@ def prowlarr_probe(url, key, timeout=8):
     )
 
 
-def qbittorrent_probe(url, user, password, dl_type="qbittorrent", timeout=8):
+def qbittorrent_probe(url, user, password, timeout=8):
     """The qBittorrent WebUI login check, shared by the manual and auto tests.
 
     `(ok, detail, hint)`. The login follows the WebUI API across the versions
@@ -170,9 +171,6 @@ def qbittorrent_probe(url, user, password, dl_type="qbittorrent", timeout=8):
     password. The API-key scheme (5.2+) is deliberately not tried.
     """
     url = (url or "").strip().rstrip("/")
-    dl_type = (dl_type or "qbittorrent").strip().lower()
-    if dl_type and dl_type != "qbittorrent":
-        return False, message("downloader.unsupported", type=dl_type), None
     if not url:
         return False, message("downloader.missing"), None
     host = _host_of(url)
@@ -209,6 +207,64 @@ def qbittorrent_probe(url, user, password, dl_type="qbittorrent", timeout=8):
         )
     version = body.strip() or "?"
     return True, message("qb.ready", host=host, version=version), None
+
+
+def transmission_probe(url, user, password, timeout=8):
+    """Transmission's `session-get`, shared by the manual and auto tests.
+
+    `(ok, detail, hint)`. The RPC handshake happens inside `transmission.call`;
+    an empty account is normal (Transmission may not require auth).
+    """
+    base = (url or "").strip().rstrip("/")
+    if not base:
+        return False, message("transmission.missing"), None
+    host = _host_of(base)
+    status, body = transmission.call(
+        base,
+        user,
+        password,
+        {"method": "session-get"},
+        timeout=timeout,
+    )
+    if status == 200:
+        data = _json_object(body)
+        result = str((data or {}).get("result") or "")
+        if data is None or result != "success":
+            return (
+                False,
+                message(
+                    "transmission.errorResponse",
+                    description=result or body[:150],
+                ),
+                None,
+            )
+        version = str((data.get("arguments") or {}).get("version") or "?")
+        return (
+            True,
+            message("transmission.ready", host=host, version=version),
+            None,
+        )
+    if status in (401, 403):
+        return (
+            False,
+            message("transmission.authFailed", status=status),
+            message("transmission.authFailedHint"),
+        )
+    if status == 0:
+        return False, message("common.unreachable", host=host), _body_hint(body)
+    return (
+        False,
+        message("common.httpStatus", status=status),
+        _body_hint(body),
+    )
+
+
+def _json_object(body):
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def _timeout(value, fallback=8):
@@ -268,13 +324,11 @@ def indexer_check(ctx):
     }
 
 
-def qbittorrent_check(ctx):
-    """One qBittorrent check for the settings row (the automatic test).
+def downloader_check(ctx):
+    """One downloader check: the provider the payload names, else the saved one.
 
     The payload's values win over the saved settings (a field that was just
     saved is what gets checked; an explicit empty value is checked as empty).
-    The login plus the version read is two requests; the save path is not
-    asked for — the row only needs to know whether it works.
     """
     cfg = ctx.config
 
@@ -282,15 +336,33 @@ def qbittorrent_check(ctx):
         raw = ctx.raw_arg(name, None)
         return str(raw or "") if raw is not None else str(cfg.get(key) or default)
 
-    ok, detail, hint = qbittorrent_probe(
-        pick("url", "downloaderUrl"),
-        pick("username", "downloaderUsername"),
-        pick("password", "downloaderPassword"),
-        pick("type", "downloaderType", "qbittorrent"),
-        timeout=_timeout(ctx.raw_arg("timeout", 8)),
+    kind = pick("type", "downloaderType", "qbittorrent").strip().lower()
+    url_key, user_key, password_key = DOWNLOADER_KEYS.get(
+        kind, DOWNLOADER_KEYS["qbittorrent"]
     )
+    timeout = _timeout(ctx.raw_arg("timeout", 8))
+    if kind == "qbittorrent":
+        ok, detail, hint = qbittorrent_probe(
+            pick("url", url_key),
+            pick("username", user_key),
+            pick("password", password_key),
+            timeout=timeout,
+        )
+    elif kind == "transmission":
+        ok, detail, hint = transmission_probe(
+            pick("url", url_key),
+            pick("username", user_key),
+            pick("password", password_key),
+            timeout=timeout,
+        )
+    else:
+        ok, detail, hint = (
+            False,
+            message("downloader.unsupported", type=kind),
+            None,
+        )
     return {
-        "mode": "test_qbittorrent",
+        "mode": "test_downloader",
         "state": "ok" if ok else "fail",
         "detail": detail,
         "hint": hint,

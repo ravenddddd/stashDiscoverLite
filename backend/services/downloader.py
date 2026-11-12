@@ -1,18 +1,19 @@
 """The downloader provider the settings name.
 
-One implementation today, qBittorrent. `push` reads the generic downloader
-keys, so a second provider takes the same URL/account/password and source.
+qBittorrent and Transmission. `push` reads the generic downloader keys, so
+both providers take the same URL/account/password and source.
 """
 
 from ..errors import PluginError
-from . import qbittorrent
+from ..settings import downloader_keys, downloader_type
+from . import qbittorrent, transmission
 
-PROVIDERS = {"qbittorrent": qbittorrent}
+PROVIDERS = {"qbittorrent": qbittorrent, "transmission": transmission}
 DEFAULT = "qbittorrent"
 
 
 def name(cfg):
-    return str((cfg or {}).get("downloaderType") or DEFAULT).strip().lower()
+    return downloader_type(cfg)
 
 
 def provider(cfg):
@@ -23,12 +24,13 @@ def provider(cfg):
 
 
 def endpoint(cfg):
-    """The generic downloader values, in the order every provider takes them."""
+    """The selected provider's values, in the order every provider takes them."""
     cfg = cfg or {}
+    url_key, user_key, password_key = downloader_keys(cfg)
     return (
-        str(cfg.get("downloaderUrl") or "").strip().rstrip("/"),
-        str(cfg.get("downloaderUsername") or "").strip(),
-        str(cfg.get("downloaderPassword") or "").strip(),
+        str(cfg.get(url_key) or "").strip().rstrip("/"),
+        str(cfg.get(user_key) or "").strip(),
+        str(cfg.get(password_key) or "").strip(),
     )
 
 

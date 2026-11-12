@@ -221,6 +221,24 @@ function PluginSettingsSection(): unknown {
       (indexerType === "prowlarr" || Boolean(indexerKey.trim()));
     return enabled("indexerEnabled", configured);
   };
+  // Same per-provider shape for the downloader: the selected type owns the
+  // URL/account rows, so switching keeps the other setup.
+  const downloaderType = text("downloaderType") || "qbittorrent";
+  const downloaderUrlKey =
+    downloaderType === "transmission" ? "transmissionUrl" : "qbittorrentUrl";
+  const downloaderUserKey =
+    downloaderType === "transmission"
+      ? "transmissionUsername"
+      : "qbittorrentUsername";
+  const downloaderPassKey =
+    downloaderType === "transmission"
+      ? "transmissionPassword"
+      : "qbittorrentPassword";
+  const downloaderUrl = text(downloaderUrlKey);
+  const downloaderUsername = text(downloaderUserKey);
+  const downloaderPassword = text(downloaderPassKey);
+  const downloaderOn = (): boolean =>
+    enabled("downloaderEnabled", Boolean(downloaderUrl.trim()));
   // The unreleased default: the word before its toggle names the current
   // state, and the toggle's pressed look repeats the toolbar's filter — on
   // means released only, so the two buttons read the same way.
@@ -499,55 +517,51 @@ function PluginSettingsSection(): unknown {
           {cfg ? (
             <span className="sdr-dp-setting-controls">
               <DownloaderStatus
-                url={text("downloaderUrl")}
-                username={text("downloaderUsername")}
-                password={text("downloaderPassword")}
-                type={text("downloaderType") || "qbittorrent"}
-                on={enabled(
-                  "downloaderEnabled",
-                  Boolean(text("downloaderUrl"))
-                )}
+                url={downloaderUrl}
+                username={downloaderUsername}
+                password={downloaderPassword}
+                type={downloaderType}
+                on={downloaderOn()}
               />
               <Switch
                 id="sdr-dp-downloader-enabled"
-                checked={enabled(
-                  "downloaderEnabled",
-                  Boolean(text("downloaderUrl"))
-                )}
+                checked={downloaderOn()}
                 onChange={(on) => save("downloaderEnabled", on)}
               />
             </span>
           ) : null}
         </Setting>
-        {cfg && enabled("downloaderEnabled", Boolean(text("downloaderUrl"))) ? (
+        {cfg && downloaderOn() ? (
           <>
             <Setting heading={t("dp.settings.downloaderType")}>
-              {/* A select with one option on purpose: the backend accepts
-                  qBittorrent only, and a free-text field invited typos that
-                  read as "unsupported downloader" later. */}
+              {/* The provider picks the probe and the push API; each keeps its
+                  own URL and account, so switching does not overwrite them. */}
               <Select
-                value={text("downloaderType") || "qbittorrent"}
-                options={[["qbittorrent", "qBittorrent"]]}
+                value={downloaderType}
+                options={[
+                  ["qbittorrent", "qBittorrent"],
+                  ["transmission", "Transmission"],
+                ]}
                 onChange={(next) => save("downloaderType", next)}
               />
             </Setting>
             <Setting heading={t("dp.settings.downloaderUrl")}>
               <TextSetting
-                value={text("downloaderUrl")}
-                onApply={(next) => save("downloaderUrl", next)}
+                value={downloaderUrl}
+                onApply={(next) => save(downloaderUrlKey, next)}
               />
             </Setting>
             <Setting heading={t("dp.settings.downloaderUser")}>
               <TextSetting
-                value={text("downloaderUsername")}
-                onApply={(next) => save("downloaderUsername", next)}
+                value={downloaderUsername}
+                onApply={(next) => save(downloaderUserKey, next)}
               />
             </Setting>
             <Setting heading={t("dp.settings.downloaderPass")}>
               <TextSetting
-                value={text("downloaderPassword")}
+                value={downloaderPassword}
                 secret
-                onApply={(next) => save("downloaderPassword", next)}
+                onApply={(next) => save(downloaderPassKey, next)}
               />
             </Setting>
           </>

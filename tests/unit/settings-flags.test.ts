@@ -62,13 +62,28 @@ describe("integrationsOf", () => {
     ).toEqual({ indexer: false, downloader: false });
   });
 
+  it("reads the downloader type's own URL", () => {
+    expect(
+      integrationsOf({
+        downloaderType: "transmission",
+        transmissionUrl: "http://t:9091",
+      })
+    ).toEqual({ indexer: false, downloader: true });
+    expect(
+      integrationsOf({
+        downloaderType: "transmission",
+        qbittorrentUrl: "http://qb:8080",
+      })
+    ).toEqual({ indexer: false, downloader: false });
+  });
+
   it("lets an explicit switch win", () => {
     expect(
       integrationsOf({
         jackettUrl: "http://h",
         jackettApiKey: "k",
         indexerEnabled: false,
-        downloaderUrl: "http://q",
+        qbittorrentUrl: "http://q",
         downloaderEnabled: true,
       })
     ).toEqual({ indexer: false, downloader: true });

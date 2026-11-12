@@ -3,12 +3,12 @@
 from .. import protocol
 from ..errors import PluginError
 from ..services import downloader
-from ..settings import downloader_enabled
+from ..settings import downloader_enabled, downloader_url
 
 
 def run(ctx):
     cfg = ctx.config
-    dl_url = (cfg.get("downloaderUrl") or "").strip().rstrip("/")
+    dl_url = downloader_url(cfg)
 
     # The settings switch comes before "configured": an off downloader is a
     # choice, not a misconfiguration.
