@@ -74,6 +74,29 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(second["performer"]["height"], 156)
         self.assertTrue(second["cached"])
 
+    def test_a_profile_with_no_extra_fields_is_still_cached(self):
+        # The common case: a source that returns only the basics. The stored
+        # profile JSON is empty, but the answer is still fresh for the week.
+        calls = []
+
+        def fake(box, performer_id, timeout=None):
+            calls.append(performer_id)
+            return {
+                "id": "p1",
+                "name": "A",
+                "gender": "FEMALE",
+                "country": "JP",
+            }
+
+        with mock.patch.object(box_service, "performer_detail", fake):
+            first = self.run_op(self.payload())
+            second = self.run_op(self.payload())
+
+        self.assertEqual(len(calls), 1)
+        self.assertFalse(first["cached"])
+        self.assertTrue(second["cached"])
+        self.assertEqual(second["performer"]["name"], "A")
+
     def test_force_asks_the_source_again(self):
         calls = []
 

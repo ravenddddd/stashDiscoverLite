@@ -18,11 +18,10 @@ def profile(conn, payload, _plugin_dir=None, stash=None):
 
     stored = profiles.load(conn, endpoint, performer_id)
     now = db.now_ms()
-    if (
-        not force
-        and stored["profile"]
-        and now - stored["at"] < profiles.TTL_MS
-    ):
+    # The cache is keyed on `profile_at` alone: a performer with none of the
+    # extra fields stores an empty JSON object, and that is still a fresh
+    # answer (the same rule studio()/tag() follow).
+    if not force and stored["at"] and now - stored["at"] < profiles.TTL_MS:
         return {"performer": stored["performer"], "cached": True}
 
     boxes = sources.boxes_from(payload, stash)
