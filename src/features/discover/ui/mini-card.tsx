@@ -90,7 +90,7 @@ export function MiniGrid(props: {
   return (
     <div
       className={
-        "sdr-dp-grid mini" + (props.zoom === undefined ? "" : " sdr-perf-grid")
+        "sdl-dp-grid mini" + (props.zoom === undefined ? "" : " sdl-perf-grid")
       }
       data-zoom={props.zoom === undefined ? undefined : String(props.zoom)}
       ref={trim}

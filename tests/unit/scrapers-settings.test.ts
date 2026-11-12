@@ -154,22 +154,22 @@ describe("ScraperChainSection", () => {
     expect(text).toContain("R18.dev");
     expect(text).toContain("DATA18");
     // The rule id is internal; the row shows the name alone.
-    const firstRow = container.querySelector(".sdr-scraper-row");
-    expect(firstRow?.querySelector(".sdr-source-endpoint")).toBeNull();
-    expect(firstRow?.querySelector(".sdr-source-name")?.textContent).toBe(
+    const firstRow = container.querySelector(".sdl-scraper-row");
+    expect(firstRow?.querySelector(".sdl-source-endpoint")).toBeNull();
+    expect(firstRow?.querySelector(".sdl-source-name")?.textContent).toBe(
       "R18.dev"
     );
     // The hosts are the check's key, not a column of their own.
     expect(text).not.toContain("pics.dmm.co.jp");
     // The source list's grip, styled for the future drag; one per rule.
-    const grips = container.querySelectorAll(".sdr-source-grip");
+    const grips = container.querySelectorAll(".sdl-source-grip");
     expect(grips).toHaveLength(2);
     expect(grips[0]?.getAttribute("title")).toBe("Drag to reorder");
     // The test owns the list: the button comes first, then the column header,
     // whose labels name the aligned columns.
     const markup = container.innerHTML;
     expect(markup.indexOf("Connection test")).toBeLessThan(
-      markup.indexOf("sdr-scraper-head")
+      markup.indexOf("sdl-scraper-head")
     );
     expect(text).toContain("Rule");
     expect(text).toContain("Media");
@@ -214,7 +214,7 @@ describe("ScraperChainSection", () => {
 
   it("saves the media scope", async () => {
     const container = await mount();
-    const select = container.querySelector("#sdr-scraper-media-scope");
+    const select = container.querySelector("#sdl-scraper-media-scope");
     expect(select).toBeTruthy();
 
     await act(async () => {
@@ -229,7 +229,7 @@ describe("ScraperChainSection", () => {
 
   it("saves the shot route", async () => {
     const container = await mount();
-    const select = container.querySelector("#sdr-scraper-shots-route");
+    const select = container.querySelector("#sdl-scraper-shots-route");
     expect(select).toBeTruthy();
 
     await act(async () => {
@@ -265,7 +265,7 @@ describe("ScraperChainSection", () => {
   it("saves a disabled rule and dims its row", async () => {
     const container = await mount();
     const input = container.querySelector(
-      "#sdr-scraper-r18"
+      "#sdl-scraper-r18"
     ) as HTMLInputElement | null;
     expect(input).toBeTruthy();
 
@@ -278,7 +278,7 @@ describe("ScraperChainSection", () => {
       order: ["r18", "data18"],
       disabled: ["r18"],
     });
-    expect(container.querySelector(".sdr-scraper-row.is-off")).toBeTruthy();
+    expect(container.querySelector(".sdl-scraper-row.is-off")).toBeTruthy();
   });
 
   it("forces both sides from the button", async () => {

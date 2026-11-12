@@ -686,7 +686,7 @@ class ProtocolTest(unittest.TestCase):
 
     def run_main(self, fragment):
         out = io.StringIO()
-        argv = ["stashDiscoverRavend.py", json.dumps(fragment)]
+        argv = ["stashDiscoverLite.py", json.dumps(fragment)]
         with contextlib.redirect_stdout(out):
             backend_main.main(self.dir, argv)
         return out.getvalue()
@@ -735,7 +735,7 @@ class ProtocolTest(unittest.TestCase):
     def test_an_unknown_store_op_is_reported_and_exits(self):
         out = io.StringIO()
         argv = [
-            "stashDiscoverRavend.py",
+            "stashDiscoverLite.py",
             json.dumps({"args": {"mode": "store", "op": "nope"}}),
         ]
         with contextlib.redirect_stdout(out):
@@ -749,4 +749,4 @@ class ProtocolTest(unittest.TestCase):
 
 class IdentityTest(unittest.TestCase):
     def test_plugin_id_is_the_plugin_id(self):
-        self.assertEqual(backend.PLUGIN_ID, "stashDiscover-ravend")
+        self.assertEqual(backend.PLUGIN_ID, "stashDiscoverLite")

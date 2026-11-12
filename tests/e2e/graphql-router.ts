@@ -50,7 +50,7 @@ export async function installGraphQLRouter(
 ): Promise<void> {
   // Covers are served from the plugin asset route after `image.ensure`; the
   // files do not exist on the test host, so answer them here.
-  await page.route("**/plugin/stashDiscover-ravend/assets/cache/**", (route) =>
+  await page.route("**/plugin/stashDiscoverLite/assets/cache/**", (route) =>
     route.fulfill({ status: 200, contentType: "image/png", body: PIXEL })
   );
 

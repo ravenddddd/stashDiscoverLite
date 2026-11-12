@@ -129,7 +129,7 @@ afterEach(() => {
 describe("the modal frame", () => {
   it("marks a scene that is not out yet in the header", () => {
     open({ index: 0, count: 1, title: "Soon", upcoming: true });
-    const badge = document.querySelector(".modal-title .sdr-modal-upcoming");
+    const badge = document.querySelector(".modal-title .sdl-modal-upcoming");
     expect(badge?.textContent).toBe("Preview");
     // At the head of the title, not trailing it.
     expect(document.querySelector(".modal-title")?.firstElementChild).toBe(
@@ -141,35 +141,35 @@ describe("the modal frame", () => {
     // The title is its own box: the header lays the badge and the text out as
     // two flex items, so the badge centres against the line box.
     expect(
-      document.querySelector(".modal-title .sdr-modal-title-text")?.textContent
+      document.querySelector(".modal-title .sdl-modal-title-text")?.textContent
     ).toBe("Soon");
 
     open({ index: 0, count: 1, title: "Out" });
-    expect(document.querySelector(".sdr-modal-upcoming")).toBeNull();
+    expect(document.querySelector(".sdl-modal-upcoming")).toBeNull();
   });
 
   it("renders nothing until opened, then the native modal and body", () => {
-    expect(document.querySelector(".sdr-scene-modal")).toBeNull();
+    expect(document.querySelector(".sdl-scene-modal")).toBeNull();
 
     open({ index: -1, count: 0, title: "A Scene" });
 
-    expect(document.querySelector(".sdr-scene-modal")).not.toBeNull();
+    expect(document.querySelector(".sdl-scene-modal")).not.toBeNull();
     expect(document.querySelector(".modal-title")?.textContent).toBe("A Scene");
     expect(document.querySelector(".modal-body")).not.toBeNull();
     expect(document.querySelector(".modal-footer")).not.toBeNull();
     // The body is React: carousel, details and search, no DOM hosts.
-    expect(document.querySelector(".modal-body .sdr-carousel")).not.toBeNull();
+    expect(document.querySelector(".modal-body .sdl-carousel")).not.toBeNull();
     expect(document.querySelector(".modal-body .detail-group")).not.toBeNull();
     expect(
-      document.querySelector(".modal-body .sdr-search-panel")
+      document.querySelector(".modal-body .sdl-search-panel")
     ).not.toBeNull();
-    expect(document.querySelector(".sdr-modal-body-host")).toBeNull();
+    expect(document.querySelector(".sdl-modal-body-host")).toBeNull();
   });
 
   it("shows the fetching-shots label until the gallery answers", () => {
     open({ index: 0, count: 1, title: "A Scene" });
     expect(
-      document.querySelector(".sdr-carousel-shots-loading")
+      document.querySelector(".sdl-carousel-shots-loading")
     ).not.toBeNull();
 
     // The corner badge needs an image on the stage; the empty hero has its
@@ -178,19 +178,19 @@ describe("the modal frame", () => {
       useCarousel.getState().setImages(["https://img.example/a.jpg"]);
       useCarousel.getState().setShots("none");
     });
-    expect(document.querySelector(".sdr-carousel-shots-loading")).toBeNull();
-    expect(document.querySelector(".sdr-carousel-noshots")?.textContent).toBe(
+    expect(document.querySelector(".sdl-carousel-shots-loading")).toBeNull();
+    expect(document.querySelector(".sdl-carousel-noshots")?.textContent).toBe(
       "No screenshots"
     );
   });
 
   it("remounts the body for every open", () => {
     open({ index: 0, count: 1 });
-    const panel = document.querySelector(".sdr-search-panel");
+    const panel = document.querySelector(".sdl-search-panel");
     panel?.setAttribute("data-test", "old");
     open({ index: 1, count: 2 });
     expect(
-      document.querySelector(".sdr-search-panel")?.getAttribute("data-test")
+      document.querySelector(".sdl-search-panel")?.getAttribute("data-test")
     ).toBeNull();
   });
 
@@ -205,10 +205,10 @@ describe("the modal frame", () => {
   it("shows scene arrows only with several scenes and disables them at the ends", () => {
     open({ index: 0, count: 3 });
     const prev = document.querySelector(
-      ".sdr-modal-nav-prev"
+      ".sdl-modal-nav-prev"
     ) as HTMLButtonElement;
     const next = document.querySelector(
-      ".sdr-modal-nav-next"
+      ".sdl-modal-nav-next"
     ) as HTMLButtonElement;
     expect(prev.disabled).toBe(true);
     expect(next.disabled).toBe(false);
@@ -222,7 +222,7 @@ describe("the modal frame", () => {
       closeSceneModal();
     });
     open({ index: -1, count: 0 });
-    expect(document.querySelector(".sdr-modal-nav")).toBeNull();
+    expect(document.querySelector(".sdl-modal-nav")).toBeNull();
   });
 
   it("closes on Escape", () => {

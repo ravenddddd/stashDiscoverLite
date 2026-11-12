@@ -45,9 +45,9 @@ afterEach(() => {
 describe("renderOverview", () => {
   it("renders a section per shown module with its loading state", () => {
     const content = renderTree(React.createElement(OverviewView)).container;
-    const sections = content.querySelectorAll(".sdr-dp-sec");
+    const sections = content.querySelectorAll(".sdl-dp-sec");
     expect(sections.length).toBeGreaterThan(3);
-    expect(content.querySelector(".sdr-dp-state")).not.toBeNull();
+    expect(content.querySelector(".sdl-dp-state")).not.toBeNull();
   });
 });
 

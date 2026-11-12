@@ -275,7 +275,7 @@ function PluginSettingsSection(): unknown {
             switches together decide what every read uses. The add button opens
             Stash's own metadata-providers tab; the stash-box section carries
             `id="stash-boxes"`, which the browser's fragment scrolling honours. */}
-        <div className="setting sdr-setting-block">
+        <div className="setting sdl-setting-block">
           <div>
             <h3>{t("dp.settings.source")}</h3>
             <div className="sub-heading">{t("dp.settings.sourceHint")}</div>
@@ -310,11 +310,11 @@ function PluginSettingsSection(): unknown {
             // The same icon toggle as the toolbar's released filter, at the
             // default layer: the word before it names the state, and the
             // button's pressed look repeats it.
-            <span className="sdr-dp-setting-controls">
-              <span className="sdr-dp-setting-state">{upcomingLabel}</span>
+            <span className="sdl-dp-setting-controls">
+              <span className="sdl-dp-setting-state">{upcomingLabel}</span>
               <Button
                 variant={releasedOnly ? "primary" : "secondary"}
-                className="sdr-released-session"
+                className="sdl-released-session"
                 aria-pressed={releasedOnly}
                 aria-label={upcomingLabel}
                 onClick={() => {
@@ -332,11 +332,11 @@ function PluginSettingsSection(): unknown {
           sub={t("dp.settings.cacheOnlyHint")}
         >
           {cfg ? (
-            <span className="sdr-dp-setting-controls">
-              <span className="sdr-dp-setting-state">{cacheLabel}</span>
+            <span className="sdl-dp-setting-controls">
+              <span className="sdl-dp-setting-state">{cacheLabel}</span>
               <Button
                 variant={cacheForced || cacheDefault ? "primary" : "secondary"}
-                className="sdr-cache-toggle"
+                className="sdl-cache-toggle"
                 aria-pressed={cacheForced || cacheDefault}
                 aria-label={cacheLabel}
                 disabled={cacheForced}
@@ -357,13 +357,13 @@ function PluginSettingsSection(): unknown {
           {/* The tri-state filter's default layer: the word before the button
               names it, the button's glyph and colour repeat it. */}
           {cfg ? (
-            <span className="sdr-dp-setting-controls">
-              <span className="sdr-dp-setting-state">
+            <span className="sdl-dp-setting-controls">
+              <span className="sdl-dp-setting-state">
                 {t(`state.${sceneDefault}`)}
               </span>
               <Button
                 variant={STATE_LOOK[sceneDefault].variant}
-                className="sdr-state-toggle"
+                className="sdl-state-toggle"
                 aria-label={t(`state.${sceneDefault}`)}
                 onClick={() => {
                   save("sceneState", nextSceneState(sceneDefault));
@@ -382,8 +382,8 @@ function PluginSettingsSection(): unknown {
           {/* The performers page's gender bucket default. The toolbar's
               control cycles the same three values. */}
           {cfg ? (
-            <span className="sdr-dp-setting-controls">
-              <span className="sdr-dp-setting-state">
+            <span className="sdl-dp-setting-controls">
+              <span className="sdl-dp-setting-state">
                 {genderLabel(perfFilter.gender)}
               </span>
               <PerformerGenderButton
@@ -401,8 +401,8 @@ function PluginSettingsSection(): unknown {
           sub={t("dp.settings.perfTransHint")}
         >
           {cfg ? (
-            <span className="sdr-dp-setting-controls">
-              <span className="sdr-dp-setting-state">
+            <span className="sdl-dp-setting-controls">
+              <span className="sdl-dp-setting-state">
                 {t(
                   perfFilter.trans
                     ? "dp.perfFilter.trans.on"
@@ -424,8 +424,8 @@ function PluginSettingsSection(): unknown {
           sub={t("dp.settings.perfLibHint")}
         >
           {cfg ? (
-            <span className="sdr-dp-setting-controls">
-              <span className="sdr-dp-setting-state">
+            <span className="sdl-dp-setting-controls">
+              <span className="sdl-dp-setting-state">
                 {t(
                   perfFilter.lib
                     ? "dp.perfFilter.lib.on"
@@ -464,7 +464,7 @@ function PluginSettingsSection(): unknown {
               setAfter(next);
               setAfterDecision(next).catch(() => {
                 setAfter(previous);
-                console.warn("[SDR] modal preference not saved");
+                console.warn("[SDL] modal preference not saved");
               });
               notifyPage();
             }}
@@ -481,7 +481,7 @@ function PluginSettingsSection(): unknown {
           sub={t("dp.settings.indexerHint")}
         >
           {cfg ? (
-            <span className="sdr-dp-setting-controls">
+            <span className="sdl-dp-setting-controls">
               <IndexerStatus
                 type={indexerType}
                 url={indexerUrl}
@@ -489,7 +489,7 @@ function PluginSettingsSection(): unknown {
                 on={indexerOn()}
               />
               <Switch
-                id="sdr-dp-indexer-enabled"
+                id="sdl-dp-indexer-enabled"
                 checked={indexerOn()}
                 onChange={(on) => save("indexerEnabled", on)}
               />
@@ -528,7 +528,7 @@ function PluginSettingsSection(): unknown {
           sub={t("dp.settings.downloaderHint")}
         >
           {cfg ? (
-            <span className="sdr-dp-setting-controls">
+            <span className="sdl-dp-setting-controls">
               <DownloaderStatus
                 url={downloaderUrl}
                 username={downloaderUsername}
@@ -537,7 +537,7 @@ function PluginSettingsSection(): unknown {
                 on={downloaderOn()}
               />
               <Switch
-                id="sdr-dp-downloader-enabled"
+                id="sdl-dp-downloader-enabled"
                 checked={downloaderOn()}
                 onChange={(on) => save("downloaderEnabled", on)}
               />
@@ -842,14 +842,14 @@ function SyncSection(): unknown {
         />
       </Setting>
       <Setting heading={t("dp.sync.enabled")} sub={t("dp.sync.enabledHint")}>
-        <span className="sdr-dp-setting-controls sdr-sync-controls">
-          <span className="sdr-dp-syncstate">
+        <span className="sdl-dp-setting-controls sdl-sync-controls">
+          <span className="sdl-dp-syncstate">
             {worker?.running
               ? t("dp.sync.running", { pid: worker.pid ?? "?" })
               : t("dp.sync.stopped")}
           </span>
           <Switch
-            id="sdr-dp-sync-enabled"
+            id="sdl-dp-sync-enabled"
             checked={flag("syncEnabled", true)}
             disabled={busy !== ""}
             onChange={(on) => daemon(on ? "start" : "stop")}
@@ -882,7 +882,7 @@ function IgnoredCount(props: {
 }): unknown {
   if (!props.value) {
     return (
-      <span className="sdr-source-count" title={props.label}>
+      <span className="sdl-source-count" title={props.label}>
         <Icon icon={props.icon} />
         <span>{props.value}</span>
       </span>
@@ -890,7 +890,7 @@ function IgnoredCount(props: {
   }
   return (
     <a
-      className="sdr-source-count"
+      className="sdl-source-count"
       href={entityStateListUrl(props.kind, "ignored", props.endpoint)}
       title={props.label}
       aria-label={props.label}
@@ -952,16 +952,16 @@ function IgnoredEntitiesSection(): unknown {
       {rows === null ? null : sources.length === 0 ? (
         <p className="text-muted">{t("dp.settings.ignored.empty")}</p>
       ) : (
-        <div className="sdr-source-list">
+        <div className="sdl-source-list">
           {sources.map(([endpoint, counts]) => (
-            <div className="sdr-source-row" key={endpoint}>
-              <span className="sdr-source-who">
-                <span className="sdr-source-name">
+            <div className="sdl-source-row" key={endpoint}>
+              <span className="sdl-source-who">
+                <span className="sdl-source-name">
                   {boxNameForEndpoint(endpoint)}
                 </span>
-                <span className="sdr-source-endpoint">{endpoint}</span>
+                <span className="sdl-source-endpoint">{endpoint}</span>
               </span>
-              <span className="sdr-source-counts">
+              <span className="sdl-source-counts">
                 <IgnoredCount
                   kind="performer"
                   endpoint={endpoint}
@@ -1021,7 +1021,7 @@ function FavoritesSection(): unknown {
 
 export function SettingsView(): unknown {
   return (
-    <div className="sdr-dp-settings">
+    <div className="sdl-dp-settings">
       <PluginSettingsSection />
 
       <FavoritesSection />

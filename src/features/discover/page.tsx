@@ -104,13 +104,13 @@ function PageHead(): unknown {
   };
 
   return (
-    <div className="sdr-dp-head">
-      <h2 className="sdr-dp-title">
+    <div className="sdl-dp-head">
+      <h2 className="sdl-dp-title">
         <Icon icon={faSatelliteDish} />
         <span>{t("dp.shell.title")}</span>
       </h2>
       <PageTabs />
-      <span className="sdr-dp-head-tools">
+      <span className="sdl-dp-head-tools">
         {/* The source first, then the three filters in the order every toolbar
             draws them: released, cached, state. */}
         <SourcePicker onChanged={reloadForSource} />
@@ -129,7 +129,7 @@ function PageTabs(): unknown {
     : _dp.view;
   return (
     <Tabs
-      className="sdr-dp-tabs"
+      className="sdl-dp-tabs"
       active={active}
       onSelect={switchView}
       entries={[
@@ -192,10 +192,10 @@ function ViewHost(): unknown {
   const noBox =
     view !== "settings" &&
     !_dp.d.latest &&
-    (_dp.err.latest as { sdrKind?: string } | null)?.sdrKind === "no-box";
+    (_dp.err.latest as { sdlKind?: string } | null)?.sdlKind === "no-box";
   return (
     <div
-      className="sdr-dp-content"
+      className="sdl-dp-content"
       ref={(element: HTMLDivElement | null) => {
         _dp.refs.content = element;
       }}
@@ -713,7 +713,7 @@ export function switchView(view: string): void {
     /* a blocked history write still switches the view on screen */
   }
   try {
-    if (_dp.refs.content?.closest(".sdr-dp-page")) {
+    if (_dp.refs.content?.closest(".sdl-dp-page")) {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   } catch {
@@ -1365,7 +1365,7 @@ export function Page(props: PageRouteProps = {}): unknown {
 
   return (
     <div
-      className="sdr-dp-page"
+      className="sdl-dp-page"
       data-csize={String(_dp.csize)}
       ref={(element: HTMLDivElement | null) => {
         _dp.refs.page = element;
@@ -1382,7 +1382,7 @@ export function Page(props: PageRouteProps = {}): unknown {
  * `document.body`, outside the page's scope.
  */
 function applyCardSize(): void {
-  for (const node of document.querySelectorAll(".sdr-dp-modal-scenes")) {
+  for (const node of document.querySelectorAll(".sdl-dp-modal-scenes")) {
     node.setAttribute("data-csize", String(_dp.csize));
   }
 }

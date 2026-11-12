@@ -98,7 +98,7 @@ export function DetailTitle(props: {
 export function SourceCloud(): unknown {
   return (
     <span
-      className="sdr-title-cloud"
+      className="sdl-title-cloud"
       title={t("detail.notInLibrary")}
       aria-label={t("detail.notInLibrary")}
     >
@@ -167,7 +167,7 @@ export function DetailImage(props: {
   }, [props.src]);
 
   const className =
-    `sdr-detail-image${loaded ? "" : " is-pending"}` +
+    `sdl-detail-image${loaded ? "" : " is-pending"}` +
     (props.className ? ` ${props.className}` : "");
 
   return (
@@ -186,7 +186,7 @@ export function DetailImage(props: {
         onError={() => setLoaded(true)}
       />
       {loaded ? null : (
-        <span className="sdr-detail-image-spinner" role="status">
+        <span className="sdl-detail-image-spinner" role="status">
           <Spinner animation="border" />
           <span className="sr-only">{t("dp.state.loading")}</span>
         </span>

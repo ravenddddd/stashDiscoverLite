@@ -92,7 +92,7 @@ describe("the scene card's popover row", () => {
   it("keeps the decision button out of Bootstrap's flex stretch", () => {
     const popovers = row("wanted");
     expect(popovers).not.toBeNull();
-    const button = popovers?.querySelector(".sdr-card-decision .btn");
+    const button = popovers?.querySelector(".sdl-card-decision .btn");
     expect(button).not.toBeNull();
     // No direct `.btn` child anywhere in the row: that is exactly what keeps
     // `.btn-group > .btn { flex: 1 1 auto }` from stretching any of them.
@@ -109,22 +109,22 @@ describe("the scene card's popover row", () => {
     const wanted = row("wanted");
     expect(
       wanted
-        ?.querySelector(".sdr-card-decision .btn")
+        ?.querySelector(".sdl-card-decision .btn")
         ?.getAttribute("aria-label")
     ).toBe("Wanted");
     expect(
-      wanted?.querySelector(".sdr-card-decision svg")?.getAttribute("data-icon")
+      wanted?.querySelector(".sdl-card-decision svg")?.getAttribute("data-icon")
     ).toBe("star");
 
     const ignored = row("ignored");
     expect(
       ignored
-        ?.querySelector(".sdr-card-decision .btn")
+        ?.querySelector(".sdl-card-decision .btn")
         ?.getAttribute("aria-label")
     ).toBe("Ignored");
     expect(
       ignored
-        ?.querySelector(".sdr-card-decision svg")
+        ?.querySelector(".sdl-card-decision svg")
         ?.getAttribute("data-icon")
     ).toBe("eye-slash");
   });
@@ -132,6 +132,6 @@ describe("the scene card's popover row", () => {
   it("leaves the row untouched when there is no decision", () => {
     const popovers = row(null);
     expect(popovers).not.toBeNull();
-    expect(popovers?.querySelector(".sdr-card-decision")).toBeNull();
+    expect(popovers?.querySelector(".sdl-card-decision")).toBeNull();
   });
 });

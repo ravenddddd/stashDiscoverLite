@@ -18,7 +18,7 @@ const DIST = path.join(ROOT, "dist");
 const pkg = JSON.parse(
   fs.readFileSync(path.join(ROOT, "package.json"), "utf8")
 ) as { version: string };
-const ID = "stashDiscover-ravend";
+const ID = "stashDiscoverLite";
 
 const manifestText = fs.readFileSync(path.join(DIST, `${ID}.yml`), "utf8");
 const manifest = load(manifestText) as Record<string, unknown>;
@@ -70,7 +70,7 @@ describe("the manifest", () => {
   it("runs a Python entry point that exists", () => {
     const script = exec[exec.length - 1] ?? "";
     const name = path.basename(script);
-    expect(script).toContain("stashDiscoverRavend.py");
+    expect(script).toContain("stashDiscoverLite.py");
     expect(fs.existsSync(path.join(DIST, name)), name).toBe(true);
   });
 
@@ -142,7 +142,7 @@ describe("the bundles", () => {
     for (const file of ui.javascript) {
       const source = fs.readFileSync(path.join(DIST, file), "utf8");
       expect(() => new Function(source)).not.toThrow();
-      expect(source).toContain("sdr");
+      expect(source).toContain("sdl");
     }
   });
 
@@ -151,7 +151,7 @@ describe("the bundles", () => {
       .map((file) => fs.readFileSync(path.join(DIST, file), "utf8"))
       .join("\n");
     expect(css.length).toBeGreaterThan(1000);
-    expect(css).toContain(".sdr-");
+    expect(css).toContain(".sdl-");
     expect(css).not.toContain(".ssd-");
   });
 
@@ -164,8 +164,8 @@ describe("the bundles", () => {
     expect(css).toContain("var(--primary)");
     expect(css).not.toContain("#137cbd");
     expect(css).not.toContain("#0f9960");
-    expect(css).not.toContain("--sdr-sx-acc");
-    expect(css).not.toContain("--sdr-sx-gr");
+    expect(css).not.toContain("--sdl-sx-acc");
+    expect(css).not.toContain("--sdl-sx-gr");
   });
 });
 
@@ -181,11 +181,22 @@ describe("the rename", () => {
   }
 
   it("leaves no reference to the old plugin ID", () => {
-    // `stashDiscoverLite` is the page's own address, not the old plugin id.
-    expectAbsent(/\/plugins\/stashDiscover(?!-ravend|Lite)/);
+    // The page address and the plugin ID are both `stashDiscoverLite` now;
+    // the old fork's ID must be gone from every packaged file.
+    expectAbsent(/stashDiscover-ravend/i);
+    expectAbsent(/\/plugins\/stashDiscover(?!Lite)/);
     expectAbsent(/\/plugin\/stashDiscover\//);
     expectAbsent(/stashDiscover\.(yml|js|css|py)/);
     expectAbsent(/"stashDiscover"/);
+  });
+
+  it("leaves no reference to the old sdr prefix", () => {
+    // The prefix moved with the ID: classes, storage keys, events and the
+    // build-time constant all say sdl now.
+    expectAbsent(/\bsdr-/);
+    expectAbsent(/\bSDR\b/);
+    expectAbsent(/\bsdr\b/);
+    expectAbsent(/__SDR_/);
   });
 
   it("leaves no reference to the old globals or storage keys", () => {
@@ -200,9 +211,9 @@ describe("the rename", () => {
   });
 
   it("leaves no theme variables outside the new namespace", () => {
-    // `--sdr-sx-*` is the renamed form; a bare `--sx-*` would be a variable the
+    // `--sdl-sx-*` is the renamed form; a bare `--sx-*` would be a variable the
     // theme writer and the stylesheet no longer agree on.
-    expectAbsent(/(?<!sdr-)--sx-/);
+    expectAbsent(/(?<!sdl-)--sx-/);
   });
 
   it("leaves no old event or data-attribute names", () => {

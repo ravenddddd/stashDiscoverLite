@@ -94,7 +94,7 @@ export function setSearchPanelHandlers(next: SearchPanelHandlers): void {
 }
 
 function modalBody(): HTMLElement | null {
-  return document.querySelector<HTMLElement>(".sdr-scene-modal .modal-body");
+  return document.querySelector<HTMLElement>(".sdl-scene-modal .modal-body");
 }
 
 /** The search section is the last one, so its status has to be scrolled to. */
@@ -138,13 +138,13 @@ function SearchBar(props: {
     ? searchKindLabel(currentKind)
     : t("search.kind.custom");
   return (
-    <div className="sdr-search-bar" data-sdr-search-bar="" ref={props.barRef}>
+    <div className="sdl-search-bar" data-sdl-search-bar="" ref={props.barRef}>
       <div className="clearable-input-group search-term-input">
         <FormControl
           ref={props.inputRef}
           type="text"
           className="clearable-text-field"
-          data-sdr-search-input=""
+          data-sdl-search-input=""
           value={props.value}
           placeholder={t("search.placeholder")}
           onInput={(event: { target: { value: string } }) =>
@@ -157,23 +157,23 @@ function SearchBar(props: {
           }}
         />
       </div>
-      <Dropdown className="sdr-search-kind">
-        <DropdownToggle variant="secondary" data-sdr-search-kind="">
+      <Dropdown className="sdl-search-kind">
+        <DropdownToggle variant="secondary" data-sdl-search-kind="">
           {label}
         </DropdownToggle>
-        <DropdownMenu className="sdr-search-kind-menu">
+        <DropdownMenu className="sdl-search-kind-menu">
           {props.candidates.map((candidate) => (
             <DropdownItem
               key={`${candidate.kind}-${candidate.q}`}
-              className="sdr-search-kind-item"
+              className="sdl-search-kind-item"
               active={candidate.q === props.value.trim()}
               title={candidate.q}
               onClick={() => props.onPick(candidate)}
             >
-              <span className="sdr-search-kind-label">
+              <span className="sdl-search-kind-label">
                 {searchKindLabel(candidate.kind) || candidate.kind}
               </span>
-              <span className="text-muted sdr-search-kind-q">
+              <span className="text-muted sdl-search-kind-q">
                 {candidate.q}
               </span>
             </DropdownItem>
@@ -321,19 +321,19 @@ function ResultRow(props: {
           : 0;
 
   return (
-    <tr className="sdr-search-item">
+    <tr className="sdl-search-item">
       {shows("badge") ? (
-        <td className="sdr-search-badge-cell">
+        <td className="sdl-search-badge-cell">
           {factor === null ? (
             <Badge
               variant="secondary"
-              className="sdr-search-badge sdr-search-badge-unknown"
+              className="sdl-search-badge sdl-search-badge-unknown"
             >
               ???
             </Badge>
           ) : (
             <Badge
-              className="sdr-search-badge"
+              className="sdl-search-badge"
               style={{ backgroundColor: badgeBackground(factor) }}
             >
               {discount === 0 ? "100%" : `-${discount}%`}
@@ -341,31 +341,31 @@ function ResultRow(props: {
           )}
         </td>
       ) : null}
-      <td className="sdr-search-item-title" title={res.title || ""}>
+      <td className="sdl-search-item-title" title={res.title || ""}>
         {title}
       </td>
       {shows("indexer") ? (
-        <td className="sdr-search-item-indexer" title={source}>
+        <td className="sdl-search-item-indexer" title={source}>
           {source}
         </td>
       ) : null}
       {shows("age") ? (
-        <td className="text-end sdr-search-item-age">
+        <td className="text-end sdl-search-item-age">
           {relativeAge(res.pub_date) || "—"}
         </td>
       ) : null}
       {shows("size") ? (
-        <td className="text-end sdr-search-item-size">
+        <td className="text-end sdl-search-item-size">
           {res.size_human || ""}
         </td>
       ) : null}
       {shows("seeders") ? (
-        <td className="text-end sdr-search-item-seeders">{seeders}</td>
+        <td className="text-end sdl-search-item-seeders">{seeders}</td>
       ) : null}
       {shows("leechers") ? (
-        <td className="text-end sdr-search-item-leechers">{leechers}</td>
+        <td className="text-end sdl-search-item-leechers">{leechers}</td>
       ) : null}
-      <td className="sdr-search-item-actions">
+      <td className="sdl-search-item-actions">
         {res.magnet ? <CopyMagnetButton magnet={res.magnet} /> : null}
         {!res.magnet && res.link ? (
           <Button
@@ -686,7 +686,7 @@ export function SearchPanel(): unknown {
     return (
       <button
         type="button"
-        className="sdr-sort-btn"
+        className="sdl-sort-btn"
         onClick={() => pressSort(key)}
       >
         {label}
@@ -702,7 +702,7 @@ export function SearchPanel(): unknown {
   const pageItems = visible.slice(start, start + advanced.pageSize);
 
   return (
-    <div className="sdr-search-panel">
+    <div className="sdl-search-panel">
       <Notices notices={store.notices} />
 
       {showBar ? (
@@ -733,12 +733,12 @@ export function SearchPanel(): unknown {
             ) : null}
           </>
         ) : (
-          <div className="sdr-search-off">{t("search.indexerOff")}</div>
+          <div className="sdl-search-off">{t("search.indexerOff")}</div>
         )
       ) : null}
 
       {searching ? (
-        <div className="sdr-search-loading">
+        <div className="sdl-search-loading">
           <Spinner animation="border" role="status">
             <span className="sr-only">
               {t("search.loading", { query: input })}
@@ -749,7 +749,7 @@ export function SearchPanel(): unknown {
 
       {results && !searching ? (
         <>
-          <h6 className="sdr-search-header">
+          <h6 className="sdl-search-header">
             {visible.length !== results.items.length
               ? t("search.resultsFiltered", {
                   shown: visible.length,
@@ -759,7 +759,7 @@ export function SearchPanel(): unknown {
           </h6>
 
           {results.truncated ? (
-            <div className="sdr-search-truncated text-muted">
+            <div className="sdl-search-truncated text-muted">
               {t("search.truncated", {
                 count: results.count,
                 shown: results.shown,
@@ -768,14 +768,14 @@ export function SearchPanel(): unknown {
           ) : null}
 
           {pageItems.length ? (
-            <div className="sdr-search-list">
-              <Table striped className="sdr-search-table">
+            <div className="sdl-search-list">
+              <Table striped className="sdl-search-table">
                 <thead>
                   <tr>
                     {hiddenColumns.includes("badge") ? null : (
-                      <th className="sdr-search-badge-cell" />
+                      <th className="sdl-search-badge-cell" />
                     )}
-                    <th className="sdr-search-col-title">
+                    <th className="sdl-search-col-title">
                       {sortButton(t("search.col.title"), "title")}
                     </th>
                     {hiddenColumns.includes("indexer") ? null : (
@@ -819,7 +819,7 @@ export function SearchPanel(): unknown {
           ) : null}
 
           {totalPages > 1 ? (
-            <div className="sdr-search-pager">
+            <div className="sdl-search-pager">
               <Pagination
                 itemsPerPage={advanced.pageSize}
                 currentPage={page}

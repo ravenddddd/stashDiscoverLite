@@ -124,9 +124,9 @@ describe("the card", () => {
     const modal = dialog();
 
     await waitFor(() => {
-      expect(modal.querySelector(".sdr-state-card-slot")).not.toBeNull();
+      expect(modal.querySelector(".sdl-state-card-slot")).not.toBeNull();
     });
-    const slot = modal.querySelector(".sdr-state-card-slot") as HTMLElement;
+    const slot = modal.querySelector(".sdl-state-card-slot") as HTMLElement;
     // The empty state: (Any), (None), subscribed, ignored — in Stash's own
     // dialog row markup, which is what the card body's styles are written for.
     await waitFor(() => {
@@ -137,7 +137,7 @@ describe("the card", () => {
     setApplyHandler(handler);
     modal.remove();
     await waitFor(() => {
-      expect(document.querySelector(".sdr-state-card-slot")).toBeNull();
+      expect(document.querySelector(".sdl-state-card-slot")).toBeNull();
     });
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(handler).not.toHaveBeenCalled();
@@ -153,9 +153,9 @@ describe("the card", () => {
     const modal = dialog();
 
     await waitFor(() => {
-      expect(modal.querySelector(".sdr-state-card-slot")).not.toBeNull();
+      expect(modal.querySelector(".sdl-state-card-slot")).not.toBeNull();
     });
-    const slot = modal.querySelector(".sdr-state-card-slot") as HTMLElement;
+    const slot = modal.querySelector(".sdl-state-card-slot") as HTMLElement;
 
     const ignore = [...slot.querySelectorAll(".unselected-object")].find(
       (row) => row.textContent?.includes("Ignore")
@@ -164,22 +164,22 @@ describe("the card", () => {
     fireEvent.click(ignore.querySelector("a") as HTMLElement);
 
     await waitFor(() => {
-      expect(modal.querySelector(".sdr-state-chip")?.textContent).toContain(
+      expect(modal.querySelector(".sdl-state-chip")?.textContent).toContain(
         "Ignore"
       );
     });
     // Ours, in Stash's row, worded by us.
     expect(
-      modal.querySelector(".sdr-state-chip .sdr-state-chip-label")?.textContent
+      modal.querySelector(".sdl-state-chip .sdl-state-chip-label")?.textContent
     ).toBe("State is Ignore");
     // The chosen row moved to the chosen list.
     expect(slot.querySelector(".selected-object")?.textContent).toContain(
       "Ignore"
     );
 
-    (modal.querySelector(".sdr-state-chip button") as HTMLElement).click();
+    (modal.querySelector(".sdl-state-chip button") as HTMLElement).click();
     await waitFor(() => {
-      expect(modal.querySelector(".sdr-state-chip")).toBeNull();
+      expect(modal.querySelector(".sdl-state-chip")).toBeNull();
     });
     // And the card is back to nothing chosen.
     expect(slot.querySelector(".selected-object")).toBeNull();
@@ -199,20 +199,20 @@ describe("the card", () => {
     modal.querySelector(".criterion-list")?.appendChild(clearAll);
 
     await waitFor(() => {
-      expect(modal.querySelector(".sdr-state-card-slot")).not.toBeNull();
+      expect(modal.querySelector(".sdl-state-card-slot")).not.toBeNull();
     });
-    const slot = modal.querySelector(".sdr-state-card-slot") as HTMLElement;
+    const slot = modal.querySelector(".sdl-state-card-slot") as HTMLElement;
     const ignore = [...slot.querySelectorAll(".unselected-object")].find(
       (row) => row.textContent?.includes("Ignore")
     ) as HTMLElement;
     fireEvent.click(ignore.querySelector("a") as HTMLElement);
 
     await waitFor(() => {
-      expect(modal.querySelector(".sdr-state-chip")).not.toBeNull();
+      expect(modal.querySelector(".sdl-state-chip")).not.toBeNull();
     });
     fireEvent.click(clearAll);
     await waitFor(() => {
-      expect(modal.querySelector(".sdr-state-chip")).toBeNull();
+      expect(modal.querySelector(".sdl-state-chip")).toBeNull();
     });
     expect(slot.querySelector(".selected-object")).toBeNull();
     modal.remove();
@@ -226,9 +226,9 @@ describe("the card", () => {
     setApplyHandler(handler);
 
     await waitFor(() => {
-      expect(modal.querySelector(".sdr-state-card-slot")).not.toBeNull();
+      expect(modal.querySelector(".sdl-state-card-slot")).not.toBeNull();
     });
-    const slot = modal.querySelector(".sdr-state-card-slot") as HTMLElement;
+    const slot = modal.querySelector(".sdl-state-card-slot") as HTMLElement;
     const ignore = [...slot.querySelectorAll(".unselected-object")].find(
       (row) => row.textContent?.includes("Ignore")
     ) as HTMLElement;

@@ -48,12 +48,12 @@ function OptionMenu(props: {
     props.options.length > 0 && props.selected.length === props.options.length;
 
   return (
-    <Dropdown autoClose="outside" className="sdr-adv-select">
+    <Dropdown autoClose="outside" className="sdl-adv-select">
       <DropdownToggle variant="secondary" size="sm">
         {props.summary}
       </DropdownToggle>
-      <DropdownMenu className="sdr-adv-menu">
-        <div className="sdr-adv-menu-search">
+      <DropdownMenu className="sdl-adv-menu">
+        <div className="sdl-adv-menu-search">
           <FormControl
             size="sm"
             type="text"
@@ -68,10 +68,10 @@ function OptionMenu(props: {
             }
           />
         </div>
-        <div className="sdr-adv-menu-list">
+        <div className="sdl-adv-menu-list">
           <FormCheck
-            id={`sdr-adv-${props.idPrefix}-all`}
-            className="sdr-adv-option"
+            id={`sdl-adv-${props.idPrefix}-all`}
+            className="sdl-adv-option"
             type="checkbox"
             checked={allSelected}
             onChange={props.onToggleAll}
@@ -80,8 +80,8 @@ function OptionMenu(props: {
           {visible.map((option, index) => (
             <FormCheck
               key={option.value}
-              id={`sdr-adv-${props.idPrefix}-${index}`}
-              className="sdr-adv-option"
+              id={`sdl-adv-${props.idPrefix}-${index}`}
+              className="sdl-adv-option"
               type="checkbox"
               checked={option.locked || props.selected.includes(option.value)}
               disabled={option.locked}
@@ -90,7 +90,7 @@ function OptionMenu(props: {
             />
           ))}
           {!visible.length ? (
-            <span className="sdr-adv-empty text-muted">{props.noMatches}</span>
+            <span className="sdl-adv-empty text-muted">{props.noMatches}</span>
           ) : null}
         </div>
       </DropdownMenu>
@@ -144,17 +144,17 @@ export function SearchAdvancedPanel(props: {
   );
 
   return (
-    <div className="sdr-search-advanced" data-sdr-search-advanced="">
-      <div className="sdr-adv-line">
-        <span className="sdr-adv-line-title">
+    <div className="sdl-search-advanced" data-sdl-search-advanced="">
+      <div className="sdl-adv-line">
+        <span className="sdl-adv-line-title">
           {t("search.advanced.requestFilters")}
         </span>
-        <div className="sdr-adv-group">
-          <span className="sdr-adv-title">
+        <div className="sdl-adv-group">
+          <span className="sdl-adv-title">
             {t("search.advanced.categories")}
           </span>
           {props.categoriesLoading && !props.categories.length ? (
-            <span className="text-muted sdr-adv-hint">
+            <span className="text-muted sdl-adv-hint">
               {t("search.advanced.loading")}
             </span>
           ) : props.categories.length ? (
@@ -182,13 +182,13 @@ export function SearchAdvancedPanel(props: {
               }
             />
           ) : (
-            <span className="text-muted sdr-adv-hint">
+            <span className="text-muted sdl-adv-hint">
               {t("search.advanced.categories.empty")}
             </span>
           )}
         </div>
-        <div className="sdr-adv-group">
-          <span className="sdr-adv-title">{t("search.advanced.indexers")}</span>
+        <div className="sdl-adv-group">
+          <span className="sdl-adv-title">{t("search.advanced.indexers")}</span>
           {props.indexers.length ? (
             <OptionMenu
               idPrefix="indexers"
@@ -217,7 +217,7 @@ export function SearchAdvancedPanel(props: {
               }
             />
           ) : (
-            <span className="text-muted sdr-adv-hint">
+            <span className="text-muted sdl-adv-hint">
               {t("search.advanced.indexers.hint")}
             </span>
           )}
@@ -225,7 +225,7 @@ export function SearchAdvancedPanel(props: {
         <Button
           size="sm"
           variant={xxxPressed ? "primary" : "secondary"}
-          data-sdr-quick-xxx=""
+          data-sdl-quick-xxx=""
           disabled={!xxxPressed && !xxxIds.length}
           title={t("search.advanced.onlyXxx")}
           aria-label={t("search.advanced.onlyXxx")}
@@ -242,12 +242,12 @@ export function SearchAdvancedPanel(props: {
         </Button>
       </div>
 
-      <div className="sdr-adv-line">
-        <span className="sdr-adv-line-title">
+      <div className="sdl-adv-line">
+        <span className="sdl-adv-line-title">
           {t("search.advanced.resultFilters")}
         </span>
-        <div className="sdr-adv-group">
-          <span className="sdr-adv-title">{t("search.columns")}</span>
+        <div className="sdl-adv-group">
+          <span className="sdl-adv-title">{t("search.columns")}</span>
           <OptionMenu
             idPrefix="columns"
             summary={columnsSummary}
@@ -272,7 +272,7 @@ export function SearchAdvancedPanel(props: {
         <Button
           size="sm"
           variant={props.value.onlyFree ? "primary" : "secondary"}
-          data-sdr-only-free=""
+          data-sdl-only-free=""
           aria-pressed={props.value.onlyFree}
           onClick={() =>
             props.onChange({
@@ -286,7 +286,7 @@ export function SearchAdvancedPanel(props: {
         <Button
           size="sm"
           variant={props.value.onlyAlive ? "primary" : "secondary"}
-          data-sdr-only-alive=""
+          data-sdl-only-alive=""
           aria-pressed={props.value.onlyAlive}
           onClick={() =>
             props.onChange({
@@ -300,7 +300,7 @@ export function SearchAdvancedPanel(props: {
         <Button
           size="sm"
           variant="secondary"
-          className="sdr-adv-reset"
+          className="sdl-adv-reset"
           onClick={props.onReset}
         >
           {t("search.advanced.reset")}

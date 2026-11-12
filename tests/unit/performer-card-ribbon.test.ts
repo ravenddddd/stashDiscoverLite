@@ -31,18 +31,18 @@ describe("PerformerCard's ribbon", () => {
   it("names the kind on the element, which is what colours it", () => {
     expect(
       card("Co-star", "co").querySelector(".rating-banner")?.className
-    ).toContain("sdr-card-ribbon-co");
+    ).toContain("sdl-card-ribbon-co");
     expect(
       card("Rank 3", "rank").querySelector(".rating-banner")?.className
-    ).toContain("sdr-card-ribbon-rank");
+    ).toContain("sdl-card-ribbon-rank");
     expect(
       card("2 new", "new").querySelector(".rating-banner")?.className
-    ).toContain("sdr-card-ribbon-new");
+    ).toContain("sdl-card-ribbon-new");
   });
 
   it("defaults to the new-releases colour when no tone is given", () => {
     expect(card("2 new").querySelector(".rating-banner")?.className).toContain(
-      "sdr-card-ribbon-new"
+      "sdl-card-ribbon-new"
     );
   });
 });

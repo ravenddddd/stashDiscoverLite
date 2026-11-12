@@ -15,7 +15,7 @@ import { settingFlag } from "@/config/plugin-settings";
 import { withParam } from "@/lib/url";
 import type { SceneStateFilter } from "@/config/scene-state";
 
-const SESSION_KEY = "SDR:cachePick";
+const SESSION_KEY = "SDL:cachePick";
 const PARAM = "cached";
 
 /**

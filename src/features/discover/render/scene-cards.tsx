@@ -92,7 +92,7 @@ export function DiscoverSceneCard({
       elementRef={(element) => {
         cardRef.current = element;
         if (element) {
-          (element as HTMLDivElement & { __sdrItem?: SceneItem }).__sdrItem =
+          (element as HTMLDivElement & { __sdlItem?: SceneItem }).__sdlItem =
             item;
         }
       }}
@@ -129,7 +129,7 @@ export function SceneGrid(props: {
   const cardWidth = useCardWidth(containerWidth, props.zoomIndex, ZOOM_WIDTHS);
   return (
     <div
-      className={`sdr-card-grid${props.className ? ` ${props.className}` : ""}`}
+      className={`sdl-card-grid${props.className ? ` ${props.className}` : ""}`}
       data-zoom="0"
       ref={(element: HTMLDivElement | null) => {
         gridRef.current = element;

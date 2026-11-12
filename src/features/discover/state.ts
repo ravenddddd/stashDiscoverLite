@@ -17,7 +17,7 @@ import type { PerformerGender } from "@/config/performer-filter";
 import type { SortDir, SortKey } from "@/config/sort";
 import { t } from "@/lib/i18n";
 
-export const LS_PREFIX = "SDR:dp:";
+export const LS_PREFIX = "SDL:dp:";
 
 /** The dataset cache, errors and loading marks live in `pageState`. */
 export interface PageState {
@@ -231,7 +231,7 @@ export function dpSetPrefs(patch: Prefs): boolean {
   } catch (error) {
     // A full quota used to be swallowed, and the change looked applied until
     // the next reload.
-    console.warn("[SDR] prefs write failed:", error);
+    console.warn("[SDL] prefs write failed:", error);
     return false;
   }
 }

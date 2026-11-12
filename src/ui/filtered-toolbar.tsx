@@ -185,7 +185,7 @@ export function FilteredToolbar(props: {
           the scene filters that follow. */}
       {props.filters}
       {props.filters ? (
-        <span className="sdr-filter-divider" aria-hidden="true" />
+        <span className="sdl-filter-divider" aria-hidden="true" />
       ) : null}
 
       {/* The released-only switch: on by default, matching the catalogue's
@@ -194,12 +194,12 @@ export function FilteredToolbar(props: {
           the variant (a primary fill); the tooltip carries the words. */}
       {props.showReleased === false ? null : (
         <OverlayTrigger
-          overlay={<Tooltip id="sdr-released-tooltip">{releasedLabel}</Tooltip>}
+          overlay={<Tooltip id="sdl-released-tooltip">{releasedLabel}</Tooltip>}
         >
           <Button
             variant={props.releasedOnly ? "primary" : "secondary"}
-            className="sdr-released-toggle"
-            data-sdr-released-toggle=""
+            className="sdl-released-toggle"
+            data-sdl-released-toggle=""
             aria-pressed={props.releasedOnly}
             aria-label={releasedLabel}
             onClick={() => props.onReleasedOnly(!props.releasedOnly)}
@@ -214,14 +214,14 @@ export function FilteredToolbar(props: {
         // hangs on this wrapper instead of the button itself.
         <OverlayTrigger
           overlay={
-            <Tooltip id="sdr-cache-locked-tip">{cacheLockedLabel}</Tooltip>
+            <Tooltip id="sdl-cache-locked-tip">{cacheLockedLabel}</Tooltip>
           }
         >
-          <span className="sdr-locked-toggle">
+          <span className="sdl-locked-toggle">
             <Button
               variant="primary"
-              className="sdr-cache-toggle"
-              data-sdr-cache-toggle=""
+              className="sdl-cache-toggle"
+              data-sdl-cache-toggle=""
               aria-pressed={true}
               aria-label={cacheLockedLabel}
               disabled
@@ -233,15 +233,15 @@ export function FilteredToolbar(props: {
       ) : props.cacheOnly !== undefined && props.onCacheOnly ? (
         <OverlayTrigger
           overlay={
-            <Tooltip id="sdr-cache-tooltip">
+            <Tooltip id="sdl-cache-tooltip">
               {t(props.cacheOnly ? "dp.cache.on" : "dp.cache.off")}
             </Tooltip>
           }
         >
           <Button
             variant={props.cacheOnly ? "primary" : "secondary"}
-            className="sdr-cache-toggle"
-            data-sdr-cache-toggle=""
+            className="sdl-cache-toggle"
+            data-sdl-cache-toggle=""
             aria-pressed={props.cacheOnly}
             aria-label={t(props.cacheOnly ? "dp.cache.on" : "dp.cache.off")}
             onClick={() => props.onCacheOnly?.(!props.cacheOnly)}
@@ -267,7 +267,7 @@ export function FilteredToolbar(props: {
       {/* Stash's own muted text colour: the line is a note beside the
           controls, and native's secondary text is what "quiet" means here. */}
       {props.status ? (
-        <span className="sdr-toolbar-status text-muted">{props.status}</span>
+        <span className="sdl-toolbar-status text-muted">{props.status}</span>
       ) : null}
     </ButtonToolbar>
   );

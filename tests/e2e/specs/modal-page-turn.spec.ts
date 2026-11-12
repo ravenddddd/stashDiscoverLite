@@ -14,17 +14,17 @@ test("the dialog turns the list's page and opens its first card", async ({
 }) => {
   await installGraphQLRouter(page);
   await page.goto("/plugins/stashDiscoverLite/films?mode=newest");
-  await expect(page.locator(".sdr-dp-page")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".sdl-dp-page")).toBeVisible({ timeout: 20_000 });
 
-  const cards = page.locator(".sdr-dp-page .sdr-scene-card");
+  const cards = page.locator(".sdl-dp-page .sdl-scene-card");
   await expect(cards.first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(".sdr-tab-footer .sdr-pager")).toBeVisible({
+  await expect(page.locator(".sdl-tab-footer .sdl-pager")).toBeVisible({
     timeout: 30_000,
   });
 
   // The page's last card is the dialog's right edge.
   await cards.last().click();
-  const title = page.locator(".sdr-scene-modal .modal-title");
+  const title = page.locator(".sdl-scene-modal .modal-title");
   await expect(title).toBeVisible({ timeout: 20_000 });
   const before = await title.innerText();
 

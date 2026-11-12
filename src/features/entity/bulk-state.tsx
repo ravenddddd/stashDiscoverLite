@@ -66,8 +66,8 @@ const DIALOGS: DialogSpec[] = [
   },
 ];
 
-const SLOT_CLASS = "sdr-bulk-state-slot";
-const ROW_ID = "sdr-bulk-state";
+const SLOT_CLASS = "sdl-bulk-state-slot";
+const ROW_ID = "sdl-bulk-state";
 
 /** What the open dialog's row is about to write (one dialog is open at a time). */
 let pending: BulkChoice = "";
@@ -95,7 +95,7 @@ function iconFor(value: string): unknown {
 function formatOptionLabel(option: { label: string; value: string }): unknown {
   return React.createElement(
     "span",
-    { className: "sdr-option" },
+    { className: "sdl-option" },
     React.createElement(Icon, { icon: iconFor(option.value) }),
     option.label
   );
@@ -169,7 +169,7 @@ function StateSelect(props: {
 function StateBulkRow(): unknown {
   const [choice, setChoice] = React.useState<BulkChoice>("");
   return (
-    <div className="form-group row sdr-bulk-state" data-field="state">
+    <div className="form-group row sdl-bulk-state" data-field="state">
       {/* Stash's own rows are `label.col-form-label.col-3` plus a `col-9`
           control — react-bootstrap's `Form.Label column xs={3}` — and the
           column width is what lines every dialog's fields up. Without it the

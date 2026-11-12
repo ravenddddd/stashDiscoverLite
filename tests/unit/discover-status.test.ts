@@ -78,27 +78,27 @@ describe("loadingText", () => {
 
 describe("errText", () => {
   it("names the kind and appends the detail", () => {
-    expect(errText({ sdrKind: "network", message: "ECONNREFUSED" })).toBe(
+    expect(errText({ sdlKind: "network", message: "ECONNREFUSED" })).toBe(
       "Unreachable — network error (ECONNREFUSED)"
     );
   });
 
   it("truncates a long detail", () => {
-    const text = errText({ sdrKind: "parse", message: "x".repeat(400) });
+    const text = errText({ sdlKind: "parse", message: "x".repeat(400) });
     expect(text.length).toBeLessThan(240);
     expect(text).toContain("…");
   });
 
   it("handles the two special cases", () => {
     expect(errText(null)).toBe("Unknown error");
-    expect(errText({ sdrKind: "no-box" })).toContain("No stash-box configured");
-    expect(errText({ sdrKind: "nonsense" })).toBe("Unknown error");
+    expect(errText({ sdlKind: "no-box" })).toContain("No stash-box configured");
+    expect(errText({ sdlKind: "nonsense" })).toBe("Unknown error");
     expect(errText({ message: "unknown" })).toBe("Unknown error");
   });
 
   it("follows the UI language", () => {
     setLocale("zh-CN");
-    expect(errText({ sdrKind: "auth" })).toBe("鉴权失败：请检查该源的 API Key");
+    expect(errText({ sdlKind: "auth" })).toBe("鉴权失败：请检查该源的 API Key");
   });
 });
 

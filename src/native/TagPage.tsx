@@ -177,7 +177,7 @@ export function TagPage(props: {
       >
         <div className="detail-container">
           {props.loading ? (
-            <div className="LoadingIndicator sdr-dp-state">
+            <div className="LoadingIndicator sdl-dp-state">
               <Spinner animation="border" role="status">
                 <span className="sr-only">{loadingText}</span>
               </Spinner>
@@ -212,7 +212,7 @@ export function TagPage(props: {
                     fullWidth={!collapsed}
                   />
                   {props.detailsActions ? (
-                    <div className="details-edit mb-2 sdr-detail-actions">
+                    <div className="details-edit mb-2 sdl-detail-actions">
                       {props.detailsActions}
                     </div>
                   ) : null}

@@ -19,7 +19,7 @@ export type SceneStateFilter = "normal" | "wanted" | "ignored";
 const PARAM = "state";
 import { withParam } from "@/lib/url";
 
-const SESSION_KEY = "SDR:scenePick";
+const SESSION_KEY = "SDL:scenePick";
 
 function asFilter(value: unknown): SceneStateFilter | null {
   return value === "normal" || value === "wanted" || value === "ignored"

@@ -107,12 +107,12 @@ describe("the details block", () => {
     expect(container.textContent).toContain("30:00");
     expect(container.textContent).toContain("Director A");
     expect(container.textContent).toContain("Test Studio");
-    expect(container.querySelector(".sdr-studio-card")).not.toBeNull();
-    expect(container.querySelector(".sdr-studio-card")?.textContent).toContain(
+    expect(container.querySelector(".sdl-studio-card")).not.toBeNull();
+    expect(container.querySelector(".sdl-studio-card")?.textContent).toContain(
       "Test Studio"
     );
     // No logo in the fixture: the native video glyph stands in for it.
-    expect(container.querySelector(".sdr-studio-fallback")).not.toBeNull();
+    expect(container.querySelector(".sdl-studio-fallback")).not.toBeNull();
     // The source is its own row, drawn as Stash's stash-id pill.
     const pill = container.querySelector(".stash-id-pill");
     expect(pill).not.toBeNull();
@@ -122,7 +122,7 @@ describe("the details block", () => {
   it("keeps the director cell when the scene has no director", () => {
     renderDetails({ boxName: "StashDB" }, { code: "ABC-001" });
     const labels = Array.from(
-      container.querySelectorAll(".sdr-detail-group .detail-item-title")
+      container.querySelectorAll(".sdl-detail-group .detail-item-title")
     ).map((element) => element.textContent);
     expect(labels).toContain("Director");
   });
@@ -149,7 +149,7 @@ describe("the details block", () => {
       }
     );
 
-    const tiles = container.querySelectorAll(".sdr-performer-tile");
+    const tiles = container.querySelectorAll(".sdl-performer-tile");
     expect(tiles).toHaveLength(2);
     expect(tiles[0]?.querySelector(".performer-card")).not.toBeNull();
     expect(tiles[0]?.textContent).toContain("Fem");
@@ -211,15 +211,15 @@ describe("the details block", () => {
       await new Promise((done) => setTimeout(done, 0));
     });
 
-    const tiles = container.querySelectorAll(".sdr-performer-tile");
+    const tiles = container.querySelectorAll(".sdl-performer-tile");
     expect(tiles[0]?.textContent).toContain("Local Fem");
     expect(tiles[0]?.textContent).not.toContain("Box Fem");
     expect(tiles[0]?.querySelector("img")?.getAttribute("src")).toContain(
       "/performer/42/image"
     );
-    expect(tiles[0]?.querySelector(".sdr-title-cloud")).toBeNull();
+    expect(tiles[0]?.querySelector(".sdl-title-cloud")).toBeNull();
 
-    const badge = tiles[1]?.querySelector(".sdr-title-cloud");
+    const badge = tiles[1]?.querySelector(".sdl-title-cloud");
     expect(badge).not.toBeNull();
     expect(badge?.getAttribute("title")).toBe("Not in library");
 
@@ -292,13 +292,13 @@ describe("the details block", () => {
 
     // One tag chip and two link chips.
     expect(container.querySelectorAll(".tag-item")).toHaveLength(3);
-    expect(container.querySelector(".sdr-synopsis-text")?.textContent).toBe(
+    expect(container.querySelector(".sdl-synopsis-text")?.textContent).toBe(
       "A synopsis"
     );
-    expect(container.querySelector(".sdr-link-group-title")?.textContent).toBe(
+    expect(container.querySelector(".sdl-link-group-title")?.textContent).toBe(
       "Other"
     );
-    const links = [...container.querySelectorAll(".sdr-link-chip")];
+    const links = [...container.querySelectorAll(".sdl-link-chip")];
     expect(links).toHaveLength(2);
     expect(links[0]?.textContent).toBe("Example");
     // No site name: the chip falls back to the host.
@@ -350,7 +350,7 @@ describe("the details block", () => {
     );
 
     expect(
-      [...container.querySelectorAll(".sdr-link-group-title")].map(
+      [...container.querySelectorAll(".sdl-link-group-title")].map(
         (node) => node.textContent
       )
     ).toEqual([
@@ -358,28 +358,28 @@ describe("the details block", () => {
       "Content distribution platforms",
       "Third-party databases",
     ]);
-    const groups = container.querySelectorAll(".sdr-link-group");
-    expect(groups[1]?.querySelectorAll(".sdr-link-chip")).toHaveLength(2);
+    const groups = container.querySelectorAll(".sdl-link-group");
+    expect(groups[1]?.querySelectorAll(".sdl-link-chip")).toHaveLength(2);
     expect(
-      groups[0]?.querySelector(".sdr-link-icon")?.getAttribute("src")
+      groups[0]?.querySelector(".sdl-link-icon")?.getAttribute("src")
     ).toBe("https://box.test/icon");
   });
 
   it("copies the code and flashes the copied state", async () => {
     vi.useFakeTimers();
     renderDetails({ boxName: "StashDB" }, { code: "ABC-001" });
-    const code = container.querySelector(".sdr-code-copyable") as HTMLElement;
+    const code = container.querySelector(".sdl-code-copyable") as HTMLElement;
 
     act(() => {
       code.click();
     });
     expect(copyText).toHaveBeenCalledWith("ABC-001");
-    expect(code.className).toContain("sdr-copied");
+    expect(code.className).toContain("sdl-copied");
 
     act(() => {
       vi.advanceTimersByTime(800);
     });
-    expect(code.className).not.toContain("sdr-copied");
+    expect(code.className).not.toContain("sdl-copied");
   });
 
   it("reports a failed copy", async () => {
@@ -387,7 +387,7 @@ describe("the details block", () => {
     renderDetails({ boxName: "StashDB" }, { code: "ABC-001" });
 
     act(() => {
-      (container.querySelector(".sdr-code-copyable") as HTMLElement).click();
+      (container.querySelector(".sdl-code-copyable") as HTMLElement).click();
     });
     await vi.waitFor(() => expect(toast).toHaveBeenCalled());
   });

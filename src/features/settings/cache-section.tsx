@@ -32,8 +32,8 @@ export function CacheSection(): unknown {
       action={<StatsRefresh label={t("dp.images.refresh")} onClick={refresh} />}
     >
       <Tabs
-        id="sdr-cache-tabs"
-        className="sdr-cache-tabs"
+        id="sdl-cache-tabs"
+        className="sdl-cache-tabs"
         activeKey={tab}
         onSelect={(key: string) => setTab(key as CacheTab)}
         mountOnEnter

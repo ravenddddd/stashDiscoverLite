@@ -185,7 +185,7 @@ export async function loadMissingScenes(): Promise<void> {
     // has said how much of the list is stored.
     await applyPendingPage();
   } catch (error) {
-    console.error("[SDR] catalog read failed:", error);
+    console.error("[SDL] catalog read failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);
     _state.viewState = "fatal";
     requestTabRepaint();
@@ -342,7 +342,7 @@ async function queuePageRead(page: number): Promise<void> {
   try {
     await loadTabPage(page);
   } catch (error) {
-    console.error("[SDR] page read failed:", error);
+    console.error("[SDL] page read failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);
   } finally {
     _state.pageLoading = false;
@@ -392,7 +392,7 @@ export async function setCacheOnly(value: boolean): Promise<void> {
     if (_state.tabComplete) await loadTabAll();
     else await queuePageRead(1);
   } catch (error) {
-    console.error("[SDR] cache-only toggle failed:", error);
+    console.error("[SDL] cache-only toggle failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);
   }
   requestTabRepaint();
@@ -411,7 +411,7 @@ export async function setReleasedOnly(value: boolean): Promise<void> {
     if (_state.tabComplete) await loadTabAll();
     else await queuePageRead(1);
   } catch (error) {
-    console.error("[SDR] released-only toggle failed:", error);
+    console.error("[SDL] released-only toggle failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);
   }
   requestTabRepaint();
@@ -440,7 +440,7 @@ export async function setSort(key: SortKey, dir: SortDir): Promise<void> {
     if (_state.tabComplete) sortCachedMissing();
     else await queuePageRead(1);
   } catch (error) {
-    console.error("[SDR] sort change failed:", error);
+    console.error("[SDL] sort change failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);
   }
   requestTabRepaint();
@@ -509,7 +509,7 @@ export async function setSceneState(next: SceneStateFilter): Promise<void> {
     if (_state.tabComplete) await loadTabAll();
     else await queuePageRead(1);
   } catch (error) {
-    console.error("[SDR] scene filter failed:", error);
+    console.error("[SDL] scene filter failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);
   }
   requestTabRepaint();
@@ -538,7 +538,7 @@ export async function setSearchQuery(query: string): Promise<void> {
     if (_state.tabComplete) await loadTabAll();
     else await queuePageRead(1);
   } catch (error) {
-    console.error("[SDR] search failed:", error);
+    console.error("[SDL] search failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);
   }
   requestTabRepaint();

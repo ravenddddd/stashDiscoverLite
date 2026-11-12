@@ -51,7 +51,7 @@ sys.path[:] = _without_script_dir(sys.path)
 if _PLUGIN_DIR not in sys.path:
     sys.path.insert(0, _PLUGIN_DIR)
 
-MANIFEST = "stashDiscover-ravend.yml"
+MANIFEST = "stashDiscoverLite.yml"
 DEFAULT_INTERVAL = 300
 DEFAULT_REFRESH_HOURS = 24
 HEARTBEAT_KEY = "heartbeat"

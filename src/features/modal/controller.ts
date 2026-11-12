@@ -148,7 +148,7 @@ function currentDecisionKind(): "wanted" | "ignored" | null {
 }
 
 function itemOf(node: Element): ModalItem | null {
-  const item = (node as unknown as { __sdrItem?: ModalItem }).__sdrItem;
+  const item = (node as unknown as { __sdlItem?: ModalItem }).__sdlItem;
   return item?.scene ? item : null;
 }
 
@@ -196,17 +196,17 @@ function nextVisible(from: number, delta: 1 | -1): NavEntry | null {
 
 /**
  * The pages the modal can step through are the sibling cards in the same
- * container. Cards and table rows both carry `__sdrItem`, so the performer tab,
+ * container. Cards and table rows both carry `__sdlItem`, so the performer tab,
  * studio tab, discover page and performer modal all work without knowing about
  * this.
  */
 function collectNav(anchor: Element | null): void {
   nav = { list: [], idx: -1 };
   if (!anchor?.closest) return;
-  const host = anchor.closest(".sdr-card-grid") ?? anchor.closest("tbody");
+  const host = anchor.closest(".sdl-card-grid") ?? anchor.closest("tbody");
   if (!host) return;
 
-  const nodes = host.querySelectorAll(".sdr-scene-card, tr");
+  const nodes = host.querySelectorAll(".sdl-scene-card, tr");
   const list: NavEntry[] = [];
   if (!seenKinds) seenKinds = new Map();
   const seen = seenKinds;
@@ -359,7 +359,7 @@ export function openModal(
     .catch((error: unknown) => {
       if (seq !== modalSeq) return;
       console.warn(
-        "[SDR] catalog scene read failed:",
+        "[SDL] catalog scene read failed:",
         (error as Error | null)?.message ?? error
       );
       // A failed read must not leave the modal without a gallery.
@@ -494,7 +494,7 @@ function probeGallery(item: ModalItem): void {
     .catch((error: unknown) => {
       if (mySeq !== gallerySeq) return;
       console.warn(
-        "[SDR] shot fetch failed:",
+        "[SDL] shot fetch failed:",
         (error as Error | null)?.message ?? error
       );
       toastShotsFailed(pluginErrorMessage(error));
@@ -590,7 +590,7 @@ async function refreshCurrentScene(): Promise<void> {
       }
     } catch (error) {
       console.warn(
-        "[SDR] refresh shots failed:",
+        "[SDL] refresh shots failed:",
         (error as Error | null)?.message ?? error
       );
       toastShotsFailed(pluginErrorMessage(error));

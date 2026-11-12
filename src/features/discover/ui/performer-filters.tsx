@@ -49,12 +49,12 @@ export function PerformerGenderButton(props: {
   const label = genderLabel(props.gender);
   return (
     <OverlayTrigger
-      overlay={<Tooltip id="sdr-perf-gender-tip">{label}</Tooltip>}
+      overlay={<Tooltip id="sdl-perf-gender-tip">{label}</Tooltip>}
     >
       <Button
         variant={props.gender === "both" ? "primary" : "secondary"}
-        className="sdr-perf-toggle"
-        data-sdr-perf-gender={props.gender}
+        className="sdl-perf-toggle"
+        data-sdl-perf-gender={props.gender}
         aria-pressed={props.gender !== "both"}
         aria-label={label}
         onClick={() => props.onSelect(nextPerformerGender(props.gender))}
@@ -74,12 +74,12 @@ export function PerformerTransButton(props: {
   );
   return (
     <OverlayTrigger
-      overlay={<Tooltip id="sdr-perf-trans-tip">{label}</Tooltip>}
+      overlay={<Tooltip id="sdl-perf-trans-tip">{label}</Tooltip>}
     >
       <Button
         variant={props.trans ? "primary" : "secondary"}
-        className="sdr-perf-toggle"
-        data-sdr-perf-trans={props.trans ? "1" : "0"}
+        className="sdl-perf-toggle"
+        data-sdl-perf-trans={props.trans ? "1" : "0"}
         aria-pressed={props.trans}
         aria-label={label}
         onClick={() => props.onSelect(!props.trans)}
@@ -103,15 +103,15 @@ export function PerformerLibraryButton(props: {
         : "dp.perfFilter.lib.off"
   );
   return (
-    <OverlayTrigger overlay={<Tooltip id="sdr-perf-lib-tip">{label}</Tooltip>}>
+    <OverlayTrigger overlay={<Tooltip id="sdl-perf-lib-tip">{label}</Tooltip>}>
       {props.locked ? (
         // A disabled Bootstrap button swallows pointer events, so the tooltip
         // hangs on this wrapper instead of the button itself.
-        <span className="sdr-locked-toggle">
+        <span className="sdl-locked-toggle">
           <Button
             variant="primary"
-            className="sdr-perf-toggle"
-            data-sdr-perf-lib="1"
+            className="sdl-perf-toggle"
+            data-sdl-perf-lib="1"
             aria-pressed={true}
             aria-label={label}
             disabled
@@ -122,8 +122,8 @@ export function PerformerLibraryButton(props: {
       ) : (
         <Button
           variant={props.lib ? "primary" : "secondary"}
-          className="sdr-perf-toggle"
-          data-sdr-perf-lib={props.lib ? "1" : "0"}
+          className="sdl-perf-toggle"
+          data-sdl-perf-lib={props.lib ? "1" : "0"}
           aria-pressed={props.lib}
           aria-label={label}
           onClick={() => props.onSelect(!props.lib)}

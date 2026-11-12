@@ -32,7 +32,7 @@ export function SourceSwitch(props: {
     props.options.find((option) => option.endpoint === props.value) ??
     props.options[0];
   return (
-    <Dropdown className="sdr-source-switch">
+    <Dropdown className="sdl-source-switch">
       <DropdownToggle
         variant="secondary"
         id={props.id}

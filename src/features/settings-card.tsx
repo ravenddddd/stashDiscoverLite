@@ -108,12 +108,12 @@ export function installSettingsCardLink(): void {
             topLevel: rowWithLink(props.topLevel),
           });
         } catch (e) {
-          console.warn("[SDR] settings card link failed:", e);
+          console.warn("[SDL] settings card link failed:", e);
           return props;
         }
       })
     );
   } catch (e) {
-    console.warn("[SDR] settings card link patch unavailable:", e);
+    console.warn("[SDL] settings card link patch unavailable:", e);
   }
 }

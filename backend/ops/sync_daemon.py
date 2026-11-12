@@ -18,7 +18,7 @@ import time
 
 from ..store import db, sync_state
 
-MANIFEST = "stashDiscover-ravend.yml"
+MANIFEST = "stashDiscoverLite.yml"
 PID_FILE = "sync-daemon.json"
 CONTROL_FILE = "sync-daemon.stop"
 RUNTIME_FILE = "sync-daemon.runtime.json"

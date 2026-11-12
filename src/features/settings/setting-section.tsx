@@ -20,7 +20,7 @@ export function SettingSection(props: {
   return (
     <div className="setting-section">
       {props.heading ? (
-        <div className="sdr-setting-head">
+        <div className="sdl-setting-head">
           <h1>{props.heading}</h1>
           {props.action ? <span>{props.action}</span> : null}
         </div>

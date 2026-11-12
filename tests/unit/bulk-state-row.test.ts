@@ -55,11 +55,11 @@ describe("installBulkStateRow", () => {
 
     const modal = dialog("edit-performers-dialog");
     await waitFor(() => {
-      expect(modal.querySelector(".sdr-bulk-state-slot")).not.toBeNull();
+      expect(modal.querySelector(".sdl-bulk-state-slot")).not.toBeNull();
     });
 
     const form = modal.querySelector("form") as HTMLFormElement;
-    expect(form.firstElementChild?.className).toBe("sdr-bulk-state-slot");
+    expect(form.firstElementChild?.className).toBe("sdl-bulk-state-slot");
     const select = form.querySelector("select") as HTMLSelectElement;
     // Leave unchanged, subscribed, ignored, clear.
     expect(select.options.length).toBe(4);
@@ -67,7 +67,7 @@ describe("installBulkStateRow", () => {
 
     modal.remove();
     await waitFor(() => {
-      expect(document.querySelector(".sdr-bulk-state-slot")).toBeNull();
+      expect(document.querySelector(".sdl-bulk-state-slot")).toBeNull();
     });
   });
 });

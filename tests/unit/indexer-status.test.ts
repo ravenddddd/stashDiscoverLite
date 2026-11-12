@@ -74,7 +74,7 @@ function badge(view: ReturnType<typeof render>): string {
 }
 
 function button(view: ReturnType<typeof render>): HTMLElement | null {
-  return view.container.querySelector(".sdr-dp-check-now");
+  return view.container.querySelector(".sdl-dp-check-now");
 }
 
 beforeEach(() => {

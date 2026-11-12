@@ -66,7 +66,7 @@ export function DrillSourceSwitch(): unknown {
 
   return (
     <SourceSwitch
-      id="sdr-dp-source"
+      id="sdl-dp-source"
       options={enabled.map((entry) => ({
         endpoint: entry.endpoint,
         name: nameOf(entry.endpoint),

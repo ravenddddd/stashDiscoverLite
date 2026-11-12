@@ -7,7 +7,7 @@
  * `onSelect` give the row its selection behaviour. Stash's detail pages build
  * their rows exactly this way (Tab.Container + Nav + Nav.Item + Nav.Link).
  *
- * `sdr-dp-tab` stays on the link as the stable hook for the stylesheet and the
+ * `sdl-dp-tab` stays on the link as the stable hook for the stylesheet and the
  * tests; the native classes carry the look.
  */
 import { Icon, Nav, NavItem, NavLink } from "@/native/stash";
@@ -43,7 +43,7 @@ export function Tabs(props: {
       {props.entries.map((entry) => (
         <NavItem key={entry.id}>
           <NavLink
-            className="sdr-dp-tab"
+            className="sdl-dp-tab"
             eventKey={entry.id}
             data-view={entry.id}
             title={entry.title}

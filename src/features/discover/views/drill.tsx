@@ -157,7 +157,7 @@ export function DrillView(props: { view: string }): unknown {
   // the list, and replacing it with the spinner looks like the page broke.
   const modeTabs = (
     <Tabs
-      className="sdr-dp-modes"
+      className="sdl-dp-modes"
       active={props.view}
       onSelect={(id) => pageActions().switchView(id)}
       entries={MODES.map((mode) => ({
@@ -377,7 +377,7 @@ export function DrillView(props: { view: string }): unknown {
         ) : (
           <SceneGrid
             zoom={zoom}
-            className="sdr-native-grid"
+            className="sdl-native-grid"
             gridRef={(element) => {
               gridRef.current = element;
             }}

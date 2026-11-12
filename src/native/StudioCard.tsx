@@ -49,7 +49,7 @@ export function StudioCard(props: {
     : "";
   return (
     <GridCard
-      className="studio-card sdr-studio-card"
+      className="studio-card sdl-studio-card"
       linkClassName="studio-card-header"
       url={props.url || "#"}
       title={name}
@@ -57,7 +57,7 @@ export function StudioCard(props: {
         <>
           {props.sourceOnly ? (
             <span
-              className="sdr-title-cloud"
+              className="sdl-title-cloud"
               title={t("detail.notInLibrary")}
               aria-label={t("detail.notInLibrary")}
             >
@@ -66,7 +66,7 @@ export function StudioCard(props: {
           ) : null}
           {props.titleState ? (
             <span
-              className="sdr-title-cloud"
+              className="sdl-title-cloud"
               title={stateTitle}
               aria-label={stateTitle}
             >
@@ -81,7 +81,7 @@ export function StudioCard(props: {
         src ? (
           <img className="studio-card-image" alt={name} src={src} />
         ) : (
-          <span className="sdr-studio-fallback" aria-hidden="true">
+          <span className="sdl-studio-fallback" aria-hidden="true">
             <Icon icon={faVideo} />
           </span>
         )

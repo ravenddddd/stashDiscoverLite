@@ -29,7 +29,7 @@ export function layoutCardGrid(): void {
   const viewport = document.documentElement?.clientWidth ?? 0;
   const scrollbar =
     viewport > 0 ? Math.max(0, window.innerWidth - viewport) : 0;
-  document.querySelectorAll(".sdr-card-grid").forEach((grid) => {
+  document.querySelectorAll(".sdl-card-grid").forEach((grid) => {
     const cards = grid.querySelectorAll(".scene-card");
     // CSS grid containers (discover modules, narrow performer modal) size their
     // columns by track; clear any stale inline width and skip them.
@@ -55,8 +55,8 @@ export function layoutCardGrid(): void {
     // grids are CSS grid and skipped above.
     const narrowNative =
       window.innerWidth <= 576 &&
-      !grid.closest(".sdr-dp-page") &&
-      !grid.closest(".sdr-dp-modal-scenes");
+      !grid.closest(".sdl-dp-page") &&
+      !grid.closest(".sdl-dp-modal-scenes");
     let zoom = parseInt(grid.getAttribute("data-zoom") || "0", 10);
     if (Number.isNaN(zoom)) zoom = 0;
     let cardW = 0;
@@ -78,7 +78,7 @@ export function layoutCardGrid(): void {
   // cards, sized by their track) but its zoom still changes the column count,
   // with the native performer widths. The overview's module rows have no zoom
   // and no marker class, so they keep the stylesheet's tracks.
-  document.querySelectorAll(".sdr-perf-grid").forEach((grid) => {
+  document.querySelectorAll(".sdl-perf-grid").forEach((grid) => {
     const element = grid as HTMLElement;
     // A hidden grid has no width; the narrow layout is the stylesheet's.
     if (!element.clientWidth || window.innerWidth <= 576) {

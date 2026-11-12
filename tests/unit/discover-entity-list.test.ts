@@ -91,7 +91,7 @@ describe("the entity pages' list", () => {
 
   it("asks the shell to move instead of writing the address itself", () => {
     const content = renderTree(list(items(45))).container;
-    const next = [...content.querySelectorAll(".sdr-pager button")].find(
+    const next = [...content.querySelectorAll(".sdl-pager button")].find(
       (button) => button.textContent === ">"
     );
     expect(next).toBeDefined();
@@ -107,7 +107,7 @@ describe("the entity pages' list", () => {
     // cache switch is on and disabled rather than offering a live read.
     const content = renderTree(list(items(3))).container;
     const toggle = content.querySelector(
-      ".sdr-cache-toggle"
+      ".sdl-cache-toggle"
     ) as HTMLButtonElement | null;
     expect(toggle).not.toBeNull();
     expect(toggle?.disabled).toBe(true);

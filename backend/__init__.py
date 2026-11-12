@@ -1,6 +1,6 @@
 """The plugin's server half.
 
-Stash runs `stashDiscoverRavend.py` once per `runPluginOperation` call: a fresh
+Stash runs `stashDiscoverLite.py` once per `runPluginOperation` call: a fresh
 process reads one JSON fragment from stdin, writes one JSON line to stdout and
 exits. There is no daemon, no shared connection and no lifecycle, so this
 package stays a plain stdlib module tree rather than a service.
@@ -19,4 +19,4 @@ frontend's args. The backend holds no human text: messages travel as
 `{"code", "params"}` and the frontend's catalogs own the four languages.
 """
 
-PLUGIN_ID = "stashDiscover-ravend"
+PLUGIN_ID = "stashDiscoverLite"

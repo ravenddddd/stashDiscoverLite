@@ -316,7 +316,7 @@ describe("relabelStateTags", () => {
     // Stash rewrites the same node's text; our mark is still the old wording.
     if (ours.firstChild)
       ours.firstChild.nodeValue = `${STATE_FIELD} 是 subscribed, ignored `;
-    expect(ours.getAttribute("data-sdr-state")).toBe("状态 是 订阅");
+    expect(ours.getAttribute("data-sdl-state")).toBe("状态 是 订阅");
 
     relabelStateTags();
     expect(ours.firstChild?.nodeValue).toBe("状态 是 订阅, 忽略");

@@ -28,7 +28,7 @@ import os
 from ..store import entity_states
 from . import stash_db
 
-logger = logging.getLogger("stashDiscover-ravend")
+logger = logging.getLogger("stashDiscoverLite")
 
 STATE_FIELD = "plugin.stashDiscoverLite.state"
 STATES = ("subscribed", "ignored")
@@ -89,7 +89,7 @@ def refresh(conn, _payload=None, plugin_dir=None, stash=None):
             )
         rows = _rows(conn, path)
     except Exception as error:  # noqa: BLE001 - a read must not fail on this
-        logger.warning("[SDR] entity-state read failed: %s", error)
+        logger.warning("[SDL] entity-state read failed: %s", error)
         return {"refreshed": False, "changed": False, "count": 0}
     changed = entity_states.replace(conn, rows)
     return {"refreshed": True, "changed": changed, "count": len(rows)}

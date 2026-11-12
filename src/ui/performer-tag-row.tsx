@@ -58,14 +58,14 @@ export function PerformerTagRow(props: {
       {href ? (
         <Badge className="tag-item tag-link d-block" variant="secondary">
           <a
-            className="sdr-tag-source-link"
+            className="sdl-tag-source-link"
             href={href}
             target="_blank"
             rel="noopener noreferrer"
             title={performer.local ? undefined : t("detail.notInLibrary")}
           >
             {performer.local ? null : (
-              <Icon className="sdr-tag-source-icon" icon={faCloud} />
+              <Icon className="sdl-tag-source-icon" icon={faCloud} />
             )}
             {performer.name}
           </a>

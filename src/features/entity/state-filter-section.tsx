@@ -81,7 +81,7 @@ export function StateFilterSection(props: {
         <Button className="minimal collapse-button" onClick={toggleOpen}>
           <Icon icon={open ? faChevronDown : faChevronRight} fixedWidth />
           <span>{t("state.heading")}</span>
-          <Icon className="sdr-sidebar-mark" icon={faSatelliteDish} />
+          <Icon className="sdl-sidebar-mark" icon={faSatelliteDish} />
         </Button>
       </div>
 

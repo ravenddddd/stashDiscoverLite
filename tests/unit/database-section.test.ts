@@ -85,7 +85,7 @@ function button(container: HTMLElement, label: string): HTMLButtonElement {
 describe("DatabaseSection", () => {
   it("draws the file's numbers and its tables", async () => {
     const container = await mount();
-    const values = [...container.querySelectorAll(".sdr-metric-value")].map(
+    const values = [...container.querySelectorAll(".sdl-metric-value")].map(
       (node) => node.textContent
     );
     expect(values).toContain("2.0 MB");
@@ -112,7 +112,7 @@ describe("DatabaseSection", () => {
     // The dialog is open, and its confirm starts disabled: the row's button
     // only opens the dialog.
     const input = container.querySelector(
-      ".sdr-db-reset-word"
+      ".sdl-db-reset-word"
     ) as HTMLInputElement;
     expect(input).not.toBeNull();
     expect(button(container, "Confirm").disabled).toBe(true);
@@ -138,7 +138,7 @@ describe("DatabaseSection", () => {
   it("links the schema version to its documentation", async () => {
     const container = await mount();
     const link = container.querySelector(
-      ".sdr-metric-link"
+      ".sdl-metric-link"
     ) as HTMLAnchorElement | null;
     expect(link).not.toBeNull();
     expect(link?.getAttribute("href")).toContain("/doc/schema.md");
@@ -152,7 +152,7 @@ describe("DatabaseSection", () => {
       schema_ok: false,
     });
     const container = await mount();
-    const values = [...container.querySelectorAll(".sdr-metric-value")].map(
+    const values = [...container.querySelectorAll(".sdl-metric-value")].map(
       (node) => node.textContent
     );
     expect(values).toContain("27 ≠ 28");

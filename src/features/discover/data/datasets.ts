@@ -325,7 +325,7 @@ export function resolveBase(): Promise<DiscoverBase> {
       yml,
       pageState.sourceEndpoint || sessionSource()
     );
-    if (!src) throw { sdrKind: "no-box", message: "no stash-box configured" };
+    if (!src) throw { sdlKind: "no-box", message: "no stash-box configured" };
     // One window for both jobs: `Sync` crawls it, and the feed shows it. The
     // old page-level lookback was a second number that could disagree with
     // what had actually been fetched.

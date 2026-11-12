@@ -8,7 +8,7 @@
  * is not configured, or is switched off in the settings, is ignored by the
  * order module.
  */
-const KEY = "SDR:sourcePick";
+const KEY = "SDL:sourcePick";
 
 export function sessionSource(): string {
   try {

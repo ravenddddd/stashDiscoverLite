@@ -46,10 +46,10 @@ describe("the advanced options", () => {
   });
 
   it("ignores a broken or surprising stored value", () => {
-    sessionStorage.setItem("SDR:search:advanced", "{not json");
+    sessionStorage.setItem("SDL:search:advanced", "{not json");
     expect(loadAdvanced()).toEqual(defaultAdvanced());
     sessionStorage.setItem(
-      "SDR:search:advanced",
+      "SDL:search:advanced",
       JSON.stringify({
         categories: "2000",
         onlyFree: "yes",

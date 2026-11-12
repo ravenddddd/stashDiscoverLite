@@ -111,7 +111,7 @@ function Table(props: {
   children?: unknown;
 }): unknown {
   return (
-    <NativeTable striped className="sdr-stats-table">
+    <NativeTable striped className="sdl-stats-table">
       <thead>
         <tr>
           {props.head.map((cell) => (
@@ -127,7 +127,7 @@ function Table(props: {
 function MissingRow(props: { columns: number }): unknown {
   return (
     <tr>
-      <td colSpan={props.columns} className="sdr-stats-none">
+      <td colSpan={props.columns} className="sdl-stats-none">
         {t("dp.stats.noRows")}
       </td>
     </tr>
@@ -217,8 +217,8 @@ export function RequestStatsSection(): unknown {
   if (!stats) {
     return (
       <SettingSection heading={heading} action={refreshControl}>
-        <div className="sdr-stats-empty">
-          <span className="sdr-stats-none">
+        <div className="sdl-stats-empty">
+          <span className="sdl-stats-none">
             {loading ? "…" : t("dp.stats.unavailable")}
           </span>
         </div>
@@ -265,7 +265,7 @@ export function RequestStatsSection(): unknown {
 
   return (
     <SettingSection heading={heading} action={refreshControl}>
-      <div className="setting sdr-stats-summary">
+      <div className="setting sdl-stats-summary">
         <Segmented
           value={window}
           onChange={(value) => setWindow(value as WindowId)}
@@ -298,14 +298,14 @@ export function RequestStatsSection(): unknown {
       </div>
 
       <div
-        className="setting sdr-stats-details"
+        className="setting sdl-stats-details"
         onClick={() => setDetails((open) => !open)}
       >
         <div>
           <h3>{t("dp.stats.details")}</h3>
         </div>
         <Button
-          className="minimal sdr-stats-caret"
+          className="minimal sdl-stats-caret"
           aria-expanded={details}
           aria-label={t("dp.stats.details")}
           onClick={(event: { stopPropagation(): void }) => {
@@ -318,7 +318,7 @@ export function RequestStatsSection(): unknown {
       </div>
 
       {details ? (
-        <div className="sdr-collapsible">
+        <div className="sdl-collapsible">
           <Table
             head={[
               t("dp.stats.source"),
@@ -363,7 +363,7 @@ export function RequestStatsSection(): unknown {
                 <tr key={row.op}>
                   <td>
                     <RawLabel
-                      id={`sdr-op-${row.op}`}
+                      id={`sdl-op-${row.op}`}
                       raw={row.op}
                       label={labelOf(OP_LABEL_KEYS, row.op)}
                     />
@@ -397,7 +397,7 @@ export function RequestStatsSection(): unknown {
                 <tr key={row.caller}>
                   <td>
                     <RawLabel
-                      id={`sdr-caller-${row.caller}`}
+                      id={`sdl-caller-${row.caller}`}
                       raw={row.caller}
                       label={labelOf(CALLER_LABEL_KEYS, row.caller)}
                     />

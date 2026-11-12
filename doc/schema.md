@@ -10,9 +10,9 @@ a card: one source's scene, with no URL identity and no cross-source merge.
 ## Location and connection
 
 ```
-<pluginDir>/data/sdr.sqlite3
-<pluginDir>/data/sdr.sqlite3-wal
-<pluginDir>/data/sdr.sqlite3-shm
+<pluginDir>/data/sdl.sqlite3
+<pluginDir>/data/sdl.sqlite3-wal
+<pluginDir>/data/sdl.sqlite3-shm
 ```
 
 `backend/store/db.py` opens it with `journal_mode=WAL`, `busy_timeout=30000`,

@@ -41,7 +41,7 @@ test("injects the Discover tab and keeps it working across switches", async ({
   await openPerformer(page, "1");
 
   // Stash's own tab shape: the label, then the count of what the tab lists.
-  await expect(page.locator(".sdr-nav-link")).toContainText("Discover");
+  await expect(page.locator(".sdl-nav-link")).toContainText("Discover");
 
   await openDiscoverTab(page);
 
@@ -66,7 +66,7 @@ test("injects the Discover tab and keeps it working across switches", async ({
   // 0 and the pager says "0-0 of 0" even though the seeded row renders. What
   // this spec can assert is the row itself. The catalog is shared with other
   // specs and the user's own rows, so the seed is found by its title.
-  const card = page.locator(".sdr-tab-pane .sdr-scene-card", {
+  const card = page.locator(".sdl-tab-pane .sdl-scene-card", {
     hasText: "Unowned Scene",
   });
   await expect(card).toHaveCount(1);
@@ -76,21 +76,21 @@ test("injects the Discover tab and keeps it working across switches", async ({
   // that state against the real box, so this spec does not exercise the search
   // field. The toolbar itself is covered by the DOM tests and catalog-empty.
   await expect(
-    page.locator(".sdr-tab-pane .filtered-list-toolbar")
+    page.locator(".sdl-tab-pane .filtered-list-toolbar")
   ).toBeVisible();
 
   // ABC-001 is owned locally, ABC-002 is not: the seeded row must render.
-  await expect(page.locator(".sdr-tab-pane")).toContainText("Unowned Scene");
+  await expect(page.locator(".sdl-tab-pane")).toContainText("Unowned Scene");
 
   // Leave for a native tab, then come back.
   await page
-    .locator(".performer-tabs .nav-link:not(.sdr-nav-link)")
+    .locator(".performer-tabs .nav-link:not(.sdl-nav-link)")
     .first()
     .click();
-  await expect(page.locator(".sdr-tab-pane")).toBeHidden();
+  await expect(page.locator(".sdl-tab-pane")).toBeHidden();
 
-  await page.locator(".sdr-nav-link").click();
-  await expect(page.locator(".sdr-tab-pane")).toBeVisible();
+  await page.locator(".sdl-nav-link").click();
+  await expect(page.locator(".sdl-tab-pane")).toBeVisible();
   await expect(card).toHaveCount(1);
 
   // Native card checkbox enters multi-select directly.
@@ -98,16 +98,16 @@ test("injects the Discover tab and keeps it working across switches", async ({
   await expect(check).toHaveCount(1);
   await check.check();
   await expect(card).toHaveClass(/is-sel/);
-  await expect(page.locator(".sdr-tabsel")).toBeVisible();
+  await expect(page.locator(".sdl-tabsel")).toBeVisible();
   // The bar is React-owned: one native control group, the count, and the two
   // actions, all rendered from the native Button/ButtonGroup.
-  await expect(page.locator(".sdr-tabsel .btn-group > .btn")).toHaveCount(3);
-  await expect(page.locator(".sdr-tabsel .sdr-tabsel-count")).toHaveText("1");
-  await expect(page.locator(".sdr-tabsel .sdr-tabsel-ignore")).toHaveText(
+  await expect(page.locator(".sdl-tabsel .btn-group > .btn")).toHaveCount(3);
+  await expect(page.locator(".sdl-tabsel .sdl-tabsel-count")).toHaveText("1");
+  await expect(page.locator(".sdl-tabsel .sdl-tabsel-ignore")).toHaveText(
     "Ignore"
   );
   await check.uncheck();
-  await expect(page.locator(".sdr-tabsel")).toHaveCount(0);
+  await expect(page.locator(".sdl-tabsel")).toHaveCount(0);
 
   await removeCatalogScenes(page, ["box-2"]);
 });

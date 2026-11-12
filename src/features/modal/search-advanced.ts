@@ -111,7 +111,7 @@ export const STANDARD_CATEGORIES: CategoryOption[] = [
 
 export const PAGE_SIZES = [10, 20, 50, 100];
 
-const STORAGE_KEY = "SDR:search:advanced";
+const STORAGE_KEY = "SDL:search:advanced";
 
 export function defaultAdvanced(): SearchAdvanced {
   return {

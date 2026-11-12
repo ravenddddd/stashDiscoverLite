@@ -104,7 +104,7 @@ export function ImportEntityButton(props: {
   return (
     <Button
       variant="primary"
-      className="sdr-import"
+      className="sdl-import"
       disabled={busy}
       onClick={run}
     >

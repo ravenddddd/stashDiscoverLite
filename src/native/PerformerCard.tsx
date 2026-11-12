@@ -122,7 +122,7 @@ function StateMark(props: {
   variant?: "primary" | "secondary";
 }): unknown {
   return (
-    <div className="sdr-performer-mark">
+    <div className="sdl-performer-mark">
       <Button
         className="minimal"
         variant={props.variant ?? "secondary"}
@@ -223,7 +223,7 @@ export function PerformerCard(props: {
   // A card-wide click made the count row navigate too, which the native card
   // never does.
   return (
-    <div className="sdr-performer-tile">
+    <div className="sdl-performer-tile">
       <GridCard
         className="performer-card"
         url={props.url || "#"}
@@ -232,7 +232,7 @@ export function PerformerCard(props: {
           <>
             {props.showSourceBadge ? (
               <span
-                className="sdr-title-cloud"
+                className="sdl-title-cloud"
                 title={t("detail.notInLibrary")}
                 aria-label={t("detail.notInLibrary")}
               >
@@ -243,7 +243,7 @@ export function PerformerCard(props: {
                 lives on the local record, so a source-only card has none. */}
             {props.titleState ? (
               <span
-                className="sdr-title-cloud"
+                className="sdl-title-cloud"
                 title={t(
                   props.titleState === "subscribed"
                     ? "sub.mark.subscribed"
@@ -271,13 +271,13 @@ export function PerformerCard(props: {
               // with; only the colour is ours, since no native class names
               // this state.
               <div
-                className={`rating-banner sdr-card-ribbon sdr-card-ribbon-${props.badgeTone ?? "new"}`}
+                className={`rating-banner sdl-card-ribbon sdl-card-ribbon-${props.badgeTone ?? "new"}`}
               >
                 {props.badge}
               </div>
             ) : null}
             {country ? (
-              <span className="sdr-performer-country">
+              <span className="sdl-performer-country">
                 <CountryFlag
                   className="performer-card__country-flag"
                   country={country}
@@ -292,7 +292,7 @@ export function PerformerCard(props: {
         }
         details={
           props.sub ? (
-            <div className="sdr-performer-sub">{props.sub}</div>
+            <div className="sdl-performer-sub">{props.sub}</div>
           ) : age ? (
             <div className="performer-card__age">
               {tn("age_on_date", { age })}

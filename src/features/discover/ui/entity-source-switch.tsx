@@ -65,7 +65,7 @@ export function EntitySourceSwitch(props: {
 
   return (
     <SourceSwitch
-      id="sdr-entity-source"
+      id="sdl-entity-source"
       options={candidates}
       value={props.value}
       onPick={(endpoint) => {

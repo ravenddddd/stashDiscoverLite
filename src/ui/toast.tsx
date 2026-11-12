@@ -69,7 +69,7 @@ export function installToastBridge(): void {
       }))
     );
   } catch (e) {
-    console.warn("[SDR] toast bridge unavailable:", e);
+    console.warn("[SDL] toast bridge unavailable:", e);
   }
 }
 

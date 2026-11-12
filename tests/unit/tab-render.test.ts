@@ -108,7 +108,7 @@ function renderUI(element: unknown): void {
 
 function mountPane(): void {
   const pane = document.createElement("div");
-  pane.className = "sdr-tab-pane";
+  pane.className = "sdl-tab-pane";
   document.body.appendChild(pane);
 }
 
@@ -218,7 +218,7 @@ describe("publishing", () => {
     renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
-    const status = container.querySelector(".sdr-toolbar-status");
+    const status = container.querySelector(".sdl-toolbar-status");
     expect(status?.textContent).toContain("198 fetched");
     expect(status?.textContent).toContain("refreshed 1 h ago");
   });
@@ -278,7 +278,7 @@ describe("publishing", () => {
     expect(getTabView().sourceNoticeHint).toBe(t("tab.source.noLinkHint"));
     renderUI(React.createElement(TabPane, null));
 
-    const note = container.querySelector(".sdr-source-hint");
+    const note = container.querySelector(".sdl-source-hint");
     expect(note?.querySelector("h4")?.textContent).toBe(t("tab.source.noLink"));
     expect(note?.querySelector("p")?.textContent).toBe(
       t("tab.source.noLinkHint")
@@ -290,7 +290,7 @@ describe("publishing", () => {
     // Nothing here describes a result set: no toolbar, index or grid.
     expect(container.querySelector(".filtered-list-toolbar")).toBeNull();
     expect(container.querySelector(".paginationIndex")).toBeNull();
-    expect(container.querySelector(".sdr-card-grid")).toBeNull();
+    expect(container.querySelector(".sdl-card-grid")).toBeNull();
   });
 
   it("explains links that no enabled source carries", () => {
@@ -305,7 +305,7 @@ describe("publishing", () => {
     expect(getTabView().sourceNotice).toBe(t("tab.source.notEnabled"));
     expect(getTabView().sourceNoticeHint).toBe(t("tab.source.notEnabledHint"));
     // The action is the plugin's settings view, where a source is enabled.
-    const action = container.querySelector(".sdr-source-hint a");
+    const action = container.querySelector(".sdl-source-hint a");
     expect(action?.getAttribute("href")).toContain(
       "/plugins/stashDiscoverLite/settings"
     );
@@ -379,7 +379,7 @@ describe("the pane", () => {
     renderTabContent();
     renderUI(React.createElement(TabPane, null));
     const toggle = container.querySelector(
-      "[data-sdr-cache-toggle]"
+      "[data-sdl-cache-toggle]"
     ) as HTMLButtonElement;
     expect(toggle.disabled).toBe(true);
     expect(toggle.getAttribute("aria-label")).toBe(
@@ -401,7 +401,7 @@ describe("the pane", () => {
     // Native's `PagedList` swaps its content for `LoadingIndicator`, and the
     // result index goes with it.
     expect(container.querySelector(".LoadingIndicator")).not.toBeNull();
-    expect(container.querySelector(".sdr-card-grid")).toBeNull();
+    expect(container.querySelector(".sdl-card-grid")).toBeNull();
     expect(container.querySelector(".paginationIndex")).toBeNull();
     expect(container.querySelectorAll(".scene-card")).toHaveLength(0);
   });
@@ -412,7 +412,7 @@ describe("the pane", () => {
     renderUI(React.createElement(TabPane, null));
 
     const toggle = container.querySelector(
-      "[data-sdr-released-toggle]"
+      "[data-sdl-released-toggle]"
     ) as HTMLElement;
     expect(toggle).not.toBeNull();
     // On by default: the button is pressed and asks for the filter to open.
@@ -428,7 +428,7 @@ describe("the pane", () => {
     renderUI(React.createElement(TabPane, null));
 
     const toggle = container.querySelector(
-      "[data-sdr-cache-toggle]"
+      "[data-sdl-cache-toggle]"
     ) as HTMLElement;
     expect(toggle).not.toBeNull();
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
@@ -446,7 +446,7 @@ describe("the pane", () => {
     renderUI(React.createElement(TabPane, null));
 
     const toggle = container.querySelector(
-      "[data-sdr-cache-toggle]"
+      "[data-sdl-cache-toggle]"
     ) as HTMLButtonElement;
     expect(toggle).not.toBeNull();
     expect(toggle.disabled).toBe(true);
@@ -464,11 +464,11 @@ describe("the pane", () => {
     renderUI(React.createElement(TabPane, null));
 
     const toggle = container.querySelector(
-      "[data-sdr-state-toggle]"
+      "[data-sdl-state-toggle]"
     ) as HTMLElement;
     expect(toggle).not.toBeNull();
     // Normal is the quiet state: secondary, no mark on the list.
-    expect(toggle.getAttribute("data-sdr-state-toggle")).toBe("normal");
+    expect(toggle.getAttribute("data-sdl-state-toggle")).toBe("normal");
     expect(toggle.className).toContain("btn-secondary");
     toggle.click();
     expect(setSceneState).toHaveBeenCalledWith("wanted");
@@ -481,7 +481,7 @@ describe("the pane", () => {
     renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
-    const notice = container.querySelector(".sdr-notice-bar");
+    const notice = container.querySelector(".sdl-notice-bar");
     expect(notice?.textContent).toContain("backend unavailable");
     (notice?.querySelector(".btn") as HTMLElement).click();
     expect(retryLoad).toHaveBeenCalled();

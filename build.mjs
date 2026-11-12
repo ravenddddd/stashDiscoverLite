@@ -4,8 +4,8 @@
  *
  * Two entries, because Stash loads them differently:
  *
- *   src/main.ts            → dist/stashDiscover-ravend.js
- *   src/styles/index.css   → dist/stashDiscover-ravend.css
+ *   src/main.ts            → dist/stashDiscoverLite.js
+ *   src/styles/index.css   → dist/stashDiscoverLite.css
  *
  * The script is esbuild's. Its body came from the upstream plugin and is now
  * modules under src/ (the pre-rewrite bundle is in git history, under the paths
@@ -29,11 +29,11 @@ const SRC = path.join(ROOT, "src");
 const DIST = path.join(ROOT, "dist");
 const BACKEND_DIR = "backend";
 
-const MANIFEST = "stashDiscover-ravend.yml";
-const BUNDLE = "stashDiscover-ravend.js";
-const STYLES = "stashDiscover-ravend.css";
+const MANIFEST = "stashDiscoverLite.yml";
+const BUNDLE = "stashDiscoverLite.js";
+const STYLES = "stashDiscoverLite.css";
 const STYLES_SRC = path.join(SRC, "styles", "index.css");
-const ENTRY = "stashDiscoverRavend.py";
+const ENTRY = "stashDiscoverLite.py";
 
 const manifestPath = path.join(ROOT, MANIFEST);
 const manifestText = fs.readFileSync(manifestPath, "utf8");
@@ -74,7 +74,7 @@ if (!repo) {
 /** The options both scripts share. */
 const common = {
   bundle: true,
-  define: { __SDR_SCHEMA_DOC__: JSON.stringify(schemaDocUrlFrom(repo)) },
+  define: { __SDL_SCHEMA_DOC__: JSON.stringify(schemaDocUrlFrom(repo)) },
   // A plain script, not a module: Stash loads plugin files with a <script> tag,
   // so a module's top-level import/export would not parse there.
   format: "iife",

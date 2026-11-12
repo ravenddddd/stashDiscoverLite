@@ -39,7 +39,7 @@ function TabSceneCard({ entry }: { entry: CardEntry }): unknown {
       elementRef={(element) => {
         cardRef.current = element;
         if (element) {
-          (element as HTMLDivElement & { __sdrItem?: unknown }).__sdrItem =
+          (element as HTMLDivElement & { __sdlItem?: unknown }).__sdlItem =
             entry.item;
         }
       }}

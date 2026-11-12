@@ -65,12 +65,12 @@ describe("the tab's list turn", () => {
 
   it("owns only the cards inside the pane", () => {
     const pane = document.createElement("div");
-    pane.className = "sdr-tab-pane";
+    pane.className = "sdl-tab-pane";
     const card = document.createElement("div");
-    card.className = "sdr-scene-card";
+    card.className = "sdl-scene-card";
     pane.appendChild(card);
     const outside = document.createElement("div");
-    outside.className = "sdr-scene-card";
+    outside.className = "sdl-scene-card";
 
     const turn = tabListTurn();
     expect(turn.owns?.(card)).toBe(true);

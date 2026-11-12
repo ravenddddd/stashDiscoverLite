@@ -29,7 +29,7 @@ interface StateCriterionLike extends FilterCriterion {
   getLabel?: (...args: unknown[]) => string;
   getValueLabel?: (...args: unknown[]) => string;
   /** Set once this criterion's methods have been wrapped. */
-  __sdrStateWords?: boolean;
+  __sdlStateWords?: boolean;
 }
 
 /** What one condition reads as, in this plugin's words — or null if not ours. */
@@ -69,7 +69,7 @@ export function patchStateCriteria(filter: {
 }): void {
   for (const criterion of filter?.criteria ?? []) {
     const target = criterion as StateCriterionLike;
-    if (target.__sdrStateWords) continue;
+    if (target.__sdlStateWords) continue;
     // A criterion's value is not always a list: `rating100` holds
     // `{value: 100}`, `stash_id_endpoint` holds `{endpoint, stashID}`, and a
     // date one holds `{lower, upper}`. Only a list can hold this field's
@@ -106,6 +106,6 @@ export function patchStateCriteria(filter: {
       };
     }
 
-    target.__sdrStateWords = true;
+    target.__sdlStateWords = true;
   }
 }

@@ -133,8 +133,8 @@ export function MediaCachePool(props: {
   if (!data) {
     return (
       <>
-        <div className="sdr-stats-empty">
-          <span className="sdr-stats-none">
+        <div className="sdl-stats-empty">
+          <span className="sdl-stats-none">
             {loading ? "…" : t("dp.images.unavailable")}
           </span>
         </div>
@@ -189,9 +189,9 @@ export function MediaCachePool(props: {
             {t("dp.images.budget")} {sizeText(data.budget_bytes)}
           </div>
         </div>
-        <div className="sdr-cache-usage">
+        <div className="sdl-cache-usage">
           <ProgressBar now={percent} />
-          <div className="sdr-cache-remaining">
+          <div className="sdl-cache-remaining">
             {percent}% · {t("dp.images.remaining")} {sizeText(remaining)}
           </div>
         </div>

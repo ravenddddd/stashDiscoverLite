@@ -22,6 +22,6 @@ describe("the session's source pick", () => {
     clearSessionSource();
     expect(sessionSource()).toBe("");
     // An empty pick removes the key rather than storing "".
-    expect(sessionStorage.getItem("SDR:sourcePick")).toBeNull();
+    expect(sessionStorage.getItem("SDL:sourcePick")).toBeNull();
   });
 });

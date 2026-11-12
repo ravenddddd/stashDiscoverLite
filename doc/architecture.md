@@ -1,4 +1,4 @@
-# How stashDiscover-ravend works
+# How stashDiscoverLite works
 
 This is the core of the plugin: where data comes from, how a card is
 identified, what is stored, and what is allowed to run when. Everything else
@@ -12,7 +12,7 @@ Four participants, and each has exactly one job:
 |---|---|
 | **Stash** | Owns the library, the source configuration, the JobManager (queue, progress, cancel) and the process that runs a plugin operation. |
 | **Plugin process (Python)** | Started by Stash for one operation or one task, prints one JSON line, exits. Anything that must outlive a call lives in the store. |
-| **SQLite store** (`data/sdr.sqlite3`) | The catalog, decisions, ownership mirror, crawl timestamps and stream state. |
+| **SQLite store** (`data/sdl.sqlite3`) | The catalog, decisions, ownership mirror, crawl timestamps and stream state. |
 | **Browser** | Reads the store and asks for work. **It never talks to a source.** |
 
 Source requests live in `backend/services/box.py`, so API keys never reach the
@@ -23,7 +23,7 @@ page, rate limiting is one place, and a 429 is retried once for everyone.
 ```
 browser  fetch POST /graphql
          mutation { runPluginOperation(plugin_id, args:{mode:"store", op, payload}) }
-Stash    spawn python {pluginDir}/stashDiscoverRavend.py {fragment}
+Stash    spawn python {pluginDir}/stashDiscoverLite.py {fragment}
 python   protocol.read_fragment()        -> args.mode / op / payload
          Ctx(fragment).stash             -> Stash GraphQL client (session cookie)
          ops.store.run(op, payload, dir, stash)

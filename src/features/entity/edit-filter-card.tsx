@@ -49,7 +49,7 @@ import {
 import { publishedListFilter } from "./native-filters";
 
 /** The option's type. Not what reaches the URL — see the module note. */
-export const STATE_CRITERION_TYPE = "sdr_state";
+export const STATE_CRITERION_TYPE = "sdl_state";
 
 /**
  * The card's title, and the string the dialog's search matches it by.
@@ -65,8 +65,8 @@ function cardTitle(): string {
   return t("state.heading");
 }
 
-const CARD_SLOT_CLASS = "sdr-state-card-slot";
-const CHIP_CLASS = "sdr-state-chip";
+const CARD_SLOT_CLASS = "sdl-state-card-slot";
+const CHIP_CLASS = "sdl-state-chip";
 
 /** The criterion object Stash's dialog is handed. */
 interface StateCriterion {
@@ -234,7 +234,7 @@ function StateCard(): unknown {
     selectionSnapshot
   );
   return (
-    <div className="sdr-state-card">
+    <div className="sdl-state-card">
       <DialogRows selection={current} onChange={setCardSelection} />
     </div>
   );
@@ -257,11 +257,11 @@ let card: MountedCard | null = null;
  */
 function markCardHeader(cardElement: Element): void {
   const holder = cardElement.querySelector(".filter-item-header .mr-auto");
-  if (!holder || holder.querySelector(".sdr-card-mark")) return;
+  if (!holder || holder.querySelector(".sdl-card-mark")) return;
 
   const icon = iconSvg("faSatelliteDish");
   if (!icon) return;
-  icon.classList.add("sdr-card-mark");
+  icon.classList.add("sdl-card-mark");
   holder.appendChild(icon);
 }
 
@@ -322,7 +322,7 @@ function buildChip(label: string): HTMLElement {
   chip.className = `tag-item badge badge-secondary ${CHIP_CLASS}`;
 
   const text = document.createElement("span");
-  text.className = "sdr-state-chip-label";
+  text.className = "sdl-state-chip-label";
   text.textContent = label;
 
   const remove = document.createElement("button");
@@ -335,7 +335,7 @@ function buildChip(label: string): HTMLElement {
     // A bare SVG has no size of its own (the tab's icon gets one from its
     // class); inside Stash's badge it would draw at the replaced-element
     // default and be clipped away.
-    cross.classList.add("sdr-chip-cross");
+    cross.classList.add("sdl-chip-cross");
     remove.appendChild(cross);
   }
   remove.addEventListener("click", (event: Event) => {
@@ -358,7 +358,7 @@ function chipRow(dialog: Element): HTMLElement {
 
   const row = document.createElement("div");
   row.className =
-    "d-flex justify-content-center mb-2 wrap-tags filter-tags sdr-state-tags-row";
+    "d-flex justify-content-center mb-2 wrap-tags filter-tags sdl-state-tags-row";
   const content =
     dialog.querySelector(".dialog-content") ??
     dialog.querySelector(".modal-body") ??
@@ -404,7 +404,7 @@ function syncChip(): void {
     }
     return;
   }
-  const text = chip.querySelector(".sdr-state-chip-label");
+  const text = chip.querySelector(".sdl-state-chip-label");
   if (text && text.textContent !== label) text.textContent = label;
 }
 

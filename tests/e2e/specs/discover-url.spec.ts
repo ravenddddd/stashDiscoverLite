@@ -12,12 +12,12 @@ test("a ?tab=discover link opens the tab and keeps the marker", async ({
   await installGraphQLRouter(page);
   await page.goto("/performers/2?tab=discover");
 
-  await expect(page.locator(".sdr-tab")).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator(".sdr-tab-pane")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".sdl-tab")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".sdl-tab-pane")).toBeVisible({ timeout: 20_000 });
   await expect(page).toHaveURL(/\/performers\/2\?tab=discover$/);
 
   await page
-    .locator(".performer-tabs .nav-link:not(.sdr-nav-link)")
+    .locator(".performer-tabs .nav-link:not(.sdl-nav-link)")
     .first()
     .click();
   await expect(page).not.toHaveURL(/tab=discover/);

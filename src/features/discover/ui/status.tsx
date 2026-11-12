@@ -23,7 +23,7 @@ export type StateKind = "loading" | "error" | "empty" | null | undefined;
  * The panel a view shows instead of its content, copied from Stash:
  * `LoadingIndicator` (a Bootstrap Spinner over a message) and `ErrorMessage`
  * (a danger Alert with the warning icon). The wrapper keeps the
- * `sdr-dp-state` hook the views and the E2E suite look for.
+ * `sdl-dp-state` hook the views and the E2E suite look for.
  */
 export function StateBox(props: {
   kind: StateKind;
@@ -41,7 +41,7 @@ export function StateBox(props: {
     const message =
       props.message || (native === "loading.generic" ? fallback : native);
     return (
-      <div className="LoadingIndicator sdr-dp-state">
+      <div className="LoadingIndicator sdl-dp-state">
         <Spinner animation="border" role="status">
           <span className="sr-only">{message}</span>
         </Spinner>
@@ -51,7 +51,7 @@ export function StateBox(props: {
   }
   if (props.kind === "error") {
     return (
-      <div className="ErrorMessage-container sdr-dp-state">
+      <div className="ErrorMessage-container sdl-dp-state">
         <Alert variant="danger" className="ErrorMessage">
           <AlertHeading className="ErrorMessage-header">
             <Icon icon={faWarning} />
@@ -76,7 +76,7 @@ export function StateBox(props: {
     );
   }
   return (
-    <div className="sdr-dp-state">
+    <div className="sdl-dp-state">
       <div>{props.message || t("dp.state.empty")}</div>
       {props.children ? <div>{props.children}</div> : null}
     </div>
@@ -119,10 +119,10 @@ export function loadingText(): string | null {
  * to a bug report.
  */
 export function errText(error: unknown): string {
-  const failure = error as { sdrKind?: string; message?: string } | null;
+  const failure = error as { sdlKind?: string; message?: string } | null;
   if (!failure) return t("dp.error.unknown");
-  if (failure.sdrKind === "no-box") return t("dp.error.noBox");
-  const kind = failure.sdrKind || "unknown";
+  if (failure.sdlKind === "no-box") return t("dp.error.noBox");
+  const kind = failure.sdlKind || "unknown";
   let text = t(`dp.error.${kind}`);
   // An unknown kind falls back to the key's English text; guard against that.
   if (text === `dp.error.${kind}`) text = t("dp.error.unknown");

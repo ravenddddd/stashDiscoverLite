@@ -30,7 +30,7 @@ async function load(): Promise<Cache> {
   return await import("@/lib/image-cache");
 }
 
-const ASSET = "/plugin/stashDiscover-ravend/assets/";
+const ASSET = "/plugin/stashDiscoverLite/assets/";
 
 beforeEach(() => {
   runPluginOp.mockReset();

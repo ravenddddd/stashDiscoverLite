@@ -21,16 +21,16 @@ describe("the column layout", () => {
 
   it("never loads the locked title or unknown keys", () => {
     localStorage.setItem(
-      "SDR:search:columns",
+      "SDL:search:columns",
       JSON.stringify(["title", "size", "nope"])
     );
     expect(loadHiddenColumns()).toEqual(["size"]);
   });
 
   it("ignores broken storage", () => {
-    localStorage.setItem("SDR:search:columns", "{not json");
+    localStorage.setItem("SDL:search:columns", "{not json");
     expect(loadHiddenColumns()).toEqual([]);
-    localStorage.setItem("SDR:search:columns", JSON.stringify({ size: true }));
+    localStorage.setItem("SDL:search:columns", JSON.stringify({ size: true }));
     expect(loadHiddenColumns()).toEqual([]);
   });
 

@@ -50,7 +50,7 @@ function sceneFields(item: SceneLike): {
 /** Fire the event the Discover page listens to (it repaints on it). */
 function announce(): void {
   try {
-    window.dispatchEvent(new CustomEvent("sdr:ignore-changed"));
+    window.dispatchEvent(new CustomEvent("sdl:ignore-changed"));
   } catch {
     /* a missing CustomEvent support is not worth failing the ignore */
   }

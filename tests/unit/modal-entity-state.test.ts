@@ -62,7 +62,7 @@ describe("StudioCard's state mark", () => {
       })
     ).container;
     expect(
-      container.querySelector(".sdr-title-cloud svg")?.getAttribute("data-icon")
+      container.querySelector(".sdl-title-cloud svg")?.getAttribute("data-icon")
     ).toBe("rss");
   });
 
@@ -75,7 +75,7 @@ describe("StudioCard's state mark", () => {
       })
     ).container;
     const icons = Array.from(
-      container.querySelectorAll(".sdr-title-cloud svg")
+      container.querySelectorAll(".sdl-title-cloud svg")
     ).map((svg) => svg.getAttribute("data-icon"));
     expect(icons).toEqual(["cloud", "eye-slash"]);
   });

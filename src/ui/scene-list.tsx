@@ -24,7 +24,7 @@ export function SceneGrid(props: {
 }): unknown {
   return (
     <div
-      className={`sdr-card-grid${props.className ? ` ${props.className}` : ""}`}
+      className={`sdl-card-grid${props.className ? ` ${props.className}` : ""}`}
       data-zoom={String(props.zoom ?? 0)}
       ref={props.gridRef}
     >
@@ -101,7 +101,7 @@ export function SceneListView(props: {
         await turn.turnTo(next);
         const cards =
           gridRef.current?.current?.querySelectorAll<HTMLElement>(
-            ".sdr-scene-card"
+            ".sdl-scene-card"
           );
         if (!cards?.length) return null;
         return delta > 0
@@ -131,7 +131,7 @@ export function SceneListView(props: {
   return (
     <>
       {props.toolbar}
-      <div className="sdr-tab-index">
+      <div className="sdl-tab-index">
         <PaginationIndex
           loading={props.loading === true}
           itemsPerPage={props.perPage}
@@ -143,8 +143,8 @@ export function SceneListView(props: {
       {props.notice}
       {props.loading ? <LoadingIndicator /> : props.children}
       {props.total > props.perPage ? (
-        <div className="sdr-tab-footer">
-          <div className="sdr-pager">
+        <div className="sdl-tab-footer">
+          <div className="sdl-pager">
             <Pagination
               itemsPerPage={props.perPage}
               currentPage={props.page}

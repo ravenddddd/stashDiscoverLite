@@ -193,7 +193,7 @@ export function StudioPage(props: {
     : defaultEntityImage("studio");
 
   const loadingBlock = (
-    <div className="LoadingIndicator sdr-dp-state">
+    <div className="LoadingIndicator sdl-dp-state">
       <Spinner animation="border" role="status">
         <span className="sr-only">{loadingText}</span>
       </Spinner>
@@ -240,7 +240,7 @@ export function StudioPage(props: {
                     fullWidth={!collapsed}
                   />
                   {props.detailsActions ? (
-                    <div className="details-edit mb-2 sdr-detail-actions">
+                    <div className="details-edit mb-2 sdl-detail-actions">
                       {props.detailsActions}
                     </div>
                   ) : null}

@@ -34,14 +34,14 @@ function image(src = "https://box.test/a.jpg") {
 }
 
 function spinner(container: HTMLElement): Element | null {
-  return container.querySelector(".sdr-detail-image-spinner");
+  return container.querySelector(".sdl-detail-image-spinner");
 }
 
 describe("DetailImage while the picture downloads", () => {
   it("marks the image pending and holds a spinner in its box", () => {
     const { container } = render(image());
     const img = container.querySelector("img") as HTMLImageElement;
-    expect(img.className).toContain("sdr-detail-image");
+    expect(img.className).toContain("sdl-detail-image");
     expect(img.className).toContain("is-pending");
     expect(img.className).toContain("performer");
     expect(spinner(container)).not.toBeNull();

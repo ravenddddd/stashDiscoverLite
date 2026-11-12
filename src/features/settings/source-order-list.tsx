@@ -49,7 +49,7 @@ function Count(props: {
 }): unknown {
   if (!props.value) {
     return (
-      <span className="sdr-source-count" title={props.label}>
+      <span className="sdl-source-count" title={props.label}>
         <Icon icon={props.icon} />
         <span>{props.value}</span>
       </span>
@@ -57,7 +57,7 @@ function Count(props: {
   }
   return (
     <a
-      className="sdr-source-count"
+      className="sdl-source-count"
       href={entityStateListUrl(props.kind, "subscribed", props.endpoint)}
       title={props.label}
       aria-label={props.label}
@@ -100,10 +100,10 @@ export function SourceOrderList(props: {
     const host = hostRef.current;
     if (!host) return;
     const sorter = Sortable.create(host, {
-      handle: ".sdr-source-grip",
+      handle: ".sdl-source-grip",
       animation: 150,
-      ghostClass: "sdr-source-ghost",
-      chosenClass: "sdr-source-chosen",
+      ghostClass: "sdl-source-ghost",
+      chosenClass: "sdl-source-chosen",
       onEnd(event) {
         const from = event.oldIndex;
         const to = event.newIndex;
@@ -133,12 +133,12 @@ export function SourceOrderList(props: {
 
   if (!list.length) {
     return (
-      <div className="sdr-source-empty">{t("dp.settings.sourceEmpty")}</div>
+      <div className="sdl-source-empty">{t("dp.settings.sourceEmpty")}</div>
     );
   }
 
   return (
-    <div className="sdr-source-list" ref={hostRef}>
+    <div className="sdl-source-list" ref={hostRef}>
       {list.map((entry) => {
         const box = boxesRef.current.find(
           (candidate) => candidate.endpoint === entry.endpoint
@@ -154,35 +154,35 @@ export function SourceOrderList(props: {
         };
         return (
           <div
-            className={"sdr-source-row" + (entry.enabled ? "" : " is-off")}
+            className={"sdl-source-row" + (entry.enabled ? "" : " is-off")}
             key={entry.endpoint}
             data-endpoint={entry.endpoint}
           >
             <span
-              className="sdr-source-grip"
+              className="sdl-source-grip"
               title={t("dp.settings.sourceDrag")}
             >
               ⠿
             </span>
-            <span className="sdr-source-who">
-              <span className="sdr-source-line">
-                <span className="sdr-source-name">{name}</span>
+            <span className="sdl-source-who">
+              <span className="sdl-source-line">
+                <span className="sdl-source-name">{name}</span>
                 {entry.endpoint === firstEnabled ? (
-                  <Badge pill variant="secondary" className="sdr-source-badge">
+                  <Badge pill variant="secondary" className="sdl-source-badge">
                     {t("dp.settings.sourceDefault")}
                   </Badge>
                 ) : null}
                 {picked &&
                 entry.endpoint === picked &&
                 entry.endpoint !== firstEnabled ? (
-                  <Badge pill variant="info" className="sdr-source-badge">
+                  <Badge pill variant="info" className="sdl-source-badge">
                     {t("dp.settings.sourceSession")}
                   </Badge>
                 ) : null}
               </span>
-              <span className="sdr-source-endpoint">{entry.endpoint}</span>
+              <span className="sdl-source-endpoint">{entry.endpoint}</span>
             </span>
-            <span className="sdr-source-counts">
+            <span className="sdl-source-counts">
               <Count
                 kind="performer"
                 endpoint={entry.endpoint}
@@ -206,7 +206,7 @@ export function SourceOrderList(props: {
               />
             </span>
             <FormSwitch
-              id={`sdr-source-${entry.endpoint}`}
+              id={`sdl-source-${entry.endpoint}`}
               checked={entry.enabled}
               onChange={() =>
                 update(

@@ -50,7 +50,7 @@ async function newestReleasedDate(
       query:
         "mutation($id:ID!,$a:Map!){runPluginOperation(plugin_id:$id,args:$a)}",
       variables: {
-        id: "stashDiscover-ravend",
+        id: "stashDiscoverLite",
         a: {
           mode: "store",
           op: "catalog.scenes",
@@ -76,12 +76,12 @@ test("renders the native card", async ({ page }) => {
   await seedCatalog(page, [{ ...SCENE, release_date: releaseDate }], BOX);
 
   await page.goto("/plugins/stashDiscoverLite");
-  await expect(page.locator(".sdr-dp-page")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".sdl-dp-page")).toBeVisible({ timeout: 20_000 });
 
   // The instance's catalog is shared with the user's own rows, so the seeded
   // card is found by its title rather than by position.
   const card = page
-    .locator(".sdr-dp-page .sdr-scene-card", { hasText: "E2E Scene" })
+    .locator(".sdl-dp-page .sdl-scene-card", { hasText: "E2E Scene" })
     .first();
   await expect(card).toBeVisible({ timeout: 30_000 });
   await expect(card.locator(".video-section.thumbnail-section")).toHaveCount(1);

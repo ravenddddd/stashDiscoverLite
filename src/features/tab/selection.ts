@@ -169,7 +169,7 @@ function bindSelectionEscape(): void {
     if (event.key !== "Escape" || !state.on || state.busy) {
       return;
     }
-    if (document.querySelector(".sdr-scene-modal")) return;
+    if (document.querySelector(".sdl-scene-modal")) return;
     selectionExit();
   });
 }

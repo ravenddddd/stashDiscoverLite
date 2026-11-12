@@ -20,7 +20,7 @@ requests:
   json:
     url: 'https://r18.dev/videos/vod/movies/detail/-/combined={id}/json'
     headers:
-      User-Agent: stashDiscover-ravend
+      User-Agent: stashDiscoverLite
     transport: http
 
 shots:

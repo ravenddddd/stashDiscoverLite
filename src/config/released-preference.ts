@@ -18,7 +18,7 @@
 import { settingFlag } from "@/config/plugin-settings";
 import { withParam } from "@/lib/url";
 
-const SESSION_KEY = "SDR:releasedPick";
+const SESSION_KEY = "SDL:releasedPick";
 const PARAM = "upcoming";
 
 /** The `upcoming` parameter's value, or null when the address names none. */

@@ -63,7 +63,7 @@ export function installDiscoverPage(): void {
     .PluginApi;
   if (!pluginApi?.React) {
     console.warn(
-      "[SDR] PluginApi/React unavailable on this Stash — Discover page skipped"
+      "[SDL] PluginApi/React unavailable on this Stash — Discover page skipped"
     );
     return;
   }
@@ -155,7 +155,7 @@ export function installDiscoverPage(): void {
   // An ignore record changed (ignored here, undone, or restored on the
   // management page): rerun the pipeline over the cache. No new box request —
   // the ignored scenes are still in the cache and are pruned on the way out.
-  window.addEventListener("sdr:ignore-changed", () => {
+  window.addEventListener("sdl:ignore-changed", () => {
     void reloadDecisions();
     _dp.d = {};
     _dp.err = {};
@@ -176,5 +176,5 @@ export function installDiscoverPage(): void {
     }, 400);
   });
 
-  console.log("[SDR] Discover page v" + PLUGIN_VERSION + " ready");
+  console.log("[SDL] Discover page v" + PLUGIN_VERSION + " ready");
 }

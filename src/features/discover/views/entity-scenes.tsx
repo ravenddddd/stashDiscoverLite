@@ -96,7 +96,7 @@ export function FilterScenes(props: {
     canTurn: (next: number) => next >= 1 && next <= totalPages,
     turnTo: goTo,
     owns: (anchor: Element | null) => {
-      const item = (anchor as { __sdrItem?: unknown } | null)?.__sdrItem;
+      const item = (anchor as { __sdlItem?: unknown } | null)?.__sdlItem;
       return !!item && itemsRef.current.some((entry) => entry === item);
     },
   };
@@ -146,7 +146,7 @@ export function FilterScenes(props: {
     >
       <SceneGrid
         zoom={zoom}
-        className="sdr-native-grid"
+        className="sdl-native-grid"
         gridRef={(element) => {
           gridRef.current = element;
         }}

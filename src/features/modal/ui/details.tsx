@@ -185,8 +185,8 @@ function PerformerRow(props: {
   };
 
   return (
-    <div className="sdr-performer-row-wrap">
-      <div className="sdr-performer-row" ref={rowRef} onScroll={update}>
+    <div className="sdl-performer-row-wrap">
+      <div className="sdl-performer-row" ref={rowRef} onScroll={update}>
         {props.performers.map((performer) => (
           <PerformerCard
             key={String(performer.id ?? performer.name)}
@@ -210,21 +210,21 @@ function PerformerRow(props: {
         <>
           <button
             type="button"
-            className="sdr-performer-row-nav sdr-performer-row-prev"
+            className="sdl-performer-row-nav sdl-performer-row-prev"
             disabled={nav.start}
             aria-label={t("detail.previousPerformers")}
             onClick={() => page(-1)}
           >
-            <span className="sdr-chevron sdr-chevron-prev" aria-hidden="true" />
+            <span className="sdl-chevron sdl-chevron-prev" aria-hidden="true" />
           </button>
           <button
             type="button"
-            className="sdr-performer-row-nav sdr-performer-row-next"
+            className="sdl-performer-row-nav sdl-performer-row-next"
             disabled={nav.end}
             aria-label={t("detail.nextPerformers")}
             onClick={() => page(1)}
           >
-            <span className="sdr-chevron sdr-chevron-next" aria-hidden="true" />
+            <span className="sdl-chevron sdl-chevron-next" aria-hidden="true" />
           </button>
         </>
       ) : null}
@@ -258,7 +258,7 @@ function TagChip(props: {
     <Badge variant="secondary" className="tag-item tag-link">
       {href ? (
         <a
-          className="sdr-tag-source-link"
+          className="sdl-tag-source-link"
           href={href}
           target="_blank"
           rel="noopener noreferrer"
@@ -267,12 +267,12 @@ function TagChip(props: {
           {props.state ? (
             <span title={stateTitle} aria-label={stateTitle}>
               <Icon
-                className="sdr-tag-source-icon"
+                className="sdl-tag-source-icon"
                 icon={props.state === "subscribed" ? faRss : faEyeSlash}
               />
             </span>
           ) : localId ? null : (
-            <Icon className="sdr-tag-source-icon" icon={faCloud} />
+            <Icon className="sdl-tag-source-icon" icon={faCloud} />
           )}
           {name}
         </a>
@@ -294,7 +294,7 @@ function MetaItem(props: { label: string; value: string }): unknown {
 
 function Row(props: { label: string; children: unknown }): unknown {
   return (
-    <div className="sdr-detail-row">
+    <div className="sdl-detail-row">
       <span className="detail-item-title">{props.label}</span>
       <span className="detail-item-value">{props.children}</span>
     </div>
@@ -425,13 +425,13 @@ export function ModalDetails(): unknown {
   );
 
   return (
-    <div className="sdr-detail-rows">
-      <div className="sdr-detail-row">
-        <div className="detail-group sdr-detail-group">
+    <div className="sdl-detail-rows">
+      <div className="sdl-detail-row">
+        <div className="detail-group sdl-detail-group">
           {scene.code ? (
             <div
               className={
-                "detail-item sdr-code-copyable" + (copied ? " sdr-copied" : "")
+                "detail-item sdl-code-copyable" + (copied ? " sdl-copied" : "")
               }
               onClick={copyCode}
             >
@@ -464,10 +464,10 @@ export function ModalDetails(): unknown {
       </div>
 
       {studioName || performers.length ? (
-        <div className="sdr-detail-row">
-          <div className="sdr-media-block">
+        <div className="sdl-detail-row">
+          <div className="sdl-media-block">
             {studioName ? (
-              <div className="sdr-media-col sdr-media-studio">
+              <div className="sdl-media-col sdl-media-studio">
                 <span className="detail-item-title">{tn("studio")}</span>
                 <StudioCard
                   studio={{
@@ -500,7 +500,7 @@ export function ModalDetails(): unknown {
               </div>
             ) : null}
             {performers.length ? (
-              <div className="sdr-media-col sdr-media-performers">
+              <div className="sdl-media-col sdl-media-performers">
                 <span className="detail-item-title">{tn("performers")}</span>
                 <PerformerRow
                   performers={performers}
@@ -526,7 +526,7 @@ export function ModalDetails(): unknown {
 
       {tags.some((tag) => tag?.name) ? (
         <Row label={tn("tags")}>
-          <div className="sdr-pill-row">
+          <div className="sdl-pill-row">
             {tags
               .filter((tag) => tag?.name)
               .map((tag, index) => (
@@ -543,7 +543,7 @@ export function ModalDetails(): unknown {
 
       {scene.details ? (
         <Row label={tn("details")}>
-          <div className="sdr-synopsis-text">{scene.details}</div>
+          <div className="sdl-synopsis-text">{scene.details}</div>
         </Row>
       ) : null}
 
@@ -559,11 +559,11 @@ export function ModalDetails(): unknown {
 
       {linkGroups.length ? (
         <Row label={tn("urls")}>
-          <div className="sdr-link-groups">
+          <div className="sdl-link-groups">
             {linkGroups.map((group) => (
-              <div key={group.name} className="sdr-link-group">
-                <span className="sdr-link-group-title">{group.name}</span>
-                <div className="sdr-link-chips">
+              <div key={group.name} className="sdl-link-group">
+                <span className="sdl-link-group-title">{group.name}</span>
+                <div className="sdl-link-chips">
                   {group.items.map((item, index) => (
                     <Badge
                       key={`${item.url}-${index}`}
@@ -571,7 +571,7 @@ export function ModalDetails(): unknown {
                       className="tag-item tag-link"
                     >
                       <a
-                        className="sdr-link-chip"
+                        className="sdl-link-chip"
                         href={item.url}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -579,7 +579,7 @@ export function ModalDetails(): unknown {
                       >
                         {item.icon ? (
                           <img
-                            className="sdr-link-icon"
+                            className="sdl-link-icon"
                             src={localImage(item.icon) || item.icon}
                             alt=""
                             loading="lazy"

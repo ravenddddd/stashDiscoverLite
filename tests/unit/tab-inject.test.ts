@@ -57,10 +57,10 @@ describe("injecting the tab", () => {
     performerPage();
     ensureTabInjected();
 
-    const link = document.querySelector(".sdr-nav-link");
+    const link = document.querySelector(".sdl-nav-link");
     expect(link?.textContent).toBe("Discover");
     expect(link?.getAttribute("href")).toBe("/performers/1?tab=discover");
-    expect(document.querySelector(".sdr-tab-pane")).not.toBeNull();
+    expect(document.querySelector(".sdl-tab-pane")).not.toBeNull();
     expect(sessionState.performerId).toBe("1");
     expect(sessionState.entityType).toBe("performer");
   });
@@ -70,7 +70,7 @@ describe("injecting the tab", () => {
     ensureTabInjected();
 
     const badge = document.querySelector(
-      ".sdr-nav-link .badge"
+      ".sdl-nav-link .badge"
     ) as HTMLElement | null;
     expect(badge).not.toBeNull();
     // Stash's `TabTitleCounter` shows no badge at zero.
@@ -86,7 +86,7 @@ describe("injecting the tab", () => {
     performerPage();
     ensureTabInjected();
     publishTabView({ footer: { ...getTabView().footer, total: 12 } });
-    const badge = document.querySelector(".sdr-nav-link .badge") as HTMLElement;
+    const badge = document.querySelector(".sdl-nav-link .badge") as HTMLElement;
     expect(badge.textContent).toBe("12");
 
     // Leaving the entity takes its number with it: the next page shows its
@@ -101,8 +101,8 @@ describe("injecting the tab", () => {
     performerPage();
     ensureTabInjected();
     ensureTabInjected();
-    expect(document.querySelectorAll(".sdr-tab")).toHaveLength(1);
-    expect(document.querySelectorAll(".sdr-tab-pane")).toHaveLength(1);
+    expect(document.querySelectorAll(".sdl-tab")).toHaveLength(1);
+    expect(document.querySelectorAll(".sdl-tab-pane")).toHaveLength(1);
   });
 
   it("injects the studio variant", () => {
@@ -111,7 +111,7 @@ describe("injecting the tab", () => {
     sessionState.performerId = "3";
     ensureTabInjected();
 
-    expect(document.querySelector(".sdr-nav-link")?.getAttribute("href")).toBe(
+    expect(document.querySelector(".sdl-nav-link")?.getAttribute("href")).toBe(
       "/studios/3?tab=discover"
     );
     expect(sessionState.entityType).toBe("studio");
@@ -124,7 +124,7 @@ describe("injecting the tab", () => {
     sessionState.performerId = "45";
     ensureTabInjected();
 
-    expect(document.querySelector(".sdr-nav-link")?.getAttribute("href")).toBe(
+    expect(document.querySelector(".sdl-nav-link")?.getAttribute("href")).toBe(
       "/tags/45?tab=discover"
     );
     expect(sessionState.entityType).toBe("tag");
@@ -135,7 +135,7 @@ describe("injecting the tab", () => {
     document.body.innerHTML = `<div class="nav-tabs"></div>`;
     window.history.replaceState({}, "", "/scenes");
     ensureTabInjected();
-    expect(document.querySelector(".sdr-tab")).toBeNull();
+    expect(document.querySelector(".sdl-tab")).toBeNull();
   });
 });
 
@@ -147,10 +147,10 @@ describe("activating the tab", () => {
     activateTab();
 
     expect(
-      document.querySelector(".sdr-nav-link")?.classList.contains("active")
+      document.querySelector(".sdl-nav-link")?.classList.contains("active")
     ).toBe(true);
     expect(
-      document.querySelector(".sdr-tab-pane")?.classList.contains("show")
+      document.querySelector(".sdl-tab-pane")?.classList.contains("show")
     ).toBe(true);
     expect(window.location.pathname).toBe("/performers/1");
     expect(window.location.search).toBe("?tab=discover");
@@ -158,18 +158,18 @@ describe("activating the tab", () => {
     deactivateTab();
     expect(window.location.search).toBe("");
     expect(
-      document.querySelector(".sdr-nav-link")?.classList.contains("active")
+      document.querySelector(".sdl-nav-link")?.classList.contains("active")
     ).toBe(false);
     expect(
-      document.querySelector(".sdr-tab-pane")?.classList.contains("show")
+      document.querySelector(".sdl-tab-pane")?.classList.contains("show")
     ).toBe(false);
   });
 
   it("opens once per entity when the marker is set", () => {
     performerPage();
-    sessionStorage.setItem("SDR:dp:openTab", "1");
+    sessionStorage.setItem("SDL:dp:openTab", "1");
     ensureTabInjected();
-    expect(sessionStorage.getItem("SDR:dp:openTab")).toBeNull();
+    expect(sessionStorage.getItem("SDL:dp:openTab")).toBeNull();
   });
 });
 
@@ -182,7 +182,7 @@ describe("resetting", () => {
     performerPage();
 
     ensureTabInjected();
-    expect(document.querySelectorAll(".sdr-tab")).toHaveLength(1);
+    expect(document.querySelectorAll(".sdl-tab")).toHaveLength(1);
   });
 });
 
@@ -190,13 +190,13 @@ describe("missing DOM", () => {
   it("does nothing without a nav tab list", () => {
     document.body.innerHTML = `<div class="performer-page"></div>`;
     ensureTabInjected();
-    expect(document.querySelector(".sdr-tab")).toBeNull();
+    expect(document.querySelector(".sdl-tab")).toBeNull();
   });
 
   it("activation and deactivation are no-ops without the tab", () => {
     activateTab();
     deactivateTab();
-    expect(document.querySelector(".sdr-tab")).toBeNull();
+    expect(document.querySelector(".sdl-tab")).toBeNull();
   });
 });
 
@@ -212,7 +212,7 @@ describe("sort dropdown dismissal", () => {
     toggle.className = "dropdown-toggle";
     toggle.setAttribute("aria-expanded", "true");
     group.append(menu, toggle);
-    const pane = document.querySelector(".sdr-tab-pane") as HTMLElement;
+    const pane = document.querySelector(".sdl-tab-pane") as HTMLElement;
     pane.appendChild(group);
 
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
@@ -230,7 +230,7 @@ describe("nav fallbacks", () => {
     document.body.innerHTML = `<div class="main-content"><ul class="nav-tabs"></ul><div class="tab-content"></div></div>`;
     window.history.replaceState({}, "", "/performers/1");
     ensureTabInjected();
-    expect(document.querySelector(".sdr-nav-link")).not.toBeNull();
+    expect(document.querySelector(".sdl-nav-link")).not.toBeNull();
   });
 });
 
@@ -241,10 +241,10 @@ describe("deep link", () => {
     ensureTabInjected();
 
     expect(
-      document.querySelector(".sdr-nav-link")?.classList.contains("active")
+      document.querySelector(".sdl-nav-link")?.classList.contains("active")
     ).toBe(true);
     expect(
-      document.querySelector(".sdr-tab-pane")?.classList.contains("show")
+      document.querySelector(".sdl-tab-pane")?.classList.contains("show")
     ).toBe(true);
     expect(window.location.search).toBe("?tab=discover");
   });

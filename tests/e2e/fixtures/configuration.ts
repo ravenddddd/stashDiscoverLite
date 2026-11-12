@@ -112,7 +112,7 @@ export const configuration = {
       "performers",
       "studios",
       "tags",
-      "stashDiscover-ravend",
+      "stashDiscoverLite",
     ],
     soundOnPreview: false,
     wallShowTitle: true,
@@ -299,7 +299,7 @@ export const configuration = {
     },
   },
   plugins: {
-    "stashDiscover-ravend": {},
+    stashDiscoverLite: {},
   },
   __typename: "ConfigResult",
 };

@@ -115,7 +115,7 @@ export function Row(props: {
           icon={icon}
         />
         {props.leading ? (
-          <Icon className="fa-fw sdr-filter-leading" icon={props.leading} />
+          <Icon className="fa-fw sdl-filter-leading" icon={props.leading} />
         ) : null}
         <span
           className={dialog ? labelClass : "TruncatedText inline " + labelClass}
@@ -134,7 +134,7 @@ export function Row(props: {
       className={
         (selected ? "selected-object" : "unselected-object") +
         (props.modifier ? " modifier-object" : "") +
-        (dialog ? "" : " sdr-filter-row")
+        (dialog ? "" : " sdl-filter-row")
       }
     >
       {body}
@@ -251,7 +251,7 @@ export function ChosenRows(props: {
     <>
       {selection.modifier ? (
         <ul className="selected-list">
-          <li className="selected-object modifier-object sdr-filter-row">
+          <li className="selected-object modifier-object sdl-filter-row">
             <a
               tabIndex={0}
               onClick={() => onChange(withoutModifier(selection))}

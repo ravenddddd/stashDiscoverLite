@@ -180,7 +180,7 @@ function CardPopovers(props: {
             className="tag-count"
             placement="bottom"
             content={
-              <div className="sdr-pill-row">
+              <div className="sdl-pill-row">
                 {tags.map((tag) => (
                   <Badge
                     key={tag.key}
@@ -189,7 +189,7 @@ function CardPopovers(props: {
                   >
                     {tag.href ? (
                       <a
-                        className="sdr-tag-source-link"
+                        className="sdl-tag-source-link"
                         href={tag.href}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -197,7 +197,7 @@ function CardPopovers(props: {
                       >
                         {tag.local ? null : (
                           <Icon
-                            className="sdr-tag-source-icon"
+                            className="sdl-tag-source-icon"
                             icon={faCloud}
                           />
                         )}
@@ -237,7 +237,7 @@ function CardPopovers(props: {
         ) : null}
         {props.upcoming ? (
           // The decision marks' own shape: a quiet square beside the counts.
-          <div className="sdr-card-decision">
+          <div className="sdl-card-decision">
             <Button
               variant="primary"
               className="minimal"
@@ -256,11 +256,11 @@ function CardPopovers(props: {
           its natural size beside the counts, as native draws its row.
         */}
         {view.decision ? (
-          <div className="sdr-card-decision">
+          <div className="sdl-card-decision">
             <OverlayTrigger
               placement="bottom"
               overlay={
-                <Tooltip id="sdr-decision-tooltip">
+                <Tooltip id="sdl-decision-tooltip">
                   {t(
                     view.decision === "ignored"
                       ? "card.ignored"
@@ -292,7 +292,7 @@ function CardPopovers(props: {
 export function SceneCard(props: SceneCardProps): unknown {
   const view = props.view;
   const className =
-    `scene-card zoom-${view.zoom} sdr-scene-card` +
+    `scene-card zoom-${view.zoom} sdl-scene-card` +
     (props.selected ? " is-sel" : "");
 
   // The countdown ("3 days") takes the preview pill's place where the page
@@ -324,16 +324,16 @@ export function SceneCard(props: SceneCardProps): unknown {
       overlays={
         <>
           {view.boxBadge ? (
-            <span className="sdr-overlay-box">{view.boxBadge}</span>
+            <span className="sdl-overlay-box">{view.boxBadge}</span>
           ) : null}
           {view.ignoredBadge ? (
-            <span className="sdr-overlay-ignored">{t("card.ignored")}</span>
+            <span className="sdl-overlay-ignored">{t("card.ignored")}</span>
           ) : null}
           {upcomingMark ? (
             // Stash's corner ribbon, the shape its rating banner is drawn
             // with: the preview's own badge was a fifth visual language over
             // a cover that native gives two.
-            <div className="rating-banner sdr-card-ribbon sdr-card-ribbon-preview">
+            <div className="rating-banner sdl-card-ribbon sdl-card-ribbon-preview">
               {upcomingMark}
             </div>
           ) : null}

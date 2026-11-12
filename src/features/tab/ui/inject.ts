@@ -44,7 +44,7 @@ import {
 import { renderTabContent } from "./render";
 import { mountTabPane, unmountTabPane } from "./tab-pane";
 
-type WatchableNav = HTMLElement & { _sdrWatchBound?: boolean };
+type WatchableNav = HTMLElement & { _sdlWatchBound?: boolean };
 
 let tabInjected = false;
 let tabPerformerId: string | null = null;
@@ -198,22 +198,22 @@ export function ensureTabInjected(): void {
   if (
     tabInjected &&
     tabPerformerId === performerId &&
-    document.querySelector(".sdr-tab")
+    document.querySelector(".sdl-tab")
   ) {
     return;
   }
 
-  document.querySelector(".sdr-tab")?.remove();
-  const oldPane = document.querySelector(".sdr-tab-pane");
+  document.querySelector(".sdl-tab")?.remove();
+  const oldPane = document.querySelector(".sdl-tab-pane");
   if (oldPane) {
     unmountTabPane();
     oldPane.remove();
   }
 
   const tabItem = document.createElement("li");
-  tabItem.className = "nav-item sdr-tab";
+  tabItem.className = "nav-item sdl-tab";
   const tabLink = document.createElement("a");
-  tabLink.className = "nav-link sdr-nav-link";
+  tabLink.className = "nav-link sdl-nav-link";
   tabLink.href = discoverUrl(
     discoverPathBase(_state.entityType, _state.performerId),
     true
@@ -223,7 +223,7 @@ export function ensureTabInjected(): void {
   // more native tab; the text and badge keep the native tab shape.
   const icon = iconSvg("faSatelliteDish");
   if (icon) {
-    icon.classList.add("sdr-tab-icon");
+    icon.classList.add("sdl-tab-icon");
     tabLink.appendChild(icon);
   }
   const label = document.createElement("span");
@@ -249,7 +249,7 @@ export function ensureTabInjected(): void {
   }
 
   const pane = document.createElement("div");
-  pane.className = "tab-pane sdr-tab-pane";
+  pane.className = "tab-pane sdl-tab-pane";
   pane.style.display = "none";
   if (tabContent) tabContent.appendChild(pane);
   else nav.parentElement?.appendChild(pane);
@@ -265,13 +265,13 @@ export function ensureTabInjected(): void {
 
   // Native tab clicks: leave the plugin tab, and restore the recorded native
   // tab/pane when React skips the re-render.
-  if (!nav._sdrWatchBound) {
-    nav._sdrWatchBound = true;
+  if (!nav._sdlWatchBound) {
+    nav._sdlWatchBound = true;
     nav.addEventListener(
       "click",
       (event) => {
         const link = (event.target as Element | null)?.closest(".nav-link");
-        if (!link || link.classList.contains("sdr-nav-link")) return;
+        if (!link || link.classList.contains("sdl-nav-link")) return;
         deactivateTab();
         if (link === previousLink) {
           link.classList.add("active");
@@ -309,8 +309,8 @@ export function ensureTabInjected(): void {
 
   // The discover page's "open tab" button leaves a marker for this tab.
   try {
-    if (sessionStorage.getItem("SDR:dp:openTab") === String(performerId)) {
-      sessionStorage.removeItem("SDR:dp:openTab");
+    if (sessionStorage.getItem("SDL:dp:openTab") === String(performerId)) {
+      sessionStorage.removeItem("SDL:dp:openTab");
       setTimeout(activateTab, 60);
     }
   } catch {
@@ -355,8 +355,8 @@ function syncDiscoverUrl(on: boolean): void {
 }
 
 export function activateTab(): void {
-  const tabLink = document.querySelector(".sdr-nav-link");
-  const pane = document.querySelector<HTMLElement>(".sdr-tab-pane");
+  const tabLink = document.querySelector(".sdl-nav-link");
+  const pane = document.querySelector<HTMLElement>(".sdl-tab-pane");
   if (!tabLink || !pane) return;
 
   // Remember what React currently shows so a later click on the same native
@@ -367,7 +367,7 @@ export function activateTab(): void {
   if (previousPane === pane) previousPane = null;
 
   document.querySelectorAll(".nav-tabs .nav-link.active").forEach((element) => {
-    if (!element.classList.contains("sdr-nav-link")) {
+    if (!element.classList.contains("sdl-nav-link")) {
       element.classList.remove("active");
       element.setAttribute("aria-selected", "false");
     }
@@ -375,7 +375,7 @@ export function activateTab(): void {
   document
     .querySelectorAll(".tab-content .tab-pane.active")
     .forEach((element) => {
-      if (!element.classList.contains("sdr-tab-pane")) {
+      if (!element.classList.contains("sdl-tab-pane")) {
         element.classList.remove("active", "show");
       }
     });
@@ -432,8 +432,8 @@ export function deactivateTab(): void {
   _state.pageEndpoint = null;
   _state.pageSceneState = null;
   syncDiscoverUrl(false);
-  const tabLink = document.querySelector(".sdr-nav-link");
-  const pane = document.querySelector<HTMLElement>(".sdr-tab-pane");
+  const tabLink = document.querySelector(".sdl-nav-link");
+  const pane = document.querySelector<HTMLElement>(".sdl-tab-pane");
   tabLink?.classList.remove("active");
   tabLink?.setAttribute("aria-selected", "false");
   if (pane) {
@@ -446,7 +446,7 @@ export function deactivateTab(): void {
 function closeSortDropdowns(): void {
   document
     .querySelectorAll<HTMLElement>(
-      ".sdr-tab-pane .sort-by-select.show, .sdr-dp-page .sort-by-select.show"
+      ".sdl-tab-pane .sort-by-select.show, .sdl-dp-page .sort-by-select.show"
     )
     .forEach((group) => {
       group.classList.remove("show");
@@ -466,7 +466,7 @@ function bindSortDropdownDismiss(): void {
     const target = event.target as Element | null;
     if (
       target?.closest?.(
-        ".sdr-tab-pane .sort-by-select, .sdr-dp-page .sort-by-select"
+        ".sdl-tab-pane .sort-by-select, .sdl-dp-page .sort-by-select"
       )
     ) {
       return;

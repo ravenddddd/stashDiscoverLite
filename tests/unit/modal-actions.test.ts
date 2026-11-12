@@ -84,10 +84,10 @@ afterEach(() => {
 
 describe("the scene action row", () => {
   it("renders the refresh, search, want and ignore actions", () => {
-    expect(document.querySelector(".sdr-refresh-btn")).not.toBeNull();
+    expect(document.querySelector(".sdl-refresh-btn")).not.toBeNull();
     expect(document.querySelector(".btn.btn-primary")).not.toBeNull();
-    expect(document.querySelector(".sdr-want-btn")).not.toBeNull();
-    expect(document.querySelector(".sdr-ban-btn")).not.toBeNull();
+    expect(document.querySelector(".sdl-want-btn")).not.toBeNull();
+    expect(document.querySelector(".sdl-ban-btn")).not.toBeNull();
   });
 
   it("hides the search action when the indexer is off", () => {
@@ -98,8 +98,8 @@ describe("the scene action row", () => {
     });
     // The row is still there; only the button that could not work is gone.
     expect(document.querySelector(".btn.btn-primary")).toBeNull();
-    expect(document.querySelector(".sdr-want-btn")).not.toBeNull();
-    expect(document.querySelector(".sdr-ban-btn")).not.toBeNull();
+    expect(document.querySelector(".sdl-want-btn")).not.toBeNull();
+    expect(document.querySelector(".sdl-ban-btn")).not.toBeNull();
   });
 
   it("hides the search action after a Jackett connection failure", () => {
@@ -114,7 +114,7 @@ describe("the scene action row", () => {
   });
 
   it("marks the scene as wanted and shows the state on the button", () => {
-    const wantButton = button(".sdr-want-btn");
+    const wantButton = button(".sdl-want-btn");
     // The start state comes from the controller; false leaves it secondary.
     expect(wantButton.getAttribute("aria-pressed")).toBe("false");
     act(() => {
@@ -133,7 +133,7 @@ describe("the scene action row", () => {
           finish = resolve;
         })
     );
-    const refreshButton = button(".sdr-refresh-btn");
+    const refreshButton = button(".sdl-refresh-btn");
 
     act(() => {
       refreshButton.click();
@@ -164,7 +164,7 @@ describe("the scene action row", () => {
   });
 
   it("arms the ignore button before it confirms", () => {
-    const ban = button(".sdr-ban-btn");
+    const ban = button(".sdl-ban-btn");
     act(() => {
       ban.click();
     });
@@ -191,7 +191,7 @@ describe("the scene action row", () => {
   });
 
   it("disarms without confirming after four seconds", () => {
-    const ban = button(".sdr-ban-btn");
+    const ban = button(".sdl-ban-btn");
     act(() => {
       ban.click();
     });
@@ -209,7 +209,7 @@ describe("the scene action row", () => {
     act(() => {
       render(React.createElement(SceneActions));
     });
-    const ban = button(".sdr-ban-btn");
+    const ban = button(".sdl-ban-btn");
     expect(ban.textContent).toContain("Ignored");
     expect(ban.className).toContain("btn-warning");
     expect(ban.getAttribute("aria-pressed")).toBe("true");

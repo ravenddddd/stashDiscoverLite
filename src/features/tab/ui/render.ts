@@ -29,7 +29,7 @@ let cardsRevision = 0;
  * content state: the toolbar, the "0-0 of 0" index and an empty grid.
  */
 export function renderTabContent(): void {
-  const pane = document.querySelector<HTMLElement>(".sdr-tab-pane");
+  const pane = document.querySelector<HTMLElement>(".sdl-tab-pane");
   if (!pane) return;
   // Selection scopes card positioning and row highlighting.
   pane.classList.toggle("is-selecting", !!getSelection().on);

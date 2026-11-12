@@ -25,9 +25,9 @@ afterEach(() => {
 function cards(ids: string[]): unknown {
   return React.createElement(
     "div",
-    { className: "sdr-card-grid" },
+    { className: "sdl-card-grid" },
     ids.map((id) =>
-      React.createElement("div", { key: id, className: "sdr-scene-card" }, id)
+      React.createElement("div", { key: id, className: "sdl-scene-card" }, id)
     )
   );
 }
@@ -66,7 +66,7 @@ describe("the list shell", () => {
     expect(view.container.querySelector(".paginationIndex")).toBeNull();
     expect(view.container.querySelector(".LoadingIndicator")).not.toBeNull();
     // The old page's rows are not left under the spinner.
-    expect(view.container.querySelector(".sdr-card-grid")).toBeNull();
+    expect(view.container.querySelector(".sdl-card-grid")).toBeNull();
   });
 
   it("offers the pager only when the list has another page", () => {
@@ -78,7 +78,7 @@ describe("the list shell", () => {
         onPage: vi.fn(),
       })
     );
-    expect(single.container.querySelector(".sdr-tab-footer")).toBeNull();
+    expect(single.container.querySelector(".sdl-tab-footer")).toBeNull();
 
     const paged = render(
       React.createElement(SceneListView, {
@@ -88,7 +88,7 @@ describe("the list shell", () => {
         onPage: vi.fn(),
       })
     );
-    expect(paged.container.querySelector(".sdr-tab-footer")).not.toBeNull();
+    expect(paged.container.querySelector(".sdl-tab-footer")).not.toBeNull();
   });
 
   it("registers the list for the dialog's page edges", async () => {
@@ -125,7 +125,7 @@ describe("the list shell", () => {
           [1, 2, 3].map((n) =>
             React.createElement(
               "div",
-              { key: n, className: "sdr-scene-card" },
+              { key: n, className: "sdl-scene-card" },
               String(n)
             )
           )
@@ -188,13 +188,13 @@ describe("the list shell", () => {
           canTurn: () => false,
           turnTo: vi.fn(),
           owns: (anchor: Element | null) =>
-            (anchor as { __sdrItem?: unknown } | null)?.__sdrItem === mine,
+            (anchor as { __sdlItem?: unknown } | null)?.__sdlItem === mine,
         },
       })
     );
 
     const registered = pager as unknown as ListPager;
-    const anchor = { __sdrItem: mine } as unknown as Element;
+    const anchor = { __sdlItem: mine } as unknown as Element;
     expect(registered.owns(anchor)).toBe(true);
     expect(registered.owns(null)).toBe(false);
   });

@@ -13,7 +13,7 @@ test("explains a tab with nothing linked", async ({ page }) => {
   await openPerformer(page, "2");
   await openDiscoverTab(page);
 
-  const note = page.locator(".sdr-tab-pane .sdr-source-hint");
+  const note = page.locator(".sdl-tab-pane .sdl-source-hint");
   await expect(note).toBeVisible({ timeout: 30_000 });
   // The note names the problem and offers the way out (Stash's own edit
   // panel, where the link is added).
@@ -22,9 +22,9 @@ test("explains a tab with nothing linked", async ({ page }) => {
 
   // No result set to describe: no toolbar, index, grid or cards.
   await expect(
-    page.locator(".sdr-tab-pane .filtered-list-toolbar")
+    page.locator(".sdl-tab-pane .filtered-list-toolbar")
   ).toHaveCount(0);
-  await expect(page.locator(".sdr-tab-pane .paginationIndex")).toHaveCount(0);
-  await expect(page.locator(".sdr-tab-pane .sdr-card-grid")).toHaveCount(0);
-  await expect(page.locator(".sdr-tab-pane .sdr-scene-card")).toHaveCount(0);
+  await expect(page.locator(".sdl-tab-pane .paginationIndex")).toHaveCount(0);
+  await expect(page.locator(".sdl-tab-pane .sdl-card-grid")).toHaveCount(0);
+  await expect(page.locator(".sdl-tab-pane .sdl-scene-card")).toHaveCount(0);
 });

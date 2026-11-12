@@ -40,7 +40,7 @@ test("a tag page renders its header, tabs and works", async ({ page }) => {
     page.locator(".detail-item.description .detail-item-value")
   ).toHaveText("About the tag.");
   // The tag is source-only here, so its name carries the cloud.
-  await expect(page.locator("#tag-page .sdr-title-cloud")).toHaveCount(1);
+  await expect(page.locator("#tag-page .sdl-title-cloud")).toHaveCount(1);
   // The source pill is how the box page is still reachable.
   await expect(page.locator(".stash-id-pill a").first()).toHaveAttribute(
     "href",
@@ -49,7 +49,7 @@ test("a tag page renders its header, tabs and works", async ({ page }) => {
 
   const tabs = page.locator("#tag-page .tag-tabs .nav-link");
   await expect(tabs).toHaveCount(2);
-  await expect(page.locator(".sdr-dp-content .sdr-scene-card")).toHaveCount(1);
+  await expect(page.locator(".sdl-dp-content .sdl-scene-card")).toHaveCount(1);
 
   // The tab is a path segment, as on the other entity pages.
   await tabs.nth(0).click();

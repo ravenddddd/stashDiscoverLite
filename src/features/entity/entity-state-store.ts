@@ -24,7 +24,7 @@ import {
 } from "./entity-state-api";
 
 /** The session's head start, so a page load does not start from empty. */
-const CACHE_KEY = "sdr:entityStates";
+const CACHE_KEY = "sdl:entityStates";
 
 /** `performer:12` -> the state this session knows for that entity. */
 const states = new Map<string, EntityState>();

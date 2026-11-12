@@ -64,17 +64,17 @@ describe("sceneGrid", () => {
   it("renders the native card and keeps the item marker for selection", () => {
     const grid = sceneGrid([item("a"), item("b")]);
     expect((grid.firstElementChild as HTMLElement).className).toBe(
-      "sdr-card-grid"
+      "sdl-card-grid"
     );
-    expect(grid.querySelectorAll(".sdr-scene-card")).toHaveLength(2);
-    const card = grid.querySelectorAll(".sdr-scene-card")[0] as HTMLElement;
-    expect(card.classList.contains("sdr-scene-card")).toBe(true);
+    expect(grid.querySelectorAll(".sdl-scene-card")).toHaveLength(2);
+    const card = grid.querySelectorAll(".sdl-scene-card")[0] as HTMLElement;
+    expect(card.classList.contains("sdl-scene-card")).toBe(true);
     expect(card.classList.contains("grid-card")).toBe(true);
     expect(
       card.querySelector(".video-section.thumbnail-section")
     ).not.toBeNull();
     expect(
-      (card as HTMLElement & { __sdrItem?: unknown }).__sdrItem
+      (card as HTMLElement & { __sdlItem?: unknown }).__sdlItem
     ).toBeDefined();
   });
 
@@ -91,12 +91,12 @@ describe("sceneGrid", () => {
     const grid = sceneGrid([item("a", { release_date: date })], {
       days: true,
     });
-    const card = grid.querySelectorAll(".sdr-scene-card")[0] as HTMLElement;
+    const card = grid.querySelectorAll(".sdl-scene-card")[0] as HTMLElement;
     // Both marks are one ribbon now: the countdown takes the preview's place,
     // in the shape Stash draws its rating banner with.
-    const ribbon = card.querySelector(".rating-banner.sdr-card-ribbon-preview");
+    const ribbon = card.querySelector(".rating-banner.sdl-card-ribbon-preview");
     expect(ribbon?.textContent).toBe("in 3d");
-    expect(card.querySelector(".sdr-overlay-preview")).toBeNull();
+    expect(card.querySelector(".sdl-overlay-preview")).toBeNull();
   });
 
   it("puts a calendar in the popover row for a preview", () => {
@@ -111,10 +111,10 @@ describe("sceneGrid", () => {
     const grid = sceneGrid([item("a", { release_date: date })], {
       days: true,
     });
-    const card = grid.querySelectorAll(".sdr-scene-card")[0] as HTMLElement;
+    const card = grid.querySelectorAll(".sdl-scene-card")[0] as HTMLElement;
     // The scene has no tags or performers; the mark still gets a row. It is
     // drawn in the decision marks' own shape.
-    const mark = card.querySelector(".sdr-card-decision button") as HTMLElement;
+    const mark = card.querySelector(".sdl-card-decision button") as HTMLElement;
     expect(mark?.getAttribute("aria-label")).toBe("in 3d");
     expect(mark?.className).toContain("btn-primary");
   });

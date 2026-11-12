@@ -47,30 +47,30 @@ test("closing the scene modal keeps the Discover address", async ({ page }) => {
   expect(page.url()).toMatch(DISCOVER_URL);
 
   const openModal = async () => {
-    await page.locator(".sdr-tab-pane .sdr-scene-card").first().click();
-    await expect(page.locator(".sdr-scene-modal")).toBeVisible();
+    await page.locator(".sdl-tab-pane .sdl-scene-card").first().click();
+    await expect(page.locator(".sdl-scene-modal")).toBeVisible();
   };
 
   await openModal();
   // Stash's Bootstrap renders the header's close control as a plain button.
-  await page.locator(".sdr-scene-modal .modal-header button").first().click();
-  await expect(page.locator(".sdr-scene-modal")).toHaveCount(0);
+  await page.locator(".sdl-scene-modal .modal-header button").first().click();
+  await expect(page.locator(".sdl-scene-modal")).toHaveCount(0);
   await expect.poll(() => page.url()).toMatch(DISCOVER_URL);
 
   await openModal();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".sdr-scene-modal")).toHaveCount(0);
+  await expect(page.locator(".sdl-scene-modal")).toHaveCount(0);
   await expect.poll(() => page.url()).toMatch(DISCOVER_URL);
 
   await openModal();
   await page.mouse.click(5, 5);
-  await expect(page.locator(".sdr-scene-modal")).toHaveCount(0);
+  await expect(page.locator(".sdl-scene-modal")).toHaveCount(0);
   await expect.poll(() => page.url()).toMatch(DISCOVER_URL);
 
   // Back is a page navigation now; the dialog must not outlive the route.
   await openModal();
   await page.goBack();
-  await expect(page.locator(".sdr-scene-modal")).toHaveCount(0);
+  await expect(page.locator(".sdl-scene-modal")).toHaveCount(0);
 
   await removeCatalogScenes(page, ["box-url"]);
 });

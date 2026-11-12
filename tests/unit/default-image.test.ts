@@ -5,7 +5,7 @@ describe("defaultEntityImage", () => {
   it("is Stash's own placeholder for each entity", () => {
     for (const kind of ["performer", "studio", "tag"] as const) {
       expect(defaultEntityImage(kind)).toContain(
-        `/plugin/stashDiscover-ravend/assets/${kind}.svg`
+        `/plugin/stashDiscoverLite/assets/${kind}.svg`
       );
     }
   });

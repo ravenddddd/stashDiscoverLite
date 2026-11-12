@@ -24,7 +24,7 @@ function button(
   return React.createElement(
     Button,
     {
-      className: `minimal sdr-state-btn${active ? " is-on" : " is-off"}`,
+      className: `minimal sdl-state-btn${active ? " is-on" : " is-off"}`,
       variant: "secondary",
       title: label,
       "aria-label": label,

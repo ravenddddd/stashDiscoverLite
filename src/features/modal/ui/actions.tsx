@@ -53,7 +53,7 @@ export function runSceneAction(action: "want" | "ignore"): void {
 }
 
 /** A decision landed somewhere: the buttons re-read the truth above. */
-export const DECISION_EVENT = "sdr:decision-changed";
+export const DECISION_EVENT = "sdl:decision-changed";
 
 /**
  * The ignore toggle.
@@ -94,7 +94,7 @@ function IgnoreButton(): unknown {
   return (
     <Button
       variant={ignored || armed ? "warning" : "secondary"}
-      className="sdr-ban-btn"
+      className="sdl-ban-btn"
       data-armed={armed ? "1" : undefined}
       aria-pressed={ignored}
       aria-label={label}
@@ -113,7 +113,7 @@ function IgnoreButton(): unknown {
         handlers?.ignore();
       }}
     >
-      <span className="sdr-dp-banico">
+      <span className="sdl-dp-banico">
         <Icon icon={faBan} />
       </span>
       <span>{label}</span>
@@ -137,7 +137,7 @@ function WantButton(): unknown {
   return (
     <Button
       variant={wanted ? "primary" : "secondary"}
-      className="sdr-want-btn"
+      className="sdl-want-btn"
       aria-pressed={wanted}
       aria-label={label}
       onClick={() => {
@@ -145,7 +145,7 @@ function WantButton(): unknown {
         setWanted((current) => !current);
       }}
     >
-      <span className="sdr-dp-bico">
+      <span className="sdl-dp-bico">
         <Icon icon={faStar} />
       </span>
       <span>{label}</span>
@@ -182,21 +182,21 @@ export function SceneActions(): unknown {
   };
 
   return (
-    <div className="sdr-modal-acts">
+    <div className="sdl-modal-acts">
       <Button
         variant="secondary"
-        className="sdr-refresh-btn"
+        className="sdl-refresh-btn"
         disabled={refreshing}
         aria-label={t("modal.refresh")}
         onClick={refresh}
       >
         <span
-          className="sdr-refresh-icon"
+          className="sdl-refresh-icon"
           data-busy={refreshing ? "1" : undefined}
         >
           <Icon icon={faRotate} />
         </span>
-        <span className="sdr-dp-btxt" data-sdr-lbl="">
+        <span className="sdl-dp-btxt" data-sdl-lbl="">
           {t("modal.refresh")}
         </span>
       </Button>
@@ -207,10 +207,10 @@ export function SceneActions(): unknown {
           disabled={searching}
           onClick={() => handlers?.search()}
         >
-          <span className="sdr-dp-bico">
+          <span className="sdl-dp-bico">
             <Icon icon={faMagnifyingGlass} />
           </span>
-          <span className="sdr-dp-btxt" data-sdr-lbl="">
+          <span className="sdl-dp-btxt" data-sdl-lbl="">
             {searching ? t("search.searching") : t("search.searchResources")}
           </span>
         </Button>

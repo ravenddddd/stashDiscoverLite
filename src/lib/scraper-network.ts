@@ -20,7 +20,7 @@ export interface HostVerdict {
   at: number;
 }
 
-const KEY = "SDR:scraperHosts";
+const KEY = "SDL:scraperHosts";
 export const HOST_TTL_MS = 24 * 3600 * 1000;
 
 /** The lower-cased hostname of a URL, or "" when it has none. */

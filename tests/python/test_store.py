@@ -1456,7 +1456,7 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(done["status"], "ok")
         self.assertTrue(
             done["url"].startswith(
-                "/plugin/stashDiscover-ravend/assets/cache/trailers/"
+                "/plugin/stashDiscoverLite/assets/cache/trailers/"
             )
         )
         result = self.run_op(

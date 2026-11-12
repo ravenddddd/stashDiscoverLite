@@ -7,46 +7,46 @@
 /* `scrollbar-gutter` alone does not survive `overflow: hidden`; the exact
  * width is measured when the scene modal opens (see openSceneModal) and used
  * here instead of Bootstrap's estimate. */
-body.sdr-modal-metrics.modal-open {
-  padding-right: var(--sdr-scrollbar-width, 0px) !important;
+body.sdl-modal-metrics.modal-open {
+  padding-right: var(--sdl-scrollbar-width, 0px) !important;
 }
 
 :root {
-  --sdr-warning: #f59f00;
-  --sdr-modal-muted: #999;
-  --sdr-radius: 6px;
+  --sdl-warning: #f59f00;
+  --sdl-modal-muted: #999;
+  --sdl-radius: 6px;
 }
 /* The glyph in the injected tab: sized like the text it sits beside, coloured
    by the tab's own state, with the label's spacing handled here rather than
    by Stash's `.fa-icon` margin. */
-.sdr-tab-icon {
+.sdl-tab-icon {
   width: 0.85em;
   height: 0.85em;
   margin-right: 0.35rem;
   vertical-align: -0.08em;
   fill: currentColor;
 }
-.sdr-tab-pane {
+.sdl-tab-pane {
   /* Native tab panes sit 7px lower (shared sidebar-toggle placeholder) and keep an
      8px gap between the nav-tabs bottom border and the filter toolbar — without this
      the toolbar overlaps and visually hides the 2px divider line. */
   padding-top: 15px;
 }
-.sdr-tab-pane .page-size-selector {
+.sdl-tab-pane .page-size-selector {
   min-width: 74px;
   flex-shrink: 0;
 }
-.sdr-tab-pane .page-size-selector select {
+.sdl-tab-pane .page-size-selector select {
   width: 100%;
   min-width: 64px;
 }
 /* The released-only toggles are icon-only: square, at the row's control
    height, so they read as one more control and not as a stray glyph. */
-.sdr-released-toggle,
-.sdr-released-session,
-.sdr-state-toggle,
-.sdr-cache-toggle,
-.sdr-perf-toggle {
+.sdl-released-toggle,
+.sdl-released-session,
+.sdl-state-toggle,
+.sdl-cache-toggle,
+.sdl-perf-toggle {
   width: 34px;
   min-width: 34px;
   height: 34px;
@@ -55,46 +55,46 @@ body.sdr-modal-metrics.modal-open {
   align-items: center;
   justify-content: center;
 }
-.sdr-released-toggle svg,
-.sdr-released-session svg,
-.sdr-state-toggle svg,
-.sdr-cache-toggle svg,
-.sdr-perf-toggle svg { width: 14px; height: 14px; }
+.sdl-released-toggle svg,
+.sdl-released-session svg,
+.sdl-state-toggle svg,
+.sdl-cache-toggle svg,
+.sdl-perf-toggle svg { width: 14px; height: 14px; }
 /* A locked cache switch keeps the tooltip alive: disabled buttons eat the
    pointer events the overlay would listen for. */
-.sdr-locked-toggle { display: inline-flex; }
+.sdl-locked-toggle { display: inline-flex; }
 /* The performers toolbar separates its own filters from the scene filters. */
-.sdr-filter-divider {
+.sdl-filter-divider {
   width: 0;
   height: 24px;
   align-self: center;
   border-left: 1px solid var(--bs-border-color, rgba(255, 255, 255, 0.15));
   margin: 0 6px;
 }
-@keyframes sdr-spin { to { transform: rotate(360deg); } }
-.sdr-notice-bar {
+@keyframes sdl-spin { to { transform: rotate(360deg); } }
+.sdl-notice-bar {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0 4px 10px;
   padding: 6px 10px;
   border: 1px solid rgba(245, 159, 0, 0.4);
-  border-radius: var(--sdr-radius);
+  border-radius: var(--sdl-radius);
   background: rgba(245, 159, 0, 0.08);
   font-size: 12px;
   line-height: 18px;
 }
-.sdr-notice-text { flex: 1 1 auto; }
+.sdl-notice-text { flex: 1 1 auto; }
 /* The tab's note when there is nothing it can ask for: centered and with no
    surface of its own — the shape a native detail page gives an empty
    section. */
-.sdr-source-hint {
+.sdl-source-hint {
   padding: 48px 16px;
   text-align: center;
 }
-.sdr-source-hint h4 { margin-bottom: 0.5rem; }
-.sdr-source-hint p { margin: 0 auto 1rem; max-width: 560px; }
-.sdr-card-grid {
+.sdl-source-hint h4 { margin-bottom: 0.5rem; }
+.sdl-source-hint p { margin: 0 auto 1rem; max-width: 560px; }
+.sdl-card-grid {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -105,18 +105,18 @@ body.sdr-modal-metrics.modal-open {
      floor stands in for it. */
   min-height: 360px;
 }
-.sdr-card-grid .scene-card {
+.sdl-card-grid .scene-card {
   margin: 5px;
   cursor: pointer;
 }
-.sdr-card-grid .scene-card:hover .scene-specs-overlay,
-.sdr-card-grid .scene-card:hover .studio-overlay {
+.sdl-card-grid .scene-card:hover .scene-specs-overlay,
+.sdl-card-grid .scene-card:hover .studio-overlay {
   transition: none;
 }
-.sdr-card-grid .scene-card:hover .scene-specs-overlay { opacity: 1; }
-.sdr-card-grid .scene-card:hover .studio-overlay { opacity: 0.75; }
-.sdr-card-grid .studio-overlay { font-size: 12px; }
-.sdr-overlay-box {
+.sdl-card-grid .scene-card:hover .scene-specs-overlay { opacity: 1; }
+.sdl-card-grid .scene-card:hover .studio-overlay { opacity: 0.75; }
+.sdl-card-grid .studio-overlay { font-size: 12px; }
+.sdl-overlay-box {
   position: absolute;
   bottom: 1rem;
   left: 0.7rem;
@@ -133,13 +133,13 @@ body.sdr-modal-metrics.modal-open {
   white-space: nowrap;
   pointer-events: none;
 }
-.sdr-card-grid .scene-card.sdr-scene-card .card-section .card-popovers {
+.sdl-card-grid .scene-card.sdl-scene-card .card-section .card-popovers {
   display: flex !important;
 }
-.sdr-card-grid .scene-card.sdr-scene-card .card-section hr {
+.sdl-card-grid .scene-card.sdl-scene-card .card-section hr {
   display: block !important;
 }
-.sdr-pager {
+.sdl-pager {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -173,24 +173,24 @@ body.sdr-modal-metrics.modal-open {
    ".pagination .btn.page-count { padding-right: 5px }" are tuned for the
    the "page X of Y ⌄" label — a bare page number needs symmetric padding
    to stay visually centered inside the button */
-.sdr-pager .pagination .btn.page-count {
+.sdl-pager .pagination .btn.page-count {
   padding-left: 10.5px;
   padding-right: 10.5px;
 }
 /* The dialog is Stash's own: .modal/.modal-content/.modal-header/-body/-footer
    come from the active theme, community themes included. Only what the theme
    has no opinion about is styled here. */
-.sdr-scene-modal .modal-dialog {
+.sdl-scene-modal .modal-dialog {
   max-width: 860px;
 }
-.sdr-scene-modal .modal-content {
+.sdl-scene-modal .modal-content {
   /* The hero is full-bleed and must not square off the rounded corners. */
   overflow: hidden;
 }
-.sdr-scene-modal .modal-header {
+.sdl-scene-modal .modal-header {
   align-items: center;
 }
-.sdr-scene-modal .modal-title {
+.sdl-scene-modal .modal-title {
   /* Stash's own dialogs put a plain span in the header; an h4 at Bootstrap's
      1.5rem reads as a different UI. */
   font-size: 1.2rem;
@@ -201,14 +201,14 @@ body.sdr-modal-metrics.modal-open {
   align-items: center;
   min-width: 0;
 }
-.sdr-scene-modal .sdr-modal-title-text {
+.sdl-scene-modal .sdl-modal-title-text {
   /* Truncation lives on the text's own box now that it is a flex item. */
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sdr-scene-modal .modal-body {
+.sdl-scene-modal .modal-body {
   /* Sections own their padding so the carousel can reach the edges. */
   padding: 0;
   overscroll-behavior: contain;
@@ -217,11 +217,11 @@ body.sdr-modal-metrics.modal-open {
 /* The dialog's "preview" mark: the same purple as the card's countdown
    ribbon — it is the same statement in the same place in the reader's
    reading, so it wears the same colour. */
-.sdr-modal-upcoming {
+.sdl-modal-upcoming {
   background-color: rgba(87, 58, 174, 0.9);
   color: #fff;
 }
-.sdr-modal-nav {
+.sdl-modal-nav {
   /* Outside the dialog, fixed so the body's scrolling cannot move it. Above
      the modal (1050) and its backdrop (1040). The round button matches the
      carousel control inside. */
@@ -243,14 +243,14 @@ body.sdr-modal-metrics.modal-open {
   opacity: 0.42;
   transition: background 0.15s, border-color 0.15s, opacity 0.15s;
 }
-.sdr-modal-nav:hover:not(:disabled) {
+.sdl-modal-nav:hover:not(:disabled) {
   opacity: 0.7;
   background: rgba(0, 0, 0, 0.85);
   border-color: rgba(255, 255, 255, 0.5);
 }
-.sdr-modal-nav:disabled { opacity: 0.2; cursor: default; }
-@media (max-width: 480px) {.sdr-modal-nav { width: 36px; height: 36px; opacity: 0.35; }}
-.sdr-carousel {
+.sdl-modal-nav:disabled { opacity: 0.2; cursor: default; }
+@media (max-width: 480px) {.sdl-modal-nav { width: 36px; height: 36px; opacity: 0.35; }}
+.sdl-carousel {
   position: relative;
   width: 100%;
   background: #000;
@@ -259,17 +259,17 @@ body.sdr-modal-metrics.modal-open {
    keeps its height and contains each image instead of resizing the dialog.
    The cap stays below the modal body's own max-height (100vh - 12rem), so the
    whole image is visible and the details below are not pushed out of reach. */
-.sdr-carousel .carousel-inner {
+.sdl-carousel .carousel-inner {
   aspect-ratio: 800 / 538;
   max-height: min(560px, calc(100vh - 12rem));
   max-height: min(560px, calc(100dvh - 12rem));
   background: #000;
 }
-.sdr-carousel .carousel-item {
+.sdl-carousel .carousel-item {
   height: 100%;
   background: #000;
 }
-.sdr-carousel-img {
+.sdl-carousel-img {
   display: block;
   width: 100%;
   height: 100%;
@@ -277,8 +277,8 @@ body.sdr-modal-metrics.modal-open {
 }
 /* Bootstrap's controls are full-height 15%-wide strips. Keep its markup and
    handlers, but restore the old round button at the vertical centre. */
-.sdr-carousel .carousel-control-prev,
-.sdr-carousel .carousel-control-next {
+.sdl-carousel .carousel-control-prev,
+.sdl-carousel .carousel-control-next {
   top: 50%;
   bottom: auto;
   width: 44px;
@@ -294,26 +294,26 @@ body.sdr-modal-metrics.modal-open {
   transition: background 0.15s, border-color 0.15s, opacity 0.15s;
   z-index: 5;
 }
-.sdr-carousel .carousel-control-prev { left: 14px; }
-.sdr-carousel .carousel-control-next { right: 14px; }
-.sdr-carousel .carousel-control-prev:hover,
-.sdr-carousel .carousel-control-next:hover {
+.sdl-carousel .carousel-control-prev { left: 14px; }
+.sdl-carousel .carousel-control-next { right: 14px; }
+.sdl-carousel .carousel-control-prev:hover,
+.sdl-carousel .carousel-control-next:hover {
   opacity: 0.7;
   background: rgba(0, 0, 0, 0.85);
   border-color: rgba(255, 255, 255, 0.5);
 }
-.sdr-carousel .carousel-control-prev:active,
-.sdr-carousel .carousel-control-next:active {
+.sdl-carousel .carousel-control-prev:active,
+.sdl-carousel .carousel-control-next:active {
   opacity: 0.55;
 }
-.sdr-carousel .carousel-control-prev-icon,
-.sdr-carousel .carousel-control-next-icon {
+.sdl-carousel .carousel-control-prev-icon,
+.sdl-carousel .carousel-control-next-icon {
   width: 20px;
   height: 20px;
 }
 /* Corner annotation when the backend found no r18 gallery; a native badge,
    above the indicator strip (z-index 15). */
-.sdr-carousel .sdr-carousel-noshots {
+.sdl-carousel .sdl-carousel-noshots {
   position: absolute;
   right: 12px;
   bottom: 12px;
@@ -325,28 +325,28 @@ body.sdr-modal-metrics.modal-open {
 }
 /* The same corner while the shots URL is being fetched: a spinner and the
    sentence, in the no-shots badge's shape. Both labels share the base size. */
-.sdr-carousel .sdr-carousel-shots-loading {
+.sdl-carousel .sdl-carousel-shots-loading {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.sdr-carousel .sdr-carousel-shots-loading .spinner-border {
+.sdl-carousel .sdl-carousel-shots-loading .spinner-border {
   width: 0.9em;
   height: 0.9em;
   border-width: 0.15em;
 }
-.sdr-carousel .sdr-carousel-hero-empty.sdr-carousel-shots-loading {
+.sdl-carousel .sdl-carousel-hero-empty.sdl-carousel-shots-loading {
   gap: 8px;
   font-size: 14px;
 }
-.sdr-carousel-video {
+.sdl-carousel-video {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
   background: #000;
 }
-.sdr-carousel-trailer {
+.sdl-carousel-trailer {
   position: relative;
   display: block;
   width: 100%;
@@ -356,13 +356,13 @@ body.sdr-modal-metrics.modal-open {
   background: #000;
   cursor: pointer;
 }
-.sdr-carousel-trailer .sdr-carousel-img {
+.sdl-carousel-trailer .sdl-carousel-img {
   width: 100%;
   height: 100%;
   object-fit: contain;
   opacity: 0.55;
 }
-.sdr-carousel-trailer-play {
+.sdl-carousel-trailer-play {
   position: absolute;
   inset: 0;
   display: flex;
@@ -374,29 +374,29 @@ body.sdr-modal-metrics.modal-open {
   font-size: 14px;
   pointer-events: none;
 }
-.sdr-carousel-trailer-play .fa-icon,
-.sdr-carousel-trailer-play .spinner-border { font-size: 28px; }
-.sdr-carousel-trailer-bar {
+.sdl-carousel-trailer-play .fa-icon,
+.sdl-carousel-trailer-play .spinner-border { font-size: 28px; }
+.sdl-carousel-trailer-bar {
   width: min(320px, 60%);
   height: 6px;
   margin-top: 2px;
 }
-.sdr-carousel-hero-empty {
+.sdl-carousel-hero-empty {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--sdr-modal-muted);
+  color: var(--sdl-modal-muted);
   font-size: 14px;
   aspect-ratio: 800 / 538;
   max-height: min(560px, calc(100vh - 12rem));
   max-height: min(560px, calc(100dvh - 12rem));
   background: #111;
 }
-.sdr-modal-section {
+.sdl-modal-section {
   padding: 16px 20px;
 }
-.sdr-modal-section:empty { display: none; }
-.sdr-modal-acts {
+.sdl-modal-section:empty { display: none; }
+.sdl-modal-acts {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -404,36 +404,36 @@ body.sdr-modal-metrics.modal-open {
   width: 100%;
   justify-content: flex-end;
 }
-.sdr-modal-acts .btn {
+.sdl-modal-acts .btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   /* The native footer spaces its children with margins; the row has its own gap. */
   margin: 0;
 }
-.sdr-modal-acts .sdr-refresh-btn { margin-right: auto; }
-.sdr-refresh-icon { display: inline-flex; align-items: center; }
-.sdr-refresh-icon svg { width: 14px; height: 14px; }
-.sdr-refresh-icon[data-busy="1"] svg { animation: sdr-spin 0.9s linear infinite; }
-.sdr-dp-bico { display: inline-flex; align-items: center; }
-.sdr-dp-bico svg { width: 13px; height: 13px; }
+.sdl-modal-acts .sdl-refresh-btn { margin-right: auto; }
+.sdl-refresh-icon { display: inline-flex; align-items: center; }
+.sdl-refresh-icon svg { width: 14px; height: 14px; }
+.sdl-refresh-icon[data-busy="1"] svg { animation: sdl-spin 0.9s linear infinite; }
+.sdl-dp-bico { display: inline-flex; align-items: center; }
+.sdl-dp-bico svg { width: 13px; height: 13px; }
 /* Every metadata field on one line, each with the same width: the scene
    usually has six, and production date makes seven. Stash's own .detail-group
    is inline-flow, so the override needs both classes. */
-.detail-group.sdr-detail-group {
+.detail-group.sdl-detail-group {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: 0.75rem 1rem;
   padding: 0;
 }
-.sdr-detail-group .detail-item {
+.sdl-detail-group .detail-item {
   min-width: 0;
   padding: 0;
 }
 /* Keep the labels on one line so every value starts at the same height. */
-.sdr-detail-group .detail-item-title { white-space: nowrap; }
-.sdr-detail-group .detail-item-value { overflow-wrap: anywhere; }
+.sdl-detail-group .detail-item-title { white-space: nowrap; }
+.sdl-detail-group .detail-item-value { overflow-wrap: anywhere; }
 /* The entity page's portrait while it is still downloading. Stash floats the
    picture beside the header text, so an <img> with no height yet leaves that
    text at the left edge and shifts it — and everything below — once the
@@ -442,19 +442,19 @@ body.sdr-modal-metrics.modal-open {
 .detail-header-image {
   position: relative;
 }
-.detail-header-image img.sdr-detail-image.is-pending {
+.detail-header-image img.sdl-detail-image.is-pending {
   border-radius: 0.5rem;
 }
 /* A performer's portrait is square at the sources this plugin reads; reserve
    exactly that. A studio's logo is wide and shallow, where a square would
    over-reserve and jump the other way, so it only gets a short box. */
-.detail-header-image img.sdr-detail-image.is-pending.performer {
+.detail-header-image img.sdl-detail-image.is-pending.performer {
   aspect-ratio: 1 / 1;
 }
-.detail-header-image img.sdr-detail-image.is-pending.logo {
+.detail-header-image img.sdl-detail-image.is-pending.logo {
   min-height: 4rem;
 }
-.sdr-detail-image-spinner {
+.sdl-detail-image-spinner {
   position: absolute;
   inset: 0;
   display: flex;
@@ -463,36 +463,36 @@ body.sdr-modal-metrics.modal-open {
   pointer-events: none;
 }
 @media (max-width: 720px) {
-  .detail-group.sdr-detail-group {
+  .detail-group.sdl-detail-group {
     grid-auto-flow: row;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 480px) {
-  .detail-group.sdr-detail-group {
+  .detail-group.sdl-detail-group {
     grid-auto-flow: row;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.sdr-code-copyable { cursor: pointer; }
-.sdr-copied .detail-item-value { color: #35c46f; }
+.sdl-code-copyable { cursor: pointer; }
+.sdl-copied .detail-item-value { color: #35c46f; }
 /* The modal's detail blocks stack with one gap; a row itself carries no
    spacing, so the last one needs no special case. */
-.sdr-detail-rows {
+.sdl-detail-rows {
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
-.sdr-detail-row {
+.sdl-detail-row {
   line-height: 1.5;
 }
-.sdr-detail-rows .detail-item-title {
+.sdl-detail-rows .detail-item-title {
   display: block;
   margin-bottom: 4px;
 }
 /* Stash's grey label colour is dropped inside the modal; the labels take the
    body colour and the larger size. */
-.sdr-scene-modal .detail-item-title {
+.sdl-scene-modal .detail-item-title {
   color: inherit;
   font-weight: 700;
   font-size: 1.1rem;
@@ -501,56 +501,56 @@ body.sdr-modal-metrics.modal-open {
    global `.fa-icon { margin: 0 .4rem }` would add the same blank space at the
    chip's start, so the icon drops its margin and the gap keeps only the
    space between icon and text. */
-.sdr-tag-source-link {
+.sdl-tag-source-link {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
 }
 /* Stash's badge hover darkens the chip; these chips are already links, so the
    colour change adds noise. Keep the pointer, drop the background swap. */
-.sdr-scene-modal .tag-item.badge-secondary:hover,
+.sdl-scene-modal .tag-item.badge-secondary:hover,
 .hover-popover-content .tag-item.badge-secondary:hover {
   background-color: #bfccd6;
 }
-.sdr-tag-source-icon {
+.sdl-tag-source-icon {
   width: 1rem;
   height: 1rem;
   color: white;
   margin: 0;
 }
-.sdr-synopsis-text {
+.sdl-synopsis-text {
   font-size: 0.9rem;
   line-height: 1.7;
   white-space: pre-wrap;
 }
 /* Scene links, grouped by the box's site category. */
-.sdr-link-groups {
+.sdl-link-groups {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
 }
-.sdr-link-group-title {
+.sdl-link-group-title {
   display: block;
   font-weight: 600;
   margin-bottom: 0.25rem;
 }
-.sdr-link-chips {
+.sdl-link-chips {
   display: flex;
   flex-wrap: wrap;
 }
-.sdr-link-chips .tag-item { margin: 3px; }
-.sdr-link-chip {
+.sdl-link-chips .tag-item { margin: 3px; }
+.sdl-link-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
 }
-.sdr-link-icon {
+.sdl-link-icon {
   width: 1rem;
   height: 1rem;
   object-fit: contain;
   flex: 0 0 auto;
 }
-.sdr-pill-row {
+.sdl-pill-row {
   /* Native tag chips carry their own 5px margins. */
   display: flex;
   flex-wrap: wrap;
@@ -605,7 +605,7 @@ body.sdr-modal-metrics.modal-open {
 .card-section { margin-bottom: 0; padding: 0.5rem 1rem 0 1rem; }
 
 /* A scene's performers, as a horizontal row of Stash's native cards. */
-.sdr-performer-row-wrap {
+.sdl-performer-row-wrap {
   position: relative;
   /* It is a flex item in the native detail row; without min-width: 0 it grows
      to the row's max-content width and overflows the dialog instead of
@@ -618,7 +618,7 @@ body.sdr-modal-metrics.modal-open {
 
 /* The modal's media block: a labelled studio column beside the performers.
    On a narrow dialog the performer column wraps under the studio. */
-.sdr-media-block {
+.sdl-media-block {
   display: flex;
   align-items: flex-start;
   gap: 16px;
@@ -626,15 +626,15 @@ body.sdr-modal-metrics.modal-open {
   min-width: 0;
   flex-wrap: wrap;
 }
-.sdr-media-col {
+.sdl-media-col {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
-.sdr-media-studio {
+.sdl-media-studio {
   flex: 0 0 13rem;
 }
-.sdr-media-studio .sdr-studio-card {
+.sdl-media-studio .sdl-studio-card {
   width: 13rem;
   margin: 0;
   /* Same bare surface as the performer tiles beside it. */
@@ -644,33 +644,33 @@ body.sdr-modal-metrics.modal-open {
 }
 /* Stash's `.studio-card-header` is 150px tall; keep its proportions — the card
    is only narrower than a grid cell. */
-.sdr-media-studio .studio-card-header {
+.sdl-media-studio .studio-card-header {
   height: 150px;
   line-height: 150px;
 }
-.sdr-media-studio .studio-card-image {
+.sdl-media-studio .studio-card-image {
   width: 100%;
   max-height: 150px;
   object-fit: contain;
 }
 /* The name sits centred under the logo, like a tile caption. The card is the
    whole column here, so the section needs no side padding. */
-.sdr-media-studio .sdr-studio-card .card-section {
+.sdl-media-studio .sdl-studio-card .card-section {
   padding-left: 0;
   padding-right: 0;
 }
-.sdr-media-studio .sdr-studio-card .card-section-title {
+.sdl-media-studio .sdl-studio-card .card-section-title {
   justify-content: center;
   text-align: center;
 }
-.sdr-media-performers {
+.sdl-media-performers {
   flex: 1 1 16rem;
 }
-.sdr-media-performers .sdr-performer-row-wrap {
+.sdl-media-performers .sdl-performer-row-wrap {
   flex: 1 1 auto;
   width: 100%;
 }
-.sdr-studio-fallback {
+.sdl-studio-fallback {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -679,7 +679,7 @@ body.sdr-modal-metrics.modal-open {
   color: #fff;
   font-size: 3.25rem;
 }
-.sdr-performer-row {
+.sdl-performer-row {
   display: flex;
   gap: 8px;
   overflow-x: auto;
@@ -687,10 +687,10 @@ body.sdr-modal-metrics.modal-open {
   scroll-snap-type: x proximity;
   scrollbar-width: none;
 }
-.sdr-performer-row::-webkit-scrollbar {
+.sdl-performer-row::-webkit-scrollbar {
   display: none;
 }
-.sdr-performer-row .sdr-performer-tile {
+.sdl-performer-row .sdl-performer-tile {
   position: relative;
   flex: 0 0 9rem;
   scroll-snap-align: start;
@@ -700,20 +700,20 @@ body.sdr-modal-metrics.modal-open {
    cloud, sitting over the image. It must not swallow the tile's click. */
 /* The source-only marker sits in the title line, before the name. The title
    is a flex row with its own column gap, so the wrapper carries no margin. */
-.sdr-title-cloud {
+.sdl-title-cloud {
   display: inline-flex;
   align-items: center;
   opacity: 0.75;
   vertical-align: -0.1em;
 }
-.sdr-title-cloud .fa-icon { margin: 0; }
+.sdl-title-cloud .fa-icon { margin: 0; }
 /* The detail page's title is plain inline text, not a flex row, so the
    marker spaces itself from the name. */
-.detail-header h2 .sdr-title-cloud {
+.detail-header h2 .sdl-title-cloud {
   margin-right: 0.4rem;
   font-size: 1.6rem;
 }
-.sdr-performer-row .sdr-performer-tile .performer-card {
+.sdl-performer-row .sdl-performer-tile .performer-card {
   width: 100%;
   margin: 0;
   /* On the dialog's own surface the card panel (background, radius, ring)
@@ -724,11 +724,11 @@ body.sdr-modal-metrics.modal-open {
   box-shadow: none;
 }
 /* The native image has an 11.25rem min-width; the tile is narrower. */
-.sdr-performer-row .sdr-performer-tile .performer-card-image {
+.sdl-performer-row .sdl-performer-tile .performer-card-image {
   min-width: 0;
 }
 /* The native card's flag is 3rem wide for a 20rem card; the tile is 9rem. */
-.sdr-performer-row .sdr-performer-tile .fi {
+.sdl-performer-row .sdl-performer-tile .fi {
   bottom: 0.5rem;
   right: 0.5rem;
   width: 2rem;
@@ -738,47 +738,47 @@ body.sdr-modal-metrics.modal-open {
 }
 /* Card text is centred and the section hugs the tile's edges. Scoped to the
    modal's row so Stash's own performer cards are untouched. */
-.sdr-performer-row .sdr-performer-tile .card-section {
+.sdl-performer-row .sdl-performer-tile .card-section {
   padding: 0.2rem 0 0;
   text-align: center;
 }
-.sdr-performer-row .sdr-performer-tile .card-section-title {
+.sdl-performer-row .sdl-performer-tile .card-section-title {
   justify-content: center;
 }
 /* The scene card's title carries no leading icons, so its gap stays zero. */
-.sdr-card-grid .card-section-title.flex-aligned {
+.sdl-card-grid .card-section-title.flex-aligned {
   column-gap: 0;
 }
 /* The performer tile's title is a cloud, a gender icon and the name. The icons
    carry no margin of their own; the row's gap spaces all three evenly. */
-.sdr-performer-row .sdr-performer-tile .card-section-title.flex-aligned {
+.sdl-performer-row .sdl-performer-tile .card-section-title.flex-aligned {
   column-gap: 0.1rem;
 }
-.sdr-performer-row .sdr-performer-tile .card-section-title .fa-icon {
+.sdl-performer-row .sdl-performer-tile .card-section-title .fa-icon {
   margin: 0;
 }
-.sdr-performer-row .sdr-performer-tile .card-section-title,
-.sdr-performer-row .sdr-performer-tile .performer-name {
+.sdl-performer-row .sdl-performer-tile .card-section-title,
+.sdl-performer-row .sdl-performer-tile .performer-name {
   font-size: 1.1rem;
 }
-.sdr-performer-row .sdr-performer-tile .performer-card__age {
+.sdl-performer-row .sdl-performer-tile .performer-card__age {
   font-size: 0.8rem;
 }
 /* The native carousel control in this dialog: a dark round button with
    Bootstrap's chevron. The scene and performer arrows share it. */
-.sdr-chevron {
+.sdl-chevron {
   display: inline-block;
   width: 20px;
   height: 20px;
   background: 50% / 100% 100% no-repeat;
 }
-.sdr-chevron-prev {
+.sdl-chevron-prev {
   background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='%23fff' width='8' height='8' viewBox='0 0 8 8'%3e%3cpath d='M5.25 0l-4 4 4 4 1.5-1.5L4.25 4l2.5-2.5L5.25 0z'/%3e%3c/svg%3e");
 }
-.sdr-chevron-next {
+.sdl-chevron-next {
   background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='%23fff' width='8' height='8' viewBox='0 0 8 8'%3e%3cpath d='M2.75 0l-1.5 1.5L3.75 4l-2.5 2.5L2.75 8l4-4-4-4z'/%3e%3c/svg%3e");
 }
-.sdr-performer-row-nav {
+.sdl-performer-row-nav {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
@@ -797,29 +797,29 @@ body.sdr-modal-metrics.modal-open {
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s, opacity 0.15s;
 }
-.sdr-performer-row-nav:hover:not(:disabled) {
+.sdl-performer-row-nav:hover:not(:disabled) {
   opacity: 0.7;
   background: rgba(0, 0, 0, 0.85);
   border-color: rgba(255, 255, 255, 0.5);
 }
-.sdr-performer-row-nav:disabled { opacity: 0.2; cursor: default; }
-.sdr-performer-row-nav .sdr-chevron { width: 14px; height: 14px; }
-.sdr-performer-row-prev { left: 2px; }
-.sdr-performer-row-next { right: 2px; }
-.sdr-search-bar {
+.sdl-performer-row-nav:disabled { opacity: 0.2; cursor: default; }
+.sdl-performer-row-nav .sdl-chevron { width: 14px; height: 14px; }
+.sdl-performer-row-prev { left: 2px; }
+.sdl-performer-row-next { right: 2px; }
+.sdl-search-bar {
   display: flex;
   align-items: stretch;
   gap: 0.5rem;
   margin-bottom: 0.75rem;
 }
-.sdr-search-bar .clearable-input-group {
+.sdl-search-bar .clearable-input-group {
   flex: 1;
   min-width: 0;
   margin-bottom: 0;
   position: relative;
 }
-.sdr-search-bar .btn { align-self: stretch; height: auto; }
-.sdr-search-advanced {
+.sdl-search-bar .btn { align-self: stretch; height: auto; }
+.sdl-search-advanced {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -828,34 +828,34 @@ body.sdr-modal-metrics.modal-open {
   border: 1px solid rgba(128, 128, 128, 0.25);
   border-radius: 4px;
 }
-.sdr-adv-line {
+.sdl-adv-line {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   flex-wrap: wrap;
 }
-.sdr-adv-line-title {
+.sdl-adv-line-title {
   font-weight: 600;
   color: var(--bs-body-color, #fff);
 }
-.sdr-adv-reset { margin-left: auto; }
-.sdr-adv-group {
+.sdl-adv-reset { margin-left: auto; }
+.sdl-adv-group {
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
-.sdr-adv-select .btn { white-space: nowrap; }
-.sdr-adv-select .dropdown-menu,
-.sdr-adv-menu {
+.sdl-adv-select .btn { white-space: nowrap; }
+.sdl-adv-select .dropdown-menu,
+.sdl-adv-menu {
   padding: 0;
   min-width: 14rem;
   max-width: min(22rem, 90vw);
 }
-.sdr-adv-menu-search {
+.sdl-adv-menu-search {
   padding: 0.5rem;
   border-bottom: 1px solid rgba(128, 128, 128, 0.25);
 }
-.sdr-adv-menu-list {
+.sdl-adv-menu-list {
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -863,8 +863,8 @@ body.sdr-modal-metrics.modal-open {
   overflow-y: auto;
   padding: 0.25rem;
 }
-.sdr-adv-select .dropdown-menu .sdr-adv-option,
-.sdr-adv-option {
+.sdl-adv-select .dropdown-menu .sdl-adv-option,
+.sdl-adv-option {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -877,27 +877,27 @@ body.sdr-modal-metrics.modal-open {
   cursor: pointer;
   white-space: nowrap;
 }
-.sdr-adv-select .dropdown-menu .sdr-adv-option:hover {
+.sdl-adv-select .dropdown-menu .sdl-adv-option:hover {
   background: rgba(128, 128, 128, 0.15);
 }
-.sdr-adv-option > span,
-.sdr-adv-option .form-check-label {
+.sdl-adv-option > span,
+.sdl-adv-option .form-check-label {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sdr-adv-option .form-check-input {
+.sdl-adv-option .form-check-input {
   position: static;
   inset: auto;
   margin: 0;
   float: none;
   flex: 0 0 auto;
 }
-.sdr-adv-empty {
+.sdl-adv-empty {
   padding: 0.5rem;
   font-size: 0.8rem;
 }
-.sdr-adv-hint { font-size: 0.8rem; }
-.sdr-sort-btn {
+.sdl-adv-hint { font-size: 0.8rem; }
+.sdl-sort-btn {
   background: none;
   border: 0;
   padding: 0;
@@ -906,36 +906,36 @@ body.sdr-modal-metrics.modal-open {
   color: inherit;
   white-space: nowrap;
 }
-.sdr-search-kind { display: flex; }
-.sdr-search-kind .btn { white-space: nowrap; }
+.sdl-search-kind { display: flex; }
+.sdl-search-kind .btn { white-space: nowrap; }
 /* The label and the query are two columns: the label keeps a fixed width so
    every query starts at the same x, and the menu stops growing at 24rem —
    a long title truncates instead of stretching the dropdown. */
-.sdr-search-kind-menu { max-width: 24rem; }
-.sdr-search-kind-item {
+.sdl-search-kind-menu { max-width: 24rem; }
+.sdl-search-kind-item {
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
-.sdr-search-kind-label {
+.sdl-search-kind-label {
   flex: 0 0 5em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sdr-search-kind-q {
+.sdl-search-kind-q {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sdr-search-header {
+.sdl-search-header {
   font-size: 1.1rem;
   font-weight: 600;
   margin: 1rem 0.5rem;
 }
-.sdr-search-truncated {
+.sdl-search-truncated {
   font-size: 0.8rem;
   margin: -0.25rem 0 0.5rem;
   line-height: 1.4;
@@ -943,104 +943,104 @@ body.sdr-modal-metrics.modal-open {
 /* Once a search exists, its section keeps a minimum height so the modal
    does not collapse while the results are on their way. Before the first
    search the section stays empty and takes no space. */
-.sdr-modal-section[data-sdr-search]:has(.sdr-search-bar) { min-height: 24rem; }
-.sdr-search-loading {
+.sdl-modal-section[data-sdl-search]:has(.sdl-search-bar) { min-height: 24rem; }
+.sdl-search-loading {
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1.5rem 0;
 }
 /* Jackett switched off in the settings: the panel says so where the bar was. */
-.sdr-search-off {
+.sdl-search-off {
   color: var(--bs-secondary-color, #6c757d);
   font-size: 0.85rem;
   padding: 1rem 0;
 }
-.sdr-search-list {
+.sdl-search-list {
   overflow-x: auto;
   container-type: inline-size;
 }
 /* Keep the columns at their natural widths and let the wrapper scroll
    sideways on a phone instead of squeezing the title to one word per line. */
-.sdr-search-table {
+.sdl-search-table {
   width: 100%;
   margin-bottom: 0;
   min-width: 640px;
 }
-.sdr-search-table th,
-.sdr-search-table td {
+.sdl-search-table th,
+.sdl-search-table td {
   /* Stash's theme sets .25rem .75rem on every table cell; the results table
      is tighter so the nowrap columns leave the title more room. */
   padding: 0.25rem 0.6rem;
 }
-.sdr-search-table td { vertical-align: middle; }
+.sdl-search-table td { vertical-align: middle; }
 /* Scene releases are often one dot-joined token ("The.Killing.1956…"); without
    a break opportunity the cell's min-content is the whole name and the column
    overflows. `anywhere` lets it wrap and also shrinks the min-content width,
    so the max-width above holds. */
-.sdr-search-item-title { overflow-wrap: anywhere; }
-.sdr-search-table th { white-space: nowrap; }
+.sdl-search-item-title { overflow-wrap: anywhere; }
+.sdl-search-table th { white-space: nowrap; }
 /* The badge has its own column; the header cell stays empty too. */
-.sdr-search-badge-cell {
+.sdl-search-badge-cell {
   text-align: center;
 }
-.sdr-search-table th.sdr-search-col-title,
-.sdr-search-table td.sdr-search-item-title {
+.sdl-search-table th.sdl-search-col-title,
+.sdl-search-table td.sdl-search-item-title {
   /* A cap (not a floor): the title can no longer claim more than half the
      visible width, and the remaining columns keep their share. `max-width:
      50%` is the fallback for browsers without container query units. */
   max-width: 50%;
   max-width: 50cqw;
 }
-.sdr-search-item-indexer,
-.sdr-search-item-size,
-.sdr-search-item-seeders,
-.sdr-search-item-leechers {
+.sdl-search-item-indexer,
+.sdl-search-item-size,
+.sdl-search-item-seeders,
+.sdl-search-item-leechers {
   white-space: nowrap;
 }
-.sdr-search-item-actions {
+.sdl-search-item-actions {
   white-space: nowrap;
   text-align: right;
 }
-.sdr-search-item-actions > * + * { margin-left: 0.25rem; }
-.sdr-search-badge {
+.sdl-search-item-actions > * + * { margin-left: 0.25rem; }
+.sdl-search-badge {
   width: 3.8em;
   padding: 0.25em;
   text-align: center;
 }
 /* Known factors get their colour inline on a continuous ramp; the unknown
    state stays grey and outside it. */
-.sdr-search-badge.sdr-search-badge-unknown { background-color: #5a6068; }
-.sdr-search-pager {
+.sdl-search-badge.sdl-search-badge-unknown { background-color: #5a6068; }
+.sdl-search-pager {
   display: flex;
   justify-content: center;
   margin-top: 0.75rem;
 }
-@media (max-width: 480px) {.sdr-carousel .carousel-inner { aspect-ratio: auto; height: 280px; max-height: calc(100dvh - 12rem); }
-.sdr-modal-acts { display: grid; grid-template-columns: 1fr 1fr; }
-.sdr-modal-acts .btn { justify-content: center; }
-.sdr-scene-modal .modal-dialog { margin: 0; max-width: 100%; }}
-.sdr-dp-page,
-.sdr-dp-page *,
-.sdr-dp-page *::before,
-.sdr-dp-page *::after {
+@media (max-width: 480px) {.sdl-carousel .carousel-inner { aspect-ratio: auto; height: 280px; max-height: calc(100dvh - 12rem); }
+.sdl-modal-acts { display: grid; grid-template-columns: 1fr 1fr; }
+.sdl-modal-acts .btn { justify-content: center; }
+.sdl-scene-modal .modal-dialog { margin: 0; max-width: 100%; }}
+.sdl-dp-page,
+.sdl-dp-page *,
+.sdl-dp-page *::before,
+.sdl-dp-page *::after {
   box-sizing: border-box;
 }
 /* The discover page uses Stash's own colours: text inherits the page colour,
    surfaces and borders are that colour at low alpha, and the accent marks
    read Stash's `--primary`, so a theme that repaints it repaints the plugin
    too. */
-.sdr-dp-page,
-.sdr-nav-item,
-.sdr-scene-modal {
-  --sdr-sx-tx1b: color-mix(in srgb, currentColor 86%, transparent);
-  --sdr-sx-tx2: color-mix(in srgb, currentColor 72%, transparent);
-  --sdr-sx-tx3: color-mix(in srgb, currentColor 55%, transparent);
-  --sdr-sx-hi: currentColor;
-  --sdr-sx-ui2: color-mix(in srgb, currentColor 9%, transparent);
-  --sdr-sx-ui3: color-mix(in srgb, currentColor 14%, transparent);
+.sdl-dp-page,
+.sdl-nav-item,
+.sdl-scene-modal {
+  --sdl-sx-tx1b: color-mix(in srgb, currentColor 86%, transparent);
+  --sdl-sx-tx2: color-mix(in srgb, currentColor 72%, transparent);
+  --sdl-sx-tx3: color-mix(in srgb, currentColor 55%, transparent);
+  --sdl-sx-hi: currentColor;
+  --sdl-sx-ui2: color-mix(in srgb, currentColor 9%, transparent);
+  --sdl-sx-ui3: color-mix(in srgb, currentColor 14%, transparent);
 }
-.sdr-dp-page {
+.sdl-dp-page {
   max-width: 1600px;
   margin: 0 auto;
   padding: 0 1rem 4rem;
@@ -1054,7 +1054,7 @@ body.sdr-modal-metrics.modal-open {
    the page's free space, so the row slides down whenever the content is short
    — a loading panel, a sparse view. Keep the horizontal centring, pin the
    top: the row stays where it is while the content below grows. */
-.sdr-dp-page > .nav-tabs {
+.sdl-dp-page > .nav-tabs {
   margin-top: 0;
 }
 /* Stash's theme gives a hovered tab `border-bottom: 2px solid white` and no
@@ -1064,25 +1064,25 @@ body.sdr-modal-metrics.modal-open {
    Two classes, deliberately: Stash's `:hover` rule has three and must win the
    cascade, or the reserved transparent border would swallow the hover colour
    instead of the other way round. */
-.sdr-dp-page .nav-link {
+.sdl-dp-page .nav-link {
   border-bottom: 2px solid transparent;
 }
 /* The entity pages' own tab row needs the gap the films modes already have
-   (`.sdr-dp-modes` carries 14px). The list toolbar below it has Stash's -7px
+   (`.sdl-dp-modes` carries 14px). The list toolbar below it has Stash's -7px
    top margin, which otherwise sits on the row's 2px hover underline and hides
    it. */
-.sdr-dp-page .sdr-entity-tabs {
+.sdl-dp-page .sdl-entity-tabs {
   margin-bottom: 14px;
 }
 /* The page's own tab row: icon + label (option A of the nav mock). */
-.sdr-dp-tabs .nav-link { display: flex; align-items: center; gap: 6px; }
+.sdl-dp-tabs .nav-link { display: flex; align-items: center; gap: 6px; }
 /* The tab row sits beside the page title, not under it; the native row's
    auto margins would otherwise stretch inside the flex head. */
-.sdr-dp-head .sdr-dp-tabs { margin: 0; flex: 0 0 auto; }
-.sdr-dp-tabs .nav-link .fa-icon { margin: 0; font-size: 0.9em; }
+.sdl-dp-head .sdl-dp-tabs { margin: 0; flex: 0 0 auto; }
+.sdl-dp-tabs .nav-link .fa-icon { margin: 0; font-size: 0.9em; }
 /* The films page's mode tabs sit above its toolbar, centred. */
-.sdr-dp-modes { margin: 0 0 14px; justify-content: center; }
-.sdr-dp-head {
+.sdl-dp-modes { margin: 0 0 14px; justify-content: center; }
+.sdl-dp-head {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -1090,54 +1090,54 @@ body.sdr-modal-metrics.modal-open {
   padding-top: 0.5rem;
 }
 /* The list controls sit at the far right of the head row. */
-.sdr-dp-head-tools {
+.sdl-dp-head-tools {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   margin-left: auto;
 }
-.sdr-dp-title {
+.sdl-dp-title {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   font-size: 1.6rem;
   font-weight: 700;
-  color: var(--sdr-sx-hi);
+  color: var(--sdl-sx-hi);
   margin: 0;
 }
-.sdr-dp-title svg {
+.sdl-dp-title svg {
   width: 1.15em;
   height: 1.15em;
   color: var(--primary);
 }
 /* The refresh action is a native button; only the layout stays ours. */
-@keyframes sdr-dp-spin { to { transform: rotate(360deg); } }
-.sdr-dp-sec {
+@keyframes sdl-dp-spin { to { transform: rotate(360deg); } }
+.sdl-dp-sec {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
   /* Module separation — user 2026-10-25: the overview's modules need a clear gap */
   margin-bottom: 2.1rem;
 }
-.sdr-dp-sec:last-child { margin-bottom: 0; }
+.sdl-dp-sec:last-child { margin-bottom: 0; }
 /* The module header is Stash's `.recommendation-row-head` (front page): the
    bar, its spacing, the 1.25rem heading and the link are all that class's
    rules. The only thing left is the action's keyboard behaviour — it switches
    a view, so it is an anchor without an address. */
-.sdr-dp-sec-more {
+.sdl-dp-sec-more {
   /* The colour, size and hover underline are Stash's `a` and
      `.recommendation-row-head a` rules; an anchor without an href only needs
      the pointer and a visible focus. */
   cursor: pointer;
 }
-.sdr-dp-sec-more:focus-visible {
+.sdl-dp-sec-more:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
 /* The panels themselves are Stash's `LoadingIndicator` / `ErrorMessage`; the
    wrapper only centres them and gives the E2E suite a stable hook. Copied
    from Shared/styles.scss because the plugin does not receive that chunk. */
-.sdr-dp-state {
+.sdl-dp-state {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1162,41 +1162,41 @@ body.sdr-modal-metrics.modal-open {
   margin-right: 0.3em;
   vertical-align: middle;
 }
-.sdr-nav-item { position: relative; }
-.sdr-dp-page { --sdr-card-min: 210px; }
-.sdr-dp-page[data-csize="0"] { --sdr-card-min: 160px; }
-.sdr-dp-page[data-csize="2"] { --sdr-card-min: 300px; }
-.sdr-dp-page .sdr-card-grid {
+.sdl-nav-item { position: relative; }
+.sdl-dp-page { --sdl-card-min: 210px; }
+.sdl-dp-page[data-csize="0"] { --sdl-card-min: 160px; }
+.sdl-dp-page[data-csize="2"] { --sdl-card-min: 300px; }
+.sdl-dp-page .sdl-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--sdr-card-min, 210px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(var(--sdl-card-min, 210px), 1fr));
   gap: 10px;
 }
 
-.sdr-dp-page .sdr-card-grid .scene-card { margin: 0; }
+.sdl-dp-page .sdl-card-grid .scene-card { margin: 0; }
 /* The overview's modules are rows, not a browsable grid: five across reads as
    one, where auto-fill gave six or seven depending on the window. Narrower
    screens step down rather than squeeze. */
-.sdr-dp-page .sdr-card-grid.sdr-module-grid {
+.sdl-dp-page .sdl-card-grid.sdl-module-grid {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 @media (max-width: 1200px) {
-  .sdr-dp-page .sdr-card-grid.sdr-module-grid {
+  .sdl-dp-page .sdl-card-grid.sdl-module-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 @media (max-width: 900px) {
-  .sdr-dp-page .sdr-card-grid.sdr-module-grid {
+  .sdl-dp-page .sdl-card-grid.sdl-module-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 @media (max-width: 600px) {
-  .sdr-dp-page .sdr-card-grid.sdr-module-grid {
+  .sdl-dp-page .sdl-card-grid.sdl-module-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.sdr-dp-sec > .sdr-dp-grid { width: 100%; }
-.sdr-dp-grid { margin-top: 4px; }
-.sdr-dp-grid.mini {
+.sdl-dp-sec > .sdl-dp-grid { width: 100%; }
+.sdl-dp-grid { margin-top: 4px; }
+.sdl-dp-grid.mini {
   display: grid;
   /* Smaller than the library's performer grid on purpose: the page shows
      several performer modules at once, and 200px tracks land on seven or
@@ -1206,16 +1206,16 @@ body.sdr-modal-metrics.modal-open {
 }
 /* The card is Stash's performer card; the grid track sizes it, not the card's
    own fixed width. */
-.sdr-dp-grid.mini .performer-card { width: auto; }
-.sdr-dp-grid.mini .grid-card { margin: 0; }
+.sdl-dp-grid.mini .performer-card { width: auto; }
+.sdl-dp-grid.mini .grid-card { margin: 0; }
 /* A broken portrait (the source CDN is down) otherwise collapses to the alt
    text; the box keeps the native 2:3 frame. */
-.sdr-dp-grid.mini .thumbnail-section { aspect-ratio: 2 / 3; }
-.sdr-dp-grid.mini .thumbnail-section > a {
+.sdl-dp-grid.mini .thumbnail-section { aspect-ratio: 2 / 3; }
+.sdl-dp-grid.mini .thumbnail-section > a {
   display: block;
   height: 100%;
 }
-.sdr-dp-grid.mini .performer-card-image {
+.sdl-dp-grid.mini .performer-card-image {
   width: 100%;
   height: 100%;
   min-width: 0;
@@ -1223,7 +1223,7 @@ body.sdr-modal-metrics.modal-open {
 /* The card's badge, in Stash's corner-ribbon shape: `rating-banner` gives the
    geometry (rotated, uppercase, over the portrait); only the colour is ours,
    because no native class names this state. */
-.sdr-card-ribbon {
+.sdl-card-ribbon {
   background: color-mix(in srgb, var(--primary) 82%, #000);
   font-size: 0.85rem;
   letter-spacing: 0;
@@ -1237,30 +1237,30 @@ body.sdr-modal-metrics.modal-open {
 }
 /* Three things wear a ribbon; the colour says which. The hues are the ones the
    old module icons used, so the page keeps its own palette. */
-.sdr-card-ribbon-new {
+.sdl-card-ribbon-new {
   background: color-mix(in srgb, #34d399 62%, #000);
 }
-.sdr-card-ribbon-co {
+.sdl-card-ribbon-co {
   background: color-mix(in srgb, #f472b6 58%, #000);
 }
-.sdr-card-ribbon-rank {
+.sdl-card-ribbon-rank {
   background: color-mix(in srgb, #fb923c 62%, #000);
 }
 /* The scene card's preview/countdown: the pill's purple, darkened the way the
    other ribbons are — a bright hue over a cover reads as a sticker rather than
    a stamp. */
-.sdr-card-ribbon-preview {
+.sdl-card-ribbon-preview {
   /* 72% of the hue over black, then a little transparency so the cover shows
      through the way the native banners' do. */
   background: rgba(87, 58, 174, 0.9);
 }
-.sdr-performer-sub {
+.sdl-performer-sub {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sdr-dp-nw { white-space: nowrap; }
-.sdr-overlay-ignored {
+.sdl-dp-nw { white-space: nowrap; }
+.sdl-overlay-ignored {
   position: absolute;
   top: 0.7rem;
   left: 0.7rem;
@@ -1274,7 +1274,7 @@ body.sdr-modal-metrics.modal-open {
   letter-spacing: 0.02em;
   pointer-events: none;
 }
-.sdr-dp-extbtn {
+.sdl-dp-extbtn {
   position: absolute;
   top: 10px;
   right: 10px;
@@ -1283,22 +1283,22 @@ body.sdr-modal-metrics.modal-open {
   justify-content: center;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--sdr-sx-ui3);
+  border: 1px solid var(--sdl-sx-ui3);
   border-radius: 8px;
-  color: var(--sdr-sx-tx2);
-  background: var(--sdr-sx-ui2);
+  color: var(--sdl-sx-tx2);
+  background: var(--sdl-sx-ui2);
   transition: color 0.15s, border-color 0.15s;
 }
-.sdr-dp-extbtn:hover { color: var(--primary); border-color: var(--primary); }
-.sdr-dp-extbtn svg { width: 14px; height: 14px; }
-button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
+.sdl-dp-extbtn:hover { color: var(--primary); border-color: var(--primary); }
+.sdl-dp-extbtn svg { width: 14px; height: 14px; }
+button.sdl-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 /* The ignore action in the scene modal and the performer panel: one look. */
-.sdr-ban-btn .sdr-dp-banico { display: inline-flex; }
-.sdr-ban-btn .sdr-dp-banico svg { width: 13px; height: 13px; }
-@media (max-width: 576px) {.sdr-dp-grid.mini { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }}
+.sdl-ban-btn .sdl-dp-banico { display: inline-flex; }
+.sdl-ban-btn .sdl-dp-banico svg { width: 13px; height: 13px; }
+@media (max-width: 576px) {.sdl-dp-grid.mini { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }}
 /* The settings page, on Stash's Settings layout (Settings/styles.scss):
    `setting-section` > `Card` > `setting` rows. */
-.sdr-dp-settings {
+.sdl-dp-settings {
   max-width: 780px;
   margin-inline: auto;
   width: 100%;
@@ -1307,7 +1307,7 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
    leaves Bootstrap's padding in place, so a long option runs into it. The
    plugin's settings selects give the glyph room; the select grows with the
    added padding because its width is content-sized. */
-.sdr-dp-settings select.input-control {
+.sdl-dp-settings select.input-control {
   padding-right: 1.75rem;
 }
 .setting-section:not(:first-child) { margin-top: 1.5em; }
@@ -1317,7 +1317,7 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
    `.nav-tabs { margin: auto }`, which leaves the row wherever its parent
    puts it (centred on the page-level rows); this one is pinned to the card's
    left edge and spans it, so the bottom border runs the full width. */
-.sdr-cache-tabs {
+.sdl-cache-tabs {
   padding: 10px 15px 0;
   margin: 0;
   width: 100%;
@@ -1350,24 +1350,24 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
    switch is the row's native control; the grip is the only drag handle. */
 /* The source heading is a setting row with the add button where a control
    goes: heading left, button right, both starting at the row's top. */
-.setting-section .setting.sdr-setting-block { align-items: flex-start; }
-.setting-section .setting.sdr-setting-block > div:first-child {
+.setting-section .setting.sdl-setting-block { align-items: flex-start; }
+.setting-section .setting.sdl-setting-block > div:first-child {
   flex: 1 1 auto;
   min-width: 0;
   text-align: left;
 }
-.setting-section .setting.sdr-setting-block > div:last-child {
+.setting-section .setting.sdl-setting-block > div:last-child {
   min-width: 0;
   text-align: right;
 }
-.setting-section .setting.sdr-setting-block h3 { margin-bottom: 0.25rem; }
-.setting-section .setting.sdr-setting-block .sub-heading { line-height: 1.5; }
-.sdr-source-list { width: 100%; }
-.sdr-source-empty {
-  color: var(--sdr-sx-tx2);
+.setting-section .setting.sdl-setting-block h3 { margin-bottom: 0.25rem; }
+.setting-section .setting.sdl-setting-block .sub-heading { line-height: 1.5; }
+.sdl-source-list { width: 100%; }
+.sdl-source-empty {
+  color: var(--sdl-sx-tx2);
   padding: 10px 15px 16px;
 }
-.sdr-source-row {
+.sdl-source-row {
   align-items: center;
   display: flex;
   gap: 12px;
@@ -1375,42 +1375,42 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   width: 100%;
 }
 /* Every row closes itself, so the list ends on a line above the add row. */
-.sdr-source-row { border-bottom: 1px solid #000; }
-.sdr-source-row.is-off { opacity: 0.55; }
+.sdl-source-row { border-bottom: 1px solid #000; }
+.sdl-source-row.is-off { opacity: 0.55; }
 /* SortableJS marks the row left behind and the row being carried. */
-.sdr-source-row.sdr-source-ghost { opacity: 0.3; }
-.sdr-source-row.sdr-source-chosen {
+.sdl-source-row.sdl-source-ghost { opacity: 0.3; }
+.sdl-source-row.sdl-source-chosen {
   background-color: rgba(128, 128, 128, 0.12);
   border-radius: 4px;
 }
-.sdr-source-grip {
-  color: var(--sdr-sx-tx2);
+.sdl-source-grip {
+  color: var(--sdl-sx-tx2);
   cursor: grab;
   flex: 0 0 auto;
   padding: 4px 2px;
   touch-action: none;
   user-select: none;
 }
-.sdr-source-grip:active { cursor: grabbing; }
-.sdr-source-who {
+.sdl-source-grip:active { cursor: grabbing; }
+.sdl-source-who {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   min-width: 0;
 }
-.sdr-source-line {
+.sdl-source-line {
   align-items: center;
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
 }
-.sdr-source-name { font-weight: 600; }
+.sdl-source-name { font-weight: 600; }
 /* The marker is Stash's own Badge (Bootstrap 4): "Default" is the source the
    order puts first, "This tab" the session's pick. Only the vertical rhythm
    is ours — the badge sits on the name's line. */
-.sdr-source-badge { white-space: nowrap; }
-.sdr-source-endpoint {
-  color: var(--sdr-sx-tx2);
+.sdl-source-badge { white-space: nowrap; }
+.sdl-source-endpoint {
+  color: var(--sdl-sx-tx2);
   font-size: 11.5px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1418,46 +1418,46 @@ button.sdr-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
 }
 /* Subscribed entities on a source row: one glyph and one number per kind,
    centred on the row's line with the name beside them. */
-.sdr-source-counts {
+.sdl-source-counts {
   align-items: center;
   display: inline-flex;
   flex: 0 0 auto;
   gap: 12px;
 }
-.sdr-source-count {
+.sdl-source-count {
   align-items: center;
-  color: var(--sdr-sx-tx2);
+  color: var(--sdl-sx-tx2);
   display: inline-flex;
   gap: 4px;
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
 }
-.sdr-source-count svg { height: 12px; width: 12px; }
-a.sdr-source-count { text-decoration: none; }
-a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
+.sdl-source-count svg { height: 12px; width: 12px; }
+a.sdl-source-count { text-decoration: none; }
+a.sdl-source-count:hover { color: var(--sdl-sx-tx1b); }
 @media (max-width: 720px) {
-  .sdr-source-row { padding: 10px 12px; }
+  .sdl-source-row { padding: 10px 12px; }
 }
 /* The row is already three columns wide on a phone; the counts give way. */
 @media (max-width: 480px) {
-  .sdr-source-counts { display: none; }
+  .sdl-source-counts { display: none; }
 }
 
 /* The scraper chain: the connection test owns a table-like answer under it.
    One row per rule; the five right-hand columns are shared by the header and
    the two media lines, so their badges line up down the list. The name and
    the grip sit on the row's centre line, against the two media lines. */
-.sdr-scraper-row { align-items: center; }
-.sdr-scraper-block {
-  --sdr-scraper-kind-w: 44px;
-  --sdr-scraper-policy-w: 88px;
-  --sdr-scraper-status-w: 84px;
-  --sdr-scraper-age-w: 76px;
-  --sdr-scraper-gap: 8px;
+.sdl-scraper-row { align-items: center; }
+.sdl-scraper-block {
+  --sdl-scraper-kind-w: 44px;
+  --sdl-scraper-policy-w: 88px;
+  --sdl-scraper-status-w: 84px;
+  --sdl-scraper-age-w: 76px;
+  --sdl-scraper-gap: 8px;
 }
-.sdr-scraper-head {
+.sdl-scraper-head {
   align-items: center;
-  color: var(--sdr-sx-tx3);
+  color: var(--sdl-sx-tx3);
   display: flex;
   font-size: 11px;
   gap: 12px;
@@ -1465,96 +1465,96 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   padding: 8px 15px 4px;
 }
 /* The source rows start their name after the grip; the header follows. */
-.sdr-scraper-head-rule { padding-left: 24px; }
-.sdr-scraper-head-grid,
-.sdr-scraper-media {
+.sdl-scraper-head-rule { padding-left: 24px; }
+.sdl-scraper-head-grid,
+.sdl-scraper-media {
   align-items: center;
-  column-gap: var(--sdr-scraper-gap);
+  column-gap: var(--sdl-scraper-gap);
   display: grid;
   grid-template-columns:
-    var(--sdr-scraper-kind-w) var(--sdr-scraper-policy-w)
-    var(--sdr-scraper-status-w) var(--sdr-scraper-status-w)
-    var(--sdr-scraper-age-w);
+    var(--sdl-scraper-kind-w) var(--sdl-scraper-policy-w)
+    var(--sdl-scraper-status-w) var(--sdl-scraper-status-w)
+    var(--sdl-scraper-age-w);
   justify-items: center;
 }
-.sdr-scraper-head-grid > span { text-align: center; }
-.sdr-scraper-head-right {
+.sdl-scraper-head-grid > span { text-align: center; }
+.sdl-scraper-head-right {
   align-items: center;
   display: flex;
   gap: 12px;
 }
 /* The row's switch sits after the media grid; the header reserves the same
    width so the columns keep lining up. */
-.sdr-scraper-toggle,
-.sdr-scraper-head-toggle {
+.sdl-scraper-toggle,
+.sdl-scraper-head-toggle {
   flex: 0 0 auto;
   width: 36px;
 }
-.sdr-scraper-toggle {
+.sdl-scraper-toggle {
   align-items: center;
   display: flex;
   justify-content: center;
 }
-.sdr-scraper-media { flex: 0 0 auto; }
+.sdl-scraper-media { flex: 0 0 auto; }
 /* The line is a wrapper only: its cells join the media grid as one row. */
-.sdr-scraper-line { display: contents; }
-.sdr-scraper-cell {
+.sdl-scraper-line { display: contents; }
+.sdl-scraper-cell {
   align-items: center;
   display: flex;
   justify-content: center;
 }
-.sdr-scraper-kind {
-  color: var(--sdr-sx-tx2);
+.sdl-scraper-kind {
+  color: var(--sdl-sx-tx2);
   font-size: 12px;
 }
 /* A column that does not apply to this media (a trailer has no browser pass). */
-.sdr-scraper-none { color: var(--sdr-sx-tx3); }
+.sdl-scraper-none { color: var(--sdl-sx-tx3); }
 /* When the backend's answer was taken: the value is kept, not re-probed. */
-.sdr-scraper-age {
-  color: var(--sdr-sx-tx3);
+.sdl-scraper-age {
+  color: var(--sdl-sx-tx3);
   font-size: 11px;
 }
 @media (max-width: 640px) {
-  .sdr-source-row.sdr-scraper-row {
+  .sdl-source-row.sdl-scraper-row {
     align-items: flex-start;
     flex-direction: column;
     gap: 6px;
   }
   /* There is no drag on a phone, and the handle would take a line of its own. */
-  .sdr-scraper-row .sdr-source-grip { display: none; }
+  .sdl-scraper-row .sdl-source-grip { display: none; }
   /* The column header needs the width it does not have; the lines go back to
      a wrapped row, with the status words still in the same order. */
-  .sdr-scraper-head { display: none; }
-  .sdr-scraper-media {
+  .sdl-scraper-head { display: none; }
+  .sdl-scraper-media {
     align-items: flex-start;
     display: flex;
     flex-direction: column;
     gap: 6px;
     width: 100%;
   }
-  .sdr-scraper-line {
+  .sdl-scraper-line {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     justify-content: flex-start;
     width: 100%;
   }
-  .sdr-scraper-cell { justify-content: flex-start; }
-  .sdr-scraper-kind { text-align: left; }
-  .sdr-scraper-toggle { align-self: flex-start; width: auto; }
+  .sdl-scraper-cell { justify-content: flex-start; }
+  .sdl-scraper-kind { text-align: left; }
+  .sdl-scraper-toggle { align-self: flex-start; width: auto; }
 }
 
 /* The sync status line: a value, not a control. */
-.sdr-dp-syncstate { font-size: 12px; color: var(--sdr-sx-tx2); }
+.sdl-dp-syncstate { font-size: 12px; color: var(--sdl-sx-tx2); }
 /* State and switch are one line even when the row's description is long: the
    description wraps, the control does not. */
-.sdr-sync-controls {
+.sdl-sync-controls {
   flex: 0 0 auto;
   flex-wrap: nowrap;
   white-space: nowrap;
 }
 
-.sdr-dp-setting-controls {
+.sdl-dp-setting-controls {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1564,35 +1564,35 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
 /* Bootstrap's .form-control is width: 100%; in this inline row that resolves
    to the row's own width and pushes the switch and arrows onto their own
    lines. The select sizes to its content here, as a native setting select. */
-.sdr-dp-setting-controls select.input-control { width: auto; }
+.sdl-dp-setting-controls select.input-control { width: auto; }
 /* The reset-word field: a fixed, small width, so it and its button share the
    row — Bootstrap's `width: 100%` would push the button onto a second line. */
-.sdr-dp-settings .sdr-db-reset-word {
+.sdl-dp-settings .sdl-db-reset-word {
   flex: 0 0 auto;
   width: 8rem;
 }
 /* The same field inside the confirmation dialog, where there is room. */
-.sdr-confirm-modal .sdr-db-reset-word {
+.sdl-confirm-modal .sdl-db-reset-word {
   width: 12rem;
 }
 /* A control's current state, worded: the label sits before its switch. */
-.sdr-dp-setting-state {
-  color: var(--sdr-sx-tx2);
+.sdl-dp-setting-state {
+  color: var(--sdl-sx-tx2);
   font-size: 12px;
 }
 
 /* The settings statistics: a native heading row, label/value grids, the bare
    bar strip, the collapsible details and the scraper page's table look. */
-.sdr-setting-head {
+.sdl-setting-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
-.sdr-stats-refresh svg.spinning { animation: sdr-dp-spin 0.9s linear infinite; }
-.sdr-stats-summary { align-items: center; }
-.sdr-segmented { flex: 0 0 auto; }
-.sdr-metrics {
+.sdl-stats-refresh svg.spinning { animation: sdl-dp-spin 0.9s linear infinite; }
+.sdl-stats-summary { align-items: center; }
+.sdl-segmented { flex: 0 0 auto; }
+.sdl-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   column-gap: 28px;
@@ -1601,77 +1601,77 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   min-width: 0;
   margin-left: 24px;
 }
-.sdr-metric {
+.sdl-metric {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
   white-space: nowrap;
 }
-.sdr-metric-label {
+.sdl-metric-label {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--sdr-sx-tx3);
+  color: var(--sdl-sx-tx3);
   font-size: 0.9rem;
   letter-spacing: 0.02em;
 }
-.sdr-metric-link {
+.sdl-metric-link {
   color: inherit;
   opacity: 0.55;
   font-size: 0.8em;
 }
 /* Stash's `.fa-icon { margin: 0 .4rem }` would put a blank gutter inside the
    label; the flex gap already spaces this one icon. */
-.sdr-metric-link .fa-icon { margin: 0; }
-.sdr-metric-link:hover { opacity: 1; }
+.sdl-metric-link .fa-icon { margin: 0; }
+.sdl-metric-link:hover { opacity: 1; }
 /* The unit after a number field: plain text, not an input-group addon. It
    must not shrink or wrap — the row's flex width is decided by the field. */
-.sdr-number-input {
+.sdl-number-input {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.sdr-number-unit {
+.sdl-number-unit {
   flex: 0 0 auto;
   white-space: nowrap;
 }
-.sdr-metric-value {
-  color: var(--sdr-sx-hi);
+.sdl-metric-value {
+  color: var(--sdl-sx-hi);
   font-size: 0.9rem;
   font-weight: 600;
 }
-.sdr-bars {
+.sdl-bars {
   display: flex;
   align-items: flex-end;
   gap: 2px;
   width: 240px;
   height: 44px;
 }
-.sdr-bar {
+.sdl-bar {
   flex: 1 1 0;
   min-height: 2px;
   border-radius: 2px 2px 0 0;
   background: var(--primary);
   opacity: 0.8;
 }
-.sdr-bars-labels {
+.sdl-bars-labels {
   display: flex;
   justify-content: space-between;
   width: 240px;
   margin-top: 3px;
   font-size: 0.72rem;
-  color: var(--sdr-sx-tx3);
+  color: var(--sdl-sx-tx3);
 }
-.sdr-stats-details { cursor: pointer; user-select: none; }
-.sdr-stats-caret {
-  color: var(--sdr-sx-tx3);
+.sdl-stats-details { cursor: pointer; user-select: none; }
+.sdl-stats-caret {
+  color: var(--sdl-sx-tx3);
   line-height: 0;
   margin: 0;
   padding: 0;
 }
-.sdr-stats-caret:hover { color: var(--sdr-sx-hi); }
-.sdr-collapsible {
+.sdl-stats-caret:hover { color: var(--sdl-sx-hi); }
+.sdl-collapsible {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1680,36 +1680,36 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
 /* Bootstrap's own table (`.table.table-striped`): the leading column takes
    what is left, every data column a fixed share, so rows line up across the
    three tables. */
-.sdr-stats-table { table-layout: fixed; }
-.sdr-stats-table th { white-space: nowrap; }
-.sdr-stats-table th + th,
-.sdr-stats-table td + td {
+.sdl-stats-table { table-layout: fixed; }
+.sdl-stats-table th { white-space: nowrap; }
+.sdl-stats-table th + th,
+.sdl-stats-table td + td {
   width: 16%;
   text-align: right;
 }
-.sdr-stats-none { color: var(--sdr-sx-tx3); }
-.sdr-stats-empty {
+.sdl-stats-none { color: var(--sdl-sx-tx3); }
+.sdl-stats-empty {
   padding: 15px;
   font-size: 0.85rem;
-  color: var(--sdr-sx-tx3);
+  color: var(--sdl-sx-tx3);
 }
-.sdr-cache-usage { width: 300px; }
-.sdr-cache-usage .progress { height: 8px; border-radius: 4px; }
-.sdr-cache-remaining {
+.sdl-cache-usage { width: 300px; }
+.sdl-cache-usage .progress { height: 8px; border-radius: 4px; }
+.sdl-cache-remaining {
   margin-top: 6px;
   font-size: 0.85rem;
-  color: var(--sdr-sx-tx2);
+  color: var(--sdl-sx-tx2);
   text-align: right;
 }
 @media (max-width: 720px) {
-  .sdr-metrics {
+  .sdl-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     margin-left: 0;
   }
-  .sdr-bars,
-  .sdr-bars-labels,
-  .sdr-cache-usage { width: 100%; }
-  .sdr-collapsible { overflow-x: auto; }
+  .sdl-bars,
+  .sdl-bars-labels,
+  .sdl-cache-usage { width: 100%; }
+  .sdl-collapsible { overflow-x: auto; }
   .setting-section .setting {
     align-items: flex-start;
     flex-direction: column;
@@ -1717,95 +1717,95 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   }
   .setting-section .setting > div:last-child { text-align: left; }
 }
-.sdr-card-grid .card-section-title .TruncatedText { -webkit-line-clamp: 2; }
-.sdr-card-grid .scene-card__description { -webkit-line-clamp: 3; }
-@media (min-width: 481px) and (max-width: 720px) {.sdr-dp-page { padding-left: 10px; padding-right: 10px; }}
-@media (max-width: 480px) {.sdr-dp-page {
+.sdl-card-grid .card-section-title .TruncatedText { -webkit-line-clamp: 2; }
+.sdl-card-grid .scene-card__description { -webkit-line-clamp: 3; }
+@media (min-width: 481px) and (max-width: 720px) {.sdl-dp-page { padding-left: 10px; padding-right: 10px; }}
+@media (max-width: 480px) {.sdl-dp-page {
     padding-left: max(8px, env(safe-area-inset-left));
     padding-right: max(8px, env(safe-area-inset-right));
   }
-  .sdr-dp-page[data-csize="0"] .sdr-card-grid,
-  .sdr-dp-modal-scenes[data-csize="0"] .sdr-card-grid {
+  .sdl-dp-page[data-csize="0"] .sdl-card-grid,
+  .sdl-dp-modal-scenes[data-csize="0"] .sdl-card-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .sdr-dp-page[data-csize="2"] .sdr-card-grid,
-  .sdr-dp-modal-scenes[data-csize="2"] .sdr-card-grid {
+  .sdl-dp-page[data-csize="2"] .sdl-card-grid,
+  .sdl-dp-modal-scenes[data-csize="2"] .sdl-card-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-.sdr-dp-page { --sdr-card-min: 155px; }
-.sdr-dp-modal-scenes { --sdr-card-min: 155px; }
-  .sdr-dp-page .sdr-card-grid,
-  .sdr-dp-modal-scenes .sdr-card-grid {
+.sdl-dp-page { --sdl-card-min: 155px; }
+.sdl-dp-modal-scenes { --sdl-card-min: 155px; }
+  .sdl-dp-page .sdl-card-grid,
+  .sdl-dp-modal-scenes .sdl-card-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));   /* middle width = 2 columns */
     column-gap: 6px;
     row-gap: 10px;
   }
-.sdr-dp-modal-scenes .sdr-card-grid .scene-card { margin: 0; }
-.sdr-dp-page .sdr-card-grid .card-section-title,
-  .sdr-dp-modal-scenes .sdr-card-grid .card-section-title {
+.sdl-dp-modal-scenes .sdl-card-grid .scene-card { margin: 0; }
+.sdl-dp-page .sdl-card-grid .card-section-title,
+  .sdl-dp-modal-scenes .sdl-card-grid .card-section-title {
     font-size: 12px;
     line-height: 1.3;
     margin-bottom: 2px;
   }
-.sdr-dp-page .sdr-card-grid .card-section-title .TruncatedText,
-  .sdr-dp-modal-scenes .sdr-card-grid .card-section-title .TruncatedText {
+.sdl-dp-page .sdl-card-grid .card-section-title .TruncatedText,
+  .sdl-dp-modal-scenes .sdl-card-grid .card-section-title .TruncatedText {
     -webkit-line-clamp: 1;
   }
-.sdr-dp-page .sdr-card-grid .scene-card__description,
-  .sdr-dp-modal-scenes .sdr-card-grid .scene-card__description {
+.sdl-dp-page .sdl-card-grid .scene-card__description,
+  .sdl-dp-modal-scenes .sdl-card-grid .scene-card__description {
     -webkit-line-clamp: 2;
     font-size: 11px;
     line-height: 1.35;
     margin-top: 2px;
   }
-.sdr-dp-page .sdr-card-grid .scene-card__date,
-  .sdr-dp-modal-scenes .sdr-card-grid .scene-card__date { font-size: 11px; }
-.sdr-dp-page .sdr-card-grid .card-section .card-popovers,
-  .sdr-dp-modal-scenes .sdr-card-grid .card-section .card-popovers { font-size: 10px; }
-.sdr-dp-page .sdr-card-grid .card-section hr,
-  .sdr-dp-modal-scenes .sdr-card-grid .card-section hr { margin: 4px 0; }
-.sdr-dp-page .sdr-card-grid .card-section,
-  .sdr-dp-modal-scenes .sdr-card-grid .card-section { padding: 6px 6px 0; }
-.sdr-dp-page .sdr-card-grid .scene-card__details,
-  .sdr-dp-modal-scenes .sdr-card-grid .scene-card__details { margin-bottom: 4px; }
-.sdr-dp-page .sdr-card-grid .card-popovers,
-  .sdr-dp-modal-scenes .sdr-card-grid .card-popovers { gap: 4px; }
-.sdr-dp-page .sdr-card-grid .card-popovers .btn,
-  .sdr-dp-modal-scenes .sdr-card-grid .card-popovers .btn {
+.sdl-dp-page .sdl-card-grid .scene-card__date,
+  .sdl-dp-modal-scenes .sdl-card-grid .scene-card__date { font-size: 11px; }
+.sdl-dp-page .sdl-card-grid .card-section .card-popovers,
+  .sdl-dp-modal-scenes .sdl-card-grid .card-section .card-popovers { font-size: 10px; }
+.sdl-dp-page .sdl-card-grid .card-section hr,
+  .sdl-dp-modal-scenes .sdl-card-grid .card-section hr { margin: 4px 0; }
+.sdl-dp-page .sdl-card-grid .card-section,
+  .sdl-dp-modal-scenes .sdl-card-grid .card-section { padding: 6px 6px 0; }
+.sdl-dp-page .sdl-card-grid .scene-card__details,
+  .sdl-dp-modal-scenes .sdl-card-grid .scene-card__details { margin-bottom: 4px; }
+.sdl-dp-page .sdl-card-grid .card-popovers,
+  .sdl-dp-modal-scenes .sdl-card-grid .card-popovers { gap: 4px; }
+.sdl-dp-page .sdl-card-grid .card-popovers .btn,
+  .sdl-dp-modal-scenes .sdl-card-grid .card-popovers .btn {
     padding: 1px 5px;
     min-height: 0;
     height: 20px;
     font-size: 10px;
   }
-.sdr-dp-head { gap: 6px; }
-.sdr-dp-title,
-.sdr-dp-title:active,
-.sdr-dp-title:focus-visible {
+.sdl-dp-head { gap: 6px; }
+.sdl-dp-title,
+.sdl-dp-title:active,
+.sdl-dp-title:focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
     border-radius: 6px;
   }
-.sdr-dp-page .sdr-card-grid .studio-overlay,
-  .sdr-dp-modal-scenes .sdr-card-grid .studio-overlay {
+.sdl-dp-page .sdl-card-grid .studio-overlay,
+  .sdl-dp-modal-scenes .sdl-card-grid .studio-overlay {
     top: 4px;
     right: 4px;
     font-size: 10.5px;
     line-height: 1.15;
     text-align: right;
   }
-.sdr-dp-page .sdr-card-grid .scene-specs-overlay,
-  .sdr-dp-modal-scenes .sdr-card-grid .scene-specs-overlay {
+.sdl-dp-page .sdl-card-grid .scene-specs-overlay,
+  .sdl-dp-modal-scenes .sdl-card-grid .scene-specs-overlay {
     bottom: 4px;
     right: 4px;
     font-size: 10.5px;
     line-height: 1.2;
   }
-.sdr-dp-page .sdr-card-grid .scene-specs-overlay .overlay-duration,
-  .sdr-dp-modal-scenes .sdr-card-grid .scene-specs-overlay .overlay-duration {
+.sdl-dp-page .sdl-card-grid .scene-specs-overlay .overlay-duration,
+  .sdl-dp-modal-scenes .sdl-card-grid .scene-specs-overlay .overlay-duration {
     font-size: 10.5px;
   }}
-.sdr-tabsel {
+.sdl-tabsel {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1814,8 +1814,8 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   min-width: 0;
   flex-wrap: wrap;
 }
-.sdr-tabsel .sdr-tabsel-x,
-.sdr-tabsel .sdr-tabsel-all {
+.sdl-tabsel .sdl-tabsel-x,
+.sdl-tabsel .sdl-tabsel-all {
   width: 36px;
   height: 33px;   /* Without it the height is the content's (the × is 22px), so the row's buttons do not line up */
   padding: 0;
@@ -1823,7 +1823,7 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   align-items: center;
   justify-content: center;
 }
-.sdr-tabsel .btn svg { width: 15px; height: 15px; }
+.sdl-tabsel .btn svg { width: 15px; height: 15px; }
 /* The list's own facts, at the far right of the toolbar row.
  *
  * Absolutely placed, not a flex item: Stash's row centres its controls, and an
@@ -1833,7 +1833,7 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
 .filtered-list-toolbar {
   position: relative;
 }
-.sdr-toolbar-status {
+.sdl-toolbar-status {
   font-size: 13px;
   position: absolute;
   right: 0;
@@ -1844,31 +1844,31 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
 /* Once the centred controls reach the edge there is no room for it; the list
  * it describes is still there. */
 @media (max-width: 1050px) {
-  .sdr-toolbar-status {
+  .sdl-toolbar-status {
     display: none;
   }
 }
 
-.sdr-tab-pane.is-selecting .filtered-list-toolbar {
+.sdl-tab-pane.is-selecting .filtered-list-toolbar {
   position: sticky;
   /* Stash's top bar is fixed, 48.75px tall at z-index 1030 on desktop; a sticky
-     top:0 sits entirely under it. --sdr-stick-top is written by JS after measuring
+     top:0 sits entirely under it. --sdl-stick-top is written by JS after measuring
      the bar (fixed on mobile too). */
-  top: var(--sdr-stick-top, 0px);
+  top: var(--sdl-stick-top, 0px);
   z-index: 25;
   /* justify-content is already center natively; restating it only guards against
      another shorthand changing it — no new value. */
   justify-content: center;
 }
-.sdr-tab-pane.is-selecting .filtered-list-toolbar .search-term-input,
-.sdr-tab-pane.is-selecting .filtered-list-toolbar .sort-by-select,
-.sdr-tab-pane.is-selecting .filtered-list-toolbar .page-size-selector,
-.sdr-tab-pane.is-selecting .filtered-list-toolbar .sdr-released-toggle,
-.sdr-tab-pane.is-selecting .filtered-list-toolbar .zoom-slider-container,
-.sdr-tab-pane.is-selecting .sdr-pager {
+.sdl-tab-pane.is-selecting .filtered-list-toolbar .search-term-input,
+.sdl-tab-pane.is-selecting .filtered-list-toolbar .sort-by-select,
+.sdl-tab-pane.is-selecting .filtered-list-toolbar .page-size-selector,
+.sdl-tab-pane.is-selecting .filtered-list-toolbar .sdl-released-toggle,
+.sdl-tab-pane.is-selecting .filtered-list-toolbar .zoom-slider-container,
+.sdl-tab-pane.is-selecting .sdl-pager {
   display: none;
 }
-.sdr-tabsel .sdr-tabsel-count {
+.sdl-tabsel .sdl-tabsel-count {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1880,11 +1880,11 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   white-space: nowrap;
   pointer-events: none;
 }
-.sdr-tab-pane.is-selecting .scene-card {
+.sdl-tab-pane.is-selecting .scene-card {
   position: relative;
   cursor: pointer;
 }
-.sdr-tab-pane.is-selecting .scene-card.is-sel::before {
+.sdl-tab-pane.is-selecting .scene-card.is-sel::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -1893,10 +1893,10 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   border: 2px solid var(--primary);
   border-radius: inherit;
 }
-.sdr-tab-index {
+.sdl-tab-index {
   margin: 4px 0 6px;
 }
-.sdr-tab-footer {
+.sdl-tab-footer {
   display: flex;
   justify-content: center;
   position: sticky;
@@ -1904,18 +1904,18 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   z-index: 10;
   pointer-events: none;
 }
-.sdr-pager {
+.sdl-pager {
   pointer-events: auto;
   width: fit-content;
   margin: 0 auto;
   padding: 8px 0;
 }
-.sdr-pager .pagination.btn-group {
+.sdl-pager .pagination.btn-group {
   box-shadow: 0 8px 10px 2px rgb(0 0 0 / 30%);
 }
 /* Stash's disabled buttons are 65% opaque, which let the cards behind the
    sticky footer show through. Keep the solid button and grey the glyph. */
-.sdr-pager .pagination .btn:disabled {
+.sdl-pager .pagination .btn:disabled {
   opacity: 1;
   color: #888;
 }
@@ -1935,10 +1935,10 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
   max-height: 240px;
   overflow-y: auto;
 }
-.sdr-card-grid .scene-card.sdr-scene-card > .card-popovers {
+.sdl-card-grid .scene-card.sdl-scene-card > .card-popovers {
   display: flex !important;
 }
-.sdr-card-grid .scene-card.sdr-scene-card > hr {
+.sdl-card-grid .scene-card.sdl-scene-card > hr {
   display: block !important;
 }
 
@@ -1956,7 +1956,7 @@ a.sdr-source-count:hover { color: var(--sdr-sx-tx1b); }
    a plain span lays the button out exactly as the heart beside it: styling
    `inline-flex` on the title row's span put the glyph a pixel and a half below
    the heart. */
-button.sdr-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
+button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 
 
 /*
@@ -1966,7 +1966,7 @@ button.sdr-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
  */
 /* Card widths come from the native fit (inline style); this only cancels the
  * page's CSS grid so the row lays out as Stash's `row` does. */
-.sdr-dp-page .sdr-card-grid.sdr-native-grid {
+.sdl-dp-page .sdl-card-grid.sdl-native-grid {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -1983,13 +1983,13 @@ button.sdr-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
  * own rows rely on (`flex-shrink: 0`) written here for our rows only, so
  * Stash's list is not restyled.
  */
-.sdr-filter-row .label-group .fa-icon {
+.sdl-filter-row .label-group .fa-icon {
   flex-shrink: 0;
 }
-.sdr-filter-row a {
+.sdl-filter-row a {
   cursor: pointer;
 }
-.sidebar-list-filter .collapse-button .sdr-sidebar-mark {
+.sidebar-list-filter .collapse-button .sdl-sidebar-mark {
   color: rgba(191, 204, 214, 0.6);
   margin-left: 0.35em;
 }
@@ -1999,30 +1999,30 @@ button.sdr-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
    needs a rule: a flex box that spaces a choice's glyph off its word, in the
    value box and in the menu alike (react-select draws both through the same
    option formatter). The plain-select fallback gets the column's width. */
-.sdr-option {
+.sdl-option {
   align-items: center;
   display: flex;
   gap: 0.45rem;
 }
-.sdr-bulk-state .input-control {
+.sdl-bulk-state .input-control {
   width: 100%;
 }
 /* The value's own glyph, in the place a flag holds in Stash's language row. */
-.sdr-filter-row .sdr-filter-leading {
+.sdl-filter-row .sdl-filter-leading {
   margin-right: 0.35em;
 }
 
 /* The state card in Stash's "edit filters" dialog (features/entity/edit-filter-card).
    Its rows are Stash's own `SelectableFilter` markup and classes, so nothing is
    styled here beyond the card's own top spacing. */
-.sdr-state-card {
+.sdl-state-card {
   margin-top: 0.5rem;
 }
 
 /* The ✕ on the dialog's state chip. `iconSvg` builds a bare <svg> with no size
    or fill — the tab's icon is sized by its own class — so this is the class the
    chip needs for its glyph to be visible at all. */
-.sdr-state-chip .sdr-chip-cross {
+.sdl-state-chip .sdl-chip-cross {
   width: 1em;
   height: 1em;
   fill: currentColor;
@@ -2032,7 +2032,7 @@ button.sdr-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 /* The plugin's mark beside the dialog card's title, matching the sidebar's
    section mark: `iconSvg` builds an unsized <svg>, so the size and fill are
    the class's job. */
-.sdr-card-mark {
+.sdl-card-mark {
   width: 0.85em;
   height: 0.85em;
   fill: currentColor;
@@ -2043,7 +2043,7 @@ button.sdr-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 
 /* The action row under the entity pages' details: Stash's own `details-edit`
    row, spaced off the last field. */
-.sdr-detail-actions {
+.sdl-detail-actions {
   margin-top: 0.75rem;
 }
 
@@ -2051,7 +2051,7 @@ button.sdr-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
    button in the row's own style, with the section's satellite glyph before the
    word. `iconSvg` builds an unsized <svg>, so the class gives it size and
    fill; the gap keeps it off the label. */
-.sdr-open-discover .sdr-discover-icon {
+.sdl-open-discover .sdl-discover-icon {
   width: 0.85em;
   height: 0.85em;
   fill: currentColor;

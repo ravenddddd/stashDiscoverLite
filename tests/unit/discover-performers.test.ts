@@ -77,7 +77,7 @@ describe("renderPerformers", () => {
   it("offers the three sources and remembers the choice", () => {
     pageState.d = { latest, trendingPerf: { performers: [] } };
     const content = renderTree(React.createElement(PerformersView)).container;
-    const tabs = [...content.querySelectorAll(".sdr-dp-modes .sdr-dp-tab")];
+    const tabs = [...content.querySelectorAll(".sdl-dp-modes .sdl-dp-tab")];
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Subscribed",
       "Co-starred",
@@ -223,7 +223,7 @@ describe("renderPerformers", () => {
     };
     const content = renderTree(React.createElement(PerformersView)).container;
     const country = content.querySelector(
-      ".performer-card .sdr-performer-country"
+      ".performer-card .sdl-performer-country"
     );
     expect(country?.textContent).toContain("JP");
     expect(country?.querySelector(".fi-jp")).not.toBeNull();
@@ -247,7 +247,7 @@ describe("renderPerformers", () => {
     };
     const content = renderTree(React.createElement(PerformersView)).container;
     const country = content.querySelector(
-      ".performer-card .sdr-performer-country"
+      ".performer-card .sdl-performer-country"
     );
     expect(country?.textContent).toContain("JP");
     expect(country?.querySelector(".fi-jp")).not.toBeNull();
@@ -275,7 +275,7 @@ describe("renderPerformers", () => {
       ".performer-card img"
     ) as HTMLImageElement;
     expect(img.getAttribute("src")).toBe(
-      "/plugin/stashDiscover-ravend/assets/cache/h1.jpg"
+      "/plugin/stashDiscoverLite/assets/cache/h1.jpg"
     );
   });
 
@@ -283,23 +283,23 @@ describe("renderPerformers", () => {
     pageState.perfSource = "hot";
     pageState.d = { latest };
     const content = renderTree(React.createElement(PerformersView)).container;
-    expect(content.querySelector(".sdr-dp-state")).not.toBeNull();
+    expect(content.querySelector(".sdl-dp-state")).not.toBeNull();
   });
 
   it("draws the discovery filters", () => {
     pageState.d = { latest, trendingPerf: { performers: [] } };
     const content = renderTree(React.createElement(PerformersView)).container;
     const gender = content.querySelector(
-      "[data-sdr-perf-gender]"
+      "[data-sdl-perf-gender]"
     ) as HTMLButtonElement;
-    expect(gender.getAttribute("data-sdr-perf-gender")).toBe("both");
+    expect(gender.getAttribute("data-sdl-perf-gender")).toBe("both");
     gender.click();
     expect(setPerformerFilter).toHaveBeenCalledWith({ gender: "male" });
 
     const trans = content.querySelector(
-      "[data-sdr-perf-trans]"
+      "[data-sdl-perf-trans]"
     ) as HTMLButtonElement;
-    expect(trans.getAttribute("data-sdr-perf-trans")).toBe("1");
+    expect(trans.getAttribute("data-sdl-perf-trans")).toBe("1");
     trans.click();
     expect(setPerformerFilter).toHaveBeenCalledWith({ trans: false });
   });
@@ -309,7 +309,7 @@ describe("renderPerformers", () => {
     pageState.d = { latest, trendingPerf: { performers: [] } };
     const content = renderTree(React.createElement(PerformersView)).container;
     const lib = content.querySelector(
-      "[data-sdr-perf-lib]"
+      "[data-sdl-perf-lib]"
     ) as HTMLButtonElement;
     expect(lib.disabled).toBe(true);
   });

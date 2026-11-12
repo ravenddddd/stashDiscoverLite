@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-const PLUGIN_ID = "stashDiscover-ravend";
+const PLUGIN_ID = "stashDiscoverLite";
 export const BOX = "https://stashdb.org/graphql";
 /** The fixture performer's stash id; catalog rows must link to it. */
 export const STASH_ID = "00000000-0000-4000-8000-000000000001";

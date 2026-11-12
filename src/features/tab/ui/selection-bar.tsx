@@ -34,20 +34,20 @@ export function SelectionBar(): unknown {
   const canAct = model.count > 0 && !model.busy;
 
   return (
-    <div className="sdr-tabsel">
+    <div className="sdl-tabsel">
       {/* Exit / count / select-all form one control; only inside a
           `.btn-group` do the borders collapse into a single outer frame. */}
       <ButtonGroup role="group">
         <Button
           variant="secondary"
-          className="sdr-tabsel-x"
+          className="sdl-tabsel-x"
           title={t("tab.select.exit")}
           onClick={selectionExit}
         >
           <Icon icon={faTimes} />
         </Button>
         <span
-          className="btn btn-secondary sdr-tabsel-count"
+          className="btn btn-secondary sdl-tabsel-count"
           aria-live="polite"
           title={t("tab.select.count", {
             count: model.count,
@@ -58,7 +58,7 @@ export function SelectionBar(): unknown {
         </span>
         <Button
           variant="secondary"
-          className={`sdr-tabsel-all${model.allOn ? " on" : ""}`}
+          className={`sdl-tabsel-all${model.allOn ? " on" : ""}`}
           title={
             model.allOn
               ? t("tab.select.page.deselect")
@@ -72,7 +72,7 @@ export function SelectionBar(): unknown {
 
       <Button
         variant="secondary"
-        className="sdr-tabsel-ignore"
+        className="sdl-tabsel-ignore"
         disabled={!canAct}
         onClick={selectionIgnore}
       >

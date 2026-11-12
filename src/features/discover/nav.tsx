@@ -60,13 +60,13 @@ export function installDiscoverEntry(): void {
   // Stash's MainNavbar only renders the *built-in* entries listed in
   // interface.menuItems; a plugin entry never renders itself. To make ours
   // selectable like a built-in, two things are needed:
-  //   1) patch CheckboxGroup so stashDiscover-ravend joins the
+  //   1) patch CheckboxGroup so stashDiscoverLite joins the
   //      groupId="menu-items" items — the settings page then shows the same
   //      native switch as Films / Performers / Tags;
   //   2) patch MainNavBar.MenuItems and read menuItems ourselves.
   // From the user's side this is identical to a built-in: unticking only
   // hides the entry, and a direct link to the page URL still opens it.
-  const NAV_ID = "stashDiscover-ravend";
+  const NAV_ID = "stashDiscoverLite";
   // A temporary override while the first seed finishes and Stash's
   // configuration query has not refreshed yet.
   let forceNav = false;
@@ -97,13 +97,13 @@ export function installDiscoverEntry(): void {
             ]),
           });
         } catch (e) {
-          console.warn("[SDR] menu-items patch failed:", e);
+          console.warn("[SDL] menu-items patch failed:", e);
           return props;
         }
       })
     );
   } catch (e) {
-    console.warn("[SDR] CheckboxGroup patch unavailable:", e);
+    console.warn("[SDL] CheckboxGroup patch unavailable:", e);
   }
 
   // Seed once on first install: a fresh Stash does not put an unknown id
@@ -147,14 +147,14 @@ export function installDiscoverEntry(): void {
       .catch((e: unknown) => {
         // Non-fatal: worst case the entry does not show and the user can
         // tick it in the settings.
-        console.warn("[SDR] nav seed failed:", e);
+        console.warn("[SDL] nav seed failed:", e);
       });
   }
 
   try {
     void seedNavOnce();
   } catch (e) {
-    console.warn("[SDR] nav seed skipped:", e);
+    console.warn("[SDL] nav seed skipped:", e);
   }
 
   // Whether the entry shows: Stash's menuItems is the source of truth, the
@@ -181,15 +181,15 @@ export function installDiscoverEntry(): void {
     return <Icon icon={faSatelliteDish} className={className} />;
   }
 
-  // The nav item re-renders on "sdr:locale-changed" (the first paint may
+  // The nav item re-renders on "sdl:locale-changed" (the first paint may
   // precede locale init).
   function DiscoverNavItem(): unknown {
     const lc = React.useState(0);
     React.useEffect(() => {
       const loc = () => lc[1]((value) => value + 1);
-      window.addEventListener("sdr:locale-changed", loc);
+      window.addEventListener("sdl:locale-changed", loc);
       return () => {
-        window.removeEventListener("sdr:locale-changed", loc);
+        window.removeEventListener("sdl:locale-changed", loc);
       };
     }, []);
     // Same DOM Stash builds for a built-in entry: `Nav.Link as="div"` is a
@@ -207,7 +207,7 @@ export function installDiscoverEntry(): void {
           as={RouterNavLink}
           to={DISCOVER_PATH}
           activeClassName="active"
-          className="minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center sdr-nav-item"
+          className="minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center sdl-nav-item"
         >
           {navIcon("nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0")}
           <span>{t("dp.shell.title")}</span>
@@ -259,10 +259,10 @@ export function installDiscoverEntry(): void {
               (child as { type?: unknown } | null)?.type === DiscoverNavItem
           );
           if (has) return props;
-          children.push(<DiscoverNavItem key="sdr-discover" />);
+          children.push(<DiscoverNavItem key="sdl-discover" />);
           return Object.assign({}, props, { children: children });
         } catch (e) {
-          console.warn("[SDR] nav patch failed:", e);
+          console.warn("[SDL] nav patch failed:", e);
           return props;
         }
       })
@@ -271,6 +271,6 @@ export function installDiscoverEntry(): void {
     // be linked and reloaded; the page itself reads it from the location.
     Api.register.route(`${DISCOVER_PATH}/:view?`, DiscoverRoute as never);
   } catch (e) {
-    console.warn("[SDR] discover entry registration failed:", e);
+    console.warn("[SDL] discover entry registration failed:", e);
   }
 }

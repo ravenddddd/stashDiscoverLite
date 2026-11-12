@@ -93,7 +93,7 @@ describe("TagPage", () => {
         sourceOnly: true,
       })
     );
-    expect(container.querySelector(".sdr-title-cloud")).not.toBeNull();
+    expect(container.querySelector(".sdl-title-cloud")).not.toBeNull();
   });
 
   it("leaves facts out when the profile has none", () => {

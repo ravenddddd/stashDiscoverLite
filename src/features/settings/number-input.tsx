@@ -23,7 +23,7 @@ export function NumberInput(props: {
     setText(props.value);
   }, [props.value]);
   return (
-    <span className="sdr-number-input">
+    <span className="sdl-number-input">
       <FormControl
         className="input-control"
         type="number"
@@ -42,7 +42,7 @@ export function NumberInput(props: {
         }}
       />
       {props.unit ? (
-        <span className="sdr-number-unit">{props.unit}</span>
+        <span className="sdl-number-unit">{props.unit}</span>
       ) : null}
     </span>
   );

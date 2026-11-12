@@ -169,7 +169,7 @@ def query(
         "Accept": "application/json",
         # Stash's own user agent keeps a source's rate limiting honest about
         # which client this is.
-        "User-Agent": "stashDiscover-ravend",
+        "User-Agent": "stashDiscoverLite",
     }
     api_key = str(box.get("api_key") or box.get("apiKey") or "").strip()
     if api_key:

@@ -37,7 +37,7 @@ const TAG_SELECTOR = ".filter-tags .tag-item";
  * element for another criterion — the text is rewritten and the attribute no
  * longer matches, so the chip is treated as whatever it now is.
  */
-const TAG_MARK = "data-sdr-state";
+const TAG_MARK = "data-sdl-state";
 
 /** What a value reads as: the same two words the buttons and marks use. */
 export function stateValueLabel(value: unknown): string {

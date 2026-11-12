@@ -62,7 +62,7 @@ export function DownloaderStatus(props: {
       manualLabel={t("dp.settings.checkNow")}
       pausedLabel={t("dp.settings.checkPaused")}
       onResult={settle}
-      className="sdr-dp-downloader-state"
+      className="sdl-dp-downloader-state"
     />
   );
 }

@@ -14,7 +14,7 @@ describe("getPluginSettings", () => {
     mockCallGQL.mockResolvedValue({
       configuration: {
         plugins: {
-          "stashDiscover-ravend": { recentDays: "30" },
+          stashDiscoverLite: { recentDays: "30" },
           mangaTools: { fields: true },
         },
       },

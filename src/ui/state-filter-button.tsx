@@ -40,11 +40,11 @@ export function StateFilterButton(props: {
   const look = STATE_LOOK[props.state];
   const label = t(`state.${props.state}`);
   return (
-    <OverlayTrigger overlay={<Tooltip id="sdr-state-tooltip">{label}</Tooltip>}>
+    <OverlayTrigger overlay={<Tooltip id="sdl-state-tooltip">{label}</Tooltip>}>
       <Button
         variant={look.variant}
-        className="sdr-state-toggle"
-        data-sdr-state-toggle={props.state}
+        className="sdl-state-toggle"
+        data-sdl-state-toggle={props.state}
         aria-label={label}
         onClick={() => props.onSelect(nextSceneState(props.state))}
       >

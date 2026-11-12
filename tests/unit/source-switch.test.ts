@@ -13,7 +13,7 @@ function tree(
   value: string
 ): ElementLike {
   return SourceSwitch({
-    id: "sdr-test-source",
+    id: "sdl-test-source",
     options,
     value,
     onPick: () => undefined,

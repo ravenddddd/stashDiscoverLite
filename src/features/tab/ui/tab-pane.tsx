@@ -53,8 +53,8 @@ function ContentHeader(): unknown {
   return (
     <>
       {view.errorText ? (
-        <div className="sdr-notice-bar">
-          <span className="sdr-notice-text">{view.errorText}</span>
+        <div className="sdl-notice-bar">
+          <span className="sdl-notice-text">{view.errorText}</span>
           <SmallButton
             kind="secondary"
             label={t("tab.partial.retry")}
@@ -78,7 +78,7 @@ function ContentHeader(): unknown {
 function SourceNotice(props: { title: string; hint: string }): unknown {
   const unlinked = _state.entityLinks === 0;
   return (
-    <div className="sdr-source-hint">
+    <div className="sdl-source-hint">
       <h4>{props.title}</h4>
       <p className="text-muted">{props.hint}</p>
       {unlinked ? (

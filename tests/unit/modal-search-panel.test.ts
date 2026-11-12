@@ -47,7 +47,7 @@ async function startSearch(item: unknown, scene: QueryScene): Promise<void> {
 function optionGroup(index: number): HTMLElement | null {
   return (
     document.querySelectorAll<HTMLElement>(
-      ".sdr-search-advanced .sdr-adv-group"
+      ".sdl-search-advanced .sdl-adv-group"
     )[index] ?? null
   );
 }
@@ -61,7 +61,7 @@ function optionLabels(index: number): string[] {
 
 function clickOption(index: number, text: string): void {
   const option = [
-    ...(optionGroup(index)?.querySelectorAll<HTMLElement>(".sdr-adv-option") ??
+    ...(optionGroup(index)?.querySelectorAll<HTMLElement>(".sdl-adv-option") ??
       []),
   ].find((item) => item.querySelector("label")?.textContent === text);
   const input = option?.querySelector("input") as HTMLInputElement | null;
@@ -220,14 +220,14 @@ function bootstrapStub(): Record<string, unknown> {
     );
   const DropdownToggle = (props: {
     children?: unknown;
-    "data-sdr-search-kind"?: string;
+    "data-sdl-search-kind"?: string;
   }) =>
     ReactLocal.createElement(
       "button",
       {
         type: "button",
         className: "btn",
-        "data-sdr-search-kind": props["data-sdr-search-kind"],
+        "data-sdl-search-kind": props["data-sdl-search-kind"],
       },
       props.children
     );
@@ -288,8 +288,8 @@ afterEach(() => {
 
 describe("the search panel", () => {
   it("shows nothing before the first request", () => {
-    expect(document.querySelector(".sdr-search-bar")).toBeNull();
-    expect(document.querySelector(".sdr-search-header")).toBeNull();
+    expect(document.querySelector(".sdl-search-bar")).toBeNull();
+    expect(document.querySelector(".sdl-search-header")).toBeNull();
   });
 
   it("builds the query from the scene and renders the results", async () => {
@@ -316,20 +316,20 @@ describe("the search panel", () => {
       indexers: [],
     });
     const input = document.querySelector(
-      "[data-sdr-search-input]"
+      "[data-sdl-search-input]"
     ) as HTMLInputElement;
     expect(input.value).toBe("SSIS-001");
-    expect(document.querySelector("[data-sdr-search-kind]")?.textContent).toBe(
+    expect(document.querySelector("[data-sdl-search-kind]")?.textContent).toBe(
       "code"
     );
-    expect(document.querySelector(".sdr-search-header")?.textContent).toContain(
+    expect(document.querySelector(".sdl-search-header")?.textContent).toContain(
       "Search Results (2)"
     );
-    expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(2);
+    expect(document.querySelectorAll(".sdl-search-item")).toHaveLength(2);
     expect(
-      document.querySelector(".sdr-search-item-seeders")?.textContent
+      document.querySelector(".sdl-search-item-seeders")?.textContent
     ).toBe("3");
-    const badges = [...document.querySelectorAll(".sdr-search-badge")].map(
+    const badges = [...document.querySelectorAll(".sdl-search-badge")].map(
       (node) => node.textContent
     );
     expect(badges).toEqual(["-100%", "-50%"]);
@@ -347,7 +347,7 @@ describe("the search panel", () => {
     });
     await startSearch({}, { code: "SSIS-001" });
 
-    const badges = [...document.querySelectorAll(".sdr-search-badge")];
+    const badges = [...document.querySelectorAll(".sdl-search-badge")];
     expect(badges.map((badge) => badge.textContent)).toEqual([
       "-100%",
       "-50%",
@@ -359,7 +359,7 @@ describe("the search panel", () => {
     expect(freeStyle).toContain("background-color");
     expect(fullStyle).toContain("background-color");
     expect(freeStyle).not.toBe(fullStyle);
-    expect(badges[3]?.className).toContain("sdr-search-badge-unknown");
+    expect(badges[3]?.className).toContain("sdl-search-badge-unknown");
     expect(badges[3]?.getAttribute("style")).toBeNull();
   });
 
@@ -368,7 +368,7 @@ describe("the search panel", () => {
     await startSearch({}, { code: "SSIS-001", title: "A title" });
 
     const input = document.querySelector(
-      "[data-sdr-search-input]"
+      "[data-sdl-search-input]"
     ) as HTMLInputElement;
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(
@@ -379,7 +379,7 @@ describe("the search panel", () => {
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
 
-    expect(document.querySelector("[data-sdr-search-kind]")?.textContent).toBe(
+    expect(document.querySelector("[data-sdl-search-kind]")?.textContent).toBe(
       "Custom"
     );
   });
@@ -398,7 +398,7 @@ describe("the search panel", () => {
       (document.querySelectorAll(".dropdown-item")[1] as HTMLElement).click();
     });
     expect(
-      (document.querySelector("[data-sdr-search-input]") as HTMLInputElement)
+      (document.querySelector("[data-sdl-search-input]") as HTMLInputElement)
         .value
     ).toBe("A title");
     expect(runPluginOp).toHaveBeenLastCalledWith({
@@ -430,7 +430,7 @@ describe("the search panel", () => {
     await settle();
     act(() => {
       (
-        document.querySelector(".sdr-search-bar .btn-primary") as HTMLElement
+        document.querySelector(".sdl-search-bar .btn-primary") as HTMLElement
       ).click();
     });
 
@@ -468,7 +468,7 @@ describe("the search panel", () => {
       count: 2,
     });
     await startSearch({}, { code: "SSIS-001" });
-    expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(2);
+    expect(document.querySelectorAll(".sdl-search-item")).toHaveLength(2);
 
     act(() => {
       (
@@ -476,16 +476,16 @@ describe("the search panel", () => {
       ).click();
     });
     const button = document.querySelector(
-      "[data-sdr-only-free]"
+      "[data-sdl-only-free]"
     ) as HTMLButtonElement;
     act(() => button.click());
 
     expect(button.getAttribute("aria-pressed")).toBe("true");
-    expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(1);
-    expect(document.querySelector(".sdr-search-item-title")?.textContent).toBe(
+    expect(document.querySelectorAll(".sdl-search-item")).toHaveLength(1);
+    expect(document.querySelector(".sdl-search-item-title")?.textContent).toBe(
       "free"
     );
-    expect(document.querySelector(".sdr-search-header")?.textContent).toBe(
+    expect(document.querySelector(".sdl-search-header")?.textContent).toBe(
       "Search Results (1 / 2)"
     );
   });
@@ -498,7 +498,7 @@ describe("the search panel", () => {
       count: 1,
     });
     await startSearch({}, { code: "SSIS-001" });
-    expect(document.querySelectorAll(".sdr-search-item-size")).toHaveLength(1);
+    expect(document.querySelectorAll(".sdl-search-item-size")).toHaveLength(1);
 
     act(() => {
       (
@@ -509,17 +509,17 @@ describe("the search panel", () => {
     // the column group by its label instead of by menu position.
     const columns = [
       ...document.querySelectorAll<HTMLElement>(
-        ".sdr-search-advanced .sdr-adv-group"
+        ".sdl-search-advanced .sdl-adv-group"
       ),
     ]
       .find(
         (group) =>
-          group.querySelector(".sdr-adv-title")?.textContent === "Columns"
+          group.querySelector(".sdl-adv-title")?.textContent === "Columns"
       )
-      ?.querySelector<HTMLElement>(".sdr-adv-select");
+      ?.querySelector<HTMLElement>(".sdl-adv-select");
     const optionFor = (text: string) =>
       [
-        ...(columns?.querySelectorAll<HTMLElement>(".sdr-adv-option") ?? []),
+        ...(columns?.querySelectorAll<HTMLElement>(".sdl-adv-option") ?? []),
       ].find((option) => option.querySelector("label")?.textContent === text);
     expect(optionFor("Title")?.querySelector("input")?.disabled).toBe(true);
 
@@ -527,8 +527,8 @@ describe("the search panel", () => {
       (optionFor("Size")?.querySelector("input") as HTMLInputElement).click();
     });
 
-    expect(document.querySelectorAll(".sdr-search-item-size")).toHaveLength(0);
-    expect(document.querySelectorAll(".sdr-search-item-title")).toHaveLength(1);
+    expect(document.querySelectorAll(".sdl-search-item-size")).toHaveLength(0);
+    expect(document.querySelectorAll(".sdl-search-item-title")).toHaveLength(1);
   });
 
   it("hides dead torrents when the seeded button is on", async () => {
@@ -541,7 +541,7 @@ describe("the search panel", () => {
       count: 3,
     });
     await startSearch({}, { code: "SSIS-001" });
-    expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(3);
+    expect(document.querySelectorAll(".sdl-search-item")).toHaveLength(3);
 
     act(() => {
       (
@@ -549,17 +549,17 @@ describe("the search panel", () => {
       ).click();
     });
     const button = document.querySelector(
-      "[data-sdr-only-alive]"
+      "[data-sdl-only-alive]"
     ) as HTMLButtonElement;
     act(() => button.click());
 
     expect(button.getAttribute("aria-pressed")).toBe("true");
-    expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(2);
-    const titles = [...document.querySelectorAll(".sdr-search-item-title")].map(
+    expect(document.querySelectorAll(".sdl-search-item")).toHaveLength(2);
+    const titles = [...document.querySelectorAll(".sdl-search-item-title")].map(
       (cell) => cell.textContent
     );
     expect(titles).toEqual(["alive", "unknown"]);
-    expect(document.querySelector(".sdr-search-header")?.textContent).toBe(
+    expect(document.querySelector(".sdl-search-header")?.textContent).toBe(
       "Search Results (2 / 3)"
     );
   });
@@ -574,7 +574,7 @@ describe("the search panel", () => {
       ).click();
     });
     const quick = document.querySelector(
-      "[data-sdr-quick-xxx]"
+      "[data-sdl-quick-xxx]"
     ) as HTMLButtonElement;
     expect(quick.disabled).toBe(false);
 
@@ -587,7 +587,7 @@ describe("the search panel", () => {
     ).toBe(true);
     act(() => {
       (
-        document.querySelector(".sdr-search-bar .btn-primary") as HTMLElement
+        document.querySelector(".sdl-search-bar .btn-primary") as HTMLElement
       ).click();
     });
     expect(runPluginOp).toHaveBeenLastCalledWith({
@@ -602,7 +602,7 @@ describe("the search panel", () => {
     expect(optionLabels(0)).toContain("2000 (Movies)");
     act(() => {
       (
-        document.querySelector(".sdr-search-bar .btn-primary") as HTMLElement
+        document.querySelector(".sdl-search-bar .btn-primary") as HTMLElement
       ).click();
     });
     expect(runPluginOp).toHaveBeenLastCalledWith({
@@ -671,7 +671,7 @@ describe("the search panel", () => {
 
     expect(runPluginOp).toHaveBeenCalledWith({ mode: "indexers" });
     // Still closed: the prefetch is what the first open will reuse.
-    expect(document.querySelector(".sdr-search-advanced")).toBeNull();
+    expect(document.querySelector(".sdl-search-advanced")).toBeNull();
   });
 
   it("lists Jackett's configured sites", async () => {
@@ -691,7 +691,7 @@ describe("the search panel", () => {
 
     expect(runPluginOp).toHaveBeenCalledWith({ mode: "indexers" });
     const labels = [
-      ...document.querySelectorAll(".sdr-search-advanced label"),
+      ...document.querySelectorAll(".sdl-search-advanced label"),
     ].map((label) => label.textContent);
     expect(labels).toContain("Nyaa");
   });
@@ -717,7 +717,7 @@ describe("the search panel", () => {
     });
 
     const filter = optionGroup(1)?.querySelector(
-      ".sdr-adv-menu-search input"
+      ".sdl-adv-menu-search input"
     ) as HTMLInputElement;
     const setter = Object.getOwnPropertyDescriptor(
       HTMLInputElement.prototype,
@@ -743,10 +743,10 @@ describe("the search panel", () => {
     await startSearch({}, { code: "SSIS-001" });
 
     const titles = () =>
-      [...document.querySelectorAll(".sdr-search-item-title")].map(
+      [...document.querySelectorAll(".sdl-search-item-title")].map(
         (cell) => cell.textContent
       );
-    const sizeHeader = [...document.querySelectorAll(".sdr-sort-btn")].find(
+    const sizeHeader = [...document.querySelectorAll(".sdl-sort-btn")].find(
       (button) => button.textContent?.startsWith("Size")
     ) as HTMLElement;
 
@@ -767,10 +767,10 @@ describe("the search panel", () => {
 
     await startSearch({}, { code: "SSIS-001", title: "A different title" });
 
-    expect(document.querySelector(".sdr-search-header")?.textContent).toContain(
+    expect(document.querySelector(".sdl-search-header")?.textContent).toContain(
       "Search Results (0)"
     );
-    expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(0);
+    expect(document.querySelectorAll(".sdl-search-item")).toHaveLength(0);
   });
 
   it("reports a failure as a toast instead of a row in the panel", async () => {
@@ -805,12 +805,12 @@ describe("the search panel", () => {
 
     await startSearch({}, { code: "SSIS-001" });
 
-    expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(10);
-    const buttons = document.querySelectorAll(".sdr-search-pager button");
+    expect(document.querySelectorAll(".sdl-search-item")).toHaveLength(10);
+    const buttons = document.querySelectorAll(".sdl-search-pager button");
     const next = buttons[buttons.length - 1] as HTMLButtonElement;
     await act(async () => {
       next.click();
     });
-    expect(document.querySelectorAll(".sdr-search-item")).toHaveLength(5);
+    expect(document.querySelectorAll(".sdl-search-item")).toHaveLength(5);
   });
 });

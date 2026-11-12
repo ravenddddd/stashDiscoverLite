@@ -191,11 +191,11 @@ export function installPlugin(): void {
   installSettingsCardLink();
 
   function initPlugin(): void {
-    console.log("[SDR] stashDiscover-ravend v" + PLUGIN_VERSION + " loaded");
+    console.log("[SDL] stashDiscoverLite v" + PLUGIN_VERSION + " loaded");
     // The one marker the E2E smoke test polls: the plugin has no public
     // surface any more, and a data attribute is cheaper to check than a
     // console line.
-    document.documentElement.dataset.sdrVersion = PLUGIN_VERSION;
+    document.documentElement.dataset.sdlVersion = PLUGIN_VERSION;
     syncStickyEnv();
     // The nav bar is mounted by the SPA and may not be in the DOM on the
     // first pass; measure it again a few beats later.

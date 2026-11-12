@@ -36,7 +36,7 @@ DOWNLOADING_TTL_MS = 10 * 60 * 1000
 # legacy shoots only publish a high preview of around 100 MB.
 MAX_TRAILER_BYTES = 64 * 1024 * 1024
 TRAILER_TIMEOUT_S = 60
-TRAILER_UA = "stashDiscover-ravend"
+TRAILER_UA = "stashDiscoverLite"
 
 
 def _budget(payload):

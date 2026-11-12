@@ -352,7 +352,7 @@ export function PerfFilterView(): unknown {
         <IgnoredNotice onRestore={() => entityState.set(null)} />
       ) : (
         <EntitySceneTabs
-          id="sdr-perf-tabs"
+          id="sdl-perf-tabs"
           activeTab={activeTab}
           onSelect={(key) => {
             if (key) pageActions().switchPerfTab?.(key);

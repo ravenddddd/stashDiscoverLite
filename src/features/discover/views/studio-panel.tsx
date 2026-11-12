@@ -189,7 +189,7 @@ export function StudioFilterView(): unknown {
         <IgnoredNotice onRestore={() => entityState.set(null)} />
       ) : (
         <EntitySceneTabs
-          id="sdr-studio-tabs"
+          id="sdl-studio-tabs"
           activeTab={state.studioTab === "recent" ? "recent" : "scenes"}
           onSelect={(key) => {
             if (key) pageActions().switchStudioTab?.(key);

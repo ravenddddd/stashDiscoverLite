@@ -47,12 +47,12 @@ export function CachePicker(): unknown {
   if (forced) {
     return (
       <OverlayTrigger
-        overlay={<Tooltip id="sdr-cache-session-tip">{label}</Tooltip>}
+        overlay={<Tooltip id="sdl-cache-session-tip">{label}</Tooltip>}
       >
-        <span className="sdr-locked-toggle">
+        <span className="sdl-locked-toggle">
           <Button
             variant="primary"
-            className="sdr-cache-toggle"
+            className="sdl-cache-toggle"
             aria-pressed={true}
             aria-label={label}
             disabled
@@ -66,11 +66,11 @@ export function CachePicker(): unknown {
 
   return (
     <OverlayTrigger
-      overlay={<Tooltip id="sdr-cache-session-tip">{label}</Tooltip>}
+      overlay={<Tooltip id="sdl-cache-session-tip">{label}</Tooltip>}
     >
       <Button
         variant={cacheOnly ? "primary" : "secondary"}
-        className="sdr-cache-toggle"
+        className="sdl-cache-toggle"
         aria-pressed={cacheOnly}
         aria-label={label}
         onClick={flip}

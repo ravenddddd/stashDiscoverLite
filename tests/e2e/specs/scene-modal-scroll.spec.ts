@@ -48,28 +48,28 @@ test("flipping scenes resets the modal's scroll position", async ({ page }) => {
   await openDiscoverTab(page);
   // The catalog is shared, so the card is found by title, not position.
   await page
-    .locator(".sdr-tab-pane .sdr-scene-card", { hasText: "First Scene" })
+    .locator(".sdl-tab-pane .sdl-scene-card", { hasText: "First Scene" })
     .first()
     .click();
-  await expect(page.locator(".sdr-scene-modal .modal-title")).toHaveText(
+  await expect(page.locator(".sdl-scene-modal .modal-title")).toHaveText(
     "First Scene"
   );
 
   // The outside arrows are rendered by React and centred on the dialog.
-  await expect(page.locator(".sdr-modal-nav-prev")).toBeVisible();
+  await expect(page.locator(".sdl-modal-nav-prev")).toBeVisible();
   await expect
     .poll(async () => {
       const dialog = await page
-        .locator(".sdr-scene-modal .modal-dialog")
+        .locator(".sdl-scene-modal .modal-dialog")
         .boundingBox();
-      const nav = await page.locator(".sdr-modal-nav-prev").boundingBox();
+      const nav = await page.locator(".sdl-modal-nav-prev").boundingBox();
       if (!dialog || !nav) return 999;
       return Math.abs(nav.y + nav.height / 2 - (dialog.y + dialog.height / 2));
     })
     .toBeLessThan(2);
 
   const scrollTop = await page
-    .locator(".sdr-scene-modal .modal-body")
+    .locator(".sdl-scene-modal .modal-body")
     .evaluate((element) => {
       const body = element as HTMLElement;
       body.scrollTop = 120;
@@ -78,13 +78,13 @@ test("flipping scenes resets the modal's scroll position", async ({ page }) => {
   expect(scrollTop).toBeGreaterThan(0);
 
   const dialogHeight = await page
-    .locator(".sdr-scene-modal .modal-dialog")
+    .locator(".sdl-scene-modal .modal-dialog")
     .evaluate((element) => element.getBoundingClientRect().height);
   await page.evaluate(() => {
     const w = window as unknown as { __heights: number[] };
     w.__heights = [];
     const sample = () => {
-      const dialog = document.querySelector(".sdr-scene-modal .modal-dialog");
+      const dialog = document.querySelector(".sdl-scene-modal .modal-dialog");
       w.__heights.push(
         dialog ? Math.round(dialog.getBoundingClientRect().height) : -1
       );
@@ -98,13 +98,13 @@ test("flipping scenes resets the modal's scroll position", async ({ page }) => {
   await page.keyboard.press("Control+ArrowRight");
   // The next row depends on what else the shared catalog holds, so the spec
   // asserts that the flip happened, not which scene it landed on.
-  await expect(page.locator(".sdr-scene-modal .modal-title")).not.toHaveText(
+  await expect(page.locator(".sdl-scene-modal .modal-title")).not.toHaveText(
     "First Scene"
   );
   await expect
     .poll(() =>
       page
-        .locator(".sdr-scene-modal .modal-body")
+        .locator(".sdl-scene-modal .modal-body")
         .evaluate((element) => (element as HTMLElement).scrollTop)
     )
     .toBe(0);

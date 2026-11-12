@@ -113,7 +113,7 @@ async function mount(): Promise<HTMLElement> {
 }
 
 function values(container: HTMLElement): string[] {
-  return [...container.querySelectorAll(".sdr-metric-value")].map(
+  return [...container.querySelectorAll(".sdl-metric-value")].map(
     (node) => node.textContent ?? ""
   );
 }
@@ -121,7 +121,7 @@ function values(container: HTMLElement): string[] {
 /** The two window buttons, in the order the component draws them. */
 function windowButtons(container: HTMLElement): HTMLButtonElement[] {
   return [
-    ...container.querySelectorAll(".sdr-segmented button"),
+    ...container.querySelectorAll(".sdl-segmented button"),
   ] as HTMLButtonElement[];
 }
 
@@ -134,7 +134,7 @@ describe("RequestStatsSection", () => {
     expect(shown).toContain("3");
     expect(shown).toContain("210 ms");
     expect(shown).toContain("4 / min");
-    expect(container.querySelectorAll(".sdr-bar")).toHaveLength(24);
+    expect(container.querySelectorAll(".sdl-bar")).toHaveLength(24);
   });
 
   it("switches every number and the bars to the week", async () => {
@@ -148,17 +148,17 @@ describe("RequestStatsSection", () => {
     expect(shown).toContain("40");
     expect(shown).toContain("190 ms");
     expect(shown).toContain("9 / day");
-    expect(container.querySelectorAll(".sdr-bar")).toHaveLength(7);
+    expect(container.querySelectorAll(".sdl-bar")).toHaveLength(7);
   });
 
   it("expands all three tables from one control", async () => {
     const container = await mount();
-    expect(container.querySelector(".sdr-collapsible")).toBeNull();
-    const row = container.querySelector(".sdr-stats-details") as HTMLElement;
+    expect(container.querySelector(".sdl-collapsible")).toBeNull();
+    const row = container.querySelector(".sdl-stats-details") as HTMLElement;
     await act(async () => {
       row.click();
     });
-    const tables = container.querySelectorAll(".sdr-stats-table");
+    const tables = container.querySelectorAll(".sdl-stats-table");
     expect(tables).toHaveLength(3);
     // Translated labels, with the raw identifier in the title.
     expect(container.textContent).toContain("Scenes page");

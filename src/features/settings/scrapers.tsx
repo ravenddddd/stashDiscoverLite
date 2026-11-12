@@ -125,16 +125,16 @@ function mediaLine(
 ): unknown {
   if (!kindEnabled) {
     return (
-      <span className="sdr-scraper-line" key={kind}>
-        <span className="sdr-scraper-cell sdr-scraper-kind">
+      <span className="sdl-scraper-line" key={kind}>
+        <span className="sdl-scraper-cell sdl-scraper-kind">
           {t(`dp.settings.scraper.${kind}`)}
         </span>
-        <span className="sdr-scraper-cell">
+        <span className="sdl-scraper-cell">
           <Badge variant="secondary">{t("dp.settings.scraper.mediaOff")}</Badge>
         </span>
         {[0, 1, 2].map((cell) => (
-          <span className="sdr-scraper-cell" key={cell}>
-            <span className="sdr-scraper-none">—</span>
+          <span className="sdl-scraper-cell" key={cell}>
+            <span className="sdl-scraper-none">—</span>
           </span>
         ))}
       </span>
@@ -198,28 +198,28 @@ function mediaLine(
     : "";
 
   return (
-    <span className="sdr-scraper-line" key={kind}>
-      <span className="sdr-scraper-cell sdr-scraper-kind">
+    <span className="sdl-scraper-line" key={kind}>
+      <span className="sdl-scraper-cell sdl-scraper-kind">
         {t(`dp.settings.scraper.${kind}`)}
       </span>
-      <span className="sdr-scraper-cell">
+      <span className="sdl-scraper-cell">
         <Badge variant={unavailable ? "secondary" : "info"}>{policy}</Badge>
       </span>
-      <span className="sdr-scraper-cell">
+      <span className="sdl-scraper-cell">
         {auto ? (
           <Badge variant={variant}>{status}</Badge>
         ) : (
-          <span className="sdr-scraper-none">—</span>
+          <span className="sdl-scraper-none">—</span>
         )}
       </span>
-      <span className="sdr-scraper-cell">
+      <span className="sdl-scraper-cell">
         {backendHost ? (
           <Badge variant={backendVariant}>{backendStatus}</Badge>
         ) : (
-          <span className="sdr-scraper-none">—</span>
+          <span className="sdl-scraper-none">—</span>
         )}
       </span>
-      <span className="sdr-scraper-cell sdr-scraper-age">{backendAge}</span>
+      <span className="sdl-scraper-cell sdl-scraper-age">{backendAge}</span>
     </span>
   );
 }
@@ -248,7 +248,7 @@ export function ScraperChainSection(): unknown {
       };
       void saveChain(state).catch(() => {
         setRules(previous);
-        console.warn("[SDR] scraper chain not saved");
+        console.warn("[SDL] scraper chain not saved");
       });
     },
     []
@@ -263,10 +263,10 @@ export function ScraperChainSection(): unknown {
     const host = listRef.current;
     if (!host) return;
     const sorter = Sortable.create(host, {
-      handle: ".sdr-source-grip",
+      handle: ".sdl-source-grip",
       animation: 150,
-      ghostClass: "sdr-source-ghost",
-      chosenClass: "sdr-source-chosen",
+      ghostClass: "sdl-source-ghost",
+      chosenClass: "sdl-source-chosen",
       onEnd(event) {
         const from = event.oldIndex;
         const to = event.newIndex;
@@ -368,7 +368,7 @@ export function ScraperChainSection(): unknown {
       >
         {rules === null ? null : (
           <FormControl
-            id="sdr-scraper-media-scope"
+            id="sdl-scraper-media-scope"
             className="input-control"
             as="select"
             value={mediaScope}
@@ -378,7 +378,7 @@ export function ScraperChainSection(): unknown {
               setMediaScope(next);
               void writePluginSetting("mediaScope", next).catch(() => {
                 setMediaScope(previous);
-                console.warn("[SDR] media scope not saved");
+                console.warn("[SDL] media scope not saved");
               });
             }}
           >
@@ -397,7 +397,7 @@ export function ScraperChainSection(): unknown {
       >
         {rules === null ? null : (
           <FormControl
-            id="sdr-scraper-shots-route"
+            id="sdl-scraper-shots-route"
             className="input-control"
             as="select"
             value={shotsRoute}
@@ -409,7 +409,7 @@ export function ScraperChainSection(): unknown {
               setShotsRoute(next);
               void writePluginSetting("shotsRoute", next).catch(() => {
                 setShotsRoute(previous);
-                console.warn("[SDR] shots route not saved");
+                console.warn("[SDL] shots route not saved");
               });
             }}
           >
@@ -454,29 +454,29 @@ export function ScraperChainSection(): unknown {
         </Button>
       </Setting>
       {rules === null ? null : rules.length === 0 ? (
-        <p className="sdr-source-empty">{t("dp.settings.scraper.empty")}</p>
+        <p className="sdl-source-empty">{t("dp.settings.scraper.empty")}</p>
       ) : (
-        <div className="sdr-scraper-block">
-          <div className="sdr-scraper-head">
-            <span className="sdr-scraper-head-rule">
+        <div className="sdl-scraper-block">
+          <div className="sdl-scraper-head">
+            <span className="sdl-scraper-head-rule">
               {t("dp.settings.scraper.rule")}
             </span>
-            <span className="sdr-scraper-head-right">
-              <span className="sdr-scraper-head-grid">
+            <span className="sdl-scraper-head-right">
+              <span className="sdl-scraper-head-grid">
                 <span>{t("dp.settings.scraper.media")}</span>
                 <span>{t("dp.settings.scraper.policy")}</span>
                 <span>{t("dp.settings.scraper.frontend")}</span>
                 <span>{t("dp.settings.scraper.backend")}</span>
                 <span>{t("dp.settings.scraper.checked")}</span>
               </span>
-              <span className="sdr-scraper-head-toggle" aria-hidden="true" />
+              <span className="sdl-scraper-head-toggle" aria-hidden="true" />
             </span>
           </div>
-          <div className="sdr-source-list" ref={listRef}>
+          <div className="sdl-source-list" ref={listRef}>
             {rules.map((rule) => (
               <div
                 className={
-                  "sdr-source-row sdr-scraper-row" +
+                  "sdl-source-row sdl-scraper-row" +
                   (rule.enabled ? "" : " is-off")
                 }
                 key={rule.id}
@@ -484,16 +484,16 @@ export function ScraperChainSection(): unknown {
                 {/* The same grip as the source order list; SortableJS drags
                     the row and the new order is saved. */}
                 <span
-                  className="sdr-source-grip"
+                  className="sdl-source-grip"
                   title={t("dp.settings.scraper.drag")}
                   aria-hidden="true"
                 >
                   ⠿
                 </span>
-                <span className="sdr-source-who">
-                  <span className="sdr-source-name">{rule.name}</span>
+                <span className="sdl-source-who">
+                  <span className="sdl-source-name">{rule.name}</span>
                 </span>
-                <span className="sdr-scraper-media">
+                <span className="sdl-scraper-media">
                   {KINDS.map((kind) =>
                     rule[kind]
                       ? mediaLine(
@@ -507,9 +507,9 @@ export function ScraperChainSection(): unknown {
                       : null
                   )}
                 </span>
-                <span className="sdr-scraper-toggle">
+                <span className="sdl-scraper-toggle">
                   <FormSwitch
-                    id={`sdr-scraper-${rule.id}`}
+                    id={`sdl-scraper-${rule.id}`}
                     checked={rule.enabled}
                     onChange={() => {
                       const previous = latest.current;

@@ -104,7 +104,7 @@ export function TabToolbar(): unknown {
       status={<TabStatus />}
       sourceSwitch={
         <SourceSwitch
-          id="sdr-tab-source"
+          id="sdl-tab-source"
           options={state.sourceOptions}
           value={state.sourceEndpoint}
           onPick={(endpoint) => void setSource(endpoint)}

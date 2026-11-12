@@ -38,7 +38,7 @@ test("keeps Stash's native scene-card structure", async ({ page }) => {
   await openPerformer(page, "1");
   await openDiscoverTab(page);
 
-  const card = page.locator(".sdr-tab-pane .sdr-scene-card");
+  const card = page.locator(".sdl-tab-pane .sdl-scene-card");
   await expect(card).toHaveCount(1);
   await expect(card).toHaveClass(/scene-card/);
   await expect(card).toHaveClass(/grid-card/);

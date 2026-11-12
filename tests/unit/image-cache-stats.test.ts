@@ -74,7 +74,7 @@ async function mount(): Promise<HTMLElement> {
 }
 
 function values(container: HTMLElement): string[] {
-  return [...container.querySelectorAll(".sdr-metric-value")].map(
+  return [...container.querySelectorAll(".sdl-metric-value")].map(
     (node) => node.textContent ?? ""
   );
 }
@@ -95,15 +95,15 @@ describe("ImageCacheBody", () => {
   it("draws the usage bar at the used share", async () => {
     const container = await mount();
     const bar = container.querySelector(
-      ".sdr-cache-usage .progress-bar"
+      ".sdl-cache-usage .progress-bar"
     ) as HTMLElement;
     expect(bar).not.toBeNull();
     expect(bar.style.width).toBe("1%");
     expect(
-      container.querySelector(".sdr-cache-remaining")?.textContent
+      container.querySelector(".sdl-cache-remaining")?.textContent
     ).toContain("1%");
     expect(
-      container.querySelector(".sdr-cache-remaining")?.textContent
+      container.querySelector(".sdl-cache-remaining")?.textContent
     ).toContain("127.0 MB");
   });
 
@@ -134,7 +134,7 @@ describe("ImageCacheBody", () => {
     ) as HTMLInputElement;
     expect(input.value).toBe("128");
     // The unit sits after the field; the heading no longer repeats it.
-    expect(container.querySelector(".sdr-number-unit")?.textContent).toBe("MB");
+    expect(container.querySelector(".sdl-number-unit")?.textContent).toBe("MB");
 
     fireEvent.change(input, { target: { value: "256" } });
     fireEvent.blur(input);
@@ -148,7 +148,7 @@ describe("ImageCacheBody", () => {
   it("writes the cache switch and pauses the backlog when it is off", async () => {
     const container = await mount();
     const toggle = container.querySelector(
-      "#sdr-image-cache-enabled"
+      "#sdl-image-cache-enabled"
     ) as HTMLInputElement;
     expect(toggle.checked).toBe(true);
 

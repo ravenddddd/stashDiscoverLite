@@ -1,4 +1,4 @@
-# stashDiscover-ravend
+# stashDiscoverLite
 
 A fork of [stashDiscover](https://github.com/k6cc/stash-jav-tools/tree/main/stashDiscover),
 from k6cc's `stash-jav-tools` monorepo.
@@ -11,7 +11,7 @@ through Jackett.
 
 ## This fork
 
-- **Its own plugin ID**, `stashDiscover-ravend`. It does not read or write the
+- **Its own plugin ID**, `stashDiscoverLite`. It does not read or write the
   upstream plugin's settings, localStorage keys, routes or DOM classes, so both
   can be installed at once. Removing the upstream plugin later loses nothing
   this one uses.
@@ -21,7 +21,7 @@ through Jackett.
   untouched upstream copies remain in git history (the fork's first commit) and
   in the upstream repository itself.
 - **A narrower asset mapping.** Only `assets/` is served publicly at
-  `/plugin/stashDiscover-ravend/assets/`; the upstream manifest mapped the whole
+  `/plugin/stashDiscoverLite/assets/`; the upstream manifest mapped the whole
   plugin directory, which published its Python sources.
 - **Four interface languages.** English, Simplified Chinese, Traditional
   Chinese and Japanese live in `src/messages/`. Code asks for a message key, so
@@ -55,7 +55,7 @@ push to work. Everything else runs in the browser.
 
 Decisions — ignored scenes and performers, followed performers, read marks and
 the Discover page's preferences — are kept on the Stash host in the plugin's own
-SQLite database at `<pluginDir>/data/sdr.sqlite3`, so they survive a private
+SQLite database at `<pluginDir>/data/sdl.sqlite3`, so they survive a private
 window or a cleared browser. Persisting them is what the Python entry point
 buys: without a Python interpreter they fall back to browser `localStorage`,
 which keeps the plugin usable but loses them in a private window. That fallback
@@ -94,7 +94,7 @@ bundle built from `src/`. The output layout follows the upstream plugin's.
 
 ### The Python backend
 
-Stash runs `stashDiscoverRavend.py` once per `runPluginOperation` call: one
+Stash runs `stashDiscoverLite.py` once per `runPluginOperation` call: one
 JSON fragment in, one JSON line out, then the process exits. The backend is
 therefore a stdlib package rather than a service:
 

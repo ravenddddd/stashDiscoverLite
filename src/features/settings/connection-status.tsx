@@ -264,7 +264,7 @@ export function ConnectionStatus(props: {
     <>
       <Badge
         variant={variant}
-        className={props.className ?? "sdr-dp-connection-state"}
+        className={props.className ?? "sdl-dp-connection-state"}
         title={title}
       >
         {label}
@@ -272,7 +272,7 @@ export function ConnectionStatus(props: {
       {props.manualLabel ? (
         <Button
           variant="secondary"
-          className="minimal sdr-dp-check-now"
+          className="minimal sdl-dp-check-now"
           disabled={phase === "checking"}
           onClick={testNow}
         >

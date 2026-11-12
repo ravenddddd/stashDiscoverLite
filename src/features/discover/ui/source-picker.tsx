@@ -87,10 +87,10 @@ export function SourcePicker(props: {
   };
 
   return (
-    <Dropdown className="sdr-source-pick">
+    <Dropdown className="sdl-source-pick">
       <DropdownToggle
         variant="secondary"
-        id="sdr-source-pick-toggle"
+        id="sdl-source-pick-toggle"
         title={t("dp.shell.sourcePickHint")}
       >
         <span>{nameOf(pick.endpoint)}</span>

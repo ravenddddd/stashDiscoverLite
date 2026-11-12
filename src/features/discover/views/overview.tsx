@@ -60,7 +60,7 @@ export function subLatest(day: string): unknown {
   const value = String(day || "—").replace(/[<>&]/g, "");
   return (
     <>
-      {t("dp.overview.newest")} <span className="sdr-dp-nw">{value}</span>
+      {t("dp.overview.newest")} <span className="sdl-dp-nw">{value}</span>
     </>
   );
 }
@@ -72,7 +72,7 @@ function Section(props: {
   children?: unknown;
 }): unknown {
   return (
-    <section className="sdr-dp-sec" data-mod={props.mod}>
+    <section className="sdl-dp-sec" data-mod={props.mod}>
       {/* Stash's own front-page row header, classes and all: the heading at
           1.25rem/600 in a bar with 15px of air, the action a plain link at the
           far end. Nothing here is styled as a plugin control — the row reads
@@ -85,7 +85,7 @@ function Section(props: {
           // An action, not an address: the "more" view is a page state, so the
           // anchor carries the role and the keyboard the link look implies.
           <a
-            className="sdr-dp-sec-more"
+            className="sdl-dp-sec-more"
             role="button"
             tabIndex={0}
             onClick={() => props.more?.()}
@@ -277,7 +277,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
           <EmptyBody message={t("dp.overview.empty.noUnowned")} />
         ) : (
           <SceneGrid
-            className="sdr-dp-grid sdr-module-grid"
+            className="sdl-dp-grid sdl-module-grid"
             items={items as unknown as SceneItem[]}
             gridRef={trim}
           />
@@ -309,7 +309,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
           <EmptyBody message={t("dp.overview.empty.emptyList")} />
         ) : (
           <SceneGrid
-            className="sdr-dp-grid sdr-module-grid"
+            className="sdl-dp-grid sdl-module-grid"
             items={items as unknown as SceneItem[]}
             gridRef={trim}
           />

@@ -11,7 +11,7 @@ import { isTrailerSlide, isVideo } from "@/features/modal/carousel-media";
 
 const trailer = {
   external: "https://cdnp.test/shoot/1/trailer/1_trailer_low.mp4",
-  local: "/plugin/stashDiscover-ravend/assets/cache/trailers/a.mp4",
+  local: "/plugin/stashDiscoverLite/assets/cache/trailers/a.mp4",
 };
 
 describe("isTrailerSlide", () => {

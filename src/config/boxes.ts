@@ -48,7 +48,7 @@ export async function getStashBoxes(): Promise<StashBox[]> {
   );
   if (unsupported.length > 0) {
     console.warn(
-      `[sdr] ignoring ${unsupported.length} ThePornDB source(s): this plugin only supports stash-box`
+      `[sdl] ignoring ${unsupported.length} ThePornDB source(s): this plugin only supports stash-box`
     );
   }
 

@@ -17,13 +17,13 @@ import { SearchPanel } from "./search-panel";
 export function SceneModalBody(): unknown {
   return (
     <>
-      <div className="sdr-modal-section" style={{ padding: "0" }}>
+      <div className="sdl-modal-section" style={{ padding: "0" }}>
         <SceneCarousel />
       </div>
-      <div className="sdr-modal-section">
+      <div className="sdl-modal-section">
         <ModalDetails />
       </div>
-      <div className="sdr-modal-section" data-sdr-search="">
+      <div className="sdl-modal-section" data-sdl-search="">
         <SearchPanel />
       </div>
     </>

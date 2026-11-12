@@ -142,7 +142,7 @@ export function PerformersView(): unknown {
   // The page's own mode row, in the films page's shape.
   const tabs = (
     <Tabs
-      className="sdr-dp-modes"
+      className="sdl-dp-modes"
       active={source}
       onSelect={(id) => pageActions().setPerformerMode?.(id as never)}
       entries={[

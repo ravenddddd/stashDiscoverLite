@@ -1,6 +1,6 @@
 """The SQLite file and the connection settings it is opened with.
 
-The database lives beside the plugin (`data/sdr.sqlite3`), so it is not part
+The database lives beside the plugin (`data/sdl.sqlite3`), so it is not part
 of Stash's database and nothing here touches Stash's own tables.
 """
 
@@ -17,7 +17,7 @@ def db_path(plugin_dir):
     """The database file, creating data/ on first use."""
     data_dir = os.path.join(plugin_dir, "data")
     os.makedirs(data_dir, exist_ok=True)
-    return os.path.join(data_dir, "sdr.sqlite3")
+    return os.path.join(data_dir, "sdl.sqlite3")
 
 
 def connect(path):

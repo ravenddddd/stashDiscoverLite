@@ -11,17 +11,17 @@ import { installGraphQLRouter } from "../graphql-router";
 test("pages the newest list in windows", async ({ page }) => {
   await installGraphQLRouter(page);
   await page.goto("/plugins/stashDiscoverLite/films?mode=newest");
-  await expect(page.locator(".sdr-dp-page")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".sdl-dp-page")).toBeVisible({ timeout: 20_000 });
 
-  const cards = page.locator(".sdr-dp-page .sdr-scene-card");
+  const cards = page.locator(".sdl-dp-page .sdl-scene-card");
   await expect(cards.first()).toBeVisible({ timeout: 30_000 });
 
-  const pager = page.locator(".sdr-tab-footer .sdr-pager");
+  const pager = page.locator(".sdl-tab-footer .sdl-pager");
   await expect(pager).toBeVisible({ timeout: 30_000 });
 
   // The index shows the list's reach — the source capped at the 2,000 rows a
   // stream keeps — not how many rows are already in the store.
-  const index = page.locator(".sdr-dp-page .paginationIndex");
+  const index = page.locator(".sdl-dp-page .paginationIndex");
   await expect(index).toContainText(/of 2[,\s]?000/, { timeout: 30_000 });
 
   const before = await cards.first().innerText();
@@ -36,8 +36,8 @@ test("pages the newest list in windows", async ({ page }) => {
 
   // A reload lands on page 2 without a click.
   await page.reload();
-  await expect(page.locator(".sdr-dp-page")).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator(".sdr-dp-page .paginationIndex")).toContainText(
+  await expect(page.locator(".sdl-dp-page")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".sdl-dp-page .paginationIndex")).toContainText(
     /^41-/,
     { timeout: 30_000 }
   );

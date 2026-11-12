@@ -45,11 +45,11 @@ export function SceneStatePicker(): unknown {
 
   return (
     <OverlayTrigger
-      overlay={<Tooltip id="sdr-scene-session-tip">{label}</Tooltip>}
+      overlay={<Tooltip id="sdl-scene-session-tip">{label}</Tooltip>}
     >
       <Button
         variant={look.variant}
-        className="sdr-state-toggle"
+        className="sdl-state-toggle"
         aria-label={label}
         onClick={flip}
       >

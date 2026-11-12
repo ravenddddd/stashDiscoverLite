@@ -10,7 +10,7 @@ import urllib.request
 
 IMAGE_MAX_BYTES = 4 * 1024 * 1024
 IMAGE_TIMEOUT_S = 15
-IMAGE_UA = "stashDiscover-ravend"
+IMAGE_UA = "stashDiscoverLite"
 IMAGE_EXT = {
     "image/jpeg": "jpg",
     "image/jpg": "jpg",

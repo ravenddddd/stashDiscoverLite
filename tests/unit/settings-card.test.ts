@@ -57,7 +57,7 @@ function group(children: unknown): Record<string, unknown> {
       null,
       React.createElement(
         "a",
-        { href: "https://example.test/stashDiscover-ravend" },
+        { href: "https://example.test/stashDiscoverLite" },
         "manifest link"
       ),
       React.createElement("button", { type: "button" }, "Enable")

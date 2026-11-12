@@ -58,7 +58,7 @@ export function IndexerStatus(props: {
       manualLabel={t("dp.settings.checkNow")}
       pausedLabel={t("dp.settings.checkPaused")}
       onResult={settle}
-      className="sdr-dp-indexer-state"
+      className="sdl-dp-indexer-state"
     />
   );
 }

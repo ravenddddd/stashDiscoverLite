@@ -216,7 +216,7 @@ describe("the dialog", () => {
     await screen.findByText("Studio");
     // Switch the performer row off: only the studio's 1 remains.
     const performerSwitch = document.getElementById(
-      "sdr-favorites-performer"
+      "sdl-favorites-performer"
     ) as HTMLInputElement;
     fireEvent.click(performerSwitch);
     const confirm = await screen.findByRole("button", {

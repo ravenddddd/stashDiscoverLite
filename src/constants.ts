@@ -2,18 +2,18 @@
  * The plugin's identity and the events it puts on the document.
  *
  * `PLUGIN_ID` is the manifest's file name; Stash's configuration map and the
- * asset routes are keyed by it. The event names carry the `sdr:` prefix so a
+ * asset routes are keyed by it. The event names carry the `sdl:` prefix so a
  * listener can tell this plugin's events from the host's or another plugin's.
  */
 
-export const PLUGIN_ID = "stashDiscover-ravend";
+export const PLUGIN_ID = "stashDiscoverLite";
 /**
  * The Discover page's address.
  *
- * It is deliberately not the plugin ID: the page is a view of its own, and
- * this is the name it is linked and bookmarked under.
+ * It matches the plugin ID today, but the two are independent: the page is a
+ * view of its own, and this is the name it is linked and bookmarked under.
  */
-declare const __SDR_SCHEMA_DOC__: string | undefined;
+declare const __SDL_SCHEMA_DOC__: string | undefined;
 
 export const DISCOVER_PATH = "/plugins/stashDiscoverLite";
 /**
@@ -24,8 +24,8 @@ export const DISCOVER_PATH = "/plugins/stashDiscoverLite";
  * could not resolve one, which hides the link rather than guessing.
  */
 export const SCHEMA_DOC_URL =
-  typeof __SDR_SCHEMA_DOC__ === "string" ? __SDR_SCHEMA_DOC__ : "";
-export const PLUGIN_VERSION = "3.31.829";
+  typeof __SDL_SCHEMA_DOC__ === "string" ? __SDL_SCHEMA_DOC__ : "";
+export const PLUGIN_VERSION = "3.31.830";
 
-export const SCENE_SAVED_EVENT = "sdr:scene-saved";
+export const SCENE_SAVED_EVENT = "sdl:scene-saved";
 /** Fired after a catalog sync wrote at least one page. */

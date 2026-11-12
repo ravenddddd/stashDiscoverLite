@@ -17,11 +17,11 @@ export async function openPerformer(page: Page, id: string): Promise<void> {
     history.pushState({}, "", `/performers/${performerId}`);
     window.dispatchEvent(new PopStateEvent("popstate"));
   }, id);
-  await expect(page.locator(".sdr-tab")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".sdl-tab")).toBeVisible({ timeout: 20_000 });
 }
 
 /** Switches to the injected Discover tab. */
 export async function openDiscoverTab(page: Page): Promise<void> {
-  await page.locator(".sdr-nav-link").click();
-  await expect(page.locator(".sdr-tab-pane")).toBeVisible();
+  await page.locator(".sdl-nav-link").click();
+  await expect(page.locator(".sdl-tab-pane")).toBeVisible();
 }

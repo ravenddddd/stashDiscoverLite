@@ -319,7 +319,7 @@
   "entity.imported": "已导入 Stash 收藏库",
   "entity.openDiscover": "在发现中打开",
   "entity.openNative": "在 Stash 中打开",
-  "error.pluginExit": "插件后端执行出错，具体原因在 Stash 日志里（搜索 stashDiscover-ravend 的 stderr）",
+  "error.pluginExit": "插件后端执行出错，具体原因在 Stash 日志里（搜索 stashDiscoverLite 的 stderr）",
   "error.pluginNoPython": "插件后端没启动：系统里找不到 Python 3。官方 Docker 镜像不含 python3，需要在容器里装（apk add python3 / apt-get install python3），见 README「Docker / Linux 部署」",
   "error.timeout": "请求超时",
   "modal.close": "关闭",

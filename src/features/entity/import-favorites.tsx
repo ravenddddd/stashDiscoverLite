@@ -214,7 +214,7 @@ function KindRow(props: {
       </div>
       <div>
         <FormSwitch
-          id={`sdr-favorites-${props.kind}`}
+          id={`sdl-favorites-${props.kind}`}
           checked={props.checked}
           disabled={props.disabled}
           onChange={props.onToggle}
@@ -314,7 +314,7 @@ export function ImportFavoritesDialog(props: {
   };
 
   return (
-    <Modal show onHide={props.onClose} keyboard className="sdr-favorites-modal">
+    <Modal show onHide={props.onClose} keyboard className="sdl-favorites-modal">
       <ModalHeader closeButton closeLabel={t("modal.close")}>
         <ModalTitle>
           <Icon icon={faRss} /> {t("dp.favorites.title")}
@@ -351,7 +351,7 @@ export function ImportFavoritesDialog(props: {
             </div>
           </div>
         ) : (
-          <div className="sdr-dp-state">
+          <div className="sdl-dp-state">
             <Spinner animation="border" role="status" />
             <span className="sr-only">{t("dp.state.loading")}</span>
           </div>
@@ -384,7 +384,7 @@ export function ImportFavoritesSection(props: {
 }): unknown {
   const [open, setOpen] = React.useState(false);
   return (
-    <div className="setting sdr-setting-block">
+    <div className="setting sdl-setting-block">
       <div>
         <h3>{t("dp.favorites.setting")}</h3>
         <div className="sub-heading">{t("dp.favorites.hint")}</div>
@@ -392,7 +392,7 @@ export function ImportFavoritesSection(props: {
       <div>
         <Button
           variant="secondary"
-          className="sdr-favorites-open"
+          className="sdl-favorites-open"
           onClick={() => setOpen(true)}
         >
           <Icon icon={faRss} /> {t("dp.favorites.open")}

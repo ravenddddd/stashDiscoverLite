@@ -25,14 +25,14 @@
  * zero-size component that reads it. Because that component sits before the
  * app's own children, the locale is set while rendering them: the first frame
  * already has the language. A language changed later re-renders the bridge,
- * which then fires `sdr:locale-changed` for the parts that draw themselves.
+ * which then fires `sdl:locale-changed` for the parts that draw themselves.
  */
 import enGB from "../messages/en-GB.json";
 import jaJP from "../messages/ja-JP.json";
 import zhCN from "../messages/zh-CN.json";
 import zhTW from "../messages/zh-TW.json";
 
-export const LOCALE_CHANGED_EVENT = "sdr:locale-changed";
+export const LOCALE_CHANGED_EVENT = "sdl:locale-changed";
 
 export type MessageParams = Record<string, string | number>;
 
@@ -307,6 +307,6 @@ export function installIntlBridge(api = pluginApi()): void {
       ];
     });
   } catch (e) {
-    console.warn("[SDR] i18n bridge unavailable:", e);
+    console.warn("[SDL] i18n bridge unavailable:", e);
   }
 }

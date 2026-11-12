@@ -46,7 +46,7 @@ function SlideImage(props: { url: string }): unknown {
   }
   const src = localImage(props.url) || props.url;
   if (!src) return null;
-  return <img className="sdr-carousel-img" src={src} alt="" />;
+  return <img className="sdl-carousel-img" src={src} alt="" />;
 }
 
 /** How often the carousel asks the backend how the download is going. */
@@ -88,7 +88,7 @@ function TrailerSlide(props: { url: string }): unknown {
   if (local) {
     return (
       <video
-        className="sdr-carousel-video"
+        className="sdl-carousel-video"
         src={local}
         controls
         autoPlay
@@ -208,15 +208,15 @@ function TrailerSlide(props: { url: string }): unknown {
   return (
     <button
       type="button"
-      className="sdr-carousel-trailer"
+      className="sdl-carousel-trailer"
       aria-label={t("carousel.playTrailer")}
       onClick={(event: { stopPropagation(): void }) => {
         event.stopPropagation();
         play();
       }}
     >
-      {poster ? <img className="sdr-carousel-img" src={poster} alt="" /> : null}
-      <span className="sdr-carousel-trailer-play">
+      {poster ? <img className="sdl-carousel-img" src={poster} alt="" /> : null}
+      <span className="sdl-carousel-trailer-play">
         {loading ? (
           <Spinner animation="border" size="sm" />
         ) : (
@@ -234,7 +234,7 @@ function TrailerSlide(props: { url: string }): unknown {
         </span>
         {loading && progress && progress.total > 0 ? (
           <ProgressBar
-            className="sdr-carousel-trailer-bar"
+            className="sdl-carousel-trailer-bar"
             now={percent}
             animated
             striped
@@ -261,24 +261,24 @@ export function SceneCarousel(): unknown {
 
   if (!total) {
     return (
-      <div className="sdr-carousel" data-sdr-carousel-hero="">
+      <div className="sdl-carousel" data-sdl-carousel-hero="">
         {shots === "unknown" ? (
           <div
-            className="sdr-carousel-hero-empty sdr-carousel-shots-loading"
+            className="sdl-carousel-hero-empty sdl-carousel-shots-loading"
             role="status"
           >
             <Spinner animation="border" size="sm" />
             <span>{t("carousel.fetchingShots")}</span>
           </div>
         ) : (
-          <div className="sdr-carousel-hero-empty">{t("carousel.noCover")}</div>
+          <div className="sdl-carousel-hero-empty">{t("carousel.noCover")}</div>
         )}
       </div>
     );
   }
 
   return (
-    <div className="sdr-carousel" data-sdr-carousel-hero="">
+    <div className="sdl-carousel" data-sdl-carousel-hero="">
       <Carousel
         activeIndex={index}
         onSelect={(next: number) => select(next)}
@@ -301,14 +301,14 @@ export function SceneCarousel(): unknown {
       {shots === "unknown" ? (
         <Badge
           variant="secondary"
-          className="sdr-carousel-noshots sdr-carousel-shots-loading"
+          className="sdl-carousel-noshots sdl-carousel-shots-loading"
           role="status"
         >
           <Spinner animation="border" size="sm" />
           {t("carousel.fetchingShots")}
         </Badge>
       ) : shots === "none" ? (
-        <Badge variant="secondary" className="sdr-carousel-noshots">
+        <Badge variant="secondary" className="sdl-carousel-noshots">
           {t("carousel.noShots")}
         </Badge>
       ) : null}

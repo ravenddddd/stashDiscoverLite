@@ -73,17 +73,17 @@ test("opens the scene modal with box metadata and closes it", async ({
   await openPerformer(page, "1");
   await openDiscoverTab(page);
 
-  await page.locator(".sdr-tab-pane .sdr-scene-card").first().click();
+  await page.locator(".sdl-tab-pane .sdl-scene-card").first().click();
 
-  await expect(page.locator(".sdr-scene-modal")).toBeVisible();
-  await expect(page.locator(".sdr-scene-modal .modal-title")).toHaveText(
+  await expect(page.locator(".sdl-scene-modal")).toBeVisible();
+  await expect(page.locator(".sdl-scene-modal .modal-title")).toHaveText(
     "Unowned Scene"
   );
-  await expect(page.locator(".sdr-scene-modal")).toContainText("ABC-002");
-  await expect(page.locator(".sdr-scene-modal")).toContainText("Director A");
-  await expect(page.locator(".sdr-scene-modal")).toContainText("DAHLIA");
+  await expect(page.locator(".sdl-scene-modal")).toContainText("ABC-002");
+  await expect(page.locator(".sdl-scene-modal")).toContainText("Director A");
+  await expect(page.locator(".sdl-scene-modal")).toContainText("DAHLIA");
   // The studio is a native card beside the performers, not a metadata line.
-  await expect(page.locator(".sdr-scene-modal .sdr-studio-card")).toContainText(
+  await expect(page.locator(".sdl-scene-modal .sdl-studio-card")).toContainText(
     "Test Studio"
   );
   expect(boxRequests).toEqual([]);
@@ -93,61 +93,61 @@ test("opens the scene modal with box metadata and closes it", async ({
   // name that this Stash version does not ship would silently drop them. The
   // search button may be absent (Jackett off); the want one is always there.
   await expect(
-    page.locator(".sdr-modal-acts .sdr-want-btn .sdr-dp-bico svg")
+    page.locator(".sdl-modal-acts .sdl-want-btn .sdl-dp-bico svg")
   ).toHaveCount(1);
   await expect(
-    page.locator(".sdr-modal-acts .sdr-ban-btn .sdr-dp-banico svg")
+    page.locator(".sdl-modal-acts .sdl-ban-btn .sdl-dp-banico svg")
   ).toHaveCount(1);
 
   // The carousel is Stash's Bootstrap one. Only the cover was stored, so there
   // is a single slide and the controls and indicators stay hidden. The image
   // is served through the plugin's own cache route, not the box URL.
-  await expect(page.locator(".sdr-carousel")).toHaveCount(1);
+  await expect(page.locator(".sdl-carousel")).toHaveCount(1);
   await expect(
-    page.locator(".sdr-carousel .carousel-item.active img")
+    page.locator(".sdl-carousel .carousel-item.active img")
   ).toHaveAttribute("src", /assets\/cache\//);
-  await expect(page.locator(".sdr-carousel .carousel-indicators")).toHaveCount(
+  await expect(page.locator(".sdl-carousel .carousel-indicators")).toHaveCount(
     0
   );
 
   // Performers are native cards; clicking one opens the source page in a new
   // tab, so nothing floats over the dialog.
   await expect(
-    page.locator(".sdr-scene-modal .sdr-performer-tile")
+    page.locator(".sdl-scene-modal .sdl-performer-tile")
   ).toHaveCount(1);
   // Record window.open instead of letting it navigate: the source is not
   // reachable from the test browser, which would leave a chrome-error page.
   await page.evaluate(() => {
-    (window as unknown as { __sdrOpened?: string }).__sdrOpened = "";
+    (window as unknown as { __sdlOpened?: string }).__sdlOpened = "";
     window.open = ((url?: string | URL) => {
-      (window as unknown as { __sdrOpened?: string }).__sdrOpened = String(
+      (window as unknown as { __sdlOpened?: string }).__sdlOpened = String(
         url ?? ""
       );
       return null;
     }) as typeof window.open;
   });
-  await page.locator(".sdr-scene-modal .sdr-performer-tile").first().click();
+  await page.locator(".sdl-scene-modal .sdl-performer-tile").first().click();
   expect(
     await page.evaluate(
-      () => (window as unknown as { __sdrOpened?: string }).__sdrOpened
+      () => (window as unknown as { __sdlOpened?: string }).__sdlOpened
     )
   ).toContain("/plugins/stashDiscoverLite/performer/");
 
   // Stash's Bootstrap renders the header's close control as a plain button.
-  await page.locator(".sdr-scene-modal .modal-header button").first().click();
-  await expect(page.locator(".sdr-scene-modal")).toHaveCount(0);
+  await page.locator(".sdl-scene-modal .modal-header button").first().click();
+  await expect(page.locator(".sdl-scene-modal")).toHaveCount(0);
 
   // Escape closes the native modal too.
-  await page.locator(".sdr-tab-pane .sdr-scene-card").first().click();
-  await expect(page.locator(".sdr-scene-modal")).toBeVisible();
+  await page.locator(".sdl-tab-pane .sdl-scene-card").first().click();
+  await expect(page.locator(".sdl-scene-modal")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".sdr-scene-modal")).toHaveCount(0);
+  await expect(page.locator(".sdl-scene-modal")).toHaveCount(0);
 
   // A backdrop click closes; the modal element itself is the backdrop area.
-  await page.locator(".sdr-tab-pane .sdr-scene-card").first().click();
-  await expect(page.locator(".sdr-scene-modal")).toBeVisible();
+  await page.locator(".sdl-tab-pane .sdl-scene-card").first().click();
+  await expect(page.locator(".sdl-scene-modal")).toBeVisible();
   await page.mouse.click(5, 5);
-  await expect(page.locator(".sdr-scene-modal")).toHaveCount(0);
+  await expect(page.locator(".sdl-scene-modal")).toHaveCount(0);
 
   await removeCatalogScenes(page, ["box-2"]);
 });

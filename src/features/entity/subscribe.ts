@@ -167,7 +167,7 @@ function updateSwitch(): void {
     clearSwitch();
     switchFor = key;
     switchNode = document.createElement("span");
-    switchNode.className = "sdr-state-slot";
+    switchNode.className = "sdl-state-slot";
     // A new page is a new question: ask Stash what this entity's state is now.
     void refreshOne(entity.type, entity.id);
   }
@@ -284,10 +284,10 @@ function updateDiscoverButton(): void {
 
   if (!discoverNode) {
     const link = document.createElement("a");
-    link.className = "btn btn-secondary sdr-open-discover";
+    link.className = "btn btn-secondary sdl-open-discover";
     const icon = iconSvg("faSatelliteDish");
     if (icon) {
-      icon.classList.add("sdr-discover-icon");
+      icon.classList.add("sdl-discover-icon");
       link.appendChild(icon);
     }
     const label = document.createElement("span");
@@ -314,7 +314,7 @@ function Mark(props: { state: EntityState }): unknown {
   return React.createElement(
     Button,
     {
-      className: `minimal sdr-state-mark${subscribed ? " is-subscribed" : " is-ignored"}`,
+      className: `minimal sdl-state-mark${subscribed ? " is-subscribed" : " is-ignored"}`,
       variant: subscribed ? "primary" : "secondary",
       title,
       "aria-label": title,
@@ -323,7 +323,7 @@ function Mark(props: { state: EntityState }): unknown {
   );
 }
 
-const MARK_CLASS = "sdr-state-mark-slot";
+const MARK_CLASS = "sdl-state-mark-slot";
 
 interface Marker {
   node: HTMLElement;

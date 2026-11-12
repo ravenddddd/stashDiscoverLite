@@ -184,7 +184,7 @@ export function DatabaseSection(): unknown {
           heading={t("dp.db.clearCatalog")}
           sub={t("dp.db.clearCatalogHint")}
         >
-          <span className="sdr-dp-setting-controls">
+          <span className="sdl-dp-setting-controls">
             <FormControl
               className="input-control"
               as="select"
@@ -260,11 +260,11 @@ export function DatabaseSection(): unknown {
             )}
           </p>
           {confirm === "catalog" && chosen ? (
-            <p className="sdr-confirm-detail">{boxNameForEndpoint(chosen)}</p>
+            <p className="sdl-confirm-detail">{boxNameForEndpoint(chosen)}</p>
           ) : null}
           {confirm === "reset" ? (
             <FormControl
-              className="input-control sdr-db-reset-word"
+              className="input-control sdl-db-reset-word"
               type="text"
               placeholder={t("dp.db.resetWord")}
               value={resetWord}

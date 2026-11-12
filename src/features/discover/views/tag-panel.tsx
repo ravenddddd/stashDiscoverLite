@@ -163,7 +163,7 @@ export function TagFilterView(): unknown {
         <IgnoredNotice onRestore={() => entityState.set(null)} />
       ) : (
         <EntitySceneTabs
-          id="sdr-tag-tabs"
+          id="sdl-tag-tabs"
           activeTab={state.tagTab === "recent" ? "recent" : "scenes"}
           onSelect={(key) => {
             if (key) pageActions().switchTagTab?.(key);

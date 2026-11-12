@@ -49,7 +49,7 @@ export function ConfirmDialog(props: {
       onHide={props.onClose}
       keyboard
       centered
-      className="sdr-confirm-modal"
+      className="sdl-confirm-modal"
     >
       <ModalHeader
         closeButton

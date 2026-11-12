@@ -201,7 +201,7 @@ export function PerformerPage(props: {
           {props.loading ? (
             // The panel is the spinner until every field is in; the tabs
             // below are their own load and keep drawing.
-            <div className="LoadingIndicator sdr-dp-state">
+            <div className="LoadingIndicator sdl-dp-state">
               <Spinner animation="border" role="status">
                 <span className="sr-only">{loadingText}</span>
               </Spinner>
@@ -239,7 +239,7 @@ export function PerformerPage(props: {
                   <AliasList aliases={profile.aliases} />
                   <PerformerDetailsPanel profile={profile} />
                   {props.detailsActions ? (
-                    <div className="details-edit mb-2 sdr-detail-actions">
+                    <div className="details-edit mb-2 sdl-detail-actions">
                       {props.detailsActions}
                     </div>
                   ) : null}

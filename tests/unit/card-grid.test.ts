@@ -13,7 +13,7 @@ function makeGrid(options: {
   cards?: number;
 }): { grid: HTMLElement; cards: HTMLElement[] } {
   const grid = document.createElement("div");
-  grid.className = "sdr-card-grid";
+  grid.className = "sdl-card-grid";
   grid.setAttribute("data-zoom", "1");
   if (options.display) grid.style.display = options.display;
   for (let i = 0; i < (options.cards ?? 2); i++) {

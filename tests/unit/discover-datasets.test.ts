@@ -183,7 +183,7 @@ describe("resolveBase", () => {
 
   it("reports a missing source as a typed failure", async () => {
     configure({ getStashBoxes: () => Promise.resolve([]) });
-    await expect(resolveBase()).rejects.toMatchObject({ sdrKind: "no-box" });
+    await expect(resolveBase()).rejects.toMatchObject({ sdlKind: "no-box" });
   });
 });
 

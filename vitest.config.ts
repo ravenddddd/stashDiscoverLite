@@ -11,7 +11,7 @@ export default defineConfig({
   // they never depend on this checkout's `origin`; the artifact test reads
   // the real bundle instead.
   define: {
-    __SDR_SCHEMA_DOC__: JSON.stringify(
+    __SDL_SCHEMA_DOC__: JSON.stringify(
       "https://example.test/repo/blob/main/doc/schema.md"
     ),
   },

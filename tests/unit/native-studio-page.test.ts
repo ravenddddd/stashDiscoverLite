@@ -74,7 +74,7 @@ describe("StudioPage", () => {
         sourceOnly: true,
       })
     );
-    expect(container.querySelector(".sdr-title-cloud")).not.toBeNull();
+    expect(container.querySelector(".sdl-title-cloud")).not.toBeNull();
   });
 
   it("falls back to Stash's page when the parent has no box id", () => {

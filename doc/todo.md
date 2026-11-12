@@ -41,7 +41,7 @@ src/styles/
   base.css       :root tokens, reset, shared atoms (buttons, chips, toast)
   tab.css        tab pane, toolbar, card grid, pager
   modal.css      scene modal, carousel, performer card
-  discover.css   .sdr-dp-*, .sdr-nav-item, the discover modals
+  discover.css   .sdl-dp-*, .sdl-nav-item, the discover modals
 ```
 
 Facts to carry into the work:
@@ -50,11 +50,11 @@ Facts to carry into the work:
   `copyFileSync`). `@import` only becomes one file if esbuild bundles it
   (`bundle: true`), so the build change comes first and must leave the output
   byte-identical.
-- **The rule blocks are interleaved.** The `.sdr-dp-*` rules are mixed with tab
+- **The rule blocks are interleaved.** The `.sdl-dp-*` rules are mixed with tab
   and modal rules, so this is block-by-block moving, not range cuts.
-- **Shared selectors.** `.sdr-card-grid` and its `.scene-card` descendants
+- **Shared selectors.** `.sdl-card-grid` and its `.scene-card` descendants
   serve both the tab and the Discover page (the page overrides through
-  `.sdr-dp-page .sdr-card-grid`). Pick one home for the shared base rules.
+  `.sdl-dp-page .sdl-card-grid`). Pick one home for the shared base rules.
 - Keep `:root`/reset first, and keep each selector's base rules and its later
   `@media` overrides in the same partial and in the original order.
 
@@ -65,10 +65,10 @@ screenshots of the tab, the scene modal, the Discover page and the settings
 view.
 
 Order (one commit each): bundle the CSS in the build with no content change;
-move the blocks with no declaration changed; delete dead rules (`sdr-find-*`
-and `sdr-import-*` are already unreferenced); later, remove the `!important`s
+move the blocks with no declaration changed; delete dead rules (`sdl-find-*`
+and `sdl-import-*` are already unreferenced); later, remove the `!important`s
 one at a time. Do the native-style pass first — it rewrites a large part of
-`.sdr-dp-*`.
+`.sdl-dp-*`.
 
 ## Discover page chrome
 
@@ -93,7 +93,7 @@ and is the last native-parity item tracked in `doc/ui-parity.md`.
     itself is not session-only: `set`/`clear` write the server's `decisions`
     table and the store is reloaded on start (`stores/decisions`). The
     after-decision choice (`close` / `stay` / `next`) is the plugin setting
-    `modalAfter` since 2026-11-13 — it was the browser's `SDR:modalAfter`,
+    `modalAfter` since 2026-11-13 — it was the browser's `SDL:modalAfter`,
     which read as "lost" on a second browser. What waits for the
     dialog to close is the *list* behind it: `pendingRepaint` holds one repaint
     until then, so a decided card stays visible under the dialog. Open: is
@@ -218,7 +218,7 @@ scene.
     composition, where the composition state is the second source of repaints.
 
 34. **The overview's "more" links need real `href`s.** The module headers
-    already draw an `<a class="sdr-dp-sec-more">`, but it carries
+    already draw an `<a class="sdl-dp-sec-more">`, but it carries
     `role="button"` and only an `onClick` (plus an Enter/Space handler), with no
     `href`; middle-click and "open in new tab" therefore do nothing. The cards
     got real `href`s on 2026-11-12 (`GridCard` runs `onClick` for a plain click
@@ -362,7 +362,7 @@ Remaining:
 
 - **No auto-refresh after Sync (decided 2026-11-11).** An open Discover page
   keeps the list the reader is on; a browser reload is the refresh, and the
-  per-list toolbar note carries freshness. The `sdr:catalog-synced` event had
+  per-list toolbar note carries freshness. The `sdl:catalog-synced` event had
   no dispatcher and was removed with its listener. A forced re-read, if added,
   belongs to each list's toolbar (#27).
 
@@ -440,16 +440,11 @@ Remaining:
   tests read `title` today and move to the tooltip's text. Open: the exact
   scope, and whether the cache-trim button and connection badge keep `title`
   for touch.
-- **Rename the plugin to stashDiscoverLite (parked).** One mechanical pass, not
-  piecemeal. ~900 string occurrences today plus the repository name, the GitHub
-  repo, the `stash-plugin-repo` source entry and the E2E config. Open choices:
-  the new prefix (`SDL:` / `sdl-`), whether the repository is renamed, and
-  whether the version resets.
-
 ## Publishing (parked)
 
-The source is pushed (`ravenddddd/stashDiscover-ravend`) but the plugin is not
-in the distribution index. Both halves are needed: add the source to
-`SOURCES` in `stash-plugin-repo/.github/workflows/publish.yml`, and decide how
-the workflow reads the private repository (make it public, or give the clone a
-token). Decided 2026-11-09: not yet.
+The source is pushed and renamed (`ravenddddd/stashDiscoverLite`, 2026-11-13,
+which is what the workflow's directory name and the plugin ID need to agree),
+but the plugin is not in the distribution index. What remains: add the source
+to `SOURCES` in `stash-plugin-repo/.github/workflows/publish.yml`, and decide
+how the workflow reads the private repository (make it public, or give the
+clone a token). Decided 2026-11-09: not yet.

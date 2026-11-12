@@ -89,7 +89,7 @@ function stubSettings(settings: Record<string, unknown>): void {
       json: async () => ({
         data: {
           configuration: {
-            plugins: { "stashDiscover-ravend": settings },
+            plugins: { stashDiscoverLite: settings },
           },
         },
       }),
@@ -280,10 +280,10 @@ describe("renderSettings", () => {
     stubSettings({});
     const content = await renderSettled();
     const row = settingRow(content, "Sync subscriptions in the background");
-    expect(row?.querySelector(".sdr-dp-syncstate")?.textContent).toContain(
+    expect(row?.querySelector(".sdl-dp-syncstate")?.textContent).toContain(
       "Running (PID 123)"
     );
-    expect(row?.querySelector("#sdr-dp-sync-enabled")).not.toBeNull();
+    expect(row?.querySelector("#sdl-dp-sync-enabled")).not.toBeNull();
     // No separate process row: the state belongs to the switch.
     expect(content.textContent).not.toContain("Sync worker");
   });
@@ -294,7 +294,7 @@ describe("renderSettings", () => {
     const row = settingRow(content, "Sync interval");
     const input = row?.querySelector("input[type=number]") as HTMLInputElement;
     expect(input.value).toBe("24");
-    expect(row?.querySelector(".sdr-number-unit")?.textContent).toBe("hours");
+    expect(row?.querySelector(".sdl-number-unit")?.textContent).toBe("hours");
     await act(async () => {
       fireEvent.change(input, { target: { value: "6" } });
       fireEvent.blur(input);
@@ -359,7 +359,7 @@ describe("renderSettings", () => {
     stubSettings({});
     const content = await renderSettled();
     const toggle = content.querySelector(
-      "#sdr-dp-sync-enabled"
+      "#sdl-dp-sync-enabled"
     ) as HTMLInputElement;
     // On by default: a fresh install syncs between visits.
     expect(toggle.checked).toBe(true);

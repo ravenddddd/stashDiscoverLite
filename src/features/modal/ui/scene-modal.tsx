@@ -90,7 +90,7 @@ export function subscribeSceneModal(listener: () => void): () => void {
  * Bootstrap puts `modal-open` (overflow: hidden) on the body and pads it with
  * its own estimate, which is not the width a custom-themed scrollbar actually
  * takes; the difference is the sideways jolt on open and close. The padding is
- * applied from this measurement (`body.sdr-modal-metrics`), which is exact.
+ * applied from this measurement (`body.sdl-modal-metrics`), which is exact.
  */
 function rememberScrollbarWidth(): void {
   const width = Math.max(
@@ -98,10 +98,10 @@ function rememberScrollbarWidth(): void {
     window.innerWidth - document.documentElement.clientWidth
   );
   document.documentElement.style.setProperty(
-    "--sdr-scrollbar-width",
+    "--sdl-scrollbar-width",
     `${width}px`
   );
-  document.body.classList.add("sdr-modal-metrics");
+  document.body.classList.add("sdl-modal-metrics");
 }
 
 export function openSceneModal(nav: SceneModalNav): void {
@@ -143,7 +143,7 @@ interface NavPlacement {
  */
 function measureSceneModalNav(): NavPlacement | null {
   const dialog = document.querySelector<HTMLElement>(
-    ".sdr-scene-modal .modal-dialog"
+    ".sdl-scene-modal .modal-dialog"
   );
   if (!dialog) return null;
 
@@ -203,7 +203,7 @@ function stepImage(direction: 1 | -1): void {
 /** The element the dialog scrolls: the body, or the content around it. */
 function scrollHost(): HTMLElement | null {
   const body = document.querySelector<HTMLElement>(
-    ".sdr-scene-modal .modal-body"
+    ".sdl-scene-modal .modal-body"
   );
   if (body && body.scrollHeight > body.clientHeight + 1) return body;
   const content = body?.closest<HTMLElement>(".modal-content") ?? null;
@@ -268,7 +268,7 @@ export function SceneModal(): unknown {
   React.useEffect(() => {
     if (!snapshot.open) return;
     const scroller = document.querySelector<HTMLElement>(
-      ".sdr-scene-modal .modal-body"
+      ".sdl-scene-modal .modal-body"
     );
     if (scroller) scroller.scrollTop = 0;
   }, [snapshot.seq, snapshot.open]);
@@ -284,7 +284,7 @@ export function SceneModal(): unknown {
     const measure = () => setNavPlacement(measureSceneModalNav());
     measure();
 
-    const modal = document.querySelector<HTMLElement>(".sdr-scene-modal");
+    const modal = document.querySelector<HTMLElement>(".sdl-scene-modal");
     const dialog = modal?.querySelector<HTMLElement>(".modal-dialog") ?? null;
     const observer =
       dialog && typeof ResizeObserver !== "undefined"
@@ -310,7 +310,7 @@ export function SceneModal(): unknown {
   // holding a ref across renders.
   React.useEffect(() => {
     if (!snapshot.open) return;
-    const modal = document.querySelector<HTMLElement>(".sdr-scene-modal");
+    const modal = document.querySelector<HTMLElement>(".sdl-scene-modal");
     const body = modal?.querySelector<HTMLElement>(".modal-body");
     if (!modal || !body) return;
 
@@ -323,7 +323,7 @@ export function SceneModal(): unknown {
       tracking = false;
       if (event.touches.length !== 1) return;
       const target = event.target as Element | null;
-      if (target?.closest?.("[data-sdr-carousel-hero]")) return;
+      if (target?.closest?.("[data-sdl-carousel-hero]")) return;
       startX = event.touches[0]?.clientX ?? 0;
       startY = event.touches[0]?.clientY ?? 0;
       tracking = true;
@@ -408,7 +408,7 @@ export function SceneModal(): unknown {
       {showNav ? (
         <button
           type="button"
-          className="sdr-modal-nav sdr-modal-nav-prev"
+          className="sdl-modal-nav sdl-modal-nav-prev"
           style={
             navPlacement
               ? {
@@ -425,13 +425,13 @@ export function SceneModal(): unknown {
             handlers?.onPrev();
           }}
         >
-          <span className="sdr-chevron sdr-chevron-prev" aria-hidden="true" />
+          <span className="sdl-chevron sdl-chevron-prev" aria-hidden="true" />
         </button>
       ) : null}
       {showNav ? (
         <button
           type="button"
-          className="sdr-modal-nav sdr-modal-nav-next"
+          className="sdl-modal-nav sdl-modal-nav-next"
           style={
             navPlacement
               ? {
@@ -448,7 +448,7 @@ export function SceneModal(): unknown {
             handlers?.onNext();
           }}
         >
-          <span className="sdr-chevron sdr-chevron-next" aria-hidden="true" />
+          <span className="sdl-chevron sdl-chevron-next" aria-hidden="true" />
         </button>
       ) : null}
 
@@ -459,24 +459,24 @@ export function SceneModal(): unknown {
         // Esc is handled by the dialog's own shortcut handler below.
         backdrop
         keyboard={false}
-        className="sdr-scene-modal"
-        dialogClassName="sdr-scene-modal-dialog"
+        className="sdl-scene-modal"
+        dialogClassName="sdl-scene-modal-dialog"
         size="lg"
         centered={false}
       >
         <ModalHeader closeButton closeLabel={t("modal.close")}>
           <ModalTitle>
             {snapshot.nav.upcoming ? (
-              <Badge variant="secondary" className="mr-2 sdr-modal-upcoming">
+              <Badge variant="secondary" className="mr-2 sdl-modal-upcoming">
                 {t("card.preview")}
               </Badge>
             ) : null}
             {/* One flex item of its own: the title's own box is what the
                 truncation applies to, and the badge centres against it. */}
-            <span className="sdr-modal-title-text">{snapshot.nav.title}</span>
+            <span className="sdl-modal-title-text">{snapshot.nav.title}</span>
           </ModalTitle>
         </ModalHeader>
-        <ModalBody className="sdr-modal-body">
+        <ModalBody className="sdl-modal-body">
           <SceneModalBody key={String(snapshot.seq)} />
         </ModalBody>
         <ModalFooter>
@@ -502,7 +502,7 @@ export function mountSceneModal(): void {
   const client = getReactDOMClient();
   if (!client || !hasReact()) return;
   const container = document.createElement("div");
-  container.className = "sdr-modal-root";
+  container.className = "sdl-modal-root";
   document.body.appendChild(container);
   root = client.createRoot(container);
   root.render(React.createElement(SceneModal, null));

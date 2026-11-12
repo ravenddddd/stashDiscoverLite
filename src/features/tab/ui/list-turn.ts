@@ -29,6 +29,6 @@ export function tabListTurn(): ListTurn {
       flushSyncWork(() => requestTabRepaint());
     },
     // The pane is one list; anything outside it belongs to another surface.
-    owns: (anchor: Element | null) => !!anchor?.closest?.(".sdr-tab-pane"),
+    owns: (anchor: Element | null) => !!anchor?.closest?.(".sdl-tab-pane"),
   };
 }

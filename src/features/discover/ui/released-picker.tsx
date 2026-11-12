@@ -48,11 +48,11 @@ export function ReleasedPicker(): unknown {
 
   return (
     <OverlayTrigger
-      overlay={<Tooltip id="sdr-released-session-tip">{label}</Tooltip>}
+      overlay={<Tooltip id="sdl-released-session-tip">{label}</Tooltip>}
     >
       <Button
         variant={releasedOnly ? "primary" : "secondary"}
-        className="sdr-released-session"
+        className="sdl-released-session"
         aria-pressed={releasedOnly}
         aria-label={label}
         onClick={flip}

@@ -44,7 +44,7 @@ export function dateText(value: number | null | undefined): string {
 
 /** The four-column label/value grid inside a settings row. */
 export function Metrics(props: { children?: unknown }): unknown {
-  return <span className="sdr-metrics">{props.children}</span>;
+  return <span className="sdl-metrics">{props.children}</span>;
 }
 
 export function Metric(props: {
@@ -55,12 +55,12 @@ export function Metric(props: {
   link?: { href: string; title: string };
 }): unknown {
   return (
-    <span className="sdr-metric" title={props.title}>
-      <span className="sdr-metric-label">
+    <span className="sdl-metric" title={props.title}>
+      <span className="sdl-metric-label">
         {props.label}
         {props.link ? (
           <a
-            className="sdr-metric-link"
+            className="sdl-metric-link"
             href={props.link.href}
             target="_blank"
             rel="noopener noreferrer"
@@ -71,7 +71,7 @@ export function Metric(props: {
           </a>
         ) : null}
       </span>
-      <span className="sdr-metric-value">{props.value}</span>
+      <span className="sdl-metric-value">{props.value}</span>
     </span>
   );
 }
@@ -83,7 +83,7 @@ export function Segmented(props: {
   onChange(value: string): void;
 }): unknown {
   return (
-    <ButtonGroup size="sm" className="sdr-segmented">
+    <ButtonGroup size="sm" className="sdl-segmented">
       {props.options.map((option) => (
         <Button
           key={option.id}
@@ -106,11 +106,11 @@ export function Bars(props: {
   const peak = Math.max(1, ...props.counts);
   return (
     <>
-      <span className="sdr-bars">
+      <span className="sdl-bars">
         {props.counts.map((value, index) => (
           <span
             key={index}
-            className="sdr-bar"
+            className="sdl-bar"
             style={{
               height: `${Math.max(2, Math.round((value / peak) * 100))}%`,
             }}
@@ -118,7 +118,7 @@ export function Bars(props: {
           />
         ))}
       </span>
-      <span className="sdr-bars-labels">
+      <span className="sdl-bars-labels">
         <span>{props.from}</span>
         <span>{props.to}</span>
       </span>
@@ -136,7 +136,7 @@ export function StatsRefresh(props: {
     <Button
       variant="secondary"
       size="sm"
-      className="sdr-stats-refresh"
+      className="sdl-stats-refresh"
       disabled={props.disabled}
       onClick={props.onClick}
     >

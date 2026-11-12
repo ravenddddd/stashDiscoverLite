@@ -1,10 +1,10 @@
 {
-  "id": "stashDiscover-ravend",
-  "name": "stashDiscover-ravend",
+  "id": "stashDiscoverLite",
+  "name": "stashDiscoverLite",
   "description": "Fork of stashDiscover — discovers stash-box scenes your library does not own.",
   "buildCommand": "pnpm build",
   "distDir": "dist",
-  "manifest": "stashDiscover-ravend.yml",
+  "manifest": "stashDiscoverLite.yml",
   "siteDir": "_site",
   "port": 8123
 }

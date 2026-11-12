@@ -32,7 +32,7 @@ export const COLUMN_OPTIONS: ColumnOption[] = [
   { key: "leechers", labelKey: "search.col.leechers" },
 ];
 
-const STORAGE_KEY = "SDR:search:columns";
+const STORAGE_KEY = "SDL:search:columns";
 
 const HIDEABLE = new Set<ColumnKey>(
   COLUMN_OPTIONS.filter((option) => !option.locked).map((option) => option.key)

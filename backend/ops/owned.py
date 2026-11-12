@@ -21,7 +21,7 @@ from ..services import sources
 from ..store import catalog
 from . import stash_db
 
-logger = logging.getLogger("stashDiscover-ravend")
+logger = logging.getLogger("stashDiscoverLite")
 
 def _read_links(conn, path, endpoints):
     """`<endpoint>:<stash id>` for the configured endpoints, from Stash's DB."""
@@ -71,7 +71,7 @@ def refresh(conn, payload=None, _plugin_dir=None, stash=None):
             )
         keys = _read_links(conn, path, endpoints)
     except Exception as error:  # noqa: BLE001 - a read must not fail on this
-        logger.warning("[SDR] ownership read failed: %s", error)
+        logger.warning("[SDL] ownership read failed: %s", error)
         return {"refreshed": False, "changed": False, "count": 0}
     result = catalog.refresh_owned(conn, keys)
     return {

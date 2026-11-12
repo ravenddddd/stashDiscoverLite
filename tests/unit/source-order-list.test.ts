@@ -62,14 +62,14 @@ describe("SourceOrderList", () => {
         onChange: changed,
       })
     );
-    const rows = container.querySelectorAll(".sdr-source-row");
+    const rows = container.querySelectorAll(".sdl-source-row");
     expect(rows).toHaveLength(2);
-    expect(rows[0]?.querySelector(".sdr-source-name")?.textContent).toBe(
+    expect(rows[0]?.querySelector(".sdl-source-name")?.textContent).toBe(
       "StashDB"
     );
     expect(rows[0]?.className).toContain("is-off");
     expect(rows[0]?.querySelector("input")).not.toBeNull();
-    expect(rows[1]?.querySelector(".sdr-source-name")?.textContent).toBe(
+    expect(rows[1]?.querySelector(".sdl-source-name")?.textContent).toBe(
       "JAVStash"
     );
   });
@@ -90,12 +90,12 @@ describe("SourceOrderList", () => {
         },
       })
     );
-    const row = Array.from(container.querySelectorAll(".sdr-source-row")).find(
+    const row = Array.from(container.querySelectorAll(".sdl-source-row")).find(
       (candidate) =>
         candidate.getAttribute("data-endpoint") ===
         "https://stashdb.org/graphql"
     );
-    const cells = Array.from(row?.querySelectorAll(".sdr-source-count") ?? []);
+    const cells = Array.from(row?.querySelectorAll(".sdl-source-count") ?? []);
     expect(cells.map((cell) => cell.textContent)).toEqual(["12", "3", "8"]);
     expect(cells[0]?.getAttribute("title")).toBe(
       t("dp.settings.countPerformers")
@@ -104,14 +104,14 @@ describe("SourceOrderList", () => {
     // A source with nothing subscribed still shows the three counts as
     // zeroes: a row that vanished would read as "not counted".
     const other = Array.from(
-      container.querySelectorAll(".sdr-source-row")
+      container.querySelectorAll(".sdl-source-row")
     ).find(
       (candidate) =>
         candidate.getAttribute("data-endpoint") ===
         "https://javstash.org/graphql"
     );
     const zeroes = Array.from(
-      other?.querySelectorAll(".sdr-source-count") ?? []
+      other?.querySelectorAll(".sdl-source-count") ?? []
     );
     expect(zeroes.map((cell) => cell.textContent)).toEqual(["0", "0", "0"]);
     // Zero is not a link: there is no list to open.
@@ -126,17 +126,17 @@ describe("SourceOrderList", () => {
         onChange: changed,
       })
     );
-    const badges = [...container.querySelectorAll(".sdr-source-badge")];
+    const badges = [...container.querySelectorAll(".sdl-source-badge")];
     expect(badges.map((badge) => badge.textContent)).toEqual(["Default"]);
     expect(
       container
-        .querySelectorAll(".sdr-source-row")[0]
-        ?.querySelector(".sdr-source-badge")
+        .querySelectorAll(".sdl-source-row")[0]
+        ?.querySelector(".sdl-source-badge")
     ).not.toBeNull();
   });
 
   it("marks the source this tab picked", () => {
-    sessionStorage.setItem("SDR:sourcePick", "https://stashdb.org/graphql");
+    sessionStorage.setItem("SDL:sourcePick", "https://stashdb.org/graphql");
     const { container } = render(
       React.createElement(SourceOrderList, {
         boxes: BOXES,
@@ -144,20 +144,20 @@ describe("SourceOrderList", () => {
         onChange: changed,
       })
     );
-    const badges = [...container.querySelectorAll(".sdr-source-badge")];
+    const badges = [...container.querySelectorAll(".sdl-source-badge")];
     expect(badges.map((badge) => badge.textContent)).toEqual([
       "Default",
       "This tab",
     ]);
     expect(
       container
-        .querySelectorAll(".sdr-source-row")[1]
-        ?.querySelector(".sdr-source-badge")?.textContent
+        .querySelectorAll(".sdl-source-row")[1]
+        ?.querySelector(".sdl-source-badge")?.textContent
     ).toBe("This tab");
   });
 
   it("drops the pick once its source becomes the first one", () => {
-    sessionStorage.setItem("SDR:sourcePick", "https://javstash.org/graphql");
+    sessionStorage.setItem("SDL:sourcePick", "https://javstash.org/graphql");
     const { container } = render(
       React.createElement(SourceOrderList, {
         boxes: BOXES,
@@ -167,9 +167,9 @@ describe("SourceOrderList", () => {
     );
     // The picked source is already the first one; any change to the list
     // re-checks that and drops the pick.
-    const inputs = container.querySelectorAll(".sdr-source-row input");
+    const inputs = container.querySelectorAll(".sdl-source-row input");
     (inputs[1] as HTMLInputElement).click();
-    expect(sessionStorage.getItem("SDR:sourcePick")).toBeNull();
+    expect(sessionStorage.getItem("SDL:sourcePick")).toBeNull();
   });
 
   it("turns a source off and emits the whole list", () => {
@@ -181,7 +181,7 @@ describe("SourceOrderList", () => {
       })
     );
     const input = container.querySelector(
-      ".sdr-source-row input"
+      ".sdl-source-row input"
     ) as HTMLInputElement;
     input.click();
     expect(changed).toHaveBeenCalledWith([

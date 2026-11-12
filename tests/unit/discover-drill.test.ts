@@ -64,11 +64,11 @@ describe("the drill view", () => {
     const content = renderTree(
       React.createElement(DrillView, { view: "latest" })
     ).container;
-    expect(content.querySelector(".sdr-dp-state")).not.toBeNull();
+    expect(content.querySelector(".sdl-dp-state")).not.toBeNull();
     // The switch stays: only the list is loading.
-    const tabs = content.querySelectorAll(".sdr-dp-modes .sdr-dp-tab");
+    const tabs = content.querySelectorAll(".sdl-dp-modes .sdl-dp-tab");
     expect(tabs).toHaveLength(4);
-    expect(content.querySelector(".sdr-dp-modes")?.textContent).toContain(
+    expect(content.querySelector(".sdl-dp-modes")?.textContent).toContain(
       "Cached"
     );
   });
@@ -80,7 +80,7 @@ describe("the drill view", () => {
       React.createElement(DrillView, { view: "latest" })
     ).container;
     expect(content.querySelectorAll(".scene-card")).toHaveLength(2);
-    expect(content.querySelector(".sdr-tab-footer .sdr-pager")).not.toBeNull();
+    expect(content.querySelector(".sdl-tab-footer .sdl-pager")).not.toBeNull();
   });
 
   it("locks the cache switch on the lists that only read the store", () => {
@@ -92,7 +92,7 @@ describe("the drill view", () => {
       React.createElement(DrillView, { view: "latest" })
     ).container;
     const locked = subscribed.querySelector(
-      ".sdr-cache-toggle"
+      ".sdl-cache-toggle"
     ) as HTMLButtonElement | null;
     expect(locked).not.toBeNull();
     expect(locked?.disabled).toBe(true);
@@ -104,7 +104,7 @@ describe("the drill view", () => {
       React.createElement(DrillView, { view: "cached" })
     ).container;
     expect(
-      (cachedView.querySelector(".sdr-cache-toggle") as HTMLButtonElement)
+      (cachedView.querySelector(".sdl-cache-toggle") as HTMLButtonElement)
         .disabled
     ).toBe(true);
 
@@ -116,7 +116,7 @@ describe("the drill view", () => {
       React.createElement(DrillView, { view: "newest" })
     ).container;
     const live = newest.querySelector(
-      ".sdr-cache-toggle"
+      ".sdl-cache-toggle"
     ) as HTMLButtonElement | null;
     expect(live).not.toBeNull();
     expect(live?.disabled).toBe(false);
@@ -128,7 +128,7 @@ describe("the drill view", () => {
       React.createElement(DrillView, { view: "newest" })
     ).container;
     expect(
-      (wanted.querySelector(".sdr-cache-toggle") as HTMLButtonElement).disabled
+      (wanted.querySelector(".sdl-cache-toggle") as HTMLButtonElement).disabled
     ).toBe(true);
     pageState.sceneState = null;
   });
@@ -145,7 +145,7 @@ describe("the drill view", () => {
       React.createElement(DrillView, { view: "newest" })
     ).container;
     const toggle = sorted.querySelector(
-      ".sdr-cache-toggle"
+      ".sdl-cache-toggle"
     ) as HTMLButtonElement;
     expect(toggle.disabled).toBe(true);
     expect(toggle.className).toContain("btn-primary");
@@ -159,7 +159,7 @@ describe("the drill view", () => {
       React.createElement(DrillView, { view: "newest" })
     ).container;
     expect(
-      (reversed.querySelector(".sdr-cache-toggle") as HTMLButtonElement)
+      (reversed.querySelector(".sdl-cache-toggle") as HTMLButtonElement)
         .disabled
     ).toBe(true);
     pageState.sortDir = "desc";
@@ -175,7 +175,7 @@ describe("the drill view", () => {
       React.createElement(DrillView, { view: "newest" })
     ).container;
     const toggle = content.querySelector(
-      ".sdr-cache-toggle"
+      ".sdl-cache-toggle"
     ) as HTMLButtonElement;
     expect(toggle.disabled).toBe(true);
     expect(toggle.getAttribute("aria-label")).toBe(
@@ -227,7 +227,7 @@ describe("the drill view", () => {
       React.createElement(DrillView, { view: "newest" })
     ).container;
     const toggle = capped.querySelector(
-      ".sdr-cache-toggle"
+      ".sdl-cache-toggle"
     ) as HTMLButtonElement;
     expect(toggle.disabled).toBe(true);
     expect(toggle.getAttribute("aria-label")).toBe(
@@ -248,7 +248,7 @@ describe("the drill view", () => {
     ).container;
     expect(
       (
-        whole.querySelector(".sdr-cache-toggle") as HTMLButtonElement
+        whole.querySelector(".sdl-cache-toggle") as HTMLButtonElement
       ).getAttribute("aria-label")
     ).toBe("Stored whole: this list no longer reads the source");
   });
@@ -305,7 +305,7 @@ describe("the drill view", () => {
     const paged = renderTree(
       React.createElement(DrillView, { view: "newest" })
     ).container;
-    expect(paged.querySelector(".sdr-tab-footer .sdr-pager")).not.toBeNull();
+    expect(paged.querySelector(".sdl-tab-footer .sdl-pager")).not.toBeNull();
 
     // A source that has been walked to its end keeps one page, however few
     // rows it turned out to have.
@@ -323,7 +323,7 @@ describe("the drill view", () => {
     const single = renderTree(
       React.createElement(DrillView, { view: "newest" })
     ).container;
-    expect(single.querySelector(".sdr-tab-footer .sdr-pager")).toBeNull();
+    expect(single.querySelector(".sdl-tab-footer .sdl-pager")).toBeNull();
   });
 
   it("stops offering a page the store had nothing for", () => {
@@ -344,7 +344,7 @@ describe("the drill view", () => {
     ).container;
     // Without the ceiling the count would offer a second page; the store has
     // already answered that window with nothing.
-    expect(content.querySelector(".sdr-tab-footer .sdr-pager")).toBeNull();
+    expect(content.querySelector(".sdl-tab-footer .sdl-pager")).toBeNull();
   });
 
   it("keeps a decision view to the rows the store holds", () => {
@@ -366,7 +366,7 @@ describe("the drill view", () => {
       React.createElement(DrillView, { view: "newest" })
     ).container;
     expect(content.querySelectorAll(".scene-card")).toHaveLength(3);
-    expect(content.querySelector(".sdr-tab-footer .sdr-pager")).toBeNull();
+    expect(content.querySelector(".sdl-tab-footer .sdl-pager")).toBeNull();
   });
 
   it("says what the list answers and when its head was refreshed", () => {
@@ -428,6 +428,6 @@ describe("the drill view", () => {
       React.createElement(DrillView, { view: "newest" })
     ).container;
     expect(content.textContent).toContain("Nothing here yet");
-    expect(content.querySelector(".sdr-tab-footer .sdr-pager")).toBeNull();
+    expect(content.querySelector(".sdl-tab-footer .sdl-pager")).toBeNull();
   });
 });

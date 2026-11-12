@@ -8,12 +8,12 @@ import { expect, test } from "@playwright/test";
 
 test("the nav entry opens the Discover page", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".sdr-nav-item")).toBeVisible({ timeout: 20_000 });
-  await page.locator(".sdr-nav-item").click();
+  await expect(page.locator(".sdl-nav-item")).toBeVisible({ timeout: 20_000 });
+  await page.locator(".sdl-nav-item").click();
 
   await expect(page).toHaveURL(/\/plugins\/stashDiscoverLite/);
-  await expect(page.locator(".sdr-dp-page")).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(".sdr-dp-page .sdr-dp-tab").first()).toBeVisible({
+  await expect(page.locator(".sdl-dp-page")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".sdl-dp-page .sdl-dp-tab").first()).toBeVisible({
     timeout: 30_000,
   });
 });
@@ -21,8 +21,8 @@ test("the nav entry opens the Discover page", async ({ page }) => {
 test("a direct link renders the page module", async ({ page }) => {
   await page.goto("/plugins/stashDiscoverLite");
 
-  await expect(page.locator(".sdr-dp-page")).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(".sdr-dp-page .sdr-dp-tab").first()).toBeVisible({
+  await expect(page.locator(".sdl-dp-page")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".sdl-dp-page .sdl-dp-tab").first()).toBeVisible({
     timeout: 30_000,
   });
 });
@@ -36,12 +36,12 @@ test("the overview renders modules instead of a load error", async ({
   page,
 }) => {
   await page.goto("/plugins/stashDiscoverLite");
-  await expect(page.locator(".sdr-dp-page")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".sdl-dp-page")).toBeVisible({ timeout: 20_000 });
 
-  await expect(page.locator(".sdr-dp-sec").first()).toBeVisible({
+  await expect(page.locator(".sdl-dp-sec").first()).toBeVisible({
     timeout: 30_000,
   });
-  const states = await page.locator(".sdr-dp-state").allInnerTexts();
+  const states = await page.locator(".sdl-dp-state").allInnerTexts();
   for (const text of states) {
     expect(text).not.toMatch(/load failed|加载失败|読み込みに失敗/i);
   }
