@@ -124,8 +124,16 @@ def ensure(conn, payload, plugin_dir):
                 files[url] = rel_path
 
     conn.commit()
-    evicted = POOL.trim(conn, plugin_dir, POOL.budget(payload))
+    # The files answered for this batch are not the ones to evict: a single
+    # still larger than the budget would otherwise be deleted and its path
+    # returned anyway.
+    evicted = POOL.trim(
+        conn, plugin_dir, POOL.budget(payload), keep=set(files)
+    )
     conn.commit()
+    if files:
+        live = POOL.present(conn, files.keys())
+        files = {url: rel for url, rel in files.items() if url in live}
     return {"files": files, "errors": errors, "evicted": evicted}
 
 

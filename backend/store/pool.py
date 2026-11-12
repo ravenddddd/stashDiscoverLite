@@ -83,13 +83,22 @@ class Pool:
             (url, rel_path, content_type, size, status, now, now),
         )
 
-    def trim(self, conn, plugin_dir, budget):
+    def trim(self, conn, plugin_dir, budget, keep=None):
         """Drop least-recently-used ok rows until the pool is under budget.
 
         Only `ok` rows are counted and deleted: a `downloading` row has no
         file yet and an `error` row carries the backoff, so neither belongs in
-        the eviction order. Returns the number of rows removed.
+        the eviction order.
+
+        `keep` is the set of source URLs the caller just wrote (or answered
+        from). They are not evicted in this pass: deleting a file seconds
+        after downloading it, and then answering with its path, is how a
+        single file larger than the whole budget used to disappear. The
+        budget is a soft cap — a pool holding only `keep` rows stays over it
+        until the next write needs the room. Returns the number of rows
+        removed.
         """
+        protected = set(keep or ())
         total = conn.execute(
             "SELECT COALESCE(SUM(bytes), 0) FROM {table}"
             " WHERE status='ok'".format(table=self.table)
@@ -106,6 +115,8 @@ class Pool:
         ).fetchall():
             if total <= target:
                 break
+            if url in protected:
+                continue
             if rel_path:
                 try:
                     os.remove(asset_path(plugin_dir, rel_path))
@@ -120,6 +131,25 @@ class Pool:
             total -= size
             removed += 1
         return removed
+
+    def present(self, conn, urls):
+        """The subset of `urls` whose row is still `ok` after a trim."""
+        wanted = [url for url in urls if url]
+        if not wanted:
+            return set()
+        found = set()
+        for start in range(0, len(wanted), 500):
+            chunk = wanted[start:start + 500]
+            marks = ",".join("?" for _ in chunk)
+            for (url,) in conn.execute(
+                "SELECT source_url FROM {table}"
+                " WHERE status='ok' AND source_url IN ({marks})".format(
+                    table=self.table, marks=marks
+                ),
+                chunk,
+            ):
+                found.add(url)
+        return found
 
     def stats(self, conn, budget_mb=None):
         """The pool as the settings page draws it."""

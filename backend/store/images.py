@@ -167,8 +167,13 @@ def ensure(conn, payload, plugin_dir):
                 files[url] = rel_path
 
     conn.commit()
-    evicted = POOL.trim(conn, plugin_dir, POOL.budget(payload))
+    evicted = POOL.trim(
+        conn, plugin_dir, POOL.budget(payload), keep=set(files)
+    )
     conn.commit()
+    if files:
+        live = POOL.present(conn, files.keys())
+        files = {url: rel for url, rel in files.items() if url in live}
     result = {"files": files, "errors": errors, "evicted": evicted}
     if missing_mode:
         result["remaining"] = _missing_count(conn, db.now_ms())

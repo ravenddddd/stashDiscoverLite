@@ -333,6 +333,102 @@ class MediaCacheTest(unittest.TestCase):
         self.assertEqual(rows.get("https://qb.test/bad.mp4"), "error")
         self.assertFalse(os.path.exists(self.asset("cache/trailers/ok.mp4")))
 
+    def test_a_trailer_larger_than_the_budget_is_kept(self):
+        # One preview can outgrow the whole pool (Kink's legacy high file).
+        # Evicting it seconds after writing it would answer ok with a dead
+        # path and make the next open download it again.
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, urls_json)"
+                " VALUES('e', 's1', '[]')"
+            )
+        url = "https://cc3001.dmm.co.jp/litevideo/big.mp4"
+        payload = {
+            "endpoint": "e",
+            "scene_id": "s1",
+            "url": url,
+            "cache_mb": 16,
+        }
+        big = b"x" * (20 * 1024 * 1024)
+        with mock.patch.object(trailers, "_download", return_value=big):
+            result = trailers.download(self.conn, payload, self.dir)
+
+        self.assertEqual(result["status"], "ok")
+        self.assertTrue(result["url"].startswith("/plugin/"))
+        rel_path = result["url"].split("/assets/", 1)[1]
+        self.assertTrue(os.path.exists(self.asset(rel_path)))
+        self.assertEqual(trailers.stats(self.conn, 16)["files"], 1)
+        # The next lookup serves it rather than starting another transfer.
+        self.assertEqual(
+            trailers.ensure(self.conn, payload, self.dir)["status"], "ok"
+        )
+
+    def test_a_new_download_evicts_the_older_rows_but_not_itself(self):
+        self.write("cache/trailers/old.mp4")
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO trailer_files(source_url, rel_path, bytes,"
+                " status, accessed_at) VALUES"
+                " ('https://cc3001.dmm.co.jp/old.mp4',"
+                " 'cache/trailers/old.mp4', ?, 'ok', 1)",
+                (20 * 1024 * 1024,),
+            )
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, urls_json)"
+                " VALUES('e', 's1', '[]')"
+            )
+        url = "https://cc3001.dmm.co.jp/new.mp4"
+        with mock.patch.object(
+            trailers, "_download", return_value=b"y" * (20 * 1024 * 1024)
+        ):
+            result = trailers.download(
+                self.conn,
+                {
+                    "endpoint": "e",
+                    "scene_id": "s1",
+                    "url": url,
+                    "cache_mb": 16,
+                },
+                self.dir,
+            )
+
+        self.assertEqual(result["status"], "ok")
+        rows = {
+            row[0]: row[1]
+            for row in self.conn.execute(
+                "SELECT source_url, status FROM trailer_files"
+            )
+        }
+        self.assertNotIn("https://cc3001.dmm.co.jp/old.mp4", rows)
+        self.assertEqual(rows.get(url), "ok")
+
+    def test_a_shot_larger_than_the_budget_is_kept(self):
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, urls_json)"
+                " VALUES('e', 's1', '[]')"
+            )
+        url = "https://cdnp.kink.com/imagedb/1/galleryImage/1_full.png"
+        big = b"p" * (20 * 1024 * 1024)
+        with mock.patch.object(
+            image_service,
+            "image_fetch",
+            return_value=(big, "image/png", "png"),
+        ):
+            result = shot_cache.ensure(
+                self.conn,
+                {"urls": [url], "cache_mb": 16},
+                self.dir,
+            )
+
+        self.assertEqual(list(result["files"]), [url])
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT COUNT(*) FROM shot_files WHERE status='ok'"
+            ).fetchone()[0],
+            1,
+        )
+
     def test_the_media_stats_op_uses_each_budget(self):
         from backend.ops import stats as stats_ops
 

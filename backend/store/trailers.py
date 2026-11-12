@@ -325,7 +325,18 @@ def download(conn, payload, plugin_dir, on_progress=None):
         total_bytes=len(data),
     )
     conn.commit()
-    POOL.trim(conn, plugin_dir, POOL.budget(payload))
+    # The file just written is the one the caller is about to play (or the
+    # task is about to report); the trim must not take it, even when it alone
+    # is larger than the budget.
+    POOL.trim(conn, plugin_dir, POOL.budget(payload), keep={url})
+    if url not in POOL.present(conn, [url]):
+        return {
+            "status": "error",
+            "url": "",
+            "cached": False,
+            "error": "evicted",
+            "source": url,
+        }
     return {
         "status": "ok",
         "url": _asset(rel_path),
