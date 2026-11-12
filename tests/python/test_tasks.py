@@ -185,6 +185,42 @@ class TaskTest(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_sync_prunes_a_link_whose_source_is_gone(self):
+        # The box was removed (or its URL edited) after the entity was
+        # subscribed; Stash keeps the old stash_id on the local record.
+        gone = "https://gone.test/graphql"
+        subscriptions = [
+            {
+                "entity_type": "performer",
+                "endpoint": gone,
+                "stash_id": "p1",
+            }
+        ]
+        conn = self.connect()
+        try:
+            schema.ensure_schema(conn)
+            sync_state.mark(conn, "recent:{}:performer".format(gone), now=1)
+            sync_state.mark(conn, "last", now=1)
+        finally:
+            conn.close()
+
+        result = self.run_task(tasks.sync, subscriptions=subscriptions)
+
+        self.assertEqual(result["groups"], 0)
+        self.assertEqual(self.calls, [])
+        conn = self.connect()
+        try:
+            keys = [
+                row[0]
+                for row in conn.execute(
+                    "SELECT key FROM sync_state WHERE key LIKE 'recent:%'"
+                )
+            ]
+            self.assertEqual(keys, [])
+            self.assertGreater(sync_state.get(conn, tasks.LAST_PASS_KEY), 1)
+        finally:
+            conn.close()
+
     def test_sync_writes_the_window_rows(self):
         subscriptions = [
             {

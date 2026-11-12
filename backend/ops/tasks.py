@@ -151,6 +151,23 @@ def sync(conn, ctx):
         return {"pages": 0, "upserted": 0, "groups": 0}
 
     boxes = sources.boxes_from({}, ctx.stash)
+    # A subscription link outlives the box it pointed at: removing or editing
+    # a stash-box leaves its stash_ids behind. A group whose endpoint is no
+    # longer configured can never be refreshed, so it is dropped like an
+    # unsubscribed one — otherwise its clock stays stale and every heartbeat
+    # tick and page load dispatches a pass that does nothing.
+    reachable = {
+        (endpoint, kind): ids
+        for (endpoint, kind), ids in groups.items()
+        if endpoint in boxes
+    }
+    if not reachable:
+        log.info("Sync: no configured source for the subscribed links")
+        _message("No configured source matches the subscribed links")
+        sync_state.prune(conn, [])
+        sync_state.mark(conn, LAST_PASS_KEY, db.now_ms())
+        return {"pages": 0, "upserted": 0, "groups": 0}
+
     cutoff = settings_service.cutoff_date(
         _int_setting(config, "recentDays", DEFAULT_RECENT_DAYS)
     )
@@ -182,7 +199,11 @@ def sync(conn, ctx):
     # A group that is gone leaves its clock behind; keeping it would hold the
     # "last sync" reading at the day it stopped and make every pass look due.
     sync_state.prune(
-        conn, ["recent:{}:{}".format(endpoint, kind) for (endpoint, kind) in groups]
+        conn,
+        [
+            "recent:{}:{}".format(endpoint, kind)
+            for (endpoint, kind) in reachable
+        ],
     )
     now = db.now_ms()
     pages = 0
@@ -190,7 +211,7 @@ def sync(conn, ctx):
     ran = 0
     truncated = 0
     force = _flag(ctx, "force")
-    for (endpoint, kind), ids in sorted(groups.items()):
+    for (endpoint, kind), ids in sorted(reachable.items()):
         box = boxes.get(endpoint)
         if box is None:
             continue
