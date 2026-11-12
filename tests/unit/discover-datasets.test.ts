@@ -82,7 +82,7 @@ function streamResult(rows: unknown[]) {
 function configure(overrides: Record<string, unknown> = {}) {
   configureDatasets({
     getStashBoxes: () => Promise.resolve([box]),
-    getPluginSettings: () => Promise.resolve({}),
+    readPluginSettings: () => Promise.resolve({}),
     recentCutoffDate: (days: number) => `since-${days}`,
     loadLinked: () => Promise.resolve(linked),
     ...overrides,
@@ -143,7 +143,7 @@ describe("resolveBase", () => {
 
   it("treats a zero range as the default, not as unlimited", async () => {
     configure({
-      getPluginSettings: () => Promise.resolve({ recentDays: "0" }),
+      readPluginSettings: () => Promise.resolve({ recentDays: "0" }),
     });
     const base = await resolveBase();
     expect(base.since).toBe("since-30");
@@ -152,7 +152,7 @@ describe("resolveBase", () => {
 
   it("reads the window from the plugin settings", async () => {
     configure({
-      getPluginSettings: () => Promise.resolve({ recentDays: "90" }),
+      readPluginSettings: () => Promise.resolve({ recentDays: "90" }),
     });
     const base = await resolveBase();
     expect(base.since).toBe("since-90");
@@ -161,7 +161,7 @@ describe("resolveBase", () => {
   it("passes cache-only to the stream read and marks it exhaustive", async () => {
     sessionStorage.clear();
     configure({
-      getPluginSettings: () => Promise.resolve({ cachedOnly: true }),
+      readPluginSettings: () => Promise.resolve({ cachedOnly: true }),
     });
     expect((await resolveBase()).cacheOnly).toBe(true);
     catalogStream.mockResolvedValue(streamResult([sceneRow]));
@@ -174,7 +174,7 @@ describe("resolveBase", () => {
 
   it("reads the include-unreleased switch", async () => {
     configure({
-      getPluginSettings: () => Promise.resolve({ includeUpcoming: true }),
+      readPluginSettings: () => Promise.resolve({ includeUpcoming: true }),
     });
     expect((await resolveBase()).includeUpcoming).toBe(true);
     configure();
@@ -282,7 +282,7 @@ describe("getTrendingData", () => {
 describe("getTrendingData and the released window", () => {
   it("carries the window the reader chose, like the newest list", async () => {
     configure({
-      getPluginSettings: () => Promise.resolve({ includeUpcoming: "true" }),
+      readPluginSettings: () => Promise.resolve({ includeUpcoming: "true" }),
     });
     catalogStream.mockResolvedValue(streamResult([]));
 
@@ -349,7 +349,7 @@ describe("getLatestData", () => {
 
   it("follows the include-unreleased setting", async () => {
     configure({
-      getPluginSettings: () => Promise.resolve({ includeUpcoming: "true" }),
+      readPluginSettings: () => Promise.resolve({ includeUpcoming: "true" }),
     });
     catalogStream.mockResolvedValue(streamResult([]));
     await getLatestData({});

@@ -31,7 +31,10 @@ import {
   type SortKey,
 } from "@/config/sort";
 import { searchFromSearch, withSearchParam } from "@/config/search";
-import { type PluginSettings, getPluginSettings } from "@/config/settings";
+import {
+  type PluginSettings,
+  readPluginSettings,
+} from "@/config/plugin-settings";
 import { entitySources, pickEntitySource } from "@/config/source-order";
 import { sessionSource } from "@/config/session-source";
 import { t } from "@/lib/i18n";
@@ -90,7 +93,7 @@ export async function loadMissingScenes(): Promise<void> {
     const [performer, boxes, settings] = await Promise.all([
       (LOCAL_LOADERS[_state.entityType] ?? loadLocalPerformer)(performerId),
       getStashBoxes(),
-      getPluginSettings(),
+      readPluginSettings(),
     ]);
 
     // The released filter for this tab: the address's own parameter (the page

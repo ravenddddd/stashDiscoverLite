@@ -9,7 +9,8 @@
 import { callGQL } from "@/api/stash";
 import { PLUGIN_ID } from "@/constants";
 
-type Settings = Record<string, unknown>;
+/** One plugin's settings: the flat map Stash stores for its ID. */
+export type PluginSettings = Record<string, unknown>;
 
 /**
  * The settings are also a React external store: the pages that draw them
@@ -30,18 +31,20 @@ export function subscribePluginSettings(listener: () => void): () => void {
 }
 
 /** The loaded settings, or null before the first read. */
-export function pluginSettingsSnapshot(): Settings | null {
+export function pluginSettingsSnapshot(): PluginSettings | null {
   return cache;
 }
 
-let cache: Settings | null = null;
-let pending: Promise<Settings> | null = null;
+let cache: PluginSettings | null = null;
+let pending: Promise<PluginSettings> | null = null;
 
 interface PluginsResponse {
-  configuration?: { plugins?: Record<string, Settings> };
+  configuration?: { plugins?: Record<string, PluginSettings> };
 }
 
-export async function readPluginSettings(force = false): Promise<Settings> {
+export async function readPluginSettings(
+  force = false
+): Promise<PluginSettings> {
   if (cache && !force) return cache;
   if (pending && !force) return pending;
   pending = callGQL<PluginsResponse>("query{configuration{plugins}}")

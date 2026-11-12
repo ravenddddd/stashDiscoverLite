@@ -8,7 +8,7 @@
  */
 import { callGQL } from "@/api/stash";
 import { getStashBoxes } from "@/config/boxes";
-import { getPluginSettings } from "@/config/settings";
+import { readPluginSettings } from "@/config/plugin-settings";
 import { PLUGIN_VERSION, SCENE_SAVED_EVENT } from "@/constants";
 import { recentCutoffDate } from "@/lib/dates";
 import { reload as reloadDecisions } from "@/stores/decisions";
@@ -143,7 +143,7 @@ export function installDiscoverPage(): void {
   // from this bundle arrives through one configuration object.
   configureDatasets({
     getStashBoxes,
-    getPluginSettings,
+    readPluginSettings,
     recentCutoffDate,
     loadLinked: loadLinkedPerformers,
   });

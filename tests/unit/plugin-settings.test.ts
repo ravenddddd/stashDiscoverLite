@@ -73,3 +73,52 @@ describe("writePluginSetting", () => {
     expect(server).toEqual({ existing: "kept", second: 2 });
   });
 });
+
+describe("readPluginSettings", () => {
+  it("returns this plugin's own settings", async () => {
+    mockCallGQL.mockResolvedValue({
+      configuration: {
+        plugins: {
+          stashDiscoverLite: { recentDays: "30" },
+          mangaTools: { fields: true },
+        },
+      },
+    });
+    await expect(readPluginSettings()).resolves.toEqual({ recentDays: "30" });
+  });
+
+  it("returns an empty object when the plugin has no settings", async () => {
+    mockCallGQL.mockResolvedValue({
+      configuration: { plugins: { mangaTools: {} } },
+    });
+    await expect(readPluginSettings()).resolves.toEqual({});
+  });
+
+  it("returns an empty object when there is no plugin map", async () => {
+    mockCallGQL.mockResolvedValue({});
+    await expect(readPluginSettings()).resolves.toEqual({});
+  });
+
+  it("shares one request between concurrent readers", async () => {
+    // The overview loads four datasets at once; each used to send its own
+    // configuration query.
+    mockCallGQL.mockImplementation(async (query: string) => {
+      if (!query.includes("configurePlugin")) {
+        await delay(5);
+        return {
+          configuration: {
+            plugins: { stashDiscoverLite: { recentDays: "30" } },
+          },
+        };
+      }
+      return {};
+    });
+    const [a, b] = await Promise.all([
+      readPluginSettings(),
+      readPluginSettings(),
+    ]);
+    expect(a).toEqual({ recentDays: "30" });
+    expect(b).toBe(a);
+    expect(mockCallGQL).toHaveBeenCalledTimes(1);
+  });
+});

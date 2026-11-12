@@ -164,7 +164,7 @@ export function streamExtent(
 
 export interface DatasetDeps {
   getStashBoxes(): Promise<BoxLike[]>;
-  getPluginSettings(): Promise<Record<string, unknown>>;
+  readPluginSettings(): Promise<Record<string, unknown>>;
   recentCutoffDate(days: number): string | null;
   loadLinked(endpoints: readonly string[] | null): Promise<LinkedPerformer[]>;
 }
@@ -314,7 +314,7 @@ function parseDays(value: unknown, fallback: number): number {
 export function resolveBase(): Promise<DiscoverBase> {
   return Promise.all([
     requireDeps().getStashBoxes(),
-    requireDeps().getPluginSettings(),
+    requireDeps().readPluginSettings(),
   ]).then((r) => {
     const boxes = (r[0] || []).filter((b) => b?.endpoint);
     const yml = r[1] || {};
