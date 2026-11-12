@@ -158,6 +158,41 @@ class MediaCacheTest(unittest.TestCase):
         stats = trailers.stats(self.conn, 16)
         self.assertEqual(stats["failed"], 1)
 
+    def test_the_rule_cap_raises_the_single_file_limit(self):
+        self.assertEqual(trailers._cap(None), trailers.MAX_TRAILER_BYTES)
+        self.assertEqual(trailers._cap({}), trailers.MAX_TRAILER_BYTES)
+        self.assertEqual(
+            trailers._cap({"max_mb": 128}), 128 * 1024 * 1024
+        )
+        self.assertEqual(
+            trailers._cap({"max_mb": "x"}), trailers.MAX_TRAILER_BYTES
+        )
+        self.assertEqual(
+            trailers._cap({"max_mb": 0}), trailers.MAX_TRAILER_BYTES
+        )
+
+    def test_the_trailer_download_uses_the_rules_cap(self):
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, urls_json)"
+                " VALUES('e', 's1', ?)",
+                ('[{"url": "https://www.kink.com/shoot/106505"}]',),
+            )
+        url = (
+            "https://cdnp.kink.com/imagedb/106505/trailer/"
+            "106505_trailer_high.mp4"
+        )
+        payload = {"endpoint": "e", "scene_id": "s1", "url": url}
+        with mock.patch.object(
+            trailers, "_download", return_value=b"fake-mp4"
+        ) as download:
+            result = trailers.ensure(self.conn, payload, self.dir)
+
+        self.assertEqual(result["status"], "ok")
+        download.assert_called_once_with(
+            url, {"Referer": "https://www.kink.com/"}, 128 * 1024 * 1024
+        )
+
     def test_the_trailer_pool_budget_and_clear(self):
         self.write("cache/trailers/p.mp4")
         with self.conn:

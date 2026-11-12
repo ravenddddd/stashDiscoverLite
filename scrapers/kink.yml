@@ -1,6 +1,11 @@
 # kink.com: the shoot page carries the gallery JSON and a JSON-LD
 # VideoObject with the trailer URL. The privacy/age gate is the same cookie
 # Stash's own scraper seeds.
+#
+# Two page layouts are live. Newer shoots serve
+# `v2/imagedb/shoots/<id>/public/galleryimage/...` and publish `_low` and
+# `_high` previews; older ones serve `imagedb/<id>/galleryImage/...` and only
+# a `_high` preview (around 100 MB). Both shapes are matched below.
 id: kink
 name: Kink.com
 order: 30
@@ -37,7 +42,7 @@ shots:
   from: page
   extract:
     html_regex: >-
-      https://cdnp\.kink\.com/v2/imagedb/shoots/\d+/public/galleryimage/[^"&<> ]+_full\.png
+      https://cdnp\.kink\.com/(?:v2/imagedb/shoots/\d+/public/galleryimage/|imagedb/\d+/galleryImage/)[^"&<> ]+_full\.png
   post:
     unique: true
     limit: 30
@@ -56,13 +61,18 @@ trailer:
     html_regex: '"contentUrl":"(https://[^"]+\.mp4)"'
   post:
     replace:
-      # The high preview is over the trailer cache's 64 MB cap; the low one
-      # is the same edit at a size the cache accepts.
-      - regex: '_high\.mp4$'
-        with: '_low.mp4'
+      # Only the newer layout has a low preview; an old shoot rewritten to
+      # `_low` would 404. The regex is anchored on the v2 path so the legacy
+      # high URL survives untouched.
+      - regex: >-
+          ^(https://cdnp\.kink\.com/v2/imagedb/shoots/\d+/public/trailer/\d+_trailer)_high\.mp4$
+        with: '$1_low.mp4'
     unique: true
     limit: 1
   hosts:
     - kink.com
   headers:
     Referer: 'https://www.kink.com/'
+  # A legacy shoot only has its ~100 MB high preview; the cache's default
+  # 64 MB single-file cap would refuse it.
+  max_mb: 128

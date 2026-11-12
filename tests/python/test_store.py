@@ -1467,7 +1467,9 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(result["status"], "ok")
         self.assertTrue(result["url"].startswith("/plugin/"))
         download.assert_called_once_with(
-            sample, {"Referer": "https://www.dmm.co.jp/"}
+            sample,
+            {"Referer": "https://www.dmm.co.jp/"},
+            trailers.MAX_TRAILER_BYTES,
         )
 
     def test_the_trailer_op_finds_the_preview_when_the_caller_has_none(self):

@@ -25,6 +25,8 @@ from . import db, fields
 
 DEFAULT_CACHE_MB = 2048
 ERROR_TTL_MS = 3600 * 1000
+# The single-file limit. A rule can raise it with `trailer.max_mb`: Kink's
+# legacy shoots only publish a high preview of around 100 MB.
 MAX_TRAILER_BYTES = 64 * 1024 * 1024
 TRAILER_TIMEOUT_S = 60
 TRAILER_UA = "stashDiscover-ravend"
@@ -105,7 +107,16 @@ def _trim(conn, plugin_dir, budget):
     return removed
 
 
-def _download(url, extra_headers=None):
+def _cap(policy):
+    """The single-file limit: the rule's `max_mb`, else the default."""
+    try:
+        mb = int((policy or {}).get("max_mb"))
+    except (TypeError, ValueError):
+        return MAX_TRAILER_BYTES
+    return mb * 1024 * 1024 if mb > 0 else MAX_TRAILER_BYTES
+
+
+def _download(url, extra_headers=None, max_bytes=MAX_TRAILER_BYTES):
     """One trailer, read in chunks so an oversized file stops early."""
     headers = {"User-Agent": TRAILER_UA, "Accept": "video/*"}
     for key, value in (extra_headers or {}).items():
@@ -124,7 +135,7 @@ def _download(url, extra_headers=None):
             if not chunk:
                 break
             size += len(chunk)
-            if size > MAX_TRAILER_BYTES:
+            if size > max_bytes:
                 raise ValueError("trailer too large")
             chunks.append(chunk)
     data = b"".join(chunks)
@@ -201,7 +212,9 @@ def ensure(conn, payload, plugin_dir=None, stash=None):
         }
 
     try:
-        data = _download(trailer_url, (policy or {}).get("headers") or {})
+        data = _download(
+            trailer_url, (policy or {}).get("headers") or {}, _cap(policy)
+        )
     except Exception as exc:  # network, content type, size
         _record_error(conn, trailer_url, str(exc)[:200], now)
         return {"status": "error", "url": "", "error": str(exc)[:200]}

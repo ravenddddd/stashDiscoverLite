@@ -677,13 +677,18 @@ def shots_cache_for(plugin_dir, urls):
 
 
 def trailer_policy(plugin_dir, url):
-    """The rule that owns a trailer URL's host, with its download headers."""
+    """The rule that owns a trailer URL's host, with its download headers.
+
+    `max_mb` is the rule's single-file cap; the cache falls back to its own
+    default when the rule does not set one.
+    """
     for rule in load_rules(plugin_dir):
         trailer = rule.get("trailer") or {}
         if host_matches(url, trailer.get("hosts")):
             return {
                 "rule": str(rule.get("id") or ""),
                 "headers": dict(trailer.get("headers") or {}),
+                "max_mb": trailer.get("max_mb"),
             }
     return None
 

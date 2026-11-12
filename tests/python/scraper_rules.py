@@ -23,6 +23,18 @@ RULES = [
         },
     },
     {
+        "id": "kink",
+        "order": 30,
+        "match": [r"kink\.com/shoot/(?P<id>\d+)"],
+        "shots": {"hosts": ["cdnp.kink.com"], "cache": "auto"},
+        "trailer": {
+            "hosts": ["kink.com"],
+            "headers": {"Referer": "https://www.kink.com/"},
+            # A legacy shoot's only preview is close to 100 MB.
+            "max_mb": 128,
+        },
+    },
+    {
         "id": "data18",
         "order": 20,
         "match": [r"data18\.com/scenes/(?P<site>\d)(?P<scene>\d{2,})"],

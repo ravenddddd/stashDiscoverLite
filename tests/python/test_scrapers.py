@@ -165,8 +165,9 @@ KINK = {
         "from": "page",
         "extract": {
             "html_regex": (
-                r"https://cdnp\.kink\.test/v2/imagedb/shoots/\d+/"
-                r"public/galleryimage/[^\"&<> ]+_full\.png"
+                r"https://cdnp\.kink\.test/(?:v2/imagedb/shoots/\d+/"
+                r"public/galleryimage/|imagedb/\d+/galleryImage/)"
+                r"[^\"&<> ]+_full\.png"
             )
         },
         "post": {"unique": True, "limit": 30},
@@ -180,12 +181,19 @@ KINK = {
         },
         "post": {
             "replace": [
-                {"regex": r"_high\.mp4$", "with": "_low.mp4"},
+                {
+                    "regex": (
+                        r"^(https://cdnp\.kink\.test/v2/imagedb/shoots/"
+                        r"\d+/public/trailer/\d+_trailer)_high\.mp4$"
+                    ),
+                    "with": r"$1_low.mp4",
+                },
             ],
             "unique": True,
             "limit": 1,
         },
         "hosts": ["kink.test"],
+        "max_mb": 128,
     },
 }
 
@@ -418,6 +426,38 @@ class ScraperTest(unittest.TestCase):
         self.assertEqual(source, "kink")
         self.assertTrue(matched)
 
+    def test_kink_reads_the_legacy_layout(self):
+        # Older shoots use `imagedb/<id>/galleryImage` and publish only the
+        # ~100 MB high preview, so the rewrite must not touch it.
+        base = "https://cdnp.kink.test/imagedb/999"
+        body = (
+            '&quot;fullPath&quot;:&quot;'
+            + base
+            + '/galleryImage/999_imagedb_1_full.png&quot;,'
+            '&quot;fullPath&quot;:&quot;'
+            + base
+            + '/galleryImage/999_imagedb_2_full.png&quot;,'
+            '<script type="application/ld+json">{"contentUrl":"'
+            + base
+            + '/trailer/999_trailer_high.mp4"}</script>'
+        )
+        self.install(KINK)
+        with mock.patch.object(
+            scrapers, "_session_request", return_value=body
+        ):
+            shots, trailer, _cache, source, _matched = scrapers.find(
+                self.dir, [{"url": "https://www.kink.test/shoot/999"}]
+            )
+        self.assertEqual(
+            shots,
+            [
+                base + "/galleryImage/999_imagedb_1_full.png",
+                base + "/galleryImage/999_imagedb_2_full.png",
+            ],
+        )
+        self.assertEqual(trailer, base + "/trailer/999_trailer_high.mp4")
+        self.assertEqual(source, "kink")
+
     def test_direct_only_skips_a_rule_that_needs_the_cache(self):
         always = {
             "id": "always",
@@ -478,11 +518,19 @@ class ScraperTest(unittest.TestCase):
             {
                 "rule": "r18",
                 "headers": {"Referer": "https://dmm.test/"},
+                "max_mb": None,
             },
         )
         self.assertIsNone(
             scrapers.trailer_policy(self.dir, "https://example.test/x.mp4")
         )
+
+    def test_the_trailer_policy_carries_the_rules_cap(self):
+        self.install(KINK)
+        policy = scrapers.trailer_policy(
+            self.dir, "https://cdnp.kink.test/imagedb/1/trailer/1_high.mp4"
+        )
+        self.assertEqual(policy["max_mb"], 128)
 
     def test_the_image_policy_is_the_shots_rules_hosts_and_headers(self):
         self.install(R18, DATA18)
