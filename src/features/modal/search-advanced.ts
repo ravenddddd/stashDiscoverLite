@@ -9,7 +9,7 @@
 
 import type { CategoryOption } from "@/api/caps";
 
-export type SortKey = "title" | "size" | "seeders" | "leechers";
+export type SortKey = "title" | "age" | "size" | "seeders" | "leechers";
 export type SortDirection = "asc" | "desc";
 
 export interface SearchAdvanced {
@@ -129,6 +129,7 @@ export function defaultAdvanced(): SearchAdvanced {
 function isSortKey(value: unknown): value is SortKey {
   return (
     value === "title" ||
+    value === "age" ||
     value === "size" ||
     value === "seeders" ||
     value === "leechers"
@@ -188,9 +189,16 @@ export function filterResults<T extends Filterable>(
 
 interface Sortable {
   title?: string | null;
+  pub_date?: string | null;
   size?: number;
   seeders?: number;
   leechers?: number;
+}
+
+/** A release's publish time in milliseconds; unknown dates sort as 0. */
+function publishedAt(value: string | null | undefined): number {
+  const time = Date.parse(String(value ?? ""));
+  return Number.isFinite(time) ? time : 0;
 }
 
 export function sortResults<T extends Sortable>(
@@ -206,6 +214,8 @@ export function sortResults<T extends Sortable>(
         return (
           String(a.title ?? "").localeCompare(String(b.title ?? "")) * direction
         );
+      case "age":
+        return (publishedAt(a.pub_date) - publishedAt(b.pub_date)) * direction;
       case "size":
         return ((a.size ?? 0) - (b.size ?? 0)) * direction;
       case "seeders":

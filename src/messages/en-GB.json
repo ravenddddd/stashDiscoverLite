@@ -362,6 +362,7 @@
   "search.advanced.reset": "Reset all",
   "search.advanced.resultFilters": "Result filters:",
   "search.advanced.selected": "{count} selected",
+  "search.col.age": "Age",
   "search.col.discount": "Discount",
   "search.col.indexer": "Indexer",
   "search.col.leechers": "Leechers",

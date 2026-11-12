@@ -25,6 +25,8 @@ export interface SearchResource {
   infohash?: string;
   /** Torznab downloadvolumefactor; 0 means freeleech, -1 unknown. */
   download_volume?: number;
+  /** The release's publish time, as the indexer answered it. */
+  pub_date?: string | null;
 }
 
 export interface SearchPayload {

@@ -20,6 +20,27 @@ export function pad(value: number): string {
 }
 
 /**
+ * A short "how long ago" for a timestamp: `45m`, `12h`, `3d`.
+ *
+ * Empty when the value is missing or not a date, so callers can draw their own
+ * unknown mark instead of `Invalid Date`.
+ */
+export function relativeAge(value: string | number | null | undefined): string {
+  if (value === undefined || value === null || value === "") return "";
+  const time = typeof value === "number" ? value : Date.parse(String(value));
+  if (!Number.isFinite(time)) return "";
+  const seconds = Math.max(0, Math.floor((Date.now() - time) / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
+  if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h`;
+  if (seconds < 86_400 * 30) return `${Math.floor(seconds / 86_400)}d`;
+  if (seconds < 86_400 * 365) {
+    return `${Math.floor(seconds / (86_400 * 30))}mo`;
+  }
+  return `${Math.floor(seconds / (86_400 * 365))}y`;
+}
+
+/**
  * The earliest date that still counts as recent, or null for "no limit".
  *
  * The setting has no unlimited value any more — the feed and Sync always use a

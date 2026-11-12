@@ -15,6 +15,7 @@ import {
   runPluginOp,
 } from "@/api/plugin-op";
 import { readPluginSettings } from "@/config/plugin-settings";
+import { relativeAge } from "@/lib/dates";
 import { integrationsOf } from "@/lib/integrations";
 import copyTextToClipboard from "copy-text-to-clipboard";
 import { t } from "@/lib/i18n";
@@ -342,6 +343,11 @@ function ResultRow(props: {
       {shows("indexer") ? (
         <td className="sdr-search-item-indexer" title={source}>
           {source}
+        </td>
+      ) : null}
+      {shows("age") ? (
+        <td className="text-end sdr-search-item-age">
+          {relativeAge(res.pub_date) || "—"}
         </td>
       ) : null}
       {shows("size") ? (
@@ -770,6 +776,11 @@ export function SearchPanel(): unknown {
                     </th>
                     {hiddenColumns.includes("indexer") ? null : (
                       <th>{t("search.col.indexer")}</th>
+                    )}
+                    {hiddenColumns.includes("age") ? null : (
+                      <th className="text-end">
+                        {sortButton(t("search.col.age"), "age")}
+                      </th>
                     )}
                     {hiddenColumns.includes("size") ? null : (
                       <th className="text-end">

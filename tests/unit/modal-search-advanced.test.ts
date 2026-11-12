@@ -103,6 +103,20 @@ describe("sortResults", () => {
     expect(sortResults(items, advanced())).toEqual(items);
   });
 
+  it("sorts by the release age, unknown dates last", () => {
+    const dated = [
+      { title: "old", pub_date: "2026-01-01T00:00:00Z" },
+      { title: "new", pub_date: "2026-01-03T00:00:00Z" },
+      { title: "unknown" },
+    ];
+    expect(
+      sortResults(
+        dated,
+        advanced({ sortKey: "age", sortDirection: "desc" })
+      ).map((item) => item.title)
+    ).toEqual(["new", "old", "unknown"]);
+  });
+
   it("sorts by the chosen column and direction", () => {
     expect(
       sortResults(

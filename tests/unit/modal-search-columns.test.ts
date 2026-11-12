@@ -15,8 +15,8 @@ describe("the column layout", () => {
   });
 
   it("round-trips the hideable keys", () => {
-    saveHiddenColumns(["size", "leechers"]);
-    expect(loadHiddenColumns()).toEqual(["size", "leechers"]);
+    saveHiddenColumns(["size", "leechers", "age"]);
+    expect(loadHiddenColumns()).toEqual(["size", "leechers", "age"]);
   });
 
   it("never loads the locked title or unknown keys", () => {

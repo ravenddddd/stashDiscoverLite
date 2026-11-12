@@ -11,6 +11,7 @@ export type ColumnKey =
   | "title"
   | "badge"
   | "indexer"
+  | "age"
   | "size"
   | "seeders"
   | "leechers";
@@ -25,6 +26,7 @@ export const COLUMN_OPTIONS: ColumnOption[] = [
   { key: "title", labelKey: "search.col.title", locked: true },
   { key: "badge", labelKey: "search.col.discount" },
   { key: "indexer", labelKey: "search.col.indexer" },
+  { key: "age", labelKey: "search.col.age" },
   { key: "size", labelKey: "search.col.size" },
   { key: "seeders", labelKey: "search.col.seeders" },
   { key: "leechers", labelKey: "search.col.leechers" },

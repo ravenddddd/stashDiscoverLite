@@ -362,6 +362,7 @@
   "search.advanced.reset": "すべてリセット",
   "search.advanced.resultFilters": "結果内フィルタ：",
   "search.advanced.selected": "{count} 件選択",
+  "search.col.age": "経過時間",
   "search.col.discount": "割引",
   "search.col.indexer": "インデクサー",
   "search.col.leechers": "リーチ",

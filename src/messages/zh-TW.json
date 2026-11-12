@@ -362,6 +362,7 @@
   "search.advanced.reset": "重設全部",
   "search.advanced.resultFilters": "結果內篩選：",
   "search.advanced.selected": "已選 {count}",
+  "search.col.age": "年齡",
   "search.col.discount": "折扣",
   "search.col.indexer": "索引器",
   "search.col.leechers": "下載",

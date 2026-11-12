@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { localDateStr, pad, recentCutoffDate } from "@/lib/dates";
+import { localDateStr, pad, recentCutoffDate, relativeAge } from "@/lib/dates";
 
 /** Fixes "now" to a known local date so the windows are deterministic. */
 beforeEach(() => {
@@ -35,5 +35,21 @@ describe("recentCutoffDate", () => {
   it("counts back whole days", () => {
     expect(recentCutoffDate(30)).toBe("2026-10-06");
     expect(recentCutoffDate(1)).toBe("2026-11-04");
+  });
+});
+
+describe("relativeAge", () => {
+  const now = new Date(2026, 10, 5, 12, 0, 0).getTime();
+
+  it("says minutes, hours and days", () => {
+    expect(relativeAge(now - 45 * 60_000)).toBe("45m");
+    expect(relativeAge(now - 12 * 3_600_000)).toBe("12h");
+    expect(relativeAge(now - 3 * 86_400_000)).toBe("3d");
+  });
+
+  it("is empty for a missing or invalid value", () => {
+    expect(relativeAge("")).toBe("");
+    expect(relativeAge(undefined)).toBe("");
+    expect(relativeAge("not a date")).toBe("");
   });
 });
