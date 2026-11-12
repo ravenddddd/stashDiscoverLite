@@ -181,18 +181,30 @@ def ensure(conn, payload, plugin_dir):
 
 
 def reconcile(conn, _payload=None, plugin_dir=None):
-    """Drop ledger rows whose file is gone and files nothing references."""
+    """Drop ledger rows whose file is gone and files nothing references.
+
+    The stat scan runs without a write transaction: a `DELETE` on the first
+    dead row would otherwise open one and hold the database's write lock
+    through every remaining `exists()` and the orphan sweep. The dead rows are
+    collected and removed in one batch, committed before the sweep, which is
+    filesystem work and needs no lock. Every Sync starts with this call.
+    """
     root = image_service.asset_root(plugin_dir)
     keep = set()
-    removed_rows = 0
+    dead = []
     for url, rel_path in conn.execute(
         "SELECT source_url, rel_path FROM image_files WHERE status='ok'"
     ).fetchall():
         if rel_path and os.path.exists(os.path.join(root, rel_path)):
             keep.add(os.path.basename(rel_path))
         else:
-            conn.execute("DELETE FROM image_files WHERE source_url=?", (url,))
-            removed_rows += 1
+            dead.append(url)
+    if dead:
+        conn.executemany(
+            "DELETE FROM image_files WHERE source_url=?",
+            [(url,) for url in dead],
+        )
+        conn.commit()
     removed_files = 0
     cache_dir = os.path.join(root, "cache")
     try:
@@ -206,8 +218,7 @@ def reconcile(conn, _payload=None, plugin_dir=None):
                 pass
     except OSError:
         pass
-    conn.commit()
-    return {"rows": removed_rows, "files": removed_files}
+    return {"rows": len(dead), "files": removed_files}
 
 
 def stats(conn, budget_mb=None):

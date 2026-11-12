@@ -8,6 +8,7 @@ from unittest import mock
 from backend.services import images as image_service
 from backend.services import scrapers
 from backend.store import db, schema, shot_cache, trailers
+from backend.store import images as image_store
 
 
 class MediaCacheTest(unittest.TestCase):
@@ -428,6 +429,33 @@ class MediaCacheTest(unittest.TestCase):
             ).fetchone()[0],
             1,
         )
+
+    def test_reconcile_drops_dead_rows_and_orphan_files(self):
+        live = self.write("cache/live.jpg")
+        self.write("cache/orphan.jpg")
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO image_files(source_url, rel_path, content_type,"
+                " bytes, status) VALUES('https://img.test/live.jpg',"
+                " 'cache/live.jpg', 'image/jpeg', 10, 'ok')"
+            )
+            self.conn.execute(
+                "INSERT INTO image_files(source_url, rel_path, content_type,"
+                " bytes, status) VALUES('https://img.test/dead.jpg',"
+                " 'cache/missing.jpg', 'image/jpeg', 10, 'ok')"
+            )
+
+        result = image_store.reconcile(self.conn, {}, self.dir)
+
+        self.assertEqual(result["rows"], 1)
+        self.assertEqual(result["files"], 1)
+        self.assertTrue(os.path.exists(live))
+        self.assertFalse(os.path.exists(self.asset("cache/orphan.jpg")))
+        rows = {
+            row[0]
+            for row in self.conn.execute("SELECT source_url FROM image_files")
+        }
+        self.assertEqual(rows, {"https://img.test/live.jpg"})
 
     def test_the_media_stats_op_uses_each_budget(self):
         from backend.ops import stats as stats_ops
