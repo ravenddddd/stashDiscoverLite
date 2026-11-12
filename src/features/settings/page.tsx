@@ -44,7 +44,7 @@ import { IndexerStatus } from "./indexer-status";
 import { DownloaderStatus } from "./downloader-status";
 import {
   type AfterDecision,
-  afterDecision,
+  parseAfterDecision,
   setAfterDecision,
 } from "@/config/modal-behavior";
 import { runPluginTask } from "@/api/catalog";
@@ -142,6 +142,9 @@ function TextSetting(props: {
  */
 function PluginSettingsSection(): unknown {
   const [cfg, setCfg] = React.useState<Record<string, unknown> | null>(null);
+  // The after-decision select is optimistic: the write is a round trip, and
+  // the control must not snap back to the old value while it lands.
+  const [after, setAfter] = React.useState<AfterDecision | null>(null);
   const [note, setNote] = React.useState("");
   // The source list is drawn from Stash's configured boxes. Reaching this page
   // by address never loads the datasets that fill them, so it reads them here.
@@ -151,7 +154,10 @@ function PluginSettingsSection(): unknown {
 
   React.useEffect(() => {
     readPluginSettings(true)
-      .then((value) => setCfg(value))
+      .then((value) => {
+        setCfg(value);
+        setAfter(parseAfterDecision(value.modalAfter));
+      })
       .catch(() => setCfg({}));
   }, []);
 
@@ -438,22 +444,28 @@ function PluginSettingsSection(): unknown {
         </Setting>
       </SettingSection>
 
-      {/* A reading preference, stored in this browser (config/modal-behavior):
-          it describes how the reader works through a list. */}
+      {/* A reading preference, kept in the plugin settings (config/modal-
+          behavior) so it follows the reader to any browser. */}
       <SettingSection heading={t("dp.settings.interface")}>
         <Setting
           heading={t("dp.settings.modal")}
           sub={t("dp.settings.modalHint")}
         >
           <Select
-            value={afterDecision()}
+            value={after ?? parseAfterDecision(cfg?.modalAfter)}
             options={[
               ["close", t("dp.settings.modalClose")],
               ["stay", t("dp.settings.modalStay")],
               ["next", t("dp.settings.modalNext")],
             ]}
             onChange={(value) => {
-              setAfterDecision(value as AfterDecision);
+              const next = value as AfterDecision;
+              const previous = after ?? parseAfterDecision(cfg?.modalAfter);
+              setAfter(next);
+              setAfterDecision(next).catch(() => {
+                setAfter(previous);
+                console.warn("[SDR] modal preference not saved");
+              });
               notifyPage();
             }}
           />

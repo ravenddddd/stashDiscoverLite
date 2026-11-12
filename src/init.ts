@@ -19,6 +19,7 @@ import {
 import { setupObservers } from "./features/tab/watch";
 import { syncStickyEnv } from "./features/discover/sticky";
 import { reload as reloadDecisions } from "./stores/decisions";
+import { readPluginSettings } from "@/config/plugin-settings";
 import { installSubscriptionUI } from "./features/entity/subscribe";
 import { installNativeStateFilters } from "./features/entity/native-filters";
 import { installBulkStateRow } from "./features/entity/bulk-state";
@@ -80,6 +81,10 @@ export function installPlugin(): void {
   // Decisions live on the host (doc/schema.md). The load starts now, before
   // any tab is injected; an unavailable store leaves every answer as "none".
   void reloadDecisions();
+  // The plugin settings feed a few reading behaviours the dialog asks for
+  // synchronously (the after-decision choice); the read is cached and shared
+  // with every later caller, so starting it here costs one query.
+  void readPluginSettings().catch(() => undefined);
   // The subscription switch on Stash's own performer and studio pages.
   installSubscriptionUI();
   // The state section in those pages' lists, through Stash's patch containers.

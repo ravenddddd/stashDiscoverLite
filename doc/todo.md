@@ -92,14 +92,14 @@ and is the last native-parity item tracked in `doc/ui-parity.md`.
 32. **Scene dialog: the behaviour after a wanted/ignored mark.** The decision
     itself is not session-only: `set`/`clear` write the server's `decisions`
     table and the store is reloaded on start (`stores/decisions`). The
-    after-decision choice (`close` / `stay` / `next`) is a browser preference
-    (`SDR:modalAfter`, default `close`), so it persists too. What waits for the
+    after-decision choice (`close` / `stay` / `next`) is the plugin setting
+    `modalAfter` since 2026-11-13 — it was the browser's `SDR:modalAfter`,
+    which read as "lost" on a second browser. What waits for the
     dialog to close is the *list* behind it: `pendingRepaint` holds one repaint
     until then, so a decided card stays visible under the dialog. Open: is
     `close` still the right default (the dialog moves or closes before the
-    reader can see the mark), should the card leave immediately under `stay`,
-    and should the preference move to the plugin's server settings beside the
-    other defaults.
+    reader can see the mark), and should the card leave immediately under
+    `stay`.
 
 35. **Trailer player: polish, and play/pause from the keyboard.** The trailer
     slide is a poster with a play button that becomes a native

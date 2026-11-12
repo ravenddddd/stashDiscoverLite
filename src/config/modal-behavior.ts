@@ -1,32 +1,40 @@
 /**
  * What the scene dialog does once a scene has been marked wanted or ignored.
  *
- * A reading preference, so it lives in the browser rather than in the plugin's
- * server settings: it describes how the reader works through a list, not how
- * the server behaves. The tab and the Discover page share one value.
+ * A plugin setting (`modalAfter`), not a browser preference: it describes how
+ * one reader works through a list, but the same reader may open the server
+ * from more than one browser, and a per-browser default made the choice look
+ * reset every time. The settings store reads synchronously once loaded
+ * (`config/plugin-settings`) and startup starts that read; a decision made
+ * before the answer lands falls back to closing, like an unset setting. The
+ * settings page reads the same store through its own load.
  */
+import {
+  pluginSettingsSnapshot,
+  writePluginSetting,
+} from "@/config/plugin-settings";
+
 export type AfterDecision = "close" | "stay" | "next";
 
-const KEY = "SDR:modalAfter";
+const KEY = "modalAfter";
 const DEFAULT: AfterDecision = "close";
 
-/** The saved choice, or "close" (the behaviour before the setting existed). */
-export function afterDecision(): AfterDecision {
-  try {
-    const value = localStorage.getItem(KEY);
-    if (value === "close" || value === "stay" || value === "next") {
-      return value;
-    }
-  } catch {
-    // A blocked store only costs the preference.
-  }
+/** A stored value, however it was spelled; anything unknown closes. */
+export function parseAfterDecision(value: unknown): AfterDecision {
+  const text = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  if (text === "stay") return "stay";
+  if (text === "next") return "next";
   return DEFAULT;
 }
 
-export function setAfterDecision(value: AfterDecision): void {
-  try {
-    localStorage.setItem(KEY, value);
-  } catch (error) {
-    console.warn("[SDR] modal preference not saved:", error);
-  }
+/** The saved choice; "close" while the settings are still loading. */
+export function afterDecision(): AfterDecision {
+  return parseAfterDecision(pluginSettingsSnapshot()?.[KEY]);
+}
+
+/** Saves the choice; the caller shows and rolls back the control. */
+export function setAfterDecision(value: AfterDecision): Promise<void> {
+  return writePluginSetting(KEY, value);
 }
