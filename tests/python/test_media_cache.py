@@ -150,13 +150,17 @@ class MediaCacheTest(unittest.TestCase):
         with mock.patch.object(
             trailers, "_download", side_effect=ValueError("gone")
         ) as download:
-            first = trailers.ensure(self.conn, payload, self.dir)
-            second = trailers.ensure(self.conn, payload, self.dir)
+            first = trailers.download(self.conn, payload, self.dir)
+            second = trailers.download(self.conn, payload, self.dir)
         self.assertEqual(first["status"], "error")
         self.assertEqual(second["status"], "error")
         self.assertEqual(download.call_count, 1)
         stats = trailers.stats(self.conn, 16)
         self.assertEqual(stats["failed"], 1)
+        # The lookup reads the same record without downloading.
+        self.assertEqual(
+            trailers.ensure(self.conn, payload, self.dir)["status"], "error"
+        )
 
     def test_the_rule_cap_raises_the_single_file_limit(self):
         self.assertEqual(trailers._cap(None), trailers.MAX_TRAILER_BYTES)
@@ -186,12 +190,87 @@ class MediaCacheTest(unittest.TestCase):
         with mock.patch.object(
             trailers, "_download", return_value=b"fake-mp4"
         ) as download:
-            result = trailers.ensure(self.conn, payload, self.dir)
+            result = trailers.download(self.conn, payload, self.dir)
 
         self.assertEqual(result["status"], "ok")
-        download.assert_called_once_with(
-            url, {"Referer": "https://www.kink.com/"}, 128 * 1024 * 1024
+        called = download.call_args[0]
+        self.assertEqual(called[0], url)
+        self.assertEqual(called[1], {"Referer": "https://www.kink.com/"})
+        self.assertEqual(called[2], 128 * 1024 * 1024)
+
+    def test_the_lookup_reports_a_download_in_flight(self):
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, urls_json)"
+                " VALUES('e', 's1', '[]')"
+            )
+        url = "https://cc3001.dmm.co.jp/litevideo/p.mp4"
+        now = db.now_ms()
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO trailer_files(source_url, rel_path, bytes,"
+                " total_bytes, status, fetched_at, accessed_at)"
+                " VALUES(?, '', ?, ?, 'downloading', ?, ?)",
+                (url, 5 * 1024 * 1024, 20 * 1024 * 1024, now, now),
+            )
+        result = trailers.ensure(
+            self.conn,
+            {"endpoint": "e", "scene_id": "s1", "url": url},
+            self.dir,
         )
+        self.assertEqual(result["status"], "downloading")
+        self.assertEqual(result["bytes"], 5 * 1024 * 1024)
+        self.assertEqual(result["total"], 20 * 1024 * 1024)
+        # A second download refuses to start while the row is fresh.
+        refused = trailers.download(
+            self.conn,
+            {"endpoint": "e", "scene_id": "s1", "url": url},
+            self.dir,
+        )
+        self.assertEqual(refused["status"], "downloading")
+
+    def test_the_download_reports_bytes_and_the_declared_total(self):
+        import urllib.request
+
+        class Response:
+            headers = {
+                "Content-Type": "video/mp4",
+                "Content-Length": "3",
+            }
+
+            def __enter__(self):
+                self.body = b"abc"
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def read(self, _size=-1):
+                body, self.body = self.body, b""
+                return body
+
+        seen = []
+        with mock.patch.object(
+            urllib.request, "urlopen", return_value=Response()
+        ):
+            data = trailers._download(
+                "https://cc3001.dmm.co.jp/litevideo/p.mp4",
+                on_progress=lambda size, total: seen.append((size, total)),
+            )
+        self.assertEqual(data, b"abc")
+        self.assertEqual(seen, [(3, 3)])
+
+    def test_v35_adds_total_bytes(self):
+        with self.conn:
+            self.conn.execute(
+                "ALTER TABLE trailer_files DROP COLUMN total_bytes"
+            )
+        schema._migrate_v35(self.conn)
+        columns = {
+            row[1]
+            for row in self.conn.execute("PRAGMA table_info(trailer_files)")
+        }
+        self.assertIn("total_bytes", columns)
 
     def test_the_trailer_pool_budget_and_clear(self):
         self.write("cache/trailers/p.mp4")

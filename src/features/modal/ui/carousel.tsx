@@ -12,7 +12,8 @@
  * it into the plugin's assets and the same slide then renders a native video
  * element.
  */
-import { ensureTrailer } from "@/api/catalog";
+import { downloadTrailer, ensureTrailer } from "@/api/catalog";
+import type { TrailerResult } from "@/api/catalog";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { localImage } from "@/lib/image-cache";
 import { t } from "@/lib/i18n";
@@ -23,6 +24,7 @@ import {
   CarouselItem,
   faPlay,
   Icon,
+  ProgressBar,
   Spinner,
 } from "@/native/stash";
 import { React } from "@/ui/react";
@@ -53,12 +55,36 @@ function SlideImage(props: { url: string }): unknown {
   return <img className="sdr-carousel-img" src={src} alt="" />;
 }
 
+/** How often the carousel asks the backend how the download is going. */
+const POLL_MS = 1500;
+/** Consecutive failed polls before the slide gives up. */
+const POLL_MISSES = 3;
+
+function megabytes(bytes: number): string {
+  return (bytes / (1024 * 1024)).toFixed(1);
+}
+
 function TrailerSlide(props: { url: string }): unknown {
   const trailer = useCarousel((state) => state.trailer);
   const images = useCarousel((state) => state.images);
   const setTrailerLocal = useCarousel((state) => state.setTrailerLocal);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState("");
+  const [progress, setProgress] = React.useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+  const timer = React.useRef<number | null>(null);
+
+  const stopPolling = (): void => {
+    if (timer.current !== null) {
+      window.clearInterval(timer.current);
+      timer.current = null;
+    }
+  };
+  // The download is a Stash job and outlives the slide; the interval does
+  // not, and would keep polling with a dead component's state.
+  React.useEffect(() => stopPolling, []);
 
   const local =
     trailer?.local || (props.url.startsWith("/plugin/") ? props.url : "");
@@ -80,32 +106,110 @@ function TrailerSlide(props: { url: string }): unknown {
 
   const play = (): void => {
     if (!trailer || loading) return;
-    setLoading(true);
-    setError("");
-    ensureTrailer(trailer.endpoint, trailer.sceneId, trailer.external)
-      .then((result) => {
-        if (result?.url) {
-          setTrailerLocal(result.url);
-          return;
-        }
-        setError(t("carousel.noTrailer"));
-        if (result?.status === "error") {
-          toast(
-            result.error
-              ? `${t("carousel.trailerFailed")}: ${result.error}`
-              : t("carousel.trailerFailed"),
-            { variant: "danger" }
+    const endpoint = trailer.endpoint;
+    const sceneId = trailer.sceneId;
+    const external = trailer.external;
+    let missed = 0;
+    let done = false;
+    // `ready` stays the answer until the job starts writing progress (it may
+    // wait in Stash's serial queue), so the job is queued once per play, not
+    // once per poll.
+    let started = false;
+
+    const finish = (): void => {
+      done = true;
+      stopPolling();
+      setLoading(false);
+      setProgress(null);
+    };
+
+    const fail = (inline: string, message: string): void => {
+      if (done) return;
+      setError(inline);
+      toast(message, { variant: "danger" });
+      finish();
+    };
+
+    const startPolling = (): void => {
+      if (done || timer.current !== null) return;
+      timer.current = window.setInterval(() => {
+        ensureTrailer(endpoint, sceneId, external)
+          .then((result) => {
+            missed = 0;
+            handle(result);
+          })
+          .catch((error: unknown) => {
+            missed += 1;
+            if (missed < POLL_MISSES) return;
+            fail(
+              t("carousel.trailerFailed"),
+              `${t("carousel.trailerFailed")}: ${pluginErrorMessage(error)}`
+            );
+          });
+      }, POLL_MS);
+    };
+
+    const handle = (result: TrailerResult | null | undefined): void => {
+      if (done) return;
+      if (result?.url) {
+        finish();
+        setTrailerLocal(result.url);
+        return;
+      }
+      if (result?.status === "downloading") {
+        setProgress({
+          done: result.bytes ?? 0,
+          total: result.total ?? 0,
+        });
+        startPolling();
+        return;
+      }
+      if (result?.status === "ready") {
+        setProgress({ done: 0, total: 0 });
+        startPolling();
+        if (!started) {
+          started = true;
+          downloadTrailer(endpoint, sceneId, result.source || external).catch(
+            (error: unknown) => {
+              fail(
+                t("carousel.trailerFailed"),
+                `${t("carousel.trailerFailed")}: ${pluginErrorMessage(error)}`
+              );
+            }
           );
         }
-      })
+        return;
+      }
+      if (result?.status === "error") {
+        fail(
+          t("carousel.noTrailer"),
+          result.error
+            ? `${t("carousel.trailerFailed")}: ${result.error}`
+            : t("carousel.trailerFailed")
+        );
+        return;
+      }
+      setError(t("carousel.noTrailer"));
+      finish();
+    };
+
+    setLoading(true);
+    setError("");
+    setProgress(null);
+    ensureTrailer(endpoint, sceneId, external)
+      .then(handle)
       .catch((error: unknown) => {
-        setError(t("carousel.trailerFailed"));
-        toast(`${t("carousel.trailerFailed")}: ${pluginErrorMessage(error)}`, {
-          variant: "danger",
-        });
-      })
-      .finally(() => setLoading(false));
+        fail(
+          t("carousel.trailerFailed"),
+          `${t("carousel.trailerFailed")}: ${pluginErrorMessage(error)}`
+        );
+      });
   };
+
+  const percent =
+    progress && progress.total > 0
+      ? Math.min(100, Math.round((progress.done / progress.total) * 100))
+      : 0;
 
   return (
     <button
@@ -126,9 +230,22 @@ function TrailerSlide(props: { url: string }): unknown {
         )}
         <span>
           {loading
-            ? t("carousel.fetchingTrailer")
+            ? progress && progress.total > 0
+              ? t("carousel.trailerProgress", {
+                  done: megabytes(progress.done),
+                  total: megabytes(progress.total),
+                })
+              : t("carousel.fetchingTrailer")
             : error || t("carousel.playTrailer")}
         </span>
+        {loading && progress && progress.total > 0 ? (
+          <ProgressBar
+            className="sdr-carousel-trailer-bar"
+            now={percent}
+            animated
+            striped
+          />
+        ) : null}
       </span>
     </button>
   );

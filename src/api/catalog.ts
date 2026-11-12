@@ -521,7 +521,7 @@ export async function syncStatus(): Promise<SyncStatus> {
  * all Stash's (`runPluginTask` → JobManager).
  */
 export async function runPluginTask(
-  task: "Sync" | "Scan",
+  task: "Sync" | "Scan" | "Trailer",
   args: Record<string, unknown> = {}
 ): Promise<string | null> {
   const data = await callGQL<{ runPluginTask: string }>(
@@ -569,23 +569,31 @@ export interface SceneShots {
 
 export interface TrailerResult {
   url: string;
-  status: "ok" | "none" | "nosource" | "error" | "missing" | "off";
+  /**
+   * `ok` has the local file in `url`; `downloading` carries `bytes`/`total`;
+   * `ready` means a `Trailer` task should fetch it; `error` keeps a failed
+   * preview out of the way for an hour.
+   */
+  status:
+    | "ok"
+    | "downloading"
+    | "ready"
+    | "none"
+    | "nosource"
+    | "error"
+    | "missing"
+    | "off";
   cached?: boolean;
   error?: string;
+  /** The upstream mp4, for `ready` and `downloading`. */
+  source?: string;
+  /** Bytes received and the expected total while `downloading` (0 = unknown). */
+  bytes?: number;
+  total?: number;
 }
 
-/**
- * Download one scene's preview trailer into the plugin's assets.
- *
- * The browser cannot fetch it itself: data18 refuses a request without a
- * data18 Referer, and a reader's browser may have no route to DMM's host. The
- * call is synchronous and only made when the reader presses play.
- */
-export async function ensureTrailer(
-  endpoint: string,
-  sceneId: string,
-  url?: string
-): Promise<TrailerResult> {
+/** The trailer cache budget from the plugin settings. */
+async function trailerBudgetMb(): Promise<number> {
   let settings: Record<string, unknown> = {};
   try {
     settings = await readPluginSettings();
@@ -593,6 +601,23 @@ export async function ensureTrailer(
     // The backend's default budget answers.
   }
   const mb = Number.parseInt(String(settings.trailersCacheMb ?? ""), 10);
+  return Number.isFinite(mb) && mb >= 16 ? mb : 2048;
+}
+
+/**
+ * The trailer cache's state for one scene.
+ *
+ * This is a lookup, not a download: the carousel calls it when the reader
+ * presses play and then polls it while a `Trailer` task streams the file, so
+ * a 100 MB preview never blocks an operation and the progress bar survives
+ * closing the modal. The browser cannot fetch the file itself — data18 wants
+ * a Referer it cannot send, and the reader may have no route to the host.
+ */
+export async function ensureTrailer(
+  endpoint: string,
+  sceneId: string,
+  url?: string
+): Promise<TrailerResult> {
   return runPluginOp<TrailerResult>({
     mode: "store",
     op: "trailer.ensure",
@@ -600,8 +625,29 @@ export async function ensureTrailer(
       endpoint,
       scene_id: sceneId,
       url,
-      cache_mb: Number.isFinite(mb) && mb >= 16 ? mb : 2048,
+      cache_mb: await trailerBudgetMb(),
     },
+  });
+}
+
+/**
+ * Queue the Stash job that downloads one preview into the cache.
+ *
+ * The download is a task rather than an operation because Stash's job queue
+ * carries the progress (the plugin writes `\\x01p\\x02` lines on stderr) and
+ * a cancel button; the returned job id is only informational, the carousel
+ * watches `ensureTrailer` instead.
+ */
+export async function downloadTrailer(
+  endpoint: string,
+  sceneId: string,
+  url: string
+): Promise<string | null> {
+  return runPluginTask("Trailer", {
+    endpoint,
+    scene_id: sceneId,
+    url,
+    cache_mb: await trailerBudgetMb(),
   });
 }
 

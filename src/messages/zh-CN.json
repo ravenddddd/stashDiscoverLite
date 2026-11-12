@@ -8,6 +8,7 @@
   "carousel.noShots": "无剧照",
   "carousel.fetchingShots": "获取剧照…",
   "carousel.fetchingTrailer": "获取预告…",
+  "carousel.trailerProgress": "正在下载预告… {done} / {total} MB",
   "carousel.noTrailer": "没有预告片",
   "carousel.playTrailer": "播放预告",
   "carousel.trailerFailed": "预告获取失败",

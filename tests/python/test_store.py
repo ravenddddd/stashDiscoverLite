@@ -1381,7 +1381,7 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(second["trailer"], sample)
         self.assertEqual(media.call_count, 1)
 
-    def test_the_trailer_op_downloads_once(self):
+    def test_the_trailer_op_answers_ready_before_the_task_runs(self):
         from unittest import mock
 
         from backend.store import trailers
@@ -1395,7 +1395,7 @@ class StoreTest(unittest.TestCase):
         trailer_url = "https://cvs.dt18.com/scenes/3/6/2546/137737.mp4"
         with mock.patch.object(
             trailers, "_download", return_value=b"fake-mp4"
-        ):
+        ) as download:
             first = self.run_op(
                 "trailer.ensure",
                 {
@@ -1413,16 +1413,57 @@ class StoreTest(unittest.TestCase):
                 },
             )
 
-        self.assertEqual(first["status"], "ok")
-        self.assertFalse(first.get("cached"))
+        # The lookup must not download: the carousel queues the `Trailer`
+        # task and polls until the row turns `ok`.
+        download.assert_not_called()
+        self.assertEqual(first["status"], "ready")
+        self.assertEqual(first["source"], trailer_url)
+        self.assertEqual(second["status"], "ready")
+        self.assertEqual(first["url"], "")
+
+    def test_the_trailer_task_fills_the_cache_and_the_lookup_answers(self):
+        from unittest import mock
+
+        from backend.store import trailers
+
+        self.upsert(
+            scene(
+                "s1",
+                urls=[{"url": "https://www.data18.com/scenes/3137737"}],
+            )
+        )
+        trailer_url = "https://cvs.dt18.com/scenes/3/6/2546/137737.mp4"
+        conn = self.connect()
+        try:
+            with mock.patch.object(
+                trailers, "_download", return_value=b"fake-mp4"
+            ):
+                done = trailers.download(
+                    conn,
+                    {
+                        "endpoint": ENDPOINT,
+                        "scene_id": "s1",
+                        "url": trailer_url,
+                    },
+                    self.dir,
+                )
+        finally:
+            conn.close()
+
+        self.assertEqual(done["status"], "ok")
         self.assertTrue(
-            first["url"].startswith(
+            done["url"].startswith(
                 "/plugin/stashDiscover-ravend/assets/cache/trailers/"
             )
         )
-        self.assertTrue(second.get("cached"))
-        self.assertEqual(second["url"], first["url"])
-        rel_path = first["url"].split("/assets/", 1)[1]
+        result = self.run_op(
+            "trailer.ensure",
+            {"endpoint": ENDPOINT, "scene_id": "s1", "url": trailer_url},
+        )
+        self.assertEqual(result["status"], "ok")
+        self.assertTrue(result.get("cached"))
+        self.assertEqual(result["url"], done["url"])
+        rel_path = done["url"].split("/assets/", 1)[1]
         self.assertTrue(
             os.path.exists(os.path.join(self.dir, "assets", rel_path))
         )
@@ -1434,7 +1475,7 @@ class StoreTest(unittest.TestCase):
         )
         self.assertEqual(result["status"], "nosource")
 
-    def test_the_trailer_op_accepts_a_dmm_preview(self):
+    def test_the_trailer_download_uses_the_rules_policy(self):
         from unittest import mock
 
         from backend.store import trailers
@@ -1456,21 +1497,26 @@ class StoreTest(unittest.TestCase):
             "https://cc3001.dmm.co.jp/litevideo/freepv/i/ipx/ipx00123/"
             "ipx00123_dmb_w.mp4"
         )
-        with mock.patch.object(
-            trailers, "_download", return_value=b"fake-mp4"
-        ) as download:
-            result = self.run_op(
-                "trailer.ensure",
-                {"endpoint": ENDPOINT, "scene_id": "s1", "url": sample},
-            )
+        conn = self.connect()
+        try:
+            with mock.patch.object(
+                trailers, "_download", return_value=b"fake-mp4"
+            ) as download:
+                result = trailers.download(
+                    conn,
+                    {"endpoint": ENDPOINT, "scene_id": "s1", "url": sample},
+                    self.dir,
+                )
+        finally:
+            conn.close()
 
         self.assertEqual(result["status"], "ok")
         self.assertTrue(result["url"].startswith("/plugin/"))
-        download.assert_called_once_with(
-            sample,
-            {"Referer": "https://www.dmm.co.jp/"},
-            trailers.MAX_TRAILER_BYTES,
-        )
+        called = download.call_args[0]
+        self.assertEqual(called[0], sample)
+        self.assertEqual(called[1], {"Referer": "https://www.dmm.co.jp/"})
+        self.assertEqual(called[2], trailers.MAX_TRAILER_BYTES)
+        self.assertTrue(callable(called[3]))
 
     def test_the_trailer_op_finds_the_preview_when_the_caller_has_none(self):
         from unittest import mock
@@ -1497,15 +1543,13 @@ class StoreTest(unittest.TestCase):
         with mock.patch.object(
             trailers.scrapers, "trailer_only", return_value=sample
         ):
-            with mock.patch.object(
-                trailers, "_download", return_value=b"fake-mp4"
-            ):
-                result = self.run_op(
-                    "trailer.ensure",
-                    {"endpoint": ENDPOINT, "scene_id": "s1"},
-                )
+            result = self.run_op(
+                "trailer.ensure",
+                {"endpoint": ENDPOINT, "scene_id": "s1"},
+            )
 
-        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["status"], "ready")
+        self.assertEqual(result["source"], sample)
 
     def test_the_download_passes_the_rules_headers(self):
         import urllib.request

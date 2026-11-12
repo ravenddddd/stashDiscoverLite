@@ -8,6 +8,7 @@
   "carousel.noShots": "スクリーンショットなし",
   "carousel.fetchingShots": "スクリーンショットを取得中…",
   "carousel.fetchingTrailer": "予告を取得中…",
+  "carousel.trailerProgress": "予告をダウンロード中… {done} / {total} MB",
   "carousel.noTrailer": "予告なし",
   "carousel.playTrailer": "予告を再生",
   "carousel.trailerFailed": "予告を取得できませんでした",

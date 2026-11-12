@@ -376,6 +376,11 @@ body.sdr-modal-metrics.modal-open {
 }
 .sdr-carousel-trailer-play .fa-icon,
 .sdr-carousel-trailer-play .spinner-border { font-size: 28px; }
+.sdr-carousel-trailer-bar {
+  width: min(320px, 60%);
+  height: 6px;
+  margin-top: 2px;
+}
 .sdr-carousel-hero-empty {
   display: flex;
   align-items: center;

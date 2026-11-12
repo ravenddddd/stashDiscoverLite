@@ -8,6 +8,7 @@
   "carousel.noShots": "No screenshots",
   "carousel.fetchingShots": "Fetching screenshots…",
   "carousel.fetchingTrailer": "Fetching trailer…",
+  "carousel.trailerProgress": "Downloading trailer… {done} / {total} MB",
   "carousel.noTrailer": "No trailer",
   "carousel.playTrailer": "Play trailer",
   "carousel.trailerFailed": "Could not fetch the trailer",

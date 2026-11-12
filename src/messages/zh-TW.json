@@ -8,6 +8,7 @@
   "carousel.noShots": "無劇照",
   "carousel.fetchingShots": "取得劇照…",
   "carousel.fetchingTrailer": "取得預告…",
+  "carousel.trailerProgress": "正在下載預告… {done} / {total} MB",
   "carousel.noTrailer": "沒有預告片",
   "carousel.playTrailer": "播放預告",
   "carousel.trailerFailed": "預告取得失敗",

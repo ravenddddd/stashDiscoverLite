@@ -331,9 +331,47 @@ def scan(conn, ctx):
     return {"pages": done_pages, "targets": len(targets)}
 
 
+def trailer(conn, ctx):
+    """Fetch one scene's preview into the cache, reporting progress.
+
+    The carousel starts this job after `trailer.ensure` answers `ready`, so a
+    100 MB preview runs where Stash can show it in the task queue and cancel
+    it, instead of blocking an operation for minutes.
+    """
+    from ..store import trailers
+
+    scrapers.set_config(ctx.stash.config() if ctx.stash is not None else {})
+
+    def report(size, total):
+        if total > 0:
+            _progress(size / float(total))
+
+    result = trailers.download(
+        conn,
+        {
+            "endpoint": str(ctx.arg("endpoint") or ""),
+            "scene_id": str(ctx.arg("scene_id") or "").strip(),
+            "url": str(ctx.arg("url") or "").strip(),
+            "cache_mb": ctx.arg("cache_mb"),
+        },
+        ctx.plugin_dir,
+        on_progress=report,
+    )
+    if result.get("status") == "ok":
+        _progress(1.0)
+    elif result.get("status") == "error":
+        _message("trailer: " + str(result.get("error") or "failed"))
+    log.info("Trailer: {}".format(result.get("status")))
+    return result
+
+
 def run(ctx):
     task = str(ctx.arg("task") or "").strip().lower()
-    handler = {"sync": sync, "scan": scan}.get(task)
+    handler = {
+        "sync": sync,
+        "scan": scan,
+        "trailer": trailer,
+    }.get(task)
     if handler is None:
         raise ValueError("unknown task: {}".format(task or "(empty)"))
     from ..store import schema

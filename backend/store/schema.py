@@ -46,6 +46,10 @@ separate from covers and entity images, and moves today's shot rows and files
 out of `image_files` once. It also gives `trailer_files` a `status`/`error`
 pair so a failed preview is not retried on every play.
 
+v35 gives `trailer_files` a `total_bytes` column and lets a row sit in
+`downloading` while a Stash task fetches it: `bytes` is the progress so far,
+and the carousel polls the row to draw a progress bar.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
@@ -53,7 +57,7 @@ import json
 import os
 import sqlite3
 
-SCHEMA_VERSION = 34
+SCHEMA_VERSION = 35
 
 _TABLES = (
     "scenes",
@@ -297,6 +301,7 @@ CREATE TABLE IF NOT EXISTS trailer_files (
   source_url TEXT PRIMARY KEY,
   rel_path TEXT NOT NULL DEFAULT '',
   bytes INTEGER NOT NULL DEFAULT 0,
+  total_bytes INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'ok',
   error TEXT NOT NULL DEFAULT '',
   fetched_at INTEGER NOT NULL DEFAULT 0,
@@ -673,6 +678,24 @@ def _migrate_v34(conn):
         conn.execute("DELETE FROM image_files WHERE source_url=?", (url,))
 
 
+def _migrate_v35(conn):
+    """v35 adds `trailer_files.total_bytes`, the progress denominator.
+
+    A v34 table already satisfies `_complete`; the column is added in place.
+    Rows written before this version keep `0`, which the read treats as
+    "unknown total".
+    """
+    _create(conn)
+    columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(trailer_files)")
+    }
+    if "total_bytes" not in columns:
+        conn.execute(
+            "ALTER TABLE trailer_files"
+            " ADD COLUMN total_bytes INTEGER NOT NULL DEFAULT 0"
+        )
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
@@ -689,6 +712,7 @@ MIGRATIONS = (
     (32, _migrate_v32),
     (33, _migrate_v33),
     (34, _migrate_v34),
+    (35, _migrate_v35),
 )
 
 
