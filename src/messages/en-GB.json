@@ -389,6 +389,7 @@
   "search.pushFailedLabel": "Failed",
   "search.pushed": "Pushed ✓",
   "search.pushing": "Pushing...",
+  "search.pushSucceeded": "Pushed to {downloader}.",
   "search.results": "Search Results ({count})",
   "search.resultsFiltered": "Search Results ({shown} / {total})",
   "search.search": "Search",

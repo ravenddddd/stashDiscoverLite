@@ -267,6 +267,23 @@ scene.
     source is unreachable; and an "import and ignore" action on the box-only
     entity's page.
 
+## Downloaders
+
+- **Per-push and per-provider options.** The push currently sends only the
+  magnet/`.torrent` URL and an optional save path; both providers accept more
+  that a reader will want: a category (qBittorrent's `category`, Transmission's
+  `labels` on 4.x), whether the torrent starts immediately (`paused`), a
+  default save path, and the provider's own extras (`sequentialDownload`,
+  first/last-piece priority). Shape: one options object through
+  `downloader.push` (`savepath`, `category`, `paused`), per-provider defaults
+  in the downloader section (the selected type's rows), and a per-push
+  override in the result row if the defaults are not enough. Transmission 3.x
+  has no labels, so the category row has to say so (the `session-get` answer
+  carries `rpc-version`). Open: one shared "start paused" default or one per
+  provider; whether a category is required when the downloader has categories;
+  and whether a missing category/label is created or only existing ones are
+  offered.
+
 ## Integrations and security
 
 - **Jackett API key is write-only — parked.** `configuration{plugins}` returns

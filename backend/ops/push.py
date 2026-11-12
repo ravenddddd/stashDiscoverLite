@@ -36,5 +36,6 @@ def run(ctx):
     return {
         "mode": "push_download",
         "ok": True,
+        "downloader": downloader.display_name(cfg),
         "message": "Pushed to downloader",
     }

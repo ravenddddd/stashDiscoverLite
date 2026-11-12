@@ -389,6 +389,7 @@
   "search.pushFailedLabel": "推送失敗",
   "search.pushed": "已推送 ✓",
   "search.pushing": "推送中...",
+  "search.pushSucceeded": "已推送到 {downloader}。",
   "search.results": "搜尋結果 ({count})",
   "search.resultsFiltered": "搜尋結果 ({shown} / {total})",
   "search.search": "搜尋",

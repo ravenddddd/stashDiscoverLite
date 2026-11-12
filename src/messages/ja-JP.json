@@ -389,6 +389,7 @@
   "search.pushFailedLabel": "失敗",
   "search.pushed": "送信済み ✓",
   "search.pushing": "送信中...",
+  "search.pushSucceeded": "{downloader} に追加しました。",
   "search.results": "検索結果 ({count})",
   "search.resultsFiltered": "検索結果 ({shown} / {total})",
   "search.search": "検索",

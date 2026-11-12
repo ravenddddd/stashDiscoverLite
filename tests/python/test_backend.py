@@ -107,6 +107,11 @@ class PushDownloadTest(unittest.TestCase):
         )
         self.assertEqual(push.call_args[0][3], "magnet:?xt=abc")
 
+    def test_the_result_names_the_downloader(self):
+        with mock.patch.object(qbittorrent, "push"):
+            result = push_ops.run(self.ctx(magnet="magnet:?xt=abc"))
+        self.assertEqual(result["downloader"], "qBittorrent")
+
     def test_a_missing_source_reports_an_error(self):
         with mock.patch.object(qbittorrent, "push") as push:
             with self.assertRaises(PluginError) as caught:

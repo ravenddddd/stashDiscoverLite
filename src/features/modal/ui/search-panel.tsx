@@ -232,13 +232,17 @@ function PushButton(props: {
   const onClick = () => {
     if (state !== "idle" && state !== "err") return;
     setState("pushing");
-    runPluginOp({
+    runPluginOp<{ downloader?: string }>({
       mode: "push_download",
       magnet: props.magnet ?? "",
       link: props.link ?? "",
     }).then(
-      () => {
+      (result: { downloader?: string } | null | undefined) => {
         setState("ok");
+        const name = String(result?.downloader || "");
+        handlers?.toast(
+          t("search.pushSucceeded", name ? { downloader: name } : undefined)
+        );
         setTimeout(() => setState("idle"), 2500);
       },
       (error: unknown) => {

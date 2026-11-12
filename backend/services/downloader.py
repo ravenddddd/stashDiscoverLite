@@ -10,10 +10,17 @@ from . import qbittorrent, transmission
 
 PROVIDERS = {"qbittorrent": qbittorrent, "transmission": transmission}
 DEFAULT = "qbittorrent"
+DISPLAY_NAMES = {"qbittorrent": "qBittorrent", "transmission": "Transmission"}
 
 
 def name(cfg):
     return downloader_type(cfg)
+
+
+def display_name(cfg):
+    """The provider name a toast can say, rather than the settings slug."""
+    chosen = name(cfg)
+    return DISPLAY_NAMES.get(chosen, chosen)
 
 
 def provider(cfg):
