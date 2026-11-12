@@ -823,7 +823,10 @@ export function SearchPanel(): unknown {
               <Pagination
                 itemsPerPage={advanced.pageSize}
                 currentPage={page}
-                totalItems={results.items.length}
+                // The pager counts what the table draws: `onlyFree`/
+                // `onlyAlive` can take rows out, and offering a page past
+                // them turns the body empty with the header and pager left.
+                totalItems={visible.length}
                 onChangePage={setPage}
                 pagePopupPlacement="top"
               />

@@ -762,6 +762,37 @@ describe("the search panel", () => {
     expect(titles()).toEqual(["one", "two", "three"]);
   });
 
+  it("pages the rows the filters leave, not the raw result count", async () => {
+    // 100 results, 15 of them free: `onlyFree` leaves two pages of rows, and
+    // the pager must not offer the eight pages of filtered-out rows.
+    const results = Array.from({ length: 100 }, (_, index) => ({
+      title: `SSIS-001 result ${index}`,
+      download_volume: index < 15 ? 0 : 1,
+    }));
+    runPluginOp.mockResolvedValue({ results, count: 100 });
+
+    await startSearch({}, { code: "SSIS-001" });
+    await act(async () => {
+      (
+        document.querySelector('[aria-label="Advanced"]') as HTMLElement
+      ).click();
+    });
+    await settle();
+    await act(async () => {
+      (document.querySelector("[data-sdl-only-free]") as HTMLElement).click();
+    });
+    await settle();
+
+    // The last page the pager offers is page 2; it holds the remaining five.
+    const buttons = document.querySelectorAll(".sdl-search-pager button");
+    const last = buttons[buttons.length - 1] as HTMLButtonElement;
+    await act(async () => {
+      last.click();
+    });
+
+    expect(document.querySelectorAll(".sdl-search-item")).toHaveLength(5);
+  });
+
   it("leaves the list empty when nothing was found", async () => {
     runPluginOp.mockResolvedValue({ results: [], count: 0 });
 
