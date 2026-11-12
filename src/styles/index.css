@@ -1323,6 +1323,10 @@ button.sdl-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   width: 100%;
   justify-content: flex-start;
 }
+/* Bootstrap fills the selected tab with the body colour. Stash's own rows sit
+   on that same colour, so the fill is invisible there; this card is lighter and
+   the fill would read as a dark patch. The underline marks the tab instead. */
+.sdl-cache-tabs.nav-tabs .nav-link.active { background-color: transparent; }
 .setting-section h1 { font-size: 2rem; }
 .setting-section .sub-heading {
   font-size: 0.8rem;
