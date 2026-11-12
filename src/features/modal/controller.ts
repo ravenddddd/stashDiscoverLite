@@ -406,6 +406,14 @@ function preloadImages(urls: readonly string[]): void {
  * The URLs stay in the slide list either way; `localImage` picks the cached
  * file up once the download lands.
  */
+/** One danger toast for a failed screenshot fetch, the trailer's twin. */
+function toastShotsFailed(reason?: string): void {
+  const text = reason
+    ? `${t("carousel.shotsFailed")}: ${reason}`
+    : t("carousel.shotsFailed");
+  actions?.toast(text, { variant: "danger" });
+}
+
 async function probeShots(
   route: string | undefined,
   urls: readonly string[]
@@ -449,6 +457,9 @@ function probeGallery(item: ModalItem): void {
       // Remember the verdict on the item: the next open of the same scene
       // starts with the right badge instead of waiting again.
       if (result?.status) item.shotsStatus = result.status;
+      if (result?.status === "error") {
+        toastShotsFailed(result.error);
+      }
       if (result?.status === "off") {
         // The master switch: no slides, no trailer, no badge.
         useCarousel.getState().setShots("off");
@@ -486,6 +497,7 @@ function probeGallery(item: ModalItem): void {
         "[SDR] shot fetch failed:",
         (error as Error | null)?.message ?? error
       );
+      toastShotsFailed(pluginErrorMessage(error));
       // A failed probe is not a reason to keep the fetching label up.
       useCarousel.getState().setShots("none");
       flush();
@@ -581,6 +593,7 @@ async function refreshCurrentScene(): Promise<void> {
         "[SDR] refresh shots failed:",
         (error as Error | null)?.message ?? error
       );
+      toastShotsFailed(pluginErrorMessage(error));
     }
     actions?.toast(t("modal.refreshed"));
   } catch (error) {

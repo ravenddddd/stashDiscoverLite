@@ -7,6 +7,7 @@
   "carousel.noCover": "無封面圖片",
   "carousel.noShots": "無劇照",
   "carousel.fetchingShots": "取得劇照…",
+  "carousel.shotsFailed": "取得劇照失敗",
   "carousel.fetchingTrailer": "取得預告…",
   "carousel.trailerProgress": "正在下載預告… {done} / {total} MB",
   "carousel.noTrailer": "沒有預告片",

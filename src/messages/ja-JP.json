@@ -7,6 +7,7 @@
   "carousel.noCover": "カバー画像なし",
   "carousel.noShots": "スクリーンショットなし",
   "carousel.fetchingShots": "スクリーンショットを取得中…",
+  "carousel.shotsFailed": "スクリーンショットを取得できませんでした",
   "carousel.fetchingTrailer": "予告を取得中…",
   "carousel.trailerProgress": "予告をダウンロード中… {done} / {total} MB",
   "carousel.noTrailer": "予告なし",
