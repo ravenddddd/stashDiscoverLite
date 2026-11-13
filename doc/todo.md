@@ -372,6 +372,26 @@ scene.
     hand; no automatic verification until it grows one.
   - qBittorrent before 4.3 (and some reverse proxies) lack
     `getDirectoryContent`; the probe reports it as unreachable.
+  - **One mapping per provider is enough for now (2026-11-14).** A downloader
+    can be configured with several save paths, and a category (qBittorrent)
+    or label (Transmission) can carry a path of its own. The mapping is a
+    single `(from, to)` pair per provider, so the day the push starts sending
+    a category, two downloads from the same provider can land in folders one
+    pair cannot describe. The shape to grow into: key the pair by the save
+    path or by category/label and resolve it from the ledger row, which
+    already records `save_path`. Parked until the push actually sends one.
+  - **A probe torrent cannot replace the marker (tried 2026-11-14).** Making
+    the probe provider-neutral by adding a torrent with one empty file was
+    built and tested against a live qBittorrent: libtorrent rejects a
+    zero-length torrent outright (`torrents/add` answers 415, "not a valid
+    torrent file", with either an empty `pieces` or a placeholder one), and a
+    one-byte torrent is accepted but its file is never created without data
+    to fetch (`stalledDL`, progress 0; `skip_checking` changes nothing). A
+    probe torrent would need a web seed (BEP19) pointing at an HTTP URL the
+    *downloader* can reach — a new and fragile setting, because Stash's
+    in-container address is not necessarily reachable from the client. So the
+    marker stays qBittorrent-only and Transmission keeps "connect without the
+    test".
 
 ## Integrations and security
 

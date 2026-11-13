@@ -7,8 +7,8 @@ sees exactly what Stash sees — write a uniquely named file into the folder the
 reader chose on Stash's side, then ask the downloader to list *its* save path
 and look for that name. Seeing it back means both sides opened the directory.
 
-qBittorrent is the only provider with a listing call; Transmission's mapping
-is entered by hand. The marker is removed on every path out.
+qBittorrent is the only provider with a listing call; Transmission can only
+take the pair unverified. The marker is removed on every path out.
 """
 
 import os
@@ -29,6 +29,10 @@ def _name(path):
 
 def _failure(error, **extra):
     return {"ok": False, "error": error, **extra}
+
+
+def _truthy(value):
+    return str(value or "").strip().lower() in ("1", "true", "yes", "on")
 
 
 def run(ctx):
@@ -53,6 +57,11 @@ def run(ctx):
 
     stashes = importer.stash_paths(ctx.stash)
     in_library = bool(importer.library_path(stash_path, stashes))
+    # A library path may be named relatively (`data`); this process runs with
+    # the plugin directory as its cwd, so the folder has to be resolved the
+    # way Stash would before anything is written into it.
+    info = importer.system_info(ctx.stash)
+    root = importer.filesystem_path(stash_path, info.get("workingDir"))
     base = {
         "provider": provider,
         "downloader_path": downloader_path,
@@ -60,16 +69,25 @@ def run(ctx):
         "stashes": stashes,
         "in_library": in_library,
     }
-    if not os.path.exists(stash_path):
+    if not os.path.exists(root):
         return _failure("missing", **base)
-    if not os.path.isdir(stash_path):
+    if not os.path.isdir(root):
         return _failure("not_dir", **base)
+    if _truthy(ctx.arg("skip_test", "")):
+        # No marker is written: the pair is saved as given, unverified. For a
+        # Stash that cannot write to the folder, or a provider with no listing.
+        return {
+            "ok": True,
+            "tested": False,
+            "warning": "" if in_library else "not_in_library",
+            **base,
+        }
     if provider != "qbittorrent":
         # No listing call to read the marker back with.
         return _failure("unsupported", **base)
 
     marker = PROBE_PREFIX + uuid.uuid4().hex[:10] + ".txt"
-    target = os.path.join(stash_path, marker)
+    target = os.path.join(root, marker)
     try:
         with open(target, "w", encoding="utf-8") as handle:
             handle.write("stashDiscoverLite path probe\n")
@@ -102,6 +120,7 @@ def run(ctx):
         # named the way a configured library is.
         return {
             "ok": True,
+            "tested": True,
             "marker": marker,
             "warning": "" if in_library else "not_in_library",
             **base,

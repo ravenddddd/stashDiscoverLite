@@ -579,16 +579,6 @@ function PluginSettingsSection(): unknown {
                 onApply={(next) => save(downloaderPassKey, next)}
               />
             </Setting>
-            <Setting
-              heading={t("dp.settings.autoScan")}
-              sub={t("dp.settings.autoScanHint")}
-            >
-              <Switch
-                id="sdl-dp-auto-scan"
-                checked={settingFlag(value.autoScan ?? value.autoImport)}
-                onChange={(on) => save("autoScan", on)}
-              />
-            </Setting>
             {/* The downloader and Stash often mount the same folder under
                 different paths; the test proves the pair before saving it. */}
             <Setting
@@ -610,35 +600,52 @@ function PluginSettingsSection(): unknown {
                 onSave={save}
               />
             </Setting>
-            <Setting
-              heading={t("dp.settings.importMetadata")}
-              sub={t("dp.settings.importMetadataHint")}
-            >
-              <Switch
-                id="sdl-dp-import-metadata"
-                checked={settingFlag(value.importMetadata, true)}
-                onChange={(on) => save("importMetadata", on)}
-              />
-            </Setting>
-            <Setting
-              heading={t("dp.settings.importOptions")}
-              sub={t("dp.settings.importOptionsHint")}
-            >
-              <ImportIdentifySetting />
-            </Setting>
-            <Setting
-              heading={t("dp.settings.importGenerate")}
-              sub={t("dp.settings.importGenerateHint")}
-            >
-              <Switch
-                id="sdl-dp-import-generate"
-                checked={settingFlag(value.importGenerate)}
-                onChange={(on) => save("importGenerate", on)}
-              />
-            </Setting>
           </>
         ) : null}
         {note ? <Setting heading="">{note}</Setting> : null}
+      </SettingSection>
+      <SettingSection
+        heading={t("dp.settings.scanSection")}
+        sub={t("dp.settings.scanSectionHint")}
+      >
+        {/* What a finished download does, and what the source is allowed to
+            write: the scan itself, then the metadata half. */}
+        <Setting
+          heading={t("dp.settings.autoScan")}
+          sub={t("dp.settings.autoScanHint")}
+        >
+          <Switch
+            id="sdl-dp-auto-scan"
+            checked={settingFlag(value.autoScan ?? value.autoImport)}
+            onChange={(on) => save("autoScan", on)}
+          />
+        </Setting>
+        <Setting
+          heading={t("dp.settings.importMetadata")}
+          sub={t("dp.settings.importMetadataHint")}
+        >
+          <Switch
+            id="sdl-dp-import-metadata"
+            checked={settingFlag(value.importMetadata, true)}
+            onChange={(on) => save("importMetadata", on)}
+          />
+        </Setting>
+        <Setting
+          heading={t("dp.settings.importOptions")}
+          sub={t("dp.settings.importOptionsHint")}
+        >
+          <ImportIdentifySetting />
+        </Setting>
+        <Setting
+          heading={t("dp.settings.importGenerate")}
+          sub={t("dp.settings.importGenerateHint")}
+        >
+          <Switch
+            id="sdl-dp-import-generate"
+            checked={settingFlag(value.importGenerate)}
+            onChange={(on) => save("importGenerate", on)}
+          />
+        </Setting>
       </SettingSection>
     </>
   );

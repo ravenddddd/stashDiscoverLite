@@ -18,6 +18,10 @@ vi.mock("@/api/path-probe", () => ({
   probeDownloadPath: (...args: unknown[]) =>
     probeApi.probeDownloadPath(...args),
 }));
+const toastApi = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/ui/toast", () => ({
+  toast: (...args: unknown[]) => toastApi.toast(...args),
+}));
 
 import { ImportPathSetting } from "@/features/settings/import-path";
 
@@ -51,9 +55,23 @@ function button(
   );
 }
 
+/** The row's button opens the explanation; the modal's button runs it. */
+async function answerDialog(label = "Test"): Promise<void> {
+  const modal = document.querySelector(".modal.show");
+  const target = [...(modal?.querySelectorAll("button") ?? [])].find(
+    (node) => node.textContent === label
+  );
+  await act(async () => {
+    (target as HTMLButtonElement).click();
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
 beforeEach(() => {
   setLocale("");
   probeApi.probeDownloadPath.mockReset();
+  toastApi.toast.mockReset();
   installReactDom();
 });
 
@@ -74,10 +92,12 @@ describe("the import path mapping row", () => {
       button(container, "Test")?.click();
       await Promise.resolve();
     });
+    await answerDialog();
     expect(probeApi.probeDownloadPath).toHaveBeenCalledWith("/download");
     expect(onSave).toHaveBeenCalledWith("qbittorrentImportFrom", "/downloads");
     expect(onSave).toHaveBeenCalledWith("qbittorrentImportTo", "/download");
-    expect(container.textContent).toContain("Connected");
+    // A clean pass is silent: the state tag and the pair already say it.
+    expect(toastApi.toast).not.toHaveBeenCalled();
   });
 
   it("warns when the folder is visible but not in a library", async () => {
@@ -95,8 +115,11 @@ describe("the import path mapping row", () => {
       button(container, "Test")?.click();
       await Promise.resolve();
     });
+    await answerDialog();
     expect(onSave).not.toHaveBeenCalled();
-    expect(container.textContent).toContain("library paths");
+    expect(String(toastApi.toast.mock.calls[0]?.[0])).toContain(
+      "library paths"
+    );
   });
 
   it("says a folder Stash cannot see is missing", async () => {
@@ -110,8 +133,10 @@ describe("the import path mapping row", () => {
       button(container, "Test")?.click();
       await Promise.resolve();
     });
-    expect(container.textContent).toContain("/nope");
-    expect(container.textContent).toContain("cannot see");
+    await answerDialog();
+    const said = String(toastApi.toast.mock.calls[0]?.[0]);
+    expect(said).toContain("/nope");
+    expect(said).toContain("cannot see");
   });
 
   it("says when the downloader cannot verify at all", async () => {
@@ -125,6 +150,30 @@ describe("the import path mapping row", () => {
       button(container, "Test")?.click();
       await Promise.resolve();
     });
-    expect(container.textContent).toContain("directory listing");
+    await answerDialog();
+    expect(String(toastApi.toast.mock.calls[0]?.[0])).toContain(
+      "directory listing"
+    );
+  });
+
+  it("saves a pair without the marker when asked to", async () => {
+    probeApi.probeDownloadPath.mockResolvedValue({
+      ok: true,
+      tested: false,
+      provider: "qbittorrent",
+      downloader_path: "/downloads",
+      stash_path: "/download",
+    });
+    const { container, onSave } = await mount();
+    await act(async () => {
+      button(container, "Test")?.click();
+      await Promise.resolve();
+    });
+    await answerDialog("Connect without the test");
+    expect(probeApi.probeDownloadPath).toHaveBeenCalledWith("/download", {
+      skipTest: true,
+    });
+    expect(onSave).toHaveBeenCalledWith("qbittorrentImportTo", "/download");
+    expect(toastApi.toast).not.toHaveBeenCalled();
   });
 });

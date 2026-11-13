@@ -181,6 +181,39 @@ def _hashes_form(hashes):
     return {"hashes": "|".join(str(item) for item in (hashes or []) if str(item or ""))}
 
 
+def _added(status, body):
+    """`(accepted, added id)` for an add answer.
+
+    qBittorrent ≤5.2 answers 200 with "Ok."/"Fails."; 5.3 answers 202 with a
+    JSON summary, and an empty added_torrent_ids with pending_count > 0 still
+    means the torrent was queued and will appear a moment later. Only a
+    summary where everything failed counts as a failure.
+    """
+    accepted = 200 <= status < 300
+    added = ""
+    if accepted and status == 202:
+        try:
+            summary = json.loads(body)
+            accepted = not (
+                int(summary.get("failure_count") or 0) > 0
+                and int(summary.get("pending_count") or 0) == 0
+                and int(summary.get("success_count") or 0) == 0
+            )
+            ids = summary.get("added_torrent_ids") or []
+            if isinstance(ids, list) and ids and isinstance(ids[0], str):
+                added = ids[0]
+        except (AttributeError, TypeError, ValueError):
+            pass
+    elif accepted and status == 200:
+        # qBittorrent ≤5.2 answers a rejected add with 200 and "Fails." —
+        # the same body `_login` already reads as a failure. An empty or
+        # unknown body stays a success: some versions answer 200 with
+        # nothing and rejecting them would break those pushes.
+        if (body or "").strip().lower().startswith("fail"):
+            accepted = False
+    return accepted, added
+
+
 def push(base_url, username, password, source, savepath=""):
     """Add one torrent; raises PluginError unless qBittorrent accepted it.
 
@@ -204,32 +237,7 @@ def push(base_url, username, password, source, savepath=""):
         headers={"Cookie": cookie},
         timeout=15,
     )
-    # qBittorrent ≤5.2 answers 200 with "Ok."/"Fails."; 5.3 answers 202 with a
-    # JSON summary, and an empty added_torrent_ids with pending_count > 0 still
-    # means the torrent was queued and will appear a moment later. Only a
-    # summary where everything failed counts as a failure.
-    accepted = 200 <= status < 300
-    added = ""
-    if accepted and status == 202:
-        try:
-            summary = json.loads(body)
-            accepted = not (
-                int(summary.get("failure_count") or 0) > 0
-                and int(summary.get("pending_count") or 0) == 0
-                and int(summary.get("success_count") or 0) == 0
-            )
-            ids = summary.get("added_torrent_ids") or []
-            if isinstance(ids, list) and ids and isinstance(ids[0], str):
-                added = ids[0]
-        except (AttributeError, TypeError, ValueError):
-            pass
-    elif accepted and status == 200:
-        # qBittorrent ≤5.2 answers a rejected add with 200 and "Fails." —
-        # the same body `_login` already reads as a failure. An empty or
-        # unknown body stays a success: some versions answer 200 with
-        # nothing and rejecting them would break those pushes.
-        if (body or "").strip().lower().startswith("fail"):
-            accepted = False
+    accepted, added = _added(status, body)
     if not accepted:
         raise PluginError(
             "qb.addFailed", status=status, detail=body[:200]

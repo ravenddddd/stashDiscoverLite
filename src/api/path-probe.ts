@@ -26,13 +26,17 @@ export interface PathProbeResult {
   in_library?: boolean;
   /** `not_in_library`: visible, but the import would scan nothing. */
   warning?: string;
+  /** False when the pair was saved without the marker (read-only Stash). */
+  tested?: boolean;
 }
 
 export async function probeDownloadPath(
-  stashPath: string
+  stashPath: string,
+  options: { skipTest?: boolean } = {}
 ): Promise<PathProbeResult> {
   return runPluginOp<PathProbeResult>({
     mode: "path_probe",
     stash_path: stashPath,
+    ...(options.skipTest ? { skip_test: true } : {}),
   });
 }

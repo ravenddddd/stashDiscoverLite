@@ -12,7 +12,17 @@
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { probeDownloadPath, type PathProbeResult } from "@/api/path-probe";
 import { t } from "@/lib/i18n";
-import { Button, FormControl, Spinner } from "@/native/stash";
+import { toast } from "@/ui/toast";
+import {
+  Badge,
+  Button,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+  Spinner,
+} from "@/native/stash";
 import { React } from "@/ui/react";
 import { PathPicker } from "./path-picker";
 
@@ -30,8 +40,10 @@ function keysFor(provider: string): [string, string] {
   return KEYS[provider] ?? QB_KEYS;
 }
 
-/** The sentence for a probe answer. */
-function resultText(result: PathProbeResult): { text: string; ok: boolean } {
+/** The sentence for a probe answer; a clean success needs none. */
+function resultText(
+  result: PathProbeResult
+): { text: string; ok: boolean } | null {
   if (result.ok && result.warning === "not_in_library") {
     return {
       text: t("dp.path.notInLibrary", {
@@ -41,15 +53,9 @@ function resultText(result: PathProbeResult): { text: string; ok: boolean } {
       ok: false,
     };
   }
-  if (result.ok) {
-    return {
-      text: t("dp.path.ok", {
-        from: result.downloader_path ?? "",
-        to: result.stash_path ?? "",
-      }),
-      ok: true,
-    };
-  }
+  // A clean pass is already visible: the tag turns 已保存 and the pair is on
+  // the row. Saying it again in a sentence only adds noise.
+  if (result.ok) return null;
   const path = result.stash_path ?? "";
   switch (result.error) {
     case "missing":
@@ -100,28 +106,41 @@ export function ImportPathSetting(props: {
   onSave(key: string, value: unknown): void;
 }): unknown {
   const [fromKey, toKey] = keysFor(props.provider);
-  const [draft, setDraft] = React.useState(props.stashPath);
   const [picking, setPicking] = React.useState(false);
+  const [asking, setAsking] = React.useState(false);
   const [testing, setTesting] = React.useState(false);
   const [result, setResult] = React.useState<PathProbeResult | null>(null);
 
-  React.useEffect(() => {
-    setDraft(props.stashPath);
-  }, [props.stashPath, props.provider]);
+  const target = props.stashPath.trim();
 
-  const test = (): void => {
-    const target = draft.trim();
+  /** Answers go to a toast: the row itself only carries the state tag. */
+  const announce = (next: PathProbeResult): void => {
+    const sentence = resultText(next);
+    if (sentence) toast(sentence.text, { variant: "danger" });
+  };
+
+  /**
+   * `skip` saves the pair without the marker: a Stash that cannot write to
+   * the folder cannot take it, and the reader should still be able to save.
+   */
+  const test = (skip = false): void => {
+    setAsking(false);
     if (!target) {
-      setResult({ error: "needs_path" });
+      const sentence = resultText({ error: "needs_path" });
+      if (sentence) toast(sentence.text, { variant: "danger" });
       return;
     }
     setTesting(true);
     setResult(null);
-    probeDownloadPath(target)
+    (skip
+      ? probeDownloadPath(target, { skipTest: true })
+      : probeDownloadPath(target)
+    )
       .then((next) => {
         setResult(next);
-        // A mapping that the import cannot scan with is not saved: the row
-        // names the library problem instead.
+        announce(next);
+        // A mapping that the import cannot scan with is not saved: the tag
+        // and the toast name the library problem instead.
         if (
           next.ok &&
           !next.warning &&
@@ -132,32 +151,52 @@ export function ImportPathSetting(props: {
           props.onSave(toKey, next.stash_path);
         }
       })
-      .catch((error: unknown) =>
-        setResult({ error: "failed", detail: pluginErrorMessage(error) })
-      )
+      .catch((error: unknown) => {
+        const next = {
+          error: "failed",
+          detail: pluginErrorMessage(error),
+        } as PathProbeResult;
+        setResult(next);
+        announce(next);
+      })
       .finally(() => setTesting(false));
   };
-
-  const sentence = result ? resultText(result) : null;
+  // What the tag in front of the pair says: a failed test outranks an old
+  // saved pair, because it is the thing the reader has to look at.
+  const state = testing
+    ? "testing"
+    : result && !result.ok
+      ? "failed"
+      : props.mappedFrom && props.stashPath
+        ? "saved"
+        : "missing";
+  const STATE: Record<string, { variant: string; key: string }> = {
+    testing: { variant: "info", key: "dp.path.stateTesting" },
+    failed: { variant: "danger", key: "dp.path.stateFailed" },
+    saved: { variant: "success", key: "dp.path.stateSaved" },
+    missing: { variant: "secondary", key: "dp.path.stateMissing" },
+  };
 
   return (
     <div className="sdl-import-path">
       <div className="sdl-import-row">
-        <FormControl
-          className="input-control sdl-import-input"
-          type="text"
-          value={draft}
-          placeholder={t("dp.settings.importMapStash")}
-          onChange={(event: Event) => {
-            setDraft((event.target as HTMLInputElement).value);
-            setResult(null);
-          }}
-          onBlur={() => props.onSave(toKey, draft.trim())}
-        />
+        <Badge variant={STATE[state]?.variant}>
+          {t(STATE[state]?.key ?? "dp.path.stateMissing")}
+        </Badge>
+        <span
+          className="sdl-import-target"
+          title={`${props.mappedFrom || "—"} → ${props.stashPath || "—"}`}
+        >
+          {props.mappedFrom || "—"} → {props.stashPath || "—"}
+        </span>
         <Button variant="secondary" onClick={() => setPicking(true)}>
           {t("dp.settings.importMapPick")}
         </Button>
-        <Button variant="primary" disabled={testing} onClick={test}>
+        <Button
+          variant="primary"
+          disabled={testing || !target}
+          onClick={() => setAsking(true)}
+        >
           {testing ? (
             <Spinner animation="border" size="sm" role="status" />
           ) : (
@@ -165,30 +204,44 @@ export function ImportPathSetting(props: {
           )}
         </Button>
       </div>
-      {props.mappedFrom && props.stashPath ? (
-        <div className="sdl-import-mapped">
-          {t("dp.path.saved", {
-            from: props.mappedFrom,
-            to: props.stashPath,
-          })}
-        </div>
-      ) : null}
-      {sentence ? (
-        <div
-          className={
-            "sdl-import-result" + (sentence.ok ? " is-ok" : " is-error")
-          }
+      {asking ? (
+        <Modal
+          show
+          onHide={() => setAsking(false)}
+          centered
+          className="sdl-path-picker"
         >
-          {sentence.text}
-        </div>
+          <ModalHeader
+            closeButton
+            closeLabel={t("dp.pick.close")}
+            onHide={() => setAsking(false)}
+          >
+            <ModalTitle>{t("dp.path.testTitle")}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <p>{t("dp.path.testNote")}</p>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="secondary" onClick={() => setAsking(false)}>
+              {t("dp.pick.cancel")}
+            </Button>
+            <Button variant="secondary" onClick={() => test(true)}>
+              {t("dp.path.testSkip")}
+            </Button>
+            <Button variant="primary" onClick={() => test(false)}>
+              {t("dp.path.testRun")}
+            </Button>
+          </ModalFooter>
+        </Modal>
       ) : null}
       {picking ? (
         <PathPicker
-          start={draft}
+          start={target}
           onClose={() => setPicking(false)}
           onPick={(path) => {
-            setDraft(path);
+            // Clearing removes the whole pair; half a mapping converts nothing.
             props.onSave(toKey, path);
+            if (!path) props.onSave(fromKey, "");
             setPicking(false);
             setResult(null);
           }}

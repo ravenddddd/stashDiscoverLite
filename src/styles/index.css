@@ -1631,46 +1631,32 @@ a.sdl-source-count:hover { color: var(--sdl-sx-tx1b); }
 .sdl-import-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 8px;
+  flex-wrap: nowrap;
   justify-content: flex-end;
+  max-width: 100%;
 }
-.sdl-import-row .sdl-import-input {
-  width: min(22rem, 60vw);
-}
-.sdl-import-mapped,
-.sdl-import-result {
-  font-size: 12.5px;
-  opacity: 0.85;
-  text-align: right;
-  max-width: 34rem;
-}
-.sdl-import-result.is-ok {
-  color: var(--success, #3fa45b);
-  opacity: 1;
-}
-.sdl-import-result.is-error {
-  color: var(--danger, #d9534f);
-  opacity: 1;
-}
-.sdl-path-picker .sdl-path-current {
-  font-family: var(--bs-font-monospace, monospace);
+.sdl-import-target {
   font-size: 13px;
+  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The buttons keep their own width; the path gives way instead. */
+.sdl-import-row .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.sdl-path-picker .sdl-path-input {
   margin-bottom: 8px;
-  word-break: break-all;
 }
-.sdl-path-picker .sdl-path-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: 45vh;
-  overflow-y: auto;
-}
-.sdl-path-picker .sdl-path-list .btn {
-  padding: 2px 0;
-  font-size: 13px;
-  text-align: left;
-  word-break: break-all;
+.sdl-path-picker .sdl-path-roots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
 }
 .sdl-path-picker .sdl-path-empty,
 .sdl-path-picker .sdl-path-error {
@@ -1718,6 +1704,11 @@ a.sdl-source-count:hover { color: var(--sdl-sx-tx1b); }
   align-items: center;
   gap: 10px;
   font-size: 13px;
+}
+/* Every button the plugin renders carries this class (see native/stash.ts):
+   a translated label must not break onto two lines in a narrow column. */
+.sdl-btn {
+  white-space: nowrap;
 }
 /* The same field inside the confirmation dialog, where there is room. */
 .sdl-confirm-modal .sdl-db-reset-word {

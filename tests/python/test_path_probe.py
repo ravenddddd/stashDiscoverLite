@@ -146,6 +146,39 @@ class ProbeTest(unittest.TestCase):
             result = self.run_probe()
         self.assertEqual(result["error"], "no_write")
 
+    def test_skip_test_saves_the_pair_without_writing(self):
+        with mock.patch.object(
+            qbittorrent, "default_save_path", return_value="/downloads"
+        ), mock.patch("builtins.open") as opener, mock.patch.object(
+            qbittorrent, "list_directory"
+        ) as listing:
+            result = path_probe.run(
+                ProbeCtx(
+                    QB,
+                    {"stash_path": self.dir, "skip_test": "true"},
+                    [self.dir],
+                )
+            )
+        self.assertTrue(result["ok"])
+        self.assertFalse(result["tested"])
+        self.assertEqual(result["downloader_path"], "/downloads")
+        self.assertEqual(result["stash_path"], self.dir)
+        # No write, no listing: a read-only Stash still gets a pair.
+        opener.assert_not_called()
+        listing.assert_not_called()
+
+    def test_skip_test_does_not_need_a_listing_provider(self):
+        with mock.patch.object(
+            transmission, "default_save_path", return_value="/downloads"
+        ):
+            result = path_probe.run(
+                ProbeCtx(
+                    TR, {"stash_path": self.dir, "skip_test": "1"}, [self.dir]
+                )
+            )
+        self.assertTrue(result["ok"])
+        self.assertFalse(result["tested"])
+
     def test_a_client_without_a_listing_is_unsupported(self):
         with mock.patch.object(
             transmission, "default_save_path", return_value="/downloads"

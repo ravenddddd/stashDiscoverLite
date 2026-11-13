@@ -225,7 +225,25 @@ function forwardChild(
   return component as unknown as (props: Record<string, unknown>) => unknown;
 }
 
-export const Button = forwardComponent("Button");
+/**
+ * A React-Bootstrap button whose label never wraps.
+ *
+ * Plugin labels follow the interface language, and a narrow settings column
+ * broke two-word labels (「参照…」「テスト」) onto two lines. Every plugin
+ * button carries `sdl-btn`, so the fix is one CSS rule instead of a className
+ * at every call site; Stash's own buttons are untouched.
+ */
+export const Button = ((): ((props: Record<string, unknown>) => unknown) => {
+  const component = React.forwardRef(
+    (props: Record<string, unknown>, ref: unknown) => {
+      const Component = libraries()?.Bootstrap?.Button;
+      if (!Component) return null;
+      const className = [props.className, "sdl-btn"].filter(Boolean).join(" ");
+      return React.createElement(Component, { ...props, className, ref });
+    }
+  );
+  return component as unknown as (props: Record<string, unknown>) => unknown;
+})();
 export const Carousel = bootstrapComponent("Carousel");
 export const CarouselItem = bootstrapChild("Carousel", "Item");
 export const ButtonGroup = bootstrapComponent("ButtonGroup");
