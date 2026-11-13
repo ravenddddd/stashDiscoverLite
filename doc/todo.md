@@ -259,7 +259,12 @@ scene.
     whether the count clears only on close or on reload, and whether the badge
     is stale-high or stale-visible-at-zero. Then publish the count from the
     same store update that changes it, or move the badge onto its own
-    subscription rather than the whole footer.
+    subscription rather than the whole footer. Reported again 2026-11-13 on
+    the live instance: it is not only slow to clear, the number is sometimes
+    simply wrong — the same reproduce-first pass applies, and the two stale
+    paths above are the first suspects. One more: the count is a footer
+    publish, so any early return in `renderTabContent` (no source, a failed
+    read) can leave the previous entity's number in place.
 
 ## Entities
 
@@ -296,8 +301,23 @@ scene.
   server-side overlay into `Ctx.config`, `secret.status/set/clear` ops with an
   allowlist, a settings row that never puts the key in an input's `value`, and a
   first-load migration. This is write-only to the browser, not encryption.
-- **SortableJS adds ~128 KB** to the unminified bundle — the minify decision is
-  due.
+- **Minification: a release switch, not a dev default.** SortableJS adds
+  ~128 KB, but `minify` is an **output** option in esbuild (it rewrites the
+  whole dependency graph into one file), so the choice is for the bundle, not
+  for one dependency. Measured 2026-11-13 with the build's own flags
+  (es2019, iife, one output): 939,977 B now (gzip 197,283) → 675,429 B with
+  whitespace+syntax only → **516,043 B with `minify: true`** (gzip 142,863)
+  → 541,285 B with `minify: true` + `keepNames`. So ~424 KB, not 128 KB.
+  What it does and does not touch: unit tests run on the sources (vitest),
+  the artifact test only requires the bundle to parse (`new Function`) and
+  the naming-residue tests match string literals, which survive — but the
+  built bundle is exactly what a dev-install loads, and minifying it costs
+  function names and line numbers for devtools breakpoints and stacks
+  (`keepNames` restores the names only). Plan: `build.mjs` takes a flag
+  (`SDL_MINIFY=1`), the dev loop keeps the readable output, the publish step
+  builds with it, and CI (or the pre-publish run) builds minified once and
+  runs the artifact tests plus an E2E smoke — so a minify-only break is not
+  first seen by an installer. CSS is a separate output; Python is untouched.
 
 ## Media scrapers (shots and trailers)
 
@@ -333,6 +353,25 @@ and data18's host also needs a Referer a `<video>` could not send.
 
 Remaining:
 
+- **Route names say who fetches, and a cached file should win.** Raised
+  2026-11-13: "direct" and "cache" read as *where the bytes come from*, but
+  they mean *who fetches* — the browser directly, or the Stash host pulling
+  it into the shot pool. The consequence is that with `prefer-direct` and a
+  file already in the pool, `fetch` returns the source URL without looking
+  at the pool (`_local_urls` is gated on `_needs_cache`): the cached copy
+  only serves as the fallback when the browser probe fails, and otherwise
+  sits there counting against the budget until LRU drops it. Proposed: in an
+  auto route, consult the pool first — a `status='ok'` row whose file exists
+  answers with the plugin asset (touching `accessed_at`), and only a miss
+  falls back to the direct/cache preference. Decide before building: what
+  the returned `route` is when the file was a hit (the settings chain column
+  currently derives "browser direct / server cache" from policy, verdict and
+  route, and would have to say "cache" for a hit); whether the browser probe
+  still runs at all when the file exists; what a pooled hit does to the
+  `shotsRoute: direct` promise ("direct never writes the shot cache" — a
+  read-only hit writes nothing, but the label already says "cache"); and
+  whether the reader gets a fifth option ("use the cache when it has it")
+  instead of changing what `prefer-direct` means.
 - **Custom rule editing.** The chain's order and per-rule disable landed
   2026-11-12: SortableJS reorders the rows, a switch disables one, and the
   `scraperChain` plugin setting (`{order, disabled}`) is read by every
@@ -346,6 +385,27 @@ Remaining:
   cannot express (data18's old constructed-URL fallback was dropped rather
   than scripted; add the mechanism when a real rule needs it).
 
+- **data18 search for scenes without a data18 link.** A fair share of the
+  library's scenes exist on data18 while their stash-box record carries no
+  data18 URL, so the rule never matches and the scene keeps no shots. Idea
+  (raised 2026-11-13): when no data18 link exists, search data18 by the
+  scene's title, take the first result, and scrape it when the title is close
+  enough. What the work involves: `find()` receives links only, so the
+  dialog's scene title (and release date, and maybe the studio) would have to
+  reach the engine; the rule format gains a `search` block (a URL template
+  with the query, an extraction for result links, and the title/date to
+  compare); the candidate link is confirmed by a normalised title comparison
+  (lowercase, punctuation stripped, token overlap or Levenshtein above a
+  threshold) and, when both sides have one, a release date within a few days.
+  Cache the resolved URL on the scene row with its time (one search per
+  scene, and a negative result that is not retried every open), and keep the
+  box's own links as the source of truth — a search hit is a fallback, never
+  a rewrite. Risks to decide before building: a title collision picking the
+  wrong scene (the threshold and whether the dialog shows which data18 page
+  was used), JAV titles on the box vs data18's English titles (the reason a
+  plain equality test would fail and the reason to weigh token overlap over
+  edit distance), the extra requests per scene (search + page; the data18
+  rate limit), and whether the reader can opt out or pin a URL by hand.
 - **MGStage (shots and trailers).** A JAV storefront like DMM; a scene's link
   is `https://www.mgstage.com/product/product_detail/<code>/`. Measured
   2026-11-12: 1 of 300 stored JavStash rows carried an mgstage link, and that
@@ -427,10 +487,108 @@ Remaining:
   test instance on 2026-11-12: Stash's asset route answers a Range request
   (206), so seeking works; and it is **not** anonymous — a request without the
   session or the API key gets 401, so the plugin's assets are no more open
-  than Stash itself. Still open: whether a plugin update clears `assets/`
-  (the ledger would then point at missing files, which `lookup` already
-  drops), and what a cancelled job should do to its `downloading` row (today
-  it is trusted until the ten-minute TTL expires).
+  than Stash itself. Two facts settled by the 2026-11-13 installs: a **plugin
+  update keeps the directory** (it unpacks over it — the shot pool, the
+  trailer files, the image cache and `data/sdl.sqlite3` all survived a dozen
+  reinstalls); an **uninstall deletes the package directory**, so `data/`
+  (decisions, catalog, mirrors, request log) and every cache file go with it —
+  the entity states survive, being Stash custom fields (see the backup entry
+  below). Still open: what a cancelled job should do to its `downloading` row
+  (today it is trusted until the ten-minute TTL expires).
+- **Fill: a page the store does not have yet.** Raised 2026-11-13 after
+  measuring the live instance: a box page request is not cheap — `queryScenes`
+  averaged **3.85 s** (24 calls) and `queryScenes.count` **3.0 s** (7 calls) in
+  the log window — and today `catalog.stream` fetches the missing page inside
+  the synchronous op, so the reader waits that long with no progress and no way
+  to stop. Shape proposed: the read answers from the store only, with a state
+  (`complete` / `fetching` / `failed`) beside the rows; a `Fill` task
+  (endpoint, key, kind, pages needed, target) fetches what is missing, upserts
+  it and is cancellable (`stopJob`); the view repaints when the rows land. The
+  detail to settle first:
+  - **No progress bar.** One request is 0 → 1; the state and a spinner are the
+    UI, with the sentence saying the source is being read. A deep page can
+    need several pages (`need = ceil((offset + limit) / PAGE)`), shown as an
+    "x/y pages" text rather than a bar.
+  - **Dedupe.** Ops are separate processes, so "one fill per (list, page)" needs
+    a row (job id, started, TTL) the way the trailer's `downloading` record
+    works; two readers on the same page must not fetch it twice.
+  - **Failure is not emptiness.** A failed fill shows "could not read this
+    page" with a retry in the list area; a pending fill must never read as "no
+    results". The pager's reach (already derived from stored rows, #29) grows
+    as pages land — stepping forward stays allowed rather than waiting on the
+    count.
+  - **Queue relation.** Stash's jobs may run per plugin in order; a fill must
+    not sit in front of a trailer/scan for long, so keep one fill to a page or
+    two, and confirm the queue's parallelism before relying on it.
+  - **Polling.** Poll only while a fill is in flight (the call that enqueued it
+    or a read that said `fetching`), back off 300 ms → 2 s, cap the watch at
+    ~10 s, and stop on done/failed; an idle page polls nothing. Each poll is a
+    Python process (~100 ms), so a constant 1 Hz poll per tab would cost about
+    a tenth of a core — bounded polling costs a handful of processes per fill.
+    Better if it is ever needed for Sync/Scan too: Stash exposes
+    `jobsSubscribe` (`JobStatusUpdate` over the websocket); a bridge mounted in
+    Stash's tree (the toast and lightbox seam) would remove polling entirely.
+  - **Interim.** Without the task, give the synchronous fetch a hard timeout
+    and a retry entry in the list area — still a 4 s wait, but honest about
+    failure.
+  The read stays interactive and local; the task wraps the side effect (the
+  store write), not the page turn.
+- **Should every request go through Stash?** Open question (asked
+  2026-11-13): today three routes exist — the browser loads images straight
+  from the source (and answers the per-host "browser direct" check), the
+  backend fetches pages, galleries, trailers and icons, and GraphQL goes to
+  the box hosts from both sides. A single route through the Stash host would
+  remove the per-reader differences (the browser check, the proxy-only
+  reader, the CSP split), give one cache and one request log, and let the
+  server's headers (Referer, cookies) apply everywhere. What it costs: every
+  image would cross the Stash host (bandwidth and CPU on the NAS, no browser
+  or CDN caching, an op round trip per file), and the plugin cannot open an
+  HTTP endpoint — routes are static `assets/` only — so media would still be
+  a copy on disk rather than a stream, unless a task/download step is added
+  for every fetch. Also weigh the latency the browser's parallel requests
+  hide. Decide before more features lean on the browser path; the answer
+  changes `scraper-network`, the shot route and the settings chain UI.
+- **Removing the plugin's own fields (a real uninstall).** The
+  subscribed/ignored state lives in Stash's library as the custom field
+  `plugin.stashDiscoverLite.state` on performers, studios and tags; removing
+  the plugin leaves it behind for ever. Reference: mangaTools' clear-fields
+  feature (`mangaTools/src/settings/clear-fields.tsx` and its manifest task) —
+  one settings row that opens a dialog shaped like Stash's "clean generated
+  files": a switch per field, a dry run, a destructive footer button; the row
+  *queues a task* rather than mutating from the page, so progress and the log
+  live in Settings → Tasks and the work survives closing the page. For this
+  plugin: one field, so the dialog is a confirm with the kind counts and a dry
+  run; a `ClearFields` task (`mode: task`) that counts first, then clears via
+  Stash's bulk update or per-entity updates (`custom_fields.partial` with the
+  key set to null), batched, with stderr progress; the args as strings
+  (`fields=all`, `dryRun=true|false`) so a run from the Tasks page and one from
+  the settings row read the same code; four locales; and a line in the
+  settings hint saying to clear before uninstalling. Decide: whether an
+  empty-string value is cleared too, the batch size for a large library, and
+  what the entity pages show afterwards (the mirror rebuilds to empty, which
+  is the point).
+- **Backing up the plugin's data.** `data/sdl.sqlite3` is the only copy of the
+  decisions and the catalog; uninstalling the plugin deletes it (the entity
+  states are Stash custom fields and survive; the plugin settings live in
+  `configuration.plugins`, not in the file). A backup must be **data, not
+  cache**: strip the three cache ledgers (`image_files`, `shot_files`,
+  `trailer_files` — their files are under `assets/cache/…` and are not in the
+  backup), and probably the operational tables too (`box_requests`, the sync
+  state/summary), which are rebuildable. "Misread" is the risk to design
+  against: a restored copy must never claim files it does not have (a ledger
+  row whose file is missing is dropped by `lookup`, but the stats card would
+  still count it until reconcile) and a reader must not mistake the file for a
+  full cache backup — name it and mark it (a `meta` row or a manifest beside
+  it: schema version, what is included, the date). Shape: an op `db.backup`
+  (`VACUUM INTO` a temp copy, delete the excluded tables, write
+  `data/backup-<date>.sqlite3`) plus a settings row that creates it and says
+  where it landed; decide whether it is fetched through the plugin's asset
+  route (static `assets/` only, behind Stash's auth) or copied from the host.
+  Restore is the next question: replace the file (simplest — refuse a newer
+  schema, and decide what happens to the target's caches, which the stripped
+  backup does not touch) or merge (upsert the decisions and the catalog). The
+  settings are not in the file and carry credentials (the Jackett-key
+  problem), so a settings export is a separate decision.
 - **Explaining freshness to readers (to write).** A short page (README section
   or a settings help block) covering: the twelve-hour number (the head's last
   confirmation, not the sync's clock); the two numbers (fetched rows vs the
