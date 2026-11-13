@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { layoutCardGrid } from "@/ui/card-grid";
+import { layoutCardGrid } from "@/ui/scene-list/grid";
 
 /**
  * The native grid sizing pass. jsdom has no layout, so the container width is

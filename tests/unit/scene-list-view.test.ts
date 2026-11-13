@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { cleanup, render } from "@testing-library/react";
-import type { ListPager } from "@/ui/list-pager";
+import type { ListPager } from "@/ui/scene-list/pager";
 import { SceneListView, SceneGrid } from "@/ui/scene-list";
 
 beforeEach(() => {

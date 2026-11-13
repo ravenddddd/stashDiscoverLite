@@ -12,59 +12,19 @@
 import { DISCOVER_PATH } from "@/constants";
 import { IgnoredNotice } from "@/features/entity/ignored-notice";
 import { useEntityState } from "@/features/entity/use-entity-state";
+import { errText } from "@/lib/errors";
 import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { SceneListView } from "@/ui/scene-list";
-import { registerListPager } from "@/ui/list-pager";
+import { registerListPager } from "@/ui/scene-list/pager";
 import { goToPage, retryLoad } from "../controller";
 import { sessionState as _state } from "../state/session";
 import { useTabView } from "../state/tab-view";
 import { tabListTurn } from "./list-turn";
 import { SceneGrid } from "./scene-card";
 import { TabToolbar } from "./toolbar";
-
-function SmallButton(props: {
-  label: string;
-  kind: "primary" | "secondary";
-  onClick: () => void;
-}): unknown {
-  return (
-    <Button variant={props.kind} size="sm" onClick={props.onClick}>
-      {props.label}
-    </Button>
-  );
-}
-
-/**
- * The one compact strip above the grid: a catalog-read failure.
- *
- * The count of hidden rows used to sit here as well; the toolbar's tri-state
- * filter now says what the view leaves out, and a second number saying it was
- * redundant.
- */
-function ContentHeader(): unknown {
-  // Re-render on every publish; the fields come straight from sessionState.
-  const view = useTabView((state) => state);
-
-  if (!view.errorText) return null;
-
-  return (
-    <>
-      {view.errorText ? (
-        <div className="sdl-notice-bar">
-          <span className="sdl-notice-text">{view.errorText}</span>
-          <SmallButton
-            kind="secondary"
-            label={t("tab.partial.retry")}
-            onClick={retryLoad}
-          />
-        </div>
-      ) : null}
-    </>
-  );
-}
 
 /**
  * The tab's one note when there is nothing it can ask for.
@@ -113,6 +73,7 @@ export function TabPane(): unknown {
   const entityState = useEntityState(_state.entityType, _state.performerId);
   const notice = useTabView((view) => view.sourceNotice);
   const hint = useTabView((view) => view.sourceNoticeHint);
+  const errorText = useTabView((view) => view.errorText);
   const footer = useTabView((view) => view.footer);
   // Hooks stay unconditional: the notice below returns before the chrome.
   const gridRef = React.useRef<HTMLDivElement | null>(null);
@@ -129,7 +90,11 @@ export function TabPane(): unknown {
   return (
     <SceneListView
       toolbar={<TabToolbar />}
-      notice={<ContentHeader />}
+      // A catalog read that failed is the shell's error panel, the same one
+      // the Discover page shows; the text goes through the shared translation
+      // instead of printing the raw message.
+      error={errorText ? errText({ message: errorText }) : null}
+      onRetry={retryLoad}
       page={footer.page}
       perPage={footer.perPage}
       total={footer.total}

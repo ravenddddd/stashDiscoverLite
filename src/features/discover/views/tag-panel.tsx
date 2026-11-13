@@ -118,7 +118,7 @@ export function TagFilterView(): unknown {
 
   const entityState = useEntityState("tag", localId);
   const filters = usePanelFilters();
-  const works = useEntityWorks({
+  const worksState = useEntityWorks({
     endpoint,
     entity: "tag",
     target: wantedId ?? "",
@@ -169,8 +169,10 @@ export function TagFilterView(): unknown {
             if (key) pageActions().switchTagTab?.(key);
           }}
           recentLabel={t("dp.tag.recent")}
-          recent={recentWorks(works, subscriptionSince())}
-          works={works}
+          recent={recentWorks(worksState.rows, subscriptionSince())}
+          works={worksState.rows}
+          loading={worksState.loading}
+          error={worksState.error}
           includeUpcoming={filters.includeUpcoming}
           sceneState={filters.sceneState}
           sourceSwitch={entitySourceSwitch("tag", profile?.stashIds, endpoint)}

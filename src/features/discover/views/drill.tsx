@@ -36,10 +36,10 @@ import {
   pageState as state,
 } from "../state";
 import { sortItems } from "../ui/dom";
-import { errText, loadingText, StateBox } from "../ui/status";
-import { FilteredToolbar } from "@/ui/filtered-toolbar";
+import { errText } from "../ui/status";
+import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { SceneGrid, SceneListView } from "@/ui/scene-list";
-import { registerListPager } from "@/ui/list-pager";
+import { registerListPager } from "@/ui/scene-list/pager";
 import {
   STREAM_MAX_STORED,
   streamExtent,
@@ -201,26 +201,14 @@ export function DrillView(props: { view: string }): unknown {
     );
   }
 
-  if (!data) {
-    const error = (state.err as Record<string, unknown>)[config.key];
-    return (
-      <>
-        {modeTabs}
-        {error ? (
-          <StateBox
-            kind="error"
-            message={errText(error)}
-            retry={() => {
-              (state.err as Record<string, unknown>)[config.key] = null;
-              pageActions().ensureData([config.key]);
-            }}
-          />
-        ) : (
-          <StateBox kind="loading" message={loadingText()} />
-        )}
-      </>
-    );
-  }
+  // A read in flight keeps the toolbar in place; only the list area turns into
+  // the loading panel. The filter controls are the thing the reader just
+  // touched (a search term, a toggle), so they must not disappear under the
+  // cursor while the read lands. A failed first read is the shell's error
+  // panel, with its Retry.
+  const error = data
+    ? null
+    : (state.err as Record<string, unknown>)[config.key];
 
   // Newest and Trending are read one window at a time: the dataset already
   // holds the page's rows, and the pager's extent comes from the server. The
@@ -242,6 +230,7 @@ export function DrillView(props: { view: string }): unknown {
   // still follows the effective cache-only value: with it off, a 12-hour
   // refresh can make the list incomplete again and unlock the switch.
   const fullyStored =
+    !!data &&
     (config.key === "newest" || config.key === "trending") &&
     (data.complete === true || (data.stored ?? 0) >= STREAM_MAX_STORED);
   // These lists read the store itself; there is no source answer to switch to,
@@ -257,7 +246,7 @@ export function DrillView(props: { view: string }): unknown {
     ? t("dp.cache.searched")
     : sortForcesCache
       ? t("dp.cache.sorted")
-      : fullyStored
+      : fullyStored && data
         ? data.complete === true
           ? t("dp.cache.stored")
           : t("dp.cache.capped", { n: STREAM_MAX_STORED })
@@ -265,7 +254,7 @@ export function DrillView(props: { view: string }): unknown {
   // The read already carries the page's search (config/search). A paged list
   // arrives in the server's order; the subscriptions feed is one local window
   // and sorts here.
-  const rows = config.items(data) as never;
+  const rows = (data ? config.items(data) : []) as never;
   const all = paged
     ? rows
     : sortItems(rows, choice, (item) =>
@@ -274,21 +263,22 @@ export function DrillView(props: { view: string }): unknown {
           String((item as { scene?: { id?: string | number } }).scene?.id ?? "")
         )
       );
-  const extent = paged
-    ? streamExtent(
-        data as TrendingResult,
-        config.key === "trending" ? "trending" : "newest",
-        perPage,
-        // Where the store turned out to hold nothing (see `page-data`): no
-        // pager should offer a page past it again.
-        state.ceilings[config.key]
-      )
-    : null;
+  const extent =
+    data && paged
+      ? streamExtent(
+          data as TrendingResult,
+          config.key === "trending" ? "trending" : "newest",
+          perPage,
+          // Where the store turned out to hold nothing (see `page-data`): no
+          // pager should offer a page past it again.
+          state.ceilings[config.key]
+        )
+      : null;
   const totalItems = extent ? extent.total : all.length;
   const jumpPages = extent ? extent.jumpPages : undefined;
   // A read in flight: a page turn, the first load of a view, a refresh. The
   // grid gives way to Stash's loading panel, as it does on the entity tab.
-  const busy = state.loading[config.key] === true;
+  const busy = data ? state.loading[config.key] === true : true;
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
   // A windowed list draws the rows it was given, so its page number is a fact,
   // not something to clamp; only a locally sliced list can point past its end.
@@ -324,8 +314,11 @@ export function DrillView(props: { view: string }): unknown {
 
   // The cached list is the store itself, not a source head with a 12-hour
   // confirmation; the pager's own count says everything it has to.
-  const streamNote =
-    config.key === "cached" ? "" : streamNoteText(data, extent);
+  const streamNote = data
+    ? config.key === "cached"
+      ? ""
+      : streamNoteText(data, extent)
+    : "";
 
   const changePage = (next: number): void => {
     // The number is named in the address (`?p=`), so a reload or a link opens
@@ -395,40 +388,37 @@ export function DrillView(props: { view: string }): unknown {
         // list grows a page at a time.
         jumpPages={jumpPages}
         loading={busy}
+        error={error ? errText(error) : null}
+        onRetry={() => {
+          (state.err as Record<string, unknown>)[config.key] = null;
+          pageActions().ensureData([config.key]);
+        }}
+        empty={state.search ? t("dp.drill.noMatch") : t("dp.state.empty")}
         onPage={changePage}
         gridRef={gridRef}
         turn={turn}
         registerPager={registerListPager}
       >
-        {/* The shell swaps the grid for Stash's loading panel while a page is
-          read; a click on an empty ranking still needs its own sentence. */}
-        {!all.length ? (
-          <StateBox
-            kind="empty"
-            message={state.search ? t("dp.drill.noMatch") : t("dp.state.empty")}
-          />
-        ) : (
-          <SceneGrid
-            zoom={zoom}
-            className="sdl-native-grid"
-            gridRef={(element) => {
-              gridRef.current = element;
-            }}
-          >
-            {slice.map((item, index) => (
-              <DiscoverSceneCard
-                key={`${String(
-                  (item as { endpoint?: string }).endpoint
-                )}:${String(
-                  (item as { scene?: { id?: string | number } }).scene?.id ??
-                    index
-                )}`}
-                item={item as unknown as SceneItem}
-                options={{ days: config.days }}
-              />
-            ))}
-          </SceneGrid>
-        )}
+        <SceneGrid
+          zoom={zoom}
+          className="sdl-native-grid"
+          gridRef={(element) => {
+            gridRef.current = element;
+          }}
+        >
+          {slice.map((item, index) => (
+            <DiscoverSceneCard
+              key={`${String(
+                (item as { endpoint?: string }).endpoint
+              )}:${String(
+                (item as { scene?: { id?: string | number } }).scene?.id ??
+                  index
+              )}`}
+              item={item as unknown as SceneItem}
+              options={{ days: config.days }}
+            />
+          ))}
+        </SceneGrid>
       </SceneListView>
     </>
   );

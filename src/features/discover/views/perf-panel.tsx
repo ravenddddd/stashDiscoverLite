@@ -278,7 +278,7 @@ export function PerfFilterView(): unknown {
   // The state lives on the local record, so a source-only performer has none.
   const entityState = useEntityState("performer", localId ?? null);
   const filters = usePanelFilters();
-  const works = useEntityWorks({
+  const worksState = useEntityWorks({
     endpoint,
     entity: "performer",
     target: stashId,
@@ -402,8 +402,10 @@ export function PerfFilterView(): unknown {
             if (key) pageActions().switchPerfTab?.(key);
           }}
           recentLabel={t("dp.perf.recent")}
-          recent={recentWorks(works, subscriptionSince())}
-          works={works}
+          recent={recentWorks(worksState.rows, subscriptionSince())}
+          works={worksState.rows}
+          loading={worksState.loading}
+          error={worksState.error}
           includeUpcoming={filters.includeUpcoming}
           sceneState={filters.sceneState}
           sourceSwitch={entitySourceSwitch(

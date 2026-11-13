@@ -81,9 +81,10 @@ export function renderTabContent(): void {
 
   publishTabView({
     toolbar: {
-      // The first read hides the whole chrome: the toolbar arrives with the
-      // content instead of flashing above the loading panel.
-      visible: _state.viewState !== "loading",
+      // The toolbar is the reader's own control surface: a read in flight —
+      // the first one included — must not take it away (a typed search would
+      // lose its box). The list area carries the loading panel instead.
+      visible: true,
       searchQuery: _state.searchQuery || "",
       sortKey: _state.sortKey,
       sortDir: _state.sortDir,

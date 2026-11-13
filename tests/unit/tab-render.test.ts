@@ -122,6 +122,7 @@ beforeEach(() => {
     performerName: "",
     entityType: "performer",
     loadError: "",
+    pageLoading: false,
     viewState: "content",
     errorKind: "",
     loadInitiated: true,
@@ -481,9 +482,9 @@ describe("the pane", () => {
     renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
-    const notice = container.querySelector(".sdl-notice-bar");
-    expect(notice?.textContent).toContain("backend unavailable");
-    (notice?.querySelector(".btn") as HTMLElement).click();
+    const panel = container.querySelector(".ErrorMessage");
+    expect(panel?.textContent).toContain("backend unavailable");
+    (panel?.querySelector(".btn") as HTMLElement).click();
     expect(retryLoad).toHaveBeenCalled();
   });
 });

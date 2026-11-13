@@ -15,7 +15,7 @@ import { viewDataKeys } from "@/features/discover/page-data";
 import { dpSetPrefs, pageState } from "@/features/discover/state";
 import { sortItems } from "@/features/discover/ui/dom";
 import { DrillView } from "@/features/discover/views/drill";
-import { FilteredToolbar } from "@/ui/filtered-toolbar";
+import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { installReactDom } from "./helpers/react-dom";
 
 const submitSearch = vi.fn();

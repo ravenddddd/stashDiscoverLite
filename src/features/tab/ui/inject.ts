@@ -10,7 +10,7 @@
 import { t } from "@/lib/i18n";
 import { pageFromSearch } from "@/lib/url";
 import { iconSvg } from "@/native/stash";
-import { layoutCardGrid } from "@/ui/card-grid";
+import { layoutCardGrid } from "@/ui/scene-list/grid";
 import {
   applyPendingPage,
   confirmTabHeadOnShow,

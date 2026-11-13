@@ -37,7 +37,7 @@ import {
   toggleIgnoreScene,
   toggleWantScene,
 } from "@/features/tab/actions";
-import { layoutCardGrid } from "@/ui/card-grid";
+import { layoutCardGrid } from "@/ui/scene-list/grid";
 import { loadMissingScenes } from "./features/tab/controller";
 import { setTabDataRenderer } from "./features/tab/data/runtime";
 import { ensureTabInjected } from "@/features/tab/ui/inject";

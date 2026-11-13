@@ -9,11 +9,11 @@
  * they still own what differs: which rows a page holds, what a click opens,
  * and how a page is written back to the address.
  */
-import type { ListPager } from "@/ui/list-pager";
-import { LoadingIndicator } from "@/native/LoadingIndicator";
+import type { ListPager } from "./pager";
 import { Pagination, PaginationIndex } from "@/native/Pagination";
-import { layoutCardGrid } from "@/ui/card-grid";
+import { layoutCardGrid } from "./grid";
 import { React } from "@/ui/react";
+import { StatePanel } from "./state";
 
 export function SceneGrid(props: {
   zoom?: number;
@@ -56,6 +56,14 @@ export function SceneListView(props: {
   jumpPages?: number;
   /** A read is in flight: Stash's panel replaces the grid, index and all. */
   loading?: boolean;
+  /** A read failed: the panel replaces the grid, with a Retry. */
+  error?: string | null;
+  onRetry?: () => void;
+  /**
+   * The list is empty and the reader deserves a sentence. Undefined keeps the
+   * bare empty grid the tab deliberately shows.
+   */
+  empty?: string;
   /** A note under the index (native's `metadataByline`). */
   byline?: unknown;
   onPage(page: number): void;
@@ -141,7 +149,17 @@ export function SceneListView(props: {
         />
       </div>
       {props.notice}
-      {props.loading ? <LoadingIndicator /> : props.children}
+      {props.error ? (
+        // An error outranks a read in flight: it is the answer to the last
+        // one, and a retry clears it before the spinner takes over.
+        <StatePanel kind="error" message={props.error} retry={props.onRetry} />
+      ) : props.loading ? (
+        <StatePanel kind="loading" />
+      ) : props.total === 0 && props.empty ? (
+        <StatePanel kind="empty" message={props.empty} />
+      ) : (
+        props.children
+      )}
       {props.total > props.perPage ? (
         <div className="sdl-tab-footer">
           <div className="sdl-pager">

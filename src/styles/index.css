@@ -72,19 +72,6 @@ body.sdl-modal-metrics.modal-open {
   margin: 0 6px;
 }
 @keyframes sdl-spin { to { transform: rotate(360deg); } }
-.sdl-notice-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 4px 10px;
-  padding: 6px 10px;
-  border: 1px solid rgba(245, 159, 0, 0.4);
-  border-radius: var(--sdl-radius);
-  background: rgba(245, 159, 0, 0.08);
-  font-size: 12px;
-  line-height: 18px;
-}
-.sdl-notice-text { flex: 1 1 auto; }
 /* The tab's note when there is nothing it can ask for: centered and with no
    surface of its own — the shape a native detail page gives an empty
    section. */

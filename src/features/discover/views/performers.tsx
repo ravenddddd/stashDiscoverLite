@@ -32,7 +32,7 @@ import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
 import { PerformerFilterButtons } from "../ui/performer-filters";
 import { errText, loadingText, StateBox } from "../ui/status";
 import { Tabs } from "../ui/tabs";
-import { FilteredToolbar } from "@/ui/filtered-toolbar";
+import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { SceneListView } from "@/ui/scene-list";
 import { DrillSourceSwitch } from "../ui/drill-source-switch";
 import { buildCoStars, subLatest, trendingPerfCards } from "./overview";

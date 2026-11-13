@@ -144,7 +144,7 @@ export function StudioFilterView(): unknown {
 
   const entityState = useEntityState("studio", localId);
   const filters = usePanelFilters();
-  const works = useEntityWorks({
+  const worksState = useEntityWorks({
     endpoint,
     entity: "studio",
     target: wantedId ?? "",
@@ -195,8 +195,10 @@ export function StudioFilterView(): unknown {
             if (key) pageActions().switchStudioTab?.(key);
           }}
           recentLabel={t("dp.studio.recent")}
-          recent={recentWorks(works, subscriptionSince())}
-          works={works}
+          recent={recentWorks(worksState.rows, subscriptionSince())}
+          works={worksState.rows}
+          loading={worksState.loading}
+          error={worksState.error}
           includeUpcoming={filters.includeUpcoming}
           sceneState={filters.sceneState}
           sourceSwitch={entitySourceSwitch(

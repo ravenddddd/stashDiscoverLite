@@ -265,6 +265,25 @@ scene.
     publish, so any early return in `renderTabContent` (no source, a failed
     read) can leave the previous entity's number in place.
 
+38. **The tab's list paging needs one careful pass (2026-11-14).** `6df446a`
+    fixed the "an empty page is the list's end" bug; the pager around it still
+    mixes three different numbers. The footer's `of N` is the source total
+    minus owned (`1,678 − 49 = 1,629` for performer 469); the jump control
+    stops at `floor(stored / perPage)` pages while `next` walks to the footer's
+    count; and the rows actually reachable after the local filters (owned,
+    ignored performers/studios/tags, the released toggle) are a third, much
+    smaller number that grows as pages are walked. A partially filled page
+    also costs up to three source pages per visit (JavStash pages take ~6–7 s;
+    the first page-2 read took 22 s, a later page-3 read 1.5 s).
+    Too many small inconsistencies to patch one at a time: run an **ultracode
+    pass** over this area — enumerate every number the tab shows
+    (`count`/`total`/`stored`/`rows`/`pages`/`ended`/`tabOwned`/`filteredCount`),
+    map each to its source, propose one coherent rule for the footer and both
+    pager limits, and cover it with tests before touching the code. Verify
+    against performer 469 on :9998 (JavStash: 1,678 source rows, 49 owned,
+    ~24–256 reachable rows as pages are read), using cache-only reads where
+    possible and a bounded number of JavStash page reads.
+
 ## Entities
 
 25. **Importing an entity into the library** — needed before a box-only

@@ -17,6 +17,7 @@ import {
   sceneStateQuery,
 } from "@/config/scene-state";
 import { boxNameForEndpoint } from "@/lib/box-name";
+import { errText } from "@/lib/errors";
 import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
 import type { StashID } from "@/native/details";
 import { React } from "@/ui/react";
@@ -24,7 +25,6 @@ import { pageActions } from "../context";
 import { catalogSceneItem } from "../data/catalog";
 import { pageState as state } from "../state";
 import { EntitySourceSwitch } from "../ui/entity-source-switch";
-import { StateBox } from "../ui/status";
 import { FilterScenes, type SceneItemLike } from "./entity-scenes";
 
 export type EntityKind = "performer" | "studio" | "tag";
@@ -107,6 +107,15 @@ export function usePanelFilters(): {
  * source request. Discover is "missing only" everywhere, and the unreleased
  * rows follow the released filter.
  */
+export interface EntityWorks {
+  /** The rows, once the read answered; null while it runs. */
+  rows: SceneItemLike[] | null;
+  /** Why the read failed, in words; null otherwise. */
+  error: string | null;
+  /** Whether the read is in flight (or has not been asked yet). */
+  loading: boolean;
+}
+
 export function useEntityWorks(input: {
   endpoint: string;
   entity: EntityKind;
@@ -116,16 +125,18 @@ export function useEntityWorks(input: {
   sceneState: SceneStateFilter;
   /** The settings have landed: the filters are final. */
   ready: boolean;
-}): SceneItemLike[] | null {
+}): EntityWorks {
   const { endpoint, entity, target, includeUpcoming, sceneState, ready } =
     input;
   const query = state.search;
   const [works, setWorks] = React.useState<SceneItemLike[] | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (!endpoint || !target || !ready) return;
     let live = true;
     setWorks(null);
+    setError(null);
     const entityFilter =
       entity === "performer"
         ? { performer: target }
@@ -154,15 +165,20 @@ export function useEntityWorks(input: {
           )
         );
       })
-      .catch(() => {
-        if (live) setWorks([]);
+      .catch((failure: unknown) => {
+        // A failed read is the shell's error panel, not an empty list: the
+        // page used to show nothing and look like "no works".
+        if (live) {
+          setError(errText(failure));
+          setWorks([]);
+        }
       });
     return () => {
       live = false;
     };
   }, [endpoint, entity, target, includeUpcoming, sceneState, ready, query]);
 
-  return works;
+  return { rows: works, error, loading: works === null && !error };
 }
 
 /**
@@ -296,6 +312,10 @@ export function EntitySceneTabs(props: {
   recentLabel: string;
   recent: SceneItemLike[] | null;
   works: SceneItemLike[] | null;
+  /** The works read is in flight; the shell draws its loading panel. */
+  loading?: boolean;
+  /** Why the works read failed, in words. */
+  error?: string | null;
   includeUpcoming: boolean;
   sceneState: SceneStateFilter;
   sourceSwitch: unknown;
@@ -316,10 +336,14 @@ export function EntitySceneTabs(props: {
     </>
   );
 
-  // Both tabs are the same list; only the items and the label differ.
+  // Both tabs are the same list; only the items and the label differ. The
+  // read's state goes to the shared shell, which keeps the toolbar in place
+  // and draws the loading or error panel in the list area.
   const list = (items: SceneItemLike[]): unknown => (
     <FilterScenes
       items={items}
+      loading={props.loading === true}
+      error={props.error ?? null}
       releasedOnly={!props.includeUpcoming}
       onReleasedOnly={(releasedOnly) => {
         // The page layer: the address carries it, the shell re-reads with it.
@@ -341,13 +365,13 @@ export function EntitySceneTabs(props: {
       unmountOnExit
     >
       <Tab eventKey="recent" title={tabTitle(props.recentLabel, props.recent)}>
-        {props.recent ? list(props.recent) : <StateBox kind="loading" />}
+        {list(props.recent ?? [])}
       </Tab>
       <Tab
         eventKey="scenes"
         title={tabTitle(<FormattedMessage id="scenes" />, props.works)}
       >
-        {props.works ? list(props.works) : <StateBox kind="loading" />}
+        {list(props.works ?? [])}
       </Tab>
     </Tabs>
   );

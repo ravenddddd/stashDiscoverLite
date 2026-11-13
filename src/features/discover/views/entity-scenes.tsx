@@ -14,13 +14,14 @@
 import type { SceneStateFilter } from "@/config/scene-state";
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 import { markedAt } from "@/stores/decisions";
+import { t } from "@/lib/i18n";
 import { flushSyncWork, React } from "@/ui/react";
 import { pageActions } from "../context";
 import { dpPrefs, pageState, toNum } from "../state";
 import { sortItems } from "../ui/dom";
-import { FilteredToolbar } from "@/ui/filtered-toolbar";
+import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { SceneGrid, SceneListView } from "@/ui/scene-list";
-import { registerListPager } from "@/ui/list-pager";
+import { registerListPager } from "@/ui/scene-list/pager";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
 
 export interface SceneItemLike {
@@ -43,6 +44,10 @@ export interface SceneItemLike {
 /** The paginated scene list both entity pages end with. */
 export function FilterScenes(props: {
   items: SceneItemLike[];
+  /** The entity's read is in flight: the shell draws its loading panel. */
+  loading?: boolean;
+  /** Why the read failed, in words; the shell draws the error panel. */
+  error?: string | null;
   releasedOnly: boolean;
   onReleasedOnly(releasedOnly: boolean): void;
   sceneState: SceneStateFilter;
@@ -139,6 +144,10 @@ export function FilterScenes(props: {
       page={current}
       perPage={perPage}
       total={all.length}
+      loading={props.loading === true}
+      error={props.error ?? null}
+      // An entity with nothing in the list says so, like the Discover lists.
+      empty={t("dp.state.empty")}
       onPage={goTo}
       gridRef={gridRef}
       turn={turn}

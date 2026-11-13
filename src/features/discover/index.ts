@@ -12,7 +12,7 @@ import { readPluginSettings } from "@/config/plugin-settings";
 import { PLUGIN_VERSION, SCENE_SAVED_EVENT } from "@/constants";
 import { recentCutoffDate } from "@/lib/dates";
 import { reload as reloadDecisions } from "@/stores/decisions";
-import { layoutCardGrid } from "@/ui/card-grid";
+import { layoutCardGrid } from "@/ui/scene-list/grid";
 import { toast } from "@/ui/toast";
 import { configureDatasets } from "./data/datasets";
 import {
@@ -50,7 +50,7 @@ import {
 export {
   canTurnListPage as canTurnDiscoverListPage,
   turnListPage as turnDiscoverListPage,
-} from "@/ui/list-pager";
+} from "@/ui/scene-list/pager";
 import { openPerfFilter, openPerformer } from "./views/perf-panel";
 import { notifyPage, pageState as _dp } from "./state";
 
