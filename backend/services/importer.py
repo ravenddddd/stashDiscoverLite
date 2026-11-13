@@ -361,8 +361,8 @@ def _wait_scan(stash, job_id):
 
 
 SCENE_FIELDS = (
-    "id title code details date urls studio{id} performers{id} tags{id} "
-    "stash_ids{endpoint stash_id updated_at} files{path duration size}"
+    "id title code details date urls organized studio{id} performers{id} "
+    "tags{id} stash_ids{endpoint stash_id updated_at} files{path duration size}"
 )
 
 
@@ -516,7 +516,33 @@ def _create_performer(stash, detail, endpoint, box_id):
     return _create(stash, "performer", payload)
 
 
-def _create_studio(stash, detail, endpoint, box_id):
+def _parent_studio(stash, access, parent, endpoint, depth):
+    """The parent studio's local id, created first when it is missing.
+
+    Stash's own identify creates the parent alongside the studio, so a scene
+    never ends up under a studio whose parent was silently dropped. Its
+    stash-box fragment carries the immediate parent only, so one level up is
+    what it can create; the same limit here also stops a cycle from
+    recursing. (The schema is recursive and a deeper chain would simply be
+    flattened to its immediate parent, as in Stash.)
+    """
+    parent = parent or {}
+    parent_id = str(parent.get("id") or "").strip()
+    parent_name = str(parent.get("name") or "").strip()
+    if not parent_id and not parent_name:
+        return None
+    found = find_entity(stash, "studio", endpoint, parent_id, parent_name)
+    if found:
+        return found.get("id")
+    if depth >= 1 or not parent_id:
+        return None
+    detail = access.detail(endpoint, "studio", parent_id) or {}
+    if not detail.get("name"):
+        detail = {"name": parent_name, "aliases": [], "images": []}
+    return _create_studio(stash, access, detail, endpoint, parent_id, depth + 1)
+
+
+def _create_studio(stash, access, detail, endpoint, box_id, depth=0):
     name = str(detail.get("name") or "").strip()
     if not name or not box_id:
         return None
@@ -525,6 +551,11 @@ def _create_studio(stash, detail, endpoint, box_id):
         "aliases": _aliases(detail.get("aliases"), name),
         "stash_ids": _link_input(endpoint, box_id),
     }
+    parent_id = _parent_studio(
+        stash, access, detail.get("parent"), endpoint, depth
+    )
+    if parent_id:
+        payload["parent_id"] = parent_id
     image = _first_url(detail.get("images"))
     urls = [
         str((item or {}).get("url") or "")
@@ -597,9 +628,11 @@ def _resolve(stash, access, kind, box_row, create_missing, endpoint):
         "aliases": [],
         "images": [],
     }
+    if kind == "studio":
+        # A studio carries a parent, which may need creating first.
+        return _create_studio(stash, access, detail, endpoint, box_id)
     creator = {
         "performer": _create_performer,
-        "studio": _create_studio,
         "tag": _create_tag,
     }[kind]
     return creator(stash, detail, endpoint, box_id)
@@ -633,48 +666,189 @@ def _urls(values):
     return out
 
 
-def scene_patch(local, box, resolved, cover, link):
-    """The `sceneUpdate` input: missing fields only, plus the link and cover."""
+IDENTIFY_OPTIONS_QUERY = (
+    "query{configuration{defaults{identify{"
+    "options{performerGenders setCoverImage setOrganized "
+    "fieldOptions{field strategy createMissing}}"
+    "sources{source{stash_box_endpoint} "
+    "options{performerGenders setCoverImage setOrganized "
+    "fieldOptions{field strategy createMissing}}}}}}}"
+)
+IMPORT_FIELDS = (
+    "title",
+    "code",
+    "date",
+    "details",
+    "url",
+    "studio",
+    "performers",
+    "tags",
+)
+
+
+def _endpoint_key(value):
+    return str(value or "").strip().lower().rstrip("/")
+
+
+def identify_options(stash, endpoint):
+    """The Identify options that apply to this stash-box source.
+
+    Stash resolves a source's own options first, then its saved defaults,
+    then MERGE with no creation; the cover switch defaults to on and the
+    organized flag to off (internal/identify). The import follows the same
+    order, so the options dialog and an import cannot disagree.
+    """
+    try:
+        data = stash.graphql(IDENTIFY_OPTIONS_QUERY) or {}
+    except Exception:  # noqa: BLE001 - the defaults answer instead
+        data = {}
+    identify = (
+        ((data.get("configuration") or {}).get("defaults") or {}).get(
+            "identify"
+        )
+    ) or {}
+
+    # The source's own layer first; it overrides the saved defaults.
+    layers = []
+    wanted = _endpoint_key(endpoint)
+    for entry in identify.get("sources") or []:
+        source = (entry or {}).get("source") or {}
+        if wanted and _endpoint_key(source.get("stash_box_endpoint")) == wanted:
+            layers.append((entry or {}).get("options") or {})
+            break
+    layers.append(identify.get("options") or {})
+
+    def first(key):
+        for layer in layers:
+            value = layer.get(key)
+            if value is not None:
+                return value
+        return None
+
+    def field_option(name):
+        for layer in layers:
+            for entry in layer.get("fieldOptions") or []:
+                if (entry or {}).get("field") == name:
+                    return entry or {}
+        return {}
+
+    fields = {}
+    for name in IMPORT_FIELDS:
+        entry = field_option(name)
+        fields[name] = {
+            "strategy": str(entry.get("strategy") or "MERGE").upper(),
+            "create_missing": entry.get("createMissing") is True,
+        }
+
+    genders = None
+    for layer in layers:
+        if layer.get("performerGenders"):
+            genders = [
+                str(gender).upper() for gender in layer["performerGenders"]
+            ]
+            break
+
+    return {
+        "fields": fields,
+        "performer_genders": genders,
+        "set_cover": first("setCoverImage") is not False,
+        "set_organized": first("setOrganized") is True,
+    }
+
+
+def _strategy(options, field):
+    entry = (options.get("fields") or {}).get(field) or {}
+    return entry.get("strategy") or "MERGE"
+
+
+def _creates(options, field):
+    entry = (options.get("fields") or {}).get(field) or {}
+    return bool(entry.get("create_missing"))
+
+
+def _merged_ids(existing, incoming, strategy):
+    """The id list a multi-value field gets, or None for "leave it alone"."""
+    if strategy == "IGNORE" or not incoming:
+        return None
+    if strategy == "OVERWRITE":
+        return list(incoming)
+    merged = list(existing)
+    for item in incoming:
+        if item not in merged:
+            merged.append(item)
+    return merged
+
+
+def scene_patch(local, box, resolved, cover, link, options=None):
+    """The `sceneUpdate` input, following the Identify field strategies.
+
+    MERGE fills a single-value field only when it is empty and unions a
+    list; OVERWRITE replaces either one; IGNORE leaves the field alone. The
+    stash-box link is always appended, and the cover and organized flag
+    follow the switches in the same options.
+    """
+    options = options or {}
     patch = {}
-    for field, source in (
-        ("title", box.get("title")),
-        ("code", box.get("code")),
-        ("details", box.get("details")),
-    ):
-        if source and not str(local.get(field) or "").strip():
-            patch[field] = source
-    if box.get("release_date") and not str(local.get("date") or "").strip():
-        patch["date"] = box.get("release_date")
+
+    def single(field, box_value, local_value):
+        if not box_value or _strategy(options, field) == "IGNORE":
+            return
+        current = str(local_value or "").strip()
+        strategy = _strategy(options, field)
+        if strategy == "MERGE" and current:
+            return
+        if str(box_value) != current:
+            patch[field] = box_value
+
+    single("title", box.get("title"), local.get("title"))
+    single("code", box.get("code"), local.get("code"))
+    single("details", box.get("details"), local.get("details"))
+    single("date", box.get("release_date"), local.get("date"))
+
     studio = local.get("studio") or {}
-    if resolved.get("studio") and not studio.get("id"):
-        patch["studio_id"] = resolved["studio"]
+    strategy = _strategy(options, "studio")
+    if resolved.get("studio") and strategy != "IGNORE":
+        current = str(studio.get("id") or "")
+        if (strategy == "OVERWRITE" or not current) and str(
+            resolved["studio"]
+        ) != current:
+            patch["studio_id"] = resolved["studio"]
+
     performers = [
         str((item or {}).get("id")) for item in local.get("performers") or []
     ]
-    merged_performers = list(performers)
-    for item in resolved.get("performers") or []:
-        if str(item) not in merged_performers:
-            merged_performers.append(str(item))
-    if merged_performers and merged_performers != performers:
-        patch["performer_ids"] = merged_performers
+    merged = _merged_ids(
+        performers,
+        [str(item) for item in resolved.get("performers") or []],
+        _strategy(options, "performers"),
+    )
+    if merged is not None and merged != performers:
+        patch["performer_ids"] = merged
+
     tags = [str((item or {}).get("id")) for item in local.get("tags") or []]
-    merged_tags = list(tags)
-    for item in resolved.get("tags") or []:
-        if str(item) not in merged_tags:
-            merged_tags.append(str(item))
-    if merged_tags and merged_tags != tags:
-        patch["tag_ids"] = merged_tags
+    merged = _merged_ids(
+        tags,
+        [str(item) for item in resolved.get("tags") or []],
+        _strategy(options, "tags"),
+    )
+    if merged is not None and merged != tags:
+        patch["tag_ids"] = merged
+
     local_urls = _urls(local.get("urls"))
-    merged_urls = list(local_urls)
-    for url in _urls(box.get("urls")):
-        if url not in merged_urls:
-            merged_urls.append(url)
-    if merged_urls and merged_urls != local_urls:
-        patch["urls"] = merged_urls
-    if cover:
+    merged = _merged_ids(
+        local_urls,
+        _urls(box.get("urls")),
+        _strategy(options, "url"),
+    )
+    if merged is not None and merged != local_urls:
+        patch["urls"] = merged
+
+    if cover and options.get("set_cover", True):
         patch["cover_image"] = cover
     if link is not None:
         patch["stash_ids"] = link
+    if options.get("set_organized") and not local.get("organized"):
+        patch["organized"] = True
     return patch
 
 
@@ -707,43 +881,51 @@ def merge_links(existing, endpoint, box_id):
 
 
 def apply_metadata(conn, stash, access, scene, box, endpoint, options, plugin_dir):
-    """Fills the scene's empty fields from the box row and appends the link."""
+    """Applies the box row to the scene, following the Identify options."""
+    options = options or {}
     resolved = {"performers": [], "tags": [], "studio": None}
     if options.get("metadata"):
-        if box.get("studio"):
+        if box.get("studio") and _strategy(options, "studio") != "IGNORE":
             resolved["studio"] = _resolve(
                 stash,
                 access,
                 "studio",
                 box.get("studio"),
-                options.get("create_missing"),
+                _creates(options, "studio"),
                 endpoint,
             )
-        for entry in box.get("performers") or []:
-            performer_id = _resolve(
-                stash,
-                access,
-                "performer",
-                entry,
-                options.get("create_missing"),
-                endpoint,
-            )
-            if performer_id:
-                resolved["performers"].append(performer_id)
-        for entry in box.get("tags") or []:
-            tag_id = _resolve(
-                stash,
-                access,
-                "tag",
-                entry,
-                options.get("create_missing"),
-                endpoint,
-            )
-            if tag_id:
-                resolved["tags"].append(tag_id)
+        # A scraped performer without a gender is kept, as in Stash.
+        genders = options.get("performer_genders")
+        if _strategy(options, "performers") != "IGNORE":
+            for entry in box.get("performers") or []:
+                gender = str((entry or {}).get("gender") or "").upper()
+                if genders and gender and gender not in genders:
+                    continue
+                performer_id = _resolve(
+                    stash,
+                    access,
+                    "performer",
+                    entry,
+                    _creates(options, "performers"),
+                    endpoint,
+                )
+                if performer_id:
+                    resolved["performers"].append(performer_id)
+        if _strategy(options, "tags") != "IGNORE":
+            for entry in box.get("tags") or []:
+                tag_id = _resolve(
+                    stash,
+                    access,
+                    "tag",
+                    entry,
+                    _creates(options, "tags"),
+                    endpoint,
+                )
+                if tag_id:
+                    resolved["tags"].append(tag_id)
     link = merge_links(scene.get("stash_ids"), endpoint, box.get("_id"))
     cover = _cover_value(box, plugin_dir)
-    patch = scene_patch(scene, box, resolved, cover, link)
+    patch = scene_patch(scene, box, resolved, cover, link, options)
     if not patch:
         return False
     payload = {"id": str(scene.get("id"))}
@@ -893,6 +1075,8 @@ def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
             return _fail(conn, scene_key, reason or "scene not found")
 
         access = BoxAccess(stash)
+        options = dict(options)
+        options.update(identify_options(stash, endpoint))
         apply_metadata(
             conn, stash, access, scene, box, endpoint, options, plugin_dir
         )

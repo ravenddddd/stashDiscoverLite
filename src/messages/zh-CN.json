@@ -225,8 +225,6 @@
   "dp.settings.importMapHint": "下载器和 Stash 可能把同一个目录挂在不同位置。测试会在 Stash 侧写一个临时文件，再问下载器能不能看到它；能看到就保存这对映射，导入时按它换算。",
   "dp.settings.importMetadata": "导入时写入元信息",
   "dp.settings.importMetadataHint": "把源站场景的标题、详情、日期、工作室、演员、标签和链接补到本地场景；只补空，不覆盖已有值，封面始终用源站的。",
-  "dp.settings.importCreateMissing": "允许新建演员/工作室/标签",
-  "dp.settings.importCreateMissingHint": "关：只关联库里已有的实体，找不到就跳过；开：按源站记录创建完整条目（含链接）。",
   "dp.settings.importGenerate": "导入后运行 Stash 生成",
   "dp.settings.importGenerateHint": "生成项跟随 Stash 里保存的 generate 设置（封面、预览、雪碧图、phash…）。",
   "dp.settings.importOptions": "导入选项",

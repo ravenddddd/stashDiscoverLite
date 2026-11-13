@@ -225,8 +225,6 @@
   "dp.settings.importMapHint": "下載器和 Stash 可能把同一個目錄掛在不同位置。測試會在 Stash 側寫一個暫存檔，再問下載器能不能看到它；能看到就儲存這對對應，匯入時依它換算。",
   "dp.settings.importMetadata": "匯入時寫入元資訊",
   "dp.settings.importMetadataHint": "把來源場景的標題、詳情、日期、工作室、演員、標籤和連結補到本地場景；只補空，不覆蓋已有值，封面始終用來源的。",
-  "dp.settings.importCreateMissing": "允許新增演員/工作室/標籤",
-  "dp.settings.importCreateMissingHint": "關：只關聯庫裡已有的實體，找不到就跳過；開：按來源記錄建立完整條目（含連結）。",
   "dp.settings.importGenerate": "匯入後執行 Stash 產生",
   "dp.settings.importGenerateHint": "產生項跟隨 Stash 裡保存的 generate 設定（封面、預覽、雪碧圖、phash…）。",
   "dp.settings.importOptions": "匯入選項",

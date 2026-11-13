@@ -35,12 +35,14 @@ class FakeStash:
         generate_defaults=None,
         scenes=None,
         entities=None,
+        identify=None,
     ):
         self.stashes = stashes if stashes is not None else []
         self.scan_defaults = scan_defaults
         self.generate_defaults = generate_defaults
         self.scenes = scenes or []
         self.entities = entities or {}
+        self.identify = identify
         self.calls = []
         self.updated = None
         self.generated = None
@@ -64,6 +66,10 @@ class FakeStash:
             return {"configuration": {"general": {"videoExtensions": ["mp4"]}}}
         if "ffprobePath" in query:
             return {"configuration": {"general": {"ffprobePath": ""}}}
+        if "identify" in query:
+            return {
+                "configuration": {"defaults": {"identify": self.identify}}
+            }
         if "defaults" in query and "scan" in query:
             return {
                 "configuration": {"defaults": {"scan": self.scan_defaults}}
@@ -105,6 +111,21 @@ class FakeStash:
                 self.created.append((mutation, payload))
                 return {mutation: {"id": "new-" + mutation[:3]}}
         return {}
+
+
+def identify_config(fields=None, **switches):
+    """A saved Identify default: per-field strategies and the two switches."""
+    field_options = []
+    for name, values in (fields or {}).items():
+        entry = {"field": name, "strategy": values.get("strategy", "MERGE")}
+        if values.get("create_missing"):
+            entry["createMissing"] = True
+        field_options.append(entry)
+    options = {}
+    if field_options:
+        options["fieldOptions"] = field_options
+    options.update(switches)
+    return {"options": options, "sources": []}
 
 
 class OptionCtx:
@@ -326,12 +347,7 @@ class ImportRunTest(unittest.TestCase):
                 KEY,
                 self.dir,
                 None,
-                options
-                or {
-                    "metadata": True,
-                    "create_missing": False,
-                    "generate": False,
-                },
+                options or {"metadata": True, "generate": False},
             )
 
     def stash(self, **kwargs):
@@ -388,7 +404,15 @@ class ImportRunTest(unittest.TestCase):
         self.assertEqual(stash.created, [])
 
     def test_creation_fills_the_entities_from_the_source(self):
-        stash = self.stash()
+        stash = self.stash(
+            identify=identify_config(
+                {
+                    "studio": {"create_missing": True},
+                    "performers": {"create_missing": True},
+                    "tags": {"create_missing": True},
+                }
+            )
+        )
         details = {
             "performer": {
                 "name": "A",
@@ -406,10 +430,7 @@ class ImportRunTest(unittest.TestCase):
             "detail",
             lambda _self, _endpoint, kind, _box_id: details[kind],
         ):
-            self.run_import(
-                stash,
-                {"metadata": True, "create_missing": True, "generate": False},
-            )
+            self.run_import(stash, {"metadata": True, "generate": False})
         self.assertEqual(
             stash.updated.get("performer_ids"), ["new-per"]
         )
@@ -425,6 +446,72 @@ class ImportRunTest(unittest.TestCase):
         self.assertEqual(
             created["performerCreate"]["image"], "https://img.test/p.jpg"
         )
+
+    def test_a_created_studio_creates_its_parent_first(self):
+        stash = self.stash(
+            identify=identify_config({"studio": {"create_missing": True}})
+        )
+        studio = {
+            "name": "Child Studio",
+            "aliases": [],
+            "images": [],
+            "parent": {"id": "parent-1", "name": "Parent Studio"},
+        }
+        parent = {"name": "Parent Studio", "aliases": [], "images": []}
+
+        def detail(_self, _endpoint, kind, box_id):
+            if kind != "studio":
+                return {"name": "x", "aliases": [], "images": []}
+            return parent if box_id == "parent-1" else studio
+
+        with mock.patch.object(importer.BoxAccess, "detail", detail):
+            self.run_import(stash, {"metadata": True, "generate": False})
+        studios = [
+            payload
+            for mutation, payload in stash.created
+            if mutation == "studioCreate"
+        ]
+        # The parent is created first so the studio can point at it.
+        self.assertEqual(
+            [payload["name"] for payload in studios],
+            ["Parent Studio", "Child Studio"],
+        )
+        self.assertEqual(studios[0]["stash_ids"][0]["stash_id"], "parent-1")
+        self.assertNotIn("parent_id", studios[0])
+        self.assertEqual(studios[1]["parent_id"], "new-stu")
+
+    def test_merge_keeps_an_existing_value(self):
+        self.scene["title"] = "Old"
+        stash = self.stash()
+        self.run_import(stash)
+        self.assertNotIn("title", stash.updated)
+
+    def test_overwrite_replaces_an_existing_value(self):
+        self.scene["title"] = "Old"
+        stash = self.stash(
+            identify=identify_config({"title": {"strategy": "OVERWRITE"}})
+        )
+        self.run_import(stash)
+        self.assertEqual(stash.updated.get("title"), "Box title")
+
+    def test_ignore_leaves_the_field_alone(self):
+        self.scene["title"] = "Old"
+        stash = self.stash(
+            identify=identify_config({"title": {"strategy": "IGNORE"}})
+        )
+        self.run_import(stash)
+        self.assertNotIn("title", stash.updated)
+
+    def test_the_cover_and_organized_switches_are_followed(self):
+        stash = self.stash(
+            identify={
+                "options": {"setCoverImage": False, "setOrganized": True},
+                "sources": [],
+            }
+        )
+        self.run_import(stash)
+        self.assertNotIn("cover_image", stash.updated)
+        self.assertTrue(stash.updated.get("organized"))
 
     def test_generate_runs_with_the_saved_settings(self):
         stash = self.stash(generate_defaults={"covers": True})

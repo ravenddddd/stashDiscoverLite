@@ -225,8 +225,6 @@
   "dp.settings.importMapHint": "ダウンローダーと Stash は同じフォルダを別のパスにマウントしていることがあります。テストは Stash 側に一時ファイルを書き、ダウンローダーから見えるかを確かめます。見えれば対応を保存し、取り込み時にその対応で読み替えます。",
   "dp.settings.importMetadata": "取り込み時にメタデータを書き込む",
   "dp.settings.importMetadataHint": "ソースのシーンのタイトル・詳細・日付・スタジオ・出演者・タグ・リンクをローカルのシーンに補います。空欄のみを補い、既存の値は保ち、カバーは常にソースのものを使います。",
-  "dp.settings.importCreateMissing": "出演者・スタジオ・タグの作成を許可",
-  "dp.settings.importCreateMissingHint": "オフ：ライブラリにあるものだけをリンクし、なければスキップ。オン：ソースの記録から完全な項目を作成します（リンク付き）。",
   "dp.settings.importGenerate": "取り込み後に Stash の生成を実行",
   "dp.settings.importGenerateHint": "Stash に保存された generate 設定（カバー・プレビュー・スプライト・phash など）に従います。",
   "dp.settings.importOptions": "取り込みオプション",

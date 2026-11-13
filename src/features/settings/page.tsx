@@ -627,16 +627,6 @@ function PluginSettingsSection(): unknown {
               <ImportIdentifySetting />
             </Setting>
             <Setting
-              heading={t("dp.settings.importCreateMissing")}
-              sub={t("dp.settings.importCreateMissingHint")}
-            >
-              <Switch
-                id="sdl-dp-import-create-missing"
-                checked={settingFlag(value.importCreateMissing)}
-                onChange={(on) => save("importCreateMissing", on)}
-              />
-            </Setting>
-            <Setting
               heading={t("dp.settings.importGenerate")}
               sub={t("dp.settings.importGenerateHint")}
             >

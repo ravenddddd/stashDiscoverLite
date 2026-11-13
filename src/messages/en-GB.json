@@ -225,8 +225,6 @@
   "dp.settings.importMapHint": "The downloader and Stash may mount the same folder under different paths. The test writes a temporary file on Stash's side and asks the downloader whether it can see it; if it can, the pair is saved and the import uses it.",
   "dp.settings.importMetadata": "Fill the scene from the source",
   "dp.settings.importMetadataHint": "Write the source scene's title, details, date, studio, performers, tags and links into the local scene. Only empty fields are filled; the source cover is always set.",
-  "dp.settings.importCreateMissing": "Create missing performers, studios and tags",
-  "dp.settings.importCreateMissingHint": "Off: only entities already in the library are linked, the rest are skipped. On: a missing one is created from the source record, with its link.",
   "dp.settings.importGenerate": "Run Stash generation after import",
   "dp.settings.importGenerateHint": "Uses the generation options saved in Stash (covers, previews, sprites, fingerprints, …).",
   "dp.settings.importOptions": "Import options",
