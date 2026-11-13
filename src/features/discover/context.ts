@@ -82,6 +82,11 @@ export interface PageActions {
    * source-backed list reads the cache.
    */
   setSearch?(query: string): void;
+  /**
+   * Run the search mode's one source query: the reader's term, once. It is a
+   * submit, not a filter — the page and the sort never ask again.
+   */
+  submitSearch?(query: string): void;
   /** Switch the performers list; the address names it (`?mode=`). */
   setPerformerMode?(mode: PerformerSource): void;
   /** Write the performers sort control's choice to the address. */

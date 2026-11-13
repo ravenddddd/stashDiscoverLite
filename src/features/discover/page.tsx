@@ -101,7 +101,18 @@ function PageHead(): unknown {
     // with the page this one was on.
     _dp.page = 1;
     ensureData(viewDataKeys(_dp.view), true);
+    // A search is a question for one source: ask the new one the same term
+    // instead of leaving the mode without rows.
+    if (_dp.view === "search" && _dp.search) _dp.searchRun += 1;
     notifyPage();
+  };
+
+  // The head's picker is the session's; an address that names a source is a
+  // page layer above it, so a pick here has to drop the address's value
+  // first or it would be shadowed by it.
+  const pickSource = () => {
+    if (_dp.sourceEndpoint !== null) setSourceEndpoint(null);
+    else reloadForSource();
   };
 
   return (
@@ -114,7 +125,7 @@ function PageHead(): unknown {
       <span className="sdl-dp-head-tools">
         {/* The source first, then the three filters in the order every toolbar
             draws them: released, cached, state. */}
-        <SourcePicker onChanged={reloadForSource} />
+        <SourcePicker onChanged={pickSource} />
         <ReleasedPicker />
         <CachePicker />
         <SceneStatePicker />
@@ -179,6 +190,7 @@ const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
   newest: DrillView,
   trending: DrillView,
   cached: DrillView,
+  search: DrillView,
   performers: PerformersView,
   downloads: DownloadsView,
   perfFilter: PerfFilterView,
@@ -219,6 +231,7 @@ const FILM_MODES: Record<string, string> = {
   newest: "newest",
   trending: "trending",
   cached: "cached",
+  search: "search",
 };
 
 /** `?mode=recent|newest|trending` -> the internal view; default recent. */
@@ -233,6 +246,7 @@ function modeParam(view: string): string {
   if (view === "latest") return "recent";
   if (view === "trending") return "trending";
   if (view === "cached") return "cached";
+  if (view === "search") return "search";
   return "newest";
 }
 
@@ -353,13 +367,26 @@ const PAGED_VIEWS = new Set(["latest", "newest", "trending"]);
  */
 const ENTITY_VIEWS = new Set(["perfFilter", "studioFilter", "tagFilter"]);
 
-const PAGE_VIEWS = new Set([...PAGED_VIEWS, ...ENTITY_VIEWS, "performers"]);
+// The search pages the window it fetched locally, but the page still rides in
+// the address (`?p=`): a reload or a link opens the page the reader was on.
+const PAGE_VIEWS = new Set([
+  ...PAGED_VIEWS,
+  ...ENTITY_VIEWS,
+  "performers",
+  "search",
+]);
 
 /** The views whose address names a sort (every list, not overview/settings). */
 const SORT_VIEWS = new Set([...MODE_VIEWS, ...ENTITY_VIEWS]);
 
-/** The views that carry the page-layer source in the address. */
-const SOURCE_VIEWS = new Set([...PAGED_VIEWS, "performers"]);
+/**
+ * The views that carry the page-layer source in the address.
+ *
+ * The search is a question for one source, so its address names which one —
+ * without it a deep link (or a source picked on the page) would fall back to
+ * the settings' first source between typing a term and submitting it.
+ */
+const SOURCE_VIEWS = new Set([...PAGED_VIEWS, "performers", "search"]);
 
 /** The address a view is shown at, the page and the filters included. */
 export function pathForView(view: string): string {
@@ -682,6 +709,9 @@ export function switchView(view: string): void {
   _dp.view = view;
   _dp.page = 1;
   if (changed) {
+    // A search's window belongs to the term it was asked for; it is not a
+    // list the next mode carries. Opening the search again starts clean.
+    delete (_dp.d as Record<string, unknown>).search;
     // The sort and the search belong to the list they were chosen on: another
     // view opens in its own order, with its own (empty) query. The performers
     // view's sort is a list of its own.
@@ -771,6 +801,9 @@ export function setSourceEndpoint(endpoint: string | null): void {
   _dp.sourceEndpoint = next;
   replaceAddress(pathForView(_dp.view));
   reloadViewData();
+  // The search window is that source's answer, so the same term is asked of
+  // the new one (the view watches `searchRun`).
+  if (_dp.view === "search" && _dp.search) _dp.searchRun += 1;
   notifyPage();
 }
 
@@ -804,6 +837,37 @@ export function setSearch(query: string): void {
     replaceAddress(pathForView(_dp.view));
   }
   reloadViewDataForFilter();
+  notifyPage();
+}
+
+/**
+ * Runs the search mode's one query.
+ *
+ * The search is the page's only read that is not a list: it happens when the
+ * reader submits a term, answers one page (the source's maximum of 100), and
+ * is not repeated for a filter or a sort — those narrow the window already in
+ * hand. A different term is a different window, so it starts at page 1; an
+ * empty one takes what was on screen away and asks the source nothing.
+ */
+export function submitSearch(query: string): void {
+  const next = String(query ?? "").trim();
+  if (!next) {
+    _dp.search = "";
+    _dp.page = 1;
+    delete (_dp.d as Record<string, unknown>).search;
+    delete (_dp.err as Record<string, unknown>).search;
+    replaceAddress(pathForView("search"));
+    notifyPage();
+    return;
+  }
+  // A single character is not worth a source request.
+  if (next.length < 2) return;
+  _dp.search = next;
+  _dp.page = 1;
+  // Asked again on purpose: submitting the same term is a retry, and the
+  // view watches this counter rather than the term (which did not change).
+  _dp.searchRun += 1;
+  replaceAddress(pathForView("search"));
   notifyPage();
 }
 
@@ -1022,7 +1086,9 @@ function reloadViewData(): void {
  * header needs `latest`) for no gain.
  */
 function reloadViewDataForFilter(): void {
-  if (!ENTITY_VIEWS.has(_dp.view)) reloadViewData();
+  // The search mode holds one page the reader asked for: its filters and its
+  // sort narrow that window in place, so nothing has to be read again.
+  if (!ENTITY_VIEWS.has(_dp.view) && _dp.view !== "search") reloadViewData();
 }
 
 /**
@@ -1083,10 +1149,13 @@ export function applyAddressFilters(
   _dp.sortDir = sort.dir;
   _dp.sortSeed = sort.seed ?? 0;
 
-  // The search is a page layer too.
+  // The search is a page layer too. On the search mode it is the term the
+  // window was asked for, so a new one (Back, Forward, an edited link) is a
+  // new read — the view watches `searchRun`.
   const query = searchFromSearch(search) ?? "";
   const searchChanged = query !== _dp.search;
   _dp.search = query;
+  if (searchChanged && view === "search" && query) _dp.searchRun += 1;
 
   return {
     upcomingChanged,

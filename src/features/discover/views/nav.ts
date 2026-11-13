@@ -22,8 +22,19 @@ export const VIEWS: NavView[] = [
   { id: "downloads", icon: faDownload, label: "dp.nav.downloads" },
 ];
 
-/** The films tab's internal views; they are what the address resolves to. */
-export const MODE_VIEWS = ["latest", "newest", "trending", "cached"] as const;
+/**
+ * The films tab's internal views; they are what the address resolves to.
+ *
+ * `search` is the fifth mode, and the only one that reads nothing when it
+ * opens: its one read waits for the reader to submit a term.
+ */
+export const MODE_VIEWS = [
+  "latest",
+  "newest",
+  "trending",
+  "cached",
+  "search",
+] as const;
 
 /** Views without a tab; reached from cards, notices and the settings view. */
 export const EXTRA_VIEWS: Record<string, 1> = { settings: 1 };

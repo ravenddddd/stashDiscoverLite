@@ -11,6 +11,7 @@ import {
   getCachedPerformers,
   getDiscoverData,
   getLatestData,
+  getSourceSearch,
   getTrendingData,
   getTrendingPerformers,
 } from "./data/datasets";
@@ -57,6 +58,10 @@ const DATASETS: Record<string, Dataset> = {
     getCachedPerformers(options) as unknown as Promise<DatasetResult>,
   cached: (options) =>
     getCachedData(options) as unknown as Promise<DatasetResult>,
+  // Read only when the reader submits a term (`submitSearch`), never when the
+  // view opens: `viewDataKeys("search")` names no dataset.
+  search: (options) =>
+    getSourceSearch(options) as unknown as Promise<DatasetResult>,
 };
 
 /** The datasets that answer one window of a source list, not the whole thing. */
@@ -217,6 +222,10 @@ export function viewDataKeys(view: string): string[] {
       return ["trending"];
     case "cached":
       return ["cached"];
+    // The search reads only after the reader submits a term, so opening the
+    // mode (or switching back to it) must not ask the source anything.
+    case "search":
+      return [];
     case "performers":
       return ["latest", "trendingPerf", "cachedPerf"];
     case "perfFilter":

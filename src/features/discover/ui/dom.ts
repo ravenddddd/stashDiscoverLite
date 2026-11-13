@@ -93,7 +93,9 @@ export function sortItems<T extends DiscoverItemLike>(
 ): T[] {
   const out = list.slice();
   const key = choice.key;
-  if (key === "hot") return out;
+  // Both are the order the rows arrived in: the ranking's own, and a source
+  // search's relevance. Sorting them would only undo what the source did.
+  if (key === "hot" || key === "relevance") return out;
   const turn = choice.dir === "asc" ? 1 : -1;
   const seed = choice.seed ?? 0;
   // The text a text key compares: the card field, empty when it has none.

@@ -178,6 +178,47 @@ export async function catalogStream(
   });
 }
 
+/** One search on the source itself: the term and the page it answers. */
+export interface CatalogSearchQuery {
+  endpoint: string;
+  /** The term: the source matches it against title, code, performers, studio. */
+  q: string;
+  /** The window to ask for; the source caps a page at 100. */
+  perPage?: number;
+}
+
+export interface CatalogSearchResult {
+  endpoint: string;
+  /** The source's total for the term, not the rows this page carries. */
+  count: number;
+  /** The page, in the source's relevance order. */
+  scenes: CatalogListRow[];
+}
+
+/**
+ * The source's own full-text search, one page of it.
+ *
+ * The catalog only holds what Sync crawled, so a film with no subscribed
+ * performer is invisible to a stored-rows search. This asks the source:
+ * `searchScenes` matches every token against the scene's title, code, date,
+ * performers and studio (aliases included), and one request answers both the
+ * count and the page. The rows are stored like any other source page, so the
+ * cards, their covers and the dialog read them the same way.
+ */
+export async function catalogSearch(
+  query: CatalogSearchQuery
+): Promise<CatalogSearchResult> {
+  return runPluginOp<CatalogSearchResult>({
+    mode: "store",
+    op: "catalog.search",
+    payload: {
+      endpoint: query.endpoint,
+      q: query.q,
+      per_page: query.perPage,
+    },
+  });
+}
+
 /**
  * One catalog row, for opening a scene without asking the box.
  *

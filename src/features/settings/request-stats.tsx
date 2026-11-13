@@ -52,6 +52,7 @@ type WindowId = "day" | "week";
 const OP_LABEL_KEYS: Record<string, string> = {
   queryScenes: "dp.stats.op.queryScenes",
   "queryScenes.count": "dp.stats.op.count",
+  searchScenes: "dp.stats.op.searchScenes",
   findScene: "dp.stats.op.findScene",
   findPerformer: "dp.stats.op.findPerformer",
   findStudio: "dp.stats.op.findStudio",

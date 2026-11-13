@@ -47,6 +47,7 @@ import {
 } from "../data/datasets";
 import { DrillSourceSwitch } from "../ui/drill-source-switch";
 import { Tabs } from "../ui/tabs";
+import { SearchPane } from "./search-pane";
 
 interface DrillData {
   latest?: unknown[];
@@ -72,6 +73,9 @@ const MODES = [
   { id: "newest", label: "dp.nav.latest" },
   { id: "trending", label: "dp.nav.trending" },
   { id: "cached", label: "dp.nav.cached", title: "dp.nav.cachedHint" },
+  // The one mode that asks the source for what it was typed, not for what the
+  // catalog holds; its body is `SearchPane`.
+  { id: "search", label: "dp.nav.search" },
 ] as const;
 
 /** The drill configurations; the chrome uses the titles. */
@@ -94,6 +98,12 @@ export const DRILL: Record<string, DrillConfig> = {
   cached: {
     title: "Cached",
     key: "cached",
+    items: (data) => data.items || [],
+  },
+  // Read on submit, not on open; `SearchPane` owns the body.
+  search: {
+    title: "Search",
+    key: "search",
     items: (data) => data.items || [],
   },
 };
@@ -151,6 +161,16 @@ export function DrillView(props: { view: string }): unknown {
   // finds the cards through this ref (see `ui/scene-list`).
   const gridRef = React.useRef<HTMLDivElement | null>(null);
 
+  // The search mode reads only when something asks it to: a submitted term,
+  // a term an address names (a link, a reload, Back/Forward), or the same
+  // term asked of another source. `searchRun` is that ask; arriving with no
+  // term makes it once, so the mode itself requests nothing.
+  React.useEffect(() => {
+    if (props.view !== "search") return;
+    if (!state.search) return;
+    void pageActions().loadDataset?.("search");
+  }, [props.view, state.searchRun]);
+
   if (!config) return null;
 
   // The mode row stays on screen while a mode loads: it is the switch, not
@@ -167,6 +187,19 @@ export function DrillView(props: { view: string }): unknown {
       }))}
     />
   );
+
+  // The search mode draws its own body: the mode row, a submit-only search
+  // box, and the one window the term answered. It shares this view's mode
+  // switching, cards, dialog edges and address, not the list readings above.
+  if (props.view === "search") {
+    return (
+      <SearchPane
+        modeTabs={modeTabs}
+        includeUpcoming={includeUpcoming}
+        sceneState={sceneState}
+      />
+    );
+  }
 
   if (!data) {
     const error = (state.err as Record<string, unknown>)[config.key];

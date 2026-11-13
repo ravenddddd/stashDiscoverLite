@@ -20,6 +20,7 @@ import {
   type SourceBox,
 } from "@/config/source-order";
 import { sessionSource, setSessionSource } from "@/config/session-source";
+import { pageState } from "../state";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
 import {
@@ -60,7 +61,15 @@ export function SourcePicker(props: {
   if (!data) return null;
   void tick;
 
-  const pick = firstEnabledSource(data.boxes, settings, sessionSource());
+  // The address's own pick outranks this tab's: a link that names a source
+  // (a search address, say) must not show the session's source while the
+  // lists read the other one.
+  const pageSource = String(pageState.sourceEndpoint ?? "").trim();
+  const pick = firstEnabledSource(
+    data.boxes,
+    settings,
+    pageSource || sessionSource()
+  );
   // The menu is the settings' order, never the session's: picking a source
   // must not reshuffle the list under the pointer.
   const enabled = orderedSources(settings, data.boxes).filter(

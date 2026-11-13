@@ -67,9 +67,12 @@ describe("the drill view", () => {
     expect(content.querySelector(".sdl-dp-state")).not.toBeNull();
     // The switch stays: only the list is loading.
     const tabs = content.querySelectorAll(".sdl-dp-modes .sdl-dp-tab");
-    expect(tabs).toHaveLength(4);
+    expect(tabs).toHaveLength(5);
     expect(content.querySelector(".sdl-dp-modes")?.textContent).toContain(
       "Cached"
+    );
+    expect(content.querySelector(".sdl-dp-modes")?.textContent).toContain(
+      "Search"
     );
   });
 

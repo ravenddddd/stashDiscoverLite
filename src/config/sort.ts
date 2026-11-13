@@ -30,7 +30,9 @@ export type SortKey =
   | "tag_count"
   | "performer_count"
   | "random"
-  | "hot";
+  | "hot"
+  /** The search mode's default: the source's own relevance order. */
+  | "relevance";
 export type SortDir = "asc" | "desc";
 
 export interface SortChoice {
@@ -55,6 +57,7 @@ const KEYS: readonly SortKey[] = [
   "performer_count",
   "random",
   "hot",
+  "relevance",
 ];
 
 export function isSortKey(value: unknown): value is SortKey {
@@ -66,13 +69,18 @@ export function defaultDirFor(key: SortKey): SortDir {
   return key === "studio" || key === "code" || key === "title" ? "asc" : "desc";
 }
 
-/** The order a view opens with: the ranking, or newest first. */
+/** The source's relevance order: the search mode's default and its first key. */
+export const RELEVANCE_DESC: SortChoice = { key: "relevance", dir: "desc" };
+
+/** The order a view opens with: relevance, the ranking, or newest first. */
 export function defaultSortFor(view: string): SortChoice {
+  if (view === "search") return RELEVANCE_DESC;
   return view === "trending" ? HOT_DESC : DATE_DESC;
 }
 
-/** Whether a view offers this key (`hot` names the ranking only). */
+/** Whether a view offers this key (`hot` and `relevance` name one view each). */
 export function sortAllowed(view: string, key: SortKey): boolean {
+  if (key === "relevance") return view === "search";
   return key !== "hot" || view === "trending";
 }
 
@@ -175,19 +183,34 @@ export function sortOptions(view: string): SortOptionView[] {
           "tag_count",
           "performer_count",
         ]
-      : [
-          "random",
-          "date",
-          "marked",
-          "duration",
-          "studio",
-          "code",
-          "title",
-          "tag_count",
-          "performer_count",
-        ];
+      : view === "search"
+        ? [
+            // The window arrives in the source's relevance order; every
+            // other key reorders what the window already holds.
+            "relevance",
+            "random",
+            "date",
+            "marked",
+            "duration",
+            "studio",
+            "code",
+            "title",
+            "tag_count",
+            "performer_count",
+          ]
+        : [
+            "random",
+            "date",
+            "marked",
+            "duration",
+            "studio",
+            "code",
+            "title",
+            "tag_count",
+            "performer_count",
+          ];
   return keys.map((key) =>
-    key === "marked" || key === "hot"
+    key === "marked" || key === "hot" || key === "relevance"
       ? { value: key, label: t(`dp.sort.${key}`) }
       : // Stash words most keys with the id of the same name; its scene list
         // calls the studio code `scene_code`.

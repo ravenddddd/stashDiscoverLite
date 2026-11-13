@@ -30,6 +30,14 @@ const SEARCH_DEBOUNCE_MS = 250;
 export function FilteredToolbar(props: {
   search: string;
   onSearch(value: string): void;
+  /**
+   * Submit on Enter instead of searching as the reader types. The search
+   * mode's box asks the source, so one term is one request — not one per
+   * keystroke.
+   */
+  manual?: boolean;
+  /** The submitted term; only meaningful with `manual`. */
+  onSubmit?(value: string): void;
   sortDirection: "asc" | "desc";
   onSortDirection(direction: "asc" | "desc"): void;
   perPage: number;
@@ -112,11 +120,25 @@ export function FilteredToolbar(props: {
 
   // IME: the input keeps the composed text, but the query is only committed
   // after composition ends. That is what the old debounce+composition pair did.
+  // A manual box commits nothing while typing; Enter is the commit.
   React.useEffect(() => {
-    if (composing || draft === props.search) return;
+    if (props.manual || composing || draft === props.search) return;
     const timer = setTimeout(() => props.onSearch(draft), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [draft, composing, props.search]);
+  }, [draft, composing, props.manual, props.search]);
+
+  // Enter while an IME is composing picks a candidate; it is not a submit.
+  const submit = (): void => {
+    if (composing) return;
+    props.onSubmit?.(draft);
+  };
+
+  // Clearing the box is a submit of nothing: a manual list takes its results
+  // away rather than leaving them under an empty field.
+  const setDraftValue = (value: string): void => {
+    setDraft(value);
+    if (props.manual && !value && draft) props.onSubmit?.("");
+  };
 
   const locked = props.locked === true;
   // The lock is two facts, not one: the search box and the sort select are
@@ -139,8 +161,9 @@ export function FilteredToolbar(props: {
       <ClearableInput
         className="search-term-input"
         value={draft}
-        setValue={setDraft}
+        setValue={setDraftValue}
         placeholder={tn("actions.search") + "…"}
+        onEnter={props.onSubmit ? submit : undefined}
         onCompositionStart={() => setComposing(true)}
         onCompositionEnd={() => setComposing(false)}
         disabled={props.searchLocked ?? locked}

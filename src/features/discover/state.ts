@@ -43,6 +43,12 @@ export interface PageState {
   progress: { done: number; total: number } | null;
   /** Newest fetch, for the header's relative time. */
   search: string;
+  /**
+   * Counts the search mode's reads: a submitted term, or one an address
+   * named. The mode reads nothing on its own, so this is what the view
+   * watches — the term alone cannot say "ask again" when it is unchanged.
+   */
+  searchRun: number;
   page: number;
   /**
    * Per streamed dataset, the first offset the store answered with nothing.
@@ -128,6 +134,7 @@ export const pageState: PageState = {
   loading: {},
   progress: null,
   search: "",
+  searchRun: 0,
   page: 1,
   ceilings: {},
   sortKey: "date",

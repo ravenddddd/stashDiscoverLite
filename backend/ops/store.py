@@ -39,6 +39,7 @@ from . import (
     downloads as download_ops,
 )
 from . import scrapers as scraper_ops
+from . import source_search as source_search_ops
 from . import stats as stats_ops
 from . import streams as stream_ops
 
@@ -47,6 +48,7 @@ from . import streams as stream_ops
 WITH_STASH = (
     "catalog.scenes",
     "catalog.stream",
+    "catalog.search",
     "catalog.refresh_owned",
     "catalog.upsert",
     "box.refresh_scene",
@@ -280,6 +282,7 @@ OPS = {
     "catalog.upsert": catalog.upsert,
     "catalog.scenes": catalog_scenes,
     "catalog.stream": stream_ops.stream,
+    "catalog.search": source_search_ops.run,
     "catalog.refresh_owned": owned.refresh,
     "catalog.scene": catalog.scene,
     "catalog.performer": catalog.performer,

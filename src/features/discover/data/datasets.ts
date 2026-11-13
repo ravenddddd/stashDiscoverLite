@@ -9,6 +9,7 @@
 import {
   catalogCachedPerformers,
   catalogScenes,
+  catalogSearch,
   catalogStream,
   catalogTrendPerformers,
 } from "@/api/catalog";
@@ -617,6 +618,63 @@ export function getCachedData(
         releasedTotal: null,
         refreshed: false,
         exhaustive: true,
+      };
+    });
+  });
+}
+
+/** What the search mode's one read answers with. */
+export interface SourceSearchResult {
+  source: Source;
+  fetchedAt: number;
+  fromCache: string;
+  items: CatalogItem[];
+  /** The source's total for the term, not the rows this window carries. */
+  total: number;
+}
+
+// The search mode: the source's own full-text search, one page of it.
+//
+// It is the only dataset that is not read when the view opens (`viewDataKeys`
+// leaves it out); the view reads it when the reader submits a term. The rows
+// keep the source's relevance order — sorting is the view's business, over the
+// window it already holds.
+export function getSourceSearch(
+  opts: DatasetOptions = {}
+): Promise<SourceSearchResult> {
+  opts = opts || {};
+  return resolveBase().then((base) => {
+    const source = base.source;
+    return Promise.all([
+      requireDeps().loadLinked([source.endpoint]),
+      catalogSearch({
+        endpoint: source.endpoint,
+        q: String(opts.q ?? ""),
+        perPage: 100,
+      }),
+    ]).then(([linked, result]) => {
+      const library: Record<string, true> = {};
+      for (const performer of linked) library[performer.stashId] = true;
+      const items = (result?.scenes ?? []).map((row) => {
+        const item = catalogSceneItem(source, row);
+        const performers =
+          (
+            item.scene as {
+              performers?: Array<{ performer?: { id?: string } }>;
+            }
+          ).performers ?? [];
+        item.hasLocalPerformer = performers.some((entry) => {
+          const id = entry.performer?.id;
+          return !!id && !!library[id];
+        });
+        return item;
+      });
+      return {
+        source: source,
+        fetchedAt: Date.now(),
+        fromCache: "source",
+        items: items,
+        total: toInt(result?.count),
       };
     });
   });
