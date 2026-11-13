@@ -609,6 +609,36 @@ function PluginSettingsSection(): unknown {
                 onSave={save}
               />
             </Setting>
+            <Setting
+              heading={t("dp.settings.importMetadata")}
+              sub={t("dp.settings.importMetadataHint")}
+            >
+              <Switch
+                id="sdl-dp-import-metadata"
+                checked={settingFlag(value.importMetadata, true)}
+                onChange={(on) => save("importMetadata", on)}
+              />
+            </Setting>
+            <Setting
+              heading={t("dp.settings.importCreateMissing")}
+              sub={t("dp.settings.importCreateMissingHint")}
+            >
+              <Switch
+                id="sdl-dp-import-create-missing"
+                checked={settingFlag(value.importCreateMissing)}
+                onChange={(on) => save("importCreateMissing", on)}
+              />
+            </Setting>
+            <Setting
+              heading={t("dp.settings.importGenerate")}
+              sub={t("dp.settings.importGenerateHint")}
+            >
+              <Switch
+                id="sdl-dp-import-generate"
+                checked={settingFlag(value.importGenerate)}
+                onChange={(on) => save("importGenerate", on)}
+              />
+            </Setting>
           </>
         ) : null}
         {note ? <Setting heading="">{note}</Setting> : null}

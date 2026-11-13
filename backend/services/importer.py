@@ -1,34 +1,105 @@
-"""Import one completed download: scan its folder, pick the scene, link it.
+"""Import one completed download: pick its file, scan it, link and fill it.
 
-The heartbeat runs this for a row the reader asked to import (or one that
-finished while automatic import is on). It scans the folder the push gave the
-torrent (`metadataScan` with that path only), waits for Stash's job, finds the
-library scene that came out of it, checks that it is the scene the ledger
-names — the box row's duration against the file's, and the code in the file or
-scene name — and appends the stash-box link.
+The reader pushed a known stash-box scene, so the import knows exactly what
+the file is supposed to be. It does not scan a folder blindly:
 
-It must not run as a Stash plugin task: the job queue runs one job at a time,
-so a task that waits for the scan it just queued deadlocks (the scan stays
-`READY` behind the task). The daemon runs it in a thread instead, where the
-queue is free to do the scan.
+1. the folder is translated from the downloader's mount into Stash's
+   configured library spelling (`/downloads/sdl-A` -> `data/sdl-A`);
+2. the videos under it are listed and probed with the same ffprobe Stash uses;
+3. the one whose duration matches the box row is chosen — ads and extras are
+   never scanned, and a file that does not agree is never linked;
+4. only that file goes through Stash's own `metadataScan`, with the reader's
+   saved scan settings, and the scene it produced receives the box metadata
+   (missing fields only) plus the stash-box link.
 
-Policy: the link is only ever appended. An existing link for this source is a
-no-op, another source's link is carried through untouched, and a verification
-that does not pass stops at the row's current state with the reason recorded —
-nothing is written on a guess.
+It runs in the heartbeat, never as a Stash job: the job queue is serial, so a
+job that waits for the scan it just queued would deadlock.
 """
 
+import base64
 import datetime
 import os
+import subprocess
 import time
 
 from .. import log
-from ..store import db, downloads
+from ..store import catalog, db, downloads
 
 SCAN_TIMEOUT_SECONDS = 600
 DURATION_SLACK_SECONDS = 5
 DURATION_SLACK_RATIO = 0.02
-MAX_FILES = 100
+DEFAULT_VIDEO_EXTENSIONS = (
+    "m4v",
+    "mp4",
+    "mov",
+    "wmv",
+    "avi",
+    "mpg",
+    "mpeg",
+    "rmvb",
+    "rm",
+    "flv",
+    "asf",
+    "mkv",
+    "webm",
+    "f4v",
+)
+SCAN_FLAGS = (
+    "rescan",
+    "scanGenerateCovers",
+    "scanGeneratePreviews",
+    "scanGenerateImagePreviews",
+    "scanGenerateSprites",
+    "scanGeneratePhashes",
+    "scanGenerateImagePhashes",
+    "scanGenerateThumbnails",
+    "scanGenerateClipPreviews",
+)
+# Stash's own UI fallback when no scan defaults are stored.
+SCAN_FALLBACK = {"scanGenerateCovers": True}
+GENERATE_FLAGS = (
+    "covers",
+    "sprites",
+    "previews",
+    "imagePreviews",
+    "phashes",
+    "imagePhashes",
+    "imageThumbnails",
+    "clipPreviews",
+    "markers",
+    "markerImagePreviews",
+    "markerScreenshots",
+    "transcodes",
+    "interactiveHeatmapsSpeeds",
+)
+GENDERS = {
+    "MALE",
+    "FEMALE",
+    "TRANSGENDER_MALE",
+    "TRANSGENDER_FEMALE",
+    "NON_BINARY",
+    "INTERSEX",
+}
+
+
+# ─── Paths ────────────────────────────────────────────────────────────────
+
+
+def _split_key(scene_key):
+    at = str(scene_key or "").rfind(":")
+    if at <= 0:
+        return "", ""
+    return scene_key[:at], scene_key[at + 1 :]
+
+
+def _iso_now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+
+
+def _norm_path(path):
+    return str(path or "").replace("\\", "/").rstrip("/")
 
 
 def map_path(path, mapping):
@@ -95,26 +166,82 @@ def library_path(path, stashes):
     return ""
 
 
-def _split_key(scene_key):
-    at = str(scene_key or "").rfind(":")
-    if at <= 0:
-        return "", ""
-    return scene_key[:at], scene_key[at + 1 :]
+# ─── Media ────────────────────────────────────────────────────────────────
 
 
-def _norm(text):
-    return "".join(ch for ch in str(text or "").lower() if ch.isalnum())
+def _config_node(stash, query):
+    try:
+        data = stash.graphql(query) or {}
+    except Exception:  # noqa: BLE001 - defaults answer instead
+        return {}
+    return (data.get("configuration") or {}).get("general") or {}
 
 
-def _iso_now():
-    return datetime.datetime.now(datetime.timezone.utc).strftime(
-        "%Y-%m-%dT%H:%M:%SZ"
-    )
+def video_extensions(stash):
+    node = _config_node(stash, "query{configuration{general{videoExtensions}}}")
+    extensions = [
+        str(item).strip().lower()
+        for item in node.get("videoExtensions") or []
+        if str(item or "").strip()
+    ]
+    return tuple(extensions) or DEFAULT_VIDEO_EXTENSIONS
 
 
-def _duration_ok(expected, actual):
+def ffprobe_binary(stash):
+    node = _config_node(stash, "query{configuration{general{ffprobePath}}}")
+    return str(node.get("ffprobePath") or "").strip() or "ffprobe"
+
+
+def probe_duration(ffprobe, path):
+    """The file's duration in seconds, or None when it cannot be read."""
+    try:
+        result = subprocess.run(
+            [
+                ffprobe,
+                "-v",
+                "error",
+                "-show_entries",
+                "format=duration",
+                "-of",
+                "default=noprint_wrappers=1:nokey=1",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except Exception:  # noqa: BLE001 - a missing probe is a fallback, not a crash
+        return None
+    if result.returncode != 0:
+        return None
+    try:
+        value = float(str(result.stdout or "").strip())
+    except ValueError:
+        return None
+    return value if value > 0 else None
+
+
+def videos(folder, extensions):
+    """Every video file under the folder, with its size, largest first."""
+    out = []
+    for root, _dirs, names in os.walk(folder):
+        for name in names:
+            extension = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+            if extension not in extensions:
+                continue
+            path = os.path.join(root, name)
+            try:
+                size = os.path.getsize(path)
+            except OSError:
+                size = 0
+            out.append({"path": path, "size": size})
+    out.sort(key=lambda item: item["size"], reverse=True)
+    return out
+
+
+def duration_ok(expected, actual):
     """True/False, or None when either side has no duration to compare."""
-    expected = int(expected or 0)
+    expected = int(float(expected or 0))
     actual = int(round(float(actual or 0)))
     if expected <= 0 or actual <= 0:
         return None
@@ -122,77 +249,65 @@ def _duration_ok(expected, actual):
     return abs(expected - actual) <= slack
 
 
-def _code_ok(code, scene, path):
-    """Whether the box code appears in the scene's title or this file's name."""
-    wanted = _norm(code)
-    if len(wanted) < 3:
-        return False
-    haystack = _norm(scene.get("title")) + " " + _norm(path)
-    return wanted in haystack
-
-
-def candidates(scenes):
-    """Every (scene, file) pair under the folder, flattened."""
-    out = []
-    for scene in scenes or []:
-        files = scene.get("files") or []
-        if not files:
-            continue
-        for item in files:
-            out.append(
-                {
-                    "scene": scene,
-                    "path": str((item or {}).get("path") or ""),
-                    "duration": (item or {}).get("duration"),
-                }
-            )
-    return out
-
-
-def choose(scenes, code, expected_duration):
-    """The one file that is the scene, or None when the match is not clear.
-
-    The folder belongs to one scene, so a single file whose duration agrees is
-    the answer; with several files, a duration match or the code in the name
-    has to single one out. Two equally good files mean stop, not guess.
-    """
-    pool = []
-    for item in candidates(scenes):
-        ok = _duration_ok(expected_duration, item["duration"])
-        pool.append(
-            {
-                **item,
-                "duration_ok": ok,
-                "code_ok": _code_ok(code, item["scene"], item["path"]),
-            }
-        )
-    if not pool:
-        return None
-    # A file whose duration plainly disagrees is not this scene (an ad, an
-    # extra), unless nothing declares a duration.
-    pool = [item for item in pool if item["duration_ok"] is not False]
-    if not pool:
-        return None
-    coded = [item for item in pool if item["code_ok"]]
-    if len(coded) == 1:
-        return coded[0]
-    if len(coded) > 1:
-        exact = [item for item in coded if item["duration_ok"] is True]
-        return exact[0] if len(exact) == 1 else None
+def pick_main(entries, expected):
+    """The one file the box row's duration names, or (None, reason)."""
+    if int(float(expected or 0)) <= 0:
+        # Without a duration there is nothing to verify against; guessing by
+        # size would link an ad to the scene sooner or later.
+        return None, "no duration"
+    pool = [
+        entry
+        for entry in entries or []
+        if entry.get("duration")
+        and duration_ok(expected, entry.get("duration")) is True
+    ]
     if len(pool) == 1:
-        # No code anywhere: the folder is per scene, so a single file is it
-        # when its duration agrees or no duration was recorded.
-        return pool[0] if pool[0]["duration_ok"] is not False else None
-    exact = [item for item in pool if item["duration_ok"] is True]
-    return exact[0] if len(exact) == 1 else None
+        return pool[0], ""
+    if not pool:
+        return None, "no match"
+    return None, "no match ({} candidates)".format(len(pool))
 
 
-def _scan(stash, folder):
-    data = stash.graphql(
-        "mutation($input: ScanMetadataInput!){metadataScan(input:$input)}",
-        {"input": {"paths": [folder]}},
+# ─── Scanning ─────────────────────────────────────────────────────────────
+
+
+def _defaults(stash, section, flags):
+    query = "query{configuration{defaults{" + section + "{"
+    query += " ".join(flags)
+    query += "}}}}"
+    try:
+        data = stash.graphql(query) or {}
+    except Exception:  # noqa: BLE001 - the fallbacks answer instead
+        data = {}
+    return (
+        ((data.get("configuration") or {}).get("defaults") or {}).get(section)
+        or {}
     )
-    job_id = data.get("metadataScan")
+
+
+def scan_flags(stash):
+    """The reader's saved scan settings, with Stash's own UI fallback."""
+    node = _defaults(stash, "scan", SCAN_FLAGS)
+    return {
+        flag: bool(node.get(flag, SCAN_FALLBACK.get(flag, False)))
+        for flag in SCAN_FLAGS
+    }
+
+
+def generate_flags(stash):
+    """The reader's saved generate settings; empty when nothing is selected."""
+    node = _defaults(stash, "generate", GENERATE_FLAGS)
+    return {flag: True for flag in GENERATE_FLAGS if node.get(flag) is True}
+
+
+def _scan(stash, paths, flags):
+    payload = dict(flags)
+    payload["paths"] = [str(path) for path in paths]
+    data = stash.graphql(
+        "mutation($input:ScanMetadataInput!){metadataScan(input:$input)}",
+        {"input": payload},
+    )
+    job_id = (data or {}).get("metadataScan")
     if not job_id:
         raise RuntimeError("scan was not queued")
     return job_id
@@ -205,7 +320,7 @@ def _wait_scan(stash, job_id):
             "query($id:ID!){findJob(input:{id:$id}){status error}}",
             {"id": str(job_id)},
         )
-        job = data.get("findJob") or {}
+        job = (data or {}).get("findJob") or {}
         status = str(job.get("status") or "")
         if status == "FINISHED":
             return
@@ -217,43 +332,340 @@ def _wait_scan(stash, job_id):
     raise RuntimeError("scan did not finish in time")
 
 
-def _scenes_under(stash, folder):
+SCENE_FIELDS = (
+    "id title code details date urls studio{id} performers{id} tags{id} "
+    "stash_ids{endpoint stash_id updated_at} files{path duration size}"
+)
+
+
+def scenes_under(stash, path):
     data = stash.graphql(
-        "query($f:SceneFilterType,$filter:FindFilterType){"
-        "findScenes(scene_filter:$f,filter:$filter){"
-        "scenes{ id title files{ path duration } } } }",
+        "query($p:String){findScenes(scene_filter:{path:{value:$p,"
+        "modifier:INCLUDES}},filter:{per_page:100}){scenes{"
+        + SCENE_FIELDS
+        + "}}}",
+        {"p": str(path)},
+    )
+    return ((data or {}).get("findScenes") or {}).get("scenes") or []
+
+
+def scene_for(scenes, paths):
+    """The scene that owns one of `paths`."""
+    wanted = {_norm_path(path) for path in paths}
+    for scene in scenes or []:
+        for item in scene.get("files") or []:
+            if _norm_path(item.get("path")) in wanted:
+                return scene
+    return None
+
+
+# ─── Metadata ─────────────────────────────────────────────────────────────
+
+
+def _first_url(images):
+    for item in images or []:
+        url = str((item or {}).get("url") or "").strip()
+        if url:
+            return url
+    return ""
+
+
+def _aliases(values, name):
+    clean = []
+    for value in values or []:
+        text = str(value or "").strip()
+        if text and text.lower() != str(name or "").strip().lower():
+            clean.append(text)
+    return clean
+
+
+ENTITY_SPEC = {
+    "performer": (
+        "PerformerFilterType",
+        "performer_filter",
+        "findPerformers",
+        "performers",
+    ),
+    "studio": ("StudioFilterType", "studio_filter", "findStudios", "studios"),
+    "tag": ("TagFilterType", "tag_filter", "findTags", "tags"),
+}
+
+
+def _entity_query(kind):
+    type_name, field, root, items = ENTITY_SPEC[kind]
+    return (
+        "query($f:"
+        + type_name
+        + "){"
+        + root
+        + "(filter:{per_page:1},"
+        + field
+        + ":$f){"
+        + items
+        + "{id name}}}",
+        root,
+        items,
+    )
+
+
+def find_entity(stash, kind, endpoint, box_id, name):
+    """The library entity for this box record: by link first, then by name."""
+    query, root, items = _entity_query(kind)
+    if box_id:
+        try:
+            data = stash.graphql(
+                query,
+                {
+                    "f": {
+                        "stash_ids_endpoint": {
+                            "endpoint": endpoint,
+                            "stash_ids": [str(box_id)],
+                            "modifier": "INCLUDES",
+                        }
+                    }
+                },
+            )
+            found = ((data or {}).get(root) or {}).get(items) or []
+            if found:
+                return found[0]
+        except Exception:  # noqa: BLE001 - older Stash: fall back to the name
+            pass
+    if name:
+        data = stash.graphql(
+            query, {"f": {"name": {"value": str(name), "modifier": "EQUALS"}}}
+        )
+        found = ((data or {}).get(root) or {}).get(items) or []
+        if found:
+            return found[0]
+    return None
+
+
+def _create(stash, kind, payload):
+    type_name, mutation = {
+        "performer": ("PerformerCreateInput", "performerCreate"),
+        "studio": ("StudioCreateInput", "studioCreate"),
+        "tag": ("TagCreateInput", "tagCreate"),
+    }[kind]
+    data = stash.graphql(
+        "mutation($input:" + type_name + "!){" + mutation + "(input:$input){id}}",
+        {"input": payload},
+    )
+    return ((data or {}).get(mutation) or {}).get("id")
+
+
+def _link_input(endpoint, box_id):
+    return [
         {
-            "f": {"path": {"value": folder, "modifier": "INCLUDES"}},
-            "filter": {
-                "per_page": MAX_FILES,
-                "sort": "created_at",
-                "direction": "DESC",
-            },
-        },
-    )
-    return ((data.get("findScenes") or {}).get("scenes")) or []
+            "endpoint": str(endpoint or ""),
+            "stash_id": str(box_id or ""),
+            "updated_at": _iso_now(),
+        }
+    ]
 
 
-def _link(stash, local_id, endpoint, box_id):
-    """Appends the link when it is not there; other links are carried over."""
-    data = stash.graphql(
-        "query($id:ID!){findScene(id:$id){"
-        "id stash_ids{ endpoint stash_id updated_at } } }",
-        {"id": str(local_id)},
-    )
-    scene = data.get("findScene") or {}
-    links = scene.get("stash_ids") or []
+def _create_performer(stash, detail, endpoint, box_id):
+    name = str(detail.get("name") or "").strip()
+    if not name or not box_id:
+        return None
+    gender = str(detail.get("gender") or "").strip().upper()
+    payload = {
+        "name": name,
+        "alias_list": _aliases(detail.get("aliases"), name),
+        "stash_ids": _link_input(endpoint, box_id),
+    }
+    for key, value in (
+        ("gender", gender if gender in GENDERS else None),
+        ("birthdate", detail.get("birth_date")),
+        ("country", detail.get("country")),
+        ("ethnicity", detail.get("ethnicity")),
+        ("hair_color", detail.get("hair_color")),
+        ("eye_color", detail.get("eye_color")),
+        ("height_cm", detail.get("height")),
+        ("image", _first_url(detail.get("images"))),
+    ):
+        if value:
+            payload[key] = value
+    return _create(stash, "performer", payload)
+
+
+def _create_studio(stash, detail, endpoint, box_id):
+    name = str(detail.get("name") or "").strip()
+    if not name or not box_id:
+        return None
+    payload = {
+        "name": name,
+        "aliases": _aliases(detail.get("aliases"), name),
+        "stash_ids": _link_input(endpoint, box_id),
+    }
+    image = _first_url(detail.get("images"))
+    urls = [
+        str((item or {}).get("url") or "")
+        for item in detail.get("urls") or []
+        if (item or {}).get("url")
+    ]
+    if image:
+        payload["image"] = image
+    if urls:
+        payload["urls"] = urls
+    return _create(stash, "studio", payload)
+
+
+def _create_tag(stash, detail, endpoint, box_id):
+    name = str(detail.get("name") or "").strip()
+    if not name or not box_id:
+        return None
+    payload = {
+        "name": name,
+        "aliases": _aliases(detail.get("aliases"), name),
+        "stash_ids": _link_input(endpoint, box_id),
+    }
+    if detail.get("description"):
+        payload["description"] = detail.get("description")
+    return _create(stash, "tag", payload)
+
+
+class BoxAccess:
+    """Fetches full entity records from the source, only when it creates."""
+
+    def __init__(self, stash):
+        try:
+            from . import sources
+
+            self.boxes = sources.boxes_from({}, stash)
+        except Exception:  # noqa: BLE001 - no box: creation is skipped
+            self.boxes = {}
+
+    def detail(self, endpoint, kind, box_id):
+        if not endpoint or not box_id:
+            return {}
+        box = self.boxes.get(str(endpoint).strip().lower())
+        if box is None:
+            return {}
+        try:
+            from . import box as box_service
+
+            fetcher = {
+                "performer": box_service.performer_detail,
+                "studio": box_service.studio_detail,
+                "tag": box_service.tag_detail,
+            }[kind]
+            return fetcher(box, str(box_id)) or {}
+        except Exception:  # noqa: BLE001 - the row keeps the name only then
+            return {}
+
+
+def _resolve(stash, access, kind, box_row, create_missing, endpoint):
+    """One box entity as a local id, creating it when allowed."""
+    box_row = box_row or {}
+    box_id = str(box_row.get("id") or "").strip()
+    name = str(box_row.get("name") or "").strip()
+    found = find_entity(stash, kind, endpoint, box_id, name)
+    if found:
+        return found.get("id")
+    if not create_missing:
+        return None
+    detail = access.detail(endpoint, kind, box_id) or {
+        "name": name,
+        "aliases": [],
+        "images": [],
+    }
+    creator = {
+        "performer": _create_performer,
+        "studio": _create_studio,
+        "tag": _create_tag,
+    }[kind]
+    return creator(stash, detail, endpoint, box_id)
+
+
+def _cover_value(box, plugin_dir):
+    """The box cover as a cached data URL, else its source URL."""
+    local = str((box or {}).get("cover_local") or "").strip()
+    if local and plugin_dir:
+        path = os.path.join(plugin_dir, "assets", local)
+        try:
+            with open(path, "rb") as handle:
+                data = handle.read()
+            if data:
+                return "data:image/jpeg;base64," + base64.b64encode(data).decode(
+                    "ascii"
+                )
+        except OSError:
+            pass
+    images = (box or {}).get("images") or []
+    return str((images[0] if images else "") or "").strip()
+
+
+def _urls(values):
+    out = []
+    for item in values or []:
+        url = str((item or {}).get("url") if isinstance(item, dict) else item)
+        url = url.strip()
+        if url and url not in out:
+            out.append(url)
+    return out
+
+
+def scene_patch(local, box, resolved, cover, link):
+    """The `sceneUpdate` input: missing fields only, plus the link and cover."""
+    patch = {}
+    for field, source in (
+        ("title", box.get("title")),
+        ("code", box.get("code")),
+        ("details", box.get("details")),
+    ):
+        if source and not str(local.get(field) or "").strip():
+            patch[field] = source
+    if box.get("release_date") and not str(local.get("date") or "").strip():
+        patch["date"] = box.get("release_date")
+    studio = local.get("studio") or {}
+    if resolved.get("studio") and not studio.get("id"):
+        patch["studio_id"] = resolved["studio"]
+    performers = [
+        str((item or {}).get("id")) for item in local.get("performers") or []
+    ]
+    merged_performers = list(performers)
+    for item in resolved.get("performers") or []:
+        if str(item) not in merged_performers:
+            merged_performers.append(str(item))
+    if merged_performers and merged_performers != performers:
+        patch["performer_ids"] = merged_performers
+    tags = [str((item or {}).get("id")) for item in local.get("tags") or []]
+    merged_tags = list(tags)
+    for item in resolved.get("tags") or []:
+        if str(item) not in merged_tags:
+            merged_tags.append(str(item))
+    if merged_tags and merged_tags != tags:
+        patch["tag_ids"] = merged_tags
+    local_urls = _urls(local.get("urls"))
+    merged_urls = list(local_urls)
+    for url in _urls(box.get("urls")):
+        if url not in merged_urls:
+            merged_urls.append(url)
+    if merged_urls and merged_urls != local_urls:
+        patch["urls"] = merged_urls
+    if cover:
+        patch["cover_image"] = cover
+    if link is not None:
+        patch["stash_ids"] = link
+    return patch
+
+
+def merge_links(existing, endpoint, box_id):
+    """The stash-id list with this link appended; None when it is there."""
     wanted = (str(endpoint or "").lower(), str(box_id or "").lower())
     merged = []
-    for link in links:
-        entry = (str(link.get("endpoint") or ""), str(link.get("stash_id") or ""))
+    for item in existing or []:
+        entry = (
+            str(item.get("endpoint") or ""),
+            str(item.get("stash_id") or ""),
+        )
         if (entry[0].lower(), entry[1].lower()) == wanted:
-            return False
+            return None
         merged.append(
             {
                 "endpoint": entry[0],
                 "stash_id": entry[1],
-                "updated_at": link.get("updated_at") or _iso_now(),
+                "updated_at": item.get("updated_at") or _iso_now(),
             }
         )
     merged.append(
@@ -263,11 +675,59 @@ def _link(stash, local_id, endpoint, box_id):
             "updated_at": _iso_now(),
         }
     )
+    return merged
+
+
+def apply_metadata(conn, stash, access, scene, box, endpoint, options, plugin_dir):
+    """Fills the scene's empty fields from the box row and appends the link."""
+    resolved = {"performers": [], "tags": [], "studio": None}
+    if options.get("metadata"):
+        if box.get("studio"):
+            resolved["studio"] = _resolve(
+                stash,
+                access,
+                "studio",
+                box.get("studio"),
+                options.get("create_missing"),
+                endpoint,
+            )
+        for entry in box.get("performers") or []:
+            performer_id = _resolve(
+                stash,
+                access,
+                "performer",
+                entry,
+                options.get("create_missing"),
+                endpoint,
+            )
+            if performer_id:
+                resolved["performers"].append(performer_id)
+        for entry in box.get("tags") or []:
+            tag_id = _resolve(
+                stash,
+                access,
+                "tag",
+                entry,
+                options.get("create_missing"),
+                endpoint,
+            )
+            if tag_id:
+                resolved["tags"].append(tag_id)
+    link = merge_links(scene.get("stash_ids"), endpoint, box.get("_id"))
+    cover = _cover_value(box, plugin_dir)
+    patch = scene_patch(scene, box, resolved, cover, link)
+    if not patch:
+        return False
+    payload = {"id": str(scene.get("id"))}
+    payload.update(patch)
     stash.graphql(
         "mutation($input:SceneUpdateInput!){sceneUpdate(input:$input){id}}",
-        {"input": {"id": str(local_id), "stash_ids": merged}},
+        {"input": payload},
     )
     return True
+
+
+# ─── Running one import ───────────────────────────────────────────────────
 
 
 def _fail(conn, scene_key, reason):
@@ -285,37 +745,87 @@ def _fail(conn, scene_key, reason):
     return {"status": "error", "error": str(reason or "failed")[:200]}
 
 
-def run_one(conn, stash, scene_key, plugin_dir="", path_map=None):
+def _box_row(conn, endpoint, box_id):
+    result = catalog.scene(conn, {"endpoint": endpoint, "scene_id": box_id})
+    row = (result or {}).get("scene") or {}
+    if row:
+        row["_id"] = box_id
+    return row
+
+
+def select_files(entries, expected):
+    """(paths to scan, reason) for the folder's videos.
+
+    One file whose duration agrees is the scene; several of them mean stop.
+    A split release has no single file that long, so its parts are added up.
+    """
+    picked, reason = pick_main(entries, expected)
+    if picked is not None:
+        return [picked["path"]], ""
+    if reason == "no duration":
+        return [], reason
+    usable = [entry for entry in entries if entry.get("duration")]
+    if len(usable) > 1:
+        total = sum(float(entry["duration"]) for entry in usable)
+        if duration_ok(expected, total) is True:
+            return [entry["path"] for entry in usable], ""
+    return [], reason
+
+
+def _folder_pass(stash, folder, expected, flags):
+    """The fallback: scan the folder and let Stash report the durations.
+
+    Used when ffprobe cannot read any file (a proxy build without it, a
+    corrupt file), and for split releases whose parts only add up.
+    """
+    job_id = _scan(stash, [folder], flags)
+    _wait_scan(stash, job_id)
+    scenes = scenes_under(stash, folder)
+    files = []
+    for scene in scenes:
+        for item in scene.get("files") or []:
+            files.append(
+                {
+                    "path": str(item.get("path") or ""),
+                    "duration": item.get("duration"),
+                    "size": item.get("size") or 0,
+                }
+            )
+    paths, reason = select_files(files, expected)
+    if not paths:
+        return None, reason
+    scene = scene_for(scenes, paths)
+    return scene, ("" if scene is not None else "scene not found")
+
+
+def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
     """Imports one row; the row's status is the only state it keeps."""
+    options = options or {}
     scene_key = str(scene_key or "").strip()
     if not scene_key:
         raise ValueError("scene_key is required")
     row = downloads.get(conn, scene_key)
     if row is None:
         return {"status": "missing"}
-    if row["status"] == "downloading" or row["status"] == "untracked":
+    if row["status"] in ("downloading", "untracked"):
         return {"status": "not done"}
+
     stored = str(row["save_path"] or "").rstrip("/\\")
     if not stored:
         stored = os.path.dirname(str(row["content_path"] or ""))
     if not stored:
         return _fail(conn, scene_key, "no folder")
-    # The ledger keeps the downloader's own path (the poller claims by it);
-    # the scan needs Stash's view of the same folder, named the way the
-    # library is configured (a relative stash path rejects the absolute form).
-    folder = library_path(map_path(stored, path_map), stash_paths(stash))
-    if not folder:
-        return _fail(conn, scene_key, "not in library")
-
     endpoint, box_id = _split_key(scene_key)
     if not endpoint or not box_id:
         return _fail(conn, scene_key, "bad scene key")
-    facts = conn.execute(
-        "SELECT code, duration FROM scenes WHERE endpoint=? AND box_scene_id=?",
-        (endpoint, box_id),
-    ).fetchone()
-    code = str((facts or (None, None))[0] or "")
-    duration = int((facts or (None, 0))[1] or 0)
+    box = _box_row(conn, endpoint, box_id)
+    expected = int(float(box.get("duration") or 0))
+    if expected <= 0:
+        return _fail(conn, scene_key, "no duration")
+
+    folder = library_path(map_path(stored, path_map), stash_paths(stash))
+    if not folder:
+        return _fail(conn, scene_key, "not in library")
 
     downloads.update(
         conn,
@@ -323,35 +833,61 @@ def run_one(conn, stash, scene_key, plugin_dir="", path_map=None):
         {"status": "importing", "error": "", "checked_at": db.now_ms()},
     )
     try:
-        job_id = _scan(stash, folder)
-        _wait_scan(stash, job_id)
-        scenes = _scenes_under(stash, folder)
-        if not scenes:
-            # Nothing under the folder at all: usually Stash cannot see it
-            # (another mount than the downloader's), not a failed match.
+        entries = videos(folder, video_extensions(stash))
+        if not entries:
             return _fail(conn, scene_key, "no files")
-        picked = choose(scenes, code, duration)
-        if picked is None:
-            return _fail(
-                conn,
-                scene_key,
-                "no match ({} candidates)".format(len(scenes)),
-            )
-        _link(stash, picked["scene"]["id"], endpoint, box_id)
+        ffprobe = ffprobe_binary(stash)
+        for entry in entries:
+            entry["duration"] = probe_duration(ffprobe, entry["path"])
+
+        flags = scan_flags(stash)
+        paths, reason = select_files(entries, expected)
+        if not paths and all(entry.get("duration") is None for entry in entries):
+            # No probe at all: the folder itself goes through the scan and
+            # Stash's own durations decide.
+            scene, reason = _folder_pass(stash, folder, expected, flags)
+            paths = [folder]
+        elif not paths:
+            return _fail(conn, scene_key, reason)
+        else:
+            job_id = _scan(stash, paths, flags)
+            _wait_scan(stash, job_id)
+            scene = scene_for(scenes_under(stash, paths[0]), paths)
+        if scene is None:
+            return _fail(conn, scene_key, reason or "scene not found")
+
+        access = BoxAccess(stash)
+        apply_metadata(
+            conn, stash, access, scene, box, endpoint, options, plugin_dir
+        )
+
+        if options.get("generate"):
+            flags = generate_flags(stash)
+            if flags:
+                payload = dict(flags)
+                payload["sceneIDs"] = [str(scene.get("id"))]
+                stash.graphql(
+                    "mutation($input:GenerateMetadataInput!)"
+                    "{metadataGenerate(input:$input)}",
+                    {"input": payload},
+                )
+
         now = db.now_ms()
+        files = scene.get("files") or []
+        content = str((files[0] or {}).get("path") if files else paths[0])
         downloads.update(
             conn,
             scene_key,
             {
                 "status": "imported",
-                "local_id": str(picked["scene"]["id"]),
-                "content_path": picked["path"],
+                "local_id": str(scene.get("id")),
+                "content_path": content,
                 "error": "",
                 "imported_at": now,
                 "checked_at": now,
             },
         )
-        log.info("import {}: imported {}".format(scene_key, picked["scene"]["id"]))
-        return {"status": "imported", "local_id": str(picked["scene"]["id"])}
+        log.info("import {}: imported {}".format(scene_key, scene.get("id")))
+        return {"status": "imported", "local_id": str(scene.get("id"))}
     except Exception as exc:  # noqa: BLE001 - the row records the failure
         return _fail(conn, scene_key, str(exc) or "failed")

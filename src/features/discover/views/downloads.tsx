@@ -114,6 +114,12 @@ function errorText(row: DownloadRow): string {
   if (row.error === "not in library") {
     return t("dp.dl.errorNotInLibrary");
   }
+  if (row.error === "no duration") {
+    return t("dp.dl.errorNoDuration");
+  }
+  if (row.error === "scene not found") {
+    return t("dp.dl.errorSceneNotFound");
+  }
   return row.error || t("dp.dl.errorGeneric");
 }
 

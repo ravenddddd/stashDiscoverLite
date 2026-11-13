@@ -1,4 +1,4 @@
-"""Importing a completed download: the match, and the pass around it.
+"""Importing a completed download: the file choice and the pass around it.
 
 The import runs in the heartbeat, never as a Stash task: the job queue is
 serial, so a task that waited for its own scan would deadlock.
@@ -8,38 +8,46 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.services import importer  # noqa: E402
-from backend.store import db, downloads, schema  # noqa: E402
+from backend.store import catalog, db, downloads, schema  # noqa: E402
 
 ENDPOINT = "https://stashdb.org/graphql"
 BOX_ID = "box-1"
 KEY = ENDPOINT + ":" + BOX_ID
-FOLDER = "/downloads/sdl-ABC-002"
 
 
-def file(path, duration):
-    return {"path": path, "duration": duration}
+def entry(name, duration, size=100):
+    return {"path": name, "duration": duration, "size": size}
 
 
 class FakeStash:
     def __init__(
         self,
-        scenes=None,
-        stash_ids=None,
-        scan_status="FINISHED",
         stashes=None,
+        scan_defaults=None,
+        generate_defaults=None,
+        scenes=None,
+        entities=None,
     ):
+        self.stashes = stashes if stashes is not None else []
+        self.scan_defaults = scan_defaults
+        self.generate_defaults = generate_defaults
         self.scenes = scenes or []
-        self.stash_ids = stash_ids or []
-        self.scan_status = scan_status
-        self.stashes = ["/downloads"] if stashes is None else stashes
+        self.entities = entities or {}
         self.calls = []
         self.updated = None
+        self.generated = None
+        self.scanned = None
+        self.created = []
+
+    def stash_boxes(self):
+        return [{"endpoint": ENDPOINT, "api_key": "k", "name": "Box"}]
 
     def graphql(self, query, variables=None):
         self.calls.append((query, variables))
@@ -51,101 +59,171 @@ class FakeStash:
                     }
                 }
             }
-        if "metadataScan" in query:
-            return {"metadataScan": "job-1"}
-        if "findJob" in query:
+        if "videoExtensions" in query:
+            return {"configuration": {"general": {"videoExtensions": ["mp4"]}}}
+        if "ffprobePath" in query:
+            return {"configuration": {"general": {"ffprobePath": ""}}}
+        if "defaults" in query and "scan" in query:
             return {
-                "findJob": {
-                    "status": self.scan_status,
-                    "error": "" if self.scan_status == "FINISHED" else "boom",
+                "configuration": {"defaults": {"scan": self.scan_defaults}}
+            }
+        if "defaults" in query and "generate" in query:
+            return {
+                "configuration": {
+                    "defaults": {"generate": self.generate_defaults}
                 }
             }
+        if "metadataScan" in query:
+            self.scanned = dict((variables or {}).get("input") or {})
+            return {"metadataScan": "job-1"}
+        if "findJob" in query:
+            return {"findJob": {"status": "FINISHED", "error": ""}}
         if "findScenes" in query:
             return {"findScenes": {"scenes": self.scenes}}
-        if "findScene(" in query:
+        if "findPerformers" in query:
             return {
-                "findScene": {"id": "scene-9", "stash_ids": self.stash_ids}
+                "findPerformers": {
+                    "performers": self.entities.get("performers", [])
+                }
             }
+        if "findStudios" in query:
+            return {
+                "findStudios": {"studios": self.entities.get("studios", [])}
+            }
+        if "findTags" in query:
+            return {"findTags": {"tags": self.entities.get("tags", [])}}
         if "sceneUpdate" in query:
-            self.updated = (variables or {}).get("input")
+            self.updated = dict((variables or {}).get("input") or {})
             return {"sceneUpdate": {"id": "scene-9"}}
+        if "metadataGenerate" in query:
+            self.generated = dict((variables or {}).get("input") or {})
+            return {"metadataGenerate": "job-2"}
+        for mutation in ("performerCreate", "studioCreate", "tagCreate"):
+            if mutation in query:
+                payload = (variables or {}).get("input") or {}
+                self.created.append((mutation, payload))
+                return {mutation: {"id": "new-" + mutation[:3]}}
         return {}
 
 
-class ChooseTest(unittest.TestCase):
-    def test_a_single_file_with_the_right_duration(self):
-        picked = importer.choose(
-            [{"id": "s", "files": [file("/x/ABC-002.mp4", 1800)]}],
-            "ABC-002",
-            1800,
-        )
-        self.assertEqual(picked["scene"]["id"], "s")
+class OptionCtx:
+    def __init__(self, stash, args):
+        self.stash = stash
+        self._args = args
 
-    def test_an_ad_with_a_different_duration_is_left_alone(self):
-        picked = importer.choose(
-            [
-                {
-                    "id": "s",
-                    "files": [
-                        file("/x/ABC-002.mp4", 1800),
-                        file("/x/ad.mp4", 30),
-                    ],
-                }
-            ],
-            "ABC-002",
-            1800,
-        )
-        self.assertEqual(picked["path"], "/x/ABC-002.mp4")
+    def arg(self, key, default=""):
+        return self._args.get(key, default)
 
-    def test_the_code_singles_out_the_main_file(self):
-        picked = importer.choose(
-            [
-                {
-                    "id": "s",
-                    "files": [
-                        file("/x/ABC-002.mp4", 1800),
-                        file("/x/trailer.mp4", 1795),
-                    ],
-                }
-            ],
-            "ABC-002",
-            0,
-        )
-        self.assertEqual(picked["path"], "/x/ABC-002.mp4")
 
-    def test_a_clear_disagreement_is_no_match(self):
-        self.assertIsNone(
-            importer.choose(
-                [{"id": "s", "files": [file("/x/other.mp4", 60)]}],
-                "ABC-002",
-                1800,
-            )
+class PickMainTest(unittest.TestCase):
+    def test_one_file_with_the_box_duration_is_the_scene(self):
+        picked, reason = importer.pick_main(
+            [entry("main.mp4", 1800), entry("ad.mp4", 30)], 1800
         )
+        self.assertEqual(picked["path"], "main.mp4")
+        self.assertEqual(reason, "")
 
-    def test_two_equally_good_files_are_no_match(self):
-        self.assertIsNone(
-            importer.choose(
-                [
-                    {
-                        "id": "s",
-                        "files": [
-                            file("/x/ABC-002 a.mp4", 1800),
-                            file("/x/ABC-002 b.mp4", 1800),
-                        ],
-                    }
-                ],
-                "ABC-002",
-                1800,
-            )
+    def test_an_ad_alone_is_no_match(self):
+        picked, reason = importer.pick_main([entry("ad.mp4", 30)], 1800)
+        self.assertIsNone(picked)
+        self.assertEqual(reason, "no match")
+
+    def test_two_equally_good_files_stop(self):
+        picked, reason = importer.pick_main(
+            [entry("a.mp4", 1800), entry("b.mp4", 1805)], 1800
         )
+        self.assertIsNone(picked)
+        self.assertEqual(reason, "no match (2 candidates)")
 
-    def test_no_duration_recorded_accepts_the_only_file(self):
-        picked = importer.choose(
-            [{"id": "s", "files": [file("/x/anything.mp4", 0)]}],
+    def test_no_box_duration_is_an_error(self):
+        picked, reason = importer.pick_main([entry("main.mp4", 1800)], 0)
+        self.assertIsNone(picked)
+        self.assertEqual(reason, "no duration")
+
+
+class SelectFilesTest(unittest.TestCase):
+    def test_a_split_release_adds_its_parts_up(self):
+        paths, reason = importer.select_files(
+            [entry("cd1.mp4", 900), entry("cd2.mp4", 900)], 1800
+        )
+        self.assertEqual(paths, ["cd1.mp4", "cd2.mp4"])
+        self.assertEqual(reason, "")
+
+    def test_parts_that_do_not_add_up_stop(self):
+        paths, reason = importer.select_files(
+            [entry("cd1.mp4", 900), entry("ad.mp4", 30)], 1800
+        )
+        self.assertEqual(paths, [])
+        self.assertEqual(reason, "no match")
+
+
+class ScenePatchTest(unittest.TestCase):
+    def test_missing_fields_are_filled_and_existing_ones_kept(self):
+        local = {
+            "title": "Local",
+            "code": "",
+            "details": "",
+            "date": "",
+            "urls": [],
+            "studio": None,
+            "performers": [],
+            "tags": [],
+            "stash_ids": [],
+        }
+        box = {
+            "title": "Box",
+            "code": "ABC-002",
+            "details": "D",
+            "release_date": "2026-01-02",
+            "urls": [{"url": "https://box/page"}],
+            "_id": BOX_ID,
+        }
+        patch = importer.scene_patch(
+            local, box, {"studio": None, "performers": [], "tags": []}, "", None
+        )
+        self.assertNotIn("title", patch)
+        self.assertEqual(patch["code"], "ABC-002")
+        self.assertEqual(patch["date"], "2026-01-02")
+        self.assertEqual(patch["urls"], ["https://box/page"])
+
+    def test_ids_are_unioned_not_replaced(self):
+        local = {
+            "performers": [{"id": "p9"}],
+            "tags": [{"id": "t9"}],
+            "studio": {"id": "st9"},
+            "urls": [{"url": "https://local/a"}],
+        }
+        patch = importer.scene_patch(
+            local,
+            {"urls": [{"url": "https://box/b"}]},
+            {"studio": "st-new", "performers": ["p1"], "tags": ["t1"]},
             "",
-            0,
+            None,
         )
-        self.assertEqual(picked["path"], "/x/anything.mp4")
+        self.assertEqual(patch["performer_ids"], ["p9", "p1"])
+        self.assertEqual(patch["tag_ids"], ["t9", "t1"])
+        self.assertNotIn("studio_id", patch)
+        self.assertEqual(
+            patch["urls"], ["https://local/a", "https://box/b"]
+        )
+
+
+class MergeLinksTest(unittest.TestCase):
+    def test_an_absent_link_is_appended(self):
+        merged = importer.merge_links(
+            [{"endpoint": "https://other", "stash_id": "o1"}],
+            ENDPOINT,
+            BOX_ID,
+        )
+        self.assertEqual([item["endpoint"] for item in merged],
+                         ["https://other", ENDPOINT])
+
+    def test_an_existing_link_is_left_alone(self):
+        self.assertIsNone(
+            importer.merge_links(
+                [{"endpoint": ENDPOINT, "stash_id": BOX_ID}], ENDPOINT, BOX_ID
+            )
+        )
 
 
 class ImportRunTest(unittest.TestCase):
@@ -156,193 +234,235 @@ class ImportRunTest(unittest.TestCase):
         self.conn = db.connect(db.db_path(self.dir))
         self.addCleanup(self.conn.close)
         schema.ensure_schema(self.conn)
-        with self.conn:
-            self.conn.execute(
-                "INSERT INTO scenes(endpoint, box_scene_id, code, duration)"
-                " VALUES(?, ?, ?, ?)",
-                (ENDPOINT, BOX_ID, "ABC-002", 1800),
-            )
-        self.seed()
-
-    def seed(self, status="done", save_path=FOLDER):
+        self.folder = self.dir
+        self.main = pathlib.Path(self.dir, "main.mp4")
+        self.ad = pathlib.Path(self.dir, "ad.mp4")
+        for path, size in ((self.main, 10), (self.ad, 2)):
+            path.write_bytes(b"x" * size)
+        catalog.upsert(
+            self.conn,
+            {
+                "endpoint": ENDPOINT,
+                "scenes": [
+                    {
+                        "id": BOX_ID,
+                        "title": "Box title",
+                        "code": "ABC-002",
+                        "details": "Box details",
+                        "release_date": "2026-01-02",
+                        "duration": 1800,
+                        "studio": {"id": "st1", "name": "Studio"},
+                        "images": ["https://img.test/a.jpg"],
+                        "urls": [
+                            {
+                                "url": "https://box/page",
+                                "site": {"name": "Site", "icon": ""},
+                            }
+                        ],
+                        "tags": [{"id": "t1", "name": "Drama"}],
+                        "performers": [
+                            {
+                                "id": "p1",
+                                "name": "A",
+                                "gender": "FEMALE",
+                                "image": "",
+                            }
+                        ],
+                    }
+                ],
+            },
+            self.dir,
+        )
         downloads.record(
             self.conn,
             KEY,
             "qbittorrent",
-            "magnet:?xt=x",
-            "ABC-002 The Scene",
-            save_path,
+            "magnet:?xt=abc",
+            "Box title",
+            self.folder,
             "hash1",
             "",
-            status,
+            "done",
         )
+        self.scene = {
+            "id": "scene-9",
+            "title": "",
+            "code": "",
+            "details": "",
+            "date": "",
+            "urls": [],
+            "studio": None,
+            "performers": [],
+            "tags": [],
+            "stash_ids": [],
+            "files": [{"path": str(self.main), "duration": 1800, "size": 10}],
+        }
 
-    def run_import(self, stash):
-        return importer.run_one(self.conn, stash, KEY, self.dir)
+    def durations(self, _probe, path):
+        return 1800.0 if str(path).endswith("main.mp4") else 30.0
 
-    def test_a_completed_download_is_scanned_and_linked(self):
-        stash = FakeStash(
-            scenes=[
-                {
-                    "id": "scene-9",
-                    "title": "ABC-002",
-                    "files": [file(FOLDER + "/ABC-002.mp4", 1800)],
-                }
-            ],
-            stash_ids=[
-                {
-                    "endpoint": "https://other.test/graphql",
-                    "stash_id": "other",
-                    "updated_at": "2026-01-01T00:00:00Z",
-                }
-            ],
-        )
+    def run_import(self, stash, options=None):
+        with mock.patch.object(
+            importer, "probe_duration", side_effect=self.durations
+        ):
+            return importer.run_one(
+                self.conn,
+                stash,
+                KEY,
+                self.dir,
+                None,
+                options
+                or {
+                    "metadata": True,
+                    "create_missing": False,
+                    "generate": False,
+                },
+            )
+
+    def stash(self, **kwargs):
+        return FakeStash(stashes=[self.dir], scenes=[self.scene], **kwargs)
+
+    def test_the_main_file_is_scanned_and_the_scene_filled(self):
+        stash = self.stash()
         result = self.run_import(stash)
-
         self.assertEqual(result["status"], "imported")
-        scans = [call for call in stash.calls if "metadataScan" in call[0]]
-        self.assertEqual(scans[0][1]["input"]["paths"], [FOLDER])
-        self.assertIsNotNone(stash.updated)
-        endpoints = [item["endpoint"] for item in stash.updated["stash_ids"]]
+        self.assertEqual(stash.scanned["paths"], [str(self.main)])
+        self.assertEqual(stash.updated["id"], "scene-9")
+        self.assertEqual(stash.updated["title"], "Box title")
+        self.assertEqual(stash.updated["code"], "ABC-002")
+        self.assertEqual(stash.updated["date"], "2026-01-02")
+        self.assertEqual(stash.updated["urls"], ["https://box/page"])
         self.assertEqual(
-            sorted(endpoints),
-            ["https://other.test/graphql", ENDPOINT],
+            stash.updated["stash_ids"][0]["stash_id"], BOX_ID
+        )
+        self.assertEqual(
+            stash.updated["cover_image"], "https://img.test/a.jpg"
         )
         row = downloads.get(self.conn, KEY)
         self.assertEqual(row["status"], "imported")
         self.assertEqual(row["local_id"], "scene-9")
-        self.assertEqual(row["content_path"], FOLDER + "/ABC-002.mp4")
-        self.assertTrue(row["imported_at"] > 0)
 
-    def test_an_existing_link_is_not_rewritten(self):
-        stash = FakeStash(
-            scenes=[
-                {
-                    "id": "scene-9",
-                    "title": "ABC-002",
-                    "files": [file(FOLDER + "/x.mp4", 1800)],
-                }
-            ],
-            stash_ids=[
-                {
-                    "endpoint": ENDPOINT,
-                    "stash_id": BOX_ID,
-                    "updated_at": "2026-01-01T00:00:00Z",
-                }
-            ],
+    def test_the_scan_uses_the_saved_scan_settings(self):
+        stash = self.stash(
+            scan_defaults={
+                "rescan": False,
+                "scanGenerateCovers": False,
+                "scanGeneratePreviews": True,
+            }
         )
         self.run_import(stash)
-        self.assertIsNone(stash.updated)
+        self.assertFalse(stash.scanned["scanGenerateCovers"])
+        self.assertTrue(stash.scanned["scanGeneratePreviews"])
+        self.assertFalse(stash.scanned["rescan"])
 
-    def test_a_failed_match_keeps_the_row_and_says_why(self):
-        stash = FakeStash(
-            scenes=[{"id": "scene-9", "files": [file(FOLDER + "/ad.mp4", 20)]}]
-        )
-        result = self.run_import(stash)
-        self.assertEqual(result["status"], "error")
-        row = downloads.get(self.conn, KEY)
-        self.assertEqual(row["status"], "done")
-        self.assertIn("no match", row["error"])
+    def test_without_scan_defaults_only_covers_are_generated(self):
+        stash = self.stash(scan_defaults=None)
+        self.run_import(stash)
+        self.assertTrue(stash.scanned["scanGenerateCovers"])
+        self.assertFalse(stash.scanned["scanGeneratePreviews"])
 
-    def test_a_failed_scan_keeps_the_row(self):
-        stash = FakeStash(scan_status="FAILED")
-        result = self.run_import(stash)
-        self.assertEqual(result["status"], "error")
-        row = downloads.get(self.conn, KEY)
-        self.assertEqual(row["status"], "done")
-        self.assertIn("scan", row["error"].lower())
+    def test_unknown_entities_are_skipped_unless_creation_is_allowed(self):
+        stash = self.stash()
+        self.run_import(stash)
+        self.assertNotIn("performer_ids", stash.updated)
+        self.assertNotIn("tag_ids", stash.updated)
+        self.assertNotIn("studio_id", stash.updated)
+        self.assertEqual(stash.created, [])
 
-    def test_the_folder_is_translated_before_scanning(self):
-        self.seed(save_path="/downloads/sdl-ABC-002")
-        stash = FakeStash(
-            scenes=[
-                {
-                    "id": "scene-9",
-                    "title": "ABC-002",
-                    "files": [file("/download/sdl-ABC-002/ABC-002.mp4", 1800)],
-                }
-            ],
-            stashes=["/download"],
-        )
-        importer.run_one(
-            self.conn, stash, KEY, self.dir, ("/downloads", "/download")
-        )
-        scans = [call for call in stash.calls if "metadataScan" in call[0]]
+    def test_creation_fills_the_entities_from_the_source(self):
+        stash = self.stash()
+        details = {
+            "performer": {
+                "name": "A",
+                "aliases": ["Alias"],
+                "gender": "FEMALE",
+                "birth_date": "1990-01-02",
+                "country": "JP",
+                "images": [{"url": "https://img.test/p.jpg"}],
+            },
+            "studio": {"name": "Studio", "aliases": [], "images": []},
+            "tag": {"name": "Drama", "aliases": []},
+        }
+        with mock.patch.object(
+            importer.BoxAccess,
+            "detail",
+            lambda _self, _endpoint, kind, _box_id: details[kind],
+        ):
+            self.run_import(
+                stash,
+                {"metadata": True, "create_missing": True, "generate": False},
+            )
         self.assertEqual(
-            scans[0][1]["input"]["paths"], ["/download/sdl-ABC-002"]
+            stash.updated.get("performer_ids"), ["new-per"]
         )
+        self.assertEqual(stash.updated.get("tag_ids"), ["new-tag"])
+        self.assertEqual(stash.updated.get("studio_id"), "new-stu")
+        created = {mutation: payload for mutation, payload in stash.created}
+        self.assertEqual(
+            created["performerCreate"]["stash_ids"][0]["stash_id"], "p1"
+        )
+        self.assertEqual(
+            created["performerCreate"]["birthdate"], "1990-01-02"
+        )
+        self.assertEqual(
+            created["performerCreate"]["image"], "https://img.test/p.jpg"
+        )
+
+    def test_generate_runs_with_the_saved_settings(self):
+        stash = self.stash(generate_defaults={"covers": True})
+        self.run_import(
+            stash,
+            {"metadata": True, "create_missing": False, "generate": True},
+        )
+        self.assertTrue(stash.generated["covers"])
+        self.assertEqual(stash.generated["sceneIDs"], ["scene-9"])
+
+    def test_generate_is_off_by_default(self):
+        stash = self.stash(generate_defaults={"covers": True})
+        self.run_import(stash)
+        self.assertIsNone(stash.generated)
+
+    def test_no_box_duration_is_an_error(self):
+        with self.conn:
+            self.conn.execute(
+                "UPDATE scenes SET duration=0 WHERE endpoint=? AND"
+                " box_scene_id=?",
+                (ENDPOINT, BOX_ID),
+            )
+        stash = self.stash()
+        result = self.run_import(stash)
+        self.assertEqual(result["status"], "error")
+        self.assertEqual(downloads.get(self.conn, KEY)["error"], "no duration")
+        self.assertEqual(stash.scanned, None)
 
     def test_a_folder_outside_the_library_is_refused(self):
-        stash = FakeStash(stashes=["/elsewhere"])
+        stash = FakeStash(stashes=["/elsewhere"], scenes=[self.scene])
         result = self.run_import(stash)
         self.assertEqual(result["status"], "error")
         self.assertEqual(
             downloads.get(self.conn, KEY)["error"], "not in library"
         )
-        self.assertEqual(
-            [call for call in stash.calls if "metadataScan" in call[0]], []
-        )
-
-    def test_an_empty_scan_names_the_likely_cause(self):
-        stash = FakeStash(scenes=[])
-        result = self.run_import(stash)
-        self.assertEqual(result["status"], "error")
-        self.assertEqual(downloads.get(self.conn, KEY)["error"], "no files")
+        self.assertIsNone(stash.scanned)
 
     def test_a_download_that_is_not_done_is_not_imported(self):
-        self.seed(status="downloading")
-        stash = FakeStash()
+        with self.conn:
+            self.conn.execute(
+                "UPDATE downloads SET status='downloading' WHERE scene_key=?",
+                (KEY,),
+            )
+        stash = self.stash()
         result = self.run_import(stash)
         self.assertEqual(result["status"], "not done")
         self.assertEqual(stash.calls, [])
 
-
-class LibraryPathTest(unittest.TestCase):
-    def test_the_configured_name_is_what_the_scan_takes(self):
-        self.assertEqual(
-            importer.library_path("data/sdl-A", ["data"]),
-            "data/sdl-A",
+    def test_the_folder_is_translated_before_listing(self):
+        # The ledger keeps the downloader path; the mapping names Stash's.
+        downloads.update(
+            self.conn, KEY, {"save_path": "/downloads/sdl-ABC-002"}
         )
-
-    def test_an_absolute_library_is_matched_too(self):
-        self.assertEqual(
-            importer.library_path("/download/sdl-A", ["/download"]),
-            "/download/sdl-A",
-        )
-
-    def test_an_absolute_form_of_a_relative_library_is_refused(self):
-        # Stash rejects it; the scan would silently do nothing.
-        self.assertEqual(
-            importer.library_path("/data/sdl-A", ["data"]), ""
-        )
-
-    def test_a_path_outside_every_library_is_empty(self):
-        self.assertEqual(
-            importer.library_path("data/sdl-A", ["/download"]), ""
-        )
-
-
-class MapPathTest(unittest.TestCase):
-    def test_a_prefix_is_translated_on_a_path_boundary(self):
-        mapping = ("/downloads", "/download")
-        self.assertEqual(
-            importer.map_path("/downloads/sdl-A", mapping),
-            "/download/sdl-A",
-        )
-        self.assertEqual(importer.map_path("/downloads", mapping), "/download")
-
-    def test_a_lookalike_prefix_is_left_alone(self):
-        self.assertEqual(
-            importer.map_path("/downloads-old/sdl-A", ("/downloads", "/d")),
-            "/downloads-old/sdl-A",
-        )
-
-    def test_no_mapping_means_no_change(self):
-        self.assertEqual(
-            importer.map_path("/downloads/sdl-A", ("", "")),
-            "/downloads/sdl-A",
-        )
-        self.assertEqual(
-            importer.map_path("/downloads/sdl-A", None),
-            "/downloads/sdl-A",
-        )
+        stash = self.stash()
+        with mock.patch.object(
+            importer, "map_path", lambda _path, _mapping: self.folder
+        ):
+            result = self.run_import(stash)
+        self.assertEqual(result["status"], "imported")

@@ -143,6 +143,25 @@ IMPORT_KEYS = {
 }
 
 
+def import_metadata(cfg):
+    """Whether the import fills the scene's empty fields from the box row."""
+    return flag(cfg, "importMetadata", True)
+
+
+def import_create_missing(cfg):
+    """Whether a box performer/studio/tag missing from the library is created.
+
+    Off by default: the import only links what the library already has, so a
+    typo in the box data never creates a duplicate entity.
+    """
+    return flag(cfg, "importCreateMissing", False)
+
+
+def import_generate(cfg):
+    """Whether the import runs Stash's generate task for the new scene."""
+    return flag(cfg, "importGenerate", False)
+
+
 def import_path_mapping(cfg, provider):
     """The `(from, to)` prefixes for one downloader, or empty ones.
 

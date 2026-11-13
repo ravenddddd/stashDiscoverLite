@@ -197,11 +197,23 @@ def _import_one(runtime, scene_key):
             row = ledger.get(conn, scene_key)
             # The mapping belongs to the downloader that took the torrent, not
             # the one selected now: qB and Transmission mount different paths.
+            cfg = ctx.stash.config()
             path_map = settings_service.import_path_mapping(
-                ctx.stash.config(), (row or {}).get("provider")
+                cfg, (row or {}).get("provider")
             )
             importer.run_one(
-                conn, ctx.stash, scene_key, runtime["plugin_dir"], path_map
+                conn,
+                ctx.stash,
+                scene_key,
+                runtime["plugin_dir"],
+                path_map,
+                {
+                    "metadata": settings_service.import_metadata(cfg),
+                    "create_missing": settings_service.import_create_missing(
+                        cfg
+                    ),
+                    "generate": settings_service.import_generate(cfg),
+                },
             )
         finally:
             conn.close()
