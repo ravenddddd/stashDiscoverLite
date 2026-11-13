@@ -23,6 +23,7 @@ import {
   openLightbox,
   refreshLightbox,
 } from "@/ui/lightbox";
+import { Tip } from "@/ui/tip";
 import { toast } from "@/ui/toast";
 import {
   Badge,
@@ -81,18 +82,19 @@ function SlideImage(props: { url: string }): unknown {
     return <img className="sdl-carousel-img" src={src} alt="" />;
   }
   return (
-    <button
-      type="button"
-      className="sdl-carousel-zoom"
-      title={t("carousel.openImage")}
-      aria-label={t("carousel.openImage")}
-      onClick={(event: { stopPropagation(): void }) => {
-        event.stopPropagation();
-        openLightbox(entries, at);
-      }}
-    >
-      <img className="sdl-carousel-img" src={src} alt="" />
-    </button>
+    <Tip label={t("carousel.openImage")}>
+      <button
+        type="button"
+        className="sdl-carousel-zoom"
+        aria-label={t("carousel.openImage")}
+        onClick={(event: { stopPropagation(): void }) => {
+          event.stopPropagation();
+          openLightbox(entries, at);
+        }}
+      >
+        <img className="sdl-carousel-img" src={src} alt="" />
+      </button>
+    </Tip>
   );
 }
 
@@ -293,54 +295,57 @@ export function TrailerSlide(props: { url: string }): unknown {
       : 0;
 
   return (
-    <button
-      type="button"
-      className="sdl-carousel-trailer"
-      aria-label={t("carousel.playTrailer")}
-      title={error || t("carousel.playTrailer")}
-      onClick={(event: { stopPropagation(): void }) => {
-        event.stopPropagation();
-        play();
-      }}
-    >
-      {poster ? <img className="sdl-carousel-img" src={poster} alt="" /> : null}
-      {loading ? (
-        // The page's own loading panel, as every other wait in the plugin: a
-        // bordered spinner over the sentence. The progress bar is the one
-        // thing a download has that a plain read does not.
-        <span className="sdl-carousel-trailer-loading">
-          <LoadingIndicator
-            message={
-              progress && progress.total > 0
-                ? t("carousel.trailerProgress", {
-                    done: megabytes(progress.done),
-                    total: megabytes(progress.total),
-                  })
-                : t("carousel.fetchingTrailer")
-            }
-          />
-          {progress && progress.total > 0 ? (
-            <ProgressBar
-              className="sdl-carousel-trailer-bar"
-              now={percent}
-              animated
-              striped
+    <Tip label={error || t("carousel.playTrailer")}>
+      <button
+        type="button"
+        className="sdl-carousel-trailer"
+        aria-label={t("carousel.playTrailer")}
+        onClick={(event: { stopPropagation(): void }) => {
+          event.stopPropagation();
+          play();
+        }}
+      >
+        {poster ? (
+          <img className="sdl-carousel-img" src={poster} alt="" />
+        ) : null}
+        {loading ? (
+          // The page's own loading panel, as every other wait in the plugin: a
+          // bordered spinner over the sentence. The progress bar is the one
+          // thing a download has that a plain read does not.
+          <span className="sdl-carousel-trailer-loading">
+            <LoadingIndicator
+              message={
+                progress && progress.total > 0
+                  ? t("carousel.trailerProgress", {
+                      done: megabytes(progress.done),
+                      total: megabytes(progress.total),
+                    })
+                  : t("carousel.fetchingTrailer")
+              }
             />
-          ) : null}
-        </span>
-      ) : (
-        // Native, as Stash's own player draws it: one large borderless glyph
-        // centred on the poster with its sentence under it. A failure swaps
-        // the glyph for the refresh mark — the slide retries on the next
-        // click — at the same size, so the two states do not jump.
-        <span className="sdl-carousel-trailer-play">
-          <Icon icon={error ? faRotate : faPlay} />
-          <span className="sdl-carousel-trailer-note">
-            {error || t("carousel.playTrailer")}
+            {progress && progress.total > 0 ? (
+              <ProgressBar
+                className="sdl-carousel-trailer-bar"
+                now={percent}
+                animated
+                striped
+              />
+            ) : null}
           </span>
-        </span>
-      )}
-    </button>
+        ) : (
+          // Native, as Stash's own player draws it: one large borderless glyph
+          // centred on the poster with its sentence under it. A failure swaps
+          // the glyph for the refresh mark — the slide retries on the next
+          // click — at the same size, so the two states do not jump.
+          <span className="sdl-carousel-trailer-play">
+            <Icon icon={error ? faRotate : faPlay} />
+            <span className="sdl-carousel-trailer-note">
+              {error || t("carousel.playTrailer")}
+            </span>
+          </span>
+        )}
+      </button>
+    </Tip>
   );
 }
 

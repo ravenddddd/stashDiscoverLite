@@ -79,7 +79,11 @@ function PerformerCardGender(props: { gender?: string | null }): unknown {
   const gender = String(props.gender ?? "").toUpperCase();
   if (!gender) return null;
   return (
-    <span title={genderTitle(gender)}>
+    <span
+      title={genderTitle(gender)}
+      role="img"
+      aria-label={genderTitle(gender)}
+    >
       <Icon
         data-gender={gender}
         className="gender-icon"

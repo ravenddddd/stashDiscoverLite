@@ -23,6 +23,7 @@ import { sessionSource, setSessionSource } from "@/config/session-source";
 import { pageState } from "../state";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
+import { Tip } from "@/ui/tip";
 import {
   Dropdown,
   DropdownItem,
@@ -97,13 +98,11 @@ export function SourcePicker(props: {
 
   return (
     <Dropdown className="sdl-source-pick">
-      <DropdownToggle
-        variant="secondary"
-        id="sdl-source-pick-toggle"
-        title={t("dp.shell.sourcePickHint")}
-      >
-        <span>{nameOf(pick.endpoint)}</span>
-      </DropdownToggle>
+      <Tip label={t("dp.shell.sourcePickHint")}>
+        <DropdownToggle variant="secondary" id="sdl-source-pick-toggle">
+          <span>{nameOf(pick.endpoint)}</span>
+        </DropdownToggle>
+      </Tip>
       <DropdownMenu>
         {enabled.map((entry) => (
           <DropdownItem

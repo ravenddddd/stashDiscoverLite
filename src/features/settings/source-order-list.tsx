@@ -161,6 +161,7 @@ export function SourceOrderList(props: {
             <span
               className="sdl-source-grip"
               title={t("dp.settings.sourceDrag")}
+              aria-hidden="true"
             >
               ⠿
             </span>

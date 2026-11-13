@@ -62,6 +62,9 @@ export function ExpandCollapseButton(props: {
     <span className="detail-expand-collapse">
       <Button
         className="minimal expand-collapse"
+        aria-label={t(
+          props.collapsed ? "dp.detail.expand" : "dp.detail.collapse"
+        )}
         onClick={(e: { stopPropagation(): void }) => {
           props.setCollapsed(!props.collapsed);
           e.stopPropagation();

@@ -142,6 +142,7 @@ export const SortBySelect = PatchComponent(
             onClick={props.onChangeSortDirection}
             disabled={props.disabled}
             title={props.title}
+            aria-label={intl.formatMessage({ id: "dp.sort.direction" })}
           >
             <Icon
               icon={props.sortDirection === "asc" ? faCaretUp : faCaretDown}
@@ -163,6 +164,7 @@ export const SortBySelect = PatchComponent(
               onClick={props.onReshuffleRandomSort}
               disabled={props.disabled}
               title={props.title}
+              aria-label={intl.formatMessage({ id: "actions.reshuffle" })}
             >
               <Icon icon={faRandom} />
             </Button>

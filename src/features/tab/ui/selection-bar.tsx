@@ -42,6 +42,7 @@ export function SelectionBar(): unknown {
           variant="secondary"
           className="sdl-tabsel-x"
           title={t("tab.select.exit")}
+          aria-label={t("tab.select.exit")}
           onClick={selectionExit}
         >
           <Icon icon={faTimes} />
@@ -60,6 +61,11 @@ export function SelectionBar(): unknown {
           variant="secondary"
           className={`sdl-tabsel-all${model.allOn ? " on" : ""}`}
           title={
+            model.allOn
+              ? t("tab.select.page.deselect")
+              : t("tab.select.page.select")
+          }
+          aria-label={
             model.allOn
               ? t("tab.select.page.deselect")
               : t("tab.select.page.select")

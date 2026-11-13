@@ -33,7 +33,7 @@ export function PopoverCountButton(props: {
 }): unknown {
   const icon = props.type === "scene" ? faPlayCircle : faImage;
   const button = (
-    <Button className="minimal">
+    <Button className="minimal" aria-label={props.title}>
       <Icon icon={icon} />
       <span>{props.count}</span>
     </Button>

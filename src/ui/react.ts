@@ -42,6 +42,12 @@ export interface ReactLike {
     getSnapshot: () => T,
     getServerSnapshot?: () => T
   ): T;
+  /** React 18: a stable id, used by the tooltip wrapper. */
+  useId(): string;
+  cloneElement(
+    element: Record<string, unknown>,
+    props?: Record<string, unknown> | null
+  ): unknown;
 }
 
 export interface ReactDOMClientLike {

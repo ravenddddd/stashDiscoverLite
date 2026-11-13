@@ -13,6 +13,7 @@
 import { Icon, Nav, NavItem, NavLink } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
+import { Tip } from "@/ui/tip";
 
 export interface TabEntry {
   /** The view id; it also becomes `data-view` on the link. */
@@ -42,15 +43,16 @@ export function Tabs(props: {
     >
       {props.entries.map((entry) => (
         <NavItem key={entry.id}>
-          <NavLink
-            className="sdl-dp-tab"
-            eventKey={entry.id}
-            data-view={entry.id}
-            title={entry.title}
-          >
-            {entry.icon ? <Icon icon={entry.icon} /> : null}
-            <span>{entry.label}</span>
-          </NavLink>
+          <Tip key={entry.id} label={entry.title ?? entry.label}>
+            <NavLink
+              className="sdl-dp-tab"
+              eventKey={entry.id}
+              data-view={entry.id}
+            >
+              {entry.icon ? <Icon icon={entry.icon} /> : null}
+              <span>{entry.label}</span>
+            </NavLink>
+          </Tip>
         </NavItem>
       ))}
     </Nav>

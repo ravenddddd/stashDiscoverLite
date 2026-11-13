@@ -227,7 +227,6 @@ export function SearchAdvancedPanel(props: {
           variant={xxxPressed ? "primary" : "secondary"}
           data-sdl-quick-xxx=""
           disabled={!xxxPressed && !xxxIds.length}
-          title={t("search.advanced.onlyXxx")}
           aria-label={t("search.advanced.onlyXxx")}
           aria-pressed={xxxPressed}
           onClick={() =>

@@ -38,6 +38,7 @@ import {
   faMagnifyingGlass,
 } from "@/native/stash";
 import { React } from "@/ui/react";
+import { Tip } from "@/ui/tip";
 import {
   type ColumnKey,
   loadHiddenColumns,
@@ -185,16 +186,17 @@ function SearchBar(props: {
         <Icon icon={faMagnifyingGlass} className="mr-2" />
         {t("search.search")}
       </Button>
-      <Button
-        variant="secondary"
-        active={props.advancedOpen}
-        title={t("search.advanced")}
-        aria-label={t("search.advanced")}
-        aria-expanded={props.advancedOpen}
-        onClick={props.onToggleAdvanced}
-      >
-        <Icon icon={faFilter} />
-      </Button>
+      <Tip label={t("search.advanced")}>
+        <Button
+          variant="secondary"
+          active={props.advancedOpen}
+          aria-label={t("search.advanced")}
+          aria-expanded={props.advancedOpen}
+          onClick={props.onToggleAdvanced}
+        >
+          <Icon icon={faFilter} />
+        </Button>
+      </Tip>
     </div>
   );
 }
@@ -211,15 +213,16 @@ function CopyMagnetButton(props: { magnet: string }): unknown {
   };
   const label = state === "ok" ? t("search.copied") : t("search.copyMagnet");
   return (
-    <Button
-      size="sm"
-      variant={state === "ok" ? "success" : "secondary"}
-      title={label}
-      aria-label={label}
-      onClick={onClick}
-    >
-      <Icon icon={faLink} />
-    </Button>
+    <Tip label={label}>
+      <Button
+        size="sm"
+        variant={state === "ok" ? "success" : "secondary"}
+        aria-label={label}
+        onClick={onClick}
+      >
+        <Icon icon={faLink} />
+      </Button>
+    </Tip>
   );
 }
 
@@ -303,16 +306,17 @@ function PushButton(props: {
     state === "ok" ? "success" : state === "err" ? "danger" : "primary";
 
   return (
-    <Button
-      size="sm"
-      variant={variant}
-      disabled={state === "pushing"}
-      title={label}
-      aria-label={label}
-      onClick={onClick}
-    >
-      <Icon icon={faDownload} />
-    </Button>
+    <Tip label={label}>
+      <Button
+        size="sm"
+        variant={variant}
+        disabled={state === "pushing"}
+        aria-label={label}
+        onClick={onClick}
+      >
+        <Icon icon={faDownload} />
+      </Button>
+    </Tip>
   );
 }
 
@@ -408,18 +412,19 @@ function ResultRow(props: {
       <td className="sdl-search-item-actions">
         {res.magnet ? <CopyMagnetButton magnet={res.magnet} /> : null}
         {!res.magnet && res.link ? (
-          <Button
-            as="a"
-            href={res.link}
-            target="_blank"
-            rel="noopener noreferrer"
-            size="sm"
-            variant="secondary"
-            title={t("search.openLink")}
-            aria-label={t("search.openLink")}
-          >
-            <Icon icon={faLink} />
-          </Button>
+          <Tip label={t("search.openLink")}>
+            <Button
+              as="a"
+              href={res.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              size="sm"
+              variant="secondary"
+              aria-label={t("search.openLink")}
+            >
+              <Icon icon={faLink} />
+            </Button>
+          </Tip>
         ) : null}
         {props.downloaderOn && (res.magnet || res.link) ? (
           <PushButton

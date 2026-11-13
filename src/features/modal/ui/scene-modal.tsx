@@ -21,6 +21,7 @@ import {
   ModalTitle,
 } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
+import { Tip } from "@/ui/tip";
 import { useCarousel } from "../carousel-state";
 import { runSceneAction, SceneActions } from "./actions";
 import { SceneModalBody } from "./body";
@@ -409,50 +410,52 @@ export function SceneModal(): unknown {
   return (
     <>
       {showNav ? (
-        <button
-          type="button"
-          className="sdl-modal-nav sdl-modal-nav-prev"
-          style={
-            navPlacement
-              ? {
-                  top: `${Math.round(navPlacement.top)}px`,
-                  left: `${Math.round(navPlacement.prevLeft)}px`,
-                }
-              : { display: "none" }
-          }
-          title={t("modal.previousScene")}
-          aria-label={t("modal.previousScene")}
-          disabled={!canPrev}
-          onClick={(event: { stopPropagation(): void }) => {
-            event.stopPropagation();
-            handlers?.onPrev();
-          }}
-        >
-          <span className="sdl-chevron sdl-chevron-prev" aria-hidden="true" />
-        </button>
+        <Tip label={t("modal.previousScene")}>
+          <button
+            type="button"
+            className="sdl-modal-nav sdl-modal-nav-prev"
+            style={
+              navPlacement
+                ? {
+                    top: `${Math.round(navPlacement.top)}px`,
+                    left: `${Math.round(navPlacement.prevLeft)}px`,
+                  }
+                : { display: "none" }
+            }
+            aria-label={t("modal.previousScene")}
+            disabled={!canPrev}
+            onClick={(event: { stopPropagation(): void }) => {
+              event.stopPropagation();
+              handlers?.onPrev();
+            }}
+          >
+            <span className="sdl-chevron sdl-chevron-prev" aria-hidden="true" />
+          </button>
+        </Tip>
       ) : null}
       {showNav ? (
-        <button
-          type="button"
-          className="sdl-modal-nav sdl-modal-nav-next"
-          style={
-            navPlacement
-              ? {
-                  top: `${Math.round(navPlacement.top)}px`,
-                  left: `${Math.round(navPlacement.nextLeft)}px`,
-                }
-              : { display: "none" }
-          }
-          title={t("modal.nextScene")}
-          aria-label={t("modal.nextScene")}
-          disabled={!canNext}
-          onClick={(event: { stopPropagation(): void }) => {
-            event.stopPropagation();
-            handlers?.onNext();
-          }}
-        >
-          <span className="sdl-chevron sdl-chevron-next" aria-hidden="true" />
-        </button>
+        <Tip label={t("modal.nextScene")}>
+          <button
+            type="button"
+            className="sdl-modal-nav sdl-modal-nav-next"
+            style={
+              navPlacement
+                ? {
+                    top: `${Math.round(navPlacement.top)}px`,
+                    left: `${Math.round(navPlacement.nextLeft)}px`,
+                  }
+                : { display: "none" }
+            }
+            aria-label={t("modal.nextScene")}
+            disabled={!canNext}
+            onClick={(event: { stopPropagation(): void }) => {
+              event.stopPropagation();
+              handlers?.onNext();
+            }}
+          >
+            <span className="sdl-chevron sdl-chevron-next" aria-hidden="true" />
+          </button>
+        </Tip>
       ) : null}
 
       <Modal

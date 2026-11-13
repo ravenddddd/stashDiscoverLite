@@ -395,12 +395,6 @@ scene.
 
 ## Integrations and security
 
-- **Jackett API key is write-only — parked.** `configuration{plugins}` returns
-  the key to any authenticated client, and Stash's `PluginSetting` has no secret
-  type. Design if picked up: a `secrets` table in the plugin SQLite, a
-  server-side overlay into `Ctx.config`, `secret.status/set/clear` ops with an
-  allowlist, a settings row that never puts the key in an input's `value`, and a
-  first-load migration. This is write-only to the browser, not encryption.
 - **Minification: a release switch, not a dev default.** SortableJS adds
   ~128 KB, but `minify` is an **output** option in esbuild (it rewrites the
   whole dependency graph into one file), so the choice is for the bundle, not
@@ -687,21 +681,24 @@ Remaining:
   Restore is the next question: replace the file (simplest — refuse a newer
   schema, and decide what happens to the target's caches, which the stripped
   backup does not touch) or merge (upsert the decisions and the catalog). The
-  settings are not in the file and carry credentials (the Jackett-key
-  problem), so a settings export is a separate decision.
+  settings are not in the file and carry credentials, so a settings export is
+  a separate decision.
 - **Explaining freshness to readers (to write).** A short page (README section
   or a settings help block) covering: the twelve-hour number (the head's last
   confirmation, not the sync's clock); the two numbers (fetched rows vs the
   reach `1-40 of 200`); why a list stops early and what Scan does; where new
   releases come from. Decide the surface first.
-- **Native tooltips for the chrome.** ~15 control hints still use `title`
-  (cards and tables stay). Shape: `src/ui/tip.tsx` wrapping `OverlayTrigger` +
-  `Tooltip` with a generated id, `trigger={["hover", "focus"]}` and a placement.
-  Two rules: render children directly when the Bootstrap namespace is absent
-  and keep `title` as the fallback; disabled inputs/selects need a wrapper. Ten
-  tests read `title` today and move to the tooltip's text. Open: the exact
-  scope, and whether the cache-trim button and connection badge keep `title`
-  for touch.
+- **Tooltips are a desktop-only enhancement (2026-11-14).** The control
+  hints go through `src/ui/tip.tsx`: where `(hover: hover) and (pointer:
+  fine)` matches it renders `OverlayTrigger` + `Tooltip`, and everywhere else
+  — touch, and the test DOM, which has no `matchMedia` — it falls back to the
+  plain `title`. Neither a tooltip nor `title` is reachable on touch (iOS
+  never focuses a tapped button; Android shows the tooltip with no hover-out),
+  so every converted control also carries an `aria-label`, which is what a
+  screen reader uses. The `title` attributes left are data previews (a
+  truncated row title, a table cell's full text) and component props (a tab
+  or section heading), not hints.
+
 ## Publishing (parked)
 
 The source is pushed and renamed (`ravenddddd/stashDiscoverLite`, 2026-11-13,

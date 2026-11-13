@@ -43,6 +43,7 @@ import {
   ProgressBar,
 } from "@/native/stash";
 import { React } from "@/ui/react";
+import { Tip } from "@/ui/tip";
 import { toast } from "@/ui/toast";
 
 const POLL_MS = 2500;
@@ -143,17 +144,18 @@ function IconButton(props: {
   onClick(): void;
 }): unknown {
   return (
-    <Button
-      size="sm"
-      variant="secondary"
-      className="sdl-dl-button"
-      title={props.title}
-      aria-label={props.title}
-      disabled={props.disabled}
-      onClick={props.onClick}
-    >
-      <Icon icon={props.icon} />
-    </Button>
+    <Tip label={props.title}>
+      <Button
+        size="sm"
+        variant="secondary"
+        className="sdl-dl-button"
+        aria-label={props.title}
+        disabled={props.disabled}
+        onClick={props.onClick}
+      >
+        <Icon icon={props.icon} />
+      </Button>
+    </Tip>
   );
 }
 

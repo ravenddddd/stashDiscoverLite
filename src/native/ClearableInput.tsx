@@ -88,6 +88,7 @@ export const ClearableInput = PatchComponent(
             variant="secondary"
             onClick={onClearQuery}
             title={intl.formatMessage({ id: "actions.clear" })}
+            aria-label={intl.formatMessage({ id: "actions.clear" })}
             className="clearable-text-field-clear"
           >
             <Icon icon={faTimes} />

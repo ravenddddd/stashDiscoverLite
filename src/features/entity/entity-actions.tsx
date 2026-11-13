@@ -14,6 +14,7 @@
  */
 import { t } from "@/lib/i18n";
 import { RouterLink } from "@/native/stash";
+import { Tip } from "@/ui/tip";
 import { React } from "@/ui/react";
 import type { EntityKind } from "./entity-state-api";
 
@@ -27,12 +28,13 @@ export function EntityActions(props: {
   id: string;
 }): unknown {
   return (
-    <RouterLink
-      to={nativePath(props.kind, props.id)}
-      className="btn btn-primary"
-      title={t("entity.openNative")}
-    >
-      {t("entity.openNative")}
-    </RouterLink>
+    <Tip label={t("entity.openNative")}>
+      <RouterLink
+        to={nativePath(props.kind, props.id)}
+        className="btn btn-primary"
+      >
+        {t("entity.openNative")}
+      </RouterLink>
+    </Tip>
   );
 }
