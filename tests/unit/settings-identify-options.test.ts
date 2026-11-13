@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
- * The import-options dialog: Stash's Identify defaults and the per-source
- * overrides, read and written back with everything else preserved.
+ * The import-options dialog: a read-only view of Stash's Identify defaults
+ * and of the per-source overrides, with no way to write either.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
@@ -32,6 +32,7 @@ const BOXES = [
 const SOURCES = [
   {
     source: { stash_box_endpoint: ENDPOINT },
+    // Everything inherits except the two switches.
     options: {
       fieldOptions: null,
       performerGenders: null,
@@ -65,7 +66,7 @@ async function mount(): Promise<HTMLElement> {
     await settle(6);
   });
   const open = [...container.querySelectorAll("button")].find(
-    (node) => node.textContent === "Edit…"
+    (node) => node.textContent === "View…"
   );
   await act(async () => {
     (open as HTMLButtonElement).click();
@@ -84,50 +85,23 @@ async function openTab(container: HTMLElement, name: string): Promise<void> {
   });
 }
 
-function control(suffix: string): HTMLSelectElement {
-  return document.querySelector(
-    `[id="sdl-identify-${ENDPOINT}-${suffix}"]`
-  ) as HTMLSelectElement;
+function modal(): HTMLElement {
+  return document.querySelector(".modal.show") as HTMLElement;
 }
 
-async function choose(node: HTMLSelectElement, value: string): Promise<void> {
-  await act(async () => {
-    node.value = value;
-    node.dispatchEvent(new Event("change", { bubbles: true }));
-    await settle(4);
-  });
+function tableRows(index: number): HTMLTableRowElement[] {
+  const table = modal().querySelectorAll(".sdl-identify-table")[index];
+  return [...(table?.querySelectorAll<HTMLTableRowElement>("tbody tr") ?? [])];
 }
 
-async function save(container: HTMLElement): Promise<void> {
-  const button = [...container.querySelectorAll("button")].find(
-    (node) => node.textContent === "Save"
-  );
-  await act(async () => {
-    (button as HTMLButtonElement).click();
-    await settle();
-  });
+/** The three default options (genders, cover, organized). */
+function optionRows(): HTMLTableRowElement[] {
+  return tableRows(0);
 }
 
-function writeInput(): {
-  identify: {
-    sources: Array<Record<string, never>>;
-    options: Record<string, unknown>;
-  };
-} {
-  const write = api.callGQL.mock.calls.find((call) =>
-    String(call[0]).includes("configureDefaults")
-  );
-  expect(write).toBeTruthy();
-  return (
-    write?.[1] as {
-      input: {
-        identify: {
-          sources: Array<Record<string, never>>;
-          options: Record<string, unknown>;
-        };
-      };
-    }
-  ).input;
+/** The eleven field strategies. */
+function rows(): HTMLTableRowElement[] {
+  return tableRows(1);
 }
 
 beforeEach(() => {
@@ -144,103 +118,45 @@ afterEach(() => {
 });
 
 describe("the import options dialog", () => {
-  it("shows Stash's defaults and writes the strategies back", async () => {
-    const container = await mount();
-    const modal = document.querySelector(".modal.show");
-    expect(modal).not.toBeNull();
-    const rows = modal?.querySelectorAll(".sdl-identify-table tbody tr");
-    expect(rows).toHaveLength(11);
-    const selects = [
-      ...(modal?.querySelectorAll("select.sdl-identify-strategy") ?? []),
-    ] as HTMLSelectElement[];
+  it("shows Stash's defaults with no way to change them", async () => {
+    await mount();
+    expect(modal()).not.toBeNull();
+    expect(optionRows()).toHaveLength(3);
+    expect(rows()).toHaveLength(11);
     // Title opens at Stash's dialog default: overwrite.
-    expect(selects[0]?.value).toBe("OVERWRITE");
-    // Six gender checkboxes, all on, and the cover switch on.
+    expect(rows()[0]?.children[1]?.textContent).toBe("Overwrite");
+    // All six genders, the cover on and the organized flag off, as text.
+    const genders = optionRows()[0]?.children[1]?.textContent ?? "";
+    expect(genders.split("·").length).toBeGreaterThanOrEqual(6);
+    expect(optionRows()[0]?.children[0]?.textContent).toContain("genders");
+    expect(optionRows()[1]?.children[1]?.textContent).toBe("Yes");
+    expect(optionRows()[2]?.children[1]?.textContent).toBe("No");
+    // Read-only: the footer only says where to change things.
+    const footer = modal().querySelector(".modal-footer");
+    expect(footer?.textContent).toContain("Read-only");
+    expect(footer?.querySelectorAll("button")).toHaveLength(0);
     expect(
-      modal?.querySelectorAll('[id^="sdl-identify-gender-"]')
-    ).toHaveLength(6);
-    expect(
-      (modal?.querySelector("#sdl-identify-cover") as HTMLInputElement)?.checked
+      api.callGQL.mock.calls.every(
+        (call) => !String(call[0]).includes("configureDefaults")
+      )
     ).toBe(true);
-    expect(
-      (modal?.querySelector("#sdl-identify-organized") as HTMLInputElement)
-        ?.checked
-    ).toBe(false);
-
-    // Change the title strategy and mark scenes organised, then save.
-    const title = selects[0] as HTMLSelectElement;
-    await act(async () => {
-      title.value = "IGNORE";
-      title.dispatchEvent(new Event("change", { bubbles: true }));
-      (
-        modal?.querySelector("#sdl-identify-organized") as HTMLInputElement
-      ).click();
-      await settle(4);
-    });
-    await save(container);
-
-    const input = writeInput();
-    expect(input.identify.sources).toEqual(SOURCES);
-    const options = input.identify.options as {
-      fieldOptions: Array<{
-        field: string;
-        strategy: string;
-        createMissing?: boolean;
-      }>;
-      performerGenders: string[];
-      setCoverImage: boolean;
-      setOrganized: boolean;
-    };
-    const titleOption = options.fieldOptions.find(
-      (entry) => entry.field === "title"
-    );
-    expect(titleOption?.strategy).toBe("IGNORE");
-    const studio = options.fieldOptions.find(
-      (entry) => entry.field === "studio"
-    );
-    expect(studio?.strategy).toBe("MERGE");
-    expect(studio?.createMissing).toBe(true);
-    expect(options.performerGenders).toHaveLength(6);
-    expect(options.setCoverImage).toBe(true);
-    expect(options.setOrganized).toBe(true);
   });
 
-  it("edits one source's overrides and creates nothing else", async () => {
+  it("shows a source's overrides as inherited values", async () => {
     const container = await mount();
     await openTab(container, "StashDB");
-
-    // A source starts out inheriting every option.
-    const title = control("title-strategy");
-    expect(title).toBeTruthy();
-    expect(title.value).toBe("");
-    expect(title.options[0]?.textContent).toContain("Use default");
-    expect(title.options[0]?.textContent).toContain("Overwrite");
-
-    await choose(title, "IGNORE");
-    // The create-missing cell only appears once the row stops inheriting.
-    expect(control("studio-create")).toBeNull();
-    await choose(control("studio-strategy"), "MERGE");
-    const studio = control("studio-create");
-    expect(studio.value).toBe("");
-    await choose(studio, "false");
-    await choose(control("cover"), "false");
-    await save(container);
-
-    const sources = writeInput().identify.sources as unknown as Array<{
-      source: Record<string, unknown>;
-      options: Record<string, unknown>;
-    }>;
-    // JavStash was shown but never touched, so it is not added.
-    expect(sources).toHaveLength(1);
-    expect(sources[0]?.source).toEqual({ stash_box_endpoint: ENDPOINT });
-    expect(sources[0]?.options.fieldOptions).toEqual([
-      { field: "title", strategy: "IGNORE" },
-      { field: "studio", strategy: "MERGE", createMissing: false },
-    ]);
-    expect(sources[0]?.options.setCoverImage).toBe(false);
-    // An option we do not show survives the write.
-    expect(sources[0]?.options.skipMultipleMatches).toBe(false);
-    // Inherited values are dropped, not written as null.
-    expect(sources[0]?.options.performerGenders).toBeUndefined();
+    expect(optionRows()).toHaveLength(3);
+    expect(rows()).toHaveLength(11);
+    // Title inherits the default overwrite strategy.
+    expect(rows()[0]?.children[1]?.textContent).toBe("Use default (Overwrite)");
+    // The two switches are the source's own values.
+    expect(optionRows()[1]?.children[1]?.textContent).toBe("Yes");
+    expect(optionRows()[2]?.children[1]?.textContent).toBe("No");
+    // A field that inherits reads the inherited create-missing value.
+    const studio = rows()[7];
+    expect(studio?.children[2]?.textContent).toBe("Use default (Yes)");
+    // JavStash is offered as a tab but its options inherit everything.
+    await openTab(container, "JavStash");
+    expect(rows()[0]?.children[1]?.textContent).toBe("Use default (Overwrite)");
   });
 });
