@@ -81,6 +81,7 @@ vi.mock("@/features/modal/ui/search-panel", () => ({
 
 import {
   installModalController,
+  modalNavStep,
   openModal,
   type ModalItem,
 } from "@/features/modal/controller";
@@ -164,5 +165,72 @@ describe("the refresh's stale guard", () => {
     // Two details reads: one per open. A third would be the refresh running.
     expect(api.catalogScene).toHaveBeenCalledTimes(2);
     expect(api.toast).not.toHaveBeenCalled();
+  });
+});
+
+describe("the end of the list", () => {
+  it("says so when the page behind has nothing after the last card", async () => {
+    const grid = document.createElement("div");
+    grid.className = "sdl-card-grid";
+    const card = document.createElement("div");
+    card.className = "sdl-scene-card";
+    const anchor = document.createElement("span");
+    card.appendChild(anchor);
+    grid.appendChild(card);
+    document.body.appendChild(grid);
+    const item = {
+      endpoint: "https://box.test/graphql",
+      scene: { id: "last" },
+      images: [],
+    } as unknown as ModalItem;
+    (card as unknown as { __sdlItem?: ModalItem }).__sdlItem = item;
+
+    const turnPage = vi.fn(() => Promise.resolve(null));
+    installModalController({
+      ignore: () => undefined,
+      want: () => undefined,
+      closed: () => undefined,
+      toast: () => undefined,
+      turnPage,
+      canTurn: () => true,
+    });
+    api.catalogScene.mockResolvedValue(null);
+    api.sceneShots.mockResolvedValue(null);
+    try {
+      openModal(item, anchor);
+      await flush();
+
+      const exhausted = vi.fn();
+      expect(modalNavStep(1, exhausted)).toBe(true);
+      await flush();
+      expect(turnPage).toHaveBeenCalled();
+      expect(exhausted).toHaveBeenCalled();
+    } finally {
+      grid.remove();
+    }
+  });
+});
+
+describe("Back while the native lightbox is open", () => {
+  const item = () => ({ scene: {}, endpoint: "" }) as never;
+
+  it("closes the dialog on a plain popstate", () => {
+    sessionState.modal = item();
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(sessionState.modal).toBeNull();
+  });
+
+  it("leaves the dialog alone while the lightbox unwinds its history", () => {
+    sessionState.modal = item();
+    const lightbox = document.createElement("div");
+    lightbox.className = "Lightbox";
+    document.body.appendChild(lightbox);
+    try {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      expect(sessionState.modal).not.toBeNull();
+    } finally {
+      lightbox.remove();
+      sessionState.modal = null;
+    }
   });
 });

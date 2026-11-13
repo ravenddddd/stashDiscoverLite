@@ -41,6 +41,7 @@ import {
   setSceneModalTitle,
 } from "./ui/scene-modal";
 import { setSearchPanelHandlers } from "./ui/search-panel";
+import { lightboxJustClosed } from "@/ui/lightbox";
 
 export interface ModalScene {
   id?: string | number;
@@ -126,8 +127,15 @@ const preloaded: Record<string, true> = Object.create(null);
 
 // Back leaves the page now; keep the modal from outliving the route it was
 // opened on. This only listens — it never writes history.
+//
+// Stash's lightbox closes by stepping back through a history entry of its own;
+// that popstate is the lightbox leaving, not the page, so it must not take the
+// dialog with it.
 if (typeof window !== "undefined") {
   window.addEventListener("popstate", () => {
+    // The lightbox closes through a history entry of its own; that popstate
+    // is the lightbox leaving, not the page.
+    if (document.querySelector(".Lightbox") || lightboxJustClosed()) return;
     if (sessionState.modal) closeModal();
   });
 }
@@ -228,8 +236,15 @@ function collectNav(anchor: Element | null): void {
   nav = { list, idx };
 }
 
-/** Returns true when the move happened (the key press is then consumed). */
-export function modalNavStep(delta: number): boolean {
+/**
+ * Moves the dialog one card; returns true when the move was taken (the key
+ * press is then consumed).
+ *
+ * At the edge of a page the list behind turns it asynchronously; when that
+ * page does not exist either, `onExhausted` runs — the caller that has
+ * nothing left to show (a decision's "next", say) closes the dialog there.
+ */
+export function modalNavStep(delta: number, onExhausted?: () => void): boolean {
   if (turning) return true;
   if (!nav.list.length || nav.idx < 0) return false;
   const target = nextVisible(nav.idx, delta < 0 ? -1 : 1);
@@ -246,6 +261,7 @@ export function modalNavStep(delta: number): boolean {
       .then((edge) => {
         const item = edge ? itemOf(edge) : null;
         if (item) openModal(item, edge);
+        else onExhausted?.();
       })
       .catch(() => undefined)
       .finally(() => {

@@ -18,7 +18,11 @@ import { pluginErrorMessage } from "@/api/plugin-op";
 import { localImage } from "@/lib/image-cache";
 import { t } from "@/lib/i18n";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
-import { type LightboxEntry, openLightbox } from "@/ui/lightbox";
+import {
+  type LightboxEntry,
+  openLightbox,
+  refreshLightbox,
+} from "@/ui/lightbox";
 import { toast } from "@/ui/toast";
 import {
   Badge,
@@ -32,7 +36,7 @@ import {
 } from "@/native/stash";
 import { React } from "@/ui/react";
 import { isVideo, isTrailerSlide } from "../carousel-media";
-import { useCarousel } from "../carousel-state";
+import { type CarouselTrailer, useCarousel } from "../carousel-state";
 
 /**
  * The image inside one slide: the cached file when the last sync downloaded
@@ -40,6 +44,27 @@ import { useCarousel } from "../carousel-state";
  * carousel clones its direct children with the active props, and a wrapper
  * component would swallow them.
  */
+/**
+ * The gallery the lightbox pages through: the cover, the screenshots and the
+ * cached trailer. The trailer joins only once its file is in the cache — the
+ * page refuses an external video, and the trailer slide owns the download.
+ */
+function galleryEntries(
+  images: readonly string[],
+  trailer: CarouselTrailer | null
+): LightboxEntry[] {
+  const entries: LightboxEntry[] = [];
+  for (const url of images) {
+    if (!url) continue;
+    if (isTrailerSlide(url, trailer)) {
+      if (trailer?.local) entries.push({ url: trailer.local, video: true });
+      continue;
+    }
+    entries.push({ url: localImage(url) || url });
+  }
+  return entries;
+}
+
 function SlideImage(props: { url: string }): unknown {
   const trailer = useCarousel((state) => state.trailer);
   const images = useCarousel((state) => state.images);
@@ -50,19 +75,7 @@ function SlideImage(props: { url: string }): unknown {
   }
   const src = localImage(props.url) || props.url;
   if (!src) return null;
-  // The cover, the screenshots and the cached trailer are one gallery: the
-  // lightbox pages through them the way Stash's own image pages do. The
-  // trailer joins only once its file is in the cache — the page refuses an
-  // external video, and the trailer slide owns the download.
-  const entries: LightboxEntry[] = [];
-  for (const url of images) {
-    if (!url) continue;
-    if (isTrailerSlide(url, trailer)) {
-      if (trailer?.local) entries.push({ url: trailer.local, video: true });
-      continue;
-    }
-    entries.push({ url: localImage(url) || url });
-  }
+  const entries = galleryEntries(images, trailer);
   const at = entries.findIndex((entry) => entry.url === src);
   if (at < 0) {
     return <img className="sdl-carousel-img" src={src} alt="" />;
@@ -104,6 +117,8 @@ export function TrailerSlide(props: { url: string }): unknown {
     total: number;
   } | null>(null);
   const timer = React.useRef<number | null>(null);
+  const videoRef = React.useRef<HTMLVideoElement | null>(null);
+  const position = useCarousel((state) => state.index);
   // The download is a Stash job and outlives the slide; its answers must not
   // reach a dead component, nor a slide that now shows another scene.
   const cancelled = React.useRef(false);
@@ -126,10 +141,25 @@ export function TrailerSlide(props: { url: string }): unknown {
     trailer?.local || (props.url.startsWith("/plugin/") ? props.url : "");
   const cover = images.find((url) => !!url && !isVideo(url)) || "";
   const poster = localImage(cover) || cover;
+  // The carousel keeps every slide mounted and only moves them off screen, so
+  // the trailer's video has to be told when its slide is no longer the one
+  // being looked at.
+  const showing = !!local && images.indexOf(props.url) === position;
+
+  React.useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (showing) {
+      void video.play().catch(() => undefined);
+    } else {
+      video.pause();
+    }
+  }, [showing, local]);
 
   if (local) {
     return (
       <video
+        ref={videoRef}
         className="sdl-carousel-video"
         src={local}
         controls
@@ -327,6 +357,12 @@ export function SceneCarousel(): unknown {
   // indicator strip would sit on top of it. The arrows stay: they are the way
   // out of the slide.
   const video = isTrailerSlide(images[index] ?? "", trailer);
+
+  // A gallery that lands (or gains its trailer) while the lightbox is open
+  // joins it in place; the viewed image is kept.
+  React.useEffect(() => {
+    refreshLightbox(galleryEntries(images, trailer));
+  }, [images, trailer]);
 
   if (!total) {
     return (

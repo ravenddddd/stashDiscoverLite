@@ -11,6 +11,8 @@ const api = vi.hoisted(() => ({
   ensureTrailer: vi.fn(),
   downloadTrailer: vi.fn(),
   toast: vi.fn(),
+  play: vi.fn(() => Promise.resolve()),
+  pause: vi.fn(),
 }));
 
 vi.mock("@/api/catalog", () => ({
@@ -53,6 +55,17 @@ function playButton(container: HTMLElement): HTMLButtonElement {
 }
 
 beforeEach(() => {
+  api.play.mockClear();
+  api.pause.mockClear();
+  // jsdom has no media playback; the video element only has to be told.
+  Object.defineProperty(HTMLMediaElement.prototype, "play", {
+    configurable: true,
+    value: api.play,
+  });
+  Object.defineProperty(HTMLMediaElement.prototype, "pause", {
+    configurable: true,
+    value: api.pause,
+  });
   api.ensureTrailer.mockReset();
   api.downloadTrailer.mockReset();
   api.toast.mockReset();
@@ -113,6 +126,38 @@ describe("TrailerSlide's in-flight answers", () => {
     expect(useCarousel.getState().trailer?.sceneId).toBe("b");
     expect(useCarousel.getState().trailer?.local).toBe("");
     expect(api.toast).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it("plays its video only while its slide is the one on screen", async () => {
+    useCarousel.getState().reset(["/plugin/x/assets/cache/trailers/a.mp4"]);
+    useCarousel.getState().setTrailer({
+      ...TRAILER,
+      local: "/plugin/x/assets/cache/trailers/a.mp4",
+    });
+
+    const view = render(
+      React.createElement(TrailerSlide, {
+        url: "/plugin/x/assets/cache/trailers/a.mp4",
+      })
+    );
+    await flush();
+    expect(api.play).toHaveBeenCalledTimes(1);
+
+    // The reader steps to the cover: the carousel keeps this slide mounted.
+    act(() => {
+      useCarousel.getState().select(1);
+    });
+    await flush();
+    expect(api.pause).toHaveBeenCalled();
+
+    // Coming back resumes it.
+    const before = api.play.mock.calls.length;
+    act(() => {
+      useCarousel.getState().select(0);
+    });
+    await flush();
+    expect(api.play.mock.calls.length).toBeGreaterThan(before);
     view.unmount();
   });
 

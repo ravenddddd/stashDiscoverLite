@@ -102,7 +102,10 @@ export function flushPendingDecisionRepaint(): void {
 function settleAfterDecision(): void {
   const after = afterDecision();
   if (after === "next") {
-    if (!modalNavStep(1)) closeModal();
+    // The last card on the last page has no next scene: the turn finds no
+    // page, and the dialog closes instead of sitting on a card that was just
+    // decided.
+    if (!modalNavStep(1, () => closeModal())) closeModal();
     return;
   }
   if (after === "close") closeModal();

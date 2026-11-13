@@ -457,7 +457,12 @@ export function SceneModal(): unknown {
 
       <Modal
         show={snapshot.open}
-        onHide={() => handlers?.onClose()}
+        onHide={() => {
+          // Stash's lightbox answers Escape and its own backdrop itself while
+          // it is up; the dialog must not close underneath it.
+          if (document.querySelector(".Lightbox")) return;
+          handlers?.onClose();
+        }}
         // Clicking the backdrop closes, as React-Bootstrap does by default;
         // Esc is handled by the dialog's own shortcut handler below.
         backdrop
