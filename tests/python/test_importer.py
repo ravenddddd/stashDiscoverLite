@@ -4,6 +4,7 @@ The import runs in the heartbeat, never as a Stash task: the job queue is
 serial, so a task that waited for its own scan would deadlock.
 """
 
+import os
 import pathlib
 import sys
 import tempfile
@@ -143,18 +144,32 @@ class PickMainTest(unittest.TestCase):
 
 class SelectFilesTest(unittest.TestCase):
     def test_a_split_release_adds_its_parts_up(self):
-        paths, reason = importer.select_files(
+        chosen, reason = importer.select_files(
             [entry("cd1.mp4", 900), entry("cd2.mp4", 900)], 1800
         )
-        self.assertEqual(paths, ["cd1.mp4", "cd2.mp4"])
+        self.assertEqual([item["path"] for item in chosen],
+                         ["cd1.mp4", "cd2.mp4"])
         self.assertEqual(reason, "")
 
     def test_parts_that_do_not_add_up_stop(self):
-        paths, reason = importer.select_files(
+        chosen, reason = importer.select_files(
             [entry("cd1.mp4", 900), entry("ad.mp4", 30)], 1800
         )
-        self.assertEqual(paths, [])
+        self.assertEqual(chosen, [])
         self.assertEqual(reason, "no match")
+
+
+class FilesystemPathTest(unittest.TestCase):
+    def test_a_relative_library_path_resolves_against_stash(self):
+        self.assertEqual(
+            importer.filesystem_path("data/sdl-A", "/"),
+            os.path.join("/", "data/sdl-A"),
+        )
+
+    def test_an_absolute_path_is_left_alone(self):
+        self.assertEqual(
+            importer.filesystem_path("/download/sdl-A", "/"), "/download/sdl-A"
+        )
 
 
 class ScenePatchTest(unittest.TestCase):
@@ -326,7 +341,10 @@ class ImportRunTest(unittest.TestCase):
         stash = self.stash()
         result = self.run_import(stash)
         self.assertEqual(result["status"], "imported")
-        self.assertEqual(stash.scanned["paths"], [str(self.main)])
+        self.assertEqual(
+            importer._norm_path(stash.scanned["paths"][0]),
+            importer._norm_path(str(self.main)),
+        )
         self.assertEqual(stash.updated["id"], "scene-9")
         self.assertEqual(stash.updated["title"], "Box title")
         self.assertEqual(stash.updated["code"], "ABC-002")

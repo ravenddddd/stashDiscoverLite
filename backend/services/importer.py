@@ -187,9 +187,37 @@ def video_extensions(stash):
     return tuple(extensions) or DEFAULT_VIDEO_EXTENSIONS
 
 
-def ffprobe_binary(stash):
+def system_info(stash):
+    """Stash's working directory and its resolved ffprobe binary."""
+    try:
+        data = stash.graphql(
+            "query{systemStatus{workingDir ffprobePath}}"
+        ) or {}
+    except Exception:  # noqa: BLE001 - the fallbacks answer instead
+        return {}
+    return data.get("systemStatus") or {}
+
+
+def ffprobe_binary(stash, info=None):
+    info = info if info is not None else system_info(stash)
+    resolved = str(info.get("ffprobePath") or "").strip()
+    if resolved:
+        return resolved
     node = _config_node(stash, "query{configuration{general{ffprobePath}}}")
     return str(node.get("ffprobePath") or "").strip() or "ffprobe"
+
+
+def filesystem_path(path, working_dir):
+    """A library-relative path as a real path this process can open.
+
+    Stash resolves a relative library path against its working directory; the
+    heartbeat runs with its own cwd (the plugin directory), so the same string
+    would point somewhere else here.
+    """
+    text = str(path or "")
+    if not text or os.path.isabs(text) or not working_dir:
+        return text
+    return os.path.join(str(working_dir), text)
 
 
 def probe_duration(ffprobe, path):
@@ -340,7 +368,7 @@ SCENE_FIELDS = (
 
 def scenes_under(stash, path):
     data = stash.graphql(
-        "query($p:String){findScenes(scene_filter:{path:{value:$p,"
+        "query($p:String!){findScenes(scene_filter:{path:{value:$p,"
         "modifier:INCLUDES}},filter:{per_page:100}){scenes{"
         + SCENE_FIELDS
         + "}}}",
@@ -420,7 +448,7 @@ def find_entity(stash, kind, endpoint, box_id, name):
                         "stash_ids_endpoint": {
                             "endpoint": endpoint,
                             "stash_ids": [str(box_id)],
-                            "modifier": "INCLUDES",
+                            "modifier": "EQUALS",
                         }
                     }
                 },
@@ -754,21 +782,21 @@ def _box_row(conn, endpoint, box_id):
 
 
 def select_files(entries, expected):
-    """(paths to scan, reason) for the folder's videos.
+    """(chosen entries, reason) for the folder's videos.
 
     One file whose duration agrees is the scene; several of them mean stop.
     A split release has no single file that long, so its parts are added up.
     """
     picked, reason = pick_main(entries, expected)
     if picked is not None:
-        return [picked["path"]], ""
+        return [picked], ""
     if reason == "no duration":
         return [], reason
     usable = [entry for entry in entries if entry.get("duration")]
     if len(usable) > 1:
         total = sum(float(entry["duration"]) for entry in usable)
         if duration_ok(expected, total) is True:
-            return [entry["path"] for entry in usable], ""
+            return usable, ""
     return [], reason
 
 
@@ -791,10 +819,10 @@ def _folder_pass(stash, folder, expected, flags):
                     "size": item.get("size") or 0,
                 }
             )
-    paths, reason = select_files(files, expected)
-    if not paths:
+    chosen, reason = select_files(files, expected)
+    if not chosen:
         return None, reason
-    scene = scene_for(scenes, paths)
+    scene = scene_for(scenes, [entry["path"] for entry in chosen])
     return scene, ("" if scene is not None else "scene not found")
 
 
@@ -833,23 +861,31 @@ def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
         {"status": "importing", "error": "", "checked_at": db.now_ms()},
     )
     try:
-        entries = videos(folder, video_extensions(stash))
+        info = system_info(stash)
+        root = filesystem_path(folder, info.get("workingDir"))
+        entries = videos(root, video_extensions(stash))
         if not entries:
             return _fail(conn, scene_key, "no files")
-        ffprobe = ffprobe_binary(stash)
+        # `path` is what this process can open; `scan` is the spelling Stash's
+        # scan accepts (the configured library form).
+        for entry in entries:
+            relative = os.path.relpath(entry["path"], root).replace("\\", "/")
+            entry["scan"] = str(folder).rstrip("/") + "/" + relative
+        ffprobe = ffprobe_binary(stash, info)
         for entry in entries:
             entry["duration"] = probe_duration(ffprobe, entry["path"])
 
         flags = scan_flags(stash)
-        paths, reason = select_files(entries, expected)
-        if not paths and all(entry.get("duration") is None for entry in entries):
+        chosen, reason = select_files(entries, expected)
+        if not chosen and all(entry.get("duration") is None for entry in entries):
             # No probe at all: the folder itself goes through the scan and
             # Stash's own durations decide.
             scene, reason = _folder_pass(stash, folder, expected, flags)
             paths = [folder]
-        elif not paths:
+        elif not chosen:
             return _fail(conn, scene_key, reason)
         else:
+            paths = [entry["scan"] for entry in chosen]
             job_id = _scan(stash, paths, flags)
             _wait_scan(stash, job_id)
             scene = scene_for(scenes_under(stash, paths[0]), paths)

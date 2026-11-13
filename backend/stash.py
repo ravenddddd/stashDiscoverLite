@@ -48,8 +48,15 @@ class StashApi:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 body = json.loads(resp.read().decode("utf-8"))
         except urllib.error.HTTPError as e:
+            detail = ""
+            try:
+                detail = e.read().decode("utf-8", errors="replace")[:300]
+            except Exception:  # noqa: BLE001 - the status alone still helps
+                detail = ""
             raise RuntimeError(
-                f"Stash GraphQL request failed (HTTP {e.code})"
+                "Stash GraphQL request failed (HTTP {}): {}".format(
+                    e.code, detail
+                )
             ) from e
         if body.get("errors"):
             raise RuntimeError(f"GQL error: {body['errors']}")
