@@ -28,10 +28,14 @@ session:
 probe:
   backend:
     request: page
-  # The stills are plain images on the Kink CDN; the browser probes the first.
+  # The stills are plain images on the Kink CDN. The settings page loads a
+  # small static asset on the same host to decide whether this browser can see
+  # it at all; the URL is declared here rather than read from the catalog, so
+  # the check works before anything has been scraped.
   frontend:
     media:
       - shots
+    url: 'https://cdnp.kink.com/assets/sitelogos/kink-logo-flat-minimal.png'
 
 requests:
   page:

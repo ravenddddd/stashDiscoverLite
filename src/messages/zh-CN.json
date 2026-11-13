@@ -479,6 +479,7 @@
   "dp.settings.scraper.trailer": "预告",
   "dp.settings.scraper.browser": "浏览器直连",
   "dp.settings.scraper.server": "服务器缓存",
+  "dp.settings.scraper.auto": "自动",
   "dp.settings.scraper.unchecked": "未检测",
   "dp.settings.scraper.checking": "检测中…",
   "dp.settings.scraper.reachable": "可访问",

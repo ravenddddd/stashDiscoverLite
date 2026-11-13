@@ -130,6 +130,13 @@ beforeEach(() => {
   settingsApi.write.mockClear();
   for (const key of Object.keys(net.store)) delete net.store[key];
   net.testHost.mockClear();
+  // The default answer: the browser can load every host. A test that needs
+  // the refused side overrides this one call.
+  net.testHost.mockImplementation(async (host: string) => {
+    const verdict = { ok: true, at: Date.now() };
+    net.store[host] = verdict;
+    return verdict;
+  });
 });
 
 afterEach(() => {
@@ -210,6 +217,49 @@ describe("ScraperChainSection", () => {
     expect(api.scraperCheck).not.toHaveBeenCalled();
     expect(stored.saved).toHaveLength(0);
     expect(container.textContent).toContain("2 h ago");
+  });
+
+  it("names no route until the browser check has a sample", async () => {
+    // Without a stored still there is nothing to probe, so the browser column
+    // says "Not checked"; the route column must not claim "Browser direct"
+    // beside it.
+    const rule = chain.rules[0]!;
+    const sample = rule.shots.sample;
+    rule.shots.sample = "";
+    try {
+      const container = await mount();
+      const row = container.querySelector(".sdl-scraper-row");
+      const text = row?.textContent ?? "";
+      expect(text).toContain("Automatic");
+      expect(text).toContain("Not checked");
+      expect(text).not.toContain("Browser direct");
+      expect(net.testHost).not.toHaveBeenCalled();
+    } finally {
+      rule.shots.sample = sample;
+    }
+  });
+
+  it("follows the reader's route in the chain column", async () => {
+    // "Cache only" sends every auto gallery through the pool, so the row names
+    // the cache even when the browser check succeeded.
+    settingsApi.read = { shotsRoute: "cache" };
+    const container = await mount();
+    const line = container.querySelector(".sdl-scraper-row .sdl-scraper-line");
+    const text = line?.textContent ?? "";
+    expect(text).toContain("Server cache");
+    expect(text).not.toContain("Browser direct");
+  });
+
+  it("a forced-direct route with a blocked browser has no route left", async () => {
+    settingsApi.read = { shotsRoute: "direct" };
+    net.testHost.mockImplementation(async (host: string) => {
+      const verdict = { ok: false, at: Date.now() };
+      net.store[host] = verdict;
+      return verdict;
+    });
+    const container = await mount();
+    const line = container.querySelector(".sdl-scraper-row .sdl-scraper-line");
+    expect(line?.textContent ?? "").toContain("Unavailable");
   });
 
   it("saves the media scope", async () => {

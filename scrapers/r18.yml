@@ -15,6 +15,11 @@ probe:
   frontend:
     media:
       - shots
+    # A real still on the gallery host. The settings page loads it to decide
+    # whether this browser can see pics.dmm.co.jp at all; the URL is declared
+    # here rather than read from the catalog, so the check works before
+    # anything has been scraped. Any public still will do.
+    url: 'https://pics.dmm.co.jp/digital/video/ssis00001/ssis00001jp-1.jpg'
 
 requests:
   json:

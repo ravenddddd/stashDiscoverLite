@@ -14,6 +14,12 @@ RULES = [
         "id": "r18",
         "name": "R18.dev",
         "order": 10,
+        "probe": {
+            "frontend": {
+                "media": ["shots"],
+                "url": "https://pics.dmm.co.jp/digital/video/x/xjp-1.jpg",
+            }
+        },
         "shots": {"cache": "auto", "hosts": ["pics.dmm.co.jp"]},
         "trailer": {"hosts": ["dmm.co.jp"]},
     },
@@ -21,16 +27,19 @@ RULES = [
         "id": "data18",
         "name": "DATA18",
         "order": 20,
+        # data18 has no browser check: its CDN wants a Referer the page cannot
+        # send, so the gallery is always cached by the backend.
+        "probe": {"backend": {"request": "photos"}},
         "shots": {"cache": "always", "hosts": ["dt18.com"]},
         "trailer": {"hosts": ["dt18.com"]},
     },
 ]
 
 
-def install_rules(plugin_dir):
+def install_rules(plugin_dir, rules=None):
     root = os.path.join(plugin_dir, "assets", "scrapers")
     os.makedirs(root, exist_ok=True)
-    for rule in RULES:
+    for rule in rules or RULES:
         with open(os.path.join(root, rule["id"] + ".json"), "w") as handle:
             json.dump(rule, handle)
 
@@ -64,17 +73,19 @@ class ScraperChainTest(unittest.TestCase):
                 ),
             )
 
-    def test_the_chain_is_ordered_with_a_sample_for_the_auto_gallery(self):
+    def test_the_chain_is_ordered_and_the_probe_comes_from_the_rule(self):
         rules = op.list_rules(self.conn, {}, self.dir)["rules"]
         self.assertEqual([rule["id"] for rule in rules], ["r18", "data18"])
         self.assertTrue(rules[0]["enabled"])
         self.assertTrue(rules[1]["enabled"])
+        # The rule file declares the browser probe; the scene row stored in
+        # setUp names another still on the same host and must not win.
         self.assertEqual(
             rules[0]["shots"],
             {
                 "cache": "auto",
                 "hosts": ["pics.dmm.co.jp"],
-                "sample": "https://pics.dmm.co.jp/a.jpg",
+                "sample": "https://pics.dmm.co.jp/digital/video/x/xjp-1.jpg",
             },
         )
         # Only shots carry a policy and a sample; a trailer is always cached
@@ -99,8 +110,9 @@ class ScraperChainTest(unittest.TestCase):
         self.assertEqual(
             result["pics.dmm.co.jp"], {"ok": True, "status": 200}
         )
-        # A still on the host wins over the bare root; `dmm.co.jp` is a suffix
-        # of the DMM image host, so it uses the same file.
+        # A stored still on the host (the scene row above) wins over the bare
+        # root; `dmm.co.jp` is a suffix of the DMM image host, so it uses the
+        # same file.
         self.assertEqual(result["dmm.co.jp"]["ok"], True)
         self.assertEqual(result["dt18.com"]["ok"], False)
         urls = sorted(call.args[0] for call in request.call_args_list)
@@ -136,9 +148,23 @@ class ScraperChainTest(unittest.TestCase):
             request.call_args.args[0], "https://pics.dmm.co.jp/a.jpg"
         )
 
-    def test_a_rule_without_a_stored_sample_still_lists_its_hosts(self):
-        with self.conn:
-            self.conn.execute("DELETE FROM scenes")
+    def test_a_rule_without_a_declared_probe_lists_its_hosts_only(self):
+        # A rule file that names no browser probe cannot be checked from the
+        # page; its hosts are still listed, and the server check uses a stored
+        # file as before.
+        without_probe = [
+            {key: value for key, value in rule.items() if key != "probe"}
+            for rule in RULES
+        ]
+        install_rules(self.dir, without_probe)
+
         rules = op.list_rules(self.conn, {}, self.dir)["rules"]
         self.assertEqual(rules[0]["shots"]["sample"], "")
         self.assertEqual(rules[0]["shots"]["hosts"], ["pics.dmm.co.jp"])
+        with mock.patch.object(
+            op.net, "request", return_value=(200, "", {})
+        ) as request:
+            op.check_rules(self.conn, {"hosts": ["pics.dmm.co.jp"]}, self.dir)
+        self.assertEqual(
+            request.call_args.args[0], "https://pics.dmm.co.jp/a.jpg"
+        )

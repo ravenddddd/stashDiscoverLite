@@ -26,7 +26,7 @@ probe:
   backend:
     request: photos
   # `shots.cache: always` localizes the gallery anyway — the image CDN wants a
-  # Referer the browser cannot send — so no frontend verdict is used here.
+  # Referer the browser cannot send — so there is no browser check here.
   frontend:
     media:
       - shots

@@ -479,6 +479,7 @@
   "dp.settings.scraper.trailer": "Trailer",
   "dp.settings.scraper.browser": "Browser direct",
   "dp.settings.scraper.server": "Server cache",
+  "dp.settings.scraper.auto": "Automatic",
   "dp.settings.scraper.unchecked": "Not checked",
   "dp.settings.scraper.checking": "Checking…",
   "dp.settings.scraper.reachable": "Reachable",

@@ -479,6 +479,7 @@
   "dp.settings.scraper.trailer": "預告",
   "dp.settings.scraper.browser": "瀏覽器直連",
   "dp.settings.scraper.server": "伺服器快取",
+  "dp.settings.scraper.auto": "自動",
   "dp.settings.scraper.unchecked": "未檢測",
   "dp.settings.scraper.checking": "檢測中…",
   "dp.settings.scraper.reachable": "可存取",

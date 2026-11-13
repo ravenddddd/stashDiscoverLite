@@ -2,9 +2,10 @@
 
 Rules are ordered and the first one that answers provides a scene's shots or
 trailer. This op is a read of that chain: each rule's media, the shots cache
-policy and the media hosts. A shots sample rides along so the settings page can
-run the same browser check the modal uses without inventing a probe URL; a
-trailer has hosts only, because the backend always downloads it.
+policy and the media hosts. A shots probe URL rides along (`probe.frontend.url`
+in the rule file, a real image on the host) so the settings page can run the
+same browser check the modal uses before anything has been scraped; a trailer
+has hosts only, because the backend always downloads it.
 """
 
 import concurrent.futures
@@ -37,8 +38,29 @@ def _samples(conn, limit=2000):
     `dt18.com/` refuse it while their media paths answer), so the connectivity
     check should use a real file. A still is preferred over a preview: the
     preview URL is signed and may have expired.
+
+    The pools hold the upstream URL of every file the plugin downloaded, and
+    they outlive a scene row (a rebuilt catalog drops one without touching a
+    stored file), so they answer first; the scene rows are the fallback.
     """
     seen = {"shots": {}, "trailer": {}}
+
+    def add(media, url):
+        if not isinstance(url, str) or not url.startswith("http"):
+            return
+        host = _host(url)
+        if host and host not in seen[media]:
+            seen[media][host] = url
+
+    for media, table in (("shots", "shot_files"), ("trailer", "trailer_files")):
+        for (url,) in conn.execute(
+            "SELECT source_url FROM {} WHERE status='ok'"
+            " AND source_url LIKE 'http%'"
+            " ORDER BY accessed_at DESC LIMIT ?".format(table),
+            (limit,),
+        ).fetchall():
+            add(media, url)
+
     rows = conn.execute(
         "SELECT shots_json, trailer_url FROM scenes"
         " WHERE shots_json != '[]' OR trailer_url != '' LIMIT ?",
@@ -50,28 +72,28 @@ def _samples(conn, limit=2000):
         except ValueError:
             shots = []
         for url in shots:
-            if not isinstance(url, str) or not url.startswith("http"):
-                continue
-            host = _host(url)
-            if host and host not in seen["shots"]:
-                seen["shots"][host] = url
-        if isinstance(trailer_url, str) and trailer_url.startswith("http"):
-            host = _host(trailer_url)
-            if host and host not in seen["trailer"]:
-                seen["trailer"][host] = trailer_url
+            add("shots", url)
+        add("trailer", trailer_url)
     return seen
 
 
-def _sample(hosts, seen):
-    for url in seen["shots"].values():
-        if scrapers.host_matches(url, hosts):
-            return url
-    return ""
+def _frontend_probe(rule, hosts=()):
+    """The probe URL a rule declares for the browser check, if any.
+
+    It must sit on a host the rule lists: a probe keeps its verdict for the
+    whole host, and a URL elsewhere would answer for the wrong one.
+    """
+    probe = (rule.get("probe") or {}).get("frontend") or {}
+    url = str(probe.get("url") or "").strip()
+    if not url.startswith("http"):
+        return ""
+    if hosts and not scrapers.host_matches(url, hosts):
+        return ""
+    return url
 
 
 def list_rules(conn, _payload, plugin_dir=None, stash=None):
-    """The ordered rules with their media, policy, hosts and a shots sample."""
-    seen = _samples(conn)
+    """The ordered rules with their media, policy, hosts and probe URL."""
     disabled = scrapers.current_chain()["disabled"]
     rules = []
     for rule in scrapers.load_rules(plugin_dir or "", include_disabled=True):
@@ -89,7 +111,7 @@ def list_rules(conn, _payload, plugin_dir=None, stash=None):
             entry["shots"] = {
                 "cache": cache,
                 "hosts": hosts,
-                "sample": _sample(hosts, seen) if cache == "auto" else "",
+                "sample": _frontend_probe(rule, hosts) if cache == "auto" else "",
             }
         trailer = rule.get("trailer")
         if trailer:
@@ -139,21 +161,19 @@ def check_rules(conn, payload, plugin_dir=None, stash=None):
     host.
     """
     samples = _samples(conn)
-    declared = []
+    hosts = []
     for rule in scrapers.load_rules(plugin_dir or "", include_disabled=True):
         for host in _rule_hosts(rule):
-            if host not in declared:
-                declared.append(host)
-    if not declared:
+            if host not in hosts:
+                hosts.append(host)
+    if not hosts:
         return {"hosts": {}}
     wanted = payload.get("hosts")
     if isinstance(wanted, list):
         requested = {
             str(host or "").strip().lstrip(".") for host in wanted
         }
-        hosts = [host for host in declared if host in requested]
-    else:
-        hosts = declared
+        hosts = [host for host in hosts if host in requested]
     if not hosts:
         return {"hosts": {}}
     targets = [(host, _probe_url(host, samples)) for host in hosts]

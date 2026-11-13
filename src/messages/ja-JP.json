@@ -479,6 +479,7 @@
   "dp.settings.scraper.trailer": "予告",
   "dp.settings.scraper.browser": "ブラウザ直結",
   "dp.settings.scraper.server": "サーバーキャッシュ",
+  "dp.settings.scraper.auto": "自動",
   "dp.settings.scraper.unchecked": "未確認",
   "dp.settings.scraper.checking": "確認中…",
   "dp.settings.scraper.reachable": "到達可能",

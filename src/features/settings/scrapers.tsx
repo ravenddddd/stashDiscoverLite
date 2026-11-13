@@ -121,7 +121,8 @@ function mediaLine(
   kindEnabled: boolean,
   verdicts: Record<string, HostVerdict>,
   backend: BackendRecords,
-  checking: boolean
+  checking: boolean,
+  route: ShotsRoute
 ): unknown {
   if (!kindEnabled) {
     return (
@@ -153,18 +154,30 @@ function mediaLine(
       ? sampleHost
       : (media.hosts[0] ?? "").replace(/^\./, "")) || "";
   const backendVerdict = backendHost ? backend[backendHost] : undefined;
-  // An auto host that failed is served by the backend, so the row states the
-  // chain that actually runs. When that route is known blocked too, neither
-  // side can load the media; the row says so rather than promising the cache.
-  const server = !auto || (verdict !== undefined && !verdict.ok);
-  const unavailable =
-    server && backendVerdict !== undefined && !backendVerdict.ok;
+  // The reader's route is a layer over the rule: it can send every auto
+  // gallery through the cache, or straight to the source, whatever the
+  // browser check found. `always` still wins over both (the media cannot load
+  // in the page at all).
+  const cacheRoute = route === "cache" || route === "prefer-cache";
+  const directRoute = auto && route === "direct";
+  const blocked = verdict !== undefined && !verdict.ok;
+  const server = !auto || cacheRoute || (!directRoute && blocked);
+  // Forced direct has no cache to fall back to, so a blocked browser is the
+  // end of that route; otherwise the backend's own answer decides.
+  const unavailable = server
+    ? backendVerdict !== undefined && !backendVerdict.ok
+    : directRoute && blocked;
+  // An auto host whose browser check has not run has no route to name yet:
+  // the next scraped image settles it. Claiming "browser direct" beside an
+  // unchecked browser column reads as two answers that disagree.
   const policy = t(
     unavailable
       ? "dp.settings.scraper.unavailable"
       : server
         ? "dp.settings.scraper.server"
-        : "dp.settings.scraper.browser"
+        : directRoute || verdict
+          ? "dp.settings.scraper.browser"
+          : "dp.settings.scraper.auto"
   );
   const status = verdict
     ? t(
@@ -502,7 +515,8 @@ export function ScraperChainSection(): unknown {
                           kindOn(mediaScope, kind),
                           verdicts,
                           backend,
-                          checking
+                          checking,
+                          shotsRoute
                         )
                       : null
                   )}
