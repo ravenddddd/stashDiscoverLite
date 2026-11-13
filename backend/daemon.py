@@ -179,9 +179,11 @@ _imports_lock = threading.Lock()
 
 def _import_one(runtime, scene_key):
     """Imports one queued row; the ledger row is the only state it keeps."""
+    from backend import settings as settings_service
     from backend.context import Ctx
     from backend.services import importer
     from backend.store import db, schema
+    from backend.store import downloads as ledger
 
     fragment = {
         "server_connection": runtime.get("connection") or {},
@@ -192,8 +194,14 @@ def _import_one(runtime, scene_key):
         conn = db.connect(db.db_path(runtime["plugin_dir"]))
         try:
             schema.ensure_schema(conn)
+            row = ledger.get(conn, scene_key)
+            # The mapping belongs to the downloader that took the torrent, not
+            # the one selected now: qB and Transmission mount different paths.
+            path_map = settings_service.import_path_mapping(
+                ctx.stash.config(), (row or {}).get("provider")
+            )
             importer.run_one(
-                conn, ctx.stash, scene_key, runtime["plugin_dir"]
+                conn, ctx.stash, scene_key, runtime["plugin_dir"], path_map
             )
         finally:
             conn.close()

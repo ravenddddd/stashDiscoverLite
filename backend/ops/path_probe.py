@@ -1,0 +1,102 @@
+"""Check that Stash and the downloader see the same folder.
+
+The downloader and Stash usually run in separate containers, so the same NAS
+folder can carry different names on each side. Comparing path strings proves
+nothing. A marker file does: this process is a child of Stash's server, so it
+sees exactly what Stash sees — write a uniquely named file into the folder the
+reader chose on Stash's side, then ask the downloader to list *its* save path
+and look for that name. Seeing it back means both sides opened the directory.
+
+qBittorrent is the only provider with a listing call; Transmission's mapping
+is entered by hand. The marker is removed on every path out.
+"""
+
+import os
+import time
+import uuid
+
+from .. import log, protocol
+from ..services import downloader, qbittorrent
+
+PROBE_PREFIX = "sdl-probe-"
+LIST_ATTEMPTS = 2
+LIST_PAUSE_SECONDS = 1.0
+
+
+def _name(path):
+    return os.path.basename(str(path or "").rstrip("/\\"))
+
+
+def _failure(error, **extra):
+    return {"ok": False, "error": error, **extra}
+
+
+def run(ctx):
+    stash_path = protocol.safe_text(ctx.arg("stash_path", "")).strip()
+    if not stash_path:
+        return _failure("needs_path")
+
+    cfg = ctx.config
+    provider = downloader.name(cfg)
+    url, username, password = downloader.endpoint(cfg)
+    if not url:
+        return _failure("not_configured", provider=provider)
+
+    try:
+        downloader_path = downloader.provider_module(provider).default_save_path(
+            url, username, password
+        )
+    except Exception as exc:  # noqa: BLE001 - the answer says why
+        return _failure("unreachable", provider=provider, detail=str(exc)[:200])
+    if not downloader_path:
+        return _failure("no_downloader_path", provider=provider)
+
+    base = {
+        "provider": provider,
+        "downloader_path": downloader_path,
+        "stash_path": stash_path,
+    }
+    if not os.path.exists(stash_path):
+        return _failure("missing", **base)
+    if not os.path.isdir(stash_path):
+        return _failure("not_dir", **base)
+    if provider != "qbittorrent":
+        # No listing call to read the marker back with.
+        return _failure("unsupported", **base)
+
+    marker = PROBE_PREFIX + uuid.uuid4().hex[:10] + ".txt"
+    target = os.path.join(stash_path, marker)
+    try:
+        with open(target, "w", encoding="utf-8") as handle:
+            handle.write("stashDiscoverLite path probe\n")
+    except OSError as exc:
+        return _failure("no_write", detail=str(exc)[:200], **base)
+
+    try:
+        entries = None
+        for attempt in range(LIST_ATTEMPTS):
+            try:
+                entries = qbittorrent.list_directory(
+                    url, username, password, downloader_path
+                )
+                break
+            except Exception as exc:  # noqa: BLE001
+                if attempt + 1 >= LIST_ATTEMPTS:
+                    return _failure(
+                        "unreachable", detail=str(exc)[:200], **base
+                    )
+                time.sleep(LIST_PAUSE_SECONDS)
+        visible = any(_name(item) == marker for item in entries or [])
+        if not visible:
+            return _failure("not_visible", marker=marker, **base)
+        log.info(
+            "path probe: {} = {} ({})".format(
+                downloader_path, stash_path, provider
+            )
+        )
+        return {"ok": True, "marker": marker, **base}
+    finally:
+        try:
+            os.remove(target)
+        except OSError:
+            pass

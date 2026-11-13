@@ -31,6 +31,28 @@ DURATION_SLACK_RATIO = 0.02
 MAX_FILES = 100
 
 
+def map_path(path, mapping):
+    """Translates a downloader path into the path Stash scans.
+
+    `mapping` is a `(from, to)` prefix pair; either empty means no mapping.
+    A prefix only matches on a path boundary, so `/download` never rewrites
+    `/downloads-old`.
+    """
+    source, target = (mapping or ("", ""))
+    source = str(source or "").strip().rstrip("/\\")
+    target = str(target or "").strip().rstrip("/\\")
+    text = str(path or "")
+    if not source or not target or not text:
+        return text
+    lowered = text.lower()
+    head = source.lower()
+    if lowered != head and not (
+        lowered.startswith(head + "/") or lowered.startswith(head + "\\")
+    ):
+        return text
+    return target + text[len(source) :]
+
+
 def _split_key(scene_key):
     at = str(scene_key or "").rfind(":")
     if at <= 0:
@@ -221,7 +243,7 @@ def _fail(conn, scene_key, reason):
     return {"status": "error", "error": str(reason or "failed")[:200]}
 
 
-def run_one(conn, stash, scene_key, plugin_dir=""):
+def run_one(conn, stash, scene_key, plugin_dir="", path_map=None):
     """Imports one row; the row's status is the only state it keeps."""
     scene_key = str(scene_key or "").strip()
     if not scene_key:
@@ -231,11 +253,14 @@ def run_one(conn, stash, scene_key, plugin_dir=""):
         return {"status": "missing"}
     if row["status"] == "downloading" or row["status"] == "untracked":
         return {"status": "not done"}
-    folder = str(row["save_path"] or "").rstrip("/\\")
-    if not folder:
-        folder = os.path.dirname(str(row["content_path"] or ""))
-    if not folder:
+    stored = str(row["save_path"] or "").rstrip("/\\")
+    if not stored:
+        stored = os.path.dirname(str(row["content_path"] or ""))
+    if not stored:
         return _fail(conn, scene_key, "no folder")
+    # The ledger keeps the downloader's own path (the poller claims by it);
+    # the scan needs Stash's view of the same folder.
+    folder = map_path(stored, path_map)
 
     endpoint, box_id = _split_key(scene_key)
     if not endpoint or not box_id:
@@ -256,6 +281,10 @@ def run_one(conn, stash, scene_key, plugin_dir=""):
         job_id = _scan(stash, folder)
         _wait_scan(stash, job_id)
         scenes = _scenes_under(stash, folder)
+        if not scenes:
+            # Nothing under the folder at all: usually Stash cannot see it
+            # (another mount than the downloader's), not a failed match.
+            return _fail(conn, scene_key, "no files")
         picked = choose(scenes, code, duration)
         if picked is None:
             return _fail(

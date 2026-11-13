@@ -135,6 +135,28 @@ def downloader_enabled(cfg):
     return flag(cfg, "downloaderEnabled", bool(downloader_url(cfg)))
 
 
+# One path-mapping pair per provider: the downloader's own path prefix, and
+# what Stash sees for the same folder. The two containers often differ.
+IMPORT_KEYS = {
+    "qbittorrent": ("qbittorrentImportFrom", "qbittorrentImportTo"),
+    "transmission": ("transmissionImportFrom", "transmissionImportTo"),
+}
+
+
+def import_path_mapping(cfg, provider):
+    """The `(from, to)` prefixes for one downloader, or empty ones.
+
+    Read by the provider a ledger row names, not the currently selected one:
+    a row pushed through Transmission keeps working after the default
+    switches to qBittorrent.
+    """
+    keys = IMPORT_KEYS.get(str(provider or "").strip().lower())
+    if not keys:
+        return ("", "")
+    cfg = cfg or {}
+    return (text(cfg, keys[0]), text(cfg, keys[1]))
+
+
 def auto_import(cfg):
     """Whether a finished download is imported without the reader pressing it.
 

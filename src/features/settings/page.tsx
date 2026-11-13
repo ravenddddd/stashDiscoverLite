@@ -42,6 +42,7 @@ import {
 import { SourceOrderList } from "./source-order-list";
 import { IndexerStatus } from "./indexer-status";
 import { DownloaderStatus } from "./downloader-status";
+import { ImportPathSetting } from "./import-path";
 import {
   type AfterDecision,
   parseAfterDecision,
@@ -585,6 +586,27 @@ function PluginSettingsSection(): unknown {
                 id="sdl-dp-auto-import"
                 checked={settingFlag(value.autoImport)}
                 onChange={(on) => save("autoImport", on)}
+              />
+            </Setting>
+            {/* The downloader and Stash often mount the same folder under
+                different paths; the test proves the pair before saving it. */}
+            <Setting
+              heading={t("dp.settings.importMap")}
+              sub={t("dp.settings.importMapHint")}
+            >
+              <ImportPathSetting
+                provider={downloaderType}
+                stashPath={
+                  downloaderType === "transmission"
+                    ? text("transmissionImportTo")
+                    : text("qbittorrentImportTo")
+                }
+                mappedFrom={
+                  downloaderType === "transmission"
+                    ? text("transmissionImportFrom")
+                    : text("qbittorrentImportFrom")
+                }
+                onSave={save}
               />
             </Setting>
           </>

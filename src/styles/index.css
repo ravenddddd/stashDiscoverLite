@@ -1621,6 +1621,62 @@ a.sdl-source-count:hover { color: var(--sdl-sx-tx1b); }
   flex: 0 0 auto;
   width: 8rem;
 }
+/* Import path mapping: one row of field + browse + test, then the answers. */
+.sdl-import-path {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.sdl-import-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.sdl-import-row .sdl-import-input {
+  width: min(22rem, 60vw);
+}
+.sdl-import-mapped,
+.sdl-import-result {
+  font-size: 12.5px;
+  opacity: 0.85;
+  text-align: right;
+  max-width: 34rem;
+}
+.sdl-import-result.is-ok {
+  color: var(--success, #3fa45b);
+  opacity: 1;
+}
+.sdl-import-result.is-error {
+  color: var(--danger, #d9534f);
+  opacity: 1;
+}
+.sdl-path-picker .sdl-path-current {
+  font-family: var(--bs-font-monospace, monospace);
+  font-size: 13px;
+  margin-bottom: 8px;
+  word-break: break-all;
+}
+.sdl-path-picker .sdl-path-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 45vh;
+  overflow-y: auto;
+}
+.sdl-path-picker .sdl-path-list .btn {
+  padding: 2px 0;
+  font-size: 13px;
+  text-align: left;
+  word-break: break-all;
+}
+.sdl-path-picker .sdl-path-empty,
+.sdl-path-picker .sdl-path-error {
+  font-size: 13px;
+  opacity: 0.75;
+}
 /* The same field inside the confirmation dialog, where there is room. */
 .sdl-confirm-modal .sdl-db-reset-word {
   width: 12rem;

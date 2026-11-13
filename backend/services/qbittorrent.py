@@ -2,6 +2,7 @@
 
 import json
 import re
+import urllib.parse
 
 from .. import log, net
 from ..errors import PluginError
@@ -74,6 +75,32 @@ def statuses(base_url, username, password, hashes=None):
     except ValueError as exc:
         raise RuntimeError("qBittorrent info was not JSON") from exc
     return [item for item in data or [] if isinstance(item, dict)]
+
+
+def list_directory(base_url, username, password, path):
+    """The entries under a folder, as the client sees them.
+
+    qBittorrent exposes this for its own save-path picker; it is the only way
+    to ask a client "what is in that folder", and the path-connectivity test
+    needs exactly that. Older builds (and some reverse proxies) may not have
+    the endpoint at all.
+    """
+    cookie = _login(base_url, username, password)
+    query = urllib.parse.urlencode({"dirPath": path, "mode": "all"})
+    status, body, _ = net.request(
+        f"{base_url}/api/v2/app/getDirectoryContent?{query}",
+        headers={"Cookie": cookie},
+        timeout=15,
+    )
+    if status == 404:
+        raise RuntimeError("directory listing is not available")
+    if status != 200:
+        raise RuntimeError(f"qBittorrent listing failed: HTTP {status}")
+    try:
+        data = json.loads(body)
+    except ValueError as exc:
+        raise RuntimeError("qBittorrent listing was not JSON") from exc
+    return [str(item) for item in data or [] if isinstance(item, str)]
 
 
 def default_save_path(base_url, username, password):

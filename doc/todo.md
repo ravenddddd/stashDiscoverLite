@@ -353,6 +353,26 @@ scene.
   otherwise the pipeline cannot work), and `metadataScan`'s job must be
   observable (`findJob`) for the next step to wait on.
 
+- **Downloader → Stash path mapping (added 2026-11-13, mostly done).** The
+  downloader and Stash usually run in separate containers, so one NAS folder
+  can carry different names on each side (`/downloads` vs `/download`), and
+  the import scans a path Stash cannot see. Shipped: a per-provider prefix
+  pair (the row's provider, not the selected one), a Stash-side folder picker
+  over Stash's own `directory` query, and a marker-file probe — write
+  `sdl-probe-<id>.txt` into the picked folder, ask qBittorrent for
+  `getDirectoryContent` on its save path, save the pair when the marker comes
+  back. Remaining gaps:
+  - **Read-only download folder on Stash's side.** The marker cannot be
+    written, so the probe cannot run. A list comparison against the client's
+    directory was considered and rejected as confusing; a probe torrent with
+    a web seed was considered too — it works with a read-only Stash mount,
+    but it needs an HTTP source the client can reach and would put the Stash
+    API key into a `.torrent`.
+  - **Transmission has no directory listing**, so its pair is entered by
+    hand; no automatic verification until it grows one.
+  - qBittorrent before 4.3 (and some reverse proxies) lack
+    `getDirectoryContent`; the probe reports it as unreachable.
+
 ## Integrations and security
 
 - **Jackett API key is write-only — parked.** `configuration{plugins}` returns
