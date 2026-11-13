@@ -10,6 +10,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend import settings as settings_service  # noqa: E402
 from backend.services import downloader, downloads_poll  # noqa: E402
 from backend.store import db, downloads, schema  # noqa: E402
 
@@ -290,7 +291,7 @@ class AutoImportTest(unittest.TestCase):
                 ):
                     downloads_poll.refresh(
                         conn,
-                        {"qbittorrentUrl": "http://qb:8080", "autoImport": True},
+                        {"qbittorrentUrl": "http://qb:8080", "autoScan": True},
                         stash,
                     )
                 row = downloads.get(conn, KEY)
@@ -334,6 +335,21 @@ class AutoImportTest(unittest.TestCase):
                 )
             finally:
                 conn.close()
+
+
+class AutoScanKeyTest(unittest.TestCase):
+    """The switch was `autoImport` before the scan and the write were split."""
+
+    def test_the_new_key_turns_it_on(self):
+        self.assertTrue(settings_service.auto_scan({"autoScan": True}))
+
+    def test_an_existing_installation_keeps_it_on(self):
+        self.assertTrue(settings_service.auto_scan({"autoImport": True}))
+
+    def test_the_new_key_wins_when_both_are_stored(self):
+        self.assertFalse(
+            settings_service.auto_scan({"autoScan": False, "autoImport": True})
+        )
 
 
 class WakeTest(unittest.TestCase):

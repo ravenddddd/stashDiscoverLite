@@ -881,48 +881,54 @@ def merge_links(existing, endpoint, box_id):
 
 
 def apply_metadata(conn, stash, access, scene, box, endpoint, options, plugin_dir):
-    """Applies the box row to the scene, following the Identify options."""
+    """Applies the box row to the scene, following the Identify options.
+
+    Without the metadata switch the scan is the whole import: the scene is
+    left exactly as Stash scanned it, with no fields, no entities and not
+    even the stash-box link.
+    """
     options = options or {}
+    if not options.get("metadata"):
+        return False
     resolved = {"performers": [], "tags": [], "studio": None}
-    if options.get("metadata"):
-        if box.get("studio") and _strategy(options, "studio") != "IGNORE":
-            resolved["studio"] = _resolve(
+    if box.get("studio") and _strategy(options, "studio") != "IGNORE":
+        resolved["studio"] = _resolve(
+            stash,
+            access,
+            "studio",
+            box.get("studio"),
+            _creates(options, "studio"),
+            endpoint,
+        )
+    # A scraped performer without a gender is kept, as in Stash.
+    genders = options.get("performer_genders")
+    if _strategy(options, "performers") != "IGNORE":
+        for entry in box.get("performers") or []:
+            gender = str((entry or {}).get("gender") or "").upper()
+            if genders and gender and gender not in genders:
+                continue
+            performer_id = _resolve(
                 stash,
                 access,
-                "studio",
-                box.get("studio"),
-                _creates(options, "studio"),
+                "performer",
+                entry,
+                _creates(options, "performers"),
                 endpoint,
             )
-        # A scraped performer without a gender is kept, as in Stash.
-        genders = options.get("performer_genders")
-        if _strategy(options, "performers") != "IGNORE":
-            for entry in box.get("performers") or []:
-                gender = str((entry or {}).get("gender") or "").upper()
-                if genders and gender and gender not in genders:
-                    continue
-                performer_id = _resolve(
-                    stash,
-                    access,
-                    "performer",
-                    entry,
-                    _creates(options, "performers"),
-                    endpoint,
-                )
-                if performer_id:
-                    resolved["performers"].append(performer_id)
-        if _strategy(options, "tags") != "IGNORE":
-            for entry in box.get("tags") or []:
-                tag_id = _resolve(
-                    stash,
-                    access,
-                    "tag",
-                    entry,
-                    _creates(options, "tags"),
-                    endpoint,
-                )
-                if tag_id:
-                    resolved["tags"].append(tag_id)
+            if performer_id:
+                resolved["performers"].append(performer_id)
+    if _strategy(options, "tags") != "IGNORE":
+        for entry in box.get("tags") or []:
+            tag_id = _resolve(
+                stash,
+                access,
+                "tag",
+                entry,
+                _creates(options, "tags"),
+                endpoint,
+            )
+            if tag_id:
+                resolved["tags"].append(tag_id)
     link = merge_links(scene.get("stash_ids"), endpoint, box.get("_id"))
     cover = _cover_value(box, plugin_dir)
     patch = scene_patch(scene, box, resolved, cover, link, options)

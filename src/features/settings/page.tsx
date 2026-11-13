@@ -580,13 +580,13 @@ function PluginSettingsSection(): unknown {
               />
             </Setting>
             <Setting
-              heading={t("dp.settings.autoImport")}
-              sub={t("dp.settings.autoImportHint")}
+              heading={t("dp.settings.autoScan")}
+              sub={t("dp.settings.autoScanHint")}
             >
               <Switch
-                id="sdl-dp-auto-import"
-                checked={settingFlag(value.autoImport)}
-                onChange={(on) => save("autoImport", on)}
+                id="sdl-dp-auto-scan"
+                checked={settingFlag(value.autoScan ?? value.autoImport)}
+                onChange={(on) => save("autoScan", on)}
               />
             </Setting>
             {/* The downloader and Stash often mount the same folder under

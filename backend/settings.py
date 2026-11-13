@@ -167,12 +167,15 @@ def import_path_mapping(cfg, provider):
     return (text(cfg, keys[0]), text(cfg, keys[1]))
 
 
-def auto_import(cfg):
-    """Whether a finished download is imported without the reader pressing it.
+def auto_scan(cfg):
+    """Whether a finished download is scanned without the reader pressing it.
 
-    Off unless the reader turns it on: the import writes to the library.
+    Only the scan is automatic: whether the source's metadata is written is
+    the separate `importMetadata` switch. The key was `autoImport` before
+    the two were split, so an installation that already turned it on keeps
+    it on.
     """
-    return flag(cfg, "autoImport", False)
+    return flag(cfg, "autoScan", flag(cfg, "autoImport", False))
 
 
 def int_setting(cfg, key, default, lo, hi):

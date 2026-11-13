@@ -125,7 +125,7 @@ describe("the downloads view", () => {
     expect(chips.map((chip) => chip.textContent)).toEqual([
       "All4",
       "Downloading1",
-      "Awaiting import1",
+      "Awaiting scan1",
       "In library1",
       "Needs attention1",
     ]);
@@ -141,11 +141,11 @@ describe("the downloads view", () => {
     );
   });
 
-  it("queues the import from a completed row", async () => {
+  it("queues the scan from a completed row", async () => {
     api.rows = [row({ status: "done" })];
     const container = await mount();
     await act(async () => {
-      button(container, "Import now")?.click();
+      button(container, "Scan now")?.click();
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -183,11 +183,11 @@ describe("the downloads view", () => {
     expect(button(paused, "Resume")).not.toBeNull();
   });
 
-  it("hands a stuck import back from its row", async () => {
+  it("hands a stuck scan back from its row", async () => {
     api.rows = [row({ status: "importing" })];
     const container = await mount();
     await act(async () => {
-      button(container, "Reset the import")?.click();
+      button(container, "Reset the scan")?.click();
       await Promise.resolve();
       await Promise.resolve();
     });

@@ -122,7 +122,7 @@ def _extract(provider, item):
     }
 
 
-def _apply(conn, row, extracted, stash=None, auto_import=False):
+def _apply(conn, row, extracted, stash=None, auto_scan=False):
     """Writes one provider answer onto the row; completion stamps the time.
 
     The first answer that says "done" is also the moment to hand the row to
@@ -141,7 +141,7 @@ def _apply(conn, row, extracted, stash=None, auto_import=False):
     if completed:
         values["completed_at"] = db.now_ms()
     downloads.update(conn, row["scene_key"], values)
-    if completed and auto_import:
+    if completed and auto_scan:
         # Queue the import in the ledger; the daemon's own pass runs it (a
         # Stash task would deadlock waiting for the scan it just queued).
         downloads.update(
@@ -255,7 +255,7 @@ def refresh(conn, cfg, stash=None):
     ]
     if not rows:
         return False
-    auto_import = settings_service.auto_import(cfg) and stash is not None
+    auto_scan = settings_service.auto_scan(cfg) and stash is not None
     for provider in sorted({row["provider"] for row in rows}):
         group = [row for row in rows if row["provider"] == provider]
         module = downloader.provider_module(provider)
@@ -299,13 +299,13 @@ def refresh(conn, cfg, stash=None):
                         },
                     )
                 else:
-                    _apply(conn, row, extracted, stash, auto_import)
+                    _apply(conn, row, extracted, stash, auto_scan)
                 continue
             extracted = _claim(
                 row, [_extract(provider, item) for item in recent]
             )
             if extracted is not None:
-                _apply(conn, row, extracted, stash, auto_import)
+                _apply(conn, row, extracted, stash, auto_scan)
     remaining = [
         row for row in downloads.listing(conn) if row["status"] in WATCHED
     ]

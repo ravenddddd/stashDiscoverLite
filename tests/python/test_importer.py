@@ -376,6 +376,13 @@ class ImportRunTest(unittest.TestCase):
         self.assertEqual(row["status"], "imported")
         self.assertEqual(row["local_id"], "scene-9")
 
+    def test_without_the_metadata_switch_only_the_scan_happens(self):
+        stash = self.stash()
+        self.run_import(stash, {"metadata": False, "generate": False})
+        self.assertIsNone(stash.updated)
+        self.assertEqual(stash.created, [])
+        self.assertIsNotNone(stash.scanned)
+
     def test_the_scan_uses_the_saved_scan_settings(self):
         stash = self.stash(
             scan_defaults={
