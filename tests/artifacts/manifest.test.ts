@@ -100,10 +100,13 @@ describe("the manifest", () => {
     );
   });
 
-  it("keeps the stash-box hosts in connect-src", () => {
-    const csp = (ui as unknown as { csp: { "connect-src": string[] } }).csp;
-    expect(csp["connect-src"]).toContain("https://stashdb.org");
-    expect(csp["connect-src"]).toContain("https://javstash.org");
+  it("declares no CSP origins", () => {
+    // Stash merges a plugin's `csp` into the CSP of every page it serves, so a
+    // grant is not scoped to the plugin page. Nothing in the browser talks to
+    // a stash-box or a scraper host — those requests run in the Python
+    // process — and images already load under Stash's `img-src data: *`.
+    const csp = (ui as unknown as { csp?: { "connect-src"?: string[] } }).csp;
+    expect(csp?.["connect-src"] ?? []).toEqual([]);
   });
 });
 
