@@ -141,13 +141,14 @@ def _apply(conn, row, extracted, stash=None, auto_import=False):
     if completed:
         values["completed_at"] = db.now_ms()
     downloads.update(conn, row["scene_key"], values)
-    if completed and auto_import and stash is not None:
-        try:
-            stash.run_plugin_task(
-                "Import", {"scene_key": row["scene_key"]}
-            )
-        except Exception as exc:  # noqa: BLE001 - the manual button remains
-            log.warn("downloads: import dispatch failed: {}".format(exc))
+    if completed and auto_import:
+        # Queue the import in the ledger; the daemon's own pass runs it (a
+        # Stash task would deadlock waiting for the scan it just queued).
+        downloads.update(
+            conn,
+            row["scene_key"],
+            {"status": "importing", "error": "", "checked_at": db.now_ms()},
+        )
 
 
 def _claim(row, items):
@@ -201,6 +202,41 @@ def take_wake(plugin_dir):
     return False
 
 
+# The word a row carries when its import died before it could finish.
+IMPORT_STOPPED = "import stopped"
+
+
+def unstick_imports(conn, now=None):
+    """Hands crashed import rows back to the reader; returns how many moved.
+
+    An import is a Stash task, and a canceled task (or a killed process) never
+    reaches the code that writes the row, so it would stay `importing` forever.
+    The heartbeat runs this before deciding whether anything needs a provider:
+    an import is not a watched row, and the check itself needs no downloader.
+    """
+    now = now or db.now_ms()
+    moved = 0
+    for row in downloads.listing(conn):
+        if row["status"] != "importing":
+            continue
+        # The import task stamps `checked_at` when it starts; a row without one
+        # (written straight as importing) falls back to the push's time.
+        seen = row["checked_at"] or row["added_at"] or 0
+        if now - seen <= IMPORT_STALE_MS:
+            continue
+        downloads.update(
+            conn,
+            row["scene_key"],
+            {
+                "status": "done",
+                "error": IMPORT_STOPPED,
+                "checked_at": now,
+            },
+        )
+        moved += 1
+    return moved
+
+
 def refresh(conn, cfg, stash=None):
     """One pass over the ledger; returns whether anything still needs watching.
 
@@ -211,19 +247,7 @@ def refresh(conn, cfg, stash=None):
     now = db.now_ms()
     # A crashed import is not a row to watch: it is a row to un-stick, so the
     # manual button can try again.
-    for row in downloads.listing(conn):
-        if row["status"] != "importing":
-            continue
-        if now - (row["checked_at"] or 0) > IMPORT_STALE_MS:
-            downloads.update(
-                conn,
-                row["scene_key"],
-                {
-                    "status": "done",
-                    "error": "import stopped",
-                    "checked_at": now,
-                },
-            )
+    unstick_imports(conn, now)
     rows = [
         row
         for row in downloads.listing(conn)

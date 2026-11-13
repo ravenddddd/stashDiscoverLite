@@ -12,12 +12,13 @@
  * The lock that keeps a scene to one download lives in the search panel; here
  * a row can be forgotten ("stop tracking"), which is also what unlocks it.
  */
-import { runPluginTask } from "@/api/catalog";
 import {
   clearDownload,
   downloadAction,
   type DownloadRow,
   listDownloads,
+  resetImport,
+  startImport,
 } from "@/api/downloads";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { ConfirmDialog } from "@/features/settings/confirm-dialog";
@@ -36,6 +37,7 @@ import {
   faLinkSlash,
   faPause,
   faPlay,
+  faRotate,
   faTrashCan,
   Icon,
   ProgressBar,
@@ -108,6 +110,7 @@ function keyParts(sceneKey: string): { endpoint: string; sceneId: string } {
 
 function errorText(row: DownloadRow): string {
   if (row.error === "missing") return t("dp.dl.errorMissing");
+  if (row.error === "import stopped") return t("dp.dl.errorImportStopped");
   return row.error || t("dp.dl.errorGeneric");
 }
 
@@ -202,8 +205,26 @@ function Row(props: {
       .catch(() => toast(t("dp.dl.stopFailed"), { variant: "danger" }));
   };
 
-  const startImport = (): void => {
-    runPluginTask("Import", { scene_key: row.scene_key })
+  // A task canceled in Stash's queue never writes its row back; this is the
+  // immediate way out, and the manual import is offered again afterwards.
+  const stopImport = (): void => {
+    resetImport(row.scene_key)
+      .then(() => {
+        toast(t("dp.dl.resetImportDone"));
+        props.onChanged();
+      })
+      .catch((error: unknown) =>
+        toast(
+          t("dp.dl.resetImportFailed", { message: pluginErrorMessage(error) }),
+          {
+            variant: "danger",
+          }
+        )
+      );
+  };
+
+  const queueImport = (): void => {
+    startImport(row.scene_key)
       .then(() => {
         toast(t("dp.dl.importStarted"));
         props.onChanged();
@@ -282,7 +303,14 @@ function Row(props: {
           <IconButton
             icon={faDownload}
             title={t("dp.dl.importNow")}
-            onClick={startImport}
+            onClick={queueImport}
+          />
+        ) : null}
+        {row.status === "importing" ? (
+          <IconButton
+            icon={faRotate}
+            title={t("dp.dl.resetImport")}
+            onClick={stopImport}
           />
         ) : null}
         {parts.endpoint && parts.sceneId ? (

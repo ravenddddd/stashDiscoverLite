@@ -210,6 +210,29 @@ class PollTest(unittest.TestCase):
 
 
 class StaleImportTest(unittest.TestCase):
+    def test_a_fresh_import_is_left_alone(self):
+        with tempfile.TemporaryDirectory() as folder:
+            conn = db.connect(db.db_path(folder))
+            try:
+                schema.ensure_schema(conn)
+                downloads.record(
+                    conn,
+                    KEY,
+                    "qbittorrent",
+                    "magnet:?xt=x",
+                    "ABC-002",
+                    "/downloads/sdl-ABC-002",
+                    "hash1",
+                    "",
+                    "importing",
+                )
+                self.assertEqual(downloads_poll.unstick_imports(conn), 0)
+                self.assertEqual(
+                    downloads.get(conn, KEY)["status"], "importing"
+                )
+            finally:
+                conn.close()
+
     def test_a_crashed_import_is_handed_back_to_the_reader(self):
         with tempfile.TemporaryDirectory() as folder:
             conn = db.connect(db.db_path(folder))
@@ -238,7 +261,7 @@ class StaleImportTest(unittest.TestCase):
 
 
 class AutoImportTest(unittest.TestCase):
-    def test_completion_dispatches_the_import_when_the_switch_is_on(self):
+    def test_completion_queues_the_import_when_the_switch_is_on(self):
         with tempfile.TemporaryDirectory() as folder:
             conn = db.connect(db.db_path(folder))
             try:
@@ -270,12 +293,9 @@ class AutoImportTest(unittest.TestCase):
                         {"qbittorrentUrl": "http://qb:8080", "autoImport": True},
                         stash,
                     )
-                stash.run_plugin_task.assert_called_once_with(
-                    "Import", {"scene_key": KEY}
-                )
-                self.assertEqual(
-                    downloads.get(conn, KEY)["status"], "done"
-                )
+                row = downloads.get(conn, KEY)
+                self.assertEqual(row["status"], "importing")
+                self.assertTrue(row["completed_at"] > 0)
             finally:
                 conn.close()
 
@@ -309,7 +329,9 @@ class AutoImportTest(unittest.TestCase):
                     downloads_poll.refresh(
                         conn, {"qbittorrentUrl": "http://qb:8080"}, stash
                     )
-                stash.run_plugin_task.assert_not_called()
+                self.assertEqual(
+                    downloads.get(conn, KEY)["status"], "done"
+                )
             finally:
                 conn.close()
 

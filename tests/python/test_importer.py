@@ -1,4 +1,8 @@
-"""Importing a completed download: the match, and the task around it."""
+"""Importing a completed download: the match, and the pass around it.
+
+The import runs in the heartbeat, never as a Stash task: the job queue is
+serial, so a task that waited for its own scan would deadlock.
+"""
 
 import pathlib
 import sys
@@ -9,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend.ops import import_task  # noqa: E402
+from backend.services import importer  # noqa: E402
 from backend.store import db, downloads, schema  # noqa: E402
 
 ENDPOINT = "https://stashdb.org/graphql"
@@ -53,18 +57,9 @@ class FakeStash:
         return {}
 
 
-class ImportCtx:
-    def __init__(self, stash, args):
-        self.stash = stash
-        self._args = args
-
-    def arg(self, key, default=""):
-        return self._args.get(key, default)
-
-
 class ChooseTest(unittest.TestCase):
     def test_a_single_file_with_the_right_duration(self):
-        picked = import_task.choose(
+        picked = importer.choose(
             [{"id": "s", "files": [file("/x/ABC-002.mp4", 1800)]}],
             "ABC-002",
             1800,
@@ -72,7 +67,7 @@ class ChooseTest(unittest.TestCase):
         self.assertEqual(picked["scene"]["id"], "s")
 
     def test_an_ad_with_a_different_duration_is_left_alone(self):
-        picked = import_task.choose(
+        picked = importer.choose(
             [
                 {
                     "id": "s",
@@ -88,7 +83,7 @@ class ChooseTest(unittest.TestCase):
         self.assertEqual(picked["path"], "/x/ABC-002.mp4")
 
     def test_the_code_singles_out_the_main_file(self):
-        picked = import_task.choose(
+        picked = importer.choose(
             [
                 {
                     "id": "s",
@@ -105,7 +100,7 @@ class ChooseTest(unittest.TestCase):
 
     def test_a_clear_disagreement_is_no_match(self):
         self.assertIsNone(
-            import_task.choose(
+            importer.choose(
                 [{"id": "s", "files": [file("/x/other.mp4", 60)]}],
                 "ABC-002",
                 1800,
@@ -114,7 +109,7 @@ class ChooseTest(unittest.TestCase):
 
     def test_two_equally_good_files_are_no_match(self):
         self.assertIsNone(
-            import_task.choose(
+            importer.choose(
                 [
                     {
                         "id": "s",
@@ -130,7 +125,7 @@ class ChooseTest(unittest.TestCase):
         )
 
     def test_no_duration_recorded_accepts_the_only_file(self):
-        picked = import_task.choose(
+        picked = importer.choose(
             [{"id": "s", "files": [file("/x/anything.mp4", 0)]}],
             "",
             0,
@@ -168,9 +163,7 @@ class ImportRunTest(unittest.TestCase):
         )
 
     def run_import(self, stash):
-        return import_task.run(
-            self.conn, ImportCtx(stash, {"scene_key": KEY})
-        )
+        return importer.run_one(self.conn, stash, KEY, self.dir)
 
     def test_a_completed_download_is_scanned_and_linked(self):
         stash = FakeStash(

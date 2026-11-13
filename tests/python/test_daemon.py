@@ -65,6 +65,91 @@ class DaemonRunTest(unittest.TestCase):
             daemon.run(path, sleep=lambda _s: None)
         tick.assert_not_called()
 
+    def test_a_stuck_import_is_handed_back_without_a_watched_row(self):
+        from backend.store import downloads
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            downloads.record(
+                conn,
+                "https://box.test/graphql:s1",
+                "qbittorrent",
+                "magnet:?xt=abc",
+                "ABC-002",
+                "/downloads/sdl-ABC-002",
+                "h1",
+                "",
+                "importing",
+            )
+            downloads.update(
+                conn,
+                "https://box.test/graphql:s1",
+                {"checked_at": db.now_ms() - 60 * 60 * 1000},
+            )
+        finally:
+            conn.close()
+
+        class FakeStash:
+            def config(self):
+                return {}
+
+            def run_plugin_task(self, *_args, **_kwargs):
+                raise AssertionError("nothing to watch: no task expected")
+
+        class FakeCtx:
+            def __init__(self, _fragment, _plugin_dir):
+                self.stash = FakeStash()
+
+        with mock.patch("backend.context.Ctx", FakeCtx):
+            moving = daemon.poll_downloads(
+                {"plugin_dir": self.dir, "connection": {}}
+            )
+        self.assertFalse(moving)
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            row = downloads.get(conn, "https://box.test/graphql:s1")
+        finally:
+            conn.close()
+        self.assertEqual(row["status"], "done")
+        self.assertEqual(row["error"], "import stopped")
+
+    def test_a_queued_import_is_started(self):
+        from backend.store import downloads
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            downloads.record(
+                conn,
+                "https://box.test/graphql:s1",
+                "qbittorrent",
+                "magnet:?xt=abc",
+                "ABC-002",
+                "/downloads/sdl-ABC-002",
+                "h1",
+                "",
+                "importing",
+            )
+        finally:
+            conn.close()
+
+        class FakeCtx:
+            def __init__(self, _fragment, _plugin_dir):
+                self.stash = mock.Mock()
+
+        with mock.patch("backend.context.Ctx", FakeCtx), mock.patch.object(
+            daemon, "start_imports"
+        ) as start:
+            moving = daemon.poll_downloads(
+                {"plugin_dir": self.dir, "connection": {}}
+            )
+        self.assertFalse(moving)
+        start.assert_called_once()
+        self.assertEqual(
+            start.call_args[0][1], ["https://box.test/graphql:s1"]
+        )
+
     def test_a_failing_tick_does_not_kill_the_worker(self):
         path = self.runtime()
         calls = []

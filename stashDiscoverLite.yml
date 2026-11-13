@@ -9,7 +9,7 @@
 # different route, so both can be installed without sharing any state.
 name: stashDiscoverLite
 description: Finds scenes on your stash-box instances that your library doesn't own yet — a Discover tab on performer and studio pages, plus a Discover page for new releases from the performers and studios you follow. Browse, save, and look for download sources.
-version: 3.31.878
+version: 3.31.880
 url: https://github.com/ravenddddd/stashDiscoverLite
 errLog: info
 
@@ -29,11 +29,6 @@ tasks:
     defaultArgs:
       mode: task
       task: Trailer
-  - name: Import
-    description: Scan a completed download, match its scene and link it to the source
-    defaultArgs:
-      mode: task
-      task: Import
 
 exec:
   - python

@@ -16,6 +16,7 @@ import json
 import os
 import signal
 import sys
+import threading
 import time
 import traceback
 
@@ -168,6 +169,61 @@ def tick_once(runtime):
         conn.close()
 
 
+# The scene keys this process is importing right now. A row is `importing`
+# while its thread works; this is what keeps the next tick from starting a
+# second one — and, being per process, what lets a fresh daemon retry a row an
+# older process left behind.
+_imports_running = set()
+_imports_lock = threading.Lock()
+
+
+def _import_one(runtime, scene_key):
+    """Imports one queued row; the ledger row is the only state it keeps."""
+    from backend.context import Ctx
+    from backend.services import importer
+    from backend.store import db, schema
+
+    fragment = {
+        "server_connection": runtime.get("connection") or {},
+        "args": {"mode": "store", "op": "sync.daemon", "payload": {}},
+    }
+    try:
+        ctx = Ctx(fragment, runtime["plugin_dir"])
+        conn = db.connect(db.db_path(runtime["plugin_dir"]))
+        try:
+            schema.ensure_schema(conn)
+            importer.run_one(
+                conn, ctx.stash, scene_key, runtime["plugin_dir"]
+            )
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001 - a crashed import stays in the row
+        traceback.print_exc(file=sys.stderr)
+    finally:
+        with _imports_lock:
+            _imports_running.discard(scene_key)
+
+
+def start_imports(runtime, scene_keys):
+    """Runs each queued row's import in its own thread.
+
+    The import must not be a Stash job: the queue is serial, so a job that
+    waits for the scan it just queued would deadlock at the wait (the scan
+    stays `READY` behind it). A thread leaves the queue free to do the scan.
+    """
+    for scene_key in scene_keys:
+        with _imports_lock:
+            if scene_key in _imports_running:
+                continue
+            _imports_running.add(scene_key)
+        threading.Thread(
+            target=_import_one,
+            args=(runtime, scene_key),
+            daemon=True,
+            name="import {}".format(scene_key),
+        ).start()
+
+
 def poll_downloads(runtime):
     """Refresh the download ledger; returns whether anything is still moving.
 
@@ -187,16 +243,31 @@ def poll_downloads(runtime):
     conn = db.connect(db.db_path(runtime["plugin_dir"]))
     try:
         schema.ensure_schema(conn)
+        # A canceled import never writes its row back, and an `importing` row
+        # is not one of the watched statuses — this has to run before the
+        # early return, or nothing would ever hand the row to the reader again.
+        downloads_poll.unstick_imports(conn)
+        rows = ledger.listing(conn)
+        moving = False
         # The settings read is a Stash call: skip it (and every provider) when
         # the ledger has nothing to watch.
-        if not any(
-            row["status"] in downloads_poll.WATCHED
-            for row in ledger.listing(conn)
-        ):
-            return False
-        return downloads_poll.refresh(conn, ctx.stash.config(), ctx.stash)
+        if any(row["status"] in downloads_poll.WATCHED for row in rows):
+            moving = downloads_poll.refresh(
+                conn, ctx.stash.config(), ctx.stash
+            )
+            # The refresh may have queued an import (automatic import).
+            rows = ledger.listing(conn)
+        queued = [
+            row["scene_key"]
+            for row in rows
+            if row["status"] == "importing"
+        ]
     finally:
         conn.close()
+    # Imports run while the loop sleeps: their progress is the row's status,
+    # and nothing else has to be polled for them.
+    start_imports(runtime, queued)
+    return moving
 
 
 def run(runtime_path, sleep=time.sleep):

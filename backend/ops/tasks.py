@@ -20,7 +20,7 @@ from ..services import box as box_service
 from ..services import queries, scrapers, sources
 from ..services import subscriptions as subscriptions_service
 from ..store import catalog, db, images, streams, sync_state, sync_summary
-from . import entities, import_task, owned
+from . import entities, owned
 
 PAGE = queries.PER_PAGE
 DEFAULT_RECENT_DAYS = 30
@@ -400,7 +400,6 @@ def run(ctx):
         "sync": sync,
         "scan": scan,
         "trailer": trailer,
-        "import": import_task.run,
     }.get(task)
     if handler is None:
         raise ValueError("unknown task: {}".format(task or "(empty)"))

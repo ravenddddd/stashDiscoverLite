@@ -297,6 +297,8 @@ OPS = {
     "shots.cache": shot_cache.ensure,
     "downloads.list": download_ops.list_rows,
     "downloads.clear": download_ops.clear_row,
+    "downloads.import_now": download_ops.import_now,
+    "downloads.reset_import": download_ops.reset_import,
     "scrapers.list": scraper_ops.list_rules,
     "scrapers.check": scraper_ops.check_rules,
     "trailer.ensure": trailers.ensure,

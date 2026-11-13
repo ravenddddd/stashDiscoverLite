@@ -562,7 +562,7 @@ export async function syncStatus(): Promise<SyncStatus> {
  * all Stash's (`runPluginTask` → JobManager).
  */
 export async function runPluginTask(
-  task: "Sync" | "Scan" | "Trailer" | "Import",
+  task: "Sync" | "Scan" | "Trailer",
   args: Record<string, unknown> = {}
 ): Promise<string | null> {
   const data = await callGQL<{ runPluginTask: string }>(

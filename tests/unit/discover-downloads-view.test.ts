@@ -17,24 +17,21 @@ const api = vi.hoisted(() => ({
   rows: [] as unknown[],
   clear: vi.fn((..._args: unknown[]) => Promise.resolve(1)),
   action: vi.fn((..._args: unknown[]) => Promise.resolve()),
+  reset: vi.fn((..._args: unknown[]) => Promise.resolve(true)),
+  start: vi.fn((..._args: unknown[]) => Promise.resolve()),
 }));
 
 vi.mock("@/api/downloads", () => ({
   listDownloads: () => Promise.resolve(api.rows),
   clearDownload: (...args: unknown[]) => api.clear(...args),
   downloadAction: (...args: unknown[]) => api.action(...args),
+  resetImport: (...args: unknown[]) => api.reset(...args),
+  startImport: (...args: unknown[]) => api.start(...args),
 }));
 
 const toastApi = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock("@/ui/toast", () => ({
   toast: (...args: unknown[]) => toastApi.toast(...args),
-}));
-
-const catalogApi = vi.hoisted(() => ({
-  runPluginTask: vi.fn((..._args: unknown[]) => Promise.resolve("job-1")),
-}));
-vi.mock("@/api/catalog", () => ({
-  runPluginTask: (...args: unknown[]) => catalogApi.runPluginTask(...args),
 }));
 
 const modalApi = vi.hoisted(() => ({ openModal: vi.fn() }));
@@ -72,8 +69,9 @@ beforeEach(() => {
   api.rows = [];
   api.clear.mockClear();
   api.action.mockClear();
+  api.reset.mockClear();
+  api.start.mockClear();
   toastApi.toast.mockClear();
-  catalogApi.runPluginTask.mockClear();
   modalApi.openModal.mockClear();
   installReactDom();
 });
@@ -151,9 +149,7 @@ describe("the downloads view", () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(catalogApi.runPluginTask).toHaveBeenCalledWith("Import", {
-      scene_key: KEY,
-    });
+    expect(api.start).toHaveBeenCalledWith(KEY);
   });
 
   it("opens the film dialog instead of a link", async () => {
@@ -185,6 +181,18 @@ describe("the downloads view", () => {
     api.rows = [row({ state: "pausedDL" })];
     const paused = await mount();
     expect(button(paused, "Resume")).not.toBeNull();
+  });
+
+  it("hands a stuck import back from its row", async () => {
+    api.rows = [row({ status: "importing" })];
+    const container = await mount();
+    await act(async () => {
+      button(container, "Reset the import")?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(api.reset).toHaveBeenCalledWith(KEY);
+    expect(toastApi.toast).toHaveBeenCalled();
   });
 
   it("stops tracking through the ledger op", async () => {

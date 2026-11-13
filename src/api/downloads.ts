@@ -82,6 +82,37 @@ export async function clearDownload(sceneKey: string): Promise<number> {
 }
 
 /**
+ * Queues a completed row for the plugin's import pass.
+ *
+ * The import is not a Stash task — the job queue is serial, so a task that
+ * waits for the scan it just queued deadlocks. The resident heartbeat does the
+ * work; returning here only means the row is queued.
+ */
+export async function startImport(sceneKey: string): Promise<void> {
+  await runPluginOp({
+    mode: "store",
+    op: "downloads.import_now",
+    payload: { scene_key: sceneKey },
+  });
+}
+
+/**
+ * Hands an `importing` row back to the reader.
+ *
+ * The Import task is a Stash job; canceling it in the queue kills it before it
+ * writes its row, and nothing would move the row again until the heartbeat's
+ * own recovery window. This is the immediate way out.
+ */
+export async function resetImport(sceneKey: string): Promise<boolean> {
+  const result = await runPluginOp<{ reset?: boolean }>({
+    mode: "store",
+    op: "downloads.reset_import",
+    payload: { scene_key: sceneKey },
+  });
+  return result?.reset === true;
+}
+
+/**
  * Pause, resume or remove the torrent on the client that took it.
  *
  * A removal also drops the ledger row (the scene's lock with it); the client

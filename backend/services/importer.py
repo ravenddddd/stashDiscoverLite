@@ -1,24 +1,28 @@
 """Import one completed download: scan its folder, pick the scene, link it.
 
-The reader presses import on a completed download; this task scans the folder
-the push gave the torrent (`metadataScan` with that path only), waits for
-Stash's job, finds the library scene that came out of it, checks that it is
-the scene the ledger names — the box row's duration against the file's, and
-the code in the file or scene name — and appends the stash-box link.
+The heartbeat runs this for a row the reader asked to import (or one that
+finished while automatic import is on). It scans the folder the push gave the
+torrent (`metadataScan` with that path only), waits for Stash's job, finds the
+library scene that came out of it, checks that it is the scene the ledger
+names — the box row's duration against the file's, and the code in the file or
+scene name — and appends the stash-box link.
+
+It must not run as a Stash plugin task: the job queue runs one job at a time,
+so a task that waits for the scan it just queued deadlocks (the scan stays
+`READY` behind the task). The daemon runs it in a thread instead, where the
+queue is free to do the scan.
 
 Policy: the link is only ever appended. An existing link for this source is a
 no-op, another source's link is carried through untouched, and a verification
 that does not pass stops at the row's current state with the reason recorded —
-nothing is written on a guess. The work is a Stash task so it has progress
-and a cancel button, and the ledger row is what both the page and this task
-read.
+nothing is written on a guess.
 """
 
 import datetime
 import os
 import time
 
-from ..progress import message, progress
+from .. import log
 from ..store import db, downloads
 
 SCAN_TIMEOUT_SECONDS = 600
@@ -145,7 +149,6 @@ def _wait_scan(stash, job_id):
             raise RuntimeError(
                 "scan " + status.lower() + ": " + str(job.get("error") or "")
             )
-        progress(0.35)
         time.sleep(1.0)
     raise RuntimeError("scan did not finish in time")
 
@@ -214,12 +217,13 @@ def _fail(conn, scene_key, reason):
             "checked_at": db.now_ms(),
         },
     )
-    message("import: " + str(reason or "failed")[:200])
+    log.warn("import {}: {}".format(scene_key, str(reason or "failed")[:200]))
     return {"status": "error", "error": str(reason or "failed")[:200]}
 
 
-def run(conn, ctx):
-    scene_key = str(ctx.arg("scene_key") or "").strip()
+def run_one(conn, stash, scene_key, plugin_dir=""):
+    """Imports one row; the row's status is the only state it keeps."""
+    scene_key = str(scene_key or "").strip()
     if not scene_key:
         raise ValueError("scene_key is required")
     row = downloads.get(conn, scene_key)
@@ -244,15 +248,13 @@ def run(conn, ctx):
     duration = int((facts or (None, 0))[1] or 0)
 
     downloads.update(
-        conn, scene_key, {"status": "importing", "error": "", "checked_at": db.now_ms()}
+        conn,
+        scene_key,
+        {"status": "importing", "error": "", "checked_at": db.now_ms()},
     )
-    progress(0.1)
-    stash = ctx.stash
     try:
         job_id = _scan(stash, folder)
-        progress(0.3)
         _wait_scan(stash, job_id)
-        progress(0.7)
         scenes = _scenes_under(stash, folder)
         picked = choose(scenes, code, duration)
         if picked is None:
@@ -262,7 +264,6 @@ def run(conn, ctx):
                 "no match ({} candidates)".format(len(scenes)),
             )
         _link(stash, picked["scene"]["id"], endpoint, box_id)
-        progress(1.0)
         now = db.now_ms()
         downloads.update(
             conn,
@@ -276,6 +277,7 @@ def run(conn, ctx):
                 "checked_at": now,
             },
         )
+        log.info("import {}: imported {}".format(scene_key, picked["scene"]["id"]))
         return {"status": "imported", "local_id": str(picked["scene"]["id"])}
     except Exception as exc:  # noqa: BLE001 - the row records the failure
         return _fail(conn, scene_key, str(exc) or "failed")
