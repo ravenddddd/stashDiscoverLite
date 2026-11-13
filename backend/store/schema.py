@@ -55,6 +55,10 @@ which provider took it, the torrent's identity, its save path and the last
 state seen. It is the ledger the downloads view and the automatic import
 read; one row per scene, because a scene is allowed one download at a time.
 
+v37 gives a ledger row `local_id`, the library scene the import matched and
+linked. The downloads view opens that scene once it exists; a row without one
+is still waiting to be imported.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
@@ -62,7 +66,7 @@ import json
 import os
 import sqlite3
 
-SCHEMA_VERSION = 36
+SCHEMA_VERSION = 37
 
 _TABLES = (
     "scenes",
@@ -337,7 +341,8 @@ CREATE TABLE IF NOT EXISTS downloads (
   added_at INTEGER NOT NULL DEFAULT 0,
   checked_at INTEGER NOT NULL DEFAULT 0,
   completed_at INTEGER NOT NULL DEFAULT 0,
-  imported_at INTEGER NOT NULL DEFAULT 0
+  imported_at INTEGER NOT NULL DEFAULT 0,
+  local_id TEXT NOT NULL DEFAULT ''
 ) WITHOUT ROWID;
 """
 
@@ -728,6 +733,20 @@ def _migrate_v35(conn):
         )
 
 
+def _migrate_v37(conn):
+    """v37 adds `downloads.local_id`, the scene the import linked.
+
+    A row written before the import existed simply has no local id; the read
+    treats that as "not imported yet".
+    """
+    _create(conn)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(downloads)")}
+    if "local_id" not in columns:
+        conn.execute(
+            "ALTER TABLE downloads ADD COLUMN local_id TEXT NOT NULL DEFAULT ''"
+        )
+
+
 def _migrate_v36(conn):
     """v36 adds the download ledger.
 
@@ -754,6 +773,8 @@ MIGRATIONS = (
     (33, _migrate_v33),
     (34, _migrate_v34),
     (35, _migrate_v35),
+    (36, _migrate_v36),
+    (37, _migrate_v37),
 )
 
 

@@ -194,7 +194,7 @@ def poll_downloads(runtime):
             for row in ledger.listing(conn)
         ):
             return False
-        return downloads_poll.refresh(conn, ctx.stash.config())
+        return downloads_poll.refresh(conn, ctx.stash.config(), ctx.stash)
     finally:
         conn.close()
 

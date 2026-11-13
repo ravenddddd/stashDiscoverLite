@@ -34,7 +34,7 @@ RETRYABLE = ("error", "unknown")
 _COLUMNS = (
     "scene_key, provider, source, title, save_path, torrent_hash, torrent_id,"
     " status, state, progress, dlspeed, eta, content_path, error, added_at,"
-    " checked_at, completed_at, imported_at"
+    " checked_at, completed_at, imported_at, local_id"
 )
 
 
@@ -89,7 +89,8 @@ def record(
     with conn:
         conn.execute(
             "INSERT INTO downloads({columns})"
-            " VALUES(?, ?, ?, ?, ?, ?, ?, ?, '', 0, 0, 0, '', '', ?, 0, 0, 0)"
+            " VALUES(?, ?, ?, ?, ?, ?, ?, ?, '', 0, 0, 0, '', '', ?, 0, 0,"
+            " 0, '')"
             " ON CONFLICT(scene_key) DO UPDATE SET"
             " provider=excluded.provider, source=excluded.source,"
             " title=excluded.title, save_path=excluded.save_path,"
@@ -97,7 +98,9 @@ def record(
             " torrent_id=excluded.torrent_id, status=excluded.status,"
             " state='', progress=0, dlspeed=0, eta=0, content_path='',"
             " error='', added_at=excluded.added_at, checked_at=0,"
-            " completed_at=0, imported_at=0".format(columns=_COLUMNS),
+            " completed_at=0, imported_at=0, local_id=''".format(
+                columns=_COLUMNS
+            ),
             (
                 scene_key,
                 provider,
@@ -132,6 +135,7 @@ def update(conn, scene_key, values):
             "checked_at",
             "completed_at",
             "imported_at",
+            "local_id",
         )
     }
     if not allowed:

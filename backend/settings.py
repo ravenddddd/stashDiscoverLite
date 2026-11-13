@@ -135,6 +135,14 @@ def downloader_enabled(cfg):
     return flag(cfg, "downloaderEnabled", bool(downloader_url(cfg)))
 
 
+def auto_import(cfg):
+    """Whether a finished download is imported without the reader pressing it.
+
+    Off unless the reader turns it on: the import writes to the library.
+    """
+    return flag(cfg, "autoImport", False)
+
+
 def int_setting(cfg, key, default, lo, hi):
     try:
         value = int(str(cfg.get(key) or "").strip())

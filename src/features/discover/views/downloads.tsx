@@ -10,14 +10,17 @@
  * The lock that keeps a scene to one download lives in the search panel; here
  * a row can be forgotten ("stop tracking"), which is also what unlocks it.
  */
+import { runPluginTask } from "@/api/catalog";
 import {
   clearDownload,
   type DownloadRow,
   listDownloads,
 } from "@/api/downloads";
+import { pluginErrorMessage } from "@/api/plugin-op";
 import { ageText } from "@/lib/age";
 import { boxWebBase } from "@/lib/box-url";
 import { t } from "@/lib/i18n";
+import { appUrl } from "@/lib/url";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
 import { Badge, Button, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
@@ -80,11 +83,18 @@ function errorText(row: DownloadRow): string {
   return row.error || t("dp.dl.errorGeneric");
 }
 
-function Row(props: { row: DownloadRow; onRemoved(): void }): unknown {
+function Row(props: {
+  row: DownloadRow;
+  /** The row changed (a removal or a queued import): re-read the ledger. */
+  onChanged(): void;
+}): unknown {
   const row = props.row;
   const parts = keyParts(row.scene_key);
-  const href =
-    parts.endpoint && parts.sceneId
+  // Once the import has linked a library scene, that is the page to open;
+  // before that, the source's own scene page is the only address known.
+  const href = row.local_id
+    ? appUrl(`/scenes/${encodeURIComponent(row.local_id)}`)
+    : parts.endpoint && parts.sceneId
       ? `${boxWebBase(parts.endpoint)}/scenes/${encodeURIComponent(parts.sceneId)}`
       : "";
   const percent = Math.round(Math.max(0, Math.min(1, row.progress)) * 100);
@@ -94,9 +104,21 @@ function Row(props: { row: DownloadRow; onRemoved(): void }): unknown {
     clearDownload(row.scene_key)
       .then(() => {
         toast(t("dp.dl.stoppedToast"));
-        props.onRemoved();
+        props.onChanged();
       })
       .catch(() => toast(t("dp.dl.stopFailed"), { variant: "danger" }));
+  };
+  const startImport = (): void => {
+    runPluginTask("Import", { scene_key: row.scene_key })
+      .then(() => {
+        toast(t("dp.dl.importStarted"));
+        props.onChanged();
+      })
+      .catch((error: unknown) =>
+        toast(t("dp.dl.importFailed", { message: pluginErrorMessage(error) }), {
+          variant: "danger",
+        })
+      );
   };
 
   return (
@@ -130,8 +152,13 @@ function Row(props: { row: DownloadRow; onRemoved(): void }): unknown {
               </span>
             </>
           ) : null}
-          {row.status === "done" || row.status === "importing" ? (
-            <span className="sdl-dl-note">{t("dp.dl.awaitingImport")}</span>
+          {row.status === "done" ? (
+            <span className="sdl-dl-note">
+              {row.error ? errorText(row) : t("dp.dl.awaitingImport")}
+            </span>
+          ) : null}
+          {row.status === "importing" ? (
+            <span className="sdl-dl-note">{t("dp.dl.importingHint")}</span>
           ) : null}
           {row.status === "error" ? (
             <span className="sdl-dl-note">{errorText(row)}</span>
@@ -142,6 +169,11 @@ function Row(props: { row: DownloadRow; onRemoved(): void }): unknown {
         </div>
       </div>
       <div className="sdl-dl-actions">
+        {row.status === "done" ? (
+          <Button size="sm" variant="primary" onClick={startImport}>
+            {t("dp.dl.importNow")}
+          </Button>
+        ) : null}
         {href ? (
           <Button
             as="a"
@@ -241,7 +273,7 @@ export function DownloadsView(): unknown {
       ) : (
         <div className="sdl-dl-card">
           {shown.map((row) => (
-            <Row key={row.scene_key} row={row} onRemoved={load} />
+            <Row key={row.scene_key} row={row} onChanged={load} />
           ))}
         </div>
       )}

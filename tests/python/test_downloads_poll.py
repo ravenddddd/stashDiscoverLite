@@ -66,7 +66,7 @@ class PollTest(unittest.TestCase):
         )
         return downloads.get(self.conn, KEY)
 
-    def poll(self, provider):
+    def poll(self, provider, stash=None, cfg=None):
         with mock.patch.object(
             downloader,
             "provider_endpoint",
@@ -74,7 +74,9 @@ class PollTest(unittest.TestCase):
         ), mock.patch.object(
             downloader, "provider_module", lambda _name: provider
         ):
-            return downloads_poll.refresh(self.conn, self.cfg)
+            return downloads_poll.refresh(
+                self.conn, cfg if cfg is not None else self.cfg, stash
+            )
 
     def test_a_downloading_row_takes_the_client_state(self):
         self.seed()
@@ -205,6 +207,111 @@ class PollTest(unittest.TestCase):
         provider = FakeProvider([])
         self.assertFalse(self.poll(provider))
         self.assertEqual(provider.calls, [])
+
+
+class StaleImportTest(unittest.TestCase):
+    def test_a_crashed_import_is_handed_back_to_the_reader(self):
+        with tempfile.TemporaryDirectory() as folder:
+            conn = db.connect(db.db_path(folder))
+            try:
+                schema.ensure_schema(conn)
+                downloads.record(
+                    conn,
+                    KEY,
+                    "qbittorrent",
+                    "magnet:?xt=x",
+                    "ABC-002",
+                    "/downloads/sdl-ABC-002",
+                    "hash1",
+                    "",
+                    "importing",
+                )
+                downloads.update(
+                    conn, KEY, {"checked_at": db.now_ms() - 60 * 60 * 1000}
+                )
+                downloads_poll.refresh(conn, {})
+                row = downloads.get(conn, KEY)
+                self.assertEqual(row["status"], "done")
+                self.assertEqual(row["error"], "import stopped")
+            finally:
+                conn.close()
+
+
+class AutoImportTest(unittest.TestCase):
+    def test_completion_dispatches_the_import_when_the_switch_is_on(self):
+        with tempfile.TemporaryDirectory() as folder:
+            conn = db.connect(db.db_path(folder))
+            try:
+                schema.ensure_schema(conn)
+                downloads.record(
+                    conn,
+                    KEY,
+                    "qbittorrent",
+                    "magnet:?xt=x",
+                    "ABC-002",
+                    "/downloads/sdl-ABC-002",
+                    "hash1",
+                    "",
+                    "downloading",
+                )
+                stash = mock.Mock()
+                provider = FakeProvider(
+                    [{"hash": "HASH1", "state": "uploading", "progress": 1}]
+                )
+                with mock.patch.object(
+                    downloader,
+                    "provider_endpoint",
+                    lambda _cfg, name: (f"http://{name}:1", "", ""),
+                ), mock.patch.object(
+                    downloader, "provider_module", lambda _name: provider
+                ):
+                    downloads_poll.refresh(
+                        conn,
+                        {"qbittorrentUrl": "http://qb:8080", "autoImport": True},
+                        stash,
+                    )
+                stash.run_plugin_task.assert_called_once_with(
+                    "Import", {"scene_key": KEY}
+                )
+                self.assertEqual(
+                    downloads.get(conn, KEY)["status"], "done"
+                )
+            finally:
+                conn.close()
+
+    def test_the_switch_off_leaves_the_row_to_the_reader(self):
+        with tempfile.TemporaryDirectory() as folder:
+            conn = db.connect(db.db_path(folder))
+            try:
+                schema.ensure_schema(conn)
+                downloads.record(
+                    conn,
+                    KEY,
+                    "qbittorrent",
+                    "magnet:?xt=x",
+                    "ABC-002",
+                    "/downloads/sdl-ABC-002",
+                    "hash1",
+                    "",
+                    "downloading",
+                )
+                stash = mock.Mock()
+                provider = FakeProvider(
+                    [{"hash": "HASH1", "state": "uploading", "progress": 1}]
+                )
+                with mock.patch.object(
+                    downloader,
+                    "provider_endpoint",
+                    lambda _cfg, name: (f"http://{name}:1", "", ""),
+                ), mock.patch.object(
+                    downloader, "provider_module", lambda _name: provider
+                ):
+                    downloads_poll.refresh(
+                        conn, {"qbittorrentUrl": "http://qb:8080"}, stash
+                    )
+                stash.run_plugin_task.assert_not_called()
+            finally:
+                conn.close()
 
 
 class WakeTest(unittest.TestCase):

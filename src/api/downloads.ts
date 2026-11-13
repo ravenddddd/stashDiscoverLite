@@ -36,6 +36,8 @@ export interface DownloadRow {
   checked_at: number;
   completed_at: number;
   imported_at: number;
+  /** The library scene the import matched and linked; empty until then. */
+  local_id: string;
 }
 
 /** The catalog's scene key: the store's own identity, lower-cased. */

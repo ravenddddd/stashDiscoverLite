@@ -1,0 +1,281 @@
+"""Import one completed download: scan its folder, pick the scene, link it.
+
+The reader presses import on a completed download; this task scans the folder
+the push gave the torrent (`metadataScan` with that path only), waits for
+Stash's job, finds the library scene that came out of it, checks that it is
+the scene the ledger names — the box row's duration against the file's, and
+the code in the file or scene name — and appends the stash-box link.
+
+Policy: the link is only ever appended. An existing link for this source is a
+no-op, another source's link is carried through untouched, and a verification
+that does not pass stops at the row's current state with the reason recorded —
+nothing is written on a guess. The work is a Stash task so it has progress
+and a cancel button, and the ledger row is what both the page and this task
+read.
+"""
+
+import datetime
+import os
+import time
+
+from ..progress import message, progress
+from ..store import db, downloads
+
+SCAN_TIMEOUT_SECONDS = 600
+DURATION_SLACK_SECONDS = 5
+DURATION_SLACK_RATIO = 0.02
+MAX_FILES = 100
+
+
+def _split_key(scene_key):
+    at = str(scene_key or "").rfind(":")
+    if at <= 0:
+        return "", ""
+    return scene_key[:at], scene_key[at + 1 :]
+
+
+def _norm(text):
+    return "".join(ch for ch in str(text or "").lower() if ch.isalnum())
+
+
+def _iso_now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+
+
+def _duration_ok(expected, actual):
+    """True/False, or None when either side has no duration to compare."""
+    expected = int(expected or 0)
+    actual = int(round(float(actual or 0)))
+    if expected <= 0 or actual <= 0:
+        return None
+    slack = max(DURATION_SLACK_SECONDS, expected * DURATION_SLACK_RATIO)
+    return abs(expected - actual) <= slack
+
+
+def _code_ok(code, scene, path):
+    """Whether the box code appears in the scene's title or this file's name."""
+    wanted = _norm(code)
+    if len(wanted) < 3:
+        return False
+    haystack = _norm(scene.get("title")) + " " + _norm(path)
+    return wanted in haystack
+
+
+def candidates(scenes):
+    """Every (scene, file) pair under the folder, flattened."""
+    out = []
+    for scene in scenes or []:
+        files = scene.get("files") or []
+        if not files:
+            continue
+        for item in files:
+            out.append(
+                {
+                    "scene": scene,
+                    "path": str((item or {}).get("path") or ""),
+                    "duration": (item or {}).get("duration"),
+                }
+            )
+    return out
+
+
+def choose(scenes, code, expected_duration):
+    """The one file that is the scene, or None when the match is not clear.
+
+    The folder belongs to one scene, so a single file whose duration agrees is
+    the answer; with several files, a duration match or the code in the name
+    has to single one out. Two equally good files mean stop, not guess.
+    """
+    pool = []
+    for item in candidates(scenes):
+        ok = _duration_ok(expected_duration, item["duration"])
+        pool.append(
+            {
+                **item,
+                "duration_ok": ok,
+                "code_ok": _code_ok(code, item["scene"], item["path"]),
+            }
+        )
+    if not pool:
+        return None
+    # A file whose duration plainly disagrees is not this scene (an ad, an
+    # extra), unless nothing declares a duration.
+    pool = [item for item in pool if item["duration_ok"] is not False]
+    if not pool:
+        return None
+    coded = [item for item in pool if item["code_ok"]]
+    if len(coded) == 1:
+        return coded[0]
+    if len(coded) > 1:
+        exact = [item for item in coded if item["duration_ok"] is True]
+        return exact[0] if len(exact) == 1 else None
+    if len(pool) == 1:
+        # No code anywhere: the folder is per scene, so a single file is it
+        # when its duration agrees or no duration was recorded.
+        return pool[0] if pool[0]["duration_ok"] is not False else None
+    exact = [item for item in pool if item["duration_ok"] is True]
+    return exact[0] if len(exact) == 1 else None
+
+
+def _scan(stash, folder):
+    data = stash.graphql(
+        "mutation($input: ScanMetadataInput!){metadataScan(input:$input)}",
+        {"input": {"paths": [folder]}},
+    )
+    job_id = data.get("metadataScan")
+    if not job_id:
+        raise RuntimeError("scan was not queued")
+    return job_id
+
+
+def _wait_scan(stash, job_id):
+    started = time.time()
+    while time.time() - started < SCAN_TIMEOUT_SECONDS:
+        data = stash.graphql(
+            "query($id:ID!){findJob(input:{id:$id}){status error}}",
+            {"id": str(job_id)},
+        )
+        job = data.get("findJob") or {}
+        status = str(job.get("status") or "")
+        if status == "FINISHED":
+            return
+        if status in ("FAILED", "CANCELLED", "STOPPING"):
+            raise RuntimeError(
+                "scan " + status.lower() + ": " + str(job.get("error") or "")
+            )
+        progress(0.35)
+        time.sleep(1.0)
+    raise RuntimeError("scan did not finish in time")
+
+
+def _scenes_under(stash, folder):
+    data = stash.graphql(
+        "query($f:SceneFilterType,$filter:FindFilterType){"
+        "findScenes(scene_filter:$f,filter:$filter){"
+        "scenes{ id title files{ path duration } } } }",
+        {
+            "f": {"path": {"value": folder, "modifier": "INCLUDES"}},
+            "filter": {
+                "per_page": MAX_FILES,
+                "sort": "created_at",
+                "direction": "DESC",
+            },
+        },
+    )
+    return ((data.get("findScenes") or {}).get("scenes")) or []
+
+
+def _link(stash, local_id, endpoint, box_id):
+    """Appends the link when it is not there; other links are carried over."""
+    data = stash.graphql(
+        "query($id:ID!){findScene(id:$id){"
+        "id stash_ids{ endpoint stash_id updated_at } } }",
+        {"id": str(local_id)},
+    )
+    scene = data.get("findScene") or {}
+    links = scene.get("stash_ids") or []
+    wanted = (str(endpoint or "").lower(), str(box_id or "").lower())
+    merged = []
+    for link in links:
+        entry = (str(link.get("endpoint") or ""), str(link.get("stash_id") or ""))
+        if (entry[0].lower(), entry[1].lower()) == wanted:
+            return False
+        merged.append(
+            {
+                "endpoint": entry[0],
+                "stash_id": entry[1],
+                "updated_at": link.get("updated_at") or _iso_now(),
+            }
+        )
+    merged.append(
+        {
+            "endpoint": str(endpoint or ""),
+            "stash_id": str(box_id or ""),
+            "updated_at": _iso_now(),
+        }
+    )
+    stash.graphql(
+        "mutation($input:SceneUpdateInput!){sceneUpdate(input:$input){id}}",
+        {"input": {"id": str(local_id), "stash_ids": merged}},
+    )
+    return True
+
+
+def _fail(conn, scene_key, reason):
+    """Leaves the row as "downloaded, needs a look" with the reason."""
+    downloads.update(
+        conn,
+        scene_key,
+        {
+            "status": "done",
+            "error": str(reason or "failed")[:200],
+            "checked_at": db.now_ms(),
+        },
+    )
+    message("import: " + str(reason or "failed")[:200])
+    return {"status": "error", "error": str(reason or "failed")[:200]}
+
+
+def run(conn, ctx):
+    scene_key = str(ctx.arg("scene_key") or "").strip()
+    if not scene_key:
+        raise ValueError("scene_key is required")
+    row = downloads.get(conn, scene_key)
+    if row is None:
+        return {"status": "missing"}
+    if row["status"] == "downloading" or row["status"] == "untracked":
+        return {"status": "not done"}
+    folder = str(row["save_path"] or "").rstrip("/\\")
+    if not folder:
+        folder = os.path.dirname(str(row["content_path"] or ""))
+    if not folder:
+        return _fail(conn, scene_key, "no folder")
+
+    endpoint, box_id = _split_key(scene_key)
+    if not endpoint or not box_id:
+        return _fail(conn, scene_key, "bad scene key")
+    facts = conn.execute(
+        "SELECT code, duration FROM scenes WHERE endpoint=? AND box_scene_id=?",
+        (endpoint, box_id),
+    ).fetchone()
+    code = str((facts or (None, None))[0] or "")
+    duration = int((facts or (None, 0))[1] or 0)
+
+    downloads.update(
+        conn, scene_key, {"status": "importing", "error": "", "checked_at": db.now_ms()}
+    )
+    progress(0.1)
+    stash = ctx.stash
+    try:
+        job_id = _scan(stash, folder)
+        progress(0.3)
+        _wait_scan(stash, job_id)
+        progress(0.7)
+        scenes = _scenes_under(stash, folder)
+        picked = choose(scenes, code, duration)
+        if picked is None:
+            return _fail(
+                conn,
+                scene_key,
+                "no match ({} candidates)".format(len(scenes)),
+            )
+        _link(stash, picked["scene"]["id"], endpoint, box_id)
+        progress(1.0)
+        now = db.now_ms()
+        downloads.update(
+            conn,
+            scene_key,
+            {
+                "status": "imported",
+                "local_id": str(picked["scene"]["id"]),
+                "content_path": picked["path"],
+                "error": "",
+                "imported_at": now,
+                "checked_at": now,
+            },
+        )
+        return {"status": "imported", "local_id": str(picked["scene"]["id"])}
+    except Exception as exc:  # noqa: BLE001 - the row records the failure
+        return _fail(conn, scene_key, str(exc) or "failed")

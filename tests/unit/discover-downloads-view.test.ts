@@ -28,6 +28,13 @@ vi.mock("@/ui/toast", () => ({
   toast: (...args: unknown[]) => toastApi.toast(...args),
 }));
 
+const catalogApi = vi.hoisted(() => ({
+  runPluginTask: vi.fn((..._args: unknown[]) => Promise.resolve("job-1")),
+}));
+vi.mock("@/api/catalog", () => ({
+  runPluginTask: (...args: unknown[]) => catalogApi.runPluginTask(...args),
+}));
+
 const KEY = "https://box.test/graphql:scene-1";
 
 function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -50,6 +57,7 @@ beforeEach(() => {
   api.rows = [];
   api.clear.mockClear();
   toastApi.toast.mockClear();
+  catalogApi.runPluginTask.mockClear();
   installReactDom();
 });
 
@@ -113,6 +121,29 @@ describe("the downloads view", () => {
     expect(container.textContent).toContain(
       "The downloader no longer has this torrent."
     );
+  });
+
+  it("queues the import from a completed row", async () => {
+    api.rows = [row({ status: "done" })];
+    const container = await mount();
+    const button = [...container.querySelectorAll("button")].find(
+      (node) => node.textContent === "Import now"
+    );
+    await act(async () => {
+      button?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(catalogApi.runPluginTask).toHaveBeenCalledWith("Import", {
+      scene_key: KEY,
+    });
+  });
+
+  it("opens the library scene once the import linked one", async () => {
+    api.rows = [row({ status: "imported", local_id: "scene-9" })];
+    const container = await mount();
+    const link = container.querySelector("a");
+    expect(link?.getAttribute("href")).toContain("/scenes/scene-9");
   });
 
   it("stops tracking through the ledger op", async () => {

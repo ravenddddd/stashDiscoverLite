@@ -16,12 +16,17 @@ import os
 import re
 
 from .. import log
+from .. import settings as settings_service
 from ..store import db, downloads
 from . import downloader
 
 # The states that still need watching. `done` waits for its import; `error`
 # and `unknown` are the reader's to retry.
 WATCHED = ("downloading", "untracked")
+
+# An import task that died (Stash stopped, the process was killed) leaves its
+# row `importing`; past this window the row is handed back to the reader.
+IMPORT_STALE_MS = 15 * 60 * 1000
 
 # qBittorrent's torrent states.
 QB_DONE = {
@@ -117,8 +122,13 @@ def _extract(provider, item):
     }
 
 
-def _apply(conn, row, extracted):
-    """Writes one provider answer onto the row; completion stamps the time."""
+def _apply(conn, row, extracted, stash=None, auto_import=False):
+    """Writes one provider answer onto the row; completion stamps the time.
+
+    The first answer that says "done" is also the moment to hand the row to
+    the import task, when the reader asked for that. The dispatch is best
+    effort: a queue that refuses it leaves the row for the manual button.
+    """
     values = dict(extracted["values"])
     if extracted["hash"]:
         values["torrent_hash"] = extracted["hash"]
@@ -127,9 +137,17 @@ def _apply(conn, row, extracted):
         values["error"] = str(row.get("error") or "") or "failed"
     else:
         values["error"] = ""
-    if values["status"] == "done" and not row.get("completed_at"):
+    completed = values["status"] == "done" and not row.get("completed_at")
+    if completed:
         values["completed_at"] = db.now_ms()
     downloads.update(conn, row["scene_key"], values)
+    if completed and auto_import and stash is not None:
+        try:
+            stash.run_plugin_task(
+                "Import", {"scene_key": row["scene_key"]}
+            )
+        except Exception as exc:  # noqa: BLE001 - the manual button remains
+            log.warn("downloads: import dispatch failed: {}".format(exc))
 
 
 def _claim(row, items):
@@ -183,13 +201,29 @@ def take_wake(plugin_dir):
     return False
 
 
-def refresh(conn, cfg):
+def refresh(conn, cfg, stash=None):
     """One pass over the ledger; returns whether anything still needs watching.
 
     A provider that cannot be reached leaves its rows as they are (the next
     tick tries again); a provider that is no longer configured turns them
     `unknown`, which is retryable — the reader can push again.
     """
+    now = db.now_ms()
+    # A crashed import is not a row to watch: it is a row to un-stick, so the
+    # manual button can try again.
+    for row in downloads.listing(conn):
+        if row["status"] != "importing":
+            continue
+        if now - (row["checked_at"] or 0) > IMPORT_STALE_MS:
+            downloads.update(
+                conn,
+                row["scene_key"],
+                {
+                    "status": "done",
+                    "error": "import stopped",
+                    "checked_at": now,
+                },
+            )
     rows = [
         row
         for row in downloads.listing(conn)
@@ -197,7 +231,7 @@ def refresh(conn, cfg):
     ]
     if not rows:
         return False
-    now = db.now_ms()
+    auto_import = settings_service.auto_import(cfg) and stash is not None
     for provider in sorted({row["provider"] for row in rows}):
         group = [row for row in rows if row["provider"] == provider]
         module = downloader.provider_module(provider)
@@ -241,13 +275,13 @@ def refresh(conn, cfg):
                         },
                     )
                 else:
-                    _apply(conn, row, extracted)
+                    _apply(conn, row, extracted, stash, auto_import)
                 continue
             extracted = _claim(
                 row, [_extract(provider, item) for item in recent]
             )
             if extracted is not None:
-                _apply(conn, row, extracted)
+                _apply(conn, row, extracted, stash, auto_import)
     remaining = [
         row for row in downloads.listing(conn) if row["status"] in WATCHED
     ]

@@ -577,6 +577,16 @@ function PluginSettingsSection(): unknown {
                 onApply={(next) => save(downloaderPassKey, next)}
               />
             </Setting>
+            <Setting
+              heading={t("dp.settings.autoImport")}
+              sub={t("dp.settings.autoImportHint")}
+            >
+              <Switch
+                id="sdl-dp-auto-import"
+                checked={settingFlag(value.autoImport)}
+                onChange={(on) => save("autoImport", on)}
+              />
+            </Setting>
           </>
         ) : null}
         {note ? <Setting heading="">{note}</Setting> : null}
