@@ -13,7 +13,15 @@ import traceback
 from . import log, protocol
 from .context import Ctx
 from .errors import PluginError
-from .ops import diagnostics, jackett_ops, push, search, store, tasks
+from .ops import (
+    diagnostics,
+    downloads_action,
+    jackett_ops,
+    push,
+    search,
+    store,
+    tasks,
+)
 from .store import requests as request_log
 
 
@@ -35,6 +43,7 @@ def _store(ctx):
 MODES = {
     "search": search.run,
     "push_download": push.run,
+    "download_action": downloads_action.run,
     "test_indexer": diagnostics.indexer_check,
     "test_downloader": diagnostics.downloader_check,
     "indexers": jackett_ops.indexers,

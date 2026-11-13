@@ -95,6 +95,65 @@ def default_save_path(base_url, username, password):
         return ""
 
 
+def _control(base_url, username, password, paths, form):
+    """One torrents call, trying each path qBittorrent has named it by.
+
+    qBittorrent 5 renamed pause/resume to stop/start; 4.x only knows the old
+    names, so the first 404 moves on to the next. Any other failure is the
+    client's answer and is reported as it came.
+    """
+    cookie = _login(base_url, username, password)
+    status, body = 0, ""
+    for path in paths:
+        status, body, _ = net.request(
+            f"{base_url}/api/v2/torrents/{path}",
+            method="POST",
+            data=form,
+            headers={"Cookie": cookie},
+            timeout=15,
+        )
+        if status == 200:
+            return True
+        if status != 404:
+            break
+    raise PluginError("qb.actionFailed", status=status, detail=(body or "")[:100])
+
+
+def pause(base_url, username, password, hashes):
+    return _control(
+        base_url, username, password, ("stop", "pause"), _hashes_form(hashes)
+    )
+
+
+def resume(base_url, username, password, hashes):
+    return _control(
+        base_url, username, password, ("start", "resume"), _hashes_form(hashes)
+    )
+
+
+def remove(base_url, username, password, hashes, delete_files=False):
+    form = _hashes_form(hashes)
+    form["deleteFiles"] = "true" if delete_files else "false"
+    cookie = _login(base_url, username, password)
+    status, body, _ = net.request(
+        f"{base_url}/api/v2/torrents/delete",
+        method="POST",
+        data=form,
+        headers={"Cookie": cookie},
+        timeout=15,
+    )
+    if status != 200:
+        raise PluginError(
+            "qb.actionFailed", status=status, detail=(body or "")[:100]
+        )
+    return True
+
+
+def _hashes_form(hashes):
+    """qBittorrent takes several torrents in one `|`-separated field."""
+    return {"hashes": "|".join(str(item) for item in (hashes or []) if str(item or ""))}
+
+
 def push(base_url, username, password, source, savepath=""):
     """Add one torrent; raises PluginError unless qBittorrent accepted it.
 

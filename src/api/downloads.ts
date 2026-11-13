@@ -38,7 +38,14 @@ export interface DownloadRow {
   imported_at: number;
   /** The library scene the import matched and linked; empty until then. */
   local_id: string;
+  /** The scene's cover, from the catalog; empty when it is not stored. */
+  cover: string;
+  /** The cached copy of `cover`, relative to the plugin's assets. */
+  cover_local: string;
 }
+
+/** What the downloads page asks of the client that holds a torrent. */
+export type DownloadAction = "pause" | "resume" | "remove";
 
 /** The catalog's scene key: the store's own identity, lower-cased. */
 export function sceneKeyOf(endpoint: string, sceneId: unknown): string {
@@ -72,4 +79,23 @@ export async function clearDownload(sceneKey: string): Promise<number> {
     payload: { scene_key: sceneKey },
   });
   return Number(result?.removed) || 0;
+}
+
+/**
+ * Pause, resume or remove the torrent on the client that took it.
+ *
+ * A removal also drops the ledger row (the scene's lock with it); the client
+ * may keep the files, which is the caller's `deleteFiles` choice.
+ */
+export async function downloadAction(
+  sceneKey: string,
+  action: DownloadAction,
+  deleteFiles = false
+): Promise<void> {
+  await runPluginOp({
+    mode: "download_action",
+    scene_key: sceneKey,
+    action,
+    delete_files: deleteFiles,
+  });
 }

@@ -134,6 +134,54 @@ def default_save_path(base_url, username, password):
         return ""
 
 
+def _control(base_url, username, password, method, ids, extra=None):
+    """One torrent-control call (`torrent-stop`, `torrent-start`, …).
+
+    The answer's `result` is the only thing trusted; a failed one names the
+    client's own word for it.
+    """
+    arguments = {
+        "ids": [str(item) for item in (ids or []) if str(item or "").strip()]
+    }
+    if extra:
+        arguments.update(extra)
+    status, body = call(
+        base_url,
+        username,
+        password,
+        {"method": method, "arguments": arguments},
+    )
+    data = _payload(body)
+    result = str((data or {}).get("result") or "")
+    if status != 200 or data is None or result != "success":
+        raise PluginError(
+            "transmission.errorResponse",
+            description=result or body[:100] or "HTTP {}".format(status),
+        )
+    return True
+
+
+def pause(base_url, username, password, ids):
+    """Stops the torrents; Transmission calls it `torrent-stop`."""
+    return _control(base_url, username, password, "torrent-stop", ids)
+
+
+def resume(base_url, username, password, ids):
+    return _control(base_url, username, password, "torrent-start", ids)
+
+
+def remove(base_url, username, password, ids, delete_files=False):
+    """Removes the torrent(s); `delete_files` also takes the downloaded data."""
+    return _control(
+        base_url,
+        username,
+        password,
+        "torrent-remove",
+        ids,
+        {"delete-local-data": bool(delete_files)},
+    )
+
+
 def push(base_url, username, password, source, savepath=""):
     """Add one torrent; raises PluginError unless Transmission accepted it.
 

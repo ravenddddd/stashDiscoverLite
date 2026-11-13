@@ -2118,26 +2118,10 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   gap: 12px;
   padding-top: 4px;
 }
-.sdl-dl-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.sdl-dl-head h2 {
-  font-size: 1.25rem;
-  font-weight: 600;
-  margin: 0;
-  text-transform: uppercase;
-}
-.sdl-dl-summary {
-  font-size: 13px;
-  opacity: 0.75;
-}
 .sdl-dl-filters {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
 }
 .sdl-dl-filter {
@@ -2175,6 +2159,28 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 .sdl-dl-row:last-child {
   border-bottom: 0;
 }
+/* A 16:9 cover beside the row; the placeholder keeps the same box so the
+   text column never jumps when a cover is missing. */
+.sdl-dl-cover {
+  flex: 0 0 auto;
+  width: 112px;
+  aspect-ratio: 16 / 9;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(128, 128, 128, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.95;
+}
+.sdl-dl-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sdl-dl-cover svg {
+  opacity: 0.45;
+}
 .sdl-dl-main {
   flex: 1 1 auto;
   min-width: 0;
@@ -2209,8 +2215,29 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 }
 .sdl-dl-actions {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 6px;
   flex: 0 0 auto;
+}
+.sdl-dl-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+}
+@media (max-width: 640px) {
+  .sdl-dl-cover {
+    width: 84px;
+  }
+  .sdl-dl-row {
+    gap: 10px;
+    padding: 10px;
+    flex-wrap: wrap;
+  }
+  .sdl-dl-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }
 .sdl-dl-empty {
   padding: 18px 4px;

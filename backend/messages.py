@@ -25,6 +25,11 @@ PARAMS = {
     "qb.loginFailed": ("status", "detail"),
     "qb.noCookie": (),
     "qb.addFailed": ("status", "detail"),
+    "qb.actionFailed": ("status", "detail"),
+    # The download ledger's own actions (pause, resume, remove).
+    "downloads.actionMissing": (),
+    "downloads.actionUnconfigured": ("provider",),
+    "downloads.actionUntracked": (),
     "main.unknownMode": ("mode",),
     # Connection test: Jackett.
     "jackett.missing": (),

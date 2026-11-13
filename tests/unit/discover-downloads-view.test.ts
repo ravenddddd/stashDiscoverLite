@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
  * The downloads view reads the plugin's ledger and nothing else: the rows are
- * the heartbeat's answers, a filter narrows them, and stopping tracking lifts
- * the scene's lock through the same op.
+ * the heartbeat's answers, a filter narrows them, the quick buttons reach the
+ * client that holds the torrent, and a row opens its scene dialog.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
@@ -16,11 +16,13 @@ import { DownloadsView } from "@/features/discover/views/downloads";
 const api = vi.hoisted(() => ({
   rows: [] as unknown[],
   clear: vi.fn((..._args: unknown[]) => Promise.resolve(1)),
+  action: vi.fn((..._args: unknown[]) => Promise.resolve()),
 }));
 
 vi.mock("@/api/downloads", () => ({
   listDownloads: () => Promise.resolve(api.rows),
   clearDownload: (...args: unknown[]) => api.clear(...args),
+  downloadAction: (...args: unknown[]) => api.action(...args),
 }));
 
 const toastApi = vi.hoisted(() => ({ toast: vi.fn() }));
@@ -33,6 +35,11 @@ const catalogApi = vi.hoisted(() => ({
 }));
 vi.mock("@/api/catalog", () => ({
   runPluginTask: (...args: unknown[]) => catalogApi.runPluginTask(...args),
+}));
+
+const modalApi = vi.hoisted(() => ({ openModal: vi.fn() }));
+vi.mock("@/features/modal/controller", () => ({
+  openModal: (...args: unknown[]) => modalApi.openModal(...args),
 }));
 
 const KEY = "https://box.test/graphql:scene-1";
@@ -48,16 +55,26 @@ function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     eta: 360,
     added_at: Date.now() - 60_000,
     error: "",
+    state: "",
+    cover: "",
+    cover_local: "",
+    torrent_hash: "hash1",
     ...overrides,
   };
+}
+
+function button(container: HTMLElement, title: string): HTMLElement | null {
+  return container.querySelector(`button[title="${title}"]`);
 }
 
 beforeEach(() => {
   setLocale("");
   api.rows = [];
   api.clear.mockClear();
+  api.action.mockClear();
   toastApi.toast.mockClear();
   catalogApi.runPluginTask.mockClear();
+  modalApi.openModal.mockClear();
   installReactDom();
 });
 
@@ -80,14 +97,17 @@ describe("the downloads view", () => {
     expect(container.textContent).toContain("No downloads yet");
   });
 
-  it("draws a downloading row with its progress", async () => {
-    api.rows = [row()];
+  it("draws a downloading row with its progress and cover", async () => {
+    api.rows = [
+      row({ cover: "https://img.test/a.jpg", cover_local: "cache/a.jpg" }),
+    ];
     const container = await mount();
     expect(container.textContent).toContain("ABC-002 The Scene");
     expect(container.textContent).toContain("qBittorrent");
     expect(container.textContent).toContain("42%");
     expect(container.textContent).toContain("2.0 MB/s");
     expect(container.querySelector(".sdl-dl-bar")).not.toBeNull();
+    expect(container.querySelector(".sdl-dl-cover img")).not.toBeNull();
   });
 
   it("counts each state on its filter", async () => {
@@ -126,11 +146,8 @@ describe("the downloads view", () => {
   it("queues the import from a completed row", async () => {
     api.rows = [row({ status: "done" })];
     const container = await mount();
-    const button = [...container.querySelectorAll("button")].find(
-      (node) => node.textContent === "Import now"
-    );
     await act(async () => {
-      button?.click();
+      button(container, "Import now")?.click();
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -139,25 +156,65 @@ describe("the downloads view", () => {
     });
   });
 
-  it("opens the library scene once the import linked one", async () => {
+  it("opens the film dialog instead of a link", async () => {
     api.rows = [row({ status: "imported", local_id: "scene-9" })];
     const container = await mount();
-    const link = container.querySelector("a");
-    expect(link?.getAttribute("href")).toContain("/scenes/scene-9");
+    expect(container.querySelector("a")).toBeNull();
+    await act(async () => {
+      button(container, "Open film")?.click();
+      await Promise.resolve();
+    });
+    expect(modalApi.openModal).toHaveBeenCalledTimes(1);
+    const [item] = modalApi.openModal.mock.calls[0] as [
+      { endpoint: string; scene: { id: string } },
+    ];
+    expect(item.endpoint).toBe("https://box.test/graphql");
+    expect(item.scene.id).toBe("scene-1");
+  });
+
+  it("pauses a downloading row through the client", async () => {
+    api.rows = [row()];
+    const container = await mount();
+    await act(async () => {
+      button(container, "Pause")?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(api.action).toHaveBeenCalledWith(KEY, "pause");
+    // A paused row offers the way back.
+    api.rows = [row({ state: "pausedDL" })];
+    const paused = await mount();
+    expect(button(paused, "Resume")).not.toBeNull();
   });
 
   it("stops tracking through the ledger op", async () => {
     api.rows = [row()];
     const container = await mount();
-    const stop = [...container.querySelectorAll("button")].find(
-      (node) => node.textContent === "Stop tracking"
-    );
     await act(async () => {
-      stop?.click();
+      button(container, "Stop tracking")?.click();
       await Promise.resolve();
       await Promise.resolve();
     });
     expect(api.clear).toHaveBeenCalledWith(KEY);
     expect(toastApi.toast).toHaveBeenCalled();
+  });
+
+  it("removes the torrent after a confirmation", async () => {
+    api.rows = [row()];
+    const container = await mount();
+    await act(async () => {
+      button(container, "Remove download")?.click();
+      await Promise.resolve();
+    });
+    const confirm = [...document.querySelectorAll("button")].find(
+      (node) => node.textContent === "Confirm"
+    );
+    expect(confirm).not.toBeUndefined();
+    await act(async () => {
+      confirm?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(api.action).toHaveBeenCalledWith(KEY, "remove", false);
   });
 });

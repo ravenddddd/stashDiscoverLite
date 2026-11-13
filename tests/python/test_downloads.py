@@ -12,9 +12,10 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.errors import PluginError  # noqa: E402
+from backend.ops import downloads as downloads_ops  # noqa: E402
 from backend.ops import push as push_ops  # noqa: E402
 from backend.services import downloader  # noqa: E402
-from backend.store import db, downloads, schema  # noqa: E402
+from backend.store import catalog, db, downloads, schema  # noqa: E402
 
 ENDPOINT = "https://stashdb.org/graphql"
 SCENE = "6f2c8f5e-0000-4000-8000-000000000001"
@@ -221,6 +222,63 @@ class PushLedgerTest(unittest.TestCase):
             self.scene_args(), pushed={"hash": "providerhash"}
         )
         self.assertEqual(result["torrent_hash"], "providerhash")
+
+
+class LedgerListingTest(unittest.TestCase):
+    """The page's read joins each row to its scene's cover."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+        self.conn = db.connect(db.db_path(self.dir))
+        self.addCleanup(self.conn.close)
+        schema.ensure_schema(self.conn)
+
+    def test_a_row_carries_the_scene_s_cover(self):
+        catalog.upsert(
+            self.conn,
+            {
+                "endpoint": ENDPOINT,
+                "scenes": [
+                    {
+                        "id": SCENE,
+                        "title": "A scene",
+                        "images": ["https://img.test/a.jpg"],
+                    }
+                ],
+            },
+            self.dir,
+        )
+        downloads.record(
+            self.conn,
+            ENDPOINT + ":" + SCENE,
+            "qbittorrent",
+            "magnet:?xt=abc",
+            "A scene",
+            "/downloads/sdl-A",
+            "h1",
+            "",
+            "downloading",
+        )
+        rows = downloads_ops.list_rows(self.conn, {}, self.dir)["downloads"]
+        self.assertEqual(rows[0]["cover"], "https://img.test/a.jpg")
+        self.assertIn("cover_local", rows[0])
+
+    def test_a_scene_the_catalog_lost_has_no_cover(self):
+        downloads.record(
+            self.conn,
+            "https://box.test/graphql:gone",
+            "qbittorrent",
+            "magnet:?xt=abc",
+            "Gone",
+            "/downloads/sdl-Gone",
+            "h1",
+            "",
+            "downloading",
+        )
+        rows = downloads_ops.list_rows(self.conn, {}, self.dir)["downloads"]
+        self.assertEqual(rows[0]["cover"], "")
 
 
 class HashParseTest(unittest.TestCase):

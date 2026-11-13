@@ -7,22 +7,39 @@
  * the local rows every few seconds while it is on screen — a cheap read — and
  * a push, a completion or a failed torrent shows up on its own.
  *
+ * A row carries its scene's cover (the server joins the catalog), opens the
+ * scene dialog, and offers the client's own controls: pause/resume, remove.
  * The lock that keeps a scene to one download lives in the search panel; here
  * a row can be forgotten ("stop tracking"), which is also what unlocks it.
  */
 import { runPluginTask } from "@/api/catalog";
 import {
   clearDownload,
+  downloadAction,
   type DownloadRow,
   listDownloads,
 } from "@/api/downloads";
 import { pluginErrorMessage } from "@/api/plugin-op";
+import { ConfirmDialog } from "@/features/settings/confirm-dialog";
+import { openModal } from "@/features/modal/controller";
 import { ageText } from "@/lib/age";
-import { boxWebBase } from "@/lib/box-url";
+import { localImage, noteImage } from "@/lib/image-cache";
 import { t } from "@/lib/i18n";
-import { appUrl } from "@/lib/url";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
-import { Badge, Button, ProgressBar } from "@/native/stash";
+import {
+  Badge,
+  Button,
+  FormCheck,
+  faDownload,
+  faEye,
+  faImage,
+  faLinkSlash,
+  faPause,
+  faPlay,
+  faTrashCan,
+  Icon,
+  ProgressBar,
+} from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
 
@@ -55,6 +72,17 @@ function statusVariant(row: DownloadRow): string {
   return "secondary";
 }
 
+/** Whether the client holds this torrent in a stopped state. */
+function isPaused(row: DownloadRow): boolean {
+  const state = String(row.state || "");
+  if (row.provider === "qbittorrent") {
+    return /^(paused|stopped)/i.test(state);
+  }
+  // Transmission's `status` enum: 0 is stopped, 1–2 check, 3–6 run.
+  if (row.provider === "transmission") return state === "0";
+  return false;
+}
+
 function speedText(bytes: number): string {
   if (!bytes || bytes <= 0) return "";
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB/s`;
@@ -83,24 +111,89 @@ function errorText(row: DownloadRow): string {
   return row.error || t("dp.dl.errorGeneric");
 }
 
+/** The provider's name as a reader knows it, not the settings slug. */
+function providerName(provider: string): string {
+  if (provider === "qbittorrent") return "qBittorrent";
+  if (provider === "transmission") return "Transmission";
+  return provider || t("dp.dl.unknownProvider");
+}
+
+/** The scene's cover: the cached file when there is one, else the source. */
+function coverUrl(row: DownloadRow): string {
+  noteImage(row.cover, row.cover_local);
+  return localImage(row.cover) || row.cover || "";
+}
+
+function IconButton(props: {
+  icon: unknown;
+  title: string;
+  disabled?: boolean;
+  onClick(): void;
+}): unknown {
+  return (
+    <Button
+      size="sm"
+      variant="secondary"
+      className="sdl-dl-button"
+      title={props.title}
+      aria-label={props.title}
+      disabled={props.disabled}
+      onClick={props.onClick}
+    >
+      <Icon icon={props.icon} />
+    </Button>
+  );
+}
+
 function Row(props: {
   row: DownloadRow;
   /** The row changed (a removal or a queued import): re-read the ledger. */
   onChanged(): void;
+  /** Ask the page for the removal confirmation. */
+  onRemove(row: DownloadRow): void;
 }): unknown {
   const row = props.row;
+  const [busy, setBusy] = React.useState(false);
   const parts = keyParts(row.scene_key);
-  // Once the import has linked a library scene, that is the page to open;
-  // before that, the source's own scene page is the only address known.
-  const href = row.local_id
-    ? appUrl(`/scenes/${encodeURIComponent(row.local_id)}`)
-    : parts.endpoint && parts.sceneId
-      ? `${boxWebBase(parts.endpoint)}/scenes/${encodeURIComponent(parts.sceneId)}`
-      : "";
+  const cover = coverUrl(row);
   const percent = Math.round(Math.max(0, Math.min(1, row.progress)) * 100);
   const speed = speedText(row.dlspeed);
   const eta = etaText(row.eta);
-  const remove = (): void => {
+  const tracked = !!(row.torrent_hash || row.torrent_id);
+
+  const act = (action: "pause" | "resume"): void => {
+    setBusy(true);
+    downloadAction(row.scene_key, action)
+      .then(() => {
+        toast(
+          t(action === "pause" ? "dp.dl.pausedToast" : "dp.dl.resumedToast")
+        );
+        props.onChanged();
+      })
+      .catch((error: unknown) =>
+        toast(
+          t(action === "pause" ? "dp.dl.pauseFailed" : "dp.dl.resumeFailed", {
+            message: pluginErrorMessage(error),
+          }),
+          { variant: "danger" }
+        )
+      )
+      .finally(() => setBusy(false));
+  };
+
+  const openFilm = (): void => {
+    if (!parts.endpoint || !parts.sceneId) return;
+    openModal(
+      {
+        endpoint: parts.endpoint,
+        scene: { id: parts.sceneId, title: row.title },
+        images: cover ? [{ url: cover }] : [],
+      },
+      null
+    );
+  };
+
+  const removeTracking = (): void => {
     clearDownload(row.scene_key)
       .then(() => {
         toast(t("dp.dl.stoppedToast"));
@@ -108,6 +201,7 @@ function Row(props: {
       })
       .catch(() => toast(t("dp.dl.stopFailed"), { variant: "danger" }));
   };
+
   const startImport = (): void => {
     runPluginTask("Import", { scene_key: row.scene_key })
       .then(() => {
@@ -123,6 +217,13 @@ function Row(props: {
 
   return (
     <div className="sdl-dl-row">
+      <div className="sdl-dl-cover" aria-hidden={!cover}>
+        {cover ? (
+          <img src={cover} alt="" loading="lazy" />
+        ) : (
+          <Icon icon={faImage} />
+        )}
+      </div>
       <div className="sdl-dl-main">
         <div className="sdl-dl-title" title={row.title || row.scene_key}>
           {row.title || parts.sceneId || row.scene_key}
@@ -169,42 +270,49 @@ function Row(props: {
         </div>
       </div>
       <div className="sdl-dl-actions">
+        {row.status === "downloading" && tracked ? (
+          <IconButton
+            icon={isPaused(row) ? faPlay : faPause}
+            title={isPaused(row) ? t("dp.dl.resume") : t("dp.dl.pause")}
+            disabled={busy}
+            onClick={() => act(isPaused(row) ? "resume" : "pause")}
+          />
+        ) : null}
         {row.status === "done" ? (
-          <Button size="sm" variant="primary" onClick={startImport}>
-            {t("dp.dl.importNow")}
-          </Button>
+          <IconButton
+            icon={faDownload}
+            title={t("dp.dl.importNow")}
+            onClick={startImport}
+          />
         ) : null}
-        {href ? (
-          <Button
-            as="a"
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            size="sm"
-            variant="secondary"
+        {parts.endpoint && parts.sceneId ? (
+          <IconButton
+            icon={faEye}
             title={t("dp.dl.openScene")}
-          >
-            {t("dp.dl.openScene")}
-          </Button>
+            onClick={openFilm}
+          />
         ) : null}
-        <Button size="sm" variant="secondary" onClick={remove}>
-          {t("dp.dl.stopTracking")}
-        </Button>
+        <IconButton
+          icon={faLinkSlash}
+          title={t("dp.dl.stopTracking")}
+          onClick={removeTracking}
+        />
+        <IconButton
+          icon={faTrashCan}
+          title={t("dp.dl.remove")}
+          onClick={() => props.onRemove(row)}
+        />
       </div>
     </div>
   );
 }
 
-/** The provider's name as a reader knows it, not the settings slug. */
-function providerName(provider: string): string {
-  if (provider === "qbittorrent") return "qBittorrent";
-  if (provider === "transmission") return "Transmission";
-  return provider || t("dp.dl.unknownProvider");
-}
-
 export function DownloadsView(): unknown {
   const [rows, setRows] = React.useState<DownloadRow[] | null>(null);
   const [filter, setFilter] = React.useState<Filter>("all");
+  const [removing, setRemoving] = React.useState<DownloadRow | null>(null);
+  const [deleteFiles, setDeleteFiles] = React.useState(false);
+  const [removingBusy, setRemovingBusy] = React.useState(false);
 
   const load = React.useCallback((): void => {
     listDownloads()
@@ -238,19 +346,30 @@ export function DownloadsView(): unknown {
     { id: "attention", label: t("dp.dl.filter.attention") },
   ];
 
+  const askRemove = (row: DownloadRow): void => {
+    setDeleteFiles(false);
+    setRemoving(row);
+  };
+
+  const confirmRemove = (): void => {
+    if (!removing) return;
+    setRemovingBusy(true);
+    downloadAction(removing.scene_key, "remove", deleteFiles)
+      .then(() => {
+        toast(t("dp.dl.removedToast"));
+        setRemoving(null);
+        load();
+      })
+      .catch((error: unknown) =>
+        toast(t("dp.dl.removeFailed", { message: pluginErrorMessage(error) }), {
+          variant: "danger",
+        })
+      )
+      .finally(() => setRemovingBusy(false));
+  };
+
   return (
     <div className="sdl-dl">
-      <div className="sdl-dl-head">
-        <h2>{t("dp.nav.downloads")}</h2>
-        <span className="sdl-dl-summary">
-          {t("dp.dl.summary", {
-            downloading: counts.downloading,
-            done: counts.done,
-            imported: counts.imported,
-            attention: counts.attention,
-          })}
-        </span>
-      </div>
       <div className="sdl-dl-filters">
         {filters.map((entry) => (
           <button
@@ -273,10 +392,37 @@ export function DownloadsView(): unknown {
       ) : (
         <div className="sdl-dl-card">
           {shown.map((row) => (
-            <Row key={row.scene_key} row={row} onChanged={load} />
+            <Row
+              key={row.scene_key}
+              row={row}
+              onChanged={load}
+              onRemove={askRemove}
+            />
           ))}
         </div>
       )}
+      {removing ? (
+        <ConfirmDialog
+          title={t("dp.dl.removeTitle")}
+          busy={removingBusy}
+          onClose={() => setRemoving(null)}
+          onConfirm={confirmRemove}
+        >
+          <p>
+            {t("dp.dl.removeBody", {
+              provider: providerName(removing.provider),
+              title: removing.title || removing.scene_key,
+            })}
+          </p>
+          <FormCheck
+            id="sdl-dl-remove-files"
+            type="checkbox"
+            checked={deleteFiles}
+            onChange={() => setDeleteFiles(!deleteFiles)}
+            label={t("dp.dl.removeFiles")}
+          />
+        </ConfirmDialog>
+      ) : null}
     </div>
   );
 }
