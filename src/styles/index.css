@@ -1677,6 +1677,79 @@ a.sdl-source-count:hover { color: var(--sdl-sx-tx1b); }
   font-size: 13px;
   opacity: 0.75;
 }
+/* Import options: a mirror of Stash's Identify defaults. */
+.sdl-identify-note {
+  font-size: 12.5px;
+  opacity: 0.8;
+  margin-bottom: 12px;
+}
+.sdl-identify-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.sdl-identify-sources .sdl-identify-label {
+  flex: 0 0 auto;
+  font-weight: 600;
+  font-size: 13px;
+  margin-right: 4px;
+}
+.sdl-identify-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sdl-identify-toggle .sdl-identify-label {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.sdl-identify-toggle .sdl-identify-strategy {
+  min-width: 10.5rem;
+}
+.sdl-identify-genders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 10px;
+}
+.sdl-identify-genders .sdl-identify-label {
+  flex: 1 0 100%;
+  font-weight: 600;
+  font-size: 13px;
+}
+.sdl-identify-genders .form-check {
+  margin: 0;
+}
+.sdl-identify-hint {
+  flex: 1 0 100%;
+  font-size: 12.5px;
+  opacity: 0.7;
+}
+.sdl-identify-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-bottom: 12px;
+}
+.sdl-identify-table td {
+  vertical-align: middle;
+}
+.sdl-identify-table .sdl-identify-strategy {
+  width: auto;
+  min-width: 9rem;
+}
+.sdl-identify-append {
+  font-size: 12.5px;
+  opacity: 0.75;
+}
+.sdl-identify-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
 /* The same field inside the confirmation dialog, where there is room. */
 .sdl-confirm-modal .sdl-db-reset-word {
   width: 12rem;

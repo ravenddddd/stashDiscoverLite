@@ -43,6 +43,7 @@ import { SourceOrderList } from "./source-order-list";
 import { IndexerStatus } from "./indexer-status";
 import { DownloaderStatus } from "./downloader-status";
 import { ImportPathSetting } from "./import-path";
+import { ImportIdentifySetting } from "./import-identify";
 import {
   type AfterDecision,
   parseAfterDecision,
@@ -618,6 +619,12 @@ function PluginSettingsSection(): unknown {
                 checked={settingFlag(value.importMetadata, true)}
                 onChange={(on) => save("importMetadata", on)}
               />
+            </Setting>
+            <Setting
+              heading={t("dp.settings.importOptions")}
+              sub={t("dp.settings.importOptionsHint")}
+            >
+              <ImportIdentifySetting />
             </Setting>
             <Setting
               heading={t("dp.settings.importCreateMissing")}
