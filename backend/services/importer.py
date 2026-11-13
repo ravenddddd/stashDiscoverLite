@@ -53,6 +53,48 @@ def map_path(path, mapping):
     return target + text[len(source) :]
 
 
+STASHES_QUERY = "query{configuration{general{stashes{path}}}}"
+
+
+def stash_paths(stash):
+    """The library paths as Stash names them (`data`, or an absolute one)."""
+    try:
+        data = stash.graphql(STASHES_QUERY) or {}
+    except Exception:  # noqa: BLE001 - the caller treats it as "unknown"
+        return []
+    config = (data.get("configuration") or {}).get("general") or {}
+    return [
+        str((item or {}).get("path") or "").strip()
+        for item in config.get("stashes") or []
+    ]
+
+
+def library_path(path, stashes):
+    """Whether `path` is named the way Stash's scan accepts it.
+
+    A library configured with a relative path (`data`) rejects an absolute
+    path even when it names the same folder — Stash logs "not in the
+    configured stash paths" and scans nothing. The only reliable spelling is
+    the configured one, so the import takes the folder as it is and checks it
+    against the configured strings; a path under none of them cannot be
+    scanned at all.
+    """
+    text = str(path or "").strip().rstrip("/\\")
+    if not text:
+        return ""
+    for configured in stashes or []:
+        head = str(configured or "").strip().rstrip("/\\")
+        if not head:
+            continue
+        if (
+            text == head
+            or text.startswith(head + "/")
+            or text.startswith(head + "\\")
+        ):
+            return text
+    return ""
+
+
 def _split_key(scene_key):
     at = str(scene_key or "").rfind(":")
     if at <= 0:
@@ -259,8 +301,11 @@ def run_one(conn, stash, scene_key, plugin_dir="", path_map=None):
     if not stored:
         return _fail(conn, scene_key, "no folder")
     # The ledger keeps the downloader's own path (the poller claims by it);
-    # the scan needs Stash's view of the same folder.
-    folder = map_path(stored, path_map)
+    # the scan needs Stash's view of the same folder, named the way the
+    # library is configured (a relative stash path rejects the absolute form).
+    folder = library_path(map_path(stored, path_map), stash_paths(stash))
+    if not folder:
+        return _fail(conn, scene_key, "not in library")
 
     endpoint, box_id = _split_key(scene_key)
     if not endpoint or not box_id:

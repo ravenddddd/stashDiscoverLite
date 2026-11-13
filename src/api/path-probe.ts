@@ -20,6 +20,12 @@ export interface PathProbeResult {
   /** The folder that was tested on Stash's side. */
   stash_path?: string;
   marker?: string;
+  /** The library paths Stash is configured with, as it names them. */
+  stashes?: string[];
+  /** Whether the tested folder is inside one of them. */
+  in_library?: boolean;
+  /** `not_in_library`: visible, but the import would scan nothing. */
+  warning?: string;
 }
 
 export async function probeDownloadPath(

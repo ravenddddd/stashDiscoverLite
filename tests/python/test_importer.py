@@ -27,15 +27,30 @@ def file(path, duration):
 
 
 class FakeStash:
-    def __init__(self, scenes=None, stash_ids=None, scan_status="FINISHED"):
+    def __init__(
+        self,
+        scenes=None,
+        stash_ids=None,
+        scan_status="FINISHED",
+        stashes=None,
+    ):
         self.scenes = scenes or []
         self.stash_ids = stash_ids or []
         self.scan_status = scan_status
+        self.stashes = ["/downloads"] if stashes is None else stashes
         self.calls = []
         self.updated = None
 
     def graphql(self, query, variables=None):
         self.calls.append((query, variables))
+        if "stashes" in query:
+            return {
+                "configuration": {
+                    "general": {
+                        "stashes": [{"path": path} for path in self.stashes]
+                    }
+                }
+            }
         if "metadataScan" in query:
             return {"metadataScan": "job-1"}
         if "findJob" in query:
@@ -246,7 +261,8 @@ class ImportRunTest(unittest.TestCase):
                     "title": "ABC-002",
                     "files": [file("/download/sdl-ABC-002/ABC-002.mp4", 1800)],
                 }
-            ]
+            ],
+            stashes=["/download"],
         )
         importer.run_one(
             self.conn, stash, KEY, self.dir, ("/downloads", "/download")
@@ -254,6 +270,17 @@ class ImportRunTest(unittest.TestCase):
         scans = [call for call in stash.calls if "metadataScan" in call[0]]
         self.assertEqual(
             scans[0][1]["input"]["paths"], ["/download/sdl-ABC-002"]
+        )
+
+    def test_a_folder_outside_the_library_is_refused(self):
+        stash = FakeStash(stashes=["/elsewhere"])
+        result = self.run_import(stash)
+        self.assertEqual(result["status"], "error")
+        self.assertEqual(
+            downloads.get(self.conn, KEY)["error"], "not in library"
+        )
+        self.assertEqual(
+            [call for call in stash.calls if "metadataScan" in call[0]], []
         )
 
     def test_an_empty_scan_names_the_likely_cause(self):
@@ -268,6 +295,31 @@ class ImportRunTest(unittest.TestCase):
         result = self.run_import(stash)
         self.assertEqual(result["status"], "not done")
         self.assertEqual(stash.calls, [])
+
+
+class LibraryPathTest(unittest.TestCase):
+    def test_the_configured_name_is_what_the_scan_takes(self):
+        self.assertEqual(
+            importer.library_path("data/sdl-A", ["data"]),
+            "data/sdl-A",
+        )
+
+    def test_an_absolute_library_is_matched_too(self):
+        self.assertEqual(
+            importer.library_path("/download/sdl-A", ["/download"]),
+            "/download/sdl-A",
+        )
+
+    def test_an_absolute_form_of_a_relative_library_is_refused(self):
+        # Stash rejects it; the scan would silently do nothing.
+        self.assertEqual(
+            importer.library_path("/data/sdl-A", ["data"]), ""
+        )
+
+    def test_a_path_outside_every_library_is_empty(self):
+        self.assertEqual(
+            importer.library_path("data/sdl-A", ["/download"]), ""
+        )
 
 
 class MapPathTest(unittest.TestCase):

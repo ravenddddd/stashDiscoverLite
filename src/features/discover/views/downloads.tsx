@@ -111,6 +111,9 @@ function keyParts(sceneKey: string): { endpoint: string; sceneId: string } {
 function errorText(row: DownloadRow): string {
   if (row.error === "missing") return t("dp.dl.errorMissing");
   if (row.error === "import stopped") return t("dp.dl.errorImportStopped");
+  if (row.error === "not in library") {
+    return t("dp.dl.errorNotInLibrary");
+  }
   return row.error || t("dp.dl.errorGeneric");
 }
 

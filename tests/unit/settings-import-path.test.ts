@@ -80,6 +80,25 @@ describe("the import path mapping row", () => {
     expect(container.textContent).toContain("Connected");
   });
 
+  it("warns when the folder is visible but not in a library", async () => {
+    probeApi.probeDownloadPath.mockResolvedValue({
+      ok: true,
+      provider: "qbittorrent",
+      downloader_path: "/downloads",
+      stash_path: "/data",
+      stashes: ["data"],
+      in_library: false,
+      warning: "not_in_library",
+    });
+    const { container, onSave } = await mount("qbittorrent", "/data");
+    await act(async () => {
+      button(container, "Test")?.click();
+      await Promise.resolve();
+    });
+    expect(onSave).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("library paths");
+  });
+
   it("says a folder Stash cannot see is missing", async () => {
     probeApi.probeDownloadPath.mockResolvedValue({
       ok: false,

@@ -16,7 +16,7 @@ import time
 import uuid
 
 from .. import log, protocol
-from ..services import downloader, qbittorrent
+from ..services import downloader, importer, qbittorrent
 
 PROBE_PREFIX = "sdl-probe-"
 LIST_ATTEMPTS = 2
@@ -51,10 +51,14 @@ def run(ctx):
     if not downloader_path:
         return _failure("no_downloader_path", provider=provider)
 
+    stashes = importer.stash_paths(ctx.stash)
+    in_library = bool(importer.library_path(stash_path, stashes))
     base = {
         "provider": provider,
         "downloader_path": downloader_path,
         "stash_path": stash_path,
+        "stashes": stashes,
+        "in_library": in_library,
     }
     if not os.path.exists(stash_path):
         return _failure("missing", **base)
@@ -94,7 +98,14 @@ def run(ctx):
                 downloader_path, stash_path, provider
             )
         )
-        return {"ok": True, "marker": marker, **base}
+        # Visible is not the same as scannable: Stash skips paths that are not
+        # named the way a configured library is.
+        return {
+            "ok": True,
+            "marker": marker,
+            "warning": "" if in_library else "not_in_library",
+            **base,
+        }
     finally:
         try:
             os.remove(target)

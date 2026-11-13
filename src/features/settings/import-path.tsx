@@ -32,6 +32,15 @@ function keysFor(provider: string): [string, string] {
 
 /** The sentence for a probe answer. */
 function resultText(result: PathProbeResult): { text: string; ok: boolean } {
+  if (result.ok && result.warning === "not_in_library") {
+    return {
+      text: t("dp.path.notInLibrary", {
+        path: result.stash_path ?? "",
+        stashes: (result.stashes ?? []).join(" / ") || "—",
+      }),
+      ok: false,
+    };
+  }
   if (result.ok) {
     return {
       text: t("dp.path.ok", {
@@ -111,7 +120,14 @@ export function ImportPathSetting(props: {
     probeDownloadPath(target)
       .then((next) => {
         setResult(next);
-        if (next.ok && next.downloader_path && next.stash_path) {
+        // A mapping that the import cannot scan with is not saved: the row
+        // names the library problem instead.
+        if (
+          next.ok &&
+          !next.warning &&
+          next.downloader_path &&
+          next.stash_path
+        ) {
           props.onSave(fromKey, next.downloader_path);
           props.onSave(toKey, next.stash_path);
         }

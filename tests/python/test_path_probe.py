@@ -32,10 +32,25 @@ TR = {
 }
 
 
+class FakeStash:
+    def __init__(self, stashes):
+        self.stashes = stashes
+
+    def graphql(self, _query, _variables=None):
+        return {
+            "configuration": {
+                "general": {
+                    "stashes": [{"path": path} for path in self.stashes]
+                }
+            }
+        }
+
+
 class ProbeCtx:
-    def __init__(self, config, args):
+    def __init__(self, config, args, stashes=None):
         self._config = config
         self._args = args
+        self.stash = FakeStash(stashes if stashes is not None else [])
 
     @property
     def config(self):
@@ -51,11 +66,12 @@ class ProbeTest(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.dir = self._tmp.name
 
-    def run_probe(self, stash_path=None, cfg=None):
+    def run_probe(self, stash_path=None, cfg=None, stashes=None):
         return path_probe.run(
             ProbeCtx(
                 cfg or QB,
                 {"stash_path": self.dir if stash_path is None else stash_path},
+                stashes if stashes is not None else [self.dir],
             )
         )
 
@@ -72,6 +88,7 @@ class ProbeTest(unittest.TestCase):
             result = self.run_probe()
 
         self.assertTrue(result["ok"])
+        self.assertEqual(result["warning"], "")
         self.assertEqual(result["downloader_path"], "/downloads")
         self.assertEqual(result["stash_path"], self.dir)
         # The probe leaves nothing behind.
@@ -79,6 +96,20 @@ class ProbeTest(unittest.TestCase):
             [name for name in os.listdir(self.dir) if name.startswith("sdl-probe-")],
             [],
         )
+
+    def test_visibility_without_library_membership_is_a_warning(self):
+        def listing(_url, _user, _password, path):
+            return [os.path.join(path, name) for name in os.listdir(self.dir)]
+
+        with mock.patch.object(
+            qbittorrent, "default_save_path", return_value="/downloads"
+        ), mock.patch.object(
+            qbittorrent, "list_directory", side_effect=listing
+        ):
+            result = self.run_probe(stashes=["data"])
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["warning"], "not_in_library")
+        self.assertEqual(result["stashes"], ["data"])
 
     def test_a_folder_the_client_cannot_see_is_reported(self):
         with mock.patch.object(
