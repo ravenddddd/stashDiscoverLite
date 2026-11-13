@@ -100,7 +100,6 @@
   "dp.loading.batches": "Loading… {done}/{total} batches",
   "dp.lookback.days": "last {n}d",
   "dp.nav.cached": "Cached",
-  "dp.nav.cachedHint": "Scenes the plugin has cached from the source; films already in your library are left out.",
   "dp.nav.films": "Scenes",
   "dp.nav.latest": "Latest",
   "dp.nav.overview": "Overview",

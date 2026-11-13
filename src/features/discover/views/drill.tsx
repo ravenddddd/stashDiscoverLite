@@ -72,7 +72,7 @@ const MODES = [
   { id: "latest", label: "dp.nav.subscribed" },
   { id: "newest", label: "dp.nav.latest" },
   { id: "trending", label: "dp.nav.trending" },
-  { id: "cached", label: "dp.nav.cached", title: "dp.nav.cachedHint" },
+  { id: "cached", label: "dp.nav.cached" },
   // The one mode that asks the source for what it was typed, not for what the
   // catalog holds; its body is `SearchPane`.
   { id: "search", label: "dp.nav.search" },
@@ -180,10 +180,10 @@ export function DrillView(props: { view: string }): unknown {
       className="sdl-dp-modes"
       active={props.view}
       onSelect={(id) => pageActions().switchView(id)}
+      hrefFor={(id: string) => pageActions().viewHref?.(id) ?? ""}
       entries={MODES.map((mode) => ({
         id: mode.id,
         label: t(mode.label),
-        title: "title" in mode ? t(mode.title) : undefined,
       }))}
     />
   );

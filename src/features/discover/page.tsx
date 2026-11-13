@@ -144,6 +144,11 @@ function PageTabs(): unknown {
       className="sdl-dp-tabs"
       active={active}
       onSelect={switchView}
+      // A real address per tab: middle click and "open in a new tab" land on
+      // the view, and the films tab opens the mode it last showed.
+      hrefFor={(id: string) =>
+        viewHref(id === "films" ? _dp.filmsMode || "latest" : id)
+      }
       entries={[
         ...VIEWS.map((entry) => ({
           id: entry.id,

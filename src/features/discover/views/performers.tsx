@@ -145,6 +145,11 @@ export function PerformersView(): unknown {
       className="sdl-dp-modes"
       active={source}
       onSelect={(id) => pageActions().setPerformerMode?.(id as never)}
+      // The mode is a query parameter on the performers view, so a new tab
+      // opens that list.
+      hrefFor={(id: string) =>
+        pageActions().viewHref?.("performers", `mode=${id}`) ?? ""
+      }
       entries={[
         { id: "local", label: t("dp.performers.tab.local") },
         { id: "co", label: t("dp.performers.tab.co") },

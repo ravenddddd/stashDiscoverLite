@@ -100,7 +100,6 @@
   "dp.loading.batches": "載入中… {done}/{total} 批",
   "dp.lookback.days": "近 {n} 天",
   "dp.nav.cached": "已快取",
-  "dp.nav.cachedHint": "外掛已從來源站取回並快取到本地的影片；不含已在收藏庫的影片。",
   "dp.nav.films": "短片",
   "dp.nav.latest": "最新",
   "dp.nav.overview": "總覽",

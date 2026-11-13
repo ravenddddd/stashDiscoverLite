@@ -100,7 +100,6 @@
   "dp.loading.batches": "読み込み中… {done}/{total} バッチ",
   "dp.lookback.days": "直近 {n} 日",
   "dp.nav.cached": "キャッシュ済み",
-  "dp.nav.cachedHint": "プラグインがソースから取得してキャッシュした作品。ライブラリにある作品は含みません。",
   "dp.nav.films": "シーン",
   "dp.nav.latest": "最新",
   "dp.nav.overview": "概要",

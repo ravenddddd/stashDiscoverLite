@@ -19,11 +19,6 @@ corner ribbon. Open:
   (`Badge`, native type scale) for the parts the plugin still draws itself —
   the performer card's sub line and count row, and the overview's module rows.
   The card badge itself is Stash's corner ribbon since 2026-11-11.
-- **The page tabs are controls, not links.** `PageTabs` is `Tabs` with
-  `onSelect`, so a middle click or "open in new tab" does nothing; give it the
-  same real-`href` treatment as the overview's "more" links (#34). The view is
-  already in the path, and the one-second `syncViewFromLocation` poll is only
-  the fallback for hosts without router hooks, so it is not what blocks this.
 - **Theme.** Text, surfaces and borders derive from `currentColor`, so they
   follow any theme that changes the page's text colour; the accent and success
   marks read Stash's `--primary` / `--success` directly (2026-11-11), so a
