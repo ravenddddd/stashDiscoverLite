@@ -50,6 +50,11 @@ v35 gives `trailer_files` a `total_bytes` column and lets a row sit in
 `downloading` while a Stash task fetches it: `bytes` is the progress so far,
 and the carousel polls the row to draw a progress bar.
 
+v36 adds `downloads`, one row per scene the reader pushed to a downloader:
+which provider took it, the torrent's identity, its save path and the last
+state seen. It is the ledger the downloads view and the automatic import
+read; one row per scene, because a scene is allowed one download at a time.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
@@ -57,7 +62,7 @@ import json
 import os
 import sqlite3
 
-SCHEMA_VERSION = 35
+SCHEMA_VERSION = 36
 
 _TABLES = (
     "scenes",
@@ -77,6 +82,7 @@ _TABLES = (
     "shot_files",
     "trailer_files",
     "entity_states",
+    "downloads",
 )
 
 # Names earlier builds created. v20 deletes them and then creates the target
@@ -306,6 +312,32 @@ CREATE TABLE IF NOT EXISTS trailer_files (
   error TEXT NOT NULL DEFAULT '',
   fetched_at INTEGER NOT NULL DEFAULT 0,
   accessed_at INTEGER NOT NULL DEFAULT 0
+) WITHOUT ROWID;
+
+-- One row per scene the reader pushed to a downloader. `scene_key` is the
+-- catalog's own key (`<endpoint>:<box scene id>`), so the row is found by the
+-- same identity the rest of the store uses. `status` is the mapped state
+-- (`downloading`, `done`, `importing`, `imported`, `error`, `untracked`,
+-- `unknown`), and `state` keeps the provider's raw word for diagnosis.
+CREATE TABLE IF NOT EXISTS downloads (
+  scene_key TEXT PRIMARY KEY,
+  provider TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  save_path TEXT NOT NULL DEFAULT '',
+  torrent_hash TEXT NOT NULL DEFAULT '',
+  torrent_id TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'untracked',
+  state TEXT NOT NULL DEFAULT '',
+  progress REAL NOT NULL DEFAULT 0,
+  dlspeed INTEGER NOT NULL DEFAULT 0,
+  eta INTEGER NOT NULL DEFAULT 0,
+  content_path TEXT NOT NULL DEFAULT '',
+  error TEXT NOT NULL DEFAULT '',
+  added_at INTEGER NOT NULL DEFAULT 0,
+  checked_at INTEGER NOT NULL DEFAULT 0,
+  completed_at INTEGER NOT NULL DEFAULT 0,
+  imported_at INTEGER NOT NULL DEFAULT 0
 ) WITHOUT ROWID;
 """
 
@@ -694,6 +726,15 @@ def _migrate_v35(conn):
             "ALTER TABLE trailer_files"
             " ADD COLUMN total_bytes INTEGER NOT NULL DEFAULT 0"
         )
+
+
+def _migrate_v36(conn):
+    """v36 adds the download ledger.
+
+    Nothing to move: the table is new, and the read that uses it treats an
+    absent row as "never pushed".
+    """
+    _create(conn)
 
 
 MIGRATIONS = (

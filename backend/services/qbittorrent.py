@@ -50,13 +50,66 @@ def _login(base_url, username, password):
     )
 
 
+def statuses(base_url, username, password, hashes=None):
+    """The torrents' current state, one dict each (`/torrents/info`).
+
+    `hashes` narrows the answer to the torrents the ledger tracks; without it
+    the whole list comes back, which is what an untracked row needs to be
+    claimed by save path or name.
+    """
+    cookie = _login(base_url, username, password)
+    query = ""
+    wanted = [str(item) for item in (hashes or []) if str(item or "").strip()]
+    if wanted:
+        query = "?hashes=" + "|".join(wanted)
+    status, body, _ = net.request(
+        f"{base_url}/api/v2/torrents/info{query}",
+        headers={"Cookie": cookie},
+        timeout=15,
+    )
+    if status != 200:
+        raise RuntimeError(f"qBittorrent info failed: HTTP {status}")
+    try:
+        data = json.loads(body)
+    except ValueError as exc:
+        raise RuntimeError("qBittorrent info was not JSON") from exc
+    return [item for item in data or [] if isinstance(item, dict)]
+
+
+def default_save_path(base_url, username, password):
+    """The instance's default save path, or "" when it cannot be read.
+
+    The push uses it as the base of the per-scene folder; a failure here only
+    costs the exact save-path match, not the push.
+    """
+    try:
+        cookie = _login(base_url, username, password)
+        status, body, _ = net.request(
+            f"{base_url}/api/v2/app/preferences",
+            headers={"Cookie": cookie},
+            timeout=10,
+        )
+        data = json.loads(body) if status == 200 else None
+        return str((data or {}).get("save_path") or "").strip()
+    except Exception:
+        return ""
+
+
 def push(base_url, username, password, source, savepath=""):
-    """Add one torrent; raises PluginError unless qBittorrent accepted it."""
+    """Add one torrent; raises PluginError unless qBittorrent accepted it.
+
+    Returns what the client said about the new torrent: qBittorrent 5.3 may
+    answer with its id (the summary's `added_torrent_ids`), older versions say
+    only "Ok." and leave it to the caller to find the torrent afterwards.
+    """
     cookie = _login(base_url, username, password)
 
     form_data = {"urls": source}
     if savepath:
         form_data["savepath"] = savepath
+        # Automatic torrent management would move the torrent to its
+        # category's path and ignore the save path the ledger records.
+        form_data["autoTMM"] = "false"
 
     status, body, _ = net.request(
         f"{base_url}/api/v2/torrents/add",
@@ -70,6 +123,7 @@ def push(base_url, username, password, source, savepath=""):
     # means the torrent was queued and will appear a moment later. Only a
     # summary where everything failed counts as a failure.
     accepted = 200 <= status < 300
+    added = ""
     if accepted and status == 202:
         try:
             summary = json.loads(body)
@@ -78,6 +132,9 @@ def push(base_url, username, password, source, savepath=""):
                 and int(summary.get("pending_count") or 0) == 0
                 and int(summary.get("success_count") or 0) == 0
             )
+            ids = summary.get("added_torrent_ids") or []
+            if isinstance(ids, list) and ids and isinstance(ids[0], str):
+                added = ids[0]
         except (AttributeError, TypeError, ValueError):
             pass
     elif accepted and status == 200:
@@ -92,3 +149,4 @@ def push(base_url, username, password, source, savepath=""):
             "qb.addFailed", status=status, detail=body[:200]
         )
     log.info(f"Pushed to qBittorrent: {source[:60]}...")
+    return {"hash": added}

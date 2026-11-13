@@ -473,15 +473,27 @@ class QbittorrentAddTest(unittest.TestCase):
             (status, body, {}),
         ]
         with mock.patch.object(net, "request", side_effect=responses):
-            qbittorrent.push("http://qb:8080", "u", "p", "magnet:?xt=abc", "")
+            return qbittorrent.push(
+                "http://qb:8080", "u", "p", "magnet:?xt=abc", ""
+            )
 
     def test_a_queued_202_is_a_success(self):
         # qBittorrent 5.3 answers with 202 before the torrent appears.
-        self.write(
+        result = self.write(
             202,
             '{"added_torrent_ids":[],"failure_count":0,'
             '"pending_count":1,"success_count":0}',
         )
+        # Nothing to identify yet: the caller falls back to the magnet.
+        self.assertEqual(result, {"hash": ""})
+
+    def test_a_202_with_an_id_names_the_torrent(self):
+        result = self.write(
+            202,
+            '{"added_torrent_ids":["abc123"],"failure_count":0,'
+            '"pending_count":0,"success_count":1}',
+        )
+        self.assertEqual(result, {"hash": "abc123"})
 
     def test_a_202_where_every_item_failed_is_an_error(self):
         with self.assertRaises(PluginError) as caught:

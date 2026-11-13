@@ -21,6 +21,7 @@ PARAMS = {
     "indexer.unsupported": ("type",),
     "push.noSource": (),
     "push.unsupportedURL": (),
+    "push.alreadyDownloading": ("status",),
     "qb.loginFailed": ("status", "detail"),
     "qb.noCookie": (),
     "qb.addFailed": ("status", "detail"),

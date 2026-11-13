@@ -65,6 +65,28 @@ class TransmissionPushTest(unittest.TestCase):
             {"filename": "magnet:?xt=abc", "download-dir": "/downloads"},
         )
 
+    def test_the_answer_names_the_torrent(self):
+        body = (
+            '{"result": "success", "arguments": {"torrent-added":'
+            ' {"hashString": "abc123", "id": 7, "name": "x"}}}'
+        )
+        with mock.patch.object(
+            transmission.net, "request", return_value=(200, body, {})
+        ):
+            result = transmission.push("http://t:9091", "", "", "magnet:?x")
+        self.assertEqual(result, {"hash": "abc123", "id": 7})
+
+    def test_a_duplicate_still_names_the_torrent(self):
+        body = (
+            '{"result": "success", "arguments": {"torrent-duplicate":'
+            ' {"hashString": "dup", "id": 8}}}'
+        )
+        with mock.patch.object(
+            transmission.net, "request", return_value=(200, body, {})
+        ):
+            result = transmission.push("http://t:9091", "", "", "magnet:?x")
+        self.assertEqual(result, {"hash": "dup", "id": 8})
+
     def test_a_rejected_add_is_an_error(self):
         with mock.patch.object(
             transmission.net,

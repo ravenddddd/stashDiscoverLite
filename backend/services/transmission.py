@@ -78,8 +78,68 @@ def _payload(body):
     return data if isinstance(data, dict) else None
 
 
+STATUS_FIELDS = (
+    "id",
+    "hashString",
+    "name",
+    "percentDone",
+    "rateDownload",
+    "eta",
+    "status",
+    "downloadDir",
+    "error",
+    "errorString",
+)
+
+
+def statuses(base_url, username, password, hashes=None):
+    """The torrents' current state, one dict each (`torrent-get`).
+
+    `hashes` narrows the answer to the torrents the ledger tracks; without it
+    every torrent comes back, which is what an untracked row needs to be
+    claimed by download directory or name.
+    """
+    arguments = {"fields": list(STATUS_FIELDS)}
+    wanted = [str(item) for item in (hashes or []) if str(item or "").strip()]
+    if wanted:
+        arguments["ids"] = wanted
+    status, body = call(
+        base_url,
+        username,
+        password,
+        {"method": "torrent-get", "arguments": arguments},
+    )
+    data = _payload(body)
+    if status != 200 or data is None or str(data.get("result") or "") != "success":
+        raise RuntimeError("transmission status read failed: HTTP {}".format(status))
+    torrents = (data.get("arguments") or {}).get("torrents") or []
+    return [item for item in torrents if isinstance(item, dict)]
+
+
+def default_save_path(base_url, username, password):
+    """The daemon's download directory, or "" when it cannot be read."""
+    try:
+        status, body = call(
+            base_url,
+            username,
+            password,
+            {"method": "session-get"},
+            timeout=10,
+        )
+        data = _payload(body) if status == 200 else None
+        return str(
+            ((data or {}).get("arguments") or {}).get("download-dir") or ""
+        ).strip()
+    except Exception:
+        return ""
+
+
 def push(base_url, username, password, source, savepath=""):
-    """Add one torrent; raises PluginError unless Transmission accepted it."""
+    """Add one torrent; raises PluginError unless Transmission accepted it.
+
+    The answer names the torrent (`torrent-added`, or `torrent-duplicate` when
+    it was already there): its `hashString` is what the ledger records.
+    """
     args = {"filename": source}
     if savepath:
         args["download-dir"] = savepath
@@ -97,4 +157,16 @@ def push(base_url, username, password, source, savepath=""):
             status=status,
             detail=(result or body[:100] or "error"),
         )
+    arguments = data.get("arguments") or {}
+    added = (
+        arguments.get("torrent-added")
+        or arguments.get("torrent-duplicate")
+        or {}
+    )
     log.info("Transmission accepted the torrent")
+    if not isinstance(added, dict):
+        return {}
+    return {
+        "hash": str(added.get("hashString") or ""),
+        "id": added.get("id") or "",
+    }

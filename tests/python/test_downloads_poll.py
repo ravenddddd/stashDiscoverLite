@@ -1,0 +1,215 @@
+"""The heartbeat's refresh of the download ledger."""
+
+import pathlib
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from backend.services import downloader, downloads_poll  # noqa: E402
+from backend.store import db, downloads, schema  # noqa: E402
+
+SCENE = "scene-1"
+KEY = "https://box.test/graphql:scene-1"
+
+
+class FakeProvider:
+    def __init__(self, items):
+        self.items = list(items)
+        self.calls = []
+
+    def statuses(self, _url, _user, _password, hashes=None):
+        self.calls.append(list(hashes or []))
+        if not hashes:
+            return list(self.items)
+        wanted = {str(item).lower() for item in hashes}
+        return [
+            item
+            for item in self.items
+            if str(item.get("hash") or item.get("hashString") or "").lower()
+            in wanted
+        ]
+
+
+class BrokenProvider:
+    def statuses(self, *_args, **_kwargs):
+        raise RuntimeError("connection refused")
+
+
+class PollTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+        self.conn = db.connect(db.db_path(self.dir))
+        self.addCleanup(self.conn.close)
+        schema.ensure_schema(self.conn)
+        # The polled provider's own keys, not the selected type's: the
+        # fixture keeps qB configured and leaves Transmission empty.
+        self.cfg = {"qbittorrentUrl": "http://qb:8080"}
+
+    def seed(self, status="downloading", provider="qbittorrent", **extra):
+        downloads.record(
+            self.conn,
+            KEY,
+            provider,
+            "magnet:?xt=abc",
+            extra.get("title", "ABC-002"),
+            extra.get("save_path", "/downloads/sdl-ABC-002"),
+            extra.get("hash", "hash1"),
+            "",
+            status,
+        )
+        return downloads.get(self.conn, KEY)
+
+    def poll(self, provider):
+        with mock.patch.object(
+            downloader,
+            "provider_endpoint",
+            lambda _cfg, name: (f"http://{name}:1", "", ""),
+        ), mock.patch.object(
+            downloader, "provider_module", lambda _name: provider
+        ):
+            return downloads_poll.refresh(self.conn, self.cfg)
+
+    def test_a_downloading_row_takes_the_client_state(self):
+        self.seed()
+        active = self.poll(
+            FakeProvider(
+                [
+                    {
+                        "hash": "HASH1",
+                        "name": "ABC-002",
+                        "state": "downloading",
+                        "progress": 0.42,
+                        "dlspeed": 2048,
+                        "eta": 90,
+                        "content_path": "/downloads/sdl-ABC-002/file.mkv",
+                        "save_path": "/downloads/sdl-ABC-002",
+                    }
+                ]
+            )
+        )
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["status"], "downloading")
+        self.assertAlmostEqual(row["progress"], 0.42)
+        self.assertEqual(row["dlspeed"], 2048)
+        self.assertEqual(row["eta"], 90)
+        self.assertTrue(row["checked_at"] > 0)
+        self.assertTrue(active)
+
+    def test_completion_stamps_the_time_and_stops_watching(self):
+        self.seed()
+        active = self.poll(
+            FakeProvider([{"hash": "HASH1", "state": "uploading", "progress": 1}])
+        )
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["status"], "done")
+        self.assertTrue(row["completed_at"] > 0)
+        self.assertFalse(active)
+
+    def test_a_torrent_the_client_lost_is_an_error(self):
+        self.seed()
+        self.poll(FakeProvider([]))
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["status"], "error")
+        self.assertEqual(row["error"], "missing")
+
+    def test_an_untracked_row_is_claimed_by_its_save_folder(self):
+        self.seed(status="untracked", hash="")
+        self.poll(
+            FakeProvider(
+                [
+                    {
+                        "hash": "HASH9",
+                        "name": "something else",
+                        "state": "downloading",
+                        "progress": 0.2,
+                        "save_path": "/downloads/sdl-ABC-002",
+                    }
+                ]
+            )
+        )
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["torrent_hash"], "hash9")
+        self.assertEqual(row["status"], "downloading")
+        self.assertAlmostEqual(row["progress"], 0.2)
+
+    def test_an_untracked_row_falls_back_to_the_release_name(self):
+        self.seed(status="untracked", hash="", title="ABC-002 The Scene")
+        self.poll(
+            FakeProvider(
+                [
+                    {
+                        "hash": "HASH7",
+                        "name": "ABC-002 The Scene",
+                        "state": "downloading",
+                        "save_path": "/elsewhere",
+                    }
+                ]
+            )
+        )
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["torrent_hash"], "hash7")
+
+    def test_transmission_values_are_mapped(self):
+        self.seed(provider="transmission", hash="tr1")
+        self.poll(
+            FakeProvider(
+                [
+                    {
+                        "hashString": "TR1",
+                        "name": "ABC-002",
+                        "percentDone": 0.5,
+                        "rateDownload": 10,
+                        "eta": 20,
+                        "status": 4,
+                        "downloadDir": "/downloads/sdl-ABC-002",
+                    }
+                ]
+            )
+        )
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["status"], "downloading")
+        self.assertAlmostEqual(row["progress"], 0.5)
+        self.assertEqual(row["dlspeed"], 10)
+
+    def test_a_provider_without_settings_unlocks_the_row(self):
+        self.seed(provider="transmission")
+        # No transmission URL in the config: the row goes unknown, retryable,
+        # and no request is made for it.
+        provider = FakeProvider([])
+        with mock.patch.object(
+            downloader, "provider_module", lambda _name: provider
+        ):
+            downloads_poll.refresh(self.conn, self.cfg)
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["status"], "unknown")
+        self.assertEqual(row["error"], "not configured")
+        self.assertEqual(provider.calls, [])
+
+    def test_a_provider_that_cannot_be_reached_keeps_its_rows(self):
+        self.seed()
+        active = self.poll(BrokenProvider())
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["status"], "downloading")
+        self.assertEqual(row["error"], "")
+        self.assertTrue(active)
+
+    def test_nothing_watched_means_no_query(self):
+        self.seed(status="done")
+        provider = FakeProvider([])
+        self.assertFalse(self.poll(provider))
+        self.assertEqual(provider.calls, [])
+
+
+class WakeTest(unittest.TestCase):
+    def test_the_push_wakes_the_heartbeat_once(self):
+        with tempfile.TemporaryDirectory() as folder:
+            downloads_poll.wake(folder)
+            self.assertTrue(downloads_poll.take_wake(folder))
+            self.assertFalse(downloads_poll.take_wake(folder))

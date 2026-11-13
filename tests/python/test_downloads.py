@@ -1,0 +1,244 @@
+"""The download ledger, and the push that writes it."""
+
+import os
+import pathlib
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from backend.errors import PluginError  # noqa: E402
+from backend.ops import push as push_ops  # noqa: E402
+from backend.services import downloader  # noqa: E402
+from backend.store import db, downloads, schema  # noqa: E402
+
+ENDPOINT = "https://stashdb.org/graphql"
+SCENE = "6f2c8f5e-0000-4000-8000-000000000001"
+CFG = {
+    "downloaderType": "qbittorrent",
+    "qbittorrentUrl": "http://qb:8080",
+    "qbittorrentUsername": "u",
+    "qbittorrentPassword": "p",
+}
+MAGNET = (
+    "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
+    "&dn=ABC-002"
+)
+
+
+class PushCtx:
+    """The part of Ctx the push handler reads, with a plugin directory."""
+
+    def __init__(self, plugin_dir, config, args):
+        self.plugin_dir = plugin_dir
+        self._config = config
+        self._args = args
+
+    @property
+    def config(self):
+        return self._config
+
+    def arg(self, key, default=""):
+        return self._args.get(key, default)
+
+
+class DownloadsStoreTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.conn = db.connect(db.db_path(self._tmp.name))
+        self.addCleanup(self.conn.close)
+        schema.ensure_schema(self.conn)
+
+    def record(self, status="downloading", **extra):
+        return downloads.record(
+            self.conn,
+            "e:s",
+            "qbittorrent",
+            "magnet:?xt=abc",
+            "ABC-002",
+            "/downloads/sdl-ABC-002",
+            extra.get("torrent_hash", "abc"),
+            extra.get("torrent_id", ""),
+            status,
+        )
+
+    def test_the_schema_has_the_ledger(self):
+        columns = {
+            row[1]
+            for row in self.conn.execute("PRAGMA table_info(downloads)")
+        }
+        self.assertIn("scene_key", columns)
+        self.assertIn("torrent_hash", columns)
+        self.assertIn("imported_at", columns)
+
+    def test_a_row_round_trips(self):
+        row = self.record()
+        self.assertEqual(row["scene_key"], "e:s")
+        self.assertEqual(row["provider"], "qbittorrent")
+        self.assertEqual(row["status"], "downloading")
+
+    def test_a_live_row_locks_the_scene(self):
+        self.record()
+        self.assertIsNotNone(downloads.active(self.conn, "e:s"))
+
+    def test_an_untracked_row_still_locks(self):
+        # A push whose identity could not be read is still a download.
+        self.record(status="untracked", torrent_hash="")
+        self.assertIsNotNone(downloads.active(self.conn, "e:s"))
+
+    def test_a_failed_row_does_not_lock(self):
+        self.record(status="error")
+        self.assertIsNone(downloads.active(self.conn, "e:s"))
+
+    def test_a_retry_resets_the_previous_attempt(self):
+        self.record()
+        downloads.update(
+            self.conn,
+            "e:s",
+            {"status": "done", "progress": 1.0, "error": "old"},
+        )
+        row = self.record(status="downloading")
+        self.assertEqual(row["status"], "downloading")
+        self.assertEqual(row["progress"], 0)
+        self.assertEqual(row["error"], "")
+
+    def test_clear_removes_the_row_and_lifts_the_lock(self):
+        self.record()
+        self.assertEqual(downloads.clear(self.conn, "e:s"), 1)
+        self.assertIsNone(downloads.active(self.conn, "e:s"))
+
+    def test_listing_narrows_to_the_requested_scenes(self):
+        self.record()
+        downloads.record(
+            self.conn, "e:other", "qbittorrent", "", "", "", "h", "", "done"
+        )
+        rows = downloads.listing(self.conn, ["e:s"])
+        self.assertEqual([row["scene_key"] for row in rows], ["e:s"])
+
+
+class PushLedgerTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+
+    def run_push(self, args, pushed=None, default_path="/downloads"):
+        ctx = PushCtx(self.dir, CFG, args)
+        with mock.patch.object(
+            downloader, "default_save_path", return_value=default_path
+        ), mock.patch.object(
+            downloader,
+            "push",
+            return_value=pushed if pushed is not None else {"hash": ""},
+        ) as push:
+            result = push_ops.run(ctx)
+        return push, result
+
+    def row(self, scene_key="%s:%s" % (ENDPOINT, SCENE)):
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            return downloads.get(conn, scene_key.lower())
+        finally:
+            conn.close()
+
+    def scene_args(self, **extra):
+        return {
+            "endpoint": ENDPOINT,
+            "scene_id": SCENE,
+            "title": "ABC-002 · Messy Massage",
+            "code": "ABC-002",
+            "magnet": MAGNET,
+            **extra,
+        }
+
+    def test_a_push_records_the_scene_and_its_identity(self):
+        push, result = self.run_push(self.scene_args())
+        self.assertTrue(result["tracked"])
+        self.assertEqual(result["status"], "downloading")
+        row = self.row()
+        self.assertEqual(row["provider"], "qbittorrent")
+        self.assertEqual(row["status"], "downloading")
+        self.assertEqual(
+            row["torrent_hash"],
+            "0123456789abcdef0123456789abcdef01234567",
+        )
+        self.assertEqual(row["title"], "ABC-002 · Messy Massage")
+
+    def test_the_torrent_gets_a_folder_of_its_own(self):
+        push, _result = self.run_push(self.scene_args())
+        folder = push.call_args[0][2]
+        self.assertEqual(folder, os.path.join("/downloads", "sdl-ABC-002"))
+
+    def test_a_second_push_for_the_same_scene_is_refused(self):
+        self.run_push(self.scene_args())
+        with self.assertRaises(PluginError) as caught:
+            self.run_push(self.scene_args())
+        self.assertEqual(caught.exception.code, "push.alreadyDownloading")
+
+    def test_a_failed_download_may_be_retried_and_overwrites_the_row(self):
+        self.run_push(self.scene_args())
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            key = ("%s:%s" % (ENDPOINT, SCENE)).lower()
+            downloads.update(conn, key, {"status": "error"})
+        finally:
+            conn.close()
+        _push, result = self.run_push(self.scene_args())
+        self.assertEqual(result["status"], "downloading")
+
+    def test_a_link_without_a_hash_is_untracked(self):
+        _push, result = self.run_push(
+            self.scene_args(magnet="", link="http://jackett/dl/x.torrent"),
+            pushed={},
+        )
+        self.assertFalse(result["tracked"])
+        self.assertEqual(result["status"], "untracked")
+        self.assertEqual(self.row()["status"], "untracked")
+
+    def test_a_push_without_a_scene_writes_no_row(self):
+        _push, result = self.run_push(
+            {"magnet": MAGNET, "title": "nothing"}
+        )
+        self.assertEqual(result["status"], "downloading")
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            self.assertEqual(downloads.listing(conn), [])
+        finally:
+            conn.close()
+
+    def test_no_default_path_still_pushes_without_a_folder(self):
+        push, _result = self.run_push(self.scene_args(), default_path="")
+        self.assertEqual(push.call_args[0][2], "")
+
+    def test_the_client_s_own_hash_wins(self):
+        _push, result = self.run_push(
+            self.scene_args(), pushed={"hash": "providerhash"}
+        )
+        self.assertEqual(result["torrent_hash"], "providerhash")
+
+
+class HashParseTest(unittest.TestCase):
+    def test_hex(self):
+        self.assertEqual(
+            downloader.torrent_hash_from_source(MAGNET),
+            "0123456789abcdef0123456789abcdef01234567",
+        )
+
+    def test_base32(self):
+        # "abcdefghijklmnopqrstuvwxyz234567" decodes to the same 20 bytes.
+        source = "magnet:?xt=urn:btih:ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+        self.assertEqual(
+            downloader.torrent_hash_from_source(source),
+            "00443214c74254b635cf84653a56d7c675be77df",
+        )
+
+    def test_a_torrent_url_names_no_hash(self):
+        self.assertEqual(
+            downloader.torrent_hash_from_source("http://x/y.torrent"), ""
+        )

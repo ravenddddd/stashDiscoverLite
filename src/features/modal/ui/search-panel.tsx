@@ -72,6 +72,7 @@ import {
   setSearchLoading,
   useModalSearch,
 } from "../search-state";
+import { type DownloadRow, listDownloads, sceneKeyOf } from "@/api/downloads";
 
 interface SearchResults {
   items: SearchResource[];
@@ -222,9 +223,27 @@ function CopyMagnetButton(props: { magnet: string }): unknown {
   );
 }
 
+/** The statuses that do not lock: a failed or lost download may be retried. */
+const RETRYABLE_DOWNLOAD = new Set<string>(["error", "unknown"]);
+
+/** The catalog key of the label a locked push shows. */
+function lockedLabelKey(status: string): string {
+  if (status === "downloading") return "search.lockedDownloading";
+  if (status === "done" || status === "importing") return "search.lockedDone";
+  if (status === "imported") return "search.lockedImported";
+  return "search.lockedUntracked";
+}
+
 function PushButton(props: {
   magnet?: string | null;
   link?: string | null;
+  title?: string | null;
+  /** The scene the push is for; a push without one is not tracked. */
+  scene: { endpoint: string; sceneId: string; code: string } | null;
+  /** The scene's ledger row, when it already has a download. */
+  download: DownloadRow | null;
+  /** The push landed: the panel re-reads the row. */
+  onPushed(): void;
 }): unknown {
   const [state, setState] = React.useState<"idle" | "pushing" | "ok" | "err">(
     "idle"
@@ -232,10 +251,14 @@ function PushButton(props: {
   const onClick = () => {
     if (state !== "idle" && state !== "err") return;
     setState("pushing");
-    runPluginOp<{ downloader?: string }>({
+    runPluginOp<{ downloader?: string; tracked?: boolean }>({
       mode: "push_download",
       magnet: props.magnet ?? "",
       link: props.link ?? "",
+      endpoint: props.scene?.endpoint ?? "",
+      scene_id: props.scene?.sceneId ?? "",
+      title: props.title ?? "",
+      code: props.scene?.code ?? "",
     }).then(
       (result: { downloader?: string } | null | undefined) => {
         setState("ok");
@@ -243,6 +266,7 @@ function PushButton(props: {
         handlers?.toast(
           t("search.pushSucceeded", name ? { downloader: name } : undefined)
         );
+        props.onPushed();
         setTimeout(() => setState("idle"), 2500);
       },
       (error: unknown) => {
@@ -255,6 +279,17 @@ function PushButton(props: {
       }
     );
   };
+
+  // One download per scene: a live row locks the push, while search, copy and
+  // the source link keep working.
+  if (props.download && !RETRYABLE_DOWNLOAD.has(props.download.status)) {
+    const locked = t(lockedLabelKey(props.download.status));
+    return (
+      <Badge variant="secondary" className="sdl-push-locked" title={locked}>
+        {locked}
+      </Badge>
+    );
+  }
 
   const label =
     state === "pushing"
@@ -299,6 +334,11 @@ function ResultRow(props: {
   hiddenColumns: ColumnKey[];
   /** The downloader switch: off means there is nowhere to push to. */
   downloaderOn: boolean;
+  /** The scene every result in this panel belongs to. */
+  scene: { endpoint: string; sceneId: string; code: string } | null;
+  /** The scene's download, when it already has one. */
+  download: DownloadRow | null;
+  onPushed(): void;
 }): unknown {
   const res = props.res;
   const shows = (key: ColumnKey) => !props.hiddenColumns.includes(key);
@@ -382,7 +422,14 @@ function ResultRow(props: {
           </Button>
         ) : null}
         {props.downloaderOn && (res.magnet || res.link) ? (
-          <PushButton magnet={res.magnet} link={res.link} />
+          <PushButton
+            magnet={res.magnet}
+            link={res.link}
+            title={res.title}
+            scene={props.scene}
+            download={props.download}
+            onPushed={props.onPushed}
+          />
         ) : null}
       </td>
     </tr>
@@ -406,6 +453,44 @@ function Notices(props: { notices: SearchNotice[] }): unknown {
 
 export function SearchPanel(): unknown {
   const store = useModalSearch();
+  const targetItem = store.target?.item as
+    | { endpoint?: unknown; scene?: { id?: unknown; code?: unknown } }
+    | null
+    | undefined;
+  const targetScene = store.target?.scene ?? null;
+  const sceneEndpoint = String(targetItem?.endpoint ?? "");
+  const rawSceneId = targetItem?.scene?.id;
+  const sceneId =
+    rawSceneId !== undefined && rawSceneId !== null ? String(rawSceneId) : "";
+  const scene =
+    sceneEndpoint && sceneId
+      ? {
+          endpoint: sceneEndpoint,
+          sceneId,
+          code: String(targetScene?.code ?? targetItem?.scene?.code ?? ""),
+        }
+      : null;
+  const sceneKey = scene ? sceneKeyOf(scene.endpoint, scene.sceneId) : "";
+  const [download, setDownload] = React.useState<DownloadRow | null>(null);
+  const [downloadTick, setDownloadTick] = React.useState(0);
+  React.useEffect(() => {
+    if (!sceneKey) {
+      setDownload(null);
+      return;
+    }
+    let live = true;
+    listDownloads([sceneKey])
+      .then((rows) => {
+        if (live) setDownload(rows[0] ?? null);
+      })
+      .catch(() => {
+        // A failed read must not hide the push: an unknown lock is no lock.
+        if (live) setDownload(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [sceneKey, downloadTick]);
 
   const [input, setInput] = React.useState("");
   const [candidates, setCandidates] = React.useState<SearchQuery[]>([]);
@@ -811,6 +896,9 @@ export function SearchPanel(): unknown {
                       res={res}
                       hiddenColumns={hiddenColumns}
                       downloaderOn={integrations.downloader}
+                      scene={scene}
+                      download={download}
+                      onPushed={() => setDownloadTick((tick) => tick + 1)}
                     />
                   ))}
                 </tbody>

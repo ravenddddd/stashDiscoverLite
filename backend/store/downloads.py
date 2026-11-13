@@ -1,0 +1,170 @@
+"""The download ledger: one row per scene the reader pushed to a downloader.
+
+A row is the scene's identity, the provider that took the torrent, the
+torrent's own identity (hash or the provider's id), the folder it was given,
+and the last state seen. It is written by `push` and refreshed by the
+heartbeat; the downloads view and the automatic import read it.
+
+One row per scene, not per torrent: a scene is allowed one download at a time
+(`active` is what the push path checks), so a retry overwrites the row. The
+`status` column is the mapped state — `downloading`, `done`, `importing`,
+`imported`, `error`, `untracked` or `unknown`; `state` keeps the provider's
+raw word, which is what a bug report needs.
+"""
+
+from . import db
+
+# The states a scene can be in. `untracked` means the push landed but its
+# torrent identity could not be read (an old qB with only a .torrent link);
+# the heartbeat still tries to claim it by save path or name.
+STATUSES = (
+    "downloading",
+    "done",
+    "importing",
+    "imported",
+    "error",
+    "untracked",
+    "unknown",
+)
+
+# A row in one of these does not block a new push: the download failed or the
+# torrent disappeared, and the reader is allowed to try again.
+RETRYABLE = ("error", "unknown")
+
+_COLUMNS = (
+    "scene_key, provider, source, title, save_path, torrent_hash, torrent_id,"
+    " status, state, progress, dlspeed, eta, content_path, error, added_at,"
+    " checked_at, completed_at, imported_at"
+)
+
+
+def _row(row):
+    if row is None:
+        return None
+    keys = [name.strip() for name in _COLUMNS.split(",")]
+    return dict(zip(keys, row))
+
+
+def get(conn, scene_key):
+    """The scene's row, or None."""
+    return _row(
+        conn.execute(
+            "SELECT {} FROM downloads WHERE scene_key=?".format(_COLUMNS),
+            (scene_key,),
+        ).fetchone()
+    )
+
+
+def active(conn, scene_key):
+    """The row that keeps this scene locked, or None.
+
+    A failed or vanished download (`error`, `unknown`) does not lock: the
+    reader may push again, which overwrites the row.
+    """
+    row = get(conn, scene_key)
+    if row is None or row["status"] in RETRYABLE:
+        return None
+    return row
+
+
+def record(
+    conn,
+    scene_key,
+    provider,
+    source,
+    title,
+    save_path,
+    torrent_hash="",
+    torrent_id="",
+    status="untracked",
+):
+    """Writes a fresh push: the new attempt's state, not the old row's.
+
+    A retry is the same scene again, so the previous attempt's progress,
+    error and timestamps are reset rather than merged.
+    """
+    if status not in STATUSES:
+        status = "untracked"
+    now = db.now_ms()
+    with conn:
+        conn.execute(
+            "INSERT INTO downloads({columns})"
+            " VALUES(?, ?, ?, ?, ?, ?, ?, ?, '', 0, 0, 0, '', '', ?, 0, 0, 0)"
+            " ON CONFLICT(scene_key) DO UPDATE SET"
+            " provider=excluded.provider, source=excluded.source,"
+            " title=excluded.title, save_path=excluded.save_path,"
+            " torrent_hash=excluded.torrent_hash,"
+            " torrent_id=excluded.torrent_id, status=excluded.status,"
+            " state='', progress=0, dlspeed=0, eta=0, content_path='',"
+            " error='', added_at=excluded.added_at, checked_at=0,"
+            " completed_at=0, imported_at=0".format(columns=_COLUMNS),
+            (
+                scene_key,
+                provider,
+                source,
+                title,
+                save_path,
+                torrent_hash,
+                torrent_id,
+                status,
+                now,
+            ),
+        )
+    return get(conn, scene_key)
+
+
+def update(conn, scene_key, values):
+    """Applies the poller's answer to a row; the caller commits nothing extra."""
+    allowed = {
+        key: value
+        for key, value in (values or {}).items()
+        if key
+        in (
+            "torrent_hash",
+            "torrent_id",
+            "status",
+            "state",
+            "progress",
+            "dlspeed",
+            "eta",
+            "content_path",
+            "error",
+            "checked_at",
+            "completed_at",
+            "imported_at",
+        )
+    }
+    if not allowed:
+        return get(conn, scene_key)
+    assignments = ", ".join("{} = ?".format(key) for key in allowed)
+    with conn:
+        conn.execute(
+            "UPDATE downloads SET {} WHERE scene_key=?".format(assignments),
+            list(allowed.values()) + [scene_key],
+        )
+    return get(conn, scene_key)
+
+
+def clear(conn, scene_key):
+    """Removes the row (the reader's "stop tracking"); returns rows removed."""
+    with conn:
+        cursor = conn.execute(
+            "DELETE FROM downloads WHERE scene_key=?", (scene_key,)
+        )
+    return cursor.rowcount
+
+
+def listing(conn, scene_keys=None):
+    """Rows newest first; `scene_keys` narrows the read."""
+    sql = "SELECT {} FROM downloads".format(_COLUMNS)
+    params = []
+    if scene_keys:
+        keys = [str(key) for key in scene_keys if str(key)]
+        if not keys:
+            return []
+        sql += " WHERE scene_key IN ({})".format(
+            ",".join("?" for _ in keys)
+        )
+        params = keys
+    sql += " ORDER BY added_at DESC, scene_key"
+    return [_row(row) for row in conn.execute(sql, params)]

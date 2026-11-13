@@ -2108,3 +2108,112 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   margin-right: 0.35rem;
   vertical-align: -0.08em;
 }
+
+/* The downloads view: rows read from the plugin's ledger (the heartbeat
+   refreshes them; the page never asks a downloader). Surfaces and separators
+   come from currentColor, like the rest of the page, so a theme follows. */
+.sdl-dl {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 4px;
+}
+.sdl-dl-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sdl-dl-head h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0;
+  text-transform: uppercase;
+}
+.sdl-dl-summary {
+  font-size: 13px;
+  opacity: 0.75;
+}
+.sdl-dl-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sdl-dl-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid rgba(128, 128, 128, 0.5);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.sdl-dl-filter.on {
+  background: var(--primary, #2b74bd);
+  border-color: var(--primary, #2b74bd);
+  color: #fff;
+}
+.sdl-dl-count {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+.sdl-dl-card {
+  border-radius: 6px;
+  background: rgba(128, 128, 128, 0.08);
+}
+.sdl-dl-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.22);
+}
+.sdl-dl-row:last-child {
+  border-bottom: 0;
+}
+.sdl-dl-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sdl-dl-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sdl-dl-meta {
+  font-size: 12.5px;
+  opacity: 0.7;
+  margin-top: 2px;
+}
+.sdl-dl-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+.sdl-dl-bar {
+  width: min(280px, 40vw);
+  height: 6px;
+  margin: 0;
+}
+.sdl-dl-speed,
+.sdl-dl-note {
+  font-size: 12.5px;
+  opacity: 0.8;
+}
+.sdl-dl-actions {
+  display: flex;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.sdl-dl-empty {
+  padding: 18px 4px;
+  font-size: 13px;
+  opacity: 0.8;
+}

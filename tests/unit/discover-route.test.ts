@@ -28,6 +28,9 @@ describe("the Discover page's address", () => {
     expect(viewFromPath("/plugins/stashDiscoverLite/settings")).toBe(
       "settings"
     );
+    expect(viewFromPath("/plugins/stashDiscoverLite/downloads")).toBe(
+      "downloads"
+    );
   });
 
   it("gives a view a clean address, for a link opened elsewhere", () => {
@@ -45,6 +48,9 @@ describe("the Discover page's address", () => {
     expect(viewHref("overview")).toContain("/plugins/stashDiscoverLite");
     expect(viewHref("settings")).toContain(
       "/plugins/stashDiscoverLite/settings"
+    );
+    expect(viewHref("downloads")).toContain(
+      "/plugins/stashDiscoverLite/downloads"
     );
   });
 

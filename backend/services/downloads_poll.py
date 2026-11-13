@@ -1,0 +1,254 @@
+"""Refresh the download ledger from the downloaders.
+
+Called by the resident heartbeat, never by a page. Each provider the ledger
+still watches is asked once for the states of the torrents it took: tracked
+rows by hash, and untracked ones against the provider's whole list, matched by
+the per-scene save folder the push gave them (or, failing that, by release
+name). Nothing here runs long work; a completed download only marks its row,
+and the import step is a separate task.
+
+A row's provider is the one it was pushed to, not the currently selected one:
+its keys come from `DOWNLOADER_KEYS[provider]`, so switching the default
+downloader leaves the old rows polling where they were.
+"""
+
+import os
+import re
+
+from .. import log
+from ..store import db, downloads
+from . import downloader
+
+# The states that still need watching. `done` waits for its import; `error`
+# and `unknown` are the reader's to retry.
+WATCHED = ("downloading", "untracked")
+
+# qBittorrent's torrent states.
+QB_DONE = {
+    "uploading",
+    "stalledUP",
+    "queuedUP",
+    "pausedUP",
+    "forcedUP",
+    "checkingUP",
+    "moving",
+}
+QB_ERROR = {"error", "missingFiles"}
+
+# Transmission's `status` enum: 5 is seed wait, 6 is seeding.
+TR_DONE = (5, 6)
+
+
+def _num(value, default=0.0):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _clamp(value):
+    return min(1.0, max(0.0, _num(value)))
+
+
+def _path(value):
+    """A save path compared the way two clients spell it, not byte for byte."""
+    return str(value or "").replace("\\", "/").rstrip("/").lower()
+
+
+def _name(value):
+    return re.sub(r"[^a-z0-9]+", " ", str(value or "").lower()).strip()
+
+
+def _qb_values(item):
+    state = str(item.get("state") or "")
+    status = (
+        "error"
+        if state.lower() in QB_ERROR
+        else "done"
+        if state.lower() in QB_DONE or _clamp(item.get("progress")) >= 1
+        else "downloading"
+    )
+    return {
+        "status": status,
+        "state": state,
+        "progress": _clamp(item.get("progress")),
+        "dlspeed": int(_num(item.get("dlspeed"))),
+        "eta": int(_num(item.get("eta"))),
+        "content_path": str(item.get("content_path") or ""),
+        "torrent_id": str(item.get("hash") or ""),
+    }
+
+
+def _tr_values(item):
+    error = int(_num(item.get("error")))
+    status_code = int(_num(item.get("status")))
+    status = (
+        "error"
+        if error
+        else "done"
+        if status_code in TR_DONE or _clamp(item.get("percentDone")) >= 1
+        else "downloading"
+    )
+    return {
+        "status": status,
+        "state": str(status_code),
+        "progress": _clamp(item.get("percentDone")),
+        "dlspeed": int(_num(item.get("rateDownload"))),
+        "eta": int(max(0, _num(item.get("eta")))),
+        "content_path": "",
+        "torrent_id": str(item.get("id") or ""),
+    }
+
+
+def _extract(provider, item):
+    """One client's torrent in the ledger's terms: hash, folder, name, state."""
+    if provider == "qbittorrent":
+        return {
+            "hash": str(item.get("hash") or "").lower(),
+            "save": _path(item.get("save_path") or item.get("content_path")),
+            "name": str(item.get("name") or ""),
+            "values": _qb_values(item),
+        }
+    return {
+        "hash": str(item.get("hashString") or "").lower(),
+        "save": _path(item.get("downloadDir")),
+        "name": str(item.get("name") or ""),
+        "values": _tr_values(item),
+    }
+
+
+def _apply(conn, row, extracted):
+    """Writes one provider answer onto the row; completion stamps the time."""
+    values = dict(extracted["values"])
+    if extracted["hash"]:
+        values["torrent_hash"] = extracted["hash"]
+    values["checked_at"] = db.now_ms()
+    if values["status"] == "error":
+        values["error"] = str(row.get("error") or "") or "failed"
+    else:
+        values["error"] = ""
+    if values["status"] == "done" and not row.get("completed_at"):
+        values["completed_at"] = db.now_ms()
+    downloads.update(conn, row["scene_key"], values)
+
+
+def _claim(row, items):
+    """An untracked row's torrent: by its save folder, else by release name."""
+    folder = _path(row.get("save_path"))
+    if folder:
+        for item in items:
+            if _path(item.get("save")) == folder:
+                return item
+    title = _name(row.get("title"))
+    if title:
+        for item in items:
+            if _name(item.get("name")) == title:
+                return item
+    return None
+
+
+WAKE_FILE = "downloads.wake"
+
+
+def wake(plugin_dir):
+    """Asks the heartbeat for a poll now instead of at its next idle tick.
+
+    The push is the moment a row appears; waiting up to a minute for the first
+    progress would read as broken. A file is the signal the daemon already
+    understands (it watches its own directory), and a lost write only means
+    the next scheduled tick.
+    """
+    if not plugin_dir:
+        return
+    try:
+        path = os.path.join(plugin_dir, "data", WAKE_FILE)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8"):
+            pass
+    except OSError:
+        pass
+
+
+def take_wake(plugin_dir):
+    """Consumes the wake signal; True when a poll was asked for."""
+    if not plugin_dir:
+        return False
+    path = os.path.join(plugin_dir, "data", WAKE_FILE)
+    try:
+        if os.path.exists(path):
+            os.remove(path)
+            return True
+    except OSError:
+        pass
+    return False
+
+
+def refresh(conn, cfg):
+    """One pass over the ledger; returns whether anything still needs watching.
+
+    A provider that cannot be reached leaves its rows as they are (the next
+    tick tries again); a provider that is no longer configured turns them
+    `unknown`, which is retryable — the reader can push again.
+    """
+    rows = [
+        row
+        for row in downloads.listing(conn)
+        if row["status"] in WATCHED
+    ]
+    if not rows:
+        return False
+    now = db.now_ms()
+    for provider in sorted({row["provider"] for row in rows}):
+        group = [row for row in rows if row["provider"] == provider]
+        module = downloader.provider_module(provider)
+        endpoint = downloader.provider_endpoint(cfg, provider)
+        if module is None or endpoint is None:
+            for row in group:
+                downloads.update(
+                    conn,
+                    row["scene_key"],
+                    {
+                        "status": "unknown",
+                        "error": "not configured",
+                        "checked_at": now,
+                    },
+                )
+            continue
+        hashes = [row["torrent_hash"] for row in group if row["torrent_hash"]]
+        untracked = [row for row in group if not row["torrent_hash"]]
+        try:
+            tracked = module.statuses(*endpoint, hashes) if hashes else []
+            recent = module.statuses(*endpoint) if untracked else []
+        except Exception as exc:  # a provider down is not a ledger change
+            log.warn("downloads: {} poll failed: {}".format(provider, exc))
+            continue
+        by_hash = {}
+        for item in tracked:
+            extracted = _extract(provider, item)
+            if extracted["hash"]:
+                by_hash[extracted["hash"]] = extracted
+        for row in group:
+            if row["torrent_hash"]:
+                extracted = by_hash.get(row["torrent_hash"].lower())
+                if extracted is None:
+                    downloads.update(
+                        conn,
+                        row["scene_key"],
+                        {
+                            "status": "error",
+                            "error": "missing",
+                            "checked_at": now,
+                        },
+                    )
+                else:
+                    _apply(conn, row, extracted)
+                continue
+            extracted = _claim(
+                row, [_extract(provider, item) for item in recent]
+            )
+            if extracted is not None:
+                _apply(conn, row, extracted)
+    remaining = [
+        row for row in downloads.listing(conn) if row["status"] in WATCHED
+    ]
+    return bool(remaining)

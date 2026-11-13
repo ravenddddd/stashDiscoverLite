@@ -4,7 +4,7 @@
  * The labels are catalog keys: the chrome formats them at render time, so a
  * language change needs no rebuild of this table.
  */
-import { faHouse, faPlayCircle, faUsers } from "@/native/stash";
+import { faDownload, faHouse, faPlayCircle, faUsers } from "@/native/stash";
 
 export interface NavView {
   id: string;
@@ -19,6 +19,7 @@ export const VIEWS: NavView[] = [
   // and its ranking); the mode tabs inside pick which.
   { id: "films", icon: faPlayCircle, label: "dp.nav.films" },
   { id: "performers", icon: faUsers, label: "dp.nav.performers" },
+  { id: "downloads", icon: faDownload, label: "dp.nav.downloads" },
 ];
 
 /** The films tab's internal views; they are what the address resolves to. */

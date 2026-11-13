@@ -78,6 +78,7 @@ import { PerfFilterView } from "./views/perf-panel";
 import { StudioFilterView } from "./views/studio-panel";
 import { TagFilterView } from "./views/tag-panel";
 import { PerformersView } from "./views/performers";
+import { DownloadsView } from "./views/downloads";
 import { SettingsView } from "@/features/settings/page";
 
 /** Re-renders the shell whenever `pageState` changes. */
@@ -179,6 +180,7 @@ const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
   trending: DrillView,
   cached: DrillView,
   performers: PerformersView,
+  downloads: DownloadsView,
   perfFilter: PerfFilterView,
   studioFilter: StudioFilterView,
   tagFilter: TagFilterView,
@@ -191,6 +193,7 @@ function ViewHost(): unknown {
   const Component = VIEW_COMPONENTS[view] || OverviewView;
   const noBox =
     view !== "settings" &&
+    view !== "downloads" &&
     !_dp.d.latest &&
     (_dp.err.latest as { sdlKind?: string } | null)?.sdlKind === "no-box";
   return (

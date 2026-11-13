@@ -845,3 +845,87 @@ describe("the search panel", () => {
     expect(document.querySelectorAll(".sdl-search-item")).toHaveLength(5);
   });
 });
+
+describe("the push lock", () => {
+  const sceneItem = {
+    endpoint: "https://box.test/graphql",
+    scene: { id: "s1", code: "SSIS-001" },
+  };
+  const result = {
+    title: "SSIS-001 the real one",
+    magnet: "magnet:?xt=urn:btih:abc",
+    seeders: 3,
+  };
+
+  it("locks the push when the scene already has a download", async () => {
+    mockOps({
+      store: () => ({
+        downloads: [
+          { scene_key: "https://box.test/graphql:s1", status: "downloading" },
+        ],
+      }),
+      search: () => ({ results: [result], count: 1, query: "SSIS-001" }),
+    });
+
+    await startSearch(sceneItem, { code: "SSIS-001", title: "A title" });
+    await settle();
+
+    const locked = document.querySelector(".sdl-push-locked");
+    expect(locked).not.toBeNull();
+    // English catalog: the row says where the download is, and there is no
+    // push button to press.
+    expect(locked?.textContent).toBe("Downloading");
+    const push = [
+      ...document.querySelectorAll(".sdl-search-item-actions button"),
+    ].find((node) => node.getAttribute("title") === "Push to DL");
+    expect(push).toBeUndefined();
+  });
+
+  it("still pushes from a failed download", async () => {
+    mockOps({
+      store: () => ({
+        downloads: [
+          { scene_key: "https://box.test/graphql:s1", status: "error" },
+        ],
+      }),
+      search: () => ({ results: [result], count: 1, query: "SSIS-001" }),
+    });
+
+    await startSearch(sceneItem, { code: "SSIS-001", title: "A title" });
+    await settle();
+
+    expect(document.querySelector(".sdl-push-locked")).toBeNull();
+    const push = [
+      ...document.querySelectorAll(".sdl-search-item-actions button"),
+    ].find((node) => node.getAttribute("title") === "Push to DL");
+    expect(push).not.toBeUndefined();
+  });
+
+  it("names the scene when it pushes", async () => {
+    mockOps({
+      store: () => ({ downloads: [] }),
+      search: () => ({ results: [result], count: 1, query: "SSIS-001" }),
+    });
+
+    await startSearch(sceneItem, { code: "SSIS-001", title: "A title" });
+    await settle();
+
+    const push = [
+      ...document.querySelectorAll(".sdl-search-item-actions button"),
+    ].find((node) => node.getAttribute("title") === "Push to DL");
+    await act(async () => {
+      push?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      await new Promise((done) => setTimeout(done, 0));
+    });
+
+    const call = runPluginOp.mock.calls.find(
+      ([args]) => (args as { mode?: string })?.mode === "push_download"
+    );
+    expect(call?.[0]).toMatchObject({
+      endpoint: "https://box.test/graphql",
+      scene_id: "s1",
+      title: "SSIS-001 the real one",
+      code: "SSIS-001",
+    });
+  });
+});

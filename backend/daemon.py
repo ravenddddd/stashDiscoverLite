@@ -57,6 +57,13 @@ DEFAULT_REFRESH_HOURS = 24
 HEARTBEAT_KEY = "heartbeat"
 DISPATCH_KEY = "dispatch"
 
+# The download ledger has its own clock: seconds while a torrent is moving,
+# a minute when the list is empty. A tick is one batch query per provider plus
+# a local write, so it can be much more frequent than the sync's five minutes.
+DOWNLOAD_ACTIVE_SECONDS = 5
+DOWNLOAD_IDLE_SECONDS = 60
+DOWNLOAD_ERROR_SECONDS = 30
+
 
 def read_version(plugin_dir):
     """The version line of the manifest, without a YAML dependency."""
@@ -161,6 +168,37 @@ def tick_once(runtime):
         conn.close()
 
 
+def poll_downloads(runtime):
+    """Refresh the download ledger; returns whether anything is still moving.
+
+    A failed read is the caller's to retry: an exception leaves the rows as
+    they are, and the loop backs off.
+    """
+    from backend.context import Ctx
+    from backend.services import downloads_poll
+    from backend.store import db, schema
+    from backend.store import downloads as ledger
+
+    fragment = {
+        "server_connection": runtime.get("connection") or {},
+        "args": {"mode": "store", "op": "sync.daemon", "payload": {}},
+    }
+    ctx = Ctx(fragment, runtime["plugin_dir"])
+    conn = db.connect(db.db_path(runtime["plugin_dir"]))
+    try:
+        schema.ensure_schema(conn)
+        # The settings read is a Stash call: skip it (and every provider) when
+        # the ledger has nothing to watch.
+        if not any(
+            row["status"] in downloads_poll.WATCHED
+            for row in ledger.listing(conn)
+        ):
+            return False
+        return downloads_poll.refresh(conn, ctx.stash.config())
+    finally:
+        conn.close()
+
+
 def run(runtime_path, sleep=time.sleep):
     with open(runtime_path, "r", encoding="utf-8") as handle:
         runtime = json.load(handle)
@@ -180,6 +218,9 @@ def run(runtime_path, sleep=time.sleep):
         signal.signal(getattr(signal, name, signal.SIGTERM), _stop)
 
     last_tick = None
+    last_download = None
+    download_gap = DOWNLOAD_IDLE_SECONDS
+    from backend.services.downloads_poll import take_wake
     while not stopping["value"]:
         if control and os.path.exists(control):
             break
@@ -195,6 +236,22 @@ def run(runtime_path, sleep=time.sleep):
             except Exception:  # a bad tick must not take the worker down
                 traceback.print_exc()
             last_tick = now
+        # Only a runtime with a Stash connection can read the downloader
+        # settings; without one there is nothing to poll. A push wakes the
+        # loop so its first progress does not wait for the idle gap.
+        woken = runtime.get("connection") and take_wake(plugin_dir)
+        if runtime.get("connection") and (
+            woken or last_download is None or now - last_download >= download_gap
+        ):
+            try:
+                active = poll_downloads(runtime)
+                download_gap = (
+                    DOWNLOAD_ACTIVE_SECONDS if active else DOWNLOAD_IDLE_SECONDS
+                )
+            except Exception:  # a provider down is not a dead worker
+                traceback.print_exc()
+                download_gap = DOWNLOAD_ERROR_SECONDS
+            last_download = now
         sleep(slice_seconds)
     return 0
 

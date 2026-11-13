@@ -1,11 +1,15 @@
 """The downloader provider the settings name.
 
-qBittorrent and Transmission. `push` reads the generic downloader keys, so
-both providers take the same URL/account/password and source.
+qBittorrent and Transmission. `push` reads the provider's own keys, so both
+stay configured while the type switches; the pushes are the only place the
+plugin talks to a downloader.
 """
 
+import base64
+import re
+
 from ..errors import PluginError
-from ..settings import downloader_keys, downloader_type
+from ..settings import DOWNLOADER_KEYS, downloader_keys, downloader_type
 from . import qbittorrent, transmission
 
 PROVIDERS = {"qbittorrent": qbittorrent, "transmission": transmission}
@@ -44,3 +48,78 @@ def endpoint(cfg):
 def push(cfg, source, savepath=""):
     url, username, password = endpoint(cfg)
     return provider(cfg).push(url, username, password, source, savepath)
+
+
+def provider_endpoint(cfg, name):
+    """A named provider's (url, username, password), or None when unset.
+
+    The ledger rows name the provider they were pushed to, so a poll reads
+    that provider's own keys rather than the one currently selected for new
+    pushes.
+    """
+    keys = DOWNLOADER_KEYS.get(str(name or "").strip().lower())
+    if not keys:
+        return None
+    cfg = cfg or {}
+    url = str(cfg.get(keys[0]) or "").strip().rstrip("/")
+    if not url:
+        return None
+    return (
+        url,
+        str(cfg.get(keys[1]) or "").strip(),
+        str(cfg.get(keys[2]) or "").strip(),
+    )
+
+
+def provider_module(name):
+    """The provider module a ledger row names, or None."""
+    return PROVIDERS.get(str(name or "").strip().lower())
+
+
+def default_save_path(cfg):
+    """The configured provider's default save path, or "" when unreadable."""
+    url, username, password = endpoint(cfg)
+    try:
+        return provider(cfg).default_save_path(url, username, password)
+    except Exception:
+        return ""
+
+
+def torrent_hash_from_source(source):
+    """The v1 infohash a magnet names, as lower-case hex; "" otherwise.
+
+    Parsed here rather than asked of the client: an old qBittorrent answers a
+    push with "Ok." and no id, while the magnet itself always carries the
+    hash.
+    """
+    text = str(source or "")
+    if not text.lower().startswith("magnet:"):
+        return ""
+    query = text.split("?", 1)[1] if "?" in text else ""
+    for part in query.split("&"):
+        if not part.lower().startswith("xt="):
+            continue
+        value = part[3:]
+        if not value.lower().startswith("urn:btih:"):
+            continue
+        raw = value[len("urn:btih:") :]
+        if re.fullmatch(r"[0-9a-fA-F]{40}", raw):
+            return raw.lower()
+        if re.fullmatch(r"[A-Za-z2-7]{32}", raw):
+            try:
+                return base64.b32decode(raw.upper()).hex()
+            except Exception:
+                return ""
+    return ""
+
+
+def scene_folder(label):
+    """A filesystem-safe folder for one push: `sdl-<label>`.
+
+    The folder is the scene's identity on disk: it is what the ledger matches
+    against `save_path` when the client gives no hash, and what the import
+    step scans.
+    """
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", str(label or "")).strip("-._")
+    cleaned = cleaned[:80].strip("-._")
+    return "sdl-" + (cleaned or "scene")

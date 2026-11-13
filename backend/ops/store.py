@@ -27,7 +27,17 @@ from ..store import (
     trailers,
     trend,
 )
-from . import box_profile, box_scene, entities, maintenance, owned, sync_daemon
+from . import (
+    box_profile,
+    box_scene,
+    entities,
+    maintenance,
+    owned,
+    sync_daemon,
+)
+from . import (
+    downloads as download_ops,
+)
 from . import scrapers as scraper_ops
 from . import stats as stats_ops
 from . import streams as stream_ops
@@ -282,6 +292,8 @@ OPS = {
     "decisions.list": decisions.list_op,
     "shots.fetch": shots.fetch,
     "shots.cache": shot_cache.ensure,
+    "downloads.list": download_ops.list_rows,
+    "downloads.clear": download_ops.clear_row,
     "scrapers.list": scraper_ops.list_rules,
     "scrapers.check": scraper_ops.check_rules,
     "trailer.ensure": trailers.ensure,
