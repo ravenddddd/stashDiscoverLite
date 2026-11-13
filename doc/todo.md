@@ -221,16 +221,6 @@ scene.
     a later keystroke has already superseded. Then re-check Chinese IME
     composition, where the composition state is the second source of repaints.
 
-34. **The overview's "more" links need real `href`s.** The module headers
-    already draw an `<a class="sdl-dp-sec-more">`, but it carries
-    `role="button"` and only an `onClick` (plus an Enter/Space handler), with no
-    `href`; middle-click and "open in new tab" therefore do nothing. The cards
-    got real `href`s on 2026-11-12 (`GridCard` runs `onClick` for a plain click
-    and lets the browser follow a modified one); give the module headers the
-    same treatment, with `href` built from `appUrl` and the list's address.
-    Check the header styles: a real link needs the same focus and hover states
-    as the button-shaped one.
-
 36. **A card's context menu: the Discover view or the Stash scene page.** A
     plain click opens the plugin's scene dialog, and the card's `href` points at
     the source's web page (the middle-click work, 2026-11-12). Reported

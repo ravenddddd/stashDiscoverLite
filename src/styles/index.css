@@ -1170,14 +1170,9 @@ body.sdl-modal-metrics.modal-open {
 .sdl-dp-sec:last-child { margin-bottom: 0; }
 /* The module header is Stash's `.recommendation-row-head` (front page): the
    bar, its spacing, the 1.25rem heading and the link are all that class's
-   rules. The only thing left is the action's keyboard behaviour — it switches
-   a view, so it is an anchor without an address. */
-.sdl-dp-sec-more {
-  /* The colour, size and hover underline are Stash's `a` and
-     `.recommendation-row-head a` rules; an anchor without an href only needs
-     the pointer and a visible focus. */
-  cursor: pointer;
-}
+   rules. The link carries a real address now, so hover and the pointer are the
+   browser's and Stash's (`a`, `.recommendation-row-head a`); the focus ring is
+   our own, because this row is the page's only keyboard entry to the list. */
 .sdl-dp-sec-more:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;

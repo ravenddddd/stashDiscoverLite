@@ -16,6 +16,7 @@ import {
   tagIdFromPath,
   tagTabFromPath,
   viewFromPath,
+  viewHref,
 } from "@/features/discover/page";
 import { pageState } from "@/features/discover/state";
 
@@ -26,6 +27,24 @@ describe("the Discover page's address", () => {
     expect(viewFromPath("/plugins/stashDiscoverLite/latest")).toBe("overview");
     expect(viewFromPath("/plugins/stashDiscoverLite/settings")).toBe(
       "settings"
+    );
+  });
+
+  it("gives a view a clean address, for a link opened elsewhere", () => {
+    // The page drops its filters when the view changes, so the link carries
+    // the view alone; a mode view names its mode in the query.
+    expect(viewHref("newest")).toContain(
+      "/plugins/stashDiscoverLite/films?mode=newest"
+    );
+    expect(viewHref("performers")).toContain(
+      "/plugins/stashDiscoverLite/performers"
+    );
+    expect(viewHref("performers", "mode=local")).toContain(
+      "/plugins/stashDiscoverLite/performers?mode=local"
+    );
+    expect(viewHref("overview")).toContain("/plugins/stashDiscoverLite");
+    expect(viewHref("settings")).toContain(
+      "/plugins/stashDiscoverLite/settings"
     );
   });
 

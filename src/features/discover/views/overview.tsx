@@ -68,7 +68,8 @@ export function subLatest(day: string): unknown {
 function Section(props: {
   mod: string;
   title: string;
-  more?: () => void;
+  /** The "more" action and the address it would open in another tab. */
+  more?: { href: string; onOpen(): void };
   children?: unknown;
 }): unknown {
   return (
@@ -82,17 +83,29 @@ function Section(props: {
           <h2>{props.title}</h2>
         </div>
         {props.more ? (
-          // An action, not an address: the "more" view is a page state, so the
-          // anchor carries the role and the keyboard the link look implies.
+          // A real address, so a middle click or "open in new tab" works; a
+          // plain click stays the page's own view switch (the way the cards
+          // treat a modified click as the browser's).
           <a
             className="sdl-dp-sec-more"
-            role="button"
-            tabIndex={0}
-            onClick={() => props.more?.()}
-            onKeyDown={(event: KeyboardEvent) => {
-              if (event.key !== "Enter" && event.key !== " ") return;
+            href={props.more.href || undefined}
+            onClick={(event: {
+              metaKey?: boolean;
+              ctrlKey?: boolean;
+              shiftKey?: boolean;
+              altKey?: boolean;
+              preventDefault(): void;
+            }) => {
+              if (
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              ) {
+                return;
+              }
               event.preventDefault();
-              props.more?.();
+              props.more?.onOpen();
             }}
           >
             {t("dp.overview.more")}
@@ -244,9 +257,14 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
       <Section
         mod="actors"
         title={t("dp.overview.mod.actors")}
-        more={() => {
-          dpSetPrefs({ perfSrc: "local" });
-          pageActions().switchView("performers");
+        more={{
+          // The click stores "local" as the performers preference; the link
+          // names it outright, so a new tab opens the same list.
+          href: pageActions().viewHref?.("performers", "mode=local") ?? "",
+          onOpen: () => {
+            dpSetPrefs({ perfSrc: "local" });
+            pageActions().switchView("performers");
+          },
         }}
       >
         {body}
@@ -263,8 +281,11 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
       <Section
         mod="latest"
         title={t("dp.overview.mod.latest")}
-        more={() => {
-          pageActions().switchView("newest");
+        more={{
+          href: pageActions().viewHref?.("newest") ?? "",
+          onOpen: () => {
+            pageActions().switchView("newest");
+          },
         }}
       >
         {!newest ? (
@@ -295,8 +316,11 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
       <Section
         mod="trending"
         title={t("dp.overview.mod.trending")}
-        more={() => {
-          pageActions().switchView("trending");
+        more={{
+          href: pageActions().viewHref?.("trending") ?? "",
+          onOpen: () => {
+            pageActions().switchView("trending");
+          },
         }}
       >
         {!trending ? (
@@ -384,8 +408,11 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
     <Section
       mod="performers"
       title={t("dp.overview.mod.performers")}
-      more={() => {
-        pageActions().switchView("performers");
+      more={{
+        href: pageActions().viewHref?.("performers") ?? "",
+        onOpen: () => {
+          pageActions().switchView("performers");
+        },
       }}
     >
       {body}

@@ -416,6 +416,18 @@ export function pathForView(view: string): string {
   return target;
 }
 
+/**
+ * A view's clean address, for a link that has to be openable elsewhere.
+ *
+ * The page drops its filters when the view changes, so a link carries the
+ * view alone; `appUrl` adds wherever Stash is mounted.
+ */
+export function viewHref(view: string, search = ""): string {
+  const path = viewPath(view);
+  const query = String(search || "").replace(/^\?/, "");
+  return appUrl(query ? `${path}?${query}` : path);
+}
+
 /** The view's own address, before the page-layer parameters are added. */
 function viewPath(view: string): string {
   if (view === "perfFilter") {

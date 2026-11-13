@@ -20,6 +20,12 @@ export interface PageActions {
   render(): void;
   /** Switch the visible view, resetting the page number. */
   switchView(view: string): void;
+  /**
+   * The view's own address, for a real `href` that opens in a new tab. A
+   * `search` names a list the view opens at (the actors module's local
+   * performers, say), without the page layers the click would carry.
+   */
+  viewHref?(view: string, search?: string): string;
   /** Start loading the datasets a view needs. */
   ensureData(keys: string[], force?: boolean): void;
   /**

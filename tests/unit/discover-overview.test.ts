@@ -15,6 +15,13 @@ import {
 } from "@/features/discover/views/overview";
 
 const render = vi.fn();
+const actions = vi.hoisted(() => ({
+  switchView: vi.fn(),
+  viewHref: vi.fn(
+    (view: string, search = "") =>
+      `http://stash.test/v/${view}${search ? `?${search}` : ""}`
+  ),
+}));
 
 beforeEach(() => {
   localStorage.clear();
@@ -24,7 +31,8 @@ beforeEach(() => {
   pageState.err = {};
   setPageActions({
     render,
-    switchView: vi.fn(),
+    switchView: actions.switchView,
+    viewHref: actions.viewHref,
     ensureData: vi.fn(),
     ensureViewData: vi.fn(),
     openPerfFilter: vi.fn(),
@@ -40,6 +48,43 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+});
+
+describe("the module headers", () => {
+  it("links each one to its list with a real address", () => {
+    const content = renderTree(React.createElement(OverviewView)).container;
+    const links = [
+      ...content.querySelectorAll<HTMLAnchorElement>(".sdl-dp-sec-more"),
+    ];
+    expect(links.length).toBeGreaterThan(2);
+    for (const link of links) {
+      expect(link.getAttribute("href")).toMatch(/^http:\/\/stash\.test\/v\//);
+      // An address, not a button: no role override, and it is focusable as a
+      // link.
+      expect(link.getAttribute("role")).toBeNull();
+    }
+  });
+
+  it("keeps a plain click in the page and lets a modified one go", () => {
+    const content = renderTree(React.createElement(OverviewView)).container;
+    const link = content.querySelector<HTMLAnchorElement>(".sdl-dp-sec-more");
+    expect(link).not.toBeNull();
+
+    const plain = new MouseEvent("click", { bubbles: true, cancelable: true });
+    link?.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(true);
+    expect(actions.switchView).toHaveBeenCalled();
+
+    actions.switchView.mockClear();
+    const modified = new MouseEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      ctrlKey: true,
+    });
+    link?.dispatchEvent(modified);
+    expect(modified.defaultPrevented).toBe(false);
+    expect(actions.switchView).not.toHaveBeenCalled();
+  });
 });
 
 describe("renderOverview", () => {

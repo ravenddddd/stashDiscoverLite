@@ -42,6 +42,7 @@ import {
   switchStudioTab,
   switchTagTab,
   switchView,
+  viewHref,
 } from "./page";
 
 /** The scene dialog's page edges: the registry every surface registers with. */
@@ -80,6 +81,7 @@ export function installDiscoverPage(): void {
     switchView: (view) => {
       switchView(view);
     },
+    viewHref: (view, search) => viewHref(view, search),
     ensureData: (keys, force) => {
       ensureData(keys, force);
     },
