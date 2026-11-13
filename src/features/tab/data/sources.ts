@@ -158,11 +158,13 @@ export async function loadTabPage(page: number): Promise<boolean> {
     q: _state.searchQuery || undefined,
   });
   applyPage(result);
-  // A page past the rows this list holds: remember where it proved to end, go
-  // back to the page that had them, and stop offering this one. Same rule as
-  // the Discover page's ceiling — without it the pager keeps promising pages
-  // that only ever come back empty.
-  if (offset > 0 && result.items.length === 0) {
+  // A page past the rows this list holds: go back to the page that had them
+  // and stop offering this one — but only when the source said the list ends
+  // there. A page can also come back empty because the local filters (owned
+  // rows, ignored entities) took every row of it out, and treating that as
+  // the ceiling was the "1-40 … then of 40" bug; the backend walks a few
+  // extra source pages for the requested slice before it answers.
+  if (offset > 0 && result.items.length === 0 && result.ended) {
     _state.tabCeiling = offset;
     await loadTabPage(page - 1);
     return true;

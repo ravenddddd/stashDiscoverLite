@@ -136,6 +136,12 @@ export interface CatalogStreamResult {
    * page count says nothing after that.
    */
   complete: boolean;
+  /**
+   * The source itself has no row past this list's end. A page the local
+   * filters emptied is not one: the backend walks a few extra pages for the
+   * requested slice before it answers.
+   */
+  ended?: boolean;
   /** Rows stored for the entity, no filter; null for the view lists. */
   rows?: number | null;
   /**

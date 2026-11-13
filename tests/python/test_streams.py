@@ -771,6 +771,58 @@ class StreamTest(unittest.TestCase):
         self.assertEqual(partial["rows"], 100)
         self.assertFalse(partial["complete"])
 
+    def test_a_page_emptied_by_the_local_filters_walks_on(self):
+        # Page one's rows all carry an ignored performer, so the local read
+        # drops every one of them; page two belongs to the entity alone and
+        # must be walked for instead of recorded as the list's end.
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            conn.execute(
+                "INSERT INTO entity_states"
+                " (endpoint, kind, box_id, state, updated_at)"
+                " VALUES (?,?,?,?,?)",
+                (ENDPOINT, "performer", "p2", "ignored", 1),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        source = FakeSource(
+            total=250,
+            performers=(
+                lambda index: ["p1", "p2"] if index < 100 else ["p1"]
+            ),
+        )
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "entity:performer:p1",
+                "offset": 40,
+                "limit": 40,
+                "include_upcoming": True,
+            },
+            source,
+        )
+        self.assertEqual(len(result["scenes"]), 40)
+        self.assertFalse(result["ended"])
+        self.assertIn(2, [call[1] for call in source.calls])
+
+    def test_the_end_is_the_source_saying_so(self):
+        source = FakeSource(total=100, performers=lambda index: ["p1"])
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "entity:performer:p1",
+                "offset": 140,
+                "limit": 40,
+                "include_upcoming": True,
+            },
+            source,
+        )
+        self.assertEqual(result["scenes"], [])
+        self.assertTrue(result["ended"])
+        # The empty page is not stored as one the pager may jump to.
+        self.assertEqual(self.state("entity:performer:p1")["pages"], 1)
+
     def test_a_short_entity_stream_is_not_walked_to_the_ceiling(self):
         # Four rows on one source page, fewer than `limit`: the released-only
         # top-up must stop at page 1 instead of fetching pages until the

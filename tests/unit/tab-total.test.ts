@@ -29,6 +29,7 @@ function pageOf(items: unknown[], patch: Record<string, unknown> = {}) {
     stored: 100,
     pages: 1,
     complete: false,
+    ended: false,
     fetchedAt: 1,
     ...patch,
   };
@@ -75,11 +76,11 @@ describe("missingTotal", () => {
 });
 
 describe("loadTabPage past the end", () => {
-  it("records the ceiling and goes back instead of drawing an empty page", async () => {
+  it("records the ceiling when the source says the list ends there", async () => {
     loadCatalogTabPage.mockImplementation(
       async ({ offset }: { offset: number }) =>
         offset > 0
-          ? pageOf([], { count: 0 })
+          ? pageOf([], { count: 0, ended: true })
           : pageOf([{ scene: { id: "s1" } }], { count: 1 })
     );
 
@@ -90,6 +91,24 @@ describe("loadTabPage past the end", () => {
       40, 0,
     ]);
     expect(sessionState.cachedMissing).toHaveLength(1);
+  });
+
+  it("does not cap the list when an empty page was only filtered away", async () => {
+    // The source still has rows; the local filters took this page's out. The
+    // read must not become the list's ceiling (the "1-40 … then of 40" bug).
+    loadCatalogTabPage.mockImplementation(
+      async ({ offset }: { offset: number }) =>
+        offset > 0
+          ? pageOf([], { count: 24, ended: false })
+          : pageOf([{ scene: { id: "s1" } }], { count: 24, ended: false })
+    );
+
+    await loadTabPage(2);
+
+    expect(sessionState.tabCeiling).toBeNull();
+    expect(loadCatalogTabPage.mock.calls.map(([arg]) => arg.offset)).toEqual([
+      40,
+    ]);
   });
 
   it("keeps a full page's rows when the page has them", async () => {

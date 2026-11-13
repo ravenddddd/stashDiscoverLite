@@ -23,6 +23,8 @@ PAGE = queries.PER_PAGE
 # is allowed to be quicker.
 SCAN_PAUSE = 0.5
 READ_PAUSE = 0.25
+# Extra source pages one read may fetch to fill a slice the local filters emptied.
+REFILL_PAGES = 3
 
 
 def _today():
@@ -102,23 +104,30 @@ def walk(conn, box, endpoint, kind, target_id, first, last, pause=READ_PAUSE,
          on_page=None, plugin_dir=""):
     """Fetch pages `first..last`; stop early on a short page.
 
-    Returns `(last_page_written, total_from_source)`.
+    Returns `(last_page_written, total_from_source, rows_on_last_page)`. An
+    empty page does not advance `pages`: the list ends at the page before it,
+    and a caller that recorded the empty page as stored would offer a page the
+    store can never fill.
     """
     pages = first - 1
     total = 0
+    last_rows = 0
     for page in range(first, last + 1):
         if page > first and pause:
             time.sleep(pause)
         count, reported, _ = _fetch_page(
             conn, box, endpoint, kind, target_id, page, plugin_dir
         )
+        last_rows = count
+        if count == 0:
+            break
         pages = page
         total = reported or total
         if on_page is not None:
             on_page(page, total)
         if count < PAGE:
             break
-    return pages, total
+    return pages, total, last_rows
 
 
 def _walk_until_overlap(conn, box, endpoint, kind, target_id, budget, pause,
@@ -130,17 +139,21 @@ def _walk_until_overlap(conn, box, endpoint, kind, target_id, budget, pause,
     """
     pages = 0
     total = 0
+    last_rows = 0
     for page in range(1, budget + 1):
         if page > 1:
             time.sleep(pause)
         count, reported, overlap = _fetch_page(
             conn, box, endpoint, kind, target_id, page, plugin_dir
         )
+        last_rows = count
+        if count == 0:
+            break
         pages = page
         total = reported or total
         if overlap or count < PAGE:
             break
-    return pages, total
+    return pages, total, last_rows
 
 
 def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
@@ -198,11 +211,11 @@ def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
         # the store already had: everything above it was new, everything below
         # is what we had. The page that overlaps is written too, so a page
         # holding fifty new and fifty known closes the gap in one request.
-        pages, total = _walk_until_overlap(
+        pages, total, _last_rows = _walk_until_overlap(
             conn, box, endpoint, kind, target_id, budget, pause, plugin_dir
         )
     else:
-        pages, total = walk(
+        pages, total, _last_rows = walk(
             conn, box, endpoint, kind, target_id, first, last, pause,
             on_page, plugin_dir,
         )
@@ -300,48 +313,66 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         or payload.get("only_ignored") is True
     )
 
-    # "Released only" can empty the page a source ordered newest-first (it
-    # lists pre-orders at the top). Keep fetching until the filtered slice is
-    # full, or the walk reaches this list's ceiling. A fresh `Scan` lock
-    # means someone is walking this stream already: read what is stored.
+    # A page can come back empty for two different reasons: the source's list
+    # ends there, or the local filters — owned rows, ignored entities, the
+    # released toggle — took every row of that page out. The first is an end;
+    # the second means the next page may well hold rows, and recording the
+    # empty page as the list's ceiling was the "1-40 … then of 40" bug. Walk
+    # a bounded number of extra pages until the requested slice has a row, and
+    # report `ended` only when the source itself answered empty or short.
+    # A fresh `Scan` lock means someone is walking this stream already: read
+    # what is stored rather than queueing behind it.
     locked = streams.locked(streams.get(conn, endpoint, key))
-    if (
-        kind != "trend"
-        and not include_upcoming
-        and not locked
-        and not decision_view
-        and not cached_only
-    ):
+    ended = False
+    if kind != "trend" and not locked and not decision_view and not cached_only:
         read = {
             "endpoint": endpoint,
             "limit": 1,
             "offset": 0,
-            "released_only": True,
+            "released_only": not include_upcoming,
             "today": _today(),
             **_entity_filter(kind, target_id),
         }
-        while True:
+        # "Released only" fills the page; with upcoming rows included one row
+        # on the page is enough to prove it is not the end.
+        target = offset + (limit if not include_upcoming else 1)
+        budget = REFILL_PAGES
+        while budget > 0:
             state = streams.get(conn, endpoint, key) or state
             count = catalog.scenes(conn, _read_payload(payload, read))["count"]
             if (
-                count >= offset + limit
+                count >= target
                 or state["pages"] >= streams.max_pages(key)
                 # Every page the source has is stored: an entity with fewer
                 # rows than one request must not be walked to the ceiling.
                 or streams.complete(state)
             ):
                 break
-            pages, total = walk(
+            pages, total, last_rows = walk(
                 conn, box, endpoint, kind, target_id,
                 state["pages"] + 1, state["pages"] + 1, READ_PAUSE,
                 plugin_dir=plugin_dir or "",
             )
-            if pages == state["pages"]:
+            budget -= 1
+            if last_rows == 0:
+                # The source has no row here: the list really ends above it.
+                ended = True
                 break
-            streams.save(
-                conn, endpoint, key, pages=pages,
-                total=total or state["total"],
-            )
+            if pages > state["pages"]:
+                streams.save(
+                    conn, endpoint, key, pages=pages,
+                    total=total or state["total"],
+                )
+            if last_rows < PAGE:
+                ended = True
+                break
+    if kind.startswith("entity:"):
+        final = streams.get(conn, endpoint, key) or {}
+        if (
+            streams.complete(final)
+            or int(final.get("pages") or 0) >= streams.max_pages(key)
+        ):
+            ended = True
 
     state = streams.get(conn, endpoint, key) or {}
     matched = None
@@ -461,6 +492,9 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         "rows": rows,
         "fetched_at": int(state.get("fetched_at") or 0),
         "complete": complete,
+        # The source's own answer: there is no row past this list's end. A
+        # page the local filters emptied is not one of these.
+        "ended": ended,
         # The head was re-read on this call: the rows above are page 1's,
         # whatever offset the caller asked for.
         "refreshed": refreshed,

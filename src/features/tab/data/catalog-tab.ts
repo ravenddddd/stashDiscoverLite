@@ -52,6 +52,8 @@ export interface CatalogTabPage {
   rows: number;
   /** The head was re-read on this call: the 12-hour clock ran out. */
   refreshed: boolean;
+  /** The source itself answered "no more rows" — a filter-empty page is not one. */
+  ended: boolean;
   fetchedAt: number;
 }
 
@@ -198,6 +200,7 @@ export async function loadCatalogTabPage(input: {
     complete: result?.complete === true,
     rows: typeof result?.rows === "number" ? result.rows : 0,
     refreshed: result?.refreshed === true,
+    ended: result?.ended === true,
     fetchedAt: result?.fetched_at ?? 0,
   };
 }
