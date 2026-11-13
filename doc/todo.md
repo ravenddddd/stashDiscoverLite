@@ -283,6 +283,76 @@ scene.
   and whether a missing category/label is created or only existing ones are
   offered.
 
+- **From push to library: progress, then a scan and the box link.** The big
+  one, raised 2026-11-13: after a push the reader should see the live state,
+  and a completed download should end up in the library with its stash-box
+  link, automatically. Three stages, each useful on its own:
+  1. **Ledger and progress.** The push is fire-and-forget today
+     (`downloader.push` returns nothing and nothing is stored). Record
+     (scene key, provider, source, save path, torrent id/hash, added_at).
+     The **resident heartbeat polls, not the browser**: the existing detached
+     daemon (`backend/daemon.py`, started by `sync.daemon`) already lives
+     between plugin calls and is the only thing alive with the browser
+     closed — the same reason it dispatches `Sync`. It queries each provider
+     once per tick for the tracked hashes — qBittorrent
+     `torrents/info?hashes=` (`progress`, `dlspeed`, `eta`, `state`,
+     `content_path`), Transmission `torrent-get` (`percentDone`,
+     `rateDownload`, `eta`, `downloadDir`) — and writes the ledger. Tick
+     cadence is its own, not Sync's 300 s: **3–5 s while a row is
+     `downloading`, 15–30 s while one waits for its scan, 60 s+ when idle**;
+     a tick is one batched request per provider plus a local write, and it
+     never runs the long work itself (stage 2 is dispatched as a Stash task,
+     so the tick cannot grow). Provider errors back off exponentially and
+     record the time.
+     The UI never talks to a downloader: it reads the local ledger every
+     2–3 s while visible (a tiny SQLite read, not an op that queries a
+     provider), and extrapolates between reads with `dlspeed` (`progress +
+     speed × elapsed / total`) so the bar moves every second while the tick
+     stays coarse. Each row carries `checked_at`, so a stale answer reads as
+     "checked 8 s ago", never as live. Surface it in the scene dialog first
+     (one row, like the trailer's), then on the card (joined into the catalog
+     projection, not a second call).
+     The gap: qBittorrent before 5.3 answers "Ok." with no torrent id; a
+     magnet's `btih` can be parsed, a `.torrent` URL cannot, so either pass
+     the release name to the push and match by name+added window, or keep
+     "unknown" rows honest.
+  2. **Completed → scan → link, on a button first.** When the torrent is
+     `done`, call Stash's `metadataScan` with the download's path (the
+     content_path, not the whole library), poll `findJob`, read the scenes
+     under that path, pick the main file and append the box link with
+     `sceneUpdate(stash_ids: …)`. Selecting the main file among ads and
+     extras: the box row's duration against the scanned file's (± a few
+     seconds or a couple of percent) and the code in the file or torrent
+     name; anything else in the folder is reported as extra, never deleted.
+     If it does not verify, stop at "downloaded, needs a look" rather than
+     write.
+  3. **Automatic.** The same chain triggered by the completion, with retry,
+     several downloads at once, a per-step status, and undo. 1–1.5 weeks in
+     all, most of it edge cases and tests, not the happy path.
+  **Where this stops.** The chain is the one Whisparr and MoviePilot already
+  run (watch → search → push → import), but this plugin is a launcher and a
+  finisher, not a library manager. Stash owns scanning, identification and
+  naming; a second manager on top would duplicate it and fight it. Two
+  consequences stay firm: the pipeline covers **only downloads the plugin
+  pushed** — that is where the torrent-to-box-scene mapping is exact, and why
+  it does not need filename/code recognition to link; a torrent added to the
+  client by hand is out of scope until someone asks for the MoviePilot-style
+  identify step. Out of scope as well: quality profiles, upgrades (洗版),
+  hard links and seeding, media-server integration. Worth borrowing later if
+  the automation grows: subscription semantics with a few simple filters
+  (date, studio, tag) rather than quality tiers; notifications from the
+  daemon (Telegram/ntfy) instead of a toast that needs the page open; and a
+  visible queue (pending / downloading / done / imported) — which is the
+  ledger in stage 1.
+  Policy this needs before it is built: writing to the library (a scene's
+  `stash_ids`) is a step past the plugin's "read the library, write only our
+  own custom fields" rule, so — append only (never replace another endpoint's
+  link), a setting that is off by default, a log of what was changed and an
+  undo that removes only the link we added. Prerequisites to check: Stash must
+  be able to read the downloader's save path (same host or a shared mount,
+  otherwise the pipeline cannot work), and `metadataScan`'s job must be
+  observable (`findJob`) for the next step to wait on.
+
 ## Integrations and security
 
 - **Jackett API key is write-only — parked.** `configuration{plugins}` returns
