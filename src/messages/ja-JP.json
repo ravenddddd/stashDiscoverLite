@@ -12,6 +12,7 @@
   "carousel.trailerProgress": "予告をダウンロード中… {done} / {total} MB",
   "carousel.noTrailer": "予告なし",
   "carousel.playTrailer": "予告を再生",
+  "carousel.openImage": "画像を開く",
   "carousel.trailerFailed": "予告を取得できませんでした",
   "carousel.previousImage": "前の画像",
   "detail.copyFailed": "コピーできませんでした。品番を選択して手動でコピーしてください",

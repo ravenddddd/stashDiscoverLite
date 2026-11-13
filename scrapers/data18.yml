@@ -49,10 +49,12 @@ shots:
       https://(?:cvs\.dt18\.com/img/[^"'\s<>]+/th8/|imb\.dt18\.com/[^"'\s<>]+/th8_2/)[^"'\s<>]+\.jpg
   post:
     replace:
-      - regex: '/th8/(\d+)\.jpg'
-        with: '/$1.jpg'
-      - regex: '/th8_2/(\d+)\.jpg'
-        with: '/t$1.jpg'
+      # The full-size file is the thumbnail path without its size segment;
+      # the `th8_2` shard spells the same thing with a `t` prefix.
+      - regex: '/th8/([^/]+)$'
+        with: '/$1'
+      - regex: '/th8_2/([^/]+)$'
+        with: '/t$1'
     unique: true
     limit: 30
   # The image CDN wants a data18 Referer the browser cannot send; the cache
@@ -65,28 +67,24 @@ shots:
 
 trailer:
   steps:
-    - from: page
-      extract:
-        html_regex: >-
-          \$\("#sinit"\)\.load\("([^"]+)"\)
-      as: loadPath
+    # The player the page opens on a trailer click. The media frame the page
+    # loads first does not always carry the preload URL (some readers get a
+    # variant without it), while this endpoint answers the same mp4 for every
+    # scene: one request, and its sentence is the URL.
     - request:
-        url: 'https://www.data18.com{loadPath}'
+        url: >-
+          https://www.data18.com/sys/user.php?player=1&trailer=1&id={scene}&s={site}&big=1&screen=1280
         headers:
           Referer: '{url}'
         ajax: true
         session: true
-        # The frame answers the trailer-preload variant when `last_media`
-        # names the scene just visited; the stale value asks for the real
-        # video URL instead.
-        cookies:
-          last_media: scene-0
       extract:
-        html_regex: >-
-          var videoURL = '([^']+\.mp4[^']*)'
-  # The media frame no longer always carries the player. The scene page links
-  # its gallery and the stills carry the shard, so the mp4 path is
-  # deterministic; a HEAD confirms it.
+        # The player's own `<source>`: up to the `.mp4` so a start-time
+        # fragment (`#t=3.0`) is not part of the URL.
+        html_regex: '<source src="([^"]+\.mp4)'
+  # A scene whose page no longer offers a player: the gallery link and the
+  # stills carry the shard, so the mp4 path is deterministic; a HEAD confirms
+  # it.
   fallback:
     capture:
       gallery:

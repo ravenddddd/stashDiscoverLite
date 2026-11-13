@@ -12,6 +12,7 @@
   "carousel.trailerProgress": "Downloading trailer… {done} / {total} MB",
   "carousel.noTrailer": "No trailer",
   "carousel.playTrailer": "Play trailer",
+  "carousel.openImage": "Open image",
   "carousel.trailerFailed": "Could not fetch the trailer",
   "carousel.previousImage": "Previous image",
   "detail.copyFailed": "Copy failed — select the code and copy it manually",

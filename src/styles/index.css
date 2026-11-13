@@ -275,6 +275,21 @@ body.sdl-modal-metrics.modal-open {
   height: 100%;
   object-fit: contain;
 }
+/* A screenshot slide opens Stash's lightbox; the button is the slide's whole
+   area, so the image keeps its layout. */
+.sdl-carousel-zoom {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+/* Stash's lightbox sits at 1040, under a Bootstrap dialog (1055 plus its
+   backdrop). The scene dialog opens it for its screenshots, so the native
+   lightbox has to come to the front. */
+.Lightbox { z-index: 1075; }
 /* Bootstrap's controls are full-height 15%-wide strips. Keep its markup and
    handlers, but restore the old round button at the vertical centre. */
 .sdl-carousel .carousel-control-prev,
@@ -362,6 +377,8 @@ body.sdl-modal-metrics.modal-open {
   object-fit: contain;
   opacity: 0.55;
 }
+/* The idle overlay, as Stash's player draws it: one large borderless play
+   glyph on the poster, no label; a failure is the only thing that writes. */
 .sdl-carousel-trailer-play {
   position: absolute;
   inset: 0;
@@ -371,11 +388,42 @@ body.sdl-modal-metrics.modal-open {
   justify-content: center;
   gap: 8px;
   color: #fff;
-  font-size: 14px;
+  font-size: 1.2rem;
   pointer-events: none;
 }
-.sdl-carousel-trailer-play .fa-icon,
-.sdl-carousel-trailer-play .spinner-border { font-size: 28px; }
+.sdl-carousel-trailer-play .fa-icon {
+  font-size: 8rem;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.65));
+}
+.sdl-carousel-trailer-note {
+  max-width: 80%;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+/* The download wait: the shared loading panel, kept inside the stage. */
+.sdl-carousel-trailer-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #fff;
+  pointer-events: none;
+}
+.sdl-carousel-trailer-loading .LoadingIndicator {
+  padding-top: 0;
+  width: auto;
+}
+.sdl-carousel-trailer-loading .LoadingIndicator .spinner-border {
+  width: 5rem;
+  height: 5rem;
+}
+.sdl-carousel-trailer-loading .LoadingIndicator-message {
+  font-size: 1.2rem;
+  margin-top: 0.75rem;
+}
 .sdl-carousel-trailer-bar {
   width: min(320px, 60%);
   height: 6px;

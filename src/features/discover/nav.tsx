@@ -13,6 +13,7 @@
  */
 import { callGQL } from "@/api/stash";
 import { DISCOVER_PATH } from "@/constants";
+import { LightboxBridge } from "@/ui/lightbox";
 import { Page } from "./page";
 import { t } from "@/lib/i18n";
 import {
@@ -252,15 +253,31 @@ export function installDiscoverEntry(): void {
         const props = rawProps as PatchProps | null | undefined;
         try {
           if (!props) return props;
-          if (!navEnabled()) return props;
           const children: unknown[] = React.Children.toArray(props.children);
-          const has = children.some(
+          let changed = false;
+          // The nav is rendered inside Stash's LightboxProvider while the
+          // scene dialog renders in its own root; the bridge is how the
+          // dialog reaches the native lightbox. It is independent of the
+          // Discover entry's own visibility.
+          const hasBridge = children.some(
+            (child) =>
+              (child as { type?: unknown } | null)?.type === LightboxBridge
+          );
+          if (!hasBridge) {
+            children.push(<LightboxBridge key="sdl-lightbox" />);
+            changed = true;
+          }
+          const hasItem = children.some(
             (child) =>
               (child as { type?: unknown } | null)?.type === DiscoverNavItem
           );
-          if (has) return props;
-          children.push(<DiscoverNavItem key="sdl-discover" />);
-          return Object.assign({}, props, { children: children });
+          if (navEnabled() && !hasItem) {
+            children.push(<DiscoverNavItem key="sdl-discover" />);
+            changed = true;
+          }
+          return changed
+            ? Object.assign({}, props, { children: children })
+            : props;
         } catch (e) {
           console.warn("[SDL] nav patch failed:", e);
           return props;

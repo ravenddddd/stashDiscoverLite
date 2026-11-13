@@ -12,6 +12,7 @@
   "carousel.trailerProgress": "正在下载预告… {done} / {total} MB",
   "carousel.noTrailer": "没有预告片",
   "carousel.playTrailer": "播放预告",
+  "carousel.openImage": "查看大图",
   "carousel.trailerFailed": "预告获取失败",
   "carousel.previousImage": "上一张",
   "detail.copyFailed": "复制失败：请手动选中番号复制",

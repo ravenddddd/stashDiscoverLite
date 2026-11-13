@@ -12,6 +12,7 @@
   "carousel.trailerProgress": "正在下載預告… {done} / {total} MB",
   "carousel.noTrailer": "沒有預告片",
   "carousel.playTrailer": "播放預告",
+  "carousel.openImage": "檢視大圖",
   "carousel.trailerFailed": "預告取得失敗",
   "carousel.previousImage": "上一張",
   "detail.copyFailed": "複製失敗：請手動選取番號複製",

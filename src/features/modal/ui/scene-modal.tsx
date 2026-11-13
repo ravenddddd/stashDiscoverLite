@@ -357,6 +357,9 @@ export function SceneModal(): unknown {
   React.useEffect(() => {
     function onKey(event: KeyboardEvent): void {
       if (!state.open || isTypingTarget(event.target)) return;
+      // Stash's lightbox handles its own keys (Escape closes it); the dialog
+      // must not close underneath it or step its carousel.
+      if (document.querySelector(".Lightbox")) return;
       if (event.key === "Escape") {
         handlers?.onClose();
         return;
