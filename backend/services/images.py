@@ -6,7 +6,6 @@ the box CDN directly. The ledger that decides what to keep is `store/images`.
 """
 
 import os
-import urllib.request
 
 IMAGE_MAX_BYTES = 4 * 1024 * 1024
 IMAGE_TIMEOUT_S = 15
@@ -59,6 +58,10 @@ def image_fetch(url, headers=None, max_bytes=IMAGE_MAX_BYTES):
     The shot pool passes a larger cap: a full-size still is often well over
     the 4 MiB the cover/performer cache accepts.
     """
+    # The catalog imports this module for its path helpers; urllib (and the
+    # http/email stack behind it) is not paid for unless an image is fetched.
+    import urllib.request
+
     request = urllib.request.Request(url, headers=_image_headers(headers))
     with urllib.request.urlopen(request, timeout=IMAGE_TIMEOUT_S) as response:
         content_type = (response.headers.get("Content-Type") or "")

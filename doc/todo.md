@@ -183,20 +183,34 @@ scene.
     or two, whether a busy state dims the grid, and how the two refresh
     meanings read differently at a glance.
 
-29. **One row promising hundreds. The root cause is still unconfirmed.** A tab
-    showed one card with an index like `1-1 of 8xx` and empty pages after the
-    first; the reporter links it to a first visit before the twelve-hour head
-    read. Two defensive fixes landed 2026-11-11: a failed owned count no longer
-    reads as "owns nothing" (`tabOwnedKnown`, falls back to the read's count),
-    and an empty read past page 1 records `tabCeiling`, returns to the last page
-    with rows and caps the reach. A third cause that produces exactly this
-    symptom was fixed on 2026-11-12: a same-entity re-read (a source switch or
-    a retry) whose owned count failed kept `tabOwnedKnown` true over a zeroed
-    `tabOwned`, so `missingTotal` used the source's total; the load now clears
-    the flag (and the previous `tabCeiling`) at entry. If it still recurs,
-    capture the entity page and tab, the index text, the fetched-rows note, and
-    the stream answer (`count`, `stored`, `total`, `complete`, `pages`, `rows`,
-    `refreshed`) with `tabOwned`/`tabOwnedKnown`.
+29. **One row promising hundreds — the pager half is fixed (2026-11-14); the
+    denominator is still open.** A tab showed one card with an index like
+    `1-1 of 8xx` and empty pages after the first. Earlier fixes: a failed owned
+    count no longer reads as "owns nothing" (`tabOwnedKnown`), an empty read
+    past page 1 records `tabCeiling`, and a same-entity re-read whose owned
+    count failed no longer keeps the flag over a zeroed `tabOwned`.
+    **Root cause found on the live instance on 2026-11-14** (performer 469 on
+    JavStash: page one `1-40 of 1,629`, page two `40-40 of 40`): the catalog
+    read applies local filters the count knows nothing about — owned rows and
+    every ignored performer/studio/tag. A stored page of 100 rows left 27 after
+    them, so page two's slice was empty, and the tab capped the whole list at
+    that offset. `walk` now leaves `pages` on the last non-empty page and the
+    refill loop walks a bounded three extra pages for any entity stream, under
+    any filter, reporting `ended` only when the source itself answers empty or
+    short; the tab records its ceiling only on `ended` (commit `6df446a`,
+    verified live: page two answered 40 rows after a three-page walk).
+    **What waits:** the footer's `of N` on page one still says the source total
+    minus owned (`1,678 − 49 = 1,629`) although the filters leave 24 rows. The
+    options weighed: show the stored reach while the list is partial
+    (`1–24 · 已读 1 页 · 源站 1,678`), cap the denominator at the stored reach
+    until complete, or add an "N rows hidden by the ignore rules" line so the
+    27-of-100 drop is legible. Also decide whether the three-page refill should
+    shrink to two (JavStash pages take ~6–7 s; the verified walk cost 22 s) or
+    stop as soon as the requested slice holds one row for the released-only
+    case too. If the "one row" symptom recurs with a `tabCeiling` the source
+    did not justify, capture the index text, the fetched-rows note and the
+    stream answer (`count`, `stored`, `total`, `complete`, `pages`, `rows`,
+    `ended`, `refreshed`).
 
 31. **A view of every film, with sorts — mostly landed 2026-11-12.** The
     cached view lists the catalog with date, marked, duration, studio, code,
@@ -524,11 +538,6 @@ Remaining:
   no dispatcher and was removed with its listener. A forced re-read, if added,
   belongs to each list's toolbar (#27).
 
-- **Cold start / imports.** Every plugin call is a fresh Python process;
-  `import backend.main` costs ~110 ms. Resolve `MODES` in `backend/main.py` and
-  the `OPS` registry lazily by module path, and import `traceback` in the
-  exception branch only. Expected: network-free ops (`load`, `catalog.scenes`,
-  `catalog.stream`) from ~110 ms to ~20 ms.
 - **Python type hints (measured 2026-11-13: not now).** mypy 2.4 finds 2 things
   on the backend by default and 36 with `--check-untyped-defs`; of those, 21
   are "annotate this empty list/dict", 11 are dynamic-call false positives

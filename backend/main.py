@@ -6,24 +6,12 @@ a `PluginError` becomes `{"error": ...}`, and anything else is logged to stderr
 with a traceback and reported as an error too.
 """
 
+import importlib
 import os
 import sys
-import traceback
 
 from . import log, protocol
-from .context import Ctx
 from .errors import PluginError
-from .ops import (
-    diagnostics,
-    downloads_action,
-    jackett_ops,
-    path_probe,
-    push,
-    search,
-    store,
-    tasks,
-)
-from .store import requests as request_log
 
 
 def _caller(ctx, mode):
@@ -37,31 +25,51 @@ def _caller(ctx, mode):
 
 def _store(ctx):
     """Both `store` and `image` modes reach the same op registry."""
+    from .ops import store
+
     op = ctx.arg("op", "load") or "load"
     return store.run(op, ctx.raw_arg("payload", {}), ctx.plugin_dir, ctx.stash)
 
 
+# Mode -> (module, attribute); `None` means "defined in this file". Every
+# plugin call is a fresh process, so importing the handlers a call does not
+# use is paid on every request: a `store` call must not drag in the downloader,
+# the indexer and their HTTP stacks.
 MODES = {
-    "search": search.run,
-    "push_download": push.run,
-    "download_action": downloads_action.run,
-    "path_probe": path_probe.run,
-    "test_indexer": diagnostics.indexer_check,
-    "test_downloader": diagnostics.downloader_check,
-    "indexers": jackett_ops.indexers,
-    "caps": jackett_ops.caps,
-    "store": _store,
-    "image": _store,
-    "task": tasks.run,
+    "search": ("backend.ops.search", "run"),
+    "push_download": ("backend.ops.push", "run"),
+    "download_action": ("backend.ops.downloads_action", "run"),
+    "path_probe": ("backend.ops.path_probe", "run"),
+    "test_indexer": ("backend.ops.diagnostics", "indexer_check"),
+    "test_downloader": ("backend.ops.diagnostics", "downloader_check"),
+    "indexers": ("backend.ops.jackett_ops", "indexers"),
+    "caps": ("backend.ops.jackett_ops", "caps"),
+    "store": (None, "_store"),
+    "image": (None, "_store"),
+    "task": ("backend.ops.tasks", "run"),
 }
+
+
+def handler_for(mode):
+    """The handler for one mode, importing only what it needs."""
+    spec = MODES.get(mode)
+    if spec is None:
+        return None
+    module, attribute = spec
+    if module is None:
+        return globals().get(attribute)
+    return getattr(importlib.import_module(module), attribute)
 
 
 def main(plugin_dir, argv=None):
     try:
+        from .context import Ctx
+        from .store import requests as request_log
+
         fragment = protocol.read_fragment(argv)
         ctx = Ctx(fragment, plugin_dir)
         mode = (ctx.mode or "").strip()
-        handler = MODES.get(mode)
+        handler = handler_for(mode)
         if handler is None:
             # Not fatal: Stash gets the error and the process still succeeds.
             raise PluginError("main.unknownMode", mode=mode or "(empty)")
@@ -72,6 +80,10 @@ def main(plugin_dir, argv=None):
     except PluginError as exc:
         protocol.emit_error(exc.wire())
     except Exception as exc:
+        # Imported here: the traceback module costs about a fifth of a cold
+        # start and is only ever needed on this path.
+        import traceback
+
         log.error("FATAL: {!r}".format(exc))
         traceback.print_exc(file=sys.stderr)
         # stdout is the only result channel; an exception has to come back

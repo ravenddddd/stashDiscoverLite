@@ -6,8 +6,6 @@ rest of the backend just calls `graphql`.
 """
 
 import json
-import urllib.error
-import urllib.request
 
 from . import PLUGIN_ID
 
@@ -31,6 +29,11 @@ class StashApi:
         self._cookie = f"{cname}={cvalue}" if cname and cvalue else ""
 
     def graphql(self, query, variables=None):
+        # urllib (and the http/email stack it drags in) costs more to import
+        # than most plugin calls take to run; only a real request pays for it.
+        import urllib.error
+        import urllib.request
+
         url = f"{self._scheme}://{self._host}:{self._port}/graphql"
         payload = {"query": query}
         if variables:

@@ -10,38 +10,7 @@ The background work is not here: `Sync` and `Scan` are Stash plugin tasks
 """
 
 import datetime
-
-from ..services import scrapers as scrapers_service
-from ..services import subscriptions as subscriptions_service
-from ..store import (
-    catalog,
-    db,
-    decisions,
-    fields,
-    images,
-    schema,
-    shot_cache,
-    shots,
-    sync_state,
-    sync_summary,
-    trailers,
-    trend,
-)
-from . import (
-    box_profile,
-    box_scene,
-    entities,
-    maintenance,
-    owned,
-    sync_daemon,
-)
-from . import (
-    downloads as download_ops,
-)
-from . import scrapers as scraper_ops
-from . import source_search as source_search_ops
-from . import stats as stats_ops
-from . import streams as stream_ops
+import importlib
 
 # These talk to Stash (config, library, job queue) or to a source, so the
 # dispatcher hands them the instance this process was started by.
@@ -87,6 +56,8 @@ def _subscribed_ids(payload, stash):
     kept in our store: there is one source of truth and no mirror to keep
     fresh. The caller (the page) never supplies the ids.
     """
+    from ..services import subscriptions as subscriptions_service
+
     endpoint = str(payload.get("endpoint") or "").strip().lower()
     performers = []
     studios = []
@@ -116,6 +87,8 @@ def catalog_scenes(conn, payload, plugin_dir=None, stash=None):
     `subscribed_only` narrows the read to the entities the reader follows; the
     ids come from Stash, not from the page.
     """
+    from . import entities, owned
+
     if payload.get("missing_only") is True:
         owned.refresh(conn, payload, plugin_dir, stash=stash)
         entities.refresh(conn, payload, plugin_dir, stash=stash)
@@ -127,6 +100,8 @@ def catalog_scenes(conn, payload, plugin_dir=None, stash=None):
             studio_ids=studios,
             tag_ids=tags,
         )
+    from ..store import catalog
+
     return catalog.scenes(conn, payload, plugin_dir)
 
 
@@ -137,6 +112,8 @@ def subscription_counts(conn, payload, _plugin_dir=None, stash=None):
     one row per (entity, source) link, grouped here so the settings page does
     not have to page Stash's whole library itself.
     """
+    from ..services import subscriptions as subscriptions_service
+
     if stash is None:
         return {"counts": []}
     counts = {}
@@ -165,6 +142,8 @@ def sync_status(conn, payload, _plugin_dir=None, stash=None):
     this and dispatches `Sync` itself, so a default install keeps the feed
     fresh while someone is using Stash (doc/architecture.md §7.3).
     """
+    from ..store import db, sync_state, sync_summary
+
     interval = payload.get("interval_ms")
     if not isinstance(interval, int) or interval <= 0:
         hours = payload.get("refresh_hours")
@@ -208,6 +187,9 @@ def sync_status(conn, payload, _plugin_dir=None, stash=None):
 
 def trend_performers(conn, payload, plugin_dir=None):
     """The performers in the stored ranking, by how much of it they carry."""
+    from ..store import catalog, fields, trend
+    from . import streams as stream_ops
+
     endpoint = fields.part(payload, "endpoint")
     limit = payload.get("limit", 24)
     if not isinstance(limit, int) or limit <= 0:
@@ -243,6 +225,8 @@ def trend_performers(conn, payload, plugin_dir=None):
 
 def cached_performers(conn, payload, plugin_dir=None):
     """The performers the stored scenes carry, by cached scene count."""
+    from ..store import catalog, fields
+
     return {
         "endpoint": fields.part(payload, "endpoint"),
         "performers": catalog.cached_performers(conn, payload, plugin_dir),
@@ -256,6 +240,8 @@ def debug_reset(conn, payload, plugin_dir=None):
     debugging action, not a product one. `images: true` also removes the
     cached files, not just the ledger.
     """
+    from ..store import schema
+
     payload = payload if isinstance(payload, dict) else {}
     drop_images = payload.get("images") is True
     schema.reset(conn)
@@ -278,72 +264,89 @@ def debug_reset(conn, payload, plugin_dir=None):
     return {"ok": True, "version": schema.SCHEMA_VERSION, "images": removed}
 
 
+# Op -> (module, attribute). `None` as the module means "defined in this
+# file". Resolved on the call, not at import: a process answers one op, and
+# importing every store and op module for all of them is what a cold start
+# used to cost. Tests assert the names; the frontend's ops are all here.
 OPS = {
-    "catalog.upsert": catalog.upsert,
-    "catalog.scenes": catalog_scenes,
-    "catalog.stream": stream_ops.stream,
-    "catalog.search": source_search_ops.run,
-    "catalog.refresh_owned": owned.refresh,
-    "catalog.scene": catalog.scene,
-    "catalog.performer": catalog.performer,
-    "catalog.cached_performers": cached_performers,
-    "catalog.trend_performers": trend_performers,
-    "catalog.remove": catalog.remove,
-    "catalog.replace_owned": catalog.replace_owned,
-    "decisions.set": decisions.set_op,
-    "decisions.clear": decisions.clear_op,
-    "decisions.list": decisions.list_op,
-    "shots.fetch": shots.fetch,
-    "shots.cache": shot_cache.ensure,
-    "downloads.list": download_ops.list_rows,
-    "downloads.clear": download_ops.clear_row,
-    "downloads.import_now": download_ops.import_now,
-    "downloads.reset_import": download_ops.reset_import,
-    "scrapers.list": scraper_ops.list_rules,
-    "scrapers.check": scraper_ops.check_rules,
-    "trailer.ensure": trailers.ensure,
-    "entities.refresh": entities.refresh,
-    "entities.list": entities.list_states,
-    "image.ensure": images.ensure,
-    "image.reconcile": images.reconcile,
-    "box.refresh_scene": box_scene.refresh_scene,
-    "box.profile": box_profile.profile,
-    "box.studio": box_profile.studio,
-    "box.tag": box_profile.tag,
-    "subscriptions.counts": subscription_counts,
-    "sync.daemon": sync_daemon.action,
-    "sync.status": sync_status,
-    "stats.box": stats_ops.box_stats,
-    "stats.images": stats_ops.image_stats,
-    "stats.media": stats_ops.media_stats,
+    "catalog.upsert": ("backend.store.catalog", "upsert"),
+    "catalog.scenes": (None, "catalog_scenes"),
+    "catalog.stream": ("backend.ops.streams", "stream"),
+    "catalog.search": ("backend.ops.source_search", "run"),
+    "catalog.refresh_owned": ("backend.ops.owned", "refresh"),
+    "catalog.scene": ("backend.store.catalog", "scene"),
+    "catalog.performer": ("backend.store.catalog", "performer"),
+    "catalog.cached_performers": (None, "cached_performers"),
+    "catalog.trend_performers": (None, "trend_performers"),
+    "catalog.remove": ("backend.store.catalog", "remove"),
+    "catalog.replace_owned": ("backend.store.catalog", "replace_owned"),
+    "decisions.set": ("backend.store.decisions", "set_op"),
+    "decisions.clear": ("backend.store.decisions", "clear_op"),
+    "decisions.list": ("backend.store.decisions", "list_op"),
+    "shots.fetch": ("backend.store.shots", "fetch"),
+    "shots.cache": ("backend.store.shot_cache", "ensure"),
+    "downloads.list": ("backend.ops.downloads", "list_rows"),
+    "downloads.clear": ("backend.ops.downloads", "clear_row"),
+    "downloads.import_now": ("backend.ops.downloads", "import_now"),
+    "downloads.reset_import": ("backend.ops.downloads", "reset_import"),
+    "scrapers.list": ("backend.ops.scrapers", "list_rules"),
+    "scrapers.check": ("backend.ops.scrapers", "check_rules"),
+    "trailer.ensure": ("backend.store.trailers", "ensure"),
+    "entities.refresh": ("backend.ops.entities", "refresh"),
+    "entities.list": ("backend.ops.entities", "list_states"),
+    "image.ensure": ("backend.store.images", "ensure"),
+    "image.reconcile": ("backend.store.images", "reconcile"),
+    "box.refresh_scene": ("backend.ops.box_scene", "refresh_scene"),
+    "box.profile": ("backend.ops.box_profile", "profile"),
+    "box.studio": ("backend.ops.box_profile", "studio"),
+    "box.tag": ("backend.ops.box_profile", "tag"),
+    "subscriptions.counts": (None, "subscription_counts"),
+    "sync.daemon": ("backend.ops.sync_daemon", "action"),
+    "sync.status": (None, "sync_status"),
+    "stats.box": ("backend.ops.stats", "box_stats"),
+    "stats.images": ("backend.ops.stats", "image_stats"),
+    "stats.media": ("backend.ops.stats", "media_stats"),
     # The settings page's database section: what the file holds, and the
     # operations on it (see ops/maintenance.py).
-    "db.stats": maintenance.stats,
-    "db.maintenance": maintenance.maintenance,
-    "db.clear": maintenance.clear,
-    "debug.reset": debug_reset,
+    "db.stats": ("backend.ops.maintenance", "stats"),
+    "db.maintenance": ("backend.ops.maintenance", "maintenance"),
+    "db.clear": ("backend.ops.maintenance", "clear"),
+    "debug.reset": (None, "debug_reset"),
 }
+
+
+def handler_for(op):
+    """The handler for one op, importing only that op's module."""
+    spec = OPS.get(op)
+    if spec is None:
+        return None
+    module, attribute = spec
+    if module is None:
+        return globals().get(attribute)
+    return getattr(importlib.import_module(module), attribute)
 
 
 def run(op, payload, plugin_dir, stash=None):
     """Entry point used by the mode dispatcher."""
+    from ..store import db, schema
+
     op = (op or "load").strip().lower()
     payload = payload if isinstance(payload, dict) else {}
+    handler = handler_for(op)
 
     conn = db.connect(db.db_path(plugin_dir))
     try:
         schema.ensure_schema(conn)
-        handler = OPS.get(op)
         if handler is None:
             raise ValueError("unknown store op: {}".format(op))
         if op in SCRAPER_OPS:
+            from ..services import scrapers as scrapers_service
+
             scrapers_service.set_config(
                 stash.config() if stash is not None else {}
             )
         if op in WITH_STASH:
             return handler(conn, payload, plugin_dir, stash=stash)
-        if op == "debug.reset":
-            return handler(conn, payload, plugin_dir)
         return handler(conn, payload, plugin_dir)
     finally:
         conn.close()

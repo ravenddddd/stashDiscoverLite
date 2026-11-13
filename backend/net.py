@@ -6,12 +6,14 @@ diagnostics page shows the user. `headers` is kept because a qBittorrent login
 may split Set-Cookie across several header lines.
 """
 
-import urllib.error
-import urllib.parse
-import urllib.request
-
-
 def request(url, method="GET", data=None, headers=None, timeout=30):
+    # urllib plus the http/email stack behind it is the single most expensive
+    # import on a cold start; a process that only reads the store (the catalog
+    # imports the scraper engine, which imports this module) never needs it.
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+
     req_headers = headers or {}
     req_data = None
     if data is not None:
