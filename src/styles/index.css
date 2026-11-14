@@ -1075,10 +1075,28 @@ body.sdl-modal-metrics.modal-open {
   --sdl-sx-ui2: color-mix(in srgb, currentColor 9%, transparent);
   --sdl-sx-ui3: color-mix(in srgb, currentColor 14%, transparent);
 }
+/*
+ * Stash renders a plugin page inside its own `<main class="main
+ * container-fluid">`, whose 15px side padding (Bootstrap 4) insets everything
+ * below it — a filter column can never reach the viewport edge from in there.
+ * A filtered view steps out of that padding and spans the width, the way a
+ * native list page does; every block inside it carries its own gutter (the
+ * head and the list content, below). Views without a filter column keep the
+ * centred 1600px column.
+ */
+.sdl-dp-page:has(.sdl-filter-pane) {
+  margin-left: -15px;
+  margin-right: -15px;
+  max-width: none;
+}
+
 .sdl-dp-page {
   max-width: 1600px;
   margin: 0 auto;
-  padding: 0 1rem 4rem;
+  /* No side gutters: the filter column has to reach the page's edge, the way
+   * a native list page's does. The head and the content carry the gutter
+   * themselves (below), so everything that is not the column stays inset. */
+  padding: 0 0 4rem;
   display: flex;
   flex-direction: column;
   gap: 1.1rem;
@@ -1118,6 +1136,8 @@ body.sdl-modal-metrics.modal-open {
 /* The films page's mode tabs sit above its toolbar, centred. */
 .sdl-dp-modes { margin: 0 0 14px; justify-content: center; }
 .sdl-dp-head {
+  padding-left: 1rem;
+  padding-right: 1rem;
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -2319,4 +2339,92 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   padding: 18px 4px;
   font-size: 13px;
   opacity: 0.8;
+}
+
+/* The page's content keeps the gutter; a filtered view hands its left edge to
+ * the column, which takes it and the content takes it back inside the pane. */
+.sdl-dp-content {
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+.sdl-dp-content:has(> .sdl-filter-pane) {
+  padding-left: 0;
+}
+
+/* ── The filter sidebar, inside a plugin page ──────────────────────────────
+ *
+ * Not invented: this is Stash's own "embedded list" variant. Its stylesheet
+ * has two shapes for a filter column — the page-level one (`position: fixed`
+ * against the app chrome, `Shared/styles.scss:892`) and the one it uses when
+ * a list lives inside a details page (`Shared/styles.scss:1043`, the
+ * `.detail-body` block). A plugin page is the second kind: it sits inside
+ * Stash's content area, under the plugin's own header row and tab strip.
+ *
+ * The rules below restate the `.detail-body` block against our container, with
+ * the values it uses, minus the two it only needs because a details page
+ * carries its own header height and gutter:
+ *
+ *   .detail-body .sidebar           → position: sticky, align-self: flex-start,
+ *                                     max-height + overflow, top aligned
+ *   .detail-body .sidebar-pane
+ *     :not(.hide-sidebar) > :nth-child(2) { margin-left: 0 }
+ *   .detail-body .sidebar-pane.hide-sidebar > :nth-child(2) { padding-left: 15px }
+ *
+ * Nothing here sets a colour, a border or a width: those stay the top-level
+ * `.sidebar` rule's.
+ */
+.sdl-filter-pane {
+  align-items: flex-start;
+}
+
+/* Native carries the column down by the navbar's height
+ * (`.sidebar-pane .sidebar { margin-top: 48.75px }`), because on a native
+ * page the column starts at the viewport's top. Here the pane already begins
+ * below the page's header, so that offset would indent it a second time.
+ * Two classes, so it wins the tie with native's own selector whatever order
+ * the two stylesheets land in. */
+.sdl-filter-pane.sidebar-pane > .sidebar {
+  margin-top: 0;
+}
+
+.sdl-filter-pane > .sidebar {
+  align-self: flex-start;
+  max-height: calc(100vh - 9rem);
+  overflow-y: auto;
+  position: sticky;
+  top: 0;
+}
+
+/*
+ * Native slides the column out by its own width. That only leaves the screen
+ * when the column starts at the viewport's left edge; a plugin pane starts at
+ * the content gutter, so the same slide leaves part of the column painted over
+ * Stash's page. It is hidden and collapsed here instead: the margin takes the
+ * flex item to zero width, so the content takes the whole pane.
+ */
+.sdl-filter-pane.hide-sidebar > .sidebar {
+  margin-left: -250px;
+  position: static;
+  transition: none;
+  visibility: hidden;
+}
+
+/* The toggle button is absolutely positioned inside the content; native's
+ * content is a positioned ancestor, and this one has to be too. */
+.sdl-filter-pane > .sidebar + div {
+  padding-left: 1rem;
+  position: relative;
+}
+
+/* The column is a flex item here, so native's fixed-layout offset (the one
+ * `.sidebar-pane:not(.hide-sidebar) > :nth-child(2)` adds) is zero — exactly
+ * what native's own `.detail-body` variant says. */
+.sdl-filter-pane:not(.hide-sidebar) > .sidebar + div {
+  margin-left: 0;
+}
+
+.sdl-filter-pane.hide-sidebar > .sidebar + div {
+  padding-left: 1rem;
+  width: auto;
 }
