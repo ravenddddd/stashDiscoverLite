@@ -264,16 +264,23 @@ Two boundary tests are the point of this document, and both exist:
 Without them the tables are advice; with them a change that re-mixes the layers
 fails the build, which is cheaper than noticing it a year later.
 
-### The order of the work
+### How the layering was reached
 
-1. **This document and the two boundary tests.** No file moves; the rules start
-   being enforced against the current tree (with the exceptions listed
-   explicitly).
-2. **`backend/` gets `core/`, `entry/`, `adapters/`.** Imports rewritten under
-   the new rule; `ops/`, `services/`, `store/` untouched.
-3. **The front end's leftovers.** A feature's own controls move into `ui/` when
-   a second surface needs them, and the old hand-written copies go.
-4. **Tests mirror the source.** One mechanical move, then new files follow.
+The order this was done in, so a later change can tell what has already been
+paid for:
+
+1. **The two boundary tests and this document.** The rules are enforced against
+   the tree, with the remaining exceptions listed by file.
+2. **`backend/` split into `core/`, `adapters/`, `entry/`.** `ops/`, `services/`
+   and `store/` did not move.
+3. **The front end's cycles removed.** The three that existed (tab↔modal,
+   discover↔modal, discover↔settings) are gone; the feature graph is acyclic
+   and the test's ledger is a plain allow-list.
+4. **The oversized files split** — the settings page by section, with
+   `tools/split-module.mjs` doing the extraction.
+5. **Still open:** `tests/unit` is flat rather than mirroring `src/`, and
+   `doc/settings.md` does not exist yet; `tests/python/test_registry.py` keeps
+   `doc/ops.md` honest.
 
 Every phase ends with `pnpm test` green and one commit. Moving beats rewriting:
 a file that works is moved, not re-typed, and `src/native/**` is never rewritten
