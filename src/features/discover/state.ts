@@ -106,6 +106,8 @@ export interface PageState {
    * session pick and the setting answer then).
    */
   sceneState: SceneStateFilter | null;
+  /** The filter dialog's criteria, as the address's `c=` entries. */
+  criteria: string[];
   /** The page layer of cache-only (config/cache-preference). */
   cacheOnly: boolean | null;
   /** Card size: 0 compact, 1 standard, 2 large (scene grids only). */
@@ -156,6 +158,7 @@ export const pageState: PageState = {
   includeUpcoming: null,
   sceneState: null,
   cacheOnly: null,
+  criteria: [],
   csize: 1,
   refs: {
     page: null,

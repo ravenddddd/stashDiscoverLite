@@ -38,6 +38,9 @@ import {
 import { sortItems } from "../ui/dom";
 import { errText } from "../ui/status";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
+import { useSceneFilter } from "@/ui/scene-filter";
+import { pageState } from "@/features/discover/state";
+import { filterFromPage } from "@/ui/scene-filter/host";
 import { SceneGrid, SceneListView } from "@/ui/scene-list";
 import { registerListPager } from "@/ui/scene-list/pager";
 import {
@@ -126,8 +129,22 @@ export function streamNoteText(
   });
 }
 
+/**
+ * A drill view, or nothing for a view this page does not know.
+ *
+ * The guard lives here and the list is its own component, so every hook in
+ * `DrillList` runs under a config that exists. That is also what lets the
+ * filter hook sit with the numbers its sidebar footer needs: they are
+ * computed in the same component.
+ */
 export function DrillView(props: { view: string }): unknown {
   const config = DRILL[props.view];
+  if (!config) return null;
+  return <DrillList view={props.view} config={config} />;
+}
+
+function DrillList(props: { view: string; config: DrillConfig }): unknown {
+  const config = props.config;
   const data = config
     ? (state.d[config.key] as DrillData | undefined)
     : undefined;
@@ -171,8 +188,6 @@ export function DrillView(props: { view: string }): unknown {
     void pageActions().loadDataset?.("search");
   }, [props.view, state.searchRun]);
 
-  if (!config) return null;
-
   // The mode row stays on screen while a mode loads: it is the switch, not
   // the list, and replacing it with the spinner looks like the page broke.
   const modeTabs = (
@@ -187,19 +202,6 @@ export function DrillView(props: { view: string }): unknown {
       }))}
     />
   );
-
-  // The search mode draws its own body: the mode row, a submit-only search
-  // box, and the one window the term answered. It shares this view's mode
-  // switching, cards, dialog edges and address, not the list readings above.
-  if (props.view === "search") {
-    return (
-      <SearchPane
-        modeTabs={modeTabs}
-        includeUpcoming={includeUpcoming}
-        sceneState={sceneState}
-      />
-    );
-  }
 
   // A read in flight keeps the toolbar in place; only the list area turns into
   // the loading panel. The filter controls are the thing the reader just
@@ -279,6 +281,21 @@ export function DrillView(props: { view: string }): unknown {
   // A read in flight: a page turn, the first load of a view, a refresh. The
   // grid gives way to Stash's loading panel, as it does on the entity tab.
   const busy = data ? state.loading[config.key] === true : true;
+  // One host adapter for the Discover page: the criteria live in `pageState`
+  // and ride in the address; applying one writes both and re-reads.
+  const filterModel = filterFromPage({
+    criteria: pageState.criteria,
+    search: pageState.search,
+    perPage,
+    sort: pageState.sortKey,
+  });
+  const filterKit = useSceneFilter({
+    endpoint: pageState.sourceEndpoint ?? "",
+    filter: filterModel,
+    total: totalItems,
+    apply: (next) => pageActions().setFilter?.(next),
+    view: "drill",
+  });
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
   // A windowed list draws the rows it was given, so its page number is a fact,
   // not something to clamp; only a locally sliced list can point past its end.
@@ -336,12 +353,34 @@ export function DrillView(props: { view: string }): unknown {
     pageActions().setIncludeUpcoming?.(!releasedOnly);
   };
 
+  // The search mode draws its own body: the mode row, a submit-only search
+  // box, and the one window the term answered. The filter hook above runs for
+  // it too — hooks cannot be skipped — and draws nothing here; the search
+  // window is not a list this page filters.
+  // The search mode draws its own body: the mode row, a submit-only search
+  // box, and the one window the term answered. It shares this view's mode
+  // switching, cards, dialog edges and address, not the list readings above.
+  if (props.view === "search") {
+    return (
+      <SearchPane
+        modeTabs={modeTabs}
+        includeUpcoming={includeUpcoming}
+        sceneState={sceneState}
+      />
+    );
+  }
+
   return (
     <>
       {modeTabs}
       <SceneListView
+        tags={filterKit.tags}
+        sidebar={filterKit.sidebar}
+        sidebarOpen={filterKit.sidebarOpen}
+        onToggleSidebar={() => filterKit.setSidebarOpen(!filterKit.sidebarOpen)}
         toolbar={
           <FilteredToolbar
+            filterButton={filterKit.button}
             search={state.search}
             onSearch={(value) => pageActions().setSearch?.(value)}
             sortBy={choice.key}

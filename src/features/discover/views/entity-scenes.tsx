@@ -20,6 +20,8 @@ import { pageActions } from "../context";
 import { dpPrefs, pageState, toNum } from "../state";
 import { sortItems } from "../ui/dom";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
+import { useSceneFilter } from "@/ui/scene-filter";
+import { filterFromPage } from "@/ui/scene-filter/host";
 import { SceneGrid, SceneListView } from "@/ui/scene-list";
 import { registerListPager } from "@/ui/scene-list/pager";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
@@ -65,6 +67,21 @@ export function FilterScenes(props: {
   // The page layers (config/sort, config/search): the entity pages are local
   // lists, and their rows already carry the server's search.
   const choice = { key: pageState.sortKey, dir: pageState.sortDir };
+  // One host adapter for the Discover page: the criteria live in `pageState`
+  // and ride in the address; applying one writes both and re-reads.
+  const filterModel = filterFromPage({
+    criteria: pageState.criteria,
+    search: pageState.search,
+    perPage,
+    sort: pageState.sortKey,
+  });
+  const filterKit = useSceneFilter({
+    endpoint: pageState.sourceEndpoint ?? "",
+    filter: filterModel,
+    total: props.items.length,
+    apply: (next) => pageActions().setFilter?.(next),
+    view: "entity",
+  });
 
   // The scene dialog's page edges. The shared shell registers them; a
   // performer page can mount this list twice (one per tab), so `owns`
@@ -108,8 +125,13 @@ export function FilterScenes(props: {
 
   return (
     <SceneListView
+      tags={filterKit.tags}
+      sidebar={filterKit.sidebar}
+      sidebarOpen={filterKit.sidebarOpen}
+      onToggleSidebar={() => filterKit.setSidebarOpen(!filterKit.sidebarOpen)}
       toolbar={
         <FilteredToolbar
+          filterButton={filterKit.button}
           search={pageState.search}
           onSearch={(value) => pageActions().setSearch?.(value)}
           sortBy={choice.key}

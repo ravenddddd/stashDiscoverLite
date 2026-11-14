@@ -75,8 +75,20 @@ group or a floating bar) and the E2E spec that walked the seam.
 
 ## Filter sidebar
 
-The filter sidebar was never ported — it needs a `ListFilterModel` equivalent —
-and is the last native-parity item tracked in `doc/ui-parity.md`.
+Ported (3.31.901-dev): the model, dialog, chips and sidebar are Stash's own,
+under `src/native/filter/`, with criteria answered by `backend/store/criteria.py`.
+The tab is wired through `ui/scene-filter/host.ts`; the Discover adapter is
+the last piece.
+
+- **The bundle got expensive.** Attaching the filter stack (and the bundled
+  `react-datepicker` + `date-fns`) took the bundle from 1.05 MB to **2.71 MB**
+  unminified. The minify switch in *Integrations and security* is no longer
+  optional polish — measure it here before choosing between the picker and a
+  native `<input type="date">`.
+- **`maxDate` on the date picker.** The port keeps Stash's cap at today, but
+  `production_date` can legitimately be in the future (a pre-order). Decide
+  whether the cap belongs only on `date`, where "has been released" is the
+  meaning, and leave `production_date` open.
 
 ## Scene dialog
 

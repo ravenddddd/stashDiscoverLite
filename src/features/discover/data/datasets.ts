@@ -20,6 +20,7 @@ import { prefetchImages } from "@/lib/image-cache";
 import { resolveCacheOnly } from "@/config/cache-preference";
 import { searchNeedsCache } from "@/config/search";
 import { sortNeedsCache } from "@/config/sort";
+import { filterFromPage } from "@/ui/scene-filter/host";
 import { resolveIncludeUpcoming } from "@/config/released-preference";
 import {
   effectiveSceneState,
@@ -194,6 +195,8 @@ interface DiscoverBase {
   sceneState: SceneStateFilter;
   /** The lists read the stored rows only (config/cache-preference). */
   cacheOnly: boolean;
+  /** The filter dialog's criteria; asking for one forces a stored-row read. */
+  criteria: Record<string, unknown> | undefined;
 }
 
 /** What a caller may pass to any dataset entry point. */
@@ -348,12 +351,14 @@ export function resolveBase(): Promise<DiscoverBase> {
       // A stored-rows order or search implies the cache (config/sort,
       // config/search): the source only serves its own date feed or ranking,
       // and has no search at all.
+      criteria: criteriaFor(pageState.criteria),
       cacheOnly:
         sortNeedsCache(pageState.view, {
           key: pageState.sortKey,
           dir: pageState.sortDir,
         }) ||
         searchNeedsCache(pageState.view, pageState.search) ||
+        pageState.criteria.length > 0 ||
         resolveCacheOnly(yml, currentSearch()),
     };
   });
@@ -505,6 +510,7 @@ function getStreamData(
           base.cacheOnly || stream === "trend" ? opts.direction : undefined,
         seed: base.cacheOnly || stream === "trend" ? opts.seed : undefined,
         q: base.cacheOnly ? opts.q : undefined,
+        criteria: base.cacheOnly ? base.criteria : undefined,
       }),
     ]).then(([linked, result]) => {
       const library: Record<string, true> = {};
@@ -754,4 +760,12 @@ export function getCachedPerformers(
       })),
     }));
   });
+}
+
+/** The page's criteria as the backend reads them, or undefined when none. */
+function criteriaFor(
+  encoded: readonly string[]
+): Record<string, unknown> | undefined {
+  const filter = filterFromPage({ criteria: encoded });
+  return filter.criteria.length ? filter.makeFilter() : undefined;
 }

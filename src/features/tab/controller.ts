@@ -31,6 +31,12 @@ import {
   type SortKey,
 } from "@/config/sort";
 import { searchFromSearch, withSearchParam } from "@/config/search";
+import type { ListFilterModel } from "@/native/filter/filter";
+import {
+  criteriaFromSearch,
+  filterToPage,
+  withCriteriaParams,
+} from "@/ui/scene-filter/host";
 import {
   type PluginSettings,
   readPluginSettings,
@@ -160,6 +166,9 @@ export async function loadMissingScenes(): Promise<void> {
     // The search is this page's own as well: the address names it, or the tab
     // opens with an empty query.
     _state.searchQuery = searchFromSearch(search) ?? "";
+    // The filter dialog's criteria, encoded in the address the way Stash
+    // encodes its own: one `c=` entry per criterion.
+    _state.criteria = criteriaFromSearch(search);
 
     if (!performer) {
       throw new Error(
@@ -318,29 +327,32 @@ function syncPageUrl(): void {
   if (!_state.tabActive) return;
   const base = discoverPathBase(_state.entityType, _state.performerId);
   if (!base) return;
-  const target = withSearchParam(
-    withSortParams(
-      withCacheParam(
-        withSceneStateParam(
-          withEndpointParam(
-            withUpcomingParam(
-              discoverPageUrl(base, _state.currentPage),
-              _state.pageIncludeUpcoming
+  const target = withCriteriaParams(
+    withSearchParam(
+      withSortParams(
+        withCacheParam(
+          withSceneStateParam(
+            withEndpointParam(
+              withUpcomingParam(
+                discoverPageUrl(base, _state.currentPage),
+                _state.pageIncludeUpcoming
+              ),
+              _state.pageEndpoint
             ),
-            _state.pageEndpoint
+            _state.pageSceneState
           ),
-          _state.pageSceneState
+          _state.pageCacheOnly
         ),
-        _state.pageCacheOnly
+        {
+          key: _state.sortKey,
+          dir: _state.sortDir === "ASC" ? "asc" : "desc",
+          seed: _state.sortSeed,
+        },
+        DATE_DESC
       ),
-      {
-        key: _state.sortKey,
-        dir: _state.sortDir === "ASC" ? "asc" : "desc",
-        seed: _state.sortSeed,
-      },
-      DATE_DESC
+      _state.searchQuery
     ),
-    _state.searchQuery
+    _state.criteria
   );
   replaceUrlSilently(target);
 }
@@ -476,6 +488,36 @@ export async function setSort(key: SortKey, dir: SortDir): Promise<void> {
     else await queuePageRead(1);
   } catch (error) {
     console.error("[SDL] sort change failed:", error);
+    _state.loadError = (error as Error | null)?.message ?? String(error);
+  }
+  requestTabRepaint();
+}
+
+/**
+ * The filter dialog applied: write the model back and re-read page 1.
+ *
+ * The criteria join the page layer the other filters already use — address,
+ * page 1, and a read. A criterion makes the read cache-only (the backend
+ * enforces the same rule), so the list answers from stored rows.
+ *
+ * A tab whose whole filmography is in memory serves pages from that list
+ * (`tabComplete`); that list was selected without criteria, so the flag is
+ * dropped here and the next stream read restores it from its own answer.
+ */
+export async function applySceneFilter(next: ListFilterModel): Promise<void> {
+  const page = filterToPage(next);
+  _state.criteria = page.criteria;
+  _state.searchQuery = page.search;
+  if (page.perPage > 0) _state.perPage = page.perPage;
+  if (page.criteria.length > 0) _state.cacheOnly = true;
+  _state.tabComplete = false;
+  _state.currentPage = 1;
+  syncPageUrl();
+  requestTabRepaint();
+  try {
+    await queuePageRead(1);
+  } catch (error) {
+    console.error("[SDL] filter change failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);
   }
   requestTabRepaint();

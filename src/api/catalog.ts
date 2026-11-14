@@ -23,6 +23,8 @@ export interface CatalogScenesQuery {
   tag?: string;
   /** Only rows of the performers/studios the reader follows. */
   subscribedOnly?: boolean;
+  /** The filter dialog's criteria, keyed by type (a stored-rows filter). */
+  criteria?: Record<string, unknown>;
   /** Releases on or after this day. */
   since?: string;
   /** Drop rows dated after today, and rows with no date. */
@@ -77,6 +79,7 @@ export async function catalogScenes(
       direction: query.direction,
       seed: query.seed,
       q: query.q,
+      criteria: query.criteria,
       limit: query.limit,
       offset: query.offset,
     },

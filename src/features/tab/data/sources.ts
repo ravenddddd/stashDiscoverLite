@@ -11,6 +11,7 @@ import { sceneStateQuery } from "@/config/scene-state";
 import { prefetchImages } from "@/lib/image-cache";
 import { sortMissingScenes } from "@/data/scenes";
 import { sortNeedsCache } from "@/config/sort";
+import { filterFromPage } from "@/ui/scene-filter/host";
 import { isIgnored, kindOf, markedAt } from "@/stores/decisions";
 import { sessionState as _state } from "@/features/tab/state/session";
 import {
@@ -36,10 +37,29 @@ export function tabSortImplied(): boolean {
   return sortNeedsCache("newest", tabSort());
 }
 
-/** Cache-only in use: the reader's pick, or a sort/search needing local rows. */
+/**
+ * The criteria as the backend reads them, or undefined when none apply.
+ *
+ * The model is rebuilt from the address's encoded entries on every read: it
+ * is a handful of plain objects, and keeping a live model in the session
+ * would give the tab two sources of truth for the same filter.
+ */
+export function tabCriteria(): Record<string, unknown> | undefined {
+  const filter = filterFromPage({ criteria: _state.criteria });
+  return filter.criteria.length ? filter.makeFilter() : undefined;
+}
+
+/**
+ * Cache-only in use: the reader's pick, or a sort/search/criteria needing
+ * local rows. A criterion cannot be asked of the source, so it forces the
+ * same read mode the search and a stored-rows sort do.
+ */
 export function tabCacheOnly(): boolean {
   return (
-    _state.cacheOnly || tabSortImplied() || !!(_state.searchQuery || "").trim()
+    _state.cacheOnly ||
+    tabSortImplied() ||
+    !!(_state.searchQuery || "").trim() ||
+    _state.criteria.length > 0
   );
 }
 
@@ -156,6 +176,7 @@ export async function loadTabPage(page: number): Promise<boolean> {
     direction: _state.sortDir === "ASC" ? "asc" : "desc",
     seed: _state.sortSeed,
     q: _state.searchQuery || undefined,
+    criteria: tabCriteria(),
   });
   applyPage(result);
   // A page past the rows this list holds: go back to the page that had them
@@ -229,6 +250,7 @@ export async function confirmTabHead(): Promise<boolean> {
     direction: _state.sortDir === "ASC" ? "asc" : "desc",
     seed: _state.sortSeed,
     q: _state.searchQuery || undefined,
+    criteria: tabCriteria(),
   });
   if (!result.refreshed) return false;
   // The head moved: everything the counters say came with it.

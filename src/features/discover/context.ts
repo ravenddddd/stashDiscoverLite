@@ -76,6 +76,8 @@ export interface PageActions {
    * the list read the cache.
    */
   setSort?(key: SortKey, dir: SortDir): void;
+  /** Apply the filter dialog's model: criteria, search, page size. */
+  setFilter?(next: import("@/native/filter/filter").ListFilterModel): void;
   /**
    * Set the list's free-text search (config/search): it rides in the address,
    * starts the list at page 1 and re-reads it. A source has no search, so a

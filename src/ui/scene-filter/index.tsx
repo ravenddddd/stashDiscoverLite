@@ -18,24 +18,15 @@ import {
   SceneFilterSections,
   sceneFilterOptions,
 } from "./sidebar";
+import type { SceneFilterHost } from "./host";
 import type { Criterion } from "@/native/filter/criterion";
 import { EditFilterDialog } from "@/native/filter/EditFilterDialog";
-import type { ListFilterModel } from "@/native/filter/filter";
 import { FilterButton } from "@/native/filter/FilterButton";
 import { FilterTags } from "@/native/filter/FilterTags";
 import { Sidebar, useSidebarState } from "@/native/Sidebar";
 import { React } from "@/native/stash";
 
-export interface SceneFilterProps {
-  /** The source the rows come from: the pickers ask its stored entities. */
-  endpoint: string;
-  filter: ListFilterModel;
-  onChange: (filter: ListFilterModel) => void;
-  /** Rows the list holds now, for the sidebar's "show results" footer. */
-  total: number;
-  /** Which view's sidebar open state to remember (`latest`, `entity`, ...). */
-  view?: string;
-}
+export type SceneFilterProps = SceneFilterHost;
 
 export interface SceneFilterKit {
   /** Stash's filter button, with the applied-criteria count. */
@@ -63,13 +54,11 @@ export function useSceneFilter(props: SceneFilterProps): SceneFilterKit {
   }, []);
 
   function onRemoveCriterion(criterion: Criterion): void {
-    props.onChange(
-      props.filter.removeCriterion(criterion.criterionOption.type)
-    );
+    props.apply(props.filter.removeCriterion(criterion.criterionOption.type));
   }
 
   function onRemoveAll(): void {
-    props.onChange(props.filter.clearCriteria());
+    props.apply(props.filter.clearCriteria());
   }
 
   const dialog =
@@ -80,7 +69,7 @@ export function useSceneFilter(props: SceneFilterProps): SceneFilterKit {
         entityResults={entityResults(props.endpoint)}
         onApply={(next) => {
           setEditing(undefined);
-          props.onChange(next);
+          props.apply(next);
         }}
         onCancel={() => setEditing(undefined)}
       />
@@ -90,12 +79,12 @@ export function useSceneFilter(props: SceneFilterProps): SceneFilterKit {
     <Sidebar hide={!showSidebar} onHide={() => setShowSidebar(false)}>
       <SceneFilterHeader
         filter={props.filter}
-        setFilter={props.onChange}
+        setFilter={props.apply}
         onEditFilter={() => openDialog()}
       />
       <SceneFilterSections
         filter={props.filter}
-        setFilter={props.onChange}
+        setFilter={props.apply}
         endpoint={props.endpoint}
         options={sceneFilterOptions(props.filter)}
       />

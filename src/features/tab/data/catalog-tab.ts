@@ -163,6 +163,8 @@ export async function loadCatalogTabPage(input: {
   seed?: number;
   /** The stored-rows search (config/search); only read when `cacheOnly`. */
   q?: string;
+  /** The filter dialog's criteria; asking for one makes the read cached. */
+  criteria?: Record<string, unknown>;
 }): Promise<CatalogTabPage> {
   const result = await catalogStream({
     endpoint: input.box.endpoint,
@@ -177,6 +179,7 @@ export async function loadCatalogTabPage(input: {
     direction: input.direction,
     seed: input.seed,
     q: input.q,
+    criteria: input.criteria,
   });
   const rows = Array.isArray(result?.scenes) ? result.scenes : [];
   const items: CatalogTabItem[] = rows.map((row) => ({

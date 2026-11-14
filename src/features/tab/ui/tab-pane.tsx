@@ -17,9 +17,11 @@ import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
-import { SceneListView } from "@/ui/scene-list";
 import { registerListPager } from "@/ui/scene-list/pager";
-import { goToPage, retryLoad } from "../controller";
+import { useSceneFilter } from "@/ui/scene-filter";
+import { filterFromPage } from "@/ui/scene-filter/host";
+import { applySceneFilter, goToPage, retryLoad } from "../controller";
+import { SceneListView } from "@/ui/scene-list";
 import { sessionState as _state } from "../state/session";
 import { useTabView } from "../state/tab-view";
 import { tabListTurn } from "./list-turn";
@@ -75,21 +77,46 @@ export function TabPane(): unknown {
   const hint = useTabView((view) => view.sourceNoticeHint);
   const errorText = useTabView((view) => view.errorText);
   const footer = useTabView((view) => view.footer);
+  // The toolbar slice is published by the renderer; before the first pass it
+  // is not there, and the session's own source answers.
+  const sourceEndpoint = useTabView(
+    (view) => view.toolbar?.sourceEndpoint ?? _state.sourceEndpoint ?? ""
+  );
   // Hooks stay unconditional: the notice below returns before the chrome.
   const gridRef = React.useRef<HTMLDivElement | null>(null);
-  if (entityState.state === "ignored") {
-    return <IgnoredNotice onRestore={() => entityState.set(null)} />;
-  }
-  if (notice) return <SourceNotice title={notice} hint={hint} />;
-
   // The scene dialog's page edges. The pane registers with the same registry
   // the Discover page's lists use (`ui/list-pager`), so the dialog no longer
   // has to know which host it was opened on.
   const turn = tabListTurn();
 
+  // One host adapter for this surface: where the criteria live, which source
+  // the pickers read, and how an applied filter is written back.
+  const filter = filterFromPage({
+    criteria: _state.criteria,
+    search: _state.searchQuery,
+    perPage: _state.perPage,
+    sort: String(_state.sortKey),
+  });
+  const kit = useSceneFilter({
+    endpoint: sourceEndpoint,
+    filter,
+    total: footer.total,
+    apply: (next) => void applySceneFilter(next),
+    view: "tab",
+  });
+
+  if (entityState.state === "ignored") {
+    return <IgnoredNotice onRestore={() => entityState.set(null)} />;
+  }
+  if (notice) return <SourceNotice title={notice} hint={hint} />;
+
   return (
     <SceneListView
-      toolbar={<TabToolbar />}
+      toolbar={<TabToolbar filterButton={kit.button} />}
+      tags={kit.tags}
+      sidebar={kit.sidebar}
+      sidebarOpen={kit.sidebarOpen}
+      onToggleSidebar={() => kit.setSidebarOpen(!kit.sidebarOpen)}
       // A catalog read that failed is the shell's error panel, the same one
       // the Discover page shows; the text goes through the shared translation
       // instead of printing the raw message.
@@ -106,6 +133,7 @@ export function TabPane(): unknown {
       registerPager={registerListPager}
     >
       <SceneGrid gridRef={gridRef} />
+      {kit.dialog}
     </SceneListView>
   );
 }

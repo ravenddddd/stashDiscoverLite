@@ -16,6 +16,12 @@ import { Button, faCog, faSatelliteDish, Icon } from "@/native/stash";
 import { React } from "@/ui/react";
 import { appUrl } from "@/lib/url";
 import {
+  criteriaFromSearch,
+  filterToPage,
+  withCriteriaParams,
+} from "@/ui/scene-filter/host";
+import type { ListFilterModel } from "@/native/filter/filter";
+import {
   includeUpcomingFromSearch,
   withUpcomingParam,
 } from "@/config/released-preference";
@@ -30,6 +36,7 @@ import { pageFromSearch, withPageParam, withSourceParam } from "@/lib/url";
 import { ensureData, viewDataKeys } from "./page-data";
 import {
   dpPrefs,
+  dpSetPrefs,
   notifyPage,
   pageState as _dp,
   pageVersion,
@@ -431,7 +438,7 @@ export function pathForView(view: string): string {
   // sort key that view does not offer is not written.
   let base = filtered;
   if (SORT_VIEWS.has(view) && view === _dp.view) {
-    base = withSearchParam(base, _dp.search);
+    base = withCriteriaParams(withSearchParam(base, _dp.search), _dp.criteria);
     if (sortAllowed(view, _dp.sortKey)) {
       base = withSortParams(
         base,
@@ -972,6 +979,27 @@ export function setSort(key: SortKey, dir: SortDir): void {
 }
 
 /**
+ * The filter dialog applied: the criteria join the page layer the sort and the
+ * search already use — page 1, the address, and a re-read. A criterion makes
+ * the read cache-only (the backend enforces the same rule), because the source
+ * cannot answer one and a source page filtered afterwards is a slice of the
+ * wrong page.
+ */
+export function applySceneFilter(next: ListFilterModel): void {
+  const page = filterToPage(next);
+  _dp.criteria = page.criteria;
+  _dp.search = page.search;
+  _dp.page = 1;
+  if (page.perPage > 0) dpSetPrefs({ perPage: page.perPage });
+  if (page.criteria.length > 0) _dp.cacheOnly = true;
+  if (routableView(_dp.view) || ENTITY_VIEWS.has(_dp.view)) {
+    replaceAddress(pathForView(_dp.view));
+  }
+  reloadViewDataForFilter();
+  notifyPage();
+}
+
+/**
  * Changes the page layer of the released filter and re-reads the view.
  *
  * `null` drops the address's parameter, so the session pick or the setting
@@ -1108,6 +1136,8 @@ export interface AddressFilterChanges {
   sourceChanged: boolean;
   sortChanged: boolean;
   searchChanged: boolean;
+  /** The filter dialog's criteria, in the address as `c=`. */
+  criteriaChanged: boolean;
 }
 
 /**
@@ -1162,6 +1192,16 @@ export function applyAddressFilters(
   _dp.search = query;
   if (searchChanged && view === "search" && query) _dp.searchRun += 1;
 
+  // The filter dialog's criteria are a page layer as well: an address that
+  // names none (another view, a back step) is a list without them.
+  const criteria = criteriaFromSearch(search);
+  const criteriaChanged =
+    criteria.length !== _dp.criteria.length ||
+    criteria.some(
+      (value: string, index: number) => value !== _dp.criteria[index]
+    );
+  _dp.criteria = criteria;
+
   return {
     upcomingChanged,
     sceneStateChanged,
@@ -1169,6 +1209,7 @@ export function applyAddressFilters(
     sourceChanged,
     sortChanged,
     searchChanged,
+    criteriaChanged,
   };
 }
 
@@ -1241,6 +1282,7 @@ export function syncViewFromLocation(): void {
       filters.sourceChanged ||
       filters.sortChanged ||
       filters.searchChanged ||
+      filters.criteriaChanged ||
       (pageChanged && PAGED_VIEWS.has(view))
     ) {
       // An entity page keeps its datasets: switching its tab re-applies the
@@ -1257,6 +1299,7 @@ export function syncViewFromLocation(): void {
       filters.cacheOnlyChanged ||
       filters.sortChanged ||
       filters.searchChanged ||
+      filters.criteriaChanged ||
       performerChanged ||
       pageChanged ||
       filters.sourceChanged

@@ -50,6 +50,8 @@ export interface SessionState {
   tabActive: boolean;
   zoom: number;
   searchQuery: string;
+  /** The filter dialog's criteria, as the address's `c=` entries. */
+  criteria: string[];
   /**
    * The tri-state scene filter (config/scene-state): normal, wanted or
    * ignored. `pageSceneState` is the address's own `state` parameter (null
@@ -135,6 +137,7 @@ export const sessionState: SessionState = {
   tabActive: false,
   zoom: 1,
   searchQuery: "",
+  criteria: [],
   pageSceneState: null,
   sceneState: "normal",
   releasedOnly: true,

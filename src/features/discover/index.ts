@@ -27,6 +27,7 @@ import {
   viewDataKeys,
 } from "./page-data";
 import {
+  applySceneFilter,
   openEntitySource,
   setCacheOnly,
   setIncludeUpcoming,
@@ -89,6 +90,7 @@ export function installDiscoverPage(): void {
     loadDataset: (key, force) => loadDataset(key, force),
     setPage: (page) => setPage(page),
     setSort: (key, dir) => setSort(key, dir),
+    setFilter: (next) => applySceneFilter(next),
     setSearch: (query) => setSearch(query),
     submitSearch: (query) => submitSearch(query),
     setPerformerMode: (mode) => setPerformerMode(mode),

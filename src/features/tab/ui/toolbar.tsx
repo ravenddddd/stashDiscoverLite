@@ -31,7 +31,7 @@ import { cacheOnlyForced } from "@/config/cache-preference";
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 import { tabSortImplied } from "../data/sources";
 
-export function TabToolbar(): unknown {
+export function TabToolbar(props: { filterButton?: unknown }): unknown {
   const state = useTabView((view) => view.toolbar);
 
   if (!state.visible) return null;
@@ -64,6 +64,7 @@ export function TabToolbar(): unknown {
       // A search and a sort both read the store, so neither waits for the
       // whole filmography; only the scan button's mode does.
       searchLocked={false}
+      filterButton={props.filterButton}
       sortBy={state.sortKey}
       sortOptions={sortOptions("tab")}
       onSortBy={(key) => {

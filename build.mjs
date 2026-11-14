@@ -92,7 +92,14 @@ const common = {
   // are not affected: the alias matches `@` and `@/...` only.
   // `react` resolves to the PluginApi shim: the bundle must never carry its
   // own React, and libraries (zustand) import React by name.
-  alias: { "@": SRC, react: path.join(SRC, "ui", "react.ts") },
+  // `react` and `react-dom` both resolve to the host's instances: a bundled
+  // copy of either talks to the wrong counterpart (a second react-dom reads
+  // its own react, which is this bundle's shim, and dies at load).
+  alias: {
+    "@": SRC,
+    react: path.join(SRC, "ui", "react.ts"),
+    "react-dom": path.join(SRC, "ui", "react-dom.ts"),
+  },
   // The same tsconfig the type-checker reads, so both agree on the target.
   tsconfig: path.join(ROOT, "tsconfig.json"),
 };

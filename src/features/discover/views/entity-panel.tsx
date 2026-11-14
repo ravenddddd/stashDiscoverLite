@@ -9,6 +9,7 @@
  * written once.
  */
 import { catalogScenes } from "@/api/catalog";
+import { filterFromPage } from "@/ui/scene-filter/host";
 import { readPluginSettings } from "@/config/plugin-settings";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import {
@@ -150,6 +151,10 @@ export function useEntityWorks(input: {
       ...sceneStateQuery(sceneState),
       releasedOnly: !includeUpcoming,
       q: query || undefined,
+      criteria:
+        state.criteria.length > 0
+          ? filterFromPage({ criteria: state.criteria }).makeFilter()
+          : undefined,
       limit: 0,
     })
       .then((result) => {
