@@ -14,9 +14,9 @@ export function boxWebBase(endpoint: string): string {
   }
 }
 
-/** The host an endpoint points at; an endpoint that does not parse comes back
- * as it is, so a caller still has a word for it. */
-export function hostOf(endpoint: string): string {
+/** The host (with its port) an endpoint points at; an endpoint that does not
+ * parse comes back as it is, so a caller still has a word for it. */
+export function hostWithPort(endpoint: string): string {
   try {
     return new URL(endpoint).host;
   } catch {

@@ -23,8 +23,8 @@ export interface HostVerdict {
 const KEY = "SDL:scraperHosts";
 export const HOST_TTL_MS = 24 * 3600 * 1000;
 
-/** The lower-cased hostname of a URL, or "" when it has none. */
-export function hostOf(url: string): string {
+/** The lower-cased hostname of a URL (no port), or "" when it has none. */
+export function hostnameOf(url: string): string {
   try {
     return new URL(url).hostname.toLowerCase();
   } catch {

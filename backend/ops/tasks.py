@@ -11,10 +11,9 @@ entity's whole filmography, or every subscribed entity, without a page budget.
 """
 
 import math
-import sys
 import time
 
-from .. import log
+from .. import log, progress
 from .. import settings as settings_service
 from ..services import box as box_service
 from ..services import queries, scrapers, sources
@@ -30,23 +29,6 @@ LAST_PASS_KEY = "last"
 # One request per page, so the request limit is the page budget.
 DEFAULT_REQUESTS_PER_PASS = 10
 SCAN_PAUSE = 0.5
-
-
-def _progress(fraction):
-    """Stash's task progress marker: one float per line, on stderr."""
-    try:
-        sys.stderr.write("\x01p\x02{}\n".format(round(max(0.0, min(1.0, fraction)), 3)))
-        sys.stderr.flush()
-    except Exception:
-        pass
-
-
-def _message(text):
-    try:
-        sys.stderr.write("\x01i\x02{}\n".format(text))
-        sys.stderr.flush()
-    except Exception:
-        pass
 
 
 def _int_setting(config, key, default):
@@ -106,7 +88,7 @@ def _walk_recent(conn, box, endpoint, kind, ids, cutoff, page_budget,
         }, plugin_dir)
         upserted += written.get("upserted", 0)
         pages += 1
-        _progress(min(page / float(page_budget), 0.99))
+        progress.progress(min(page / float(page_budget), 0.99))
         if len(scenes) < PAGE:
             truncated = False
             break
@@ -141,7 +123,7 @@ def sync(conn, ctx):
     groups = _groups(subscriptions)
     if not subscriptions:
         log.info("Sync: nothing subscribed")
-        _message("No subscribed performers, studios or tags")
+        progress.message("No subscribed performers, studios or tags")
         # The clocks of the last subscription outlive it. Kept, they make the
         # feed look due forever, so every heartbeat tick and every page load
         # dispatches an empty pass that returns here again. Prune them, and
@@ -163,7 +145,7 @@ def sync(conn, ctx):
     }
     if not reachable:
         log.info("Sync: no configured source for the subscribed links")
-        _message("No configured source matches the subscribed links")
+        progress.message("No configured source matches the subscribed links")
         sync_state.prune(conn, [])
         sync_state.mark(conn, LAST_PASS_KEY, db.now_ms())
         return {"pages": 0, "upserted": 0, "groups": 0}
@@ -220,7 +202,7 @@ def sync(conn, ctx):
             due, _at = sync_state.due(conn, key, interval, now)
             if not due:
                 continue
-        _message("Refreshing {} {}".format(kind, endpoint))
+        progress.message("Refreshing {} {}".format(kind, endpoint))
         walked, written, cut = _walk_recent(
             conn, box, endpoint, kind, ids, cutoff, page_budget,
             ctx.plugin_dir,
@@ -244,11 +226,11 @@ def sync(conn, ctx):
                     truncated, page_budget
                 )
             )
-            _message(
+            progress.message(
                 "{} group(s) hit the request limit; raise it or narrow the "
                 "recent range".format(truncated)
             )
-    _progress(1.0)
+    progress.progress(1.0)
     log.info(
         "Sync: {} groups, {} pages, {} rows".format(ran, pages, upserted)
     )
@@ -309,7 +291,7 @@ def scan(conn, ctx):
         # Clicking Scan in Stash's Tasks page must not crawl the world: the
         # scope is the request, and there is none.
         log.info("Scan: no scope, nothing to do")
-        _message("Scan needs a scope (open it from a performer or studio tab)")
+        progress.message("Scan needs a scope (open it from a performer or studio tab)")
         return {"pages": 0, "targets": 0}
 
     boxes = sources.boxes_from({}, ctx.stash)
@@ -331,7 +313,9 @@ def scan(conn, ctx):
         # that resumed after the stored pages would step over it. The writes
         # are upserts, so the pages already stored cost requests, not damage.
         start = 1
-        _message("Scanning {} {}: {} pages".format(kind, target_id, pages_total))
+        progress.message(
+            "Scanning {} {}: {} pages".format(kind, target_id, pages_total)
+        )
         for page in range(start, pages_total + 1):
             streams.lock(conn, endpoint, key)
             result = box_service.scene_page(
@@ -344,7 +328,7 @@ def scan(conn, ctx):
             }, ctx.plugin_dir)
             streams.save(conn, endpoint, key, pages=page, total=count)
             done_pages += 1
-            _progress(min(done_pages / float(total_pages), 0.99))
+            progress.progress(min(done_pages / float(total_pages), 0.99))
             if len(result.get("scenes") or []) < PAGE:
                 streams.save(conn, endpoint, key, pages=pages_total, total=count)
                 break
@@ -353,7 +337,7 @@ def scan(conn, ctx):
         # it: the byline's "refreshed … ago" is true again.
         streams.save(conn, endpoint, key, fetched_at=db.now_ms())
 
-    _progress(1.0)
+    progress.progress(1.0)
     log.info(
         "Scan: {} targets, {} pages".format(len(targets), done_pages)
     )
@@ -373,7 +357,7 @@ def trailer(conn, ctx):
 
     def report(size, total):
         if total > 0:
-            _progress(size / float(total))
+            progress.progress(size / float(total))
 
     result = trailers.download(
         conn,
@@ -387,9 +371,9 @@ def trailer(conn, ctx):
         on_progress=report,
     )
     if result.get("status") == "ok":
-        _progress(1.0)
+        progress.progress(1.0)
     elif result.get("status") == "error":
-        _message("trailer: " + str(result.get("error") or "failed"))
+        progress.message("trailer: " + str(result.get("error") or "failed"))
     log.info("Trailer: {}".format(result.get("status")))
     return result
 

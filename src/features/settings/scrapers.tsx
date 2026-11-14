@@ -35,7 +35,7 @@ import { ageText } from "@/lib/age";
 import { t } from "@/lib/i18n";
 import {
   freshHostVerdicts,
-  hostOf,
+  hostnameOf,
   hostVerdict,
   testHost,
   type HostVerdict,
@@ -93,7 +93,7 @@ function targetsFor(rules: ScraperRule[]): Target[] {
   for (const rule of rules) {
     const media = rule.shots;
     if (media?.cache !== "auto" || !media.sample) continue;
-    const host = hostOf(media.sample);
+    const host = hostnameOf(media.sample);
     if (!host || seen.has(host)) continue;
     seen.set(host, { host, sample: media.sample });
   }
@@ -148,11 +148,11 @@ function mediaLine(
     );
   }
   const auto = shots?.cache === "auto";
-  const host = auto && shots?.sample ? hostOf(shots.sample) : "";
+  const host = auto && shots?.sample ? hostnameOf(shots.sample) : "";
   const verdict = auto && host ? verdicts[host] : undefined;
   // The backend check keys by the declared host, not by the sample URL's
   // host; a still can live on a different subdomain than the rule lists.
-  const sampleHost = shots?.sample ? hostOf(shots.sample) : "";
+  const sampleHost = shots?.sample ? hostnameOf(shots.sample) : "";
   const backendHost =
     (sampleHost && media.hosts.includes(sampleHost)
       ? sampleHost

@@ -9,7 +9,7 @@
  */
 import { localDateStr } from "@/lib/dates";
 import { type Box, shapeBoxItem } from "./box";
-import { hostOf } from "@/lib/box-url";
+import { hostWithPort } from "@/lib/box-url";
 import type { LinkedPerformer } from "./source";
 
 export interface PipelineItem {
@@ -62,7 +62,7 @@ function boxByEndpoint(boxes: readonly Box[]): (endpoint: string) => Box {
     known.set(String(box.endpoint).toLowerCase(), box);
   }
   return (endpoint) =>
-    known.get(endpoint) ?? { endpoint, host: hostOf(endpoint) };
+    known.get(endpoint) ?? { endpoint, host: hostWithPort(endpoint) };
 }
 
 export function filterPipeline(input: PipelineInput): PipelineResult {

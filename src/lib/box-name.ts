@@ -1,4 +1,4 @@
-import { hostOf } from "@/lib/box-url";
+import { hostWithPort } from "@/lib/box-url";
 
 /**
  * The display name of a stash-box endpoint.
@@ -25,7 +25,7 @@ export function setBoxNames(
 ): void {
   for (const host of Object.keys(configured)) delete configured[host];
   for (const box of boxes) {
-    const host = hostOf(String(box?.endpoint ?? ""));
+    const host = hostWithPort(String(box?.endpoint ?? ""));
     const name = String(box?.name ?? "").trim();
     if (host && name) configured[host] = name;
   }
@@ -36,7 +36,7 @@ export function boxNameForEndpoint(
   endpoint: string,
   fallback?: string
 ): string {
-  const host = hostOf(String(endpoint ?? ""));
+  const host = hostWithPort(String(endpoint ?? ""));
   const given = String(fallback ?? "").trim();
   return configured[host] || given || host;
 }

@@ -114,7 +114,7 @@ const net = vi.hoisted(() => {
     }),
     freshHostVerdicts: () => ({ ...store }),
     hostVerdict: (host: string) => store[host],
-    hostOf: (url: string) => new URL(url).hostname.toLowerCase(),
+    hostnameOf: (url: string) => new URL(url).hostname.toLowerCase(),
   };
 });
 

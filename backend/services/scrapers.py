@@ -83,10 +83,6 @@ def set_media(config):
     )
 
 
-def media_scope():
-    return _MEDIA_SCOPE
-
-
 def shots_route():
     return _SHOTS_ROUTE
 

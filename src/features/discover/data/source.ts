@@ -6,7 +6,7 @@
  * a refresh or a save invalidates them, because the ownership map is exactly
  * what a save changes.
  */
-import { hostOf } from "@/lib/box-url";
+import { hostWithPort } from "@/lib/box-url";
 import { firstEnabledSource } from "@/config/source-order";
 import { STATE_FIELD } from "@/features/entity/entity-state-api";
 import type { Box } from "./box";
@@ -42,7 +42,7 @@ export function resolveSource(
         name: pick.name,
         endpoint: pick.endpoint,
         apiKey: pick.api_key || "",
-        host: hostOf(pick.endpoint),
+        host: hostWithPort(pick.endpoint),
       }
     : null;
 }
@@ -179,6 +179,6 @@ export function boxesOf(boxes: readonly BoxLike[]): Box[] {
       endpoint: box.endpoint,
       name: box.name,
       apiKey: box.api_key || "",
-      host: hostOf(box.endpoint),
+      host: hostWithPort(box.endpoint),
     }));
 }

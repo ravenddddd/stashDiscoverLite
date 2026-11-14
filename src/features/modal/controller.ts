@@ -22,7 +22,7 @@ import {
   localImage,
   prefetchImages,
 } from "@/lib/image-cache";
-import { ensureHostVerdict, hostOf } from "@/lib/scraper-network";
+import { ensureHostVerdict, hostnameOf } from "@/lib/scraper-network";
 import { useCarousel } from "./carousel-state";
 import { localDateStr } from "@/lib/dates";
 import {
@@ -440,7 +440,7 @@ async function probeShots(
   if (route !== "auto") return;
   const first = urls.find((url) => /^https?:\/\//i.test(url));
   if (!first) return;
-  const host = hostOf(first);
+  const host = hostnameOf(first);
   if (!host) return;
   if (await ensureHostVerdict(host, first)) return;
   await ensureShotImages(urls);

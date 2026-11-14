@@ -11,7 +11,7 @@ import {
   HOST_TTL_MS,
   ensureHostVerdict,
   freshHostVerdicts,
-  hostOf,
+  hostnameOf,
   hostVerdict,
   rememberHost,
   testHost,
@@ -24,8 +24,8 @@ beforeEach(() => {
 
 describe("the per-host scraper verdict", () => {
   it("reads the host of a media URL", () => {
-    expect(hostOf("https://pics.dmm.co.jp/a.jpg")).toBe("pics.dmm.co.jp");
-    expect(hostOf("not a url")).toBe("");
+    expect(hostnameOf("https://pics.dmm.co.jp/a.jpg")).toBe("pics.dmm.co.jp");
+    expect(hostnameOf("not a url")).toBe("");
   });
 
   it("stores a sample's answer and reuses it", async () => {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { hostOf } from "@/lib/box-url";
+import { hostWithPort } from "@/lib/box-url";
 import {
   invalidateLocalMemos,
   loadLinkedPerformers,
@@ -20,11 +20,11 @@ beforeEach(() => {
   markLocalMemosFresh();
 });
 
-describe("hostOf", () => {
+describe("hostWithPort", () => {
   it("takes the host, and degrades to the string", () => {
-    expect(hostOf("https://stashdb.org/graphql")).toBe("stashdb.org");
-    expect(hostOf("not a url")).toBe("not a url");
-    expect(hostOf("")).toBe("");
+    expect(hostWithPort("https://stashdb.org/graphql")).toBe("stashdb.org");
+    expect(hostWithPort("not a url")).toBe("not a url");
+    expect(hostWithPort("")).toBe("");
   });
 });
 
