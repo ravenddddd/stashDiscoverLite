@@ -29,6 +29,7 @@ import { t } from "@/lib/i18n";
 import { flushSyncWork, React } from "@/ui/react";
 import { pageActions } from "../context";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
+import { FILM_MODES } from "./nav";
 import {
   dpSetPrefs,
   MAX_STREAM_PAGE_SIZE,
@@ -69,17 +70,6 @@ interface DrillConfig {
   items(data: DrillData): unknown[];
   days?: boolean;
 }
-
-/** The films tab's modes, in tab order. */
-const MODES = [
-  { id: "subscribed", label: "dp.nav.subscribed" },
-  { id: "newest", label: "dp.nav.latest" },
-  { id: "trending", label: "dp.nav.trending" },
-  { id: "cached", label: "dp.nav.cached" },
-  // The one mode that asks the source for what it was typed, not for what the
-  // catalog holds; its body is `SearchPane`.
-  { id: "search", label: "dp.nav.search" },
-] as const;
 
 /** The drill configurations; the chrome uses the titles. */
 export const DRILL: Record<string, DrillConfig> = {
@@ -196,7 +186,7 @@ function DrillList(props: { view: string; config: DrillConfig }): unknown {
       active={props.view}
       onSelect={(id) => pageActions().switchView(id)}
       hrefFor={(id: string) => pageActions().viewHref?.(id) ?? ""}
-      entries={MODES.map((mode) => ({
+      entries={FILM_MODES.map((mode) => ({
         id: mode.id,
         label: t(mode.label),
       }))}

@@ -23,18 +23,22 @@ export const VIEWS: NavView[] = [
 ];
 
 /**
- * The films tab's internal views; they are what the address resolves to.
+ * The films tab's modes, in tab order: the one table the tab row, the view and
+ * the shell's sets all read.
  *
  * `search` is the fifth mode, and the only one that reads nothing when it
  * opens: its one read waits for the reader to submit a term.
  */
-export const MODE_VIEWS = [
-  "subscribed",
-  "newest",
-  "trending",
-  "cached",
-  "search",
+export const FILM_MODES = [
+  { id: "subscribed", label: "dp.nav.subscribed" },
+  { id: "newest", label: "dp.nav.latest" },
+  { id: "trending", label: "dp.nav.trending" },
+  { id: "cached", label: "dp.nav.cached" },
+  { id: "search", label: "dp.nav.search" },
 ] as const;
+
+/** The films tab's internal views; they are what the address resolves to. */
+export const MODE_VIEWS = FILM_MODES.map((mode) => mode.id);
 
 /** Views without a tab; reached from cards, notices and the settings view. */
 export const EXTRA_VIEWS: Record<string, 1> = { settings: 1 };

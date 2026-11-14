@@ -198,11 +198,8 @@ function NoBoxNotice(): unknown {
  */
 const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
   overview: OverviewView,
-  subscribed: DrillView,
-  newest: DrillView,
-  trending: DrillView,
-  cached: DrillView,
-  search: DrillView,
+  // One view draws every films mode; the table names the modes.
+  ...Object.fromEntries(MODE_VIEWS.map((id) => [id, DrillView])),
   performers: PerformersView,
   downloads: DownloadsView,
   perfFilter: PerfFilterView,
