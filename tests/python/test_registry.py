@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend.main import MODES  # noqa: E402
+from backend.entry.main import MODES  # noqa: E402
 from backend.ops import store as store_ops  # noqa: E402
 from backend.ops import tasks as task_ops  # noqa: E402
 

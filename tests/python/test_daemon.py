@@ -12,7 +12,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend import daemon  # noqa: E402
+from backend.entry import daemon  # noqa: E402
 from backend.ops import sync_daemon  # noqa: E402
 from backend.store import db, schema  # noqa: E402
 
@@ -101,7 +101,7 @@ class DaemonRunTest(unittest.TestCase):
             def __init__(self, _fragment, _plugin_dir):
                 self.stash = FakeStash()
 
-        with mock.patch("backend.context.Ctx", FakeCtx):
+        with mock.patch("backend.entry.context.Ctx", FakeCtx):
             moving = daemon.poll_downloads(
                 {"plugin_dir": self.dir, "connection": {}}
             )
@@ -138,7 +138,7 @@ class DaemonRunTest(unittest.TestCase):
             def __init__(self, _fragment, _plugin_dir):
                 self.stash = mock.Mock()
 
-        with mock.patch("backend.context.Ctx", FakeCtx), mock.patch.object(
+        with mock.patch("backend.entry.context.Ctx", FakeCtx), mock.patch.object(
             daemon, "start_imports"
         ) as start:
             moving = daemon.poll_downloads(

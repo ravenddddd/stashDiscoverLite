@@ -2,7 +2,7 @@
 
 It has three jobs, all of which must happen before `backend` is imported:
 decode stdin/stdout as UTF-8 regardless of the host's code page, put the plugin
-directory on `sys.path`, and hand over to `backend.main`.
+directory on `sys.path`, and hand over to `backend.entry.main`.
 """
 
 import os
@@ -23,7 +23,7 @@ _PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
 if _PLUGIN_DIR not in sys.path:
     sys.path.insert(0, _PLUGIN_DIR)
 
-from backend.main import main  # noqa: E402  (needs the path above)
+from backend.entry.main import main  # noqa: E402  (needs the path above)
 
 if __name__ == "__main__":
     main(_PLUGIN_DIR)

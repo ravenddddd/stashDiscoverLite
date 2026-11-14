@@ -89,7 +89,7 @@ describe("the manifest", () => {
   it("ships the backend package the entry point imports", () => {
     for (const file of [
       "backend/__init__.py",
-      "backend/main.py",
+      "backend/entry/main.py",
       "backend/store/schema.py",
     ]) {
       expect(fs.existsSync(path.join(DIST, file)), file).toBe(true);

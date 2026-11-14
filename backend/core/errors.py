@@ -1,7 +1,7 @@
 """An error the frontend turns into a sentence.
 
 The backend never writes the sentence itself: it raises a code and parameters,
-and `backend.main` prints one JSON object in the error channel. Stash surfaces
+and `backend.entry.main` prints one JSON object in the error channel. Stash surfaces
 that object verbatim as a GraphQL error message, so the frontend parses it and
 looks the code up in its catalogs; anything else (an unexpected exception) is
 shown as the raw `Type: message` text it always was.

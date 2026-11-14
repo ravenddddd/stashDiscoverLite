@@ -162,7 +162,7 @@ def _launch(plugin_dir, runtime_path, log_path):
     log = open(log_path, "ab", buffering=0)
     try:
         process = subprocess.Popen(
-            [sys.executable, os.path.join(plugin_dir, "backend", "daemon.py"),
+            [sys.executable, os.path.join(plugin_dir, "backend", "entry", "daemon.py"),
              runtime_path],
             stdin=subprocess.DEVNULL,
             stdout=log,

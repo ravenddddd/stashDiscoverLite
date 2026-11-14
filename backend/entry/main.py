@@ -10,8 +10,8 @@ import importlib
 import os
 import sys
 
-from .core import log, protocol
-from .core.errors import PluginError
+from ..core import log, protocol
+from ..core.errors import PluginError
 
 
 def _caller(ctx, mode):
@@ -25,7 +25,7 @@ def _caller(ctx, mode):
 
 def _store(ctx):
     """Both `store` and `image` modes reach the same op registry."""
-    from .ops import store
+    from ..ops import store
 
     op = ctx.arg("op", "load") or "load"
     return store.run(op, ctx.raw_arg("payload", {}), ctx.plugin_dir, ctx.stash)
@@ -63,8 +63,8 @@ def handler_for(mode):
 
 def main(plugin_dir, argv=None):
     try:
+        from ..store import requests as request_log
         from .context import Ctx
-        from .store import requests as request_log
 
         fragment = protocol.read_fragment(argv)
         ctx = Ctx(fragment, plugin_dir)

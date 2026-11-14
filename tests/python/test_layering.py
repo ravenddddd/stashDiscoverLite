@@ -20,7 +20,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-PACKAGES = {"ops", "services", "store"}
+PACKAGES = {"ops", "services", "store", "core", "entry", "adapters"}
 ROOT_LAYER = "root"
 
 
@@ -108,7 +108,7 @@ class LayeringTest(unittest.TestCase):
                 if t == "ops" and s != "ops"
             }
         )
-        self.assertEqual(offenders, ["backend/main.py -> backend.ops"])
+        self.assertEqual(offenders, ["backend/entry/main.py -> backend.ops"])
 
     def test_services_and_store_never_reach_ops(self):
         offenders = sorted(

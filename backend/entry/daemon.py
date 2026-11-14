@@ -32,7 +32,7 @@ import traceback
 # absolute, and an exact-string match misses "backend" — the entry that was
 # breaking the daemon on the test host.
 _HERE = os.path.realpath(os.path.dirname(os.path.abspath(__file__)))
-_PLUGIN_DIR = os.path.dirname(_HERE)
+_PLUGIN_DIR = os.path.dirname(os.path.dirname(_HERE))
 
 
 def _without_script_dir(entries):
@@ -135,7 +135,7 @@ def _busy(stash):
 
 def tick_once(runtime):
     """One heartbeat: mark alive, and dispatch `Sync` if it is due."""
-    from backend.context import Ctx
+    from backend.entry.context import Ctx
     from backend.store import db, schema, sync_state
 
     fragment = {
@@ -180,7 +180,7 @@ _imports_lock = threading.Lock()
 def _import_one(runtime, scene_key):
     """Imports one queued row; the ledger row is the only state it keeps."""
     from backend import settings as settings_service
-    from backend.context import Ctx
+    from backend.entry.context import Ctx
     from backend.services import importer
     from backend.store import db, schema
     from backend.store import downloads as ledger
@@ -250,7 +250,7 @@ def poll_downloads(runtime):
     A failed read is the caller's to retry: an exception leaves the rows as
     they are, and the loop backs off.
     """
-    from backend.context import Ctx
+    from backend.entry.context import Ctx
     from backend.services import downloads_poll
     from backend.store import db, schema
     from backend.store import downloads as ledger

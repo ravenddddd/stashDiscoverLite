@@ -20,9 +20,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import backend  # noqa: E402
-from backend import main as backend_main  # noqa: E402
 from backend.adapters import net
 from backend.core.errors import PluginError  # noqa: E402
+from backend.entry import main as backend_main  # noqa: E402
 from backend.ops import push as push_ops  # noqa: E402
 from backend.services import qbittorrent, torznab  # noqa: E402
 
