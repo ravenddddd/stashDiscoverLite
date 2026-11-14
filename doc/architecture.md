@@ -208,7 +208,7 @@ Stash reads, or state in a database someone already has.
 | The bundle names | `build.mjs`: `stashDiscoverLite.js`, `.css`, `.py` |
 | Operation names and payload keys | `mode`/`op` strings, `backend/main.py` `MODES`, `backend/ops/store.py` `OPS` |
 | The schema and its version | `backend/store/schema.py`, `data/sdl.sqlite3` |
-| Plugin setting keys | the manifest's `settings:` and everything reading them |
+| Plugin setting keys | the values under `configuration.plugins[<id>]` and every reader of them (`src/config/`, `backend/settings.py`) |
 | The copies' provenance | `src/native/**` keeps its upstream header, revision and licence |
 
 ### The front end, bottom up
@@ -249,10 +249,12 @@ the tree unchanged.
 
 ### Tests follow the source
 
-`tests/unit/mirrors src/` (one file per module or module group), `tests/python`
-mirrors `backend/`. `tests/e2e` stays flat: it drives a page, not a module.
+The target is `tests/unit/` mirroring `src/` (one file per module or module
+group) and `tests/python` mirroring `backend/`. Today `tests/unit` is flat — 125
+files in one directory — so this is a move to make, not a description of the
+tree as it stands. `tests/e2e` stays flat: it drives a page, not a module.
 
-Two boundary tests are the point of this document:
+Two boundary tests are the point of this document — **planned, not yet written**; until they exist these tables are advice:
 
 - `tests/unit/architecture.test.ts` — reads the import graph under `src/` and
   asserts the table above.
