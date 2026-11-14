@@ -150,8 +150,9 @@ describe("the front end's layers", () => {
 
   it("lets a feature reach another only where the ledger says so", () => {
     // One word per pair, so the set reads like the sentence it is: this
-    // surface draws that surface's part. Stage 3-4 of the refactor removes the
-    // cycles; until then they are listed, and a new pair fails.
+    // surface draws that surface's part. The graph is acyclic now — the three
+    // cycles this list used to hold were removed — so a new pair fails, and a
+    // pair that becomes a cycle fails the eye before it fails the test.
     const pairs = new Set(
       EDGES.filter(
         (edge) =>
