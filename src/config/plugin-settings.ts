@@ -14,7 +14,7 @@ export type PluginSettings = Record<string, unknown>;
 
 /**
  * The settings are also a React external store: the pages that draw them
- * subscribe with `useSyncExternalStore` (see `features/discover/use-plugin-settings`)
+ * subscribe with `useSyncExternalStore` (see `ui/use-plugin-settings`)
  * instead of keeping a copy that a write elsewhere would leave stale.
  */
 const listeners = new Set<() => void>();

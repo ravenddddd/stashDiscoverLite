@@ -12,7 +12,7 @@
  * picker: the toolbar is drawn before a dataset has answered.
  */
 import { getStashBoxes } from "@/config/boxes";
-import { usePluginSettings } from "../use-plugin-settings";
+import { usePluginSettings } from "@/ui/use-plugin-settings";
 import {
   firstEnabledSource,
   orderedSources,

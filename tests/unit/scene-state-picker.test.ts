@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/features/discover/use-plugin-settings", () => ({
+vi.mock("@/ui/use-plugin-settings", () => ({
   usePluginSettings: () => ({}),
 }));
 

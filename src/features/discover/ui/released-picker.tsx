@@ -24,7 +24,7 @@ import {
 } from "@/native/stash";
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
-import { usePluginSettings } from "../use-plugin-settings";
+import { usePluginSettings } from "@/ui/use-plugin-settings";
 
 export function ReleasedPicker(): unknown {
   const settings = usePluginSettings();

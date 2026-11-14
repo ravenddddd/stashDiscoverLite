@@ -13,7 +13,7 @@
  * data (the settings view), and the source it names must not blink out there.
  */
 import { getStashBoxes } from "@/config/boxes";
-import { usePluginSettings } from "../use-plugin-settings";
+import { usePluginSettings } from "@/ui/use-plugin-settings";
 import {
   firstEnabledSource,
   orderedSources,

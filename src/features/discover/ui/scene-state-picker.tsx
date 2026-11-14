@@ -24,7 +24,7 @@ import { Button, Icon, OverlayTrigger, Tooltip } from "@/native/stash";
 import { STATE_LOOK } from "@/ui/state-filter-button";
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
-import { usePluginSettings } from "../use-plugin-settings";
+import { usePluginSettings } from "@/ui/use-plugin-settings";
 
 export function SceneStatePicker(): unknown {
   const settings = usePluginSettings();

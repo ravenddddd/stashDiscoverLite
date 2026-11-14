@@ -23,7 +23,7 @@ import {
 import { pageActions } from "../context";
 import { SceneGrid, type SceneItem } from "../render/scene-cards";
 import { dpSetPrefs, pageState as state } from "../state";
-import { usePluginSettings } from "../use-plugin-settings";
+import { usePluginSettings } from "@/ui/use-plugin-settings";
 
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
 import { useRowTrim } from "../ui/row-trim";
