@@ -38,7 +38,7 @@ export interface ModuleDef {
 
 export const MODULE_DEFS: ModuleDef[] = [
   { id: "actors", label: "dp.overview.mod.actors" },
-  { id: "latest", label: "dp.overview.mod.latest" },
+  { id: "subscribed", label: "dp.overview.mod.latest" },
   { id: "trending", label: "dp.overview.mod.trending" },
   { id: "performers", label: "dp.overview.mod.performers" },
 ];
@@ -194,7 +194,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
         <MissingData
           error={errors.latest}
           loading={loadingText()}
-          retry={() => retryDataset("latest")}
+          retry={() => retryDataset("subscribed")}
         />
       );
     } else if (!groups.length) {
@@ -272,14 +272,14 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
     );
   }
 
-  if (props.id === "latest") {
+  if (props.id === "subscribed") {
     const items = (newest?.items || []).slice(
       0,
       prefetchLimit(rows.latest as number)
     );
     return (
       <Section
-        mod="latest"
+        mod="subscribed"
         title={t("dp.overview.mod.latest")}
         more={{
           href: pageActions().viewHref?.("newest") ?? "",

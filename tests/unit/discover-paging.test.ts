@@ -63,7 +63,7 @@ describe("the window a paged dataset is read with", () => {
     dpSetPrefs({ perPage: 40 });
     pageState.page = 2;
 
-    await loadDataset("latest", true);
+    await loadDataset("subscribed", true);
 
     const options = getDiscoverData.mock.calls[0]?.[0] as Record<
       string,

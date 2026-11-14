@@ -178,7 +178,7 @@ export function installDiscoverPage(): void {
     savedDebounce = setTimeout(() => {
       if (!_dp.refs.content) return;
       _dp.d.latest = null;
-      ensureData(["latest"]);
+      ensureData(["subscribed"]);
     }, 400);
   });
 

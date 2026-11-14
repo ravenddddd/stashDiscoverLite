@@ -29,7 +29,7 @@ export const VIEWS: NavView[] = [
  * opens: its one read waits for the reader to submit a term.
  */
 export const MODE_VIEWS = [
-  "latest",
+  "subscribed",
   "newest",
   "trending",
   "cached",

@@ -160,7 +160,7 @@
   "dp.dl.empty": "还没有下载记录。在场景弹窗的搜索结果里点击推送即可开始。",
   "dp.dl.emptyFilter": "这个列表是空的。",
   "dp.dl.unknownProvider": "未知下载器",
-  "dp.nav.subscribed": "订阅近期",
+  "dp.nav.subscribed": "订阅",
   "dp.nav.trending": "热门",
   "dp.overview.coStar": "共同出演",
   "dp.overview.empty.emptyList": "列表为空",

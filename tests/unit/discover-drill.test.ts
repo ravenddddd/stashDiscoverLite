@@ -62,7 +62,7 @@ beforeEach(() => {
 describe("the drill view", () => {
   it("shows the loading panel without its dataset, and keeps the mode row", () => {
     const content = renderTree(
-      React.createElement(DrillView, { view: "latest" })
+      React.createElement(DrillView, { view: "subscribed" })
     ).container;
     expect(content.querySelector(".sdl-dp-state")).not.toBeNull();
     // The switch stays: only the list is loading.
@@ -78,9 +78,9 @@ describe("the drill view", () => {
 
   it("pages the list", () => {
     dpSetPrefs({ perPage: 2 });
-    pageState.d = { latest: { latest: [scene(1), scene(2), scene(3)] } };
+    pageState.d = { subscribed: { latest: [scene(1), scene(2), scene(3)] } };
     const content = renderTree(
-      React.createElement(DrillView, { view: "latest" })
+      React.createElement(DrillView, { view: "subscribed" })
     ).container;
     expect(content.querySelectorAll(".scene-card")).toHaveLength(2);
     expect(content.querySelector(".sdl-tab-footer .sdl-pager")).not.toBeNull();
@@ -90,9 +90,9 @@ describe("the drill view", () => {
     // The subscription feed and the cached list never ask a source, so their
     // switch is drawn on and disabled: it states the list's nature instead of
     // offering a choice the read would ignore.
-    pageState.d = { latest: { latest: [scene(1)] } };
+    pageState.d = { subscribed: { latest: [scene(1)] } };
     const subscribed = renderTree(
-      React.createElement(DrillView, { view: "latest" })
+      React.createElement(DrillView, { view: "subscribed" })
     ).container;
     const locked = subscribed.querySelector(
       ".sdl-cache-toggle"
@@ -260,15 +260,15 @@ describe("the drill view", () => {
     // The search runs in the store, so the view is told whether the rows it
     // got are an empty result or an empty list.
     pageState.search = "nothing-matches";
-    pageState.d = { latest: { latest: [] } };
+    pageState.d = { subscribed: { latest: [] } };
     const searched = renderTree(
-      React.createElement(DrillView, { view: "latest" })
+      React.createElement(DrillView, { view: "subscribed" })
     ).container;
     expect(searched.textContent).toContain("No matching scenes");
 
     pageState.search = "";
     const empty = renderTree(
-      React.createElement(DrillView, { view: "latest" })
+      React.createElement(DrillView, { view: "subscribed" })
     ).container;
     expect(empty.textContent).toContain("Nothing here yet");
   });

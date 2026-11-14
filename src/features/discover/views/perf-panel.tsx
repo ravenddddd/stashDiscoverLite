@@ -135,7 +135,7 @@ export function PerfFilterView(): unknown {
     if (group || !wantedId) return;
     const data = state.d.latest as { actorsWithNew?: PerfGroup[] } | null;
     if (!data) {
-      pageActions().ensureData(["latest"]);
+      pageActions().ensureData(["subscribed"]);
       return;
     }
     const found = (data.actorsWithNew ?? []).find(

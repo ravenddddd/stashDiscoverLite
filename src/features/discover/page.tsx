@@ -154,7 +154,7 @@ function PageTabs(): unknown {
       // A real address per tab: middle click and "open in a new tab" land on
       // the view, and the films tab opens the mode it last showed.
       hrefFor={(id: string) =>
-        viewHref(id === "films" ? _dp.filmsMode || "latest" : id)
+        viewHref(id === "films" ? _dp.filmsMode || "subscribed" : id)
       }
       entries={[
         ...VIEWS.map((entry) => ({
@@ -239,27 +239,26 @@ let locSeen: string | null = null;
 
 /** The films tab's URL modes, and the internal views they name. */
 const FILM_MODES: Record<string, string> = {
-  recent: "latest",
+  subscribed: "subscribed",
   newest: "newest",
   trending: "trending",
   cached: "cached",
   search: "search",
 };
 
-/** `?mode=recent|newest|trending` -> the internal view; default recent. */
+/** `?mode=subscribed|newest|trending` -> the internal view; default subscribed. */
 function modeFromSearch(search: string): string {
   const match = /[?&]mode=([a-z]+)/i.exec(search || "");
   const mode = match ? String(match[1]).toLowerCase() : "";
-  return FILM_MODES[mode] || "latest";
+  return FILM_MODES[mode] || "subscribed";
 }
 
 /** The internal view as the address names it. */
 function modeParam(view: string): string {
-  if (view === "latest") return "recent";
-  if (view === "trending") return "trending";
-  if (view === "cached") return "cached";
-  if (view === "search") return "search";
-  return "newest";
+  if (view === "trending" || view === "cached" || view === "search") {
+    return view;
+  }
+  return view === "newest" ? "newest" : "subscribed";
 }
 
 /** `/plugins/stashDiscoverLite/films` -> a films mode; the root -> `overview`. */
@@ -367,7 +366,7 @@ function routableView(view: string): boolean {
 }
 
 /** The views that read one window per page; the others page locally. */
-const PAGED_VIEWS = new Set(["latest", "newest", "trending"]);
+const PAGED_VIEWS = new Set(["subscribed", "newest", "trending"]);
 
 /**
  * The views whose address carries the list's page (`?p=`).
@@ -514,7 +513,7 @@ function viewPath(view: string): string {
     return `${DISCOVER_PATH}/tag/${encodeURIComponent(id)}${tab}${suffix}`;
   }
   if (view === "films") {
-    return `${DISCOVER_PATH}/films?mode=${modeParam(_dp.filmsMode || "latest")}`;
+    return `${DISCOVER_PATH}/films?mode=${modeParam(_dp.filmsMode || "subscribed")}`;
   }
   if ((MODE_VIEWS as readonly string[]).includes(view)) {
     return `${DISCOVER_PATH}/films?mode=${modeParam(view)}`;
@@ -727,7 +726,7 @@ let router: PageHistory | null = null;
 export function switchView(view: string): void {
   // The films tab opens the mode it last showed; its three modes are the
   // views the rest of the page (data, pager, address) already knows.
-  if (view === "films") view = _dp.filmsMode || "latest";
+  if (view === "films") view = _dp.filmsMode || "subscribed";
   if ((MODE_VIEWS as readonly string[]).includes(view)) {
     _dp.filmsMode = view;
   }

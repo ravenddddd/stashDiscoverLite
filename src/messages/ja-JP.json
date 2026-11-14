@@ -160,7 +160,7 @@
   "dp.dl.empty": "ダウンロードはまだありません。シーンダイアログの検索結果から送信してください。",
   "dp.dl.emptyFilter": "このリストは空です。",
   "dp.dl.unknownProvider": "不明なダウンローダー",
-  "dp.nav.subscribed": "フォロー中",
+  "dp.nav.subscribed": "購読",
   "dp.nav.trending": "人気",
   "dp.overview.coStar": "共演",
   "dp.overview.empty.emptyList": "リストは空です",

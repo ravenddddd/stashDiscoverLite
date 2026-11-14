@@ -72,7 +72,7 @@ interface DrillConfig {
 
 /** The films tab's modes, in tab order. */
 const MODES = [
-  { id: "latest", label: "dp.nav.subscribed" },
+  { id: "subscribed", label: "dp.nav.subscribed" },
   { id: "newest", label: "dp.nav.latest" },
   { id: "trending", label: "dp.nav.trending" },
   { id: "cached", label: "dp.nav.cached" },
@@ -83,9 +83,9 @@ const MODES = [
 
 /** The drill configurations; the chrome uses the titles. */
 export const DRILL: Record<string, DrillConfig> = {
-  latest: {
+  subscribed: {
     title: "Subscribed",
-    key: "latest",
+    key: "subscribed",
     items: (data) => data.latest || [],
   },
   newest: {
@@ -216,7 +216,7 @@ function DrillList(props: { view: string; config: DrillConfig }): unknown {
   // holds the page's rows, and the pager's extent comes from the server. The
   // subscriptions feed is one read of the whole window, so it still slices
   // locally.
-  const paged = config.key !== "latest";
+  const paged = config.key !== "subscribed";
   const choice = { key: state.sortKey, dir: state.sortDir };
   const perPage = paged
     ? Math.min(pageSize(), MAX_STREAM_PAGE_SIZE)
@@ -238,7 +238,7 @@ function DrillList(props: { view: string; config: DrillConfig }): unknown {
   // These lists read the store itself; there is no source answer to switch to,
   // so their button states that instead of pretending it has a second state.
   const cacheLocked =
-    config.key === "latest" ||
+    config.key === "subscribed" ||
     config.key === "cached" ||
     searchForcesCache ||
     sortForcesCache ||
@@ -491,12 +491,14 @@ function feedScope(
   view: string,
   data: { since?: string } | undefined
 ): Record<string, unknown> {
+  // The ids are this page's own: "subscribed" is the subscription feed (its label
+  // is "Subscribed"), "newest" is the source's newest window.
   if (view === "cached") return {};
   if (view === "trending") return { stream: "trend" };
-  if (view === "recent") {
+  if (view === "subscribed") {
     const scope: Record<string, unknown> = { subscribed_only: true };
     if (data?.since) scope.since = data.since;
     return scope;
   }
-  return { stream: "latest" };
+  return { stream: "subscribed" };
 }

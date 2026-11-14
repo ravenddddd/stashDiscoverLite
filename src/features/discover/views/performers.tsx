@@ -202,7 +202,7 @@ export function PerformersView(): unknown {
       ? "trendingPerf"
       : needsCached
         ? "cachedPerf"
-        : "latest";
+        : "subscribed";
     const error = errors[key];
     return (
       <>

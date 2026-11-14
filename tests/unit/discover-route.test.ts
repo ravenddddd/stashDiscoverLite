@@ -62,7 +62,7 @@ describe("the Discover page's address", () => {
     );
     expect(viewFromPath("/plugins/stashDiscoverLite/films")).toBe("trending");
     window.history.replaceState({}, "", "/plugins/stashDiscoverLite/films");
-    expect(viewFromPath("/plugins/stashDiscoverLite/films")).toBe("latest");
+    expect(viewFromPath("/plugins/stashDiscoverLite/films")).toBe("subscribed");
     window.history.replaceState(
       {},
       "",
@@ -119,8 +119,8 @@ describe("the Discover page's address", () => {
 
   it("builds the address for a view", () => {
     expect(pathForView("overview")).toBe("/plugins/stashDiscoverLite");
-    expect(pathForView("latest")).toBe(
-      "/plugins/stashDiscoverLite/films?mode=recent"
+    expect(pathForView("subscribed")).toBe(
+      "/plugins/stashDiscoverLite/films?mode=subscribed"
     );
   });
 

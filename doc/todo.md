@@ -75,11 +75,6 @@ group or a floating bar) and the E2E spec that walked the seam.
 
 ## Filter sidebar
 
-Ported (3.31.901-dev): the model, dialog, chips and sidebar are Stash's own,
-under `src/native/filter/`, with criteria answered by `backend/store/criteria.py`.
-The tab is wired through `ui/scene-filter/host.ts`; the Discover adapter is
-the last piece.
-
 - **The bundle got expensive.** Attaching the filter stack (and the bundled
   `react-datepicker` + `date-fns`) took the bundle from 1.05 MB to **2.71 MB**
   unminified. The minify switch in *Integrations and security* is no longer

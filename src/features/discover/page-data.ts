@@ -46,7 +46,7 @@ interface DatasetResult {
 type Dataset = (options: DatasetOptions) => Promise<DatasetResult>;
 
 const DATASETS: Record<string, Dataset> = {
-  latest: (options) =>
+  subscribed: (options) =>
     getDiscoverData(options) as unknown as Promise<DatasetResult>,
   newest: (options) =>
     getLatestData(options) as unknown as Promise<DatasetResult>,
@@ -119,7 +119,7 @@ export function loadDataset(key: string, force?: boolean): Promise<void> {
   if (!state.d[key]) delete state.ceilings[key];
   state.loading[key] = true;
   state.err[key] = null;
-  if (key === "latest") state.progress = null;
+  if (key === "subscribed") state.progress = null;
   // A list that already has rows dims them while the next window lands; one
   // without rows draws the loading panel from the same fact.
   if (state.d[key]) repaint();
@@ -132,7 +132,7 @@ export function loadDataset(key: string, force?: boolean): Promise<void> {
   try {
     pending = load({
       force: !!force,
-      onProgress: key === "latest" ? updateFetchProgress : null,
+      onProgress: key === "subscribed" ? updateFetchProgress : null,
       offset: window.offset,
       limit: window.limit,
       // Every paged list is ordered by the store, in the page's sort.
@@ -175,8 +175,8 @@ export function loadDataset(key: string, force?: boolean): Promise<void> {
       }
       state.d[key] = result;
       state.loading[key] = false;
-      if (key === "latest") state.progress = null;
-      if (key === "latest") {
+      if (key === "subscribed") state.progress = null;
+      if (key === "subscribed") {
         state.boxes = result.boxes || [];
         syncSource();
       }
@@ -185,7 +185,7 @@ export function loadDataset(key: string, force?: boolean): Promise<void> {
     .catch((error: unknown) => {
       if (!current()) return;
       state.loading[key] = false;
-      if (key === "latest") state.progress = null;
+      if (key === "subscribed") state.progress = null;
       state.err[key] = error;
       repaint();
     });
@@ -213,9 +213,9 @@ export function setDataHandlers(handlers: {
 export function viewDataKeys(view: string): string[] {
   switch (view) {
     case "overview":
-      return ["latest", "newest", "trending", "trendingPerf"];
-    case "latest":
-      return ["latest"];
+      return ["subscribed", "newest", "trending", "trendingPerf"];
+    case "subscribed":
+      return ["subscribed"];
     case "newest":
       return ["newest"];
     case "trending":
@@ -227,13 +227,13 @@ export function viewDataKeys(view: string): string[] {
     case "search":
       return [];
     case "performers":
-      return ["latest", "trendingPerf", "cachedPerf"];
+      return ["subscribed", "trendingPerf", "cachedPerf"];
     case "perfFilter":
-      return ["latest"];
+      return ["subscribed"];
     case "studioFilter":
-      return ["latest"];
+      return ["subscribed"];
     case "tagFilter":
-      return ["latest"];
+      return ["subscribed"];
     default:
       return [];
   }
@@ -259,7 +259,7 @@ function updateFetchProgress(done: number, total: number): void {
     if (
       state.loading.latest &&
       state.progress &&
-      viewDataKeys(state.view).indexOf("latest") >= 0
+      viewDataKeys(state.view).indexOf("subscribed") >= 0
     ) {
       repaint();
     }

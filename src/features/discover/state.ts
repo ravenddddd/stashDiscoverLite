@@ -124,7 +124,7 @@ export interface PageRefs {
 
 export const pageState: PageState = {
   view: "overview",
-  filmsMode: "latest",
+  filmsMode: "subscribed",
   perfSource: "co",
   perfSort: "",
   perfSortDir: "asc",
