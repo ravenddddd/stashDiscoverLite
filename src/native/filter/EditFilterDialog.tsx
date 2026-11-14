@@ -56,23 +56,31 @@ function CriterionOptionList(props: {
     <div className="criterion-list">
       {props.options.map((option) => {
         const open = props.currentType === option.type;
+        // Stash's row is an `Accordion.Toggle`: a div carrying the header
+        // class, the label in a `mr-auto` span, the actions beside it. A real
+        // <button> takes the browser's own chrome (a bordered white box),
+        // which is what the port looked like before this was copied.
         return (
           <div className="card" data-type={option.type} key={option.type}>
-            <div className="filter-item-header">
-              <button
-                type="button"
-                className="filter-item-toggle"
-                onClick={() => props.onToggle(option)}
-                aria-expanded={open}
-              >
-                <span className="mr-auto">
-                  <Icon
-                    className="collapse-icon fa-fw"
-                    icon={open ? faChevronDown : faChevronRight}
-                  />
-                  {criterionName(intl, option)}
-                </span>
-              </button>
+            <div
+              className="filter-item-header"
+              role="button"
+              tabIndex={0}
+              aria-expanded={open}
+              onClick={() => props.onToggle(option)}
+              onKeyDown={(event: { key: string }) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  props.onToggle(option);
+                }
+              }}
+            >
+              <span className="mr-auto">
+                <Icon
+                  className="collapse-icon fa-fw"
+                  icon={open ? faChevronDown : faChevronRight}
+                />
+                {criterionName(intl, option)}
+              </span>
               {props.appliedTypes.includes(option.type) ? (
                 <Button
                   className="remove-criterion-button"

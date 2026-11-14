@@ -191,9 +191,14 @@ export function SceneListView(props: {
 
   if (props.sidebar === undefined) return content;
 
+  // The sidebar stays in the tree when it is closed: Stash's own stylesheet
+  // pushes it out with a negative margin and sizes the content off the
+  // sibling (`.sidebar + div`, `> :nth-child(2)`). Unmounting it would make
+  // the content a first child, lose its flex-grow, and squeeze the toolbar
+  // into a column — which is exactly what "closed" looked like before.
   return (
     <SidebarPane hideSidebar={props.sidebarOpen !== true}>
-      {props.sidebarOpen === true ? props.sidebar : null}
+      {props.sidebar}
       <SidebarPaneContent onSidebarToggle={() => props.onToggleSidebar?.()}>
         {content}
       </SidebarPaneContent>

@@ -149,15 +149,43 @@ function EntitySection(props: {
   const criterion = props.filter.criteriaFor(props.option.type)[0] as
     | ObjectsCriterion
     | undefined;
-  const selected = criterion?.value.items ?? [];
-  const excluded = criterion?.value.excluded ?? [];
   const fallback = defaultModifier(props.singleValue);
+  const items = criterion?.value.items ?? [];
+  const excluded = criterion?.value.excluded ?? [];
+  // Stash draws the modifier itself as a selected chip: "(none)" for an
+  // IS_NULL criterion, "(any)" for NOT_NULL, "(any of)" / "(only)" for the
+  // two multi modifiers. Without this a criterion set in the dialog — or in
+  // the address, or by another section — read as "nothing chosen here".
+  const modifier = criterion?.modifier ?? fallback;
+  const modifierEntries: Array<[string, boolean]> = [
+    ["any", modifier === CriterionModifier.NotNull],
+    ["none", modifier === CriterionModifier.IsNull],
+    ["any_of", !props.singleValue && modifier === CriterionModifier.Includes],
+    ["only", !props.singleValue && modifier === CriterionModifier.Equals],
+  ];
+  const selected: Option[] = [
+    ...modifierEntries
+      .filter(([, on]) => on)
+      .map(([key]) => ({
+        id: key,
+        label: `(${intl.formatMessage({ id: `criterion_modifier_values.${key}` })})`,
+        className: "modifier-object",
+      })),
+    ...toOptions(items),
+  ];
+  // A null criterion asks a yes/no question about the link, so the picker
+  // has nothing to list (native hides the candidates the same way).
+  const asksAboutPresence =
+    modifier === CriterionModifier.IsNull ||
+    modifier === CriterionModifier.NotNull;
 
-  const candidates = toOptions(results).filter(
-    (candidate) =>
-      !selected.some((item) => item.id === candidate.id) &&
-      !excluded.some((item) => item.id === candidate.id)
-  );
+  const candidates = asksAboutPresence
+    ? []
+    : toOptions(results).filter(
+        (candidate) =>
+          !items.some((item) => item.id === candidate.id) &&
+          !excluded.some((item) => item.id === candidate.id)
+      );
 
   function replace(next: ObjectsCriterion): void {
     props.setFilter(props.filter.replaceCriteria(props.option.type, [next]));
@@ -198,19 +226,23 @@ function EntitySection(props: {
   return (
     <SidebarListFilter
       title={props.title}
-      selected={toOptions(selected)}
+      selected={selected}
       excluded={toOptions(excluded)}
       candidates={candidates}
       modifierCandidates={modifierCandidates({
-        modifier: criterion?.modifier ?? fallback,
+        modifier,
         fallback,
-        hasSelected: selected.length > 0,
+        hasSelected: items.length > 0,
         hasExcluded: excluded.length > 0,
         singleValue: props.singleValue,
         intl,
       })}
-      canExclude={!props.singleValue}
-      singleValue={props.singleValue}
+      // The sidebar does not take `singleValue`: Stash passes it only to the
+      // *modifier* semantics (a studio list starts at "includes", never
+      // "includes all"), while the rows themselves keep their icons — the
+      // plus on a candidate and the minus beside it. Hiding them here was
+      // why studio rows lost both.
+      canExclude={modifier !== CriterionModifier.Equals}
       query={displayQuery}
       setQuery={(value: string) => {
         setDisplayQuery(value);
@@ -341,15 +373,6 @@ export function SceneFilterSections(props: {
   return (
     <>
       <EntitySection
-        kind="performers"
-        option={props.options.performers}
-        filter={props.filter}
-        setFilter={props.setFilter}
-        endpoint={props.endpoint}
-        title={intl.formatMessage({ id: "performers" })}
-        singleValue={false}
-      />
-      <EntitySection
         kind="studios"
         option={props.options.studios}
         filter={props.filter}
@@ -357,6 +380,15 @@ export function SceneFilterSections(props: {
         endpoint={props.endpoint}
         title={intl.formatMessage({ id: "studios" })}
         singleValue
+      />
+      <EntitySection
+        kind="performers"
+        option={props.options.performers}
+        filter={props.filter}
+        setFilter={props.setFilter}
+        endpoint={props.endpoint}
+        title={intl.formatMessage({ id: "performers" })}
+        singleValue={false}
       />
       <EntitySection
         kind="tags"

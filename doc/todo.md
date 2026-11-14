@@ -85,6 +85,12 @@ the last piece.
   unminified. The minify switch in *Integrations and security* is no longer
   optional polish — measure it here before choosing between the picker and a
   native `<input type="date">`.
+- **Saved filters and pinned criteria — deliberate, low priority.** Stash's
+  sidebar opens with a saved-filters section, its toolbar has a bookmark
+  dropdown, its dialog rows carry a pin, and its footer holds load/save. All
+  four need one capability — a named filter stored somewhere — which the v1
+  scope excluded. The store would be a `saved_filters` table (name, view,
+  find filter, UI options); pins fit the plugin settings.
 - **The bundled date picker throws React #130 in Stash's page.** Opening its
   popup fails with "Element type is invalid … got: object". Not reproduced
   under jsdom (tests use their own React), and Stash's React is minified, so
