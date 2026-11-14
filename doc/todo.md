@@ -335,30 +335,26 @@ scene.
 
 ## Entities
 
-- **One source, several ids: check every place that assumes one.** Stash
-  allows a record to carry more than one `{endpoint, stash_id}` link, and both
-  sides of this plugin assume one per source in places: the ownership key is
-  `<endpoint>:<box scene id>` (a single `stash_key` per scene row), an
-  `entity_states` row is keyed by one `box_id` per entity, and the import
-  writes one link. Merged performers, a scene linked twice, or a local record
-  whose id on that source was migrated are the cases to test.
+- **One source, several ids: does a lookup match any of them or only one?**
+  Stash allows a record to carry more than one `{endpoint, stash_id}` link
+  (merged performers, a scene linked twice, an id migrated on the source). The
+  question is whether a query that looks for "this source's id" is an OR over
+  the record's links or picks one.
 
-  The questions to answer, each with a fixture: does `owned` report a scene
-  linked by any of its ids; does an entity with two ids on one source get both
-  into `entity_states` (so ignoring it hides the scenes under either id); does
-  the picker's "in library" mark it when only the second id matches; does the
-  catalog dedupe two rows that resolve to the same library record; and does
-  `Sync`/`Scan` keep both links when it writes. The library-membership query
-  (`services/library.py`) already collects every link, which suggests the rest
-  should follow it rather than the other way round.
+  What the code does today, from reading it rather than testing it:
 
-25. **Importing an entity into the library** — needed before a box-only
-    performer, studio or tag can be ignored (the state lives on the local
-    record, #10). The plugin issues no create mutation today. The work: a create
-    with its `stash_ids` link, name and image; dedupe against an entity that
-    already exists under another source; what to copy; what to do when the
-    source is unreachable; and an "import and ignore" action on the box-only
-    entity's page.
+  | Place | Behaviour |
+  |---|---|
+  | `owned.py` — the ownership mirror | one `owned_keys` row per link in `scene_stash_ids`, so a scene owned under either id reads as owned (OR) |
+  | `entities.py` — subscribed/ignored | one `entity_states` row per link, so an ignored entity is hidden under any of its ids (OR) |
+  | `services/library.py` — the picker's "in library" | collects every link of every local record into one set (OR) |
+  | the catalog itself | rows are keyed by the **box** id, so this only matters when a box id has to be resolved to a local record |
+  | an import | writes one link; a record that already carries a second id for that source is not considered |
+
+  So the reads agree (OR) and the write is the odd one out. Worth a fixture
+  each: a tag with two ids on one source where only the second is linked to a
+  scene; an entity ignored while its first id does not match; an import into a
+  record that already has the source's id under a different link.
 
 ## Downloaders
 
