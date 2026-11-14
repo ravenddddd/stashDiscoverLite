@@ -39,7 +39,7 @@
   "dp.card.trendingScenes": "{n} 個熱門場景",
   "dp.daysUntil.in": "{n} 天後",
   "dp.daysUntil.today": "今天",
-  "dp.drill.noMatch": "沒有符合的場景",
+  "dp.sceneFeed.noMatch": "沒有符合的場景",
   "dp.error.auth": "驗證失敗：請檢查該來源的 API Key",
   "dp.error.blocked": "請求被來源拒絕",
   "dp.error.fatal": "資料載入失敗",

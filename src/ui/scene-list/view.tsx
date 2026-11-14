@@ -1,7 +1,7 @@
 /**
  * The card grid and the list shell every scene list on the plugin draws in.
  *
- * The injected tab, the Discover page's drill views and the entity pages'
+ * The injected tab, the Discover page's scene-feed views and the entity pages'
  * lists used to assemble the same pieces by hand — Stash's `PaginationIndex`
  * above the cards, the sticky footer pager, the panel that replaces the grid
  * while a read runs, the dialog's page turn, and the native card-width pass.
@@ -136,7 +136,7 @@ export function SceneListView(props: {
   // Native sizes each card with an inline width, and the pass that writes it
   // has to run after the cards land: a new page brings cards with no width,
   // and a filter or a zoom change resizes the ones already there. Running it
-  // after every render is what the tab's publish callback and the drill
+  // after every render is what the tab's publish callback and the scene feed
   // views' effects each did by hand.
   React.useLayoutEffect(() => {
     layoutCardGrid();

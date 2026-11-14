@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The list shell the tab, the drill views and the entity lists draw in.
+ * The list shell the tab, the scene-feed views and the entity lists draw in.
  *
  * Three surfaces hand it the same four pieces (index, pager, loading swap,
  * the dialog's page turn), so the rules are pinned here once rather than

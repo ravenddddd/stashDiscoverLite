@@ -8,7 +8,10 @@ import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/features/discover/context";
 import { installReactDom } from "./helpers/react-dom";
 import { dpSetPrefs, pageState } from "@/features/discover/state";
-import { DrillView, streamNoteText } from "@/features/discover/views/drill";
+import {
+  SceneFeedView,
+  streamNoteText,
+} from "@/features/discover/views/scene-feed";
 
 const render = vi.fn();
 const setSort = vi.fn();
@@ -59,10 +62,10 @@ beforeEach(() => {
   });
 });
 
-describe("the drill view", () => {
+describe("the scene-feed view", () => {
   it("shows the loading panel without its dataset, and keeps the mode row", () => {
     const content = renderTree(
-      React.createElement(DrillView, { view: "subscribed" })
+      React.createElement(SceneFeedView, { view: "subscribed" })
     ).container;
     expect(content.querySelector(".sdl-dp-state")).not.toBeNull();
     // The switch stays: only the list is loading.
@@ -80,7 +83,7 @@ describe("the drill view", () => {
     dpSetPrefs({ perPage: 2 });
     pageState.d = { subscribed: { latest: [scene(1), scene(2), scene(3)] } };
     const content = renderTree(
-      React.createElement(DrillView, { view: "subscribed" })
+      React.createElement(SceneFeedView, { view: "subscribed" })
     ).container;
     expect(content.querySelectorAll(".scene-card")).toHaveLength(2);
     expect(content.querySelector(".sdl-tab-footer .sdl-pager")).not.toBeNull();
@@ -92,7 +95,7 @@ describe("the drill view", () => {
     // offering a choice the read would ignore.
     pageState.d = { subscribed: { latest: [scene(1)] } };
     const subscribed = renderTree(
-      React.createElement(DrillView, { view: "subscribed" })
+      React.createElement(SceneFeedView, { view: "subscribed" })
     ).container;
     const locked = subscribed.querySelector(
       ".sdl-cache-toggle"
@@ -104,7 +107,7 @@ describe("the drill view", () => {
 
     pageState.d = { cached: { items: [scene(1)] } };
     const cachedView = renderTree(
-      React.createElement(DrillView, { view: "cached" })
+      React.createElement(SceneFeedView, { view: "cached" })
     ).container;
     expect(
       (cachedView.querySelector(".sdl-cache-toggle") as HTMLButtonElement)
@@ -116,7 +119,7 @@ describe("the drill view", () => {
       newest: { items: [scene(1)], count: 1, total: 1, stored: 1 },
     };
     const newest = renderTree(
-      React.createElement(DrillView, { view: "newest" })
+      React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     const live = newest.querySelector(
       ".sdl-cache-toggle"
@@ -128,7 +131,7 @@ describe("the drill view", () => {
     // never walks a source for one, so the switch locks there too.
     pageState.sceneState = "wanted";
     const wanted = renderTree(
-      React.createElement(DrillView, { view: "newest" })
+      React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     expect(
       (wanted.querySelector(".sdl-cache-toggle") as HTMLButtonElement).disabled
@@ -145,7 +148,7 @@ describe("the drill view", () => {
     pageState.sortKey = "duration";
     pageState.sortDir = "desc";
     const sorted = renderTree(
-      React.createElement(DrillView, { view: "newest" })
+      React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     const toggle = sorted.querySelector(
       ".sdl-cache-toggle"
@@ -159,7 +162,7 @@ describe("the drill view", () => {
 
     pageState.sortDir = "asc";
     const reversed = renderTree(
-      React.createElement(DrillView, { view: "newest" })
+      React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     expect(
       (reversed.querySelector(".sdl-cache-toggle") as HTMLButtonElement)
@@ -175,7 +178,7 @@ describe("the drill view", () => {
     };
     pageState.search = "alpha";
     const content = renderTree(
-      React.createElement(DrillView, { view: "newest" })
+      React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     const toggle = content.querySelector(
       ".sdl-cache-toggle"
@@ -195,7 +198,7 @@ describe("the drill view", () => {
     pageState.sortDir = "desc";
     pageState.sortSeed = 5;
     const content = renderTree(
-      React.createElement(DrillView, { view: "newest" })
+      React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     const bar = content.querySelector(".sort-by-select");
     // Toggle, direction, and the reshuffle Stash draws for a random sort.
@@ -206,7 +209,7 @@ describe("the drill view", () => {
 
     pageState.sortKey = "date";
     const plain = renderTree(
-      React.createElement(DrillView, { view: "newest" })
+      React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     expect(
       plain.querySelector(".sort-by-select")?.querySelectorAll("button")
@@ -227,7 +230,7 @@ describe("the drill view", () => {
       },
     };
     const capped = renderTree(
-      React.createElement(DrillView, { view: "newest" })
+      React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     const toggle = capped.querySelector(
       ".sdl-cache-toggle"
@@ -247,7 +250,7 @@ describe("the drill view", () => {
       },
     };
     const whole = renderTree(
-      React.createElement(DrillView, { view: "newest" })
+      React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     expect(
       (
@@ -262,13 +265,13 @@ describe("the drill view", () => {
     pageState.search = "nothing-matches";
     pageState.d = { subscribed: { latest: [] } };
     const searched = renderTree(
-      React.createElement(DrillView, { view: "subscribed" })
+      React.createElement(SceneFeedView, { view: "subscribed" })
     ).container;
     expect(searched.textContent).toContain("No matching scenes");
 
     pageState.search = "";
     const empty = renderTree(
-      React.createElement(DrillView, { view: "subscribed" })
+      React.createElement(SceneFeedView, { view: "subscribed" })
     ).container;
     expect(empty.textContent).toContain("Nothing here yet");
   });
@@ -288,7 +291,7 @@ describe("the drill view", () => {
       },
     };
     const content = renderTree(
-      React.createElement(DrillView, { view: "newest" })
+      React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     expect(content.querySelectorAll(".scene-card")).toHaveLength(2);
   });
@@ -306,7 +309,7 @@ describe("the drill view", () => {
       },
     };
     const paged = renderTree(
-      React.createElement(DrillView, { view: "newest" })
+      React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     expect(paged.querySelector(".sdl-tab-footer .sdl-pager")).not.toBeNull();
 
@@ -324,7 +327,7 @@ describe("the drill view", () => {
       },
     };
     const single = renderTree(
-      React.createElement(DrillView, { view: "newest" })
+      React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     expect(single.querySelector(".sdl-tab-footer .sdl-pager")).toBeNull();
   });
@@ -343,7 +346,7 @@ describe("the drill view", () => {
       },
     };
     const content = renderTree(
-      React.createElement(DrillView, { view: "newest" })
+      React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     // Without the ceiling the count would offer a second page; the store has
     // already answered that window with nothing.
@@ -366,7 +369,7 @@ describe("the drill view", () => {
       },
     };
     const content = renderTree(
-      React.createElement(DrillView, { view: "newest" })
+      React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     expect(content.querySelectorAll(".scene-card")).toHaveLength(3);
     expect(content.querySelector(".sdl-tab-footer .sdl-pager")).toBeNull();
@@ -405,7 +408,7 @@ describe("the drill view", () => {
     };
     pageState.loading = { newest: true };
     const content = renderTree(
-      React.createElement(DrillView, { view: "newest" })
+      React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     expect(content.querySelector(".LoadingIndicator")).not.toBeNull();
     expect(content.querySelectorAll(".scene-card")).toHaveLength(0);
@@ -428,7 +431,7 @@ describe("the drill view", () => {
       },
     };
     const content = renderTree(
-      React.createElement(DrillView, { view: "newest" })
+      React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     expect(content.textContent).toContain("Nothing here yet");
     expect(content.querySelector(".sdl-tab-footer .sdl-pager")).toBeNull();

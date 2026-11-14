@@ -14,7 +14,7 @@ import { setPageActions } from "@/features/discover/context";
 import { viewDataKeys } from "@/features/discover/page-data";
 import { dpSetPrefs, pageState } from "@/features/discover/state";
 import { sortItems } from "@/features/discover/ui/dom";
-import { DrillView } from "@/features/discover/views/drill";
+import { SceneFeedView } from "@/features/discover/views/scene-feed";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { installReactDom } from "./helpers/react-dom";
 
@@ -105,7 +105,7 @@ describe("the search mode's shape", () => {
 describe("the search view", () => {
   it("draws its prompt and asks the source nothing until a term is submitted", () => {
     const content = renderTree(
-      React.createElement(DrillView, { view: "search" })
+      React.createElement(SceneFeedView, { view: "search" })
     ).container;
     expect(content.querySelector(".sdl-dp-state")?.textContent).toContain(
       "press Enter"
@@ -115,14 +115,14 @@ describe("the search view", () => {
 
   it("reads the term an address names, once", () => {
     pageState.search = "SSIS-123";
-    renderTree(React.createElement(DrillView, { view: "search" }));
+    renderTree(React.createElement(SceneFeedView, { view: "search" }));
     expect(loadDataset).toHaveBeenCalledTimes(1);
     expect(loadDataset).toHaveBeenCalledWith("search");
   });
 
   it("submits on Enter, not while typing", () => {
     const content = renderTree(
-      React.createElement(DrillView, { view: "search" })
+      React.createElement(SceneFeedView, { view: "search" })
     ).container;
     const input = content.querySelector(
       ".search-term-input input"
@@ -152,7 +152,7 @@ describe("the search view", () => {
       },
     };
     const content = renderTree(
-      React.createElement(DrillView, { view: "search" })
+      React.createElement(SceneFeedView, { view: "search" })
     ).container;
     expect(cards(content)).toBe(1);
     // The window is the one the source answered; the status says so.
@@ -170,7 +170,7 @@ describe("the search view", () => {
       search: { items: [item(1), item(2), item(3)], total: 3 },
     };
     const content = renderTree(
-      React.createElement(DrillView, { view: "search" })
+      React.createElement(SceneFeedView, { view: "search" })
     ).container;
     expect(cards(content)).toBe(2);
     expect(content.querySelector(".sdl-tab-footer .sdl-pager")).not.toBeNull();

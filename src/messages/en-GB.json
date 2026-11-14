@@ -39,7 +39,7 @@
   "dp.card.trendingScenes": "{n} trending scenes",
   "dp.daysUntil.in": "in {n}d",
   "dp.daysUntil.today": "today",
-  "dp.drill.noMatch": "No matching scenes",
+  "dp.sceneFeed.noMatch": "No matching scenes",
   "dp.error.auth": "Auth failed — check this source's API key",
   "dp.error.blocked": "Rejected by the source",
   "dp.error.fatal": "Failed to load data",

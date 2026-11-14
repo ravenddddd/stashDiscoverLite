@@ -25,7 +25,7 @@ import { React } from "@/ui/react";
 import { pageActions } from "../context";
 import { pageState } from "../state";
 
-export function DrillSourceSwitch(): unknown {
+export function SceneSourceSwitch(): unknown {
   const settings = usePluginSettings();
   const [boxes, setBoxes] = React.useState<SourceBox[] | null>(null);
 

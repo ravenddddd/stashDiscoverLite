@@ -219,7 +219,7 @@ export const MAX_STREAM_PAGE_SIZE = 500;
  * The page size the lists are drawn at.
  *
  * One reader, so the paged reads (`page-data`) and the lists that show their
- * windows (`views/drill`) cannot ask for different sizes.
+ * windows (`views/scene-feed`) cannot ask for different sizes.
  */
 export function pageSize(): number {
   const size = toNum(dpPrefs().perPage, DEFAULT_PAGE_SIZE);

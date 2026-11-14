@@ -4,7 +4,7 @@
  * Two facts, in the same words wherever a windowed list is drawn: how many
  * rows the stored source pages can answer right now, and when its head was
  * last confirmed against the source. The injected tab draws it from its view
- * model, the Discover drill views from the read's extent — the sentence is
+ * model, the Discover scene-feed views from the read's extent — the sentence is
  * one, so the two cannot drift apart.
  */
 import { ageText } from "@/lib/age";

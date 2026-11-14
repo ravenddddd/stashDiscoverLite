@@ -34,7 +34,7 @@ import { errText, loadingText, StateBox } from "../ui/status";
 import { Tabs } from "../ui/tabs";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { SceneListView } from "@/ui/scene-list";
-import { DrillSourceSwitch } from "../ui/drill-source-switch";
+import { SceneSourceSwitch } from "../ui/scene-source-switch";
 import { buildCoStars, subLatest, trendingPerfCards } from "./overview";
 
 function retryDataset(key: string): void {
@@ -91,7 +91,7 @@ function PerformerToolbar(props: {
       }}
       zoom={props.zoom}
       onZoom={props.onZoom}
-      sourceSwitch={<DrillSourceSwitch />}
+      sourceSwitch={<SceneSourceSwitch />}
     />
   );
 }

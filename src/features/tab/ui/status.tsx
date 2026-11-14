@@ -3,7 +3,7 @@
  *
  * What the list can answer and when its head was last read: the two facts a
  * reader otherwise has to guess from a page that stops early. The sentence is
- * shared with the Discover drill views (`ui/list-note`); the tab only supplies
+ * shared with the Discover scene-feed views (`ui/list-note`); the tab only supplies
  * the numbers from its published view model.
  *
  * The result index and the pager this file used to draw now live in

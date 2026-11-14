@@ -1,5 +1,5 @@
 /**
- * The drill pages: Subscribed (the subscriptions' window), Newest (the
+ * The scene-feed pages: Subscribed (the subscriptions' window), Newest (the
  * source's own newest list) and Trending.
  *
  * They share their shape: the injected tab's toolbar, index line, grid and
@@ -8,7 +8,7 @@
  * and the ranking can be served by the source in their own order, while every
  * other key reads stored rows and makes the list cache-only.
  *
- * Studio releases used to be a third drill page. It duplicated the Discover tab
+ * Studio releases used to be a third feed page. It duplicated the Discover tab
  * on a local studio page — same question ("which of this studio's scenes am I
  * missing?"), different window — so it now lives only on the studio page.
  */
@@ -49,11 +49,11 @@ import {
   streamExtent,
   type TrendingResult,
 } from "../data/datasets";
-import { DrillSourceSwitch } from "../ui/drill-source-switch";
+import { SceneSourceSwitch } from "../ui/scene-source-switch";
 import { Tabs } from "../ui/tabs";
 import { SearchPane } from "./search-pane";
 
-interface DrillData {
+interface SceneFeedData {
   latest?: unknown[];
   items?: unknown[];
   fetchedAt?: number;
@@ -64,38 +64,32 @@ interface DrillData {
   stored?: number;
 }
 
-interface DrillConfig {
-  title: string;
+interface SceneFeedConfig {
   key: string;
-  items(data: DrillData): unknown[];
+  items(data: SceneFeedData): unknown[];
   days?: boolean;
 }
 
-/** The drill configurations; the chrome uses the titles. */
-export const DRILL: Record<string, DrillConfig> = {
+/** The feed configurations; the chrome uses the titles. */
+export const SCENE_FEEDS: Record<string, SceneFeedConfig> = {
   subscribed: {
-    title: "Subscribed",
     key: "subscribed",
     items: (data) => data.latest || [],
   },
   newest: {
-    title: "Newest",
     key: "newest",
     items: (data) => data.items || [],
   },
   trending: {
-    title: "Trending",
     key: "trending",
     items: (data) => data.items || [],
   },
   cached: {
-    title: "Cached",
     key: "cached",
     items: (data) => data.items || [],
   },
   // Read on submit, not on open; `SearchPane` owns the body.
   search: {
-    title: "Search",
     key: "search",
     items: (data) => data.items || [],
   },
@@ -120,23 +114,26 @@ export function streamNoteText(
 }
 
 /**
- * A drill view, or nothing for a view this page does not know.
+ * A scene-feed view, or nothing for a view this page does not know.
  *
  * The guard lives here and the list is its own component, so every hook in
- * `DrillList` runs under a config that exists. That is also what lets the
+ * `SceneFeedList` runs under a config that exists. That is also what lets the
  * filter hook sit with the numbers its sidebar footer needs: they are
  * computed in the same component.
  */
-export function DrillView(props: { view: string }): unknown {
-  const config = DRILL[props.view];
+export function SceneFeedView(props: { view: string }): unknown {
+  const config = SCENE_FEEDS[props.view];
   if (!config) return null;
-  return <DrillList view={props.view} config={config} />;
+  return <SceneFeedList view={props.view} config={config} />;
 }
 
-function DrillList(props: { view: string; config: DrillConfig }): unknown {
+function SceneFeedList(props: {
+  view: string;
+  config: SceneFeedConfig;
+}): unknown {
   const config = props.config;
   const data = config
-    ? (state.d[config.key] as DrillData | undefined)
+    ? (state.d[config.key] as SceneFeedData | undefined)
     : undefined;
   const [zoom, setZoom] = React.useState(1);
   // The released switch: the page's own choice, then this tab's, then the
@@ -298,7 +295,7 @@ function DrillList(props: { view: string; config: DrillConfig }): unknown {
     filter: filterModel,
     total: totalItems,
     apply: (next) => pageActions().setFilter?.(next),
-    view: "drill",
+    view: "sceneFeed",
     // A feed's pickers offer the entities of the rows in that feed: the
     // ranking's rows for the hot list, the newest window's stored pages for
     // the others. Without it the sections listed the whole catalog.
@@ -429,7 +426,7 @@ function DrillList(props: { view: string; config: DrillConfig }): unknown {
             sceneState={sceneState}
             onSceneState={(next) => pageActions().setSceneState?.(next)}
             status={streamNote}
-            sourceSwitch={<DrillSourceSwitch />}
+            sourceSwitch={<SceneSourceSwitch />}
           />
         }
         page={state.page}
@@ -444,7 +441,7 @@ function DrillList(props: { view: string; config: DrillConfig }): unknown {
           (state.err as Record<string, unknown>)[config.key] = null;
           pageActions().ensureData([config.key]);
         }}
-        empty={state.search ? t("dp.drill.noMatch") : t("dp.state.empty")}
+        empty={state.search ? t("dp.sceneFeed.noMatch") : t("dp.state.empty")}
         onPage={changePage}
         gridRef={gridRef}
         turn={turn}

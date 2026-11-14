@@ -28,7 +28,7 @@ import type { SourceSearchResult } from "../data/datasets";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
 import { dpSetPrefs, pageSize, pageState as state } from "../state";
 import { sortItems } from "../ui/dom";
-import { DrillSourceSwitch } from "../ui/drill-source-switch";
+import { SceneSourceSwitch } from "../ui/scene-source-switch";
 import { errText, StateBox } from "../ui/status";
 
 /** A card's release date is on or before today (+ any date at all). */
@@ -146,7 +146,7 @@ export function SearchPane(props: {
       sceneState={props.sceneState}
       onSceneState={(next) => pageActions().setSceneState?.(next)}
       status={summary}
-      sourceSwitch={<DrillSourceSwitch />}
+      sourceSwitch={<SceneSourceSwitch />}
     />
   );
 

@@ -4,7 +4,7 @@
  *
  * The list used to keep its own page in component state and write `?page=`
  * itself. The number is the shell's now (`pageState.page`, the same `?p=` the
- * injected tab and the drill views use), so a rewrite of the address from
+ * injected tab and the scene-feed views use), so a rewrite of the address from
  * anywhere else in the page cannot drop it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

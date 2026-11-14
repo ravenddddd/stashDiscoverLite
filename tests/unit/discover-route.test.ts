@@ -492,7 +492,7 @@ describe("the filters and the datasets", () => {
     expect(pageState.d.latest).toBeDefined();
   });
 
-  it("drop the drill views' rows, which were read with the old filter", () => {
+  it("drop the scene-feed views' rows, which were read with the old filter", () => {
     pageState.view = "newest";
     pageState.includeUpcoming = null;
     pageState.d = { newest: { items: [] } };

@@ -79,7 +79,7 @@ import {
 } from "@/config/sort";
 import { DISCOVER_PATH } from "@/constants";
 import { EXTRA_VIEWS, MODE_VIEWS, VIEWS } from "./views/nav";
-import { DrillView } from "./views/drill";
+import { SceneFeedView } from "./views/scene-feed";
 import { OverviewView } from "./views/overview";
 import { PerfFilterView } from "./views/perf-panel";
 import { StudioFilterView } from "./views/studio-panel";
@@ -199,7 +199,7 @@ function NoBoxNotice(): unknown {
 const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
   overview: OverviewView,
   // One view draws every films mode; the table names the modes.
-  ...Object.fromEntries(MODE_VIEWS.map((id) => [id, DrillView])),
+  ...Object.fromEntries(MODE_VIEWS.map((id) => [id, SceneFeedView])),
   performers: PerformersView,
   downloads: DownloadsView,
   perfFilter: PerfFilterView,
@@ -368,7 +368,7 @@ const PAGED_VIEWS = new Set(["subscribed", "newest", "trending", "cached"]);
 /**
  * The views whose address carries the list's page (`?p=`).
  *
- * Every list has one, however it pages: the drill views read a window from
+ * Every list has one, however it pages: the scene-feed views read a window from
  * the store, and the entity pages slice a list they already hold. The number
  * lives in one place so the shell can write it back without erasing it, and
  * so a reload or a link opens the page the reader was on.
@@ -1137,7 +1137,7 @@ function reloadViewData(): void {
 /**
  * Re-read what a page-layer filter changed.
  *
- * The drill views carry the filter in their dataset read, so the cached rows
+ * The scene-feed views carry the filter in their dataset read, so the cached rows
  * are stale and have to go. An entity page does not: its works reader keys on
  * the filter itself (`useEntityWorks`), while the only dataset it wants —
  * `latest` for the subscription cutoff, and for a deep link's group — does not

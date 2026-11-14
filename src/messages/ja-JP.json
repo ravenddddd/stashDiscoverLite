@@ -39,7 +39,7 @@
   "dp.card.trendingScenes": "トレンドシーン {n} 件",
   "dp.daysUntil.in": "{n} 日後",
   "dp.daysUntil.today": "今日",
-  "dp.drill.noMatch": "一致するシーンがありません",
+  "dp.sceneFeed.noMatch": "一致するシーンがありません",
   "dp.error.auth": "認証に失敗：このソースの API キーを確認してください",
   "dp.error.blocked": "ソースに拒否されました",
   "dp.error.fatal": "データの読み込みに失敗しました",

@@ -39,7 +39,7 @@
   "dp.card.trendingScenes": "{n} 个热门场景",
   "dp.daysUntil.in": "{n} 天后",
   "dp.daysUntil.today": "今天",
-  "dp.drill.noMatch": "没有匹配的场景",
+  "dp.sceneFeed.noMatch": "没有匹配的场景",
   "dp.error.auth": "鉴权失败：请检查该源的 API Key",
   "dp.error.blocked": "请求被源拒绝",
   "dp.error.fatal": "数据加载失败",

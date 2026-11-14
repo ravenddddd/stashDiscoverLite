@@ -569,7 +569,7 @@ function getStreamData(
   });
 }
 
-// The trending drill: the stored ranking, missing only, plus the library
+// The trending feed: the stored ranking, missing only, plus the library
 // badge. An owned row would take a place the page is for discovering.
 export function getTrendingData(
   opts: DatasetOptions = {}
@@ -698,7 +698,7 @@ export function getSourceSearch(
   });
 }
 
-// The newest drill: the source's own newest page (not the subscriptions).
+// The newest feed: the source's own newest page (not the subscriptions).
 export function getLatestData(
   opts: DatasetOptions = {}
 ): Promise<TrendingResult> {
