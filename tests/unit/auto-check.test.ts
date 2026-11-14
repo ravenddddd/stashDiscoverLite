@@ -14,7 +14,7 @@ import {
   isAutoArmed,
   readAutoCheck,
   setAutoArmed,
-} from "@/features/settings/auto-check";
+} from "@/features/settings/sources/auto-check";
 
 const values = ["http://qb:8080", "u", "p", "qbittorrent"];
 

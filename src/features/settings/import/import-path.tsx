@@ -24,7 +24,7 @@ import {
   Spinner,
 } from "@/native/stash";
 import { React } from "@/ui/react";
-import { PathPicker } from "./path-picker";
+import { PathPicker } from "../sources/path-picker";
 
 /** The settings keys each provider's mapping is stored under. */
 const QB_KEYS: [string, string] = [

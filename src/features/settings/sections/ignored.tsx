@@ -7,7 +7,7 @@ import { boxNameForEndpoint } from "@/lib/box-name";
 import { entityStateListUrl } from "@/features/entity/native-list-link";
 import { discoverBridge } from "@/stores/discover-bridge";
 import type { BoxLike } from "@/config/boxes";
-import { SettingSection } from "../setting-section";
+import { SettingSection } from "../fields/setting-section";
 
 /** `SelectSetting` from Stash: a `Form.Control` rendered as a select. */
 export function IgnoredCount(props: {

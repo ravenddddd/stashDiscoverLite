@@ -20,8 +20,8 @@ import { runPluginTask } from "@/api/catalog";
 import { runPluginOp } from "@/api/plugin-op";
 import { discoverBridge } from "@/stores/discover-bridge";
 import type { BoxLike } from "@/config/boxes";
-import { Setting, SettingSection } from "../setting-section";
-import { NumberInput } from "../number-input";
+import { Setting, SettingSection } from "../fields/setting-section";
+import { NumberInput } from "../fields/number-input";
 import { Switch } from "./controls";
 
 /** `SelectSetting` from Stash: a `Form.Control` rendered as a select. */

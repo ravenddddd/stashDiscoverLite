@@ -22,7 +22,7 @@ vi.mock("@/api/stash", () => ({
 }));
 vi.mock("@/ui/toast", () => ({ toast: vi.fn() }));
 
-import { ImportIdentifySetting } from "@/features/settings/import-identify";
+import { ImportIdentifySetting } from "@/features/settings/import/import-identify";
 
 const ENDPOINT = "https://stashdb.org/graphql";
 const BOXES = [

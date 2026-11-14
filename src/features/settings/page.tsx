@@ -1,6 +1,6 @@
 // biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
-import { RequestStatsSection } from "./request-stats";
-import { CacheSection } from "./cache-section";
+import { RequestStatsSection } from "./cache/request-stats";
+import { CacheSection } from "./cache/cache-section";
 import { ScraperChainSection } from "./scrapers";
 import { DatabaseSection } from "./database";
 

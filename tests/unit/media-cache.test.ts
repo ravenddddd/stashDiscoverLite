@@ -11,7 +11,7 @@ import {
   render as renderTree,
 } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { MediaCachePool } from "@/features/settings/media-cache";
+import { MediaCachePool } from "@/features/settings/cache/media-cache";
 
 const stats = vi.hoisted(() => ({
   value: {

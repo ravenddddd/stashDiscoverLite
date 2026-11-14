@@ -23,7 +23,7 @@ vi.mock("@/ui/toast", () => ({
   toast: (...args: unknown[]) => toastApi.toast(...args),
 }));
 
-import { ImportPathSetting } from "@/features/settings/import-path";
+import { ImportPathSetting } from "@/features/settings/import/import-path";
 
 async function mount(
   provider = "qbittorrent",

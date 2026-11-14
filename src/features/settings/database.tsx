@@ -26,14 +26,14 @@ import { toast } from "@/ui/toast";
 import type { BoxLike } from "@/config/boxes";
 import { discoverBridge } from "@/stores/discover-bridge";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
-import { Setting, SettingSection } from "./setting-section";
+import { Setting, SettingSection } from "./fields/setting-section";
 import {
   countText,
   Metric,
   Metrics,
   sizeText,
   StatsRefresh,
-} from "./stat-tile";
+} from "./fields/stat-tile";
 
 export function DatabaseSection(): unknown {
   const [stats, setStats] = React.useState<DatabaseStats | null>(null);

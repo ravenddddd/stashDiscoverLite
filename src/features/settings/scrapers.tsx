@@ -43,7 +43,7 @@ import {
 import { Badge, Button, FormControl, FormSwitch } from "@/native/stash";
 import { React } from "@/ui/react";
 import Sortable from "sortablejs";
-import { Setting, SettingSection } from "./setting-section";
+import { Setting, SettingSection } from "./fields/setting-section";
 
 const KINDS = ["shots", "trailer"] as const;
 type Kind = (typeof KINDS)[number];

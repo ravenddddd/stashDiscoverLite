@@ -33,11 +33,11 @@ import {
   Icon,
   RouterLink,
 } from "@/native/stash";
-import { SourceOrderList } from "../source-order-list";
-import { IndexerStatus } from "../indexer-status";
-import { DownloaderStatus } from "../downloader-status";
-import { ImportPathSetting } from "../import-path";
-import { ImportIdentifySetting } from "../import-identify";
+import { SourceOrderList } from "../sources/source-order-list";
+import { IndexerStatus } from "../sources/indexer-status";
+import { DownloaderStatus } from "../sources/downloader-status";
+import { ImportPathSetting } from "../import/import-path";
+import { ImportIdentifySetting } from "../import/import-identify";
 import {
   type AfterDecision,
   parseAfterDecision,
@@ -47,7 +47,7 @@ import { readSubscriptionCounts, type SourceCounts } from "@/api/subscriptions";
 import { getStashBoxes } from "@/config/boxes";
 import { discoverBridge } from "@/stores/discover-bridge";
 import type { BoxLike } from "@/config/boxes";
-import { Setting, SettingSection } from "../setting-section";
+import { Setting, SettingSection } from "../fields/setting-section";
 import { Select, Switch, TextSetting } from "./controls";
 import { reloadDatasets } from "./shared";
 

@@ -12,7 +12,7 @@ import {
 } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { writePluginSetting } from "@/config/plugin-settings";
-import { ImageCacheBody } from "@/features/settings/image-cache-stats";
+import { ImageCacheBody } from "@/features/settings/cache/image-cache-stats";
 
 vi.mock("@/api/stats", () => {
   const stats = {

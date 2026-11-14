@@ -5,7 +5,7 @@ import {
   type ImportFavoritesResult,
 } from "@/features/entity/import-favorites";
 import { discoverBridge } from "@/stores/discover-bridge";
-import { SettingSection } from "../setting-section";
+import { SettingSection } from "../fields/setting-section";
 import { reloadDatasets } from "./shared";
 import { React } from "@/ui/react";
 

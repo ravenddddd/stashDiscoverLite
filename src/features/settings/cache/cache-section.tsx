@@ -16,8 +16,8 @@ import { Tab, Tabs } from "@/native/stash";
 import { React } from "@/ui/react";
 import { ImageCacheBody } from "./image-cache-stats";
 import { MediaCachePool } from "./media-cache";
-import { SettingSection } from "./setting-section";
-import { StatsRefresh } from "./stat-tile";
+import { SettingSection } from "../fields/setting-section";
+import { StatsRefresh } from "../fields/stat-tile";
 
 type CacheTab = "images" | "shots" | "trailers";
 

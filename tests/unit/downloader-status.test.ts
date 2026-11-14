@@ -29,8 +29,8 @@ import { setDiscoverBridge } from "@/stores/discover-bridge";
 import {
   DownloaderStatus,
   resetDownloaderStatusCache,
-} from "@/features/settings/downloader-status";
-import { autoFingerprint } from "@/features/settings/auto-check";
+} from "@/features/settings/sources/downloader-status";
+import { autoFingerprint } from "@/features/settings/sources/auto-check";
 
 const toast = vi.hoisted(() => vi.fn());
 

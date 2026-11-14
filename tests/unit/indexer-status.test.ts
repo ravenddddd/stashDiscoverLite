@@ -27,8 +27,8 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import {
   IndexerStatus,
   resetIndexerStatusCache,
-} from "@/features/settings/indexer-status";
-import { autoFingerprint } from "@/features/settings/auto-check";
+} from "@/features/settings/sources/indexer-status";
+import { autoFingerprint } from "@/features/settings/sources/auto-check";
 
 const OK = {
   state: "ok" as const,

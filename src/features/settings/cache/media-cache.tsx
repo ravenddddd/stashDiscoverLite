@@ -21,9 +21,15 @@ import { Button, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
-import { Setting } from "./setting-section";
-import { NumberInput } from "./number-input";
-import { countText, dateText, Metric, Metrics, sizeText } from "./stat-tile";
+import { Setting } from "../fields/setting-section";
+import { NumberInput } from "../fields/number-input";
+import {
+  countText,
+  dateText,
+  Metric,
+  Metrics,
+  sizeText,
+} from "../fields/stat-tile";
 
 export type MediaPool = "shots" | "trailers";
 

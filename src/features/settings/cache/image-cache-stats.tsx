@@ -23,9 +23,15 @@ import { Button, FormSwitch, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
-import { Setting } from "./setting-section";
-import { NumberInput } from "./number-input";
-import { countText, dateText, Metric, Metrics, sizeText } from "./stat-tile";
+import { Setting } from "../fields/setting-section";
+import { NumberInput } from "../fields/number-input";
+import {
+  countText,
+  dateText,
+  Metric,
+  Metrics,
+  sizeText,
+} from "../fields/stat-tile";
 
 /** The `imageCacheMb` setting, clamped the way `store/images.py` clamps it. */
 function budgetFrom(settings: Record<string, unknown>): number {
