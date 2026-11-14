@@ -23,6 +23,7 @@ WITH_STASH = (
     "box.refresh_scene",
     "entities.refresh",
     "entities.list",
+    "catalog.entities",
     "box.profile",
     "box.studio",
     "box.tag",
@@ -106,6 +107,27 @@ def catalog_scenes(conn, payload, plugin_dir=None, stash=None):
     from ..store import catalog
 
     return catalog.scenes(conn, payload, plugin_dir)
+
+
+def catalog_entities(conn, payload, plugin_dir=None, stash=None):
+    """`catalog.entities`, with the subscription slice resolved when asked.
+
+    The browser cannot name the followed entities — the subscription is a
+    custom field on the library record, and only this process can read Stash —
+    so a picker over the subscription feed asks for `subscribed_only` and the
+    ids are resolved here, exactly as the feed's own scene read does.
+    """
+    if payload.get("subscribed_only") is True:
+        performers, studios, tags = _subscribed_ids(payload, stash)
+        payload = dict(
+            payload,
+            performer_ids=performers,
+            studio_ids=studios,
+            tag_ids=tags,
+        )
+    from ..store import catalog
+
+    return catalog.entities(conn, payload, plugin_dir)
 
 
 def subscription_counts(conn, payload, _plugin_dir=None, stash=None):
@@ -279,7 +301,7 @@ OPS = {
     "catalog.refresh_owned": ("backend.ops.owned", "refresh"),
     "catalog.scene": ("backend.store.catalog", "scene"),
     "catalog.performer": ("backend.store.catalog", "performer"),
-    "catalog.entities": ("backend.store.catalog", "entities"),
+    "catalog.entities": (None, "catalog_entities"),
     "catalog.cached_performers": (None, "cached_performers"),
     "catalog.trend_performers": (None, "trend_performers"),
     "catalog.remove": ("backend.store.catalog", "remove"),

@@ -167,13 +167,24 @@ function EntitySection(props: {
   // The picker asks the same question the list does, minus the criterion this
   // section owns: a section never narrows itself, or its candidates would
   // shrink to what is already selected.
+  // Native keeps this section's own criterion in the query unless its modifier
+  // is "includes" (any of): with the default "includes all", the candidates are
+  // the entities that appear *with* the selected ones — a performer list
+  // narrows to co-stars, which is the behaviour a reader sees and expects.
+  // See PerformersFilter/StudiosFilter/TagsFilter in Stash's List/filters.
+  const ownCriterion = props.filter.criteriaFor(props.option.type)[0] as
+    | ObjectsCriterion
+    | undefined;
+  const dropOwn =
+    ownCriterion === undefined ||
+    ownCriterion.modifier === CriterionModifier.Includes;
   const scope = React.useMemo(() => {
-    const withoutSelf = props.filter.replaceCriteria(props.option.type, []);
-    const criteria = withoutSelf.criteria.length
-      ? withoutSelf.makeFilter()
-      : undefined;
+    const base = dropOwn
+      ? props.filter.replaceCriteria(props.option.type, [])
+      : props.filter;
+    const criteria = base.criteria.length ? base.makeFilter() : undefined;
     return criteria ? { ...(props.scope ?? {}), criteria } : props.scope;
-  }, [props.filter, props.option.type, props.scope]);
+  }, [props.filter, props.option.type, props.scope, dropOwn]);
   // A feed always has one source once it has answered; asking before that
   // would list every source's entities and then swap them for one source's.
   const waitingForSource = props.scope?.stream !== undefined && !props.endpoint;
@@ -290,6 +301,7 @@ function EntitySection(props: {
       onSelect={onSelect}
       onUnselect={onUnselect}
       onOpen={() => setOpened(true)}
+      sectionID={props.kind}
     />
   );
 }
@@ -361,6 +373,7 @@ function DurationSection(props: {
         className: "duration-preset",
       }))}
       singleValue
+      sectionID="duration"
       onSelect={(item) => onSelect(item)}
       onUnselect={() =>
         props.setFilter(props.filter.removeCriterion("duration"))

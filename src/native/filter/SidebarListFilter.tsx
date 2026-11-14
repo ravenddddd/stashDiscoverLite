@@ -244,6 +244,7 @@ export function SidebarListFilter(props: {
   postCandidates?: unknown;
   onOpen?: () => void;
   defaultOpen?: boolean;
+  sectionID?: string;
 }): unknown {
   const inputFocus = useFocus();
 
@@ -268,6 +269,7 @@ export function SidebarListFilter(props: {
       text={props.title}
       onOpen={props.onOpen}
       defaultOpen={props.defaultOpen}
+      sectionID={props.sectionID}
       outsideCollapse={
         <>
           {props.preSelected ? (

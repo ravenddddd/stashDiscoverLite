@@ -312,12 +312,11 @@ function DrillList(props: { view: string; config: DrillConfig }): unknown {
     // A feed's pickers offer the entities of the rows in that feed: the
     // ranking's rows for the hot list, the newest window's stored pages for
     // the others. Without it the sections listed the whole catalog.
-    // Cached is the store itself, not a window of it, so it takes no stream:
-    // the newest window would hide rows the list is showing.
-    scope:
-      props.view === "cached"
-        ? {}
-        : { stream: props.view === "trending" ? "trend" : "latest" },
+    // Each feed describes its own row set. Newest is the stored window,
+    // trending is the ranking, cached is the whole store; the subscription
+    // feed is neither — its rows are the followed entities' scenes, and only
+    // the backend can resolve who is followed.
+    scope: feedScope(props.view, data as { since?: string } | undefined),
   });
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
   // A windowed list draws the rows it was given, so its page number is a fact,
@@ -485,4 +484,19 @@ function DrillList(props: { view: string; config: DrillConfig }): unknown {
       </SceneListView>
     </>
   );
+}
+
+/** What a feed's picker may scope by (see the scope discussion above). */
+function feedScope(
+  view: string,
+  data: { since?: string } | undefined
+): Record<string, unknown> {
+  if (view === "cached") return {};
+  if (view === "trending") return { stream: "trend" };
+  if (view === "recent") {
+    const scope: Record<string, unknown> = { subscribed_only: true };
+    if (data?.since) scope.since = data.since;
+    return scope;
+  }
+  return { stream: "latest" };
 }

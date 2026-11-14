@@ -105,11 +105,37 @@ export interface ISidebarSectionProps {
   outsideCollapse?: unknown;
   onOpen?: () => void;
   defaultOpen?: boolean;
+  /**
+   * Remembers this section's open state across reloads. Stash keeps the same
+   * thing per view; without it a refresh collapses every section, which looks
+   * like "the candidates disappeared" next to a selected chip that survives.
+   */
+  sectionID?: string;
   children?: unknown;
 }
 
+const SECTION_KEY = "SDL:filterSection:";
+
 export function SidebarSection(props: ISidebarSectionProps): unknown {
-  const [open, setOpen] = React.useState(props.defaultOpen ?? false);
+  const [open, setOpen] = React.useState<boolean>(() => {
+    if (props.defaultOpen !== undefined) return props.defaultOpen;
+    if (!props.sectionID) return false;
+    try {
+      return localStorage.getItem(SECTION_KEY + props.sectionID) === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  const setOpenPersisted = (next: boolean): void => {
+    setOpen(next);
+    if (!props.sectionID) return;
+    try {
+      localStorage.setItem(SECTION_KEY + props.sectionID, next ? "1" : "0");
+    } catch {
+      // A blocked storage only costs the memory.
+    }
+  };
 
   React.useEffect(() => {
     if (open) props.onOpen?.();
@@ -121,7 +147,7 @@ export function SidebarSection(props: ISidebarSectionProps): unknown {
       collapseProps={{ mountOnEnter: true, unmountOnExit: true }}
       text={props.text}
       outsideCollapse={props.outsideCollapse}
-      onOpenChanged={setOpen}
+      onOpenChanged={setOpenPersisted}
       open={open}
     >
       {props.children}
