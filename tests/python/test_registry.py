@@ -60,6 +60,21 @@ class RegistryTest(unittest.TestCase):
                 missing.append(f"{name} -> {attribute}")
         self.assertEqual(missing, [])
 
+    def test_every_op_is_documented(self):
+        # doc/ops.md is written by hand after a registry change; this is what
+        # makes forgetting it a red test rather than a stale file.
+        doc = (ROOT / "doc" / "ops.md").read_text(encoding="utf-8")
+        missing = sorted(name for name in store_ops.OPS if "`" + name + "`" not in doc)
+        self.assertEqual(missing, [])
+
+    def test_every_mode_and_task_is_documented(self):
+        doc = (ROOT / "doc" / "ops.md").read_text(encoding="utf-8")
+        missing = sorted(
+            ["mode:" + name for name in MODES if "`" + name + "`" not in doc]
+            + [f"task:{name}" for name in task_ops.TASKS if "`" + name + "`" not in doc]
+        )
+        self.assertEqual(missing, [])
+
     def test_the_tasks_are_the_manifest_s(self):
         manifest = (ROOT / "stashDiscoverLite.yml").read_text(encoding="utf-8")
         declared = {

@@ -1,0 +1,81 @@
+# Operations
+
+Every call the page can make, with where the handler lives. The registry is
+`backend/ops/store.py` for store ops and `backend/entry/main.py` for modes;
+`tests/python/test_registry.py` fails when a literal the frontend sends is not
+in one of them, and when an op is missing from this file.
+
+## Modes
+
+| Mode | Handler |
+|---|---|
+| `caps` | `backend.ops.jackett_ops.caps` |
+| `download_action` | `backend.ops.downloads_action.run` |
+| `image` | `backend/entry/main.py::_store` |
+| `indexers` | `backend.ops.jackett_ops.indexers` |
+| `path_probe` | `backend.ops.path_probe.run` |
+| `push_download` | `backend.ops.push.run` |
+| `search` | `backend.ops.search.run` |
+| `store` | `backend/entry/main.py::_store` |
+| `task` | `backend.ops.tasks.run` |
+| `test_downloader` | `backend.ops.diagnostics.downloader_check` |
+| `test_indexer` | `backend.ops.diagnostics.indexer_check` |
+
+## Store operations
+
+| Op | Handler | What it does |
+|---|---|---|
+| `box.profile` | `backend.ops.box_profile.profile` |  |
+| `box.refresh_scene` | `backend.ops.box_scene.refresh_scene` | Re-read one scene from its source, store it, and return its card row. |
+| `box.studio` | `backend.ops.box_profile.studio` | One studio's full record, fetched when its page opens. |
+| `box.tag` | `backend.ops.box_profile.tag` | One tag's full record, fetched when its page opens. |
+| `catalog.cached_performers` | `backend/ops/store.py::cached_performers` | The performers the stored scenes carry, by cached scene count. |
+| `catalog.entities` | `backend/ops/store.py::catalog_entities` | `catalog.entities`, with the subscription slice resolved when asked. |
+| `catalog.performer` | `backend.store.catalog.performer` | One box performer's profile fields, as the sync stored them. |
+| `catalog.refresh_owned` | `backend.ops.owned.refresh` | Rebuild the mirror from Stash's scene links. |
+| `catalog.remove` | `backend.store.catalog.remove` | Remove catalog rows (used by tests and cleanup tools). |
+| `catalog.replace_owned` | `backend.store.catalog.replace_owned` |  |
+| `catalog.scene` | `backend.store.catalog.scene` | One scene with everything the modal shows, for a catalog-only open. |
+| `catalog.scenes` | `backend/ops/store.py::catalog_scenes` | `catalog.scenes`, reconciled first when the read is "missing" only. |
+| `catalog.search` | `backend.ops.source_search.run` |  |
+| `catalog.stream` | `backend.ops.streams.stream` |  |
+| `catalog.trend_performers` | `backend/ops/store.py::trend_performers` | The performers in the stored ranking, by how much of it they carry. |
+| `catalog.upsert` | `backend.store.catalog.upsert` |  |
+| `db.clear` | `backend.ops.maintenance.clear` | `db.clear` — the destructive operations, each with its own scope. |
+| `db.maintenance` | `backend.ops.maintenance.maintenance` | `db.maintenance` — optimize, checkpoint or vacuum. |
+| `db.stats` | `backend.ops.maintenance.stats` | `db.stats` — the file, its pages and its health. |
+| `debug.reset` | `backend/ops/store.py::debug_reset` | Drop every business table and recreate the schema. |
+| `decisions.clear` | `backend.store.decisions.clear_op` |  |
+| `decisions.list` | `backend.store.decisions.list_op` |  |
+| `decisions.set` | `backend.store.decisions.set_op` |  |
+| `downloads.clear` | `backend.ops.downloads.clear_row` |  |
+| `downloads.import_now` | `backend.ops.downloads.import_now` | Queues one row for the heartbeat's import pass. |
+| `downloads.list` | `backend.ops.downloads.list_rows` |  |
+| `downloads.reset_import` | `backend.ops.downloads.reset_import` | Hands a stuck `importing` row back without waiting for the heartbeat. |
+| `entities.list` | `backend.ops.entities.list_states` | The states on record, refreshed first when Stash can be read. |
+| `entities.refresh` | `backend.ops.entities.refresh` | Rebuild `entity_states` from the custom fields in Stash's database. |
+| `image.ensure` | `backend.store.images.ensure` |  |
+| `image.reconcile` | `backend.store.images.reconcile` | Drop ledger rows whose file is gone and files nothing references. |
+| `scrapers.check` | `backend.ops.scrapers.check_rules` | Reach each media host from the Stash host, one HEAD apiece. |
+| `scrapers.list` | `backend.ops.scrapers.list_rules` | The ordered rules with their media, policy, hosts and probe URL. |
+| `shots.cache` | `backend.store.shot_cache.ensure` | Localizes the URLs; the answer is `{files, errors, evicted}`. |
+| `shots.fetch` | `backend.store.shots.fetch` |  |
+| `stats.box` | `backend.ops.stats.box_stats` | `stats.box` — the summary, both windows' breakdowns and the bars. |
+| `stats.images` | `backend.ops.stats.image_stats` | `stats.images` — the cache ledger as the settings page draws it. |
+| `stats.media` | `backend.ops.stats.media_stats` | `stats.media` — the shot and trailer pools, side by side. |
+| `subscriptions.counts` | `backend/ops/store.py::subscription_counts` | Subscribed performers, studios and tags per source. |
+| `sync.daemon` | `backend.ops.sync_daemon.action` | `ensure` starts only when the setting asks for it; start/stop are direct. |
+| `sync.status` | `backend/ops/store.py::sync_status` | The page-open due check: is the subscription feed due? |
+| `trailer.ensure` | `backend.store.trailers.ensure` | The cache lookup the carousel polls. |
+
+## Tasks
+
+| Task | Handler |
+|---|---|
+| `scan` | `backend/ops/tasks.py::scan` |
+| `sync` | `backend/ops/tasks.py::sync` |
+| `trailer` | `backend/ops/tasks.py::trailer` |
+
+An op's third registry field is what its process needs before the handler
+runs: `stash` (the Stash client this process was started with), `scrapers`
+(the rule chain loaded once), or nothing.
