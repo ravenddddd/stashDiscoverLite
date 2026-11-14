@@ -33,7 +33,8 @@ def clear(conn, endpoint):
 
 
 def _filter_clause(
-    missing_only=False, decision=None, released_before=None, q=None
+    missing_only=False, decision=None, released_before=None, q=None,
+    criteria=None,
 ):
     """The WHERE continuation `page` and `filtered_count` share.
 
@@ -109,6 +110,19 @@ def _filter_clause(
             " AND " + field_sql + ")"
         )
         params.extend(values)
+    # The filter dialog's criteria, against the ranking's own rows: the same
+    # expressions the catalog read uses, correlated to this rank's scene.
+    if criteria:
+        from . import criteria as criteria_filter
+
+        parts, values = criteria_filter.clauses(criteria)
+        if parts:
+            clause += (
+                " AND EXISTS (SELECT 1 FROM scenes s"
+                " WHERE s.endpoint = t.endpoint AND s.box_scene_id = t.scene_id"
+                " AND " + " AND ".join(parts) + ")"
+            )
+            params.extend(values)
     return clause, params
 
 
@@ -165,14 +179,15 @@ def _order(sort, direction):
 
 
 def page(conn, endpoint, limit, offset, missing_only=False, decision=None,
-         released_before=None, sort=None, direction=None, seed=None, q=None):
+         released_before=None, sort=None, direction=None, seed=None, q=None,
+         criteria=None):
     """`(scene_id, rank)` in the requested order, under the shared filters.
 
     Both clauses run before LIMIT/OFFSET, so the page is a slice of the
     filtered ranking and its order is stable across page turns.
     """
     clause, params = _filter_clause(
-        missing_only, decision, released_before, q
+        missing_only, decision, released_before, q, criteria
     )
     if str(sort or "").strip().lower() == "random":
         # Ranked here: SQLite has no seedable hash (see `shuffle`).
@@ -207,7 +222,7 @@ def page(conn, endpoint, limit, offset, missing_only=False, decision=None,
 
 
 def filtered_count(conn, endpoint, missing_only=False, decision=None,
-                   released_before=None, q=None):
+                   released_before=None, q=None, criteria=None):
     """How many stored ranking rows the same filters leave.
 
     The page's `count` is its own length; this is the list's size, which the
@@ -215,7 +230,7 @@ def filtered_count(conn, endpoint, missing_only=False, decision=None,
     index must say four, not two hundred.
     """
     clause, params = _filter_clause(
-        missing_only, decision, released_before, q
+        missing_only, decision, released_before, q, criteria
     )
     return int(
         conn.execute(

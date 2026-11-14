@@ -12,3 +12,9 @@ onlyBuiltDependencies:
   - esbuild
 allowBuilds:
   esbuild: true
+
+# Optional peers are not installed. `@types/react` is one of them (zustand and
+# @testing-library/react both peer on it), and installing it would bring the
+# real JSX namespace into a project whose components return `unknown` on
+# purpose — every TSX file would then fail to type-check.
+autoInstallPeers: false

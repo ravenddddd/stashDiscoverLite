@@ -1,0 +1,41 @@
+/**
+ * The performers, studios and tags a filter picker offers.
+ *
+ * The filter dialog is a port of Stash's, and Stash's own picker queries the
+ * local library. This one asks the plugin's store instead: a scene row's link
+ * is a *box* id, so the ids the criterion compares have to be box ids too — a
+ * local performer id would match nothing and the filter would silently return
+ * an empty list.
+ *
+ * One request per (source, kind, term). The term is what the reader typed;
+ * the answer is ordered by how many stored scenes carry the entity, which is
+ * what makes an unfiltered list useful.
+ */
+import { runPluginOp } from "@/api/plugin-op";
+
+export type FilterEntityKind = "performers" | "studios" | "tags";
+
+export interface FilterEntity {
+  id: string;
+  name: string;
+  count: number;
+}
+
+export async function loadFilterEntities(input: {
+  endpoint: string;
+  kind: FilterEntityKind;
+  q?: string;
+  limit?: number;
+}): Promise<FilterEntity[]> {
+  const result = await runPluginOp<FilterEntity[]>({
+    mode: "store",
+    op: "catalog.entities",
+    payload: {
+      endpoint: input.endpoint,
+      kind: input.kind,
+      q: input.q ?? "",
+      limit: input.limit ?? 200,
+    },
+  });
+  return Array.isArray(result) ? result : [];
+}

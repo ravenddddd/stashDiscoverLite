@@ -1,0 +1,321 @@
+"""The filter dialog's criteria, as SQL over the catalog.
+
+The dialog is a port of Stash's list filter, so its request is Stash's own
+shape: one entry per criterion, keyed by type, each carrying a `modifier` and
+a `value` (plus `value2` for a range and `excludes` for an entity list). This
+module is the other half of that contract — the place that decides what each
+modifier means on `scenes`.
+
+Two rules make the translation honest:
+
+* Only the criteria the scene row actually holds are here. Stash offers about
+  fifty; they read file paths, markers, ratings and play history, and a
+  criterion this store cannot answer would be a filter that silently matches
+  everything.
+* A comparison follows Stash's own SQL. `NOT_EQUALS` and `EXCLUDES` drop NULL
+  rows there, and they drop them here too — `IS_NULL` is the modifier that
+  asks for them.
+
+The caller owns the aliases: every clause names the scene row through
+`scene`/`endpoint`/`scene_id` expressions, because the catalog read calls the
+table `s` and the ranking read calls it `t`.
+"""
+
+TEXT_FIELDS = {
+    "title": "s.title",
+    "code": "s.code",
+    "details": "s.details",
+    "director": "s.director",
+}
+
+DATE_FIELDS = {
+    "date": "s.release_date",
+    "production_date": "s.production_date",
+}
+
+NUMBER_FIELDS = {
+    "duration": "s.duration",
+}
+
+LINK_FIELDS = {
+    "performers": ("scene_performers", "box_performer_id"),
+    "tags": ("scene_tags", "box_tag_id"),
+}
+
+_ARITHMETIC = {
+    "EQUALS": "=",
+    "NOT_EQUALS": "<>",
+    "GREATER_THAN": ">",
+    "LESS_THAN": "<",
+}
+
+
+def _like(term):
+    """A `LIKE` pattern that matches the term literally."""
+    escaped = (
+        term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    )
+    return "%" + escaped + "%"
+
+
+def _text_clause(column, entry):
+    modifier = str(entry.get("modifier") or "EQUALS").upper()
+    value = entry.get("value")
+    value = "" if value is None else str(value)
+
+    if modifier == "IS_NULL":
+        return "({0} IS NULL OR {0} = '')".format(column), []
+    if modifier == "NOT_NULL":
+        return "({0} IS NOT NULL AND {0} <> '')".format(column), []
+
+    if modifier in ("EQUALS", "NOT_EQUALS"):
+        return "{0} {1} ?".format(column, _ARITHMETIC[modifier]), [value]
+    if modifier == "INCLUDES":
+        return "{0} LIKE ? ESCAPE '\\'".format(column), [_like(value)]
+    if modifier == "EXCLUDES":
+        return "{0} NOT LIKE ? ESCAPE '\\'".format(column), [_like(value)]
+    if modifier == "MATCHES_REGEX":
+        return "{0} REGEXP ?".format(column), [value]
+    if modifier == "NOT_MATCHES_REGEX":
+        return "{0} NOT REGEXP ?".format(column), [value]
+    # An unknown modifier matches everything rather than inventing a filter.
+    return "1", []
+
+
+def _date_clause(column, entry):
+    modifier = str(entry.get("modifier") or "EQUALS").upper()
+    value = str(entry.get("value") or "").strip()
+    value2 = str(entry.get("value2") or "").strip()
+
+    if modifier == "IS_NULL":
+        return "({0} IS NULL OR {0} = '')".format(column), []
+    if modifier == "NOT_NULL":
+        return "({0} IS NOT NULL AND {0} <> '')".format(column), []
+
+    if modifier in _ARITHMETIC:
+        return "{0} {1} ?".format(column, _ARITHMETIC[modifier]), [value]
+    if modifier in ("BETWEEN", "NOT_BETWEEN"):
+        keyword = "BETWEEN" if modifier == "BETWEEN" else "NOT BETWEEN"
+        return "{0} {1} ? AND ?".format(column, keyword), [value, value2]
+    return "1", []
+
+
+def _number_clause(column, entry):
+    modifier = str(entry.get("modifier") or "EQUALS").upper()
+    value = entry.get("value")
+    value2 = entry.get("value2")
+
+    if modifier == "IS_NULL":
+        return "{0} IS NULL".format(column), []
+    if modifier == "NOT_NULL":
+        return "{0} IS NOT NULL".format(column), []
+
+    if modifier in _ARITHMETIC:
+        return "{0} {1} ?".format(column, _ARITHMETIC[modifier]), [value]
+    if modifier in ("BETWEEN", "NOT_BETWEEN"):
+        keyword = "BETWEEN" if modifier == "BETWEEN" else "NOT BETWEEN"
+        return "{0} {1} ? AND ?".format(column, keyword), [value, value2]
+    return "1", []
+
+
+def _marks(ids):
+    return ",".join("?" for _ in ids)
+
+
+def _link_clause(table, column, entry, endpoint, scene_id):
+    """One entity list: what the scene must (or must not) carry."""
+    modifier = str(entry.get("modifier") or "INCLUDES").upper()
+    items = [str(item) for item in (entry.get("value") or []) if item]
+    excludes = [str(item) for item in (entry.get("excludes") or []) if item]
+
+    where = (
+        "x.endpoint = {endpoint} AND x.box_scene_id = {scene_id}".format(
+            endpoint=endpoint, scene_id=scene_id
+        )
+    )
+
+    def exists(condition):
+        return (
+            "EXISTS (SELECT 1 FROM {table} x WHERE {where}".format(
+                table=table, where=where
+            )
+            + condition
+            + ")"
+        )
+
+    def count(condition):
+        return (
+            "(SELECT COUNT(DISTINCT x.{column}) FROM {table} x"
+            " WHERE {where}".format(
+                column=column, table=table, where=where
+            )
+            + condition
+            + ")"
+        )
+
+    if modifier == "IS_NULL":
+        return "NOT " + exists(""), []
+    if modifier == "NOT_NULL":
+        return exists(""), []
+
+    parts = []
+    params = []
+
+    if items:
+        marks = _marks(items)
+        listed = " AND x.{0} IN ({1})".format(column, marks)
+        if modifier in ("INCLUDES_ALL", "EQUALS"):
+            # "All of these": every listed id is present. "Only these" also
+            # requires that nothing else is, which is one more count.
+            parts.append(count(listed) + " = ?")
+            params.extend(items)
+            params.append(len(items))
+            if modifier == "EQUALS":
+                others = " AND x.{0} NOT IN ({1})".format(column, marks)
+                parts.append(
+                    "(SELECT COUNT(*) FROM {0} x WHERE {1}".format(
+                        table, where
+                    )
+                    + others
+                    + ") = 0"
+                )
+                params.extend(items)
+        elif modifier == "EXCLUDES":
+            parts.append("NOT " + exists(listed))
+            params.extend(items)
+        else:
+            parts.append(exists(listed))
+            params.extend(items)
+
+    if excludes and modifier in ("INCLUDES", "INCLUDES_ALL", "EQUALS"):
+        marks = _marks(excludes)
+        parts.append(
+            "NOT "
+            + exists(" AND x.{0} IN ({1})".format(column, marks))
+        )
+        params.extend(excludes)
+
+    if not parts:
+        return "1", []
+    return "(" + " AND ".join(parts) + ")", params
+
+
+def _studio_clause(column, entry):
+    """A scene has one studio, so the list criteria collapse to membership."""
+    modifier = str(entry.get("modifier") or "INCLUDES").upper()
+    items = [str(item) for item in (entry.get("value") or []) if item]
+    excludes = [str(item) for item in (entry.get("excludes") or []) if item]
+
+    if modifier == "IS_NULL":
+        return "({0} IS NULL OR {0} = '')".format(column), []
+    if modifier == "NOT_NULL":
+        return "({0} IS NOT NULL AND {0} <> '')".format(column), []
+
+    clauses = []
+    params = []
+    if items:
+        marks = _marks(items)
+        if modifier == "EXCLUDES":
+            # "Not this studio" keeps a scene that names no studio at all.
+            clauses.append(
+                "({0} IS NULL OR {0} NOT IN ({1}))".format(column, marks)
+            )
+        else:
+            clauses.append("{0} IN ({1})".format(column, marks))
+        params.extend(items)
+
+    if excludes and modifier in ("INCLUDES", "INCLUDES_ALL", "EQUALS"):
+        marks = _marks(excludes)
+        clauses.append(
+            "({0} IS NULL OR {0} NOT IN ({1}))".format(column, marks)
+        )
+        params.extend(excludes)
+
+    if not clauses:
+        return "1", []
+    return "(" + " AND ".join(clauses) + ")", params
+
+
+def _url_clause(entry):
+    """The URL list is stored as JSON text; a substring is the honest match."""
+    modifier = str(entry.get("modifier") or "INCLUDES").upper()
+    value = str(entry.get("value") or "")
+    if modifier == "IS_NULL":
+        return "(s.urls_json IS NULL OR s.urls_json = '' OR s.urls_json = '[]')", []
+    if modifier == "NOT_NULL":
+        return (
+            "(s.urls_json IS NOT NULL AND s.urls_json <> ''"
+            " AND s.urls_json <> '[]')"
+        ), []
+    if modifier in ("EXCLUDES", "NOT_EQUALS"):
+        return "s.urls_json NOT LIKE ? ESCAPE '\\'", [_like(value)]
+    return "s.urls_json LIKE ? ESCAPE '\\'", [_like(value)]
+
+
+def clauses(criteria, endpoint="s.endpoint", scene_id="s.box_scene_id"):
+    """Every criterion in the request as `(sql, params)`, joined with AND."""
+    if not isinstance(criteria, dict):
+        return [], []
+
+    parts = []
+    params = []
+
+    for name, entry in criteria.items():
+        if not isinstance(entry, dict):
+            continue
+
+        if name in TEXT_FIELDS:
+            sql, args = _text_clause(TEXT_FIELDS[name], entry)
+        elif name == "url":
+            sql, args = _url_clause(entry)
+        elif name in DATE_FIELDS:
+            sql, args = _date_clause(DATE_FIELDS[name], entry)
+        elif name in NUMBER_FIELDS:
+            sql, args = _number_clause(NUMBER_FIELDS[name], entry)
+        elif name == "tag_count":
+            sql, args = _number_clause(
+                "(SELECT COUNT(*) FROM scene_tags c"
+                " WHERE c.endpoint = " + endpoint
+                + " AND c.box_scene_id = " + scene_id + ")", entry
+            )
+        elif name in LINK_FIELDS:
+            table, column = LINK_FIELDS[name]
+            sql, args = _link_clause(table, column, entry, endpoint, scene_id)
+        elif name == "studios":
+            sql, args = _studio_clause("s.studio_id", entry)
+        elif name == "library":
+            sql, args = _library_clause(entry)
+        else:
+            # A criterion this version does not know: the frontend already
+            # leaves it out of the request, and ignoring it here is the same
+            # answer for a request written by another version.
+            continue
+
+        parts.append(sql)
+        params.extend(args)
+
+    return parts, params
+
+
+def _library_clause(entry):
+    owned = "EXISTS (SELECT 1 FROM owned_keys o WHERE o.key = s.stash_key)"
+    missing = "NOT " + owned
+    value = str(entry.get("value") or "")
+    if value == "owned":
+        return owned, []
+    if value == "missing":
+        return missing, []
+    return "1", []
+
+
+def owned_requested(criteria):
+    """Whether the request asks about owned rows, which the mirror must know.
+
+    The mirror is refreshed by a "missing only" read; a filter that includes
+    owned rows asks the same question from the other side, so the caller
+    refreshes before it runs.
+    """
+    if not isinstance(criteria, dict):
+        return False
+    entry = criteria.get("library")
+    return isinstance(entry, dict) and str(entry.get("value") or "") == "owned"

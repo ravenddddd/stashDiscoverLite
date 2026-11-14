@@ -488,6 +488,14 @@ def _where(payload):
             "EXISTS (SELECT 1 FROM decisions d"
             " WHERE d.kind='ignored' AND d.key = s.stash_key)"
         )
+    # The filter dialog's criteria. They are local filters over stored rows,
+    # so the caller only sends them for a cache-only read; on a source read
+    # they would narrow a page the source filled without knowing about them.
+    from . import criteria as criteria_filter
+
+    parts, args = criteria_filter.clauses(payload.get("criteria"))
+    clauses.extend(parts)
+    params.extend(args)
     return clauses, params
 
 
@@ -1200,3 +1208,89 @@ def replace_owned(conn, payload, _plugin_dir=None):
     if not isinstance(keys, list):
         raise ValueError("catalog.replace_owned needs a keys list")
     return refresh_owned(conn, keys)
+
+
+# The three entity kinds the filter dialog picks from, and the tables each
+# one joins through to reach the stored scenes.
+ENTITY_KINDS = {
+    "performers": (
+        "JOIN scene_performers x ON x.endpoint = s.endpoint"
+        " AND x.box_scene_id = s.box_scene_id",
+        "JOIN box_performers b ON b.endpoint = x.endpoint"
+        " AND b.box_performer_id = x.box_performer_id",
+        "x.box_performer_id",
+        "b.aliases_json",
+    ),
+    "studios": (
+        "",
+        "JOIN box_studios b ON b.endpoint = s.endpoint"
+        " AND b.box_studio_id = s.studio_id",
+        "s.studio_id",
+        None,
+    ),
+    "tags": (
+        "JOIN scene_tags x ON x.endpoint = s.endpoint"
+        " AND x.box_scene_id = s.box_scene_id",
+        "JOIN box_tags b ON b.endpoint = x.endpoint"
+        " AND b.box_tag_id = x.box_tag_id",
+        "x.box_tag_id",
+        "b.aliases_json",
+    ),
+}
+
+
+def entities(conn, payload, _plugin_dir=None):
+    """The stored performers, studios or tags a filter picker offers.
+
+    Stash's own picker queries its library. This one answers from the catalog,
+    because a scene row's link is a box id: the ids the filter compares must
+    be the ids the row carries, and a local performer id would match nothing.
+
+    Ordered by how many stored scenes carry the entity, which is what makes
+    the top of an unfiltered list useful; a search narrows by name and aliases
+    first. `count` is the whole endpoint's stored scenes, not the filtered
+    list's — the picker is a chooser, not a result count.
+    """
+    kind = str(payload.get("kind") or "performers").strip().lower()
+    spec = ENTITY_KINDS.get(kind)
+    if spec is None:
+        raise ValueError("catalog.entities got an unknown kind: " + kind)
+    link, join, id_column, aliases = spec
+
+    endpoint = fields.part(payload, "endpoint").strip().lower()
+    limit = payload.get("limit", 200)
+    if not isinstance(limit, int) or limit <= 0:
+        limit = 200
+    limit = min(limit, 1000)
+
+    clauses = []
+    params = []
+    if endpoint:
+        clauses.append("s.endpoint = ?")
+        params.append(endpoint)
+    for term in search.terms(payload.get("q")):
+        like = "%" + term + "%"
+        if aliases:
+            clauses.append("(b.name LIKE ? OR " + aliases + " LIKE ?)")
+            params.extend([like, like])
+        else:
+            clauses.append("b.name LIKE ?")
+            params.append(like)
+    clauses.append(id_column + " IS NOT NULL AND " + id_column + " <> ''")
+    where = " WHERE " + " AND ".join(clauses)
+
+    sql = (
+        "SELECT " + id_column + ", COALESCE(b.name, ''),"
+        " COUNT(DISTINCT s.box_scene_id) AS scene_count"
+        " FROM scenes s "
+        + link
+        + " "
+        + join
+        + where
+        + " GROUP BY " + id_column + ", b.name"
+        " ORDER BY scene_count DESC, b.name COLLATE NOCASE ASC LIMIT ?"
+    )
+    rows = conn.execute(sql, [*params, limit]).fetchall()
+    return [
+        {"id": row[0], "name": row[1], "count": int(row[2])} for row in rows
+    ]

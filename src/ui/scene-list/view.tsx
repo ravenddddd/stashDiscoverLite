@@ -11,6 +11,7 @@
  */
 import type { ListPager } from "./pager";
 import { Pagination, PaginationIndex } from "@/native/Pagination";
+import { SidebarPane, SidebarPaneContent } from "@/native/Sidebar";
 import { layoutCardGrid } from "./grid";
 import { React } from "@/ui/react";
 import { StatePanel } from "./state";
@@ -73,6 +74,16 @@ export function SceneListView(props: {
   turn?: ListTurn;
   /** The host's pager registry (the Discover page's; see `features/discover/context`). */
   registerPager?: (pager: ListPager) => (() => void) | undefined;
+  /**
+   * The filter sidebar, drawn beside the toolbar and the grid. Absent for a
+   * list with no filter (the performers view).
+   */
+  sidebar?: unknown;
+  sidebarOpen?: boolean;
+  /** The chips row, under the toolbar: the applied criteria as a summary. */
+  tags?: unknown;
+  /** Closes the sidebar from the content side (the toolbar's own toggle). */
+  onToggleSidebar?: () => void;
 }): unknown {
   // The dialog turns pages from outside React: it reads the list's page and
   // its turn through refs, so the registration below happens once while
@@ -136,9 +147,10 @@ export function SceneListView(props: {
     return () => window.removeEventListener("resize", relayout);
   }, []);
 
-  return (
+  const content = (
     <>
       {props.toolbar}
+      {props.tags ? <div className="sdl-filter-tags">{props.tags}</div> : null}
       <div className="sdl-tab-index">
         <PaginationIndex
           loading={props.loading === true}
@@ -175,5 +187,16 @@ export function SceneListView(props: {
         </div>
       ) : null}
     </>
+  );
+
+  if (props.sidebar === undefined) return content;
+
+  return (
+    <SidebarPane hideSidebar={props.sidebarOpen !== true}>
+      {props.sidebarOpen === true ? props.sidebar : null}
+      <SidebarPaneContent onSidebarToggle={() => props.onToggleSidebar?.()}>
+        {content}
+      </SidebarPaneContent>
+    </SidebarPane>
   );
 }

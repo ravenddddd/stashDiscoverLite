@@ -258,7 +258,10 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     # current before the rows are selected. One local SELECT over Stash's own
     # database (see owned.py); other reads never touch it. The source list was
     # already resolved above, so it is handed over rather than fetched again.
-    if payload.get("missing_only") is True:
+    from ..store import criteria as criteria_filter
+
+    wants_owned = criteria_filter.owned_requested(payload.get("criteria"))
+    if payload.get("missing_only") is True or wants_owned:
         owned.refresh(
             conn,
             {
@@ -276,6 +279,12 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     # pages. They answer from what the store already holds, and the pager's
     # reach follows those rows.
     cached_only = payload.get("cached_only") is True
+    # Criteria are local filters over stored rows, so asking for one is asking
+    # for a cache-only read whether or not the page said so: a source page is
+    # filled without knowing about them, and filtering it afterwards would
+    # answer a slice of the wrong page.
+    if payload.get("criteria"):
+        cached_only = True
     if cached_only:
         state = streams.get(conn, endpoint, key)
         refreshed = False
@@ -398,6 +407,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             seed=payload.get("seed") if cached_only else None,
             # A search is a stored-rows filter too: the source has no search.
             q=payload.get("q") if cached_only else None,
+            criteria=payload.get("criteria") if cached_only else None,
         )
         # What the filters leave of the stored ranking. A trend page's `count`
         # is its own length, so without this a "wanted" view of a 200-row
@@ -409,6 +419,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             decision=decision_mode(payload),
             released_before=None if include_upcoming else _today(),
             q=payload.get("q") if cached_only else None,
+            criteria=payload.get("criteria") if cached_only else None,
         )
         cards = catalog.cards_for(
             conn, [(endpoint, scene_id) for scene_id, _ in pairs], plugin_dir
@@ -437,6 +448,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
                 "direction": payload.get("direction") if cached_only else None,
                 "seed": payload.get("seed") if cached_only else None,
                 "q": payload.get("q") if cached_only else None,
+                "criteria": payload.get("criteria") if cached_only else None,
                 # "Newest" in the store means the newest list's stored pages,
                 # not the whole catalog: the paged rows are the ones that are
                 # certainly the source's newest (see `catalog.scenes`).

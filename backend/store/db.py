@@ -5,6 +5,7 @@ of Stash's database and nothing here touches Stash's own tables.
 """
 
 import os
+import re
 import sqlite3
 import time
 
@@ -18,6 +19,22 @@ def db_path(plugin_dir):
     data_dir = os.path.join(plugin_dir, "data")
     os.makedirs(data_dir, exist_ok=True)
     return os.path.join(data_dir, "sdl.sqlite3")
+
+
+def _regexp(pattern, value):
+    """SQLite's `REGEXP`, for the filter dialog's two regex modifiers.
+
+    SQLite ships no regexp by default, so `col REGEXP ?` would be an error
+    rather than a filter. An invalid pattern matches nothing instead of
+    failing the whole read — the reader typed it, and an empty result is a
+    better answer than a broken list.
+    """
+    if value is None or pattern is None:
+        return 0
+    try:
+        return 1 if re.search(pattern, str(value), re.IGNORECASE) else 0
+    except re.error:
+        return 0
 
 
 def connect(path):
@@ -36,4 +53,5 @@ def connect(path):
     conn.execute("PRAGMA busy_timeout=30000")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.execute("PRAGMA synchronous=FULL")
+    conn.create_function("regexp", 2, _regexp, deterministic=True)
     return conn

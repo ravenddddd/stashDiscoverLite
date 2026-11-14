@@ -87,9 +87,12 @@ def catalog_scenes(conn, payload, plugin_dir=None, stash=None):
     `subscribed_only` narrows the read to the entities the reader follows; the
     ids come from Stash, not from the page.
     """
+    from ..store import criteria as criteria_filter
     from . import entities, owned
 
-    if payload.get("missing_only") is True:
+    if payload.get("missing_only") is True or criteria_filter.owned_requested(
+        payload.get("criteria")
+    ):
         owned.refresh(conn, payload, plugin_dir, stash=stash)
         entities.refresh(conn, payload, plugin_dir, stash=stash)
     if payload.get("subscribed_only") is True:
@@ -276,6 +279,7 @@ OPS = {
     "catalog.refresh_owned": ("backend.ops.owned", "refresh"),
     "catalog.scene": ("backend.store.catalog", "scene"),
     "catalog.performer": ("backend.store.catalog", "performer"),
+    "catalog.entities": ("backend.store.catalog", "entities"),
     "catalog.cached_performers": (None, "cached_performers"),
     "catalog.trend_performers": (None, "trend_performers"),
     "catalog.remove": ("backend.store.catalog", "remove"),

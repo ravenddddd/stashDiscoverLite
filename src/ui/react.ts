@@ -117,3 +117,78 @@ export const React: ReactLike = new Proxy({} as ReactLike, {
  * alias, which points here.
  */
 export default React;
+
+/**
+ * One React member as a named export, for libraries that ask for it by name.
+ *
+ * esbuild compiles a dependency's `import * as React from "react"` and
+ * `const React = require("react")` to our module's *namespace*, not to the
+ * proxy above: `React.useRef` would then be a property of the namespace, and
+ * only an exported binding answers. So the members a bundled library names are
+ * re-exported here, each one a proxy that forwards reads and calls to the
+ * host's React at call time.
+ *
+ * A read is forwarded as well as a call: `class X extends Component` reads
+ * `proxy.prototype`, and JSX reads `Fragment`. Only used from third-party code
+ * — the plugin's own components import the `React` proxy.
+ */
+function lazyMember(name: string): unknown {
+  const target = () => {};
+  return new Proxy(target, {
+    get(_target, property) {
+      const api = pluginApi()?.React as unknown as
+        | Record<string, unknown>
+        | undefined;
+      const value = api?.[name];
+      return value == null
+        ? undefined
+        : (value as Record<string, unknown>)[property as string];
+    },
+    apply(_target, _thisArg, args) {
+      const api = pluginApi()?.React as unknown as
+        | Record<string, (...args: unknown[]) => unknown>
+        | undefined;
+      const value = api?.[name];
+      if (!value) return undefined;
+      return (value as (...rest: unknown[]) => unknown)(...args);
+    },
+    construct(_target, args, newTarget) {
+      const api = pluginApi()?.React as unknown as
+        | Record<string, new (...rest: never[]) => unknown>
+        | undefined;
+      const value = api?.[name];
+      if (!value) return {};
+      return Reflect.construct(value, args, newTarget);
+    },
+  });
+}
+
+// The set a dependency may name. react-datepicker and react-popper between
+// them touch the class API (`Component`, `createRef`) as well as the hooks.
+export const Component = lazyMember("Component");
+export const PureComponent = lazyMember("PureComponent");
+export const Fragment = lazyMember("Fragment");
+export const StrictMode = lazyMember("StrictMode");
+export const Suspense = lazyMember("Suspense");
+export const Children = lazyMember("Children");
+export const createElement = lazyMember("createElement");
+export const cloneElement = lazyMember("cloneElement");
+export const createRef = lazyMember("createRef");
+export const createContext = lazyMember("createContext");
+export const isValidElement = lazyMember("isValidElement");
+export const memo = lazyMember("memo");
+export const forwardRef = lazyMember("forwardRef");
+export const useContext = lazyMember("useContext");
+export const useCallback = lazyMember("useCallback");
+export const useDebugValue = lazyMember("useDebugValue");
+export const useDeferredValue = lazyMember("useDeferredValue");
+export const useEffect = lazyMember("useEffect");
+export const useId = lazyMember("useId");
+export const useImperativeHandle = lazyMember("useImperativeHandle");
+export const useLayoutEffect = lazyMember("useLayoutEffect");
+export const useMemo = lazyMember("useMemo");
+export const useReducer = lazyMember("useReducer");
+export const useRef = lazyMember("useRef");
+export const useState = lazyMember("useState");
+export const useSyncExternalStore = lazyMember("useSyncExternalStore");
+export const useTransition = lazyMember("useTransition");

@@ -1,0 +1,96 @@
+/**
+ * Copied from Stash, ui/v2.5/src/models/list-filter/types.ts
+ * Revision: 9e9ad972643320e737c711884f10e4285f0f3a88 (2026-10-26)
+ * Licence: AGPL-3.0 (see LICENSE / NOTICE).
+ *
+ * Adaptations: `CriterionModifier` is a local const object rather than Stash's
+ * generated GraphQL enum (the values are the same strings, so the encoded
+ * filter reads the same), the value types the catalog cannot answer are gone,
+ * and `CriterionType` names this plugin's criteria instead of Stash's.
+ */
+
+/**
+ * The comparison a criterion makes. The member names and wire values are
+ * Stash's own, which keeps an encoded filter readable next to a native URL.
+ */
+export const CriterionModifier = {
+  Equals: "EQUALS",
+  NotEquals: "NOT_EQUALS",
+  GreaterThan: "GREATER_THAN",
+  LessThan: "LESS_THAN",
+  IsNull: "IS_NULL",
+  NotNull: "NOT_NULL",
+  Includes: "INCLUDES",
+  IncludesAll: "INCLUDES_ALL",
+  Excludes: "EXCLUDES",
+  MatchesRegex: "MATCHES_REGEX",
+  NotMatchesRegex: "NOT_MATCHES_REGEX",
+  Between: "BETWEEN",
+  NotBetween: "NOT_BETWEEN",
+} as const;
+
+export type CriterionModifier =
+  (typeof CriterionModifier)[keyof typeof CriterionModifier];
+
+/**
+ * The criteria the catalog can answer.
+ *
+ * Every name is one the scene row (or a table joined to it) actually holds:
+ * a text column, a date column, the duration, the performer/studio/tag links,
+ * the tag count, and the ownership mirror. Stash offers about fifty more, and
+ * they read fields this store never sees — showing them would promise a
+ * filter the backend cannot honour.
+ */
+export type CriterionType =
+  | "title"
+  | "code"
+  | "details"
+  | "director"
+  | "url"
+  | "date"
+  | "production_date"
+  | "duration"
+  | "performers"
+  | "studios"
+  | "tags"
+  | "tag_count"
+  | "library";
+
+/** One entity in a picker: the box id and the name the row shows. */
+export interface ILabeledId {
+  id: string;
+  label: string;
+}
+
+/** A multi-valued criterion: the included ids and the excluded ones. */
+export interface ILabeledValueListValue {
+  items: ILabeledId[];
+  excluded: ILabeledId[];
+}
+
+/** A number or date criterion's one or two values. */
+export interface IRangeValue<V> {
+  value: V | undefined;
+  value2: V | undefined;
+}
+
+export type INumberValue = IRangeValue<number>;
+export type IDateValue = IRangeValue<string>;
+
+export function criterionIsNumberValue(value: unknown): value is INumberValue {
+  return (
+    typeof value === "object" &&
+    !!value &&
+    "value" in value &&
+    "value2" in value
+  );
+}
+
+export function criterionIsDateValue(value: unknown): value is IDateValue {
+  return (
+    typeof value === "object" &&
+    !!value &&
+    "value" in value &&
+    "value2" in value
+  );
+}

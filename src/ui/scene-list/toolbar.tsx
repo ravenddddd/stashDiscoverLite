@@ -93,6 +93,11 @@ export function FilteredToolbar(props: {
    * controls here.
    */
   filters?: unknown;
+  /**
+   * The filter button, drawn beside the search box the way Stash draws its
+   * own. The caller owns the count and the dialog it opens.
+   */
+  filterButton?: unknown;
   /** The tri-state scene filter: normal, wanted or ignored. */
   sceneState?: SceneStateFilter;
   onSceneState?(next: SceneStateFilter): void;
@@ -169,6 +174,8 @@ export function FilteredToolbar(props: {
         disabled={props.searchLocked ?? locked}
         title={props.searchLocked === false ? undefined : lockTitle}
       />
+
+      {props.filterButton}
 
       {props.showSort === false ? null : (
         <SortBySelect

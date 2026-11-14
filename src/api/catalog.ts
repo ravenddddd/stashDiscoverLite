@@ -105,6 +105,12 @@ export interface CatalogStreamQuery {
   seed?: number;
   /** A stored-rows search (`cachedOnly` reads only). */
   q?: string;
+  /**
+   * The filter dialog's criteria, keyed by type. Local filters over stored
+   * rows: asking for one makes the read cache-only on the server as well, so
+   * a caller that sends them never gets a source page filtered afterwards.
+   */
+  criteria?: Record<string, unknown>;
   /** Start the stream over (the manual refresh). */
   reset?: boolean;
 }
@@ -179,6 +185,7 @@ export async function catalogStream(
       direction: query.direction,
       seed: query.seed,
       q: query.q,
+      criteria: query.criteria,
       reset: query.reset === true,
     },
   });
