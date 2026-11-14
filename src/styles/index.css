@@ -1140,8 +1140,8 @@ body.sdl-modal-metrics.modal-open {
 /* The films page's mode tabs sit above its toolbar, centred. */
 .sdl-dp-modes { margin: 0 0 14px; justify-content: center; }
 .sdl-dp-head {
-  padding-left: 1.5rem;
-  padding-right: 1.5rem;
+  padding-left: 2rem;
+  padding-right: 2rem;
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -2348,8 +2348,8 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 /* The page's content keeps the gutter; a filtered view hands its left edge to
  * the column, which takes it and the content takes it back inside the pane. */
 .sdl-dp-content {
-  padding-left: 1.5rem;
-  padding-right: 1.5rem;
+  padding-left: 2rem;
+  padding-right: 2rem;
 }
 
 .sdl-dp-content:has(> .sdl-filter-pane) {
@@ -2392,9 +2392,26 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   margin-top: 0;
 }
 
+/* The toggle hangs in the content's gutter: native pulls it 15px left, which
+ * was the gutter it had. The gutter here is 2rem, and native's own
+ * `.sidebar-pane:not(.hide-sidebar) ... { margin-left: -.5rem }` has to be
+ * beaten, hence the two state selectors rather than one. */
+.sdl-filter-pane.sidebar-pane:not(.hide-sidebar)
+  .sidebar-toggle-button-container
+  .sidebar-toggle-button,
+.sdl-filter-pane.sidebar-pane.hide-sidebar
+  .sidebar-toggle-button-container
+  .sidebar-toggle-button {
+  margin-left: -2rem;
+}
+
 .sdl-filter-pane > .sidebar {
   align-self: flex-start;
-  max-height: calc(100vh - 9rem);
+  /* The column scrolls by itself, like native's: pinned at the viewport's top
+   * once the page scrolls, it is at most one viewport tall and its own
+   * overflow bar carries the rest. A `100vh - header` guess was the earlier
+   * version; the height is the viewport's, the offset is the sticky top's. */
+  max-height: 100vh;
   overflow-y: auto;
   position: sticky;
   top: 0;
@@ -2417,7 +2434,7 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 /* The toggle button is absolutely positioned inside the content; native's
  * content is a positioned ancestor, and this one has to be too. */
 .sdl-filter-pane > .sidebar + div {
-  padding-left: 1.5rem;
+  padding-left: 2rem;
   position: relative;
 }
 
@@ -2429,6 +2446,6 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 }
 
 .sdl-filter-pane.hide-sidebar > .sidebar + div {
-  padding-left: 1.5rem;
+  padding-left: 2rem;
   width: auto;
 }
