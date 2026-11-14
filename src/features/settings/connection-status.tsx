@@ -21,7 +21,7 @@ import {
 import { t } from "@/lib/i18n";
 import { Badge, Button } from "@/native/stash";
 import { React } from "@/ui/react";
-import { pageActions } from "@/features/discover/context";
+import { discoverBridge } from "@/stores/discover-bridge";
 
 export interface ConnectionResult {
   state: "ok" | "fail";
@@ -97,7 +97,7 @@ function toastFailure(
       .filter(Boolean)
       .join(" · ") || "";
   try {
-    pageActions().toast?.(
+    discoverBridge().toast?.(
       t("dp.settings.checkFailedToast", { name, message: reason }),
       { variant: "danger" }
     );

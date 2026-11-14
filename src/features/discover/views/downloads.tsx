@@ -21,7 +21,7 @@ import {
   startImport,
 } from "@/api/downloads";
 import { pluginErrorMessage } from "@/api/plugin-op";
-import { ConfirmDialog } from "@/features/settings/confirm-dialog";
+import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { openModal } from "@/features/modal/controller";
 import { ageText } from "@/lib/age";
 import { localImage, noteImage } from "@/lib/image-cache";

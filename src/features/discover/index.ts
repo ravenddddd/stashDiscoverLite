@@ -14,6 +14,7 @@ import { recentCutoffDate } from "@/lib/dates";
 import { reload as reloadDecisions } from "@/stores/decisions";
 import { layoutCardGrid } from "@/ui/scene-list/grid";
 import { toast } from "@/ui/toast";
+import { setDiscoverBridge } from "@/stores/discover-bridge";
 import { configureDatasets } from "./data/datasets";
 import {
   invalidateLocalMemos,
@@ -134,6 +135,24 @@ export function installDiscoverPage(): void {
     },
     // The page asks for one shape per call; the client answers with the JSON.
     callGQL: (query, variables) => callGQL(query, variables) as Promise<never>,
+  });
+
+  // The settings page needs four things from this page and may not import it
+  // (the architecture rules name that edge as a cycle); it calls these.
+  setDiscoverBridge({
+    boxes: () => (_dp.boxes as unknown[]) ?? [],
+    setBoxes: (boxes) => {
+      _dp.boxes = boxes;
+      notifyPage();
+    },
+    reload: () => {
+      _dp.d = {};
+      _dp.err = {};
+      _dp.page = 1;
+      ensureData(viewDataKeys(_dp.view));
+      notifyPage();
+    },
+    toast: (text, options) => toast(text as string, options),
   });
 
   // The data orchestration repaints through the same change signal.

@@ -22,7 +22,7 @@ import {
   PerformerGenderButton,
   PerformerLibraryButton,
   PerformerTransButton,
-} from "@/features/discover/ui/performer-filters";
+} from "@/ui/performer-filters";
 import { t, tn } from "@/lib/i18n";
 import { ageText } from "@/lib/age";
 import { React } from "@/ui/react";
@@ -61,9 +61,8 @@ import {
   ImportFavoritesSection,
   type ImportFavoritesResult,
 } from "@/features/entity/import-favorites";
-import { pageActions } from "@/features/discover/context";
-import type { BoxLike } from "@/features/discover/data/source";
-import { notifyPage, pageState as state } from "@/features/discover/state";
+import { discoverBridge } from "@/stores/discover-bridge";
+import type { BoxLike } from "@/config/boxes";
 import { Setting, SettingSection } from "./setting-section";
 import { NumberInput } from "./number-input";
 import { RequestStatsSection } from "./request-stats";
@@ -151,7 +150,7 @@ function PluginSettingsSection(): unknown {
   // The source list is drawn from Stash's configured boxes. Reaching this page
   // by address never loads the datasets that fill them, so it reads them here.
   const [boxesReady, setBoxesReady] = React.useState(
-    () => (state.boxes as BoxLike[]).length > 0
+    () => ((discoverBridge().boxes?.() ?? []) as BoxLike[]).length > 0
   );
 
   React.useEffect(() => {
@@ -167,9 +166,8 @@ function PluginSettingsSection(): unknown {
     if (boxesReady) return;
     getStashBoxes()
       .then((boxes) => {
-        state.boxes = boxes as BoxLike[];
+        discoverBridge().setBoxes?.(boxes as BoxLike[]);
         setBoxesReady(true);
-        notifyPage();
       })
       .catch(() => setBoxesReady(true));
   }, [boxesReady]);
@@ -295,7 +293,7 @@ function PluginSettingsSection(): unknown {
         </div>
         {boxesReady ? (
           <SourceOrderList
-            boxes={state.boxes as BoxLike[]}
+            boxes={(discoverBridge().boxes?.() ?? []) as BoxLike[]}
             value={value.sources}
             counts={sourceCounts}
             onChange={(next) => {
@@ -468,7 +466,7 @@ function PluginSettingsSection(): unknown {
                 setAfter(previous);
                 console.warn("[SDL] modal preference not saved");
               });
-              notifyPage();
+              discoverBridge().reload?.();
             }}
           />
         </Setting>
@@ -653,11 +651,7 @@ function PluginSettingsSection(): unknown {
 
 /** Clears the datasets and asks for them again, after a setting changed. */
 function reloadDatasets(): void {
-  state.d = {};
-  state.err = {};
-  state.page = 1;
-  pageActions().ensureViewData();
-  pageActions().render();
+  discoverBridge().reload?.();
 }
 
 interface WorkerStatus {
@@ -795,12 +789,12 @@ function SyncSection(): unknown {
       .then(() => {
         const text = t("dp.sync.taskForceSync");
         setNote(text);
-        pageActions().toast(text);
+        discoverBridge().toast?.(text);
       })
       .catch((error: unknown) => {
         const text = String((error as Error)?.message || error);
         setNote(text);
-        pageActions().toast(text, { variant: "danger" });
+        discoverBridge().toast?.(text, { variant: "danger" });
       })
       .finally(() => {
         setBusy("");
@@ -841,7 +835,7 @@ function SyncSection(): unknown {
   // The request limit is per source and per kind; the example keeps the
   // multiplication visible, and only when there is a source to multiply.
   const sourceCount = new Set(
-    ((state.boxes as BoxLike[]) ?? [])
+    ((discoverBridge().boxes?.() ?? []) as BoxLike[])
       .map((box) => String(box.endpoint))
       .filter(Boolean)
   ).size;
@@ -996,7 +990,7 @@ function IgnoredEntitiesSection(): unknown {
   // Every configured source gets a row, zero or not: the section is a view of
   // the sources, and a source that only disappears when it has nothing to say
   // makes the reader wonder whether it was counted at all.
-  for (const box of state.boxes as BoxLike[]) {
+  for (const box of (discoverBridge().boxes?.() ?? []) as BoxLike[]) {
     bySource.set(box.endpoint, { performer: 0, studio: 0, tag: 0 });
   }
   for (const row of rows ?? []) {
@@ -1070,7 +1064,7 @@ function FavoritesSection(): unknown {
     <SettingSection heading={t("dp.favorites.heading")}>
       <ImportFavoritesSection
         onDone={(result: ImportFavoritesResult) => {
-          pageActions().toast(
+          discoverBridge().toast?.(
             result.skipped
               ? t("dp.favorites.doneSkipped", {
                   n: result.subscribed,

@@ -76,3 +76,10 @@ export function boxKey(box: StashBox | null | undefined): string {
   if (!box) return "";
   return box.api_key != null ? box.api_key : (box.apiKey ?? "");
 }
+
+/** A configured stash-box, as the page store and the settings page see it. */
+export interface BoxLike {
+  name?: string;
+  endpoint: string;
+  api_key?: string;
+}

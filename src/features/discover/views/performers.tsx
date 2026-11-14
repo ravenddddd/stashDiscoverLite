@@ -29,7 +29,7 @@ import { pageActions } from "../context";
 import { dpPrefs, dpSetPrefs, pageState as state, toNum } from "../state";
 import { usePluginSettings } from "../use-plugin-settings";
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
-import { PerformerFilterButtons } from "../ui/performer-filters";
+import { PerformerFilterButtons } from "@/ui/performer-filters";
 import { errText, loadingText, StateBox } from "../ui/status";
 import { Tabs } from "../ui/tabs";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";

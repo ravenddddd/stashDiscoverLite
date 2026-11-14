@@ -23,9 +23,9 @@ import { LoadingIndicator } from "@/native/LoadingIndicator";
 import { Button, FormControl } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
-import type { BoxLike } from "@/features/discover/data/source";
-import { pageState as state } from "@/features/discover/state";
-import { ConfirmDialog } from "./confirm-dialog";
+import type { BoxLike } from "@/config/boxes";
+import { discoverBridge } from "@/stores/discover-bridge";
+import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { Setting, SettingSection } from "./setting-section";
 import {
   countText,
@@ -67,7 +67,7 @@ export function DatabaseSection(): unknown {
 
   const refresh = (): void => setTick((value) => value + 1);
 
-  const boxes = (state.boxes as BoxLike[]) ?? [];
+  const boxes = (discoverBridge().boxes?.() ?? []) as BoxLike[];
   const endpoints = boxes.map((box) => String(box.endpoint)).filter(Boolean);
   const chosen = source || endpoints[0] || "";
 

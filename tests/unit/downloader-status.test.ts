@@ -25,6 +25,7 @@ vi.mock("@/config/plugin-settings", () => ({
 import * as React from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { setPageActions } from "@/features/discover/context";
+import { setDiscoverBridge } from "@/stores/discover-bridge";
 import {
   DownloaderStatus,
   resetDownloaderStatusCache,
@@ -46,6 +47,11 @@ function installActions(): void {
     restoreIgnore: () => true,
     toast,
     callGQL: vi.fn(),
+  });
+  setDiscoverBridge({
+    boxes: () => [],
+    reload: vi.fn(),
+    toast,
   });
 }
 

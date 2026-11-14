@@ -30,7 +30,7 @@ import {
 } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
-import { ConfirmDialog } from "./confirm-dialog";
+import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { Setting, SettingSection } from "./setting-section";
 import {
   Bars,

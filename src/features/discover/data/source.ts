@@ -6,16 +6,11 @@
  * a refresh or a save invalidates them, because the ownership map is exactly
  * what a save changes.
  */
+import type { BoxLike } from "@/config/boxes";
 import { hostWithPort } from "@/lib/box-url";
 import { firstEnabledSource } from "@/config/source-order";
 import { STATE_FIELD } from "@/features/entity/entity-state-api";
 import type { Box } from "./box";
-
-export interface BoxLike {
-  name?: string;
-  endpoint: string;
-  api_key?: string;
-}
 
 export interface Source {
   name?: string;
@@ -182,3 +177,6 @@ export function boxesOf(boxes: readonly BoxLike[]): Box[] {
       host: hostWithPort(box.endpoint),
     }));
 }
+
+// Re-exported: this module's callers have always imported it from here.
+export type { BoxLike } from "@/config/boxes";

@@ -20,7 +20,7 @@ import { LoadingIndicator } from "@/native/LoadingIndicator";
 import { Button, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
-import { ConfirmDialog } from "./confirm-dialog";
+import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { Setting } from "./setting-section";
 import { NumberInput } from "./number-input";
 import { countText, dateText, Metric, Metrics, sizeText } from "./stat-tile";

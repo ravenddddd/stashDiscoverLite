@@ -13,6 +13,7 @@ import { act } from "react";
 import { installReactDom } from "./helpers/react-dom";
 import { resetPluginSettingsCache } from "@/config/plugin-settings";
 import { setPageActions } from "@/features/discover/context";
+import { setDiscoverBridge } from "@/stores/discover-bridge";
 import { pageState } from "@/features/discover/state";
 import { SettingsView } from "@/features/settings/page";
 
@@ -69,6 +70,14 @@ beforeEach(() => {
     restoreIgnore: () => true,
     toast: vi.fn(),
     callGQL: vi.fn(),
+  });
+  setDiscoverBridge({
+    boxes: () => pageState.boxes as unknown[],
+    setBoxes: (boxes) => {
+      pageState.boxes = boxes;
+    },
+    reload: vi.fn(),
+    toast: vi.fn(),
   });
 });
 
