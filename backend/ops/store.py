@@ -12,40 +12,11 @@ The background work is not here: `Sync` and `Scan` are Stash plugin tasks
 import datetime
 import importlib
 
-# These talk to Stash (config, library, job queue) or to a source, so the
-# dispatcher hands them the instance this process was started by.
-WITH_STASH = (
-    "catalog.scenes",
-    "catalog.stream",
-    "catalog.search",
-    "catalog.refresh_owned",
-    "catalog.upsert",
-    "box.refresh_scene",
-    "entities.refresh",
-    "entities.list",
-    "catalog.entities",
-    "box.profile",
-    "box.studio",
-    "box.tag",
-    "shots.fetch",
-    "trailer.ensure",
-    "scrapers.list",
-    "scrapers.check",
-    "subscriptions.counts",
-    "sync.daemon",
-    "sync.status",
-)
-
-# The ops that read the rule chain; their process sets the order and the
-# disabled list once, before the handler reads a rule.
-SCRAPER_OPS = (
-    "catalog.upsert",
-    "box.refresh_scene",
-    "shots.fetch",
-    "trailer.ensure",
-    "scrapers.list",
-    "scrapers.check",
-)
+# What an op's process needs before the handler runs, as one word per need:
+# `stash` hands the handler the Stash client this process was started with,
+# `scrapers` loads the rule chain once (the order and the disabled list).
+STASH = "stash"
+SCRAPERS = "scrapers"
 
 DEFAULT_REFRESH_HOURS = 24
 
@@ -298,55 +269,56 @@ def debug_reset(conn, payload, plugin_dir=None):
     return {"ok": True, "version": schema.SCHEMA_VERSION, "images": removed}
 
 
-# Op -> (module, attribute). `None` as the module means "defined in this
-# file". Resolved on the call, not at import: a process answers one op, and
-# importing every store and op module for all of them is what a cold start
-# used to cost. Tests assert the names; the frontend's ops are all here.
+# Op -> (module, attribute, needs). `None` as the module means "defined in
+# this file"; `needs` is empty for an op that reads only the store. Resolved on
+# the call, not at import: a process answers one op, and importing every store
+# and op module for all of them is what a cold start used to cost. Tests assert
+# the names; the frontend's ops are all here.
 OPS = {
-    "catalog.upsert": ("backend.store.catalog", "upsert"),
-    "catalog.scenes": (None, "catalog_scenes"),
-    "catalog.stream": ("backend.ops.streams", "stream"),
-    "catalog.search": ("backend.ops.source_search", "run"),
-    "catalog.refresh_owned": ("backend.ops.owned", "refresh"),
-    "catalog.scene": ("backend.store.catalog", "scene"),
-    "catalog.performer": ("backend.store.catalog", "performer"),
-    "catalog.entities": (None, "catalog_entities"),
-    "catalog.cached_performers": (None, "cached_performers"),
-    "catalog.trend_performers": (None, "trend_performers"),
-    "catalog.remove": ("backend.store.catalog", "remove"),
-    "catalog.replace_owned": ("backend.store.catalog", "replace_owned"),
-    "decisions.set": ("backend.store.decisions", "set_op"),
-    "decisions.clear": ("backend.store.decisions", "clear_op"),
-    "decisions.list": ("backend.store.decisions", "list_op"),
-    "shots.fetch": ("backend.store.shots", "fetch"),
-    "shots.cache": ("backend.store.shot_cache", "ensure"),
-    "downloads.list": ("backend.ops.downloads", "list_rows"),
-    "downloads.clear": ("backend.ops.downloads", "clear_row"),
-    "downloads.import_now": ("backend.ops.downloads", "import_now"),
-    "downloads.reset_import": ("backend.ops.downloads", "reset_import"),
-    "scrapers.list": ("backend.ops.scrapers", "list_rules"),
-    "scrapers.check": ("backend.ops.scrapers", "check_rules"),
-    "trailer.ensure": ("backend.store.trailers", "ensure"),
-    "entities.refresh": ("backend.ops.entities", "refresh"),
-    "entities.list": ("backend.ops.entities", "list_states"),
-    "image.ensure": ("backend.store.images", "ensure"),
-    "image.reconcile": ("backend.store.images", "reconcile"),
-    "box.refresh_scene": ("backend.ops.box_scene", "refresh_scene"),
-    "box.profile": ("backend.ops.box_profile", "profile"),
-    "box.studio": ("backend.ops.box_profile", "studio"),
-    "box.tag": ("backend.ops.box_profile", "tag"),
-    "subscriptions.counts": (None, "subscription_counts"),
-    "sync.daemon": ("backend.ops.sync_daemon", "action"),
-    "sync.status": (None, "sync_status"),
-    "stats.box": ("backend.ops.stats", "box_stats"),
-    "stats.images": ("backend.ops.stats", "image_stats"),
-    "stats.media": ("backend.ops.stats", "media_stats"),
+    "catalog.upsert": ("backend.store.catalog", "upsert", {STASH, SCRAPERS}),
+    "catalog.scenes": (None, "catalog_scenes", {STASH}),
+    "catalog.stream": ("backend.ops.streams", "stream", {STASH}),
+    "catalog.search": ("backend.ops.source_search", "run", {STASH}),
+    "catalog.refresh_owned": ("backend.ops.owned", "refresh", {STASH}),
+    "catalog.scene": ("backend.store.catalog", "scene", frozenset()),
+    "catalog.performer": ("backend.store.catalog", "performer", frozenset()),
+    "catalog.entities": (None, "catalog_entities", {STASH}),
+    "catalog.cached_performers": (None, "cached_performers", frozenset()),
+    "catalog.trend_performers": (None, "trend_performers", frozenset()),
+    "catalog.remove": ("backend.store.catalog", "remove", frozenset()),
+    "catalog.replace_owned": ("backend.store.catalog", "replace_owned", frozenset()),
+    "decisions.set": ("backend.store.decisions", "set_op", frozenset()),
+    "decisions.clear": ("backend.store.decisions", "clear_op", frozenset()),
+    "decisions.list": ("backend.store.decisions", "list_op", frozenset()),
+    "shots.fetch": ("backend.store.shots", "fetch", {STASH, SCRAPERS}),
+    "shots.cache": ("backend.store.shot_cache", "ensure", frozenset()),
+    "downloads.list": ("backend.ops.downloads", "list_rows", frozenset()),
+    "downloads.clear": ("backend.ops.downloads", "clear_row", frozenset()),
+    "downloads.import_now": ("backend.ops.downloads", "import_now", frozenset()),
+    "downloads.reset_import": ("backend.ops.downloads", "reset_import", frozenset()),
+    "scrapers.list": ("backend.ops.scrapers", "list_rules", {STASH, SCRAPERS}),
+    "scrapers.check": ("backend.ops.scrapers", "check_rules", {STASH, SCRAPERS}),
+    "trailer.ensure": ("backend.store.trailers", "ensure", {STASH, SCRAPERS}),
+    "entities.refresh": ("backend.ops.entities", "refresh", {STASH}),
+    "entities.list": ("backend.ops.entities", "list_states", {STASH}),
+    "image.ensure": ("backend.store.images", "ensure", frozenset()),
+    "image.reconcile": ("backend.store.images", "reconcile", frozenset()),
+    "box.refresh_scene": ("backend.ops.box_scene", "refresh_scene", {STASH, SCRAPERS}),
+    "box.profile": ("backend.ops.box_profile", "profile", {STASH}),
+    "box.studio": ("backend.ops.box_profile", "studio", {STASH}),
+    "box.tag": ("backend.ops.box_profile", "tag", {STASH}),
+    "subscriptions.counts": (None, "subscription_counts", {STASH}),
+    "sync.daemon": ("backend.ops.sync_daemon", "action", {STASH}),
+    "sync.status": (None, "sync_status", {STASH}),
+    "stats.box": ("backend.ops.stats", "box_stats", frozenset()),
+    "stats.images": ("backend.ops.stats", "image_stats", frozenset()),
+    "stats.media": ("backend.ops.stats", "media_stats", frozenset()),
     # The settings page's database section: what the file holds, and the
     # operations on it (see ops/maintenance.py).
-    "db.stats": ("backend.ops.maintenance", "stats"),
-    "db.maintenance": ("backend.ops.maintenance", "maintenance"),
-    "db.clear": ("backend.ops.maintenance", "clear"),
-    "debug.reset": (None, "debug_reset"),
+    "db.stats": ("backend.ops.maintenance", "stats", frozenset()),
+    "db.maintenance": ("backend.ops.maintenance", "maintenance", frozenset()),
+    "db.clear": ("backend.ops.maintenance", "clear", frozenset()),
+    "debug.reset": (None, "debug_reset", frozenset()),
 }
 
 
@@ -355,7 +327,7 @@ def handler_for(op):
     spec = OPS.get(op)
     if spec is None:
         return None
-    module, attribute = spec
+    module, attribute, _needs = spec
     if module is None:
         return globals().get(attribute)
     return getattr(importlib.import_module(module), attribute)
@@ -368,19 +340,20 @@ def run(op, payload, plugin_dir, stash=None):
     op = (op or "load").strip().lower()
     payload = payload if isinstance(payload, dict) else {}
     handler = handler_for(op)
+    needs = (OPS.get(op) or (None, None, frozenset()))[2]
 
     conn = db.connect(db.db_path(plugin_dir))
     try:
         schema.ensure_schema(conn)
         if handler is None:
             raise ValueError("unknown store op: {}".format(op))
-        if op in SCRAPER_OPS:
+        if SCRAPERS in needs:
             from ..services import scrapers as scrapers_service
 
             scrapers_service.set_config(
                 stash.config() if stash is not None else {}
             )
-        if op in WITH_STASH:
+        if STASH in needs:
             return handler(conn, payload, plugin_dir, stash=stash)
         return handler(conn, payload, plugin_dir)
     finally:

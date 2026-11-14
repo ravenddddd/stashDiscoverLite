@@ -378,13 +378,18 @@ def trailer(conn, ctx):
     return result
 
 
+# The tasks the manifest declares, by the name `runPluginTask` passes. Kept as
+# a constant so a test can hold it to the manifest's list.
+TASKS = {
+    "sync": sync,
+    "scan": scan,
+    "trailer": trailer,
+}
+
+
 def run(ctx):
     task = str(ctx.arg("task") or "").strip().lower()
-    handler = {
-        "sync": sync,
-        "scan": scan,
-        "trailer": trailer,
-    }.get(task)
+    handler = TASKS.get(task)
     if handler is None:
         raise ValueError("unknown task: {}".format(task or "(empty)"))
     from ..store import schema
