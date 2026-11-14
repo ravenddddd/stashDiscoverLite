@@ -524,9 +524,14 @@ export function useDebounce<A extends unknown[]>(
   delay: number
 ): ((...args: A) => void) & { cancel(): void } {
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The timer must call the *current* render's function: it captures the
+  // model it was built from, and a stale one writes an older filter back over
+  // a criterion added in the meantime (Stash's own hook does this too).
+  const latest = React.useRef(fn);
+  latest.current = fn;
   const wrapped = ((...args: A) => {
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => fn(...args), delay);
+    timer.current = setTimeout(() => latest.current(...args), delay);
   }) as ((...args: A) => void) & { cancel(): void };
   wrapped.cancel = () => {
     if (timer.current) clearTimeout(timer.current);

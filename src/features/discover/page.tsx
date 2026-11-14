@@ -401,6 +401,15 @@ const SORT_VIEWS = new Set([...MODE_VIEWS, ...ENTITY_VIEWS]);
 const SOURCE_VIEWS = new Set([...PAGED_VIEWS, "performers", "search"]);
 
 /** The address a view is shown at, the page and the filters included. */
+/**
+ * Whether the cache switch is on because a criterion needs stored rows.
+ *
+ * Kept beside the functions rather than in the page state: it is not a
+ * preference, it is the answer to "who turned this on", and it must not
+ * survive into an address the reader can edit.
+ */
+let criteriaForcedCache = false;
+
 export function pathForView(view: string): string {
   // The performers view has its own mode/search/sort/page set; the scene
   // filters below do not apply to it.
@@ -543,13 +552,18 @@ function dropPageFilters(): boolean {
     _dp.perfLib === null &&
     !sortCarried &&
     !_dp.search &&
-    !_dp.perfSort
+    !_dp.perfSort &&
+    _dp.criteria.length === 0
   ) {
     return false;
   }
   _dp.includeUpcoming = null;
   _dp.sceneState = null;
   _dp.sourceEndpoint = null;
+  // A criterion belongs to the list it was applied to: leaving the view must
+  // not carry it into the next list's address.
+  _dp.criteria = [];
+  criteriaForcedCache = false;
   _dp.cacheOnly = null;
   _dp.perfGender = null;
   _dp.perfTrans = null;
@@ -991,7 +1005,15 @@ export function applySceneFilter(next: ListFilterModel): void {
   _dp.search = page.search;
   _dp.page = 1;
   if (page.perPage > 0) dpSetPrefs({ perPage: page.perPage });
-  if (page.criteria.length > 0) _dp.cacheOnly = true;
+  if (page.criteria.length > 0) {
+    _dp.cacheOnly = true;
+    criteriaForcedCache = true;
+  } else if (criteriaForcedCache) {
+    // The criteria were the only reason this list read the store; dropping
+    // the last one returns it to the source, as native does.
+    _dp.cacheOnly = false;
+    criteriaForcedCache = false;
+  }
   if (routableView(_dp.view) || ENTITY_VIEWS.has(_dp.view)) {
     replaceAddress(pathForView(_dp.view));
   }

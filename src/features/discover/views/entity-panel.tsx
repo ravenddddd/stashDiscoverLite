@@ -181,7 +181,17 @@ export function useEntityWorks(input: {
     return () => {
       live = false;
     };
-  }, [endpoint, entity, target, includeUpcoming, sceneState, ready, query]);
+  }, [
+    endpoint,
+    entity,
+    target,
+    includeUpcoming,
+    sceneState,
+    ready,
+    query,
+    // A new array every pass: the encoded form is what says "these criteria".
+    state.criteria.join("|"),
+  ]);
 
   return { rows: works, error, loading: works === null && !error };
 }

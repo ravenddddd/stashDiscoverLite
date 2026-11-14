@@ -306,7 +306,12 @@ function DrillList(props: { view: string; config: DrillConfig }): unknown {
     // A feed's pickers offer the entities of the rows in that feed: the
     // ranking's rows for the hot list, the newest window's stored pages for
     // the others. Without it the sections listed the whole catalog.
-    scope: { stream: props.view === "trending" ? "trend" : "latest" },
+    // Cached is the store itself, not a window of it, so it takes no stream:
+    // the newest window would hide rows the list is showing.
+    scope:
+      props.view === "cached"
+        ? {}
+        : { stream: props.view === "trending" ? "trend" : "latest" },
   });
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
   // A windowed list draws the rows it was given, so its page number is a fact,

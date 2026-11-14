@@ -20,6 +20,7 @@ import {
 } from "@/native/filter/SidebarListFilter";
 import { SearchTermInput } from "@/native/filter/SearchTermInput";
 import type { FilterEntityKind } from "@/data/filter-entities";
+import { withoutSelection } from "./selection";
 import { loadFilterEntities } from "@/data/filter-entities";
 import { Button, React, useDebounce, useIntl } from "@/native/stash";
 
@@ -40,6 +41,9 @@ export function makeEntityResults(
   ): { results: ILabeledId[]; loading: boolean } {
     const [results, setResults] = React.useState<ILabeledId[]>([]);
     const [loading, setLoading] = React.useState(!skip);
+    // The scope is a plain object rebuilt on every render; depending on it
+    // by identity would refetch on each repaint and flash the previous list.
+    const scopeKey = JSON.stringify(scope ?? {});
 
     React.useEffect(() => {
       if (skip) {
@@ -49,6 +53,9 @@ export function makeEntityResults(
       }
       let alive = true;
       setLoading(true);
+      // Nothing from the last query may survive into this one: a frame of the
+      // old candidates under the new scope is what the flicker was.
+      setResults([]);
       loadFilterEntities({ endpoint, kind, q: query, scope })
         .then((rows) => {
           if (!alive) return;
@@ -65,7 +72,7 @@ export function makeEntityResults(
       return () => {
         alive = false;
       };
-    }, [kind, endpoint, query, skip, scope]);
+    }, [kind, endpoint, query, skip, scopeKey]);
 
     return { results, loading };
   };
@@ -151,7 +158,17 @@ function EntitySection(props: {
   const [displayQuery, setDisplayQuery] = React.useState("");
   const debouncedSetQuery = useDebounce(setQuery, 250);
 
-  const useResults = makeEntityResults(props.kind, props.endpoint, props.scope);
+  // The picker asks the same question the list does, minus the criterion this
+  // section owns: a section never narrows itself, or its candidates would
+  // shrink to what is already selected.
+  const scope = React.useMemo(() => {
+    const withoutSelf = props.filter.replaceCriteria(props.option.type, []);
+    const criteria = withoutSelf.criteria.length
+      ? withoutSelf.makeFilter()
+      : undefined;
+    return criteria ? { ...(props.scope ?? {}), criteria } : props.scope;
+  }, [props.filter, props.option.type, props.scope]);
+  const useResults = makeEntityResults(props.kind, props.endpoint, scope);
   const { results } = useResults(query, !opened);
 
   const criterion = props.filter.criteriaFor(props.option.type)[0] as
@@ -220,7 +237,7 @@ function EntitySection(props: {
     replace(next);
   }
 
-  function onUnselect(item: Option): void {
+  function onUnselect(item: Option, exclude: boolean): void {
     if (!criterion) return;
     if (item.className === "modifier-object") {
       const next = criterion.clone() as ObjectsCriterion;
@@ -228,7 +245,12 @@ function EntitySection(props: {
       replace(next);
       return;
     }
-    props.setFilter(props.filter.removeCriterion(props.option.type));
+    // Removing one entry is not removing the criterion: the list keeps the
+    // rest, and the criterion only goes away when nothing is left in it.
+    // (Native's useSelectionState does the same, via `isValid`.)
+    const next = withoutSelection(criterion, item.id, exclude);
+    if (next.isValid()) replace(next);
+    else props.setFilter(props.filter.removeCriterion(props.option.type));
   }
 
   return (

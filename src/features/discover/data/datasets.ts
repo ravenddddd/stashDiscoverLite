@@ -468,6 +468,9 @@ export function getDiscoverData(
         missingOnly: true,
         ...sceneStateQuery(base.sceneState),
         q: opts.q || undefined,
+        // The dialog's criteria reach this list too: without them the chips
+        // and the address say "filtered" while the rows ignore it.
+        criteria: base.criteria,
         limit: DISCOVER_FILM_LIMIT,
       }).then((result) => {
         opts.onProgress?.(1, 1);
@@ -588,6 +591,7 @@ export function getCachedData(
         sort: opts.sort || "date",
         direction: opts.direction || "desc",
         seed: opts.seed || undefined,
+        criteria: base.criteria,
         offset,
         limit,
       }),
