@@ -188,3 +188,91 @@ still respects the range and the cap.
 - Subscriptions exist only on entities that carry a stash id for a configured
   source.
 - Only the current Stash version is supported, and the host needs Python 3.
+
+
+## 10. How the code is laid out
+
+The sections above describe what the program does. This one describes where it
+lives, because the tree is the part that rots: three lineages of front-end code
+(upstream copies, hand-written components, feature surfaces) and a back end
+whose entry points, adapters and domain services sit in one flat directory.
+
+### Contracts that survive any move
+
+None of these may change as part of a refactor; each is a wire value, a file
+Stash reads, or state in a database someone already has.
+
+| Contract | Where |
+|---|---|
+| The plugin id | the manifest's file name (`stashDiscoverLite.yml`) |
+| The bundle names | `build.mjs`: `stashDiscoverLite.js`, `.css`, `.py` |
+| Operation names and payload keys | `mode`/`op` strings, `backend/main.py` `MODES`, `backend/ops/store.py` `OPS` |
+| The schema and its version | `backend/store/schema.py`, `data/sdl.sqlite3` |
+| Plugin setting keys | the manifest's `settings:` and everything reading them |
+| The copies' provenance | `src/native/**` keeps its upstream header, revision and licence |
+
+### The front end, bottom up
+
+| Layer | What it is | May import |
+|---|---|---|
+| `src/lib/` | Leaves: i18n, dates, urls, errors, formatting | nothing outside `lib/` |
+| `src/api/`, `src/data/`, `src/config/`, `src/stores/` | Stash's GraphQL, the plugin's ops, page-layer preferences, client-side stores | `lib/` |
+| `src/native/` | **Copies** of Stash components: only import lines and a documented adaptation differ from upstream | `lib/` and `native/` |
+| `src/ui/` | The plugin's own components, shared across surfaces: `scene-list` (the list shell), `scene-filter` (the filter stack's wiring), the React shim | `lib/`, `native/`, `ui/` |
+| `src/features/` | One surface each: `tab`, `discover`, `entity`, `modal`, `settings` | anything below |
+| `src/messages/`, `src/styles/`, `src/types/` | Data, not code | — |
+
+Two rules make the rest follow. **`native/` never imports a feature**: a copy
+that reaches into the plugin's logic stops being a copy. **A feature never
+imports another feature**: what two surfaces share belongs in `ui/`.
+
+`src/features/discover/` splits in two: `views/` compose a page (a view's
+draft, its data keys, its modules), `ui/` holds that page's own parts. The
+same split applies to `tab/`.
+
+### The back end, bottom up
+
+| Layer | What it is | May import |
+|---|---|---|
+| `backend/core/` | `errors`, `log`, `messages`, `progress`, `settings` — the vocabulary everything else speaks | nothing above it |
+| `backend/adapters/` | `stash` (Stash's GraphQL and database), `net` (outbound HTTP) | `core/` |
+| `backend/store/` | Schema, SQLite reads and writes, migrations | `core/` |
+| `backend/services/` | Domain work: sources, indexers, downloaders, import, scrapers | `core/`, `adapters/`, `store/` |
+| `backend/entry/` | `protocol` (the JSON envelope), `context` (one invocation), `main` (dispatch), `daemon` (the background heartbeat) | everything below |
+| `backend/ops/` | One use case per module, registered in `ops/store.py` | everything below |
+
+Today `errors`, `log`, `messages`, `progress`, `settings`, `protocol`,
+`context`, `main`, `daemon`, `stash` and `net` sit in `backend/`'s root, at the
+same level as the three packages. The move is mechanical: they become
+`core/`, `entry/` and `adapters/`, imports are rewritten, and the tests prove
+the tree unchanged.
+
+### Tests follow the source
+
+`tests/unit/mirrors src/` (one file per module or module group), `tests/python`
+mirrors `backend/`. `tests/e2e` stays flat: it drives a page, not a module.
+
+Two boundary tests are the point of this document:
+
+- `tests/unit/architecture.test.ts` — reads the import graph under `src/` and
+  asserts the table above.
+- `tests/python/test_layering.py` — parses the imports under `backend/` and
+  asserts its table.
+
+Without them the tables are advice; with them a change that re-mixes the layers
+fails the build, which is cheaper than noticing it a year later.
+
+### The order of the work
+
+1. **This document and the two boundary tests.** No file moves; the rules start
+   being enforced against the current tree (with the exceptions listed
+   explicitly).
+2. **`backend/` gets `core/`, `entry/`, `adapters/`.** Imports rewritten under
+   the new rule; `ops/`, `services/`, `store/` untouched.
+3. **The front end's leftovers.** A feature's own controls move into `ui/` when
+   a second surface needs them, and the old hand-written copies go.
+4. **Tests mirror the source.** One mechanical move, then new files follow.
+
+Every phase ends with `pnpm test` green and one commit. Moving beats rewriting:
+a file that works is moved, not re-typed, and `src/native/**` is never rewritten
+at all — its provenance is the reason it can be trusted.
