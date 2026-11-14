@@ -13,8 +13,8 @@ entity's whole filmography, or every subscribed entity, without a page budget.
 import math
 import time
 
-from .. import log, progress
-from .. import settings as settings_service
+from ..core import log, progress
+from ..core import settings as settings_service
 from ..services import box as box_service
 from ..services import queries, scrapers, sources
 from ..services import subscriptions as subscriptions_service

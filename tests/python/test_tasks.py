@@ -386,7 +386,7 @@ class TaskTest(unittest.TestCase):
     def test_sync_treats_a_zero_range_as_the_default(self):
         # There is no unlimited range: a zero (or junk) stored value takes the
         # default, on this side and in the page's own reader.
-        from backend import settings as settings_service
+        from backend.core import settings as settings_service
 
         self.run_task(
             tasks.sync,

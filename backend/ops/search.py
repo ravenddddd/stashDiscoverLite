@@ -1,7 +1,7 @@
 """An indexer search: one merged, deduped result set for the search panel."""
 
-from .. import protocol
-from ..errors import PluginError
+from ..core import protocol
+from ..core.errors import PluginError
 from ..services import indexer
 
 

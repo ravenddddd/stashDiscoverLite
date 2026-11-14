@@ -16,9 +16,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend.core.settings import import_path_mapping  # noqa: E402
 from backend.ops import path_probe  # noqa: E402
 from backend.services import qbittorrent, transmission  # noqa: E402
-from backend.settings import import_path_mapping  # noqa: E402
 
 QB = {
     "downloaderType": "qbittorrent",

@@ -15,8 +15,8 @@ downloader leaves the old rows polling where they were.
 import os
 import re
 
-from .. import log
-from .. import settings as settings_service
+from ..core import log
+from ..core import settings as settings_service
 from ..store import db, downloads
 from . import downloader
 

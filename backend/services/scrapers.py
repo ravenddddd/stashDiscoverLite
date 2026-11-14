@@ -23,7 +23,8 @@ import os
 import re
 import urllib.parse
 
-from .. import log, net
+from .. import net
+from ..core import log
 
 RULES_DIR = "assets/scrapers"
 REQUEST_TIMEOUT_S = 25

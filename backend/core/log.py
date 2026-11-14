@@ -7,7 +7,7 @@ result line, so nothing here may write to it.
 
 import sys
 
-from . import PLUGIN_ID
+from .. import PLUGIN_ID
 
 _PREFIX = "[{}]".format(PLUGIN_ID)
 

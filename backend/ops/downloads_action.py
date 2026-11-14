@@ -9,8 +9,8 @@ row, and only after the client accepted it. The page flips the button at once
 and the heartbeat's next poll corrects the state.
 """
 
-from .. import protocol
-from ..errors import PluginError
+from ..core import protocol
+from ..core.errors import PluginError
 from ..services import downloader
 from ..store import db, downloads, schema
 

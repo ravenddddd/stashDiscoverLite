@@ -3,7 +3,7 @@
 import unittest
 from unittest import mock
 
-from backend.errors import PluginError
+from backend.core.errors import PluginError
 from backend.services import (
     downloader,
     indexer,

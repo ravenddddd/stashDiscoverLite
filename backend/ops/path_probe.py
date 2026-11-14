@@ -15,7 +15,7 @@ import os
 import time
 import uuid
 
-from .. import log, protocol
+from ..core import log, protocol
 from ..services import downloader, importer, qbittorrent
 
 PROBE_PREFIX = "sdl-probe-"

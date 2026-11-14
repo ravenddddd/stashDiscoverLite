@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest import mock
 
-from backend.errors import PluginError
+from backend.core.errors import PluginError
 from backend.ops import diagnostics
 from backend.services import prowlarr
 

@@ -11,7 +11,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend.errors import PluginError  # noqa: E402
+from backend.core.errors import PluginError  # noqa: E402
 from backend.ops import downloads as downloads_ops  # noqa: E402
 from backend.ops import push as push_ops  # noqa: E402
 from backend.services import downloader  # noqa: E402

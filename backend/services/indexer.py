@@ -5,8 +5,8 @@ site/caps lookups ask for "the indexer" rather than a site by name; the
 provider is chosen by `indexerType` (absent = Jackett).
 """
 
-from ..errors import PluginError
-from ..settings import indexer_type
+from ..core.errors import PluginError
+from ..core.settings import indexer_type
 from . import jackett, prowlarr
 
 PROVIDERS = {"jackett": jackett, "prowlarr": prowlarr}

@@ -8,7 +8,7 @@ import re
 import urllib.parse
 import xml.etree.ElementTree as ET
 
-from .. import log
+from ..core import log
 
 # The result limit goes to Jackett as `limit` and also caps the payload after
 # parsing: Jackett's own default is 100, so asking for the same number makes

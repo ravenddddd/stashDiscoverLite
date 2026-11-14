@@ -20,9 +20,9 @@ import urllib.parse
 import xml.etree.ElementTree as ET
 
 from .. import net
-from ..messages import message
+from ..core.messages import message
+from ..core.settings import DOWNLOADER_KEYS
 from ..services import qbittorrent, torznab, transmission
-from ..settings import DOWNLOADER_KEYS
 
 
 def _host_of(url):

@@ -22,7 +22,7 @@ import os
 import subprocess
 import time
 
-from .. import log
+from ..core import log
 from ..store import catalog, db, downloads
 
 SCAN_TIMEOUT_SECONDS = 600

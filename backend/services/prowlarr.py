@@ -11,9 +11,10 @@ import json
 import re
 import urllib.parse
 
-from .. import log, net
-from ..errors import PluginError
-from ..settings import (
+from .. import net
+from ..core import log
+from ..core.errors import PluginError
+from ..core.settings import (
     indexer_enabled,
     indexer_key,
     indexer_timeout,

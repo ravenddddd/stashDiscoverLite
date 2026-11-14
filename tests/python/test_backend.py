@@ -22,7 +22,7 @@ if str(ROOT) not in sys.path:
 import backend  # noqa: E402
 from backend import main as backend_main  # noqa: E402
 from backend import net
-from backend.errors import PluginError  # noqa: E402
+from backend.core.errors import PluginError  # noqa: E402
 from backend.ops import push as push_ops  # noqa: E402
 from backend.services import qbittorrent, torznab  # noqa: E402
 
@@ -155,7 +155,7 @@ class IntegrationSwitchTest(unittest.TestCase):
     """The two settings switches, and what "unset" means for each."""
 
     def test_unset_means_on_when_configured(self):
-        from backend import settings as settings_module
+        from backend.core import settings as settings_module
 
         self.assertTrue(
             settings_module.indexer_enabled(
@@ -177,7 +177,7 @@ class IntegrationSwitchTest(unittest.TestCase):
         self.assertFalse(settings_module.downloader_enabled({}))
 
     def test_an_explicit_switch_wins(self):
-        from backend import settings as settings_module
+        from backend.core import settings as settings_module
 
         self.assertFalse(
             settings_module.indexer_enabled(
@@ -742,7 +742,7 @@ class ProtocolTest(unittest.TestCase):
 
     def test_the_backend_sends_codes_the_catalog_knows(self):
         """Every message code has an English catalog entry, and vice versa."""
-        from backend.messages import PARAMS
+        from backend.core.messages import PARAMS
 
         catalog = json.loads(
             (

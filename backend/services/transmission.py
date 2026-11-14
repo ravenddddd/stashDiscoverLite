@@ -9,8 +9,9 @@ the full RPC URL.
 import base64
 import json
 
-from .. import log, net
-from ..errors import PluginError
+from .. import net
+from ..core import log
+from ..core.errors import PluginError
 
 RPC_PATH = "/transmission/rpc"
 

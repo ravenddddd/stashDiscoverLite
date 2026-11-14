@@ -4,8 +4,9 @@ import json
 import re
 import urllib.parse
 
-from .. import log, net
-from ..errors import PluginError
+from .. import net
+from ..core import log
+from ..core.errors import PluginError
 
 
 def session_cookie(headers):

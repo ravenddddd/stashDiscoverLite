@@ -17,7 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend.errors import PluginError  # noqa: E402
+from backend.core.errors import PluginError  # noqa: E402
 from backend.ops import downloads_action  # noqa: E402
 from backend.services import qbittorrent, transmission  # noqa: E402
 from backend.store import db, downloads, schema  # noqa: E402

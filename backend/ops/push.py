@@ -8,10 +8,10 @@ row is locked — one download at a time — and a retry overwrites the row.
 
 import os
 
-from .. import protocol
-from ..errors import PluginError
+from ..core import protocol
+from ..core.errors import PluginError
+from ..core.settings import downloader_enabled, downloader_url
 from ..services import downloader, downloads_poll
-from ..settings import downloader_enabled, downloader_url
 from ..store import db, downloads, fields, schema
 
 

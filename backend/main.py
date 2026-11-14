@@ -10,8 +10,8 @@ import importlib
 import os
 import sys
 
-from . import log, protocol
-from .errors import PluginError
+from .core import log, protocol
+from .core.errors import PluginError
 
 
 def _caller(ctx, mode):

@@ -6,7 +6,7 @@ round-trip). There is no language here: the backend answers with message codes
 and the frontend owns every human sentence.
 """
 
-from .protocol import PluginInput
+from .core.protocol import PluginInput
 from .stash import StashApi
 
 

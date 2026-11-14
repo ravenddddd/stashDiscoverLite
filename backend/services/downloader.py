@@ -8,8 +8,8 @@ plugin talks to a downloader.
 import base64
 import re
 
-from ..errors import PluginError
-from ..settings import DOWNLOADER_KEYS, downloader_keys, downloader_type
+from ..core.errors import PluginError
+from ..core.settings import DOWNLOADER_KEYS, downloader_keys, downloader_type
 from . import qbittorrent, transmission
 
 PROVIDERS = {"qbittorrent": qbittorrent, "transmission": transmission}
