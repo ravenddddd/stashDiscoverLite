@@ -17,9 +17,9 @@ the next `Sync` retries. There is deliberately no second read path.
 import logging
 import os
 
+from ..adapters import stash_db
 from ..services import sources
 from ..store import catalog
-from . import stash_db
 
 logger = logging.getLogger("stashDiscoverLite")
 

@@ -19,7 +19,7 @@ import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 
-from .. import net
+from ..adapters import net
 from ..core.messages import message
 from ..core.settings import DOWNLOADER_KEYS
 from ..services import qbittorrent, torznab, transmission

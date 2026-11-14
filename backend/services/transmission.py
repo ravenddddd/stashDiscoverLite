@@ -9,7 +9,7 @@ the full RPC URL.
 import base64
 import json
 
-from .. import net
+from ..adapters import net
 from ..core import log
 from ..core.errors import PluginError
 

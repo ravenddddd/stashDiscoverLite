@@ -12,7 +12,7 @@ import concurrent.futures
 import json
 import urllib.parse
 
-from .. import net
+from ..adapters import net
 from ..services import scrapers
 
 CHECK_TIMEOUT_S = 6

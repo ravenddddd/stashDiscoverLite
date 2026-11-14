@@ -23,7 +23,7 @@ import os
 import re
 import urllib.parse
 
-from .. import net
+from ..adapters import net
 from ..core import log
 
 RULES_DIR = "assets/scrapers"

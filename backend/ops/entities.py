@@ -25,8 +25,8 @@ in Stash's edit panel is enough for a test instance.
 import logging
 import os
 
+from ..adapters import stash_db
 from ..store import entity_states
-from . import stash_db
 
 logger = logging.getLogger("stashDiscoverLite")
 

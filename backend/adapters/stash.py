@@ -7,7 +7,7 @@ rest of the backend just calls `graphql`.
 
 import json
 
-from . import PLUGIN_ID
+from .. import PLUGIN_ID
 
 
 class StashApi:

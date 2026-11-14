@@ -11,7 +11,7 @@ import json
 import re
 import urllib.parse
 
-from .. import net
+from ..adapters import net
 from ..core import log
 from ..core.errors import PluginError
 from ..core.settings import (
