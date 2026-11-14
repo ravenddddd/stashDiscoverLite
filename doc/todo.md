@@ -75,6 +75,27 @@ group or a floating bar) and the E2E spec that walked the seam.
 
 ## Filter sidebar
 
+- **Plugin criteria, tied to the quick filters.** The dialog knows only the
+  catalog's fields. It should also offer the list's own axes — not yet
+  released, cache-only vs a source read, and the tri-state scene filter — as
+  criteria that stay in step with the toolbar buttons and the address, in both
+  directions: picking one moves the button, pressing the button moves the
+  criterion. That needs a decision on which layer owns the state, because the
+  toolbar's toggles are page-layer and the criteria are the model's.
+
+- **Filtering the performers page.** The performers view filters by gender,
+  trans and library today; the native filter stack (a `ListFilterModel` over
+  performers) would give it the same dialog and sidebar the scene lists have.
+  It needs its own criterion set (name, gender, country, birth date, scene
+  count, library) and a picker that reads the box performers table.
+
+- **Keep testing the filter.** This area keeps producing small bugs — a rename
+  missing one map key, a picker refetching with an empty source, a section
+  forgetting its open state — and `tests/unit` still has no rendered sidebar or
+  dialog test. Every change here should add a case to `filter-model`,
+  `filter-selection` or a new DOM test, and the E2E probes on :9997 are worth
+  keeping as a script rather than retyping them each time.
+
 - **The payload field is still called `latest`.** The subscription dataset is
   keyed `subscribed` now, but the object it returns still carries its rows as
   `latest` (`DiscoverResult.latest`, the pipeline's accumulator, and
@@ -471,6 +492,22 @@ scene.
 
 ## Media scrapers (shots and trailers)
 
+- **A chain that finds nothing must say so.** With scraper rules configured,
+  a scene whose shots come back empty looks exactly like one nobody tried: no
+  badge, no toast, nothing. The reader cannot tell "the rules matched the page
+  and found no gallery" from "no rule matched" from "the request failed". Open
+  of the shot fetch should end in a toast when a chain exists and the result is
+  empty — naming the rule that matched, or saying that none did — rather than
+  leaving the card silent.
+
+- **Say why a link test failed.** The scraper chain's per-rule test reports
+  "不可访问" with no reason: a 403 from a site that wants a cookie, a DNS
+  failure, a timeout and a wrong URL all read the same. The error the probe
+  already has (status, exception text) should hang on the badge as a tooltip,
+  the way a failed download row explains itself. That turns the settings page
+  from "try the URL again and guess" into something the reader can act on —
+  and it is where most of the per-site notes in this section end up.
+
 The first cut landed 2026-11-12: rules are YAML under `scrapers/`, compiled
 to JSON by the build; the backend engine (`services/scrapers.py`) matches a
 scene link, fetches named requests (`http` or the data18 transport), extracts
@@ -573,6 +610,38 @@ Remaining:
   stills rather than guess a count).
 
 ## Infrastructure
+
+- **A refresh sometimes comes back in English — native UI included.** Reported
+  as common enough to be a pattern: after a reload, both this plugin's text and
+  Stash's own labels can land in English until the next navigation. Because
+  Stash's own strings are affected, the first suspect is Stash's locale
+  plumbing (the language is read from the stored setting through a request the
+  SPA makes after mount), not the plugin's catalogs. But the plugin installs an
+  intl bridge by patching the app root and reading `useIntl` there, and its
+  catalogs fall back to `en-GB` while the locale is unknown — so the bridge is
+  worth checking for a first frame that renders before the locale arrives, or
+  for a patch that runs before Stash's own provider is in place.
+
+  To settle it: load the page with the network log open and see whether the
+  `configuration` query (or whatever carries `interface.language`) answers
+  before or after the first paint; then repeat with the plugin disabled. If
+  plugin-off still shows English, it is upstream and worth reporting there.
+
+- **Transient SSL EOF from a source surfaces as "未知错误".** Entering a feed
+  for the first time, or refreshing one, sometimes ends the whole page with
+  `BoxError: [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of
+  protocol` under `runPluginOperation`; asking again usually works. The error
+  is a dropped connection mid-read from the stash-box, so it is transient by
+  nature and the plugin treats it as fatal.
+
+  Two things to settle: **retry** — a source request that fails with a
+  connection-level error (SSL EOF, reset, timeout) should be tried again once
+  or twice with the existing backoff before the read is reported as failed; and
+  **presentation** — the raw `BoxError` reaches the reader as "未知错误", which
+  says nothing. The message should name the source and the fact that it did
+  not answer. Worth reproducing first with the request log (`stats.box` has the
+  per-source history) to see whether it clusters on the first request after an
+  idle period.
 
 - **No auto-refresh after Sync (decided 2026-11-11).** An open Discover page
   keeps the list the reader is on; a browser reload is the refresh, and the
