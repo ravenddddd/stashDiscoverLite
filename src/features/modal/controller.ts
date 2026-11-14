@@ -13,7 +13,7 @@
 import { refreshBoxScene, catalogScene, sceneShots } from "@/api/catalog";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { boxKey, getStashBoxes } from "@/config/boxes";
-import { catalogDetailToScene } from "@/features/tab/data/catalog-tab";
+import { catalogDetailToScene } from "@/data/catalog-scene";
 import { modalState } from "./modal-state";
 import { dedupeUrls } from "@/lib/format";
 import { t } from "@/lib/i18n";

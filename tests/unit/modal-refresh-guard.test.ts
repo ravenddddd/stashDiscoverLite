@@ -33,7 +33,7 @@ vi.mock("@/config/boxes", () => ({
   boxKey: () => "key",
 }));
 
-vi.mock("@/features/tab/data/catalog-tab", () => ({
+vi.mock("@/data/catalog-scene", () => ({
   catalogDetailToScene: (row: { id?: string; title?: string }) => ({
     id: row.id,
     title: row.title,

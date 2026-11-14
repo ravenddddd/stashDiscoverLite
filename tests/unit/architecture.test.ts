@@ -168,7 +168,6 @@ describe("the front end's layers", () => {
       "discover -> settings",
       "modal -> discover",
       "modal -> entity",
-      "modal -> tab",
       "settings -> discover",
       "settings -> entity",
       "tab -> entity",
