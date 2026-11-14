@@ -254,7 +254,7 @@ group) and `tests/python` mirroring `backend/`. Today `tests/unit` is flat — 1
 files in one directory — so this is a move to make, not a description of the
 tree as it stands. `tests/e2e` stays flat: it drives a page, not a module.
 
-Two boundary tests are the point of this document — **planned, not yet written**; until they exist these tables are advice:
+Two boundary tests are the point of this document, and both exist:
 
 - `tests/unit/architecture.test.ts` — reads the import graph under `src/` and
   asserts the table above.
