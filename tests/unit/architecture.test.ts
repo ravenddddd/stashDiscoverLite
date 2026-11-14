@@ -103,10 +103,7 @@ describe("the front end's layers", () => {
     const violations = EDGES.filter(
       (edge) => edge.layer === "native" && edge.to === "features"
     ).map((edge) => `${edge.file} -> ${edge.spec}`);
-    expect(sorted(violations)).toEqual([
-      // Stage 3 of the refactor replaces this with a render prop.
-      "native/PerformerCard.tsx -> @/features/discover/ui/partners-popover",
-    ]);
+    expect(sorted(violations)).toEqual([]);
   });
 
   it("lets the copies use only the React shim from ui/", () => {

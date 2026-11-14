@@ -8,7 +8,7 @@
 import { afterDecision } from "@/config/modal-behavior";
 import { t } from "@/lib/i18n";
 import { closeModal, modalNavStep } from "@/features/modal/controller";
-import { DECISION_EVENT } from "@/features/modal/ui/actions";
+import { DECISION_EVENT } from "@/constants";
 import { pushSearchNotice } from "@/features/modal/search-state";
 import { renderTabContent } from "@/features/tab/ui/render";
 import { clear, kindOf, set } from "@/stores/decisions";

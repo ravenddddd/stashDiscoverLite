@@ -9,6 +9,7 @@
  * Opening the scene on its source is the source row's stash-id pill, not a
  * button here: the same link in two places just duplicated the action.
  */
+import { DECISION_EVENT } from "@/constants";
 import { t } from "@/lib/i18n";
 import { integrationsOf } from "@/lib/integrations";
 import {
@@ -51,9 +52,6 @@ export function runSceneAction(action: "want" | "ignore"): void {
   if (action === "want") handlers?.want();
   else handlers?.ignore();
 }
-
-/** A decision landed somewhere: the buttons re-read the truth above. */
-export const DECISION_EVENT = "sdl:decision-changed";
 
 /**
  * The ignore toggle.

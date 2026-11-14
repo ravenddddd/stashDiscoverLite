@@ -20,6 +20,8 @@
  *    one line under the name (an age line replaces them when neither is set),
  *    and the scene count. The badge's styling is deliberately left for a
  *    later design pass.
+ *  - The co-star popover arrives as `renderPartners`: a copy that imported a
+ *    feature's component would stop being a copy (doc/architecture.md).
  */
 import { defaultEntityImage } from "@/lib/default-image";
 import { localImage } from "@/lib/image-cache";
@@ -27,7 +29,6 @@ import { t, tn } from "@/lib/i18n";
 import { ageAtDate } from "@/lib/performer-text";
 import { CountryFlag } from "./CountryFlag";
 import { GridCard } from "./GridCard";
-import { PartnersPopoverButton } from "@/features/discover/ui/partners-popover";
 import { PopoverCountButton } from "./PopoverCountButton";
 import { performerImagesUrl, performerScenesUrl } from "./nav";
 import {
@@ -172,6 +173,10 @@ export function PerformerCard(props: {
   sceneCountTitle?: string;
   /** Who this performer appeared with, for the card's hover popover. */
   partners?: Array<{ name?: string; image?: string }>;
+  /** The caller's popover for the co-stars, when it wants one. */
+  renderPartners?: (
+    partners: Array<{ name?: string; image?: string }>
+  ) => unknown;
   /**
    * Whether the performer is in the local library. `undefined` means "not
    * known" — the row then says nothing rather than guessing.
@@ -311,9 +316,9 @@ export function PerformerCard(props: {
             <>
               <hr />
               <ButtonGroup className="card-popovers">
-                {props.partners?.length ? (
-                  <PartnersPopoverButton partners={props.partners} />
-                ) : null}
+                {props.partners?.length && props.renderPartners
+                  ? props.renderPartners(props.partners)
+                  : null}
                 {props.sceneCount ? (
                   <PopoverCountButton
                     className="scene-count"

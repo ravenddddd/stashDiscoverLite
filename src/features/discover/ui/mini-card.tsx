@@ -8,6 +8,7 @@
  * source performer without a picture.
  */
 import { PerformerCard } from "@/native/PerformerCard";
+import { PartnersPopoverButton } from "./partners-popover";
 import { prefetchImages } from "@/lib/image-cache";
 import { React } from "@/ui/react";
 import { useRowTrim } from "./row-trim";
@@ -70,6 +71,9 @@ export function MiniPerfCard(props: MiniCardOptions): unknown {
       sceneCountUrl={props.sceneCountUrl}
       sceneCountTitle={props.sceneCountTitle}
       partners={props.partners}
+      renderPartners={(partners) => (
+        <PartnersPopoverButton partners={partners} />
+      )}
       inLibrary={props.inLibrary}
       state={props.state}
       onOpen={() => {

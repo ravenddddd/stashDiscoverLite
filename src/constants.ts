@@ -28,4 +28,6 @@ export const SCHEMA_DOC_URL =
 export const PLUGIN_VERSION = "3.31.900";
 
 export const SCENE_SAVED_EVENT = "sdl:scene-saved";
+/** A decision landed somewhere: listeners re-read the truth above. */
+export const DECISION_EVENT = "sdl:decision-changed";
 /** Fired after a catalog sync wrote at least one page. */

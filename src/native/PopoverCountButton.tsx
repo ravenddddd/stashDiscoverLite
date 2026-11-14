@@ -9,7 +9,7 @@
  * count is never abbreviated; a source performer has no local list page, so
  * without a URL the button is not a link.
  */
-import { React } from "@/ui/react";
+import { React } from "./stash";
 import { appUrl } from "@/lib/url";
 import {
   Button,
