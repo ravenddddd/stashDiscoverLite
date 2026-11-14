@@ -1257,17 +1257,74 @@ def entities(conn, payload, _plugin_dir=None):
         raise ValueError("catalog.entities got an unknown kind: " + kind)
     link, join, id_column, aliases = spec
 
-    endpoint = fields.part(payload, "endpoint").strip().lower()
+    # An absent endpoint is "every source", not an error: the films views hold
+    # no source until the reader picks one.
+    endpoint = fields.text(payload, "endpoint", required=False).strip().lower()
     limit = payload.get("limit", 200)
     if not isinstance(limit, int) or limit <= 0:
         limit = 200
     limit = min(limit, 1000)
 
-    clauses = []
-    params = []
+    # The scene filters the list is showing, so the picker offers the
+    # entities of *these* rows — Stash's own picker queries the filtered list
+    # the same way. Without this the section lists the whole catalog.
+    clauses, params = _where(payload)
     if endpoint:
         clauses.append("s.endpoint = ?")
         params.append(endpoint)
+
+    # The list's own window. A feed is not the whole catalog: "latest" lists
+    # the stored pages of the newest window and "trend" the ranking's rows, so
+    # a picker over a feed offers the entities of those rows — a performer
+    # cached by some filmography elsewhere is not on this page.
+    stream = str(payload.get("stream") or "").strip().lower()
+    if stream == "trend":
+        clauses.append(
+            "EXISTS (SELECT 1 FROM trend t WHERE t.endpoint = s.endpoint"
+            " AND t.scene_id = s.box_scene_id)"
+        )
+    elif stream in ("latest", "newest"):
+        row = conn.execute(
+            "SELECT pages FROM stream_state WHERE endpoint=? AND stream=?",
+            (endpoint, "latest"),
+        ).fetchone()
+        pages = int(row[0]) if row and row[0] else 0
+        if pages:
+            clauses.append(
+                "s.box_scene_id IN (SELECT x.box_scene_id FROM scenes x"
+                " WHERE x.endpoint = s.endpoint"
+                " ORDER BY x.release_date DESC, x.box_scene_id LIMIT ?)"
+            )
+            params.append(pages * 100)
+
+    if kind == "tags":
+        # A tag's name rides in the scene row's own `tags_json`; `box_tags`
+        # only fills in when a tag page has been opened, so joining it drops
+        # every tag the reader has never visited. The tag list is read out of
+        # the rows themselves, one entry per id, and the search runs over the
+        # name the row carries.
+        tag_id = "json_extract(j.value, '$.id')"
+        tag_name = "json_extract(j.value, '$.name')"
+        for term in search.terms(payload.get("q")):
+            clauses.append("COALESCE(" + tag_name + ", '') LIKE ?")
+            params.append("%" + term + "%")
+        clauses.append(tag_id + " IS NOT NULL AND " + tag_id + " <> ''")
+        where = " WHERE " + " AND ".join(clauses)
+        sql = (
+            "SELECT " + tag_id + " AS tag_id,"
+            " COALESCE(" + tag_name + ", '') AS name,"
+            " COUNT(DISTINCT s.box_scene_id) AS scene_count"
+            " FROM scenes s, json_each(s.tags_json) j"
+            + where
+            + " GROUP BY tag_id, name"
+            " ORDER BY scene_count DESC, name COLLATE NOCASE ASC LIMIT ?"
+        )
+        rows = conn.execute(sql, [*params, limit]).fetchall()
+        return [
+            {"id": row[0], "name": row[1], "count": int(row[2])}
+            for row in rows
+        ]
+
     for term in search.terms(payload.get("q")):
         like = "%" + term + "%"
         if aliases:

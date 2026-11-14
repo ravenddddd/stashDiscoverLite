@@ -103,6 +103,11 @@ export function TabPane(): unknown {
     total: footer.total,
     apply: (next) => void applySceneFilter(next),
     view: "tab",
+    // The tab lists one entity's filmography: the pickers offer the studios,
+    // performers and tags of those rows, the way native's do. The id has to
+    // be the *box* id — `performerId` is the local one this page was opened
+    // with, and a catalog row carries the source's id.
+    scope: tabScope(sourceEndpoint),
   });
 
   if (entityState.state === "ignored") {
@@ -156,4 +161,17 @@ export function mountTabPane(container: Element): void {
 export function unmountTabPane(): void {
   root?.unmount();
   root = null;
+}
+
+/**
+ * The tab's picker scope: this entity on the source being read.
+ *
+ * `boxStashIds` is what the tab's own stream reads with (one id per source);
+ * without it there is nothing to scope by, and the section falls back to an
+ * unscoped list rather than an empty one.
+ */
+function tabScope(endpoint: string): Record<string, unknown> | undefined {
+  const stashId = _state.boxStashIds[endpoint];
+  if (!stashId) return undefined;
+  return { [_state.entityType]: stashId, missing_only: true };
 }

@@ -26,11 +26,18 @@ export async function loadFilterEntities(input: {
   kind: FilterEntityKind;
   q?: string;
   limit?: number;
+  /**
+   * The list's own filters, so the picker offers the entities of the rows on
+   * screen rather than the whole catalog (the server applies them to the
+   * scenes it counts).
+   */
+  scope?: Record<string, unknown>;
 }): Promise<FilterEntity[]> {
   const result = await runPluginOp<FilterEntity[]>({
     mode: "store",
     op: "catalog.entities",
     payload: {
+      ...(input.scope ?? {}),
       endpoint: input.endpoint,
       kind: input.kind,
       q: input.q ?? "",

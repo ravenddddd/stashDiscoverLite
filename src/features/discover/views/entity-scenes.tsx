@@ -81,6 +81,10 @@ export function FilterScenes(props: {
     total: props.items.length,
     apply: (next) => pageActions().setFilter?.(next),
     view: "entity",
+    // The page lists one entity's works, so a picker offers that entity's
+    // studios, co-performers and tags — native scopes its own pickers the
+    // same way, off the filtered result set.
+    scope: entityScope(),
   });
 
   // The scene dialog's page edges. The shared shell registers them; a
@@ -192,6 +196,16 @@ export function FilterScenes(props: {
           />
         ))}
       </SceneGrid>
+      {filterKit.dialog}
     </SceneListView>
   );
+}
+
+/** The entity the page is about, as the picker's scene filter reads it. */
+function entityScope(): Record<string, unknown> | undefined {
+  const state = pageState;
+  if (state.perfId) return { performer: state.perfId, missing_only: true };
+  if (state.studioId) return { studio: state.studioId, missing_only: true };
+  if (state.tagId) return { tag: state.tagId, missing_only: true };
+  return undefined;
 }

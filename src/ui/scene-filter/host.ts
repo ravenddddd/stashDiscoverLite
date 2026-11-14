@@ -23,6 +23,11 @@ export interface SceneFilterHost {
   apply(next: ListFilterModel): void;
   /** Which view's sidebar state to remember; optional. */
   view?: string;
+  /**
+   * The list's own filters (the entity it is scoped to, missing-only, the
+   * released window), so a picker offers the entities of the rows on screen.
+   */
+  scope?: Record<string, unknown>;
 }
 
 /** Every `c=` value in an address, as the model decodes them. */

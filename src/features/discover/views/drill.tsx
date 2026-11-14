@@ -289,12 +289,24 @@ function DrillList(props: { view: string; config: DrillConfig }): unknown {
     perPage,
     sort: pageState.sortKey,
   });
+  // The source the list is actually reading: the page layer names one only
+  // when the reader picked it, so the dataset's own answer is the fallback
+  // (the settings' first enabled box, or this tab's session pick).
+  const effectiveEndpoint =
+    (data as { source?: { endpoint?: string } } | undefined)?.source
+      ?.endpoint ??
+    pageState.sourceEndpoint ??
+    "";
   const filterKit = useSceneFilter({
-    endpoint: pageState.sourceEndpoint ?? "",
+    endpoint: effectiveEndpoint,
     filter: filterModel,
     total: totalItems,
     apply: (next) => pageActions().setFilter?.(next),
     view: "drill",
+    // A feed's pickers offer the entities of the rows in that feed: the
+    // ranking's rows for the hot list, the newest window's stored pages for
+    // the others. Without it the sections listed the whole catalog.
+    scope: { stream: props.view === "trending" ? "trend" : "latest" },
   });
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
   // A windowed list draws the rows it was given, so its page number is a fact,
@@ -458,6 +470,7 @@ function DrillList(props: { view: string; config: DrillConfig }): unknown {
             />
           ))}
         </SceneGrid>
+        {filterKit.dialog}
       </SceneListView>
     </>
   );

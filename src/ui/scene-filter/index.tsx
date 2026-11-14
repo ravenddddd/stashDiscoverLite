@@ -66,7 +66,7 @@ export function useSceneFilter(props: SceneFilterProps): SceneFilterKit {
       <EditFilterDialog
         filter={props.filter}
         editingCriterion={editing ?? undefined}
-        entityResults={entityResults(props.endpoint)}
+        entityResults={entityResults(props.endpoint, props.scope)}
         onApply={(next) => {
           setEditing(undefined);
           props.apply(next);
@@ -86,6 +86,7 @@ export function useSceneFilter(props: SceneFilterProps): SceneFilterKit {
         filter={props.filter}
         setFilter={props.apply}
         endpoint={props.endpoint}
+        scope={props.scope}
         options={sceneFilterOptions(props.filter)}
       />
       <SceneFilterFooter

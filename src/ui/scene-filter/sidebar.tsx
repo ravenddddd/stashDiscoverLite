@@ -29,7 +29,11 @@ import { Button, React, useDebounce, useIntl } from "@/native/stash";
  * `skip` defers the request until the section is opened — Stash does the same,
  * because a closed section should not cost four source-shaped queries.
  */
-export function makeEntityResults(kind: FilterEntityKind, endpoint: string) {
+export function makeEntityResults(
+  kind: FilterEntityKind,
+  endpoint: string,
+  scope?: Record<string, unknown>
+) {
   return function useResults(
     query: string,
     skip = false
@@ -45,7 +49,7 @@ export function makeEntityResults(kind: FilterEntityKind, endpoint: string) {
       }
       let alive = true;
       setLoading(true);
-      loadFilterEntities({ endpoint, kind, q: query })
+      loadFilterEntities({ endpoint, kind, q: query, scope })
         .then((rows) => {
           if (!alive) return;
           setResults(rows.map((row) => ({ id: row.id, label: row.name })));
@@ -61,7 +65,7 @@ export function makeEntityResults(kind: FilterEntityKind, endpoint: string) {
       return () => {
         alive = false;
       };
-    }, [kind, endpoint, query, skip]);
+    }, [kind, endpoint, query, skip, scope]);
 
     return { results, loading };
   };
@@ -74,8 +78,11 @@ export function makeEntityResults(kind: FilterEntityKind, endpoint: string) {
  * its own render, which is what makes it a hook at all — so the factory is
  * only a lookup.
  */
-export function entityResults(endpoint: string) {
-  return (kind: FilterEntityKind) => makeEntityResults(kind, endpoint);
+export function entityResults(
+  endpoint: string,
+  scope?: Record<string, unknown>
+) {
+  return (kind: FilterEntityKind) => makeEntityResults(kind, endpoint, scope);
 }
 
 function defaultModifier(singleValue: boolean): CriterionModifier {
@@ -136,6 +143,7 @@ function EntitySection(props: {
   endpoint: string;
   title: string;
   singleValue: boolean;
+  scope?: Record<string, unknown>;
 }): unknown {
   const intl = useIntl();
   const [opened, setOpened] = React.useState(false);
@@ -143,7 +151,7 @@ function EntitySection(props: {
   const [displayQuery, setDisplayQuery] = React.useState("");
   const debouncedSetQuery = useDebounce(setQuery, 250);
 
-  const useResults = makeEntityResults(props.kind, props.endpoint);
+  const useResults = makeEntityResults(props.kind, props.endpoint, props.scope);
   const { results } = useResults(query, !opened);
 
   const criterion = props.filter.criteriaFor(props.option.type)[0] as
@@ -362,6 +370,7 @@ export function SceneFilterSections(props: {
   filter: ListFilterModel;
   setFilter: (filter: ListFilterModel) => void;
   endpoint: string;
+  scope?: Record<string, unknown>;
   options: {
     performers: CriterionOption;
     studios: CriterionOption;
@@ -378,6 +387,7 @@ export function SceneFilterSections(props: {
         filter={props.filter}
         setFilter={props.setFilter}
         endpoint={props.endpoint}
+        scope={props.scope}
         title={intl.formatMessage({ id: "studios" })}
         singleValue
       />
@@ -387,6 +397,7 @@ export function SceneFilterSections(props: {
         filter={props.filter}
         setFilter={props.setFilter}
         endpoint={props.endpoint}
+        scope={props.scope}
         title={intl.formatMessage({ id: "performers" })}
         singleValue={false}
       />
@@ -396,6 +407,7 @@ export function SceneFilterSections(props: {
         filter={props.filter}
         setFilter={props.setFilter}
         endpoint={props.endpoint}
+        scope={props.scope}
         title={intl.formatMessage({ id: "tags" })}
         singleValue={false}
       />
