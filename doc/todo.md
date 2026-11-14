@@ -335,6 +335,23 @@ scene.
 
 ## Entities
 
+- **One source, several ids: check every place that assumes one.** Stash
+  allows a record to carry more than one `{endpoint, stash_id}` link, and both
+  sides of this plugin assume one per source in places: the ownership key is
+  `<endpoint>:<box scene id>` (a single `stash_key` per scene row), an
+  `entity_states` row is keyed by one `box_id` per entity, and the import
+  writes one link. Merged performers, a scene linked twice, or a local record
+  whose id on that source was migrated are the cases to test.
+
+  The questions to answer, each with a fixture: does `owned` report a scene
+  linked by any of its ids; does an entity with two ids on one source get both
+  into `entity_states` (so ignoring it hides the scenes under either id); does
+  the picker's "in library" mark it when only the second id matches; does the
+  catalog dedupe two rows that resolve to the same library record; and does
+  `Sync`/`Scan` keep both links when it writes. The library-membership query
+  (`services/library.py`) already collects every link, which suggests the rest
+  should follow it rather than the other way round.
+
 25. **Importing an entity into the library** — needed before a box-only
     performer, studio or tag can be ignored (the state lives on the local
     record, #10). The plugin issues no create mutation today. The work: a create
