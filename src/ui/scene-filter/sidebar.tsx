@@ -65,7 +65,13 @@ export function makeEntityResults(
       loadFilterEntities({ endpoint, kind, q: query, scope })
         .then((rows) => {
           if (!alive) return;
-          setResults(rows.map((row) => ({ id: row.id, label: row.name })));
+          setResults(
+            rows.map((row) => ({
+              id: row.id,
+              label: row.name,
+              inLibrary: row.in_library,
+            }))
+          );
           setLoading(false);
         })
         .catch(() => {
@@ -145,7 +151,11 @@ function modifierCandidates(props: {
 }
 
 function toOptions(entities: ILabeledId[]): Option[] {
-  return entities.map((entity) => ({ id: entity.id, label: entity.label }));
+  return entities.map((entity) => ({
+    id: entity.id,
+    label: entity.label,
+    inLibrary: entity.inLibrary,
+  }));
 }
 
 function EntitySection(props: {

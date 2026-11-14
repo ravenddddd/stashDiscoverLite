@@ -60,6 +60,8 @@ export type CriterionType =
 export interface ILabeledId {
   id: string;
   label: string;
+  /** False when the entity exists only on the source; draws a cloud. */
+  inLibrary?: boolean;
 }
 
 /** A multi-valued criterion: the included ids and the excluded ones. */

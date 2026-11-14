@@ -32,6 +32,7 @@
   "dp.filter.library": "库内状态",
   "dp.filter.missing": "未入库",
   "dp.filter.owned": "已入库",
+  "dp.filter.notInLibrary": "不在库中",
   "dp.card.images": "{n} 张图片",
   "dp.card.newWorks": "{n} 部新作",
   "dp.card.cachedScenes": "{n} 部缓存短片",

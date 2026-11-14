@@ -32,6 +32,7 @@
   "dp.filter.library": "庫內狀態",
   "dp.filter.missing": "未入庫",
   "dp.filter.owned": "已入庫",
+  "dp.filter.notInLibrary": "不在庫中",
   "dp.card.images": "{n} 張圖片",
   "dp.card.newWorks": "{n} 部新作",
   "dp.card.cachedScenes": "{n} 部快取短片",

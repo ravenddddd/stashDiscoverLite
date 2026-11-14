@@ -2449,3 +2449,20 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   padding-left: 2rem;
   width: auto;
 }
+
+/* The cloud beside an entity that exists only on the source. */
+.sdl-cloud {
+  color: var(--bs-secondary-color, #adb5bd);
+  font-size: 0.75em;
+  /* Only the gap between the marker and the name is ours; the host's own
+   * `.fa-icon` margins are left exactly as they are. */
+  margin: 0 0.35rem 0 0;
+  opacity: 0.8;
+}
+
+/* A row without a cloud keeps its slot, so the names line up down the list. */
+.sdl-cloud-empty {
+  visibility: hidden;
+}
+
+

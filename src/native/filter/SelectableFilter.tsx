@@ -27,6 +27,8 @@ import {
 import { ClearableInput } from "../ClearableInput";
 import type { ObjectsCriterion } from "./criterion";
 import type { ILabeledId } from "./types";
+import { t } from "@/lib/i18n";
+import { faCloud } from "../stash";
 import { CriterionModifier } from "./types";
 
 function isTouch(): boolean {
@@ -55,6 +57,7 @@ function modifierValueToModifier(key: SpecialValue): CriterionModifier {
 function SelectedItem(props: {
   label: string;
   excluded?: boolean;
+  inLibrary?: boolean;
   onClick: () => void;
   modifier?: boolean;
 }): unknown {
@@ -82,6 +85,13 @@ function SelectedItem(props: {
             className={`fa-fw ${iconClassName}`}
             icon={hovered || excluded ? faTimesCircle : faCheckCircle}
           />
+          <Icon
+            className={`sdl-cloud${
+              props.inLibrary === false ? "" : " sdl-cloud-empty"
+            }`}
+            icon={faCloud}
+            title={props.inLibrary === false ? t("dp.filter.notInLibrary") : ""}
+          />
           <span className={labelClassName}>{props.label}</span>
         </div>
         <div />
@@ -93,6 +103,7 @@ function SelectedItem(props: {
 function UnselectedItem(props: {
   onSelect: (exclude: boolean) => void;
   label: string;
+  inLibrary?: boolean;
   canExclude: boolean;
   modifier?: boolean;
 }): unknown {
@@ -103,6 +114,13 @@ function UnselectedItem(props: {
       <a onClick={() => props.onSelect(false)} tabIndex={0}>
         <div>
           <Icon className="fa-fw include-button" icon={faPlus} />
+          <Icon
+            className={`sdl-cloud${
+              props.inLibrary === false ? "" : " sdl-cloud-empty"
+            }`}
+            icon={faCloud}
+            title={props.inLibrary === false ? t("dp.filter.notInLibrary") : ""}
+          />
           <span className="unselected-object-label">{props.label}</span>
         </div>
         <div>
@@ -241,6 +259,7 @@ export function SelectableFilter(props: ISelectableFilterProps): unknown {
           <SelectedItem
             key={item.id}
             label={item.label}
+            inLibrary={item.inLibrary}
             excluded={excludingOnly}
             onClick={() => props.onUnselect(item)}
           />
@@ -276,6 +295,7 @@ export function SelectableFilter(props: ISelectableFilterProps): unknown {
             key={item.id}
             onSelect={(exclude) => props.onSelect(item, exclude)}
             label={item.label}
+            inLibrary={item.inLibrary}
             canExclude={props.canExclude && !includingOnly && !excludingOnly}
           />
         ))}

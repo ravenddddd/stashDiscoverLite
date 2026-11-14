@@ -19,6 +19,8 @@ export interface FilterEntity {
   id: string;
   name: string;
   count: number;
+  /** Absent when Stash could not answer; false means cloud-only. */
+  in_library?: boolean;
 }
 
 export async function loadFilterEntities(input: {

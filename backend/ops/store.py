@@ -125,9 +125,18 @@ def catalog_entities(conn, payload, plugin_dir=None, stash=None):
             studio_ids=studios,
             tag_ids=tags,
         )
+    from ..services import library as library_service
     from ..store import catalog
 
-    return catalog.entities(conn, payload, plugin_dir)
+    rows = catalog.entities(conn, payload, plugin_dir)
+    known = library_service.known_ids(
+        stash, payload.get("endpoint"), str(payload.get("kind") or "")
+    )
+    if known is None:
+        return rows
+    for row in rows:
+        row["in_library"] = str(row.get("id") or "").lower() in known
+    return rows
 
 
 def subscription_counts(conn, payload, _plugin_dir=None, stash=None):

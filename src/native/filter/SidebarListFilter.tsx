@@ -9,11 +9,13 @@
  * selected label is Stash's block-level `TruncatedText` (the inline variant
  * is not copied anywhere in the plugin).
  */
+import { t } from "@/lib/i18n";
 import {
   Button,
   faCheckCircle,
   faMinus,
   faPlus,
+  faCloud,
   faTimesCircle,
   Icon,
   React,
@@ -39,12 +41,15 @@ export type Option<T = unknown> = {
   value?: T;
   label: string;
   canExclude?: boolean; // defaults to true
+  /** False when the entity exists only on the source (draws a cloud). */
+  inLibrary?: boolean;
 };
 
 function SelectedItem(props: {
   className?: string;
   label: string;
   excluded?: boolean;
+  inLibrary?: boolean;
   onClick: () => void;
   modifier?: boolean;
 }): unknown {
@@ -87,6 +92,7 @@ function CandidateItem(props: {
   className?: string;
   onSelect: (exclude: boolean) => void;
   label: string;
+  inLibrary?: boolean;
   canExclude?: boolean;
   modifier?: boolean;
   singleValue?: boolean;
@@ -104,6 +110,13 @@ function CandidateItem(props: {
           <Icon
             className={`fa-fw include-button ${singleValueClass}`}
             icon={faPlus}
+          />
+          <Icon
+            className={`sdl-cloud${
+              props.inLibrary === false ? "" : " sdl-cloud-empty"
+            }`}
+            icon={faCloud}
+            title={props.inLibrary === false ? t("dp.filter.notInLibrary") : ""}
           />
           <TruncatedText
             className="unselected-object-label"
@@ -150,6 +163,7 @@ export function SelectedList(props: {
           className={item.className}
           label={item.label}
           excluded={props.excluded}
+          inLibrary={item.inLibrary}
           onClick={() => props.onUnselect(item)}
         />
       ))}
@@ -217,6 +231,7 @@ export function CandidateList(props: {
             className={item.className}
             onSelect={(exclude) => props.onSelect(item, exclude)}
             label={item.label}
+            inLibrary={item.inLibrary}
             canExclude={props.canExclude && (item.canExclude ?? true)}
             singleValue={props.singleValue}
           />

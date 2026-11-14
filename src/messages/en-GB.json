@@ -32,6 +32,7 @@
   "dp.filter.library": "Library",
   "dp.filter.missing": "Not in library",
   "dp.filter.owned": "In library",
+  "dp.filter.notInLibrary": "Not in library",
   "dp.card.images": "{n} images",
   "dp.card.newWorks": "{n} new works",
   "dp.card.cachedScenes": "{n} cached scenes",
