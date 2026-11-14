@@ -241,11 +241,11 @@ same split applies to `tab/`.
 | `backend/entry/` | `protocol` (the JSON envelope), `context` (one invocation), `main` (dispatch), `daemon` (the background heartbeat) | everything below |
 | `backend/ops/` | One use case per module, registered in `ops/store.py` | everything below |
 
-Today `errors`, `log`, `messages`, `progress`, `settings`, `protocol`,
-`context`, `main`, `daemon`, `stash` and `net` sit in `backend/`'s root, at the
-same level as the three packages. The move is mechanical: they become
-`core/`, `entry/` and `adapters/`, imports are rewritten, and the tests prove
-the tree unchanged.
+The root used to hold `errors`, `log`, `messages`, `progress`, `settings`,
+`protocol`, `context`, `main`, `daemon`, `stash` and `net` at the same level as
+the three packages. They live in `core/`, `entry/` and `adapters/` now, and
+`ops/`, `services/` and `store/` did not move: the six packages are the six
+layers above, in name and in import direction.
 
 ### Tests follow the source
 
