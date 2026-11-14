@@ -17,67 +17,26 @@
  * field keeps working, the calendar looks wrong — which is the cost of not
  * carrying a second copy of those rules.
  */
-import ReactDatePicker from "react-datepicker";
-import {
-  faCalendar,
-  FormControl,
-  FormGroup,
-  Icon,
-  React,
-  useIntl,
-} from "../stash";
+import { FormControl, FormGroup, React, useIntl } from "../stash";
 import type { ModifierCriterion } from "./criterion";
 import type { IDateValue } from "./types";
 import { CriterionModifier } from "./types";
 
-function pad(value: number): string {
-  return String(value).padStart(2, "0");
-}
-
-/** `YYYY-MM-DD` as a local `Date`, or undefined when it is not one. */
-function parseDate(value: string): Date | undefined {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
-  if (!match) return undefined;
-  const date = new Date(
-    Number(match[1]),
-    Number(match[2]) - 1,
-    Number(match[3])
-  );
-  return Number.isNaN(date.getTime()) ? undefined : date;
-}
-
-/** The field's own wire format, which is also what the backend compares. */
-function formatDate(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
 /**
- * One date field: a text input and a calendar button.
+ * One date field: a text input.
  *
- * The button is react-datepicker's custom input, so the library opens its
- * popup on it and writes the picked day back through `onChange`; the text
- * field stays ours, which is what lets a reader type a partial date without
- * the popup fighting the keystrokes.
+ * The calendar this used to carry — `react-datepicker@4.10.0`, the version
+ * Stash bundles — is wired through the same host React, but opening its popup
+ * throws React error #130 inside Stash's page: some component type reaches
+ * React as an object. It is not reproduced under jsdom (which uses its own
+ * React), so it is parked rather than guessed at; see doc/todo.md. The wire
+ * format was always this field's own (`YYYY-MM-DD`), so nothing else changes.
  */
-const PORTAL_ID = "sdl-date-picker-portal";
-
 function DateField(props: {
   value: string;
   placeholder: string;
   onChange: (value: string) => void;
 }): unknown {
-  const selected = parseDate(props.value);
-
-  // The picker's popup portals out of the dialog so the modal's own overflow
-  // cannot clip it. react-datepicker wants the container to exist already; it
-  // is created once and left in the page, the way Stash keeps its own.
-  React.useEffect(() => {
-    if (document.getElementById(PORTAL_ID)) return;
-    const container = document.createElement("div");
-    container.id = PORTAL_ID;
-    document.body.appendChild(container);
-  }, []);
-
   return (
     <FormGroup className="date-input-group">
       <FormControl
@@ -87,26 +46,6 @@ function DateField(props: {
           props.onChange(event.currentTarget.value)
         }
         placeholder={props.placeholder}
-      />
-      <ReactDatePicker
-        selected={selected}
-        onChange={(date: Date | null) =>
-          props.onChange(date ? formatDate(date) : "")
-        }
-        customInput={
-          <button
-            type="button"
-            className="btn btn-secondary date-picker-button"
-          >
-            <Icon icon={faCalendar} />
-          </button>
-        }
-        showMonthDropdown
-        showYearDropdown
-        scrollableMonthYearDropdown
-        yearDropdownItemNumber={100}
-        maxDate={new Date()}
-        portalId={PORTAL_ID}
       />
     </FormGroup>
   );

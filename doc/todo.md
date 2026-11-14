@@ -85,6 +85,14 @@ the last piece.
   unminified. The minify switch in *Integrations and security* is no longer
   optional polish — measure it here before choosing between the picker and a
   native `<input type="date">`.
+- **The bundled date picker throws React #130 in Stash's page.** Opening its
+  popup fails with "Element type is invalid … got: object". Not reproduced
+  under jsdom (tests use their own React), and Stash's React is minified, so
+  the component that arrives as an object is unnamed. `DateFilter` is back to
+  a text field (`YYYY-MM-DD`); the dependency, the `react-dom` alias and the
+  named React exports are still in place for the next attempt. Start from a
+  non-minified Stash build, or replace `customInput` with the library's own
+  input first — that is the one path the port changed.
 - **`maxDate` on the date picker.** The port keeps Stash's cap at today, but
   `production_date` can legitimately be in the future (a pre-order). Decide
   whether the cap belongs only on `date`, where "has been released" is the
