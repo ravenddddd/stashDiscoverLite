@@ -71,9 +71,6 @@ export interface SessionState {
   cacheOnly: boolean;
   /** The page layer of cache-only: the address's `cached` parameter. */
   pageCacheOnly: boolean | null;
-  // modal (the DOM renderer)
-  modal: unknown;
-  modalDetail: unknown;
   // sources
   queryBoxes: StashBox[];
   boxStashIds: Record<string, string>;
@@ -144,8 +141,6 @@ export const sessionState: SessionState = {
   pageIncludeUpcoming: null,
   cacheOnly: false,
   pageCacheOnly: null,
-  modal: null,
-  modalDetail: null,
   queryBoxes: [],
   boxStashIds: {},
   pageEndpoint: null,

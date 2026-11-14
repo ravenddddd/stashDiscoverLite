@@ -14,7 +14,7 @@ import { refreshBoxScene, catalogScene, sceneShots } from "@/api/catalog";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { boxKey, getStashBoxes } from "@/config/boxes";
 import { catalogDetailToScene } from "@/features/tab/data/catalog-tab";
-import { sessionState } from "@/features/tab/state/session";
+import { modalState } from "./modal-state";
 import { dedupeUrls } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import {
@@ -136,12 +136,12 @@ if (typeof window !== "undefined") {
     // The lightbox closes through a history entry of its own; that popstate
     // is the lightbox leaving, not the page.
     if (document.querySelector(".Lightbox") || lightboxJustClosed()) return;
-    if (sessionState.modal) closeModal();
+    if (modalState.modal) closeModal();
   });
 }
 
 function currentItem(): ModalItem | null {
-  return (sessionState.modal as ModalItem | null) ?? null;
+  return (modalState.modal as ModalItem | null) ?? null;
 }
 
 /** The decision kind the modal's scene carries now, or null. */
@@ -279,10 +279,10 @@ export function openModal(
 ): void {
   // A closed dialog is a new session: the kinds recorded for the previous
   // one mean nothing here. Changes made while a dialog stays open keep them.
-  if (!sessionState.modal) seenKinds = null;
+  if (!modalState.modal) seenKinds = null;
   const seq = ++modalSeq;
-  sessionState.modal = item;
-  sessionState.modalDetail = null;
+  modalState.modal = item;
+  modalState.modalDetail = null;
   collectNav(anchor);
 
   const list = (item.images ?? [])
@@ -368,9 +368,9 @@ export function openModal(
             })),
           }
         : { scene: item.scene, images: item.images ?? [] };
-      sessionState.modalDetail = detail;
+      modalState.modalDetail = detail;
       const scene = detail.scene as ModalScene;
-      setModalDetails(sessionState.modal, scene);
+      setModalDetails(modalState.modal, scene);
       setSceneModalTitle(String(scene.title || scene.code || ""));
       updateModalSearchScene(scene);
       probeGallery(item);
@@ -388,15 +388,15 @@ export function openModal(
 
 export function closeModal(): void {
   closeSceneModal();
-  sessionState.modal = null;
-  sessionState.modalDetail = null;
+  modalState.modal = null;
+  modalState.modalDetail = null;
   nav = { list: [], idx: -1 };
   seenKinds = null;
   actions?.closed?.();
 }
 
 function recomputeImages(): void {
-  if (!sessionState.modal) return;
+  if (!modalState.modal) return;
   const merged = dedupeUrls(keep.concat(extra));
   if (!merged.length) return;
   if (merged.join("|") === useCarousel.getState().images.join("|")) return;
@@ -541,7 +541,7 @@ async function refreshCurrentScene(): Promise<void> {
   // no longer on screen and must not paint it.
   const mySeq = modalSeq;
   const stillCurrent = (): boolean =>
-    mySeq === modalSeq && sessionState.modal === item;
+    mySeq === modalSeq && modalState.modal === item;
 
   try {
     const boxes = await getStashBoxes();
@@ -576,14 +576,14 @@ async function refreshCurrentScene(): Promise<void> {
     if (row.studio?.image) imageUrls.push(row.studio.image);
     prefetchImages(imageUrls);
     const updated = catalogDetailToScene(row) as unknown as ModalScene;
-    sessionState.modalDetail = {
+    modalState.modalDetail = {
       scene: updated,
       images: (row.images ?? []).map((url) => ({ url, type: "image" })),
     };
-    if (sessionState.modal) {
-      (sessionState.modal as ModalItem).scene = updated;
+    if (modalState.modal) {
+      (modalState.modal as ModalItem).scene = updated;
     }
-    setModalDetails(sessionState.modal, updated);
+    setModalDetails(modalState.modal, updated);
     setSceneModalTitle(String(updated.title || updated.code || ""));
     updateModalSearchScene(updated);
 

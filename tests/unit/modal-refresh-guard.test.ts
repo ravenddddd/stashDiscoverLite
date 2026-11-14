@@ -85,7 +85,7 @@ import {
   openModal,
   type ModalItem,
 } from "@/features/modal/controller";
-import { sessionState } from "@/features/tab/state/session";
+import { modalState } from "@/features/modal/modal-state";
 
 function deferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
   let resolve!: (value: T) => void;
@@ -100,8 +100,8 @@ async function flush(turns = 8): Promise<void> {
 }
 
 beforeEach(() => {
-  sessionState.modal = null;
-  sessionState.modalDetail = null;
+  modalState.modal = null;
+  modalState.modalDetail = null;
   api.refreshBoxScene.mockReset();
   api.catalogScene.mockReset();
   api.sceneShots.mockReset();
@@ -157,9 +157,9 @@ describe("the refresh's stale guard", () => {
     await flush();
 
     // B is still the scene on screen, and A's answer painted nothing.
-    expect(sessionState.modal).toBe(itemB);
+    expect(modalState.modal).toBe(itemB);
     expect(
-      (sessionState.modalDetail as { scene?: { title?: string } })?.scene?.title
+      (modalState.modalDetail as { scene?: { title?: string } })?.scene?.title
     ).toBe("scene b");
     expect(api.setTitle).not.toHaveBeenCalledWith("A refreshed");
     // Two details reads: one per open. A third would be the refresh running.
@@ -215,22 +215,22 @@ describe("Back while the native lightbox is open", () => {
   const item = () => ({ scene: {}, endpoint: "" }) as never;
 
   it("closes the dialog on a plain popstate", () => {
-    sessionState.modal = item();
+    modalState.modal = item();
     window.dispatchEvent(new PopStateEvent("popstate"));
-    expect(sessionState.modal).toBeNull();
+    expect(modalState.modal).toBeNull();
   });
 
   it("leaves the dialog alone while the lightbox unwinds its history", () => {
-    sessionState.modal = item();
+    modalState.modal = item();
     const lightbox = document.createElement("div");
     lightbox.className = "Lightbox";
     document.body.appendChild(lightbox);
     try {
       window.dispatchEvent(new PopStateEvent("popstate"));
-      expect(sessionState.modal).not.toBeNull();
+      expect(modalState.modal).not.toBeNull();
     } finally {
       lightbox.remove();
-      sessionState.modal = null;
+      modalState.modal = null;
     }
   });
 });
