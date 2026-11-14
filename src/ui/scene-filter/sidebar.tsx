@@ -44,6 +44,11 @@ export function makeEntityResults(
     // The scope is a plain object rebuilt on every render; depending on it
     // by identity would refetch on each repaint and flash the previous list.
     const scopeKey = JSON.stringify(scope ?? {});
+    // Only a different section or source starts from an empty list. A new
+    // scope keeps what it had on screen until the answer lands: clearing it
+    // for every request made the whole sidebar blink on each selection.
+    const identity = kind + "|" + endpoint;
+    const identityRef = React.useRef(identity);
 
     React.useEffect(() => {
       if (skip) {
@@ -53,9 +58,10 @@ export function makeEntityResults(
       }
       let alive = true;
       setLoading(true);
-      // Nothing from the last query may survive into this one: a frame of the
-      // old candidates under the new scope is what the flicker was.
-      setResults([]);
+      if (identityRef.current !== identity) {
+        identityRef.current = identity;
+        setResults([]);
+      }
       loadFilterEntities({ endpoint, kind, q: query, scope })
         .then((rows) => {
           if (!alive) return;
@@ -168,8 +174,11 @@ function EntitySection(props: {
       : undefined;
     return criteria ? { ...(props.scope ?? {}), criteria } : props.scope;
   }, [props.filter, props.option.type, props.scope]);
+  // A feed always has one source once it has answered; asking before that
+  // would list every source's entities and then swap them for one source's.
+  const waitingForSource = props.scope?.stream !== undefined && !props.endpoint;
   const useResults = makeEntityResults(props.kind, props.endpoint, scope);
-  const { results } = useResults(query, !opened);
+  const { results } = useResults(query, !opened || waitingForSource);
 
   const criterion = props.filter.criteriaFor(props.option.type)[0] as
     | ObjectsCriterion
