@@ -133,7 +133,7 @@ export function PerfFilterView(): unknown {
   // window's dataset, or build a head-only group from the linked library.
   React.useEffect(() => {
     if (group || !wantedId) return;
-    const data = state.d.latest as { actorsWithNew?: PerfGroup[] } | null;
+    const data = state.d.subscribed as { actorsWithNew?: PerfGroup[] } | null;
     if (!data) {
       pageActions().ensureData(["subscribed"]);
       return;
@@ -172,7 +172,13 @@ export function PerfFilterView(): unknown {
     return () => {
       live = false;
     };
-  }, [group, wantedId, state.d.latest, source?.endpoint, state.perfEndpoint]);
+  }, [
+    group,
+    wantedId,
+    state.d.subscribed,
+    source?.endpoint,
+    state.perfEndpoint,
+  ]);
 
   // The card path: ask the library whether this source id already has a local
   // record. The query is one per source (memoized in data/source), and a

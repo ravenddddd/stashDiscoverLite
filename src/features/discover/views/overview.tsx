@@ -45,7 +45,7 @@ export const MODULE_DEFS: ModuleDef[] = [
 
 const DEFAULT_ROWS: Record<string, number> = {
   actors: 1,
-  latest: 2,
+  subscribed: 2,
   trending: 1,
   performers: 1,
 };
@@ -146,7 +146,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
   // The performers module follows the saved filter defaults, not any page's
   // address: the overview is not the performers page.
   const settings = usePluginSettings();
-  const latest = state.d.latest as
+  const latest = state.d.subscribed as
     | {
         actorsWithNew?: Array<{
           performer: {
@@ -192,7 +192,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
     if (!latest) {
       body = (
         <MissingData
-          error={errors.latest}
+          error={errors.subscribed}
           loading={loadingText()}
           retry={() => retryDataset("subscribed")}
         />
@@ -275,7 +275,7 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
   if (props.id === "subscribed") {
     const items = (newest?.items || []).slice(
       0,
-      prefetchLimit(rows.latest as number)
+      prefetchLimit(rows.subscribed as number)
     );
     return (
       <Section
@@ -469,7 +469,7 @@ export interface CoStar {
 export function buildCoStars(
   options: { includeLibrary?: boolean } = {}
 ): CoStar[] {
-  const latest = state.d.latest as
+  const latest = state.d.subscribed as
     | {
         linked?: Array<{ stashId: string }>;
         actorsWithNew?: Array<{
@@ -596,7 +596,7 @@ export function trendingPerfCards(options: {
   includeLibrary?: boolean;
   gender?: PerformerFilter;
 }): MiniCardOptions[] {
-  const latest = state.d.latest as
+  const latest = state.d.subscribed as
     | { linked?: Array<{ stashId: string }> }
     | undefined;
   const trendingPerf = state.d.trendingPerf as

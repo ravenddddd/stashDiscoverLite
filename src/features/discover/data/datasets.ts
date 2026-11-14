@@ -480,9 +480,17 @@ export function getDiscoverData(
   });
 }
 
+/**
+ * The backend's newest-feed stream id, as `catalog.stream` expects it.
+ *
+ * It shares the word with nothing else now: the view it feeds is `newest`, and
+ * the subscription list is `subscribed`. The wire value stays "latest".
+ */
+const NEWEST_STREAM = "latest";
+
 /** One source list read on demand, with the library badge attached. */
 function getStreamData(
-  stream: "trend" | "latest",
+  stream: typeof NEWEST_STREAM | "trend",
   opts: DatasetOptions = {}
 ): Promise<TrendingResult> {
   opts = opts || {};
@@ -694,7 +702,7 @@ export function getSourceSearch(
 export function getLatestData(
   opts: DatasetOptions = {}
 ): Promise<TrendingResult> {
-  return getStreamData("latest", opts);
+  return getStreamData(NEWEST_STREAM, opts);
 }
 
 // Discover performers, hot tab: the ranking's performers.

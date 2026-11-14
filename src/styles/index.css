@@ -1084,15 +1084,19 @@ body.sdl-modal-metrics.modal-open {
  * head and the list content, below). Views without a filter column keep the
  * centred 1600px column.
  */
-.sdl-dp-page:has(.sdl-filter-pane) {
-  margin-left: -15px;
-  margin-right: -15px;
-  max-width: none;
+/* The host's container padding is removed once, for this page only, so the
+ * page can own its gutters: the head and the content pad themselves, and a
+ * view with a filter column hands its left edge to the column. Every view then
+ * starts from the same place, instead of a filtered one stepping out of a
+ * padding the others still sit inside. */
+.main.container-fluid:has(> .sdl-dp-page) {
+  padding-left: 0;
+  padding-right: 0;
 }
 
 .sdl-dp-page {
-  max-width: 1600px;
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
   /* No side gutters: the filter column has to reach the page's edge, the way
    * a native list page's does. The head and the content carry the gutter
    * themselves (below), so everything that is not the column stays inset. */
@@ -1136,8 +1140,8 @@ body.sdl-modal-metrics.modal-open {
 /* The films page's mode tabs sit above its toolbar, centred. */
 .sdl-dp-modes { margin: 0 0 14px; justify-content: center; }
 .sdl-dp-head {
-  padding-left: 1rem;
-  padding-right: 1rem;
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -2344,8 +2348,8 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 /* The page's content keeps the gutter; a filtered view hands its left edge to
  * the column, which takes it and the content takes it back inside the pane. */
 .sdl-dp-content {
-  padding-left: 1rem;
-  padding-right: 1rem;
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
 }
 
 .sdl-dp-content:has(> .sdl-filter-pane) {
@@ -2413,7 +2417,7 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 /* The toggle button is absolutely positioned inside the content; native's
  * content is a positioned ancestor, and this one has to be too. */
 .sdl-filter-pane > .sidebar + div {
-  padding-left: 1rem;
+  padding-left: 1.5rem;
   position: relative;
 }
 
@@ -2425,6 +2429,6 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 }
 
 .sdl-filter-pane.hide-sidebar > .sidebar + div {
-  padding-left: 1rem;
+  padding-left: 1.5rem;
   width: auto;
 }

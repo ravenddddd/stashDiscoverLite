@@ -173,9 +173,9 @@ function NoBoxNotice(): unknown {
   return (
     <StateBox
       kind="error"
-      message={errText(_dp.err.latest)}
+      message={errText(_dp.err.subscribed)}
       retry={() => {
-        _dp.err.latest = null;
+        _dp.err.subscribed = null;
         ensureData(viewDataKeys(_dp.view), true);
       }}
     >
@@ -198,7 +198,7 @@ function NoBoxNotice(): unknown {
  */
 const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
   overview: OverviewView,
-  latest: DrillView,
+  subscribed: DrillView,
   newest: DrillView,
   trending: DrillView,
   cached: DrillView,
@@ -218,8 +218,8 @@ function ViewHost(): unknown {
   const noBox =
     view !== "settings" &&
     view !== "downloads" &&
-    !_dp.d.latest &&
-    (_dp.err.latest as { sdlKind?: string } | null)?.sdlKind === "no-box";
+    !_dp.d.subscribed &&
+    (_dp.err.subscribed as { sdlKind?: string } | null)?.sdlKind === "no-box";
   return (
     <div
       className="sdl-dp-content"
@@ -1307,7 +1307,7 @@ export function syncViewFromLocation(): void {
       (pageChanged && PAGED_VIEWS.has(view))
     ) {
       // An entity page keeps its datasets: switching its tab re-applies the
-      // address's own `endpoint`, and clearing `latest` here blanked the page
+      // address's own `endpoint`, and clearing the subscription dataset here blanked the page
       // (its header reads it) on every tab switch on a source-only performer.
       reloadViewDataForFilter();
     }
@@ -1453,7 +1453,7 @@ export function Page(props: PageRouteProps = {}): unknown {
         (pageChanged && PAGED_VIEWS.has(view))
       ) {
         // An entity page keeps its datasets: switching its tab re-applies the
-        // address's own `endpoint`, and clearing `latest` here blanked the
+        // address's own `endpoint`, and clearing the subscription dataset here blanked the
         // page (its header reads it) on every tab switch on a source-only
         // performer.
         reloadViewDataForFilter();

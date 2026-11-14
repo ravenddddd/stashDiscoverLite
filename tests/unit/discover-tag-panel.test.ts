@@ -74,7 +74,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   settingsState.value = {};
   document.body.innerHTML = "";
-  pageState.d = { latest };
+  pageState.d = { subscribed: latest };
   pageState.err = {};
   pageState.tagId = "t1";
   pageState.tagEndpoint = "https://javstash.org/graphql";

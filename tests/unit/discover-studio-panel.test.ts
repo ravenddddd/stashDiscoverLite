@@ -79,7 +79,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   settingsState.value = {};
   document.body.innerHTML = "";
-  pageState.d = { latest };
+  pageState.d = { subscribed: latest };
   pageState.err = {};
   pageState.studioId = "s1";
   pageState.studioEndpoint = "https://javstash.org/graphql";

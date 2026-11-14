@@ -75,7 +75,10 @@ afterEach(() => {
 
 describe("renderPerformers", () => {
   it("offers the three sources and remembers the choice", () => {
-    pageState.d = { latest, trendingPerf: { performers: [] } };
+    pageState.d = {
+      subscribed: latest,
+      trendingPerf: { performers: [] },
+    };
     const content = renderTree(React.createElement(PerformersView)).container;
     const tabs = [...content.querySelectorAll(".sdl-dp-modes .sdl-dp-tab")];
     expect(tabs.map((tab) => tab.textContent)).toEqual([
@@ -90,7 +93,10 @@ describe("renderPerformers", () => {
 
   it("lists the local performers with new releases", () => {
     pageState.perfSource = "local";
-    pageState.d = { latest, trendingPerf: { performers: [] } };
+    pageState.d = {
+      subscribed: latest,
+      trendingPerf: { performers: [] },
+    };
     const content = renderTree(React.createElement(PerformersView)).container;
     const card = content.querySelector(".performer-card");
     expect(card).not.toBeNull();
@@ -102,7 +108,10 @@ describe("renderPerformers", () => {
 
   it("gives the card a real destination for a middle click", () => {
     pageState.perfSource = "local";
-    pageState.d = { latest, trendingPerf: { performers: [] } };
+    pageState.d = {
+      subscribed: latest,
+      trendingPerf: { performers: [] },
+    };
     const content = renderTree(React.createElement(PerformersView)).container;
     const link = content.querySelector(
       ".performer-card a"
@@ -116,7 +125,7 @@ describe("renderPerformers", () => {
   it("counts the new works and opens the page that lists them", () => {
     pageState.perfSource = "local";
     pageState.d = {
-      latest: {
+      subscribed: {
         ...latest,
         source: { endpoint: "https://javstash.org/graphql" },
         actorsWithNew: [
@@ -146,7 +155,10 @@ describe("renderPerformers", () => {
 
   it("filters the local list by the search box", () => {
     pageState.perfSource = "local";
-    pageState.d = { latest, trendingPerf: { performers: [] } };
+    pageState.d = {
+      subscribed: latest,
+      trendingPerf: { performers: [] },
+    };
     pageState.search = "zzz";
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.querySelector(".performer-card")).toBeNull();
@@ -156,7 +168,7 @@ describe("renderPerformers", () => {
   it("opens the modal from a co-star card", () => {
     pageState.perfSource = "co";
     pageState.d = {
-      latest: {
+      subscribed: {
         ...latest,
         actorsWithNew: [
           {
@@ -186,7 +198,10 @@ describe("renderPerformers", () => {
 
   it("explains a source with no trending list", () => {
     pageState.perfSource = "hot";
-    pageState.d = { latest, trendingPerf: { performers: [], degraded: true } };
+    pageState.d = {
+      subscribed: latest,
+      trendingPerf: { performers: [], degraded: true },
+    };
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.textContent).toContain("no trending performers list");
   });
@@ -194,7 +209,7 @@ describe("renderPerformers", () => {
   it("shows the country of a co-star", () => {
     pageState.perfSource = "co";
     pageState.d = {
-      latest: {
+      subscribed: {
         ...latest,
         actorsWithNew: [
           {
@@ -232,7 +247,7 @@ describe("renderPerformers", () => {
   it("shows the country of a trending performer", () => {
     pageState.perfSource = "hot";
     pageState.d = {
-      latest,
+      subscribed: latest,
       trendingPerf: {
         performers: [
           {
@@ -257,7 +272,7 @@ describe("renderPerformers", () => {
     pageState.perfSource = "hot";
     const image = "https://box.example/h1.jpg";
     pageState.d = {
-      latest,
+      subscribed: latest,
       trendingPerf: {
         performers: [
           {
@@ -281,13 +296,16 @@ describe("renderPerformers", () => {
 
   it("shows the loading panel while a needed dataset is missing", () => {
     pageState.perfSource = "hot";
-    pageState.d = { latest };
+    pageState.d = { subscribed: latest };
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.querySelector(".sdl-dp-state")).not.toBeNull();
   });
 
   it("draws the discovery filters", () => {
-    pageState.d = { latest, trendingPerf: { performers: [] } };
+    pageState.d = {
+      subscribed: latest,
+      trendingPerf: { performers: [] },
+    };
     const content = renderTree(React.createElement(PerformersView)).container;
     const gender = content.querySelector(
       "[data-sdl-perf-gender]"
@@ -306,7 +324,10 @@ describe("renderPerformers", () => {
 
   it("locks the library switch on the local list", () => {
     pageState.perfSource = "local";
-    pageState.d = { latest, trendingPerf: { performers: [] } };
+    pageState.d = {
+      subscribed: latest,
+      trendingPerf: { performers: [] },
+    };
     const content = renderTree(React.createElement(PerformersView)).container;
     const lib = content.querySelector(
       "[data-sdl-perf-lib]"
@@ -318,7 +339,7 @@ describe("renderPerformers", () => {
     pageState.perfSource = "local";
     pageState.perfGender = "male";
     pageState.d = {
-      latest: {
+      subscribed: {
         ...latest,
         actorsWithNew: [
           {
@@ -342,7 +363,7 @@ describe("renderPerformers", () => {
     pageState.perfSource = "co";
     pageState.perfLib = true;
     pageState.d = {
-      latest: {
+      subscribed: {
         ...latest,
         linked: [{ stashId: "co1" }],
         actorsWithNew: [
@@ -381,7 +402,7 @@ describe("renderPerformers", () => {
   it("lists the performers the cached scenes carry", () => {
     pageState.perfSource = "cached";
     pageState.d = {
-      latest,
+      subscribed: latest,
       cachedPerf: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [
@@ -405,7 +426,7 @@ describe("renderPerformers", () => {
     pageState.perfSource = "cached";
     pageState.perfLib = true;
     pageState.d = {
-      latest,
+      subscribed: latest,
       cachedPerf: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [
@@ -421,7 +442,7 @@ describe("renderPerformers", () => {
     pageState.perfSource = "hot";
     pageState.perfGender = "female";
     pageState.d = {
-      latest: { linked: [], actorsWithNew: [] },
+      subscribed: { linked: [], actorsWithNew: [] },
       trendingPerf: {
         performers: [
           {

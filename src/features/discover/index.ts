@@ -169,7 +169,7 @@ export function installDiscoverPage(): void {
     notifyPage();
   });
 
-  // After an import the local memos are stale: rebuild the latest dataset
+  // After an import the local memos are stale: rebuild the subscription dataset
   // (the cache stays; buildResult re-filters with the new ownedKeys) and mark
   // the saved scene read.
   let savedDebounce: ReturnType<typeof setTimeout> | undefined;
@@ -177,7 +177,7 @@ export function installDiscoverPage(): void {
     clearTimeout(savedDebounce);
     savedDebounce = setTimeout(() => {
       if (!_dp.refs.content) return;
-      _dp.d.latest = null;
+      _dp.d.subscribed = null;
       ensureData(["subscribed"]);
     }, 400);
   });

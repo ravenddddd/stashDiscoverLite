@@ -75,6 +75,13 @@ group or a floating bar) and the E2E spec that walked the seam.
 
 ## Filter sidebar
 
+- **The payload field is still called `latest`.** The subscription dataset is
+  keyed `subscribed` now, but the object it returns still carries its rows as
+  `latest` (`DiscoverResult.latest`, the pipeline's accumulator, and
+  `DrillConfig.items: (data) => data.latest`). That is the last place where one
+  word means the subscription list; renaming it means moving the result shape
+  and its mocks together, which is why it is separate from the view-id pass.
+
 - **The bundle got expensive.** Attaching the filter stack (and the bundled
   `react-datepicker` + `date-fns`) took the bundle from 1.05 MB to **2.71 MB**
   unminified. The minify switch in *Integrations and security* is no longer

@@ -128,7 +128,7 @@ describe("co-stars", () => {
   };
 
   it("derives the co-stars outside the library, by scene count", () => {
-    pageState.d = { latest };
+    pageState.d = { subscribed: latest };
     const coStars = buildCoStars();
     expect(coStars.map((c) => c.meta.stashId)).toEqual(["co1", "co2"]);
     expect(coStars[0]?.scenes).toBe(2);
@@ -143,7 +143,7 @@ describe("co-stars", () => {
   });
 
   it("keeps library performers when the library switch is on", () => {
-    pageState.d = { latest };
+    pageState.d = { subscribed: latest };
     const all = buildCoStars({ includeLibrary: true });
     expect(all.map((c) => c.meta.stashId)).toContain("p1");
     expect(all.find((c) => c.meta.stashId === "p1")?.meta.inLibrary).toBe(true);

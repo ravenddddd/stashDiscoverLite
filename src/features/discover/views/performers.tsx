@@ -97,7 +97,7 @@ function PerformerToolbar(props: {
 }
 
 export function PerformersView(): unknown {
-  const latest = state.d.latest as
+  const latest = state.d.subscribed as
     | {
         actorsWithNew?: Array<{
           performer: {

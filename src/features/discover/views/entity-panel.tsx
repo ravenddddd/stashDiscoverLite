@@ -34,7 +34,7 @@ export type EntityKind = "performer" | "studio" | "tag";
 export function currentSource():
   | { endpoint: string; apiKey?: string; name?: string }
   | undefined {
-  const latest = state.d.latest as
+  const latest = state.d.subscribed as
     | { source: { endpoint: string; apiKey?: string; name?: string } }
     | undefined;
   return latest?.source;
@@ -42,7 +42,7 @@ export function currentSource():
 
 /** The subscription window's cutoff, as the `latest` dataset reports it. */
 export function subscriptionSince(): string | null | undefined {
-  return (state.d.latest as { since?: string | null } | undefined)?.since;
+  return (state.d.subscribed as { since?: string | null } | undefined)?.since;
 }
 
 /**

@@ -84,7 +84,7 @@ beforeEach(() => {
   invalidateLocalMemos();
   settingsState.value = {};
   document.body.innerHTML = "";
-  pageState.d = { latest };
+  pageState.d = { subscribed: latest };
   pageState.err = {};
   pageState.perfGroup = null;
   pageState.perfFrom = null;
@@ -324,7 +324,7 @@ describe("the performer page's tabs", () => {
   it("keeps the subscription window's works on the recent tab", async () => {
     pageState.perfTab = "recent";
     pageState.perfGroup = performerGroup();
-    pageState.d = { latest: { ...latest, since: "2026-01-02" } };
+    pageState.d = { subscribed: { ...latest, since: "2026-01-02" } };
     catalogScenes.mockResolvedValue({
       count: 2,
       scenes: [

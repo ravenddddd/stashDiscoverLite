@@ -14,7 +14,7 @@ import {
 import { pageState } from "@/features/discover/state";
 
 beforeEach(() => {
-  pageState.view = "latest";
+  pageState.view = "subscribed";
   pageState.cacheOnly = null;
   pageState.sourceEndpoint = null;
   pageState.includeUpcoming = null;
@@ -32,7 +32,7 @@ beforeEach(() => {
 describe("applyAddressFilters", () => {
   it("reads the cache and list-source layers", () => {
     const changed = applyAddressFilters(
-      "latest",
+      "subscribed",
       "?cached=1&endpoint=https%3A%2F%2Fbox.test%2Fgraphql"
     );
 
@@ -46,7 +46,7 @@ describe("applyAddressFilters", () => {
     pageState.cacheOnly = true;
     pageState.sourceEndpoint = "https://a.test/graphql";
 
-    const changed = applyAddressFilters("latest", "");
+    const changed = applyAddressFilters("subscribed", "");
 
     expect(pageState.cacheOnly).toBeNull();
     expect(pageState.sourceEndpoint).toBeNull();
@@ -56,7 +56,7 @@ describe("applyAddressFilters", () => {
 
   it("still applies the other page layers", () => {
     const changed = applyAddressFilters(
-      "latest",
+      "subscribed",
       "?upcoming=1&state=wanted&q=abc&sort=duration&dir=asc"
     );
 
@@ -76,13 +76,13 @@ describe("following the address on an entity page", () => {
   it("keeps its datasets when a tab switch re-applies the address", () => {
     // The tab switch drops the page layers, and the address it writes still
     // names the entity's own source (`?endpoint=`); the read that followed
-    // that diff cleared `latest`, which the header needs, so the whole page
+    // that diff cleared the subscription dataset, which the header needs, so the whole page
     // blanked and re-read. The entity list follows its filters itself.
     pageState.view = "perfFilter";
     pageState.perfId = "perf-tab-datasets";
     pageState.perfTab = "scenes";
     pageState.perfEndpoint = "https://stashdb.org/graphql";
-    pageState.d = { latest: { since: null } };
+    pageState.d = { subscribed: { since: null } };
     window.history.replaceState(
       {},
       "",
@@ -96,7 +96,7 @@ describe("following the address on an entity page", () => {
     expect(window.location.pathname).toContain(
       "/performer/perf-tab-datasets/recent"
     );
-    expect(pageState.d.latest).toBeDefined();
+    expect(pageState.d.subscribed).toBeDefined();
     expect(pageState.sourceEndpoint).toBe("https://stashdb.org/graphql");
   });
 });

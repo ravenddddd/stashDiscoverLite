@@ -254,10 +254,10 @@ function updateFetchProgress(done: number, total: number): void {
   if (progressTimer) return;
   progressTimer = setTimeout(() => {
     progressTimer = null;
-    // Only repaint while the current view shows `latest` and is still loading,
+    // Only repaint while the current view shows the subscription dataset and is still loading,
     // so typing on the settings view is not interrupted.
     if (
-      state.loading.latest &&
+      state.loading.subscribed &&
       state.progress &&
       viewDataKeys(state.view).indexOf("subscribed") >= 0
     ) {
