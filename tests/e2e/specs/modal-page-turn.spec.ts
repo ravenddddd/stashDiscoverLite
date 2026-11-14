@@ -31,7 +31,9 @@ test("the dialog turns the list's page and opens its first card", async ({
   await page.keyboard.press("Control+ArrowRight");
 
   // The list turned — the address names the next page…
-  await expect(page).toHaveURL(/\/newest\?p=2$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/films\?mode=newest&p=2$/, {
+    timeout: 20_000,
+  });
   // …and the dialog opened a card from it, not the one it came from.
   await expect(title).not.toHaveText(before, { timeout: 20_000 });
 });

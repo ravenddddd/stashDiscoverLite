@@ -124,6 +124,23 @@ describe("the Discover page's address", () => {
     );
   });
 
+  it("carries the cached list's page, and no source", () => {
+    // The cached list reads a window from the store like the source lists, so
+    // its page rides in the address; it spans every source, so `endpoint` does
+    // not.
+    pageState.view = "cached";
+    pageState.page = 2;
+    pageState.sourceEndpoint = "https://stashdb.org/graphql";
+    pageState.includeUpcoming = null;
+    pageState.sceneState = null;
+    pageState.cacheOnly = null;
+    const url = pathForView("cached");
+    expect(url).toContain("mode=cached");
+    expect(url).toContain("p=2");
+    expect(url).not.toContain("endpoint=");
+    pageState.page = 1;
+  });
+
   it("keeps the performer tab in the path, as Stash's own page does", () => {
     pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
     pageState.perfEndpoint = null;

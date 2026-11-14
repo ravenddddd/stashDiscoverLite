@@ -32,7 +32,9 @@ test("pages the newest list in windows", async ({ page }) => {
   // The rows change, and the page is named in the address — a reload or a
   // link opens the page the reader was on.
   await expect(cards.first()).not.toHaveText(before, { timeout: 30_000 });
-  await expect(page).toHaveURL(/\/newest\?p=2$/, { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/films\?mode=newest&p=2$/, {
+    timeout: 30_000,
+  });
 
   // A reload lands on page 2 without a click.
   await page.reload();

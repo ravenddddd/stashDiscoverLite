@@ -366,7 +366,7 @@ function routableView(view: string): boolean {
 }
 
 /** The views that read one window per page; the others page locally. */
-const PAGED_VIEWS = new Set(["subscribed", "newest", "trending"]);
+const PAGED_VIEWS = new Set(["subscribed", "newest", "trending", "cached"]);
 
 /**
  * The views whose address carries the list's page (`?p=`).
@@ -397,7 +397,15 @@ const SORT_VIEWS = new Set([...MODE_VIEWS, ...ENTITY_VIEWS]);
  * without it a deep link (or a source picked on the page) would fall back to
  * the settings' first source between typing a term and submitting it.
  */
-const SOURCE_VIEWS = new Set([...PAGED_VIEWS, "performers", "search"]);
+// Deliberately not spread from PAGED_VIEWS: the cached list spans every source,
+// so its address names none. `performers` and `search` do name one.
+const SOURCE_VIEWS = new Set([
+  "subscribed",
+  "newest",
+  "trending",
+  "performers",
+  "search",
+]);
 
 /** The address a view is shown at, the page and the filters included. */
 /**
