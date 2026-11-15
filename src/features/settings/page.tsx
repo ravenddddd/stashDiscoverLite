@@ -7,15 +7,12 @@ import { DatabaseSection } from "./database";
 import { PluginSettingsSection } from "./sections/plugin";
 import { SyncSection } from "./sections/sync";
 import { IgnoredEntitiesSection } from "./sections/ignored";
-import { FavoritesSection } from "./sections/favorites";
 import { React } from "@/ui/react";
 
 export function SettingsView(): unknown {
   return (
     <div className="sdl-dp-settings">
       <PluginSettingsSection />
-
-      <FavoritesSection />
 
       <SyncSection />
 

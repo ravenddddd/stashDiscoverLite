@@ -267,7 +267,6 @@
   "dp.entity.ignored.restore": "Restore",
   "dp.settings.ignored.heading": "Ignored entities",
   "dp.settings.ignored.empty": "Nothing is ignored.",
-  "dp.favorites.heading": "Favourites",
   "dp.favorites.setting": "Import favourites",
   "dp.favorites.hint": "Subscribe every performer, studio or tag you have favourited in Stash, in one go.",
   "dp.favorites.open": "Import…",

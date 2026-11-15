@@ -267,7 +267,6 @@
   "dp.entity.ignored.restore": "恢复",
   "dp.settings.ignored.heading": "已忽略的实体",
   "dp.settings.ignored.empty": "没有忽略任何实体。",
-  "dp.favorites.heading": "收藏",
   "dp.favorites.setting": "导入收藏",
   "dp.favorites.hint": "把你已在 Stash 中收藏（❤）的演员、工作室或标签一键设为订阅。",
   "dp.favorites.open": "导入…",

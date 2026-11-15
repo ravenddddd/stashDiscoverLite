@@ -34,6 +34,10 @@ import {
   RouterLink,
 } from "@/native/stash";
 import { SourceOrderList } from "../sources/source-order-list";
+import {
+  ImportFavoritesSection,
+  type ImportFavoritesResult,
+} from "@/features/entity/import-favorites";
 import { IndexerStatus } from "../sources/indexer-status";
 import { DownloaderStatus } from "../sources/downloader-status";
 import { ImportPathSetting } from "../import/import-path";
@@ -209,6 +213,22 @@ export function PluginSettingsSection(): unknown {
             }}
           />
         ) : null}
+
+        {/* The favourites importer writes subscriptions, so it is a row under
+            the source list it feeds, not a section of its own. */}
+        <ImportFavoritesSection
+          onDone={(result: ImportFavoritesResult) => {
+            discoverBridge().toast?.(
+              result.skipped
+                ? t("dp.favorites.doneSkipped", {
+                    n: result.subscribed,
+                    skipped: result.skipped,
+                  })
+                : t("dp.favorites.done", { n: result.subscribed })
+            );
+            reloadDatasets();
+          }}
+        />
 
         <Setting heading={t("dp.settings.sceneDefaults")}>
           {/* One row of scene defaults: the unreleased toggle, the read source

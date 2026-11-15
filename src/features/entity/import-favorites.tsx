@@ -375,9 +375,10 @@ export function ImportFavoritesDialog(props: {
 }
 
 /**
- * The settings section: one row with the button that opens the dialog, and
- * the dialog itself while it is open. `onDone` is the page's business — the
- * dialog reports what it wrote, the settings page says so and refreshes.
+ * The settings row: the heading and hint on the left, the button that opens
+ * the dialog on the right, and the dialog itself while it is open. `onDone` is
+ * the page's business — the dialog reports what it wrote, the settings page
+ * says so and refreshes.
  */
 export function ImportFavoritesSection(props: {
   onDone(result: ImportFavoritesResult): void;
