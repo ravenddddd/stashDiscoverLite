@@ -8,7 +8,7 @@
  * is replaced by the one class the button needs; the modifier type is the
  * local one from ./types.
  */
-import { Button, FormControl, FormGroup, React, useIntl } from "../stash";
+import { Button, FormGroup, React, useIntl } from "../stash";
 import { ModifierCriterion } from "./criterion";
 import type { CriterionModifier } from "./types";
 import { CriterionModifier as Modifier } from "./types";
@@ -48,27 +48,5 @@ export function ModifierSelectorButtons(props: IModifierSelect): unknown {
         </Button>
       ))}
     </FormGroup>
-  );
-}
-
-export function ModifierSelect(props: IModifierSelect): unknown {
-  const intl = useIntl();
-  const options = props.options ?? defaultOptions;
-
-  return (
-    <FormControl
-      as="select"
-      onChange={(e: { target: { value: string } }) =>
-        props.onChanged(e.target.value as CriterionModifier)
-      }
-      value={props.value}
-      className="btn-secondary modifier-selector"
-    >
-      {options.map((m) => (
-        <option key={m} value={m}>
-          {ModifierCriterion.getModifierLabel(intl, m)}
-        </option>
-      ))}
-    </FormControl>
   );
 }

@@ -8,8 +8,6 @@ observation of one moment, not a property of the row.
 
 from . import db, search, shuffle
 
-MAX_ROWS = 5000
-
 
 def replace(conn, endpoint, rows, now=None):
     """Store one page of a ranking; `rows` are `(scene_id, rank)` pairs."""

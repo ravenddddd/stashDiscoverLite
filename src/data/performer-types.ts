@@ -13,29 +13,6 @@ export interface StashIdLink {
   stash_id?: string | number | null;
 }
 
-/** A row from Stash's `findPerformers`, as this plugin uses it. */
-export interface LocalPerformerRecord {
-  id: string;
-  name?: string | null;
-  image_path?: string | null;
-  stash_ids?: StashIdLink[];
-  aliases?: string[];
-  // Detail fields are compared, never computed; their exact type does not
-  // matter, only whether they are empty.
-  gender?: unknown;
-  birthdate?: unknown;
-  death_date?: unknown;
-  country?: unknown;
-  ethnicity?: unknown;
-  hair_color?: unknown;
-  eye_color?: unknown;
-  height_cm?: unknown;
-  measurements?: unknown;
-  career_length?: unknown;
-  tattoos?: unknown;
-  piercings?: unknown;
-}
-
 /** A body modification as stash-box returns it. */
 export interface BodyModification {
   location: string;
@@ -65,26 +42,3 @@ export interface BoxPerformerProfile {
   aliases?: Array<string | null> | null;
   urls?: Array<string | { url?: string | null }> | null;
 }
-
-/** The fields a box may fill in on an existing local performer. */
-export interface PerformerDetailInput {
-  gender?: string;
-  birthdate?: string;
-  death_date?: string;
-  country?: string;
-  ethnicity?: string;
-  hair_color?: string;
-  eye_color?: string;
-  height_cm?: number;
-  measurements?: string;
-  career_length?: string;
-  tattoos?: string;
-  piercings?: string;
-}
-
-/** How a box performer was matched.
- *
- * `ambiguous` means several local performers share the name and none can be
- * ruled out by a same-source id; the caller must not guess.
- */
-export type PerformerMatch = "id" | "name" | "alias" | "ambiguous" | "new";

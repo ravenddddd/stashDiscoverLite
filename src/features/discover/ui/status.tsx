@@ -7,7 +7,6 @@ import { t } from "@/lib/i18n";
 import { pageState } from "../state";
 
 export { errText } from "@/lib/errors";
-export type { StateKind } from "@/ui/scene-list/state";
 export { StatePanel as StateBox } from "@/ui/scene-list/state";
 
 /**

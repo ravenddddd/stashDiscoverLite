@@ -9,7 +9,6 @@ from . import db
 # Guard rails for a malformed client. The browser already clips its snapshots
 # well below this, and one patch is a handful of ops.
 MAX_VALUE_CHARS = 20000
-MAX_OPS = 5000
 MAX_URLS = 10
 
 

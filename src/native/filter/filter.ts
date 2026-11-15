@@ -18,15 +18,6 @@ import { ListFilterOptions } from "./filter-options";
 import { SceneListFilterOptions } from "./scene-options";
 import type { CriterionType } from "./types";
 
-export interface IDecodedParams {
-  perPage?: number;
-  sortby?: string;
-  sortdir?: string;
-  q?: string;
-  p?: number;
-  c?: string[];
-}
-
 const DEFAULT_PARAMS = {
   sortDirection: "asc" as const,
   currentPage: 1,

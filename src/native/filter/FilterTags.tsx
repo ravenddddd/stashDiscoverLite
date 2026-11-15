@@ -23,22 +23,6 @@ import {
 import type { Criterion } from "./criterion";
 import { UnsupportedCriterion } from "./criterion";
 
-export function TagItem(props: {
-  className?: string;
-  onClick?: (event: unknown) => void;
-  children?: unknown;
-}): unknown {
-  return (
-    <Badge
-      className={`tag-item${props.className ? ` ${props.className}` : ""}`}
-      variant="secondary"
-      onClick={props.onClick}
-    >
-      {props.children}
-    </Badge>
-  );
-}
-
 export function FilterTag(props: {
   className?: string;
   label: unknown;

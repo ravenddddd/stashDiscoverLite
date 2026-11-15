@@ -16,7 +16,6 @@ import os
 
 from . import db
 
-STATUS_OK = "ok"
 DAY_MS = 24 * 60 * 60 * 1000
 
 

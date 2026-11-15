@@ -56,12 +56,3 @@ export interface BoxScene {
   tags: Array<{ id: string; name: string }>;
   images: BoxSceneImage[];
 }
-
-export interface BoxPerformer {
-  id: string | number;
-  name: string;
-  gender: "FEMALE" | "MALE" | null;
-  birth_date: string | null;
-  images: Array<{ url: string }>;
-  scene_count: number;
-}

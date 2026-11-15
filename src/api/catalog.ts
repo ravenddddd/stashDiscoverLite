@@ -281,17 +281,6 @@ export interface BoxPerformerProfile {
   disambiguation?: string;
 }
 
-/** One box performer's profile, as the sync stored it. */
-export interface CatalogPerformer {
-  id: string;
-  name: string;
-  image: string;
-  gender: string;
-  birth_date: string;
-  country: string;
-  aliases: string[];
-}
-
 /** A performer in the stored ranking. */
 export interface TrendPerformer {
   id: string;

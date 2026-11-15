@@ -148,13 +148,3 @@ export function sortItems<T extends DiscoverItemLike>(
   });
   return out;
 }
-
-/** The list narrowed by a search box, matching the same haystack. */
-export function filterItems<T extends DiscoverItemLike>(
-  list: readonly T[],
-  query: string
-): T[] {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return list.slice();
-  return list.filter((item) => itemHaystack(item).includes(needle));
-}

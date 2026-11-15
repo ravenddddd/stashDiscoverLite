@@ -89,8 +89,3 @@ export async function lookupStudios(
   }
   return out;
 }
-
-/** Only for tests: the cache is meant to last for the page. */
-export function resetStudioLinks(): void {
-  cache.clear();
-}

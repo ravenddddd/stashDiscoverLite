@@ -21,6 +21,8 @@ is 1:1 with Stash's own list pages. They are not written from scratch.
 3. Keep a header with the upstream path and revision, and a note for every
    adaptation.
 4. No MIT-only assumptions in these files; they are AGPL-3.0.
+5. Unused upstream exports are removed: the copy keeps only what the plugin
+   renders. Record it in the file's header when it is more than a symbol.
 
 ## What is copied and what is not
 

@@ -78,21 +78,3 @@ export interface IRangeValue<V> {
 
 export type INumberValue = IRangeValue<number>;
 export type IDateValue = IRangeValue<string>;
-
-export function criterionIsNumberValue(value: unknown): value is INumberValue {
-  return (
-    typeof value === "object" &&
-    !!value &&
-    "value" in value &&
-    "value2" in value
-  );
-}
-
-export function criterionIsDateValue(value: unknown): value is IDateValue {
-  return (
-    typeof value === "object" &&
-    !!value &&
-    "value" in value &&
-    "value2" in value
-  );
-}

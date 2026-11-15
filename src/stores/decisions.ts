@@ -18,14 +18,6 @@ export function decisionKey(endpoint: string, sceneId: string): string {
   return `${String(endpoint || "").toLowerCase()}:${String(sceneId || "").toLowerCase()}`;
 }
 
-/** Split a key back into its two parts. */
-export function decisionParts(key: string): { endpoint: string; id: string } {
-  const text = String(key || "");
-  const cut = text.lastIndexOf(":");
-  if (cut <= 0) return { endpoint: text, id: "" };
-  return { endpoint: text.slice(0, cut), id: text.slice(cut + 1) };
-}
-
 let kinds = new Map<string, DecisionKind>();
 /** When each decision was made — the lists' "marked" order. */
 let marks = new Map<string, number>();
@@ -119,14 +111,4 @@ export async function clear(
     }
     return { ok: false, key };
   }
-}
-
-/** Remove by key (the undo toast and the ignored manager hold keys). */
-export async function clearKey(
-  kind: DecisionKind,
-  key: string
-): Promise<{ ok: boolean }> {
-  const parts = decisionParts(key);
-  const result = await clear(kind, parts.endpoint, parts.id);
-  return { ok: result.ok };
 }

@@ -7,7 +7,6 @@ with a traceback and reported as an error too.
 """
 
 import importlib
-import os
 import sys
 
 from ..core import log, protocol
@@ -90,8 +89,3 @@ def main(plugin_dir, argv=None):
         # through it too or the frontend just waits for a timeout.
         protocol.emit_error("{}: {}".format(type(exc).__name__, exc))
         sys.exit(1)
-
-
-def plugin_root():
-    """The plugin directory (the parent of this package)."""
-    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
