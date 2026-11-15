@@ -7,7 +7,7 @@ import { boxNameForEndpoint } from "@/lib/box-name";
 import { entityStateListUrl } from "@/features/entity/native-list-link";
 import { discoverBridge } from "@/stores/discover-bridge";
 import type { BoxLike } from "@/config/boxes";
-import { SettingSection } from "../fields/setting-section";
+import { Setting } from "../fields/setting-section";
 
 /** `SelectSetting` from Stash: a `Form.Control` rendered as a select. */
 export function IgnoredCount(props: {
@@ -38,7 +38,13 @@ export function IgnoredCount(props: {
   );
 }
 
-export function IgnoredEntitiesSection(): unknown {
+/**
+ * What is ignored, counted per source, as the last block of the plugin card.
+ *
+ * It has no controls: each count links into Stash's own ignored list for that
+ * source, which is where the entity is dealt with.
+ */
+export function IgnoredEntities(): unknown {
   const [rows, setRows] = React.useState<EntityStateRow[] | null>(null);
 
   React.useEffect(() => {
@@ -77,9 +83,12 @@ export function IgnoredEntitiesSection(): unknown {
   );
 
   return (
-    <SettingSection heading={t("dp.settings.ignored.heading")}>
+    <>
+      <Setting heading={t("dp.settings.ignored.heading")} />
       {rows === null ? null : sources.length === 0 ? (
-        <p className="text-muted">{t("dp.settings.ignored.empty")}</p>
+        <p className="text-muted sdl-source-empty">
+          {t("dp.settings.ignored.empty")}
+        </p>
       ) : (
         <div className="sdl-source-list">
           {sources.map(([endpoint, counts]) => (
@@ -117,6 +126,6 @@ export function IgnoredEntitiesSection(): unknown {
           ))}
         </div>
       )}
-    </SettingSection>
+    </>
   );
 }

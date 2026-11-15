@@ -6,7 +6,6 @@ import { DatabaseSection } from "./database";
 
 import { PluginSettingsSection } from "./sections/plugin";
 import { SyncSection } from "./sections/sync";
-import { IgnoredEntitiesSection } from "./sections/ignored";
 import { React } from "@/ui/react";
 
 export function SettingsView(): unknown {
@@ -15,8 +14,6 @@ export function SettingsView(): unknown {
       <PluginSettingsSection />
 
       <SyncSection />
-
-      <IgnoredEntitiesSection />
 
       <RequestStatsSection />
 

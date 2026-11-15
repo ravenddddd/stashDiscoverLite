@@ -42,6 +42,7 @@ import { IndexerStatus } from "../sources/indexer-status";
 import { DownloaderStatus } from "../sources/downloader-status";
 import { ImportPathSetting } from "../import/import-path";
 import { ImportIdentifySetting } from "../import/import-identify";
+import { IgnoredEntities } from "./ignored";
 import {
   type AfterDecision,
   parseAfterDecision,
@@ -346,6 +347,9 @@ export function PluginSettingsSection(): unknown {
             </span>
           ) : null}
         </Setting>
+        {/* Last block of the card: what is ignored, counted per source. It is
+            a view of the sources above, so it lives with them. */}
+        <IgnoredEntities />
       </SettingSection>
 
       {/* A reading preference, kept in the plugin settings (config/modal-
