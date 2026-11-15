@@ -1731,6 +1731,49 @@ a.sdl-source-count:hover { color: var(--sdl-sx-tx1b); }
   font-size: 12px;
 }
 
+/* One control beside another in a settings row: the state word and its
+   button, separated from the next pair. */
+.sdl-dp-setting-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+/* The defaults rows: three fixed columns, so the buttons line up between
+   "Scene defaults" and "Performer defaults". */
+.sdl-dp-setting-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 160px);
+  gap: 0;
+}
+.sdl-dp-setting-grid .sdl-dp-setting-pair {
+  padding: 0 10px;
+}
+.sdl-dp-setting-grid .sdl-dp-setting-pair + .sdl-dp-setting-pair {
+  border-left: 1px solid var(--sdl-sx-ui3);
+}
+.sdl-dp-setting-grid .sdl-dp-setting-sep {
+  display: none;
+}
+@media (max-width: 760px) {
+  .sdl-dp-setting-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    width: 100%;
+  }
+  .sdl-dp-setting-grid .sdl-dp-setting-pair {
+    padding: 0;
+    width: 100%;
+  }
+  .sdl-dp-setting-grid .sdl-dp-setting-pair + .sdl-dp-setting-pair {
+    border-left: 0;
+    border-top: 1px solid var(--sdl-sx-ui3);
+    padding-top: 6px;
+  }
+}
+
 /* The settings statistics: a native heading row, label/value grids, the bare
    bar strip, the collapsible details and the scraper page's table look. */
 .sdl-setting-head {

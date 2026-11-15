@@ -169,15 +169,11 @@ export function PluginSettingsSection(): unknown {
   const perfFilter = defaultPerformerFilter(value);
   const cacheDefault = settingFlag(value.cachedOnly);
   // A wanted or ignored default makes every list read the decisions, so the
-  // cache row states that instead of offering a switch with no effect.
+  // switch is on and disabled. The label names what the list reads either way;
+  // the disabled state is what says it was not the reader's pick.
   const cacheForced = cacheOnlyForced(sceneDefault);
-  const cacheLabel = t(
-    cacheForced
-      ? "dp.cache.locked"
-      : cacheDefault
-        ? "dp.cache.on"
-        : "dp.cache.off"
-  );
+  const cacheOn = cacheForced || cacheDefault;
+  const cacheLabel = t(cacheOn ? "dp.cache.on" : "dp.cache.off");
 
   return (
     <>
@@ -214,142 +210,116 @@ export function PluginSettingsSection(): unknown {
           />
         ) : null}
 
-        <Setting heading={t("dp.settings.upcoming")}>
-          {/* Only draw the switch once the stored value is in: a click on a
-              placeholder renders the opposite of what the reader sees. */}
+        <Setting heading={t("dp.settings.sceneDefaults")}>
+          {/* One row of scene defaults: the unreleased toggle, the read source
+              and the scene filter's default state. */}
           {cfg ? (
-            // The same icon toggle as the toolbar's released filter, at the
-            // default layer: the word before it names the state, and the
-            // button's pressed look repeats it.
-            <span className="sdl-dp-setting-controls">
-              <span className="sdl-dp-setting-state">{upcomingLabel}</span>
-              <Button
-                variant={releasedOnly ? "primary" : "secondary"}
-                className="sdl-released-session"
-                aria-pressed={releasedOnly}
-                aria-label={upcomingLabel}
-                onClick={() => {
-                  save("includeUpcoming", !includeUpcoming);
-                  reloadDatasets();
-                }}
-              >
-                <Icon icon={faCalendarCheck} />
-              </Button>
-            </span>
-          ) : null}
-        </Setting>
-        <Setting
-          heading={t("dp.settings.cacheOnly")}
-          sub={t("dp.settings.cacheOnlyHint")}
-        >
-          {cfg ? (
-            <span className="sdl-dp-setting-controls">
-              <span className="sdl-dp-setting-state">{cacheLabel}</span>
-              <Button
-                variant={cacheForced || cacheDefault ? "primary" : "secondary"}
-                className="sdl-cache-toggle"
-                aria-pressed={cacheForced || cacheDefault}
-                aria-label={cacheLabel}
-                disabled={cacheForced}
-                onClick={() => {
-                  save("cachedOnly", !cacheDefault);
-                  reloadDatasets();
-                }}
-              >
-                <Icon icon={faHardDrive} />
-              </Button>
-            </span>
-          ) : null}
-        </Setting>
-        <Setting
-          heading={t("dp.settings.sceneFilter")}
-          sub={t("dp.settings.sceneFilterHint")}
-        >
-          {/* The tri-state filter's default layer: the word before the button
-              names it, the button's glyph and colour repeat it. */}
-          {cfg ? (
-            <span className="sdl-dp-setting-controls">
-              <span className="sdl-dp-setting-state">
-                {t(`state.${sceneDefault}`)}
+            <span className="sdl-dp-setting-controls sdl-dp-setting-grid">
+              <span className="sdl-dp-setting-pair">
+                <span className="sdl-dp-setting-state">{upcomingLabel}</span>
+                <Button
+                  variant={releasedOnly ? "primary" : "secondary"}
+                  className="sdl-released-session"
+                  aria-pressed={releasedOnly}
+                  aria-label={upcomingLabel}
+                  onClick={() => {
+                    save("includeUpcoming", !includeUpcoming);
+                    reloadDatasets();
+                  }}
+                >
+                  <Icon icon={faCalendarCheck} />
+                </Button>
               </span>
-              <Button
-                variant={STATE_LOOK[sceneDefault].variant}
-                className="sdl-state-toggle"
-                aria-label={t(`state.${sceneDefault}`)}
-                onClick={() => {
-                  save("sceneState", nextSceneState(sceneDefault));
-                  reloadDatasets();
-                }}
-              >
-                <Icon icon={STATE_LOOK[sceneDefault].icon} />
-              </Button>
+              <span className="sdl-dp-setting-sep" aria-hidden="true" />
+              <span className="sdl-dp-setting-pair">
+                <span className="sdl-dp-setting-state">{cacheLabel}</span>
+                <Button
+                  variant={cacheOn ? "primary" : "secondary"}
+                  className="sdl-cache-toggle"
+                  aria-pressed={cacheOn}
+                  aria-label={t("dp.settings.readingAria", {
+                    state: cacheLabel,
+                  })}
+                  disabled={cacheForced}
+                  onClick={() => {
+                    save("cachedOnly", !cacheDefault);
+                    reloadDatasets();
+                  }}
+                >
+                  <Icon icon={faHardDrive} />
+                </Button>
+              </span>
+              <span className="sdl-dp-setting-sep" aria-hidden="true" />
+              <span className="sdl-dp-setting-pair">
+                <span className="sdl-dp-setting-state">
+                  {t(`state.${sceneDefault}`)}
+                </span>
+                <Button
+                  variant={STATE_LOOK[sceneDefault].variant}
+                  className="sdl-state-toggle"
+                  aria-label={t(`state.${sceneDefault}`)}
+                  onClick={() => {
+                    save("sceneState", nextSceneState(sceneDefault));
+                    reloadDatasets();
+                  }}
+                >
+                  <Icon icon={STATE_LOOK[sceneDefault].icon} />
+                </Button>
+              </span>
             </span>
           ) : null}
         </Setting>
-        <Setting
-          heading={t("dp.settings.perfGender")}
-          sub={t("dp.settings.perfGenderHint")}
-        >
-          {/* The performers page's gender bucket default. The toolbar's
-              control cycles the same three values. */}
+        <Setting heading={t("dp.settings.performerDefaults")}>
+          {/* The performers page's two filters, one row: the gender bucket
+              and the other-genders switch, then the library switch. */}
           {cfg ? (
-            <span className="sdl-dp-setting-controls">
-              <span className="sdl-dp-setting-state">
-                {genderLabel(perfFilter.gender)}
+            <span className="sdl-dp-setting-controls sdl-dp-setting-grid">
+              <span className="sdl-dp-setting-pair">
+                <span className="sdl-dp-setting-state">
+                  {genderLabel(perfFilter.gender)}
+                </span>
+                <PerformerGenderButton
+                  gender={perfFilter.gender}
+                  onSelect={(gender) => {
+                    save("perfGender", gender);
+                    reloadDatasets();
+                  }}
+                />
               </span>
-              <PerformerGenderButton
-                gender={perfFilter.gender}
-                onSelect={(gender) => {
-                  save("perfGender", gender);
-                  reloadDatasets();
-                }}
-              />
-            </span>
-          ) : null}
-        </Setting>
-        <Setting
-          heading={t("dp.settings.perfTrans")}
-          sub={t("dp.settings.perfTransHint")}
-        >
-          {cfg ? (
-            <span className="sdl-dp-setting-controls">
-              <span className="sdl-dp-setting-state">
-                {t(
-                  perfFilter.trans
-                    ? "dp.perfFilter.trans.on"
-                    : "dp.perfFilter.trans.off"
-                )}
+              <span className="sdl-dp-setting-sep" aria-hidden="true" />
+              <span className="sdl-dp-setting-pair">
+                <span className="sdl-dp-setting-state">
+                  {t(
+                    perfFilter.trans
+                      ? "dp.settings.trans.on"
+                      : "dp.settings.trans.off"
+                  )}
+                </span>
+                <PerformerTransButton
+                  trans={perfFilter.trans}
+                  onSelect={(trans) => {
+                    save("perfTrans", trans);
+                    reloadDatasets();
+                  }}
+                />
               </span>
-              <PerformerTransButton
-                trans={perfFilter.trans}
-                onSelect={(trans) => {
-                  save("perfTrans", trans);
-                  reloadDatasets();
-                }}
-              />
-            </span>
-          ) : null}
-        </Setting>
-        <Setting
-          heading={t("dp.settings.perfLib")}
-          sub={t("dp.settings.perfLibHint")}
-        >
-          {cfg ? (
-            <span className="sdl-dp-setting-controls">
-              <span className="sdl-dp-setting-state">
-                {t(
-                  perfFilter.lib
-                    ? "dp.perfFilter.lib.on"
-                    : "dp.perfFilter.lib.off"
-                )}
+              <span className="sdl-dp-setting-sep" aria-hidden="true" />
+              <span className="sdl-dp-setting-pair">
+                <span className="sdl-dp-setting-state">
+                  {t(
+                    perfFilter.lib
+                      ? "dp.settings.lib.on"
+                      : "dp.settings.lib.off"
+                  )}
+                </span>
+                <PerformerLibraryButton
+                  lib={perfFilter.lib}
+                  onSelect={(lib) => {
+                    save("perfLib", lib);
+                    reloadDatasets();
+                  }}
+                />
               </span>
-              <PerformerLibraryButton
-                lib={perfFilter.lib}
-                onSelect={(lib) => {
-                  save("perfLib", lib);
-                  reloadDatasets();
-                }}
-              />
             </span>
           ) : null}
         </Setting>

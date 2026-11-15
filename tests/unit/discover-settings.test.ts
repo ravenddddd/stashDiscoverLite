@@ -164,20 +164,25 @@ describe("renderSettings", () => {
     // cache row says so instead of offering a switch with no effect.
     stubSettings({ sceneState: "wanted" });
     const content = await renderLoaded();
-    const locked = settingRow(content, "Cache only")?.querySelector(
-      "button"
+    const locked = settingRow(content, "Scene defaults")?.querySelector(
+      ".sdl-cache-toggle"
     ) as HTMLButtonElement;
     expect(locked.disabled).toBe(true);
     expect(locked.className).toContain("btn-primary");
-    expect(locked.getAttribute("aria-label")).toBe(
-      "Cache only: this list reads the cache"
-    );
+    // The word still says what the list reads; only the disabled state says
+    // the reader did not pick it.
+    expect(
+      locked
+        .closest(".sdl-dp-setting-pair")
+        ?.querySelector(".sdl-dp-setting-state")?.textContent
+    ).toBe("Cached");
+    expect(locked.getAttribute("aria-label")).toBe("Read: Cached");
 
     // Back to the normal default: the stored cache answer returns.
     stubSettings({});
     const plain = await renderLoaded();
-    const live = settingRow(plain, "Cache only")?.querySelector(
-      "button"
+    const live = settingRow(plain, "Scene defaults")?.querySelector(
+      ".sdl-cache-toggle"
     ) as HTMLButtonElement;
     expect(live.disabled).toBe(false);
     expect(live.className).toContain("btn-secondary");

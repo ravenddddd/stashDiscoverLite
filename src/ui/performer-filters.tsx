@@ -13,7 +13,7 @@ import type {
   PerformerGender,
 } from "@/config/performer-filter";
 import { nextPerformerGender } from "@/config/performer-filter";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   Button,
   faBox,
@@ -38,7 +38,11 @@ const GENDER_ICON = {
 export function genderLabel(gender: PerformerGender): string {
   if (gender === "both") return t("dp.perfFilter.gender.both");
   return t("dp.perfFilter.gender.only", {
-    name: tn(`gender_types.${gender === "female" ? "FEMALE" : "MALE"}`),
+    name: t(
+      gender === "female"
+        ? "dp.perfFilter.gender.female"
+        : "dp.perfFilter.gender.male"
+    ),
   });
 }
 
