@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import enCatalog from "../../src/messages/en-GB.json";
+import enCatalog from "../../src/messages/en-GB.jsonc";
 
 /**
  * The rule the catalogs exist for: moved modules ask for keys, they never

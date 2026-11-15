@@ -745,12 +745,19 @@ class ProtocolTest(unittest.TestCase):
         from backend.core.messages import PARAMS
 
         catalog = json.loads(
-            (
-                pathlib.Path(__file__).resolve().parents[2]
-                / "src"
-                / "messages"
-                / "en-GB.json"
-            ).read_text(encoding="utf-8")
+            "\n".join(
+                line
+                for line in (
+                    pathlib.Path(__file__).resolve().parents[2]
+                    / "src"
+                    / "messages"
+                    / "en-GB.jsonc"
+                )
+                .read_text(encoding="utf-8")
+                .splitlines()
+                # The catalogs are JSONC: comments are full-line `//` notes.
+                if not line.lstrip().startswith("//")
+            )
         )
         keys = {
             key[len("server."):]

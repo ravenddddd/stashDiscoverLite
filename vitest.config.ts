@@ -1,5 +1,28 @@
 import path from "node:path";
+import { parse, printParseErrorCode, type ParseError } from "jsonc-parser";
 import { defineConfig } from "vitest/config";
+
+/**
+ * `.jsonc` message catalogs. Vite's JSON plugin only reads strict JSON, so the
+ * file is parsed here and handed over as a module; the build has the same
+ * plugin for esbuild.
+ */
+const jsonc = {
+  name: "jsonc",
+  enforce: "pre" as const,
+  transform(code: string, id: string) {
+    if (!id.replace(/\?.*$/, "").endsWith(".jsonc")) return null;
+    const errors: ParseError[] = [];
+    const value = parse(code, errors, { allowTrailingComma: true });
+    if (errors.length) {
+      const first = errors[0];
+      throw new Error(
+        `${id}: ${first ? printParseErrorCode(first.error) : "parse error"} at offset ${first?.offset ?? 0}`
+      );
+    }
+    return { code: `export default ${JSON.stringify(value)};`, map: null };
+  },
+};
 
 /**
  * Unit and artifact tests only. End-to-end tests live in tests/e2e and are run
@@ -7,6 +30,7 @@ import { defineConfig } from "vitest/config";
  * this config so `pnpm test` never needs a server.
  */
 export default defineConfig({
+  plugins: [jsonc],
   // The one substitution build.mjs makes. Tests use a fixed repository so
   // they never depend on this checkout's `origin`; the artifact test reads
   // the real bundle instead.

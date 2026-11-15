@@ -1,3 +1,4 @@
+// Interface strings. This file is JSONC: full-line comments are allowed. See src/lib/i18n.ts.
 {
   "card.ignored": "已忽略",
   "card.preview": "预告",

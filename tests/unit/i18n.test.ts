@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { IntlMessageFormat } from "intl-messageformat";
-import enCatalog from "../../src/messages/en-GB.json";
-import jaCatalog from "../../src/messages/ja-JP.json";
-import zhCNCatalog from "../../src/messages/zh-CN.json";
-import zhTWCatalog from "../../src/messages/zh-TW.json";
+import enCatalog from "../../src/messages/en-GB.jsonc";
+import jaCatalog from "../../src/messages/ja-JP.jsonc";
+import zhCNCatalog from "../../src/messages/zh-CN.jsonc";
+import zhTWCatalog from "../../src/messages/zh-TW.jsonc";
 import {
   getLocale,
   type IntlLibraryLike,

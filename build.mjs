@@ -18,10 +18,11 @@
  * does not parse does not load at all, and the failure is silent until the page
  * is reloaded.
  */
-import { buildSync } from "esbuild";
+import { build } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 import { load } from "js-yaml";
+import { parse, printParseErrorCode } from "jsonc-parser";
 import { repoFor, schemaDocUrlFrom } from "./tools/repo.mjs";
 
 const ROOT = import.meta.dirname;
@@ -71,6 +72,33 @@ if (!repo) {
   process.exit(1);
 }
 
+/**
+ * `.jsonc` message catalogs: strict JSON plus comments, so a string can say
+ * where it came from. esbuild's JSON loader rejects the comments, so the file
+ * is parsed here and handed over as a module.
+ */
+const jsonc = {
+  name: "jsonc",
+  setup(build) {
+    build.onLoad({ filter: /\.jsonc$/ }, (args) => {
+      const source = fs.readFileSync(args.path, "utf8");
+      const errors = [];
+      const value = parse(source, errors, { allowTrailingComma: true });
+      if (errors.length) {
+        return {
+          errors: errors.map((error) => ({
+            text: `${args.path}: ${printParseErrorCode(error.error)} at offset ${error.offset}`,
+          })),
+        };
+      }
+      return {
+        contents: `export default ${JSON.stringify(value)};`,
+        loader: "js",
+      };
+    });
+  },
+};
+
 /** The options both scripts share. */
 const common = {
   bundle: true,
@@ -102,9 +130,10 @@ const common = {
   },
   // The same tsconfig the type-checker reads, so both agree on the target.
   tsconfig: path.join(ROOT, "tsconfig.json"),
+  plugins: [jsonc],
 };
 
-buildSync({
+await build({
   ...common,
   entryPoints: [path.join(SRC, "main.ts")],
   outfile: path.join(DIST, BUNDLE),

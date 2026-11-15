@@ -1,7 +1,7 @@
 /**
  * Message catalogs and the locale Stash reports.
  *
- * Text lives in `src/messages/<locale>.json`, keyed by a dotted path
+ * Text lives in `src/messages/<locale>.jsonc`, keyed by a dotted path
  * (`error.timeout`, `panel.loading`). Code asks for a key; it never holds a
  * language pair. A key missing from the chosen catalog reads English rather
  * than showing the key.
@@ -27,10 +27,10 @@
  * already has the language. A language changed later re-renders the bridge,
  * which then fires `sdl:locale-changed` for the parts that draw themselves.
  */
-import enGB from "../messages/en-GB.json";
-import jaJP from "../messages/ja-JP.json";
-import zhCN from "../messages/zh-CN.json";
-import zhTW from "../messages/zh-TW.json";
+import enGB from "../messages/en-GB.jsonc";
+import jaJP from "../messages/ja-JP.jsonc";
+import zhCN from "../messages/zh-CN.jsonc";
+import zhTW from "../messages/zh-TW.jsonc";
 
 export const LOCALE_CHANGED_EVENT = "sdl:locale-changed";
 
