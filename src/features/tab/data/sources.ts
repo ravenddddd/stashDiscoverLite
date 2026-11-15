@@ -11,7 +11,7 @@ import { sceneStateQuery } from "@/config/scene-state";
 import { prefetchImages } from "@/lib/image-cache";
 import { sortMissingScenes } from "@/data/scenes";
 import { sortNeedsCache } from "@/config/sort";
-import { filterFromPage } from "@/ui/scene-filter/host";
+import { filterFromPage, filterNeedsCache } from "@/ui/scene-filter/host";
 import { isIgnored, kindOf, markedAt } from "@/stores/decisions";
 import { sessionState as _state } from "@/features/tab/state/session";
 import {
@@ -59,7 +59,7 @@ export function tabCacheOnly(): boolean {
     _state.cacheOnly ||
     tabSortImplied() ||
     !!(_state.searchQuery || "").trim() ||
-    _state.criteria.length > 0
+    filterNeedsCache({ criteria: _state.criteria })
   );
 }
 
@@ -215,7 +215,6 @@ function applyPage(result: CatalogTabPage): void {
   _state.tabTotal = result.total;
   _state.tabComplete = result.complete;
   _state.tabStored = result.stored;
-  _state.tabPages = result.pages;
   _state.tabFetchedAt = result.fetchedAt;
   // The status line's count: the rows this read answered for, which is what
   // the filter and the pager above it describe.
@@ -256,7 +255,6 @@ export async function confirmTabHead(): Promise<boolean> {
   // The head moved: everything the counters say came with it.
   _state.tabTotal = result.total;
   _state.tabStored = result.stored;
-  _state.tabPages = result.pages;
   _state.tabFetchedAt = result.fetchedAt;
   _state.tabComplete = result.complete;
   _state.filteredCount = result.count;

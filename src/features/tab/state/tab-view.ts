@@ -47,13 +47,11 @@ export interface ToolbarView {
 export interface FooterView {
   visible: boolean;
   page: number;
-  pageCount: number;
   knownPages: number;
   total: number;
   perPage: number;
   /** Rows the stored source pages hold, against the list's size. */
   cached: number;
-  reach: number;
   /** The stored pages cover the whole list. */
   complete: boolean;
   /** When the head was last confirmed against the source. */
@@ -95,12 +93,10 @@ interface TabViewStore extends TabViewState {
 const EMPTY_FOOTER: FooterView = {
   visible: false,
   page: 1,
-  pageCount: 1,
   knownPages: 1,
   total: 0,
   perPage: 40,
   cached: 0,
-  reach: 0,
   complete: false,
   confirmedAt: 0,
   loading: false,

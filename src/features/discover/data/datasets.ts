@@ -20,7 +20,7 @@ import { prefetchImages } from "@/lib/image-cache";
 import { resolveCacheOnly } from "@/config/cache-preference";
 import { searchNeedsCache } from "@/config/search";
 import { sortNeedsCache } from "@/config/sort";
-import { filterFromPage } from "@/ui/scene-filter/host";
+import { filterFromPage, filterNeedsCache } from "@/ui/scene-filter/host";
 import { resolveIncludeUpcoming } from "@/config/released-preference";
 import {
   effectiveSceneState,
@@ -358,7 +358,7 @@ export function resolveBase(): Promise<DiscoverBase> {
           dir: pageState.sortDir,
         }) ||
         searchNeedsCache(pageState.view, pageState.search) ||
-        pageState.criteria.length > 0 ||
+        filterNeedsCache({ criteria: pageState.criteria }) ||
         resolveCacheOnly(yml, currentSearch()),
     };
   });

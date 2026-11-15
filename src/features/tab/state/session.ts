@@ -112,7 +112,6 @@ export interface SessionState {
   tabStored: number;
   /** A page read (or the whole-list read behind one) is in flight. */
   pageLoading: boolean;
-  tabPages: number;
   tabFetchedAt: number;
   /** Rows the ignore filter took out of the current read. */
   /** Rows the current read returned after all filters (paged mode total). */
@@ -155,7 +154,6 @@ export const sessionState: SessionState = {
   tabComplete: false,
   tabStored: 0,
   pageLoading: false,
-  tabPages: 0,
   tabFetchedAt: 0,
   filteredCount: 0,
 };

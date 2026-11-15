@@ -212,7 +212,7 @@ def _fill(template, ctx):
     return _PLACEHOLDER_RE.sub(repl, str(template or ""))
 
 
-def _http(url, headers=None, ajax=False, public=False):
+def _http(url, headers=None, ajax=False):
     extra = dict(headers or {})
     if ajax:
         extra.setdefault("X-Requested-With", "XMLHttpRequest")
@@ -310,7 +310,6 @@ def _fetch(rule, spec, ctx):
             url,
             headers=headers,
             ajax=request.get("ajax") is True,
-            public=request.get("public") is True,
         )
     if key:
         cache[key] = body

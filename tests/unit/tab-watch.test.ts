@@ -15,7 +15,6 @@ beforeEach(() => {
     tabOwned: 20,
     tabComplete: true,
     tabStored: 100,
-    tabPages: 1,
     pageLoading: true,
   });
 });
@@ -33,7 +32,6 @@ describe("resetPerformerState", () => {
     expect(sessionState.tabOwned).toBe(0);
     expect(sessionState.tabComplete).toBe(false);
     expect(sessionState.tabStored).toBe(0);
-    expect(sessionState.tabPages).toBe(0);
     expect(sessionState.pageLoading).toBe(false);
   });
 });

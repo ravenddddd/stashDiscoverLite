@@ -149,7 +149,6 @@ beforeEach(() => {
     tabOwned: 0,
     tabOwnedKnown: true,
     tabCeiling: null,
-    tabPages: 0,
     tabFetchedAt: 0,
     filteredCount: 0,
   });
@@ -237,7 +236,6 @@ describe("publishing", () => {
 
     expect(getTabView().footer).toMatchObject({
       cached: 198,
-      reach: 200,
       complete: false,
       confirmedAt: 1_700_000_000_000,
     });
@@ -357,9 +355,8 @@ describe("the pane", () => {
     sessionState.perPage = 40;
     renderTabContent();
 
-    expect(getTabView().footer.pageCount).toBe(250);
-    // A jump stops at the loaded edge; "next" still walks past it.
     expect(getTabView().footer.knownPages).toBe(50);
+    // A jump stops at the loaded edge; "next" still walks past it.
   });
 
   it("lets the search read the store while the filmography is paged", () => {

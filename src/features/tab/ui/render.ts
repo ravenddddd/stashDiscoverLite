@@ -54,7 +54,6 @@ export function renderTabContent(): void {
     pageItems = filtered;
   }
 
-  const pageCount = Math.max(1, Math.ceil(total / _state.perPage));
   // How far the pager's jumps may go: the pages the stored rows cover whole.
   // A jump past them is a read that walks the source for a slice it cannot
   // reach (the walk stops at the stream's ceiling and the page comes back
@@ -101,12 +100,10 @@ export function renderTabContent(): void {
     footer: {
       visible: true,
       page: _state.currentPage,
-      pageCount,
       knownPages,
       total,
       perPage: _state.perPage,
       cached: _state.filteredCount,
-      reach: total,
       complete: local,
       confirmedAt: _state.tabFetchedAt,
       // A page read, or the first read of the entity: the pane shows Stash's
