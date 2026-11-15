@@ -35,9 +35,7 @@ export default defineConfig({
   // they never depend on this checkout's `origin`; the artifact test reads
   // the real bundle instead.
   define: {
-    __SDL_SCHEMA_DOC__: JSON.stringify(
-      "https://example.test/repo/blob/main/doc/schema.md"
-    ),
+    __SDL_REPO__: JSON.stringify("https://example.test/repo"),
   },
   resolve: {
     // Mirrors tsconfig's `paths` and build.mjs's alias.

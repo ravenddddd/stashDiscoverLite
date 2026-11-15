@@ -5,8 +5,3 @@ export function repoFor(
   root: string,
   manifestUrl: string | null | undefined
 ): string | null;
-export function schemaDocUrlFrom(repo: string | null | undefined): string;
-export function schemaDocUrl(
-  root: string,
-  manifestUrl: string | null | undefined
-): string;

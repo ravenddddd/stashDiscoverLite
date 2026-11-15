@@ -135,10 +135,11 @@ describe("the bundles", () => {
     );
     const url = String(manifest.url ?? "");
     expect(url).toMatch(/^https:\/\/[^/]+\/[^/]+\/[^/]+$/);
-    expect(
-      bundle.includes(`${url}/blob/main/doc/schema.md`) ||
-        bundle.includes(`${url}/-/blob/main/doc/schema.md`)
-    ).toBe(true);
+    // The build substitutes the repository only; the file links are composed
+    // in the front end (src/lib/repo-url.ts).
+    expect(bundle.includes(url)).toBe(true);
+    expect(bundle).toContain("doc/schema.md");
+    expect(bundle).toContain("README.md#docker--linux");
   });
 
   it("parses as a script", () => {

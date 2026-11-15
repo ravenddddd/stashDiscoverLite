@@ -1,17 +1,14 @@
 // @vitest-environment node
 /**
- * The documentation link's derivation.
+ * The repository a build reports, and the file links the front end derives
+ * from it.
  *
- * The build substitutes this URL (see build.mjs), so what a fork ships depends
- * entirely on how a remote is read: ssh and https forms, a trailing `.git`, a
- * port, and GitLab's `/-/blob/` path.
+ * The build substitutes only the repository (see build.mjs); the schema and
+ * setup links are composed in src/lib/repo-url.ts, so this covers both the
+ * remote parsing and the GitLab/GitHub path difference.
  */
-import {
-  repoFor,
-  repoFromUrl,
-  schemaDocUrl,
-  schemaDocUrlFrom,
-} from "../../tools/repo.mjs";
+import { repoFileUrl } from "@/lib/repo-url";
+import { repoFor, repoFromUrl } from "../../tools/repo.mjs";
 import { describe, expect, it } from "vitest";
 
 describe("repoFromUrl", () => {
@@ -34,22 +31,21 @@ describe("repoFromUrl", () => {
   });
 });
 
-describe("schemaDocUrl", () => {
-  it("links the repository's schema doc", () => {
-    expect(schemaDocUrl("/nonexistent", "https://github.com/owner/repo")).toBe(
+describe("repoFileUrl", () => {
+  it("links a GitHub file on main", () => {
+    expect(repoFileUrl("https://github.com/owner/repo", "doc/schema.md")).toBe(
       "https://github.com/owner/repo/blob/main/doc/schema.md"
     );
   });
 
-  it("uses GitLab's blob path on GitLab", () => {
-    expect(schemaDocUrl("/nonexistent", "git@gitlab.com:owner/repo.git")).toBe(
-      "https://gitlab.com/owner/repo/-/blob/main/doc/schema.md"
-    );
+  it("uses GitLab's blob path", () => {
+    expect(
+      repoFileUrl("https://gitlab.com/owner/repo", "README.md#docker--linux")
+    ).toBe("https://gitlab.com/owner/repo/-/blob/main/README.md#docker--linux");
   });
 
-  it("carries no link when neither a remote nor a manifest url resolves", () => {
-    expect(schemaDocUrl("/nonexistent", "")).toBe("");
-    expect(schemaDocUrlFrom("")).toBe("");
+  it("carries no link without a repository", () => {
+    expect(repoFileUrl("", "doc/schema.md")).toBe("");
   });
 });
 

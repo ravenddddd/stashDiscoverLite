@@ -2465,4 +2465,20 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   visibility: hidden;
 }
 
+/* The only page the plugin has when its Python backend did not start. */
+.sdl-backend-missing {
+  margin: 2rem auto;
+  max-width: 720px;
+  padding: 0 1rem;
+}
+.sdl-backend-missing-path {
+  margin-top: 0.5rem;
+}
+.sdl-backend-missing-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
 

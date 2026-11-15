@@ -6,7 +6,12 @@ vi.mock("@/api/stash", () => ({
   callGQL: (...args: unknown[]) => callGQL(...args),
 }));
 
-import { pluginErrorMessage, runPluginOp, serverText } from "@/api/plugin-op";
+import {
+  isMissingPython,
+  pluginErrorMessage,
+  runPluginOp,
+  serverText,
+} from "@/api/plugin-op";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -31,6 +36,38 @@ describe("runPluginOp", () => {
     await runPluginOp({ mode: "search", query: "SSIS-001" });
     const args = callGQL.mock.calls[0]?.[1] as { a: Record<string, unknown> };
     expect(args.a).toEqual({ mode: "search", query: "SSIS-001" });
+  });
+});
+
+describe("isMissingPython", () => {
+  it("recognises the shell fallback Stash reaches for", () => {
+    expect(
+      isMissingPython(
+        new Error("fork/exec /usr/bin/python: no such file or directory")
+      )
+    ).toBe(true);
+  });
+
+  it("recognises the resolver's own error", () => {
+    expect(
+      isMissingPython(
+        new Error(
+          'python executable not in PATH: exec: "python": executable file not found in $PATH'
+        )
+      )
+    ).toBe(true);
+  });
+
+  it("leaves other failures alone", () => {
+    expect(isMissingPython(new Error("BoxError: timeout"))).toBe(false);
+  });
+
+  it("turns the failure into the catalog's sentence", () => {
+    expect(
+      pluginErrorMessage(
+        new Error("fork/exec /usr/bin/python: no such file or directory")
+      )
+    ).toContain("Plugin backend did not start");
   });
 });
 

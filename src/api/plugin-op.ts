@@ -60,12 +60,11 @@ function parseServerMessage(raw: string): ServerMessage | null {
   return null;
 }
 
-/** The backend's message from a failed op, before it is turned into words. */
-function pluginServerMessage(error: unknown): ServerMessage | null {
+/** The first sentence of a failed op, before any catalog lookup. */
+function errorText(error: unknown): string {
   const raw = String(
     (error as { message?: unknown } | null)?.message ?? error ?? ""
   );
-  let message = raw;
   try {
     const parsed = JSON.parse(raw) as Array<{ message?: string }> | unknown;
     if (
@@ -73,12 +72,17 @@ function pluginServerMessage(error: unknown): ServerMessage | null {
       parsed.length &&
       typeof parsed[0]?.message === "string"
     ) {
-      message = parsed[0].message;
+      return parsed[0].message;
     }
   } catch {
     // Not JSON: the message was already a sentence.
   }
-  return parseServerMessage(message);
+  return raw;
+}
+
+/** The backend's message from a failed op, before it is turned into words. */
+function pluginServerMessage(error: unknown): ServerMessage | null {
+  return parseServerMessage(errorText(error));
 }
 
 /**
@@ -92,6 +96,23 @@ export function pluginErrorCode(error: unknown): string | null {
 }
 
 /**
+ * Whether the failure is Stash being unable to start a Python interpreter.
+ *
+ * Stash logs the resolver's own error and then runs the manifest's `python`
+ * anyway, so what reaches the page is usually the shell's "executable file not
+ * found"; the resolver's spelling is accepted too, in case that changes.
+ */
+export function isMissingPython(error: unknown): boolean {
+  const message = errorText(error);
+  return (
+    /python/i.test(message) &&
+    /executable file not found|no such file or directory|python executable not in PATH/i.test(
+      message
+    )
+  );
+}
+
+/**
  * A plugin failure as one sentence.
  *
  * `callGQL` throws GraphQL's error array JSON-stringified, which is unreadable
@@ -101,23 +122,7 @@ export function pluginErrorCode(error: unknown): string | null {
  * a bug report needs.
  */
 export function pluginErrorMessage(error: unknown): string {
-  const raw = String(
-    (error as { message?: unknown } | null)?.message ?? error ?? ""
-  );
-  let message = raw;
-  try {
-    const parsed = JSON.parse(raw) as Array<{ message?: string }> | unknown;
-    if (
-      Array.isArray(parsed) &&
-      parsed.length &&
-      typeof parsed[0]?.message === "string"
-    ) {
-      message = parsed[0].message;
-    }
-  } catch {
-    // Not JSON: the message was already a sentence.
-  }
-
+  const message = errorText(error);
   const serverMessage = parseServerMessage(message);
   if (serverMessage) {
     const text = t(`server.${serverMessage.code}`, serverMessage.params);
@@ -125,10 +130,7 @@ export function pluginErrorMessage(error: unknown): string {
     return serverMessage.code;
   }
 
-  if (
-    /executable file not found|no such file or directory/i.test(message) &&
-    /python/i.test(message)
-  ) {
+  if (isMissingPython(error)) {
     return t("error.pluginNoPython");
   }
   if (/exit status \d+/.test(message)) {

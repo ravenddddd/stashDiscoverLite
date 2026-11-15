@@ -13,7 +13,10 @@
  */
 import { callGQL } from "@/api/stash";
 import { DISCOVER_PATH } from "@/constants";
+import { useBackendHealth } from "@/stores/backend-health";
 import { LightboxBridge } from "@/ui/lightbox";
+import { StatePanel } from "@/ui/scene-list/state";
+import { BackendMissing } from "./backend-missing";
 import { Page } from "./page";
 import { t } from "@/lib/i18n";
 import {
@@ -236,6 +239,11 @@ export function installDiscoverEntry(): void {
     const location = useLocation ? useLocation() : undefined;
     // biome-ignore lint/correctness/useHookAtTopLevel: same as above.
     const history = useHistory ? useHistory() : undefined;
+    // The plugin's data path is the backend: without it the page has nothing
+    // to show and must not draw its own chrome around an empty list.
+    const health = useBackendHealth((state) => state.health);
+    if (health === "missing") return <BackendMissing />;
+    if (health === "unknown") return <StatePanel kind="loading" />;
 
     return <Page location={location} history={history} />;
   }

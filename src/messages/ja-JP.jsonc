@@ -1,5 +1,11 @@
 // Interface strings. This file is JSONC: full-line comments are allowed. See src/lib/i18n.ts.
 {
+  "backend.missing.title": "プラグインのバックエンドが起動しませんでした",
+  "backend.missing.body": "Stash が Python 3 を見つけられません。プラグインのバックエンドは Python 3 に依存しています。",
+  "backend.missing.path": "Stash の Python Path: {path}",
+  "backend.missing.pathUnset": "Stash の Python Path は未設定です。",
+  "backend.missing.settings": "Stash の設定を開く",
+  "backend.missing.readme": "セットアップ手順",
   "card.ignored": "無視済み",
   "card.preview": "予告",
   "card.rating": "評価",

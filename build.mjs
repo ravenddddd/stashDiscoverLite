@@ -23,7 +23,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { load } from "js-yaml";
 import { parse, printParseErrorCode } from "jsonc-parser";
-import { repoFor, schemaDocUrlFrom } from "./tools/repo.mjs";
+import { repoFor } from "./tools/repo.mjs";
 
 const ROOT = import.meta.dirname;
 const SRC = path.join(ROOT, "src");
@@ -102,7 +102,7 @@ const jsonc = {
 /** The options both scripts share. */
 const common = {
   bundle: true,
-  define: { __SDL_SCHEMA_DOC__: JSON.stringify(schemaDocUrlFrom(repo)) },
+  define: { __SDL_REPO__: JSON.stringify(repo) },
   // A plain script, not a module: Stash loads plugin files with a <script> tag,
   // so a module's top-level import/export would not parse there.
   format: "iife",

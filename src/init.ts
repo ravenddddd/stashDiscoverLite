@@ -19,6 +19,7 @@ import {
 import { setupObservers } from "./features/tab/watch";
 import { syncStickyEnv } from "./features/discover/sticky";
 import { reload as reloadDecisions } from "./stores/decisions";
+import { getBackendHealth, setBackendHealth } from "./stores/backend-health";
 import { readPluginSettings } from "@/config/plugin-settings";
 import { installSubscriptionUI } from "./features/entity/subscribe";
 import { installNativeStateFilters } from "./features/entity/native-filters";
@@ -44,7 +45,7 @@ import { ensureTabInjected } from "@/features/tab/ui/inject";
 import { renderTabContent } from "@/features/tab/ui/render";
 import { setTabViewHandlers } from "@/features/tab/state/tab-view";
 import { isPerformerPath } from "./features/tab/route";
-import { runPluginOp } from "@/api/plugin-op";
+import { isMissingPython, runPluginOp } from "@/api/plugin-op";
 import { runPluginTask, syncStatus } from "@/api/catalog";
 import {
   type SelectionItem,
@@ -78,34 +79,54 @@ export function installPlugin(): void {
   // Stash's toast hook, reached through a patched bridge inside ToastProvider.
   installToastBridge();
 
-  // Decisions live on the host (doc/schema.md). The load starts now, before
-  // any tab is injected; an unavailable store leaves every answer as "none".
-  void reloadDecisions();
-  // The plugin settings feed a few reading behaviours the dialog asks for
-  // synchronously (the after-decision choice); the read is cached and shared
-  // with every later caller, so starting it here costs one query.
-  void readPluginSettings().catch(() => undefined);
-  // The subscription switch on Stash's own performer and studio pages.
-  installSubscriptionUI();
-  // The state section in those pages' lists, through Stash's patch containers.
-  installNativeStateFilters();
-  // The state row inside Stash's bulk edit dialogs.
-  installBulkStateRow();
-  // The state card in Stash's "edit filters" dialog.
-  installEditFilterCard();
+  // One store op answers whether the Python half exists, and it is the same
+  // call that notices a due Sync: the probe costs nothing extra. The entity
+  // page UI installs only after it answers, so a missing interpreter leaves
+  // the native pages untouched and the plugin page shows BackendMissing.
+  const ready = syncStatus().then(
+    (status) => {
+      installBackendUiSafely();
+      setBackendHealth("ok");
+      if (status?.due) void runPluginTask("Sync");
+      return status;
+    },
+    (error: unknown) => {
+      if (isMissingPython(error)) {
+        setBackendHealth("missing");
+        return null;
+      }
+      installBackendUiSafely();
+      setBackendHealth("ok");
+      return null;
+    }
+  );
 
-  // The crawl is a Stash plugin task. Opening any Stash page is a chance to
-  // notice the feed is due, so ask and dispatch `Sync`; `syncEnabled` only
-  // governs the heartbeat, never this check.
-  void syncStatus()
-    .then((status) => (status?.due ? runPluginTask("Sync") : null))
-    .catch(() => {
-      /* no store (Python missing): the plugin still works, without sync */
-    });
+  function installBackendUiSafely(): void {
+    try {
+      installBackendUi();
+    } catch (e) {
+      console.warn("[SDL] backend UI install failed:", e);
+    }
+  }
 
-  // A page load brings the heartbeat up if the setting asks for it; it starts
-  // nothing else.
-  ensureSyncDaemon();
+  /** The surfaces that need the backend, installed once it answers. */
+  function installBackendUi(): void {
+    // Decisions live on the host (doc/schema.md).
+    void reloadDecisions();
+    // The plugin settings feed a few reading behaviours the dialog asks for
+    // synchronously (the after-decision choice).
+    void readPluginSettings().catch(() => undefined);
+    // The subscription switch on Stash's own performer and studio pages.
+    installSubscriptionUI();
+    // The state section in those pages' lists, through Stash's patch containers.
+    installNativeStateFilters();
+    // The state row inside Stash's bulk edit dialogs.
+    installBulkStateRow();
+    // The state card in Stash's "edit filters" dialog.
+    installEditFilterCard();
+    // A page load brings the heartbeat up if the setting asks for it.
+    ensureSyncDaemon();
+  }
 
   // The React pane calls back for the two things still owned here: opening
   // the modal (or toggling a card in selection mode) and a selection change.
@@ -202,7 +223,17 @@ export function installPlugin(): void {
     [400, 1200, 3000].forEach((t) => {
       setTimeout(syncStickyEnv, t);
     });
-    setupObservers();
+    // The tab watchers and the first injection wait for the probe: a page
+    // without Python must not get a tab. The nav measurement above does not
+    // depend on the backend and stays synchronous.
+    void ready.then(() => {
+      if (getBackendHealth() !== "ok") return;
+      setupObservers();
+      if (isPerformerPath(window.location)) {
+        setTimeout(ensureTabInjected, 300);
+        setTimeout(ensureTabInjected, 1000);
+      }
+    });
     let _resizeTimer: ReturnType<typeof setTimeout> | undefined;
     window.addEventListener("resize", () => {
       syncStickyEnv();
@@ -214,10 +245,6 @@ export function installPlugin(): void {
     window.addEventListener("orientationchange", () => {
       setTimeout(syncStickyEnv, 250);
     });
-    if (isPerformerPath(window.location)) {
-      setTimeout(ensureTabInjected, 300);
-      setTimeout(ensureTabInjected, 1000);
-    }
   }
 
   if (document.readyState === "loading") {

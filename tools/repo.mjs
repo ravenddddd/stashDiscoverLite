@@ -2,12 +2,9 @@
  * The repository a build reports.
  *
  * The checkout's `origin` wins, so a fork ships its own project link and its
- * own docs; a tree without git (a zip, a copied checkout) falls back to the
- * manifest's `url`, and a build that can resolve neither reports no
+ * own documentation; a tree without git (a zip, a copied checkout) falls back
+ * to the manifest's `url`, and a build that can resolve neither reports no
  * repository at all.
- *
- * The branch is `main`: the docs describe the code in the tree that built the
- * bundle, and that tree is on its default branch when it is published.
  */
 import { execFileSync } from "node:child_process";
 
@@ -44,15 +41,4 @@ function originUrl(root) {
 
 export function repoFor(root, manifestUrl) {
   return repoFromUrl(originUrl(root)) ?? repoFromUrl(manifestUrl);
-}
-
-export function schemaDocUrlFrom(repo) {
-  if (!repo) return "";
-  // GitLab keeps blobs under /-/blob/; GitHub and Gitea do not.
-  const at = /(^|\/\/)([^/]*\.)?gitlab\./.test(repo) ? "/-/blob/" : "/blob/";
-  return `${repo}${at}main/doc/schema.md`;
-}
-
-export function schemaDocUrl(root, manifestUrl) {
-  return schemaDocUrlFrom(repoFor(root, manifestUrl));
 }
