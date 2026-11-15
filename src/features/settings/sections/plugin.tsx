@@ -512,10 +512,7 @@ export function PluginSettingsSection(): unknown {
         ) : null}
         {note ? <Setting heading="">{note}</Setting> : null}
       </SettingSection>
-      <SettingSection
-        heading={t("dp.settings.scanSection")}
-        sub={t("dp.settings.scanSectionHint")}
-      >
+      <SettingSection heading={t("dp.settings.scanSection")}>
         {/* What a finished download does, and what the source is allowed to
             write: the scan itself, then the metadata half. */}
         <Setting

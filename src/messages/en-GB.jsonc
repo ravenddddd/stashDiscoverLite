@@ -249,7 +249,6 @@
   "dp.settings.integrations": "Indexer and downloader",
   "dp.settings.integrationOff": "Off",
   "dp.settings.scanSection": "Scan and metadata",
-  "dp.settings.scanSectionHint": "What happens to a finished download, and what the source is allowed to write.",
   "dp.settings.indexer": "Indexer",
   "dp.settings.indexerHint": "Search download sources from the scene modal.",
   "dp.settings.indexerKey": "Indexer API key",

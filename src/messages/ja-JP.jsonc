@@ -249,7 +249,6 @@
   "dp.settings.integrations": "インデクサーとダウンローダー",
   "dp.settings.integrationOff": "オフ",
   "dp.settings.scanSection": "スキャンと書き込み",
-  "dp.settings.scanSectionHint": "ダウンロード完了後の動作と、ソースから書き込む情報。",
   "dp.settings.indexer": "インデクサー",
   "dp.settings.indexerHint": "シーンモーダルからダウンロード元を検索します。",
   "dp.settings.indexerKey": "インデクサーの API キー",
