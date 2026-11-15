@@ -11,7 +11,7 @@
 import {
   readPluginSettings,
   settingFlag,
-  writePluginSetting,
+  writePluginSettings,
 } from "@/config/plugin-settings";
 import { cacheOnlyForced } from "@/config/cache-preference";
 import { defaultSceneState, nextSceneState } from "@/config/scene-state";
@@ -111,13 +111,16 @@ export function PluginSettingsSection(): unknown {
     const raw = value[key];
     return raw === undefined || raw === null ? "" : String(raw);
   };
-  const save = (key: string, next: unknown): void => {
-    writePluginSetting(key, next)
+  const saveMany = (patch: Record<string, unknown>): void => {
+    writePluginSettings(patch)
       .then(() => {
-        setCfg((current) => ({ ...(current ?? {}), [key]: next }));
+        setCfg((current) => ({ ...(current ?? {}), ...patch }));
         setNote("");
       })
       .catch(() => setNote(t("dp.settings.saveFailed")));
+  };
+  const save = (key: string, next: unknown): void => {
+    saveMany({ [key]: next });
   };
   /**
    * A switch's value, with "unset" meaning the caller's default.
@@ -389,26 +392,30 @@ export function PluginSettingsSection(): unknown {
                 apiKey={indexerKey}
                 on={indexerOn()}
               />
-              <Switch
-                id="sdl-dp-indexer-enabled"
-                checked={indexerOn()}
-                onChange={(on) => save("indexerEnabled", on)}
+              {/* One control for the whole integration: which provider, or
+                  off. The stored provider survives an "off", so turning it
+                  back on restores the pair it was using — hence the switch's
+                  key and the type's are written together. */}
+              <Select
+                value={indexerOn() ? indexerType : "off"}
+                options={[
+                  ["off", t("dp.settings.integrationOff")],
+                  ["jackett", "Jackett"],
+                  ["prowlarr", "Prowlarr"],
+                ]}
+                onChange={(next) => {
+                  if (next === "off") {
+                    save("indexerEnabled", false);
+                    return;
+                  }
+                  saveMany({ indexerType: next, indexerEnabled: true });
+                }}
               />
             </span>
           ) : null}
         </Setting>
         {cfg && indexerOn() ? (
           <>
-            <Setting heading={t("dp.settings.indexerType")}>
-              <Select
-                value={indexerType}
-                options={[
-                  ["jackett", "Jackett"],
-                  ["prowlarr", "Prowlarr"],
-                ]}
-                onChange={(next) => save("indexerType", next)}
-              />
-            </Setting>
             <Setting heading={t("dp.settings.indexerUrl")}>
               <TextSetting
                 value={indexerUrl}
@@ -437,28 +444,28 @@ export function PluginSettingsSection(): unknown {
                 type={downloaderType}
                 on={downloaderOn()}
               />
-              <Switch
-                id="sdl-dp-downloader-enabled"
-                checked={downloaderOn()}
-                onChange={(on) => save("downloaderEnabled", on)}
+              {/* Same shape as the indexer's: the provider is the switch, and
+                  Off keeps the stored pair for the next time it is on. */}
+              <Select
+                value={downloaderOn() ? downloaderType : "off"}
+                options={[
+                  ["off", t("dp.settings.integrationOff")],
+                  ["qbittorrent", "qBittorrent"],
+                  ["transmission", "Transmission"],
+                ]}
+                onChange={(next) => {
+                  if (next === "off") {
+                    save("downloaderEnabled", false);
+                    return;
+                  }
+                  saveMany({ downloaderType: next, downloaderEnabled: true });
+                }}
               />
             </span>
           ) : null}
         </Setting>
         {cfg && downloaderOn() ? (
           <>
-            <Setting heading={t("dp.settings.downloaderType")}>
-              {/* The provider picks the probe and the push API; each keeps its
-                  own URL and account, so switching does not overwrite them. */}
-              <Select
-                value={downloaderType}
-                options={[
-                  ["qbittorrent", "qBittorrent"],
-                  ["transmission", "Transmission"],
-                ]}
-                onChange={(next) => save("downloaderType", next)}
-              />
-            </Setting>
             <Setting heading={t("dp.settings.downloaderUrl")}>
               <TextSetting
                 value={downloaderUrl}

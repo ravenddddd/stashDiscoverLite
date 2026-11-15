@@ -188,29 +188,84 @@ describe("renderSettings", () => {
     expect(live.className).toContain("btn-secondary");
   });
 
-  it("keeps the integration fields hidden while their switch is off", async () => {
+  it("keeps the integration fields hidden while their control is off", async () => {
     const content = await renderLoaded();
     const headings = [...content.querySelectorAll("h3")].map((node) =>
       node.textContent?.trim()
     );
     expect(headings).toContain("Indexer");
     expect(headings).toContain("Downloader");
-    // Nothing configured: both start off, and the fields follow the switches.
+    // Nothing configured: both start off, and the fields follow the controls.
     expect(headings).not.toContain("Indexer URL");
     expect(headings).not.toContain("Indexer type");
     expect(headings).not.toContain("Downloader URL");
   });
 
-  it("offers the downloader type as a select, not free text", async () => {
-    // Configured: the downloader switch defaults to on and its rows appear.
+  it("offers the indexer's provider in its own row, off included", async () => {
+    // Configured Jackett: no switch, and no second row for the provider — the
+    // one select names the provider, and Off is a choice like the others.
+    stubSettings({ jackettUrl: "http://jackett:9117", jackettApiKey: "k" });
+    const content = await renderLoaded();
+    const select = settingRow(content, "Indexer")?.querySelector(
+      "select"
+    ) as HTMLSelectElement;
+    expect([...select.options].map((option) => option.value)).toEqual([
+      "off",
+      "jackett",
+      "prowlarr",
+    ]);
+    expect(select.value).toBe("jackett");
+
+    await act(async () => {
+      fireEvent.change(select, { target: { value: "off" } });
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(
+      fetchBodies().some(
+        (body) =>
+          body.includes("configurePlugin") &&
+          body.includes('"indexerEnabled":false')
+      )
+    ).toBe(true);
+  });
+
+  it("writes the provider and the switch in one pass", async () => {
+    // One decision, one write: a provider change also turns the integration
+    // on, and the page must not redraw between the two halves.
+    stubSettings({ jackettUrl: "http://jackett:9117", jackettApiKey: "k" });
+    const content = await renderLoaded();
+    const select = settingRow(content, "Indexer")?.querySelector(
+      "select"
+    ) as HTMLSelectElement;
+
+    await act(async () => {
+      fireEvent.change(select, { target: { value: "prowlarr" } });
+      for (let i = 0; i < 4; i += 1) await Promise.resolve();
+    });
+    const writes = fetchBodies().filter((body) =>
+      body.includes("configurePlugin")
+    );
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toContain('"indexerType":"prowlarr"');
+    expect(writes[0]).toContain('"indexerEnabled":true');
+  });
+
+  it("offers the downloader's type in its own row, off included", async () => {
+    // Configured: the downloader control defaults to on and its rows appear.
     stubSettings({ qbittorrentUrl: "http://qb:8080" });
     const content = await renderLoaded();
-    const downloader = [...content.querySelectorAll("select")].find((node) =>
-      node.textContent?.includes("qBittorrent")
-    );
-    expect(downloader).toBeDefined();
-    expect(downloader?.querySelectorAll("option")).toHaveLength(2);
-    expect(downloader?.textContent).toContain("Transmission");
+    const select = settingRow(content, "Downloader")?.querySelector(
+      "select"
+    ) as HTMLSelectElement;
+    expect([...select.options].map((option) => option.value)).toEqual([
+      "off",
+      "qbittorrent",
+      "transmission",
+    ]);
+    expect(select.textContent).toContain("Transmission");
+    expect(select.value).toBe("qbittorrent");
   });
 
   it("says what the last sync pass refreshed", async () => {

@@ -76,14 +76,26 @@ let writeQueue: Promise<void> = Promise.resolve();
  * a write that queued behind this one.
  */
 export function writePluginSetting(key: string, value: unknown): Promise<void> {
-  const next = writeQueue.then(() => performWrite(key, value));
+  return writePluginSettings({ [key]: value });
+}
+
+/**
+ * Several keys in one pass, for a control that decides them together (a
+ * provider and its switch). Two single-key writes would still be correct —
+ * the queue serializes them — but the page would redraw between them, with
+ * the pair half-applied.
+ */
+export function writePluginSettings(
+  patch: Record<string, unknown>
+): Promise<void> {
+  const next = writeQueue.then(() => performWrite(patch));
   writeQueue = next.catch(() => undefined);
   return next;
 }
 
-async function performWrite(key: string, value: unknown): Promise<void> {
+async function performWrite(patch: Record<string, unknown>): Promise<void> {
   const current = await readPluginSettings(true);
-  const next = { ...current, [key]: value };
+  const next = { ...current, ...patch };
   await callGQL(
     "mutation($id:ID!,$input:Map!){configurePlugin(plugin_id:$id,input:$input)}",
     { id: PLUGIN_ID, input: next }
