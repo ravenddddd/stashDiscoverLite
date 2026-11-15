@@ -225,7 +225,7 @@
   "dp.settings.downloaderPass": "Downloader password",
   "dp.settings.autoScan": "Scan finished downloads",
   // Adapted from Stash's config.tasks.scan_for_content_desc (ui/v2.5/src/locales/en-GB.json).
-  "dp.settings.autoScanHint": "When a download finishes, scan its main file and add it to the database. Scan settings come from Stash's settings.",
+  "dp.settings.autoScanHint": "When a download finishes, scan its main file and add it to the database. Scan settings come from Stash's settings.\nMain file: duration only.",
   "dp.settings.importMap": "Scan path mapping",
   "dp.settings.importMapHint": "The downloader's path → Stash's path; the scan converts through this mapping.",
   "dp.settings.importMetadata": "Write metadata on scan",

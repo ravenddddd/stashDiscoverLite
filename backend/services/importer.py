@@ -972,46 +972,14 @@ def _box_row(conn, endpoint, box_id):
 def select_files(entries, expected):
     """(chosen entries, reason) for the folder's videos.
 
-    One file whose duration agrees is the scene; several of them mean stop.
-    A split release has no single file that long, so its parts are added up.
+    One file whose duration agrees is the scene. A split release has no single
+    file that long, so it is not imported automatically: the reader matches it
+    by hand in the downloads view. Nothing else in the folder is ever scanned.
     """
     picked, reason = pick_main(entries, expected)
     if picked is not None:
         return [picked], ""
-    if reason == "no duration":
-        return [], reason
-    usable = [entry for entry in entries if entry.get("duration")]
-    if len(usable) > 1:
-        total = sum(float(entry["duration"]) for entry in usable)
-        if duration_ok(expected, total) is True:
-            return usable, ""
     return [], reason
-
-
-def _folder_pass(stash, folder, expected, flags):
-    """The fallback: scan the folder and let Stash report the durations.
-
-    Used when ffprobe cannot read any file (a proxy build without it, a
-    corrupt file), and for split releases whose parts only add up.
-    """
-    job_id = _scan(stash, [folder], flags)
-    _wait_scan(stash, job_id)
-    scenes = scenes_under(stash, folder)
-    files = []
-    for scene in scenes:
-        for item in scene.get("files") or []:
-            files.append(
-                {
-                    "path": str(item.get("path") or ""),
-                    "duration": item.get("duration"),
-                    "size": item.get("size") or 0,
-                }
-            )
-    chosen, reason = select_files(files, expected)
-    if not chosen:
-        return None, reason
-    scene = scene_for(scenes, [entry["path"] for entry in chosen])
-    return scene, ("" if scene is not None else "scene not found")
 
 
 def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
@@ -1066,17 +1034,16 @@ def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
         flags = scan_flags(stash)
         chosen, reason = select_files(entries, expected)
         if not chosen and all(entry.get("duration") is None for entry in entries):
-            # No probe at all: the folder itself goes through the scan and
-            # Stash's own durations decide.
-            scene, reason = _folder_pass(stash, folder, expected, flags)
-            paths = [folder]
-        elif not chosen:
+            # Nothing could be probed, so nothing can be verified. Scanning the
+            # folder to find out would put every file in the library before the
+            # match is known; the reader matches the file by hand instead.
+            return _fail(conn, scene_key, "durations unreadable")
+        if not chosen:
             return _fail(conn, scene_key, reason)
-        else:
-            paths = [entry["scan"] for entry in chosen]
-            job_id = _scan(stash, paths, flags)
-            _wait_scan(stash, job_id)
-            scene = scene_for(scenes_under(stash, paths[0]), paths)
+        paths = [entry["scan"] for entry in chosen]
+        job_id = _scan(stash, paths, flags)
+        _wait_scan(stash, job_id)
+        scene = scene_for(scenes_under(stash, paths[0]), paths)
         if scene is None:
             return _fail(conn, scene_key, reason or "scene not found")
 

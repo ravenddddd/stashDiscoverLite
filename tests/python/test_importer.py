@@ -164,13 +164,20 @@ class PickMainTest(unittest.TestCase):
 
 
 class SelectFilesTest(unittest.TestCase):
-    def test_a_split_release_adds_its_parts_up(self):
+    def test_a_split_release_is_not_imported_automatically(self):
         chosen, reason = importer.select_files(
             [entry("cd1.mp4", 900), entry("cd2.mp4", 900)], 1800
         )
-        self.assertEqual([item["path"] for item in chosen],
-                         ["cd1.mp4", "cd2.mp4"])
-        self.assertEqual(reason, "")
+        self.assertEqual(chosen, [])
+        self.assertEqual(reason, "no match")
+
+    def test_a_split_release_with_an_ad_still_stops(self):
+        chosen, reason = importer.select_files(
+            [entry("cd1.mp4", 900), entry("cd2.mp4", 900), entry("ad.mp4", 5)],
+            1800,
+        )
+        self.assertEqual(chosen, [])
+        self.assertEqual(reason, "no match")
 
     def test_parts_that_do_not_add_up_stop(self):
         chosen, reason = importer.select_files(
@@ -375,6 +382,45 @@ class ImportRunTest(unittest.TestCase):
         row = downloads.get(self.conn, KEY)
         self.assertEqual(row["status"], "imported")
         self.assertEqual(row["local_id"], "scene-9")
+
+    def test_a_split_release_is_not_scanned(self):
+        self.main.unlink()
+        self.ad.unlink()
+        for name in ("cd1.mp4", "cd2.mp4"):
+            pathlib.Path(self.dir, name).write_bytes(b"x")
+        stash = self.stash()
+        with mock.patch.object(
+            importer, "probe_duration", return_value=900.0
+        ):
+            result = importer.run_one(
+                self.conn,
+                stash,
+                KEY,
+                self.dir,
+                None,
+                {"metadata": True, "generate": False},
+            )
+        self.assertEqual(result["status"], "error")
+        self.assertIn("no match", result["error"])
+        self.assertIsNone(stash.scanned)
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["status"], "done")
+        self.assertIn("no match", row["error"])
+
+    def test_unreadable_durations_fail_without_a_folder_scan(self):
+        stash = self.stash()
+        with mock.patch.object(importer, "probe_duration", return_value=None):
+            result = importer.run_one(
+                self.conn,
+                stash,
+                KEY,
+                self.dir,
+                None,
+                {"metadata": True, "generate": False},
+            )
+        self.assertEqual(result["status"], "error")
+        self.assertEqual(result["error"], "durations unreadable")
+        self.assertIsNone(stash.scanned)
 
     def test_without_the_metadata_switch_only_the_scan_happens(self):
         stash = self.stash()
