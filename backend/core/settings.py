@@ -144,8 +144,12 @@ IMPORT_KEYS = {
 
 
 def import_metadata(cfg):
-    """Whether the import fills the scene's empty fields from the box row."""
-    return flag(cfg, "importMetadata", True)
+    """Whether the import fills the scene's empty fields from the box row.
+
+    Off unless the reader turns it on: without it the import is a scan only,
+    with no fields, no entities and no stash-box link.
+    """
+    return flag(cfg, "importMetadata", False)
 
 
 def import_generate(cfg):
@@ -171,11 +175,9 @@ def auto_scan(cfg):
     """Whether a finished download is scanned without the reader pressing it.
 
     Only the scan is automatic: whether the source's metadata is written is
-    the separate `importMetadata` switch. The key was `autoImport` before
-    the two were split, so an installation that already turned it on keeps
-    it on.
+    the separate `importMetadata` switch. Off unless the reader turns it on.
     """
-    return flag(cfg, "autoScan", flag(cfg, "autoImport", False))
+    return flag(cfg, "autoScan", False)
 
 
 def int_setting(cfg, key, default, lo, hi):

@@ -25,7 +25,7 @@ export const DISCOVER_PATH = "/plugins/stashDiscoverLite";
  */
 export const SCHEMA_DOC_URL =
   typeof __SDL_SCHEMA_DOC__ === "string" ? __SDL_SCHEMA_DOC__ : "";
-export const PLUGIN_VERSION = "3.31.901";
+export const PLUGIN_VERSION = "3.31.902";
 
 export const SCENE_SAVED_EVENT = "sdl:scene-saved";
 /** A decision landed somewhere: listeners re-read the truth above. */

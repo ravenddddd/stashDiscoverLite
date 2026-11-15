@@ -525,7 +525,7 @@ export function PluginSettingsSection(): unknown {
         >
           <Switch
             id="sdl-dp-auto-scan"
-            checked={settingFlag(value.autoScan ?? value.autoImport)}
+            checked={settingFlag(value.autoScan)}
             onChange={(on) => save("autoScan", on)}
           />
         </Setting>
@@ -535,7 +535,7 @@ export function PluginSettingsSection(): unknown {
         >
           <Switch
             id="sdl-dp-import-metadata"
-            checked={settingFlag(value.importMetadata, true)}
+            checked={settingFlag(value.importMetadata)}
             onChange={(on) => save("importMetadata", on)}
           />
         </Setting>

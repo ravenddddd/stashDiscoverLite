@@ -224,7 +224,8 @@
   "dp.settings.downloaderHint": "シーン詳細から検索結果をダウンローダーへ送ります。",
   "dp.settings.downloaderPass": "ダウンローダーのパスワード",
   "dp.settings.autoScan": "完了したダウンロードを自動でスキャン",
-  "dp.settings.autoScanHint": "ダウンロード完了時にフォルダをスキャンし、メインファイルをライブラリに登録します。メタ情報を書き込むかは次の項目で決まります。",
+  // Adapted from Stash's config.tasks.scan_for_content_desc (ui/v2.5/src/locales/ja-JP.json).
+  "dp.settings.autoScanHint": "ダウンロード完了後、ダウンロードしたファイルのメインファイルをスキャンし、データベースに追加します。スキャン設定は Stash の設定を使用します。",
   "dp.settings.importMap": "スキャンのパス対応",
   "dp.settings.importMapHint": "ダウンローダーのパス → Stash のパス。スキャン時にこの対応で変換します。",
   "dp.settings.importMetadata": "スキャン時にメタ情報を書き込む",

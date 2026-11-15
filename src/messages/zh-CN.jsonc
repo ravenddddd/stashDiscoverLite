@@ -224,7 +224,8 @@
   "dp.settings.downloaderHint": "把场景弹窗里的搜索结果推送到下载器。",
   "dp.settings.downloaderPass": "下载器密码",
   "dp.settings.autoScan": "完成后自动扫描",
-  "dp.settings.autoScanHint": "下载完成后自动扫描它的文件夹，把主文件入库。是否写入元信息由下一项决定。",
+  // Adapted from Stash's config.tasks.scan_for_content_desc (ui/v2.5/src/locales/zh-CN.json).
+  "dp.settings.autoScanHint": "下载完成后自动扫描下载文件的主文件并添加至数据库中。扫描设置使用 Stash 设置。",
   "dp.settings.importMap": "扫描路径映射",
   "dp.settings.importMapHint": "下载器里的路径 → Stash 里的路径，扫描时按此映射转换。",
   "dp.settings.importMetadata": "扫描时写入元信息",
