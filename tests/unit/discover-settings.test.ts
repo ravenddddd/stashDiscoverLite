@@ -265,6 +265,14 @@ describe("renderSettings", () => {
       node.textContent?.trim()
     );
     expect(headings).toContain("Ignored entities");
+    // The dialog's after-decision row sits just above it, between the
+    // performer defaults and the counts.
+    expect(headings.indexOf("Scene dialog")).toBeGreaterThan(
+      headings.indexOf("Performer defaults")
+    );
+    expect(headings.indexOf("Scene dialog")).toBeLessThan(
+      headings.indexOf("Ignored entities")
+    );
   });
 
   it("offers the downloader's type in its own row, off included", async () => {

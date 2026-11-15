@@ -246,7 +246,6 @@
   "dp.settings.downloaderUrl": "ダウンローダー URL",
   "dp.settings.downloaderUser": "ダウンローダーのユーザー名",
   "dp.settings.imageCacheHint": "上限を超えた分は、最終アクセスの古い順に削除されます。",
-  "dp.settings.interface": "インターフェース",
   "dp.settings.integrations": "インデクサーとダウンローダー",
   "dp.settings.integrationOff": "オフ",
   "dp.settings.scanSection": "スキャンと書き込み",

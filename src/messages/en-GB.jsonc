@@ -246,7 +246,6 @@
   "dp.settings.downloaderUrl": "Downloader URL",
   "dp.settings.downloaderUser": "Downloader username",
   "dp.settings.imageCacheHint": "Once over the limit, the least recently used files are evicted.",
-  "dp.settings.interface": "Interface",
   "dp.settings.integrations": "Indexer and downloader",
   "dp.settings.integrationOff": "Off",
   "dp.settings.scanSection": "Scan and metadata",

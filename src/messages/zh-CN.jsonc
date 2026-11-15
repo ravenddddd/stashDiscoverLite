@@ -246,7 +246,6 @@
   "dp.settings.downloaderUrl": "下载器地址",
   "dp.settings.downloaderUser": "下载器用户名",
   "dp.settings.imageCacheHint": "超出上限后，按最久未访问的顺序淘汰。",
-  "dp.settings.interface": "界面",
   "dp.settings.integrations": "索引器与下载器",
   "dp.settings.integrationOff": "关闭",
   "dp.settings.scanSection": "扫描与写入",

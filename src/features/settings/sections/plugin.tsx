@@ -347,14 +347,9 @@ export function PluginSettingsSection(): unknown {
             </span>
           ) : null}
         </Setting>
-        {/* Last block of the card: what is ignored, counted per source. It is
-            a view of the sources above, so it lives with them. */}
-        <IgnoredEntities />
-      </SettingSection>
-
-      {/* A reading preference, kept in the plugin settings (config/modal-
-          behavior) so it follows the reader to any browser. */}
-      <SettingSection heading={t("dp.settings.interface")}>
+        {/* What the dialog does after a decision: a reading preference kept in
+            the plugin settings (config/modal-behavior), so it follows the
+            reader to any browser. */}
         <Setting
           heading={t("dp.settings.modal")}
           sub={t("dp.settings.modalHint")}
@@ -378,6 +373,9 @@ export function PluginSettingsSection(): unknown {
             }}
           />
         </Setting>
+        {/* Last block of the card: what is ignored, counted per source. It is
+            a view of the sources above, so it lives with them. */}
+        <IgnoredEntities />
       </SettingSection>
 
       <SettingSection heading={t("dp.settings.integrations")}>
