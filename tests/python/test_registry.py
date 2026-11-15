@@ -60,6 +60,21 @@ class RegistryTest(unittest.TestCase):
                 missing.append(f"{name} -> {attribute}")
         self.assertEqual(missing, [])
 
+    def test_a_scraper_op_loads_the_reader_config(self):
+        # The scraper service keeps the chain in module state; a handler that
+        # names it has to ask `store.run` to apply the config first.
+        offenders = []
+        for name, (_module, _attribute, needs) in store_ops.OPS.items():
+            handler = store_ops.handler_for(name)
+            code = getattr(handler, "__code__", None)
+            if (
+                code is not None
+                and "scrapers" in code.co_names
+                and store_ops.SCRAPERS not in needs
+            ):
+                offenders.append(name)
+        self.assertEqual(offenders, [])
+
     def test_every_op_is_documented(self):
         # doc/ops.md is written by hand after a registry change; this is what
         # makes forgetting it a red test rather than a stale file.

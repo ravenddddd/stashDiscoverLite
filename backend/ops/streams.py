@@ -14,7 +14,7 @@ import math
 import time
 
 from ..services import box as box_service
-from ..services import queries, scrapers, sources
+from ..services import queries, sources
 from ..store import catalog, db, fields, streams, trend
 from . import entities, owned
 
@@ -239,8 +239,6 @@ def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
 
 
 def stream(conn, payload, plugin_dir=None, stash=None):
-    if stash is not None:
-        scrapers.set_config(stash.config())
     endpoint, key, kind, target_id = spec(payload)
     boxes = sources.boxes_from(payload, stash)
     box = boxes.get(endpoint)
