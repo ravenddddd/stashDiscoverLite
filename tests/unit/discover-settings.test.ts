@@ -252,27 +252,17 @@ describe("renderSettings", () => {
     expect(writes[0]).toContain('"indexerEnabled":true');
   });
 
-  it("puts the ignored counts at the end of the plugin card", async () => {
-    // A view of the sources above, not a section of its own: the heading is a
-    // row inside the first card, and there is no section heading for it.
+  it("keeps the scene dialog row after the performer defaults", async () => {
     stubSettings({});
     const content = await renderLoaded();
-    const sectionHeads = [
-      ...content.querySelectorAll(".setting-section .sdl-setting-head h1"),
-    ].map((node) => node.textContent?.trim());
-    expect(sectionHeads).not.toContain("Ignored entities");
     const headings = [...content.querySelectorAll("h3")].map((node) =>
       node.textContent?.trim()
     );
-    expect(headings).toContain("Ignored entities");
-    // The dialog's after-decision row sits just above it, between the
-    // performer defaults and the counts.
     expect(headings.indexOf("Scene dialog")).toBeGreaterThan(
       headings.indexOf("Performer defaults")
     );
-    expect(headings.indexOf("Scene dialog")).toBeLessThan(
-      headings.indexOf("Ignored entities")
-    );
+    // The ignored counts are on the source rows now, not a row of their own.
+    expect(headings).not.toContain("Ignored entities");
   });
 
   it("offers the downloader's type in its own row, off included", async () => {

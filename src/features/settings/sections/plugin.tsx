@@ -33,7 +33,7 @@ import {
   ImportFavoritesSection,
   type ImportFavoritesResult,
 } from "@/features/entity/import-favorites";
-import { IgnoredEntities } from "./ignored";
+import { entityStates } from "@/api/entities";
 import {
   type AfterDecision,
   parseAfterDecision,
@@ -88,6 +88,45 @@ export function PluginSettingsSection(): unknown {
     };
   }, []);
 
+  // The ignored half of the same count pairs. The mirror behind this op is
+  // refreshed from Stash's database before it answers, so an entity ignored in
+  // Stash's own UI is counted on the next visit.
+  const [ignoredCounts, setIgnoredCounts] = React.useState<Record<
+    string,
+    SourceCounts
+  > | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    const field = {
+      performer: "performers",
+      studio: "studios",
+      tag: "tags",
+    } as const;
+    entityStates()
+      .then((rows) => {
+        if (!live) return;
+        const out: Record<string, SourceCounts> = {};
+        for (const row of rows) {
+          if (row.state !== "ignored") continue;
+          const endpoint = row.endpoint.trim().toLowerCase();
+          if (!endpoint) continue;
+          const counts = out[endpoint] ?? {
+            endpoint,
+            performers: 0,
+            studios: 0,
+            tags: 0,
+          };
+          counts[field[row.kind]] += 1;
+          out[endpoint] = counts;
+        }
+        setIgnoredCounts(out);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
   // The unreleased default: the word before its toggle names the current
   // state, and the toggle's pressed look repeats the toolbar's filter — on
   // means released only, so the two buttons read the same way.
@@ -134,6 +173,7 @@ export function PluginSettingsSection(): unknown {
           boxes={(discoverBridge().boxes?.() ?? []) as BoxLike[]}
           value={settings.sources}
           counts={sourceCounts}
+          ignored={ignoredCounts}
           onChange={(next) => {
             save("sources", JSON.stringify(next));
             reloadDatasets();
@@ -294,9 +334,6 @@ export function PluginSettingsSection(): unknown {
           }}
         />
       </Setting>
-      {/* Last block of the card: what is ignored, counted per source. It is
-          a view of the sources above, so it lives with them. */}
-      <IgnoredEntities />
       {note ? <Setting heading="">{note}</Setting> : null}
     </SettingSection>
   );

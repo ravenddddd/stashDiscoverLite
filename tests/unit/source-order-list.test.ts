@@ -74,7 +74,7 @@ describe("SourceOrderList", () => {
     );
   });
 
-  it("shows the subscribed counts of every kind", () => {
+  it("shows each kind's subscribed / ignored pair", () => {
     const { container } = render(
       React.createElement(SourceOrderList, {
         boxes: BOXES,
@@ -88,6 +88,14 @@ describe("SourceOrderList", () => {
             tags: 8,
           },
         },
+        ignored: {
+          "https://stashdb.org/graphql": {
+            endpoint: "https://stashdb.org/graphql",
+            performers: 1,
+            studios: 0,
+            tags: 4,
+          },
+        },
       })
     );
     const row = Array.from(container.querySelectorAll(".sdl-source-row")).find(
@@ -96,13 +104,44 @@ describe("SourceOrderList", () => {
         "https://stashdb.org/graphql"
     );
     const cells = Array.from(row?.querySelectorAll(".sdl-source-count") ?? []);
-    expect(cells.map((cell) => cell.textContent)).toEqual(["12", "3", "8"]);
-    expect(cells[0]?.getAttribute("title")).toBe(
-      t("dp.settings.countPerformers")
+    expect(cells.map((cell) => cell.textContent)).toEqual([
+      "12/1",
+      "3/0",
+      "8/4",
+    ]);
+
+    // The two halves are links to the two lists; a zero half opens the same
+    // list, which answers "none here" just as well as a number would.
+    const first = cells[0];
+    expect(
+      first?.querySelector(".sdl-source-count-sub")?.getAttribute("href")
+    ).toContain("plugin.stashDiscoverLite.state");
+    expect(
+      first?.querySelector(".sdl-source-count-ignored")?.getAttribute("href")
+    ).toContain("ignored");
+    expect(first?.querySelectorAll("a")).toHaveLength(2);
+    const studio = cells[1];
+    expect(studio?.querySelectorAll("a")).toHaveLength(2);
+    expect(
+      studio
+        ?.querySelector(".sdl-source-count-ignored")
+        ?.getAttribute("aria-label")
+    ).toBe(t("dp.settings.countIgnoredStudios"));
+
+    // The tooltip says what the pair means without a `title` attribute.
+    expect(first?.hasAttribute("title")).toBe(false);
+    expect(
+      [...(row?.querySelectorAll(".stub-tooltip") ?? [])].map(
+        (tip) => tip.textContent
+      )[0]
+    ).toBe(
+      `${t("dp.settings.countPerformers")} 12 · ${t(
+        "dp.settings.countIgnoredPerformers"
+      )} 1`
     );
 
-    // A source with nothing subscribed still shows the three counts as
-    // zeroes: a row that vanished would read as "not counted".
+    // A source with nothing subscribed still shows the three pairs as zeroes:
+    // a row that vanished would read as "not counted".
     const other = Array.from(
       container.querySelectorAll(".sdl-source-row")
     ).find(
@@ -113,9 +152,15 @@ describe("SourceOrderList", () => {
     const zeroes = Array.from(
       other?.querySelectorAll(".sdl-source-count") ?? []
     );
-    expect(zeroes.map((cell) => cell.textContent)).toEqual(["0", "0", "0"]);
-    // Zero is not a link: there is no list to open.
-    expect(zeroes.every((cell) => cell.tagName !== "A")).toBe(true);
+    expect(zeroes.map((cell) => cell.textContent)).toEqual([
+      "0/0",
+      "0/0",
+      "0/0",
+    ]);
+    // Every half is a link, zero or not: the empty list is the answer.
+    expect(
+      zeroes.every((cell) => cell.querySelectorAll("a").length === 2)
+    ).toBe(true);
   });
 
   it("marks the source the order puts first", () => {

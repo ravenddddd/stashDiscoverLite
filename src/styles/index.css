@@ -1494,8 +1494,15 @@ button.sdl-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   font-variant-numeric: tabular-nums;
 }
 .sdl-source-count svg { height: 12px; width: 12px; }
-a.sdl-source-count { text-decoration: none; }
-a.sdl-source-count:hover { color: var(--sdl-sx-tx1b); }
+/* The pair reads "subscribed / ignored": the second number sits a step back in
+   colour, so the row says what is counted and what is excluded without the
+   number itself being dressed up as deleted text. */
+.sdl-source-count-sub,
+.sdl-source-count-ignored { color: inherit; text-decoration: none; }
+.sdl-source-count-sep { opacity: 0.55; }
+.sdl-source-count-ignored { opacity: 0.75; }
+a.sdl-source-count-sub:hover,
+a.sdl-source-count-ignored:hover { color: var(--sdl-sx-tx1b); }
 @media (max-width: 720px) {
   .sdl-source-row { padding: 10px 12px; }
 }

@@ -30,41 +30,58 @@ import {
   faVideo,
   FormSwitch,
   Icon,
+  OverlayTrigger,
+  Tooltip,
 } from "@/native/stash";
 import { React } from "@/ui/react";
 
 /**
- * One subscribed count: the glyph and the number, on the row's line.
+ * One count pair: what is subscribed, then what is ignored, as "12 / 1".
  *
- * A count that is not zero is a link into Stash's own list for that kind,
- * filtered to the same thing the number counts — this state on this source —
- * so the page behind it agrees with the number that opened it.
+ * Both halves open Stash's own list for that kind, filtered to the thing the
+ * number counts — this state on this source — so the page behind them agrees
+ * with the number that opened it. That holds at zero too: an empty list still
+ * answers "none here", which is the question the number was answering.
  */
 function Count(props: {
   kind: EntityKind;
   endpoint: string;
   icon: unknown;
-  value: number;
+  subscribed: number;
+  ignored: number;
   label: string;
+  ignoredLabel: string;
 }): unknown {
-  if (!props.value) {
-    return (
-      <span className="sdl-source-count" title={props.label}>
-        <Icon icon={props.icon} />
-        <span>{props.value}</span>
-      </span>
-    );
-  }
   return (
-    <a
-      className="sdl-source-count"
-      href={entityStateListUrl(props.kind, "subscribed", props.endpoint)}
-      title={props.label}
-      aria-label={props.label}
+    <OverlayTrigger
+      overlay={
+        <Tooltip id={`sdl-source-count-${props.kind}-${props.endpoint}`}>
+          {props.label} {props.subscribed} · {props.ignoredLabel}{" "}
+          {props.ignored}
+        </Tooltip>
+      }
     >
-      <Icon icon={props.icon} />
-      <span>{props.value}</span>
-    </a>
+      <span className="sdl-source-count">
+        <Icon icon={props.icon} />
+        <a
+          className="sdl-source-count-sub"
+          href={entityStateListUrl(props.kind, "subscribed", props.endpoint)}
+          aria-label={props.label}
+        >
+          {props.subscribed}
+        </a>
+        <span className="sdl-source-count-sep" aria-hidden="true">
+          /
+        </span>
+        <a
+          className="sdl-source-count-ignored"
+          href={entityStateListUrl(props.kind, "ignored", props.endpoint)}
+          aria-label={props.ignoredLabel}
+        >
+          {props.ignored}
+        </a>
+      </span>
+    </OverlayTrigger>
   );
 }
 
@@ -76,6 +93,8 @@ export function SourceOrderList(props: {
   onChange(next: SourceEntry[]): void;
   /** Subscribed entities per source, when the settings page has them. */
   counts?: Record<string, SourceCounts> | null;
+  /** Ignored entities per source, counted the same way. */
+  ignored?: Record<string, SourceCounts> | null;
 }): unknown {
   const [list, setList] = React.useState<SourceEntry[]>(() =>
     savedSources({ sources: props.value }, props.boxes)
@@ -152,6 +171,11 @@ export function SourceOrderList(props: {
           studios: 0,
           tags: 0,
         };
+        const ignoredFor = props.ignored?.[entry.endpoint.toLowerCase()] ?? {
+          performers: 0,
+          studios: 0,
+          tags: 0,
+        };
         return (
           <div
             className={"sdl-source-row" + (entry.enabled ? "" : " is-off")}
@@ -188,22 +212,28 @@ export function SourceOrderList(props: {
                 kind="performer"
                 endpoint={entry.endpoint}
                 icon={faUser}
-                value={countsFor.performers}
+                subscribed={countsFor.performers}
+                ignored={ignoredFor.performers}
                 label={t("dp.settings.countPerformers")}
+                ignoredLabel={t("dp.settings.countIgnoredPerformers")}
               />
               <Count
                 kind="studio"
                 endpoint={entry.endpoint}
                 icon={faVideo}
-                value={countsFor.studios}
+                subscribed={countsFor.studios}
+                ignored={ignoredFor.studios}
                 label={t("dp.settings.countStudios")}
+                ignoredLabel={t("dp.settings.countIgnoredStudios")}
               />
               <Count
                 kind="tag"
                 endpoint={entry.endpoint}
                 icon={faTags}
-                value={countsFor.tags}
+                subscribed={countsFor.tags}
+                ignored={ignoredFor.tags}
                 label={t("dp.settings.countTags")}
+                ignoredLabel={t("dp.settings.countIgnoredTags")}
               />
             </span>
             <FormSwitch
