@@ -13,6 +13,7 @@
  * element.
  */
 import { downloadTrailer, ensureTrailer } from "@/api/catalog";
+import { settingFlag } from "@/config/plugin-settings";
 import type { TrailerResult } from "@/api/catalog";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { localImage } from "@/lib/image-cache";
@@ -36,6 +37,7 @@ import {
   Spinner,
 } from "@/native/stash";
 import { React } from "@/ui/react";
+import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { isVideo, isTrailerSlide } from "../carousel-media";
 import { type CarouselTrailer, useCarousel } from "../carousel-state";
 
@@ -110,6 +112,12 @@ function megabytes(bytes: number): string {
 
 /** One trailer slide; exported for its in-flight-answer tests. */
 export function TrailerSlide(props: { url: string }): unknown {
+  const settings = usePluginSettings();
+  // Playback follows the reader's two settings: whether a slide that comes up
+  // starts on its own (on by default) and whether it is muted (on by default —
+  // every browser refuses an unmuted autoplay anyway).
+  const autoplay = settingFlag(settings.trailerAutoplay, true);
+  const muted = settingFlag(settings.trailerMuted, true);
   const trailer = useCarousel((state) => state.trailer);
   const images = useCarousel((state) => state.images);
   const setTrailerLocal = useCarousel((state) => state.setTrailerLocal);
@@ -152,12 +160,12 @@ export function TrailerSlide(props: { url: string }): unknown {
   React.useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    if (showing) {
+    if (showing && autoplay) {
       void video.play().catch(() => undefined);
     } else {
       video.pause();
     }
-  }, [showing, local]);
+  }, [showing, local, autoplay]);
 
   if (local) {
     return (
@@ -166,8 +174,8 @@ export function TrailerSlide(props: { url: string }): unknown {
         className="sdl-carousel-video"
         src={local}
         controls
-        autoPlay
-        muted
+        autoPlay={autoplay}
+        muted={muted}
         playsInline
       />
     );

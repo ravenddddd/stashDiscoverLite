@@ -23,6 +23,7 @@ import {
 } from "@/api/scrapers";
 import {
   readPluginSettings,
+  settingFlag,
   writePluginSetting,
 } from "@/config/plugin-settings";
 import {
@@ -299,6 +300,12 @@ export function ScraperChainSection(): unknown {
   const [backend, setBackend] = React.useState<BackendRecords>({});
   const [checking, setChecking] = React.useState(false);
   const [mediaScope, setMediaScope] = React.useState<Scope>("all");
+  // Playback of the trailer the chain fetched: it starts on its own when its
+  // slide comes up, and it is muted unless the reader turns that off.
+  const [trailerPlay, setTrailerPlay] = React.useState({
+    autoplay: true,
+    muted: true,
+  });
   const [shotsRoute, setShotsRoute] =
     React.useState<ShotsRoute>("prefer-direct");
   const listRef = React.useRef<HTMLDivElement | null>(null);
@@ -405,6 +412,10 @@ export function ScraperChainSection(): unknown {
         const scope = mediaScopeOf(settings);
         setMediaScope(scope);
         setShotsRoute(shotsRouteOf(settings));
+        setTrailerPlay({
+          autoplay: settingFlag(settings.trailerAutoplay, true),
+          muted: settingFlag(settings.trailerMuted, true),
+        });
         // Off: no probes and no HEADs for a feature that will not be used.
         if (!list.length || scope === "off") return;
         // The browser answer is reused for a day; the backend is asked once
@@ -601,6 +612,46 @@ export function ScraperChainSection(): unknown {
           </div>
         </div>
       )}
+      {/* How the trailer the chain fetched behaves in the scene dialog. These
+          sit last because they are about playback, not about fetching. */}
+      <Setting
+        heading={t("dp.settings.trailerAutoplay")}
+        sub={t("dp.settings.trailerAutoplayHint")}
+      >
+        <FormSwitch
+          id="sdl-trailer-autoplay"
+          checked={trailerPlay.autoplay}
+          onChange={() => {
+            const previous = trailerPlay;
+            const next = { ...previous, autoplay: !previous.autoplay };
+            setTrailerPlay(next);
+            void writePluginSetting("trailerAutoplay", next.autoplay).catch(
+              () => {
+                setTrailerPlay(previous);
+                console.warn("[SDL] trailer autoplay not saved");
+              }
+            );
+          }}
+        />
+      </Setting>
+      <Setting
+        heading={t("dp.settings.trailerMuted")}
+        sub={t("dp.settings.trailerMutedHint")}
+      >
+        <FormSwitch
+          id="sdl-trailer-muted"
+          checked={trailerPlay.muted}
+          onChange={() => {
+            const previous = trailerPlay;
+            const next = { ...previous, muted: !previous.muted };
+            setTrailerPlay(next);
+            void writePluginSetting("trailerMuted", next.muted).catch(() => {
+              setTrailerPlay(previous);
+              console.warn("[SDL] trailer mute not saved");
+            });
+          }}
+        />
+      </Setting>
     </SettingSection>
   );
 }

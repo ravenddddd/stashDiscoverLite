@@ -349,6 +349,25 @@ describe("ScraperChainSection", () => {
     expect(settingsApi.write).toHaveBeenCalledWith("shotsRoute", "cache");
   });
 
+  it("offers the trailer's playback preferences at the end of the card", async () => {
+    const container = await mount();
+    const autoplay = container.querySelector(
+      "#sdl-trailer-autoplay"
+    ) as HTMLInputElement;
+    const muted = container.querySelector(
+      "#sdl-trailer-muted"
+    ) as HTMLInputElement;
+    // Defaults: a cached trailer starts on its own, and it is muted.
+    expect(autoplay.checked).toBe(true);
+    expect(muted.checked).toBe(true);
+
+    await act(async () => {
+      fireEvent.click(muted);
+      for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
+    });
+    expect(settingsApi.write).toHaveBeenCalledWith("trailerMuted", false);
+  });
+
   it("probes nothing and disables the test while media is off", async () => {
     settingsApi.read = { mediaScope: "off" };
     const container = await mount();

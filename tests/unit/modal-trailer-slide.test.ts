@@ -28,6 +28,13 @@ vi.mock("@/lib/image-cache", () => ({
   localImage: () => undefined,
 }));
 
+const settingsApi = vi.hoisted(() => ({
+  current: {} as Record<string, unknown>,
+}));
+vi.mock("@/ui/use-plugin-settings", () => ({
+  usePluginSettings: () => settingsApi.current,
+}));
+
 import { useCarousel } from "@/features/modal/carousel-state";
 import { TrailerSlide } from "@/features/modal/ui/carousel";
 
@@ -55,6 +62,7 @@ function playButton(container: HTMLElement): HTMLButtonElement {
 }
 
 beforeEach(() => {
+  settingsApi.current = {};
   api.play.mockClear();
   api.pause.mockClear();
   // jsdom has no media playback; the video element only has to be told.
@@ -75,6 +83,46 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+});
+
+describe("TrailerSlide's playback settings", () => {
+  const LOCAL = "/plugin/x/assets/cache/trailers/a.mp4";
+
+  function localTrailer(): void {
+    useCarousel.getState().reset([LOCAL]);
+    useCarousel.getState().setTrailer({ ...TRAILER, local: LOCAL });
+  }
+
+  it("starts on its own and stays quiet unless the reader says otherwise", async () => {
+    localTrailer();
+    const view = render(React.createElement(TrailerSlide, { url: LOCAL }));
+    await flush();
+    expect(api.play).toHaveBeenCalledTimes(1);
+    const video = view.container.querySelector("video");
+    expect(video?.muted).toBe(true);
+    expect(video?.hasAttribute("autoplay")).toBe(true);
+    view.unmount();
+  });
+
+  it("waits for a click when autoplay is off", async () => {
+    settingsApi.current = { trailerAutoplay: false };
+    localTrailer();
+    const view = render(React.createElement(TrailerSlide, { url: LOCAL }));
+    await flush();
+    expect(api.play).not.toHaveBeenCalled();
+    const video = view.container.querySelector("video");
+    expect(video?.hasAttribute("autoplay")).toBe(false);
+    view.unmount();
+  });
+
+  it("plays with sound when the reader turned the mute off", async () => {
+    settingsApi.current = { trailerMuted: false };
+    localTrailer();
+    const view = render(React.createElement(TrailerSlide, { url: LOCAL }));
+    await flush();
+    expect(view.container.querySelector("video")?.muted).toBe(false);
+    view.unmount();
+  });
 });
 
 describe("TrailerSlide's in-flight answers", () => {
