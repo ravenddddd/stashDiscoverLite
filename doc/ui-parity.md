@@ -68,7 +68,8 @@ component lands it moves into `src/native/` and the hand-written port goes.
 
 ## Order
 
-Deferred work and what unblocks it: [todo.md](todo.md).
+Deferred work and what unblocks it is kept outside this repository, in the
+maintainer's planning notes.
 
 1. Decide the sidebar's scope: a small catalog filter bar, or a faithful
    `ListFilterModel` port (much larger).

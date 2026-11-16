@@ -14,7 +14,7 @@ The list reads cannot afford to join Stash's database, so the state is copied
 into `entity_states` on the reads that need it — the same arrangement as the
 ownership mirror (`owned.py`), and refreshed at the same points. A box-only
 entity has no local record and therefore no state; the ignore control is not
-offered for one (doc/todo.md #25 is the import that would change that).
+offered for one (an entity import would be what changes that).
 
 The old boolean field (`...stashDiscoverLite.subscribed`) is not read any more:
 the plugin has not been released, so there is no data to migrate, and a state
