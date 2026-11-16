@@ -428,37 +428,34 @@ export function ModalDetails(): unknown {
     <div className="sdl-detail-rows">
       <div className="sdl-detail-row">
         <div className="detail-group sdl-detail-group">
-          {scene.code ? (
-            <div
-              className={
-                "detail-item sdl-code-copyable" + (copied ? " sdl-copied" : "")
-              }
-              onClick={copyCode}
-            >
-              <span className="detail-item-title">{tn("scene_code")}</span>
-              <span className="detail-item-value">{scene.code}</span>
-            </div>
-          ) : null}
-          {scene.release_date ? (
-            <MetaItem
-              label={t("detail.releaseDate")}
-              value={scene.release_date}
-            />
-          ) : null}
+          {/* The five cells below always render, empty or not: the grid keeps
+              its columns, and a missing value reads as "the source has none"
+              rather than as a field this page never shows. */}
+          <div
+            className={
+              "detail-item" +
+              (scene.code ? " sdl-code-copyable" : "") +
+              (copied ? " sdl-copied" : "")
+            }
+            onClick={scene.code ? copyCode : undefined}
+          >
+            <span className="detail-item-title">{tn("scene_code")}</span>
+            <span className="detail-item-value">{scene.code ?? ""}</span>
+          </div>
+          <MetaItem
+            label={t("detail.releaseDate")}
+            value={scene.release_date ?? ""}
+          />
           {scene.production_date ? (
             <MetaItem
               label={tn("production_date")}
               value={scene.production_date}
             />
           ) : null}
-          {scene.duration ? (
-            <MetaItem
-              label={tn("duration")}
-              value={formatDuration(scene.duration)}
-            />
-          ) : null}
-          {/* Always rendered: an empty director keeps the grid's columns
-              stable instead of letting the source cell shift left. */}
+          <MetaItem
+            label={tn("duration")}
+            value={scene.duration ? formatDuration(scene.duration) : ""}
+          />
           <MetaItem label={tn("director")} value={scene.director ?? ""} />
         </div>
       </div>

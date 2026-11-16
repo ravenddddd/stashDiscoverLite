@@ -119,12 +119,32 @@ describe("the details block", () => {
     expect(pill?.textContent).toContain("StashDB");
   });
 
-  it("keeps the director cell when the scene has no director", () => {
-    renderDetails({ boxName: "StashDB" }, { code: "ABC-001" });
+  it("keeps each metadata cell when the scene has no value", () => {
+    // Studio code, release date, duration and director draw their titles
+    // either way: a missing value is "the source has none", not a field this
+    // page never shows, and the grid keeps its columns.
+    renderDetails({ boxName: "StashDB" }, {});
     const labels = Array.from(
       container.querySelectorAll(".sdl-detail-group .detail-item-title")
     ).map((element) => element.textContent);
-    expect(labels).toContain("Director");
+    expect(labels).toEqual(
+      expect.arrayContaining([
+        "Studio Code",
+        "Release Date",
+        "Duration",
+        "Director",
+      ])
+    );
+    // No code, nothing to copy: the cell is not a copy target.
+    expect(container.querySelector(".sdl-code-copyable")).toBeNull();
+  });
+
+  it("copies the code when there is one", () => {
+    renderDetails({ boxName: "StashDB" }, { code: "ABC-001" });
+    const cell = container.querySelector(".sdl-code-copyable") as HTMLElement;
+    expect(cell).not.toBeNull();
+    cell.click();
+    expect(copyText).toHaveBeenCalledWith("ABC-001");
   });
 
   it("renders performer pills and hands the pill to the avatar card", () => {
