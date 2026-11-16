@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "about": "Every plugin setting Stash stores under configuration.plugins.stashDiscoverLite. Read from both the bundle and the Python backend; it is the one place a key's type and default are written down. `configured` marks the two integration switches whose unset answer is 'on when it was configured' rather than a fixed value.",
+  "keys": {
+    "sources": { "type": "json", "default": [] },
+    "scraperBackend": { "type": "json", "default": {} },
+    "overviewLayout": {
+      "type": "json",
+      "default": [
+        { "type": "scene.subscribed", "rows": 1 },
+        { "type": "scene.latest", "rows": 1 },
+        { "type": "scene.trending", "rows": 1 },
+        { "type": "performer.recent", "rows": 1 },
+        { "type": "performer.costars", "rows": 1 },
+        { "type": "performer.trending", "rows": 1 }
+      ]
+    },
+
+    "autoScan": { "type": "bool", "default": false },
+    "importMetadata": { "type": "bool", "default": false },
+    "importGenerate": { "type": "bool", "default": false },
+    "syncEnabled": { "type": "bool", "default": true },
+    "cachedOnly": { "type": "bool", "default": false },
+    "includeUpcoming": { "type": "bool", "default": false },
+    "perfTrans": { "type": "bool", "default": true },
+    "perfLib": { "type": "bool", "default": false },
+    "imageCacheEnabled": { "type": "bool", "default": true },
+    "trailerAutoplay": { "type": "bool", "default": true },
+    "trailerMuted": { "type": "bool", "default": true },
+    "indexerEnabled": {
+      "type": "bool",
+      "default": false,
+      "configured": true
+    },
+    "downloaderEnabled": {
+      "type": "bool",
+      "default": false,
+      "configured": true
+    },
+
+    "sceneState": {
+      "type": "enum",
+      "values": ["normal", "wanted", "ignored"],
+      "default": "normal"
+    },
+    "perfGender": {
+      "type": "enum",
+      "values": ["female", "male", "both"],
+      "default": "both"
+    },
+    "modalAfter": {
+      "type": "enum",
+      "values": ["close", "stay", "next"],
+      "default": "close"
+    },
+    "mediaScope": {
+      "type": "enum",
+      "values": ["all", "shots", "trailers", "off"],
+      "default": "all"
+    },
+    "shotsRoute": {
+      "type": "enum",
+      "values": ["prefer-direct", "prefer-cache", "direct", "cache"],
+      "default": "prefer-direct"
+    },
+    "indexerType": {
+      "type": "enum",
+      "values": ["jackett", "prowlarr"],
+      "default": "jackett"
+    },
+    "downloaderType": {
+      "type": "enum",
+      "values": ["qbittorrent", "transmission"],
+      "default": "qbittorrent"
+    },
+
+    "recentDays": { "type": "number", "default": 30, "min": 1 },
+    "recentRefreshHours": { "type": "number", "default": 24, "min": 1 },
+    "syncRequestLimit": { "type": "number", "default": 10, "min": 1 },
+    "indexerTimeout": {
+      "type": "number",
+      "default": 120,
+      "min": 10,
+      "max": 600
+    },
+    "imageCacheMb": { "type": "number", "default": 512, "min": 16 },
+    "shotsCacheMb": { "type": "number", "default": 512, "min": 16 },
+    "trailersCacheMb": { "type": "number", "default": 2048, "min": 16 },
+
+    "jackettUrl": { "type": "string", "default": "" },
+    "jackettApiKey": { "type": "string", "default": "", "secret": true },
+    "prowlarrUrl": { "type": "string", "default": "" },
+    "prowlarrApiKey": { "type": "string", "default": "", "secret": true },
+    "qbittorrentUrl": { "type": "string", "default": "" },
+    "qbittorrentUsername": { "type": "string", "default": "" },
+    "qbittorrentPassword": { "type": "string", "default": "", "secret": true },
+    "qbittorrentImportFrom": { "type": "string", "default": "" },
+    "qbittorrentImportTo": { "type": "string", "default": "" },
+    "transmissionUrl": { "type": "string", "default": "" },
+    "transmissionUsername": { "type": "string", "default": "" },
+    "transmissionPassword": { "type": "string", "default": "", "secret": true },
+    "transmissionImportFrom": { "type": "string", "default": "" },
+    "transmissionImportTo": { "type": "string", "default": "" }
+  }
+}

@@ -23,9 +23,9 @@ import {
 } from "@/api/scrapers";
 import {
   readPluginSettings,
-  settingFlag,
   writePluginSetting,
 } from "@/config/plugin-settings";
+import { settingBool, settingEnum } from "@/config/settings-registry";
 import {
   readBackendRecords,
   saveBackendRecords,
@@ -61,21 +61,11 @@ const ROUTES = ["prefer-direct", "prefer-cache", "direct", "cache"] as const;
 type ShotsRoute = (typeof ROUTES)[number];
 
 function mediaScopeOf(settings: Record<string, unknown>): Scope {
-  const value = String(settings.mediaScope ?? "all")
-    .trim()
-    .toLowerCase();
-  return (SCOPES as readonly string[]).includes(value)
-    ? (value as Scope)
-    : "all";
+  return settingEnum(settings, "mediaScope") as Scope;
 }
 
 function shotsRouteOf(settings: Record<string, unknown>): ShotsRoute {
-  const value = String(settings.shotsRoute ?? "prefer-direct")
-    .trim()
-    .toLowerCase();
-  return (ROUTES as readonly string[]).includes(value)
-    ? (value as ShotsRoute)
-    : "prefer-direct";
+  return settingEnum(settings, "shotsRoute") as ShotsRoute;
 }
 
 /** Whether a media kind runs under the scope. */
@@ -413,8 +403,8 @@ export function ScraperChainSection(): unknown {
         setMediaScope(scope);
         setShotsRoute(shotsRouteOf(settings));
         setTrailerPlay({
-          autoplay: settingFlag(settings.trailerAutoplay, true),
-          muted: settingFlag(settings.trailerMuted, true),
+          autoplay: settingBool(settings, "trailerAutoplay"),
+          muted: settingBool(settings, "trailerMuted"),
         });
         // Off: no probes and no HEADs for a feature that will not be used.
         if (!list.length || scope === "off") return;

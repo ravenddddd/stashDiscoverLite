@@ -9,6 +9,7 @@
  */
 import { PLUGIN_ID } from "@/constants";
 import { readPluginSettings } from "@/config/plugin-settings";
+import { settingNumber } from "@/config/settings-registry";
 import { callGQL } from "./stash";
 import { runPluginOp } from "./plugin-op";
 import type { CatalogListRow, CatalogSceneRow } from "@/data/catalog-rows";
@@ -668,8 +669,7 @@ async function trailerBudgetMb(): Promise<number> {
   } catch {
     // The backend's default budget answers.
   }
-  const mb = Number.parseInt(String(settings.trailersCacheMb ?? ""), 10);
-  return Number.isFinite(mb) && mb >= 16 ? mb : 2048;
+  return settingNumber(settings, "trailersCacheMb");
 }
 
 /**
@@ -754,7 +754,7 @@ export async function sceneShots(
       cached: false,
     };
   }
-  const shotsMb = Number.parseInt(String(settings.shotsCacheMb ?? ""), 10);
+  const shotsMb = settingNumber(settings, "shotsCacheMb");
   return runPluginOp<SceneShots>({
     mode: "store",
     op: "shots.fetch",

@@ -15,6 +15,7 @@
  */
 import { runPluginOp } from "@/api/plugin-op";
 import { readPluginSettings } from "@/config/plugin-settings";
+import { settingBool } from "@/config/settings-registry";
 import { PLUGIN_ID } from "@/constants";
 
 const ASSET_ROOT = `/plugin/${PLUGIN_ID}/assets/`;
@@ -60,7 +61,7 @@ function ensureEnabled(): void {
   enabled = true;
   readPluginSettings()
     .then((cfg) => {
-      enabled = cfg.imageCacheEnabled !== false;
+      enabled = settingBool(cfg, "imageCacheEnabled");
     })
     .catch(() => undefined);
 }

@@ -143,7 +143,10 @@ describe("the front end's layers", () => {
       // reads one setting; nineteen modules import it, so moving it is its own
       // change (doc/architecture.md's non-goals).
       "lib/image-cache.ts -> @/api/plugin-op",
+      // The cache's switch: its default now comes from the registry instead of
+      // the call site; the store read (`plugin-settings`) stays beside it.
       "lib/image-cache.ts -> @/config/plugin-settings",
+      "lib/image-cache.ts -> @/config/settings-registry",
       "lib/integrations.ts -> @/config/plugin-settings",
     ]);
   });

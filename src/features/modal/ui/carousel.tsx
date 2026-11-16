@@ -13,7 +13,7 @@
  * element.
  */
 import { downloadTrailer, ensureTrailer } from "@/api/catalog";
-import { settingFlag } from "@/config/plugin-settings";
+import { settingBool } from "@/config/settings-registry";
 import type { TrailerResult } from "@/api/catalog";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { localImage } from "@/lib/image-cache";
@@ -116,8 +116,8 @@ export function TrailerSlide(props: { url: string }): unknown {
   // Playback follows the reader's two settings: whether a slide that comes up
   // starts on its own (on by default) and whether it is muted (on by default —
   // every browser refuses an unmuted autoplay anyway).
-  const autoplay = settingFlag(settings.trailerAutoplay, true);
-  const muted = settingFlag(settings.trailerMuted, true);
+  const autoplay = settingBool(settings, "trailerAutoplay");
+  const muted = settingBool(settings, "trailerMuted");
   const trailer = useCarousel((state) => state.trailer);
   const images = useCarousel((state) => state.images);
   const setTrailerLocal = useCarousel((state) => state.setTrailerLocal);

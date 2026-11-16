@@ -13,11 +13,12 @@ import {
   pluginSettingsSnapshot,
   writePluginSetting,
 } from "@/config/plugin-settings";
+import { settingDefault } from "@/config/settings-registry";
 
 export type AfterDecision = "close" | "stay" | "next";
 
 const KEY = "modalAfter";
-const DEFAULT: AfterDecision = "close";
+const DEFAULT: AfterDecision = settingDefault("modalAfter") as AfterDecision;
 
 /** A stored value, however it was spelled; anything unknown closes. */
 export function parseAfterDecision(value: unknown): AfterDecision {

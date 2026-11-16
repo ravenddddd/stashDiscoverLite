@@ -7,7 +7,7 @@
  * control on the right. The layout classes come from Stash's own settings
  * route, which ships them with the stylesheets this page copies.
  */
-import { settingFlag } from "@/config/plugin-settings";
+import { settingBool } from "@/config/settings-registry";
 import { cacheOnlyForced } from "@/config/cache-preference";
 import { defaultSceneState, nextSceneState } from "@/config/scene-state";
 import { defaultPerformerFilter } from "@/config/performer-filter";
@@ -131,14 +131,14 @@ export function PluginSettingsSection(): unknown {
   // The unreleased default: the word before its toggle names the current
   // state, and the toggle's pressed look repeats the toolbar's filter — on
   // means released only, so the two buttons read the same way.
-  const includeUpcoming = settingFlag(settings.includeUpcoming);
+  const includeUpcoming = settingBool(settings, "includeUpcoming");
   const releasedOnly = !includeUpcoming;
   const upcomingLabel = t(
     includeUpcoming ? "released.shown" : "released.hidden"
   );
   const sceneDefault = defaultSceneState(settings);
   const perfFilter = defaultPerformerFilter(settings);
-  const cacheDefault = settingFlag(settings.cachedOnly);
+  const cacheDefault = settingBool(settings, "cachedOnly");
   // A wanted or ignored default makes every list read the decisions, so the
   // switch is on and disabled. The label names what the list reads either way;
   // the disabled state is what says it was not the reader's pick.

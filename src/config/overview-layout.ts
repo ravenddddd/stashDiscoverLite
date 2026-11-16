@@ -12,6 +12,7 @@
  * repeats are dropped, and a row count lands between one and three. An empty
  * array is an answer too: the reader emptied the overview on purpose.
  */
+import { settingDefault } from "@/config/settings-registry";
 
 export const OVERVIEW_TYPES = [
   "scene.subscribed",
@@ -72,10 +73,15 @@ const DATASET_ORDER = ["subscribed", "newest", "trending", "trendingPerf"];
 export const MIN_ROWS = 1;
 export const MAX_ROWS = 3;
 
-/** The layout a reader who never opened the dialog gets. */
-export const DEFAULT_OVERVIEW: readonly OverviewEntry[] = OVERVIEW_TYPES.map(
-  (type) => ({ type, rows: 1 })
-);
+/**
+ * The layout a reader who never opened the dialog gets.
+ *
+ * Written in `settings.json`, the same file the backend reads, so the default
+ * the page draws and the default an ops process assumes cannot disagree.
+ */
+export const DEFAULT_OVERVIEW: readonly OverviewEntry[] = settingDefault(
+  "overviewLayout"
+) as OverviewEntry[];
 
 export function isOverviewType(value: unknown): value is OverviewType {
   return (OVERVIEW_TYPES as readonly unknown[]).includes(value);

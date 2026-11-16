@@ -16,6 +16,7 @@ import {
   readPluginSettings,
   writePluginSetting,
 } from "@/config/plugin-settings";
+import { settingBool, settingNumber } from "@/config/settings-registry";
 import { t } from "@/lib/i18n";
 import { setImageCacheEnabled } from "@/lib/image-cache";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
@@ -35,8 +36,7 @@ import {
 
 /** The `imageCacheMb` setting, clamped the way `store/images.py` clamps it. */
 function budgetFrom(settings: Record<string, unknown>): number {
-  const parsed = Number.parseInt(String(settings.imageCacheMb ?? ""), 10);
-  return Number.isFinite(parsed) && parsed >= 16 ? parsed : 512;
+  return settingNumber(settings, "imageCacheMb");
 }
 
 export function ImageCacheBody(props: {
@@ -58,7 +58,7 @@ export function ImageCacheBody(props: {
     setLoading(true);
     readPluginSettings()
       .then((settings) => {
-        const on = settings.imageCacheEnabled !== false;
+        const on = settingBool(settings, "imageCacheEnabled");
         if (live) setEnabled(on);
         // The page's own switch and the prefetch queue agree at once.
         setImageCacheEnabled(on);

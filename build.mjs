@@ -172,6 +172,12 @@ fs.writeFileSync(
 fs.copyFileSync(path.join(ROOT, ENTRY), path.join(DIST, ENTRY));
 // The stylesheet is ours: src/styles/index.css, not a copied upstream file.
 fs.copyFileSync(STYLES_SRC, path.join(DIST, STYLES));
+// The settings registry ships beside `backend/`, where the Python loader looks
+// for it and the bundle's import already resolved it at build time.
+fs.copyFileSync(
+  path.join(ROOT, "src", "config", "settings.json"),
+  path.join(DIST, "settings.json")
+);
 
 /**
  * Static assets (the performer placeholders copied from Stash). They live on

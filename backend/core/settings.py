@@ -8,6 +8,8 @@ told apart from a real value).
 
 import datetime
 
+from . import settings_registry
+
 
 def cutoff_date(days):
     """The date `days` ago, as the source's date filter wants it, or None.
@@ -25,17 +27,22 @@ def cutoff_date(days):
     return moment.isoformat()
 
 
-def text(cfg, key, default=""):
-    return str(cfg.get(key) or "").strip() or default
+def text(cfg, key, default=None):
+    """The stored text, trimmed; unset reads as the registry default."""
+    fallback = settings_registry.default(key) if default is None else default
+    return str(cfg.get(key) or "").strip() or str(fallback or "")
 
 
-def flag(cfg, key, default=False):
+def flag(cfg, key, default=None):
     """A BOOLEAN setting, however it was stored.
 
     Stash hands the map back with strings and booleans mixed (an older UI wrote
     `"true"`); an absent key or an empty value means "never set", which is the
-    caller's default.
+    registry's default — except for the two integration switches, whose caller
+    passes "on when it was configured" instead.
     """
+    if default is None:
+        default = settings_registry.default(key) is True
     if key not in cfg:
         return default
     value = cfg.get(key)
@@ -49,7 +56,7 @@ def flag(cfg, key, default=False):
 
 def indexer_type(cfg):
     """The configured provider; the default is Jackett."""
-    return text(cfg, "indexerType", "jackett").lower()
+    return text(cfg, "indexerType").lower()
 
 
 # One pair per provider, so both stay configured while the type switches.
@@ -88,12 +95,12 @@ def indexer_enabled(cfg):
 
 def indexer_timeout(cfg):
     """The search timeout, in seconds."""
-    return int_setting(cfg, "indexerTimeout", 120, 10, 600)
+    return int_setting(cfg, "indexerTimeout")
 
 
 def downloader_type(cfg):
     """The configured downloader; the default is qBittorrent."""
-    return text(cfg, "downloaderType", "qbittorrent").lower()
+    return text(cfg, "downloaderType").lower()
 
 
 # One trio per provider, so both stay configured while the type switches.
@@ -141,12 +148,12 @@ def import_metadata(cfg):
     Off unless the reader turns it on: without it the import is a scan only,
     with no fields, no entities and no stash-box link.
     """
-    return flag(cfg, "importMetadata", False)
+    return flag(cfg, "importMetadata")
 
 
 def import_generate(cfg):
     """Whether the import runs Stash's generate task for the new scene."""
-    return flag(cfg, "importGenerate", False)
+    return flag(cfg, "importGenerate")
 
 
 def import_path_mapping(cfg, provider):
@@ -169,10 +176,18 @@ def auto_scan(cfg):
     Only the scan is automatic: whether the source's metadata is written is
     the separate `importMetadata` switch. Off unless the reader turns it on.
     """
-    return flag(cfg, "autoScan", False)
+    return flag(cfg, "autoScan")
 
 
-def int_setting(cfg, key, default, lo, hi):
+def int_setting(cfg, key, default=None, lo=None, hi=None):
+    """A number, with the registry's default and bounds when none is given."""
+    found = settings_registry.spec(key)
+    if default is None:
+        default = found.get("default", 0)
+    if lo is None:
+        lo = found.get("min", 1)
+    if hi is None:
+        hi = found.get("max", 2**31 - 1)
     try:
         value = int(str(cfg.get(key) or "").strip())
     except (TypeError, ValueError):

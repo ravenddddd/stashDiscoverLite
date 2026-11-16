@@ -9,6 +9,13 @@
  * migration, and a fresh one starts off.
  */
 import { settingFlag } from "@/config/plugin-settings";
+import {
+  downloaderKeys,
+  indexerKeys,
+  type SettingKey,
+  settingEnum,
+  settingText,
+} from "@/config/settings-registry";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { Setting, SettingSection } from "../fields/setting-section";
@@ -20,25 +27,20 @@ import { useSettingsForm } from "./form";
 
 export function IntegrationSettingsSection(): unknown {
   const { settings, loaded, save, saveMany, note } = useSettingsForm();
-  const text = (key: string): string => {
-    const raw = settings[key];
-    return raw === undefined || raw === null ? "" : String(raw);
-  };
+  const text = (key: SettingKey): string => settingText(settings, key);
   /**
-   * A switch's value, with "unset" meaning the caller's default: an install
-   * that predates the switch keeps working without a migration.
+   * The two integration switches: unset means "on when it was configured", so
+   * an install that predates the switch keeps working without a migration.
    */
-  const enabled = (key: string, fallback: boolean): boolean =>
+  const enabled = (key: SettingKey, fallback: boolean): boolean =>
     settingFlag(settings[key], fallback);
   // The indexer's provider and its values. Each provider keeps its own pair,
-  // so switching the type does not overwrite the other setup.
-  const indexerType = text("indexerType") || "jackett";
-  const indexerUrlKey =
-    indexerType === "prowlarr" ? "prowlarrUrl" : "jackettUrl";
-  const indexerKeyKey =
-    indexerType === "prowlarr" ? "prowlarrApiKey" : "jackettApiKey";
-  const indexerUrl = text(indexerUrlKey);
-  const indexerKey = text(indexerKeyKey);
+  // so switching the type does not overwrite the other setup; the key names
+  // come from the registry, so a typo cannot silence one provider.
+  const indexerType = settingEnum(settings, "indexerType");
+  const indexer = indexerKeys(indexerType);
+  const indexerUrl = text(indexer.url);
+  const indexerKey = text(indexer.key);
   const indexerOn = (): boolean => {
     const configured =
       Boolean(indexerUrl.trim()) &&
@@ -47,20 +49,11 @@ export function IntegrationSettingsSection(): unknown {
   };
   // Same per-provider shape for the downloader: the selected type owns the
   // URL/account rows, so switching keeps the other setup.
-  const downloaderType = text("downloaderType") || "qbittorrent";
-  const downloaderUrlKey =
-    downloaderType === "transmission" ? "transmissionUrl" : "qbittorrentUrl";
-  const downloaderUserKey =
-    downloaderType === "transmission"
-      ? "transmissionUsername"
-      : "qbittorrentUsername";
-  const downloaderPassKey =
-    downloaderType === "transmission"
-      ? "transmissionPassword"
-      : "qbittorrentPassword";
-  const downloaderUrl = text(downloaderUrlKey);
-  const downloaderUsername = text(downloaderUserKey);
-  const downloaderPassword = text(downloaderPassKey);
+  const downloaderType = settingEnum(settings, "downloaderType");
+  const downloader = downloaderKeys(downloaderType);
+  const downloaderUrl = text(downloader.url);
+  const downloaderUsername = text(downloader.user);
+  const downloaderPassword = text(downloader.pass);
   const downloaderOn = (): boolean =>
     enabled("downloaderEnabled", Boolean(downloaderUrl.trim()));
 
@@ -105,14 +98,14 @@ export function IntegrationSettingsSection(): unknown {
           <Setting heading={t("dp.settings.indexerUrl")}>
             <TextSetting
               value={indexerUrl}
-              onApply={(next) => save(indexerUrlKey, next)}
+              onApply={(next) => save(indexer.url, next)}
             />
           </Setting>
           <Setting heading={t("dp.settings.indexerKey")}>
             <TextSetting
               value={indexerKey}
               secret
-              onApply={(next) => save(indexerKeyKey, next)}
+              onApply={(next) => save(indexer.key, next)}
             />
           </Setting>
         </>
@@ -155,20 +148,20 @@ export function IntegrationSettingsSection(): unknown {
           <Setting heading={t("dp.settings.downloaderUrl")}>
             <TextSetting
               value={downloaderUrl}
-              onApply={(next) => save(downloaderUrlKey, next)}
+              onApply={(next) => save(downloader.url, next)}
             />
           </Setting>
           <Setting heading={t("dp.settings.downloaderUser")}>
             <TextSetting
               value={downloaderUsername}
-              onApply={(next) => save(downloaderUserKey, next)}
+              onApply={(next) => save(downloader.user, next)}
             />
           </Setting>
           <Setting heading={t("dp.settings.downloaderPass")}>
             <TextSetting
               value={downloaderPassword}
               secret
-              onApply={(next) => save(downloaderPassKey, next)}
+              onApply={(next) => save(downloader.pass, next)}
             />
           </Setting>
           {/* The downloader and Stash often mount the same folder under

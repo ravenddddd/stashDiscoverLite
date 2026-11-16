@@ -12,6 +12,7 @@ import {
   readPluginSettings,
   writePluginSetting,
 } from "@/config/plugin-settings";
+import { settingBool, settingNumber } from "@/config/settings-registry";
 import { t } from "@/lib/i18n";
 import { ageText } from "@/lib/age";
 import { React } from "@/ui/react";
@@ -99,25 +100,17 @@ export function SyncSection(): unknown {
   }, [load]);
 
   const value = cfg ?? {};
-  const number = (key: string, fallback: number): number => {
-    const raw = value[key];
-    const parsed =
-      typeof raw === "number" ? raw : Number.parseInt(String(raw ?? ""), 10);
-    return Number.isFinite(parsed) ? parsed : fallback;
-  };
-  const flag = (key: string, fallback: boolean): boolean => {
-    const raw = value[key];
-    if (typeof raw === "boolean") return raw;
-    if (raw === undefined || raw === null || raw === "") return fallback;
-    const text = String(raw).trim().toLowerCase();
-    return text === "true" || text === "1";
-  };
+  // Both read the registry's defaults; the page only decides layout.
+  const number = (
+    key: "recentDays" | "recentRefreshHours" | "syncRequestLimit"
+  ) => settingNumber(value, key);
+  const flag = (key: "syncEnabled"): boolean => settingBool(value, key);
 
   // A page load starts the process just after this section has asked for its
   // status, so an update can briefly read "on but stopped". One delayed
   // re-read hides that; there is no polling, since every status call is a
   // plugin process of its own.
-  const syncOn = flag("syncEnabled", true);
+  const syncOn = flag("syncEnabled");
   React.useEffect(() => {
     if (!syncOn || worker?.running) return;
     const timer = window.setTimeout(() => {
@@ -190,7 +183,7 @@ export function SyncSection(): unknown {
 
   // There is no unlimited range: zero and junk take the default, the same
   // rule the backend's own setting reader uses.
-  const storedDays = number("recentDays", 30);
+  const storedDays = number("recentDays");
   const rangeDays = storedDays > 0 ? storedDays : 30;
 
   // The request limit is per source and per kind; the example keeps the
@@ -200,7 +193,7 @@ export function SyncSection(): unknown {
       .map((box) => String(box.endpoint))
       .filter(Boolean)
   ).size;
-  const storedLimit = number("syncRequestLimit", 10);
+  const storedLimit = number("syncRequestLimit");
   const requestLimit = storedLimit > 0 ? storedLimit : 10;
   const limitExample = sourceCount
     ? t("dp.sync.maxRequestsExample", {
@@ -245,7 +238,7 @@ export function SyncSection(): unknown {
         sub={t("dp.sync.recentRefreshHint")}
       >
         <NumberInput
-          value={String(number("recentRefreshHours", 24))}
+          value={String(number("recentRefreshHours"))}
           onApply={(next) => save("recentRefreshHours", next)}
           unit={t("dp.unit.hours")}
         />
@@ -271,7 +264,7 @@ export function SyncSection(): unknown {
           </span>
           <Switch
             id="sdl-dp-sync-enabled"
-            checked={flag("syncEnabled", true)}
+            checked={flag("syncEnabled")}
             disabled={busy !== ""}
             onChange={(on) => daemon(on ? "start" : "stop")}
           />

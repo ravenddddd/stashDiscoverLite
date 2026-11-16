@@ -11,7 +11,7 @@
  * are the cached subset. Pressing the session button drops the address's own
  * parameter, or the page layer would keep answering.
  */
-import { settingFlag } from "@/config/plugin-settings";
+import { settingBool } from "@/config/settings-registry";
 import { withParam } from "@/lib/url";
 import type { SceneStateFilter } from "@/config/scene-state";
 
@@ -66,7 +66,7 @@ export function setSessionCacheOnly(value: boolean | null): void {
 export function defaultCacheOnly(
   settings: Record<string, unknown> | null | undefined
 ): boolean {
-  return settingFlag(settings?.cachedOnly);
+  return settingBool(settings, "cachedOnly");
 }
 
 /**

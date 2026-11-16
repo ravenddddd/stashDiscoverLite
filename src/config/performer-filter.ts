@@ -14,7 +14,7 @@
  * performers Stash files outside the binary. An empty or unrecognised gender
  * cannot be classified, so only "both" keeps it.
  */
-import { settingFlag } from "@/config/plugin-settings";
+import { settingBool, settingEnum } from "@/config/settings-registry";
 import { withParam } from "@/lib/url";
 
 export type PerformerGender = "female" | "male" | "both";
@@ -81,12 +81,11 @@ export function performerFilterFromSearch(search: string): PerformerFilterPage {
 export function defaultPerformerFilter(
   settings: Record<string, unknown> | null | undefined
 ): PerformerFilter {
-  const raw = settings?.perfGender;
   return {
-    gender: isPerformerGender(raw) ? raw : DEFAULT_PERFORMER_FILTER.gender,
+    gender: settingEnum(settings, "perfGender") as PerformerGender,
     // Unset means "on": a filter that starts by keeping every gender.
-    trans: settingFlag(settings?.perfTrans, true),
-    lib: settingFlag(settings?.perfLib),
+    trans: settingBool(settings, "perfTrans"),
+    lib: settingBool(settings, "perfLib"),
   };
 }
 

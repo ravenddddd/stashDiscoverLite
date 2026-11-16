@@ -18,6 +18,7 @@ export type SceneStateFilter = "normal" | "wanted" | "ignored";
 
 const PARAM = "state";
 import { withParam } from "@/lib/url";
+import { settingEnum } from "@/config/settings-registry";
 
 const SESSION_KEY = "SDL:scenePick";
 
@@ -65,7 +66,7 @@ export function setSessionSceneState(value: SceneStateFilter | null): void {
 export function defaultSceneState(
   settings: Record<string, unknown> | null | undefined
 ): SceneStateFilter {
-  return asFilter(settings?.sceneState) ?? "normal";
+  return settingEnum(settings, "sceneState") as SceneStateFilter;
 }
 
 /**
