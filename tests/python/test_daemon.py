@@ -150,6 +150,60 @@ class DaemonRunTest(unittest.TestCase):
             start.call_args[0][1], ["https://box.test/graphql:s1"]
         )
 
+    def test_import_one_wires_the_settings_and_the_importer(self):
+        # The wiring test: a queued row goes through `_import_one` for real,
+        # with only Stash and the importer faked. A settings module imported
+        # from the wrong path raises before `run_one` is reached, which is how
+        # automatic imports silently died.
+        from backend.store import downloads
+
+        scene_key = "https://box.test/graphql:s1"
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            downloads.record(
+                conn,
+                scene_key,
+                "qbittorrent",
+                "magnet:?xt=abc",
+                "ABC-002",
+                "/downloads/sdl-ABC-002",
+                "h1",
+                "",
+                "importing",
+            )
+        finally:
+            conn.close()
+
+        class FakeStash:
+            def config(self):
+                return {"importMetadata": True, "importGenerate": False}
+
+        class FakeCtx:
+            def __init__(self, _fragment, _plugin_dir):
+                self.stash = FakeStash()
+
+        calls = []
+
+        def fake_run_one(conn, stash, key, plugin_dir, path_map, options):
+            calls.append((key, plugin_dir, path_map, options))
+
+        with mock.patch("backend.entry.context.Ctx", FakeCtx), mock.patch(
+            "backend.services.importer.run_one", side_effect=fake_run_one
+        ):
+            daemon._import_one(
+                {"plugin_dir": self.dir, "connection": {}}, scene_key
+            )
+
+        self.assertEqual(len(calls), 1)
+        key, plugin_dir, path_map, options = calls[0]
+        self.assertEqual(key, scene_key)
+        self.assertEqual(plugin_dir, self.dir)
+        # Both options come from the settings service, read through the row's
+        # provider rather than the one selected now.
+        self.assertEqual(options, {"metadata": True, "generate": False})
+        self.assertEqual(path_map, ("", ""))
+
     def test_a_failing_tick_does_not_kill_the_worker(self):
         path = self.runtime()
         calls = []

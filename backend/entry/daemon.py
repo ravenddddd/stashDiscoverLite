@@ -179,7 +179,7 @@ _imports_lock = threading.Lock()
 
 def _import_one(runtime, scene_key):
     """Imports one queued row; the ledger row is the only state it keeps."""
-    from backend import settings as settings_service
+    from backend.core import settings as settings_service
     from backend.entry.context import Ctx
     from backend.services import importer
     from backend.store import db, schema
