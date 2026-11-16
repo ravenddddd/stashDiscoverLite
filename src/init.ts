@@ -73,6 +73,24 @@ function ensureSyncDaemon(): void {
   });
 }
 
+/**
+ * Make sure the media worker is running.
+ *
+ * A second detached process (see `backend/ops/sync_daemon.py`): it polls the
+ * downloader and runs the imports. No setting gates it — a pushed download's
+ * progress and a manual import both need it — so a page load always asks for
+ * it, and the settings page only reports whether it answered.
+ */
+function ensureMediaWorker(): void {
+  void runPluginOp({
+    mode: "store",
+    op: "media.daemon",
+    payload: { action: "ensure" },
+  }).catch(() => {
+    /* no store (Python missing): the download view simply does not move */
+  });
+}
+
 export function installPlugin(): void {
   // The i18n bridge goes first: the early UI re-renders on the locale event.
   installIntlBridge();
@@ -126,6 +144,8 @@ export function installPlugin(): void {
     installEditFilterCard();
     // A page load brings the heartbeat up if the setting asks for it.
     ensureSyncDaemon();
+    // The media worker has no switch: progress and imports need it alive.
+    ensureMediaWorker();
   }
 
   // The React pane calls back for the two things still owned here: opening

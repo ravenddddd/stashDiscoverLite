@@ -64,6 +64,7 @@ in one of them, and when an op is missing from this file.
 | `stats.images` | `backend.ops.stats.image_stats` | `stats.images` — the cache ledger as the settings page draws it. |
 | `stats.media` | `backend.ops.stats.media_stats` | `stats.media` — the shot and trailer pools, side by side. |
 | `subscriptions.counts` | `backend/ops/store.py::subscription_counts` | Subscribed performers, studios and tags per source. |
+| `media.daemon` | `backend.ops.sync_daemon.media_action` | The media worker: no setting gates it, so `ensure` always starts; status/start/stop are direct. |
 | `sync.daemon` | `backend.ops.sync_daemon.action` | `ensure` starts only when the setting asks for it; start/stop are direct. |
 | `sync.status` | `backend/ops/store.py::sync_status` | The page-open due check: is the subscription feed due? |
 | `trailer.ensure` | `backend.store.trailers.ensure` | The cache lookup the carousel polls. |

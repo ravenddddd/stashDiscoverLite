@@ -252,6 +252,42 @@ describe("renderSettings", () => {
     expect(writes[0]).toContain('"indexerEnabled":true');
   });
 
+  it("reports the media worker, with a restart only while it is stopped", async () => {
+    stubSettings({});
+    runPluginOp.mockImplementation((args: { op?: string }) => {
+      if (args?.op === "media.daemon") {
+        return Promise.resolve({ running: true, pid: 7708 });
+      }
+      return Promise.resolve(undefined);
+    });
+    const running = await renderLoaded();
+    expect(running.textContent).toContain("Background work");
+    expect(running.textContent).toContain("Running (PID 7708)");
+    expect(running.querySelector(".sdl-media-restart")).toBeNull();
+
+    runPluginOp.mockImplementation((args: { op?: string }) => {
+      if (args?.op === "media.daemon") {
+        return Promise.resolve({ running: false, pid: null });
+      }
+      return Promise.resolve(undefined);
+    });
+    const stopped = await renderLoaded();
+    expect(stopped.textContent).toContain("Stopped");
+    await act(async () => {
+      fireEvent.click(stopped.querySelector(".sdl-media-restart") as Element);
+      await Promise.resolve();
+    });
+    expect(
+      runPluginOp.mock.calls.some(
+        ([args]) =>
+          (args as { op?: string; payload?: { action?: string } })?.op ===
+            "media.daemon" &&
+          (args as { payload?: { action?: string } })?.payload?.action ===
+            "start"
+      )
+    ).toBe(true);
+  });
+
   it("keeps the scene dialog row after the performer defaults", async () => {
     stubSettings({});
     const content = await renderLoaded();

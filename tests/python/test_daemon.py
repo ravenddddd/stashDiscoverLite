@@ -113,6 +113,15 @@ class DaemonRunTest(unittest.TestCase):
             conn.close()
         self.assertEqual(row["status"], "done")
         self.assertEqual(row["error"], "import stopped")
+        # The pass is also the media worker's liveness.
+        from backend.store import sync_state
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            beat = sync_state.get(conn, sync_state.HEARTBEAT_MEDIA)
+        finally:
+            conn.close()
+        self.assertGreater(beat, 0)
 
     def test_a_queued_import_is_started(self):
         from backend.store import downloads
@@ -203,6 +212,69 @@ class DaemonRunTest(unittest.TestCase):
         # provider rather than the one selected now.
         self.assertEqual(options, {"metadata": True, "generate": False})
         self.assertEqual(path_map, ("", ""))
+
+    def test_each_role_has_its_own_files_and_heartbeat(self):
+        # The two process files must never be read as one another: the media
+        # pid recorded here is what the media status sees, and the sync status
+        # keeps saying it is not running.
+        media_pid = sync_daemon.FILES[sync_daemon.ROLE_MEDIA]["pid"]
+        self.assertNotEqual(media_pid, sync_daemon.PID_FILE)
+        path = os.path.join(self.dir, "data")
+        os.makedirs(path, exist_ok=True)
+        with open(os.path.join(path, media_pid), "w", encoding="utf-8") as h:
+            json.dump({"pid": os.getpid(), "version": "1.2.3"}, h)
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            media = sync_daemon.status(conn, self.dir, None, sync_daemon.ROLE_MEDIA)
+            sync = sync_daemon.status(conn, self.dir)
+        finally:
+            conn.close()
+        self.assertTrue(media["running"])
+        self.assertFalse(sync["running"])
+
+    def test_the_media_role_starts_without_any_setting(self):
+        class FakeStash:
+            def config(self):
+                # The sync switch is off; the media worker does not read it.
+                return {"syncEnabled": False}
+
+        with mock.patch.object(sync_daemon, "start") as start:
+            start.return_value = {"running": True}
+            conn = db.connect(db.db_path(self.dir))
+            try:
+                schema.ensure_schema(conn)
+                sync_daemon.media_action(
+                    conn, {"action": "ensure"}, self.dir, FakeStash()
+                )
+            finally:
+                conn.close()
+        start.assert_called_once()
+        self.assertEqual(start.call_args.kwargs["role"], sync_daemon.ROLE_MEDIA)
+
+    def test_a_sync_tick_answers_whether_the_setting_still_wants_it(self):
+        from backend.store import sync_state
+
+        class FakeStash:
+            def config(self):
+                return {"syncEnabled": False}
+
+        class FakeCtx:
+            def __init__(self, _fragment, _plugin_dir):
+                self.stash = FakeStash()
+
+        with mock.patch("backend.entry.context.Ctx", FakeCtx):
+            result = daemon.tick_once({"plugin_dir": self.dir, "connection": {}})
+
+        self.assertIs(result["enabled"], False)
+        self.assertEqual(result["dispatched"], False)
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            beat = sync_state.get(conn, sync_state.HEARTBEAT_SYNC)
+        finally:
+            conn.close()
+        self.assertGreater(beat, 0)
 
     def test_a_failing_tick_does_not_kill_the_worker(self):
         path = self.runtime()

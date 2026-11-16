@@ -1,15 +1,22 @@
-"""The resident heartbeat.
+"""The resident workers: the sync scheduler and the media worker.
 
 Stash runs a plugin process only while an operation is in flight, so something
-has to be alive between them if `Sync` is ever to run on its own. This process
-is that something — and it does exactly one thing: when the subscription feed
-is due, it asks Stash to run the `Sync` plugin task. The crawl itself is a
-Stash job, so a long walk has progress, appears in the task queue and can be
-cancelled from there.
+has to be alive between them if `Sync` is ever to run on its own, or if a
+pushed download's progress is ever to move. Two processes do that, one each:
 
-It is started detached (see `ops/sync_daemon.py`) with a runtime file holding
-everything it needs — the Stash connection, the API key if there is one, and
-the plugin directory. It never talks to the browser.
+- `sync` asks Stash to run the `Sync` plugin task when the feed is due. The
+  crawl itself is a Stash job, so a long walk has progress, appears in the task
+  queue and can be cancelled from there. A setting governs it (`syncEnabled`),
+  and the process exits when the reader turns that off.
+- `media` polls the downloader and runs the imports. No setting gates it: a
+  pushed download's progress and a manual import both need it, while `autoScan`
+  only decides whether a finished row is queued by itself.
+
+Both are started detached (see `ops/sync_daemon.py`) with a runtime file holding
+everything they need — the Stash connection, the API key if there is one, the
+plugin directory and their role. The role picks which half of `run()` a process
+executes; the process shape, the runtime file, the control file and the version
+check are shared. Neither talks to the browser.
 """
 
 import json
@@ -55,8 +62,14 @@ if _PLUGIN_DIR not in sys.path:
 MANIFEST = "stashDiscoverLite.yml"
 DEFAULT_INTERVAL = 300
 DEFAULT_REFRESH_HOURS = 24
-HEARTBEAT_KEY = "heartbeat"
 DISPATCH_KEY = "dispatch"
+
+# The two roles this file runs. One process each: the sync scheduler decides
+# when `Sync` runs, the media worker polls the downloader and imports. They
+# share this code because the process shape is the same — runtime file, control
+# file, version check — but neither depends on the other.
+ROLE_SYNC = "sync"
+ROLE_MEDIA = "media"
 
 # The download ledger has its own clock: seconds while a torrent is moving,
 # a minute when the list is empty. A tick is one batch query per provider plus
@@ -134,7 +147,11 @@ def _busy(stash):
 
 
 def tick_once(runtime):
-    """One heartbeat: mark alive, and dispatch `Sync` if it is due."""
+    """One sync tick: mark alive, and dispatch `Sync` if it is due.
+
+    The answer's `enabled` says whether the setting still wants this process;
+    the loop exits on `False` instead of idling forever.
+    """
     from backend.entry.context import Ctx
     from backend.store import db, schema, sync_state
 
@@ -146,25 +163,27 @@ def tick_once(runtime):
     conn = db.connect(db.db_path(runtime["plugin_dir"]))
     try:
         schema.ensure_schema(conn)
-        sync_state.mark(conn, HEARTBEAT_KEY)
+        sync_state.mark(conn, sync_state.HEARTBEAT_SYNC)
         config = ctx.stash.config()
         # Absent or blank means the setting was never touched: on by default,
-        # so a fresh install syncs between visits.
+        # so a fresh install syncs between visits. `enabled` is the loop's own
+        # answer too: the process exits when the reader turned the switch off,
+        # even if the settings page's own stop call never arrived.
         wanted = config.get("syncEnabled", True)
         if isinstance(wanted, str) and not wanted.strip():
             wanted = True
         if not _truthy(wanted):
-            return {"dispatched": False, "reason": "disabled"}
+            return {"enabled": False, "dispatched": False, "reason": "disabled"}
         interval = _positive_int(
             config.get("recentRefreshHours"), DEFAULT_REFRESH_HOURS
         ) * 60 * 60 * 1000
         if not _due(conn, interval):
-            return {"dispatched": False, "reason": "fresh"}
+            return {"enabled": True, "dispatched": False, "reason": "fresh"}
         if _busy(ctx.stash):
-            return {"dispatched": False, "reason": "busy"}
+            return {"enabled": True, "dispatched": False, "reason": "busy"}
         job_id = ctx.stash.run_plugin_task("Sync")
         sync_state.mark(conn, DISPATCH_KEY)
-        return {"dispatched": True, "job": job_id}
+        return {"enabled": True, "dispatched": True, "job": job_id}
     finally:
         conn.close()
 
@@ -245,14 +264,14 @@ def start_imports(runtime, scene_keys):
 
 
 def poll_downloads(runtime):
-    """Refresh the download ledger; returns whether anything is still moving.
+    """One media pass: mark alive, refresh the ledger, start the imports.
 
-    A failed read is the caller's to retry: an exception leaves the rows as
-    they are, and the loop backs off.
+    Returns whether anything is still moving. A failed read is the caller's to
+    retry: an exception leaves the rows as they are, and the loop backs off.
     """
     from backend.entry.context import Ctx
     from backend.services import downloads_poll
-    from backend.store import db, schema
+    from backend.store import db, schema, sync_state
     from backend.store import downloads as ledger
 
     fragment = {
@@ -263,6 +282,9 @@ def poll_downloads(runtime):
     conn = db.connect(db.db_path(runtime["plugin_dir"]))
     try:
         schema.ensure_schema(conn)
+        # This pass is the media worker's liveness: a settings page reads it to
+        # say whether imports and progress are being watched at all.
+        sync_state.mark(conn, sync_state.HEARTBEAT_MEDIA)
         # A canceled import never writes its row back, and an `importing` row
         # is not one of the watched statuses — this has to run before the
         # early return, or nothing would ever hand the row to the reader again.
@@ -294,6 +316,9 @@ def run(runtime_path, sleep=time.sleep):
     with open(runtime_path, "r", encoding="utf-8") as handle:
         runtime = json.load(handle)
     plugin_dir = runtime["plugin_dir"]
+    # An old runtime file predates the split and was written for the one
+    # process; it is the sync role by definition.
+    role = str(runtime.get("role") or ROLE_SYNC)
     interval = int(runtime.get("interval_seconds") or DEFAULT_INTERVAL)
     control = runtime.get("control") or ""
     # Check for stop and for an upgrade every few seconds, not once per
@@ -321,28 +346,40 @@ def run(runtime_path, sleep=time.sleep):
             # running code that no longer exists on disk.
             break
         now = time.monotonic()
-        if last_tick is None or now - last_tick >= interval:
+        if role == ROLE_MEDIA:
+            # No setting gates this worker: a pushed download's progress and a
+            # manual import both depend on it, and `autoScan` only decides
+            # whether a finished row is queued by itself. A push wakes the
+            # loop so its first progress does not wait for the idle gap.
+            woken = runtime.get("connection") and take_wake(plugin_dir)
+            if runtime.get("connection") and (
+                woken
+                or last_download is None
+                or now - last_download >= download_gap
+            ):
+                try:
+                    active = poll_downloads(runtime)
+                    download_gap = (
+                        DOWNLOAD_ACTIVE_SECONDS
+                        if active
+                        else DOWNLOAD_IDLE_SECONDS
+                    )
+                except Exception:  # a provider down is not a dead worker
+                    traceback.print_exc()
+                    download_gap = DOWNLOAD_ERROR_SECONDS
+                last_download = now
+        elif last_tick is None or now - last_tick >= interval:
             try:
-                tick_once(runtime)
+                result = tick_once(runtime)
             except Exception:  # a bad tick must not take the worker down
                 traceback.print_exc()
+                result = None
             last_tick = now
-        # Only a runtime with a Stash connection can read the downloader
-        # settings; without one there is nothing to poll. A push wakes the
-        # loop so its first progress does not wait for the idle gap.
-        woken = runtime.get("connection") and take_wake(plugin_dir)
-        if runtime.get("connection") and (
-            woken or last_download is None or now - last_download >= download_gap
-        ):
-            try:
-                active = poll_downloads(runtime)
-                download_gap = (
-                    DOWNLOAD_ACTIVE_SECONDS if active else DOWNLOAD_IDLE_SECONDS
-                )
-            except Exception:  # a provider down is not a dead worker
-                traceback.print_exc()
-                download_gap = DOWNLOAD_ERROR_SECONDS
-            last_download = now
+            # The switch answers the process itself: the reader may have
+            # turned sync off elsewhere, and the settings page's stop call is
+            # best effort.
+            if isinstance(result, dict) and result.get("enabled") is False:
+                break
         sleep(slice_seconds)
     return 0
 

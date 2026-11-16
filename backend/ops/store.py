@@ -309,6 +309,7 @@ OPS = {
     "box.tag": ("backend.ops.box_profile", "tag", {STASH}),
     "subscriptions.counts": (None, "subscription_counts", {STASH}),
     "sync.daemon": ("backend.ops.sync_daemon", "action", {STASH}),
+    "media.daemon": ("backend.ops.sync_daemon", "media_action", {STASH}),
     "sync.status": (None, "sync_status", {STASH}),
     "stats.box": ("backend.ops.stats", "box_stats", frozenset()),
     "stats.images": ("backend.ops.stats", "image_stats", frozenset()),

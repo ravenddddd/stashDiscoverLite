@@ -89,13 +89,24 @@ runPluginTask(plugin_id, task_name: "Sync" | "Scan", args_map)
 - Progress is sent on stderr as `\x01p\x02<0..1>` per page; messages as
   `\x01i\x02<text>`; cancel is `stopJob`, which kills the process.
 
-The resident process (started by `sync.daemon {action: ensure}`) is only a
-heartbeat: every few minutes it checks whether a subscription group is due and
-calls `runPluginTask("Sync")`. One setting governs it: `syncEnabled` (on by
-default) is both the permission to dispatch and the reason `ensure` starts the
-process at all — turning it off stops the process at the next click. Opening
-any Stash page performs the same due check in the browser regardless, and
-dispatches the task when something is due.
+Two resident processes do the work between plugin calls; each has its own
+runtime file, pid file, control file and log under `data/`.
+
+The `sync` worker is a scheduler, not a crawler: every few minutes it checks
+whether a subscription group is due and calls `runPluginTask("Sync")`. One
+setting governs it: `syncEnabled` (on by default) is both the permission to
+dispatch and the reason `ensure` starts the process at all — turning it off
+stops the process at the next click, and the process also exits by itself when
+a tick reads the switch as off. Opening any Stash page performs the same due
+check in the browser regardless, and dispatches the task when something is due.
+
+The `media` worker polls the downloader and runs the imports (the import itself
+must not be a Stash task: the job queue is serial, so a task waiting for its own
+scan would deadlock). No setting gates it — a pushed download's progress and a
+manual scan both need it — so `ensure` always starts it; `autoScan` only decides
+whether a finished row is queued by itself. Its liveness and the sync worker's
+are separate rows (`heartbeat:sync`, `heartbeat:media`), which is what the
+settings page reports.
 
 Each group's walk is capped by the max-requests setting (one request per page); a group cut
 off by that cap while the recent range still had more is counted in

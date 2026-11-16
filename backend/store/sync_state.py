@@ -7,6 +7,12 @@ answer has to survive a restart, so it is a row rather than memory. Keys:
 
 from . import db
 
+# The two resident workers mark their own liveness, so a settings page can tell
+# which half of the background is alive: the sync scheduler and the media
+# worker (download polling and imports). One key used to hold both answers.
+HEARTBEAT_SYNC = "heartbeat:sync"
+HEARTBEAT_MEDIA = "heartbeat:media"
+
 
 def get(conn, key):
     row = conn.execute(

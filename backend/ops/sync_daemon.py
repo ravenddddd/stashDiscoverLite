@@ -1,13 +1,15 @@
-"""Start, stop and inspect the resident heartbeat.
+"""Start, stop and inspect the two resident workers.
 
-The heartbeat is not a worker: every tick it asks Stash to run the `Sync`
-plugin task, and Stash's JobManager does the work. That keeps one execution
-path (a job), one progress display and one cancel button, and means a long
-crawl can never block a plugin operation.
+`sync` is not a crawler: every tick it asks Stash to run the `Sync` plugin task,
+and Stash's JobManager does the work. That keeps one execution path (a job), one
+progress display and one cancel button, and means a long crawl can never block a
+plugin operation. `media` polls the downloader and runs the imports.
 
-The process shape is the same as before — a detached Python process, a runtime
-file, a pid file and a control file — because Stash runs a plugin process only
+The process shape is one detached Python process per role — a runtime file, a
+pid file and a control file each — because Stash runs a plugin process only
 while an operation is in flight, and something has to be alive between them.
+The two files' names differ, so a status read can never take the other role's
+process for its own.
 """
 
 import json
@@ -19,12 +21,38 @@ import time
 from ..store import db, sync_state
 
 MANIFEST = "stashDiscoverLite.yml"
-PID_FILE = "sync-daemon.json"
-CONTROL_FILE = "sync-daemon.stop"
-RUNTIME_FILE = "sync-daemon.runtime.json"
-LOG_FILE = "sync-daemon.log"
 DEFAULT_INTERVAL = 300
-HEARTBEAT_KEY = "heartbeat"
+
+ROLE_SYNC = "sync"
+ROLE_MEDIA = "media"
+
+# One file set per role. The legacy single process used `sync-daemon.*`; the
+# names changed with the split so its pid file is never read as either role's.
+FILES = {
+    ROLE_SYNC: {
+        "pid": "daemon-sync.json",
+        "control": "daemon-sync.stop",
+        "runtime": "daemon-sync.runtime.json",
+        "log": "daemon-sync.log",
+        "heartbeat": sync_state.HEARTBEAT_SYNC,
+    },
+    ROLE_MEDIA: {
+        "pid": "daemon-media.json",
+        "control": "daemon-media.stop",
+        "runtime": "daemon-media.runtime.json",
+        "log": "daemon-media.log",
+        "heartbeat": sync_state.HEARTBEAT_MEDIA,
+    },
+}
+
+# The sync role's names, kept as module names because the helpers default to
+# them (and the tests read them).
+PID_FILE = FILES[ROLE_SYNC]["pid"]
+LOG_FILE = FILES[ROLE_SYNC]["log"]
+
+
+def _files(role):
+    return FILES.get(role) or FILES[ROLE_SYNC]
 
 
 def _data_dir(plugin_dir):
@@ -79,9 +107,11 @@ def _pid_alive(pid):
     return True
 
 
-def _read_pid(plugin_dir):
+def _read_pid(plugin_dir, name=None):
     try:
-        with open(_path(plugin_dir, PID_FILE), "r", encoding="utf-8") as handle:
+        with open(
+            _path(plugin_dir, name or PID_FILE), "r", encoding="utf-8"
+        ) as handle:
             return json.load(handle)
     except (OSError, ValueError):
         return None
@@ -120,10 +150,10 @@ def _connection(stash, api_key):
     }
 
 
-def _log_tail(plugin_dir, limit=1500):
-    """The last lines of the heartbeat log, so a failure is visible in the UI."""
+def _log_tail(plugin_dir, name=None, limit=1500):
+    """The last lines of one worker's log, so a failure is visible in the UI."""
     try:
-        with open(_path(plugin_dir, LOG_FILE), "rb") as handle:
+        with open(_path(plugin_dir, name or LOG_FILE), "rb") as handle:
             handle.seek(0, os.SEEK_END)
             size = handle.tell()
             handle.seek(max(0, size - limit))
@@ -132,13 +162,17 @@ def _log_tail(plugin_dir, limit=1500):
         return ""
 
 
-def status(conn=None, plugin_dir=None, _payload=None):
-    info = _read_pid(plugin_dir) or {}
+def status(conn=None, plugin_dir=None, _payload=None, role=ROLE_SYNC):
+    files = _files(role)
+    info = _read_pid(plugin_dir, files["pid"]) or {}
     pid = info.get("pid")
     alive = _pid_alive(pid)
     version = _version(plugin_dir)
-    beat = sync_state.get(conn, HEARTBEAT_KEY) if conn is not None else 0
+    beat = (
+        sync_state.get(conn, files["heartbeat"]) if conn is not None else 0
+    )
     return {
+        "role": role,
         "running": alive,
         "pid": pid if alive else None,
         "version": info.get("version") or "",
@@ -147,7 +181,7 @@ def status(conn=None, plugin_dir=None, _payload=None):
         "heartbeat_at": beat,
         "heartbeat_age_ms": (db.now_ms() - beat) if beat else None,
         "started_at": info.get("started_at"),
-        "log_tail": _log_tail(plugin_dir) if alive else "",
+        "log_tail": _log_tail(plugin_dir, files["log"]) if alive else "",
     }
 
 
@@ -176,8 +210,9 @@ def _launch(plugin_dir, runtime_path, log_path):
     return process.pid
 
 
-def start(conn, payload, plugin_dir, stash=None):
-    current = status(conn, plugin_dir)
+def start(conn, payload, plugin_dir, stash=None, role=ROLE_SYNC):
+    files = _files(role)
+    current = status(conn, plugin_dir, None, role)
     if current["running"]:
         return {**current, "message": "already running"}
 
@@ -186,14 +221,15 @@ def start(conn, payload, plugin_dir, stash=None):
     interval = payload.get("interval_seconds")
     if not isinstance(interval, int) or interval <= 0:
         interval = DEFAULT_INTERVAL
-    runtime_path = _path(plugin_dir, RUNTIME_FILE)
-    control_path = _path(plugin_dir, CONTROL_FILE)
-    for stale in (control_path, _path(plugin_dir, PID_FILE)):
+    runtime_path = _path(plugin_dir, files["runtime"])
+    control_path = _path(plugin_dir, files["control"])
+    for stale in (control_path, _path(plugin_dir, files["pid"])):
         try:
             os.unlink(stale)
         except OSError:
             pass
     runtime = {
+        "role": role,
         "plugin_dir": plugin_dir,
         "version": version,
         "interval_seconds": interval,
@@ -207,73 +243,93 @@ def start(conn, payload, plugin_dir, stash=None):
     except OSError:
         pass
 
-    pid = _launch(plugin_dir, runtime_path, _path(plugin_dir, LOG_FILE))
+    pid = _launch(plugin_dir, runtime_path, _path(plugin_dir, files["log"]))
     record = {"pid": pid, "version": version, "started_at": db.now_ms(),
               "api_key": bool(api_key)}
-    with open(_path(plugin_dir, PID_FILE), "w", encoding="utf-8") as handle:
+    with open(_path(plugin_dir, files["pid"]), "w", encoding="utf-8") as handle:
         json.dump(record, handle)
     try:
-        os.chmod(_path(plugin_dir, PID_FILE), 0o600)
+        os.chmod(_path(plugin_dir, files["pid"]), 0o600)
     except OSError:
         pass
     # Give the child a moment to show up in the heartbeats.
     for _ in range(20):
         time.sleep(0.1)
-        state = status(conn, plugin_dir)
+        state = status(conn, plugin_dir, None, role)
         age = state["heartbeat_age_ms"]
         if age is not None and age < 5000:
             return {**state, "message": "started", "api_key": bool(api_key)}
-    return {**status(conn, plugin_dir), "message": "started",
+    return {**status(conn, plugin_dir, None, role), "message": "started",
             "api_key": bool(api_key)}
 
 
-def stop(conn, payload, plugin_dir):
-    current = status(conn, plugin_dir)
-    control_path = _path(plugin_dir, CONTROL_FILE)
+def stop(conn, payload, plugin_dir, role=ROLE_SYNC):
+    files = _files(role)
+    current = status(conn, plugin_dir, None, role)
+    control_path = _path(plugin_dir, files["control"])
     if not current["running"]:
-        for stale in (control_path, _path(plugin_dir, PID_FILE)):
+        for stale in (control_path, _path(plugin_dir, files["pid"])):
             try:
                 os.unlink(stale)
             except OSError:
                 pass
-        return {**status(conn, plugin_dir), "message": "not running"}
+        return {**status(conn, plugin_dir, None, role), "message": "not running"}
     with open(control_path, "w", encoding="utf-8") as handle:
         handle.write("stop\n")
-    # The heartbeat checks the control file every few seconds; give it time,
-    # and keep the file until it is really gone.
+    # The worker checks the control file every few seconds; give it time, and
+    # keep the file until it is really gone.
     for _ in range(300):
         time.sleep(0.1)
         if not _pid_alive(current["pid"]):
             break
     if _pid_alive(current["pid"]):
-        return {**status(conn, plugin_dir), "message": "stopping"}
-    for stale in (control_path, _path(plugin_dir, PID_FILE)):
+        return {**status(conn, plugin_dir, None, role), "message": "stopping"}
+    for stale in (control_path, _path(plugin_dir, files["pid"])):
         try:
             os.unlink(stale)
         except OSError:
             pass
-    return {**status(conn, plugin_dir), "message": "stopped"}
+    return {**status(conn, plugin_dir, None, role), "message": "stopped"}
+
+
+def _sync_wanted(stash):
+    """Whether the reader's one setting wants the sync process alive."""
+    cfg = stash.config() if stash is not None else {}
+    # One setting governs both the process and its work: unattended sync on
+    # means a page load keeps the scheduler alive; off means no process is
+    # started. The page-open due check is separate (see ops/store.py).
+    wanted = cfg.get("syncEnabled", True)
+    return (
+        wanted
+        if isinstance(wanted, bool)
+        else str(wanted).strip().lower() not in ("false", "0", "no", "off")
+    )
 
 
 def action(conn, payload, plugin_dir, stash=None):
-    """`ensure` starts only when the setting asks for it; start/stop are direct."""
+    """The sync role: `ensure` starts only when the setting asks for it."""
     what = str(payload.get("action") or "status").strip().lower()
     if what == "start":
         return start(conn, payload, plugin_dir, stash)
     if what == "stop":
         return stop(conn, payload, plugin_dir)
     if what == "ensure":
-        cfg = stash.config() if stash is not None else {}
-        # One setting governs both the process and its work: unattended sync
-        # on means a page load keeps the heartbeat alive; off means no process
-        # is started. The page-open due check is separate (see ops/store.py).
-        wanted = cfg.get("syncEnabled", True)
-        enabled = (
-            wanted
-            if isinstance(wanted, bool)
-            else str(wanted).strip().lower() not in ("false", "0", "no", "off")
-        )
-        if not enabled:
+        if not _sync_wanted(stash):
             return status(conn, plugin_dir)
         return start(conn, payload, plugin_dir, stash)
     return status(conn, plugin_dir)
+
+
+def media_action(conn, payload, plugin_dir, stash=None):
+    """The media role: no setting gates it, so `ensure` always starts.
+
+    A pushed download's progress and a manual import both need this worker;
+    `autoScan` only decides whether a finished row is queued by itself. The
+    process therefore outlives every switch on the settings page.
+    """
+    what = str(payload.get("action") or "status").strip().lower()
+    if what == "stop":
+        return stop(conn, payload, plugin_dir, ROLE_MEDIA)
+    if what in ("start", "ensure"):
+        return start(conn, payload, plugin_dir, stash, role=ROLE_MEDIA)
+    return status(conn, plugin_dir, None, ROLE_MEDIA)
