@@ -10,15 +10,8 @@
 import { t } from "@/lib/i18n";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
-import {
-  Alert,
-  AlertHeading,
-  Button,
-  Icon,
-  Spinner,
-  faWarning,
-  useIntl,
-} from "@/native/stash";
+import { Alert, AlertHeading, Button, Icon, faWarning } from "@/native/stash";
+import { LoadingIndicator } from "@/native/LoadingIndicator";
 
 export type StateKind = "loading" | "error" | "empty" | null | undefined;
 
@@ -29,20 +22,13 @@ export function StatePanel(props: {
   /** Extra actions (a way to open settings, import, clear the search). */
   children?: unknown;
 }): unknown {
-  // Stash's own sentence (`loading.generic`), not a second catalog; the
-  // plugin's key only covers a host without react-intl.
-  const intl = useIntl();
   if (props.kind === "loading") {
-    const native = intl.formatMessage({ id: "loading.generic" });
-    const fallback = t("dp.state.loading");
-    const message =
-      props.message || (native === "loading.generic" ? fallback : native);
+    // The panel is the copied native component, so a wait looks the same here
+    // as on Stash's own list pages. The wrapper keeps the hook the E2E suite
+    // looks for.
     return (
-      <div className="LoadingIndicator sdl-dp-state">
-        <Spinner animation="border" role="status">
-          <span className="sr-only">{message}</span>
-        </Spinner>
-        <h4 className="LoadingIndicator-message">{message}</h4>
+      <div className="sdl-dp-state">
+        <LoadingIndicator message={props.message ?? undefined} />
       </div>
     );
   }
