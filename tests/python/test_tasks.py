@@ -580,3 +580,103 @@ class TaskTest(unittest.TestCase):
         self.scope = "entity:{}|performer|p9".format(ENDPOINT)
         self.run_task(tasks.scan, pages=[page("s9")])
         self.assertEqual(self.scene_ids(), ["s9"])
+
+
+class GraphStash(FakeStash):
+    """A fake Stash for the clear task: discovery answers and write calls."""
+
+    def __init__(self, found=None, fail=()):
+        super().__init__()
+        self.found = found or {}
+        self.fail = set(fail)
+        self.calls = []
+
+    def graphql(self, query, variables=None):
+        self.calls.append((query, variables or {}))
+        for kind, root, collection in (
+            ("performer", "findPerformers", "performers"),
+            ("studio", "findStudios", "studios"),
+            ("tag", "findTags", "tags"),
+        ):
+            if root in query:
+                ids = self.found.get(kind, [])
+                return {
+                    root: {
+                        "count": len(ids),
+                        collection: [{"id": value} for value in ids],
+                    }
+                }
+        for kind, mutation in (
+            ("performer", "bulkPerformerUpdate"),
+            ("studio", "studioUpdate"),
+            ("tag", "tagUpdate"),
+        ):
+            if mutation in query and kind in self.fail:
+                raise RuntimeError("{} refused".format(kind))
+        return {}
+
+
+class ClearFieldsTaskTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+        conn = db.connect(db.db_path(self.dir))
+        schema.ensure_schema(conn)
+        self.addCleanup(conn.close)
+        self.conn = conn
+
+    def run_task(self, stash, dry_run, fields="all"):
+        ctx = FakeContext(
+            stash,
+            args={
+                "task": "ClearFields",
+                "dryRun": "true" if dry_run else "false",
+                "fields": fields,
+            },
+        )
+        return tasks.clear_fields(self.conn, ctx)
+
+    def test_the_dry_run_counts_and_writes_nothing(self):
+        stash = GraphStash({"performer": ["p1"], "studio": ["s1", "s2"]})
+        result = self.run_task(stash, dry_run=True)
+
+        self.assertTrue(result["dry_run"])
+        self.assertEqual(result["counts"], {"performer": 1, "studio": 2, "tag": 0})
+        # Discovery asks the same NOT_NULL question the dialog counts with.
+        finds = [call for call in stash.calls if "find" in call[0]]
+        self.assertEqual(len(finds), 3)
+        for _query, variables in finds:
+            self.assertEqual(
+                variables["f"], [{"field": tasks.CLEAR_FIELDS[0],
+                                  "modifier": "NOT_NULL"}]
+            )
+        self.assertEqual(
+            [call for call in stash.calls if "mutation" in call[0]], []
+        )
+
+    def test_a_real_run_batches_performers_and_updates_studios_one_by_one(self):
+        stash = GraphStash(
+            {"performer": ["p1", "p2"], "studio": ["s1"], "tag": ["t1"]}
+        )
+        result = self.run_task(stash, dry_run=False)
+
+        self.assertFalse(result["dry_run"])
+        self.assertEqual(result["cleared"], 4)
+        self.assertEqual(result["failed"], 0)
+        writes = [call for call in stash.calls if "mutation" in call[0]]
+        # One bulk call for the two performers, then one update per studio/tag.
+        self.assertEqual(len(writes), 3)
+        bulk = writes[0][1]["input"]
+        self.assertEqual(bulk["ids"], ["p1", "p2"])
+        self.assertEqual(
+            bulk["custom_fields"], {"remove": [tasks.CLEAR_FIELDS[0]]}
+        )
+        self.assertEqual(writes[1][1]["input"]["id"], "s1")
+        self.assertEqual(writes[2][1]["input"]["id"], "t1")
+
+    def test_a_failed_write_ends_the_run_as_an_error(self):
+        stash = GraphStash({"studio": ["s1"]}, fail=("studio",))
+        with self.assertRaises(RuntimeError) as raised:
+            self.run_task(stash, dry_run=False)
+        self.assertIn("failed", str(raised.exception))

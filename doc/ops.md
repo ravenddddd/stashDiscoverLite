@@ -73,6 +73,7 @@ in one of them, and when an op is missing from this file.
 
 | Task | Handler |
 |---|---|
+| `clearfields` | `backend/ops/tasks.py::clear_fields` | The dialog's real run and the Tasks page's rehearsal: `dryRun` decides. |
 | `scan` | `backend/ops/tasks.py::scan` |
 | `sync` | `backend/ops/tasks.py::sync` |
 | `trailer` | `backend/ops/tasks.py::trailer` |

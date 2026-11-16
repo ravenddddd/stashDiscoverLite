@@ -27,6 +27,7 @@ import type { BoxLike } from "@/config/boxes";
 import { discoverBridge } from "@/stores/discover-bridge";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { Setting, SettingSection } from "./fields/setting-section";
+import { ClearFieldsSetting } from "./clear-fields";
 import {
   countText,
   Metric,
@@ -216,6 +217,8 @@ export function DatabaseSection(): unknown {
         </Setting>
       ) : null}
 
+      {/* The plugin's own field on Stash's records, cleared by a task. */}
+      <ClearFieldsSetting />
       <Setting heading={t("dp.db.reset")} sub={t("dp.db.resetHint")}>
         <Button
           variant="danger"

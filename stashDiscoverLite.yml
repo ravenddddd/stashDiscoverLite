@@ -29,6 +29,15 @@ tasks:
     defaultArgs:
       mode: task
       task: Trailer
+  # A click on this one from Stash's Tasks page rehearses: it finds and counts
+  # the records carrying the plugin's field and writes nothing. A real clear is
+  # started from the plugin settings, which passes dryRun=false.
+  - name: ClearFields
+    description: Count the records carrying the plugin's custom field (a real clear starts in the plugin settings)
+    defaultArgs:
+      mode: task
+      task: ClearFields
+      dryRun: "true"
 
 exec:
   - python

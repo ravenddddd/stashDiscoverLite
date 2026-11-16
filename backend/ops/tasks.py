@@ -380,10 +380,182 @@ def trailer(conn, ctx):
 
 # The tasks the manifest declares, by the name `runPluginTask` passes. Kept as
 # a constant so a test can hold it to the manifest's list.
+
+# ─── ClearFields: remove the state field this plugin wrote ──────────────────
+
+# The only custom field the plugin writes: performer/studio/tag carry
+# `subscribed` or `ignored`, and nothing else is ours.
+CLEAR_FIELDS = (entities.STATE_FIELD,)
+# How many performer ids one bulk update carries: the answer holds a row per
+# id, and the queue's progress still moves in visible steps.
+CLEAR_BATCH = 200
+# Studios and tags have no bulk input that accepts custom fields (only the
+# performer one does), so those go one record at a time.
+CLEAR_PAGE = 500
+
+_DISCOVER = {
+    "performer": (
+        "query($f:[CustomFieldCriterionInput!],$page:Int,$per:Int){"
+        " findPerformers(performer_filter:{custom_fields:$f},"
+        " filter:{page:$page, per_page:$per}){count performers{id}}}",
+        "findPerformers",
+        "performers",
+    ),
+    "studio": (
+        "query($f:[CustomFieldCriterionInput!],$page:Int,$per:Int){"
+        " findStudios(studio_filter:{custom_fields:$f},"
+        " filter:{page:$page, per_page:$per}){count studios{id}}}",
+        "findStudios",
+        "studios",
+    ),
+    "tag": (
+        "query($f:[CustomFieldCriterionInput!],$page:Int,$per:Int){"
+        " findTags(tag_filter:{custom_fields:$f},"
+        " filter:{page:$page, per_page:$per}){count tags{id}}}",
+        "findTags",
+        "tags",
+    ),
+}
+
+_CLEAR = {
+    "performer": "mutation($input:BulkPerformerUpdateInput!)"
+    "{bulkPerformerUpdate(input:$input){id}}",
+    "studio": "mutation($input:StudioUpdateInput!){studioUpdate(input:$input){id}}",
+    "tag": "mutation($input:TagUpdateInput!){tagUpdate(input:$input){id}}",
+}
+
+
+def _clear_wanted(ctx):
+    """The fields this run is for: only ours, and a name it does not write is
+    dropped rather than guessed at."""
+    raw = str(ctx.arg("fields", "all") or "").strip().lower()
+    if raw in ("", "all", "state", entities.STATE_FIELD.lower()):
+        return list(CLEAR_FIELDS)
+    chosen = [field for field in CLEAR_FIELDS if field.lower() == raw]
+    return chosen
+
+
+def _clear_dry_run(ctx):
+    raw = str(ctx.arg("dryRun", "true") or "").strip().lower()
+    return raw not in ("false", "0", "no", "off")
+
+
+def _ids_with(stash, kind, field):
+    """Every id carrying `field`, paged so a large library stays one answer at
+    a time. `NOT_NULL` is the same question the dialog counts with."""
+    query, root, collection = _DISCOVER[kind]
+    ids = []
+    page = 1
+    while True:
+        data = stash.graphql(
+            query,
+            {"f": [{"field": field, "modifier": "NOT_NULL"}],
+             "page": page, "per": CLEAR_PAGE},
+        )
+        block = (data or {}).get(root) or {}
+        rows = block.get(collection) or []
+        for row in rows:
+            local_id = str(row.get("id") or "").strip()
+            if local_id:
+                ids.append(local_id)
+        if len(rows) < CLEAR_PAGE:
+            break
+        page += 1
+        if page > 200:  # a page this deep is a runaway, not a library
+            break
+    return ids
+
+
+def clear_fields(conn, ctx):
+    """Remove the plugin's custom fields from every record carrying them.
+
+    Runs as a task, not from the settings page: the write is one mutation per
+    studio and tag, and a page that owned it would have to stay open for the
+    whole job. The dialog only asks whether to rehearse and hands the answer
+    over; the counts and the progress live in Stash's own job list.
+    """
+    fields = _clear_wanted(ctx)
+    dry_run = _clear_dry_run(ctx)
+    if not fields:
+        raise ValueError("no fields selected")
+    if ctx.stash is None:
+        raise ValueError("ClearFields needs a Stash connection")
+
+    counts = {}
+    ids = {}
+    for kind in ("performer", "studio", "tag"):
+        found = _ids_with(ctx.stash, kind, fields[0])
+        ids[kind] = found
+        counts[kind] = len(found)
+        progress.message(
+            "{}: {} with {}".format(kind, len(found), fields[0])
+        )
+    total = sum(counts.values())
+    progress.message(
+        "Clear plugin fields: {} record(s) carry it".format(total)
+    )
+    if dry_run:
+        progress.message("Dry run complete; nothing was removed.")
+        progress.progress(1.0)
+        return {"dry_run": True, "counts": counts, "cleared": 0, "failed": 0}
+
+    cleared = 0
+    failed = 0
+    done = 0
+    remove = {"remove": list(fields)}
+
+    # Performers take the bulk mutation, so they go in batches.
+    performer_ids = ids["performer"]
+    for start in range(0, len(performer_ids), CLEAR_BATCH):
+        batch = performer_ids[start:start + CLEAR_BATCH]
+        try:
+            ctx.stash.graphql(
+                _CLEAR["performer"],
+                {"input": {"ids": batch, "custom_fields": dict(remove)}},
+            )
+            cleared += len(batch)
+        except Exception as error:  # noqa: BLE001 - one batch, not the run
+            failed += len(batch)
+            log.error("could not clear performers {}: {}".format(
+                ",".join(batch[:3]), error
+            ))
+        done += len(batch)
+        progress.progress(min(0.99, done / float(total)) if total else 1.0)
+
+    # Studios and tags have no bulk input carrying custom fields; one at a time.
+    for kind in ("studio", "tag"):
+        for local_id in ids[kind]:
+            try:
+                ctx.stash.graphql(
+                    _CLEAR[kind],
+                    {"input": {"id": local_id, "custom_fields": dict(remove)}},
+                )
+                cleared += 1
+            except Exception as error:  # noqa: BLE001 - one record, not the run
+                failed += 1
+                log.error("could not clear {} {}: {}".format(
+                    kind, local_id, error
+                ))
+            done += 1
+            if done % 50 == 0 or done == total:
+                progress.progress(min(0.99, done / float(total)) if total else 1.0)
+
+    progress.progress(1.0)
+    progress.message(
+        "Done: {} cleared, {} failed".format(cleared, failed)
+    )
+    if failed:
+        raise RuntimeError(
+            "{} cleared, {} failed - see the log".format(cleared, failed)
+        )
+    return {"dry_run": False, "counts": counts, "cleared": cleared, "failed": 0}
+
+
 TASKS = {
     "sync": sync,
     "scan": scan,
     "trailer": trailer,
+    "clearfields": clear_fields,
 }
 
 
