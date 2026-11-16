@@ -53,6 +53,8 @@ export function SceneListView(props: {
   page: number;
   perPage: number;
   total: number;
+  /** A mark beside the index, for a total the page could not fully know. */
+  totalNote?: unknown;
   /** The pages a jump may open; "next" walks past them. */
   jumpPages?: number;
   /** A read is in flight: Stash's panel replaces the grid, index and all. */
@@ -159,6 +161,7 @@ export function SceneListView(props: {
           totalItems={props.total}
           metadataByline={props.byline}
         />
+        {props.totalNote}
       </div>
       {props.notice}
       {props.error ? (

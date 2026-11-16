@@ -52,7 +52,7 @@ class SubscribedStash:
 
 
 def write_stash_db(path, links):
-    """A Stash-shaped database: only the table the ownership read touches."""
+    """A Stash-shaped database: the link table and the entity tables joined."""
     conn = sqlite3.connect(path)
     conn.execute(
         "CREATE TABLE scene_stash_ids ("
@@ -65,6 +65,17 @@ def write_stash_db(path, links):
             for index, (endpoint, stash_id) in enumerate(links)
         ],
     )
+    # The count queries join these; empty tables are enough for the tests that
+    # only care about the keys, and a test that wants counts fills them.
+    for table, columns in (
+        ("performers", "id INTEGER PRIMARY KEY, stash_id TEXT"),
+        ("studios", "id INTEGER PRIMARY KEY, stash_id TEXT"),
+        ("tags", "id INTEGER PRIMARY KEY, stash_id TEXT"),
+        ("scenes", "id INTEGER PRIMARY KEY, studio_id INTEGER"),
+        ("performers_scenes", "performer_id INTEGER, scene_id INTEGER"),
+        ("scenes_tags", "tag_id INTEGER, scene_id INTEGER"),
+    ):
+        conn.execute("CREATE TABLE {}({})".format(table, columns))
     conn.commit()
     conn.close()
 
@@ -2122,6 +2133,73 @@ class StoreTest(unittest.TestCase):
             "catalog.scenes", {"endpoint": ENDPOINT, "missing_only": True}
         )
         self.assertEqual(missing["count"], 0)
+
+    def test_owned_count_answers_for_one_entity(self):
+        self.upsert(scene("s1"), scene("s2"))
+        path = os.path.join(self.dir, "stash-go.sqlite")
+        write_stash_db(path, [(ENDPOINT, "s1"), (ENDPOINT, "s2")])
+        fixture = sqlite3.connect(path)
+        try:
+            # One performer on both owned scenes; one studio and one tag on the
+            # first only, so the join has something to exclude.
+            fixture.execute("INSERT INTO performers VALUES (1, 'p1')")
+            fixture.execute("INSERT INTO studios VALUES (1, 'st1')")
+            fixture.execute("INSERT INTO tags VALUES (1, 't1')")
+            fixture.execute("INSERT INTO scenes VALUES (0, 1)")
+            fixture.execute("INSERT INTO scenes VALUES (1, NULL)")
+            fixture.execute("INSERT INTO performers_scenes VALUES (1, 0)")
+            fixture.execute("INSERT INTO performers_scenes VALUES (1, 1)")
+            fixture.execute("INSERT INTO scenes_tags VALUES (1, 0)")
+            fixture.commit()
+        finally:
+            fixture.close()
+
+        boxes = {"boxes": [{"endpoint": ENDPOINT}]}
+        for kind, box_id, expected in (
+            ("performer", "P1", 2),
+            ("studio", "st1", 1),
+            ("tag", "t1", 1),
+            ("performer", "someone-else", 0),
+        ):
+            # The count rides on the mirror refresh: one read of Stash's
+            # database answers both the "missing" filter and this number.
+            result = self.run_op(
+                "catalog.refresh_owned",
+                {**boxes, "owned_entity": {"kind": kind, "box_id": box_id}},
+                stash=FakeStash(path),
+            )
+            self.assertTrue(result["refreshed"])
+            self.assertEqual(result["owned_count"], expected, (kind, box_id))
+
+    def test_a_read_reports_whether_the_mirror_could_be_read(self):
+        self.upsert(scene("s1"))
+        path = os.path.join(self.dir, "stash-go.sqlite")
+        write_stash_db(path, [(ENDPOINT, "s1")])
+        read = self.run_op(
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "missing_only": True,
+                "boxes": [{"endpoint": ENDPOINT}],
+            },
+            stash=FakeStash(path),
+        )
+        self.assertTrue(read["owned"]["refreshed"])
+        self.assertEqual(read["owned"]["detail"], "")
+
+        failed = self.run_op(
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "missing_only": True,
+                "boxes": [{"endpoint": ENDPOINT}],
+                "owned_entity": {"kind": "performer", "box_id": "p1"},
+            },
+            stash=FakeStash(os.path.join(self.dir, "missing.sqlite")),
+        )
+        self.assertFalse(failed["owned"]["refreshed"])
+        self.assertEqual(failed["owned"]["owned_count"], 0)
+        self.assertTrue(failed["owned"]["detail"])
 
     def test_sync_status_reads_the_last_pass(self):
         from backend.store import sync_state, sync_summary

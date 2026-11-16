@@ -58,6 +58,8 @@ export interface FooterView {
   confirmedAt: number;
   /** A page read is in flight: the wait is worth one quiet word. */
   loading: boolean;
+  /** The ownership mirror could not be read: the total is a lower bound. */
+  ownedUnreadable: boolean;
 }
 
 export interface CardsView {
@@ -100,6 +102,7 @@ const EMPTY_FOOTER: FooterView = {
   complete: false,
   confirmedAt: 0,
   loading: false,
+  ownedUnreadable: false,
 };
 
 export const useTabView = create<TabViewStore>((set) => ({

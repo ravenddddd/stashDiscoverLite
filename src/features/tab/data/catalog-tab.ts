@@ -54,6 +54,8 @@ export interface CatalogTabPage {
   /** The source itself answered "no more rows" — a filter-empty page is not one. */
   ended: boolean;
   fetchedAt: number;
+  /** Whether the ownership mirror could be read on this pass, and its count. */
+  owned: { ok: boolean; detail: string; ownedCount: number } | null;
 }
 
 /** The stream name for one entity's filmography. */
@@ -99,6 +101,9 @@ export async function loadCatalogTabPage(input: {
     seed: input.seed,
     q: input.q,
     criteria: input.criteria,
+    // The count and the "missing" rows share one read, so they agree by
+    // construction; a failed read of Stash's database marks both.
+    ownedEntity: { kind: input.entityType, boxId: input.stashId },
   });
   const rows = Array.isArray(result?.scenes) ? result.scenes : [];
   const items: CatalogTabItem[] = rows.map((row) => ({
@@ -124,5 +129,12 @@ export async function loadCatalogTabPage(input: {
     refreshed: result?.refreshed === true,
     ended: result?.ended === true,
     fetchedAt: result?.fetched_at ?? 0,
+    owned: result?.owned
+      ? {
+          ok: result.owned.refreshed === true,
+          detail: String(result.owned.detail ?? ""),
+          ownedCount: Number(result.owned.owned_count) || 0,
+        }
+      : null,
   };
 }

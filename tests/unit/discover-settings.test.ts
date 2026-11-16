@@ -148,6 +148,49 @@ function fetchBodies(): string[] {
 }
 
 describe("renderSettings", () => {
+  it("shows whether the ownership mirror could be read", async () => {
+    stubSettings({});
+    const stats = {
+      file_bytes: 1024,
+      wal_bytes: 0,
+      page_count: 1,
+      free_bytes: 0,
+      journal_mode: "wal",
+      quick_check: ["ok"],
+      healthy: true,
+      schema_version: 37,
+      schema_expected: 37,
+      schema_ok: true,
+      disk_free_bytes: 1024 * 1024,
+    };
+    runPluginOp.mockImplementation((args: { op?: string }) => {
+      if (args?.op === "db.stats") return Promise.resolve(stats);
+      if (args?.op === "catalog.refresh_owned") {
+        return Promise.resolve({ refreshed: true, detail: "", count: 4321 });
+      }
+      return Promise.resolve(undefined);
+    });
+    const ok = await renderLoaded();
+    expect(ok.textContent).toContain("Library ownership");
+    expect(ok.textContent).toContain("4321 links");
+
+    runPluginOp.mockImplementation((args: { op?: string }) => {
+      if (args?.op === "db.stats") return Promise.resolve(stats);
+      if (args?.op === "catalog.refresh_owned") {
+        return Promise.resolve({
+          refreshed: false,
+          detail: "Stash database is not reachable",
+          count: 0,
+        });
+      }
+      return Promise.resolve(undefined);
+    });
+    const failed = await renderLoaded();
+    expect(failed.textContent).toContain(
+      "Could not read Stash's database: Stash database is not reachable"
+    );
+  });
+
   it("renders every section with catalog labels", () => {
     const content = render();
     const text = content.textContent || "";

@@ -2,16 +2,23 @@
 
 "Missing" is answered from `owned_keys`; that table is a copy of the
 `scene_stash_ids` rows in Stash's database, restricted to the sources the
-plugin is configured with. Stash exposes its database path through GraphQL
+plugin is configured with. The other half of the same question — how many of
+one performer's (or studio's, or tag's) scenes the library owns on that source
+— is answered by `count` below, from the same Stash tables and by the same
+process. There is no second implementation in the browser, which is what made
+the tab's number and the list's "missing" rows able to disagree.
+
+Stash exposes its database path through GraphQL
 (`configuration.general.databasePath`), and a plugin process runs beside it on
-the same host, so the copy is refreshed with one read-only ATTACH instead of
-paging the GraphQL API.
+the same host, so both reads happen with a read-only ATTACH instead of paging
+the GraphQL API.
 
 The attach is read-only by construction (`mode=ro`) and only SELECTs run
-against it. If the read cannot happen — no path, no permission, a Stash
-upgrade that renames the table — the error is logged and the existing mirror
-is left as it was: a page still answers, from the last successful copy, and
-the next `Sync` retries. There is deliberately no second read path.
+against it. If a read cannot happen — no path, no permission, a Stash upgrade
+that renames a table — the error is logged and, for the mirror, the previous
+copy is left as it was: a page still answers, and the next read retries. The
+answer says whether the attempt worked (`refreshed`/`ok`, `detail`), so callers
+can mark what they show as possibly stale.
 """
 
 import logging
@@ -19,9 +26,56 @@ import os
 
 from ..adapters import stash_db
 from ..services import sources
-from ..store import catalog
+from ..store import catalog, db
 
 logger = logging.getLogger("stashDiscoverLite")
+
+# Stash's own tables. Performers and tags join through a table; a scene names
+# its studio in a column.
+_COUNT_QUERIES = {
+    "performer": (
+        "SELECT COUNT(DISTINCT ssi.scene_id)"
+        " FROM {src}.scene_stash_ids ssi"
+        " JOIN {src}.performers_scenes ps ON ps.scene_id = ssi.scene_id"
+        " JOIN {src}.performers p ON p.id = ps.performer_id"
+        " WHERE lower(ssi.endpoint) IN ({marks})"
+        " AND lower(p.stash_id) = ?"
+    ),
+    "studio": (
+        "SELECT COUNT(DISTINCT ssi.scene_id)"
+        " FROM {src}.scene_stash_ids ssi"
+        " JOIN {src}.scenes s ON s.id = ssi.scene_id"
+        " JOIN {src}.studios st ON st.id = s.studio_id"
+        " WHERE lower(ssi.endpoint) IN ({marks})"
+        " AND lower(st.stash_id) = ?"
+    ),
+    "tag": (
+        "SELECT COUNT(DISTINCT ssi.scene_id)"
+        " FROM {src}.scene_stash_ids ssi"
+        " JOIN {src}.scenes_tags stt ON stt.scene_id = ssi.scene_id"
+        " JOIN {src}.tags t ON t.id = stt.tag_id"
+        " WHERE lower(ssi.endpoint) IN ({marks})"
+        " AND lower(t.stash_id) = ?"
+    ),
+}
+
+
+def _endpoints(payload, stash):
+    """The configured sources, or an empty list when none can be read."""
+    try:
+        return sorted(sources.boxes_from(payload, stash))
+    except ValueError:
+        return []
+
+
+def _database(stash):
+    path = stash.database_path() if stash is not None else ""
+    if not path or not os.path.exists(path):
+        raise RuntimeError(
+            "Stash database is not reachable from the plugin: {!r}".format(path)
+        )
+    return path
+
 
 def _read_links(conn, path, endpoints):
     """`<endpoint>:<stash id>` for the configured endpoints, from Stash's DB."""
@@ -43,39 +97,77 @@ def _read_links(conn, path, endpoints):
     )
 
 
+def _entity_of(payload):
+    """`(kind, box id)` the read was asked to count, or `("", "")`."""
+    spec = payload.get("owned_entity")
+    if not isinstance(spec, dict):
+        return "", ""
+    kind = str(spec.get("kind") or "").strip().lower()
+    box_id = str(spec.get("box_id") or "").strip().lower()
+    if kind not in _COUNT_QUERIES or not box_id:
+        return "", ""
+    return kind, box_id
+
+
+def _count_owned(conn, path, endpoints, kind, box_id):
+    """One entity's owned-scene count, in its own attach."""
+    if not kind or not box_id:
+        return 0
+    marks = ",".join("?" * len(endpoints))
+    with stash_db.reading(conn, path) as source:
+        row = conn.execute(
+            _COUNT_QUERIES[kind].format(src=source, marks=marks),
+            [*endpoints, box_id],
+        ).fetchone()
+    return int(row[0]) if row else 0
+
+
 def refresh(conn, payload=None, _plugin_dir=None, stash=None):
     """Rebuild the mirror from Stash's scene links.
 
-    Returns `{"refreshed", "changed", "count"}`. `changed` is true when the
-    mirror actually moved; nothing else observes it, it is there for tests and
-    the console.
+    When the payload names an entity (`owned_entity`), its owned-scene count
+    rides along: one read of Stash's database answers both the list's "missing"
+    filter and the tab's "already in the library" number, so the two cannot
+    answer from different moments.
+
+    Returns `{refreshed, changed, count, detail, at, owned_count}`. `changed`
+    is true when the mirror actually moved; `detail` says why a failed attempt
+    failed, so a caller can report it without reading the log.
     """
     payload = payload if isinstance(payload, dict) else {}
+    at = db.now_ms()
+    kind, box_id = _entity_of(payload)
     if stash is None:
-        return {"refreshed": False, "changed": False, "count": 0}
-    try:
-        endpoints = sorted(sources.boxes_from(payload, stash))
-    except ValueError:
-        endpoints = []
+        return _outcome(at, detail="no Stash connection")
+    endpoints = _endpoints(payload, stash)
     if not endpoints:
         # No source is configured: there is nothing to own and the previous
         # mirror cannot match anything either. Leave it for the next pass.
-        return {"refreshed": False, "changed": False, "count": 0}
+        return _outcome(at, detail="no stash-box source is configured")
     try:
-        path = stash.database_path()
-        if not path or not os.path.exists(path):
-            raise RuntimeError(
-                "Stash database is not reachable from the plugin: {!r}".format(
-                    path
-                )
-            )
+        path = _database(stash)
         keys = _read_links(conn, path, endpoints)
+        owned_count = _count_owned(conn, path, endpoints, kind, box_id)
     except Exception as error:  # noqa: BLE001 - a read must not fail on this
         logger.warning("[SDL] ownership read failed: %s", error)
-        return {"refreshed": False, "changed": False, "count": 0}
+        return _outcome(at, detail=str(error))
     result = catalog.refresh_owned(conn, keys)
     return {
         "refreshed": True,
         "changed": bool(result.get("added") or result.get("removed")),
         "count": int(result.get("count") or 0),
+        "detail": "",
+        "at": at,
+        "owned_count": owned_count,
+    }
+
+
+def _outcome(at, detail):
+    return {
+        "refreshed": False,
+        "changed": False,
+        "count": 0,
+        "detail": detail,
+        "at": at,
+        "owned_count": 0,
     }

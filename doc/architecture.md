@@ -150,6 +150,12 @@ still respects the range and the cap.
   the path comes from `configuration.general.databasePath` and the file is
   opened with a read-only `ATTACH` (`mode=ro`). Only the configured sources'
   rows are copied, and the write is a diff.
+  - A page that shows an entity's "already in the library" count asks for it
+    on the same read (`owned_entity` in the payload): the number comes from the
+    same attach that refreshes the mirror, so it and the "missing" rows cannot
+    come from different moments. The response carries the attempt's outcome
+    (`owned.refreshed`, `detail`), which is what the tab's `?` mark is drawn
+    from. The browser no longer counts owned scenes itself.
   - This is an *unsupported* interface by Stash's own docs (plugins are
     documented to use `server_connection`/GraphQL). If the read fails — no
     path, permissions, WAL, a renamed table after an upgrade — the failure is

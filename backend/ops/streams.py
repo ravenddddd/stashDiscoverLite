@@ -259,14 +259,18 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     from ..store import criteria as criteria_filter
 
     wants_owned = criteria_filter.owned_requested(payload.get("criteria"))
+    owned_state = None
     if payload.get("missing_only") is True or wants_owned:
-        owned.refresh(
+        owned_state = owned.refresh(
             conn,
             {
                 "boxes": [
                     {"endpoint": endpoint, "api_key": box.get("api_key", "")}
                     for endpoint, box in boxes.items()
-                ]
+                ],
+                # The read may carry the entity whose owned count the tab
+                # shows: one attach answers both, so they agree by construction.
+                "owned_entity": payload.get("owned_entity"),
             },
             plugin_dir,
             stash=stash,
@@ -474,7 +478,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         )
         known_total = int(state.get("total") or 0)
         complete = known_total > 0 and rows >= known_total
-    return {
+    result = {
         "endpoint": endpoint,
         "stream": key,
         "scenes": scenes,
@@ -509,6 +513,11 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         # whatever offset the caller asked for.
         "refreshed": refreshed,
     }
+    if owned_state is not None:
+        # What this read knew about the library's ownership: the page marks
+        # its numbers with it (a failed refresh leaves the old mirror answering).
+        result["owned"] = owned_state
+    return result
 
 
 def _read_payload(payload, base):

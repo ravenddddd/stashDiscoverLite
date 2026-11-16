@@ -219,7 +219,32 @@ function applyPage(result: CatalogTabPage): void {
   // The status line's count: the rows this read answered for, which is what
   // the filter and the pager above it describe.
   _state.filteredCount = result.count;
+  applyOwned(result.owned);
   if (!_state.tabComplete) sortCachedMissing();
+}
+
+/**
+ * What this read said about the library's ownership.
+ *
+ * The count rode on the same read as the "missing" rows, so it is either a
+ * number from the same moment or unknowable — never a stale number presented
+ * as current. A failed read of Stash's database leaves the pager on the rows
+ * this read answered and marks the total uncertain (`?`).
+ */
+function applyOwned(
+  owned: { ok: boolean; detail: string; ownedCount: number } | null
+): void {
+  if (!owned) return;
+  _state.tabOwnedFailed = !owned.ok;
+  if (owned.ok) {
+    _state.tabOwned = owned.ownedCount;
+    _state.tabOwnedKnown = true;
+    return;
+  }
+  // The last pass's number belongs to the last pass: with the mirror
+  // unreadable, the reach is the rows this read answered, not an old count.
+  _state.tabOwned = 0;
+  _state.tabOwnedKnown = false;
 }
 
 /**
@@ -253,6 +278,7 @@ export async function confirmTabHead(): Promise<boolean> {
   });
   if (!result.refreshed) return false;
   // The head moved: everything the counters say came with it.
+  applyOwned(result.owned);
   _state.tabTotal = result.total;
   _state.tabStored = result.stored;
   _state.tabFetchedAt = result.fetchedAt;

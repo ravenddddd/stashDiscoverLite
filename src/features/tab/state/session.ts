@@ -100,6 +100,8 @@ export interface SessionState {
    * nothing" (that turns a one-row list into "1 of 800").
    */
   tabOwnedKnown: boolean;
+  /** The last read could not read the ownership mirror: the total is a guess. */
+  tabOwnedFailed: boolean;
   /**
    * The item offset a read past the end proved, or null. The pager caps its
    * reach there until the tab is opened again — the equivalent of the
@@ -150,6 +152,7 @@ export const sessionState: SessionState = {
   tabTotal: 0,
   tabOwned: 0,
   tabOwnedKnown: false,
+  tabOwnedFailed: false,
   tabCeiling: null,
   tabComplete: false,
   tabStored: 0,

@@ -14,7 +14,6 @@ const mocks = vi.hoisted(() => ({
   tag: vi.fn(),
   getStashBoxes: vi.fn(),
   readPluginSettings: vi.fn(),
-  countOwned: vi.fn(),
   loadTabPage: vi.fn(),
   entitySources: vi.fn(),
   pickEntitySource: vi.fn(),
@@ -44,10 +43,6 @@ vi.mock("@/config/plugin-settings", () => ({
   readPluginSettings: () => mocks.readPluginSettings(),
   settingFlag: (value: unknown, fallback = false) =>
     typeof value === "boolean" ? value : fallback,
-}));
-
-vi.mock("@/data/local-owned", () => ({
-  countOwnedOnSource: (...args: unknown[]) => mocks.countOwned(...args),
 }));
 
 vi.mock("@/features/tab/data/sources", async (importOriginal) => {
@@ -84,7 +79,6 @@ import {
   invalidateTabLoads,
   loadMissingScenes,
 } from "@/features/tab/controller";
-import { missingTotal } from "@/features/tab/data/sources";
 import { sessionState } from "@/features/tab/state/session";
 
 function deferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
@@ -109,7 +103,6 @@ beforeEach(() => {
 
   mocks.getStashBoxes.mockResolvedValue([{ endpoint: ENDPOINT, api_key: "k" }]);
   mocks.readPluginSettings.mockResolvedValue({});
-  mocks.countOwned.mockResolvedValue(2);
   mocks.loadTabPage.mockResolvedValue(undefined);
   // A source exists only for an entity the box knows (one stash id).
   mocks.entitySources.mockImplementation((links: unknown[]) =>
@@ -122,40 +115,6 @@ beforeEach(() => {
 });
 
 describe("loadMissingScenes", () => {
-  it("does not reuse the last pass's owned count when this one fails", async () => {
-    mocks.performer.mockResolvedValue({
-      stash_ids: [{ endpoint: ENDPOINT, stash_id: "s1" }],
-    });
-    sessionState.performerId = "1";
-    sessionState.entityType = "performer";
-
-    // A successful pass: the source lists 800, the library owns 20.
-    mocks.countOwned.mockResolvedValue(20);
-    mocks.loadTabPage.mockImplementation(async () => {
-      sessionState.tabTotal = 800;
-      sessionState.filteredCount = 1;
-      sessionState.cachedMissing = [];
-    });
-    await loadMissingScenes();
-    expect(sessionState.tabOwned).toBe(20);
-    expect(sessionState.tabOwnedKnown).toBe(true);
-    expect(missingTotal()).toBe(780);
-
-    // Same entity, a retry: the page read answers, the count request fails.
-    mocks.countOwned.mockRejectedValue(new Error("count down"));
-    mocks.loadTabPage.mockImplementation(async () => {
-      sessionState.tabTotal = 800;
-      sessionState.filteredCount = 1;
-      sessionState.cachedMissing = [];
-    });
-    await loadMissingScenes();
-
-    expect(sessionState.tabOwned).toBe(0);
-    expect(sessionState.tabOwnedKnown).toBe(false);
-    // The honest reach is the read's own count, not the source's 800.
-    expect(missingTotal()).toBe(1);
-  });
-
   it("drops a load whose entity changed underneath it", async () => {
     const localA = deferred<{ stash_ids: unknown[] }>();
     mocks.performer.mockReturnValue(localA.promise);

@@ -62,10 +62,11 @@ def catalog_scenes(conn, payload, plugin_dir=None, stash=None):
     from ..store import criteria as criteria_filter
     from . import entities, owned
 
+    owned_state = None
     if payload.get("missing_only") is True or criteria_filter.owned_requested(
         payload.get("criteria")
     ):
-        owned.refresh(conn, payload, plugin_dir, stash=stash)
+        owned_state = owned.refresh(conn, payload, plugin_dir, stash=stash)
         entities.refresh(conn, payload, plugin_dir, stash=stash)
     if payload.get("subscribed_only") is True:
         performers, studios, tags = _subscribed_ids(payload, stash)
@@ -77,7 +78,12 @@ def catalog_scenes(conn, payload, plugin_dir=None, stash=None):
         )
     from ..store import catalog
 
-    return catalog.scenes(conn, payload, plugin_dir)
+    result = catalog.scenes(conn, payload, plugin_dir)
+    if owned_state is not None:
+        # The page shows what this read actually knew: a failed refresh leaves
+        # the old mirror answering, and the caller marks its numbers with it.
+        result["owned"] = owned_state
+    return result
 
 
 def catalog_entities(conn, payload, plugin_dir=None, stash=None):

@@ -2570,3 +2570,11 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   padding: 24px 15px;
   text-align: center;
 }
+
+/* The tab's index mark: the total is a lower bound because the ownership
+   mirror could not be read on this pass. */
+.sdl-total-unknown {
+  color: var(--sdl-sx-tx2);
+  cursor: help;
+  margin-left: 6px;
+}

@@ -65,21 +65,20 @@ export interface LinkedPerformer {
   state?: "subscribed" | "ignored" | null;
 }
 
-/** Local performers linked to this source, and every owned key. */
+/** Local performers linked to this source. */
 interface LocalMemo {
   linked: Record<string, Promise<LinkedPerformer[]> | null>;
-  owned: Promise<Record<string, true>> | null;
 }
 
-let memo: LocalMemo = { linked: {}, owned: null };
+let memo: LocalMemo = { linked: {} };
 /**
- * A save changes `ownedKeys`; the browser snapshot under `local.v1` has no TTL
- * of its own, so the flag makes the next read bypass it.
+ * A save changes the library's links; the browser snapshot under `local.v1`
+ * has no TTL of its own, so the flag makes the next read bypass it.
  */
 let localDirty = false;
 
 export function invalidateLocalMemos(): void {
-  memo = { linked: {}, owned: null };
+  memo = { linked: {} };
   localDirty = true;
 }
 

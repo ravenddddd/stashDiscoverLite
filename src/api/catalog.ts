@@ -113,6 +113,12 @@ export interface CatalogStreamQuery {
    * rows: asking for one makes the read cache-only on the server as well, so
    * a caller that sends them never gets a source page filtered afterwards.
    */
+  /**
+   * The entity whose "already in the library" count rides on this read. One
+   * attach of Stash's database answers both, so the count and the "missing"
+   * rows cannot come from different moments.
+   */
+  ownedEntity?: { kind: "performer" | "studio" | "tag"; boxId: string };
   criteria?: Record<string, unknown>;
   /** Start the stream over (the manual refresh). */
   reset?: boolean;
@@ -158,6 +164,19 @@ export interface CatalogStreamResult {
    * rows are page 1's whatever offset was asked for.
    */
   refreshed: boolean;
+  /**
+   * What this read knew about the library's ownership, when it asked for it:
+   * the page marks its numbers with it instead of assuming the mirror worked.
+   */
+  owned?: CatalogOwned;
+}
+
+/** The mirror refresh a "missing" read performs, and the count beside it. */
+export interface CatalogOwned {
+  refreshed?: boolean;
+  detail?: string;
+  /** Owned scenes for the entity the read named; 0 when it named none. */
+  owned_count?: number;
 }
 
 /**
@@ -190,6 +209,9 @@ export async function catalogStream(
       q: query.q,
       criteria: query.criteria,
       reset: query.reset === true,
+      owned_entity: query.ownedEntity
+        ? { kind: query.ownedEntity.kind, box_id: query.ownedEntity.boxId }
+        : undefined,
     },
   });
 }

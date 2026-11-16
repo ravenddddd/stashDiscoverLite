@@ -15,7 +15,7 @@ import {
   runDatabaseMaintenance,
   type DatabaseStats,
 } from "@/api/maintenance";
-import { pluginErrorMessage } from "@/api/plugin-op";
+import { pluginErrorMessage, runPluginOp } from "@/api/plugin-op";
 import { SCHEMA_DOC_URL } from "@/constants";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
@@ -46,6 +46,51 @@ export function DatabaseSection(): unknown {
   const [confirm, setConfirm] = React.useState<
     "vacuum" | "catalog" | "reset" | null
   >(null);
+
+  // The ownership mirror every list filters "missing" with. The row probes it
+  // the same way a list read does, so what it says is what the reader would get.
+  const [owned, setOwned] = React.useState<{
+    ok: boolean;
+    detail: string;
+    count: number;
+  } | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    runPluginOp<{
+      refreshed?: boolean;
+      detail?: string;
+      count?: number;
+    }>({
+      mode: "store",
+      op: "catalog.refresh_owned",
+      payload: {
+        boxes: ((discoverBridge().boxes?.() ?? []) as BoxLike[]).map((box) => ({
+          endpoint: box.endpoint,
+          api_key: box.api_key || "",
+        })),
+      },
+    })
+      .then((value) => {
+        if (!live) return;
+        setOwned({
+          ok: value?.refreshed === true,
+          detail: String(value?.detail ?? ""),
+          count: Number(value?.count) || 0,
+        });
+      })
+      .catch((error: unknown) => {
+        if (live) {
+          setOwned({
+            ok: false,
+            detail: pluginErrorMessage(error),
+            count: 0,
+          });
+        }
+      });
+    return () => {
+      live = false;
+    };
+  }, [tick]);
 
   React.useEffect(() => {
     let live = true;
@@ -173,6 +218,20 @@ export function DatabaseSection(): unknown {
           />
         </Metrics>
       </div>
+
+      <Setting heading={t("dp.db.owned")} sub={t("dp.db.ownedHint")}>
+        <span className="sdl-dp-setting-controls">
+          {owned === null ? null : owned.ok ? (
+            <span className="sdl-dp-syncstate">
+              {t("dp.db.ownedKeys", { n: owned.count })}
+            </span>
+          ) : (
+            <span className="sdl-dp-syncstate text-danger">
+              {t("dp.db.ownedFailed", { detail: owned.detail })}
+            </span>
+          )}
+        </span>
+      </Setting>
 
       <Setting heading={t("dp.db.vacuum")} sub={t("dp.db.vacuumHint")}>
         <Button

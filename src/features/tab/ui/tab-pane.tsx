@@ -130,6 +130,17 @@ export function TabPane(): unknown {
       page={footer.page}
       perPage={footer.perPage}
       total={footer.total}
+      totalNote={
+        footer.ownedUnreadable ? (
+          <span
+            className="sdl-total-unknown"
+            title={t("tab.ownedUnknown")}
+            aria-label={t("tab.ownedUnknown")}
+          >
+            ?
+          </span>
+        ) : null
+      }
       jumpPages={footer.knownPages}
       loading={footer.loading}
       onPage={(page) => void goToPage(page)}

@@ -75,6 +75,34 @@ describe("missingTotal", () => {
   });
 });
 
+describe("the owned count riding on a page read", () => {
+  it("takes the count from the read, and drops it when the read cannot", async () => {
+    // One pass: the read refreshed the mirror and counted the entity.
+    loadCatalogTabPage.mockResolvedValue(
+      pageOf([{ key: "a" }], {
+        owned: { ok: true, detail: "", ownedCount: 780 },
+      })
+    );
+    await loadTabPage(1);
+    expect(sessionState.tabOwned).toBe(780);
+    expect(sessionState.tabOwnedKnown).toBe(true);
+    expect(sessionState.tabOwnedFailed).toBe(false);
+    expect(missingTotal()).toBe(20);
+
+    // A later pass cannot read Stash's database: the old number must not
+    // stand in, and the page marks the total as a lower bound.
+    loadCatalogTabPage.mockResolvedValue(
+      pageOf([{ key: "a" }], {
+        owned: { ok: false, detail: "no path", ownedCount: 0 },
+      })
+    );
+    await loadTabPage(1);
+    expect(sessionState.tabOwnedKnown).toBe(false);
+    expect(sessionState.tabOwnedFailed).toBe(true);
+    expect(missingTotal()).toBe(1);
+  });
+});
+
 describe("loadTabPage past the end", () => {
   it("records the ceiling when the source says the list ends there", async () => {
     loadCatalogTabPage.mockImplementation(

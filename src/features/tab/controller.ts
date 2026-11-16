@@ -46,7 +46,6 @@ import { sessionSource } from "@/config/session-source";
 import { t } from "@/lib/i18n";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { runPluginTask, scanScope } from "@/api/catalog";
-import { countOwnedOnSource } from "@/data/local-owned";
 import { toast } from "@/ui/toast";
 import { useSelection } from "@/features/tab/selection";
 import { sessionState as _state } from "@/features/tab/state/session";
@@ -110,6 +109,7 @@ export async function loadMissingScenes(): Promise<void> {
   // count fails, `tabOwnedKnown` must not stay true over a zero `tabOwned`,
   // or `missingTotal` reads the source's whole list as missing.
   _state.tabOwnedKnown = false;
+  _state.tabOwnedFailed = false;
   // A ceiling is proof about the read that recorded it; a new read starts
   // with the reach the answer gives it.
   _state.tabCeiling = null;
@@ -200,24 +200,14 @@ export async function loadMissingScenes(): Promise<void> {
     // Stash's own links before selecting rows), so the page needs no extra
     // round trip here.
 
-    // The two counts: the source's list, and the library's half. The local
-    // count is a Stash query; the source's count came with the stream read.
-    const [owned] = await Promise.all([
-      countOwnedOnSource({
-        entityType: _state.entityType,
-        localId: performerId,
-        endpoint: box.endpoint,
-      }).catch(() => null),
-      loadTabPage(1),
-    ]);
+    // The source's list and the library's half arrive together: the read
+    // refreshes the ownership mirror and counts the entity in the same pass,
+    // so the two numbers cannot come from different moments. A failed read
+    // leaves `tabOwnedKnown` false — the pager then falls back to the rows
+    // this read answered (see `missingTotal`), never to "the library owns
+    // nothing".
+    await loadTabPage(1);
     if (stale()) return;
-    // A failed count is not "the library owns nothing": without it the reach
-    // falls back to the rows the read answered (see `missingTotal`), so a
-    // one-row list cannot present itself as "1 of 800".
-    if (typeof owned === "number") {
-      _state.tabOwned = owned;
-      _state.tabOwnedKnown = true;
-    }
 
     _state.viewState =
       _state.tabTotal === 0 && _state.cachedMissing.length === 0
