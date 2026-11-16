@@ -509,8 +509,6 @@ body.sdl-modal-metrics.modal-open {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.sdl-code-copyable { cursor: pointer; }
-.sdl-copied .detail-item-value { color: #35c46f; }
 /* The modal's detail blocks stack with one gap; a row itself carries no
    spacing, so the last one needs no special case. */
 .sdl-detail-rows {

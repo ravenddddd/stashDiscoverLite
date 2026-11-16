@@ -8,7 +8,6 @@
 import { lookupPerformers, type LocalPerformer } from "@/data/performer-links";
 import { lookupStudios, type LocalStudio } from "@/data/studio-links";
 import { lookupTags, type LocalTag } from "@/data/tag-links";
-import copyTextToClipboard from "copy-text-to-clipboard";
 import { formatDuration } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { localImage } from "@/lib/image-cache";
@@ -303,7 +302,6 @@ function Row(props: { label: string; children: unknown }): unknown {
 
 export function ModalDetails(): unknown {
   const current = useDetails((state) => state);
-  const [copied, setCopied] = React.useState(false);
   const [localLinks, setLocalLinks] = React.useState<{
     endpoint: string;
     byId: Map<string, LocalPerformer>;
@@ -321,16 +319,6 @@ export function ModalDetails(): unknown {
   // One read of the session's states; the dialog lists several entities and
   // must not ask the server once per row (see `useKnownEntityStates`).
   const knownStates = useKnownEntityStates();
-
-  const copyCode = () => {
-    if (!scene.code) return;
-    if (copyTextToClipboard(String(scene.code))) {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 800);
-      return;
-    }
-    handlers?.toast(t("detail.copyFailed"), { variant: "danger" });
-  };
 
   const boxPerformers = React.useMemo(
     () =>
@@ -431,17 +419,7 @@ export function ModalDetails(): unknown {
           {/* The five cells below always render, empty or not: the grid keeps
               its columns, and a missing value reads as "the source has none"
               rather than as a field this page never shows. */}
-          <div
-            className={
-              "detail-item" +
-              (scene.code ? " sdl-code-copyable" : "") +
-              (copied ? " sdl-copied" : "")
-            }
-            onClick={scene.code ? copyCode : undefined}
-          >
-            <span className="detail-item-title">{tn("scene_code")}</span>
-            <span className="detail-item-value">{scene.code ?? ""}</span>
-          </div>
+          <MetaItem label={tn("scene_code")} value={scene.code ?? ""} />
           <MetaItem
             label={t("detail.releaseDate")}
             value={scene.release_date ?? ""}

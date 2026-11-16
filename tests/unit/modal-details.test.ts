@@ -2,12 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installOverlayStubs } from "./helpers/overlay-stubs";
 
-const copyText = vi.fn();
 const lookupPerformers = vi.fn();
 const lookupTags = vi.fn();
-vi.mock("copy-text-to-clipboard", () => ({
-  default: (...args: unknown[]) => copyText(...args),
-}));
 vi.mock("@/data/performer-links", () => ({
   lookupPerformers: (...args: unknown[]) => lookupPerformers(...args),
 }));
@@ -63,7 +59,6 @@ beforeEach(() => {
       values?.[name] === undefined ? match : String(values[name])
     );
   });
-  copyText.mockReturnValue(true);
   lookupPerformers.mockResolvedValue(new Map());
   lookupTags.mockResolvedValue(new Map());
   document.body.innerHTML = "";
@@ -135,16 +130,6 @@ describe("the details block", () => {
         "Director",
       ])
     );
-    // No code, nothing to copy: the cell is not a copy target.
-    expect(container.querySelector(".sdl-code-copyable")).toBeNull();
-  });
-
-  it("copies the code when there is one", () => {
-    renderDetails({ boxName: "StashDB" }, { code: "ABC-001" });
-    const cell = container.querySelector(".sdl-code-copyable") as HTMLElement;
-    expect(cell).not.toBeNull();
-    cell.click();
-    expect(copyText).toHaveBeenCalledWith("ABC-001");
   });
 
   it("renders performer pills and hands the pill to the avatar card", () => {
@@ -383,32 +368,5 @@ describe("the details block", () => {
     expect(
       groups[0]?.querySelector(".sdl-link-icon")?.getAttribute("src")
     ).toBe("https://box.test/icon");
-  });
-
-  it("copies the code and flashes the copied state", async () => {
-    vi.useFakeTimers();
-    renderDetails({ boxName: "StashDB" }, { code: "ABC-001" });
-    const code = container.querySelector(".sdl-code-copyable") as HTMLElement;
-
-    act(() => {
-      code.click();
-    });
-    expect(copyText).toHaveBeenCalledWith("ABC-001");
-    expect(code.className).toContain("sdl-copied");
-
-    act(() => {
-      vi.advanceTimersByTime(800);
-    });
-    expect(code.className).not.toContain("sdl-copied");
-  });
-
-  it("reports a failed copy", async () => {
-    copyText.mockReturnValue(false);
-    renderDetails({ boxName: "StashDB" }, { code: "ABC-001" });
-
-    act(() => {
-      (container.querySelector(".sdl-code-copyable") as HTMLElement).click();
-    });
-    await vi.waitFor(() => expect(toast).toHaveBeenCalled());
   });
 });
