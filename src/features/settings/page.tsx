@@ -28,17 +28,17 @@ export function SettingsView(): unknown {
     <div className="sdl-dp-settings">
       <PluginSettingsSection />
 
+      <SyncSection />
+
       <IntegrationSettingsSection />
 
       <ScanSettingsSection />
 
-      <SyncSection />
-
-      <RequestStatsSection />
+      <ScraperChainSection />
 
       <CacheSection />
 
-      <ScraperChainSection />
+      <RequestStatsSection />
 
       <DatabaseSection />
     </div>
