@@ -12,6 +12,7 @@ import {
 } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { ScraperChainSection } from "@/features/settings/scrapers";
+import { installOverlayStubs } from "./helpers/overlay-stubs";
 
 vi.mock("sortablejs", () => ({
   default: { create: () => ({ destroy() {} }) },
@@ -87,7 +88,10 @@ vi.mock("@/config/scraper-chain", async (importOriginal) => {
   };
 });
 
-type Records = Record<string, { ok: boolean; status?: number; at: number }>;
+type Records = Record<
+  string,
+  { ok: boolean; status?: number; detail?: string; at: number }
+>;
 
 const stored = vi.hoisted(() => ({
   records: {} as Records,
@@ -202,6 +206,46 @@ describe("ScraperChainSection", () => {
     ]);
     const saved = stored.saved[stored.saved.length - 1] ?? {};
     expect(saved["pics.dmm.co.jp"]?.at).toBeGreaterThan(0);
+  });
+
+  it("says why a failed server check failed", async () => {
+    installOverlayStubs();
+    // A stored answer from an earlier visit: the connection never happened,
+    // and the probe kept the reason.
+    const old = Date.now() - 60_000;
+    stored.records = {
+      "pics.dmm.co.jp": { ok: true, status: 200, at: old },
+      "dmm.co.jp": {
+        ok: false,
+        status: 0,
+        detail: "<urlopen error [Errno -2] Name or service not known>",
+        at: old,
+      },
+      "dt18.com": { ok: true, status: 403, at: old },
+    };
+
+    const container = await mount();
+    const tips = [...container.querySelectorAll(".stub-tooltip")].map(
+      (tip) => tip.textContent
+    );
+    expect(tips).toContain(
+      "<urlopen error [Errno -2] Name or service not known>"
+    );
+
+    // The browser's own failure names no cause: an <img> probe only learns
+    // that the load failed, and the badge says so instead of guessing.
+    for (const key of Object.keys(net.store)) delete net.store[key];
+    net.testHost.mockImplementation(async (host: string) => {
+      const verdict = { ok: false, at: Date.now() };
+      net.store[host] = verdict;
+      return verdict;
+    });
+    const refused = await mount();
+    expect(
+      [...refused.querySelectorAll(".stub-tooltip")].map(
+        (tip) => tip.textContent
+      )
+    ).toContain("The page could not load a sample image from this host.");
   });
 
   it("makes no backend request when every host already has an answer", async () => {

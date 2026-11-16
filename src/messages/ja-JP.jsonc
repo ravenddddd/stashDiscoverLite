@@ -630,6 +630,7 @@
   "dp.settings.scraper.checking": "確認中…",
   "dp.settings.scraper.reachable": "到達可能",
   "dp.settings.scraper.blocked": "到達不可",
+  "dp.settings.scraper.blockedBrowser": "ページがこのホストからサンプル画像を読み込めませんでした。",
   "dp.settings.scraper.testHint": "自動スクリーンショットのホストをこのブラウザから（24 時間再利用）、すべてのメディアホストを Stash ホストから確認します（次回テストまで保持）。",
   "dp.settings.scraper.testButton": "接続テスト",
   "dp.settings.scraper.empty": "スクレイパールールがありません。",

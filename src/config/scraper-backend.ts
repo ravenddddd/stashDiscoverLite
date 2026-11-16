@@ -15,6 +15,8 @@ import { readPluginSettings, writePluginSetting } from "./plugin-settings";
 export interface BackendRecord {
   ok: boolean;
   status?: number;
+  /** The probe's own words when the connection failed; empty when it had none. */
+  detail?: string;
   /** When the Stash host last answered; 0 when an old record has no time. */
   at: number;
 }
@@ -37,9 +39,12 @@ export function parseBackendRecords(
       if (!value || typeof value !== "object") continue;
       const entry = value as Partial<BackendRecord>;
       const status = Number(entry.status);
+      const detail =
+        typeof entry.detail === "string" ? entry.detail.trim() : "";
       out[host] = {
         ok: entry.ok === true,
         status: Number.isFinite(status) ? status : undefined,
+        detail: detail || undefined,
         at: Number(entry.at) || 0,
       };
     }

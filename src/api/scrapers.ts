@@ -34,6 +34,8 @@ export interface BackendVerdict {
   /** Any HTTP answer counts; `false` means the connection never happened. */
   ok: boolean;
   status?: number;
+  /** Why a failed connection failed, when the probe could say. */
+  detail?: string;
 }
 
 export async function scraperRules(): Promise<ScraperRule[]> {

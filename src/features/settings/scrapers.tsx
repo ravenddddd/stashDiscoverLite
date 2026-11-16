@@ -40,7 +40,14 @@ import {
   testHost,
   type HostVerdict,
 } from "@/lib/scraper-network";
-import { Badge, Button, FormControl, FormSwitch } from "@/native/stash";
+import {
+  Badge,
+  Button,
+  FormControl,
+  FormSwitch,
+  OverlayTrigger,
+  Tooltip,
+} from "@/native/stash";
 import { React } from "@/ui/react";
 import Sortable from "sortablejs";
 import { Setting, SettingSection } from "./fields/setting-section";
@@ -115,8 +122,32 @@ function declaredHosts(rules: ScraperRule[], scope: Scope): string[] {
   return [...seen];
 }
 
+/**
+ * A check's badge, with the probe's own words behind it when the check failed.
+ *
+ * The server probe can say why — an HTTP status, or the exception text
+ * `net.request` kept for a connection that never happened. The page's probe is
+ * an `<img>`: it learns only that the load failed, so its tooltip says exactly
+ * that and does not pretend to know more.
+ */
+function CheckBadge(props: {
+  id: string;
+  variant: string;
+  label: string;
+  reason: string;
+}): unknown {
+  const badge = <Badge variant={props.variant}>{props.label}</Badge>;
+  if (!props.reason) return badge;
+  return (
+    <OverlayTrigger overlay={<Tooltip id={props.id}>{props.reason}</Tooltip>}>
+      <span className="sdl-scraper-check">{badge}</span>
+    </OverlayTrigger>
+  );
+}
+
 function mediaLine(
   kind: Kind,
+  ruleId: string,
   media: ScraperMedia,
   kindEnabled: boolean,
   verdicts: Record<string, HostVerdict>,
@@ -208,6 +239,15 @@ function mediaLine(
       ? "success"
       : "danger"
     : "secondary";
+  // Why a failure failed, as far as each probe can tell. The server keeps the
+  // exception text; a status alone is still worth showing ("HTTP 403").
+  const browserReason =
+    verdict && !verdict.ok ? t("dp.settings.scraper.blockedBrowser") : "";
+  const backendReason =
+    backendVerdict && !backendVerdict.ok
+      ? backendVerdict.detail?.trim() ||
+        (backendVerdict.status ? `HTTP ${backendVerdict.status}` : "")
+      : "";
   // The time is the whole point of storing the answer: a value from last week
   // must not read like one from a minute ago.
   const backendAge = backendVerdict?.at
@@ -224,14 +264,24 @@ function mediaLine(
       </span>
       <span className="sdl-scraper-cell">
         {auto ? (
-          <Badge variant={variant}>{status}</Badge>
+          <CheckBadge
+            id={`sdl-scraper-browser-${ruleId}-${kind}`}
+            variant={variant}
+            label={status}
+            reason={browserReason}
+          />
         ) : (
           <span className="sdl-scraper-none">—</span>
         )}
       </span>
       <span className="sdl-scraper-cell">
         {backendHost ? (
-          <Badge variant={backendVariant}>{backendStatus}</Badge>
+          <CheckBadge
+            id={`sdl-scraper-backend-${ruleId}-${kind}`}
+            variant={backendVariant}
+            label={backendStatus}
+            reason={backendReason}
+          />
         ) : (
           <span className="sdl-scraper-none">—</span>
         )}
@@ -323,7 +373,12 @@ export function ScraperChainSection(): unknown {
         const now = Date.now();
         const merged: BackendRecords = { ...existing };
         for (const [host, verdict] of Object.entries(checked)) {
-          merged[host] = { ok: verdict.ok, status: verdict.status, at: now };
+          merged[host] = {
+            ok: verdict.ok,
+            status: verdict.status,
+            detail: verdict.detail,
+            at: now,
+          };
         }
         setBackend(merged);
         // A settings write is best effort: the page still shows the answer
@@ -515,6 +570,7 @@ export function ScraperChainSection(): unknown {
                     rule[kind]
                       ? mediaLine(
                           kind,
+                          rule.id,
                           rule[kind],
                           kindOn(mediaScope, kind),
                           verdicts,

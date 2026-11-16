@@ -17,7 +17,10 @@ from ..services import scrapers
 
 CHECK_TIMEOUT_S = 6
 # Some hosts answer 403 to anything that is not browser-shaped; a status is
-# all this check wants.
+# all this check wants. A failed connection hands back the exception text,
+# which the settings page shows as the badge's tooltip — long enough to name
+# the cause, short enough not to fill the page.
+CHECK_DETAIL_MAX = 300
 CHECK_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
     " (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
@@ -142,15 +145,21 @@ def _probe_url(host, samples):
 
 def _check_host(target):
     host, url = target
-    status, _body, _headers = net.request(
+    status, body, _headers = net.request(
         url,
         method="HEAD",
         headers={"User-Agent": CHECK_UA},
         timeout=CHECK_TIMEOUT_S,
     )
     # Any HTTP answer proves the Stash host can reach it; status 0 is the
-    # connection that never happened.
-    return host, {"ok": status != 0, "status": status}
+    # connection that never happened, and the body is why (net.request keeps
+    # the exception there).
+    verdict = {"ok": status != 0, "status": status}
+    if status == 0:
+        detail = str(body or "").strip()[:CHECK_DETAIL_MAX]
+        if detail:
+            verdict["detail"] = detail
+    return host, verdict
 
 
 def check_rules(conn, payload, plugin_dir=None, stash=None):

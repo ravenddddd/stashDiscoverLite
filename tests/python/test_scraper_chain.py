@@ -132,6 +132,27 @@ class ScraperChainTest(unittest.TestCase):
             )
         )
 
+    def test_a_failed_connection_reports_why(self):
+        # net.request keeps the exception text in the body when the connection
+        # never happened; the settings page shows it as the badge's tooltip.
+        def answer(url, **_kwargs):
+            if "pics" in url:
+                return 0, "<urlopen error [Errno -2] Name or service not known>", {}
+            return 0, "x" * 500, {}
+
+        with mock.patch.object(op.net, "request", side_effect=answer):
+            result = op.check_rules(self.conn, {}, self.dir)["hosts"]
+
+        self.assertEqual(result["pics.dmm.co.jp"]["ok"], False)
+        self.assertEqual(
+            result["pics.dmm.co.jp"]["detail"],
+            "<urlopen error [Errno -2] Name or service not known>",
+        )
+        # A long exception is clamped: the tooltip has room for a cause, not
+        # for a whole stack. dt18's probe is its own stored still, so it takes
+        # the long answer (`dmm.co.jp` shares the DMM image URL above).
+        self.assertEqual(len(result["dt18.com"]["detail"]), op.CHECK_DETAIL_MAX)
+
     def test_the_backend_check_can_be_narrowed_to_missing_hosts(self):
         with mock.patch.object(
             op.net, "request", return_value=(200, "", {})
