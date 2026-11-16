@@ -217,6 +217,41 @@ export async function catalogStream(
   });
 }
 
+/** What "scan for new releases" asked for and what it found. */
+export interface CatalogLatestResult {
+  /** False when a full scan holds the stream; nothing was read. */
+  ok: boolean;
+  locked: boolean;
+  /** Source pages read on this call (the walk stops at the first known page). */
+  pages: number;
+  /** Rows the entity gained: stored rows after, minus before. */
+  added: number;
+  /** The source's count for the entity, as this read saw it. */
+  total: number;
+  /** Rows the store holds for the entity, no filter. */
+  rows: number;
+  fetched_at: number;
+}
+
+/**
+ * Re-read one entity's head now, as if its twelve-hour clock had run out.
+ *
+ * The tab's "scan for new releases": the backend clears the stream's clock and
+ * takes the TTL refresh's own path — pages from the head until one holds a row
+ * the store already had — so a quiet day costs one request. The whole
+ * filmography is `Scan`, a Stash task.
+ */
+export async function catalogLatest(query: {
+  endpoint: string;
+  stream: string;
+}): Promise<CatalogLatestResult> {
+  return runPluginOp<CatalogLatestResult>({
+    mode: "store",
+    op: "catalog.latest",
+    payload: { endpoint: query.endpoint, stream: query.stream },
+  });
+}
+
 /** One search on the source itself: the term and the page it answers. */
 export interface CatalogSearchQuery {
   endpoint: string;

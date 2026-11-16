@@ -45,7 +45,7 @@ import { entitySources, pickEntitySource } from "@/config/source-order";
 import { sessionSource } from "@/config/session-source";
 import { t } from "@/lib/i18n";
 import { boxNameForEndpoint } from "@/lib/box-name";
-import { runPluginTask, scanScope } from "@/api/catalog";
+import { runPluginTask, scanScope, catalogLatest } from "@/api/catalog";
 import { toast } from "@/ui/toast";
 import { useSelection } from "@/features/tab/selection";
 import { sessionState as _state } from "@/features/tab/state/session";
@@ -61,6 +61,7 @@ import {
   loadLocalPerformer,
 } from "./data/local";
 import { requestTabRepaint } from "./data/runtime";
+import { entityStream } from "./data/catalog-tab";
 import {
   confirmTabHead,
   knownPageCount,
@@ -548,6 +549,49 @@ export async function scanEntity(): Promise<void> {
       scope: scanScope(box.endpoint, _state.entityType, stashId),
     });
     toast(t("tab.scan.started"));
+  } catch (error) {
+    toast(String((error as Error)?.message ?? error), { variant: "danger" });
+  }
+}
+
+/**
+ * "Scan for new releases": the TTL refresh, asked for now.
+ *
+ * The backend clears the stream's clock and walks the head until a page holds
+ * a row the store already knows, so a quiet day costs one source request.
+ * Unlike `Scan` — a queued task over the whole filmography — this answers on
+ * the spot, and the list restarts at page 1: new rows land at the head, which
+ * is where a reader who just asked looks. A full scan holding the stream's
+ * lock is answered by the backend rather than queued behind, and says so.
+ */
+export async function scanLatest(): Promise<void> {
+  const box = _state.queryBoxes[0];
+  const stashId = box ? _state.boxStashIds[box.endpoint] : "";
+  if (!box || !stashId) return;
+  try {
+    const result = await catalogLatest({
+      endpoint: box.endpoint,
+      stream: entityStream(_state.entityType, stashId),
+    });
+    if (!result?.ok) {
+      toast(t("tab.scan.locked"));
+      return;
+    }
+    toast(
+      t("tab.scan.latestDone", {
+        pages: result.pages,
+        added: result.added,
+      })
+    );
+    // The head may have grown: a ceiling proved before this read no longer
+    // says where the list ends.
+    _state.tabCeiling = null;
+    _state.currentPage = 1;
+    syncPageUrl();
+    requestTabRepaint();
+    if (_state.tabComplete) await loadTabAll();
+    else await queuePageRead(1);
+    requestTabRepaint();
   } catch (error) {
     toast(String((error as Error)?.message ?? error), { variant: "danger" });
   }

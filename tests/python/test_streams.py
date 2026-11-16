@@ -690,6 +690,78 @@ class StreamTest(unittest.TestCase):
         self.assertEqual(result["rows"], 300)
         self.assertTrue(result["complete"])
 
+    def run_latest(self, payload, source):
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            with mock.patch.object(
+                stream_ops.box_service, "scene_page", source.page
+            ), mock.patch.object(
+                stream_ops.box_service, "scene_count", source.count
+            ):
+                return stream_ops.latest(conn, dict(payload, boxes=BOXES))
+        finally:
+            conn.close()
+
+    def test_latest_clears_the_clock_and_reads_to_the_known_page(self):
+        # The button behind `catalog.latest`: no TTL wait, the head walk the
+        # expiry would have done, and the answer says what moved.
+        key = "entity:performer:p1"
+        source = FakeSource(total=300, performers=lambda index: ["p1"])
+        self.store_pages(source, key)
+        source.head = self.new_releases(150)
+        source.calls = []
+
+        result = self.run_latest(
+            {"endpoint": ENDPOINT, "stream": key}, source
+        )
+
+        self.assertTrue(result["ok"])
+        self.assertEqual([call[1] for call in source.calls], [1, 2])
+        self.assertEqual(result["pages"], 2)
+        self.assertEqual(result["added"], 150)
+        self.assertEqual(result["rows"], 450)
+        self.assertEqual(result["total"], 450)
+        # The refresh wrote a fresh clock: the next read is local again.
+        state = self.state(key)
+        self.assertGreater(state["fetched_at"], 0)
+        from backend.store import streams as stream_store
+
+        self.assertFalse(stream_store.stale(state))
+
+    def test_latest_without_a_stored_list_reads_one_page(self):
+        source = FakeSource(
+            total=6, performers=lambda index: ["p1"] if index % 2 == 0 else ["p2"]
+        )
+        result = self.run_latest(
+            {"endpoint": ENDPOINT, "stream": "entity:performer:p1"}, source
+        )
+        self.assertEqual([call[1] for call in source.calls], [1])
+        self.assertEqual(result["added"], 3)
+        self.assertEqual(result["rows"], 3)
+
+    def test_latest_answers_locked_while_a_scan_holds_the_stream(self):
+        key = "entity:performer:p1"
+        source = FakeSource(total=30, performers=lambda index: ["p1"])
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            from backend.store import streams as stream_store
+
+            stream_store.lock(conn, ENDPOINT, key)
+        finally:
+            conn.close()
+        source.calls = []
+
+        result = self.run_latest({"endpoint": ENDPOINT, "stream": key}, source)
+
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["locked"])
+        self.assertEqual(source.calls, [])
+
+    def test_latest_refuses_anything_but_an_entity_stream(self):
+        with self.assertRaises(ValueError):
+            self.run_latest({"endpoint": ENDPOINT, "stream": "latest"},
+                            FakeSource())
+
     def test_a_first_read_takes_one_page_only(self):
         # Nothing stored to compare against: a brand-new entity must not walk
         # the whole filmography on its first look.

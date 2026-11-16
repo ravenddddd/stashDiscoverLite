@@ -238,6 +238,57 @@ def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
     return streams.get(conn, endpoint, key), pages - first + 1, refresh
 
 
+def latest(conn, payload, plugin_dir=None, stash=None):
+    """Re-read one entity's head now, as if its twelve-hour clock had run out.
+
+    "Scan for new releases" is the refresh the TTL path already does, asked
+    for explicitly: the stream's clock is cleared, `ensure` takes its head
+    walk (pages from the top until one holds a row the store already had), and
+    the call answers what moved. It is not `Scan`: that one walks the whole
+    filmography without a budget and stays a Stash task, because it takes
+    hundreds of requests.
+
+    A `Scan` that holds the stream's lock answers `locked` instead of queueing
+    behind it — the scan will read the head itself on its first page.
+    """
+    endpoint, key, kind, target_id = spec(payload)
+    if not kind.startswith("entity:"):
+        raise ValueError("catalog.latest answers one entity's stream")
+    boxes = sources.boxes_from(payload, stash)
+    box = boxes.get(endpoint)
+    if box is None:
+        raise ValueError("source is not configured")
+    state = streams.get(conn, endpoint, key)
+    if state and streams.locked(state):
+        return {"ok": False, "locked": True, "pages": 0, "added": 0, "total": 0}
+    entity = kind.split(":", 1)[1]
+    before = catalog.count_entity(conn, endpoint, entity, target_id)
+    # The clock is what makes `ensure` refresh; clearing it is the whole
+    # point of this op. The lock is cleared too: the check above just said
+    # there is no live one, and a stale row must not answer "locked forever".
+    streams.save(conn, endpoint, key, fetched_at=0, lock_at=0)
+    state, pages, _refreshed = ensure(
+        conn,
+        box,
+        endpoint,
+        key,
+        kind,
+        target_id,
+        1,
+        plugin_dir=plugin_dir or "",
+    )
+    after = catalog.count_entity(conn, endpoint, entity, target_id)
+    return {
+        "ok": True,
+        "locked": False,
+        "pages": pages,
+        "added": max(0, after - before),
+        "total": int(state.get("total") or 0),
+        "rows": after,
+        "fetched_at": int(state.get("fetched_at") or 0),
+    }
+
+
 def stream(conn, payload, plugin_dir=None, stash=None):
     endpoint, key, kind, target_id = spec(payload)
     boxes = sources.boxes_from(payload, stash)

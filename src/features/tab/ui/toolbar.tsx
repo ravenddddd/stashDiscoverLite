@@ -3,13 +3,20 @@
  *
  * The markup and the shared controls live in `FilteredToolbar`; this file
  * only supplies the tab's values and its two surface-specific pieces (the
- * scan button while the list is one page of a date list, and the selection
- * bar). The Discover performer page renders the same toolbar with its own
- * state.
+ * scan menu — new releases now, or the whole filmography as a task — and the
+ * selection bar). The Discover performer page renders the same toolbar with
+ * its own state.
  */
 import { t } from "@/lib/i18n";
 import { useTabView } from "@/features/tab/state/tab-view";
-import { Button } from "@/native/stash";
+import {
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  DropdownToggle,
+  faRotate,
+  Icon,
+} from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
@@ -19,6 +26,7 @@ import { SelectionBar } from "./selection-bar";
 import {
   changePerPage,
   scanEntity,
+  scanLatest,
   setCacheOnly,
   setReleasedOnly,
   setSceneState,
@@ -96,11 +104,27 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
       sceneState={state.sceneState}
       onSceneState={(next) => void setSceneState(next)}
       extra={
-        locked ? (
-          <Button variant="secondary" onClick={() => void scanEntity()}>
-            {t("tab.scan.button")}
-          </Button>
-        ) : null
+        // Both actions are about the source's list, not the rows on screen,
+        // so the menu stays up in either mode: "new releases" is the head walk
+        // the TTL refresh does, and the full scan is the queued `Scan` task.
+        <Dropdown className="sdl-tab-scan">
+          <DropdownToggle
+            variant="secondary"
+            id="sdl-tab-scan-toggle"
+            title={t("tab.scan.title")}
+            aria-label={t("tab.scan.title")}
+          >
+            <Icon icon={faRotate} />
+          </DropdownToggle>
+          <DropdownMenu>
+            <DropdownItem onClick={() => void scanLatest()}>
+              {t("tab.scan.latest")}
+            </DropdownItem>
+            <DropdownItem onClick={() => void scanEntity()}>
+              {t("tab.scan.button")}
+            </DropdownItem>
+          </DropdownMenu>
+        </Dropdown>
       }
       status={<TabStatus />}
       sourceSwitch={
