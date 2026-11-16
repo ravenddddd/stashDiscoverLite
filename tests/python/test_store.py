@@ -66,14 +66,20 @@ def write_stash_db(path, links):
         ],
     )
     # The count queries join these; empty tables are enough for the tests that
-    # only care about the keys, and a test that wants counts fills them.
+    # only care about the keys, and a test that wants counts fills them. The
+    # entity link tables are the shape current Stash uses: an entity has no
+    # `stash_id` column, its links are rows in `*_stash_ids`.
     for table, columns in (
-        ("performers", "id INTEGER PRIMARY KEY, stash_id TEXT"),
-        ("studios", "id INTEGER PRIMARY KEY, stash_id TEXT"),
-        ("tags", "id INTEGER PRIMARY KEY, stash_id TEXT"),
+        ("performers", "id INTEGER PRIMARY KEY"),
+        ("studios", "id INTEGER PRIMARY KEY"),
+        ("tags", "id INTEGER PRIMARY KEY"),
         ("scenes", "id INTEGER PRIMARY KEY, studio_id INTEGER"),
         ("performers_scenes", "performer_id INTEGER, scene_id INTEGER"),
         ("scenes_tags", "tag_id INTEGER, scene_id INTEGER"),
+        ("performer_stash_ids", "performer_id INTEGER, endpoint TEXT,"
+         " stash_id TEXT"),
+        ("studio_stash_ids", "studio_id INTEGER, endpoint TEXT, stash_id TEXT"),
+        ("tag_stash_ids", "tag_id INTEGER, endpoint TEXT, stash_id TEXT"),
     ):
         conn.execute("CREATE TABLE {}({})".format(table, columns))
     conn.commit()
@@ -2141,15 +2147,27 @@ class StoreTest(unittest.TestCase):
         fixture = sqlite3.connect(path)
         try:
             # One performer on both owned scenes; one studio and one tag on the
-            # first only, so the join has something to exclude.
-            fixture.execute("INSERT INTO performers VALUES (1, 'p1')")
-            fixture.execute("INSERT INTO studios VALUES (1, 'st1')")
-            fixture.execute("INSERT INTO tags VALUES (1, 't1')")
+            # first only, so the join has something to exclude. The links are
+            # rows in the entity link tables, the way Stash stores them.
+            fixture.execute("INSERT INTO performers VALUES (1)")
+            fixture.execute("INSERT INTO studios VALUES (1)")
+            fixture.execute("INSERT INTO tags VALUES (1)")
             fixture.execute("INSERT INTO scenes VALUES (0, 1)")
             fixture.execute("INSERT INTO scenes VALUES (1, NULL)")
             fixture.execute("INSERT INTO performers_scenes VALUES (1, 0)")
             fixture.execute("INSERT INTO performers_scenes VALUES (1, 1)")
             fixture.execute("INSERT INTO scenes_tags VALUES (1, 0)")
+            fixture.execute(
+                "INSERT INTO performer_stash_ids VALUES (1, ?, 'p1')",
+                (ENDPOINT,),
+            )
+            fixture.execute(
+                "INSERT INTO studio_stash_ids VALUES (1, ?, 'st1')",
+                (ENDPOINT,),
+            )
+            fixture.execute(
+                "INSERT INTO tag_stash_ids VALUES (1, ?, 't1')", (ENDPOINT,)
+            )
             fixture.commit()
         finally:
             fixture.close()
@@ -2170,6 +2188,77 @@ class StoreTest(unittest.TestCase):
             )
             self.assertTrue(result["refreshed"])
             self.assertEqual(result["owned_count"], expected, (kind, box_id))
+
+    def test_the_entity_count_only_matches_its_own_source(self):
+        path = os.path.join(self.dir, "stash-go.sqlite")
+        write_stash_db(path, [(ENDPOINT, "s1"), (ENDPOINT, "s2")])
+        fixture = sqlite3.connect(path)
+        try:
+            # One performer holds the id on the configured source, another
+            # holds the same id on a source this plugin does not read. Only
+            # the first's scene counts; the id alone must not be enough.
+            fixture.execute("INSERT INTO performers VALUES (1)")
+            fixture.execute("INSERT INTO performers VALUES (2)")
+            fixture.execute("INSERT INTO performers_scenes VALUES (1, 0)")
+            fixture.execute("INSERT INTO performers_scenes VALUES (2, 1)")
+            fixture.execute(
+                "INSERT INTO performer_stash_ids VALUES (1, ?, 'p1')",
+                (ENDPOINT,),
+            )
+            fixture.execute(
+                "INSERT INTO performer_stash_ids VALUES (2, ?, 'p1')",
+                ("https://other.example/graphql",),
+            )
+            fixture.commit()
+        finally:
+            fixture.close()
+
+        result = self.run_op(
+            "catalog.refresh_owned",
+            {
+                "boxes": [{"endpoint": ENDPOINT}],
+                "owned_entity": {"kind": "performer", "box_id": "p1"},
+            },
+            stash=FakeStash(path),
+        )
+        self.assertTrue(result["refreshed"])
+        self.assertEqual(result["owned_count"], 1)
+
+    def test_a_failed_count_still_refreshes_the_mirror(self):
+        self.upsert(scene("s1"))
+        path = os.path.join(self.dir, "stash-go.sqlite")
+        write_stash_db(path, [(ENDPOINT, "s1")])
+        fixture = sqlite3.connect(path)
+        try:
+            # A Stash upgrade that renames a table breaks the count, not the
+            # link read: the mirror every "missing" list filters through must
+            # still be brought up to date.
+            fixture.execute("DROP TABLE tag_stash_ids")
+            fixture.commit()
+        finally:
+            fixture.close()
+
+        result = self.run_op(
+            "catalog.refresh_owned",
+            {
+                "boxes": [{"endpoint": ENDPOINT}],
+                "owned_entity": {"kind": "tag", "box_id": "t1"},
+            },
+            stash=FakeStash(path),
+        )
+        self.assertFalse(result["refreshed"])
+        self.assertTrue(result["detail"])
+        self.assertEqual(result["count"], 1)
+        missing = self.run_op(
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "missing_only": True,
+                "boxes": [{"endpoint": ENDPOINT}],
+            },
+            stash=FakeStash(path),
+        )
+        self.assertEqual(missing["count"], 0)
 
     def test_a_read_reports_whether_the_mirror_could_be_read(self):
         self.upsert(scene("s1"))

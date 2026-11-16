@@ -30,32 +30,41 @@ from ..store import catalog, db
 
 logger = logging.getLogger("stashDiscoverLite")
 
-# Stash's own tables. Performers and tags join through a table; a scene names
-# its studio in a column.
+# Stash's own tables. An entity's stash ids live in its own link table
+# (`performer_stash_ids` since schema 14, `tag_stash_ids` since 74), not in a
+# column on the entity row: the columns this used to read were removed
+# upstream, and the resulting SQL error is what made every tab fall back to
+# "the rows this read answered". The entity link is matched on both its
+# endpoint and its id — two sources may carry the same uuid for different
+# entities, and only the configured endpoints count here.
 _COUNT_QUERIES = {
     "performer": (
         "SELECT COUNT(DISTINCT ssi.scene_id)"
         " FROM {src}.scene_stash_ids ssi"
         " JOIN {src}.performers_scenes ps ON ps.scene_id = ssi.scene_id"
-        " JOIN {src}.performers p ON p.id = ps.performer_id"
+        " JOIN {src}.performer_stash_ids l"
+        "   ON l.performer_id = ps.performer_id"
         " WHERE lower(ssi.endpoint) IN ({marks})"
-        " AND lower(p.stash_id) = ?"
+        " AND lower(l.endpoint) IN ({marks})"
+        " AND lower(l.stash_id) = ?"
     ),
     "studio": (
         "SELECT COUNT(DISTINCT ssi.scene_id)"
         " FROM {src}.scene_stash_ids ssi"
         " JOIN {src}.scenes s ON s.id = ssi.scene_id"
-        " JOIN {src}.studios st ON st.id = s.studio_id"
+        " JOIN {src}.studio_stash_ids l ON l.studio_id = s.studio_id"
         " WHERE lower(ssi.endpoint) IN ({marks})"
-        " AND lower(st.stash_id) = ?"
+        " AND lower(l.endpoint) IN ({marks})"
+        " AND lower(l.stash_id) = ?"
     ),
     "tag": (
         "SELECT COUNT(DISTINCT ssi.scene_id)"
         " FROM {src}.scene_stash_ids ssi"
         " JOIN {src}.scenes_tags stt ON stt.scene_id = ssi.scene_id"
-        " JOIN {src}.tags t ON t.id = stt.tag_id"
+        " JOIN {src}.tag_stash_ids l ON l.tag_id = stt.tag_id"
         " WHERE lower(ssi.endpoint) IN ({marks})"
-        " AND lower(t.stash_id) = ?"
+        " AND lower(l.endpoint) IN ({marks})"
+        " AND lower(l.stash_id) = ?"
     ),
 }
 
@@ -110,14 +119,19 @@ def _entity_of(payload):
 
 
 def _count_owned(conn, path, endpoints, kind, box_id):
-    """One entity's owned-scene count, in its own attach."""
+    """One entity's owned-scene count, in its own attach.
+
+    `{marks}` appears twice in each query — the scene link and the entity link
+    are both restricted to the configured endpoints — so the parameters carry
+    the endpoint list twice before the box id.
+    """
     if not kind or not box_id:
         return 0
     marks = ",".join("?" * len(endpoints))
     with stash_db.reading(conn, path) as source:
         row = conn.execute(
             _COUNT_QUERIES[kind].format(src=source, marks=marks),
-            [*endpoints, box_id],
+            [*endpoints, *endpoints, box_id],
         ).fetchone()
     return int(row[0]) if row else 0
 
@@ -133,6 +147,12 @@ def refresh(conn, payload=None, _plugin_dir=None, stash=None):
     Returns `{refreshed, changed, count, detail, at, owned_count}`. `changed`
     is true when the mirror actually moved; `detail` says why a failed attempt
     failed, so a caller can report it without reading the log.
+
+    The mirror and the entity count are separate reads of the same attach, and
+    they are reported separately: a count that fails (a Stash upgrade renames
+    a table) leaves `refreshed` false for the number the tab shows, but the
+    mirror — which every "missing" list is filtered through — is still
+    refreshed. Before this split, one bad SELECT left both stale.
     """
     payload = payload if isinstance(payload, dict) else {}
     at = db.now_ms()
@@ -147,11 +167,19 @@ def refresh(conn, payload=None, _plugin_dir=None, stash=None):
     try:
         path = _database(stash)
         keys = _read_links(conn, path, endpoints)
-        owned_count = _count_owned(conn, path, endpoints, kind, box_id)
     except Exception as error:  # noqa: BLE001 - a read must not fail on this
         logger.warning("[SDL] ownership read failed: %s", error)
         return _outcome(at, detail=str(error))
     result = catalog.refresh_owned(conn, keys)
+    try:
+        owned_count = _count_owned(conn, path, endpoints, kind, box_id)
+    except Exception as error:  # noqa: BLE001 - the mirror stands regardless
+        logger.warning("[SDL] owned count failed: %s", error)
+        return {
+            **_outcome(at, detail=str(error)),
+            "count": int(result.get("count") or 0),
+            "changed": bool(result.get("added") or result.get("removed")),
+        }
     return {
         "refreshed": True,
         "changed": bool(result.get("added") or result.get("removed")),
