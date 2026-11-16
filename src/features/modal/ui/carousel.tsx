@@ -81,20 +81,21 @@ function SlideImage(props: { url: string }): unknown {
   if (at < 0) {
     return <img className="sdl-carousel-img" src={src} alt="" />;
   }
+  // No tooltip on the image itself: the whole stage is one click target and a
+  // hover mark over a picture reads as clutter. The accessible name stays, so
+  // a keyboard user still hears what the button does.
   return (
-    <Tip label={t("carousel.openImage")}>
-      <button
-        type="button"
-        className="sdl-carousel-zoom"
-        aria-label={t("carousel.openImage")}
-        onClick={(event: { stopPropagation(): void }) => {
-          event.stopPropagation();
-          openLightbox(entries, at);
-        }}
-      >
-        <img className="sdl-carousel-img" src={src} alt="" />
-      </button>
-    </Tip>
+    <button
+      type="button"
+      className="sdl-carousel-zoom"
+      aria-label={t("carousel.openImage")}
+      onClick={(event: { stopPropagation(): void }) => {
+        event.stopPropagation();
+        openLightbox(entries, at);
+      }}
+    >
+      <img className="sdl-carousel-img" src={src} alt="" />
+    </button>
   );
 }
 
