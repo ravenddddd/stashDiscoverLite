@@ -47,6 +47,7 @@ import { Setting, SettingSection } from "../fields/setting-section";
 import { Select } from "./controls";
 import { useSettingsForm } from "./form";
 import { reloadDatasets } from "./shared";
+import { OverviewLayoutSetting } from "../overview/layout-dialog";
 
 export function PluginSettingsSection(): unknown {
   const { settings, loaded, save, note } = useSettingsForm();
@@ -334,6 +335,13 @@ export function PluginSettingsSection(): unknown {
           }}
         />
       </Setting>
+      {/* Last row of the card: the overview's modules, edited in a dialog. */}
+      <OverviewLayoutSetting
+        raw={settings.overviewLayout}
+        onSave={(entries) => {
+          save("overviewLayout", JSON.stringify(entries));
+        }}
+      />
       {note ? <Setting heading="">{note}</Setting> : null}
     </SettingSection>
   );

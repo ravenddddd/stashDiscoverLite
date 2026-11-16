@@ -2530,3 +2530,43 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 }
 
 
+
+/* The overview layout dialog: one row per module, on the source list's grip.
+   The number field and the trash button stay put; the name takes the slack. */
+.sdl-overview-list { display: flex; flex-direction: column; gap: 6px; }
+.sdl-overview-row {
+  align-items: center;
+  border: 1px solid var(--sdl-sx-ui3);
+  border-radius: 6px;
+  display: flex;
+  gap: 10px;
+  padding: 6px 10px;
+}
+.sdl-overview-who {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-width: 0;
+}
+.sdl-overview-rows { width: 72px; }
+/* The kind, as an icon: the films tab's play mark or the performers' person. */
+.sdl-overview-kind {
+  color: var(--sdl-sx-tx2);
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+.sdl-overview-remove { align-items: center; display: inline-flex; }
+.sdl-overview-add { margin-right: auto; }
+/* The add menu's entries: the mark, then the name, on one line. */
+.sdl-overview-add-item {
+  align-items: center;
+  display: inline-flex;
+  gap: 8px;
+}
+/* The overview with every module deleted: one sentence, no headings. */
+.sdl-dp-secs-empty {
+  color: var(--sdl-sx-tx2);
+  padding: 24px 15px;
+  text-align: center;
+}

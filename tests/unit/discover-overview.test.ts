@@ -88,10 +88,19 @@ describe("the module headers", () => {
 });
 
 describe("renderOverview", () => {
-  it("renders a section per shown module with its loading state", () => {
+  it("renders one section per module of the layout, in its order", () => {
     const content = renderTree(React.createElement(OverviewView)).container;
-    const sections = content.querySelectorAll(".sdl-dp-sec");
-    expect(sections.length).toBeGreaterThan(3);
+    const mods = [...content.querySelectorAll(".sdl-dp-sec")].map((section) =>
+      section.getAttribute("data-mod")
+    );
+    expect(mods).toEqual([
+      "scene.subscribed",
+      "scene.latest",
+      "scene.trending",
+      "performer.recent",
+      "performer.costars",
+      "performer.trending",
+    ]);
     expect(content.querySelector(".sdl-dp-state")).not.toBeNull();
   });
 });

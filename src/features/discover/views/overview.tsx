@@ -1,10 +1,11 @@
 /**
- * The overview: five modules in an order the reader controls.
+ * The overview: the modules the reader kept, in the reader's order.
  *
- * Each module is a section with a count, an optional "more" that opens the
- * matching view, and a body that is either a panel (loading / error / empty) or
- * a grid of cards. Trending and Upcoming can be paired into one row; pairing
- * shares the row count and keeps the two adjacent in the order.
+ * The layout — which modules, in what order, how many rows each takes — is a
+ * plugin setting (`config/overview-layout`), edited from the settings page.
+ * Each module is a section with a heading, an optional "more" that opens the
+ * matching view, and a body that is either a panel (loading / error / empty)
+ * or a grid of cards.
  *
  * Only the grid's visible rows are trimmed: `prefetchLimit` builds enough
  * cards for the widest plausible layout, and `useRowTrim` hides the rest once
@@ -20,6 +21,11 @@ import {
   genderMatches,
   type PerformerFilter,
 } from "@/config/performer-filter";
+import {
+  OVERVIEW_LABEL,
+  type OverviewType,
+  parseOverviewLayout,
+} from "@/config/overview-layout";
 import { pageActions } from "../context";
 import { SceneGrid, type SceneItem } from "../render/scene-cards";
 import { dpSetPrefs, pageState as state } from "../state";
@@ -28,27 +34,6 @@ import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
 import { useRowTrim } from "../ui/row-trim";
 import { errText, loadingText, prefetchLimit, StateBox } from "../ui/status";
-
-// ─── Module order and row counts (also used by the settings view) ─────────
-
-export interface ModuleDef {
-  id: string;
-  label: string;
-}
-
-export const MODULE_DEFS: ModuleDef[] = [
-  { id: "actors", label: "dp.overview.mod.actors" },
-  { id: "subscribed", label: "dp.overview.mod.latest" },
-  { id: "trending", label: "dp.overview.mod.trending" },
-  { id: "performers", label: "dp.overview.mod.performers" },
-];
-
-const DEFAULT_ROWS: Record<string, number> = {
-  actors: 1,
-  subscribed: 2,
-  trending: 1,
-  performers: 1,
-};
 
 // ─── Small pieces ─────────────────────────────────────────────────────────
 
@@ -138,222 +123,261 @@ function EmptyBody(props: { message: string }): unknown {
   );
 }
 
-// ─── The view ─────────────────────────────────────────────────────────────
+// ─── The modules ──────────────────────────────────────────────────────────
 
-function Module(props: { id: string; rows: Record<string, number> }): unknown {
-  const rows = props.rows;
-  const trim = useRowTrim(rows[props.id]);
-  // The performers module follows the saved filter defaults, not any page's
-  // address: the overview is not the performers page.
-  const settings = usePluginSettings();
-  const latest = state.d.subscribed as
-    | {
-        actorsWithNew?: Array<{
-          performer: {
-            name: string;
-            image?: string;
-            stashId: string;
-            sceneCount?: number;
-            imageCount?: number;
-            localId?: string | null;
-            gender?: string | null;
-            birthDate?: string | null;
-            country?: string | null;
-            /** The local record's state; the card wears it as a mark. */
-            state?: "subscribed" | "ignored" | null;
-          };
-          items: Array<{ scene?: { release_date?: string | null } }>;
-          newest?: string;
-        }>;
-        linked?: Array<{ stashId: string }>;
-        latest?: Array<{ scene: { performers?: unknown[] } }>;
-        recentDays?: number;
-        source?: { endpoint?: string };
-      }
-    | undefined;
-  const trending = state.d.trending as
-    | { items?: Array<{ hasLocalPerformer?: boolean }> }
-    | undefined;
-  // The newest module shows the source's own newest list, not the
-  // subscription window (v22).
-  const newest = state.d.newest as
-    | { items?: Array<{ scene?: unknown }> }
-    | undefined;
-  const trendingPerf = state.d.trendingPerf as
-    | { performers?: unknown[]; degraded?: boolean }
-    | undefined;
+/** The subscription feed, as the scene and performer modules read it. */
+interface SubscribedData {
+  actorsWithNew?: Array<{
+    performer: {
+      name: string;
+      image?: string;
+      stashId: string;
+      sceneCount?: number;
+      imageCount?: number;
+      localId?: string | null;
+      gender?: string | null;
+      birthDate?: string | null;
+      country?: string | null;
+      /** The local record's state; the card wears it as a mark. */
+      state?: "subscribed" | "ignored" | null;
+    };
+    items: Array<{ scene?: { release_date?: string | null } }>;
+    newest?: string;
+  }>;
+  linked?: Array<{ stashId: string }>;
+  latest?: Array<{ scene?: { performers?: unknown[] } }>;
+  source?: { endpoint?: string };
+}
+
+interface NewestData {
+  items?: Array<{ scene?: unknown }>;
+}
+
+interface TrendingData {
+  items?: Array<{ hasLocalPerformer?: boolean }>;
+}
+
+interface TrendingPerfData {
+  performers?: unknown[];
+  degraded?: boolean;
+}
+
+/** A section's "more": a real address, and the page's own view switch. */
+function moreFor(
+  view: string,
+  open: () => void,
+  search = ""
+): { href: string; onOpen(): void } {
+  return {
+    href: pageActions().viewHref?.(view, search) ?? "",
+    onOpen: open,
+  };
+}
+
+/** The subscription feed's scenes: every new work from what is subscribed. */
+function SubscribedScenes(props: { rows: number }): unknown {
+  const trim = useRowTrim(props.rows);
+  const data = state.d.subscribed as SubscribedData | undefined;
   const errors = state.err as Record<string, unknown>;
-
-  if (props.id === "actors") {
-    const groups = (latest?.actorsWithNew || []).filter(
-      (group) => group.items.length > 0
-    );
-    let body: unknown;
-    if (!latest) {
-      body = (
+  const items = (data?.latest || []).slice(0, prefetchLimit(props.rows));
+  return (
+    <Section
+      mod="scene.subscribed"
+      title={t(OVERVIEW_LABEL["scene.subscribed"])}
+      more={moreFor("subscribed", () => {
+        pageActions().switchView("subscribed");
+      })}
+    >
+      {!data ? (
         <MissingData
           error={errors.subscribed}
           loading={loadingText()}
           retry={() => retryDataset("subscribed")}
         />
-      );
-    } else if (!groups.length) {
-      const noLinked = !(latest.linked || []).length;
-      body = (
-        <EmptyBody
-          message={
-            noLinked
-              ? t("dp.overview.empty.noLinked")
-              : t("dp.overview.empty.noNew")
-          }
+      ) : !items.length ? (
+        <EmptyBody message={t("dp.state.empty")} />
+      ) : (
+        <SceneGrid
+          className="sdl-dp-grid sdl-module-grid"
+          items={items as unknown as SceneItem[]}
+          gridRef={trim}
         />
-      );
-    } else {
-      const cards: MiniCardOptions[] = groups
-        .slice(0, (rows.actors as number) * 12)
-        .map((group) => {
-          const count = group.items.length;
-          return {
-            name: group.performer.name,
-            image: group.performer.image,
-            stashId: group.performer.stashId,
-            href: appUrl(
-              discoverPerformerPath(
-                group.performer.stashId,
-                latest?.source?.endpoint,
-                "recent"
-              )
-            ),
-            gender: group.performer.gender,
-            birthDate: group.performer.birthDate,
-            country: group.performer.country,
-            sub: subLatest(group.newest || ""),
-            badge: t("dp.overview.new", { n: count }),
-            badgeTone: "new",
-            // The count is the new works, and it opens the page that lists
-            // them (the performer's recent tab) rather than the library's
-            // whole scene list.
-            sceneCount: count,
-            sceneCountUrl: discoverPerformerPath(
+      )}
+    </Section>
+  );
+}
+
+/** The source's own newest list. */
+function LatestScenes(props: { rows: number }): unknown {
+  const trim = useRowTrim(props.rows);
+  const data = state.d.newest as NewestData | undefined;
+  const errors = state.err as Record<string, unknown>;
+  const items = (data?.items || []).slice(0, prefetchLimit(props.rows));
+  return (
+    <Section
+      mod="scene.latest"
+      title={t(OVERVIEW_LABEL["scene.latest"])}
+      more={moreFor("newest", () => {
+        pageActions().switchView("newest");
+      })}
+    >
+      {!data ? (
+        <MissingData
+          error={errors.newest}
+          loading={loadingText()}
+          retry={() => retryDataset("newest")}
+        />
+      ) : !items.length ? (
+        <EmptyBody message={t("dp.overview.empty.noUnowned")} />
+      ) : (
+        <SceneGrid
+          className="sdl-dp-grid sdl-module-grid"
+          items={items as unknown as SceneItem[]}
+          gridRef={trim}
+        />
+      )}
+    </Section>
+  );
+}
+
+/** The source's trending list. */
+function TrendingScenes(props: { rows: number }): unknown {
+  const trim = useRowTrim(props.rows);
+  const data = state.d.trending as TrendingData | undefined;
+  const errors = state.err as Record<string, unknown>;
+  const items = (data?.items || []).slice(0, prefetchLimit(props.rows));
+  return (
+    <Section
+      mod="scene.trending"
+      title={t(OVERVIEW_LABEL["scene.trending"])}
+      more={moreFor("trending", () => {
+        pageActions().switchView("trending");
+      })}
+    >
+      {!data ? (
+        <MissingData
+          error={errors.trending}
+          loading={null}
+          retry={() => retryDataset("trending")}
+        />
+      ) : !items.length ? (
+        <EmptyBody message={t("dp.overview.empty.emptyList")} />
+      ) : (
+        <SceneGrid
+          className="sdl-dp-grid sdl-module-grid"
+          items={items as unknown as SceneItem[]}
+          gridRef={trim}
+        />
+      )}
+    </Section>
+  );
+}
+
+/** The subscribed performers that have something new. */
+function RecentPerformers(props: { rows: number }): unknown {
+  const data = state.d.subscribed as SubscribedData | undefined;
+  const errors = state.err as Record<string, unknown>;
+  const groups = (data?.actorsWithNew || []).filter(
+    (group) => group.items.length > 0
+  );
+  let body: unknown;
+  if (!data) {
+    body = (
+      <MissingData
+        error={errors.subscribed}
+        loading={loadingText()}
+        retry={() => retryDataset("subscribed")}
+      />
+    );
+  } else if (!groups.length) {
+    const noLinked = !(data.linked || []).length;
+    body = (
+      <EmptyBody
+        message={
+          noLinked
+            ? t("dp.overview.empty.noLinked")
+            : t("dp.overview.empty.noNew")
+        }
+      />
+    );
+  } else {
+    const cards: MiniCardOptions[] = groups
+      .slice(0, prefetchLimit(props.rows))
+      .map((group) => {
+        const count = group.items.length;
+        return {
+          name: group.performer.name,
+          image: group.performer.image,
+          stashId: group.performer.stashId,
+          href: appUrl(
+            discoverPerformerPath(
               group.performer.stashId,
-              latest?.source?.endpoint,
+              data?.source?.endpoint,
               "recent"
-            ),
-            sceneCountTitle: t("dp.card.newWorks", { n: count }),
-            imageCount: group.performer.imageCount,
-            localId: group.performer.localId,
-            // These groups come from the library snapshot, so the performer is
-            // in the library by definition; the state is what the card marks.
-            inLibrary: true,
-            state: group.performer.state,
-            onOpen: () => {
-              pageActions().openPerfFilter(group);
-            },
-          };
-        });
-      body = <MiniGrid rows={rows.actors as number} cards={cards} />;
-    }
-    return (
-      <Section
-        mod="actors"
-        title={t("dp.overview.mod.actors")}
-        more={{
+            )
+          ),
+          gender: group.performer.gender,
+          birthDate: group.performer.birthDate,
+          country: group.performer.country,
+          sub: subLatest(group.newest || ""),
+          badge: t("dp.overview.new", { n: count }),
+          badgeTone: "new",
+          // The count is the new works, and it opens the page that lists them
+          // (the performer's recent tab) rather than the library's whole list.
+          sceneCount: count,
+          sceneCountUrl: discoverPerformerPath(
+            group.performer.stashId,
+            data?.source?.endpoint,
+            "recent"
+          ),
+          sceneCountTitle: t("dp.card.newWorks", { n: count }),
+          imageCount: group.performer.imageCount,
+          localId: group.performer.localId,
+          // These groups come from the library snapshot, so the performer is in
+          // the library by definition; the state is what the card marks.
+          inLibrary: true,
+          state: group.performer.state,
+          onOpen: () => {
+            pageActions().openPerfFilter(group);
+          },
+        };
+      });
+    body = <MiniGrid rows={props.rows} cards={cards} />;
+  }
+  return (
+    <Section
+      mod="performer.recent"
+      title={t(OVERVIEW_LABEL["performer.recent"])}
+      more={moreFor(
+        "performers",
+        () => {
           // The click stores "local" as the performers preference; the link
           // names it outright, so a new tab opens the same list.
-          href: pageActions().viewHref?.("performers", "mode=local") ?? "",
-          onOpen: () => {
-            dpSetPrefs({ perfSrc: "local" });
-            pageActions().switchView("performers");
-          },
-        }}
-      >
-        {body}
-      </Section>
-    );
-  }
+          dpSetPrefs({ perfSrc: "local" });
+          pageActions().switchView("performers");
+        },
+        "mode=local"
+      )}
+    >
+      {body}
+    </Section>
+  );
+}
 
-  if (props.id === "subscribed") {
-    const items = (newest?.items || []).slice(
-      0,
-      prefetchLimit(rows.subscribed as number)
-    );
-    return (
-      <Section
-        mod="subscribed"
-        title={t("dp.overview.mod.latest")}
-        more={{
-          href: pageActions().viewHref?.("newest") ?? "",
-          onOpen: () => {
-            pageActions().switchView("newest");
-          },
-        }}
-      >
-        {!newest ? (
-          <MissingData
-            error={errors.newest}
-            loading={loadingText()}
-            retry={() => retryDataset("newest")}
-          />
-        ) : !items.length ? (
-          <EmptyBody message={t("dp.overview.empty.noUnowned")} />
-        ) : (
-          <SceneGrid
-            className="sdl-dp-grid sdl-module-grid"
-            items={items as unknown as SceneItem[]}
-            gridRef={trim}
-          />
-        )}
-      </Section>
-    );
-  }
-
-  if (props.id === "trending") {
-    const items = (trending?.items || []).slice(
-      0,
-      prefetchLimit(rows.trending as number)
-    );
-    return (
-      <Section
-        mod="trending"
-        title={t("dp.overview.mod.trending")}
-        more={{
-          href: pageActions().viewHref?.("trending") ?? "",
-          onOpen: () => {
-            pageActions().switchView("trending");
-          },
-        }}
-      >
-        {!trending ? (
-          <MissingData
-            error={errors.trending}
-            loading={null}
-            retry={() => retryDataset("trending")}
-          />
-        ) : !items.length ? (
-          <EmptyBody message={t("dp.overview.empty.emptyList")} />
-        ) : (
-          <SceneGrid
-            className="sdl-dp-grid sdl-module-grid"
-            items={items as unknown as SceneItem[]}
-            gridRef={trim}
-          />
-        )}
-      </Section>
-    );
-  }
-
-  // performers
+/** Performers who appear in the subscribed performers' scenes. */
+function CoStarPerformers(props: { rows: number }): unknown {
+  const settings = usePluginSettings();
+  const latest = state.d.subscribed as SubscribedData | undefined;
+  const filter = defaultPerformerFilter(settings);
   let body: unknown;
-  if (!latest || !trendingPerf) {
+  if (!latest) {
     body = <StateBox kind="loading" />;
   } else {
-    const filter = defaultPerformerFilter(settings);
-    const limit = (rows.performers as number) * 12;
     const cards: MiniCardOptions[] = buildCoStars({
       includeLibrary: filter.lib,
     })
       .filter((coStar) => genderMatches(coStar.meta.gender, filter))
-      .slice(0, limit)
+      .slice(0, prefetchLimit(props.rows))
       .map((coStar) => ({
         name: coStar.meta.name,
         image: coStar.meta.image,
@@ -384,52 +408,105 @@ function Module(props: { id: string; rows: Record<string, number> }): unknown {
           });
         },
       }));
-    cards.push(
-      ...trendingPerfCards({
-        limit: Math.max(0, limit - cards.length),
-        includeLibrary: filter.lib,
-        gender: filter,
-      })
-    );
     body = cards.length ? (
-      <MiniGrid rows={rows.performers as number} cards={cards} />
+      <MiniGrid rows={props.rows} cards={cards} />
     ) : (
-      <StateBox
-        kind="empty"
-        message={
-          trendingPerf.degraded
-            ? t("dp.overview.empty.noPerformersHot")
-            : t("dp.overview.empty.noPerformers")
-        }
-      />
+      <StateBox kind="empty" message={t("dp.overview.empty.noCostars")} />
     );
   }
   return (
     <Section
-      mod="performers"
-      title={t("dp.overview.mod.performers")}
-      more={{
-        href: pageActions().viewHref?.("performers") ?? "",
-        onOpen: () => {
+      mod="performer.costars"
+      title={t(OVERVIEW_LABEL["performer.costars"])}
+      more={moreFor(
+        "performers",
+        () => {
+          dpSetPrefs({ perfSrc: "co" });
           pageActions().switchView("performers");
         },
-      }}
+        "mode=co"
+      )}
     >
       {body}
     </Section>
   );
 }
 
-/** The overview, as one component. */
+/** The source's own trending performers. */
+function TrendingPerformers(props: { rows: number }): unknown {
+  const settings = usePluginSettings();
+  const data = state.d.trendingPerf as TrendingPerfData | undefined;
+  const filter = defaultPerformerFilter(settings);
+  let body: unknown;
+  if (!data) {
+    body = <StateBox kind="loading" />;
+  } else {
+    const cards = trendingPerfCards({
+      limit: prefetchLimit(props.rows),
+      includeLibrary: filter.lib,
+      gender: filter,
+    });
+    body = cards.length ? (
+      <MiniGrid rows={props.rows} cards={cards} />
+    ) : (
+      <StateBox
+        kind="empty"
+        message={
+          data.degraded
+            ? t("dp.overview.empty.noTrendingList")
+            : t("dp.overview.empty.noHotPerformers")
+        }
+      />
+    );
+  }
+  return (
+    <Section
+      mod="performer.trending"
+      title={t(OVERVIEW_LABEL["performer.trending"])}
+      more={moreFor(
+        "performers",
+        () => {
+          dpSetPrefs({ perfSrc: "hot" });
+          pageActions().switchView("performers");
+        },
+        "mode=hot"
+      )}
+    >
+      {body}
+    </Section>
+  );
+}
+
+/** The module registry: the layout names a type, this draws it. */
+const MODULE_BODIES: Record<
+  OverviewType,
+  (props: { rows: number }) => unknown
+> = {
+  "scene.subscribed": SubscribedScenes,
+  "scene.latest": LatestScenes,
+  "scene.trending": TrendingScenes,
+  "performer.recent": RecentPerformers,
+  "performer.costars": CoStarPerformers,
+  "performer.trending": TrendingPerformers,
+};
+
+/** The overview, as one component: the reader's layout, in the reader's order. */
 export function OverviewView(): unknown {
-  // Fixed: the module order, visibility and row counts no longer have a
-  // setting behind them; the defaults are the page.
-  const rows: Record<string, number> = { ...DEFAULT_ROWS };
-  const order = MODULE_DEFS.map((def) => def.id);
-  const body: unknown[] = order.map((id) => (
-    <Module key={id} id={id} rows={rows} />
-  ));
-  return <>{body}</>;
+  const settings = usePluginSettings();
+  const layout = parseOverviewLayout(settings.overviewLayout);
+  if (!layout.length) {
+    return (
+      <div className="sdl-dp-secs-empty">{t("dp.overview.empty.layout")}</div>
+    );
+  }
+  return (
+    <>
+      {layout.map((entry) => {
+        const Body = MODULE_BODIES[entry.type];
+        return <Body key={entry.type} rows={entry.rows} />;
+      })}
+    </>
+  );
 }
 
 /** Mounts the overview into `container` (the content area, or a test). */

@@ -21,6 +21,8 @@ import {
   pageState as state,
   toNum,
 } from "./state";
+import { overviewDataKeys } from "@/config/overview-layout";
+import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 
 interface DatasetOptions {
   force?: boolean;
@@ -213,7 +215,9 @@ export function setDataHandlers(handlers: {
 export function viewDataKeys(view: string): string[] {
   switch (view) {
     case "overview":
-      return ["subscribed", "newest", "trending", "trendingPerf"];
+      // Only the modules the reader kept: a section that is not on the page
+      // must not cost a source request, nor fail loudly in the console.
+      return overviewDataKeys(pluginSettingsSnapshot()?.overviewLayout);
     case "subscribed":
       return ["subscribed"];
     case "newest":
