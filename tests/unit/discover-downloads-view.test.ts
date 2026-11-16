@@ -141,6 +141,28 @@ describe("the downloads view", () => {
     );
   });
 
+  it("words each import failure, and hides a token it does not know", async () => {
+    // The ledger keeps the backend's tokens; the row is where they become
+    // sentences. An unknown token must not leak into the page as English.
+    api.rows = [
+      row({ scene_key: "e:1", status: "error", error: "no files" }),
+      row({ scene_key: "e:2", status: "error", error: "no folder" }),
+      row({
+        scene_key: "e:3",
+        status: "error",
+        error: "durations unreadable",
+      }),
+      row({ scene_key: "e:4", status: "error", error: "brand new reason" }),
+    ];
+    const container = await mount();
+    const text = container.textContent ?? "";
+    expect(text).toContain("The scan found no files");
+    expect(text).toContain("did not report a folder");
+    expect(text).toContain("Neither the scene nor the file");
+    expect(text).not.toContain("brand new reason");
+    expect(text).toContain("The downloader could not be read.");
+  });
+
   it("queues the scan from a completed row", async () => {
     api.rows = [row({ status: "done" })];
     const container = await mount();

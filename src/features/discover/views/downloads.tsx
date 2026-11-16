@@ -109,19 +109,27 @@ function keyParts(sceneKey: string): { endpoint: string; sceneId: string } {
   return { endpoint: sceneKey.slice(0, at), sceneId: sceneKey.slice(at + 1) };
 }
 
+/**
+ * The reasons the importer writes, and where they are worded.
+ *
+ * The ledger stores the backend's own tokens ("no files"), not sentences: they
+ * are stable and the reader is not meant to see them. A token this build does
+ * not know falls back to the generic sentence rather than leaking the English
+ * token into a translated page.
+ */
+const IMPORT_ERRORS: Record<string, string> = {
+  missing: "dp.dl.errorMissing",
+  "import stopped": "dp.dl.errorImportStopped",
+  "not in library": "dp.dl.errorNotInLibrary",
+  "no duration": "dp.dl.errorNoDuration",
+  "no files": "dp.dl.errorNoFiles",
+  "no folder": "dp.dl.errorNoFolder",
+  "durations unreadable": "dp.dl.errorDurationsUnreadable",
+  "scene not found": "dp.dl.errorSceneNotFound",
+};
+
 function errorText(row: DownloadRow): string {
-  if (row.error === "missing") return t("dp.dl.errorMissing");
-  if (row.error === "import stopped") return t("dp.dl.errorImportStopped");
-  if (row.error === "not in library") {
-    return t("dp.dl.errorNotInLibrary");
-  }
-  if (row.error === "no duration") {
-    return t("dp.dl.errorNoDuration");
-  }
-  if (row.error === "scene not found") {
-    return t("dp.dl.errorSceneNotFound");
-  }
-  return row.error || t("dp.dl.errorGeneric");
+  return t(IMPORT_ERRORS[row.error] ?? "dp.dl.errorGeneric");
 }
 
 /** The provider's name as a reader knows it, not the settings slug. */
