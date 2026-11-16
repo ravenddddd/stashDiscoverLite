@@ -11,7 +11,11 @@ import { act, cleanup, render } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 
-const api = vi.hoisted(() => ({ run: vi.fn() }));
+const api = vi.hoisted(() => ({ run: vi.fn(), toast: vi.fn() }));
+
+vi.mock("@/stores/discover-bridge", () => ({
+  discoverBridge: () => ({ toast: (...args: unknown[]) => api.toast(...args) }),
+}));
 
 vi.mock("@/api/plugin-op", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/plugin-op")>();
@@ -27,11 +31,22 @@ const SNAPSHOT = {
   bytes: 2048,
 };
 
+const EXPORTED = {
+  file: "stashDiscoverLite-20261116-101500.sqlite",
+  path: "/backups/stashDiscoverLite-20261116-101500.sqlite",
+  bytes: 4096,
+};
+
 beforeEach(() => {
   setLocale("");
   api.run.mockReset();
+  api.toast.mockClear();
   api.run.mockImplementation((args: { op?: string }) => {
+    if (args?.op === "backup.target") {
+      return Promise.resolve({ ok: true, dir: "/backups", detail: "" });
+    }
     if (args?.op === "backup.create") return Promise.resolve(SNAPSHOT);
+    if (args?.op === "backup.export") return Promise.resolve(EXPORTED);
     return Promise.resolve({ removed: true });
   });
   installReactDom();
@@ -56,21 +71,46 @@ async function open(): Promise<HTMLElement> {
 }
 
 describe("the backup dialog", () => {
-  it("shows the snapshot it made", async () => {
+  it("touches nothing until an action is chosen", async () => {
     const container = await open();
-    expect(container.textContent).toContain(SNAPSHOT.file);
-    expect(container.textContent).toContain("2 KB");
+    expect(container.textContent).toContain("Writes to /backups");
+    const ops = api.run.mock.calls.map(
+      ([args]) => (args as { op?: string })?.op
+    );
+    expect(ops).toEqual(["backup.target"]);
   });
 
-  it("deletes the temporary file once the download starts", async () => {
+  it("writes a copy into Stash's backup directory and says so", async () => {
     const container = await open();
-    const download = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "Download"
+    const exportButton = container.querySelector(
+      ".sdl-backup-export"
+    ) as HTMLButtonElement;
+    await act(async () => {
+      exportButton.click();
+      for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
+    });
+    expect(container.textContent).toContain(EXPORTED.file);
+    expect(container.textContent).toContain("4 KB");
+    expect(api.toast).toHaveBeenCalledWith(
+      `Backup written: ${EXPORTED.file}`,
+      undefined
+    );
+  });
+
+  it("downloads a temporary copy and deletes it", async () => {
+    const container = await open();
+    const download = container.querySelector(
+      ".sdl-backup-download"
     ) as HTMLButtonElement;
     await act(async () => {
       download.click();
       for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
     });
+    expect(
+      api.run.mock.calls.some(
+        ([args]) => (args as { op?: string })?.op === "backup.create"
+      )
+    ).toBe(true);
     expect(
       api.run.mock.calls.some(
         ([args]) =>
@@ -80,21 +120,26 @@ describe("the backup dialog", () => {
       )
     ).toBe(true);
     expect(container.textContent).toContain("the temporary file is gone");
+    expect(download.disabled).toBe(true);
   });
 
-  it("cleans up when the dialog is closed without downloading", async () => {
+  it("says why a failure failed, inline and in a toast", async () => {
+    api.run.mockImplementation((args: { op?: string }) => {
+      if (args?.op === "backup.target") {
+        return Promise.resolve({ ok: true, dir: "/backups", detail: "" });
+      }
+      return Promise.reject(new Error("disk full"));
+    });
     const container = await open();
-    const close = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "Close"
-    ) as HTMLButtonElement;
     await act(async () => {
-      close.click();
+      (
+        container.querySelector(".sdl-backup-export") as HTMLButtonElement
+      ).click();
       for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
     });
-    expect(
-      api.run.mock.calls.some(
-        ([args]) => (args as { op?: string })?.op === "backup.cleanup"
-      )
-    ).toBe(true);
+    expect(container.textContent).toContain("Could not export it: disk full");
+    expect(api.toast).toHaveBeenCalledWith("Could not export it: disk full", {
+      variant: "danger",
+    });
   });
 });

@@ -287,6 +287,8 @@ OPS = {
     "catalog.search": ("backend.ops.source_search", "run", {STASH}),
     "backup.create": ("backend.ops.backup", "create", frozenset()),
     "backup.cleanup": ("backend.ops.backup", "cleanup", frozenset()),
+    "backup.target": ("backend.ops.backup", "target", {STASH}),
+    "backup.export": ("backend.ops.backup", "export", {STASH}),
     "catalog.refresh_owned": ("backend.ops.owned", "refresh", {STASH}),
     "catalog.scene": ("backend.store.catalog", "scene", frozenset()),
     "catalog.performer": ("backend.store.catalog", "performer", frozenset()),

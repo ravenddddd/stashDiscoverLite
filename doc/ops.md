@@ -34,6 +34,8 @@ in one of them, and when an op is missing from this file.
 | `catalog.performer` | `backend.store.catalog.performer` | One box performer's profile fields, as the sync stored them. |
 | `backup.create` | `backend.ops.backup.create` | Snapshot the plugin's SQLite into `assets/` and answer the URL to download it. |
 | `backup.cleanup` | `backend.ops.backup.cleanup` | Delete that snapshot once the browser has it. |
+| `backup.target` | `backend.ops.backup.target` | Stash's backup directory (configured, else beside its database), or why it cannot be resolved. |
+| `backup.export` | `backend.ops.backup.export` | Write the snapshot straight into that directory; no browser involved. |
 | `catalog.refresh_owned` | `backend.ops.owned.refresh` | Rebuild the mirror from Stash's scene links. |
 | `catalog.remove` | `backend.store.catalog.remove` | Remove catalog rows (used by tests and cleanup tools). |
 | `catalog.replace_owned` | `backend.store.catalog.replace_owned` |  |
