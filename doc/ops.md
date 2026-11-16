@@ -32,6 +32,8 @@ in one of them, and when an op is missing from this file.
 | `catalog.cached_performers` | `backend/ops/store.py::cached_performers` | The performers the stored scenes carry, by cached scene count. |
 | `catalog.entities` | `backend/ops/store.py::catalog_entities` | `catalog.entities`, with the subscription slice resolved when asked. |
 | `catalog.performer` | `backend.store.catalog.performer` | One box performer's profile fields, as the sync stored them. |
+| `backup.create` | `backend.ops.backup.create` | Snapshot the plugin's SQLite into `assets/` and answer the URL to download it. |
+| `backup.cleanup` | `backend.ops.backup.cleanup` | Delete that snapshot once the browser has it. |
 | `catalog.refresh_owned` | `backend.ops.owned.refresh` | Rebuild the mirror from Stash's scene links. |
 | `catalog.remove` | `backend.store.catalog.remove` | Remove catalog rows (used by tests and cleanup tools). |
 | `catalog.replace_owned` | `backend.store.catalog.replace_owned` |  |

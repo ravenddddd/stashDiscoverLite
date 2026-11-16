@@ -271,8 +271,12 @@ def poll_downloads(runtime):
     """
     from backend.entry.context import Ctx
     from backend.services import downloads_poll
-    from backend.store import db, schema, sync_state
+    from backend.store import backups, db, schema, sync_state
     from backend.store import downloads as ledger
+
+    # A snapshot the settings page did not get to delete cannot outlive the
+    # browser that asked for it.
+    backups.sweep(runtime["plugin_dir"])
 
     fragment = {
         "server_connection": runtime.get("connection") or {},

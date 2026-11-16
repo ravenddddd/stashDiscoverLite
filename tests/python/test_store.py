@@ -2428,3 +2428,72 @@ class StoreTest(unittest.TestCase):
 
 
 from unittest import mock  # noqa: E402  (used by the image test)
+
+
+class BackupSnapshotTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+        self.conn = db.connect(db.db_path(self.dir))
+        self.addCleanup(self.conn.close)
+        schema.ensure_schema(self.conn)
+
+    def test_the_snapshot_is_a_usable_database_without_the_cache_ledgers(self):
+        from backend.ops import backup
+
+        self.conn.execute("INSERT INTO image_files(source_url, rel_path, bytes,"
+                          " status, fetched_at, accessed_at, content_type)"
+                          " VALUES('https://box.test/a.jpg', 'cache/a.jpg', 3,"
+                          " 'ok', 1, 1, 'image/jpeg')")
+        self.conn.commit()
+
+        result = backup.create(self.conn, {}, self.dir)
+        path = os.path.join(self.dir, "assets", result["file"])
+        self.assertTrue(os.path.exists(path))
+        self.assertGreater(result["bytes"], 0)
+        self.assertTrue(result["url"].startswith("/plugin/stashDiscoverLite/assets/"))
+
+        copy = sqlite3.connect(path)
+        try:
+            # Same schema, and the file ledger a restore could not honour is gone.
+            self.assertEqual(
+                copy.execute("PRAGMA user_version").fetchone()[0],
+                schema.SCHEMA_VERSION,
+            )
+            self.assertEqual(
+                copy.execute("SELECT COUNT(*) FROM image_files").fetchone()[0], 0
+            )
+        finally:
+            copy.close()
+
+    def test_cleanup_removes_one_snapshot_and_ignores_other_tokens(self):
+        from backend.ops import backup
+
+        result = backup.create(self.conn, {}, self.dir)
+        path = os.path.join(self.dir, "assets", result["file"])
+        # A token that is not ours leaves the file alone.
+        backup.cleanup(self.conn, {"token": "0" * 32}, self.dir)
+        self.assertTrue(os.path.exists(path))
+        self.assertEqual(
+            backup.cleanup(self.conn, {"token": result["token"]}, self.dir),
+            {"removed": True},
+        )
+        self.assertFalse(os.path.exists(path))
+
+    def test_the_sweep_takes_old_snapshots_only(self):
+        from backend.store import backups
+
+        bundles = backups.root(self.dir)
+        old = backups.path_for(self.dir, backups.new_token())
+        fresh = backups.path_for(self.dir, backups.new_token())
+        for path in (old, fresh):
+            with open(path, "wb") as handle:
+                handle.write(b"x")
+        os.utime(old, (1, 1))
+
+        removed = backups.sweep(self.dir, max_age_ms=1000, now_ms=10_000_000_000)
+        self.assertEqual(removed, 1)
+        self.assertFalse(os.path.exists(old))
+        self.assertTrue(os.path.exists(fresh))
+        self.assertTrue(os.path.isdir(bundles))

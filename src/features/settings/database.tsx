@@ -28,6 +28,7 @@ import { discoverBridge } from "@/stores/discover-bridge";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { Setting, SettingSection } from "./fields/setting-section";
 import { ClearFieldsSetting } from "./clear-fields";
+import { BackupDbSetting } from "./backup-db";
 import {
   countText,
   Metric,
@@ -217,6 +218,8 @@ export function DatabaseSection(): unknown {
         </Setting>
       ) : null}
 
+      {/* A copy of the plugin's own database, for a reinstall. */}
+      <BackupDbSetting />
       {/* The plugin's own field on Stash's records, cleared by a task. */}
       <ClearFieldsSetting />
       <Setting heading={t("dp.db.reset")} sub={t("dp.db.resetHint")}>
