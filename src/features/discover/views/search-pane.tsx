@@ -183,7 +183,6 @@ export function SearchPane(props: {
               (item as { scene?: { id?: string | number } }).scene?.id ?? index
             )}`}
             item={item}
-            options={{}}
           />
         ))}
       </SceneGrid>

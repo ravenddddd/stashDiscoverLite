@@ -192,7 +192,6 @@ export function FilterScenes(props: {
               (item as { scene?: { id?: string | number } }).scene?.id ?? index
             )}`}
             item={item as unknown as SceneItem}
-            options={{}}
           />
         ))}
       </SceneGrid>

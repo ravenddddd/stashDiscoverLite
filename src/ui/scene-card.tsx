@@ -8,8 +8,7 @@
  *
  * The card is prop-driven: each page builds a `SceneCardView`
  * (`features/tab/data/scene-card-view.ts`) and passes the behaviours that are
- * its own — selection in the tab, the countdown badge on
- * the Discover page.
+ * its own — selection in the tab, opening the modal on the Discover page.
  */
 import { lookupPerformers, type LocalPerformer } from "@/data/performer-links";
 import { lookupTags, type LocalTag } from "@/data/tag-links";
@@ -54,17 +53,10 @@ export interface SceneCardProps {
   /** Seconds, for the native duration overlay. */
   durationSeconds?: number;
   selected?: boolean;
-  /**
-   * Countdown text shown in place of the preview pill. `undefined` leaves the
-   * view's preview pill alone; `null` suppresses it (the Discover page's
-   * "countdown" mode shows nothing for a scene that is not in the future).
-   */
-  countdown?: string | null;
   onSelectedChanged?: (selected: boolean, shiftKey: boolean) => void;
   onClick?: () => void;
   elementRef?: (element: HTMLDivElement | null) => void;
   /** Native's fitted card width for the grid's zoom level. */
-  width?: number;
 }
 
 /**
@@ -87,7 +79,7 @@ function StudioLine(props: {
 function CardPopovers(props: {
   view: SceneCardView;
   endpoint: string;
-  /** "Preview" or the countdown sentence for an unreleased scene. */
+  /** "Preview", the mark on an unreleased scene's cover. */
   upcoming?: string | null;
 }): unknown {
   const view = props.view;
@@ -295,19 +287,11 @@ export function SceneCard(props: SceneCardProps): unknown {
     `scene-card zoom-${view.zoom} sdl-scene-card` +
     (props.selected ? " is-sel" : "");
 
-  // The countdown ("3 days") takes the preview pill's place where the page
-  // asks for one; both are the same mark and now the same ribbon.
-  const upcomingMark =
-    props.countdown !== undefined
-      ? props.countdown || null
-      : view.previewBadge
-        ? t("card.preview")
-        : null;
+  const upcomingMark = view.previewBadge ? t("card.preview") : null;
 
   return (
     <GridCard
       className={className}
-      width={props.width}
       thumbnailSectionClassName="video-section"
       url={props.url || "#"}
       title={view.title || t("card.untitled")}

@@ -43,8 +43,6 @@
   "dp.card.newWorks": "新作 {n} 本",
   "dp.card.cachedScenes": "キャッシュ済みシーン {n} 件",
   "dp.card.trendingScenes": "トレンドシーン {n} 件",
-  "dp.daysUntil.in": "{n} 日後",
-  "dp.daysUntil.today": "今日",
   "dp.sceneFeed.noMatch": "一致するシーンがありません",
   "dp.error.auth": "認証に失敗：このソースの API キーを確認してください",
   "dp.error.blocked": "ソースに拒否されました",

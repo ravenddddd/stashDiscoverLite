@@ -27,7 +27,8 @@ import {
   parseOverviewLayout,
 } from "@/config/overview-layout";
 import { pageActions } from "../context";
-import { SceneGrid, type SceneItem } from "../render/scene-cards";
+import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
+import { SceneGrid } from "@/ui/scene-list";
 import { dpSetPrefs, pageState as state } from "../state";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 
@@ -199,9 +200,17 @@ function SubscribedScenes(props: { rows: number }): unknown {
       ) : (
         <SceneGrid
           className="sdl-dp-grid sdl-module-grid"
-          items={items as unknown as SceneItem[]}
-          gridRef={trim}
-        />
+          gridRef={(element) => {
+            trim.current = element;
+          }}
+        >
+          {(items as unknown as SceneItem[]).map((item, index) => (
+            <DiscoverSceneCard
+              key={`${String(item.endpoint)}:${String(item.scene?.id ?? index)}`}
+              item={item}
+            />
+          ))}
+        </SceneGrid>
       )}
     </Section>
   );
@@ -232,9 +241,17 @@ function LatestScenes(props: { rows: number }): unknown {
       ) : (
         <SceneGrid
           className="sdl-dp-grid sdl-module-grid"
-          items={items as unknown as SceneItem[]}
-          gridRef={trim}
-        />
+          gridRef={(element) => {
+            trim.current = element;
+          }}
+        >
+          {(items as unknown as SceneItem[]).map((item, index) => (
+            <DiscoverSceneCard
+              key={`${String(item.endpoint)}:${String(item.scene?.id ?? index)}`}
+              item={item}
+            />
+          ))}
+        </SceneGrid>
       )}
     </Section>
   );
@@ -265,9 +282,17 @@ function TrendingScenes(props: { rows: number }): unknown {
       ) : (
         <SceneGrid
           className="sdl-dp-grid sdl-module-grid"
-          items={items as unknown as SceneItem[]}
-          gridRef={trim}
-        />
+          gridRef={(element) => {
+            trim.current = element;
+          }}
+        >
+          {(items as unknown as SceneItem[]).map((item, index) => (
+            <DiscoverSceneCard
+              key={`${String(item.endpoint)}:${String(item.scene?.id ?? index)}`}
+              item={item}
+            />
+          ))}
+        </SceneGrid>
       )}
     </Section>
   );

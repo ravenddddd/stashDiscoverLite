@@ -5,8 +5,6 @@
  * Font Awesome definitions, imported from `native/stash.ts`.
  */
 import type { SortChoice } from "@/config/sort";
-import { localDateStr } from "@/lib/dates";
-import { t } from "@/lib/i18n";
 
 /** The parts of a discover item these helpers read. */
 export interface DiscoverSceneLike {
@@ -43,18 +41,6 @@ function shuffleRank(key: string, seed: number): number {
     hash = Math.imul(hash ^ key.charCodeAt(index), 16777619) >>> 0;
   }
   return Math.imul(hash ^ mixed, 16777619) >>> 0;
-}
-
-/**
- * "today" / "in 3d" — short on purpose: the badge sits on a card cover, and
- * "in 3 days" took a quarter of a 217px cover.
- */
-export function daysUntilText(dstr: string): string {
-  const target = new Date(`${dstr}T00:00:00`);
-  const today = new Date(`${localDateStr(new Date())}T00:00:00`);
-  const days = Math.round((target.getTime() - today.getTime()) / 86_400_000);
-  if (Number.isNaN(days) || days <= 0) return t("dp.daysUntil.today");
-  return t("dp.daysUntil.in", { n: days });
 }
 
 /**

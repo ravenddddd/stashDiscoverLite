@@ -1,32 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
-import {
-  daysUntilText,
-  itemHaystack,
-  sortItems,
-} from "@/features/discover/ui/dom";
+import { itemHaystack, sortItems } from "@/features/discover/ui/dom";
 
 beforeEach(() => setLocale(""));
 afterEach(() => {
   vi.useRealTimers();
   setLocale("");
-});
-
-describe("daysUntilText", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-11-07T12:00:00Z"));
-  });
-
-  it("collapses today and the past to one word", () => {
-    expect(daysUntilText("2026-11-07")).toBe("today");
-    expect(daysUntilText("2026-11-01")).toBe("today");
-  });
-
-  it("counts the days ahead", () => {
-    expect(daysUntilText("2026-11-10")).toBe("in 3d");
-  });
 });
 
 describe("itemHaystack", () => {

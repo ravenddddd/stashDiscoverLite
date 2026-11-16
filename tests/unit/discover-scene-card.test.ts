@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+/**
+ * The Discover page's card: the shared native card with the page's own click
+ * and its item marker. The grid around it is the shared one now, so what is
+ * left to pin here is the card itself.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
+import { cleanup, render } from "@testing-library/react";
+import { setLocale } from "@/lib/i18n";
+import { installReactDom } from "./helpers/react-dom";
+import { pageState } from "@/features/discover/state";
+import { setPageActions } from "@/features/discover/context";
+import { DiscoverSceneCard } from "@/features/discover/render/scene-cards";
+
+const repaint = vi.fn();
+
+function item(id: string, overrides: Record<string, unknown> = {}) {
+  return {
+    endpoint: "https://javstash.org/graphql",
+    scene: {
+      id,
+      title: `T ${id}`,
+      code: id.toUpperCase(),
+      release_date: "2020-01-01",
+      images: [{ url: "a.jpg" }],
+      ...overrides,
+    },
+    images: [{ url: "a.jpg" }],
+  };
+}
+
+function futureDate(days: number): string {
+  const release = new Date();
+  release.setDate(release.getDate() + days);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return [
+    release.getFullYear(),
+    pad(release.getMonth() + 1),
+    pad(release.getDate()),
+  ].join("-");
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  setLocale("");
+  pageState.view = "overview";
+  pageState.d = {};
+  setPageActions({
+    render: repaint,
+    switchView: vi.fn(),
+    ensureData: vi.fn(),
+    ensureViewData: vi.fn(),
+    openPerfFilter: vi.fn(),
+    openPerformer: vi.fn(),
+    ignoredPerformers: () => ({}),
+    layoutCards: vi.fn(),
+    restoreIgnore: () => true,
+    toast: vi.fn(),
+    callGQL: vi.fn(),
+  });
+  installReactDom();
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+function card(itemValue: ReturnType<typeof item>): HTMLElement {
+  return render(React.createElement(DiscoverSceneCard, { item: itemValue }))
+    .container;
+}
+
+describe("DiscoverSceneCard", () => {
+  it("renders the native card and keeps the item marker for selection", () => {
+    const grid = card(item("a"));
+    const element = grid.querySelector(".sdl-scene-card") as HTMLElement;
+    expect(element).not.toBeNull();
+    expect(element.classList.contains("grid-card")).toBe(true);
+    expect(
+      element.querySelector(".video-section.thumbnail-section")
+    ).not.toBeNull();
+    expect(
+      (element as HTMLElement & { __sdlItem?: unknown }).__sdlItem
+    ).toBeDefined();
+  });
+
+  it("marks an unreleased scene with the preview ribbon", () => {
+    const grid = card(item("a", { release_date: futureDate(3) }));
+    const element = grid.querySelector(".sdl-scene-card") as HTMLElement;
+    // The countdown is gone: the mark is the preview ribbon, the same one the
+    // performer tab draws.
+    const ribbon = element.querySelector(
+      ".rating-banner.sdl-card-ribbon-preview"
+    );
+    expect(ribbon?.textContent).toBe("Preview");
+    expect(element.querySelector(".sdl-overlay-preview")).toBeNull();
+    // The calendar mark in the popover row is labelled with the same word.
+    const mark = element.querySelector(
+      ".sdl-card-decision button"
+    ) as HTMLElement;
+    expect(mark?.getAttribute("aria-label")).toBe("Preview");
+  });
+});

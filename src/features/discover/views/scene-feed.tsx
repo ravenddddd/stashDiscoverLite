@@ -67,7 +67,6 @@ interface SceneFeedData {
 interface SceneFeedConfig {
   key: string;
   items(data: SceneFeedData): unknown[];
-  days?: boolean;
 }
 
 /** The feed configurations; the chrome uses the titles. */
@@ -463,7 +462,6 @@ function SceneFeedList(props: {
                   index
               )}`}
               item={item as unknown as SceneItem}
-              options={{ days: config.days }}
             />
           ))}
         </SceneGrid>
