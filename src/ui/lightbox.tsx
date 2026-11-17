@@ -11,15 +11,19 @@
  * The lightbox takes plain URLs (`paths.image`), so a shot can be shown from
  * the shot cache or from its source host without making it a Stash image. An
  * entry marked as a video gets a `VideoFile` visual file, which the lightbox
- * draws as a looping `<video>` and plays on the click.
+ * draws as a looping `<video>`; the plugin gives it a control bar and the
+ * trailer playback defaults (`ui/lightbox-playback`).
  */
+import { pluginSettingsSnapshot } from "@/config/plugin-settings";
+import { settingBool } from "@/config/settings-registry";
 import { pluginApi } from "@/native/plugin-api";
 import { React } from "@/ui/react";
+import { applyLightboxTrailers } from "@/ui/lightbox-playback";
 
 /** One entry of the gallery the lightbox pages through. */
 export interface LightboxEntry {
   url: string;
-  /** A playable video (the cached trailer); Stash loops it and plays on click. */
+  /** A playable video (the cached trailer); Stash loops it. */
   video?: boolean;
 }
 
@@ -82,21 +86,36 @@ function releaseScroll(): void {
 }
 
 /**
- * Gives the lightbox's videos their native control bar (progress, volume,
- * fullscreen). Stash renders a bare `<video>` and plays it on click; a trailer
- * needs the bar the page's own player has.
+ * The trailer default this hook can apply.
+ *
+ * Read at the moment a video appears rather than subscribed: the settings
+ * page lives elsewhere, and a change made while the lightbox is open can wait
+ * for the next open. `trailerAutoplay` is not read here: Stash's lightbox
+ * starts its videos itself, and overriding that timer reliably was not
+ * possible without taking the control bar's own play with it — the settings
+ * hint says so.
+ */
+function trailerMuted(): boolean {
+  return settingBool(pluginSettingsSnapshot(), "trailerMuted");
+}
+
+/**
+ * Gives the lightbox's trailer videos their control bar and the mute default.
+ * Stash renders a bare `<video>` and its mount timer starts it with sound;
+ * `ui/lightbox-playback` sets the mute before that. Playback and the video's
+ * own clicks are left to Stash. Only the files this plugin handed over are
+ * touched — matched by URL — so Stash's own lightboxes keep their way.
  */
 function watchVideos(): void {
   if (watching || typeof MutationObserver === "undefined") return;
   watching = true;
   const fix = (): void => {
     if (!document.querySelector(".Lightbox")) return;
-    for (const video of document.querySelectorAll(".Lightbox video")) {
-      if (video instanceof HTMLVideoElement && !video.controls) {
-        video.controls = true;
-        video.playsInline = true;
-      }
-    }
+    const urls = shown.entries
+      .filter((entry) => entry.video)
+      .map((entry) => entry.url);
+    if (!urls.length) return;
+    applyLightboxTrailers(document, urls, trailerMuted());
   };
   fix();
   // The lightbox mounts under Suspense and mounts a video only when its slide

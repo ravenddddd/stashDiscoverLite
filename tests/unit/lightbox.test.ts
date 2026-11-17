@@ -82,16 +82,27 @@ describe("the native lightbox bridge", () => {
     );
   });
 
-  it("gives the lightbox's video the native control bar", async () => {
+  it("gives the lightbox's trailer the native control bar", async () => {
     render(React.createElement(LightboxBridge));
     await act(async () => {
       await Promise.resolve();
     });
     const root = document.createElement("div");
     root.className = "Lightbox";
-    const video = document.createElement("video");
-    root.appendChild(video);
+    const slide = document.createElement("div");
+    slide.className = "Lightbox-carousel-image";
+    root.appendChild(slide);
     document.body.appendChild(root);
+    // jsdom has no media engine: play/pause are the only parts to stub.
+    const videofy = (src: string): HTMLVideoElement => {
+      const element = document.createElement("video");
+      element.setAttribute("src", src);
+      element.play = () => Promise.resolve();
+      element.pause = () => undefined;
+      return element;
+    };
+    const video = videofy("/plugin/x/a.mp4");
+    slide.appendChild(video);
     try {
       openLightbox([{ url: "/plugin/x/a.mp4", video: true }]);
       await act(async () => {
@@ -101,8 +112,8 @@ describe("the native lightbox bridge", () => {
       expect(video.playsInline).toBe(true);
 
       // A video mounted later, when the reader pages to it, is caught too.
-      const later = document.createElement("video");
-      root.appendChild(later);
+      const later = videofy("/plugin/x/a.mp4");
+      slide.appendChild(later);
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
