@@ -80,7 +80,6 @@ export function FilterScenes(props: {
     filter: filterModel,
     total: props.items.length,
     apply: (next) => pageActions().setFilter?.(next),
-    view: "entity",
     // The page lists one entity's works, so a picker offers that entity's
     // studios, co-performers and tags — native scopes its own pickers the
     // same way, off the filtered result set.

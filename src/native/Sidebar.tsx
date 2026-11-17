@@ -8,16 +8,17 @@
  * React shim has no `FC`). The section open state is each section's own
  * `useState` instead of a context plus router history: the plugin root has no
  * router state to write, and every section stays mounted across a filter
- * change, so the memory is the same. `useSidebarState` remembers the pane's
- * open state in the plugin's own storage, per view.
+ * change, so the memory is the same. Upstream's `useSidebarState` and
+ * `defaultShowSidebar` are removed (rule 5): Stash's pane remembers the last
+ * choice in its interface storage and opens only if it was opened before,
+ * while the plugin's pane opens closed on every mount — its open state lives
+ * in `ui/scene-filter`, not here.
  */
 import { Button, faSliders, Icon, React } from "./stash";
 import { CollapseButton } from "./CollapseButton";
 
 // this needs to correspond to the CSS media query that overlaps the sidebar over content
 const fixedSidebarMediaQuery = "only screen and (max-width: 767px)";
-
-const STORAGE_KEY = "SDL:sidebarOpen";
 
 function matches(query: string): boolean {
   try {
@@ -155,48 +156,5 @@ export function SidebarSection(props: ISidebarSectionProps): unknown {
   );
 }
 
-/** the sidebar is shown by default unless the viewport is a phone's */
-export function defaultShowSidebar(): boolean {
-  return !matches(fixedSidebarMediaQuery);
-}
-
-/**
- * The pane's open state, remembered per view.
- *
- * A phone starts with it closed (it would cover the list); any other viewport
- * opens it, and the reader's last choice wins from then on. The key is the
- * view, so the film list and a performer page remember their own.
- */
-export function useSidebarState(view?: string): {
-  showSidebar: boolean;
-  setShowSidebar: (show: boolean | ((previous: boolean) => boolean)) => void;
-} {
-  const key = view ? `${STORAGE_KEY}:${view}` : STORAGE_KEY;
-  const [showSidebar, setShowSidebarState] = React.useState<boolean>(() => {
-    try {
-      const stored = localStorage.getItem(key);
-      if (stored === "1") return true;
-      if (stored === "0") return false;
-    } catch {
-      // A blocked storage only costs the remembered choice.
-    }
-    return defaultShowSidebar();
-  });
-
-  const setShowSidebar = React.useCallback(
-    (show: boolean | ((previous: boolean) => boolean)) => {
-      setShowSidebarState((previous) => {
-        const next = typeof show === "function" ? show(previous) : show;
-        try {
-          localStorage.setItem(key, next ? "1" : "0");
-        } catch {
-          // As above: the pane still opens, it is just not remembered.
-        }
-        return next;
-      });
-    },
-    [key]
-  );
-
-  return { showSidebar, setShowSidebar };
-}
+// SidebarPaneContent and the toggle button stay; the pane's open state is the
+// caller's (`ui/scene-filter`), so nothing about it is copied here.

@@ -21,8 +21,6 @@ export interface SceneFilterHost {
   total: number;
   /** Write the model back to the page: state, address, and a re-read. */
   apply(next: ListFilterModel): void;
-  /** Which view's sidebar state to remember; optional. */
-  view?: string;
   /**
    * The list's own filters (the entity it is scoped to, missing-only, the
    * released window), so a picker offers the entities of the rows on screen.

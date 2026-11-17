@@ -23,7 +23,7 @@ import type { Criterion } from "@/native/filter/criterion";
 import { EditFilterDialog } from "@/native/filter/EditFilterDialog";
 import { FilterButton } from "@/native/filter/FilterButton";
 import { FilterTags } from "@/native/filter/FilterTags";
-import { Sidebar, useSidebarState } from "@/native/Sidebar";
+import { Sidebar } from "@/native/Sidebar";
 import { React } from "@/native/stash";
 
 export type SceneFilterProps = SceneFilterHost;
@@ -44,7 +44,12 @@ export interface SceneFilterKit {
 }
 
 export function useSceneFilter(props: SceneFilterProps): SceneFilterKit {
-  const { showSidebar, setShowSidebar } = useSidebarState(props.view);
+  // The pane opens closed on every mount. Stash remembers the reader's last
+  // choice per view; the plugin's lists are opened to look at, not to filter,
+  // and a pane that reopens by itself covers the grid. The toggle belongs to
+  // this mount — and since a filter change re-renders without remounting, the
+  // pane stays open while the reader works in it.
+  const [showSidebar, setShowSidebar] = React.useState(false);
   const [editing, setEditing] = React.useState<string | null | undefined>(
     undefined
   );

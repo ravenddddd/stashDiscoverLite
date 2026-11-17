@@ -294,7 +294,6 @@ function SceneFeedList(props: {
     filter: filterModel,
     total: totalItems,
     apply: (next) => pageActions().setFilter?.(next),
-    view: "sceneFeed",
     // A feed's pickers offer the entities of the rows in that feed: the
     // ranking's rows for the hot list, the newest window's stored pages for
     // the others. Without it the sections listed the whole catalog.
