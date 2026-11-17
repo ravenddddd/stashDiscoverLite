@@ -24,7 +24,6 @@ import {
   openLightbox,
   refreshLightbox,
 } from "@/ui/lightbox";
-import { Tip } from "@/ui/tip";
 import { toast } from "@/ui/toast";
 import {
   Badge,
@@ -304,57 +303,56 @@ export function TrailerSlide(props: { url: string }): unknown {
       : 0;
 
   return (
-    <Tip label={error || t("carousel.playTrailer")}>
-      <button
-        type="button"
-        className="sdl-carousel-trailer"
-        aria-label={t("carousel.playTrailer")}
-        onClick={(event: { stopPropagation(): void }) => {
-          event.stopPropagation();
-          play();
-        }}
-      >
-        {poster ? (
-          <img className="sdl-carousel-img" src={poster} alt="" />
-        ) : null}
-        {loading ? (
-          // The page's own loading panel, as every other wait in the plugin: a
-          // bordered spinner over the sentence. The progress bar is the one
-          // thing a download has that a plain read does not.
-          <span className="sdl-carousel-trailer-loading">
-            <LoadingIndicator
-              message={
-                progress && progress.total > 0
-                  ? t("carousel.trailerProgress", {
-                      done: megabytes(progress.done),
-                      total: megabytes(progress.total),
-                    })
-                  : t("carousel.fetchingTrailer")
-              }
+    // No hover tooltip, like the image slides: the slide already says what a
+    // click does (or what failed) in its own caption, and an extra popup over
+    // the same words is the clutter the picture slides dropped.
+    <button
+      type="button"
+      className="sdl-carousel-trailer"
+      aria-label={t("carousel.playTrailer")}
+      onClick={(event: { stopPropagation(): void }) => {
+        event.stopPropagation();
+        play();
+      }}
+    >
+      {poster ? <img className="sdl-carousel-img" src={poster} alt="" /> : null}
+      {loading ? (
+        // The page's own loading panel, as every other wait in the plugin: a
+        // bordered spinner over the sentence. The progress bar is the one
+        // thing a download has that a plain read does not.
+        <span className="sdl-carousel-trailer-loading">
+          <LoadingIndicator
+            message={
+              progress && progress.total > 0
+                ? t("carousel.trailerProgress", {
+                    done: megabytes(progress.done),
+                    total: megabytes(progress.total),
+                  })
+                : t("carousel.fetchingTrailer")
+            }
+          />
+          {progress && progress.total > 0 ? (
+            <ProgressBar
+              className="sdl-carousel-trailer-bar"
+              now={percent}
+              animated
+              striped
             />
-            {progress && progress.total > 0 ? (
-              <ProgressBar
-                className="sdl-carousel-trailer-bar"
-                now={percent}
-                animated
-                striped
-              />
-            ) : null}
+          ) : null}
+        </span>
+      ) : (
+        // Native, as Stash's own player draws it: one large borderless glyph
+        // centred on the poster with its sentence under it. A failure swaps
+        // the glyph for the refresh mark — the slide retries on the next
+        // click — at the same size, so the two states do not jump.
+        <span className="sdl-carousel-trailer-play">
+          <Icon icon={error ? faRotate : faPlay} />
+          <span className="sdl-carousel-trailer-note">
+            {error || t("carousel.playTrailer")}
           </span>
-        ) : (
-          // Native, as Stash's own player draws it: one large borderless glyph
-          // centred on the poster with its sentence under it. A failure swaps
-          // the glyph for the refresh mark — the slide retries on the next
-          // click — at the same size, so the two states do not jump.
-          <span className="sdl-carousel-trailer-play">
-            <Icon icon={error ? faRotate : faPlay} />
-            <span className="sdl-carousel-trailer-note">
-              {error || t("carousel.playTrailer")}
-            </span>
-          </span>
-        )}
-      </button>
-    </Tip>
+        </span>
+      )}
+    </button>
   );
 }
 
