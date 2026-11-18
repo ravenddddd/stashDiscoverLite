@@ -6,10 +6,13 @@ markers, cancel by killing the process. The store keeps only the timestamps
 that decide when a sync is due (`sync_state`) and how much of a stream is
 stored (`stream_state`).
 
-`Sync` refreshes the subscription window and nothing else. `Scan` walks one
-entity's whole filmography, or every subscribed entity, without a page budget.
+`Sync` refreshes two windows of every subscription group — the released
+recent days, and the upcoming (pre-ordered) scenes — and nothing else. `Scan`
+walks one entity's whole filmography, or every subscribed entity, without a
+page budget.
 """
 
+import datetime
 import math
 import time
 
@@ -51,14 +54,28 @@ def _groups(subscriptions):
     return out
 
 
-def _walk_recent(conn, box, endpoint, kind, ids, cutoff, page_budget,
-                 plugin_dir=""):
-    """One subscription group's window, newest first.
+def _today():
+    return datetime.date.today().isoformat()
 
-    Stops at the budget, at a short page, or at the first page that reaches
-    past the window — the rest of the filmography is what the tab or `Scan`
-    is for.
 
+def _tomorrow():
+    return (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+
+
+def _walk_window(conn, box, endpoint, kind, ids, page_budget,
+                 plugin_dir="", released_before=None, since=None,
+                 stop_before=None):
+    """One source-order window of a subscription group, newest first.
+
+    The two sync windows are the same walk with different bounds:
+
+    - released: `released_before` = tomorrow (the query drops the source's
+      future rows), and `stop_before` is the recent cutoff — a page holding a
+      row older than it ends the walk.
+    - upcoming: `since` = today (the query keeps only future rows). No lower
+      stop is needed: every row is newer than today by construction.
+
+    The walk stops at the budget, at a short page, or at the stop date.
     `truncated` is true only for the budget case: the window still had more
     when the pages ran out, so the group is not fully refreshed and the
     settings page warns about it.
@@ -76,8 +93,9 @@ def _walk_recent(conn, box, endpoint, kind, ids, cutoff, page_budget,
                 ids[0],
                 page,
                 PAGE,
-                cutoff=cutoff,
+                cutoff=since,
                 ids=ids,
+                released_before=released_before,
             ),
         )
         scenes = result.get("scenes") or []
@@ -92,7 +110,10 @@ def _walk_recent(conn, box, endpoint, kind, ids, cutoff, page_budget,
         if len(scenes) < PAGE:
             truncated = False
             break
-        if any((scene.get("release_date") or "") < cutoff for scene in scenes):
+        if stop_before and any(
+            (scene.get("release_date") or "") < stop_before
+            for scene in scenes
+        ):
             truncated = False
             break
     return pages, upserted, truncated
@@ -104,7 +125,12 @@ def _flag(ctx, key):
 
 
 def sync(conn, ctx):
-    """Refresh each due subscription group's recent window.
+    """Refresh each due subscription group's two windows.
+
+    One walk covers the released recent days (`recentDays`, bounded below by
+    the cutoff), one the upcoming pre-orders (bounded below by today). Both
+    use the same page budget and write into the same catalog, so a pre-order
+    no longer spends the released walk's requests.
 
     `force` runs every group regardless of its clock: the reader asked now.
     It still respects the recent range and the request limit — this is a
@@ -203,16 +229,52 @@ def sync(conn, ctx):
             if not due:
                 continue
         progress.message("Refreshing {} {}".format(kind, endpoint))
-        walked, written, cut = _walk_recent(
-            conn, box, endpoint, kind, ids, cutoff, page_budget,
-            ctx.plugin_dir,
-        )
-        sync_state.mark(conn, key)
-        pages += walked
-        upserted += written
-        ran += 1
-        if cut:
+        # Two windows, the released one first: it is the part the lists show
+        # by default, and its success is what advances the group's clock. The
+        # upcoming walk reads the same rows' pre-orders, which the source's
+        # date sort puts first; a failure of either does not stop the other.
+        released_pages = released_rows = 0
+        released_cut = False
+        released_ok = True
+        try:
+            released_pages, released_rows, released_cut = _walk_window(
+                conn, box, endpoint, kind, ids, page_budget,
+                ctx.plugin_dir,
+                released_before=_tomorrow(),
+                stop_before=cutoff,
+            )
+        except Exception as error:  # noqa: BLE001 - one window, not the pass
+            released_ok = False
+            log.warn(
+                "Sync: {} {} released window failed: {}".format(
+                    kind, endpoint, error
+                )
+            )
+        upcoming_pages = upcoming_rows = 0
+        upcoming_cut = False
+        try:
+            upcoming_pages, upcoming_rows, upcoming_cut = _walk_window(
+                conn, box, endpoint, kind, ids, page_budget,
+                ctx.plugin_dir,
+                since=_today(),
+            )
+        except Exception as error:  # noqa: BLE001 - one window, not the pass
+            log.warn(
+                "Sync: {} {} upcoming window failed: {}".format(
+                    kind, endpoint, error
+                )
+            )
+        pages += released_pages + upcoming_pages
+        upserted += released_rows + upcoming_rows
+        if released_cut:
             truncated += 1
+        if upcoming_cut:
+            truncated += 1
+        if released_ok:
+            # The clock only advances when the released window was read: a
+            # failed one is retried on the next tick, with the upcoming walk.
+            sync_state.mark(conn, key)
+            ran += 1
 
     # The page reports this as "last sync": the pass that actually refreshed
     # something, not the oldest group underneath it.

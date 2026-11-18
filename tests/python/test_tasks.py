@@ -101,14 +101,22 @@ class TaskTest(unittest.TestCase):
         return db.connect(db.db_path(self.dir))
 
     def run_task(self, handler, subscriptions=None, pages=None, config=None,
-                 ctx=None):
+                 ctx=None, upcoming=None, fail_released=False):
         pages = pages if pages is not None else []
+        upcoming = upcoming if upcoming is not None else []
 
         def fake_page(_box, query, timeout=None):
             self.calls.append(dict(query))
+            # Sync makes two walks: the released window asks for dates below
+            # tomorrow, the upcoming one for dates above today. A page list
+            # without a date filter (a `Scan`) reads `pages`.
+            modifier = (query.get("date") or {}).get("modifier")
+            if fail_released and modifier == "LESS_THAN":
+                raise RuntimeError("source down")
+            bucket = upcoming if modifier == "GREATER_THAN" else pages
             index = int(query.get("page") or 1) - 1
-            if index < len(pages):
-                result = pages[index]
+            if index < len(bucket):
+                result = bucket[index]
             else:
                 result = {"count": 0, "scenes": []}
             return result
@@ -232,7 +240,8 @@ class TaskTest(unittest.TestCase):
         result = self.run_task(
             tasks.sync, subscriptions=subscriptions, pages=[page("s1", "s2")]
         )
-        self.assertEqual(result["pages"], 1)
+        # Two walks: the released page, then the upcoming walk's empty page.
+        self.assertEqual(result["pages"], 2)
         self.assertEqual(self.scene_ids(), ["s1", "s2"])
         conn = self.connect()
         try:
@@ -297,6 +306,65 @@ class TaskTest(unittest.TestCase):
             self.assertEqual(sync_state.get(conn, "recent:{}:tag".format(ENDPOINT)), 0)
             self.assertGreater(
                 sync_state.get(conn, "recent:{}:performer".format(ENDPOINT)), 0
+            )
+        finally:
+            conn.close()
+
+    def test_sync_walks_released_and_upcoming_in_one_pass(self):
+        today = datetime.date.today()
+        tomorrow = (today + datetime.timedelta(days=1)).isoformat()
+        future = (today + datetime.timedelta(days=30)).isoformat()
+        result = self.run_task(
+            tasks.sync,
+            subscriptions=[
+                {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"}
+            ],
+            pages=[page("s1")],
+            upcoming=[page("u1", date=future)],
+        )
+        self.assertEqual(self.scene_ids(), ["s1", "u1"])
+        released = [
+            call
+            for call in self.calls
+            if (call.get("date") or {}).get("modifier") == "LESS_THAN"
+        ]
+        upcoming = [
+            call
+            for call in self.calls
+            if (call.get("date") or {}).get("modifier") == "GREATER_THAN"
+        ]
+        # Released ends at tomorrow (today still counts); upcoming starts
+        # after today, so a scene dated today is never read twice.
+        self.assertEqual(len(released), 1)
+        self.assertEqual(released[0]["date"]["value"], tomorrow)
+        self.assertEqual(len(upcoming), 1)
+        self.assertEqual(upcoming[0]["date"]["value"], today.isoformat())
+        self.assertEqual(result["pages"], 2)
+
+    def test_a_failed_released_walk_leaves_the_clock_and_still_reads_upcoming(
+        self,
+    ):
+        future = (datetime.date.today() + datetime.timedelta(days=30)).isoformat()
+        result = self.run_task(
+            tasks.sync,
+            subscriptions=[
+                {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"}
+            ],
+            pages=[page("s1")],
+            upcoming=[page("u1", date=future)],
+            fail_released=True,
+        )
+        # The upcoming window still landed its rows…
+        self.assertEqual(self.scene_ids(), ["u1"])
+        # …but the group stays due: the next pass retries the released window.
+        self.assertEqual(result["groups"], 0)
+        conn = self.connect()
+        try:
+            self.assertEqual(
+                sync_state.get(
+                    conn, "recent:{}:performer".format(ENDPOINT)
+                ),
+                0,
             )
         finally:
             conn.close()
@@ -385,20 +453,46 @@ class TaskTest(unittest.TestCase):
 
     def test_sync_treats_a_zero_range_as_the_default(self):
         # There is no unlimited range: a zero (or junk) stored value takes the
-        # default, on this side and in the page's own reader.
-        from backend.core import settings as settings_service
-
-        self.run_task(
+        # default 30 days — a page of rows 40 days old ends the walk, while a
+        # 60-day setting reads on to the next page.
+        day = (datetime.date.today() - datetime.timedelta(days=40)).isoformat()
+        pages = [page(*["s{}".format(i) for i in range(100)], date=day)]
+        subscription = [
+            {
+                "entity_type": "performer",
+                "endpoint": ENDPOINT,
+                "stash_id": "p1",
+            }
+        ]
+        defaulted = self.run_task(
             tasks.sync,
-            subscriptions=[
-                {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"}
-            ],
-            pages=[page("s1")],
+            subscriptions=subscription,
+            pages=pages,
             config={"recentDays": "0"},
+            ctx=FakeContext(
+                FakeStash(config={"recentDays": "0"}),
+                {"scope": self.scope},
+                {"force": "true"},
+            ),
         )
-        self.assertEqual(
-            self.calls[0]["date"]["value"], settings_service.cutoff_date(30)
+        # The released page 1 stops at the default cutoff, plus the upcoming
+        # walk's own empty first page.
+        self.assertEqual(defaulted["pages"], 2)
+
+        self.calls = []
+        wider = self.run_task(
+            tasks.sync,
+            subscriptions=subscription,
+            pages=pages,
+            config={"recentDays": "60"},
+            ctx=FakeContext(
+                FakeStash(config={"recentDays": "60"}),
+                {"scope": self.scope},
+                {"force": "true"},
+            ),
         )
+        # Page 1, the empty page 2, and the upcoming walk's empty first page.
+        self.assertEqual(wider["pages"], 3)
 
     def test_sync_uses_a_daily_default_interval(self):
         # The interval is in hours now; 13 hours after a pass is still fresh.
@@ -465,14 +559,21 @@ class TaskTest(unittest.TestCase):
         result = self.run_task(
             tasks.sync, subscriptions=subscriptions, pages=[page("s1")]
         )
-        self.assertEqual(result["pages"], 1)
+        self.assertEqual(result["pages"], 2)
         # Both tags are one group on the endpoint: one source query, OR'd.
-        self.assertEqual(len(self.calls), 1)
+        # (Sync asks twice per group — released and upcoming — so the released
+        # walk is the one carrying the entity filter here.)
+        released = [
+            call
+            for call in self.calls
+            if (call.get("date") or {}).get("modifier") != "GREATER_THAN"
+        ]
+        self.assertEqual(len(released), 1)
         self.assertEqual(
-            self.calls[0].get("tags"),
+            released[0].get("tags"),
             {"value": ["t1", "t2"], "modifier": "INCLUDES"},
         )
-        self.assertNotIn("performers", self.calls[0])
+        self.assertNotIn("performers", released[0])
         self.assertEqual(self.scene_ids(), ["s1"])
 
     def test_scan_accepts_a_tag_scope(self):
@@ -517,7 +618,15 @@ class TaskTest(unittest.TestCase):
 
         pages = [full_page("a"), full_page("b"), full_page("c", date="1990-01-01")]
         self.run_task(tasks.sync, subscriptions=subscriptions, pages=pages)
-        self.assertEqual(len(self.calls), 3)
+        released = [
+            call
+            for call in self.calls
+            if (call.get("date") or {}).get("modifier") == "LESS_THAN"
+        ]
+        # Three released pages (the third reaches past the window), plus the
+        # upcoming walk's own empty first page.
+        self.assertEqual(len(released), 3)
+        self.assertEqual(len(self.calls), 4)
 
     def test_scan_reads_a_top_level_scope(self):
         # The page's Scan buttons send `scope` beside the manifest's

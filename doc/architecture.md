@@ -75,8 +75,13 @@ runPluginTask(plugin_id, task_name: "Sync" | "Scan", args_map)
 ```
 
 - `Sync` reads the subscriptions (a custom field on performers, studios and —
-  since v23 — tags) and refreshes the due `(endpoint, kind)` group's window. It
-  refreshes the ownership mirror first. No walk of individual entities, no
+  since v23 — tags) and refreshes the due `(endpoint, kind)` group's two
+  windows: the **released** scenes since the cutoff (`recentDays`, dated below
+  tomorrow) and the **upcoming** pre-orders (dated after today), each with the
+  same page budget (`syncRequestLimit`). A pre-order therefore no longer spends
+  the released walk's requests; the released walk's success is what advances
+  the group's clock, and a window that fails is logged and retried next pass.
+  It refreshes the ownership mirror first. No walk of individual entities, no
   cursor: every run starts at page 1. The rows are ordinary catalogue rows; the
   subscription scope is a read-time filter, not a mark (v22). All the subscribed
   tags on one source are a single group, so the source query asks for their ids
