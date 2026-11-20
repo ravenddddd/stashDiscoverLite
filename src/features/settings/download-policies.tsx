@@ -142,6 +142,10 @@ function DownloadPoliciesDialog(props: {
     Array<{ name: string; savePath: string }>
   >([]);
   const [defaultPath, setDefaultPath] = React.useState("");
+  // The downloader side is read from the category list; until it answers a
+  // test would fall back to the provider's default path and prove the wrong
+  // folder — the failure this dialog used to show right after opening.
+  const [pathsReady, setPathsReady] = React.useState(false);
   const [picking, setPicking] = React.useState(false);
   const [probe, setProbe] = React.useState<PathProbeResult | null>(null);
   const [testing, setTesting] = React.useState(false);
@@ -176,8 +180,14 @@ function DownloadPoliciesDialog(props: {
         if (!live) return;
         setCategories(data?.categories ?? []);
         setDefaultPath(String(data?.defaultPath ?? ""));
+        // A test made while the list was loading used the default path; its
+        // answer says nothing about the category now on screen.
+        setProbe(null);
+        setPathsReady(true);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (live) setPathsReady(true);
+      });
     return () => {
       live = false;
     };
@@ -232,7 +242,7 @@ function DownloadPoliciesDialog(props: {
     downloaderPath = mappingFrom,
     stashPath = current?.pathTo ?? ""
   ): void => {
-    if (!stashPath) return;
+    if (!stashPath || !pathsReady) return;
     setTesting(true);
     setProbe(null);
     probeDownloadPath(stashPath, { downloaderPath })
@@ -395,7 +405,7 @@ function DownloadPoliciesDialog(props: {
                           update({ category: value });
                           // The downloader path comes from the category, so a
                           // change is tested at once — if a Stash side is set.
-                          if (current?.pathTo) {
+                          if (pathsReady && current?.pathTo) {
                             runProbe(categoryPathFor(value));
                           }
                         }}
@@ -412,7 +422,7 @@ function DownloadPoliciesDialog(props: {
                           const value = (event.target as HTMLInputElement)
                             .value;
                           update({ downloadDir: value });
-                          if (current?.pathTo) {
+                          if (pathsReady && current?.pathTo) {
                             runProbe(value || defaultPath);
                           }
                         }}
@@ -490,8 +500,8 @@ function DownloadPoliciesDialog(props: {
                       <Button
                         variant="primary"
                         size="sm"
-                        disabled={testing || !current.pathTo}
-                        onClick={runProbe}
+                        disabled={testing || !current.pathTo || !pathsReady}
+                        onClick={() => runProbe()}
                       >
                         {testing ? (
                           <Spinner animation="border" size="sm" />
