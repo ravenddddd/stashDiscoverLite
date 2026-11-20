@@ -19,7 +19,7 @@ import {
   downloadProfiles,
   resolveDownloadProfile,
 } from "@/config/download-profiles";
-import { settingBool } from "@/config/settings-registry";
+import { settingBool, settingText } from "@/config/settings-registry";
 import { relativeAge } from "@/lib/dates";
 import { integrationsOf } from "@/lib/integrations";
 import copyTextToClipboard from "copy-text-to-clipboard";
@@ -260,7 +260,10 @@ function PushButton(props: {
   );
   const [choosing, setChoosing] = React.useState(false);
   const settings = usePluginSettings();
-  const showChooser = settingBool(settings, "downloadShowChooser");
+  // Policies are qBittorrent's; Transmission has none to choose between.
+  const showChooser =
+    settingBool(settings, "downloadShowChooser") &&
+    settingText(settings, "downloaderType").toLowerCase() !== "transmission";
   const profiles = downloadProfiles(settings);
   const resolved = resolveDownloadProfile(
     settings,
