@@ -69,6 +69,7 @@
   "dp.download.mappingBrowse": "瀏覽…",
   "dp.download.mappingTest": "測試",
   "dp.download.mappingMissing": "這個策略沒有路徑對應：匯入會以「不在庫路徑內」失敗。",
+  "dp.download.saveNeedsTest": "請先測試路徑對應，或留空。",
   "dp.download.group": "入庫後加入分組",
   "dp.download.groupPick": "選擇一個分組",
   "dp.download.tags": "入庫後附加標籤",

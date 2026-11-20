@@ -248,6 +248,12 @@ function DownloadPoliciesDialog(props: {
       .finally(() => setTesting(false));
   };
 
+  // Only a verified pair or no pair at all may be saved: a half-set or failed
+  // mapping stores an import that cannot work.
+  const mappingEmpty =
+    !(current?.pathFrom ?? "").trim() && !(current?.pathTo ?? "").trim();
+  const mappingReady = mappingEmpty || tested?.ok === true;
+
   const stateBadge = (
     <span
       className={
@@ -557,6 +563,8 @@ function DownloadPoliciesDialog(props: {
           </Button>
           <Button
             variant="primary"
+            disabled={!mappingReady}
+            title={mappingReady ? undefined : t("dp.download.saveNeedsTest")}
             onClick={() => {
               props.onSaveProfiles(draft);
               props.onClose();

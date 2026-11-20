@@ -69,6 +69,7 @@
   "dp.download.mappingBrowse": "参照…",
   "dp.download.mappingTest": "テスト",
   "dp.download.mappingMissing": "このポリシーにはパス対応がありません。取り込みは「ライブラリ内にない」で失敗します。",
+  "dp.download.saveNeedsTest": "パス対応をテストするか、空欄にしてください。",
   "dp.download.group": "取り込み後にグループへ追加",
   "dp.download.groupPick": "グループを選択",
   "dp.download.tags": "取り込み後にタグを追加",

@@ -69,6 +69,7 @@
   "dp.download.mappingBrowse": "浏览…",
   "dp.download.mappingTest": "测试",
   "dp.download.mappingMissing": "这个策略没有路径映射：导入会以「不在库路径内」失败。",
+  "dp.download.saveNeedsTest": "请先测试路径映射，或留空。",
   "dp.download.group": "入库后加入分组",
   "dp.download.groupPick": "选择一个分组",
   "dp.download.tags": "入库后附加标签",
