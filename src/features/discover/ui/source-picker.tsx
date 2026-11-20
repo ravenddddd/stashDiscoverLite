@@ -5,8 +5,10 @@
  *
  * The pick is a session fact (`config/session-source.ts`): it holds for this
  * tab across reloads and leaves the settings — and other tabs — alone. The
- * button names the source in use; the menu lists the enabled ones, and
- * choosing the one the settings already put first clears the pick again.
+ * button names that pick; the address's own source is the list's page layer,
+ * named by the switch in each view's toolbar, and changing it leaves this
+ * button alone. The menu lists the enabled ones, and choosing the one the
+ * settings already put first clears the pick again.
  *
  * The component reads the boxes and the settings itself rather than being
  * handed the page's dataset answer: the head is drawn on views that load no
@@ -20,7 +22,6 @@ import {
   type SourceBox,
 } from "@/config/source-order";
 import { sessionSource, setSessionSource } from "@/config/session-source";
-import { pageState } from "../state";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
 import { Tip } from "@/ui/tip";
@@ -62,15 +63,11 @@ export function SourcePicker(props: {
   if (!data) return null;
   void tick;
 
-  // The address's own pick outranks this tab's: a link that names a source
-  // (a search address, say) must not show the session's source while the
-  // lists read the other one.
-  const pageSource = String(pageState.sourceEndpoint ?? "").trim();
-  const pick = firstEnabledSource(
-    data.boxes,
-    settings,
-    pageSource || sessionSource()
-  );
+  // The head names this browser tab's session pick. The address's own source
+  // belongs to the list's switch in the toolbar; naming it here too would
+  // make the two controls change together, and the pick this button writes
+  // would only be a third thing nobody sees.
+  const pick = firstEnabledSource(data.boxes, settings, sessionSource());
   // The menu is the settings' order, never the session's: picking a source
   // must not reshuffle the list under the pointer.
   const enabled = orderedSources(settings, data.boxes).filter(
