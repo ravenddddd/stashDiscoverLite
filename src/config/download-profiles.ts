@@ -83,7 +83,7 @@ export function normaliseProfile(raw: unknown): DownloadProfile | null {
   };
 }
 
-function storedProfiles(
+export function storedDownloadProfiles(
   settings: Record<string, unknown> | null
 ): DownloadProfile[] {
   const raw = settingText(settings, "downloadProfiles");
@@ -152,12 +152,36 @@ export function downloadProfiles(
   settings: Record<string, unknown> | null
 ): DownloadProfile[] {
   const provider = providerOf(settings);
-  const stored = storedProfiles(settings).filter(
+  const stored = storedDownloadProfiles(settings).filter(
     (profile) => profile.provider === provider
   );
   const saved = stored.find((profile) => profile.id === BUILTIN_ID);
   const base = saved ? { ...saved, builtin: true } : builtinProfile(settings);
   return [base, ...stored.filter((profile) => profile.id !== BUILTIN_ID)];
+}
+
+/** One policy as the JSON setting stores it. */
+export function profileRecord(
+  profile: DownloadProfile
+): Record<string, unknown> {
+  return {
+    id: profile.id,
+    name: profile.name,
+    builtin: profile.builtin,
+    provider: profile.provider,
+    category: profile.category,
+    downloadDir: profile.downloadDir,
+    tags: profile.tags,
+    startNow: profile.startNow,
+    sequential: profile.sequential,
+    firstLast: profile.firstLast,
+    pathFrom: profile.pathFrom,
+    pathTo: profile.pathTo,
+    groupId: profile.groupId,
+    groupName: profile.groupName,
+    tagIds: profile.tagIds,
+    sources: profile.sources,
+  };
 }
 
 /** The policy one push uses, and why: manual, source or default. */

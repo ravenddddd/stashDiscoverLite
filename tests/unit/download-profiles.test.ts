@@ -7,8 +7,10 @@ import {
   BUILTIN_ID,
   builtinProfile,
   downloadProfiles,
+  profileRecord,
   profileTags,
   resolveDownloadProfile,
+  storedDownloadProfiles,
 } from "@/config/download-profiles";
 
 const SOURCE = "https://javstash.org/graphql";
@@ -70,6 +72,17 @@ describe("download profiles", () => {
       resolveDownloadProfile({ ...map, downloaderType: "qbittorrent" }, SOURCE)
         .profile.id
     ).toBe("qb");
+  });
+
+  it("round-trips a record with its provider", () => {
+    const map = settings([
+      { id: "qb", name: "QB", provider: "qbittorrent", sources: [SOURCE] },
+    ]);
+    const stored = storedDownloadProfiles(map);
+    expect(profileRecord(stored[0]!)).toMatchObject({
+      id: "qb",
+      provider: "qbittorrent",
+    });
   });
 
   it("resolves the source's owner, then the default", () => {

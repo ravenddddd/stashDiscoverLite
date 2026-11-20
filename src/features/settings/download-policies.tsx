@@ -29,6 +29,9 @@ import { getStashBoxes } from "@/config/boxes";
 import {
   BUILTIN_ID,
   downloadProfiles,
+  profileRecord,
+  providerOf,
+  storedDownloadProfiles,
   type DownloadProfile,
 } from "@/config/download-profiles";
 import { settingBool, settingText } from "@/config/settings-registry";
@@ -52,32 +55,6 @@ function copies(list: readonly DownloadProfile[]): DownloadProfile[] {
     ...profile,
     tagIds: [...profile.tagIds],
     sources: [...profile.sources],
-  }));
-}
-
-/** The policy's own values, for the JSON setting. */
-function serialise(
-  list: readonly DownloadProfile[]
-): Record<string, unknown>[] {
-  // The default is stored too: it carries its own category, flags, mapping
-  // and import actions, and only its sources list stays empty.
-  return list.map((profile) => ({
-    id: profile.id,
-    name: profile.name,
-    builtin: profile.builtin,
-    provider: profile.provider,
-    category: profile.category,
-    downloadDir: profile.downloadDir,
-    tags: profile.tags,
-    startNow: profile.startNow,
-    sequential: profile.sequential,
-    firstLast: profile.firstLast,
-    pathFrom: profile.pathFrom,
-    pathTo: profile.pathTo,
-    groupId: profile.groupId,
-    groupName: profile.groupName,
-    tagIds: profile.tagIds,
-    sources: profile.sources,
   }));
 }
 
@@ -114,9 +91,18 @@ export function DownloadPoliciesSetting(): unknown {
         <DownloadPoliciesDialog
           settings={settings}
           onClose={() => setOpen(false)}
-          onSaveProfiles={(list) =>
-            save("downloadProfiles", JSON.stringify(serialise(list)))
-          }
+          onSaveProfiles={(list) => {
+            // The dialog edits one downloader's policies; the other side's
+            // records are carried through untouched.
+            const provider = providerOf(settings);
+            const others = storedDownloadProfiles(settings).filter(
+              (profile) => profile.provider !== provider
+            );
+            save(
+              "downloadProfiles",
+              JSON.stringify([...others, ...list].map(profileRecord))
+            );
+          }}
         />
       ) : null}
     </>
