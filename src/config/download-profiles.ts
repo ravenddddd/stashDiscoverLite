@@ -7,7 +7,7 @@
  * its mapping. The backend resolves the same way; this side only decides what
  * the settings dialog and the push dialog show and send.
  */
-import { settingText } from "@/config/settings-registry";
+import { settingJson, settingText } from "@/config/settings-registry";
 
 export const BUILTIN_ID = "default";
 
@@ -158,6 +158,49 @@ export function downloadProfiles(
   const saved = stored.find((profile) => profile.id === BUILTIN_ID);
   const base = saved ? { ...saved, builtin: true } : builtinProfile(settings);
   return [base, ...stored.filter((profile) => profile.id !== BUILTIN_ID)];
+}
+
+/**
+ * Whether the push button shows its policy arrow, for one downloader.
+ *
+ * Stored as a map so the two downloaders keep their own answer; a value from
+ * before it was a map (a bare true/false) applies to both.
+ */
+export function showChooserFor(
+  settings: Record<string, unknown> | null,
+  provider: "qbittorrent" | "transmission"
+): boolean {
+  const raw = settingJson<unknown>(settings, "downloadShowChooser");
+  if (raw && typeof raw === "object") {
+    const value = (raw as Record<string, unknown>)[provider];
+    if (typeof value === "boolean") return value;
+    if (typeof value === "string") return value.trim().toLowerCase() === "true";
+    return true;
+  }
+  if (typeof raw === "boolean") return raw;
+  if (typeof raw === "string") {
+    const text = raw.trim().toLowerCase();
+    if (text) return text === "true" || text === "1" || text === "on";
+  }
+  return true;
+}
+
+/** The same map with one downloader's answer replaced. */
+export function withShowChooser(
+  settings: Record<string, unknown> | null,
+  provider: "qbittorrent" | "transmission",
+  on: boolean
+): Record<string, boolean> {
+  const raw = settingJson<unknown>(settings, "downloadShowChooser");
+  const map =
+    raw && typeof raw === "object"
+      ? { ...(raw as Record<string, boolean>) }
+      : {
+          qbittorrent: showChooserFor(settings, "qbittorrent"),
+          transmission: showChooserFor(settings, "transmission"),
+        };
+  map[provider] = on;
+  return map;
 }
 
 /** One policy as the JSON setting stores it. */

@@ -31,10 +31,12 @@ import {
   downloadProfiles,
   profileRecord,
   providerOf,
+  showChooserFor,
   storedDownloadProfiles,
+  withShowChooser,
   type DownloadProfile,
 } from "@/config/download-profiles";
-import { settingBool, settingText } from "@/config/settings-registry";
+import { settingText } from "@/config/settings-registry";
 import { PathPicker } from "./sources/path-picker";
 import { resultText } from "./import/import-path";
 import { Tip } from "@/ui/tip";
@@ -60,6 +62,7 @@ function copies(list: readonly DownloadProfile[]): DownloadProfile[] {
 
 export function DownloadPoliciesSetting(): unknown {
   const { settings, loaded, save } = useSettingsForm();
+  const provider = providerOf(settings);
   const [open, setOpen] = React.useState(false);
   return (
     <>
@@ -70,8 +73,13 @@ export function DownloadPoliciesSetting(): unknown {
         {loaded ? (
           <Switch
             id="sdl-download-show-chooser"
-            checked={settingBool(settings, "downloadShowChooser")}
-            onChange={(on) => save("downloadShowChooser", on)}
+            checked={showChooserFor(settings, provider)}
+            onChange={(on) =>
+              save(
+                "downloadShowChooser",
+                JSON.stringify(withShowChooser(settings, provider, on))
+              )
+            }
           />
         ) : null}
       </Setting>

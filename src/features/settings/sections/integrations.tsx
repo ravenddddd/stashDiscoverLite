@@ -166,7 +166,10 @@ export function IntegrationSettingsSection(): unknown {
           </Setting>
         </>
       ) : null}
-      <DownloadPoliciesSetting />
+      {/* Both policy rows (the chooser switch and "Download policies…") are
+          part of the downloader's own configuration; with it switched off
+          there is nothing to choose, so they hide with its other fields. */}
+      {loaded && downloaderOn() ? <DownloadPoliciesSetting /> : null}
       {note ? <Setting heading="">{note}</Setting> : null}
     </SettingSection>
   );

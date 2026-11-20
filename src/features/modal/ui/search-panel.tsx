@@ -17,9 +17,10 @@ import {
 import { readPluginSettings } from "@/config/plugin-settings";
 import {
   downloadProfiles,
+  providerOf,
   resolveDownloadProfile,
+  showChooserFor,
 } from "@/config/download-profiles";
-import { settingBool, settingText } from "@/config/settings-registry";
 import { relativeAge } from "@/lib/dates";
 import { integrationsOf } from "@/lib/integrations";
 import copyTextToClipboard from "copy-text-to-clipboard";
@@ -260,7 +261,7 @@ function PushButton(props: {
   );
   const [choosing, setChoosing] = React.useState(false);
   const settings = usePluginSettings();
-  const showChooser = settingBool(settings, "downloadShowChooser");
+  const showChooser = showChooserFor(settings, providerOf(settings));
   const profiles = downloadProfiles(settings);
   const resolved = resolveDownloadProfile(
     settings,
@@ -353,7 +354,7 @@ function PushButton(props: {
         <DownloadChoiceDialog
           profiles={profiles}
           initialId={resolved.profile.id}
-          provider={settingText(settings, "downloaderType").toLowerCase()}
+          provider={providerOf(settings)}
           onPick={(id) => {
             setChoosing(false);
             push(id);

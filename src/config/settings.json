@@ -26,7 +26,10 @@
     "perfTrans": { "type": "bool", "default": true },
     "perfLib": { "type": "bool", "default": false },
     "imageCacheEnabled": { "type": "bool", "default": true },
-    "downloadShowChooser": { "type": "bool", "default": true },
+    "downloadShowChooser": {
+      "type": "json",
+      "default": { "qbittorrent": true, "transmission": true }
+    },
     "trailerAutoplay": { "type": "bool", "default": true },
     "trailerMuted": { "type": "bool", "default": true },
     "indexerEnabled": {
