@@ -39,6 +39,7 @@ in one of them, and when an op is missing from this file.
 | `catalog.refresh_owned` | `backend.ops.owned.refresh` | Rebuild the mirror from Stash's scene links. |
 | `catalog.remove` | `backend.store.catalog.remove` | Remove catalog rows (used by tests and cleanup tools). |
 | `catalog.replace_owned` | `backend.store.catalog.replace_owned` |  |
+| `downloader.categories` | `backend.ops.push.categories` | The provider’s categories (name + save path) and default path, for the download-policy editor. |
 | `catalog.latest` | `backend.ops.streams.latest` | Re-read one entity's head now: clears the stream's clock and takes the TTL refresh's walk (pages until one holds a known row). Answers `locked` while a full `Scan` holds the stream. |
 | `catalog.scene` | `backend.store.catalog.scene` | One scene with everything the modal shows, for a catalog-only open. |
 | `catalog.scenes` | `backend/ops/store.py::catalog_scenes` | `catalog.scenes`, reconciled first when the read is "missing" only. |

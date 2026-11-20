@@ -45,9 +45,48 @@ def endpoint(cfg):
     )
 
 
-def push(cfg, source, savepath=""):
+def push(cfg, source, savepath="", options=None):
+    """Add one torrent through the configured provider.
+
+    `options` is the resolved policy's provider half; qBittorrent reads it
+    (category, tags, add flags) and never a save path, Transmission ignores it
+    in v1 and keeps taking the per-scene folder.
+    """
     url, username, password = endpoint(cfg)
+    if name(cfg) == "qbittorrent":
+        return provider(cfg).push(
+            url, username, password, source, "", options
+        )
     return provider(cfg).push(url, username, password, source, savepath)
+
+
+def categories(cfg):
+    """The provider's categories and default path, or empty for Transmission."""
+    url, username, password = endpoint(cfg)
+    chosen = name(cfg)
+    if chosen != "qbittorrent":
+        return {
+            "categories": [],
+            "defaultPath": provider(cfg).default_save_path(
+                url, username, password
+            ),
+        }
+    return provider(cfg).categories(url, username, password)
+
+
+def remove_tags(cfg, provider_name, hashes, tags):
+    """Drops tags from torrents on the provider that took them; best effort."""
+    values = provider_endpoint(cfg, provider_name)
+    module = provider_module(provider_name)
+    if values is None or module is None:
+        return False
+    if not hasattr(module, "remove_tags"):
+        return False
+    url, username, password = values
+    try:
+        return module.remove_tags(url, username, password, hashes, tags)
+    except Exception:
+        return False
 
 
 def provider_endpoint(cfg, name):

@@ -66,7 +66,7 @@ import json
 import os
 import sqlite3
 
-SCHEMA_VERSION = 37
+SCHEMA_VERSION = 38
 
 _TABLES = (
     "scenes",
@@ -342,7 +342,14 @@ CREATE TABLE IF NOT EXISTS downloads (
   checked_at INTEGER NOT NULL DEFAULT 0,
   completed_at INTEGER NOT NULL DEFAULT 0,
   imported_at INTEGER NOT NULL DEFAULT 0,
-  local_id TEXT NOT NULL DEFAULT ''
+  local_id TEXT NOT NULL DEFAULT '',
+  profile TEXT NOT NULL DEFAULT '',
+  path_from TEXT NOT NULL DEFAULT '',
+  path_to TEXT NOT NULL DEFAULT '',
+  group_id TEXT NOT NULL DEFAULT '',
+  group_name TEXT NOT NULL DEFAULT '',
+  tag_ids TEXT NOT NULL DEFAULT '[]',
+  claim_tag TEXT NOT NULL DEFAULT ''
 ) WITHOUT ROWID;
 """
 
@@ -733,6 +740,31 @@ def _migrate_v35(conn):
         )
 
 
+def _migrate_v38(conn):
+    """v38 adds the download policy a push resolved to.
+
+    The row carries the mapping and import actions as they were at push time:
+    editing or deleting the profile later does not rewrite the fate of a
+    download already in flight. `claim_tag` is the short-lived qB tag an
+    untracked push is claimed by; it is cleared once the hash is known.
+    """
+    _create(conn)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(downloads)")}
+    for name, ddl in (
+        ("profile", "TEXT NOT NULL DEFAULT ''"),
+        ("path_from", "TEXT NOT NULL DEFAULT ''"),
+        ("path_to", "TEXT NOT NULL DEFAULT ''"),
+        ("group_id", "TEXT NOT NULL DEFAULT ''"),
+        ("group_name", "TEXT NOT NULL DEFAULT ''"),
+        ("tag_ids", "TEXT NOT NULL DEFAULT '[]'"),
+        ("claim_tag", "TEXT NOT NULL DEFAULT ''"),
+    ):
+        if name not in columns:
+            conn.execute(
+                "ALTER TABLE downloads ADD COLUMN {} {}".format(name, ddl)
+            )
+
+
 def _migrate_v37(conn):
     """v37 adds `downloads.local_id`, the scene the import linked.
 
@@ -775,6 +807,7 @@ MIGRATIONS = (
     (35, _migrate_v35),
     (36, _migrate_v36),
     (37, _migrate_v37),
+    (38, _migrate_v38),
 )
 
 

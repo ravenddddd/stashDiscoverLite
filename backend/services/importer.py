@@ -18,6 +18,7 @@ job that waits for the scan it just queued would deadlock.
 
 import base64
 import datetime
+import json
 import os
 import subprocess
 import time
@@ -982,6 +983,104 @@ def select_files(entries, expected):
     return [], reason
 
 
+_ACTION_MISSING = ("group missing", "tag missing")
+
+
+def _row_actions(row):
+    """The policy's import actions as recorded at push time."""
+    group_id = str((row or {}).get("group_id") or "").strip()
+    try:
+        raw = json.loads((row or {}).get("tag_ids") or "[]")
+    except ValueError:
+        raw = []
+    tag_ids = [str(item).strip() for item in raw if str(item).strip()]
+    return group_id, tag_ids
+
+
+def _scene_links(stash, scene_id):
+    """The scene's current group and tag ids, for a merge rather than a wipe."""
+    data = stash.graphql(
+        "query($id:ID!){findScene(id:$id){groups{group{id}} tags{id}}}",
+        {"id": str(scene_id)},
+    ) or {}
+    scene = data.get("findScene") or {}
+    groups = [
+        str(((entry or {}).get("group") or {}).get("id") or "")
+        for entry in scene.get("groups") or []
+    ]
+    tags = [
+        str((entry or {}).get("id") or "")
+        for entry in scene.get("tags") or []
+    ]
+    return [item for item in groups if item], [
+        item for item in tags if item
+    ]
+
+
+def _apply_policy_actions(stash, scene, row):
+    """Adds the policy's group and tags after the metadata patch.
+
+    A group or tag deleted since the push fails the first import so the reader
+    sees it; a retry (the row's error names the missing kind) skips the missing
+    entries with a warning instead of blocking the scene forever.
+    """
+    group_id, tag_ids = _row_actions(row)
+    if not group_id and not tag_ids:
+        return True, ""
+    relax = str(row.get("error") or "") in _ACTION_MISSING
+    scene_id = str(scene.get("id") or "")
+    if not scene_id:
+        return False, "no scene"
+    if group_id:
+        data = stash.graphql(
+            "query($id:ID!){findGroup(id:$id){id}}", {"id": group_id}
+        ) or {}
+        if not ((data.get("findGroup") or {}).get("id")):
+            if not relax:
+                return False, "group missing"
+            log.warn("import: group {} is gone; skipping it".format(group_id))
+            group_id = ""
+    if tag_ids:
+        data = stash.graphql(
+            "query($ids:[ID!]!){findTags(ids:$ids){tags{id}}}",
+            {"ids": tag_ids},
+        ) or {}
+        found = {
+            str((entry or {}).get("id") or "")
+            for entry in (data.get("findTags") or {}).get("tags") or []
+        }
+        missing = [tag for tag in tag_ids if tag not in found]
+        if missing and not relax:
+            return False, "tag missing"
+        if missing:
+            log.warn(
+                "import: {} tag(s) are gone; skipping them".format(
+                    len(missing)
+                )
+            )
+            tag_ids = [tag for tag in tag_ids if tag in found]
+    current_groups, current_tags = _scene_links(stash, scene_id)
+    payload = {"id": scene_id}
+    if tag_ids:
+        merged = current_tags + [
+            tag for tag in tag_ids if tag not in current_tags
+        ]
+        if merged != current_tags:
+            payload["tag_ids"] = merged
+    if group_id and group_id not in current_groups:
+        payload["groups"] = [
+            {"group_id": existing}
+            for existing in current_groups + [group_id]
+        ]
+    if len(payload) == 1:
+        return True, ""
+    stash.graphql(
+        "mutation($input:SceneUpdateInput!){sceneUpdate(input:$input){id}}",
+        {"input": payload},
+    )
+    return True, ""
+
+
 def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
     """Imports one row; the row's status is the only state it keeps."""
     options = options or {}
@@ -994,11 +1093,17 @@ def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
     if row["status"] in ("downloading", "untracked"):
         return {"status": "not done"}
 
-    stored = str(row["save_path"] or "").rstrip("/\\")
+    # The qB path comes from its category, so the content path the poll read
+    # is the exact file or folder; a folder-prefix mapping from before that
+    # still works when the policy carries none.
+    stored = str(row["content_path"] or "").rstrip("/\\")
     if not stored:
-        stored = os.path.dirname(str(row["content_path"] or ""))
+        stored = str(row["save_path"] or "").rstrip("/\\")
     if not stored:
         return _fail(conn, scene_key, "no folder")
+    row_from = str(row.get("path_from") or "")
+    row_to = str(row.get("path_to") or "")
+    mapping = (row_from, row_to) if (row_from or row_to) else path_map
     endpoint, box_id = _split_key(scene_key)
     if not endpoint or not box_id:
         return _fail(conn, scene_key, "bad scene key")
@@ -1007,8 +1112,8 @@ def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
     if expected <= 0:
         return _fail(conn, scene_key, "no duration")
 
-    folder = library_path(map_path(stored, path_map), stash_paths(stash))
-    if not folder:
+    target = library_path(map_path(stored, mapping), stash_paths(stash))
+    if not target:
         return _fail(conn, scene_key, "not in library")
 
     downloads.update(
@@ -1018,15 +1123,31 @@ def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
     )
     try:
         info = system_info(stash)
-        root = filesystem_path(folder, info.get("workingDir"))
-        entries = videos(root, video_extensions(stash))
-        if not entries:
-            return _fail(conn, scene_key, "no files")
-        # `path` is what this process can open; `scan` is the spelling Stash's
-        # scan accepts (the configured library form).
-        for entry in entries:
-            relative = os.path.relpath(entry["path"], root).replace("\\", "/")
-            entry["scan"] = str(folder).rstrip("/") + "/" + relative
+        local = filesystem_path(target, info.get("workingDir"))
+        if os.path.isfile(local):
+            # A single-file torrent under a category can land directly in the
+            # category folder; scanning that folder would sweep in other
+            # torrents' files, so only this file is looked at.
+            entries = [
+                {
+                    "path": local,
+                    "size": os.path.getsize(local),
+                    "scan": target,
+                }
+            ]
+        else:
+            if not os.path.isdir(local):
+                return _fail(conn, scene_key, "missing")
+            entries = videos(local, video_extensions(stash))
+            if not entries:
+                return _fail(conn, scene_key, "no files")
+            # `path` is what this process can open; `scan` is the spelling
+            # Stash's scan accepts (the configured library form).
+            for entry in entries:
+                relative = os.path.relpath(entry["path"], local).replace(
+                    "\\", "/"
+                )
+                entry["scan"] = str(target).rstrip("/") + "/" + relative
         ffprobe = ffprobe_binary(stash, info)
         for entry in entries:
             entry["duration"] = probe_duration(ffprobe, entry["path"])
@@ -1053,6 +1174,13 @@ def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
         apply_metadata(
             conn, stash, access, scene, box, endpoint, options, plugin_dir
         )
+        # The policy's own actions follow the metadata switch: with it off the
+        # reader asked for a bare scan, and the grouping waits for the next
+        # import attempt.
+        if options.get("metadata"):
+            ok, reason = _apply_policy_actions(stash, scene, row)
+            if not ok:
+                return _fail(conn, scene_key, reason)
 
         if options.get("generate"):
             flags = generate_flags(stash)

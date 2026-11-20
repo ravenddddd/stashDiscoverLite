@@ -22,6 +22,7 @@ import { Setting, SettingSection } from "../fields/setting-section";
 import { IndexerStatus } from "../sources/indexer-status";
 import { DownloaderStatus } from "../sources/downloader-status";
 import { ImportPathSetting } from "../import/import-path";
+import { DownloadPoliciesSetting } from "../download-policies";
 import { Select, TextSetting } from "./controls";
 import { useSettingsForm } from "./form";
 
@@ -164,29 +165,28 @@ export function IntegrationSettingsSection(): unknown {
               onApply={(next) => save(downloader.pass, next)}
             />
           </Setting>
-          {/* The downloader and Stash often mount the same folder under
-              different paths; the test proves the pair before saving it. */}
-          <Setting
-            heading={t("dp.settings.importMap")}
-            sub={t("dp.settings.importMapHint")}
-          >
-            <ImportPathSetting
-              provider={downloaderType}
-              stashPath={
-                downloaderType === "transmission"
-                  ? text("transmissionImportTo")
-                  : text("qbittorrentImportTo")
-              }
-              mappedFrom={
-                downloaderType === "transmission"
-                  ? text("transmissionImportFrom")
-                  : text("qbittorrentImportFrom")
-              }
-              onSave={save}
-            />
-          </Setting>
+          {/* qB's mapping now lives in its default download policy; this row
+              stays for Transmission, which has no policies yet. The pair is
+              still proven by the marker test before it saves. */}
+          {downloaderType === "qbittorrent" ? null : (
+            <Setting
+              heading={t("dp.settings.importMap")}
+              sub={t("dp.settings.importMapHint")}
+            >
+              <ImportPathSetting
+                provider={downloaderType}
+                stashPath={text("transmissionImportTo")}
+                mappedFrom={text("transmissionImportFrom")}
+                onSave={save}
+              />
+            </Setting>
+          )}
         </>
       ) : null}
+      {/* qB only: the policy fields (category, autoTMM, the three flags) have no
+          Transmission counterpart; what a policy carries for it is the path
+          mapping and import actions, which its own cards cover today. */}
+      {downloaderType === "qbittorrent" ? <DownloadPoliciesSetting /> : null}
       {note ? <Setting heading="">{note}</Setting> : null}
     </SettingSection>
   );

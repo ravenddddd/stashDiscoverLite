@@ -22,6 +22,11 @@ class FakeProvider:
     def __init__(self, items):
         self.items = list(items)
         self.calls = []
+        self.tag_calls = []
+
+    def remove_tags(self, _url, _user, _password, hashes, tags):
+        self.tag_calls.append((list(hashes), list(tags)))
+        return True
 
     def statuses(self, _url, _user, _password, hashes=None):
         self.calls.append(list(hashes or []))
@@ -64,6 +69,7 @@ class PollTest(unittest.TestCase):
             extra.get("hash", "hash1"),
             "",
             status,
+            extra.get("policy"),
         )
         return downloads.get(self.conn, KEY)
 
@@ -121,6 +127,32 @@ class PollTest(unittest.TestCase):
         row = downloads.get(self.conn, KEY)
         self.assertEqual(row["status"], "error")
         self.assertEqual(row["error"], "missing")
+
+    def test_an_untracked_row_is_claimed_by_its_claim_tag(self):
+        # A push without a hash carries a short-lived tag; the poll claims it
+        # by that tag and drops the tag once the hash is recorded.
+        self.seed(
+            status="untracked",
+            hash="",
+            policy={"claimTag": "sdl-abc123"},
+        )
+        provider = FakeProvider(
+            [
+                {
+                    "hash": "HASH9",
+                    "name": "nothing like the title",
+                    "state": "downloading",
+                    "progress": 0.2,
+                    "tags": "other, sdl-abc123",
+                    "save_path": "/downloads/elsewhere",
+                }
+            ]
+        )
+        self.poll(provider)
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["torrent_hash"], "hash9")
+        self.assertEqual(row["claim_tag"], "")
+        self.assertEqual(provider.tag_calls, [(["hash9"], ["sdl-abc123"])])
 
     def test_an_untracked_row_is_claimed_by_its_save_folder(self):
         self.seed(status="untracked", hash="")

@@ -41,7 +41,7 @@ function keysFor(provider: string): [string, string] {
 }
 
 /** The sentence for a probe answer; a clean success needs none. */
-function resultText(
+export function resultText(
   result: PathProbeResult
 ): { text: string; ok: boolean } | null {
   if (result.ok && result.warning === "not_in_library") {

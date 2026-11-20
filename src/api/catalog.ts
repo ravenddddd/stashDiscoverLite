@@ -624,6 +624,20 @@ export async function syncStatus(): Promise<SyncStatus> {
  * Queue a Stash plugin task. The work, its progress and its cancel button are
  * all Stash's (`runPluginTask` → JobManager).
  */
+/** The downloader's categories and default save path (qB; empty otherwise). */
+export interface DownloadCategories {
+  categories: Array<{ name: string; savePath: string }>;
+  defaultPath: string;
+}
+
+export async function downloaderCategories(): Promise<DownloadCategories> {
+  return runPluginOp<DownloadCategories>({
+    mode: "store",
+    op: "downloader.categories",
+    payload: {},
+  });
+}
+
 export async function runPluginTask(
   task: "Sync" | "Scan" | "Trailer" | "ClearFields",
   args: Record<string, unknown> = {}

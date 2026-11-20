@@ -105,18 +105,34 @@ def _tr_values(item):
     }
 
 
+def _tags(provider, item):
+    """The torrent's free tags, whichever word the provider uses."""
+    if provider == "qbittorrent":
+        return [
+            tag.strip()
+            for tag in str(item.get("tags") or "").split(",")
+            if tag.strip()
+        ]
+    labels = item.get("labels")
+    return [str(label) for label in labels or [] if str(label or "").strip()]
+
+
 def _extract(provider, item):
     """One client's torrent in the ledger's terms: hash, folder, name, state."""
     if provider == "qbittorrent":
         return {
             "hash": str(item.get("hash") or "").lower(),
             "save": _path(item.get("save_path") or item.get("content_path")),
+            "save_path": str(item.get("save_path") or ""),
+            "tags": _tags(provider, item),
             "name": str(item.get("name") or ""),
             "values": _qb_values(item),
         }
     return {
         "hash": str(item.get("hashString") or "").lower(),
         "save": _path(item.get("downloadDir")),
+        "save_path": str(item.get("downloadDir") or ""),
+        "tags": _tags(provider, item),
         "name": str(item.get("name") or ""),
         "values": _tr_values(item),
     }
@@ -130,6 +146,8 @@ def _apply(conn, row, extracted, stash=None, auto_scan=False):
     effort: a queue that refuses it leaves the row for the manual button.
     """
     values = dict(extracted["values"])
+    if extracted.get("save_path"):
+        values["save_path"] = extracted["save_path"]
     if extracted["hash"]:
         values["torrent_hash"] = extracted["hash"]
     values["checked_at"] = db.now_ms()
@@ -152,7 +170,17 @@ def _apply(conn, row, extracted, stash=None, auto_scan=False):
 
 
 def _claim(row, items):
-    """An untracked row's torrent: by its save folder, else by release name."""
+    """An untracked row's torrent: by its claim tag, folder, or release name.
+
+    The claim tag is the identity for a push without a hash (a .torrent link
+    on an older qB); folder and name stay as the fallback for rows written
+    before the tag existed.
+    """
+    claim = str(row.get("claim_tag") or "")
+    if claim:
+        for item in items:
+            if claim in item.get("tags") or []:
+                return item
     folder = _path(row.get("save_path"))
     if folder:
         for item in items:
@@ -237,6 +265,20 @@ def unstick_imports(conn, now=None):
     return moved
 
 
+def _release_claim(conn, cfg, provider, row, extracted):
+    """Drops the claim tag once the row has a hash again.
+
+    The tag only exists to claim an untracked push; leaving it in qB is
+    harmless, so a failed removal just waits for the next tick.
+    """
+    claim = str(row.get("claim_tag") or "")
+    torrent_hash = str(extracted.get("hash") or "")
+    if not claim or not torrent_hash:
+        return
+    if downloader.remove_tags(cfg, provider, [torrent_hash], [claim]):
+        downloads.update(conn, row["scene_key"], {"claim_tag": ""})
+
+
 def refresh(conn, cfg, stash=None):
     """One pass over the ledger; returns whether anything still needs watching.
 
@@ -300,12 +342,14 @@ def refresh(conn, cfg, stash=None):
                     )
                 else:
                     _apply(conn, row, extracted, stash, auto_scan)
+                    _release_claim(conn, cfg, provider, row, extracted)
                 continue
             extracted = _claim(
                 row, [_extract(provider, item) for item in recent]
             )
             if extracted is not None:
                 _apply(conn, row, extracted, stash, auto_scan)
+                _release_claim(conn, cfg, provider, row, extracted)
     remaining = [
         row for row in downloads.listing(conn) if row["status"] in WATCHED
     ]

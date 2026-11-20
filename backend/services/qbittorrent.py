@@ -215,21 +215,39 @@ def _added(status, body):
     return accepted, added
 
 
-def push(base_url, username, password, source, savepath=""):
+def push(base_url, username, password, source, savepath="", options=None):
     """Add one torrent; raises PluginError unless qBittorrent accepted it.
 
-    Returns what the client said about the new torrent: qBittorrent 5.3 may
-    answer with its id (the summary's `added_torrent_ids`), older versions say
-    only "Ok." and leave it to the caller to find the torrent afterwards.
+    `options` is the resolved download policy's qB half: the category (the
+    path comes from it — autoTMM is always on and no save path is sent), the
+    free tags plus the claim tag, and the three add flags. Returns what the
+    client said about the new torrent: qBittorrent 5.3 may answer with its id
+    (the summary's `added_torrent_ids`), older versions say only "Ok." and
+    leave it to the caller to find the torrent afterwards.
     """
+    options = options or {}
     cookie = _login(base_url, username, password)
 
-    form_data = {"urls": source}
-    if savepath:
-        form_data["savepath"] = savepath
-        # Automatic torrent management would move the torrent to its
-        # category's path and ignore the save path the ledger records.
-        form_data["autoTMM"] = "false"
+    form_data = {"urls": source, "autoTMM": "true"}
+    category = str(options.get("category") or "").strip()
+    if category:
+        form_data["category"] = category
+    tags = [
+        str(tag).strip()
+        for tag in (options.get("tags") or [])
+        if str(tag or "").strip()
+    ]
+    if tags:
+        form_data["tags"] = ",".join(tags)
+    if options.get("startNow") is False:
+        # qBittorrent 4.x reads `paused`, 5.x reads `stopped`; the other is
+        # ignored, so both are sent rather than guessing the version.
+        form_data["paused"] = "true"
+        form_data["stopped"] = "true"
+    if options.get("sequential"):
+        form_data["sequentialDownload"] = "true"
+    if options.get("firstLast"):
+        form_data["firstLastPiecePrio"] = "true"
 
     status, body, _ = net.request(
         f"{base_url}/api/v2/torrents/add",
@@ -245,3 +263,56 @@ def push(base_url, username, password, source, savepath=""):
         )
     log.info(f"Pushed to qBittorrent: {source[:60]}...")
     return {"hash": added}
+
+
+def categories(base_url, username, password):
+    """The instance's categories: [{name, savePath}], and its default path.
+
+    qBittorrent keeps a category's download path; the profile editor reads
+    this to show where the files will land. A category may carry an empty
+    path, in which case the default save path is what autoTMM uses.
+    """
+    cookie = _login(base_url, username, password)
+    status, body, _ = net.request(
+        f"{base_url}/api/v2/torrents/categories",
+        headers={"Cookie": cookie},
+        timeout=10,
+    )
+    rows = []
+    if status == 200:
+        try:
+            data = json.loads(body)
+        except ValueError:
+            data = {}
+        for name, entry in (data or {}).items():
+            if not isinstance(entry, dict):
+                continue
+            rows.append(
+                {
+                    "name": str(name),
+                    "savePath": str(entry.get("savePath") or "").strip(),
+                }
+            )
+    return {
+        "categories": sorted(rows, key=lambda item: item["name"].lower()),
+        "defaultPath": default_save_path(base_url, username, password),
+    }
+
+
+def remove_tags(base_url, username, password, hashes, tags):
+    """Removes tags from the named torrents; the tags stay in qB's list until
+    no torrent uses them."""
+    names = [str(tag) for tag in (tags or []) if str(tag or "").strip()]
+    if not hashes or not names:
+        return False
+    cookie = _login(base_url, username, password)
+    form = _hashes_form(hashes)
+    form["tags"] = ",".join(names)
+    status, _body, _ = net.request(
+        f"{base_url}/api/v2/torrents/removeTags",
+        method="POST",
+        data=form,
+        headers={"Cookie": cookie},
+        timeout=10,
+    )
+    return 200 <= status < 300

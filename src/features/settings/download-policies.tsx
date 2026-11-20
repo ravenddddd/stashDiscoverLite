@@ -1,0 +1,557 @@
+// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
+/**
+ * The download policies: a settings row that opens the editor.
+ *
+ * A policy is the qB category and flags, the downloader-path → library-path
+ * mapping, and the Stash group and tags an import adds — all resolved before
+ * a push and written onto the ledger row, so editing a policy never changes a
+ * download already in flight. The built-in "default" is not stored here: it
+ * mirrors the old per-provider mapping row above, and is what a source with
+ * no policy falls back to.
+ */
+import { t } from "@/lib/i18n";
+import {
+  Button,
+  FormControl,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+  Spinner,
+} from "@/native/stash";
+import { React } from "@/ui/react";
+import { MultiSelect, type MultiOption } from "@/ui/multi-select";
+import { probeDownloadPath, type PathProbeResult } from "@/api/path-probe";
+import { callGQL } from "@/api/stash";
+import { downloaderCategories } from "@/api/catalog";
+import { getStashBoxes } from "@/config/boxes";
+import {
+  BUILTIN_ID,
+  downloadProfiles,
+  type DownloadProfile,
+} from "@/config/download-profiles";
+import { settingBool, settingText } from "@/config/settings-registry";
+import { PathPicker } from "./sources/path-picker";
+import { resultText } from "./import/import-path";
+import { Tip } from "@/ui/tip";
+import { Setting } from "./fields/setting-section";
+import { useSettingsForm } from "./sections/form";
+import { Select, Switch } from "./sections/controls";
+
+interface GroupRow {
+  id: string;
+  name: string;
+}
+
+const GROUPS_QUERY = "query{findGroups(filter:{per_page:-1}){groups{id name}}}";
+const TAGS_QUERY = "query{findTags(filter:{per_page:-1}){tags{id name}}}";
+
+function copies(list: readonly DownloadProfile[]): DownloadProfile[] {
+  return list.map((profile) => ({
+    ...profile,
+    tagIds: [...profile.tagIds],
+    sources: [...profile.sources],
+  }));
+}
+
+/** The policy's own values, for the JSON setting. */
+function serialise(
+  list: readonly DownloadProfile[]
+): Record<string, unknown>[] {
+  // The default is stored too: it carries its own category, flags, mapping
+  // and import actions, and only its sources list stays empty.
+  return list.map((profile) => ({
+    id: profile.id,
+    name: profile.name,
+    builtin: profile.builtin,
+    category: profile.category,
+    tags: profile.tags,
+    startNow: profile.startNow,
+    sequential: profile.sequential,
+    firstLast: profile.firstLast,
+    pathFrom: profile.pathFrom,
+    pathTo: profile.pathTo,
+    groupId: profile.groupId,
+    groupName: profile.groupName,
+    tagIds: profile.tagIds,
+    sources: profile.sources,
+  }));
+}
+
+export function DownloadPoliciesSetting(): unknown {
+  const { settings, loaded, save } = useSettingsForm();
+  const [open, setOpen] = React.useState(false);
+  return (
+    <>
+      <Setting
+        heading={t("dp.download.showChooser")}
+        sub={t("dp.download.showChooserHint")}
+      >
+        {loaded ? (
+          <Switch
+            id="sdl-download-show-chooser"
+            checked={settingBool(settings, "downloadShowChooser")}
+            onChange={(on) => save("downloadShowChooser", on)}
+          />
+        ) : null}
+      </Setting>
+      <Setting
+        heading={t("dp.download.policies")}
+        sub={t("dp.download.policiesHint")}
+      >
+        <Button
+          variant="secondary"
+          disabled={!loaded}
+          onClick={() => setOpen(true)}
+        >
+          {t("dp.download.edit")}
+        </Button>
+      </Setting>
+      {open ? (
+        <DownloadPoliciesDialog
+          settings={settings}
+          onClose={() => setOpen(false)}
+          onSaveProfiles={(list) =>
+            save("downloadProfiles", JSON.stringify(serialise(list)))
+          }
+        />
+      ) : null}
+    </>
+  );
+}
+
+function DownloadPoliciesDialog(props: {
+  settings: Record<string, unknown> | null;
+  onClose(): void;
+  onSaveProfiles(list: DownloadProfile[]): void;
+}): unknown {
+  const [draft, setDraft] = React.useState<DownloadProfile[]>(() =>
+    copies(downloadProfiles(props.settings))
+  );
+  const [selected, setSelected] = React.useState<string>(
+    () => draft.find((profile) => !profile.builtin)?.id ?? BUILTIN_ID
+  );
+  const [groups, setGroups] = React.useState<GroupRow[]>([]);
+  const [tags, setTags] = React.useState<GroupRow[]>([]);
+  const [sources, setSources] = React.useState<
+    Array<{ id: string; name: string }>
+  >([]);
+  const [categories, setCategories] = React.useState<
+    Array<{ name: string; savePath: string }>
+  >([]);
+  const [defaultPath, setDefaultPath] = React.useState("");
+  const [picking, setPicking] = React.useState(false);
+  const [probe, setProbe] = React.useState<PathProbeResult | null>(null);
+  const [testing, setTesting] = React.useState(false);
+  const provider = settingText(props.settings, "downloaderType").toLowerCase();
+  const isQb = provider !== "transmission";
+
+  React.useEffect(() => {
+    let live = true;
+    callGQL<{ findGroups?: { groups?: GroupRow[] } }>(GROUPS_QUERY)
+      .then((data) => {
+        if (live) setGroups(data?.findGroups?.groups ?? []);
+      })
+      .catch(() => undefined);
+    callGQL<{ findTags?: { tags?: GroupRow[] } }>(TAGS_QUERY)
+      .then((data) => {
+        if (live) setTags(data?.findTags?.tags ?? []);
+      })
+      .catch(() => undefined);
+    getStashBoxes()
+      .then((boxes) => {
+        if (!live) return;
+        setSources(
+          boxes.map((box) => ({
+            id: String(box.endpoint).toLowerCase(),
+            name: String(box.name || box.endpoint),
+          }))
+        );
+      })
+      .catch(() => undefined);
+    downloaderCategories()
+      .then((data) => {
+        if (!live) return;
+        setCategories(data?.categories ?? []);
+        setDefaultPath(String(data?.defaultPath ?? ""));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const current = draft.find((profile) => profile.id === selected) ?? draft[0];
+  const index = draft.findIndex((profile) => profile.id === current?.id);
+
+  const update = (patch: Partial<DownloadProfile>): void => {
+    if (!current) return;
+    setDraft((list) =>
+      list.map((profile) =>
+        profile.id === current.id ? { ...profile, ...patch } : profile
+      )
+    );
+  };
+
+  const owners = (endpoint: string): string | undefined => {
+    const holder = draft.find(
+      (profile) =>
+        !profile.builtin &&
+        profile.id !== current?.id &&
+        profile.sources.includes(endpoint)
+    );
+    return holder
+      ? t("dp.download.sourceTaken", { name: holder.name })
+      : undefined;
+  };
+
+  const categoryPathFor = (category: string): string => {
+    if (!category) return defaultPath;
+    const found = categories.find((item) => item.name === category);
+    return found?.savePath || defaultPath;
+  };
+
+  const mappingFrom = categoryPathFor(current?.category ?? "");
+  const tested = probe;
+  // The failure's sentence is the badge's hint: the same wording the import
+  // path setting uses, so one probe reads the same in both places.
+  const failureText =
+    tested && !tested.ok ? (resultText(tested)?.text ?? "") : "";
+
+  /**
+   * Tests the pair. Taking the category as an argument lets a category change
+   * test the new path at once, before the state update lands.
+   */
+  const runProbe = (
+    category = current?.category ?? "",
+    stashPath = current?.pathTo ?? ""
+  ): void => {
+    if (!stashPath) return;
+    setTesting(true);
+    setProbe(null);
+    probeDownloadPath(stashPath, {
+      downloaderPath: categoryPathFor(category),
+    })
+      .then((result) => {
+        setProbe(result);
+        if (result.ok && result.downloader_path && result.stash_path) {
+          update({
+            pathFrom: result.downloader_path,
+            pathTo: result.stash_path,
+          });
+        }
+      })
+      .catch((error: unknown) =>
+        setProbe({ error: "failed", detail: String(error) })
+      )
+      .finally(() => setTesting(false));
+  };
+
+  const stateBadge = (
+    <span
+      className={
+        tested?.ok
+          ? "badge bg-success"
+          : tested && !tested.ok
+            ? "badge bg-danger"
+            : "badge bg-secondary"
+      }
+      aria-label={failureText || undefined}
+    >
+      {tested?.ok
+        ? t("dp.download.mappingSaved")
+        : tested && !tested.ok
+          ? t("dp.download.mappingFailed")
+          : t("dp.download.mappingUntested")}
+    </span>
+  );
+
+  const groupOptions: MultiOption[] = groups.map((group) => ({
+    id: group.id,
+    name: group.name,
+  }));
+  const tagOptions: MultiOption[] = tags.map((tag) => ({
+    id: tag.id,
+    name: tag.name,
+  }));
+  const sourceOptions: MultiOption[] = sources;
+
+  return (
+    <>
+      <Modal
+        show
+        onHide={props.onClose}
+        size="lg"
+        centered
+        className="sdl-download-policies"
+      >
+        <ModalHeader closeButton closeLabel={t("dp.download.close")}>
+          <ModalTitle>{t("dp.download.title")}</ModalTitle>
+        </ModalHeader>
+        <ModalBody>
+          <div className="sdl-dp-pane">
+            <div className="sdl-dp-list">
+              {draft.map((profile) => (
+                <button
+                  type="button"
+                  key={profile.id}
+                  className={
+                    profile.id === current?.id
+                      ? "sdl-dp-item sdl-dp-on"
+                      : "sdl-dp-item"
+                  }
+                  onClick={() => {
+                    setSelected(profile.id);
+                    setProbe(null);
+                  }}
+                >
+                  <span>
+                    {profile.builtin
+                      ? t("dp.download.defaultProfile")
+                      : profile.name}
+                  </span>
+                  {profile.builtin ? (
+                    <small>{t("dp.download.builtin")}</small>
+                  ) : null}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="sdl-dp-new"
+                onClick={() => {
+                  const id = `p${Date.now().toString(36)}`;
+                  const next: DownloadProfile = {
+                    id,
+                    name: t("dp.download.newProfile"),
+                    builtin: false,
+                    category: "",
+                    tags: "",
+                    startNow: true,
+                    sequential: false,
+                    firstLast: false,
+                    pathFrom: "",
+                    pathTo: "",
+                    groupId: "",
+                    groupName: "",
+                    tagIds: [],
+                    sources: [],
+                  };
+                  setDraft((list) => [...list, next]);
+                  setSelected(id);
+                  setProbe(null);
+                }}
+              >
+                ＋ {t("dp.download.newProfile")}
+              </button>
+            </div>
+
+            <div className="sdl-dp-editor">
+              {current ? (
+                <>
+                  <label className="sdl-dp-label">
+                    {t("dp.download.name")}
+                    <FormControl
+                      className="input-control"
+                      value={current.name}
+                      disabled={current.builtin}
+                      onChange={(event: Event) =>
+                        update({
+                          name: (event.target as HTMLInputElement).value,
+                        })
+                      }
+                    />
+                  </label>
+                  {current.builtin ? null : (
+                    <label className="sdl-dp-label">
+                      {t("dp.download.sources")}
+                      <div className="sdl-dp-control">
+                        <MultiSelect
+                          options={sourceOptions}
+                          value={current.sources}
+                          onChange={(next) => update({ sources: next })}
+                          placeholder={t("dp.download.sourcesPick")}
+                          disabledHint={owners}
+                        />
+                      </div>
+                    </label>
+                  )}
+                  {isQb ? (
+                    <label className="sdl-dp-label">
+                      {t("dp.download.category")}
+                      <Select
+                        value={current.category}
+                        options={[
+                          ["", t("dp.download.categoryNone")],
+                          ...categories.map(
+                            (item) => [item.name, item.name] as [string, string]
+                          ),
+                        ]}
+                        onChange={(value) => {
+                          update({ category: value });
+                          // The downloader path comes from the category, so a
+                          // change is tested at once — if a Stash side is set.
+                          if (current?.pathTo) runProbe(value);
+                        }}
+                      />
+                    </label>
+                  ) : null}
+                  <label className="sdl-dp-label">
+                    {t("dp.download.qbTags")}
+                    <FormControl
+                      className="input-control"
+                      value={current.tags}
+                      placeholder={t("dp.download.qbTagsHint")}
+                      onChange={(event: Event) =>
+                        update({
+                          tags: (event.target as HTMLInputElement).value,
+                        })
+                      }
+                    />
+                  </label>
+                  {isQb ? (
+                    <div className="sdl-dp-toggles">
+                      <label>
+                        <Switch
+                          id="sdl-dp-start"
+                          checked={current.startNow}
+                          onChange={(on) => update({ startNow: on })}
+                        />
+                        {t("dp.download.startNow")}
+                      </label>
+                      <label>
+                        <Switch
+                          id="sdl-dp-seq"
+                          checked={current.sequential}
+                          onChange={(on) => update({ sequential: on })}
+                        />
+                        {t("dp.download.sequential")}
+                      </label>
+                      <label>
+                        <Switch
+                          id="sdl-dp-first"
+                          checked={current.firstLast}
+                          onChange={(on) => update({ firstLast: on })}
+                        />
+                        {t("dp.download.firstLast")}
+                      </label>
+                    </div>
+                  ) : null}
+
+                  <div className="sdl-dp-mapping">
+                    <div>
+                      <div className="sdl-dp-mapping-title">
+                        {t("dp.download.mapping")}
+                      </div>
+                    </div>
+                    <div className="sdl-dp-mapping-controls">
+                      {failureText ? (
+                        <Tip label={failureText}>{stateBadge}</Tip>
+                      ) : (
+                        stateBadge
+                      )}
+                      <span className="sdl-dp-pair">
+                        {mappingFrom || "—"} → {current.pathTo || "—"}
+                      </span>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setPicking(true)}
+                      >
+                        {t("dp.download.mappingBrowse")}
+                      </Button>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={testing || !current.pathTo}
+                        onClick={runProbe}
+                      >
+                        {testing ? (
+                          <Spinner animation="border" size="sm" />
+                        ) : (
+                          t("dp.download.mappingTest")
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+
+                  <label className="sdl-dp-label">
+                    {t("dp.download.group")}
+                    <div className="sdl-dp-control">
+                      <MultiSelect
+                        options={groupOptions}
+                        value={
+                          draft[index]?.groupId ? [draft[index].groupId] : []
+                        }
+                        limit={1}
+                        onChange={(next) => {
+                          const id = next[next.length - 1] ?? "";
+                          const found = groups.find((group) => group.id === id);
+                          update({
+                            groupId: id,
+                            groupName: found?.name ?? "",
+                          });
+                        }}
+                        placeholder={t("dp.download.groupPick")}
+                      />
+                    </div>
+                  </label>
+                  <label className="sdl-dp-label">
+                    {t("dp.download.tags")}
+                    <div className="sdl-dp-control">
+                      <MultiSelect
+                        options={tagOptions}
+                        value={current.tagIds}
+                        onChange={(next) => update({ tagIds: next })}
+                        placeholder={t("dp.download.tagsPick")}
+                      />
+                    </div>
+                  </label>
+                </>
+              ) : null}
+            </div>
+          </div>
+        </ModalBody>
+        <ModalFooter>
+          {current && !current.builtin ? (
+            <Button
+              variant="danger"
+              className="me-auto"
+              onClick={() => {
+                setDraft((list) =>
+                  list.filter((profile) => profile.id !== current.id)
+                );
+                setSelected(draft[0]?.id ?? BUILTIN_ID);
+              }}
+            >
+              {t("dp.download.delete")}
+            </Button>
+          ) : null}
+          <Button variant="secondary" onClick={props.onClose}>
+            {t("dp.download.cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              props.onSaveProfiles(draft);
+              props.onClose();
+            }}
+          >
+            {t("dp.download.save")}
+          </Button>
+        </ModalFooter>
+      </Modal>
+      {picking ? (
+        <PathPicker
+          start={current?.pathTo ?? ""}
+          onPick={(path) => {
+            update({ pathTo: path });
+            setProbe(null);
+            setPicking(false);
+          }}
+          onClose={() => setPicking(false)}
+        />
+      ) : null}
+    </>
+  );
+}

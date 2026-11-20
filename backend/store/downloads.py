@@ -34,7 +34,8 @@ RETRYABLE = ("error", "unknown")
 _COLUMNS = (
     "scene_key, provider, source, title, save_path, torrent_hash, torrent_id,"
     " status, state, progress, dlspeed, eta, content_path, error, added_at,"
-    " checked_at, completed_at, imported_at, local_id"
+    " checked_at, completed_at, imported_at, local_id, profile, path_from,"
+    " path_to, group_id, group_name, tag_ids, claim_tag"
 )
 
 
@@ -77,41 +78,64 @@ def record(
     torrent_hash="",
     torrent_id="",
     status="untracked",
+    policy=None,
 ):
     """Writes a fresh push: the new attempt's state, not the old row's.
 
     A retry is the same scene again, so the previous attempt's progress,
-    error and timestamps are reset rather than merged.
+    error and timestamps are reset rather than merged. `policy` is the
+    resolved download policy as it was at push time — profile name, path
+    mapping, import actions and the claim tag — so a later edit to the
+    profile cannot change what this download does.
     """
     if status not in STATUSES:
         status = "untracked"
     now = db.now_ms()
+    policy = policy or {}
+    values = {
+        "scene_key": scene_key,
+        "provider": provider,
+        "source": source,
+        "title": title,
+        "save_path": save_path,
+        "torrent_hash": torrent_hash,
+        "torrent_id": torrent_id,
+        "status": status,
+        "added_at": now,
+        "profile": str(policy.get("profile") or ""),
+        "path_from": str(policy.get("pathFrom") or ""),
+        "path_to": str(policy.get("pathTo") or ""),
+        "group_id": str(policy.get("groupId") or ""),
+        "group_name": str(policy.get("groupName") or ""),
+        "tag_ids": str(policy.get("tagIds") or "[]"),
+        "claim_tag": str(policy.get("claimTag") or ""),
+    }
+    columns = list(values)
+    updates = [
+        "{} = excluded.{}".format(column, column)
+        for column in columns
+        if column != "scene_key"
+    ] + [
+        "state = ''",
+        "progress = 0",
+        "dlspeed = 0",
+        "eta = 0",
+        "content_path = ''",
+        "error = ''",
+        "checked_at = 0",
+        "completed_at = 0",
+        "imported_at = 0",
+        "local_id = ''",
+    ]
     with conn:
         conn.execute(
-            "INSERT INTO downloads({columns})"
-            " VALUES(?, ?, ?, ?, ?, ?, ?, ?, '', 0, 0, 0, '', '', ?, 0, 0,"
-            " 0, '')"
-            " ON CONFLICT(scene_key) DO UPDATE SET"
-            " provider=excluded.provider, source=excluded.source,"
-            " title=excluded.title, save_path=excluded.save_path,"
-            " torrent_hash=excluded.torrent_hash,"
-            " torrent_id=excluded.torrent_id, status=excluded.status,"
-            " state='', progress=0, dlspeed=0, eta=0, content_path='',"
-            " error='', added_at=excluded.added_at, checked_at=0,"
-            " completed_at=0, imported_at=0, local_id=''".format(
-                columns=_COLUMNS
+            "INSERT INTO downloads({}) VALUES({})"
+            " ON CONFLICT(scene_key) DO UPDATE SET {}".format(
+                ", ".join(columns),
+                ", ".join("?" for _ in columns),
+                ", ".join(updates),
             ),
-            (
-                scene_key,
-                provider,
-                source,
-                title,
-                save_path,
-                torrent_hash,
-                torrent_id,
-                status,
-                now,
-            ),
+            list(values.values()),
         )
     return get(conn, scene_key)
 
@@ -131,11 +155,19 @@ def update(conn, scene_key, values):
             "dlspeed",
             "eta",
             "content_path",
+            "save_path",
             "error",
             "checked_at",
             "completed_at",
             "imported_at",
             "local_id",
+            "profile",
+            "path_from",
+            "path_to",
+            "group_id",
+            "group_name",
+            "tag_ids",
+            "claim_tag",
         )
     }
     if not allowed:

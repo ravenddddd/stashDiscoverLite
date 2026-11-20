@@ -1,0 +1,83 @@
+"""The qBittorrent add call: what a resolved policy puts on the wire."""
+
+import pathlib
+import sys
+import unittest
+from unittest import mock
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from backend.services import qbittorrent  # noqa: E402
+
+
+class PushFormTest(unittest.TestCase):
+    def push(self, options):
+        with mock.patch.object(
+            qbittorrent, "_login", return_value="cookie"
+        ), mock.patch.object(
+            qbittorrent.net, "request", return_value=(200, "Ok.", {})
+        ) as request:
+            qbittorrent.push(
+                "http://qb:8080", "u", "p", "magnet:?xt=abc", "", options
+            )
+        return request.call_args.kwargs["data"]
+
+    def test_the_path_is_managed_and_nothing_is_sent_to_override_it(self):
+        form = self.push({"category": "hentai"})
+        self.assertEqual(form["autoTMM"], "true")
+        self.assertNotIn("savepath", form)
+        self.assertEqual(form["category"], "hentai")
+
+    def test_the_three_flags_and_the_tags_reach_the_form(self):
+        form = self.push(
+            {
+                "category": "",
+                "tags": ["sdl", "sdl-abc123"],
+                "startNow": False,
+                "sequential": True,
+                "firstLast": True,
+            }
+        )
+        self.assertNotIn("category", form)
+        self.assertEqual(form["tags"], "sdl,sdl-abc123")
+        # 4.x reads paused, 5.x reads stopped; both are sent.
+        self.assertEqual(form["paused"], "true")
+        self.assertEqual(form["stopped"], "true")
+        self.assertEqual(form["sequentialDownload"], "true")
+        self.assertEqual(form["firstLastPiecePrio"], "true")
+
+    def test_a_plain_push_leaves_the_flags_off(self):
+        form = self.push({})
+        self.assertNotIn("paused", form)
+        self.assertNotIn("stopped", form)
+        self.assertNotIn("sequentialDownload", form)
+        self.assertNotIn("firstLastPiecePrio", form)
+        self.assertNotIn("tags", form)
+
+
+class CategoriesTest(unittest.TestCase):
+    def test_categories_come_back_with_paths_and_the_default(self):
+        def answer(url, **_kwargs):
+            if url.endswith("/torrents/categories"):
+                return (
+                    200,
+                    '{"hentai": {"savePath": "/downloads/hentai"}}',
+                    {},
+                )
+            return 200, '{"save_path": "/downloads"}', {}
+
+        with mock.patch.object(
+            qbittorrent, "_login", return_value="cookie"
+        ), mock.patch.object(qbittorrent.net, "request", side_effect=answer):
+            result = qbittorrent.categories("http://qb:8080", "u", "p")
+        self.assertEqual(
+            result["categories"],
+            [{"name": "hentai", "savePath": "/downloads/hentai"}],
+        )
+        self.assertEqual(result["defaultPath"], "/downloads")
+
+
+if __name__ == "__main__":
+    unittest.main()

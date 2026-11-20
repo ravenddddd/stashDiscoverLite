@@ -4,6 +4,7 @@
   "keys": {
     "sources": { "type": "json", "default": [] },
     "scraperBackend": { "type": "json", "default": {} },
+    "downloadProfiles": { "type": "json", "default": [] },
     "overviewLayout": {
       "type": "json",
       "default": [
@@ -25,6 +26,7 @@
     "perfTrans": { "type": "bool", "default": true },
     "perfLib": { "type": "bool", "default": false },
     "imageCacheEnabled": { "type": "bool", "default": true },
+    "downloadShowChooser": { "type": "bool", "default": true },
     "trailerAutoplay": { "type": "bool", "default": true },
     "trailerMuted": { "type": "bool", "default": true },
     "indexerEnabled": {

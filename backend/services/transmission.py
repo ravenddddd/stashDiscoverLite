@@ -183,7 +183,7 @@ def remove(base_url, username, password, ids, delete_files=False):
     )
 
 
-def push(base_url, username, password, source, savepath=""):
+def push(base_url, username, password, source, savepath="", options=None):
     """Add one torrent; raises PluginError unless Transmission accepted it.
 
     The answer names the torrent (`torrent-added`, or `torrent-duplicate` when

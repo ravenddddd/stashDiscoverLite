@@ -15,6 +15,11 @@ import {
   runPluginOp,
 } from "@/api/plugin-op";
 import { readPluginSettings } from "@/config/plugin-settings";
+import {
+  downloadProfiles,
+  resolveDownloadProfile,
+} from "@/config/download-profiles";
+import { settingBool } from "@/config/settings-registry";
 import { relativeAge } from "@/lib/dates";
 import { integrationsOf } from "@/lib/integrations";
 import copyTextToClipboard from "copy-text-to-clipboard";
@@ -38,6 +43,8 @@ import {
   faMagnifyingGlass,
 } from "@/native/stash";
 import { React } from "@/ui/react";
+import { usePluginSettings } from "@/ui/use-plugin-settings";
+import { DownloadChoiceDialog } from "./download-choice";
 import { Tip } from "@/ui/tip";
 import {
   type ColumnKey,
@@ -251,7 +258,15 @@ function PushButton(props: {
   const [state, setState] = React.useState<"idle" | "pushing" | "ok" | "err">(
     "idle"
   );
-  const onClick = () => {
+  const [choosing, setChoosing] = React.useState(false);
+  const settings = usePluginSettings();
+  const showChooser = settingBool(settings, "downloadShowChooser");
+  const profiles = downloadProfiles(settings);
+  const resolved = resolveDownloadProfile(
+    settings,
+    props.scene?.endpoint ?? ""
+  );
+  const push = (profileId?: string) => {
     if (state !== "idle" && state !== "err") return;
     setState("pushing");
     runPluginOp<{ downloader?: string; tracked?: boolean }>({
@@ -262,6 +277,7 @@ function PushButton(props: {
       scene_id: props.scene?.sceneId ?? "",
       title: props.title ?? "",
       code: props.scene?.code ?? "",
+      profile_id: profileId ?? "",
     }).then(
       (result: { downloader?: string } | null | undefined) => {
         setState("ok");
@@ -282,6 +298,7 @@ function PushButton(props: {
       }
     );
   };
+  const onClick = () => push();
 
   // One download per scene: a live row locks the push, while search, copy and
   // the source link keep working.
@@ -306,17 +323,44 @@ function PushButton(props: {
     state === "ok" ? "success" : state === "err" ? "danger" : "primary";
 
   return (
-    <Tip label={label}>
-      <Button
-        size="sm"
-        variant={variant}
-        disabled={state === "pushing"}
-        aria-label={label}
-        onClick={onClick}
-      >
-        <Icon icon={faDownload} />
-      </Button>
-    </Tip>
+    <>
+      <span className="sdl-push-split">
+        <Tip label={label}>
+          <Button
+            size="sm"
+            variant={variant}
+            disabled={state === "pushing"}
+            aria-label={label}
+            className="sdl-push-main"
+            onClick={onClick}
+          >
+            <Icon icon={faDownload} />
+          </Button>
+        </Tip>
+        {showChooser ? (
+          <Button
+            size="sm"
+            variant={variant}
+            className="sdl-push-caret"
+            aria-label={t("dp.download.pushTitle")}
+            onClick={() => setChoosing(true)}
+          >
+            ▾
+          </Button>
+        ) : null}
+      </span>
+      {choosing ? (
+        <DownloadChoiceDialog
+          profiles={profiles}
+          initialId={resolved.profile.id}
+          onPick={(id) => {
+            setChoosing(false);
+            push(id);
+          }}
+          onClose={() => setChoosing(false)}
+        />
+      ) : null}
+    </>
   );
 }
 

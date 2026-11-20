@@ -46,7 +46,7 @@ class DownloaderProviderTest(unittest.TestCase):
         with mock.patch.object(qbittorrent, "push") as push:
             downloader.push(CFG, "magnet:?xt=abc", "/save")
         push.assert_called_once_with(
-            "http://qb:8080", "u", "p", "magnet:?xt=abc", "/save"
+            "http://qb:8080", "u", "p", "magnet:?xt=abc", "", None
         )
 
     def test_transmission_uses_its_own_values(self):

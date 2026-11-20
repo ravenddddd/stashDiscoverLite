@@ -285,6 +285,7 @@ OPS = {
     "catalog.scenes": (None, "catalog_scenes", {STASH}),
     "catalog.stream": ("backend.ops.streams", "stream", {STASH, SCRAPERS}),
     "catalog.latest": ("backend.ops.streams", "latest", {STASH, SCRAPERS}),
+    "downloader.categories": ("backend.ops.push", "categories", {STASH}),
     "catalog.search": ("backend.ops.source_search", "run", {STASH}),
     "backup.create": ("backend.ops.backup", "create", frozenset()),
     "backup.cleanup": ("backend.ops.backup", "cleanup", frozenset()),

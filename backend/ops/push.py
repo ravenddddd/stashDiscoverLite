@@ -6,12 +6,13 @@ save path, and the row records what the client answered. A scene with a live
 row is locked — one download at a time — and a retry overwrites the row.
 """
 
+import hashlib
 import os
 
 from ..core import protocol
 from ..core.errors import PluginError
 from ..core.settings import downloader_enabled, downloader_url
-from ..services import downloader, downloads_poll
+from ..services import downloader, downloads_poll, profiles
 from ..store import db, downloads, fields, schema
 
 
@@ -21,6 +22,12 @@ def _scene_key(ctx):
     if not endpoint or not scene_id:
         return "", ""
     return fields.stash_key(endpoint, scene_id), scene_id
+
+
+def categories(conn, _payload, _plugin_dir=None, stash=None):
+    """`downloader.categories` — the provider's categories and default path."""
+    cfg = stash.config() if stash is not None else {}
+    return downloader.categories(cfg)
 
 
 def run(ctx):
@@ -51,7 +58,9 @@ def run(ctx):
 
     title = protocol.safe_text(ctx.arg("title", "")).strip()
     code = protocol.safe_text(ctx.arg("code", "")).strip()
+    profile_id = protocol.safe_text(ctx.arg("profile_id", "")).strip()
     scene_key, scene_id = _scene_key(ctx)
+    endpoint = protocol.safe_text(ctx.arg("endpoint", "")).strip().lower()
 
     conn = None
     if scene_key:
@@ -71,36 +80,63 @@ def run(ctx):
             conn = None
 
     try:
-        # One folder per scene: it is the identity the ledger can match on
-        # when the client reports no hash, and the path the import step scans.
+        # The policy was resolved before the push so its qB half travels with
+        # the add call and its import half is written onto the ledger row:
+        # editing the policy later cannot change this download's fate.
+        chosen, _why = profiles.resolve(
+            cfg, endpoint, profile_id, downloader.name(cfg)
+        )
+        provider = downloader.name(cfg)
+        torrent_hash = downloader.torrent_hash_from_source(source)
+        # A push with no hash (a .torrent link on an older qB) is claimed by a
+        # short-lived tag; a magnet is tracked by its hash from the start.
+        claim_tag = ""
+        if not torrent_hash and scene_key:
+            claim_tag = "sdl-" + hashlib.sha1(
+                scene_key.encode("utf-8")
+            ).hexdigest()[:8]
+
+        options = {
+            "category": chosen.get("category", ""),
+            "tags": profiles.qb_tags(chosen, claim_tag),
+            "startNow": chosen.get("startNow", True),
+            "sequential": chosen.get("sequential", False),
+            "firstLast": chosen.get("firstLast", False),
+        }
+
+        # Transmission keeps the per-scene folder (its add call names the
+        # directory); qBittorrent's path comes from the category.
         folder = ""
-        if scene_key:
+        if provider != "qbittorrent" and scene_key:
             base = savepath.strip() or downloader.default_save_path(cfg)
             if base:
                 folder = os.path.join(
                     base, downloader.scene_folder(code or scene_id)
                 )
 
-        result = downloader.push(cfg, source, folder)
+        result = downloader.push(cfg, source, folder, options)
         result = result if isinstance(result, dict) else {}
-        torrent_hash = str(result.get("hash") or "").strip() or (
-            downloader.torrent_hash_from_source(source)
-        )
+        torrent_hash = str(result.get("hash") or "").strip() or torrent_hash
         torrent_id = str(result.get("id") or "").strip()
         status = "downloading" if torrent_hash else "untracked"
+        if torrent_hash:
+            # The claim tag did its job (or was never needed): drop it from the
+            # row so the poller does not look for it.
+            claim_tag = claim_tag
 
         if conn is not None:
             downloads_poll.wake(ctx.plugin_dir)
             downloads.record(
                 conn,
                 scene_key,
-                downloader.name(cfg),
+                provider,
                 source,
                 title,
-                folder,
+                "" if provider == "qbittorrent" else folder,
                 torrent_hash,
                 torrent_id,
                 status,
+                profiles.row_policy(chosen, claim_tag),
             )
         return {
             "mode": "push_download",
@@ -110,6 +146,7 @@ def run(ctx):
             "tracked": bool(torrent_hash),
             "torrent_hash": torrent_hash,
             "status": status,
+            "profile": chosen.get("name", ""),
         }
     finally:
         if conn is not None:

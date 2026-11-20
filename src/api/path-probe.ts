@@ -32,11 +32,14 @@ export interface PathProbeResult {
 
 export async function probeDownloadPath(
   stashPath: string,
-  options: { skipTest?: boolean } = {}
+  options: { skipTest?: boolean; downloaderPath?: string } = {}
 ): Promise<PathProbeResult> {
   return runPluginOp<PathProbeResult>({
     mode: "path_probe",
     stash_path: stashPath,
     ...(options.skipTest ? { skip_test: true } : {}),
+    ...(options.downloaderPath
+      ? { downloader_path: options.downloaderPath }
+      : {}),
   });
 }

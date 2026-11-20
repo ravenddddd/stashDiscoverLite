@@ -128,8 +128,8 @@ class PushLedgerTest(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.dir = self._tmp.name
 
-    def run_push(self, args, pushed=None, default_path="/downloads"):
-        ctx = PushCtx(self.dir, CFG, args)
+    def run_push(self, args, pushed=None, default_path="/downloads", cfg=None):
+        ctx = PushCtx(self.dir, cfg if cfg is not None else CFG, args)
         with mock.patch.object(
             downloader, "default_save_path", return_value=default_path
         ), mock.patch.object(
@@ -170,10 +170,78 @@ class PushLedgerTest(unittest.TestCase):
         )
         self.assertEqual(row["title"], "ABC-002 · Messy Massage")
 
-    def test_the_torrent_gets_a_folder_of_its_own(self):
+    def test_a_policy_is_resolved_written_onto_the_row_and_sent(self):
+        import json
+
+        cfg = {
+            **CFG,
+            "downloadProfiles": json.dumps(
+                [
+                    {
+                        "id": "hentai",
+                        "name": "Hentai",
+                        "category": "hentai",
+                        "tags": "sdl",
+                        "sources": [ENDPOINT],
+                        "pathFrom": "/dl/hentai",
+                        "pathTo": "/media/hentai",
+                        "groupId": "g1",
+                        "groupName": "Winter",
+                        "tagIds": ["t1", "t2"],
+                        "sequential": True,
+                    }
+                ]
+            ),
+        }
+        push, _result = self.run_push(self.scene_args(), cfg=cfg)
+        options = push.call_args[0][3]
+        self.assertEqual(options["category"], "hentai")
+        self.assertIn("sdl", options["tags"])
+        self.assertTrue(options["sequential"])
+        row = self.row()
+        self.assertEqual(row["profile"], "Hentai")
+        self.assertEqual(row["path_from"], "/dl/hentai")
+        self.assertEqual(row["group_id"], "g1")
+        self.assertEqual(json.loads(row["tag_ids"]), ["t1", "t2"])
+
+    def test_a_link_push_carries_a_claim_tag(self):
+        # No hash is known yet, so the row is claimed by a short-lived tag.
+        push, result = self.run_push(
+            {**self.scene_args(), "magnet": "", "link": "http://j/x.torrent"}
+        )
+        self.assertFalse(result["tracked"])
+        options = push.call_args[0][3]
+        claim = [tag for tag in options["tags"] if tag.startswith("sdl-")]
+        self.assertEqual(len(claim), 1)
+        self.assertEqual(self.row()["claim_tag"], claim[0])
+
+    def test_qbittorrent_gets_no_save_path_its_category_decides(self):
+        # autoTMM is always on: the category (or qB's default) chooses the
+        # path, so the push names no folder and the row records none until the
+        # poll reads the torrent's content path.
         push, _result = self.run_push(self.scene_args())
+        self.assertEqual(push.call_args[0][2], "")
+        self.assertEqual(self.row()["save_path"], "")
+
+    def test_transmission_keeps_the_per_scene_folder(self):
+        ctx = PushCtx(
+            self.dir,
+            {
+                **CFG,
+                "downloaderType": "transmission",
+                "transmissionUrl": "http://t:9091/",
+            },
+            self.scene_args(),
+        )
+        with mock.patch.object(
+            downloader, "default_save_path", return_value="/downloads"
+        ), mock.patch.object(
+            downloader, "push", return_value={"hash": "abc"}
+        ) as push:
+            push_ops.run(ctx)
         folder = push.call_args[0][2]
         self.assertEqual(folder, os.path.join("/downloads", "sdl-ABC-002"))
+        self.assertEqual(self.row()["save_path"], folder)
 
     def test_a_second_push_for_the_same_scene_is_refused(self):
         self.run_push(self.scene_args())
