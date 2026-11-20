@@ -80,35 +80,52 @@ def run(ctx):
             conn = None
 
     try:
-        # The policy was resolved before the push so its qB half travels with
-        # the add call and its import half is written onto the ledger row:
-        # editing the policy later cannot change this download's fate.
+        # The policy was resolved before the push so its provider half
+        # travels with the add call and its import half is written onto the
+        # ledger row: editing the policy later cannot change this fate.
         chosen, _why = profiles.resolve(
             cfg, endpoint, profile_id, downloader.name(cfg)
         )
         provider = downloader.name(cfg)
         torrent_hash = downloader.torrent_hash_from_source(source)
-        # A push with no hash (a .torrent link on an older qB) is claimed by a
-        # short-lived tag; a magnet is tracked by its hash from the start.
+        # The claim tag is qB's: Transmission's add call always names the
+        # torrent, so a row is never left without its hash.
         claim_tag = ""
-        if not torrent_hash and scene_key:
+        if provider == "qbittorrent" and not torrent_hash and scene_key:
             claim_tag = "sdl-" + hashlib.sha1(
                 scene_key.encode("utf-8")
             ).hexdigest()[:8]
 
         options = {
-            "category": chosen.get("category", ""),
-            "tags": profiles.qb_tags(chosen, claim_tag),
             "startNow": chosen.get("startNow", True),
             "sequential": chosen.get("sequential", False),
-            "firstLast": chosen.get("firstLast", False),
         }
+        if provider == "qbittorrent":
+            options.update(
+                {
+                    "category": chosen.get("category", ""),
+                    "tags": profiles.qb_tags(chosen, claim_tag),
+                    "firstLast": chosen.get("firstLast", False),
+                }
+            )
+        else:
+            # Transmission calls its free tags labels; there is no first/last
+            # piece priority to send.
+            options["labels"] = [
+                tag.strip()
+                for tag in str(chosen.get("tags") or "").split(",")
+                if tag.strip()
+            ]
 
         # Transmission keeps the per-scene folder (its add call names the
         # directory); qBittorrent's path comes from the category.
         folder = ""
         if provider != "qbittorrent" and scene_key:
-            base = savepath.strip() or downloader.default_save_path(cfg)
+            base = (
+                str(chosen.get("downloadDir") or "").strip()
+                or savepath.strip()
+                or downloader.default_save_path(cfg)
+            )
             if base:
                 folder = os.path.join(
                     base, downloader.scene_folder(code or scene_id)

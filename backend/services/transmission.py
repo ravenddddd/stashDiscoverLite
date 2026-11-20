@@ -252,6 +252,18 @@ def push(base_url, username, password, source, savepath="", options=None):
         args["filename"] = text
     if savepath:
         args["download-dir"] = savepath
+    options = options or {}
+    if options.get("startNow") is False:
+        args["paused"] = True
+    if options.get("sequential"):
+        args["sequentialDownload"] = True
+    labels = [
+        str(label).strip()
+        for label in (options.get("labels") or [])
+        if str(label or "").strip()
+    ]
+    if labels:
+        args["labels"] = labels
     status, body = call(
         base_url,
         username,

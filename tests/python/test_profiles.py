@@ -96,6 +96,11 @@ class ProfilesTest(unittest.TestCase):
         self.assertEqual(profiles.qb_tags({"tags": "sdl-abc123"}, "sdl-abc123"),
                          ["sdl-abc123"])
 
+    def test_a_transmission_directory_is_kept(self):
+        cfg = cfg_with({"name": "TV", "downloadDir": "/dl/tv"})
+        profile = profiles.find(cfg, "TV")
+        self.assertEqual(profile["downloadDir"], "/dl/tv")
+
     def test_the_row_snapshot_keeps_the_import_actions(self):
         snapshot = profiles.row_policy(
             {
@@ -121,6 +126,7 @@ class ProfilesTest(unittest.TestCase):
         self.assertEqual(profile["sequential"], False)
         self.assertEqual(profile["tagIds"], [])
         self.assertEqual(profile["sources"], [])
+        self.assertEqual(profile["downloadDir"], "")
 
 
 if __name__ == "__main__":

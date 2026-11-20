@@ -204,6 +204,33 @@ class PushLedgerTest(unittest.TestCase):
         self.assertEqual(row["group_id"], "g1")
         self.assertEqual(json.loads(row["tag_ids"]), ["t1", "t2"])
 
+    def test_a_transmission_profile_names_its_download_directory(self):
+        import json
+
+        cfg = {
+            **CFG,
+            "downloaderType": "transmission",
+            "transmissionUrl": "http://t:9091",
+            "downloadProfiles": json.dumps(
+                [
+                    {
+                        "id": "tv",
+                        "name": "TV",
+                        "sources": [ENDPOINT],
+                        "downloadDir": "/dl/tv",
+                        "tags": "tv",
+                        "startNow": False,
+                    }
+                ]
+            ),
+        }
+        push, _result = self.run_push(self.scene_args(), cfg=cfg)
+        folder = push.call_args[0][2]
+        self.assertEqual(folder, os.path.join("/dl/tv", "sdl-ABC-002"))
+        options = push.call_args[0][3]
+        self.assertEqual(options["labels"], ["tv"])
+        self.assertIs(options["startNow"], False)
+
     def test_a_link_push_carries_a_claim_tag(self):
         # No hash is known yet, so the row is claimed by a short-lived tag.
         push, result = self.run_push(

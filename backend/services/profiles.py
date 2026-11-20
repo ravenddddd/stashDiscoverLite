@@ -54,6 +54,7 @@ def _normalise(raw):
         # is the only record the editor never deletes.
         "builtin": profile_id == BUILTIN_ID or bool(raw.get("builtin")),
         "category": _text(raw.get("category")),
+        "downloadDir": _text(raw.get("downloadDir")),
         "tags": _text(raw.get("tags")),
         "startNow": _flag(raw.get("startNow"), True),
         "sequential": _flag(raw.get("sequential"), False),
@@ -79,6 +80,7 @@ def _builtin(cfg, provider):
         "name": "Default",
         "builtin": True,
         "category": "",
+        "downloadDir": "",
         "tags": "",
         "startNow": True,
         "sequential": False,

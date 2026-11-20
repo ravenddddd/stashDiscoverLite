@@ -66,6 +66,7 @@ function serialise(
     name: profile.name,
     builtin: profile.builtin,
     category: profile.category,
+    downloadDir: profile.downloadDir,
     tags: profile.tags,
     startNow: profile.startNow,
     sequential: profile.sequential,
@@ -212,7 +213,11 @@ function DownloadPoliciesDialog(props: {
     return found?.savePath || defaultPath;
   };
 
-  const mappingFrom = categoryPathFor(current?.category ?? "");
+  // qB's path comes from its category; Transmission names a directory, and
+  // an empty one means the session default.
+  const mappingFrom = isQb
+    ? categoryPathFor(current?.category ?? "")
+    : current?.downloadDir || defaultPath;
   const tested = probe;
   // The failure's sentence is the badge's hint: the same wording the import
   // path setting uses, so one probe reads the same in both places.
@@ -220,19 +225,17 @@ function DownloadPoliciesDialog(props: {
     tested && !tested.ok ? (resultText(tested)?.text ?? "") : "";
 
   /**
-   * Tests the pair. Taking the category as an argument lets a category change
-   * test the new path at once, before the state update lands.
+   * Tests the pair. Taking the downloader path as an argument lets a category
+   * or directory change test the new path before the state update lands.
    */
   const runProbe = (
-    category = current?.category ?? "",
+    downloaderPath = mappingFrom,
     stashPath = current?.pathTo ?? ""
   ): void => {
     if (!stashPath) return;
     setTesting(true);
     setProbe(null);
-    probeDownloadPath(stashPath, {
-      downloaderPath: categoryPathFor(category),
-    })
+    probeDownloadPath(stashPath, { downloaderPath })
       .then((result) => {
         setProbe(result);
         if (result.ok && result.downloader_path && result.stash_path) {
@@ -326,6 +329,7 @@ function DownloadPoliciesDialog(props: {
                     name: t("dp.download.newProfile"),
                     builtin: false,
                     category: "",
+                    downloadDir: "",
                     tags: "",
                     startNow: true,
                     sequential: false,
@@ -391,17 +395,40 @@ function DownloadPoliciesDialog(props: {
                           update({ category: value });
                           // The downloader path comes from the category, so a
                           // change is tested at once — if a Stash side is set.
-                          if (current?.pathTo) runProbe(value);
+                          if (current?.pathTo) {
+                            runProbe(categoryPathFor(value));
+                          }
                         }}
                       />
                     </label>
-                  ) : null}
+                  ) : (
+                    <label className="sdl-dp-label">
+                      {t("dp.download.downloadDir")}
+                      <FormControl
+                        className="input-control"
+                        value={current.downloadDir}
+                        placeholder={t("dp.download.downloadDirHint")}
+                        onChange={(event: Event) => {
+                          const value = (event.target as HTMLInputElement)
+                            .value;
+                          update({ downloadDir: value });
+                          if (current?.pathTo) {
+                            runProbe(value || defaultPath);
+                          }
+                        }}
+                      />
+                    </label>
+                  )}
                   <label className="sdl-dp-label">
-                    {t("dp.download.qbTags")}
+                    {isQb ? t("dp.download.qbTags") : t("dp.download.labels")}
                     <FormControl
                       className="input-control"
                       value={current.tags}
-                      placeholder={t("dp.download.qbTagsHint")}
+                      placeholder={
+                        isQb
+                          ? t("dp.download.qbTagsHint")
+                          : t("dp.download.labelsHint")
+                      }
                       onChange={(event: Event) =>
                         update({
                           tags: (event.target as HTMLInputElement).value,
@@ -409,24 +436,24 @@ function DownloadPoliciesDialog(props: {
                       }
                     />
                   </label>
-                  {isQb ? (
-                    <div className="sdl-dp-toggles">
-                      <label>
-                        <Switch
-                          id="sdl-dp-start"
-                          checked={current.startNow}
-                          onChange={(on) => update({ startNow: on })}
-                        />
-                        {t("dp.download.startNow")}
-                      </label>
-                      <label>
-                        <Switch
-                          id="sdl-dp-seq"
-                          checked={current.sequential}
-                          onChange={(on) => update({ sequential: on })}
-                        />
-                        {t("dp.download.sequential")}
-                      </label>
+                  <div className="sdl-dp-toggles">
+                    <label>
+                      <Switch
+                        id="sdl-dp-start"
+                        checked={current.startNow}
+                        onChange={(on) => update({ startNow: on })}
+                      />
+                      {t("dp.download.startNow")}
+                    </label>
+                    <label>
+                      <Switch
+                        id="sdl-dp-seq"
+                        checked={current.sequential}
+                        onChange={(on) => update({ sequential: on })}
+                      />
+                      {t("dp.download.sequential")}
+                    </label>
+                    {isQb ? (
                       <label>
                         <Switch
                           id="sdl-dp-first"
@@ -435,8 +462,8 @@ function DownloadPoliciesDialog(props: {
                         />
                         {t("dp.download.firstLast")}
                       </label>
-                    </div>
-                  ) : null}
+                    ) : null}
+                  </div>
 
                   <div className="sdl-dp-mapping">
                     <div>

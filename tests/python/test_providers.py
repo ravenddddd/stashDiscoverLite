@@ -46,7 +46,7 @@ class DownloaderProviderTest(unittest.TestCase):
         with mock.patch.object(qbittorrent, "push") as push:
             downloader.push(CFG, "magnet:?xt=abc", "/save")
         push.assert_called_once_with(
-            "http://qb:8080", "u", "p", "magnet:?xt=abc", "", None
+            "http://qb:8080", "u", "p", "magnet:?xt=abc", "/save", None
         )
 
     def test_transmission_uses_its_own_values(self):
@@ -60,7 +60,7 @@ class DownloaderProviderTest(unittest.TestCase):
         with mock.patch.object(transmission, "push") as push:
             downloader.push(cfg, "magnet:?xt=abc", "/save")
         push.assert_called_once_with(
-            "http://t:9091", "tu", "tp", "magnet:?xt=abc", "/save"
+            "http://t:9091", "tu", "tp", "magnet:?xt=abc", "/save", None
         )
 
     def test_an_unknown_provider_is_refused(self):

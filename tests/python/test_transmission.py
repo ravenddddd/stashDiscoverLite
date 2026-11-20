@@ -116,6 +116,26 @@ class TransmissionPushTest(unittest.TestCase):
             {"filename": "magnet:?xt=abc", "download-dir": "/downloads"},
         )
 
+    def test_the_policy_flags_and_labels_reach_the_add_call(self):
+        with mock.patch.object(
+            transmission.net,
+            "request",
+            return_value=(200, '{"result": "success"}', {}),
+        ) as request:
+            transmission.push(
+                "http://t:9091",
+                "",
+                "",
+                "magnet:?xt=abc",
+                "/dl",
+                {"startNow": False, "sequential": True, "labels": ["sdl"]},
+            )
+        args = json.loads(request.call_args.kwargs["data"])["arguments"]
+        self.assertEqual(args["download-dir"], "/dl")
+        self.assertTrue(args["paused"])
+        self.assertTrue(args["sequentialDownload"])
+        self.assertEqual(args["labels"], ["sdl"])
+
     def test_a_torrent_url_is_fetched_and_handed_over_as_bytes(self):
         # Transmission's own fetch cannot follow every indexer; the plugin
         # downloads the .torrent and passes metainfo instead of a URL.

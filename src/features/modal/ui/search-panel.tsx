@@ -260,10 +260,7 @@ function PushButton(props: {
   );
   const [choosing, setChoosing] = React.useState(false);
   const settings = usePluginSettings();
-  // Policies are qBittorrent's; Transmission has none to choose between.
-  const showChooser =
-    settingBool(settings, "downloadShowChooser") &&
-    settingText(settings, "downloaderType").toLowerCase() !== "transmission";
+  const showChooser = settingBool(settings, "downloadShowChooser");
   const profiles = downloadProfiles(settings);
   const resolved = resolveDownloadProfile(
     settings,
@@ -356,6 +353,7 @@ function PushButton(props: {
         <DownloadChoiceDialog
           profiles={profiles}
           initialId={resolved.profile.id}
+          provider={settingText(settings, "downloaderType").toLowerCase()}
           onPick={(id) => {
             setChoosing(false);
             push(id);

@@ -17,6 +17,8 @@ export interface DownloadProfile {
   builtin: boolean;
   /** qB classification; the download path comes from it (autoTMM is on). */
   category: string;
+  /** Transmission's base directory; empty falls back to its session default. */
+  downloadDir: string;
   /** Free qB tags, comma separated; they do not change behaviour. */
   tags: string;
   startNow: boolean;
@@ -61,6 +63,7 @@ export function normaliseProfile(raw: unknown): DownloadProfile | null {
     name,
     builtin: data.builtin === true,
     category: text(data.category),
+    downloadDir: text(data.downloadDir),
     tags: text(data.tags),
     startNow: flag(data.startNow, true),
     sequential: flag(data.sequential, false),
@@ -101,6 +104,7 @@ export function builtinProfile(
     name: "Default",
     builtin: true,
     category: "",
+    downloadDir: "",
     tags: "",
     startNow: true,
     sequential: false,

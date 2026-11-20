@@ -183,10 +183,7 @@ export function IntegrationSettingsSection(): unknown {
           )}
         </>
       ) : null}
-      {/* qB only: the policy fields (category, autoTMM, the three flags) have no
-          Transmission counterpart; what a policy carries for it is the path
-          mapping and import actions, which its own cards cover today. */}
-      {downloaderType === "qbittorrent" ? <DownloadPoliciesSetting /> : null}
+      <DownloadPoliciesSetting />
       {note ? <Setting heading="">{note}</Setting> : null}
     </SettingSection>
   );

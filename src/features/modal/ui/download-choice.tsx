@@ -19,11 +19,14 @@ import {
 import { React } from "@/ui/react";
 import type { DownloadProfile } from "@/config/download-profiles";
 
-function previewRows(profile: DownloadProfile): Array<[string, string]> {
+function previewRows(
+  profile: DownloadProfile,
+  isQb: boolean
+): Array<[string, string]> {
   const flags = [
     profile.startNow ? t("dp.download.startNow") : "",
     profile.sequential ? t("dp.download.sequential") : "",
-    profile.firstLast ? t("dp.download.firstLast") : "",
+    isQb && profile.firstLast ? t("dp.download.firstLast") : "",
   ].filter(Boolean);
   const actions: string[] = [];
   if (profile.groupName || profile.groupId) {
@@ -38,11 +41,16 @@ function previewRows(profile: DownloadProfile): Array<[string, string]> {
   }
   return [
     [
-      t("dp.download.category"),
-      profile.category || t("dp.download.categoryNone"),
+      isQb ? t("dp.download.category") : t("dp.download.downloadDir"),
+      isQb
+        ? profile.category || t("dp.download.categoryNone")
+        : profile.downloadDir || t("dp.download.downloadDirHint"),
     ],
     [t("dp.download.previewFlags"), flags.join(" · ") || "—"],
-    [t("dp.download.qbTags"), profile.tags || "—"],
+    [
+      isQb ? t("dp.download.qbTags") : t("dp.download.labels"),
+      profile.tags || "—",
+    ],
     [
       t("dp.download.mapping"),
       `${profile.pathFrom || "—"} → ${profile.pathTo || "—"}`,
@@ -54,6 +62,8 @@ function previewRows(profile: DownloadProfile): Array<[string, string]> {
 export function DownloadChoiceDialog(props: {
   profiles: readonly DownloadProfile[];
   initialId: string;
+  /** qB's half of a policy is shown differently from Transmission's. */
+  provider: string;
   onPick(profileId: string): void;
   onClose(): void;
 }): unknown {
@@ -88,12 +98,14 @@ export function DownloadChoiceDialog(props: {
         </FormControl>
         {profile ? (
           <div className="sdl-dp-preview">
-            {previewRows(profile).map(([label, value]) => (
-              <div key={label} className="sdl-dp-preview-row">
-                <span className="sdl-dp-preview-key">{label}</span>
-                <span className="sdl-dp-preview-value">{value}</span>
-              </div>
-            ))}
+            {previewRows(profile, props.provider !== "transmission").map(
+              ([label, value]) => (
+                <div key={label} className="sdl-dp-preview-row">
+                  <span className="sdl-dp-preview-key">{label}</span>
+                  <span className="sdl-dp-preview-value">{value}</span>
+                </div>
+              )
+            )}
           </div>
         ) : null}
         {profile && !profile.pathTo ? (

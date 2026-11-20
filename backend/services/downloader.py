@@ -53,11 +53,9 @@ def push(cfg, source, savepath="", options=None):
     in v1 and keeps taking the per-scene folder.
     """
     url, username, password = endpoint(cfg)
-    if name(cfg) == "qbittorrent":
-        return provider(cfg).push(
-            url, username, password, source, "", options
-        )
-    return provider(cfg).push(url, username, password, source, savepath)
+    return provider(cfg).push(
+        url, username, password, source, savepath, options
+    )
 
 
 def categories(cfg):
