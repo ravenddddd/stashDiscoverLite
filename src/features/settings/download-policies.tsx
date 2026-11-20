@@ -142,6 +142,9 @@ function DownloadPoliciesDialog(props: {
   // folder — the failure this dialog used to show right after opening.
   const [pathsReady, setPathsReady] = React.useState(false);
   const [picking, setPicking] = React.useState(false);
+  // Transmission has no listing call, so its test is a confirmation rather
+  // than a probe: the pair is stored as entered, and the dialog says so.
+  const [asking, setAsking] = React.useState(false);
   const [probe, setProbe] = React.useState<PathProbeResult | null>(null);
   const [testing, setTesting] = React.useState(false);
   const provider = settingText(props.settings, "downloaderType").toLowerCase();
@@ -235,12 +238,15 @@ function DownloadPoliciesDialog(props: {
    */
   const runProbe = (
     downloaderPath = mappingFrom,
-    stashPath = current?.pathTo ?? ""
+    stashPath = current?.pathTo ?? "",
+    // Only Transmission asks for this: it has no listing call to read the
+    // marker back with, so the pair is saved unverified after a confirmation.
+    skipTest = false
   ): void => {
     if (!stashPath || !pathsReady) return;
     setTesting(true);
     setProbe(null);
-    probeDownloadPath(stashPath, { downloaderPath })
+    probeDownloadPath(stashPath, { downloaderPath, skipTest })
       .then((result) => {
         setProbe(result);
         if (result.ok && result.downloader_path && result.stash_path) {
@@ -274,7 +280,9 @@ function DownloadPoliciesDialog(props: {
       aria-label={failureText || undefined}
     >
       {tested?.ok
-        ? t("dp.download.mappingSaved")
+        ? tested.tested === false
+          ? t("dp.download.mappingSkipped")
+          : t("dp.download.mappingSaved")
         : tested && !tested.ok
           ? t("dp.download.mappingFailed")
           : t("dp.download.mappingUntested")}
@@ -421,12 +429,14 @@ function DownloadPoliciesDialog(props: {
                         value={current.downloadDir}
                         placeholder={t("dp.download.downloadDirHint")}
                         onChange={(event: Event) => {
-                          const value = (event.target as HTMLInputElement)
-                            .value;
-                          update({ downloadDir: value });
-                          if (pathsReady && current?.pathTo) {
-                            runProbe(value || defaultPath);
-                          }
+                          // Transmission cannot verify its own side, so a
+                          // directory change only clears the old answer: the
+                          // pair in front of the reader is now a new one.
+                          update({
+                            downloadDir: (event.target as HTMLInputElement)
+                              .value,
+                          });
+                          setProbe(null);
                         }}
                       />
                     </label>
@@ -503,7 +513,7 @@ function DownloadPoliciesDialog(props: {
                         variant="primary"
                         size="sm"
                         disabled={testing || !current.pathTo || !pathsReady}
-                        onClick={() => runProbe()}
+                        onClick={() => (isQb ? runProbe() : setAsking(true))}
                       >
                         {testing ? (
                           <Spinner animation="border" size="sm" />
@@ -592,6 +602,39 @@ function DownloadPoliciesDialog(props: {
           }}
           onClose={() => setPicking(false)}
         />
+      ) : null}
+      {asking ? (
+        <Modal
+          show
+          onHide={() => setAsking(false)}
+          centered
+          className="sdl-download-policies"
+        >
+          <ModalHeader
+            closeButton
+            closeLabel={t("dp.download.close")}
+            onHide={() => setAsking(false)}
+          >
+            <ModalTitle>{t("dp.download.skipTitle")}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <p>{t("dp.download.skipNote")}</p>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="secondary" onClick={() => setAsking(false)}>
+              {t("dp.download.cancel")}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setAsking(false);
+                runProbe(mappingFrom, current?.pathTo ?? "", true);
+              }}
+            >
+              {t("dp.download.skipConfirm")}
+            </Button>
+          </ModalFooter>
+        </Modal>
       ) : null}
     </>
   );
