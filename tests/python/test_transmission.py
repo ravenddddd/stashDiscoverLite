@@ -1,7 +1,10 @@
 """Transmission's RPC handshake, push and probe, against a fake transport."""
 
+import base64
+import email.message
 import json
 import unittest
+import urllib.error
 from unittest import mock
 
 from backend.core.errors import PluginError
@@ -47,6 +50,54 @@ class TransmissionCallTest(unittest.TestCase):
         )
 
 
+class FetchTorrentTest(unittest.TestCase):
+    def test_a_redirect_to_a_magnet_is_read_from_the_error(self):
+        # Python refuses a non-http(s) redirect before any redirect hook runs;
+        # the Location is what the answer has to carry, not an error.
+        headers = email.message.Message()
+        headers["Location"] = "magnet:?xt=urn:btih:abc&dn=x"
+        error = urllib.error.HTTPError(
+            "http://indexer/x", 302, "Found", headers, None
+        )
+        with mock.patch.object(
+            transmission.urllib.request, "urlopen", side_effect=error
+        ):
+            self.assertEqual(
+                transmission._fetch_torrent("http://indexer/x"),
+                ("magnet", "magnet:?xt=urn:btih:abc&dn=x"),
+            )
+
+    def test_a_plain_response_returns_the_torrent_bytes(self):
+        class Response:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def read(self, _size):
+                return b"d4:infoe"
+
+        with mock.patch.object(
+            transmission.urllib.request, "urlopen", return_value=Response()
+        ):
+            self.assertEqual(
+                transmission._fetch_torrent("http://indexer/x.torrent"),
+                ("torrent", b"d4:infoe"),
+            )
+
+    def test_an_http_error_without_a_magnet_is_raised(self):
+        headers = email.message.Message()
+        error = urllib.error.HTTPError(
+            "http://indexer/x", 404, "Not Found", headers, None
+        )
+        with mock.patch.object(
+            transmission.urllib.request, "urlopen", side_effect=error
+        ):
+            with self.assertRaises(urllib.error.HTTPError):
+                transmission._fetch_torrent("http://indexer/x")
+
+
 class TransmissionPushTest(unittest.TestCase):
     def test_a_magnet_and_save_path_are_sent(self):
         with mock.patch.object(
@@ -64,6 +115,62 @@ class TransmissionPushTest(unittest.TestCase):
             payload["arguments"],
             {"filename": "magnet:?xt=abc", "download-dir": "/downloads"},
         )
+
+    def test_a_torrent_url_is_fetched_and_handed_over_as_bytes(self):
+        # Transmission's own fetch cannot follow every indexer; the plugin
+        # downloads the .torrent and passes metainfo instead of a URL.
+        with mock.patch.object(
+            transmission,
+            "_fetch_torrent",
+            return_value=("torrent", b"d4:infod4:name1:xe"),
+        ), mock.patch.object(
+            transmission.net,
+            "request",
+            return_value=(200, '{"result": "success"}', {}),
+        ) as request:
+            transmission.push(
+                "http://t:9091",
+                "",
+                "",
+                "http://indexer/file.torrent",
+                "/downloads",
+            )
+        args = json.loads(request.call_args.kwargs["data"])["arguments"]
+        self.assertEqual(
+            args["metainfo"],
+            base64.b64encode(b"d4:infod4:name1:xe").decode("ascii"),
+        )
+        self.assertNotIn("filename", args)
+        self.assertEqual(args["download-dir"], "/downloads")
+
+    def test_a_redirect_to_a_magnet_is_sent_as_the_magnet(self):
+        magnet = "magnet:?xt=urn:btih:abc"
+        with mock.patch.object(
+            transmission, "_fetch_torrent", return_value=("magnet", magnet)
+        ), mock.patch.object(
+            transmission.net,
+            "request",
+            return_value=(200, '{"result": "success"}', {}),
+        ) as request:
+            transmission.push(
+                "http://t:9091", "", "", "http://indexer/redirect", ""
+            )
+        args = json.loads(request.call_args.kwargs["data"])["arguments"]
+        self.assertEqual(args["filename"], magnet)
+        self.assertNotIn("metainfo", args)
+
+    def test_a_failed_fetch_is_reported_with_its_reason(self):
+        with mock.patch.object(
+            transmission,
+            "_fetch_torrent",
+            side_effect=ValueError("not a torrent"),
+        ):
+            with self.assertRaises(PluginError) as caught:
+                transmission.push(
+                    "http://t:9091", "", "", "http://indexer/x.torrent", ""
+                )
+        self.assertEqual(caught.exception.code, "transmission.fetchFailed")
+        self.assertIn("not a torrent", caught.exception.params["detail"])
 
     def test_the_answer_names_the_torrent(self):
         body = (

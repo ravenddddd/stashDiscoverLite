@@ -650,6 +650,7 @@
   "server.transmission.authFailedHint": "ユーザー名とパスワードを確認してください。Transmission の認証が無効な場合は両方空欄で構いません。",
   "server.transmission.addFailed": "Transmission がトレントを拒否しました（HTTP {status}）：{detail}",
   "server.transmission.errorResponse": "Transmission がエラーを返しました：{description}",
+  "server.transmission.fetchFailed": "トレントを取得できませんでした：{detail}",
   "server.qb.addFailed": "qBittorrent が torrent を受け付けませんでした（HTTP {status}）：{detail}",
   "server.qb.actionFailed": "qBittorrent が操作を拒否しました（HTTP {status}）：{detail}",
   "server.downloads.actionMissing": "そのダウンロード記録はもうありません。",

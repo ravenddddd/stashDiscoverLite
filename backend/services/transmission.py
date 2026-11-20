@@ -8,12 +8,55 @@ the full RPC URL.
 
 import base64
 import json
+import urllib.error
+import urllib.request
 
 from ..adapters import net
 from ..core import log
 from ..core.errors import PluginError
 
 RPC_PATH = "/transmission/rpc"
+TORRENT_UA = "stashDiscoverLite/1.0"
+TORRENT_MAX_BYTES = 10 * 1024 * 1024
+
+
+def _fetch_torrent(url):
+    """("magnet", url) or ("torrent", bytes) for one download URL.
+
+    The URL is fetched by the plugin, not by Transmission: a redirect to a
+    magnet or an indexer that only answers a browser is something the client's
+    web fetch cannot follow, and the bytes can be handed over instead. Python
+    refuses a non-http(s) redirect before any redirect hook runs, so the
+    Location of that answer is read from the error itself.
+    """
+    request = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": TORRENT_UA,
+            "Accept": "application/x-bittorrent, application/octet-stream",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            data = response.read(TORRENT_MAX_BYTES + 1)
+    except urllib.error.HTTPError as exc:
+        location = ""
+        if exc.headers is not None:
+            location = str(
+                exc.headers.get("Location") or exc.headers.get("URI") or ""
+            ).strip()
+        if location and not location.lower().startswith(
+            ("http://", "https://", "ftp://")
+        ):
+            return "magnet", location
+        raise
+    if len(data) > TORRENT_MAX_BYTES:
+        raise ValueError("torrent too large")
+    if not data:
+        raise ValueError("empty torrent")
+    if not data.startswith(b"d"):
+        raise ValueError("not a torrent")
+    return "torrent", data
 
 
 def rpc_url(base_url):
@@ -189,7 +232,24 @@ def push(base_url, username, password, source, savepath="", options=None):
     The answer names the torrent (`torrent-added`, or `torrent-duplicate` when
     it was already there): its `hashString` is what the ledger records.
     """
-    args = {"filename": source}
+    text = str(source or "").strip()
+    args = {}
+    if text.lower().startswith("magnet:"):
+        # A real magnet is Transmission's to parse.
+        args["filename"] = text
+    elif text.lower().startswith(("http://", "https://")):
+        try:
+            kind, value = _fetch_torrent(text)
+        except Exception as exc:  # noqa: BLE001 - the answer names the reason
+            raise PluginError(
+                "transmission.fetchFailed", detail=str(exc)[:200]
+            ) from exc
+        if kind == "magnet":
+            args["filename"] = value
+        else:
+            args["metainfo"] = base64.b64encode(value).decode("ascii")
+    else:
+        args["filename"] = text
     if savepath:
         args["download-dir"] = savepath
     status, body = call(

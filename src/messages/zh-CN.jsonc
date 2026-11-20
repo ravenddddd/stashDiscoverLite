@@ -650,6 +650,7 @@
   "server.transmission.authFailedHint": "检查用户名和密码；Transmission 也可能没有开启认证，此时两项留空即可。",
   "server.transmission.addFailed": "Transmission 拒绝了这个种子（HTTP {status}）：{detail}",
   "server.transmission.errorResponse": "Transmission 返回错误：{description}",
+  "server.transmission.fetchFailed": "获取种子失败：{detail}",
   "server.qb.addFailed": "qBittorrent 添加任务失败（HTTP {status}）：{detail}",
   "server.qb.actionFailed": "qBittorrent 拒绝了操作（HTTP {status}）：{detail}",
   "server.downloads.actionMissing": "这条下载记录已经不存在。",

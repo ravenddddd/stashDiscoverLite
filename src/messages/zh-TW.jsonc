@@ -650,6 +650,7 @@
   "server.transmission.authFailedHint": "檢查使用者名稱和密碼；Transmission 也可能沒有開啟認證，此時兩項留空即可。",
   "server.transmission.addFailed": "Transmission 拒絕了這個種子（HTTP {status}）：{detail}",
   "server.transmission.errorResponse": "Transmission 傳回錯誤：{description}",
+  "server.transmission.fetchFailed": "取得種子失敗：{detail}",
   "server.qb.addFailed": "qBittorrent 新增任務失敗（HTTP {status}）：{detail}",
   "server.qb.actionFailed": "qBittorrent 拒絕了操作（HTTP {status}）：{detail}",
   "server.downloads.actionMissing": "這筆下載紀錄已經不存在。",

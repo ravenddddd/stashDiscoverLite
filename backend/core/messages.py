@@ -60,6 +60,7 @@ PARAMS = {
     "transmission.authFailed": ("status",),
     "transmission.authFailedHint": (),
     "transmission.addFailed": ("status", "detail"),
+    "transmission.fetchFailed": ("detail",),
     "transmission.errorResponse": ("description",),
     # Shared.
     "common.unreachable": ("host",),

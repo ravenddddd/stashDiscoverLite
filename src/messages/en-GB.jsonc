@@ -654,6 +654,7 @@
   "server.transmission.authFailedHint": "Check the username and password; Transmission may have authentication disabled — leave both empty then.",
   "server.transmission.addFailed": "Transmission rejected the torrent (HTTP {status}): {detail}",
   "server.transmission.errorResponse": "Transmission answered with an error: {description}",
+  "server.transmission.fetchFailed": "Could not fetch the torrent: {detail}",
   "server.qb.addFailed": "qBittorrent rejected the torrent (HTTP {status}): {detail}",
   "server.qb.actionFailed": "qBittorrent refused the action (HTTP {status}): {detail}",
   "server.downloads.actionMissing": "That download is no longer in the ledger.",
