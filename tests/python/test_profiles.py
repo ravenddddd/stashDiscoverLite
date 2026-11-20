@@ -96,6 +96,36 @@ class ProfilesTest(unittest.TestCase):
         self.assertEqual(profiles.qb_tags({"tags": "sdl-abc123"}, "sdl-abc123"),
                          ["sdl-abc123"])
 
+    def test_the_two_downloaders_policies_do_not_mix(self):
+        cfg = {
+            "downloaderType": "transmission",
+            "transmissionImportFrom": "/t-dl",
+            "transmissionImportTo": "t-data",
+            "downloadProfiles": json.dumps(
+                [
+                    {
+                        "id": "qb",
+                        "name": "QB",
+                        "provider": "qbittorrent",
+                        "sources": [SOURCE],
+                    },
+                    {
+                        "id": "tr",
+                        "name": "TR",
+                        "provider": "transmission",
+                        "sources": [SOURCE],
+                    },
+                ]
+            ),
+        }
+        only = profiles.all_profiles(cfg, "transmission")
+        self.assertEqual([item["id"] for item in only], [profiles.BUILTIN_ID, "tr"])
+        self.assertEqual(only[0]["pathFrom"], "/t-dl")
+        chosen, why = profiles.resolve(cfg, SOURCE, provider="transmission")
+        self.assertEqual((chosen["id"], why), ("tr", "source"))
+        chosen, _ = profiles.resolve(cfg, SOURCE, provider="qbittorrent")
+        self.assertEqual(chosen["id"], "qb")
+
     def test_a_transmission_directory_is_kept(self):
         cfg = cfg_with({"name": "TV", "downloadDir": "/dl/tv"})
         profile = profiles.find(cfg, "TV")

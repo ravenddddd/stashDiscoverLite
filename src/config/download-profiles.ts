@@ -15,6 +15,8 @@ export interface DownloadProfile {
   id: string;
   name: string;
   builtin: boolean;
+  /** The downloader this policy belongs to; the two lists never mix. */
+  provider: "qbittorrent" | "transmission";
   /** qB classification; the download path comes from it (autoTMM is on). */
   category: string;
   /** Transmission's base directory; empty falls back to its session default. */
@@ -62,6 +64,10 @@ export function normaliseProfile(raw: unknown): DownloadProfile | null {
     id,
     name,
     builtin: data.builtin === true,
+    provider:
+      text(data.provider).toLowerCase() === "transmission"
+        ? "transmission"
+        : "qbittorrent",
     category: text(data.category),
     downloadDir: text(data.downloadDir),
     tags: text(data.tags),
@@ -93,16 +99,27 @@ function storedProfiles(
   }
 }
 
+/** Which downloader's policies this install edits. */
+export function providerOf(
+  settings: Record<string, unknown> | null
+): "qbittorrent" | "transmission" {
+  return settingText(settings, "downloaderType").toLowerCase() ===
+    "transmission"
+    ? "transmission"
+    : "qbittorrent";
+}
+
 /** The fallback policy: the old per-provider pair, nothing else. */
 export function builtinProfile(
   settings: Record<string, unknown> | null
 ): DownloadProfile {
-  const type = settingText(settings, "downloaderType").toLowerCase();
-  const transmission = type === "transmission";
+  const provider = providerOf(settings);
+  const transmission = provider === "transmission";
   return {
     id: BUILTIN_ID,
     name: "Default",
     builtin: true,
+    provider,
     category: "",
     downloadDir: "",
     tags: "",
@@ -134,7 +151,10 @@ export function builtinProfile(
 export function downloadProfiles(
   settings: Record<string, unknown> | null
 ): DownloadProfile[] {
-  const stored = storedProfiles(settings);
+  const provider = providerOf(settings);
+  const stored = storedProfiles(settings).filter(
+    (profile) => profile.provider === provider
+  );
   const saved = stored.find((profile) => profile.id === BUILTIN_ID);
   const base = saved ? { ...saved, builtin: true } : builtinProfile(settings);
   return [base, ...stored.filter((profile) => profile.id !== BUILTIN_ID)];

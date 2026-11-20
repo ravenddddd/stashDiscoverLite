@@ -52,6 +52,26 @@ describe("download profiles", () => {
     );
   });
 
+  it("keeps the two downloaders' policies apart", () => {
+    const map = {
+      downloaderType: "transmission",
+      transmissionImportFrom: "/t-dl",
+      transmissionImportTo: "t-data",
+      downloadProfiles: JSON.stringify([
+        { id: "qb", name: "QB", provider: "qbittorrent", sources: [SOURCE] },
+        { id: "tr", name: "TR", provider: "transmission", sources: [SOURCE] },
+      ]),
+    };
+    const list = downloadProfiles(map);
+    expect(list.map((profile) => profile.id)).toEqual([BUILTIN_ID, "tr"]);
+    expect(list[0]?.pathFrom).toBe("/t-dl");
+    expect(resolveDownloadProfile(map, SOURCE).profile.id).toBe("tr");
+    expect(
+      resolveDownloadProfile({ ...map, downloaderType: "qbittorrent" }, SOURCE)
+        .profile.id
+    ).toBe("qb");
+  });
+
   it("resolves the source's owner, then the default", () => {
     const map = settings([
       { id: "hentai", name: "Hentai", sources: [SOURCE.toUpperCase()] },

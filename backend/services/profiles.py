@@ -50,6 +50,9 @@ def _normalise(raw):
     return {
         "id": profile_id,
         "name": name,
+        # Policies belong to one downloader: qB's category/flags and
+        # Transmission's directory/flags are not interchangeable.
+        "provider": _text(raw.get("provider")).lower() or "qbittorrent",
         # The default is built in even if an older save omitted the flag; it
         # is the only record the editor never deletes.
         "builtin": profile_id == BUILTIN_ID or bool(raw.get("builtin")),
@@ -79,6 +82,7 @@ def _builtin(cfg, provider):
         "id": BUILTIN_ID,
         "name": "Default",
         "builtin": True,
+        "provider": provider or "qbittorrent",
         "category": "",
         "downloadDir": "",
         "tags": "",
@@ -108,11 +112,21 @@ def _stored(cfg):
 
 
 def all_profiles(cfg, provider="qbittorrent"):
-    """Every policy, with the built-in default first (it always exists)."""
-    profiles = _stored(cfg)
+    """One downloader's policies, with its built-in default first.
+
+    The two downloaders' policies never mix: a qBittorrent policy's category
+    has no meaning to Transmission and vice versa, so each side sees only its
+    own list and its own fallback.
+    """
+    wanted = provider or "qbittorrent"
+    profiles = [
+        profile
+        for profile in _stored(cfg)
+        if profile["provider"] == wanted
+    ]
     if any(profile["id"] == BUILTIN_ID for profile in profiles):
         return profiles
-    return [_builtin(cfg, provider)] + profiles
+    return [_builtin(cfg, wanted)] + profiles
 
 
 def find(cfg, profile_id, provider="qbittorrent"):

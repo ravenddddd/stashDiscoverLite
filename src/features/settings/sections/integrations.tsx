@@ -21,7 +21,6 @@ import { React } from "@/ui/react";
 import { Setting, SettingSection } from "../fields/setting-section";
 import { IndexerStatus } from "../sources/indexer-status";
 import { DownloaderStatus } from "../sources/downloader-status";
-import { ImportPathSetting } from "../import/import-path";
 import { DownloadPoliciesSetting } from "../download-policies";
 import { Select, TextSetting } from "./controls";
 import { useSettingsForm } from "./form";
@@ -165,22 +164,6 @@ export function IntegrationSettingsSection(): unknown {
               onApply={(next) => save(downloader.pass, next)}
             />
           </Setting>
-          {/* qB's mapping now lives in its default download policy; this row
-              stays for Transmission, which has no policies yet. The pair is
-              still proven by the marker test before it saves. */}
-          {downloaderType === "qbittorrent" ? null : (
-            <Setting
-              heading={t("dp.settings.importMap")}
-              sub={t("dp.settings.importMapHint")}
-            >
-              <ImportPathSetting
-                provider={downloaderType}
-                stashPath={text("transmissionImportTo")}
-                mappedFrom={text("transmissionImportFrom")}
-                onSave={save}
-              />
-            </Setting>
-          )}
         </>
       ) : null}
       <DownloadPoliciesSetting />

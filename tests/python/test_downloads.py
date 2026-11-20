@@ -216,6 +216,7 @@ class PushLedgerTest(unittest.TestCase):
                     {
                         "id": "tv",
                         "name": "TV",
+                        "provider": "transmission",
                         "sources": [ENDPOINT],
                         "downloadDir": "/dl/tv",
                         "tags": "tv",
