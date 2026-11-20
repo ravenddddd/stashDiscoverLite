@@ -118,6 +118,20 @@ export function reactSelect():
     : null;
 }
 
+/**
+ * react-select's own pieces, such as `Option`.
+ *
+ * A select that draws a richer row than a label (a cover, a muted second
+ * line) swaps one component out and keeps the shipped one underneath, which
+ * is how Stash's own pickers do it.
+ */
+export function reactSelectComponents(): Record<string, unknown> | null {
+  const components = libraries()?.ReactSelect?.components;
+  return components && typeof components === "object"
+    ? (components as Record<string, unknown>)
+    : null;
+}
+
 /** Stash's Apollo namespace, which carries `ApolloLink`. */
 export function apolloLibraries(): Record<string, unknown> | undefined {
   return libraries()?.Apollo;

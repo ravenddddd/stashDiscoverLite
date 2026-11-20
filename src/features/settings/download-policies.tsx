@@ -47,9 +47,15 @@ import { Select, Switch } from "./sections/controls";
 interface GroupRow {
   id: string;
   name: string;
+  date?: string | null;
+  front_image_path?: string | null;
+  studio?: { name?: string } | null;
 }
 
-const GROUPS_QUERY = "query{findGroups(filter:{per_page:-1}){groups{id name}}}";
+// The picker draws what Stash's own group select draws: the cover, then the
+// name with the studio and the date under it.
+const GROUPS_QUERY =
+  "query{findGroups(filter:{per_page:-1}){groups{id name date front_image_path studio{name}}}}";
 const TAGS_QUERY = "query{findTags(filter:{per_page:-1}){tags{id name}}}";
 
 function copies(list: readonly DownloadProfile[]): DownloadProfile[] {
@@ -292,6 +298,9 @@ function DownloadPoliciesDialog(props: {
   const groupOptions: MultiOption[] = groups.map((group) => ({
     id: group.id,
     name: group.name,
+    image: group.front_image_path || undefined,
+    studio: group.studio?.name || undefined,
+    date: group.date || undefined,
   }));
   const tagOptions: MultiOption[] = tags.map((tag) => ({
     id: tag.id,

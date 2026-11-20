@@ -8,21 +8,41 @@
  * leaves the menu (react-select's default), and the input filters as it
  * types. An option another record owns is left out of the list.
  *
+ * An option may carry a cover and the muted lines Stash's group picker shows
+ * under the name (the studio, the date). Those rows are drawn with react-select's
+ * own `Option`, so hovering, focus and selection behave as they do natively.
+ * The selected chips stay plain names, exactly like the native picker.
+ *
  * A host without the library (a unit test, an older Stash) falls back to the
  * plain multiple `<select>` rather than rendering nothing.
  */
-import { FormControl, reactSelect } from "@/native/stash";
+import {
+  FormControl,
+  reactSelect,
+  reactSelectComponents,
+} from "@/native/stash";
 import { React } from "@/ui/react";
 
 export interface MultiOption {
   id: string;
   name: string;
+  /** A cover the Stash page can load itself; drawn ahead of the name. */
+  image?: string;
+  /** A muted line under the name, a group's studio. */
+  studio?: string;
+  /** A muted line under the name, a group's date. */
+  date?: string;
 }
 
 interface SelectOption {
   value: string;
   label: string;
+  image?: string;
+  studio?: string;
+  date?: string;
 }
+
+type OptionRenderer = (props: Record<string, unknown>) => unknown;
 
 export function MultiSelect(props: {
   options: ReadonlyArray<MultiOption>;
@@ -41,7 +61,13 @@ export function MultiSelect(props: {
   // picker only lists what this record may pick.
   const options: SelectOption[] = props.options
     .filter((option) => !props.disabledHint?.(option.id))
-    .map((option) => ({ value: option.id, label: option.name }));
+    .map((option) => ({
+      value: option.id,
+      label: option.name,
+      image: option.image,
+      studio: option.studio,
+      date: option.date,
+    }));
   const value: SelectOption[] = chosen.map((id) => ({
     value: id,
     label: byId.get(id)?.name ?? id,
@@ -75,6 +101,48 @@ export function MultiSelect(props: {
     );
   }
 
+  // A row with a cover (or a muted line) is drawn the way Stash's group
+  // picker draws it: the shipped `Option` keeps the hover, focus and
+  // selection, and only its content changes.
+  const NativeOption = reactSelectComponents()?.Option as
+    | OptionRenderer
+    | undefined;
+  const withDetails = options.some(
+    (option) => option.image || option.studio || option.date
+  );
+  const Option: OptionRenderer | null =
+    withDetails && NativeOption
+      ? (optionProps) => {
+          const option = (optionProps.data ?? {}) as SelectOption;
+          return React.createElement(NativeOption, {
+            ...optionProps,
+            children: (
+              <span className="sdl-msv-option">
+                <span className="sdl-msv-row">
+                  {option.image ? (
+                    <img
+                      className="sdl-msv-image"
+                      src={option.image}
+                      loading="lazy"
+                      alt=""
+                    />
+                  ) : null}
+                  <span className="sdl-msv-details">
+                    <span className="sdl-msv-title">{option.label}</span>
+                    {option.studio ? (
+                      <span className="sdl-msv-sub">{option.studio}</span>
+                    ) : null}
+                    {option.date ? (
+                      <span className="sdl-msv-sub">{option.date}</span>
+                    ) : null}
+                  </span>
+                </span>
+              </span>
+            ),
+          });
+        }
+      : null;
+
   return React.createElement(Select, {
     classNamePrefix: "react-select",
     isMulti: true,
@@ -85,7 +153,10 @@ export function MultiSelect(props: {
     placeholder: props.placeholder ?? "",
     options,
     value,
-    components: { IndicatorSeparator: (): unknown => null },
+    components: {
+      IndicatorSeparator: (): unknown => null,
+      ...(Option ? { Option } : {}),
+    },
     onChange: (next: unknown) => {
       const picked = (Array.isArray(next) ? next : []) as SelectOption[];
       apply(picked.map((option) => option.value));
