@@ -133,4 +133,36 @@ describe("the scene card's popover row", () => {
     expect(popovers).not.toBeNull();
     expect(popovers?.querySelector(".sdl-card-decision")).toBeNull();
   });
+
+  it("names the preview mark with a tooltip", () => {
+    const container = render(
+      React.createElement(SceneCard, {
+        view: buildSceneCardView(
+          {
+            scene: {
+              id: "s2",
+              title: "T",
+              code: "",
+              details: "",
+              release_date: "2026-12-01",
+              duration: 3600,
+              urls: [],
+              studio: { id: "st", name: "Studio" },
+              performers: [],
+              tags: [],
+              images: [],
+            },
+          },
+          { zoom: 0, showIgnored: false, ignored: false, today: "2026-01-01" }
+        ),
+        endpoint: "https://box.test/graphql",
+      })
+    ).container;
+    const mark = container.querySelector(".sdl-card-decision");
+    expect(mark).not.toBeNull();
+    // jsdom has no fine pointer, so Tip falls back to the title attribute.
+    expect(mark?.querySelector("button")?.getAttribute("title")).toBe(
+      "Preview"
+    );
+  });
 });

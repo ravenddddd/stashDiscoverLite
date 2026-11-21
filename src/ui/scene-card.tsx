@@ -29,8 +29,6 @@ import {
   Button,
   ButtonGroup,
   Icon,
-  OverlayTrigger,
-  Tooltip,
   faCalendarDays,
   faCloud,
   faEyeSlash,
@@ -40,6 +38,7 @@ import {
 } from "@/native/stash";
 import { StudioOverlay } from "@/native/StudioOverlay";
 import { TruncatedText } from "@/native/TruncatedText";
+import { Tip } from "@/ui/tip";
 import { GridCard } from "@/native/GridCard";
 import { SceneCardImage } from "@/native/SceneCardImage";
 import { SceneCover } from "./scene-cover";
@@ -228,15 +227,14 @@ function CardPopovers(props: {
           </HoverPopover>
         ) : null}
         {props.upcoming ? (
-          // The decision marks' own shape: a quiet square beside the counts.
+          // The decision marks' own shape: a quiet square beside the counts,
+          // with a Tip the way every icon-only control draws one.
           <div className="sdl-card-decision">
-            <Button
-              variant="primary"
-              className="minimal"
-              aria-label={props.upcoming}
-            >
-              <Icon icon={faCalendarDays} />
-            </Button>
+            <Tip label={props.upcoming} placement="bottom">
+              <Button className="minimal" aria-label={props.upcoming}>
+                <Icon icon={faCalendarDays} />
+              </Button>
+            </Tip>
           </div>
         ) : null}
         {/*
@@ -249,17 +247,11 @@ function CardPopovers(props: {
         */}
         {view.decision ? (
           <div className="sdl-card-decision">
-            <OverlayTrigger
+            <Tip
+              label={t(
+                view.decision === "ignored" ? "card.ignored" : "modal.wanted"
+              )}
               placement="bottom"
-              overlay={
-                <Tooltip id="sdl-decision-tooltip">
-                  {t(
-                    view.decision === "ignored"
-                      ? "card.ignored"
-                      : "modal.wanted"
-                  )}
-                </Tooltip>
-              }
             >
               <Button
                 className="minimal"
@@ -273,7 +265,7 @@ function CardPopovers(props: {
                   icon={view.decision === "ignored" ? faEyeSlash : faStar}
                 />
               </Button>
-            </OverlayTrigger>
+            </Tip>
           </div>
         ) : null}
       </ButtonGroup>
