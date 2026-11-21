@@ -48,7 +48,6 @@ export interface SceneCardView {
   images: string[];
   /** Source pill text; empty when there is only one source. */
   boxBadge: string;
-  ignoredBadge: boolean;
   previewBadge: boolean;
   /** Wanted or ignored: the card's popover row says so with an icon. */
   decision: "wanted" | "ignored" | null;
@@ -92,7 +91,6 @@ export function buildSceneCardView(
       .filter((tag) => Boolean(tag.id || tag.name)),
     images,
     boxBadge: context.sourceCount > 1 ? (item.boxName ?? "") : "",
-    ignoredBadge: context.showIgnored && context.ignored,
     previewBadge: !!scene.release_date && scene.release_date > today,
     decision:
       context.decision ??

@@ -310,9 +310,6 @@ export function SceneCard(props: SceneCardProps): unknown {
           {view.boxBadge ? (
             <span className="sdl-overlay-box">{view.boxBadge}</span>
           ) : null}
-          {view.ignoredBadge ? (
-            <span className="sdl-overlay-ignored">{t("card.ignored")}</span>
-          ) : null}
           {upcomingMark ? (
             // Stash's corner ribbon, the shape its rating banner is drawn
             // with: the preview's own badge was a fifth visual language over

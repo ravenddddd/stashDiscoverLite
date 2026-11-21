@@ -58,7 +58,6 @@ describe("buildSceneCardView", () => {
       tags: [{ id: "t1", name: "Tag" }],
       images: ["https://img/1.jpg"],
       boxBadge: "",
-      ignoredBadge: false,
       decision: null,
       previewBadge: false,
     });
@@ -105,13 +104,5 @@ describe("buildSceneCardView", () => {
         context
       ).previewBadge
     ).toBe(false);
-  });
-
-  it("marks the ignored badge only while ignored scenes are shown", () => {
-    const view = buildSceneCardView(
-      { scene: scene() },
-      { ...context, showIgnored: true, ignored: true }
-    );
-    expect(view.ignoredBadge).toBe(true);
   });
 });
