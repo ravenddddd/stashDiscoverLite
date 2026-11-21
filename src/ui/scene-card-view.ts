@@ -11,13 +11,11 @@ import { formatDuration } from "@/lib/format";
 
 export interface SceneCardInput {
   scene: BoxScene;
-  boxName?: string;
   images?: Array<{ url: string }>;
 }
 
 export interface SceneCardContext {
   zoom: number;
-  sourceCount: number;
   showIgnored: boolean;
   ignored: boolean;
   /** This session's decision for the scene, if it has one. */
@@ -46,8 +44,6 @@ export interface SceneCardView {
   performers: SceneCardPerformer[];
   tags: Array<{ id: string; name: string }>;
   images: string[];
-  /** Source pill text; empty when there is only one source. */
-  boxBadge: string;
   previewBadge: boolean;
   /** Wanted or ignored: the card's popover row says so with an icon. */
   decision: "wanted" | "ignored" | null;
@@ -90,7 +86,6 @@ export function buildSceneCardView(
       .map((tag) => ({ id: String(tag?.id ?? ""), name: tag?.name ?? "" }))
       .filter((tag) => Boolean(tag.id || tag.name)),
     images,
-    boxBadge: context.sourceCount > 1 ? (item.boxName ?? "") : "",
     previewBadge: !!scene.release_date && scene.release_date > today,
     decision:
       context.decision ??

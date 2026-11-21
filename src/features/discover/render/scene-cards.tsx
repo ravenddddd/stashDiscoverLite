@@ -31,7 +31,6 @@ function viewFor(item: SceneItem) {
     item as unknown as Parameters<typeof buildSceneCardView>[0],
     {
       zoom: 0,
-      sourceCount: 1,
       showIgnored: false,
       ignored: false,
       decision: kindOf(

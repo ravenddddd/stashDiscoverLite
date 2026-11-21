@@ -103,23 +103,6 @@ body.sdl-modal-metrics.modal-open {
 .sdl-card-grid .scene-card:hover .scene-specs-overlay { opacity: 1; }
 .sdl-card-grid .scene-card:hover .studio-overlay { opacity: 0.75; }
 .sdl-card-grid .studio-overlay { font-size: 12px; }
-.sdl-overlay-box {
-  position: absolute;
-  bottom: 1rem;
-  left: 0.7rem;
-  z-index: 9;
-  background: rgba(12, 166, 120, 0.92);
-  color: #fff;
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 3px;
-  max-width: 55%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  pointer-events: none;
-}
 .sdl-card-grid .scene-card.sdl-scene-card .card-section .card-popovers {
   display: flex !important;
 }

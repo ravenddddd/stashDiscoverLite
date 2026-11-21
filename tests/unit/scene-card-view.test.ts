@@ -31,7 +31,6 @@ function scene(overrides: Partial<BoxScene> = {}): BoxScene {
 
 const context = {
   zoom: 2,
-  sourceCount: 1,
   showIgnored: false,
   ignored: false,
   today: "2026-01-01",
@@ -39,9 +38,7 @@ const context = {
 
 describe("buildSceneCardView", () => {
   it("maps the card's fields", () => {
-    expect(
-      buildSceneCardView({ scene: scene(), boxName: "Box" }, context)
-    ).toEqual({
+    expect(buildSceneCardView({ scene: scene() }, context)).toEqual({
       zoom: 2,
       title: "Title",
       code: "ABC-001",
@@ -57,7 +54,6 @@ describe("buildSceneCardView", () => {
       ],
       tags: [{ id: "t1", name: "Tag" }],
       images: ["https://img/1.jpg"],
-      boxBadge: "",
       decision: null,
       previewBadge: false,
     });
@@ -77,18 +73,6 @@ describe("buildSceneCardView", () => {
       buildSceneCardView({ scene: scene({ title: "", code: "" }) }, context)
         .title
     ).toBe("");
-  });
-
-  it("shows the source pill only with several sources", () => {
-    expect(
-      buildSceneCardView(
-        { scene: scene(), boxName: "Box" },
-        {
-          ...context,
-          sourceCount: 2,
-        }
-      ).boxBadge
-    ).toBe("Box");
   });
 
   it("marks a future release as a preview", () => {

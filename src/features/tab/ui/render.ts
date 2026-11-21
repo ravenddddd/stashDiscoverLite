@@ -68,7 +68,6 @@ export function renderTabContent(): void {
     selected: selectionHas(entry),
     view: buildSceneCardView(entry, {
       zoom: _state.zoom,
-      sourceCount: (_state.queryBoxes || []).length,
       showIgnored: _state.sceneState === "ignored",
       ignored: isItemIgnored(entry),
       decision: kindOf(

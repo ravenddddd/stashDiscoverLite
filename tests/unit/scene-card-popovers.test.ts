@@ -69,7 +69,6 @@ function view(decision: "wanted" | "ignored" | null) {
     },
     {
       zoom: 0,
-      sourceCount: 1,
       showIgnored: true,
       ignored: false,
       decision,
