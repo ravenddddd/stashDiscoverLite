@@ -166,6 +166,74 @@ export function TrailerSlide(props: { url: string }): unknown {
     }
   }, [showing, local, autoplay]);
 
+  // A download outlives the modal. When the slide comes back with a source
+  // and no file, ask once: a running download shows its progress from here,
+  // a finished one becomes the video. `ready` keeps the play button — opening
+  // a dialog must not start a download by itself.
+  const resumeTimer = React.useRef<number | null>(null);
+  const resumeKey = React.useRef("");
+  const resumeExternal = trailer?.external ?? "";
+  const resumeEndpoint = trailer?.endpoint ?? "";
+  const resumeScene = trailer?.sceneId ?? "";
+  React.useEffect(() => {
+    if (local || !resumeExternal) return;
+    const key = `${resumeEndpoint}|${resumeScene}`;
+    if (resumeKey.current === key) return;
+    resumeKey.current = key;
+    let missed = 0;
+    const stop = (): void => {
+      if (resumeTimer.current !== null) {
+        window.clearInterval(resumeTimer.current);
+        resumeTimer.current = null;
+      }
+    };
+    const handle = (result: TrailerResult | null | undefined): void => {
+      const current = useCarousel.getState().trailer;
+      if (
+        cancelled.current ||
+        !current ||
+        current.endpoint !== resumeEndpoint ||
+        current.sceneId !== resumeScene
+      ) {
+        stop();
+        return;
+      }
+      if (result?.url) {
+        stop();
+        setLoading(false);
+        setProgress(null);
+        setTrailerLocal(result.url);
+        return;
+      }
+      if (result?.status === "downloading") {
+        setLoading(true);
+        setProgress({
+          done: result.bytes ?? 0,
+          total: result.total ?? 0,
+        });
+        return;
+      }
+      // `ready`, an error or no source: the play button is the reader's.
+      stop();
+      setLoading(false);
+      setProgress(null);
+    };
+    const ask = (): void => {
+      ensureTrailer(resumeEndpoint, resumeScene, resumeExternal)
+        .then((result) => {
+          missed = 0;
+          handle(result);
+        })
+        .catch(() => {
+          missed += 1;
+          if (missed >= POLL_MISSES) stop();
+        });
+    };
+    ask();
+    resumeTimer.current = window.setInterval(ask, POLL_MS);
+    return stop;
+  }, [local, resumeExternal, resumeEndpoint, resumeScene, setTrailerLocal]);
+
   if (local) {
     return (
       <video

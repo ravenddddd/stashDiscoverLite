@@ -148,7 +148,10 @@ describe("TrailerSlide's in-flight answers", () => {
 
   it("does not write one scene's file onto another scene's trailer", async () => {
     const gate = deferred<{ status: string; url: string }>();
-    api.ensureTrailer.mockReturnValue(gate.promise);
+    api.ensureTrailer.mockImplementation(
+      (_endpoint: unknown, sceneId: unknown) =>
+        sceneId === "b" ? new Promise(() => undefined) : gate.promise
+    );
 
     const view = render(
       React.createElement(TrailerSlide, { url: TRAILER.external })
@@ -209,6 +212,60 @@ describe("TrailerSlide's in-flight answers", () => {
     view.unmount();
   });
 
+  it("shows a running download when the dialog comes back", async () => {
+    api.ensureTrailer.mockResolvedValue({
+      status: "downloading",
+      bytes: 1024,
+      total: 4096,
+    });
+
+    const view = render(
+      React.createElement(TrailerSlide, { url: TRAILER.external })
+    );
+    await flush();
+
+    expect(api.ensureTrailer).toHaveBeenCalledWith(
+      TRAILER.endpoint,
+      TRAILER.sceneId,
+      TRAILER.external
+    );
+    expect(
+      view.container.querySelector(".sdl-carousel-trailer-bar")
+    ).not.toBeNull();
+    // The running job is the one being watched; no second one is queued.
+    expect(api.downloadTrailer).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it("takes a download that finished while the dialog was closed", async () => {
+    const local = "/plugin/x/assets/cache/trailers/a.mp4";
+    api.ensureTrailer.mockResolvedValue({ status: "ok", url: local });
+
+    const view = render(
+      React.createElement(TrailerSlide, { url: TRAILER.external })
+    );
+    await flush();
+
+    expect(useCarousel.getState().trailer?.local).toBe(local);
+    expect(api.downloadTrailer).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it("leaves a ready download to the play button on open", async () => {
+    api.ensureTrailer.mockResolvedValue({ status: "ready" });
+
+    const view = render(
+      React.createElement(TrailerSlide, { url: TRAILER.external })
+    );
+    await flush();
+
+    expect(
+      view.container.querySelector(".sdl-carousel-trailer-play")
+    ).not.toBeNull();
+    expect(api.downloadTrailer).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
   it("does not queue a download for an unmounted slide", async () => {
     const gate = deferred<{ status: string }>();
     api.ensureTrailer.mockReturnValue(gate.promise);
@@ -222,7 +279,8 @@ describe("TrailerSlide's in-flight answers", () => {
     gate.resolve({ status: "ready" });
     await flush();
 
-    expect(api.ensureTrailer).toHaveBeenCalledTimes(1);
+    // The mount probe and the click both ask; neither may start a download.
+    expect(api.ensureTrailer).toHaveBeenCalled();
     expect(api.downloadTrailer).not.toHaveBeenCalled();
   });
 });
