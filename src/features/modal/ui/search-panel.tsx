@@ -17,8 +17,14 @@ import {
 import {
   pluginSettingsSnapshot,
   readPluginSettings,
+  writePluginSettings,
 } from "@/config/plugin-settings";
-import { settingEnum } from "@/config/settings-registry";
+import {
+  downloaderKeys,
+  indexerKeys,
+  settingEnum,
+  settingText,
+} from "@/config/settings-registry";
 import {
   downloadProfiles,
   providerOf,
@@ -78,6 +84,7 @@ import {
 } from "../search-query";
 import {
   type IndexerOption,
+  type ProviderUsage,
   SearchAdvancedPanel,
 } from "./search-advanced-panel";
 import {
@@ -509,6 +516,16 @@ function Notices(props: { notices: SearchNotice[] }): unknown {
   );
 }
 
+/** Display names for the two provider kinds; the settings hold the slugs. */
+const INDEXER_NAMES: Record<string, string> = {
+  jackett: "Jackett",
+  prowlarr: "Prowlarr",
+};
+const DOWNLOADER_NAMES: Record<string, string> = {
+  qbittorrent: "qBittorrent",
+  transmission: "Transmission",
+};
+
 export function SearchPanel(): unknown {
   const store = useModalSearch();
   const targetItem = store.target?.item as
@@ -670,6 +687,19 @@ export function SearchPanel(): unknown {
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const barRef = React.useRef<HTMLDivElement | null>(null);
 
+  // Another indexer answers a different search: the rows on screen belong to
+  // the old one. The query stays in the bar for a second press.
+  const previousProvider = React.useRef(provider);
+  React.useEffect(() => {
+    if (previousProvider.current === provider) return;
+    previousProvider.current = provider;
+    runRef.current += 1;
+    setResults(null);
+    setPage(1);
+    setSearching(false);
+    setSearchLoading(false);
+  }, [provider]);
+
   const runSearch = (rawQuery: string) => {
     const query = rawQuery.trim();
     if (!query) {
@@ -774,6 +804,84 @@ export function SearchPanel(): unknown {
       live = false;
     };
   }, []);
+
+  // Which provider a switch would use, before the settings say it does. The
+  // downloader switch changes where pushes go, not the search itself.
+  const downloader = settingEnum(settings, "downloaderType");
+  const configuredIndexer = (type: string): boolean => {
+    const keys = indexerKeys(type);
+    const url = settingText(settings, keys.url).trim();
+    if (!url) return false;
+    return (
+      String(type).toLowerCase() === "prowlarr" ||
+      Boolean(settingText(settings, keys.key).trim())
+    );
+  };
+  const configuredDownloader = (type: string): boolean =>
+    Boolean(settingText(settings, downloaderKeys(type).url).trim());
+
+  // The write is the switch: nothing moves until the settings answer, so a
+  // failed write leaves the panel on the provider it was using.
+  const switchProvider = async (
+    kind: "indexer" | "downloader",
+    type: string
+  ): Promise<void> => {
+    const names = kind === "indexer" ? INDEXER_NAMES : DOWNLOADER_NAMES;
+    const name = names[type] ?? type;
+    const configured =
+      kind === "indexer" ? configuredIndexer(type) : configuredDownloader(type);
+    if (!configured) {
+      handlers?.toast(t("search.advanced.notConfigured", { provider: name }), {
+        variant: "danger",
+      });
+      return;
+    }
+    try {
+      await writePluginSettings(
+        kind === "indexer"
+          ? { indexerType: type, indexerEnabled: true }
+          : { downloaderType: type, downloaderEnabled: true }
+      );
+      handlers?.toast(t("search.advanced.switched", { provider: name }));
+    } catch {
+      handlers?.toast(t("search.advanced.switchFailed"), {
+        variant: "danger",
+      });
+    }
+  };
+
+  const usage: ProviderUsage = {
+    indexer: {
+      type: provider,
+      name: INDEXER_NAMES[provider] ?? provider,
+      status: !integrations.indexer
+        ? "off"
+        : configuredIndexer(provider)
+          ? "on"
+          : "missing",
+    },
+    downloader: {
+      type: downloader,
+      name: DOWNLOADER_NAMES[downloader] ?? downloader,
+      status: !integrations.downloader
+        ? "off"
+        : configuredDownloader(downloader)
+          ? "on"
+          : "missing",
+    },
+    indexers: (["jackett", "prowlarr"] as const).map((type) => ({
+      type,
+      name: INDEXER_NAMES[type] ?? type,
+      status: configuredIndexer(type) ? "on" : "missing",
+    })),
+    downloaders: (["qbittorrent", "transmission"] as const).map((type) => ({
+      type,
+      name: DOWNLOADER_NAMES[type] ?? type,
+      status: configuredDownloader(type) ? "on" : "missing",
+    })),
+    onSwitchIndexer: (type) => void switchProvider("indexer", type),
+    onSwitchDownloader: (type) => void switchProvider("downloader", type),
+  };
 
   // Fetch the advanced options as soon as the search bar exists, not when the
   // panel is first opened: waiting until then made the first open flash.
@@ -975,6 +1083,7 @@ export function SearchPanel(): unknown {
                 onHiddenColumnsChange={updateHiddenColumns}
                 onChange={updateAdvanced}
                 onReset={() => updateAdvanced(defaultAdvanced())}
+                usage={usage}
               />
             ) : null}
           </>
@@ -987,7 +1096,10 @@ export function SearchPanel(): unknown {
         <div className="sdl-search-loading">
           <Spinner animation="border" role="status">
             <span className="sr-only">
-              {t("search.loading", { query: input })}
+              {t("search.loading", {
+                provider: INDEXER_NAMES[provider] ?? provider,
+                query: input,
+              })}
             </span>
           </Spinner>
         </div>

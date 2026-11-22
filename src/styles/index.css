@@ -860,6 +860,35 @@ body.sdl-modal-metrics.modal-open {
   align-items: center;
   gap: 0.5rem;
 }
+/* The usage line's switches: the dot says whether the provider is enabled
+   and configured; the tooltip names which of the two it is. */
+.sdl-adv-provider {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.sdl-adv-provider .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.sdl-adv-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  display: inline-block;
+  flex: 0 0 auto;
+  background: #8b9aa5;
+}
+.sdl-adv-dot-on { background: #3fb950; }
+.sdl-adv-dot-off { background: #8b9aa5; }
+.sdl-adv-dot-missing { background: #8b9aa5; }
+.sdl-adv-menu .dropdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
 .sdl-adv-select .btn { white-space: nowrap; }
 .sdl-adv-select .dropdown-menu,
 .sdl-adv-menu {
