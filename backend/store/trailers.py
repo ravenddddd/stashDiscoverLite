@@ -33,6 +33,11 @@ ERROR_TTL_MS = 3600 * 1000
 # the task refreshes `accessed_at` on every chunk, so this only expires when
 # the process died.
 DOWNLOADING_TTL_MS = 10 * 60 * 1000
+# A started task writes progress at least once a second. A row that has not
+# moved for this long is checked against Stash's job queue before its progress
+# is trusted again: a cancelled task is killed without cleanup, and its row
+# would otherwise show the last percentage for the whole TTL.
+STALE_CHECK_MS = 5 * 1000
 # The single-file limit. A rule can raise it with `trailer.max_mb`: Kink's
 # legacy shoots only publish a high preview of around 100 MB.
 MAX_TRAILER_BYTES = 64 * 1024 * 1024
@@ -173,6 +178,25 @@ def _row(conn, url):
     ).fetchone()
 
 
+def _trailer_job_active(stash):
+    """Whether a `Trailer` task is running or queued; None when unknown.
+
+    Stash's own queue is the only signal that a transfer is still alive once
+    its progress stops moving: cancelling a job kills the process, and the row
+    it was writing stays `downloading`.
+    """
+    if stash is None:
+        return None
+    try:
+        for job in stash.job_queue():
+            description = str((job or {}).get("description") or "")
+            if description.endswith(": Trailer"):
+                return True
+    except Exception:  # noqa: BLE001 - an unreadable queue is not a dead task
+        return None
+    return False
+
+
 def ensure(conn, payload, plugin_dir=None, stash=None):
     """The cache lookup the carousel polls.
 
@@ -205,6 +229,21 @@ def ensure(conn, payload, plugin_dir=None, stash=None):
     if row is not None:
         status, error, size, total, at = row
         if status == "downloading" and now - (at or 0) < DOWNLOADING_TTL_MS:
+            if now - (at or 0) >= STALE_CHECK_MS:
+                # The row stopped moving. Only a live `Trailer` job explains
+                # that; without one the task was cancelled (or crashed) and
+                # its last percentage would otherwise stick for ten minutes.
+                if _trailer_job_active(stash) is False:
+                    conn.execute(
+                        "DELETE FROM trailer_files WHERE source_url=?", (url,)
+                    )
+                    conn.commit()
+                    return {
+                        "status": "ready",
+                        "url": "",
+                        "cached": False,
+                        "source": url,
+                    }
             return {
                 "status": "downloading",
                 "url": "",

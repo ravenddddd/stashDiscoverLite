@@ -230,6 +230,99 @@ class MediaCacheTest(unittest.TestCase):
         )
         self.assertEqual(refused["status"], "downloading")
 
+    class _Stash:
+        """A job queue with the answers these tests need."""
+
+        def __init__(self, jobs=None, fail=False):
+            self.jobs = jobs or []
+            self.fail = fail
+            self.reads = 0
+
+        def job_queue(self):
+            self.reads += 1
+            if self.fail:
+                raise RuntimeError("stash is busy")
+            return self.jobs
+
+    def _stale_row(self, url, age_ms=10000):
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, urls_json)"
+                " VALUES('e', 's1', '[]')"
+            )
+            self.conn.execute(
+                "INSERT INTO trailer_files(source_url, rel_path, bytes,"
+                " total_bytes, status, fetched_at, accessed_at)"
+                " VALUES(?, '', 5, 20, 'downloading', ?, ?)",
+                (url, db.now_ms() - age_ms, db.now_ms() - age_ms),
+            )
+
+    def test_a_stopped_download_returns_to_ready(self):
+        url = "https://cc3001.dmm.co.jp/litevideo/p.mp4"
+        self._stale_row(url)
+        stash = self._Stash([])
+
+        result = trailers.ensure(
+            self.conn,
+            {"endpoint": "e", "scene_id": "s1", "url": url},
+            self.dir,
+            stash,
+        )
+
+        self.assertEqual(result["status"], "ready")
+        # The dead row is gone, so the next play starts a fresh task.
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT COUNT(*) FROM trailer_files WHERE source_url=?",
+                (url,),
+            ).fetchone()[0],
+            0,
+        )
+
+    def test_a_stale_row_with_a_running_task_stays_downloading(self):
+        url = "https://cc3001.dmm.co.jp/litevideo/p.mp4"
+        self._stale_row(url)
+        stash = self._Stash([{"description": "stashDiscoverLite: Trailer"}])
+
+        result = trailers.ensure(
+            self.conn,
+            {"endpoint": "e", "scene_id": "s1", "url": url},
+            self.dir,
+            stash,
+        )
+
+        self.assertEqual(result["status"], "downloading")
+        self.assertEqual(stash.reads, 1)
+
+    def test_an_unreadable_queue_keeps_the_progress(self):
+        url = "https://cc3001.dmm.co.jp/litevideo/p.mp4"
+        self._stale_row(url)
+        stash = self._Stash(fail=True)
+
+        result = trailers.ensure(
+            self.conn,
+            {"endpoint": "e", "scene_id": "s1", "url": url},
+            self.dir,
+            stash,
+        )
+
+        self.assertEqual(result["status"], "downloading")
+
+    def test_a_fresh_row_does_not_read_the_queue(self):
+        url = "https://cc3001.dmm.co.jp/litevideo/p.mp4"
+        self._stale_row(url, age_ms=0)
+        stash = self._Stash([])
+
+        result = trailers.ensure(
+            self.conn,
+            {"endpoint": "e", "scene_id": "s1", "url": url},
+            self.dir,
+            stash,
+        )
+
+        self.assertEqual(result["status"], "downloading")
+        self.assertEqual(stash.reads, 0)
+
     def test_the_download_reports_bytes_and_the_declared_total(self):
         import urllib.request
 
