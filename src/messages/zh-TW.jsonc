@@ -636,6 +636,7 @@
   "server.indexer.disabled": "索引器已在外掛設定裡關閉。",
   "server.indexer.notConfigured": "索引器尚未設定，請先設定索引器 URL 和 API key。",
   "server.indexer.requestFailed": "索引器請求失敗（{detail}）",
+  "server.indexer.unknownSite": "站點「{site}」不在目前索引器的站點清單裡，可能是從另一種索引器類型遺留下來的；請重新選擇站點。",
   "server.indexer.unsupported": "不支援索引器類型 {type}，目前支援 Jackett 和 Prowlarr。",
   "server.jackett.errorResponse": "Jackett 傳回了錯誤：{description}",
   "server.jackett.keyRejected": "API Key 無效（HTTP {status}）",

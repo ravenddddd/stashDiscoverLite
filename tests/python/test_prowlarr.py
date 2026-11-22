@@ -130,6 +130,59 @@ class ProwlarrSearchTest(unittest.TestCase):
             ],
         )
 
+    def test_the_search_keeps_only_enabled_indexer_ids(self):
+        listing = json.dumps(
+            [
+                {"id": 1, "name": "One", "enable": True},
+                {"id": 2, "name": "Two", "enable": False},
+            ]
+        )
+        seen = []
+
+        def request(url, headers=None, timeout=None):
+            seen.append(url)
+            if url.endswith("/api/v1/indexer"):
+                return 200, listing, {}
+            return 200, "[]", {}
+
+        with mock.patch.object(prowlarr.net, "request", side_effect=request):
+            prowlarr.search(CFG, "ABC-123", indexers=["1", "2"])
+
+        search = next(url for url in seen if "/api/v1/search" in url)
+        self.assertIn("indexerIds=1", search)
+        self.assertNotIn("indexerIds=2", search)
+
+    def test_an_unreadable_list_leaves_the_selection_alone(self):
+        seen = []
+
+        def request(url, headers=None, timeout=None):
+            seen.append(url)
+            if url.endswith("/api/v1/indexer"):
+                return 500, "no", {}
+            return 200, "[]", {}
+
+        with mock.patch.object(prowlarr.net, "request", side_effect=request):
+            prowlarr.search(CFG, "ABC-123", indexers=["1"])
+
+        search = next(url for url in seen if "/api/v1/search" in url)
+        self.assertIn("indexerIds=1", search)
+
+    def test_an_all_pruned_selection_searches_every_indexer(self):
+        listing = json.dumps([{"id": 3, "name": "Three", "enable": True}])
+        seen = []
+
+        def request(url, headers=None, timeout=None):
+            seen.append(url)
+            if url.endswith("/api/v1/indexer"):
+                return 200, listing, {}
+            return 200, "[]", {}
+
+        with mock.patch.object(prowlarr.net, "request", side_effect=request):
+            prowlarr.search(CFG, "ABC-123", indexers=["2"])
+
+        search = next(url for url in seen if "/api/v1/search" in url)
+        self.assertNotIn("indexerIds=", search)
+
 
 class IndexerCheckTest(unittest.TestCase):
     class Ctx:

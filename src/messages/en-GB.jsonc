@@ -640,6 +640,7 @@
   "server.indexer.disabled": "The indexer is turned off in the plugin settings.",
   "server.indexer.notConfigured": "The indexer is not configured. Set the indexer URL and API key in the plugin settings.",
   "server.indexer.requestFailed": "Indexer request failed ({detail})",
+  "server.indexer.unknownSite": "The site \"{site}\" is not one of this indexer's sites. It may be left over from the other indexer type; pick a site again.",
   "server.indexer.unsupported": "Unsupported indexer type: {type}. Supported: Jackett and Prowlarr.",
   "server.jackett.errorResponse": "Jackett answered with an error: {description}",
   "server.jackett.keyRejected": "API key rejected (HTTP {status})",

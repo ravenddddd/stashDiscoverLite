@@ -1,66 +1,16 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
   defaultAdvanced,
   filterResults,
-  loadAdvanced,
-  saveAdvanced,
   sortResults,
   type SearchAdvanced,
 } from "@/features/modal/search-advanced";
 
-afterEach(() => sessionStorage.clear());
-
 function advanced(patch: Partial<SearchAdvanced> = {}): SearchAdvanced {
   return { ...defaultAdvanced(), ...patch };
 }
-
-describe("the advanced options", () => {
-  it("starts with no filters, Jackett's order and ten per page", () => {
-    expect(loadAdvanced()).toEqual({
-      categories: [],
-      indexers: [],
-      onlyFree: false,
-      onlyAlive: false,
-      onlyXxx: false,
-      sortKey: "",
-      sortDirection: "desc",
-      pageSize: 10,
-    });
-  });
-
-  it("round-trips through the session", () => {
-    const value = advanced({
-      categories: ["2000"],
-      indexers: ["nyaasi"],
-      onlyFree: true,
-      onlyAlive: true,
-      onlyXxx: true,
-      sortKey: "seeders",
-      sortDirection: "asc",
-      pageSize: 50,
-    });
-    saveAdvanced(value);
-    expect(loadAdvanced()).toEqual(value);
-  });
-
-  it("ignores a broken or surprising stored value", () => {
-    sessionStorage.setItem("SDL:search:advanced", "{not json");
-    expect(loadAdvanced()).toEqual(defaultAdvanced());
-    sessionStorage.setItem(
-      "SDL:search:advanced",
-      JSON.stringify({
-        categories: "2000",
-        onlyFree: "yes",
-        onlyAlive: "yes",
-        onlyXxx: "yes",
-        pageSize: 7,
-      })
-    );
-    expect(loadAdvanced()).toEqual(defaultAdvanced());
-  });
-});
 
 describe("filterResults", () => {
   const items = [

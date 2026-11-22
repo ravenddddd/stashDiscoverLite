@@ -14,7 +14,11 @@ import {
   pluginErrorMessage,
   runPluginOp,
 } from "@/api/plugin-op";
-import { readPluginSettings } from "@/config/plugin-settings";
+import {
+  pluginSettingsSnapshot,
+  readPluginSettings,
+} from "@/config/plugin-settings";
+import { settingEnum } from "@/config/settings-registry";
 import {
   downloadProfiles,
   providerOf,
@@ -47,11 +51,7 @@ import { React } from "@/ui/react";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { DownloadChoiceDialog } from "./download-choice";
 import { Tip } from "@/ui/tip";
-import {
-  type ColumnKey,
-  loadHiddenColumns,
-  saveHiddenColumns,
-} from "../search-columns";
+import { type ColumnKey } from "../search-columns";
 import {
   type SearchAdvanced,
   type SortDirection,
@@ -59,10 +59,17 @@ import {
   STANDARD_CATEGORIES,
   defaultAdvanced,
   filterResults,
-  loadAdvanced,
-  saveAdvanced,
   sortResults,
 } from "../search-advanced";
+import {
+  advancedFor,
+  pruneIndexers,
+  readPrefs,
+  readSource,
+  saveAdvancedState,
+  sourceKeyOf,
+  type IndexerProvider,
+} from "../search-advanced-storage";
 import {
   type SearchQuery,
   searchKindLabel,
@@ -548,11 +555,20 @@ export function SearchPanel(): unknown {
   const [results, setResults] = React.useState<SearchResults | null>(null);
   const [page, setPage] = React.useState(1);
   const [searching, setSearching] = React.useState(false);
-  const [advanced, setAdvanced] = React.useState<SearchAdvanced>(
-    loadAdvanced()
+  // The stored shape is keyed by this scene's source and the indexer provider:
+  // a site id means nothing to the other provider.
+  const settings = usePluginSettings();
+  const provider = settingEnum(settings, "indexerType") as IndexerProvider;
+  const [advanced, setAdvanced] = React.useState<SearchAdvanced>(() =>
+    advancedFor(
+      readSource(settings, sceneEndpoint),
+      readPrefs(settings),
+      provider
+    )
   );
-  const [hiddenColumns, setHiddenColumns] =
-    React.useState<ColumnKey[]>(loadHiddenColumns);
+  const [hiddenColumns, setHiddenColumns] = React.useState<ColumnKey[]>(
+    () => readPrefs(settings).hiddenColumns
+  );
   const [advancedOpen, setAdvancedOpen] = React.useState(false);
   const [remoteIndexers, setRemoteIndexers] = React.useState<
     IndexerOption[] | null
@@ -562,18 +578,92 @@ export function SearchPanel(): unknown {
   // of the render state, or the prune effect runs one commit too early.
   const [capsLoadedKey, setCapsLoadedKey] = React.useState("");
 
+  // Writes are debounced: ticking five categories should not make five
+  // `configurePlugin` writes. Unmount, and a provider/source change, flush.
+  const pendingSave = React.useRef<{
+    endpoint: string;
+    provider: IndexerProvider;
+    advanced: SearchAdvanced;
+    hiddenColumns: ColumnKey[];
+  } | null>(null);
+  const saveTimer = React.useRef<number | null>(null);
+
+  const flushAdvanced = React.useCallback(() => {
+    if (saveTimer.current !== null) {
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    const pending = pendingSave.current;
+    if (!pending) return;
+    pendingSave.current = null;
+    void saveAdvancedState(
+      pending.endpoint,
+      pending.provider,
+      pending.advanced,
+      pending.hiddenColumns
+    );
+  }, []);
+
+  const scheduleSave = React.useCallback(
+    (next: SearchAdvanced, columns: ColumnKey[]) => {
+      pendingSave.current = {
+        endpoint: sceneEndpoint,
+        provider,
+        advanced: next,
+        hiddenColumns: columns,
+      };
+      if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+      saveTimer.current = window.setTimeout(flushAdvanced, 550);
+    },
+    [sceneEndpoint, provider, flushAdvanced]
+  );
+
+  React.useEffect(() => () => flushAdvanced(), [flushAdvanced]);
+
+  // The settings arrive after the first render; hydrate once. After that the
+  // panel is the writer, so another tab's change is not followed (the next
+  // change here would overwrite it anyway).
+  const settingsReady = pluginSettingsSnapshot() !== null;
+  const sceneProviderKey = `${sourceKeyOf(sceneEndpoint)}|${provider}`;
+  const loadedKey = React.useRef("");
+  const needsLoad = React.useRef(true);
+  React.useEffect(() => {
+    if (loadedKey.current !== sceneProviderKey) {
+      flushAdvanced();
+      loadedKey.current = sceneProviderKey;
+      needsLoad.current = true;
+      // Another source is another selection: drop the one on screen until
+      // the stored slice answers, so the old ids never reach a new request.
+      setAdvanced((previous) => ({
+        ...previous,
+        categories: [],
+        indexers: [],
+        onlyXxx: false,
+      }));
+    }
+    if (!needsLoad.current || !settingsReady) return;
+    needsLoad.current = false;
+    const prefs = readPrefs(settings);
+    setAdvanced(
+      advancedFor(readSource(settings, sceneEndpoint), prefs, provider)
+    );
+    setHiddenColumns(prefs.hiddenColumns);
+  }, [sceneProviderKey, settings, settingsReady, flushAdvanced]);
+
   const updateAdvanced = (next: SearchAdvanced) => {
     setAdvanced(next);
-    saveAdvanced(next);
+    scheduleSave(next, hiddenColumns);
   };
 
   const updateHiddenColumns = (next: ColumnKey[]) => {
     setHiddenColumns(next);
-    saveHiddenColumns(next);
+    let nextAdvanced = advanced;
     // A header that just disappeared must not keep ordering invisible rows.
     if (advanced.sortKey && next.includes(advanced.sortKey)) {
-      updateAdvanced({ ...advanced, sortKey: "" });
+      nextAdvanced = { ...advanced, sortKey: "" };
+      setAdvanced(nextAdvanced);
     }
+    scheduleSave(nextAdvanced, next);
   };
 
   const runRef = React.useRef(0);
@@ -688,15 +778,35 @@ export function SearchPanel(): unknown {
   // Fetch the advanced options as soon as the search bar exists, not when the
   // panel is first opened: waiting until then made the first open flash.
   React.useEffect(() => {
-    if (!showBar || !integrations.indexer || remoteIndexers) return;
+    if (!showBar || !integrations.indexer) return;
     let live = true;
-    indexerSites().then((list) => {
+    // Another provider has another site list; the old one is not a fallback.
+    setRemoteIndexers(null);
+    indexerSites(provider).then((list) => {
       if (live) setRemoteIndexers(list);
     });
     return () => {
       live = false;
     };
-  }, [showBar, remoteIndexers]);
+  }, [showBar, integrations.indexer, provider]);
+
+  // A site from another provider (or one the indexer no longer has) would
+  // make the request fail; the list that just arrived is the authority.
+  React.useEffect(() => {
+    if (!remoteIndexers?.length || !advanced.indexers.length) return;
+    const kept = pruneIndexers(advanced.indexers, remoteIndexers);
+    if (kept.length !== advanced.indexers.length) {
+      updateAdvanced({ ...advanced, indexers: kept });
+    }
+    // The stored selection is the only input; re-running on the prune it
+    // just made would loop.
+  }, [remoteIndexers]);
+
+  // Caps belong to the provider's ids; a switch starts from nothing.
+  React.useEffect(() => {
+    setCaps({});
+    setCapsLoadedKey("");
+  }, [provider]);
 
   const indexerOptions: IndexerOption[] = React.useMemo(() => {
     const seen = new Map<string, string>();

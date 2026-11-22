@@ -30,6 +30,8 @@
       "type": "json",
       "default": { "qbittorrent": true, "transmission": true }
     },
+    "searchAdvanced": { "type": "json", "default": {} },
+    "searchPrefs": { "type": "json", "default": {} },
     "trailerAutoplay": { "type": "bool", "default": true },
     "trailerMuted": { "type": "bool", "default": true },
     "indexerEnabled": {

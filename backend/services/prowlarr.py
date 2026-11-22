@@ -226,6 +226,33 @@ def _result(row, base, key):
     }
 
 
+def _enabled_ids(cfg):
+    """The ids Prowlarr has enabled now, or None when the list is unreadable.
+
+    None and an empty set are different answers: an unreadable list must not
+    drop a selection it could not check.
+    """
+    base, key = endpoint(cfg)
+    if not base:
+        return None
+    status, body, _ = net.request(
+        f"{base}/api/v1/indexer", headers=_headers(key), timeout=20
+    )
+    if status != 200:
+        return None
+    rows = _json(body)
+    if not isinstance(rows, list):
+        return None
+    ids = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        if row.get("enable") is False or row.get("id") is None:
+            continue
+        ids.add(str(row.get("id")))
+    return ids
+
+
 def search(cfg, query, cat="", indexers=None):
     """One Prowlarr search across the selected indexers."""
     base, key = endpoint(cfg)
@@ -239,9 +266,21 @@ def search(cfg, query, cat="", indexers=None):
         ("type", "search"),
         ("limit", str(SEARCH_RESULT_LIMIT)),
     ]
-    for indexer_id in indexers or []:
-        if str(indexer_id).isdigit():
-            params.append(("indexerIds", str(indexer_id)))
+    requested = [str(item) for item in indexers or [] if str(item).isdigit()]
+    if requested:
+        known = _enabled_ids(cfg)
+        if known is not None:
+            kept = [item for item in requested if item in known]
+            dropped = len(requested) - len(kept)
+            if dropped:
+                log.warn(
+                    "Prowlarr: {} selected indexer(s) are not enabled".format(
+                        dropped
+                    )
+                )
+            requested = kept
+    for indexer_id in requested:
+        params.append(("indexerIds", indexer_id))
     for category in torznab.sanitize_cat(cat).split(","):
         if category.strip():
             params.append(("categories", category.strip()))

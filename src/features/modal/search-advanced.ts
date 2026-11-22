@@ -1,10 +1,11 @@
 /**
  * The scene modal's advanced search options.
  *
- * Categories and indexers change the Jackett request; the free-only filter,
- * the sort and the page size only change what is shown. The options live for
- * the browser session, so a new scene keeps the last search's shape without
- * writing a global setting.
+ * Categories and indexers change the indexer request; the free-only filter,
+ * the sort and the page size only change what is shown. The stored shape lives
+ * in the `searchAdvanced` / `searchPrefs` settings (see
+ * `search-advanced-storage`); this module is the in-memory shape and the pure
+ * filtering and sorting.
  */
 
 import type { CategoryOption } from "@/api/caps";
@@ -111,8 +112,6 @@ export const STANDARD_CATEGORIES: CategoryOption[] = [
 
 export const PAGE_SIZES = [10, 20, 50, 100];
 
-const STORAGE_KEY = "SDL:search:advanced";
-
 export function defaultAdvanced(): SearchAdvanced {
   return {
     categories: [],
@@ -126,7 +125,7 @@ export function defaultAdvanced(): SearchAdvanced {
   };
 }
 
-function isSortKey(value: unknown): value is SortKey {
+export function isSortKey(value: unknown): value is SortKey {
   return (
     value === "title" ||
     value === "age" ||
@@ -134,40 +133,6 @@ function isSortKey(value: unknown): value is SortKey {
     value === "seeders" ||
     value === "leechers"
   );
-}
-
-export function loadAdvanced(): SearchAdvanced {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) return defaultAdvanced();
-    const parsed = JSON.parse(raw) as Partial<SearchAdvanced>;
-    const strings = (value: unknown): string[] =>
-      Array.isArray(value)
-        ? value.filter((item): item is string => typeof item === "string")
-        : [];
-    return {
-      categories: strings(parsed.categories),
-      indexers: strings(parsed.indexers),
-      onlyFree: parsed.onlyFree === true,
-      onlyAlive: parsed.onlyAlive === true,
-      onlyXxx: parsed.onlyXxx === true,
-      sortKey: isSortKey(parsed.sortKey) ? parsed.sortKey : "",
-      sortDirection: parsed.sortDirection === "asc" ? "asc" : "desc",
-      pageSize: PAGE_SIZES.includes(Number(parsed.pageSize))
-        ? Number(parsed.pageSize)
-        : 10,
-    };
-  } catch {
-    return defaultAdvanced();
-  }
-}
-
-export function saveAdvanced(value: SearchAdvanced): void {
-  try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(value));
-  } catch {
-    // The options still apply for this panel; only the persistence is lost.
-  }
 }
 
 interface Filterable {

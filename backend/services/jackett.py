@@ -1,6 +1,7 @@
 """Jackett as the user configured it: indexers, caps and the search itself."""
 
 import concurrent.futures
+import json
 import urllib.parse
 
 from ..adapters import net
@@ -28,13 +29,16 @@ def require_enabled(cfg):
         raise PluginError("indexer.disabled")
 
 
-def fetch_indexers(cfg):
-    """The configured indexers, so the advanced panel can list sites before
-    the first search. `t=indexers` is part of the Torznab surface and takes
-    the same API key as the search; a failure returns an empty list."""
+def _configured(cfg):
+    """`(ok, indexers)`: the configured list, or ok=False when unreadable.
+
+    `t=indexers` is part of the Torznab surface and takes the same API key as
+    the search. An unreadable list is not the same as an empty one: the caller
+    must not drop a selection it could not check.
+    """
     jackett_url, jackett_key = endpoint(cfg)
     if not indexer_enabled(cfg) or not jackett_url or not jackett_key:
-        return []
+        return False, []
     sep = "&" if "?" in jackett_url else "?"
     url = (
         f"{jackett_url}{sep}apikey={urllib.parse.quote(jackett_key)}"
@@ -43,10 +47,62 @@ def fetch_indexers(cfg):
     status, body, _ = net.request(url, timeout=20)
     if status != 200:
         log.warn(f"Jackett indexers: HTTP {status}")
-        return []
-    indexers = torznab.parse_indexers(body)
-    log.info(f"Jackett indexers: {len(indexers)} configured")
+        return False, []
+    return True, torznab.parse_indexers(body)
+
+
+def fetch_indexers(cfg):
+    """The configured indexers, so the advanced panel can list sites before
+    the first search. A failure returns an empty list."""
+    ok, indexers = _configured(cfg)
+    if ok:
+        log.info(f"Jackett indexers: {len(indexers)} configured")
     return indexers
+
+
+def _prune(cfg, indexers):
+    """The requested ids this Jackett actually has.
+
+    A selection can outlive the provider it was made for (Prowlarr ids are
+    numbers, Jackett's are slugs) or a site the reader removed. When the list
+    cannot be read the selection is left alone: an unverified id is not a
+    wrong one. An empty answer means "no filter" for the caller, which is the
+    same thing an empty selection means.
+    """
+    requested = torznab.sanitize_indexers(indexers)
+    if not requested:
+        return []
+    ok, configured = _configured(cfg)
+    if not ok:
+        return requested
+    known = {item["id"] for item in configured}
+    kept = [indexer_id for indexer_id in requested if indexer_id in known]
+    dropped = len(requested) - len(kept)
+    if dropped:
+        log.warn(
+            "Jackett: {} selected site(s) are not configured".format(dropped)
+        )
+    return kept
+
+
+UNKNOWN_INDEXER = "Unknown indexer:"
+
+
+def _unknown_site(body):
+    """The site Jackett named in its error body, or "".
+
+    Jackett answers a request for an id it does not have with an HTTP 500 and
+    `{"result":"error","error":"Unknown indexer: <name>", ...}`; the name is
+    what the reader needs to hear, not the stack trace.
+    """
+    try:
+        data = json.loads(body or "")
+    except (TypeError, ValueError):
+        return ""
+    text = str((data or {}).get("error") or "").strip()
+    if text.startswith(UNKNOWN_INDEXER):
+        return text[len(UNKNOWN_INDEXER) :].strip()
+    return ""
 
 
 def fetch_caps(cfg, indexers):
@@ -56,7 +112,7 @@ def fetch_caps(cfg, indexers):
     categories and the panel can still use the others.
     """
     jackett_url, jackett_key = endpoint(cfg)
-    indexers = torznab.sanitize_indexers(indexers)
+    indexers = _prune(cfg, indexers)
     if (
         not indexer_enabled(cfg)
         or not jackett_url
@@ -113,7 +169,7 @@ def search(cfg, query, cat="", indexers=None):
     log.info(f"Jackett endpoint: {jackett_url}")
 
     cat = torznab.sanitize_cat(cat)
-    indexers = torznab.sanitize_indexers(indexers)
+    indexers = _prune(cfg, indexers)
     targets = []
     for indexer_id in indexers:
         target = torznab.indexer_url(jackett_url, indexer_id)
@@ -136,6 +192,7 @@ def search(cfg, query, cat="", indexers=None):
     log.info(f"Jackett search: {query} ({len(urls)} request(s))")
     results = []
     failures = []
+    unknown_site = ""
 
     def fetch(url):
         return net.request(url, timeout=jackett_timeout)
@@ -151,10 +208,15 @@ def search(cfg, query, cat="", indexers=None):
         responses = [fetch(urls[0])]
     for status, body, _ in responses:
         if status != 200:
+            site = _unknown_site(body)
+            if site and not unknown_site:
+                unknown_site = site
             failures.append(f"HTTP {status}: {body[:120]}")
             continue
         results.extend(torznab.parse_torznab(body))
     if not results and failures:
+        if unknown_site:
+            raise PluginError("indexer.unknownSite", site=unknown_site)
         raise PluginError("indexer.requestFailed", detail=failures[0])
     if failures:
         log.warn(f"Jackett: {len(failures)} of {len(urls)} request(s) failed")

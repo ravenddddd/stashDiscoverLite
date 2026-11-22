@@ -15,6 +15,7 @@ PARAMS = {
     "indexer.notConfigured": (),
     "indexer.disabled": (),
     "indexer.requestFailed": ("detail",),
+    "indexer.unknownSite": ("site",),
     "downloader.notConfigured": (),
     "downloader.disabled": (),
     "downloader.unsupported": ("type",),

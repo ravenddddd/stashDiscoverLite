@@ -2,10 +2,10 @@
  * The indexer's configured sites, for the search panel's site picker, and its
  * connection check for the settings row.
  *
- * The provider is whatever the settings name (Jackett or Prowlarr); both
- * answer the same list shape through the backend, so the panel does not have
- * to know which one it is. The list is cached for the session: a search index
- * rarely changes while the page is open.
+ * The list belongs to the provider the settings name (Jackett or Prowlarr):
+ * their site ids are different namespaces, so the session cache is kept per
+ * provider and switching back to one reuses its answer instead of replaying
+ * the other's ids.
  */
 import { runPluginOp, type ServerText } from "./plugin-op";
 
@@ -14,16 +14,20 @@ export interface IndexerSite {
   name: string;
 }
 
-let pending: Promise<IndexerSite[]> | null = null;
+const pending = new Map<string, Promise<IndexerSite[]>>();
 
 /** Drops the session cache. Tests use it to keep cases independent. */
 export function resetIndexerSites(): void {
-  pending = null;
+  pending.clear();
 }
 
-export function indexerSites(): Promise<IndexerSite[]> {
-  if (pending) return pending;
-  pending = runPluginOp<{ indexers?: unknown }>({ mode: "indexers" })
+export function indexerSites(provider: string): Promise<IndexerSite[]> {
+  const key = String(provider || "")
+    .trim()
+    .toLowerCase();
+  const cached = pending.get(key);
+  if (cached) return cached;
+  const request = runPluginOp<{ indexers?: unknown }>({ mode: "indexers" })
     .then((result) => {
       const list = Array.isArray(result?.indexers) ? result.indexers : [];
       const indexers = list.filter((item): item is IndexerSite => {
@@ -36,14 +40,15 @@ export function indexerSites(): Promise<IndexerSite[]> {
       });
       // An empty answer is not worth keeping: the indexer may have been
       // starting up, and the next panel open should ask again.
-      if (!indexers.length) pending = null;
+      if (!indexers.length) pending.delete(key);
       return indexers;
     })
     .catch(() => {
-      pending = null;
+      pending.delete(key);
       return [];
     });
-  return pending;
+  pending.set(key, request);
+  return request;
 }
 
 export interface IndexerCheck {

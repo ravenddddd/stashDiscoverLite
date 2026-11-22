@@ -636,6 +636,7 @@
   "server.indexer.disabled": "インデクサーはプラグイン設定でオフになっています。",
   "server.indexer.notConfigured": "インデクサーが設定されていません。インデクサーの URL と API キーを設定してください。",
   "server.indexer.requestFailed": "インデクサーのリクエストに失敗しました（{detail}）",
+  "server.indexer.unknownSite": "サイト「{site}」は現在のインデクサーのサイト一覧にありません。別のインデクサー種別から残った可能性があります。サイトを選び直してください。",
   "server.indexer.unsupported": "未対応のインデクサーの種類です：{type}。Jackett と Prowlarr に対応しています。",
   "server.jackett.errorResponse": "Jackett がエラーを返しました：{description}",
   "server.jackett.keyRejected": "API キーが拒否されました（HTTP {status}）",

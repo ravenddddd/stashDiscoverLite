@@ -1,0 +1,237 @@
+/**
+ * The stored shape of the scene modal's advanced search options.
+ *
+ * Two declared settings hold everything:
+ *
+ * - `searchAdvanced` is keyed by source endpoint and then by indexer provider,
+ *   because a site id means different things to Jackett (a slug such as
+ *   `nyaasi`) and to Prowlarr (a number). `onlyXxx` sits at the source level:
+ *   it changes the category picker, not the provider.
+ * - `searchPrefs` holds the reader's habits — the filters that only change
+ *   what is shown, the sort, the page size and the hidden columns — which do
+ *   not depend on the source.
+ *
+ * Writes merge into the latest settings map (see `writePluginSettings`): the
+ * panel only owns one source's slice and the prefs, never the whole map.
+ */
+import {
+  readPluginSettings,
+  writePluginSettings,
+} from "@/config/plugin-settings";
+import { settingJson } from "@/config/settings-registry";
+import {
+  defaultAdvanced,
+  isSortKey,
+  PAGE_SIZES,
+  type SearchAdvanced,
+  type SortDirection,
+} from "./search-advanced";
+import { isHideableColumn, type ColumnKey } from "./search-columns";
+
+export type IndexerProvider = "jackett" | "prowlarr";
+
+export interface ProviderSlice {
+  indexers: string[];
+  categories: string[];
+}
+
+/** One source's options: the category shortcut and one slice per provider. */
+export interface SourceAdvanced {
+  onlyXxx: boolean;
+  jackett: ProviderSlice;
+  prowlarr: ProviderSlice;
+}
+
+export interface SearchPrefs {
+  onlyFree: boolean;
+  onlyAlive: boolean;
+  sortKey: SearchAdvanced["sortKey"];
+  sortDirection: SortDirection;
+  pageSize: number;
+  hiddenColumns: ColumnKey[];
+}
+
+/** A source endpoint as a key: no case, no trailing slash. */
+export function sourceKeyOf(endpoint: string | null | undefined): string {
+  return String(endpoint ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/\/+$/, "");
+}
+
+function strings(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+}
+
+function sliceOf(value: unknown): ProviderSlice {
+  const raw = (value ?? {}) as Partial<ProviderSlice>;
+  return {
+    indexers: strings(raw.indexers),
+    categories: strings(raw.categories),
+  };
+}
+
+function sourceOf(value: unknown): SourceAdvanced {
+  const raw = (value ?? {}) as Partial<SourceAdvanced>;
+  return {
+    onlyXxx: raw.onlyXxx === true,
+    jackett: sliceOf(raw.jackett),
+    prowlarr: sliceOf(raw.prowlarr),
+  };
+}
+
+/** The stored source map, with anything malformed read as its default. */
+export function parseSources(raw: unknown): Record<string, SourceAdvanced> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, SourceAdvanced> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const source = sourceKeyOf(key);
+    if (source) out[source] = sourceOf(value);
+  }
+  return out;
+}
+
+/** The stored reader prefs, with anything malformed read as its default. */
+export function parsePrefs(raw: unknown): SearchPrefs {
+  const defaults = defaultAdvanced();
+  const data =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+  const pageSize = Number(data.pageSize);
+  return {
+    onlyFree: data.onlyFree === true,
+    onlyAlive: data.onlyAlive === true,
+    sortKey: isSortKey(data.sortKey) ? data.sortKey : defaults.sortKey,
+    sortDirection: data.sortDirection === "asc" ? "asc" : "desc",
+    pageSize: PAGE_SIZES.includes(pageSize) ? pageSize : defaults.pageSize,
+    hiddenColumns: Array.isArray(data.hiddenColumns)
+      ? data.hiddenColumns.filter(isHideableColumn)
+      : [],
+  };
+}
+
+/** One source's options, or the defaults when it has none. */
+export function readSource(
+  settings: Record<string, unknown> | null | undefined,
+  endpoint: string | null | undefined
+): SourceAdvanced {
+  const key = sourceKeyOf(endpoint);
+  const sources = parseSources(settingJson(settings, "searchAdvanced"));
+  return (key && sources[key]) || sourceOf(null);
+}
+
+export function readPrefs(
+  settings: Record<string, unknown> | null | undefined
+): SearchPrefs {
+  return parsePrefs(settingJson(settings, "searchPrefs"));
+}
+
+/** The in-memory options the panel draws, from one source and the prefs. */
+export function advancedFor(
+  source: SourceAdvanced,
+  prefs: SearchPrefs,
+  provider: IndexerProvider
+): SearchAdvanced {
+  const slice = source[provider];
+  return {
+    categories: [...slice.categories],
+    indexers: [...slice.indexers],
+    onlyFree: prefs.onlyFree,
+    onlyAlive: prefs.onlyAlive,
+    onlyXxx: source.onlyXxx,
+    sortKey: prefs.sortKey,
+    sortDirection: prefs.sortDirection,
+    pageSize: prefs.pageSize,
+  };
+}
+
+function nextSource(
+  current: SourceAdvanced,
+  provider: IndexerProvider,
+  advanced: SearchAdvanced
+): SourceAdvanced {
+  return {
+    ...current,
+    onlyXxx: advanced.onlyXxx,
+    [provider]: {
+      indexers: [...advanced.indexers],
+      categories: [...advanced.categories],
+    },
+  };
+}
+
+/**
+ * The selected ids the provider's site list still has, in the stored order.
+ *
+ * Ids come from the other provider after a switch, or from a site the reader
+ * removed; neither belongs in a request to this one.
+ */
+export function pruneIndexers(
+  selected: readonly string[],
+  sites: ReadonlyArray<{ id: string }>
+): string[] {
+  const known = new Set(sites.map((site) => site.id));
+  return selected.filter((id) => known.has(id));
+}
+
+async function persist(
+  endpoint: string,
+  provider: IndexerProvider,
+  advanced: SearchAdvanced,
+  hiddenColumns: ColumnKey[]
+): Promise<void> {
+  const current = await readPluginSettings(true);
+  const key = sourceKeyOf(endpoint);
+  const patch: Record<string, unknown> = {};
+  if (key) {
+    const sources = parseSources(settingJson(current, "searchAdvanced"));
+    sources[key] = nextSource(
+      sources[key] ?? sourceOf(null),
+      provider,
+      advanced
+    );
+    patch.searchAdvanced = JSON.stringify(sources);
+  }
+  const storedPrefs = settingJson<unknown>(current, "searchPrefs");
+  patch.searchPrefs = JSON.stringify({
+    // Keep whatever another reader stored under this key; only the fields
+    // this panel owns are rewritten.
+    ...(storedPrefs &&
+    typeof storedPrefs === "object" &&
+    !Array.isArray(storedPrefs)
+      ? (storedPrefs as Record<string, unknown>)
+      : {}),
+    onlyFree: advanced.onlyFree,
+    onlyAlive: advanced.onlyAlive,
+    sortKey: advanced.sortKey,
+    sortDirection: advanced.sortDirection,
+    pageSize: advanced.pageSize,
+    hiddenColumns: [...hiddenColumns],
+  } satisfies SearchPrefs);
+  await writePluginSettings(patch);
+}
+
+/**
+ * Writes the panel's state. An endpoint-less scene has nothing to key by, so
+ * only the prefs are kept; a failure retries once and then gives up (the
+ * options still apply for this panel).
+ */
+export async function saveAdvancedState(
+  endpoint: string,
+  provider: IndexerProvider,
+  advanced: SearchAdvanced,
+  hiddenColumns: ColumnKey[]
+): Promise<void> {
+  try {
+    await persist(endpoint, provider, advanced, hiddenColumns);
+  } catch {
+    try {
+      await persist(endpoint, provider, advanced, hiddenColumns);
+    } catch {
+      // Persistence is best effort; the panel's own state stays correct.
+    }
+  }
+}
