@@ -18,6 +18,9 @@ import { MultiSelect } from "@/ui/multi-select";
 
 type AnyProps = Record<string, unknown>;
 
+/** The props the stand-in was handed last, for the portal assertions. */
+let lastProps: AnyProps = {};
+
 /** The shipped `Option`: everything the caller hands it goes in a wrapper. */
 const shippedOption = (props: AnyProps): unknown =>
   React.createElement(
@@ -28,6 +31,7 @@ const shippedOption = (props: AnyProps): unknown =>
 
 /** A stand-in for react-select: the options, and the picked names. */
 const FakeSelect = (props: AnyProps): unknown => {
+  lastProps = props;
   const components = (props.components ?? {}) as AnyProps;
   // The real select hands the shipped Option a children node; a select with
   // no custom Option gets the label rendered for it.
@@ -132,5 +136,35 @@ describe("the multi-value picker", () => {
     const chip = container.querySelector(".chip");
     expect(chip?.textContent).toBe("Group One");
     expect(chip?.querySelector("img")).toBeNull();
+  });
+
+  it("renders the menu in the dialog, fixed, when it is given a target", () => {
+    const host = document.createElement("div");
+    act(() => {
+      renderTree(
+        React.createElement(MultiSelect, {
+          options: [{ id: "a", name: "A" }],
+          value: [],
+          onChange: () => undefined,
+          portalTarget: host,
+        })
+      );
+    });
+    expect(lastProps.menuPortalTarget).toBe(host);
+    expect(lastProps.menuPosition).toBe("fixed");
+  });
+
+  it("falls back to the body, absolutely, without a target", () => {
+    act(() => {
+      renderTree(
+        React.createElement(MultiSelect, {
+          options: [{ id: "a", name: "A" }],
+          value: [],
+          onChange: () => undefined,
+        })
+      );
+    });
+    expect(lastProps.menuPortalTarget).toBe(document.body);
+    expect(lastProps.menuPosition).toBe("absolute");
   });
 });

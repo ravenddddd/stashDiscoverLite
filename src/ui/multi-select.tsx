@@ -53,6 +53,12 @@ export function MultiSelect(props: {
   disabledHint?(id: string): string | undefined;
   /** At most this many values; a new pick replaces the oldest. */
   limit?: number;
+  /**
+   * Where the menu renders. A dialog passes its own element so the menu
+   * belongs to the dialog; with a target the menu is fixed-positioned, which
+   * keeps it from scrolling — or being clipped by — the page behind it.
+   */
+  portalTarget?: HTMLElement | null;
 }): unknown {
   const Select = reactSelect();
   const chosen = props.value;
@@ -147,8 +153,12 @@ export function MultiSelect(props: {
     classNamePrefix: "react-select",
     isMulti: true,
     isSearchable: true,
-    // The settings dialog scrolls; the menu has to escape it.
-    menuPortalTarget: document.body,
+    // The dialog scrolls; the menu has to escape it. Without a target it
+    // goes to the body and keeps react-select's absolute positioning; inside
+    // a dialog it is fixed-positioned, which also stops react-select from
+    // scrolling the page to make room for it.
+    menuPortalTarget: props.portalTarget ?? document.body,
+    menuPosition: props.portalTarget ? "fixed" : "absolute",
     closeMenuOnSelect: props.limit === 1,
     placeholder: props.placeholder ?? "",
     options,

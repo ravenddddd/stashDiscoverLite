@@ -151,6 +151,9 @@ function DownloadPoliciesDialog(props: {
   // Transmission has no listing call, so its test is a confirmation rather
   // than a probe: the pair is stored as entered, and the dialog says so.
   const [asking, setAsking] = React.useState(false);
+  // The pane is where the picker menus belong: with a target they are
+  // fixed-positioned inside the dialog instead of scrolling the page behind.
+  const [menuHost, setMenuHost] = React.useState<HTMLDivElement | null>(null);
   const [probe, setProbe] = React.useState<PathProbeResult | null>(null);
   const [testing, setTesting] = React.useState(false);
   const provider = settingText(props.settings, "downloaderType").toLowerCase();
@@ -321,7 +324,7 @@ function DownloadPoliciesDialog(props: {
           <ModalTitle>{t("dp.download.title")}</ModalTitle>
         </ModalHeader>
         <ModalBody>
-          <div className="sdl-dp-pane">
+          <div className="sdl-dp-pane" ref={setMenuHost}>
             <div className="sdl-dp-list">
               {draft.map((profile) => (
                 <button
@@ -405,6 +408,7 @@ function DownloadPoliciesDialog(props: {
                           onChange={(next) => update({ sources: next })}
                           placeholder={t("dp.download.sourcesPick")}
                           disabledHint={owners}
+                          portalTarget={menuHost}
                         />
                       </div>
                     </label>
@@ -542,6 +546,7 @@ function DownloadPoliciesDialog(props: {
                           draft[index]?.groupId ? [draft[index].groupId] : []
                         }
                         limit={1}
+                        portalTarget={menuHost}
                         onChange={(next) => {
                           const id = next[next.length - 1] ?? "";
                           const found = groups.find((group) => group.id === id);
@@ -562,6 +567,7 @@ function DownloadPoliciesDialog(props: {
                         value={current.tagIds}
                         onChange={(next) => update({ tagIds: next })}
                         placeholder={t("dp.download.tagsPick")}
+                        portalTarget={menuHost}
                       />
                     </div>
                   </label>
