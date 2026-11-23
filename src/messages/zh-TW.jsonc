@@ -38,7 +38,7 @@
   "dp.download.policies": "下載策略",
   "dp.download.policiesHint": "每次推送用哪套下載參數、路徑對應與入庫動作；一個資料來源可以預設用一個策略。",
   "dp.download.edit": "編輯策略…",
-  "dp.download.title": "下載策略",
+  "dp.download.title": "{provider} 下載策略",
   "dp.download.close": "關閉",
   "dp.download.cancel": "取消",
   "dp.download.save": "儲存",

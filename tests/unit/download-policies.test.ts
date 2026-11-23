@@ -122,6 +122,16 @@ afterEach(() => {
 });
 
 describe("the scan path mapping in the policies dialog", () => {
+  it("names the downloader its policies belong to", async () => {
+    const qb = await mount(QB);
+    expect(dialogTitled(qb, "qBittorrent download policies")).not.toBeNull();
+    cleanup();
+    const transmission = await mount(TRANSMISSION);
+    expect(
+      dialogTitled(transmission, "Transmission download policies")
+    ).not.toBeNull();
+  });
+
   it("tests a qBittorrent pair as soon as the button is pressed", async () => {
     catalogApi.downloaderCategories.mockResolvedValue({
       categories: [{ name: "hentai", savePath: "/dl/hentai" }],

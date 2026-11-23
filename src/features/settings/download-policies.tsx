@@ -158,6 +158,7 @@ function DownloadPoliciesDialog(props: {
   const [testing, setTesting] = React.useState(false);
   const provider = settingText(props.settings, "downloaderType").toLowerCase();
   const isQb = provider !== "transmission";
+  const providerName = isQb ? "qBittorrent" : "Transmission";
 
   React.useEffect(() => {
     let live = true;
@@ -321,7 +322,9 @@ function DownloadPoliciesDialog(props: {
         className="sdl-download-policies"
       >
         <ModalHeader closeButton closeLabel={t("dp.download.close")}>
-          <ModalTitle>{t("dp.download.title")}</ModalTitle>
+          <ModalTitle>
+            {t("dp.download.title", { provider: providerName })}
+          </ModalTitle>
         </ModalHeader>
         <ModalBody>
           <div className="sdl-dp-pane" ref={setMenuHost}>

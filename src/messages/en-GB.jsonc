@@ -38,7 +38,7 @@
   "dp.download.policies": "Download policies",
   "dp.download.policiesHint": "How a push is downloaded and where it lands. A source can use one policy by default.",
   "dp.download.edit": "Edit policies…",
-  "dp.download.title": "Download policies",
+  "dp.download.title": "{provider} download policies",
   "dp.download.close": "Close",
   "dp.download.cancel": "Cancel",
   "dp.download.save": "Save",

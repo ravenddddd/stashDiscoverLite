@@ -38,7 +38,7 @@
   "dp.download.policies": "ダウンロードポリシー",
   "dp.download.policiesHint": "プッシュ時のダウンロード設定・パス対応・取り込み動作。データソースごとに既定のポリシーを決められます。",
   "dp.download.edit": "ポリシーを編集…",
-  "dp.download.title": "ダウンロードポリシー",
+  "dp.download.title": "{provider} ダウンロードポリシー",
   "dp.download.close": "閉じる",
   "dp.download.cancel": "キャンセル",
   "dp.download.save": "保存",
