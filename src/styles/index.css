@@ -1703,6 +1703,10 @@ a.sdl-source-count-ignored:hover { color: var(--sdl-sx-tx1b); }
 .sdl-identify-table {
   table-layout: fixed;
 }
+/* The scan/generate tables have two columns: the option and its answer. */
+.sdl-identify-table.sdl-media-options-table th:first-child {
+  width: 50%;
+}
 .sdl-identify-table th:first-child {
   width: 34%;
 }

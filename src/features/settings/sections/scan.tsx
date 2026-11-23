@@ -15,6 +15,10 @@ import { React } from "@/ui/react";
 import { Button } from "@/native/stash";
 import { Setting, SettingSection } from "../fields/setting-section";
 import { ImportIdentifySetting } from "../import/import-identify";
+import {
+  GenerateOptionsSetting,
+  ScanOptionsSetting,
+} from "../import/media-options";
 import { Switch } from "./controls";
 import { useSettingsForm } from "./form";
 
@@ -100,37 +104,42 @@ export function ScanSettingsSection(): unknown {
         heading={t("dp.settings.autoScan")}
         sub={t("dp.settings.autoScanHint")}
       >
-        <Switch
-          id="sdl-dp-auto-scan"
-          checked={settingFlag(settings.autoScan)}
-          onChange={(on) => save("autoScan", on)}
-        />
+        <span className="sdl-dp-setting-controls">
+          <ScanOptionsSetting />
+          <Switch
+            id="sdl-dp-auto-scan"
+            checked={settingFlag(settings.autoScan)}
+            onChange={(on) => save("autoScan", on)}
+          />
+        </span>
       </Setting>
       <Setting
         heading={t("dp.settings.importMetadata")}
         sub={t("dp.settings.importMetadataHint")}
       >
-        <Switch
-          id="sdl-dp-import-metadata"
-          checked={settingFlag(settings.importMetadata)}
-          onChange={(on) => save("importMetadata", on)}
-        />
-      </Setting>
-      <Setting
-        heading={t("dp.settings.importOptions")}
-        sub={t("dp.settings.importOptionsHint")}
-      >
-        <ImportIdentifySetting />
+        <span className="sdl-dp-setting-controls">
+          {/* The identify options are this row's policy: they say what the
+              scan is allowed to write. */}
+          <ImportIdentifySetting />
+          <Switch
+            id="sdl-dp-import-metadata"
+            checked={settingFlag(settings.importMetadata)}
+            onChange={(on) => save("importMetadata", on)}
+          />
+        </span>
       </Setting>
       <Setting
         heading={t("dp.settings.importGenerate")}
         sub={t("dp.settings.importGenerateHint")}
       >
-        <Switch
-          id="sdl-dp-import-generate"
-          checked={settingFlag(settings.importGenerate)}
-          onChange={(on) => save("importGenerate", on)}
-        />
+        <span className="sdl-dp-setting-controls">
+          <GenerateOptionsSetting />
+          <Switch
+            id="sdl-dp-import-generate"
+            checked={settingFlag(settings.importGenerate)}
+            onChange={(on) => save("importGenerate", on)}
+          />
+        </span>
       </Setting>
       {note ? <Setting heading="">{note}</Setting> : null}
     </SettingSection>

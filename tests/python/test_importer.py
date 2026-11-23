@@ -33,6 +33,8 @@ class FakeStash:
         stashes=None,
         scan_defaults=None,
         generate_defaults=None,
+        ui_scan=None,
+        ui_generate=None,
         scenes=None,
         entities=None,
         identify=None,
@@ -40,6 +42,8 @@ class FakeStash:
         self.stashes = stashes if stashes is not None else []
         self.scan_defaults = scan_defaults
         self.generate_defaults = generate_defaults
+        self.ui_scan = ui_scan
+        self.ui_generate = ui_generate
         self.scenes = scenes or []
         self.entities = entities or {}
         self.identify = identify
@@ -72,12 +76,16 @@ class FakeStash:
             }
         if "defaults" in query and "scan" in query:
             return {
-                "configuration": {"defaults": {"scan": self.scan_defaults}}
+                "configuration": {
+                    "ui": {"taskDefaults": {"scan": self.ui_scan}},
+                    "defaults": {"scan": self.scan_defaults},
+                }
             }
         if "defaults" in query and "generate" in query:
             return {
                 "configuration": {
-                    "defaults": {"generate": self.generate_defaults}
+                    "ui": {"taskDefaults": {"generate": self.ui_generate}},
+                    "defaults": {"generate": self.generate_defaults},
                 }
             }
         if "metadataScan" in query:
@@ -447,6 +455,39 @@ class ImportRunTest(unittest.TestCase):
         self.run_import(stash)
         self.assertTrue(stash.scanned["scanGenerateCovers"])
         self.assertFalse(stash.scanned["scanGeneratePreviews"])
+
+    def test_the_ui_scan_defaults_win_over_the_older_layer(self):
+        stash = self.stash(
+            ui_scan={"scanGenerateCovers": False, "scanGeneratePhashes": True},
+            scan_defaults={"scanGenerateCovers": True},
+        )
+        self.run_import(stash)
+        self.assertFalse(stash.scanned["scanGenerateCovers"])
+        self.assertTrue(stash.scanned["scanGeneratePhashes"])
+
+    def test_the_ui_generate_defaults_are_what_the_generate_step_sends(self):
+        stash = self.stash(
+            ui_generate={
+                "covers": True,
+                "previews": True,
+                "sprites": False,
+                "imagePhashes": True,
+            }
+        )
+        self.run_import(stash, {"metadata": True, "generate": True})
+        self.assertTrue(stash.generated["covers"])
+        self.assertTrue(stash.generated["previews"])
+        self.assertTrue(stash.generated["imagePhashes"])
+        # Stash's dialog shows this one off; the import must not add it back.
+        self.assertNotIn("sprites", stash.generated)
+
+    def test_without_saved_generate_options_stash_s_defaults_are_used(self):
+        stash = self.stash()
+        self.run_import(stash, {"metadata": True, "generate": True})
+        self.assertEqual(
+            sorted(stash.generated),
+            ["covers", "markers", "phashes", "previews", "sceneIDs", "sprites"],
+        )
 
     def test_unknown_entities_are_skipped_unless_creation_is_allowed(self):
         stash = self.stash()

@@ -58,6 +58,9 @@ SCAN_FLAGS = (
 )
 # Stash's own UI fallback when no scan defaults are stored.
 SCAN_FALLBACK = {"scanGenerateCovers": True}
+# Stash's Generate dialog starts with these on when nothing was ever saved
+# (`getDefaultGenerateOptions` in its task settings page).
+GENERATE_FALLBACK = ("covers", "sprites", "phashes", "previews", "markers")
 GENERATE_FLAGS = (
     "covers",
     "sprites",
@@ -300,23 +303,48 @@ def pick_main(entries, expected):
 # ─── Scanning ─────────────────────────────────────────────────────────────
 
 
-def _defaults(stash, section, flags):
-    query = "query{configuration{defaults{" + section + "{"
-    query += " ".join(flags)
-    query += "}}}}"
+# Flags the category's `defaults` type does not expose: `imagePhashes` is in
+# the generate input but not in `GenerateMetadataOptions`, and asking for it
+# fails the whole query. The UI map is untyped and may still hold it.
+_DEFAULTS_OMIT = {"generate": ("imagePhashes",)}
+
+
+def _options_node(stash, section, flags):
+    """`(node, saved)`: Stash's task defaults for one section.
+
+    Stash keeps the options the reader sees in the UI configuration
+    (`ui.taskDefaults`); `defaults` is its older system-default layer and is
+    only read when the UI never saved one. `saved` is False when neither
+    exists, which is when Stash's own dialog defaults answer.
+    """
+    omitted = set(_DEFAULTS_OMIT.get(section, ()))
+    query = (
+        "query{configuration{ui defaults{"
+        + section
+        + "{"
+        + " ".join(flag for flag in flags if flag not in omitted)
+        + "}}}}"
+    )
     try:
         data = stash.graphql(query) or {}
     except Exception:  # noqa: BLE001 - the fallbacks answer instead
         data = {}
-    return (
-        ((data.get("configuration") or {}).get("defaults") or {}).get(section)
-        or {}
-    )
+    configuration = data.get("configuration") or {}
+    ui = configuration.get("ui")
+    if isinstance(ui, dict):
+        task = ui.get("taskDefaults")
+        node = task.get(section) if isinstance(task, dict) else None
+        if isinstance(node, dict):
+            return node, True
+    node = (configuration.get("defaults") or {}).get(section)
+    if isinstance(node, dict):
+        return node, True
+    return {}, False
 
 
 def scan_flags(stash):
     """The reader's saved scan settings, with Stash's own UI fallback."""
-    node = _defaults(stash, "scan", SCAN_FLAGS)
+    node, _saved = _options_node(stash, "scan", SCAN_FLAGS)
     return {
         flag: bool(node.get(flag, SCAN_FALLBACK.get(flag, False)))
         for flag in SCAN_FLAGS
@@ -324,8 +352,16 @@ def scan_flags(stash):
 
 
 def generate_flags(stash):
-    """The reader's saved generate settings; empty when nothing is selected."""
-    node = _defaults(stash, "generate", GENERATE_FLAGS)
+    """The reader's saved generate settings; empty when nothing is selected.
+
+    With no saved options at all, Stash's Generate dialog starts with its own
+    set on, so the import does the same.
+    """
+    node, saved = _options_node(stash, "generate", GENERATE_FLAGS)
+    if not saved:
+        return {
+            flag: True for flag in GENERATE_FLAGS if flag in GENERATE_FALLBACK
+        }
     return {flag: True for flag in GENERATE_FLAGS if node.get(flag) is True}
 
 

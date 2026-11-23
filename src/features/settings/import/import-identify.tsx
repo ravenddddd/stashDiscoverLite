@@ -531,7 +531,7 @@ export function ImportIdentifySetting(): unknown {
   return (
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>
-        {t("dp.settings.importOptionsView")}
+        {t("dp.settings.optionsView")}
       </Button>
       {open ? <IdentifyOptionsDialog onClose={() => setOpen(false)} /> : null}
     </>
