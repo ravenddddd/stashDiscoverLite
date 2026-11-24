@@ -48,7 +48,7 @@ function previewRows(
     ],
     [t("dp.download.previewFlags"), flags.join(" · ") || "—"],
     [
-      isQb ? t("dp.download.qbTags") : t("dp.download.labels"),
+      isQb ? t("dp.download.qbTags") : t("dp.download.transmissionLabels"),
       profile.tags || "—",
     ],
     [

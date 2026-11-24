@@ -458,14 +458,16 @@ function DownloadPoliciesDialog(props: {
                     </label>
                   )}
                   <label className="sdl-dp-label">
-                    {isQb ? t("dp.download.qbTags") : t("dp.download.labels")}
+                    {isQb
+                      ? t("dp.download.qbTags")
+                      : t("dp.download.transmissionLabels")}
                     <FormControl
                       className="input-control"
                       value={current.tags}
                       placeholder={
                         isQb
                           ? t("dp.download.qbTagsHint")
-                          : t("dp.download.labelsHint")
+                          : t("dp.download.transmissionLabelsHint")
                       }
                       onChange={(event: Event) =>
                         update({
