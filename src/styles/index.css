@@ -1461,6 +1461,20 @@ button.sdl-dp-extbtn { padding: 0; cursor: pointer; font-family: inherit; }
   gap: 6px;
   flex-wrap: wrap;
 }
+/* The probe verdict: green connected, red unsupported, amber probe failure,
+   grey not probed yet. The tip carries the version or the error. */
+.sdl-source-dot {
+  background: #8b9aa5;
+  border-radius: 50%;
+  display: inline-block;
+  flex: 0 0 auto;
+  height: 0.5rem;
+  width: 0.5rem;
+}
+.sdl-source-dot-ok { background: #3fb950; }
+.sdl-source-dot-unsupported { background: #f85149; }
+.sdl-source-dot-error { background: #d29922; }
+.sdl-source-dot-unknown { background: #8b9aa5; }
 .sdl-source-name { font-weight: 600; }
 /* The marker is Stash's own Badge (Bootstrap 4): "Default" is the source the
    order puts first, "This tab" the session's pick. Only the vertical rhythm

@@ -74,7 +74,7 @@ describe("SourceOrderList", () => {
     );
   });
 
-  it("shows a box this plugin cannot read off, badged, with its switch disabled", () => {
+  it("shows a box this plugin cannot read off, with a red dot and its switch disabled", () => {
     const { container } = render(
       React.createElement(SourceOrderList, {
         boxes: [
@@ -83,6 +83,7 @@ describe("SourceOrderList", () => {
             endpoint: "https://theporndb.net/graphql",
             name: "TPDB",
             status: "unsupported",
+            detail: 'graphql: Cannot query field "version"',
           },
         ],
         value: undefined,
@@ -95,12 +96,41 @@ describe("SourceOrderList", () => {
         "https://theporndb.net/graphql"
     );
     expect(row?.className).toContain("is-off");
-    expect(row?.querySelector(".sdl-source-badge")?.textContent).toBe(
+    const dot = row?.querySelector(".sdl-source-dot");
+    expect(dot?.className).toContain("sdl-source-dot-unsupported");
+    expect(dot?.getAttribute("title")).toContain(
       t("dp.settings.sourceUnsupported")
     );
+    expect(dot?.getAttribute("title")).toContain("Cannot query field");
     expect(
       (row?.querySelector("input") as HTMLInputElement | null)?.disabled
     ).toBe(true);
+  });
+
+  it("marks a connected box with a green dot that names its version", () => {
+    const { container } = render(
+      React.createElement(SourceOrderList, {
+        boxes: [
+          {
+            endpoint: "https://stashdb.org/graphql",
+            name: "StashDB",
+            status: "ok",
+            version: "v0.10.3",
+            build_type: "OFFICIAL",
+          },
+        ],
+        value: undefined,
+        onChange: changed,
+      })
+    );
+    const row = container.querySelector(".sdl-source-row");
+    const dot = row?.querySelector(".sdl-source-dot");
+    expect(dot?.className).toContain("sdl-source-dot-ok");
+    expect(dot?.getAttribute("title")).toContain("v0.10.3");
+    expect(dot?.getAttribute("title")).toContain("OFFICIAL");
+    expect(
+      (row?.querySelector("input") as HTMLInputElement | null)?.disabled
+    ).toBe(false);
   });
 
   it("shows each kind's subscribed / ignored pair", () => {

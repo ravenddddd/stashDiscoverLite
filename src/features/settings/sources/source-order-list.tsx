@@ -34,6 +34,38 @@ import {
   Tooltip,
 } from "@/native/stash";
 import { React } from "@/ui/react";
+import { Tip } from "@/ui/tip";
+
+/** The dot's tone: a verdict, a failed probe, or no verdict yet. */
+function statusTone(status: string | undefined): string {
+  return status === "ok" || status === "unsupported" || status === "error"
+    ? status
+    : "unknown";
+}
+
+/**
+ * What the indicator says on hover: the version when the probe succeeded,
+ * the error when it did not, and "not probed" before the first answer.
+ */
+function statusTip(box: SourceBox | undefined): string {
+  const status = statusTone(box?.status);
+  if (status === "ok") {
+    const meta = [box?.version, box?.build_type].filter(Boolean).join(" · ");
+    const connected = t("dp.settings.sourceConnected");
+    return meta ? `${connected} · ${meta}` : connected;
+  }
+  if (status === "unsupported" || status === "error") {
+    const detail = String(box?.detail ?? "").trim();
+    const short = detail.length > 200 ? detail.slice(0, 200) + "…" : detail;
+    const words = t(
+      status === "unsupported"
+        ? "dp.settings.sourceUnsupported"
+        : "dp.settings.sourceProbeError"
+    );
+    return short ? `${words} · ${short}` : words;
+  }
+  return t("dp.settings.sourceUnknown");
+}
 
 /**
  * The rows to draw: the saved list reconciled with Stash's boxes.
@@ -211,12 +243,13 @@ export function SourceOrderList(props: {
             </span>
             <span className="sdl-source-who">
               <span className="sdl-source-line">
+                <Tip label={statusTip(box)}>
+                  <span
+                    className={`sdl-source-dot sdl-source-dot-${statusTone(box?.status)}`}
+                    aria-label={statusTip(box)}
+                  />
+                </Tip>
                 <span className="sdl-source-name">{name}</span>
-                {unsupported ? (
-                  <Badge pill variant="danger" className="sdl-source-badge">
-                    {t("dp.settings.sourceUnsupported")}
-                  </Badge>
-                ) : null}
                 {entry.endpoint === firstEnabled ? (
                   <Badge pill variant="secondary" className="sdl-source-badge">
                     {t("dp.settings.sourceDefault")}
