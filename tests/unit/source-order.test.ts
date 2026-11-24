@@ -55,11 +55,26 @@ describe("reconcileSources", () => {
     ]);
   });
 
-  it("appends a box the list does not mention, enabled", () => {
+  it("appends a box the list does not mention, turned off", () => {
+    // A saved list is the reader's statement of what the plugin may use; a
+    // box added in Stash later waits for an explicit switch-on.
     expect(
       reconcileSources(
         [{ endpoint: "https://stashdb.org/graphql", enabled: false }],
         BOXES
+      )
+    ).toEqual([
+      { endpoint: "https://stashdb.org/graphql", enabled: false },
+      { endpoint: "https://javstash.org/graphql", enabled: false },
+    ]);
+  });
+
+  it("can append a box enabled, for the pre-list fallback", () => {
+    expect(
+      reconcileSources(
+        [{ endpoint: "https://stashdb.org/graphql", enabled: false }],
+        BOXES,
+        true
       )
     ).toEqual([
       { endpoint: "https://stashdb.org/graphql", enabled: false },

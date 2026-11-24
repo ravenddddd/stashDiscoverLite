@@ -51,13 +51,18 @@ export function parseSourceOrder(raw: unknown): SourceEntry[] | null {
 /**
  * The saved order reconciled with the boxes Stash has configured now.
  *
- * A saved endpoint that is no longer configured is dropped; a configured box
- * the order does not mention is appended enabled, because a box the reader
- * just added is meant to be used.
+ * A saved endpoint that is no longer configured is dropped. A configured box
+ * the order does not mention is appended **off**: the list is the reader's
+ * statement of which sources the plugin may use, so a box that was added in
+ * Stash is not silently switched on behind their back — the settings page
+ * shows it with its switch off, and one click enables it. The legacy fallback
+ * (an install that never saved the setting) passes `appendEnabled`, because
+ * there is no list yet to be authoritative.
  */
 export function reconcileSources(
   saved: SourceEntry[] | null | undefined,
-  boxes: readonly SourceBox[]
+  boxes: readonly SourceBox[],
+  appendEnabled = false
 ): SourceEntry[] {
   const configured = new Set(boxes.map((box) => String(box.endpoint)));
   const out: SourceEntry[] = [];
@@ -71,7 +76,7 @@ export function reconcileSources(
     const endpoint = String(box.endpoint);
     if (seen.has(endpoint)) continue;
     seen.add(endpoint);
-    out.push({ endpoint, enabled: true });
+    out.push({ endpoint, enabled: appendEnabled });
   }
   return out;
 }
@@ -85,6 +90,8 @@ export function savedSources(
   if (stored) return reconcileSources(stored, boxes);
 
   // v20: one endpoint, or a fragment of one. Put it first, keep the rest.
+  // With no saved list there is nothing authoritative yet, so every box stays
+  // on — the pre-list behavior an upgrade must not silently change.
   const legacy = String(settings?.preferredBox ?? "")
     .trim()
     .toLowerCase();
@@ -106,11 +113,12 @@ export function savedSources(
             enabled: true,
           })),
         ],
-        boxes
+        boxes,
+        true
       );
     }
   }
-  return reconcileSources(null, boxes);
+  return reconcileSources(null, boxes, true);
 }
 
 /**

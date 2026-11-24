@@ -6,20 +6,20 @@ markers, cancel by killing the process. The store keeps only the timestamps
 that decide when a sync is due (`sync_state`) and how much of a stream is
 stored (`stream_state`).
 
-`Sync` refreshes two windows of every subscription group — the released
-recent days, and the upcoming (pre-ordered) scenes — and nothing else. `Scan`
-walks one entity's whole filmography, or every subscribed entity, without a
-page budget.
+`Sync` refreshes one recent window per subscription group — everything the
+source dates after the recent cutoff, which includes the upcoming
+(pre-ordered) scenes — and nothing else. `Scan` walks one entity's whole
+filmography, or every subscribed entity, without a page budget. Both only read
+sources the page shows as enabled and this plugin supports.
 """
 
-import datetime
 import math
 import time
 
 from ..core import log, progress
 from ..core import settings as settings_service
 from ..services import box as box_service
-from ..services import queries, scrapers, sources
+from ..services import capabilities, queries, scrapers, sources
 from ..services import subscriptions as subscriptions_service
 from ..store import catalog, db, images, streams, sync_state, sync_summary
 from . import entities, owned
@@ -54,31 +54,19 @@ def _groups(subscriptions):
     return out
 
 
-def _today():
-    return datetime.date.today().isoformat()
-
-
-def _tomorrow():
-    return (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
-
-
 def _walk_window(conn, box, endpoint, kind, ids, page_budget,
-                 plugin_dir="", released_before=None, since=None,
-                 stop_before=None):
-    """One source-order window of a subscription group, newest first.
+                 plugin_dir="", since=None):
+    """One subscription group's recent window, newest first.
 
-    The two sync windows are the same walk with different bounds:
+    The date filter (`date > since`) keeps both the released days and the
+    upcoming pre-orders: a pre-order's date is in the future, so the source
+    returns it in the same walk. The old two-window pass read the same rows
+    twice; this one lets the source do the bounding.
 
-    - released: `released_before` = tomorrow (the query drops the source's
-      future rows), and `stop_before` is the recent cutoff — a page holding a
-      row older than it ends the walk.
-    - upcoming: `since` = today (the query keeps only future rows). No lower
-      stop is needed: every row is newer than today by construction.
-
-    The walk stops at the budget, at a short page, or at the stop date.
-    `truncated` is true only for the budget case: the window still had more
-    when the pages ran out, so the group is not fully refreshed and the
-    settings page warns about it.
+    The walk stops at the page budget or at a short page. `truncated` is true
+    only for the budget case: the window still had more when the pages ran
+    out, so the group is not fully refreshed and the settings page warns
+    about it.
     """
     pages = 0
     upserted = 0
@@ -95,7 +83,6 @@ def _walk_window(conn, box, endpoint, kind, ids, page_budget,
                 PAGE,
                 cutoff=since,
                 ids=ids,
-                released_before=released_before,
             ),
         )
         scenes = result.get("scenes") or []
@@ -110,12 +97,6 @@ def _walk_window(conn, box, endpoint, kind, ids, page_budget,
         if len(scenes) < PAGE:
             truncated = False
             break
-        if stop_before and any(
-            (scene.get("release_date") or "") < stop_before
-            for scene in scenes
-        ):
-            truncated = False
-            break
     return pages, upserted, truncated
 
 
@@ -125,12 +106,12 @@ def _flag(ctx, key):
 
 
 def sync(conn, ctx):
-    """Refresh each due subscription group's two windows.
+    """Refresh each due subscription group's recent window.
 
-    One walk covers the released recent days (`recentDays`, bounded below by
-    the cutoff), one the upcoming pre-orders (bounded below by today). Both
-    use the same page budget and write into the same catalog, so a pre-order
-    no longer spends the released walk's requests.
+    One walk per group: the source's `date > cutoff` filter keeps the released
+    days and the upcoming pre-orders, which are dated in the future. Both land
+    in the same catalog, so a pre-order no longer spends a separate pass'
+    requests.
 
     `force` runs every group regardless of its clock: the reader asked now.
     It still respects the recent range and the request limit — this is a
@@ -159,19 +140,21 @@ def sync(conn, ctx):
         return {"pages": 0, "upserted": 0, "groups": 0}
 
     boxes = sources.boxes_from({}, ctx.stash)
+    usable = capabilities.usable_endpoints(conn, config, boxes)
     # A subscription link outlives the box it pointed at: removing or editing
     # a stash-box leaves its stash_ids behind. A group whose endpoint is no
-    # longer configured can never be refreshed, so it is dropped like an
-    # unsubscribed one — otherwise its clock stays stale and every heartbeat
-    # tick and page load dispatches a pass that does nothing.
+    # longer configured, enabled, or supported can never be refreshed, so it
+    # is dropped like an unsubscribed one — otherwise its clock stays stale
+    # and every heartbeat tick and page load dispatches a pass that does
+    # nothing.
     reachable = {
         (endpoint, kind): ids
         for (endpoint, kind), ids in groups.items()
-        if endpoint in boxes
+        if endpoint in usable
     }
     if not reachable:
-        log.info("Sync: no configured source for the subscribed links")
-        progress.message("No configured source matches the subscribed links")
+        log.info("Sync: no enabled source for the subscribed links")
+        progress.message("No enabled source matches the subscribed links")
         sync_state.prune(conn, [])
         sync_state.mark(conn, LAST_PASS_KEY, db.now_ms())
         return {"pages": 0, "upserted": 0, "groups": 0}
@@ -229,52 +212,27 @@ def sync(conn, ctx):
             if not due:
                 continue
         progress.message("Refreshing {} {}".format(kind, endpoint))
-        # Two windows, the released one first: it is the part the lists show
-        # by default, and its success is what advances the group's clock. The
-        # upcoming walk reads the same rows' pre-orders, which the source's
-        # date sort puts first; a failure of either does not stop the other.
-        released_pages = released_rows = 0
-        released_cut = False
-        released_ok = True
+        # One walk: the source's date filter keeps the released days and the
+        # upcoming pre-orders together, so the second pass the old code ran
+        # only reread the same rows. A failed walk writes nothing and leaves
+        # the clock where it was, so the next tick retries the group.
         try:
-            released_pages, released_rows, released_cut = _walk_window(
+            group_pages, group_rows, group_cut = _walk_window(
                 conn, box, endpoint, kind, ids, page_budget,
                 ctx.plugin_dir,
-                released_before=_tomorrow(),
-                stop_before=cutoff,
+                since=cutoff,
             )
-        except Exception as error:  # noqa: BLE001 - one window, not the pass
-            released_ok = False
+        except Exception as error:  # noqa: BLE001 - one group, not the pass
             log.warn(
-                "Sync: {} {} released window failed: {}".format(
-                    kind, endpoint, error
-                )
+                "Sync: {} {} failed: {}".format(kind, endpoint, error)
             )
-        upcoming_pages = upcoming_rows = 0
-        upcoming_cut = False
-        try:
-            upcoming_pages, upcoming_rows, upcoming_cut = _walk_window(
-                conn, box, endpoint, kind, ids, page_budget,
-                ctx.plugin_dir,
-                since=_today(),
-            )
-        except Exception as error:  # noqa: BLE001 - one window, not the pass
-            log.warn(
-                "Sync: {} {} upcoming window failed: {}".format(
-                    kind, endpoint, error
-                )
-            )
-        pages += released_pages + upcoming_pages
-        upserted += released_rows + upcoming_rows
-        if released_cut:
+            continue
+        pages += group_pages
+        upserted += group_rows
+        if group_cut:
             truncated += 1
-        if upcoming_cut:
-            truncated += 1
-        if released_ok:
-            # The clock only advances when the released window was read: a
-            # failed one is retried on the next tick, with the upcoming walk.
-            sync_state.mark(conn, key)
-            ran += 1
+        sync_state.mark(conn, key)
+        ran += 1
 
     # The page reports this as "last sync": the pass that actually refreshed
     # something, not the oldest group underneath it.
@@ -357,6 +315,14 @@ def scan(conn, ctx):
         return {"pages": 0, "targets": 0}
 
     boxes = sources.boxes_from({}, ctx.stash)
+    usable = capabilities.usable_endpoints(conn, config, boxes)
+    # Same filter as Sync: a link to a source the reader switched off (or one
+    # this plugin does not speak to) is not a scan target.
+    targets = [target for target in targets if target[0] in usable]
+    if not targets:
+        log.info("Scan: no enabled source for the targets")
+        progress.message("No enabled source matches the scan targets")
+        return {"pages": 0, "targets": 0}
 
     total_pages = 0
     done_pages = 0

@@ -33,6 +33,11 @@ let cached: StashBox[] | null = null;
  * TPDB's list endpoint answers 200 with `scenes: null`, and this fork dropped
  * the REST adapter that worked around it. Such a box is ignored rather than
  * shown and left permanently empty, which would read as a broken plugin.
+ *
+ * The page drops it by name so it never reaches the source list; the backend
+ * reaches the same verdict with a capability probe
+ * (`backend/services/capabilities.py`) instead of trusting this regex, so a
+ * background task cannot depend on what this file happens to list.
  */
 const UNSUPPORTED_BOX = /theporndb\.net/i;
 

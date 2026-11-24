@@ -66,7 +66,7 @@ import json
 import os
 import sqlite3
 
-SCHEMA_VERSION = 38
+SCHEMA_VERSION = 39
 
 _TABLES = (
     "scenes",
@@ -75,6 +75,7 @@ _TABLES = (
     "decisions",
     "sync_state",
     "sync_summary",
+    "source_caps",
     "stream_state",
     "scene_performers",
     "scene_tags",
@@ -177,6 +178,15 @@ CREATE TABLE IF NOT EXISTS sync_summary (
   rows_count INTEGER NOT NULL DEFAULT 0,
   truncated_count INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS source_caps (
+  endpoint TEXT PRIMARY KEY,
+  status TEXT NOT NULL DEFAULT 'unknown',
+  version TEXT NOT NULL DEFAULT '',
+  build_type TEXT NOT NULL DEFAULT '',
+  detail TEXT NOT NULL DEFAULT '',
+  probed_at INTEGER NOT NULL DEFAULT 0
+) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS stream_state (
   endpoint TEXT NOT NULL,
@@ -740,6 +750,17 @@ def _migrate_v35(conn):
         )
 
 
+def _migrate_v39(conn):
+    """v39 adds the source capability cache.
+
+    One row per endpoint records what its identity probe answered — usually
+    a stash-box version — so a task that runs on every heartbeat tick does
+    not ask the same question every time. Created empty: the first probe
+    fills it.
+    """
+    _create(conn)
+
+
 def _migrate_v38(conn):
     """v38 adds the download policy a push resolved to.
 
@@ -808,6 +829,7 @@ MIGRATIONS = (
     (36, _migrate_v36),
     (37, _migrate_v37),
     (38, _migrate_v38),
+    (39, _migrate_v39),
 )
 
 

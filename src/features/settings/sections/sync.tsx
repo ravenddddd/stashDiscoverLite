@@ -21,6 +21,7 @@ import { runPluginTask } from "@/api/catalog";
 import { runPluginOp } from "@/api/plugin-op";
 import { discoverBridge } from "@/stores/discover-bridge";
 import type { BoxLike } from "@/config/boxes";
+import { savedSources } from "@/config/source-order";
 import { Setting, SettingSection } from "../fields/setting-section";
 import { NumberInput } from "../fields/number-input";
 import { Switch } from "./controls";
@@ -186,13 +187,12 @@ export function SyncSection(): unknown {
   const storedDays = number("recentDays");
   const rangeDays = storedDays > 0 ? storedDays : 30;
 
-  // The request limit is per source and per kind; the example keeps the
-  // multiplication visible, and only when there is a source to multiply.
-  const sourceCount = new Set(
-    ((discoverBridge().boxes?.() ?? []) as BoxLike[])
-      .map((box) => String(box.endpoint))
-      .filter(Boolean)
-  ).size;
+  // The request limit is per enabled source and per kind; the example keeps
+  // the multiplication visible, and only when there is a source to multiply.
+  const sourceCount = savedSources(
+    value,
+    (discoverBridge().boxes?.() ?? []) as BoxLike[]
+  ).filter((entry) => entry.enabled).length;
   const storedLimit = number("syncRequestLimit");
   const requestLimit = storedLimit > 0 ? storedLimit : 10;
   const limitExample = sourceCount
