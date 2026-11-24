@@ -73,7 +73,8 @@ export interface SessionState {
   pageCacheOnly: boolean | null;
   // sources
   queryBoxes: StashBox[];
-  boxStashIds: Record<string, string>;
+  /** One source per tab, and every id that source links this entity to. */
+  boxStashIds: Record<string, string[]>;
   /**
    * The page layer of the source: what the address's `endpoint` parameter
    * says, or null when it names nothing.

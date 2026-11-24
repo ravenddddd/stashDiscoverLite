@@ -181,7 +181,10 @@ export function unmountTabPane(): void {
  * unscoped list rather than an empty one.
  */
 function tabScope(endpoint: string): Record<string, unknown> | undefined {
-  const stashId = _state.boxStashIds[endpoint];
-  if (!stashId) return undefined;
-  return { [_state.entityType]: stashId, missing_only: true };
+  const stashIds = _state.boxStashIds[endpoint];
+  if (!stashIds?.length) return undefined;
+  return {
+    [`${_state.entityType}_ids`]: stashIds,
+    missing_only: true,
+  };
 }

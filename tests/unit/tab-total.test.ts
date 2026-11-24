@@ -39,7 +39,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   Object.assign(sessionState, {
     queryBoxes: [{ endpoint: "https://box.test/graphql", api_key: "k" }],
-    boxStashIds: { "https://box.test/graphql": "abc" },
+    boxStashIds: { "https://box.test/graphql": ["abc"] },
     cachedMissing: [],
     tabComplete: false,
     sceneState: "normal",

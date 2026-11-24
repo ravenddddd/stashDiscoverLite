@@ -126,7 +126,7 @@ describe("loadCatalogTabPage", () => {
     const page = await loadCatalogTabPage({
       box: BOX,
       entityType: "performer",
-      stashId: "p1",
+      stashIds: ["p1"],
       offset: 0,
       limit: 40,
       sceneState: "normal",
@@ -150,6 +150,40 @@ describe("loadCatalogTabPage", () => {
     expect(page.complete).toBe(false);
   });
 
+  it("reads a multi-id entity as one sorted stream and one owned count", async () => {
+    mockStream.mockResolvedValue({
+      endpoint: BOX.endpoint,
+      stream: "entity:tag:t1,t2",
+      scenes: [],
+      count: 0,
+      hidden_ignored: 0,
+      total: 0,
+      released_total: null,
+      pages: 0,
+      stored: 0,
+      rows: 0,
+      fetched_at: 0,
+      complete: false,
+      refreshed: false,
+    });
+    await loadCatalogTabPage({
+      box: BOX,
+      entityType: "tag",
+      stashIds: ["t2", "t1"],
+      offset: 0,
+      limit: 40,
+      sceneState: "normal",
+      releasedOnly: true,
+      cacheOnly: false,
+    });
+    expect(mockStream).toHaveBeenCalledWith(
+      expect.objectContaining({
+        stream: "entity:tag:t1,t2",
+        ownedEntity: { kind: "tag", boxIds: ["t2", "t1"] },
+      })
+    );
+  });
+
   it("asks for upcoming scenes when released-only is off", async () => {
     mockStream.mockResolvedValue({
       endpoint: BOX.endpoint,
@@ -168,7 +202,7 @@ describe("loadCatalogTabPage", () => {
     await loadCatalogTabPage({
       box: BOX,
       entityType: "performer",
-      stashId: "p1",
+      stashIds: ["p1"],
       offset: 0,
       limit: 40,
       sceneState: "normal",
@@ -198,7 +232,7 @@ describe("loadCatalogTabPage", () => {
     await loadCatalogTabPage({
       box: BOX,
       entityType: "performer",
-      stashId: "p1",
+      stashIds: ["p1"],
       offset: 0,
       limit: 40,
       sceneState: "normal",
@@ -228,7 +262,7 @@ describe("loadCatalogTabPage", () => {
     await loadCatalogTabPage({
       box: BOX,
       entityType: "studio",
-      stashId: "st1",
+      stashIds: ["st1"],
       offset: 0,
       limit: 40,
       sceneState: "ignored",

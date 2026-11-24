@@ -36,19 +36,27 @@ def _tomorrow():
 
 
 def spec(payload):
-    """`(endpoint, stream key, query kind, target id)` from a payload."""
+    """`(endpoint, stream key, query kind, target ids)` from a payload."""
     endpoint = fields.part(payload, "endpoint")
     raw = fields.optional_text(payload.get("stream"), 300).strip().lower()
     raw = raw or "latest"
     if raw in ("trend", "latest"):
-        return endpoint, raw, raw, ""
+        return endpoint, raw, raw, []
     parts = raw.split(":")
     if len(parts) == 3 and parts[0] == "entity" and parts[1] in (
         "performer",
         "studio",
         "tag",
     ):
-        return endpoint, raw, "entity:" + parts[1], parts[2]
+        kind = "entity:" + parts[1]
+        ids = sorted({
+            item.strip()
+            for item in parts[2].split(",")
+            if item.strip()
+        })
+        if not ids:
+            raise ValueError("entity stream has no id")
+        return endpoint, streams.entity_key(parts[1], ids), kind, ids
     raise ValueError("unknown stream: {}".format(raw))
 
 
@@ -59,7 +67,7 @@ def _clamp(payload, key, default, hi):
     return min(value, hi)
 
 
-def _fetch_page(conn, box, endpoint, kind, target_id, page, plugin_dir=""):
+def _fetch_page(conn, box, endpoint, kind, target_ids, page, plugin_dir=""):
     """Fetch one source page, write its rows and (for a ranking) its order.
 
     Returns `(rows_on_page, source_count, overlap)`, where `overlap` is how
@@ -67,8 +75,12 @@ def _fetch_page(conn, box, endpoint, kind, target_id, page, plugin_dir=""):
     refresh stops at the first page that overlaps: everything above it is new,
     everything below is what the store already had.
     """
+    target = target_ids[0] if target_ids else ""
     result = box_service.scene_page(
-        box, queries.scene_input(kind, target_id, page, PAGE)
+        box,
+        queries.scene_input(
+            kind, target, page, PAGE, ids=target_ids or None
+        ),
     )
     scenes = result.get("scenes") or []
     rows = queries.catalog_rows(result)
@@ -89,18 +101,19 @@ def _fetch_page(conn, box, endpoint, kind, target_id, page, plugin_dir=""):
     return len(scenes), int(result.get("count") or 0), overlap
 
 
-def _count(conn, box, kind, target_id, released):
+def _count(conn, box, kind, target_ids, released):
     query = queries.scene_input(
         kind,
-        target_id,
+        target_ids[0] if target_ids else "",
         1,
         1,
         released_before=_tomorrow() if released else None,
+        ids=target_ids or None,
     )
     return box_service.scene_count(box, query)
 
 
-def walk(conn, box, endpoint, kind, target_id, first, last, pause=READ_PAUSE,
+def walk(conn, box, endpoint, kind, target_ids, first, last, pause=READ_PAUSE,
          on_page=None, plugin_dir=""):
     """Fetch pages `first..last`; stop early on a short page.
 
@@ -116,7 +129,7 @@ def walk(conn, box, endpoint, kind, target_id, first, last, pause=READ_PAUSE,
         if page > first and pause:
             time.sleep(pause)
         count, reported, _ = _fetch_page(
-            conn, box, endpoint, kind, target_id, page, plugin_dir
+            conn, box, endpoint, kind, target_ids, page, plugin_dir
         )
         last_rows = count
         if count == 0:
@@ -130,7 +143,7 @@ def walk(conn, box, endpoint, kind, target_id, first, last, pause=READ_PAUSE,
     return pages, total, last_rows
 
 
-def _walk_until_overlap(conn, box, endpoint, kind, target_id, budget, pause,
+def _walk_until_overlap(conn, box, endpoint, kind, target_ids, budget, pause,
                        plugin_dir=""):
     """Read pages from the head until one meets what the store already holds.
 
@@ -144,7 +157,7 @@ def _walk_until_overlap(conn, box, endpoint, kind, target_id, budget, pause,
         if page > 1:
             time.sleep(pause)
         count, reported, overlap = _fetch_page(
-            conn, box, endpoint, kind, target_id, page, plugin_dir
+            conn, box, endpoint, kind, target_ids, page, plugin_dir
         )
         last_rows = count
         if count == 0:
@@ -156,7 +169,7 @@ def _walk_until_overlap(conn, box, endpoint, kind, target_id, budget, pause,
     return pages, total, last_rows
 
 
-def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
+def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
            reset=False, ignore_lock=False, budget=None,
            pause=READ_PAUSE, on_page=None, plugin_dir=""):
     """Make sure the first `need_pages` pages of `key` are in the store.
@@ -193,7 +206,7 @@ def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
         total_released = (
             None
             if kind == "trend"
-            else _count(conn, box, kind, target_id, released=True)
+            else _count(conn, box, kind, target_ids, released=True)
         )
     else:
         first, last = stored + 1, min(need_pages, budget)
@@ -212,11 +225,11 @@ def ensure(conn, box, endpoint, key, kind, target_id, need_pages,
         # is what we had. The page that overlaps is written too, so a page
         # holding fifty new and fifty known closes the gap in one request.
         pages, total, _last_rows = _walk_until_overlap(
-            conn, box, endpoint, kind, target_id, budget, pause, plugin_dir
+            conn, box, endpoint, kind, target_ids, budget, pause, plugin_dir
         )
     else:
         pages, total, _last_rows = walk(
-            conn, box, endpoint, kind, target_id, first, last, pause,
+            conn, box, endpoint, kind, target_ids, first, last, pause,
             on_page, plugin_dir,
         )
     # The two view streams restart their extent with the head a refresh just
@@ -251,7 +264,7 @@ def latest(conn, payload, plugin_dir=None, stash=None):
     A `Scan` that holds the stream's lock answers `locked` instead of queueing
     behind it — the scan will read the head itself on its first page.
     """
-    endpoint, key, kind, target_id = spec(payload)
+    endpoint, key, kind, target_ids = spec(payload)
     if not kind.startswith("entity:"):
         raise ValueError("catalog.latest answers one entity's stream")
     boxes = sources.boxes_from(payload, stash)
@@ -262,7 +275,7 @@ def latest(conn, payload, plugin_dir=None, stash=None):
     if state and streams.locked(state):
         return {"ok": False, "locked": True, "pages": 0, "added": 0, "total": 0}
     entity = kind.split(":", 1)[1]
-    before = catalog.count_entity(conn, endpoint, entity, target_id)
+    before = catalog.count_entity(conn, endpoint, entity, target_ids)
     # The clock is what makes `ensure` refresh; clearing it is the whole
     # point of this op. The lock is cleared too: the check above just said
     # there is no live one, and a stale row must not answer "locked forever".
@@ -273,11 +286,11 @@ def latest(conn, payload, plugin_dir=None, stash=None):
         endpoint,
         key,
         kind,
-        target_id,
+        target_ids,
         1,
         plugin_dir=plugin_dir or "",
     )
-    after = catalog.count_entity(conn, endpoint, entity, target_id)
+    after = catalog.count_entity(conn, endpoint, entity, target_ids)
     return {
         "ok": True,
         "locked": False,
@@ -290,7 +303,7 @@ def latest(conn, payload, plugin_dir=None, stash=None):
 
 
 def stream(conn, payload, plugin_dir=None, stash=None):
-    endpoint, key, kind, target_id = spec(payload)
+    endpoint, key, kind, target_ids = spec(payload)
     boxes = sources.boxes_from(payload, stash)
     box = boxes.get(endpoint)
     if box is None:
@@ -348,7 +361,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             endpoint,
             key,
             kind,
-            target_id,
+            target_ids,
             need,
             reset=payload.get("reset") is True,
             ignore_lock=payload.get("force") is True,
@@ -393,7 +406,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             "offset": 0,
             "released_only": not include_upcoming,
             "today": _today(),
-            **_entity_filter(kind, target_id),
+            **_entity_filter(kind, target_ids),
         }
         # "Released only" fills the page; with upcoming rows included one row
         # on the page is enough to prove it is not the end.
@@ -402,16 +415,25 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         while budget > 0:
             state = streams.get(conn, endpoint, key) or state
             count = catalog.scenes(conn, _read_payload(payload, read))["count"]
+            if kind.startswith("entity:"):
+                # The row count, not the page count, is what "the source has
+                # nothing more" means: overlapping ids and already-known rows
+                # make pages a poor proxy.
+                known_total = int(state.get("total") or 0)
+                stored_rows = catalog.count_entity(
+                    conn, endpoint, kind.split(":", 1)[1], target_ids
+                )
+                done = known_total > 0 and stored_rows >= known_total
+            else:
+                done = streams.complete(state)
             if (
                 count >= target
                 or state["pages"] >= streams.max_pages(key)
-                # Every page the source has is stored: an entity with fewer
-                # rows than one request must not be walked to the ceiling.
-                or streams.complete(state)
+                or done
             ):
                 break
             pages, total, last_rows = walk(
-                conn, box, endpoint, kind, target_id,
+                conn, box, endpoint, kind, target_ids,
                 state["pages"] + 1, state["pages"] + 1, READ_PAUSE,
                 plugin_dir=plugin_dir or "",
             )
@@ -428,10 +450,15 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             if last_rows < PAGE:
                 ended = True
                 break
+    entity_rows = None
     if kind.startswith("entity:"):
         final = streams.get(conn, endpoint, key) or {}
+        entity_rows = catalog.count_entity(
+            conn, endpoint, kind.split(":", 1)[1], target_ids
+        )
+        known_total = int(final.get("total") or 0)
         if (
-            streams.complete(final)
+            (known_total > 0 and entity_rows >= known_total)
             or int(final.get("pages") or 0) >= streams.max_pages(key)
         ):
             ended = True
@@ -510,7 +537,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
                     if cached_only and kind == "latest"
                     else None
                 ),
-                **_entity_filter(kind, target_id),
+                **_entity_filter(kind, target_ids),
             }),
         )
         scenes = result["scenes"]
@@ -524,8 +551,12 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     rows = None
     complete = streams.complete(state)
     if kind.startswith("entity:"):
-        rows = catalog.count_entity(
-            conn, endpoint, kind.split(":", 1)[1], target_id
+        rows = (
+            entity_rows
+            if entity_rows is not None
+            else catalog.count_entity(
+                conn, endpoint, kind.split(":", 1)[1], target_ids
+            )
         )
         known_total = int(state.get("total") or 0)
         complete = known_total > 0 and rows >= known_total
@@ -547,10 +578,16 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         "released_total": None if cached_only else state.get("total_released"),
         "pages": int(state.get("pages") or 0),
         # Rows the stored pages put on offer: what the pager may jump within.
+        # An entity's real row count is the honest answer; a page count is
+        # not, because the pages overlap and carry rows already known.
         "stored": (
             int(matched or count or 0)
             if cached_only
-            else int(state.get("pages") or 0) * PAGE
+            else (
+                int(rows)
+                if kind.startswith("entity:") and rows is not None
+                else int(state.get("pages") or 0) * PAGE
+            )
         ),
         # Rows stored for this entity, with no filter: what "complete" is
         # judged by, and what the index byline names. Null for the view lists.
@@ -602,13 +639,14 @@ def decision_mode(payload):
     return None
 
 
-def _entity_filter(kind, target_id):
+def _entity_filter(kind, target_ids):
     """The catalog filter an entity stream reads with.
 
     `entity:performer:<id>` reads only that performer's rows; without this the
     local read returns the whole endpoint slice, even though the source query
-    and the `total` were scoped to the entity.
+    and the `total` were scoped to the entity. The id-shaped list takes the
+    union: a local tag linked to several source tags reads all of them.
     """
-    if kind.startswith("entity:") and target_id:
-        return {kind.split(":", 1)[1]: target_id}
+    if kind.startswith("entity:") and target_ids:
+        return {"{}_ids".format(kind.split(":", 1)[1]): target_ids}
     return {}

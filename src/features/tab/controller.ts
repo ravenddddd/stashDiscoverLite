@@ -188,8 +188,8 @@ export async function loadMissingScenes(): Promise<void> {
     _state.entityLinks = Object.keys(stashIdMap).length;
     selectQueryBoxes(boxes, settings, stashIdMap);
     const box = _state.queryBoxes[0];
-    const stashId = box ? _state.boxStashIds[box.endpoint] : "";
-    if (!box || !stashId) {
+    const stashIds = box ? _state.boxStashIds[box.endpoint] : [];
+    if (!box || !stashIds?.length) {
       // Nothing on an enabled source carries this entity: the tab is the empty
       // grid the renderer draws for any list with no rows.
       _state.viewState = "";
@@ -227,12 +227,15 @@ export async function loadMissingScenes(): Promise<void> {
   }
 }
 
-function applyEntity(performer: LocalEntity): Record<string, string> {
-  const stashIdMap: Record<string, string> = {};
+function applyEntity(performer: LocalEntity): Record<string, string[]> {
+  const stashIdMap: Record<string, string[]> = {};
   for (const link of performer.stash_ids ?? []) {
-    if (link.endpoint && link.stash_id) {
-      stashIdMap[link.endpoint.toLowerCase()] = String(link.stash_id);
-    }
+    if (!link.endpoint || !link.stash_id) continue;
+    const endpoint = link.endpoint.toLowerCase();
+    const id = String(link.stash_id);
+    const ids = stashIdMap[endpoint] ?? [];
+    if (!ids.includes(id)) ids.push(id);
+    stashIdMap[endpoint] = ids;
   }
   return stashIdMap;
 }
@@ -240,15 +243,14 @@ function applyEntity(performer: LocalEntity): Record<string, string> {
 function selectQueryBoxes(
   boxes: StashBox[],
   settings: PluginSettings,
-  stashIdMap: Record<string, string>
+  stashIdMap: Record<string, string[]>
 ): void {
   // The sources that carry this entity, in the settings' order. The address's
   // own choice wins, then this browser tab's pick, then the first enabled one
   // — the same three layers the Discover page uses.
-  const links = Object.entries(stashIdMap).map(([endpoint, stash_id]) => ({
-    endpoint,
-    stash_id,
-  }));
+  const links = Object.entries(stashIdMap).flatMap(([endpoint, ids]) =>
+    ids.map((stash_id) => ({ endpoint, stash_id }))
+  );
   const candidates = entitySources(links, boxes, settings, boxNameForEndpoint);
   _state.sourceOptions = candidates;
   const chosen = pickEntitySource(
@@ -262,8 +264,8 @@ function selectQueryBoxes(
   _state.queryBoxes = chosen
     ? boxes.filter((box) => box.endpoint === chosen.endpoint).slice(0, 1)
     : [];
-  const boxStashIds: Record<string, string> = {};
-  if (chosen) boxStashIds[chosen.endpoint] = chosen.boxId;
+  const boxStashIds: Record<string, string[]> = {};
+  if (chosen) boxStashIds[chosen.endpoint] = chosen.boxIds;
   _state.boxStashIds = boxStashIds;
 }
 
@@ -542,11 +544,11 @@ export async function confirmTabHeadOnShow(): Promise<void> {
 
 export async function scanEntity(): Promise<void> {
   const box = _state.queryBoxes[0];
-  const stashId = box ? _state.boxStashIds[box.endpoint] : "";
-  if (!box || !stashId) return;
+  const stashIds = box ? _state.boxStashIds[box.endpoint] : [];
+  if (!box || !stashIds?.length) return;
   try {
     await runPluginTask("Scan", {
-      scope: scanScope(box.endpoint, _state.entityType, stashId),
+      scope: scanScope(box.endpoint, _state.entityType, stashIds),
     });
     toast(t("tab.scan.started"));
   } catch (error) {
@@ -566,12 +568,12 @@ export async function scanEntity(): Promise<void> {
  */
 export async function scanLatest(): Promise<void> {
   const box = _state.queryBoxes[0];
-  const stashId = box ? _state.boxStashIds[box.endpoint] : "";
-  if (!box || !stashId) return;
+  const stashIds = box ? _state.boxStashIds[box.endpoint] : [];
+  if (!box || !stashIds?.length) return;
   try {
     const result = await catalogLatest({
       endpoint: box.endpoint,
-      stream: entityStream(_state.entityType, stashId),
+      stream: entityStream(_state.entityType, stashIds),
     });
     if (!result?.ok) {
       toast(t("tab.scan.locked"));

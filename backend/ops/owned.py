@@ -46,7 +46,7 @@ _COUNT_QUERIES = {
         "   ON l.performer_id = ps.performer_id"
         " WHERE lower(ssi.endpoint) IN ({marks})"
         " AND lower(l.endpoint) IN ({marks})"
-        " AND lower(l.stash_id) = ?"
+        " AND lower(l.stash_id) IN ({idmarks})"
     ),
     "studio": (
         "SELECT COUNT(DISTINCT ssi.scene_id)"
@@ -55,7 +55,7 @@ _COUNT_QUERIES = {
         " JOIN {src}.studio_stash_ids l ON l.studio_id = s.studio_id"
         " WHERE lower(ssi.endpoint) IN ({marks})"
         " AND lower(l.endpoint) IN ({marks})"
-        " AND lower(l.stash_id) = ?"
+        " AND lower(l.stash_id) IN ({idmarks})"
     ),
     "tag": (
         "SELECT COUNT(DISTINCT ssi.scene_id)"
@@ -64,7 +64,7 @@ _COUNT_QUERIES = {
         " JOIN {src}.tag_stash_ids l ON l.tag_id = stt.tag_id"
         " WHERE lower(ssi.endpoint) IN ({marks})"
         " AND lower(l.endpoint) IN ({marks})"
-        " AND lower(l.stash_id) = ?"
+        " AND lower(l.stash_id) IN ({idmarks})"
     ),
 }
 
@@ -107,31 +107,41 @@ def _read_links(conn, path, endpoints):
 
 
 def _entity_of(payload):
-    """`(kind, box id)` the read was asked to count, or `("", "")`."""
+    """`(kind, box ids)` the read was asked to count, or `("", [])`."""
     spec = payload.get("owned_entity")
     if not isinstance(spec, dict):
-        return "", ""
+        return "", []
     kind = str(spec.get("kind") or "").strip().lower()
-    box_id = str(spec.get("box_id") or "").strip().lower()
-    if kind not in _COUNT_QUERIES or not box_id:
-        return "", ""
-    return kind, box_id
+    raw = spec.get("box_ids")
+    if not isinstance(raw, list):
+        raw = [spec.get("box_id")]
+    ids = [
+        str(item or "").strip().lower()
+        for item in raw
+        if str(item or "").strip()
+    ]
+    if kind not in _COUNT_QUERIES or not ids:
+        return "", []
+    return kind, ids
 
 
-def _count_owned(conn, path, endpoints, kind, box_id):
+def _count_owned(conn, path, endpoints, kind, box_ids):
     """One entity's owned-scene count, in its own attach.
 
     `{marks}` appears twice in each query — the scene link and the entity link
     are both restricted to the configured endpoints — so the parameters carry
-    the endpoint list twice before the box id.
+    the endpoint list twice before the entity's ids.
     """
-    if not kind or not box_id:
+    if not kind or not box_ids:
         return 0
     marks = ",".join("?" * len(endpoints))
+    id_marks = ",".join("?" * len(box_ids))
     with stash_db.reading(conn, path) as source:
         row = conn.execute(
-            _COUNT_QUERIES[kind].format(src=source, marks=marks),
-            [*endpoints, *endpoints, box_id],
+            _COUNT_QUERIES[kind].format(
+                src=source, marks=marks, idmarks=id_marks
+            ),
+            [*endpoints, *endpoints, *box_ids],
         ).fetchone()
     return int(row[0]) if row else 0
 
@@ -156,7 +166,7 @@ def refresh(conn, payload=None, _plugin_dir=None, stash=None):
     """
     payload = payload if isinstance(payload, dict) else {}
     at = db.now_ms()
-    kind, box_id = _entity_of(payload)
+    kind, box_ids = _entity_of(payload)
     if stash is None:
         return _outcome(at, detail="no Stash connection")
     endpoints = _endpoints(payload, stash)
@@ -172,7 +182,7 @@ def refresh(conn, payload=None, _plugin_dir=None, stash=None):
         return _outcome(at, detail=str(error))
     result = catalog.refresh_owned(conn, keys)
     try:
-        owned_count = _count_owned(conn, path, endpoints, kind, box_id)
+        owned_count = _count_owned(conn, path, endpoints, kind, box_ids)
     except Exception as error:  # noqa: BLE001 - the mirror stands regardless
         logger.warning("[SDL] owned count failed: %s", error)
         return {

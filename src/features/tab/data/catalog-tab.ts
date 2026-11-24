@@ -58,18 +58,21 @@ export interface CatalogTabPage {
   owned: { ok: boolean; detail: string; ownedCount: number } | null;
 }
 
-/** The stream name for one entity's filmography. */
+/** The stream name for one entity's filmography (all its ids, sorted). */
 export function entityStream(
   entityType: "performer" | "studio" | "tag",
-  stashId: string
+  stashIds: readonly string[]
 ): string {
-  return `entity:${entityType}:${stashId}`;
+  const ids = [
+    ...new Set(stashIds.map((id) => String(id ?? "").trim()).filter(Boolean)),
+  ].sort();
+  return `entity:${entityType}:${ids.join(",")}`;
 }
 
 export async function loadCatalogTabPage(input: {
   box: StashBox;
   entityType: "performer" | "studio" | "tag";
-  stashId: string;
+  stashIds: string[];
   offset: number;
   limit: number;
   /** The tri-state filter: normal, wanted or ignored. */
@@ -89,7 +92,7 @@ export async function loadCatalogTabPage(input: {
 }): Promise<CatalogTabPage> {
   const result = await catalogStream({
     endpoint: input.box.endpoint,
-    stream: entityStream(input.entityType, input.stashId),
+    stream: entityStream(input.entityType, input.stashIds),
     offset: input.offset,
     limit: input.limit,
     missingOnly: true,
@@ -103,7 +106,7 @@ export async function loadCatalogTabPage(input: {
     criteria: input.criteria,
     // The count and the "missing" rows share one read, so they agree by
     // construction; a failed read of Stash's database marks both.
-    ownedEntity: { kind: input.entityType, boxId: input.stashId },
+    ownedEntity: { kind: input.entityType, boxIds: input.stashIds },
   });
   const rows = Array.isArray(result?.scenes) ? result.scenes : [];
   const items: CatalogTabItem[] = rows.map((row) => ({

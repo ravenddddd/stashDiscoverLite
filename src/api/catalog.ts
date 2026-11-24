@@ -22,6 +22,10 @@ export interface CatalogScenesQuery {
   studio?: string;
   /** A box tag id (v23: tags can be subscribed and opened like the others). */
   tag?: string;
+  /** Box ids whose rows are unioned: one local entity linked to several. */
+  performer_ids?: string[];
+  studio_ids?: string[];
+  tag_ids?: string[];
   /** Only rows of the performers/studios the reader follows. */
   subscribedOnly?: boolean;
   /** The filter dialog's criteria, keyed by type (a stored-rows filter). */
@@ -68,6 +72,9 @@ export async function catalogScenes(
       performer: query.performer,
       studio: query.studio,
       tag: query.tag,
+      performer_ids: query.performer_ids,
+      studio_ids: query.studio_ids,
+      tag_ids: query.tag_ids,
       subscribed_only: query.subscribedOnly === true,
       since: query.since,
       released_only: query.releasedOnly === true,
@@ -119,7 +126,7 @@ export interface CatalogStreamQuery {
    * attach of Stash's database answers both, so the count and the "missing"
    * rows cannot come from different moments.
    */
-  ownedEntity?: { kind: "performer" | "studio" | "tag"; boxId: string };
+  ownedEntity?: { kind: "performer" | "studio" | "tag"; boxIds: string[] };
   criteria?: Record<string, unknown>;
   /** Start the stream over (the manual refresh). */
   reset?: boolean;
@@ -211,7 +218,10 @@ export async function catalogStream(
       criteria: query.criteria,
       reset: query.reset === true,
       owned_entity: query.ownedEntity
-        ? { kind: query.ownedEntity.kind, box_id: query.ownedEntity.boxId }
+        ? {
+            kind: query.ownedEntity.kind,
+            box_ids: query.ownedEntity.boxIds,
+          }
         : undefined,
     },
   });
@@ -647,13 +657,16 @@ export async function runPluginTask(
   return data?.runPluginTask ?? null;
 }
 
-/** The scope string `Scan` expects for one entity. */
+/** The scope string `Scan` expects for one entity (all its ids, sorted). */
 export function scanScope(
   endpoint: string,
   entityType: "performer" | "studio" | "tag",
-  stashId: string
+  stashIds: readonly string[]
 ): string {
-  return `entity:${endpoint}|${entityType}|${stashId}`;
+  const ids = [
+    ...new Set(stashIds.map((id) => String(id ?? "").trim()).filter(Boolean)),
+  ].sort();
+  return `entity:${endpoint}|${entityType}|${ids.join(",")}`;
 }
 
 export interface SceneShots {

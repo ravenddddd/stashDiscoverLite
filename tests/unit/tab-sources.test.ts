@@ -65,7 +65,7 @@ beforeEach(() => {
     tabComplete: false,
     tabTotal: 0,
     queryBoxes: [{ endpoint: ENDPOINT, name: "StashDB", apiKey: "" }],
-    boxStashIds: { [ENDPOINT]: "p1" },
+    boxStashIds: { [ENDPOINT]: ["p1"] },
   });
 });
 

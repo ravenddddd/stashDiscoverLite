@@ -692,38 +692,47 @@ def states(conn, scenes):
     return scenes
 
 
-def count_entity(conn, endpoint, kind, target_id):
-    """Rows stored for one entity, with no filter of any kind.
+def count_entity(conn, endpoint, kind, target_ids):
+    """Rows stored for one entity's id set, with no filter of any kind.
 
-    This is the number "the store holds the whole list" is judged by, so it
-    must be comparable with the source's own count: a released/owned/decision
-    filter would make it smaller for reasons that have nothing to do with
-    coverage.
+    The ids are the entity's links on one source: a local tag may carry
+    several stash-box tags, and its list is their union. This is the number
+    "the store holds the whole list" is judged by, so it must be comparable
+    with the source's own count: a released/owned/decision filter would make
+    it smaller for reasons that have nothing to do with coverage.
     """
+    values = (
+        target_ids if isinstance(target_ids, list) else [target_ids]
+    )
+    ids = [
+        str(item or "").strip().lower()
+        for item in values
+        if str(item or "").strip()
+    ]
+    if not ids:
+        return 0
+    marks = ",".join("?" for _ in ids)
     if kind == "performer":
         clause = (
             "EXISTS (SELECT 1 FROM scene_performers sp"
             " WHERE sp.endpoint = s.endpoint"
             " AND sp.box_scene_id = s.box_scene_id"
-            " AND sp.box_performer_id = ?)"
+            " AND sp.box_performer_id IN (" + marks + "))"
         )
     elif kind == "studio":
-        clause = "s.studio_id = ?"
+        clause = "s.studio_id IN (" + marks + ")"
     elif kind == "tag":
         clause = (
             "EXISTS (SELECT 1 FROM scene_tags st"
             " WHERE st.endpoint = s.endpoint"
             " AND st.box_scene_id = s.box_scene_id"
-            " AND st.box_tag_id = ?)"
+            " AND st.box_tag_id IN (" + marks + "))"
         )
     else:
         return 0
     row = conn.execute(
         "SELECT COUNT(*) FROM scenes s WHERE s.endpoint = ? AND " + clause,
-        (
-            str(endpoint or "").strip().lower(),
-            str(target_id or "").strip().lower(),
-        ),
+        [str(endpoint or "").strip().lower()] + ids,
     ).fetchone()
     return int(row[0] if row else 0)
 

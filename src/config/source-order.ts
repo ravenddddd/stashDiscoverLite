@@ -25,10 +25,13 @@ export interface SourceBox {
   detail?: string;
 }
 
-/** One source that carries an entity, and the id it knows the entity by. */
+/** One source that carries an entity, and the ids it knows the entity by. */
 export interface EntitySource {
   endpoint: string;
+  /** The first id, for callers that only need one. */
   boxId: string;
+  /** Every id this source links the entity to; its list is their union. */
+  boxIds: string[];
   name: string;
 }
 
@@ -183,27 +186,29 @@ export function entitySources(
   settings: Record<string, unknown> | null | undefined,
   nameFor: (endpoint: string, fallback?: string) => string
 ): EntitySource[] {
-  const byEndpoint = new Map<string, string>();
+  const byEndpoint = new Map<string, string[]>();
   for (const link of stashIds) {
     const endpoint = String(link?.endpoint ?? "")
       .trim()
       .toLowerCase();
     const boxId = String(link?.stash_id ?? "").trim();
-    if (endpoint && boxId && !byEndpoint.has(endpoint)) {
-      byEndpoint.set(endpoint, boxId);
-    }
+    if (!endpoint || !boxId) continue;
+    const ids = byEndpoint.get(endpoint) ?? [];
+    if (!ids.includes(boxId)) ids.push(boxId);
+    byEndpoint.set(endpoint, ids);
   }
   const out: EntitySource[] = [];
   for (const entry of savedSources(settings, boxes)) {
     if (!entry.enabled) continue;
-    const boxId = byEndpoint.get(entry.endpoint.toLowerCase());
-    if (!boxId) continue;
+    const boxIds = byEndpoint.get(entry.endpoint.toLowerCase());
+    if (!boxIds?.length) continue;
     const box = boxes.find(
       (candidate) => candidate.endpoint === entry.endpoint
     );
     out.push({
       endpoint: entry.endpoint,
-      boxId,
+      boxId: boxIds[0] ?? "",
+      boxIds,
       name: nameFor(entry.endpoint, box?.name),
     });
   }

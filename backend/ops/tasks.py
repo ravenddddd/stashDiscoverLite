@@ -264,7 +264,7 @@ def sync(conn, ctx):
 
 
 def _scope_targets(scope, subscriptions):
-    """`entity:<endpoint>|<kind>|<box id>` or `subscribed`."""
+    """`entity:<endpoint>|<kind>|<box id[,box id]>` or `subscribed`."""
     scope = str(scope or "").strip()
     if scope == "subscribed":
         out = []
@@ -272,7 +272,7 @@ def _scope_targets(scope, subscriptions):
             out.append((
                 str(row.get("endpoint") or "").strip().lower(),
                 str(row.get("entity_type") or "").strip().lower(),
-                str(row.get("stash_id") or "").strip().lower(),
+                [str(row.get("stash_id") or "").strip().lower()],
             ))
         return out
     if scope.startswith("entity:"):
@@ -280,7 +280,13 @@ def _scope_targets(scope, subscriptions):
         if len(parts) == 3 and all(parts):
             endpoint, kind, target_id = parts
             if kind in ("performer", "studio", "tag"):
-                return [(endpoint.strip().lower(), kind, target_id.strip().lower())]
+                ids = sorted({
+                    item.strip().lower()
+                    for item in target_id.split(",")
+                    if item.strip()
+                })
+                if ids:
+                    return [(endpoint.strip().lower(), kind, ids)]
     return []
 
 
@@ -326,28 +332,37 @@ def scan(conn, ctx):
 
     total_pages = 0
     done_pages = 0
-    for endpoint, kind, target_id in targets:
+    for endpoint, kind, target_ids in targets:
         box = boxes.get(endpoint)
         if box is None:
             continue
         count = box_service.scene_count(
-            box, queries.scene_input("entity:" + kind, target_id, 1, 1)
+            box,
+            queries.scene_input(
+                "entity:" + kind, target_ids[0], 1, 1, ids=target_ids
+            ),
         )
         pages_total = max(1, int(math.ceil(count / float(PAGE))))
         total_pages += pages_total
-        key = "entity:{}:{}".format(kind, target_id)
+        key = streams.entity_key(kind, target_ids)
         # The whole filmography, from the head: an addition the source dated
         # back (a 2019 scene entered today) lands in the middle, and a walk
         # that resumed after the stored pages would step over it. The writes
         # are upserts, so the pages already stored cost requests, not damage.
         start = 1
         progress.message(
-            "Scanning {} {}: {} pages".format(kind, target_id, pages_total)
+            "Scanning {} {}: {} pages".format(
+                kind, ", ".join(target_ids), pages_total
+            )
         )
         for page in range(start, pages_total + 1):
             streams.lock(conn, endpoint, key)
             result = box_service.scene_page(
-                box, queries.scene_input("entity:" + kind, target_id, page, PAGE)
+                box,
+                queries.scene_input(
+                    "entity:" + kind, target_ids[0], page, PAGE,
+                    ids=target_ids,
+                ),
             )
             rows = queries.catalog_rows(result)
             catalog.upsert(conn, {

@@ -723,6 +723,24 @@ class TaskTest(unittest.TestCase):
         )
         self.assertEqual(len(self.calls), 2)
 
+    def test_scan_targets_every_id_of_an_entity(self):
+        self.scope = "entity:{}|tag|t2,t1".format(ENDPOINT)
+        result = self.run_task(
+            tasks.scan, pages=[page("s1"), {"count": 0, "scenes": []}]
+        )
+        self.assertEqual(result["targets"], 1)
+        self.assertEqual(
+            self.calls[0].get("tags"),
+            {"value": ["t1", "t2"], "modifier": "INCLUDES"},
+        )
+        conn = self.connect()
+        try:
+            state = streams.get(conn, ENDPOINT, "entity:tag:t1,t2")
+        finally:
+            conn.close()
+        self.assertIsNotNone(state)
+        self.assertEqual(state["pages"], 1)
+
     def test_scan_reads_a_top_level_scope(self):
         # The page's Scan buttons send `scope` beside the manifest's
         # `mode`/`task` defaults, not inside a payload (the live bug: the task

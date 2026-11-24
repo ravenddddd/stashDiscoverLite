@@ -29,6 +29,22 @@ def max_pages(stream):
     return VIEW_MAX_PAGES if stream in ("latest", "trend") else ENTITY_MAX_PAGES
 
 
+def entity_key(kind, ids):
+    """The canonical stream key for one entity's id set.
+
+    A single id keeps the old `entity:<kind>:<id>` spelling, so existing
+    `stream_state` rows stay valid. Several ids (the same local entity linked
+    to more than one source tag) are sorted and comma-joined: the key names
+    the set, not the order Stash returned it in.
+    """
+    values = sorted({
+        str(item or "").strip().lower()
+        for item in ids
+        if str(item or "").strip()
+    })
+    return "entity:{}:{}".format(kind, ",".join(values))
+
+
 def per_page():
     return _PER_PAGE
 

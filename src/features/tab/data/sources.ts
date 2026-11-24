@@ -128,30 +128,26 @@ export function sortCachedMissing(): void {
   });
 }
 
-/** The catalog filter that names one entity of each kind. */
+/** The catalog filter that names one entity's ids of each kind. */
 const ENTITY_FILTERS: Record<
   string,
-  (stashId: string) => {
-    performer?: string;
-    studio?: string;
-    tag?: string;
-  }
+  (stashIds: string[]) => Record<string, string[]>
 > = {
-  performer: (stashId) => ({ performer: stashId }),
-  studio: (stashId) => ({ studio: stashId }),
-  tag: (stashId) => ({ tag: stashId }),
+  performer: (stashIds) => ({ performer_ids: stashIds }),
+  studio: (stashIds) => ({ studio_ids: stashIds }),
+  tag: (stashIds) => ({ tag_ids: stashIds }),
 };
 
-/** The selected box and the entity's id on it, or null. */
+/** The selected box and the entity's ids on it, or null. */
 function target(): {
   box: (typeof _state.queryBoxes)[number];
-  stashId: string;
+  stashIds: string[];
 } | null {
   const box = _state.queryBoxes[0];
   if (!box) return null;
-  const stashId = _state.boxStashIds[box.endpoint];
-  if (!stashId) return null;
-  return { box, stashId };
+  const stashIds = _state.boxStashIds[box.endpoint];
+  if (!stashIds?.length) return null;
+  return { box, stashIds };
 }
 
 /** Load one page of the entity's stream into the session. */
@@ -166,7 +162,7 @@ export async function loadTabPage(page: number): Promise<boolean> {
   const result = await loadCatalogTabPage({
     box: found.box,
     entityType: _state.entityType,
-    stashId: found.stashId,
+    stashIds: found.stashIds,
     offset,
     limit: _state.perPage,
     sceneState: _state.sceneState,
@@ -264,7 +260,7 @@ export async function confirmTabHead(): Promise<boolean> {
   const result = await loadCatalogTabPage({
     box: found.box,
     entityType: _state.entityType,
-    stashId: found.stashId,
+    stashIds: found.stashIds,
     offset: 0,
     limit: _state.perPage,
     sceneState: _state.sceneState,
@@ -297,7 +293,7 @@ export async function loadTabAll(): Promise<boolean> {
   const result = await catalogScenes({
     endpoint: found.box.endpoint,
     ...(ENTITY_FILTERS[_state.entityType] ?? ENTITY_FILTERS.performer!)(
-      found.stashId
+      found.stashIds
     ),
     missingOnly: true,
     ...sceneStateQuery(_state.sceneState),

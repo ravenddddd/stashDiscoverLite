@@ -89,6 +89,28 @@ class FakeSource:
         return self.count_now()
 
 
+class TagSource:
+    """A short union list: two scenes on t1, three on t2."""
+
+    def __init__(self):
+        self.calls = []
+
+    def page(self, box, query, timeout=None):
+        self.calls.append(dict(query))
+        scenes = []
+        for index in range(5):
+            scene = make_scene(index)
+            scene["tags"] = [
+                {"id": "t1" if index < 2 else "t2", "name": "Tag"}
+            ]
+            scenes.append(scene)
+        return {"count": 5, "scenes": scenes}
+
+    def count(self, box, query, timeout=None):
+        ids = (query.get("tags") or {}).get("value") or []
+        return 5 if len(ids) > 1 else 2
+
+
 class StreamTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -118,6 +140,30 @@ class StreamTest(unittest.TestCase):
             return streams.get(conn, ENDPOINT, name)
         finally:
             conn.close()
+
+    def test_an_entity_stream_unions_all_its_ids(self):
+        source = TagSource()
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": "entity:tag:t2,t1", "limit": 40},
+            source,
+        )
+        self.assertEqual(result["stream"], "entity:tag:t1,t2")
+        self.assertEqual(result["rows"], 5)
+        self.assertEqual(result["stored"], 5)
+        self.assertTrue(result["complete"])
+        self.assertEqual(
+            source.calls[0].get("tags"),
+            {"value": ["t1", "t2"], "modifier": "INCLUDES"},
+        )
+        state = self.state("entity:tag:t1,t2")
+        self.assertEqual(state["pages"], 1)
+        # One id is its own stream and its own set of rows.
+        single = self.run_op(
+            {"endpoint": ENDPOINT, "stream": "entity:tag:t1", "limit": 40},
+            source,
+        )
+        self.assertEqual(single["stream"], "entity:tag:t1")
+        self.assertEqual(single["rows"], 2)
 
     def test_a_lock_creates_the_row_a_scan_has_not_saved(self):
         # A never-read stream has no state row; Scan locks page 1 before its

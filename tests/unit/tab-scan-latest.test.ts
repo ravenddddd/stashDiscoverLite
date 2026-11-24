@@ -56,7 +56,7 @@ import { scanLatest } from "@/features/tab/controller";
 beforeEach(() => {
   vi.clearAllMocks();
   sessionState.queryBoxes = [{ endpoint: ENDPOINT }];
-  sessionState.boxStashIds = { [ENDPOINT]: "st1" };
+  sessionState.boxStashIds = { [ENDPOINT]: ["st1"] };
   sessionState.entityType = "performer";
   sessionState.currentPage = 3;
   sessionState.tabComplete = false;
