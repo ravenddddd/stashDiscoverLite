@@ -73,13 +73,13 @@ def _fresh(row, now):
     return now - int(row["probed_at"] or 0) < ttl
 
 
-def ensure(conn, endpoint, box, now=None):
+def ensure(conn, endpoint, box, now=None, timeout=box_service.DEFAULT_TIMEOUT):
     """The cached capability row, probing when it is missing or stale."""
     now = db.now_ms() if now is None else now
     row = source_caps.get(conn, endpoint)
     if _fresh(row, now):
         return row
-    source_caps.put(conn, endpoint, now=now, **probe(box))
+    source_caps.put(conn, endpoint, now=now, **probe(box, timeout=timeout))
     return source_caps.get(conn, endpoint)
 
 

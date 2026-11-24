@@ -7,6 +7,7 @@ refresh needs.
 """
 
 from ..services import box as box_service
+from ..services import sources
 from ..services.queries import catalog_rows
 from ..store import catalog
 
@@ -20,6 +21,13 @@ def refresh_scene(conn, payload, plugin_dir=None, stash=None):
     if not scene_id:
         raise ValueError("box.refresh_scene needs a scene id")
     api_key = str(payload.get("api_key") or "").strip()
+    if not api_key and stash is not None:
+        # The page no longer receives keys; an older caller may still send
+        # one, and the endpoint is enough to resolve it here.
+        boxes = sources.boxes_from({}, stash)
+        api_key = str(
+            (boxes.get(endpoint.lower()) or {}).get("api_key") or ""
+        ).strip()
 
     detail = box_service.scene_detail(
         {"endpoint": endpoint, "api_key": api_key}, scene_id

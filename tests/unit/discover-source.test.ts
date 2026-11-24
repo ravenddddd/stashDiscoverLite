@@ -10,8 +10,8 @@ import {
 } from "@/features/discover/data/source";
 
 const boxes = [
-  { name: "StashDB", endpoint: "https://stashdb.org/graphql", api_key: "k1" },
-  { name: "JavStash", endpoint: "https://javstash.org/graphql", api_key: "k2" },
+  { name: "StashDB", endpoint: "https://stashdb.org/graphql" },
+  { name: "JavStash", endpoint: "https://javstash.org/graphql" },
 ];
 
 beforeEach(() => {
@@ -37,7 +37,6 @@ describe("resolveSource", () => {
     ).toEqual({
       name: "JavStash",
       endpoint: "https://javstash.org/graphql",
-      apiKey: "k2",
       host: "javstash.org",
     });
   });

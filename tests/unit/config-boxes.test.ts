@@ -1,107 +1,92 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { callGQL } from "@/api/stash";
-import { boxKey, getStashBoxes, resetStashBoxesCache } from "@/config/boxes";
+import { runPluginOp } from "@/api/plugin-op";
+import {
+  getSourceRows,
+  getStashBoxes,
+  resetStashBoxesCache,
+} from "@/config/boxes";
 
-vi.mock("../../src/api/stash", () => ({ callGQL: vi.fn() }));
-const mockCallGQL = vi.mocked(callGQL);
+vi.mock("@/api/plugin-op", () => ({ runPluginOp: vi.fn() }));
+const mockRunPluginOp = vi.mocked(runPluginOp);
+
+function row(
+  endpoint: string,
+  name: string,
+  status = "ok",
+  enabled = true
+): Record<string, unknown> {
+  return {
+    endpoint,
+    name,
+    listed: true,
+    enabled,
+    status,
+    version: "v0.10.3",
+    build_type: "OFFICIAL",
+  };
+}
 
 beforeEach(() => {
-  mockCallGQL.mockReset();
+  mockRunPluginOp.mockReset();
   resetStashBoxesCache();
 });
 
-describe("getStashBoxes", () => {
-  it("returns the configured boxes", async () => {
-    mockCallGQL.mockResolvedValue({
-      configuration: {
-        general: {
-          stashBoxes: [
-            { name: "StashDB", endpoint: "https://stashdb.org/graphql" },
-          ],
-        },
-      },
+describe("getSourceRows", () => {
+  it("reads the backend's list once and caches it", async () => {
+    mockRunPluginOp.mockResolvedValue({
+      boxes: [row("https://stashdb.org/graphql", "StashDB")],
     });
 
-    await expect(getStashBoxes()).resolves.toEqual([
-      { name: "StashDB", endpoint: "https://stashdb.org/graphql" },
-    ]);
-  });
+    const first = await getSourceRows();
+    const second = await getSourceRows();
 
-  it("drops entries without an endpoint", async () => {
-    mockCallGQL.mockResolvedValue({
-      configuration: {
-        general: {
-          stashBoxes: [
-            { name: "Broken" },
-            { name: "Fine", endpoint: "https://box.example/graphql" },
-          ],
-        },
-      },
+    expect(first).toEqual(second);
+    expect(mockRunPluginOp).toHaveBeenCalledTimes(1);
+    expect(mockRunPluginOp.mock.calls[0]?.[0]).toMatchObject({
+      op: "sources.list",
+      payload: { probe: false },
     });
-
-    await expect(getStashBoxes()).resolves.toEqual([
-      { name: "Fine", endpoint: "https://box.example/graphql" },
-    ]);
-  });
-
-  it("treats a missing configuration as no boxes", async () => {
-    mockCallGQL.mockResolvedValue({});
-    await expect(getStashBoxes()).resolves.toEqual([]);
-  });
-
-  it("ignores ThePornDB sources and says so", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    mockCallGQL.mockResolvedValue({
-      configuration: {
-        general: {
-          stashBoxes: [
-            { name: "StashDB", endpoint: "https://stashdb.org/graphql" },
-            { name: "TPDB", endpoint: "https://api.theporndb.net/graphql" },
-          ],
-        },
-      },
-    });
-
-    await expect(getStashBoxes()).resolves.toEqual([
-      { name: "StashDB", endpoint: "https://stashdb.org/graphql" },
-    ]);
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
-  });
-
-  it("reads the list once and caches it", async () => {
-    mockCallGQL.mockResolvedValue({
-      configuration: { general: { stashBoxes: [] } },
-    });
-
-    await getStashBoxes();
-    await getStashBoxes();
-    expect(mockCallGQL).toHaveBeenCalledTimes(1);
 
     resetStashBoxesCache();
-    await getStashBoxes();
-    expect(mockCallGQL).toHaveBeenCalledTimes(2);
+    await getSourceRows();
+    expect(mockRunPluginOp).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks for a fresh probe instead of reusing the cached answer", async () => {
+    mockRunPluginOp.mockResolvedValue({ boxes: [] });
+    await getSourceRows();
+    await getSourceRows({ probe: true });
+    expect(mockRunPluginOp).toHaveBeenCalledTimes(2);
+    expect(mockRunPluginOp.mock.calls[1]?.[0]).toMatchObject({
+      payload: { probe: true },
+    });
+  });
+
+  it("drops a failed read from the cache", async () => {
+    mockRunPluginOp.mockRejectedValueOnce(new Error("no python"));
+    await expect(getSourceRows()).rejects.toThrow("no python");
+    mockRunPluginOp.mockResolvedValue({ boxes: [] });
+    await expect(getSourceRows()).resolves.toEqual([]);
+    expect(mockRunPluginOp).toHaveBeenCalledTimes(2);
   });
 });
 
-describe("boxKey", () => {
-  it("accepts the configuration's spelling", () => {
-    expect(boxKey({ endpoint: "https://x/graphql", api_key: "a" })).toBe("a");
+describe("getStashBoxes", () => {
+  it("returns the supported boxes and their names", async () => {
+    mockRunPluginOp.mockResolvedValue({
+      boxes: [
+        row("https://stashdb.org/graphql", "StashDB"),
+        row("https://theporndb.net/graphql", "TPDB", "unsupported", false),
+      ],
+    });
+
+    await expect(getStashBoxes()).resolves.toEqual([
+      { name: "StashDB", endpoint: "https://stashdb.org/graphql" },
+    ]);
   });
 
-  it("accepts the discover page's spelling", () => {
-    expect(boxKey({ endpoint: "https://x/graphql", apiKey: "b" })).toBe("b");
-  });
-
-  it("prefers api_key when both are present", () => {
-    expect(
-      boxKey({ endpoint: "https://x/graphql", api_key: "a", apiKey: "b" })
-    ).toBe("a");
-  });
-
-  it("returns an empty string when there is no key", () => {
-    expect(boxKey({ endpoint: "https://x/graphql" })).toBe("");
-    expect(boxKey(null)).toBe("");
-    expect(boxKey(undefined)).toBe("");
+  it("treats an empty answer as no boxes", async () => {
+    mockRunPluginOp.mockResolvedValue({});
+    await expect(getStashBoxes()).resolves.toEqual([]);
   });
 });

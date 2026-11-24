@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { act, cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
+import { resetStashBoxesCache } from "@/config/boxes";
 import { installReactDom } from "./helpers/react-dom";
 
 const api = vi.hoisted(() => ({
@@ -16,9 +17,16 @@ const api = vi.hoisted(() => ({
     (..._args: unknown[]): Promise<Record<string, unknown>> =>
       Promise.resolve({})
   ),
+  runPluginOp: vi.fn(
+    (..._args: unknown[]): Promise<Record<string, unknown>> =>
+      Promise.resolve({ boxes: [] })
+  ),
 }));
 vi.mock("@/api/stash", () => ({
   callGQL: (...args: unknown[]) => api.callGQL(...args),
+}));
+vi.mock("@/api/plugin-op", () => ({
+  runPluginOp: (...args: unknown[]) => api.runPluginOp(...args),
 }));
 vi.mock("@/ui/toast", () => ({ toast: vi.fn() }));
 
@@ -47,9 +55,21 @@ function answer(query: string): Record<string, unknown> {
   if (query.includes("configureDefaults")) return {};
   return {
     configuration: {
-      general: { stashBoxes: BOXES },
       defaults: { identify: { sources: SOURCES, options: null } },
     },
+  };
+}
+
+function sourceRows(): Record<string, unknown> {
+  return {
+    boxes: BOXES.map((box) => ({
+      ...box,
+      listed: true,
+      enabled: true,
+      status: "ok",
+      version: "v0.10.3",
+      build_type: "OFFICIAL",
+    })),
   };
 }
 
@@ -107,10 +127,13 @@ function rows(): HTMLTableRowElement[] {
 beforeEach(() => {
   setLocale("");
   installReactDom();
+  resetStashBoxesCache();
   api.callGQL.mockReset();
   api.callGQL.mockImplementation((query: unknown) =>
     Promise.resolve(answer(String(query)))
   );
+  api.runPluginOp.mockReset();
+  api.runPluginOp.mockResolvedValue(sourceRows());
 });
 
 afterEach(() => {

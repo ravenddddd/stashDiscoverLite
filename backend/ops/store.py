@@ -316,6 +316,7 @@ OPS = {
     "image.ensure": ("backend.store.images", "ensure", {SCRAPERS}),
     "image.reconcile": ("backend.store.images", "reconcile", frozenset()),
     "box.refresh_scene": ("backend.ops.box_scene", "refresh_scene", {STASH, SCRAPERS}),
+    "sources.list": ("backend.ops.source_list", "list_sources", {STASH}),
     "box.profile": ("backend.ops.box_profile", "profile", {STASH}),
     "box.studio": ("backend.ops.box_profile", "studio", {STASH}),
     "box.tag": ("backend.ops.box_profile", "tag", {STASH}),

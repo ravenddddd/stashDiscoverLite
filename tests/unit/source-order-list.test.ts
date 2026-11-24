@@ -74,6 +74,35 @@ describe("SourceOrderList", () => {
     );
   });
 
+  it("shows a box this plugin cannot read off, badged, with its switch disabled", () => {
+    const { container } = render(
+      React.createElement(SourceOrderList, {
+        boxes: [
+          ...BOXES,
+          {
+            endpoint: "https://theporndb.net/graphql",
+            name: "TPDB",
+            status: "unsupported",
+          },
+        ],
+        value: undefined,
+        onChange: changed,
+      })
+    );
+    const row = [...container.querySelectorAll(".sdl-source-row")].find(
+      (candidate) =>
+        candidate.getAttribute("data-endpoint") ===
+        "https://theporndb.net/graphql"
+    );
+    expect(row?.className).toContain("is-off");
+    expect(row?.querySelector(".sdl-source-badge")?.textContent).toBe(
+      t("dp.settings.sourceUnsupported")
+    );
+    expect(
+      (row?.querySelector("input") as HTMLInputElement | null)?.disabled
+    ).toBe(true);
+  });
+
   it("shows each kind's subscribed / ignored pair", () => {
     const { container } = render(
       React.createElement(SourceOrderList, {

@@ -15,7 +15,7 @@ import type { LinkedPerformer } from "./source";
 export interface PipelineItem {
   endpoint: string;
   boxName?: string;
-  box: { name?: string; endpoint: string; api_key: string };
+  box: { name?: string; endpoint: string };
   _dp: true;
   scene: Record<string, unknown>;
   images: unknown[];

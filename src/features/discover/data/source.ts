@@ -15,7 +15,6 @@ import type { Box } from "./box";
 export interface Source {
   name?: string;
   endpoint: string;
-  apiKey: string;
   host: string;
 }
 
@@ -36,7 +35,6 @@ export function resolveSource(
     ? {
         name: pick.name,
         endpoint: pick.endpoint,
-        apiKey: pick.api_key || "",
         host: hostWithPort(pick.endpoint),
       }
     : null;
@@ -172,7 +170,6 @@ export function boxesOf(boxes: readonly BoxLike[]): Box[] {
     .map((box) => ({
       endpoint: box.endpoint,
       name: box.name,
-      apiKey: box.api_key || "",
       host: hostWithPort(box.endpoint),
     }));
 }

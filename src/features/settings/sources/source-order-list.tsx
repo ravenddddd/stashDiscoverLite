@@ -36,6 +36,25 @@ import {
 import { React } from "@/ui/react";
 
 /**
+ * The rows to draw: the saved list reconciled with Stash's boxes.
+ *
+ * A box the capability probe rejected is forced off — its switch is disabled
+ * too, so the row explains itself instead of inviting a click that cannot
+ * work.
+ */
+function seedSources(
+  value: unknown,
+  boxes: readonly SourceBox[]
+): SourceEntry[] {
+  return savedSources({ sources: value }, boxes).map((entry) => {
+    const box = boxes.find(
+      (candidate) => candidate.endpoint === entry.endpoint
+    );
+    return box?.status === "unsupported" ? { ...entry, enabled: false } : entry;
+  });
+}
+
+/**
  * One count pair: what is subscribed, then what is ignored, as "12 / 1".
  *
  * Both halves open Stash's own list for that kind, filtered to the thing the
@@ -97,7 +116,7 @@ export function SourceOrderList(props: {
   ignored?: Record<string, SourceCounts> | null;
 }): unknown {
   const [list, setList] = React.useState<SourceEntry[]>(() =>
-    savedSources({ sources: props.value }, props.boxes)
+    seedSources(props.value, props.boxes)
   );
   const hostRef = React.useRef<HTMLDivElement | null>(null);
   // The drag handler runs outside React's render, so it reads these instead
@@ -112,7 +131,7 @@ export function SourceOrderList(props: {
   // Re-seed when the stored value or the configured boxes change; the drag
   // itself writes through `onChange`.
   React.useEffect(() => {
-    setList(savedSources({ sources: props.value }, props.boxes));
+    setList(seedSources(props.value, props.boxes));
   }, [props.value, props.boxes]);
 
   React.useEffect(() => {
@@ -163,6 +182,7 @@ export function SourceOrderList(props: {
           (candidate) => candidate.endpoint === entry.endpoint
         );
         const name = boxNameForEndpoint(entry.endpoint, box?.name);
+        const unsupported = box?.status === "unsupported";
         // Zero is an answer: a source with nothing subscribed still shows the
         // three counts, so the row reads the same whether the number is
         // missing from the answer or simply nothing is there.
@@ -192,6 +212,11 @@ export function SourceOrderList(props: {
             <span className="sdl-source-who">
               <span className="sdl-source-line">
                 <span className="sdl-source-name">{name}</span>
+                {unsupported ? (
+                  <Badge pill variant="danger" className="sdl-source-badge">
+                    {t("dp.settings.sourceUnsupported")}
+                  </Badge>
+                ) : null}
                 {entry.endpoint === firstEnabled ? (
                   <Badge pill variant="secondary" className="sdl-source-badge">
                     {t("dp.settings.sourceDefault")}
@@ -239,6 +264,7 @@ export function SourceOrderList(props: {
             <FormSwitch
               id={`sdl-source-${entry.endpoint}`}
               checked={entry.enabled}
+              disabled={unsupported}
               onChange={() =>
                 update(
                   latest.current.map((candidate) =>

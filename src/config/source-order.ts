@@ -18,7 +18,8 @@ export interface SourceEntry {
 export interface SourceBox {
   endpoint: string;
   name?: string;
-  api_key?: string;
+  /** `unsupported` marks a configured box this plugin cannot read. */
+  status?: string;
 }
 
 /** One source that carries an entity, and the id it knows the entity by. */

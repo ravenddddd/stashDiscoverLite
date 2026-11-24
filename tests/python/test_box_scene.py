@@ -118,6 +118,24 @@ class RefreshSceneTest(unittest.TestCase):
             )
         self.assertEqual(upsert.call_args[0][2], self.dir)
 
+    def test_an_empty_key_is_resolved_from_the_configured_sources(self):
+        # The page no longer receives API keys; the endpoint is enough.
+        class FakeStash:
+            def stash_boxes(self):
+                return [{"endpoint": ENDPOINT, "api_key": "server-key"}]
+
+        with mock.patch.object(
+            box_service, "scene_detail", return_value=DETAIL
+        ) as detail:
+            box_scene.refresh_scene(
+                self.conn,
+                {"endpoint": ENDPOINT, "scene_id": "sc1"},
+                stash=FakeStash(),
+            )
+        detail.assert_called_once_with(
+            {"endpoint": ENDPOINT, "api_key": "server-key"}, "sc1"
+        )
+
     def test_a_missing_scene_is_an_error(self):
         with mock.patch.object(box_service, "scene_detail", return_value=None):
             with self.assertRaises(ValueError):

@@ -387,6 +387,7 @@
   "dp.settings.sourceEmpty": "Stash に stash-box がまだ設定されていません。Settings → Metadata Providers から追加してください。",
   "dp.settings.sourceHint": "順番が使用するソースを決めます（有効な先頭のもの）。左のハンドルをドラッグして並べ替え、スイッチで無効にできます。",
   "dp.settings.sourceSession": "このタブ",
+  "dp.settings.sourceUnsupported": "非対応",
   "dp.settings.window": "直近の範囲",
   "dp.settings.windowHint": "この日数以内に公開された作品だけを同期・表示します。",
   "dp.shell.releasedSession": "このセッション：未発売シーンを非表示",

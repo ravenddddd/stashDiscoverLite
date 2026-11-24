@@ -12,7 +12,7 @@
  */
 import { refreshBoxScene, catalogScene, sceneShots } from "@/api/catalog";
 import { pluginErrorMessage } from "@/api/plugin-op";
-import { boxKey, getStashBoxes } from "@/config/boxes";
+import { getStashBoxes } from "@/config/boxes";
 import { catalogDetailToScene } from "@/data/catalog-scene";
 import { modalState } from "./modal-state";
 import { dedupeUrls } from "@/lib/format";
@@ -553,7 +553,6 @@ async function refreshCurrentScene(): Promise<void> {
 
     const card = await refreshBoxScene({
       endpoint: box.endpoint,
-      apiKey: boxKey(box),
       sceneId: String(sceneId),
     });
     if (!stillCurrent()) return;

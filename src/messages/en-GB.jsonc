@@ -391,6 +391,7 @@
   "dp.settings.sourceEmpty": "No stash-box is configured in Stash yet. Add one under Settings → Metadata Providers.",
   "dp.settings.sourceHint": "The order decides which source is used: the first enabled one. Drag the handle to reorder; the switches turn a source off without removing it.",
   "dp.settings.sourceSession": "This tab",
+  "dp.settings.sourceUnsupported": "Unsupported",
   "dp.settings.window": "Recent range",
   "dp.settings.windowHint": "Only sync and show releases from this many days back.",
   "dp.shell.releasedSession": "This session: hiding unreleased scenes",

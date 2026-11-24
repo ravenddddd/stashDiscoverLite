@@ -387,6 +387,7 @@
   "dp.settings.sourceEmpty": "Stash 裡還沒設定任何 stash-box。請在 Stash 的 Settings → Metadata Providers 裡新增。",
   "dp.settings.sourceHint": "順序決定使用哪個源：排在最前且已啟用的那個。拖動左側把手排序；開關可以停用某個源而不把它刪掉。",
   "dp.settings.sourceSession": "本次",
+  "dp.settings.sourceUnsupported": "不支援",
   "dp.settings.window": "近期範圍",
   "dp.settings.windowHint": "只同步與顯示最近這麼多天內發布的內容。",
   "dp.shell.releasedSession": "本工作階段：隱藏未發售短片",

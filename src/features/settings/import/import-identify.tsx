@@ -20,6 +20,7 @@
  * (skip rules, query method) have no meaning here and are not shown.
  */
 import { callGQL } from "@/api/stash";
+import { getSourceRows } from "@/config/boxes";
 import { t, tn } from "@/lib/i18n";
 import {
   Button,
@@ -62,11 +63,6 @@ interface SavedSource {
 interface IdentifyConfig {
   sources?: SavedSource[] | null;
   options?: RawOptions | null;
-}
-
-interface StashBox {
-  name?: string | null;
-  endpoint?: string | null;
 }
 
 /** What the dialog shows, with Stash's dialog defaults filled in. */
@@ -157,8 +153,7 @@ const OPTION_FIELDS =
   "setCoverImage setOrganized includeMalePerformers skipMultipleMatches " +
   "skipMultipleMatchTag skipSingleNamePerformers skipSingleNamePerformerTag";
 const READ_QUERY =
-  "query{configuration{general{stashBoxes{name endpoint}}" +
-  " defaults{identify{" +
+  "query{configuration{defaults{identify{" +
   "sources{source{stash_box_endpoint stash_box_index scraper_id} options{" +
   OPTION_FIELDS +
   "}} options{" +
@@ -209,21 +204,36 @@ function normalise(options: RawOptions | null | undefined): IdentifyOptions {
 
 interface Loaded {
   config: IdentifyConfig;
-  boxes: StashBox[];
+  boxes: BoxTab[];
 }
 
-/** Reads the saved Identify defaults, the sources and the stash-box list. */
+/**
+ * Reads the saved Identify defaults, plus the sources this dialog covers.
+ *
+ * The source list comes from the backend (names, the reader's switches, and
+ * the capability verdict). A source that is switched off or that is not a
+ * stash-box is left out: an import cannot use it, so its overrides have
+ * nothing to act on.
+ */
 async function readConfig(): Promise<Loaded> {
-  const data = await callGQL<{
-    configuration?: {
-      general?: { stashBoxes?: StashBox[] | null };
-      defaults?: { identify?: IdentifyConfig | null };
-    };
-  }>(READ_QUERY);
+  const [data, rows] = await Promise.all([
+    callGQL<{
+      configuration?: {
+        defaults?: { identify?: IdentifyConfig | null };
+      };
+    }>(READ_QUERY),
+    getSourceRows().catch(() => []),
+  ]);
   const configuration = data?.configuration ?? {};
   return {
     config: configuration.defaults?.identify ?? {},
-    boxes: configuration.general?.stashBoxes ?? [],
+    boxes: rows
+      .filter((row) => row.enabled && row.status !== "unsupported")
+      .map((row) => ({
+        endpoint: endpointKey(row.endpoint),
+        name: String(row.name || row.endpoint || "").trim(),
+      }))
+      .filter((box) => box.endpoint),
   };
 }
 

@@ -39,22 +39,42 @@ def _stored_sources(cfg):
     return out or None
 
 
-def enabled_endpoints(cfg, boxes):
-    """The configured endpoints the reader switched on.
+def source_states(cfg, boxes):
+    """endpoint → (listed, enabled), as the settings page draws them.
 
-    A saved list is authoritative: an endpoint it does not mention is off,
-    because that is how the settings page draws it. An install that never
-    saved a list keeps the old behavior — every configured box on — so adding
-    the list to the backend does not silently stop an existing sync.
+    A saved list is authoritative: an endpoint it does not mention is off.
+    An install that never saved a list keeps the old behavior — every
+    configured box on — so adding the list to the backend does not silently
+    stop an existing sync.
     """
     stored = _stored_sources(cfg)
-    if stored is None:
-        return set(boxes)
+    out = {}
+    for endpoint in boxes:
+        if stored is None:
+            out[endpoint] = (False, True)
+        else:
+            listed = endpoint in stored
+            out[endpoint] = (listed, listed and stored.get(endpoint) is True)
+    return out
+
+
+def enabled_endpoints(cfg, boxes):
+    """The configured endpoints the reader switched on."""
     return {
         endpoint
-        for endpoint in boxes
-        if stored.get(endpoint) is True
+        for endpoint, (_listed, enabled) in source_states(cfg, boxes).items()
+        if enabled
     }
+
+
+def ordered_endpoints(cfg, boxes):
+    """The saved order first, then the configured boxes it does not mention."""
+    stored = _stored_sources(cfg)
+    if stored is None:
+        return list(boxes)
+    return [endpoint for endpoint in stored if endpoint in boxes] + [
+        endpoint for endpoint in boxes if endpoint not in stored
+    ]
 
 
 def boxes_from(payload, stash):
@@ -72,6 +92,7 @@ def boxes_from(payload, stash):
             continue
         out[endpoint] = {
             "endpoint": endpoint,
+            "name": str(entry.get("name") or "").strip(),
             "api_key": str(entry.get("api_key") or "").strip(),
         }
     return out

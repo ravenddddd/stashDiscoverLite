@@ -5,7 +5,6 @@ const box: Box = {
   endpoint: "https://javstash.org/graphql",
   name: "JavStash",
   host: "javstash.org",
-  apiKey: "k1",
 };
 
 describe("shapeBoxItem", () => {
@@ -15,7 +14,7 @@ describe("shapeBoxItem", () => {
       endpoint: "https://javstash.org/graphql",
       boxName: "JavStash",
       _dp: true,
-      box: { api_key: "k1" },
+      box: { name: "JavStash", endpoint: "https://javstash.org/graphql" },
       images: [{ url: "a" }],
     });
   });

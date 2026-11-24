@@ -40,7 +40,8 @@ import {
   setAfterDecision,
 } from "@/config/modal-behavior";
 import { readSubscriptionCounts, type SourceCounts } from "@/api/subscriptions";
-import { getStashBoxes } from "@/config/boxes";
+import { getSourceRows, type SourceRow } from "@/config/boxes";
+import { setBoxNames } from "@/lib/box-name";
 import { discoverBridge } from "@/stores/discover-bridge";
 import type { BoxLike } from "@/config/boxes";
 import { Setting, SettingSection } from "../fields/setting-section";
@@ -54,21 +55,41 @@ export function PluginSettingsSection(): unknown {
   // The after-decision select is optimistic: the write is a round trip, and
   // the control must not snap back to the old value while it lands.
   const [after, setAfter] = React.useState<AfterDecision | null>(null);
-  // The source list is drawn from Stash's configured boxes. Reaching this page
-  // by address never loads the datasets that fill them, so it reads them here.
-  const [boxesReady, setBoxesReady] = React.useState(
-    () => ((discoverBridge().boxes?.() ?? []) as BoxLike[]).length > 0
-  );
+  // The source list is drawn from Stash's configured boxes. The cached read
+  // paints it at once; the probe then refreshes stale verdicts in the
+  // background, so a slow source delays the badges, never the list.
+  const [boxesReady, setBoxesReady] = React.useState(false);
+  const [sourceRows, setSourceRows] = React.useState<SourceRow[] | null>(null);
 
   React.useEffect(() => {
-    if (boxesReady) return;
-    getStashBoxes()
-      .then((boxes) => {
-        discoverBridge().setBoxes?.(boxes as BoxLike[]);
-        setBoxesReady(true);
+    let live = true;
+    const apply = (rows: SourceRow[]): void => {
+      if (!live) return;
+      setSourceRows(rows);
+      const supported = rows
+        .filter((row) => row.status !== "unsupported")
+        .map((row) => ({ endpoint: row.endpoint, name: row.name }));
+      setBoxNames(supported);
+      discoverBridge().setBoxes?.(supported as BoxLike[]);
+    };
+    getSourceRows()
+      .then((rows) => {
+        apply(rows);
+        if (live) setBoxesReady(true);
       })
-      .catch(() => setBoxesReady(true));
-  }, [boxesReady]);
+      .catch(() => {
+        if (live) setBoxesReady(true);
+      })
+      .finally(() => {
+        // The cached read has painted; a slow probe only updates badges.
+        getSourceRows({ probe: true, force: true })
+          .then(apply)
+          .catch(() => undefined);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   // What is subscribed on each source, counted by the backend from Stash's
   // own custom field. A missing answer (no Python, an older backend) simply
@@ -171,7 +192,9 @@ export function PluginSettingsSection(): unknown {
       </div>
       {boxesReady ? (
         <SourceOrderList
-          boxes={(discoverBridge().boxes?.() ?? []) as BoxLike[]}
+          boxes={
+            sourceRows ?? ((discoverBridge().boxes?.() ?? []) as BoxLike[])
+          }
           value={settings.sources}
           counts={sourceCounts}
           ignored={ignoredCounts}

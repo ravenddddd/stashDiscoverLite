@@ -71,7 +71,7 @@ export interface CatalogItem extends BoxItem<Record<string, unknown>> {
 
 /** One list row as an item. */
 export function catalogSceneItem(
-  source: { endpoint: string; name?: string; apiKey?: string },
+  source: { endpoint: string; name?: string },
   row: CatalogListRow
 ): CatalogItem {
   const item = shapeBoxItem(
@@ -79,7 +79,6 @@ export function catalogSceneItem(
       endpoint: source.endpoint,
       name: source.name,
       host: "",
-      apiKey: source.apiKey,
     },
     catalogRowToScene(row)
   ) as CatalogItem;

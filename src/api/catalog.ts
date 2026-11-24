@@ -541,7 +541,6 @@ export async function boxStudioProfile(
  */
 export async function refreshBoxScene(input: {
   endpoint: string;
-  apiKey?: string;
   sceneId: string;
 }): Promise<CatalogListRow | null> {
   const result = await runPluginOp<{ scene: CatalogListRow | null }>({
@@ -549,7 +548,6 @@ export async function refreshBoxScene(input: {
     op: "box.refresh_scene",
     payload: {
       endpoint: input.endpoint,
-      api_key: input.apiKey ?? "",
       scene_id: input.sceneId,
     },
   });

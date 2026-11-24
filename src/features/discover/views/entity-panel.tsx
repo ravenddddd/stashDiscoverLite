@@ -32,10 +32,10 @@ export type EntityKind = "performer" | "studio" | "tag";
 
 /** The source the page's datasets were built from. */
 export function currentSource():
-  | { endpoint: string; apiKey?: string; name?: string }
+  | { endpoint: string; name?: string }
   | undefined {
   const latest = state.d.subscribed as
-    | { source: { endpoint: string; apiKey?: string; name?: string } }
+    | { source: { endpoint: string; name?: string } }
     | undefined;
   return latest?.source;
 }
@@ -162,7 +162,6 @@ export function useEntityWorks(input: {
         const box = {
           endpoint,
           name: boxNameForEndpoint(endpoint),
-          apiKey: "",
         };
         setWorks(
           (result?.scenes ?? []).map(
