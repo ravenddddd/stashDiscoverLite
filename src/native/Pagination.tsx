@@ -311,18 +311,24 @@ export const PaginationIndex = PatchComponent(
       totalItems
     );
     const totalText = intl.formatNumber(totalItems);
+    const range = `${intl.formatNumber(firstItemCount)}-${intl.formatNumber(
+      lastItemCount
+    )}`;
 
     return (
       <span className="filter-container text-muted paginationIndex center-text">
-        {`${intl.formatNumber(firstItemCount)}-${intl.formatNumber(
-          lastItemCount
-        )} of`}{" "}
         {totalIsApproximate ? (
-          <span title={approximateTitle} aria-label={approximateTitle}>
-            {approximateMarker === "+" ? `${totalText}+` : `~${totalText}`}
-          </span>
+          // The container is a flex row: a whitespace-only text node is not a
+          // flex item, so the separator must live in the text itself. A
+          // non-breaking space survives inside the range item.
+          <>
+            {`${range} of `}
+            <span title={approximateTitle} aria-label={approximateTitle}>
+              {approximateMarker === "+" ? `${totalText}+` : `~${totalText}`}
+            </span>
+          </>
         ) : (
-          totalText
+          `${range} of ${totalText}`
         )}
         <br />
         {metadataByline}

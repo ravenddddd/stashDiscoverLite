@@ -117,7 +117,8 @@ describe("PaginationIndex", () => {
       })
     ).container;
     const index = container.querySelector(".paginationIndex");
-    expect(index?.textContent).toContain("1-20 of ~40");
+    // The container is a flex row: the separator is a non-breaking space.
+    expect(index?.textContent?.replace(/ /g, " ")).toContain("1-20 of ~40");
     const mark = index?.querySelector("[title]");
     expect(mark?.getAttribute("title")).toBe("Total is approximate");
     expect(mark?.getAttribute("aria-label")).toBe("Total is approximate");
@@ -135,7 +136,7 @@ describe("PaginationIndex", () => {
       })
     ).container;
     const index = container.querySelector(".paginationIndex");
-    expect(index?.textContent).toContain("1-20 of 40+");
+    expect(index?.textContent?.replace(/ /g, " ")).toContain("1-20 of 40+");
     const mark = index?.querySelector("[title]");
     expect(mark?.getAttribute("aria-label")).toBe("At least this many");
   });

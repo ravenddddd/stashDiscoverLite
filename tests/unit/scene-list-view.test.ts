@@ -85,7 +85,7 @@ describe("the list shell", () => {
       )
     );
     const index = view.container.querySelector(".paginationIndex");
-    expect(index?.textContent).toBe("1-3 of ~3");
+    expect(index?.textContent?.replace(/ /g, " ")).toBe("1-3 of ~3");
     expect(index?.querySelector("[title]")?.getAttribute("title")).toBe(
       "approx"
     );
