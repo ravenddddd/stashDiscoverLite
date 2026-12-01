@@ -74,6 +74,7 @@ vi.mock("@/ui/toast", () => ({
 }));
 
 import {
+  goToPage,
   invalidateTabLoads,
   loadMissingScenes,
   refreshTab,
@@ -161,6 +162,35 @@ describe("the tab's first paint", () => {
     // The error panel would take the rows away; the status line carries it.
     expect(sessionState.loadError).toBe("");
     expect(mocks.toast).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a page turn past the end", () => {
+  it("moves the page number back to the last page with rows", async () => {
+    // 28 pages of reach, but the read of the page past the end proves the
+    // missing list stops at 575 rows (15 pages); the pager then drew
+    // "page 16 of 15" because the page number was never moved back.
+    Object.assign(sessionState, {
+      performerId: "1",
+      tabActive: false,
+      perPage: 40,
+      currentPage: 1,
+      tabComplete: false,
+      tabTotal: 1194,
+      tabOwned: 96,
+      tabOwnedKnown: true,
+      tabCeiling: null,
+      tabStored: 1150,
+      filteredCount: 575,
+    });
+    mocks.loadTabPage.mockImplementation(() => {
+      sessionState.tabCeiling = 575;
+      return Promise.resolve(true);
+    });
+
+    await goToPage(28);
+
+    expect(sessionState.currentPage).toBe(15);
   });
 });
 

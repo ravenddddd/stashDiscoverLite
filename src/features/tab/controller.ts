@@ -452,6 +452,14 @@ async function queuePageRead(page: number): Promise<void> {
   } finally {
     _state.pageLoading = false;
   }
+  // A read past the end can shrink the reach — the empty page proved where
+  // the list stops — so the page number must not sit past it. The pager drew
+  // "page 16 of 15" before this clamp.
+  const lastPage = missingPageCount();
+  if (_state.currentPage > lastPage) {
+    _state.currentPage = lastPage;
+    syncPageUrl();
+  }
   const next = pendingPage;
   pendingPage = null;
   // The read may have finished the stream (its last page came back short):
