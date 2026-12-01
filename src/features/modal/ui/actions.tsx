@@ -11,7 +11,7 @@
  */
 import { DECISION_EVENT } from "@/constants";
 import { t } from "@/lib/i18n";
-import { integrationsOf } from "@/lib/integrations";
+import { integrationsOf } from "@/config/integrations";
 import {
   Button,
   Icon,

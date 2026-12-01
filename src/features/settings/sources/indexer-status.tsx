@@ -13,6 +13,7 @@
  * again.
  */
 import { indexerCheck } from "@/api/indexers";
+import { indexerSpec } from "@/config/indexers";
 import { t } from "@/lib/i18n";
 import { autoFingerprint } from "./auto-check";
 import { ConnectionStatus } from "./connection-status";
@@ -20,27 +21,31 @@ import { useAutoCheck } from "./use-auto-check";
 import { React } from "@/ui/react";
 
 export function IndexerStatus(props: {
-  /** `jackett` or `prowlarr`; anything else is treated as Jackett. */
+  /** The provider's id; an unknown one reads as Jackett's rules. */
   type: string;
   url: string;
   apiKey: string;
   /** The integration switch, after its "configured means on" fallback. */
   on: boolean;
 }): unknown {
-  const prowlarr = props.type.trim().toLowerCase() === "prowlarr";
+  const spec = indexerSpec(props.type) ?? indexerSpec("jackett")!;
   const { armed, settle } = useAutoCheck(
-    prowlarr ? "prowlarr" : "jackett",
+    spec.id,
     autoFingerprint([props.type, props.url, props.apiKey])
   );
+  const missingCode =
+    spec.id === "torznab"
+      ? "torznab.missing"
+      : spec.id === "prowlarr"
+        ? "prowlarr.missing"
+        : "jackett.missing";
 
   return (
     <ConnectionStatus
-      name={prowlarr ? "Prowlarr" : "Jackett"}
+      name={spec.name}
       enabled={props.on}
-      ready={!!props.url.trim() && (prowlarr || !!props.apiKey.trim())}
-      missingDetail={{
-        code: prowlarr ? "prowlarr.missing" : "jackett.missing",
-      }}
+      ready={!!props.url.trim() && (!spec.keyRequired || !!props.apiKey.trim())}
+      missingDetail={{ code: missingCode }}
       cacheKey={`${props.type}\n${props.url}\n${props.apiKey}`}
       check={() =>
         indexerCheck({

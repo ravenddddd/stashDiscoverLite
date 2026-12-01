@@ -11,15 +11,11 @@ import json
 import re
 import urllib.parse
 
-from ..adapters import net
-from ..core import log
-from ..core.errors import PluginError
-from ..core.settings import (
-    indexer_enabled,
-    indexer_key,
-    indexer_timeout,
-    indexer_url,
-)
+from ...adapters import net
+from ...core import log
+from ...core.errors import PluginError
+from ...core.settings import indexer_timeout
+from . import specs as indexer_specs
 from . import torznab
 
 SEARCH_RESULT_LIMIT = torznab.SEARCH_RESULT_LIMIT
@@ -27,7 +23,7 @@ SEARCH_RESULT_LIMIT = torznab.SEARCH_RESULT_LIMIT
 
 def _base(cfg):
     """The Prowlarr root, without a pasted `/api/v1` or `/api` tail."""
-    url = indexer_url(cfg).rstrip("/")
+    url = indexer_specs.url(cfg).rstrip("/")
     for suffix in ("/api/v1", "/api"):
         if url.lower().endswith(suffix):
             url = url[: -len(suffix)].rstrip("/")
@@ -35,11 +31,11 @@ def _base(cfg):
 
 
 def endpoint(cfg):
-    return _base(cfg), indexer_key(cfg)
+    return _base(cfg), indexer_specs.key(cfg)
 
 
 def require_enabled(cfg):
-    if not indexer_enabled(cfg):
+    if not indexer_specs.enabled(cfg):
         raise PluginError("indexer.disabled")
 
 
@@ -58,7 +54,7 @@ def _headers(key):
 def fetch_indexers(cfg):
     """The enabled indexers Prowlarr searches, for the panel's site picker."""
     base, key = endpoint(cfg)
-    if not indexer_enabled(cfg) or not base:
+    if not indexer_specs.enabled(cfg) or not base:
         return []
     status, body, _ = net.request(
         f"{base}/api/v1/indexer", headers=_headers(key), timeout=20
@@ -114,7 +110,7 @@ def fetch_caps(cfg, indexers):
     """Each selected indexer's categories, in the panel's own shape."""
     base, key = endpoint(cfg)
     wanted = [str(item) for item in indexers or [] if str(item).isdigit()]
-    if not indexer_enabled(cfg) or not base or not wanted:
+    if not indexer_specs.enabled(cfg) or not base or not wanted:
         return {}
     status, body, _ = net.request(
         f"{base}/api/v1/indexer", headers=_headers(key), timeout=20

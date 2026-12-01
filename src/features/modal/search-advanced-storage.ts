@@ -28,7 +28,7 @@ import {
 } from "./search-advanced";
 import { isHideableColumn, type ColumnKey } from "./search-columns";
 
-export type IndexerProvider = "jackett" | "prowlarr";
+export type IndexerProvider = string;
 
 export interface ProviderSlice {
   indexers: string[];
@@ -38,8 +38,7 @@ export interface ProviderSlice {
 /** One source's options: the category shortcut and one slice per provider. */
 export interface SourceAdvanced {
   onlyXxx: boolean;
-  jackett: ProviderSlice;
-  prowlarr: ProviderSlice;
+  providers: Record<string, ProviderSlice>;
 }
 
 export interface SearchPrefs {
@@ -75,10 +74,19 @@ function sliceOf(value: unknown): ProviderSlice {
 
 function sourceOf(value: unknown): SourceAdvanced {
   const raw = (value ?? {}) as Partial<SourceAdvanced>;
+  const providers: Record<string, ProviderSlice> = {};
+  const stored = raw.providers;
+  if (stored && typeof stored === "object" && !Array.isArray(stored)) {
+    for (const [id, slice] of Object.entries(
+      stored as Record<string, unknown>
+    )) {
+      const key = String(id).trim().toLowerCase();
+      if (key) providers[key] = sliceOf(slice);
+    }
+  }
   return {
     onlyXxx: raw.onlyXxx === true,
-    jackett: sliceOf(raw.jackett),
-    prowlarr: sliceOf(raw.prowlarr),
+    providers,
   };
 }
 
@@ -135,7 +143,7 @@ export function advancedFor(
   prefs: SearchPrefs,
   provider: IndexerProvider
 ): SearchAdvanced {
-  const slice = source[provider];
+  const slice = source.providers[provider] ?? { indexers: [], categories: [] };
   return {
     categories: [...slice.categories],
     indexers: [...slice.indexers],
@@ -156,9 +164,12 @@ function nextSource(
   return {
     ...current,
     onlyXxx: advanced.onlyXxx,
-    [provider]: {
-      indexers: [...advanced.indexers],
-      categories: [...advanced.categories],
+    providers: {
+      ...current.providers,
+      [provider]: {
+        indexers: [...advanced.indexers],
+        categories: [...advanced.categories],
+      },
     },
   };
 }

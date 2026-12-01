@@ -147,7 +147,6 @@ describe("the front end's layers", () => {
       // the call site; the store read (`plugin-settings`) stays beside it.
       "lib/image-cache.ts -> @/config/plugin-settings",
       "lib/image-cache.ts -> @/config/settings-registry",
-      "lib/integrations.ts -> @/config/plugin-settings",
     ]);
   });
 

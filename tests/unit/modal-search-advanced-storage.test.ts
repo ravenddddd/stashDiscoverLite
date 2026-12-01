@@ -50,14 +50,18 @@ describe("the stored advanced options", () => {
     const sources = parseSources({
       "https://stashdb.org/graphql": {
         onlyXxx: true,
-        jackett: { indexers: ["nyaasi"], categories: ["2000"] },
-        prowlarr: { indexers: [2], categories: [2000] },
+        providers: {
+          jackett: { indexers: ["nyaasi"], categories: ["2000"] },
+          prowlarr: { indexers: [2], categories: [2000] },
+        },
       },
     });
     expect(sources["https://stashdb.org/graphql"]).toEqual({
       onlyXxx: true,
-      jackett: { indexers: ["nyaasi"], categories: ["2000"] },
-      prowlarr: { indexers: [], categories: [] },
+      providers: {
+        jackett: { indexers: ["nyaasi"], categories: ["2000"] },
+        prowlarr: { indexers: [], categories: [] },
+      },
     });
   });
 
@@ -65,13 +69,11 @@ describe("the stored advanced options", () => {
     expect(parseSources("{not json")).toEqual({});
     expect(parseSources([])).toEqual({});
     expect(
-      parseSources({ "https://a/graphql": { onlyXxx: "yes", jackett: "x" } })
+      parseSources({
+        "https://a/graphql": { onlyXxx: "yes", providers: "x" },
+      })
     ).toEqual({
-      "https://a/graphql": {
-        onlyXxx: false,
-        jackett: { indexers: [], categories: [] },
-        prowlarr: { indexers: [], categories: [] },
-      },
+      "https://a/graphql": { onlyXxx: false, providers: {} },
     });
   });
 
@@ -108,8 +110,10 @@ describe("the stored advanced options", () => {
       advancedFor(
         {
           onlyXxx: true,
-          jackett: { indexers: ["a"], categories: ["2000"] },
-          prowlarr: { indexers: ["2"], categories: ["6000"] },
+          providers: {
+            jackett: { indexers: ["a"], categories: ["2000"] },
+            prowlarr: { indexers: ["2"], categories: ["6000"] },
+          },
         },
         {
           onlyFree: true,
@@ -138,15 +142,18 @@ describe("the stored advanced options", () => {
       searchAdvanced: JSON.stringify({
         "https://stashdb.org/graphql": {
           onlyXxx: true,
-          jackett: { indexers: ["nyaasi"], categories: ["2000"] },
+          providers: {
+            jackett: { indexers: ["nyaasi"], categories: ["2000"] },
+          },
         },
       }),
       searchPrefs: JSON.stringify({ pageSize: 50 }),
     };
     expect(readSource(settings, "HTTPS://StashDB.org/graphql/")).toEqual({
       onlyXxx: true,
-      jackett: { indexers: ["nyaasi"], categories: ["2000"] },
-      prowlarr: { indexers: [], categories: [] },
+      providers: {
+        jackett: { indexers: ["nyaasi"], categories: ["2000"] },
+      },
     });
     expect(readSource(settings, "https://elsewhere/graphql").onlyXxx).toBe(
       false
@@ -159,7 +166,9 @@ describe("the stored advanced options", () => {
       searchAdvanced: JSON.stringify({
         "https://other/graphql": {
           onlyXxx: false,
-          jackett: { indexers: ["keep"], categories: [] },
+          providers: {
+            jackett: { indexers: ["keep"], categories: [] },
+          },
         },
       }),
       searchPrefs: JSON.stringify({ pageSize: 20, soon: true }),
@@ -183,13 +192,15 @@ describe("the stored advanced options", () => {
     expect(JSON.parse(patch.searchAdvanced as string)).toEqual({
       "https://other/graphql": {
         onlyXxx: false,
-        jackett: { indexers: ["keep"], categories: [] },
-        prowlarr: { indexers: [], categories: [] },
+        providers: {
+          jackett: { indexers: ["keep"], categories: [] },
+        },
       },
       "https://stashdb.org/graphql": {
         onlyXxx: true,
-        jackett: { indexers: [], categories: [] },
-        prowlarr: { indexers: ["2"], categories: ["6000"] },
+        providers: {
+          prowlarr: { indexers: ["2"], categories: ["6000"] },
+        },
       },
     });
     expect(JSON.parse(patch.searchPrefs as string)).toEqual({

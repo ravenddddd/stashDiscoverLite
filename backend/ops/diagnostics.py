@@ -22,7 +22,9 @@ import xml.etree.ElementTree as ET
 from ..adapters import net
 from ..core.messages import message
 from ..core.settings import DOWNLOADER_KEYS
-from ..services import qbittorrent, torznab, transmission
+from ..services import qbittorrent, transmission
+from ..services.indexer import specs as indexer_specs
+from ..services.indexer import torznab
 
 
 def _host_of(url):
@@ -42,19 +44,21 @@ def _local_name(tag):
     return str(tag).rsplit("}", 1)[-1]
 
 
-def jackett_probe(url, key, timeout=8):
-    """The Torznab `t=caps` check, shared by the manual and the auto test.
+def _torznab_probe(url, key, timeout, prefix, require_key):
+    """A Torznab `t=caps` check, shared by Jackett and a generic endpoint.
 
-    `(ok, detail, hint)`; a missing URL or key fails with the same sentence the
-    manual row uses and sends no request. `detail`/`hint` are message objects
-    (or a third-party body, shown as-is).
+    `(ok, detail, hint)`; a missing URL (or key, when required) fails with the
+    provider's own sentence and sends no request. `detail`/`hint` are message
+    objects (or a third-party body, shown as-is).
     """
-    url = torznab.normalize_torznab_url(url or "")
+    url = (url or "").strip().rstrip("/")
     key = (key or "").strip()
-    if not url or not key:
-        return False, message("jackett.missing"), None
+    if not url or (require_key and not key):
+        return False, message(f"{prefix}.missing"), None
     sep = "&" if "?" in url else "?"
-    caps = f"{url}{sep}t=caps&apikey={urllib.parse.quote(key)}"
+    caps = f"{url}{sep}t=caps"
+    if key:
+        caps += f"&apikey={urllib.parse.quote(key)}"
     status, body, _ = net.request(caps, timeout=timeout)
     host = _host_of(url)
     if status == 200:
@@ -66,38 +70,38 @@ def jackett_probe(url, key, timeout=8):
             root = ET.fromstring(body)
         except ET.ParseError:
             # A web page (a NAS UI, a proxy login) is not Torznab either.
-            return False, message("jackett.notTorznab"), None
+            return False, message(f"{prefix}.notTorznab"), None
         name = _local_name(root.tag)
         if name == "error":
             description = (root.get("description") or "").strip()
             detail = message(
-                "jackett.errorResponse",
+                f"{prefix}.errorResponse",
                 description=description or root.get("code") or "error",
             )
             hint = (
-                message("jackett.keyRejectedHint")
+                message(f"{prefix}.keyRejectedHint")
                 if "key" in description.lower()
                 else None
             )
             return False, detail, hint
         if name != "caps":
-            return False, message("jackett.notTorznab"), None
+            return False, message(f"{prefix}.notTorznab"), None
         server = next(
             (child for child in root if _local_name(child.tag) == "server"),
             None,
         )
         title = (server.get("title") or "") if server is not None else ""
         detail = (
-            message("jackett.reachableTitled", host=host, title=title)
+            message(f"{prefix}.reachableTitled", host=host, title=title)
             if title
-            else message("jackett.reachable", host=host)
+            else message(f"{prefix}.reachable", host=host)
         )
         return True, detail, None
     if status in (401, 403):
         return (
             False,
-            message("jackett.keyRejected", status=status),
-            message("jackett.keyRejectedHint"),
+            message(f"{prefix}.keyRejected", status=status),
+            message(f"{prefix}.keyRejectedHint"),
         )
     if status == 0:
         return False, message("common.unreachable", host=host), _body_hint(body)
@@ -106,6 +110,18 @@ def jackett_probe(url, key, timeout=8):
         message("common.httpStatus", status=status),
         _body_hint(body),
     )
+
+
+def jackett_probe(url, key, timeout=8):
+    """Jackett's Torznab caps check, with its URL completed to the endpoint."""
+    return _torznab_probe(
+        torznab.normalize_torznab_url(url or ""), key, timeout, "jackett", True
+    )
+
+
+def torznab_probe(url, key, timeout=8):
+    """A generic Torznab endpoint's caps check; its key is optional."""
+    return _torznab_probe(url, key, timeout, "torznab", False)
 
 
 def prowlarr_probe(url, key, timeout=8):
@@ -297,24 +313,24 @@ def indexer_check(ctx):
         return default
 
     kind = value("type", "indexerType", default="jackett").strip().lower()
-    url_name, key_name = (
-        ("prowlarrUrl", "prowlarrApiKey")
-        if kind == "prowlarr"
-        else ("jackettUrl", "jackettApiKey")
-    )
-    url = value("url", url_name)
-    key = value("key", key_name)
+    found = indexer_specs.SPECS.get(kind)
     timeout = _timeout(ctx.raw_arg("timeout", 8))
-    if kind == "prowlarr":
-        ok, detail, hint = prowlarr_probe(url, key, timeout=timeout)
-    elif kind == "jackett":
-        ok, detail, hint = jackett_probe(url, key, timeout=timeout)
-    else:
+    if found is None:
         ok, detail, hint = (
             False,
             message("indexer.unsupported", type=kind),
             None,
         )
+    else:
+        url = value("url", found["url_key"])
+        key = value("key", found["key_key"])
+        probes = {
+            "jackett": jackett_probe,
+            "prowlarr": prowlarr_probe,
+            "torznab": torznab_probe,
+        }
+        probe = probes[found["probe"]]
+        ok, detail, hint = probe(url, key, timeout=timeout)
     return {
         "mode": "test_indexer",
         "state": "ok" if ok else "fail",

@@ -40,6 +40,14 @@ PARAMS = {
     "jackett.keyRejected": ("status",),
     "jackett.keyRejectedHint": (),
     "jackett.notTorznab": (),
+    # Connection test: a generic Torznab endpoint.
+    "torznab.missing": (),
+    "torznab.reachable": ("host",),
+    "torznab.reachableTitled": ("host", "title"),
+    "torznab.errorResponse": ("description",),
+    "torznab.keyRejected": ("status",),
+    "torznab.keyRejectedHint": (),
+    "torznab.notTorznab": (),
     # Connection test: Prowlarr.
     "prowlarr.missing": (),
     "prowlarr.reachable": ("host", "version"),

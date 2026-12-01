@@ -8,7 +8,7 @@ import re
 import urllib.parse
 import xml.etree.ElementTree as ET
 
-from ..core import log
+from ...core import log
 
 # The result limit goes to Jackett as `limit` and also caps the payload after
 # parsing: Jackett's own default is 100, so asking for the same number makes
@@ -216,13 +216,16 @@ def indexer_url(jackett_url, indexer_id):
 def search_url(jackett_url, jackett_key, query, cat="", limit=None):
     sep = "&" if "?" in jackett_url else "?"
     limit = SEARCH_RESULT_LIMIT if limit is None else limit
-    url = (
-        f"{jackett_url}{sep}apikey={urllib.parse.quote(jackett_key)}"
-        f"&q={urllib.parse.quote(query)}&limit={limit}"
-    )
+    pieces = []
+    # A generic Torznab endpoint may have no key; an empty `apikey=` is
+    # harmless to Jackett but noise on a keyless feed.
+    if jackett_key:
+        pieces.append(f"apikey={urllib.parse.quote(jackett_key)}")
+    pieces.append(f"q={urllib.parse.quote(query)}")
+    pieces.append(f"limit={limit}")
     if cat:
-        url += f"&cat={cat}"
-    return url
+        pieces.append(f"cat={cat}")
+    return f"{jackett_url}{sep}{'&'.join(pieces)}"
 
 
 def parse_indexers(xml_text):

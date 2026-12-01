@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { settingFlag } from "@/config/plugin-settings";
-import { integrationsOf } from "@/lib/integrations";
+import { integrationsOf } from "@/config/integrations";
 
 describe("settingFlag", () => {
   it("reads the spellings a setting can be stored as", () => {
@@ -53,12 +53,19 @@ describe("integrationsOf", () => {
         prowlarrApiKey: "k",
       })
     ).toEqual({ indexer: true, downloader: false });
-    // Prowlarr may be keyless; Jackett may not.
+    // Prowlarr and a generic Torznab endpoint may be keyless; Jackett may not.
     expect(
       integrationsOf({ indexerType: "prowlarr", prowlarrUrl: "http://p" })
     ).toEqual({ indexer: true, downloader: false });
     expect(
+      integrationsOf({ indexerType: "torznab", torznabUrl: "http://t" })
+    ).toEqual({ indexer: true, downloader: false });
+    expect(
       integrationsOf({ indexerType: "jackett", jackettUrl: "http://j" })
+    ).toEqual({ indexer: false, downloader: false });
+    // A provider this build does not know stays off; the backend refuses it.
+    expect(
+      integrationsOf({ indexerType: "nzbget", nzbgetUrl: "http://n" })
     ).toEqual({ indexer: false, downloader: false });
   });
 

@@ -21,10 +21,10 @@ import {
 } from "@/config/plugin-settings";
 import {
   downloaderKeys,
-  indexerKeys,
   settingEnum,
   settingText,
 } from "@/config/settings-registry";
+import { INDEXER_IDS, INDEXER_SPECS, indexerSpec } from "@/config/indexers";
 import {
   downloadProfiles,
   providerOf,
@@ -32,7 +32,7 @@ import {
   showChooserFor,
 } from "@/config/download-profiles";
 import { relativeAge } from "@/lib/dates";
-import { integrationsOf } from "@/lib/integrations";
+import { integrationsOf } from "@/config/integrations";
 import copyTextToClipboard from "copy-text-to-clipboard";
 import { t } from "@/lib/i18n";
 import { Pagination } from "@/native/Pagination";
@@ -516,11 +516,10 @@ function Notices(props: { notices: SearchNotice[] }): unknown {
   );
 }
 
-/** Display names for the two provider kinds; the settings hold the slugs. */
-const INDEXER_NAMES: Record<string, string> = {
-  jackett: "Jackett",
-  prowlarr: "Prowlarr",
-};
+/** Display names for the provider kinds; the settings hold the slugs. */
+const INDEXER_NAMES: Record<string, string> = Object.fromEntries(
+  INDEXER_SPECS.map((spec) => [spec.id, spec.name])
+);
 const DOWNLOADER_NAMES: Record<string, string> = {
   qbittorrent: "qBittorrent",
   transmission: "Transmission",
@@ -575,7 +574,7 @@ export function SearchPanel(): unknown {
   // The stored shape is keyed by this scene's source and the indexer provider:
   // a site id means nothing to the other provider.
   const settings = usePluginSettings();
-  const provider = settingEnum(settings, "indexerType") as IndexerProvider;
+  const provider = settingEnum(settings, "indexerType");
   const [advanced, setAdvanced] = React.useState<SearchAdvanced>(() =>
     advancedFor(
       readSource(settings, sceneEndpoint),
@@ -809,12 +808,12 @@ export function SearchPanel(): unknown {
   // downloader switch changes where pushes go, not the search itself.
   const downloader = settingEnum(settings, "downloaderType");
   const configuredIndexer = (type: string): boolean => {
-    const keys = indexerKeys(type);
-    const url = settingText(settings, keys.url).trim();
+    const spec = indexerSpec(type);
+    if (!spec) return false;
+    const url = settingText(settings, spec.urlKey).trim();
     if (!url) return false;
     return (
-      String(type).toLowerCase() === "prowlarr" ||
-      Boolean(settingText(settings, keys.key).trim())
+      !spec.keyRequired || Boolean(settingText(settings, spec.keyKey).trim())
     );
   };
   const configuredDownloader = (type: string): boolean =>
@@ -869,7 +868,7 @@ export function SearchPanel(): unknown {
           ? "on"
           : "missing",
     },
-    indexers: (["jackett", "prowlarr"] as const).map((type) => ({
+    indexers: INDEXER_IDS.map((type) => ({
       type,
       name: INDEXER_NAMES[type] ?? type,
       status: configuredIndexer(type) ? "on" : "missing",
@@ -930,30 +929,44 @@ export function SearchPanel(): unknown {
   }, [results, remoteIndexers]);
 
   // Sites decide which categories exist: the union of the selected sites'
-  // caps, or Newznab's standard list when nothing is selected (the search
-  // fans out over every indexer then).
-  const indexerKey = advanced.indexers.join(",");
+  // caps, or Newznab's standard list when the provider has no sites and no
+  // caps answer. A provider without a site list asks for its one implicit
+  // site, keyed by "".
+  const providerSpec = indexerSpec(provider);
+  const capIds = React.useMemo(
+    () =>
+      advanced.indexers.length
+        ? advanced.indexers
+        : providerSpec && !providerSpec.hasSites
+          ? [""]
+          : [],
+    [advanced.indexers, providerSpec]
+  );
+  const indexerKey = capIds.join(",");
 
   React.useEffect(() => {
-    const ids = advanced.indexers;
-    // Same prefetch: the persisted sites need their caps before the first open.
-    if (!showBar || !ids.length) return;
+    if (!showBar || !capIds.length) return;
     let live = true;
-    indexerCaps(ids).then((next) => {
+    indexerCaps(capIds).then((next) => {
       if (!live) return;
       setCaps((previous) => ({ ...previous, ...next }));
-      setCapsLoadedKey(ids.join(","));
+      setCapsLoadedKey(capIds.join(","));
     });
     return () => {
       live = false;
     };
-  }, [advanced.indexers, showBar]);
+  }, [indexerKey, showBar]);
 
-  const capsLoading =
-    advanced.indexers.length > 0 && capsLoadedKey !== indexerKey;
+  const capsLoading = capIds.length > 0 && capsLoadedKey !== indexerKey;
 
   const allCategories = React.useMemo(() => {
-    if (!advanced.indexers.length) return STANDARD_CATEGORIES;
+    if (!advanced.indexers.length) {
+      // A provider without sites still has its own caps under the empty id.
+      if (providerSpec && !providerSpec.hasSites) {
+        return caps[""]?.length ? caps[""] : STANDARD_CATEGORIES;
+      }
+      return STANDARD_CATEGORIES;
+    }
     const seen = new Map<string, CategoryOption>();
     for (const id of advanced.indexers) {
       for (const category of caps[id] ?? []) {
@@ -961,7 +974,7 @@ export function SearchPanel(): unknown {
       }
     }
     return [...seen.values()];
-  }, [advanced.indexers, caps]);
+  }, [advanced.indexers, caps, providerSpec]);
 
   // The XXX shortcut narrows the picker itself: other categories are hidden,
   // not filtered out of the results.

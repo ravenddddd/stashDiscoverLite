@@ -72,7 +72,7 @@
     },
     "indexerType": {
       "type": "enum",
-      "values": ["jackett", "prowlarr"],
+      "values": ["jackett", "prowlarr", "torznab"],
       "default": "jackett"
     },
     "downloaderType": {
@@ -98,6 +98,8 @@
     "jackettApiKey": { "type": "string", "default": "", "secret": true },
     "prowlarrUrl": { "type": "string", "default": "" },
     "prowlarrApiKey": { "type": "string", "default": "", "secret": true },
+    "torznabUrl": { "type": "string", "default": "" },
+    "torznabApiKey": { "type": "string", "default": "", "secret": true },
     "qbittorrentUrl": { "type": "string", "default": "" },
     "qbittorrentUsername": { "type": "string", "default": "" },
     "qbittorrentPassword": { "type": "string", "default": "", "secret": true },

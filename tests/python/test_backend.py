@@ -24,7 +24,8 @@ from backend.adapters import net
 from backend.core.errors import PluginError  # noqa: E402
 from backend.entry import main as backend_main  # noqa: E402
 from backend.ops import push as push_ops  # noqa: E402
-from backend.services import qbittorrent, torznab  # noqa: E402
+from backend.services import qbittorrent  # noqa: E402
+from backend.services.indexer import torznab  # noqa: E402
 
 TORZNAB_XML = """<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:torznab="http://torznab.com/schemas/2015/feed">
@@ -156,19 +157,24 @@ class IntegrationSwitchTest(unittest.TestCase):
 
     def test_unset_means_on_when_configured(self):
         from backend.core import settings as settings_module
+        from backend.services.indexer import specs as indexers
 
         self.assertTrue(
-            settings_module.indexer_enabled(
+            indexers.enabled(
                 {"jackettUrl": "http://j", "jackettApiKey": "k"}
             )
         )
-        self.assertFalse(
-            settings_module.indexer_enabled({"jackettUrl": "http://j"})
-        )
+        self.assertFalse(indexers.enabled({"jackettUrl": "http://j"}))
         # Prowlarr may run keyless behind a local-only auth switch.
         self.assertTrue(
-            settings_module.indexer_enabled(
+            indexers.enabled(
                 {"indexerType": "prowlarr", "prowlarrUrl": "http://p"}
+            )
+        )
+        # A generic Torznab endpoint may be keyless too.
+        self.assertTrue(
+            indexers.enabled(
+                {"indexerType": "torznab", "torznabUrl": "http://t"}
             )
         )
         self.assertTrue(
@@ -177,10 +183,10 @@ class IntegrationSwitchTest(unittest.TestCase):
         self.assertFalse(settings_module.downloader_enabled({}))
 
     def test_an_explicit_switch_wins(self):
-        from backend.core import settings as settings_module
+        from backend.services.indexer import specs as indexers
 
         self.assertFalse(
-            settings_module.indexer_enabled(
+            indexers.enabled(
                 {
                     "jackettUrl": "http://j",
                     "jackettApiKey": "k",
@@ -188,6 +194,13 @@ class IntegrationSwitchTest(unittest.TestCase):
                 }
             )
         )
+        self.assertTrue(
+            indexers.enabled(
+                {"indexerType": "torznab", "torznabUrl": "http://t"}
+            )
+        )
+        from backend.core import settings as settings_module
+
         self.assertTrue(
             settings_module.downloader_enabled(
                 {"downloaderEnabled": "true"}

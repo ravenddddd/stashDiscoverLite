@@ -63,16 +63,6 @@ export function settingValue(
   return settings?.[key];
 }
 
-/** The `(url, key)` pair of one indexer, each side a typed setting key. */
-export function indexerKeys(type: string): {
-  url: SettingKey;
-  key: SettingKey;
-} {
-  return String(type).trim().toLowerCase() === "prowlarr"
-    ? { url: "prowlarrUrl", key: "prowlarrApiKey" }
-    : { url: "jackettUrl", key: "jackettApiKey" };
-}
-
 /** The `(url, user, password)` triple of one downloader. */
 export function downloaderKeys(type: string): {
   url: SettingKey;

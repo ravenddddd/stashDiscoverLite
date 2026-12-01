@@ -4,13 +4,8 @@ import unittest
 from unittest import mock
 
 from backend.core.errors import PluginError
-from backend.services import (
-    downloader,
-    indexer,
-    jackett,
-    qbittorrent,
-    transmission,
-)
+from backend.services import downloader, indexer, qbittorrent, transmission
+from backend.services.indexer import jackett
 
 CFG = {
     "jackettUrl": "http://j",
@@ -37,8 +32,15 @@ class IndexerProviderTest(unittest.TestCase):
 
     def test_an_unknown_provider_is_refused(self):
         with self.assertRaises(PluginError) as caught:
-            indexer.provider({"indexerType": "torznab"})
+            indexer.provider({"indexerType": "nzbget"})
         self.assertEqual(caught.exception.code, "indexer.unsupported")
+
+    def test_the_generic_torznab_provider_is_selectable(self):
+        from backend.services.indexer import generic as generic_torznab
+
+        self.assertIs(
+            indexer.provider({"indexerType": "torznab"}), generic_torznab
+        )
 
 
 class DownloaderProviderTest(unittest.TestCase):

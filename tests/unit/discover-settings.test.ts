@@ -211,6 +211,7 @@ describe("renderSettings", () => {
       "off",
       "jackett",
       "prowlarr",
+      "torznab",
     ]);
     expect(select.value).toBe("jackett");
 
@@ -248,6 +249,18 @@ describe("renderSettings", () => {
     expect(writes).toHaveLength(1);
     expect(writes[0]).toContain('"indexerType":"prowlarr"');
     expect(writes[0]).toContain('"indexerEnabled":true');
+  });
+
+  it("treats a generic Torznab URL as configured without a key", async () => {
+    stubSettings({
+      indexerType: "torznab",
+      torznabUrl: "http://nzb:5076/torznab",
+    });
+    const content = await renderLoaded();
+    const select = settingRow(content, "Indexer")?.querySelector(
+      "select"
+    ) as HTMLSelectElement;
+    expect(select.value).toBe("torznab");
   });
 
   it("reports the media worker, with a restart only while it is stopped", async () => {

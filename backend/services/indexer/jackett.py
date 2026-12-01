@@ -4,28 +4,24 @@ import concurrent.futures
 import json
 import urllib.parse
 
-from ..adapters import net
-from ..core import log
-from ..core.errors import PluginError
-from ..core.settings import (
-    indexer_enabled,
-    indexer_key,
-    indexer_timeout,
-    indexer_url,
-)
+from ...adapters import net
+from ...core import log
+from ...core.errors import PluginError
+from ...core.settings import indexer_timeout
+from . import specs as indexer_specs
 from . import torznab
 
 
 def endpoint(cfg):
     return (
-        torznab.normalize_torznab_url(indexer_url(cfg)),
-        indexer_key(cfg),
+        torznab.normalize_torznab_url(indexer_specs.url(cfg)),
+        indexer_specs.key(cfg),
     )
 
 
 def require_enabled(cfg):
     """The settings switch, checked before any request is made."""
-    if not indexer_enabled(cfg):
+    if not indexer_specs.enabled(cfg):
         raise PluginError("indexer.disabled")
 
 
@@ -37,7 +33,7 @@ def _configured(cfg):
     must not drop a selection it could not check.
     """
     jackett_url, jackett_key = endpoint(cfg)
-    if not indexer_enabled(cfg) or not jackett_url or not jackett_key:
+    if not indexer_specs.enabled(cfg) or not jackett_url or not jackett_key:
         return False, []
     sep = "&" if "?" in jackett_url else "?"
     url = (
@@ -114,7 +110,7 @@ def fetch_caps(cfg, indexers):
     jackett_url, jackett_key = endpoint(cfg)
     indexers = _prune(cfg, indexers)
     if (
-        not indexer_enabled(cfg)
+        not indexer_specs.enabled(cfg)
         or not jackett_url
         or not jackett_key
         or not indexers

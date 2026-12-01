@@ -6,7 +6,7 @@ from unittest import mock
 
 from backend.core.errors import PluginError
 from backend.ops import diagnostics
-from backend.services import prowlarr
+from backend.services.indexer import prowlarr
 
 CFG = {
     "indexerType": "prowlarr",
@@ -233,6 +233,25 @@ class IndexerCheckTest(unittest.TestCase):
         self.assertNotIn("X-Api-Key", request.call_args[1].get("headers") or {})
 
     def test_an_unknown_provider_is_a_failure(self):
-        result = diagnostics.indexer_check(self.Ctx({"type": "torznab"}))
+        result = diagnostics.indexer_check(self.Ctx({"type": "nzbget"}))
         self.assertEqual(result["state"], "fail")
         self.assertEqual(result["detail"]["code"], "indexer.unsupported")
+
+    def test_a_generic_torznab_endpoint_is_supported(self):
+        with mock.patch.object(
+            diagnostics.net,
+            "request",
+            return_value=(200, "<caps><server title='NZBHydra'/></caps>", {}),
+        ) as request:
+            result = diagnostics.indexer_check(
+                self.Ctx(
+                    {
+                        "type": "torznab",
+                        "url": "http://nzb:5076/torznab",
+                        "key": "",
+                    }
+                )
+            )
+        self.assertEqual(result["state"], "ok")
+        self.assertEqual(result["detail"]["code"], "torznab.reachableTitled")
+        self.assertIn("t=caps", request.call_args[0][0])

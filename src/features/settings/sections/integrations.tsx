@@ -8,10 +8,10 @@
  * configured", so an install that predates the select keeps working without a
  * migration, and a fresh one starts off.
  */
+import { INDEXER_SPECS, indexerKeys, indexerSpec } from "@/config/indexers";
 import { settingFlag } from "@/config/plugin-settings";
 import {
   downloaderKeys,
-  indexerKeys,
   type SettingKey,
   settingEnum,
   settingText,
@@ -42,9 +42,10 @@ export function IntegrationSettingsSection(): unknown {
   const indexerUrl = text(indexer.url);
   const indexerKey = text(indexer.key);
   const indexerOn = (): boolean => {
+    const spec = indexerSpec(indexerType);
     const configured =
       Boolean(indexerUrl.trim()) &&
-      (indexerType === "prowlarr" || Boolean(indexerKey.trim()));
+      (!spec?.keyRequired || Boolean(indexerKey.trim()));
     return enabled("indexerEnabled", configured);
   };
   // Same per-provider shape for the downloader: the selected type owns the
@@ -79,8 +80,9 @@ export function IntegrationSettingsSection(): unknown {
               value={indexerOn() ? indexerType : "off"}
               options={[
                 ["off", t("dp.settings.integrationOff")],
-                ["jackett", "Jackett"],
-                ["prowlarr", "Prowlarr"],
+                ...INDEXER_SPECS.map(
+                  (spec) => [spec.id, spec.name] as [string, string]
+                ),
               ]}
               onChange={(next) => {
                 if (next === "off") {

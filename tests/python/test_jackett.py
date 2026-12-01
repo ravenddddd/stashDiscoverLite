@@ -5,7 +5,7 @@ import unittest
 from unittest import mock
 
 from backend.core.errors import PluginError
-from backend.services import jackett
+from backend.services.indexer import jackett
 
 CFG = {
     "indexerType": "jackett",
