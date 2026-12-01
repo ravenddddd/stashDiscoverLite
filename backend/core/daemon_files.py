@@ -1,0 +1,27 @@
+"""The per-role file names shared by the launcher and the resident worker.
+
+The launcher (`ops/sync_daemon.py`) writes them; the worker
+(`entry/daemon.py`) removes them when it stops itself because the plugin was
+disabled or uninstalled. They live in `core` because the entry layer may not
+import `ops` (see `tests/python/test_layering.py`).
+"""
+
+ROLE_SYNC = "sync"
+ROLE_MEDIA = "media"
+
+# One set per role. The legacy single process used `sync-daemon.*`; the names
+# changed with the split so its pid file is never read as either role's.
+NAMES = {
+    ROLE_SYNC: {
+        "pid": "daemon-sync.json",
+        "control": "daemon-sync.stop",
+        "runtime": "daemon-sync.runtime.json",
+        "log": "daemon-sync.log",
+    },
+    ROLE_MEDIA: {
+        "pid": "daemon-media.json",
+        "control": "daemon-media.stop",
+        "runtime": "daemon-media.runtime.json",
+        "log": "daemon-media.log",
+    },
+}

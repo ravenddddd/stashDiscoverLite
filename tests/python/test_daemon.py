@@ -65,6 +65,79 @@ class DaemonRunTest(unittest.TestCase):
             daemon.run(path, sleep=lambda _s: None)
         tick.assert_not_called()
 
+    def test_exits_when_the_plugin_is_disabled(self):
+        path = self.runtime(connection={"host": "test", "port": 1})
+
+        class FakeStash:
+            def graphql(self, _query):
+                return {
+                    "plugins": [{"id": daemon.PLUGIN_ID, "enabled": False}]
+                }
+
+        class FakeCtx:
+            def __init__(self, _fragment, _plugin_dir):
+                self.stash = FakeStash()
+
+        with mock.patch("backend.entry.context.Ctx", FakeCtx), mock.patch.object(
+            daemon, "tick_once"
+        ) as tick:
+            daemon.run(path, sleep=lambda _s: None)
+        tick.assert_not_called()
+
+    def test_exits_when_the_plugin_is_missing_from_the_list(self):
+        path = self.runtime(connection={"host": "test", "port": 1})
+
+        class FakeStash:
+            def graphql(self, _query):
+                return {"plugins": [{"id": "another", "enabled": True}]}
+
+        class FakeCtx:
+            def __init__(self, _fragment, _plugin_dir):
+                self.stash = FakeStash()
+
+        with mock.patch("backend.entry.context.Ctx", FakeCtx), mock.patch.object(
+            daemon, "tick_once"
+        ) as tick:
+            daemon.run(path, sleep=lambda _s: None)
+        tick.assert_not_called()
+
+    def test_keeps_running_when_the_plugin_list_cannot_be_read(self):
+        # Stash restarting is not a verdict: the worker keeps its loop.
+        path = self.runtime(connection={"host": "test", "port": 1})
+        ticks = []
+
+        class FakeStash:
+            def graphql(self, _query):
+                raise RuntimeError("connection refused")
+
+        class FakeCtx:
+            def __init__(self, _fragment, _plugin_dir):
+                self.stash = FakeStash()
+
+        def fake_tick(_runtime):
+            ticks.append(1)
+            open(os.path.join(self.dir, "stop.flag"), "w").close()
+            return {}
+
+        with mock.patch("backend.entry.context.Ctx", FakeCtx), mock.patch.object(
+            daemon, "tick_once", side_effect=fake_tick
+        ):
+            daemon.run(path, sleep=lambda _s: None)
+        self.assertEqual(len(ticks), 1)
+
+    def test_exits_when_the_plugin_directory_is_gone(self):
+        # Uninstalled: the manifest and the data directory are gone, so the
+        # version check alone would never fire.
+        path = self.runtime(plugin_dir=os.path.join(self.dir, "gone"))
+        with mock.patch.object(daemon, "tick_once") as tick:
+            daemon.run(path, sleep=lambda _s: None)
+        tick.assert_not_called()
+
+    def test_the_probe_answers_ok_without_a_connection(self):
+        self.assertEqual(
+            daemon._still_wanted({"connection": {}}, self.dir), "ok"
+        )
+
     def test_a_stuck_import_is_handed_back_without_a_watched_row(self):
         from backend.store import downloads
 

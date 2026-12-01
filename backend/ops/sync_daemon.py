@@ -18,6 +18,7 @@ import subprocess
 import sys
 import time
 
+from ..core.daemon_files import NAMES
 from ..store import db, sync_state
 
 MANIFEST = "stashDiscoverLite.yml"
@@ -26,23 +27,11 @@ DEFAULT_INTERVAL = 300
 ROLE_SYNC = "sync"
 ROLE_MEDIA = "media"
 
-# One file set per role. The legacy single process used `sync-daemon.*`; the
-# names changed with the split so its pid file is never read as either role's.
+# The file names are shared with the worker, which removes them when it stops
+# itself (the entry layer cannot import this module).
 FILES = {
-    ROLE_SYNC: {
-        "pid": "daemon-sync.json",
-        "control": "daemon-sync.stop",
-        "runtime": "daemon-sync.runtime.json",
-        "log": "daemon-sync.log",
-        "heartbeat": sync_state.HEARTBEAT_SYNC,
-    },
-    ROLE_MEDIA: {
-        "pid": "daemon-media.json",
-        "control": "daemon-media.stop",
-        "runtime": "daemon-media.runtime.json",
-        "log": "daemon-media.log",
-        "heartbeat": sync_state.HEARTBEAT_MEDIA,
-    },
+    ROLE_SYNC: {**NAMES[ROLE_SYNC], "heartbeat": sync_state.HEARTBEAT_SYNC},
+    ROLE_MEDIA: {**NAMES[ROLE_MEDIA], "heartbeat": sync_state.HEARTBEAT_MEDIA},
 }
 
 # The sync role's names, kept as module names because the helpers default to

@@ -60,6 +60,16 @@ if _PLUGIN_DIR not in sys.path:
     sys.path.insert(0, _PLUGIN_DIR)
 
 MANIFEST = "stashDiscoverLite.yml"
+# The Stash plugin id the reverse probe looks for. It is the package id (the
+# installed directory), not the manifest's display name; a fork that renames
+# the package must change this too.
+PLUGIN_ID = "stashDiscoverLite"
+# How often the process asks Stash whether it is still enabled. The directory
+# check runs on the same beat; both are cheap and neither touches the source.
+PROBE_SECONDS = 60
+# A disabled media worker lets an import it already started finish, but not
+# forever: the next start unsticks an `importing` row anyway.
+IMPORT_DRAIN_SECONDS = 60
 DEFAULT_INTERVAL = 300
 DEFAULT_REFRESH_HOURS = 24
 DISPATCH_KEY = "dispatch"
@@ -316,6 +326,75 @@ def poll_downloads(runtime):
     return moving
 
 
+def _still_wanted(runtime, plugin_dir):
+    """Whether this process should keep working.
+
+    `ok` keeps it alive; `uninstalled` and `disabled` are the two verdicts
+    that stop it. A failed Stash query is not a verdict — Stash may be
+    restarting — so the worker keeps running and asks again on the next probe.
+    """
+    if not os.path.isdir(plugin_dir):
+        return "uninstalled"
+    connection = runtime.get("connection") or {}
+    if not connection:
+        # Nothing to ask: an instance with no reachable connection still has
+        # the control file and the version check.
+        return "ok"
+    try:
+        from backend.entry.context import Ctx
+
+        ctx = Ctx(
+            {
+                "server_connection": connection,
+                "args": {"mode": "store", "op": "sync.daemon", "payload": {}},
+            },
+            plugin_dir,
+        )
+        data = ctx.stash.graphql("query{plugins{id enabled}}")
+    except Exception:  # noqa: BLE001 - an unreachable Stash is not a verdict
+        return "ok"
+    plugins = (data or {}).get("plugins")
+    if not isinstance(plugins, list):
+        return "ok"
+    for plugin in plugins:
+        if str((plugin or {}).get("id") or "") == PLUGIN_ID:
+            return "ok" if plugin.get("enabled") else "disabled"
+    # A plugin that is not listed is gone (uninstalled) or was renamed.
+    return "disabled"
+
+
+def _remove_worker_files(plugin_dir, role):
+    """Drop the pid and runtime files after a self-stop.
+
+    The runtime file may hold the API key, so it does not outlive the process.
+    The data directory is named by hand instead of through the launcher's
+    `_path`: that helper creates the directory, and an uninstalled plugin
+    directory must not be recreated just to delete files in it.
+    """
+    try:
+        from backend.core.daemon_files import NAMES
+
+        files = NAMES.get(role) or NAMES["sync"]
+    except Exception:  # noqa: BLE001 - cleanup is best effort
+        return
+    data_dir = os.path.join(plugin_dir, "data")
+    for key in ("pid", "runtime", "control"):
+        try:
+            os.unlink(os.path.join(data_dir, files[key]))
+        except OSError:
+            pass
+
+
+def _drain_imports(wait=time.sleep, limit=IMPORT_DRAIN_SECONDS):
+    """Let imports already started finish before a disabled worker exits."""
+    deadline = time.monotonic() + limit
+    while time.monotonic() < deadline:
+        with _imports_lock:
+            if not _imports_running:
+                return
+        wait(1)
+
+
 def run(runtime_path, sleep=time.sleep):
     with open(runtime_path, "r", encoding="utf-8") as handle:
         runtime = json.load(handle)
@@ -339,6 +418,7 @@ def run(runtime_path, sleep=time.sleep):
 
     last_tick = None
     last_download = None
+    last_probe = None
     download_gap = DOWNLOAD_IDLE_SECONDS
     from backend.services.downloads_poll import take_wake
     while not stopping["value"]:
@@ -350,6 +430,20 @@ def run(runtime_path, sleep=time.sleep):
             # running code that no longer exists on disk.
             break
         now = time.monotonic()
+        if last_probe is None or now - last_probe >= PROBE_SECONDS:
+            last_probe = now
+            verdict = _still_wanted(runtime, plugin_dir)
+            if verdict != "ok":
+                # Disabled or uninstalled: the process must not keep polling
+                # downloaders with the connection it was handed.
+                print(
+                    "daemon {}: {}; stopping".format(role, verdict),
+                    file=sys.stderr,
+                )
+                if role == ROLE_MEDIA:
+                    _drain_imports()
+                _remove_worker_files(plugin_dir, role)
+                return 0
         if role == ROLE_MEDIA:
             # No setting gates this worker: a pushed download's progress and a
             # manual import both depend on it, and `autoScan` only decides
