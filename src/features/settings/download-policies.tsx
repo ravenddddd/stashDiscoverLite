@@ -156,8 +156,9 @@ function DownloadPoliciesDialog(props: {
   // pair changed, so the dialog keeps trusting it.
   const [categoriesRead, setCategoriesRead] = React.useState(false);
   const [picking, setPicking] = React.useState(false);
-  // Transmission has no listing call, so its test is a confirmation rather
-  // than a probe: the pair is stored as entered, and the dialog says so.
+  // The test's explanation, shown before it runs. qB writes a marker and
+  // offers to connect without the test when Stash cannot write; Transmission
+  // has no listing call, so its dialog only asks to save the pair unverified.
   const [asking, setAsking] = React.useState(false);
   // The pane is where the picker menus belong: with a target they are
   // fixed-positioned inside the dialog instead of scrolling the page behind.
@@ -565,7 +566,7 @@ function DownloadPoliciesDialog(props: {
                         variant="primary"
                         size="sm"
                         disabled={testing || !current.pathTo || !pathsReady}
-                        onClick={() => (isQb ? runProbe() : setAsking(true))}
+                        onClick={() => setAsking(true)}
                       >
                         {testing ? (
                           <Spinner animation="border" size="sm" />
@@ -657,7 +658,7 @@ function DownloadPoliciesDialog(props: {
           onClose={() => setPicking(false)}
         />
       ) : null}
-      {asking ? (
+      {asking && !isQb ? (
         <Modal
           show
           onHide={() => setAsking(false)}
@@ -686,6 +687,48 @@ function DownloadPoliciesDialog(props: {
               }}
             >
               {t("dp.download.skipConfirm")}
+            </Button>
+          </ModalFooter>
+        </Modal>
+      ) : null}
+      {asking && isQb ? (
+        <Modal
+          show
+          onHide={() => setAsking(false)}
+          centered
+          className="sdl-download-policies"
+        >
+          <ModalHeader
+            closeButton
+            closeLabel={t("dp.download.close")}
+            onHide={() => setAsking(false)}
+          >
+            <ModalTitle>{t("dp.path.testTitle")}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <p>{t("dp.path.testNote")}</p>
+          </ModalBody>
+          <ModalFooter>
+            <Button variant="secondary" onClick={() => setAsking(false)}>
+              {t("dp.download.cancel")}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setAsking(false);
+                runProbe(mappingFrom, current?.pathTo ?? "", true);
+              }}
+            >
+              {t("dp.path.testSkip")}
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                setAsking(false);
+                runProbe();
+              }}
+            >
+              {t("dp.path.testRun")}
             </Button>
           </ModalFooter>
         </Modal>

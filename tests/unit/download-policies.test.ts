@@ -150,7 +150,7 @@ describe("the scan path mapping in the policies dialog", () => {
     ).not.toBeNull();
   });
 
-  it("tests a qBittorrent pair as soon as the button is pressed", async () => {
+  it("tests a qBittorrent pair after confirming the dialog", async () => {
     catalogApi.downloaderCategories.mockResolvedValue({
       categories: [{ name: "hentai", savePath: "/dl/hentai" }],
       defaultPath: "/dl",
@@ -167,14 +167,69 @@ describe("the scan path mapping in the policies dialog", () => {
     await act(async () => {
       button(container, "Test")?.click();
     });
+    // The test writes into the Stash-side folder, so it explains itself first.
+    const ask = dialogTitled(container, "Test the path mapping");
+    expect(ask).not.toBeNull();
+    expect(probeApi.probeDownloadPath).not.toHaveBeenCalled();
+
+    await act(async () => {
+      button(ask as Element, "Test")?.click();
+    });
     await flush();
 
     expect(probeApi.probeDownloadPath).toHaveBeenCalledWith("/download", {
       downloaderPath: "/dl",
       skipTest: false,
     });
-    expect(dialogTitled(container, "Skip the test")).toBeNull();
     expect(container.textContent).toContain("Saved");
+  });
+
+  it("can save a qBittorrent pair without the write test", async () => {
+    catalogApi.downloaderCategories.mockResolvedValue({
+      categories: [],
+      defaultPath: "/dl",
+    });
+    probeApi.probeDownloadPath.mockResolvedValue({
+      ok: true,
+      tested: false,
+      provider: "qbittorrent",
+      downloader_path: "/dl",
+      stash_path: "/download",
+    });
+    const container = await mount(QB);
+
+    await act(async () => {
+      button(container, "Test")?.click();
+    });
+    const ask = dialogTitled(container, "Test the path mapping") as Element;
+    await act(async () => {
+      button(ask, "Connect without the test")?.click();
+    });
+    await flush();
+
+    expect(probeApi.probeDownloadPath).toHaveBeenCalledWith("/download", {
+      downloaderPath: "/dl",
+      skipTest: true,
+    });
+    expect(container.textContent).toContain("Skipped");
+    expect(button(container, "Save")?.disabled).toBe(false);
+  });
+
+  it("runs no test when the qBittorrent dialog is cancelled", async () => {
+    catalogApi.downloaderCategories.mockResolvedValue({
+      categories: [],
+      defaultPath: "/dl",
+    });
+    const container = await mount(QB);
+    await act(async () => {
+      button(container, "Test")?.click();
+    });
+    const ask = dialogTitled(container, "Test the path mapping") as Element;
+    await act(async () => {
+      button(ask, "Cancel")?.click();
+    });
+    expect(dialogTitled(container, "Test the path mapping")).toBeNull();
+    expect(probeApi.probeDownloadPath).not.toHaveBeenCalled();
   });
 
   it("asks before saving a Transmission pair unverified", async () => {
@@ -263,6 +318,10 @@ describe("the scan path mapping in the policies dialog", () => {
 
     await act(async () => {
       button(container, "Test")?.click();
+    });
+    const ask = dialogTitled(container, "Test the path mapping") as Element;
+    await act(async () => {
+      button(ask, "Test")?.click();
     });
     await flush();
 
