@@ -395,13 +395,27 @@ export function missingTotal(): number {
   // Without an owned count the source's total says nothing about this list:
   // `total - 0` would read as "the library owns nothing" and turn a one-row
   // list into "1 of 800". The read's own count is the honest reach then.
-  const base = _state.tabOwnedKnown
-    ? // The source's count is only as fresh as the last head check, so it may
-      // lag behind rows another path (Sync) has just stored. It can only ever
-      // be a lower bound on what the list holds: taking the larger of the two
-      // keeps the last page reachable when the count has not caught up.
-      Math.max(0, _state.tabTotal - _state.tabOwned, _state.filteredCount)
-    : _state.filteredCount;
+  let base = _state.filteredCount;
+  if (_state.tabOwnedKnown) {
+    // The source's count is only as fresh as the last head check, so it may
+    // lag behind rows another path (Sync) has just stored. It can only ever
+    // be a lower bound on what the list holds: taking the larger of the two
+    // keeps the last page reachable when the count has not caught up.
+    const reach = Math.max(
+      0,
+      _state.tabTotal - _state.tabOwned,
+      _state.filteredCount
+    );
+    // The store cannot answer more than it holds plus the rows it has not
+    // stored yet. Without this bound, ignored entities and undated rows —
+    // already taken out of the stored ones — kept the reach at the source's
+    // whole count: "1-40 of ~1,098" over a list that ends at 575.
+    const unstored = Math.max(
+      0,
+      _state.tabTotal - (Number(_state.tabStored) || 0)
+    );
+    base = Math.min(reach, _state.filteredCount + unstored);
+  }
   // A read past the end proved where this list stops; keep the reach there
   // until the tab is opened again.
   return _state.tabCeiling === null ? base : Math.min(base, _state.tabCeiling);

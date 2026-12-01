@@ -78,20 +78,32 @@ describe("missingTotal", () => {
     sessionState.tabCeiling = 575;
     expect(missingTotal()).toBe(575);
   });
+
+  it("does not promise rows the store can never answer", () => {
+    // The source lists 1194 and the library owns 96, so 1098 are missing —
+    // but the store already holds all but 31 of the source's rows, and only
+    // 575 of the stored ones matched (ignored entities and undated rows took
+    // the rest). The honest upper bound is 575 + the 31 not stored yet.
+    sessionState.tabOwnedKnown = true;
+    sessionState.tabTotal = 1194;
+    sessionState.tabOwned = 96;
+    sessionState.filteredCount = 575;
+    sessionState.tabStored = 1163;
+    expect(missingTotal()).toBe(606);
+  });
 });
 
 describe("the pages a jump may open", () => {
   it("stops at the missing rows, not every row stored for the entity", () => {
-    // The source lists 1194, the library owns 96: the reach is 1098 (28
-    // pages). The read could only answer 575 missing rows, and the entity's
-    // stored rows (owned ones included) are far more — twenty-eight offered
-    // pages, each forcing a long source walk, was the bug.
+    // The source lists 1194, the library owns 96, and the store holds 1150
+    // rows: the reach is bounded at 575 + the 44 not stored (619, 16 pages).
+    // The read could only answer 575 missing rows; the jump stops there.
     sessionState.tabOwnedKnown = true;
     sessionState.tabTotal = 1194;
     sessionState.tabOwned = 96;
     sessionState.filteredCount = 575;
     sessionState.tabStored = 1150;
-    expect(missingPageCount()).toBe(28);
+    expect(missingPageCount()).toBe(16);
     expect(knownPageCount()).toBe(15);
   });
 });
