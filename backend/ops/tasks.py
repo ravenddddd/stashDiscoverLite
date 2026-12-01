@@ -53,7 +53,8 @@ def _groups(subscriptions):
     return out
 
 
-def _walk_window(conn, box, endpoint, kind, ids, plugin_dir="", since=None):
+def _walk_window(conn, box, endpoint, kind, ids, plugin_dir="", since=None,
+                 on_progress=None):
     """One subscription group's recent window, newest first.
 
     The date filter (`date > since`) keeps both the released days and the
@@ -63,7 +64,8 @@ def _walk_window(conn, box, endpoint, kind, ids, plugin_dir="", since=None):
 
     There is no page budget: the walk stops at the window's short page. The
     window itself is `recentDays` wide, so the source decides how many pages
-    that is.
+    that is. `on_progress(0..1)` reports this group's own fraction; the caller
+    turns it into the pass's single bar.
     """
     pages = 0
     upserted = 0
@@ -92,11 +94,11 @@ def _walk_window(conn, box, endpoint, kind, ids, plugin_dir="", since=None):
         upserted += written.get("upserted", 0)
         pages = page
         if page == 1:
-            # The source's count for the window is what the progress bar
-            # divides by; absent, it stays where it is until the final 1.0.
+            # The source's count for the window is what the bar divides by;
+            # absent, it stays where it is until the next group.
             expected = int(result.get("count") or 0)
-        if expected:
-            progress.progress(min(page * PAGE / float(expected), 0.99))
+        if expected and on_progress is not None:
+            on_progress(min(page * PAGE / float(expected), 0.99))
         if len(scenes) < PAGE:
             break
     return pages, upserted
@@ -200,6 +202,10 @@ def sync(conn, ctx):
     upserted = 0
     ran = 0
     force = _flag(ctx, "force")
+    # One bar for the whole pass: the due groups are collected first, so each
+    # page can be reported as a fraction of the pass instead of restarting the
+    # bar at every group.
+    targets = []
     for (endpoint, kind), ids in sorted(reachable.items()):
         box = boxes.get(endpoint)
         if box is None:
@@ -209,7 +215,15 @@ def sync(conn, ctx):
             due, _at = sync_state.due(conn, key, interval, now)
             if not due:
                 continue
+        targets.append((key, endpoint, kind, ids))
+    total = len(targets)
+    for index, (key, endpoint, kind, ids) in enumerate(targets):
+        box = boxes[endpoint]
         progress.message("Refreshing {} {}".format(kind, endpoint))
+
+        def report(fraction, index=index, total=total):
+            progress.progress(min((index + fraction) / total, 0.99))
+
         # One walk: the source's date filter keeps the released days and the
         # upcoming pre-orders together, so the second pass the old code ran
         # only reread the same rows. A failed walk writes nothing and leaves
@@ -219,16 +233,19 @@ def sync(conn, ctx):
                 conn, box, endpoint, kind, ids,
                 ctx.plugin_dir,
                 since=cutoff,
+                on_progress=report,
             )
         except Exception as error:  # noqa: BLE001 - one group, not the pass
             log.warn(
                 "Sync: {} {} failed: {}".format(kind, endpoint, error)
             )
-            continue
-        pages += group_pages
-        upserted += group_rows
-        sync_state.mark(conn, key)
-        ran += 1
+        else:
+            pages += group_pages
+            upserted += group_rows
+            sync_state.mark(conn, key)
+            ran += 1
+        # A failed group still counts as visited, so the bar moves on.
+        progress.progress(min((index + 1) / total, 0.99))
 
     # The page reports this as "last sync": the pass that actually refreshed
     # something, not the oldest group underneath it.

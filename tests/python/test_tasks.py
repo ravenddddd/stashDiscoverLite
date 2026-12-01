@@ -456,6 +456,35 @@ class TaskTest(unittest.TestCase):
         self.assertIn("u1", self.scene_ids())
         self.assertEqual(result["pages"], 2)
 
+    def test_sync_reports_one_bar_for_the_whole_pass(self):
+        # Two groups used to restart the bar at 0 each time it reached them.
+        # The pass now reports a fraction of the collected group list.
+        full = page(*["s{}".format(i) for i in range(100)])
+        seen = []
+        with mock.patch.object(
+            tasks.progress, "progress", side_effect=seen.append
+        ):
+            self.run_task(
+                tasks.sync,
+                subscriptions=[
+                    {
+                        "entity_type": "performer",
+                        "endpoint": ENDPOINT,
+                        "stash_id": "p1",
+                    },
+                    {
+                        "entity_type": "studio",
+                        "endpoint": ENDPOINT,
+                        "stash_id": "s1",
+                    },
+                ],
+                pages=[full],
+            )
+        self.assertGreater(len(seen), 2)
+        self.assertEqual(seen, sorted(seen))
+        self.assertTrue(all(0 <= value <= 1 for value in seen))
+        self.assertEqual(seen[-1], 1.0)
+
     def test_a_failed_walk_leaves_the_clock_and_writes_nothing(self):
         result = self.run_task(
             tasks.sync,
