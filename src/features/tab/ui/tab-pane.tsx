@@ -129,6 +129,13 @@ export function TabPane(): unknown {
       page={footer.page}
       perPage={footer.perPage}
       total={footer.total}
+      // The source's count is only a reach until the whole list is stored;
+      // without an owned count the read's own count is the honest reach. An
+      // empty list is a fact, not an estimate.
+      totalIsApproximate={
+        footer.total > 0 && (!footer.complete || footer.ownedUnreadable)
+      }
+      approximateTitle={t("dp.pager.approximate")}
       totalNote={
         footer.ownedUnreadable ? (
           <span

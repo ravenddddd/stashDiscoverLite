@@ -265,6 +265,7 @@
   "dp.overview.scenes": "{n} 本",
   "dp.overview.statMany": "{name} ほか {n} 人と共演 · {n} 本",
   "dp.overview.statOne": "{name} と共演 · {n} 本",
+  "dp.pager.approximate": "合計は概算です",
   "dp.pager.cached": "{cached} 件取得済み",
   "dp.pager.confirmed": "{age}に更新",
   "dp.pager.unconfirmed": "まだ更新していません",

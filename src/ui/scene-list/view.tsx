@@ -53,6 +53,10 @@ export function SceneListView(props: {
   page: number;
   perPage: number;
   total: number;
+  /** The total is a reach, not a confirmed count: draw it as `~N`. */
+  totalIsApproximate?: boolean;
+  /** Tooltip and accessible label for the `~`. */
+  approximateTitle?: string;
   /** A mark beside the index, for a total the page could not fully know. */
   totalNote?: unknown;
   /** The pages a jump may open; "next" walks past them. */
@@ -160,6 +164,8 @@ export function SceneListView(props: {
           currentPage={props.page}
           totalItems={props.total}
           metadataByline={props.byline}
+          totalIsApproximate={props.totalIsApproximate}
+          approximateTitle={props.approximateTitle}
         />
         {props.totalNote}
       </div>

@@ -69,6 +69,28 @@ describe("the list shell", () => {
     expect(view.container.querySelector(".sdl-card-grid")).toBeNull();
   });
 
+  it("carries an approximate total to the index", () => {
+    const view = render(
+      React.createElement(
+        SceneListView,
+        {
+          page: 1,
+          perPage: 40,
+          total: 3,
+          totalIsApproximate: true,
+          approximateTitle: "approx",
+          onPage: vi.fn(),
+        },
+        cards(["a"])
+      )
+    );
+    const index = view.container.querySelector(".paginationIndex");
+    expect(index?.textContent).toBe("1-3 of ~3");
+    expect(index?.querySelector("[title]")?.getAttribute("title")).toBe(
+      "approx"
+    );
+  });
+
   it("offers the pager only when the list has another page", () => {
     const single = render(
       React.createElement(SceneListView, {

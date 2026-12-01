@@ -265,6 +265,7 @@
   "dp.overview.scenes": "{n} 部",
   "dp.overview.statMany": "与 {name} 等 {n} 位同场 · {n} 部",
   "dp.overview.statOne": "与 {name} 同场 · {n} 部",
+  "dp.pager.approximate": "总数为近似值",
   "dp.pager.cached": "已抓取 {cached} 部",
   "dp.pager.confirmed": "{age}刷新",
   "dp.pager.unconfirmed": "尚未刷新",

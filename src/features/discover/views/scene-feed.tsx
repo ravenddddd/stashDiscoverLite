@@ -60,6 +60,8 @@ interface SceneFeedData {
   /** The stream head's confirmation, from the server (not the read time). */
   confirmedAt?: number;
   complete?: boolean;
+  /** A wanted/ignored view, answered wholly from the store. */
+  exhaustive?: boolean;
   /** Rows the stored source pages hold (the newest view's window). */
   stored?: number;
 }
@@ -430,6 +432,15 @@ function SceneFeedList(props: {
         page={state.page}
         perPage={perPage}
         total={totalItems}
+        // A feed's index is its reach — the source's count capped at what
+        // this stream will store — until the read proves the list whole.
+        totalIsApproximate={
+          totalItems > 0 &&
+          !!extent &&
+          data?.complete !== true &&
+          data?.exhaustive !== true
+        }
+        approximateTitle={t("dp.pager.approximate")}
         // Jumps stop where the confirmed rows end; "next" walks on and the
         // list grows a page at a time.
         jumpPages={jumpPages}

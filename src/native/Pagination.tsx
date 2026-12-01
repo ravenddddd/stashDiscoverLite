@@ -185,6 +185,10 @@ export interface IPaginationIndexProps {
   currentPage: number;
   totalItems: number;
   metadataByline?: unknown;
+  /** The total is a reach, not a confirmed count: draw it as `~N`. */
+  totalIsApproximate?: boolean;
+  /** Tooltip and accessible label for the `~`. */
+  approximateTitle?: string;
 }
 
 const minPagesForCompact = 4;
@@ -288,6 +292,8 @@ export const PaginationIndex = PatchComponent(
     currentPage,
     totalItems,
     metadataByline,
+    totalIsApproximate,
+    approximateTitle,
   }: IPaginationIndexProps) => {
     const intl = useIntl();
 
@@ -301,13 +307,20 @@ export const PaginationIndex = PatchComponent(
       firstItemCount + (itemsPerPage - 1),
       totalItems
     );
-    const indexText = `${intl.formatNumber(
-      firstItemCount
-    )}-${intl.formatNumber(lastItemCount)} of ${intl.formatNumber(totalItems)}`;
+    const totalText = intl.formatNumber(totalItems);
 
     return (
       <span className="filter-container text-muted paginationIndex center-text">
-        {indexText}
+        {`${intl.formatNumber(firstItemCount)}-${intl.formatNumber(
+          lastItemCount
+        )} of `}
+        {totalIsApproximate ? (
+          <span title={approximateTitle} aria-label={approximateTitle}>
+            {`~${totalText}`}
+          </span>
+        ) : (
+          totalText
+        )}
         <br />
         {metadataByline}
       </span>
