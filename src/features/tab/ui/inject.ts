@@ -31,6 +31,7 @@ import {
   withSceneStateParam,
 } from "@/config/scene-state";
 import { withEndpointParam } from "@/features/tab/route";
+import { criteriaFromSearch, withCriteriaParams } from "@/ui/scene-filter/host";
 import {
   discoverPageUrl,
   discoverPathBase,
@@ -114,6 +115,11 @@ export interface TabIntent {
   endpoint: string | null;
   /** The tri-state scene filter the address named, if it named one. */
   sceneState: SceneStateFilter | null;
+  /**
+   * The filter dialog's criteria, as the address `c` values. The redirect
+   * drops the query, so without these a shared filtered link opens unfiltered.
+   */
+  criteria: string[];
 }
 
 /** The `endpoint` parameter's value, or null when the address names none. */
@@ -149,6 +155,7 @@ export function captureTabIntent(rawHref?: string): TabIntent | null {
       upcoming: includeUpcomingFromSearch(url.search),
       endpoint: endpointFromUrlSearch(url.search),
       sceneState: sceneStateFromSearch(url.search),
+      criteria: criteriaFromSearch(url.search),
     };
   } catch {
     return null;
@@ -168,6 +175,9 @@ export function resetTabInjection(): void {
   _state.pageIncludeUpcoming = null;
   _state.pageEndpoint = null;
   _state.pageSceneState = null;
+  // The filter's page layer: the next entity's tab starts unfiltered unless
+  // its own address (or its own deep link) names criteria.
+  _state.criteria = [];
   _state.sceneState = "normal";
   _state.releasedOnly = true;
   // The cache-only switch is page-layer too. It had no clearing path at all,
@@ -328,6 +338,7 @@ export function ensureTabInjected(): void {
     _state.pageIncludeUpcoming = tabIntent.upcoming;
     _state.pageEndpoint = tabIntent.endpoint;
     _state.pageSceneState = tabIntent.sceneState;
+    _state.criteria = tabIntent.criteria;
     tabIntent = null;
     if (wanted !== null) _state.pendingPage = wanted;
     activateTab();
@@ -348,15 +359,18 @@ function syncDiscoverUrl(on: boolean): void {
     // The page layer of the released filter rides along, as the toolbar wrote
     // it (config/released-preference).
     replaceUrlSilently(
-      withSceneStateParam(
-        withEndpointParam(
-          withUpcomingParam(
-            discoverPageUrl(base, page),
-            _state.pageIncludeUpcoming
+      withCriteriaParams(
+        withSceneStateParam(
+          withEndpointParam(
+            withUpcomingParam(
+              discoverPageUrl(base, page),
+              _state.pageIncludeUpcoming
+            ),
+            _state.pageEndpoint
           ),
-          _state.pageEndpoint
+          _state.pageSceneState
         ),
-        _state.pageSceneState
+        _state.criteria
       )
     );
     return;

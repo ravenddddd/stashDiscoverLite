@@ -312,6 +312,7 @@ describe("deep-link intent", () => {
       upcoming: null,
       endpoint: null,
       sceneState: null,
+      criteria: [],
     });
     expect(
       captureTabIntent("http://stash/performers/2?tab=discover&p=5")
@@ -322,6 +323,7 @@ describe("deep-link intent", () => {
       upcoming: null,
       endpoint: null,
       sceneState: null,
+      criteria: [],
     });
     expect(captureTabIntent("http://stash/studios/3?tab=discover")).toEqual({
       kind: "studio",
@@ -330,6 +332,7 @@ describe("deep-link intent", () => {
       upcoming: null,
       endpoint: null,
       sceneState: null,
+      criteria: [],
     });
     // The released filter's page layer survives Stash's redirect with the
     // rest of the query, so the intent has to carry it too.
@@ -342,6 +345,7 @@ describe("deep-link intent", () => {
       upcoming: true,
       endpoint: null,
       sceneState: null,
+      criteria: [],
     });
     // The source's page layer rides in the intent too.
     expect(
@@ -355,6 +359,7 @@ describe("deep-link intent", () => {
       upcoming: null,
       endpoint: "https://box.test/graphql",
       sceneState: null,
+      criteria: [],
     });
     // The scene filter's page layer rides in the intent too.
     expect(
@@ -366,6 +371,28 @@ describe("deep-link intent", () => {
       upcoming: null,
       endpoint: null,
       sceneState: "wanted",
+      criteria: [],
+    });
+    // The filter's criteria ride in the intent too: Stash's redirect drops
+    // the query, and without them a shared filtered link opens unfiltered.
+    const criterion = JSON.stringify({
+      type: "tags",
+      modifier: "INCLUDES_ALL",
+      value: { items: [{ id: "tag-1", label: "Tag" }], excluded: [] },
+    });
+    expect(
+      captureTabIntent(
+        "http://stash/performers/2?tab=discover&c=" +
+          encodeURIComponent(criterion)
+      )
+    ).toEqual({
+      kind: "performer",
+      id: "2",
+      page: null,
+      upcoming: null,
+      endpoint: null,
+      sceneState: null,
+      criteria: [criterion],
     });
     expect(captureTabIntent("http://stash/performers/2?tab=scenes")).toBeNull();
     expect(captureTabIntent("not a url")).toBeNull();
