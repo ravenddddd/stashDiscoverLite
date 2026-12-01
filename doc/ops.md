@@ -66,7 +66,7 @@ in one of them, and when an op is missing from this file.
 | `scrapers.list` | `backend.ops.scrapers.list_rules` | The ordered rules with their media, policy, hosts and probe URL. |
 | `shots.cache` | `backend.store.shot_cache.ensure` | Localizes the URLs; the answer is `{files, errors, evicted}`. |
 | `shots.fetch` | `backend.store.shots.fetch` |  |
-| `stats.box` | `backend.ops.stats.box_stats` | `stats.box` — the summary, both windows' breakdowns and the bars. |
+| `stats.box` | `backend.ops.stats.box_stats` | One selected range's summary, breakdowns and bars; the bucket unit follows the span. |
 | `stats.images` | `backend.ops.stats.image_stats` | `stats.images` — the cache ledger as the settings page draws it. |
 | `stats.media` | `backend.ops.stats.media_stats` | `stats.media` — the shot and trailer pools, side by side. |
 | `subscriptions.counts` | `backend/ops/store.py::subscription_counts` | Subscribed performers, studios and tags per source. |

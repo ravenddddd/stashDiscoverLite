@@ -7,8 +7,8 @@ came back (the number of entities and the source's total).
 
 The log is best effort: a database that is busy or missing must never fail a
 request, so every write is guarded and a failure only means one row is lost.
-It keeps seven days — `_prune` runs once per process after the first write —
-because this is an operations aid, not an archive.
+It is kept until the reader clears it (`db.clear` with `what: requests`):
+there is no time-based retention, so a row stays until it is deleted.
 
 `configure()` is called once per process by `main()`; a process that never
 configures it (a unit test calling the service directly) simply records
@@ -19,7 +19,6 @@ import json
 
 from . import db, schema
 
-RETENTION_MS = 7 * 24 * 60 * 60 * 1000
 # A variables summary is a debugging aid, not the payload; the cap keeps a
 # pathological filter (hundreds of performer ids) from bloating the log.
 VARS_LIMIT = 512
@@ -28,17 +27,15 @@ _path = None
 _caller = ""
 _conn = None
 _ready = None
-_pruned = False
 
 
 def configure(plugin_dir, caller=""):
     """Point the recorder at this install's database for this process."""
-    global _path, _caller, _conn, _ready, _pruned
+    global _path, _caller, _conn, _ready
     _path = db.db_path(plugin_dir)
     _caller = str(caller or "")
     _conn = None
     _ready = None
-    _pruned = False
 
 
 def caller():
@@ -142,28 +139,13 @@ def record(
         conn.commit()
     except Exception:
         return
-    _prune(conn)
-
-
-def _prune(conn):
-    global _pruned
-    if _pruned:
-        return
-    _pruned = True
-    try:
-        conn.execute(
-            "DELETE FROM box_requests WHERE at < ?",
-            (db.now_ms() - RETENTION_MS,),
-        )
-        conn.commit()
-    except Exception:
-        pass
 
 
 # ─── reads, for the settings page ───────────────────────────────────────────
 
 
-def _window(conn, since):
+def _window(conn, since, until):
+    """One window's totals; both ends are inclusive milliseconds."""
     row = conn.execute(
         "SELECT COUNT(*),"
         " COALESCE(SUM(CASE WHEN outcome <> 'ok' THEN 1 ELSE 0 END), 0),"
@@ -172,8 +154,8 @@ def _window(conn, since):
         " COALESCE(SUM(bytes), 0),"
         " COALESCE(SUM(returned), 0),"
         " AVG(duration_ms)"
-        " FROM box_requests WHERE at >= ?",
-        (since,),
+        " FROM box_requests WHERE at >= ? AND at <= ?",
+        (since, until),
     ).fetchone()
     return {
         "requests": int(row[0] or 0),
@@ -186,88 +168,46 @@ def _window(conn, since):
     }
 
 
-def summary(conn, now=None):
-    """Totals for 24 hours and 7 days, plus the busiest minute and day."""
-    now = db.now_ms() if now is None else now
-    day = 24 * 60 * 60 * 1000
-    since24 = now - day
-    since7 = now - 7 * day
-    return {
-        "day": _window(conn, since24),
-        "week": _window(conn, since7),
-        "busiest_minute": _busiest(conn, since24, 60 * 1000),
-        "busiest_day": _busiest(conn, since7, day),
-        "retention_ms": RETENTION_MS,
-    }
+def summary(conn, since, until):
+    """The selected range's totals."""
+    return _window(conn, since, until)
 
 
-def _busiest(conn, since, size):
-    """The largest number of requests in one bucket of `size`."""
-    row = conn.execute(
-        "SELECT COALESCE(MAX(n), 0) FROM ("
-        " SELECT COUNT(*) AS n FROM box_requests WHERE at >= ?"
-        " GROUP BY at / ?)",
-        (since, size),
-    ).fetchone()
-    return int(row[0] or 0) if row else 0
-
-
-def by_endpoint(conn, now=None):
-    """Every source, with both windows' numbers for the toggle."""
-    now = db.now_ms() if now is None else now
-    day = 24 * 60 * 60 * 1000
-    since24 = now - day
-    since7 = now - 7 * day
+def by_endpoint(conn, since, until):
+    """Every source that appears in the range, busiest first."""
     rows = conn.execute(
-        "SELECT endpoint,"
-        " COALESCE(SUM(CASE WHEN at >= ? THEN 1 ELSE 0 END), 0),"
-        " COALESCE(SUM(CASE WHEN at >= ? AND outcome <> 'ok' THEN 1 ELSE 0 END), 0),"
-        " COALESCE(SUM(CASE WHEN at >= ? THEN bytes ELSE 0 END), 0),"
-        " COALESCE(SUM(CASE WHEN at >= ? THEN returned ELSE 0 END), 0),"
-        " AVG(CASE WHEN at >= ? THEN duration_ms END),"
-        " COUNT(*),"
+        "SELECT endpoint, COUNT(*),"
         " COALESCE(SUM(CASE WHEN outcome <> 'ok' THEN 1 ELSE 0 END), 0),"
         " COALESCE(SUM(bytes), 0),"
         " COALESCE(SUM(returned), 0),"
         " AVG(duration_ms)"
-        " FROM box_requests WHERE at >= ?"
-        " GROUP BY endpoint ORDER BY 2 DESC, 7 DESC",
-        (since24, since24, since24, since24, since24, since7),
+        " FROM box_requests WHERE at >= ? AND at <= ?"
+        " GROUP BY endpoint ORDER BY 2 DESC",
+        (since, until),
     ).fetchall()
     return [
         {
             "endpoint": row[0],
-            "day": {
-                "requests": int(row[1] or 0),
-                "errors": int(row[2] or 0),
-                "bytes": int(row[3] or 0),
-                "returned": int(row[4] or 0),
-                "avg_duration_ms": int(row[5]) if row[5] is not None else None,
-            },
-            "week": {
-                "requests": int(row[6] or 0),
-                "errors": int(row[7] or 0),
-                "bytes": int(row[8] or 0),
-                "returned": int(row[9] or 0),
-                "avg_duration_ms": int(row[10]) if row[10] is not None else None,
-            },
+            "requests": int(row[1] or 0),
+            "errors": int(row[2] or 0),
+            "bytes": int(row[3] or 0),
+            "returned": int(row[4] or 0),
+            "avg_duration_ms": int(row[5]) if row[5] is not None else None,
         }
         for row in rows
     ]
 
 
-def by_op(conn, now=None, days=1):
-    """Per operation over the last `days` days."""
-    now = db.now_ms() if now is None else now
-    since = now - days * 24 * 60 * 60 * 1000
+def by_op(conn, since, until):
+    """Per operation over the selected range."""
     rows = conn.execute(
         "SELECT op, COUNT(*),"
         " COALESCE(SUM(CASE WHEN outcome <> 'ok' THEN 1 ELSE 0 END), 0),"
         " AVG(duration_ms), AVG(per_page), AVG(returned),"
         " COALESCE(SUM(returned), 0), COALESCE(SUM(total), 0)"
-        " FROM box_requests WHERE at >= ?"
+        " FROM box_requests WHERE at >= ? AND at <= ?"
         " GROUP BY op ORDER BY 2 DESC",
-        (since,),
+        (since, until),
     ).fetchall()
     return [
         {
@@ -284,17 +224,15 @@ def by_op(conn, now=None, days=1):
     ]
 
 
-def by_caller(conn, now=None, days=1):
-    """Per plugin operation (or task) over the last `days` days."""
-    now = db.now_ms() if now is None else now
-    since = now - days * 24 * 60 * 60 * 1000
+def by_caller(conn, since, until):
+    """Per plugin operation (or task) over the selected range."""
     rows = conn.execute(
         "SELECT caller, COUNT(*),"
         " COALESCE(SUM(CASE WHEN outcome <> 'ok' THEN 1 ELSE 0 END), 0),"
         " COALESCE(SUM(returned), 0), COALESCE(SUM(bytes), 0)"
-        " FROM box_requests WHERE at >= ?"
+        " FROM box_requests WHERE at >= ? AND at <= ?"
         " GROUP BY caller ORDER BY 2 DESC",
-        (since,),
+        (since, until),
     ).fetchall()
     return [
         {
@@ -308,17 +246,28 @@ def by_caller(conn, now=None, days=1):
     ]
 
 
-def buckets(conn, now=None, size=60 * 60 * 1000, span=24):
-    """Request counts per bucket of `size`, for the last `span` buckets."""
-    now = db.now_ms() if now is None else now
-    since = now - size * span
+# The bucket labels are local calendar strings, not epoch offsets: a day, a
+# week or a month starts on the host's clock, and `strftime(..., 'localtime')`
+# is the only way SQLite and the Python series builder agree on those edges.
+def hourly(conn, since, until):
+    """Counts per local clock hour, keyed `YYYY-MM-DD HH`."""
     rows = conn.execute(
-        "SELECT (at / ?) * ? AS bucket, COUNT(*)"
-        " FROM box_requests WHERE at >= ?"
-        " GROUP BY bucket ORDER BY bucket",
-        (size, size, since),
+        "SELECT strftime('%Y-%m-%d %H', at / 1000, 'unixepoch', 'localtime'),"
+        " COUNT(*)"
+        " FROM box_requests WHERE at >= ? AND at <= ?"
+        " GROUP BY 1 ORDER BY 1",
+        (since, until),
     ).fetchall()
-    return [
-        {"bucket": int(row[0] or 0), "requests": int(row[1] or 0)}
-        for row in rows
-    ]
+    return [{"hour": row[0], "requests": int(row[1] or 0)} for row in rows]
+
+
+def daily(conn, since, until):
+    """Counts per local calendar day, keyed `YYYY-MM-DD`."""
+    rows = conn.execute(
+        "SELECT strftime('%Y-%m-%d', at / 1000, 'unixepoch', 'localtime'),"
+        " COUNT(*)"
+        " FROM box_requests WHERE at >= ? AND at <= ?"
+        " GROUP BY 1 ORDER BY 1",
+        (since, until),
+    ).fetchall()
+    return [{"day": row[0], "requests": int(row[1] or 0)} for row in rows]

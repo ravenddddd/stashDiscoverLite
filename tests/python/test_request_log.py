@@ -91,6 +91,11 @@ class RequestLogTest(unittest.TestCase):
         finally:
             conn.close()
 
+    def span(self, days=7):
+        """A window that includes the rows these tests wrote."""
+        now = db.now_ms()
+        return now - days * 24 * 60 * 60 * 1000, now + 1000
+
     def test_a_page_records_what_was_asked_and_what_came_back(self):
         with mock.patch.object(
             box_service.urllib.request,
@@ -115,28 +120,28 @@ class RequestLogTest(unittest.TestCase):
         self.assertEqual(row[9], 42)
         self.assertIn('"per_page":100', row[11])
 
-        summary = self.read(requests.summary)
-        self.assertEqual(summary["day"]["requests"], 1)
-        self.assertEqual(summary["day"]["returned"], 2)
-        self.assertEqual(summary["day"]["errors"], 0)
-        self.assertEqual(summary["day"]["retries"], 0)
+        since, until = self.span()
+        summary = self.read(requests.summary, since, until)
+        self.assertEqual(summary["requests"], 1)
+        self.assertEqual(summary["returned"], 2)
+        self.assertEqual(summary["errors"], 0)
+        self.assertEqual(summary["retries"], 0)
 
-        (op,) = self.read(requests.by_op)
+        (op,) = self.read(requests.by_op, since, until)
         self.assertEqual(op["op"], "queryScenes")
         self.assertEqual(op["avg_per_page"], 100.0)
         self.assertEqual(op["avg_returned"], 2.0)
         self.assertEqual(op["total"], 42)
 
-        (endpoint,) = self.read(requests.by_endpoint)
+        (endpoint,) = self.read(requests.by_endpoint, since, until)
         self.assertEqual(endpoint["endpoint"], ENDPOINT)
-        self.assertEqual(endpoint["day"]["requests"], 1)
-        self.assertEqual(endpoint["week"]["requests"], 1)
+        self.assertEqual(endpoint["requests"], 1)
 
-        (caller,) = self.read(requests.by_caller)
+        (caller,) = self.read(requests.by_caller, since, until)
         self.assertEqual(caller["caller"], "catalog.stream")
 
-        (bucket,) = self.read(requests.buckets)
-        self.assertEqual(bucket["requests"], 1)
+        (hour,) = self.read(requests.hourly, since, until)
+        self.assertEqual(hour["requests"], 1)
 
     def test_a_429_is_retried_and_both_attempts_are_logged(self):
         with mock.patch.object(
@@ -155,10 +160,11 @@ class RequestLogTest(unittest.TestCase):
         self.assertEqual(first[5], "retry")
         self.assertEqual(second[3], 2)
         self.assertEqual(second[5], "ok")
-        summary = self.read(requests.summary)
-        self.assertEqual(summary["day"]["requests"], 2)
-        self.assertEqual(summary["day"]["retries"], 1)
-        self.assertEqual(summary["day"]["ratelimit"], 1)
+        since, until = self.span()
+        summary = self.read(requests.summary, since, until)
+        self.assertEqual(summary["requests"], 2)
+        self.assertEqual(summary["retries"], 1)
+        self.assertEqual(summary["ratelimit"], 1)
 
     def test_a_network_failure_is_logged_and_raised(self):
         with mock.patch.object(
@@ -174,7 +180,8 @@ class RequestLogTest(unittest.TestCase):
         self.assertEqual(row[4], 0)
         self.assertEqual(row[5], "network")
         self.assertIn("no route", row[10])
-        self.assertEqual(self.read(requests.summary)["day"]["errors"], 1)
+        since, until = self.span()
+        self.assertEqual(self.read(requests.summary, since, until)["errors"], 1)
 
     def test_an_auth_failure_names_itself(self):
         with mock.patch.object(
@@ -208,8 +215,9 @@ class RequestLogTest(unittest.TestCase):
         (row,) = self.rows()
         self.assertEqual(row[8], 0)
 
-    def test_the_log_keeps_its_window(self):
-        old = db.now_ms() - requests.RETENTION_MS - 1000
+    def test_an_old_row_is_kept(self):
+        # There is no time-based retention: a row stays until it is cleared.
+        old = db.now_ms() - 30 * 24 * 60 * 60 * 1000
         conn = self.connect()
         try:
             conn.execute(
@@ -228,30 +236,54 @@ class RequestLogTest(unittest.TestCase):
         ):
             box_service.scene_page(BOX, {"page": 1, "per_page": 40})
 
-        # The write after the first one prunes: the old row is gone.
-        self.assertEqual(len(self.rows()), 1)
-        self.assertEqual(self.read(requests.summary)["week"]["requests"], 1)
+        self.assertEqual(len(self.rows()), 2)
+        since, until = self.span(days=60)
+        self.assertEqual(
+            self.read(requests.summary, since, until)["requests"], 2
+        )
 
-    def test_the_busiest_buckets_are_reported(self):
-        # Anchored half a minute into an hour: three rows two seconds apart
-        # must land in one minute and one hour bucket, and a run started within
-        # two seconds of a boundary used to split them.
+    def test_the_stats_answer_is_one_selected_range(self):
+        from backend.ops import stats as stats_ops
+
         now = db.now_ms()
-        now = now - (now % 3_600_000) + 1_830_000
+        hour = 60 * 60 * 1000
+        start = now - 3 * hour
         conn = self.connect()
         try:
-            for offset in (0, 1000, 2000):
+            for offset in (0, 1, 2):
                 conn.execute(
                     "INSERT INTO box_requests(at, endpoint, op, outcome)"
                     " VALUES (?, ?, ?, ?)",
-                    (now - offset, ENDPOINT, "queryScenes", "ok"),
+                    (start + offset * hour, ENDPOINT, "queryScenes", "ok"),
                 )
             conn.commit()
+            result = stats_ops.box_stats(conn, {"from": start, "to": now})
         finally:
             conn.close()
-        summary = self.read(requests.summary)
-        self.assertEqual(summary["busiest_minute"], 3)
-        self.assertEqual(summary["busiest_day"], 3)
 
-        (hour,) = self.read(requests.buckets)
-        self.assertEqual(hour["requests"], 3)
+        self.assertEqual(result["bucket"], "hour")
+        self.assertEqual(result["summary"]["requests"], 3)
+        self.assertEqual(
+            sum(bucket["requests"] for bucket in result["buckets"]), 3
+        )
+        self.assertEqual(result["summary"]["busiest"], 1)
+        self.assertEqual(result["by_endpoint"][0]["endpoint"], ENDPOINT)
+
+    def test_the_bucket_unit_follows_the_span(self):
+        from backend.ops import stats as stats_ops
+
+        conn = self.connect()
+        try:
+            for days, unit in (
+                (1, "hour"),
+                (7, "day"),
+                (60, "week"),
+                (200, "month"),
+            ):
+                now = db.now_ms()
+                found, _series = stats_ops._series(
+                    conn, now - days * 24 * 60 * 60 * 1000, now
+                )
+                self.assertEqual(found, unit, days)
+        finally:
+            conn.close()

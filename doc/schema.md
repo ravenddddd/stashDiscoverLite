@@ -217,9 +217,9 @@ throttle, `duration_ms`, `retry_wait_ms`, `bytes`) and what came back
 the plugin operation that started the process (`box.profile`, `catalog.stream`,
 `task sync`).
 
-It is a log, not a catalog: seven-day retention, pruned once per process on
-write, and no foreign keys. Recording is best effort — a busy or missing
-database loses the row, never the request.
+It is a log, not a catalog: rows are kept until the reader clears them
+(`db.clear` with `what: requests`), and there are no foreign keys. Recording
+is best effort — a busy or missing database loses the row, never the request.
 
 ## Tables that no longer exist
 
