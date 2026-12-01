@@ -29,7 +29,7 @@ export const SCHEMA_DOC_URL = repoFileUrl(REPO_URL, "doc/schema.md");
 /** The README's Docker / Linux section: where a reader without Python is sent. */
 export const SETUP_DOC_URL = repoFileUrl(REPO_URL, "README.md#docker--linux");
 
-export const PLUGIN_VERSION = "3.31.934";
+export const PLUGIN_VERSION = "3.31.935";
 
 export const SCENE_SAVED_EVENT = "sdl:scene-saved";
 /** A decision landed somewhere: listeners re-read the truth above. */

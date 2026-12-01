@@ -4,7 +4,8 @@
  *
  * The plugin's own SQLite file: what it holds, and the operations that are
  * worth having on a NAS. Deleting rows does not shrink the file, so the
- * reclaimable figure sits beside the compact action; and the one operation
+ * reclaimable figure sits beside the compact action — which appears only when
+ * there is enough free space for it to be worth a rebuild. The one operation
  * that destroys what cannot be fetched again — the reader's decisions — needs
  * the word RESET, not a click.
  */
@@ -36,6 +37,9 @@ import {
   sizeText,
   StatsRefresh,
 } from "./fields/stat-tile";
+
+/** Reclaiming a few pages is not worth a full rebuild; 50 MB is. */
+const VACUUM_MIN_FREE_BYTES = 50 * 1024 * 1024;
 
 export function DatabaseSection(): unknown {
   const [stats, setStats] = React.useState<DatabaseStats | null>(null);
@@ -176,15 +180,17 @@ export function DatabaseSection(): unknown {
         </Metrics>
       </div>
 
-      <Setting heading={t("dp.db.vacuum")} sub={t("dp.db.vacuumHint")}>
-        <Button
-          variant="danger"
-          disabled={busy !== ""}
-          onClick={() => setConfirm("vacuum")}
-        >
-          {t("dp.db.vacuum")}
-        </Button>
-      </Setting>
+      {stats.free_bytes > VACUUM_MIN_FREE_BYTES ? (
+        <Setting heading={t("dp.db.vacuum")} sub={t("dp.db.vacuumHint")}>
+          <Button
+            variant="danger"
+            disabled={busy !== ""}
+            onClick={() => setConfirm("vacuum")}
+          >
+            {t("dp.db.vacuum")}
+          </Button>
+        </Setting>
+      ) : null}
 
       {endpoints.length ? (
         <Setting

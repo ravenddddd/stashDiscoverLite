@@ -94,7 +94,22 @@ describe("DatabaseSection", () => {
     expect(values).toContain("512");
   });
 
+  it("hides compaction while the free pages are few", async () => {
+    // 64 KB of freelist is not worth rebuilding the file for; the row
+    // appears only once the reclaimable figure passes the threshold.
+    const container = await mount();
+    expect(
+      [...container.querySelectorAll("button")].some(
+        (node) => (node.textContent || "").trim() === "Compact"
+      )
+    ).toBe(false);
+  });
+
   it("runs a destructive action only after the dialog says so", async () => {
+    readDatabaseStats.mockResolvedValue({
+      ...stats,
+      free_bytes: 60 * 1024 * 1024,
+    });
     const container = await mount();
     fireEvent.click(button(container, "Compact"));
     expect(runDatabaseMaintenance).not.toHaveBeenCalled();
