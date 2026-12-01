@@ -40,6 +40,7 @@ class RegistryTest(unittest.TestCase):
         self.assertTrue(settings_registry.default("syncEnabled"))
         self.assertTrue(settings_registry.default("imageCacheEnabled"))
         self.assertTrue(settings_registry.default("trailerMuted"))
+        self.assertTrue(settings_registry.default("importMatchAliases"))
         self.assertEqual(settings_registry.default("mediaScope"), "all")
         self.assertEqual(settings_registry.default("indexerType"), "jackett")
         self.assertEqual(settings_registry.default("imageCacheMb"), 512)
@@ -52,6 +53,7 @@ class RegistryTest(unittest.TestCase):
     def test_the_backend_readers_take_their_defaults_from_the_registry(self):
         self.assertTrue(settings_service.flag({}, "syncEnabled"))
         self.assertFalse(settings_service.flag({}, "autoScan"))
+        self.assertTrue(settings_service.import_match_aliases({}))
         self.assertEqual(settings_service.text({}, "indexerType"), "jackett")
         # Registered bounds answer when the caller names none.
         self.assertEqual(settings_service.int_setting({}, "indexerTimeout"), 120)

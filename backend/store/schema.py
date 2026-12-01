@@ -59,6 +59,11 @@ v37 gives a ledger row `local_id`, the library scene the import matched and
 linked. The downloads view opens that scene once it exists; a row without one
 is still waiting to be imported.
 
+v40 gives a ledger row `warnings`, the entities an otherwise successful import
+refused to attach because the match was ambiguous or the name already belongs
+to another record. It stays apart from `error`, which means the row needs a
+look.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
@@ -66,7 +71,7 @@ import json
 import os
 import sqlite3
 
-SCHEMA_VERSION = 39
+SCHEMA_VERSION = 40
 
 _TABLES = (
     "scenes",
@@ -348,6 +353,7 @@ CREATE TABLE IF NOT EXISTS downloads (
   eta INTEGER NOT NULL DEFAULT 0,
   content_path TEXT NOT NULL DEFAULT '',
   error TEXT NOT NULL DEFAULT '',
+  warnings TEXT NOT NULL DEFAULT '[]',
   added_at INTEGER NOT NULL DEFAULT 0,
   checked_at INTEGER NOT NULL DEFAULT 0,
   completed_at INTEGER NOT NULL DEFAULT 0,
@@ -761,6 +767,22 @@ def _migrate_v39(conn):
     _create(conn)
 
 
+def _migrate_v40(conn):
+    """v40 gives a successful import a place to record skipped entities.
+
+    A v39 table already satisfies `_complete`, so the column is added here
+    rather than by recreating the table. Rows written before this version read
+    the default, which the UI treats as "nothing was skipped".
+    """
+    _create(conn)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(downloads)")}
+    if "warnings" not in columns:
+        conn.execute(
+            "ALTER TABLE downloads"
+            " ADD COLUMN warnings TEXT NOT NULL DEFAULT '[]'"
+        )
+
+
 def _migrate_v38(conn):
     """v38 adds the download policy a push resolved to.
 
@@ -830,6 +852,7 @@ MIGRATIONS = (
     (37, _migrate_v37),
     (38, _migrate_v38),
     (39, _migrate_v39),
+    (40, _migrate_v40),
 )
 
 

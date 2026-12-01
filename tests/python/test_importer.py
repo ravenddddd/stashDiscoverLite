@@ -4,6 +4,7 @@ The import runs in the heartbeat, never as a Stash task: the job queue is
 serial, so a task that waited for its own scan would deadlock.
 """
 
+import json
 import os
 import pathlib
 import sys
@@ -38,6 +39,7 @@ class FakeStash:
         scenes=None,
         entities=None,
         identify=None,
+        create_errors=None,
     ):
         self.stashes = stashes if stashes is not None else []
         self.scan_defaults = scan_defaults
@@ -47,6 +49,7 @@ class FakeStash:
         self.scenes = scenes or []
         self.entities = entities or {}
         self.identify = identify
+        self.create_errors = create_errors or {}
         self.calls = []
         self.updated = None
         self.generated = None
@@ -55,6 +58,35 @@ class FakeStash:
 
     def stash_boxes(self):
         return [{"endpoint": ENDPOINT, "api_key": "k", "name": "Box"}]
+
+    def matching(self, key, variables):
+        """Rows that satisfy the one filter this query carried."""
+        rows = self.entities.get(key, [])
+        criteria = (variables or {}).get("f") or {}
+        links = criteria.get("stash_ids_endpoint")
+        if isinstance(links, dict):
+            wanted = {str(item) for item in links.get("stash_ids") or []}
+            return [
+                row
+                for row in rows
+                if any(
+                    str(link.get("stash_id")) in wanted
+                    for link in row.get("stash_ids") or []
+                )
+            ]
+        name = criteria.get("name")
+        if isinstance(name, dict):
+            return [
+                row for row in rows if row.get("name") == name.get("value")
+            ]
+        alias = criteria.get("aliases")
+        if isinstance(alias, dict):
+            return [
+                row
+                for row in rows
+                if alias.get("value") in (row.get("aliases") or [])
+            ]
+        return rows
 
     def graphql(self, query, variables=None):
         self.calls.append((query, variables))
@@ -98,15 +130,19 @@ class FakeStash:
         if "findPerformers" in query:
             return {
                 "findPerformers": {
-                    "performers": self.entities.get("performers", [])
+                    "performers": self.matching("performers", variables)
                 }
             }
         if "findStudios" in query:
             return {
-                "findStudios": {"studios": self.entities.get("studios", [])}
+                "findStudios": {
+                    "studios": self.matching("studios", variables)
+                }
             }
         if "findTags" in query:
-            return {"findTags": {"tags": self.entities.get("tags", [])}}
+            return {
+                "findTags": {"tags": self.matching("tags", variables)}
+            }
         if "sceneUpdate" in query:
             self.updated = dict((variables or {}).get("input") or {})
             return {"sceneUpdate": {"id": "scene-9"}}
@@ -115,6 +151,11 @@ class FakeStash:
             return {"metadataGenerate": "job-2"}
         for mutation in ("performerCreate", "studioCreate", "tagCreate"):
             if mutation in query:
+                message = self.create_errors.get(mutation)
+                if message:
+                    raise RuntimeError(
+                        "GQL error: [{'message': %r}]" % message
+                    )
                 payload = (variables or {}).get("input") or {}
                 self.created.append((mutation, payload))
                 return {mutation: {"id": "new-" + mutation[:3]}}
@@ -256,6 +297,16 @@ class ScenePatchTest(unittest.TestCase):
         self.assertNotIn("studio_id", patch)
         self.assertEqual(
             patch["urls"], ["https://local/a", "https://box/b"]
+        )
+
+
+class AliasesTest(unittest.TestCase):
+    def test_the_name_and_case_insensitive_repeats_are_dropped(self):
+        self.assertEqual(
+            importer._aliases(
+                ["Alias", "alias", "ALIAS", "Name", " Other "], "Name"
+            ),
+            ["Alias", "Other"],
         )
 
 
@@ -539,6 +590,215 @@ class ImportRunTest(unittest.TestCase):
         )
         self.assertEqual(
             created["performerCreate"]["image"], "https://img.test/p.jpg"
+        )
+
+    def warnings(self):
+        return json.loads(downloads.get(self.conn, KEY)["warnings"])
+
+    def test_an_alias_match_is_used_without_creating(self):
+        stash = self.stash(
+            entities={
+                "tags": [
+                    {
+                        "id": "t2",
+                        "name": "HD Available",
+                        "aliases": ["Drama"],
+                    }
+                ]
+            },
+            identify=identify_config({"tags": {"create_missing": True}}),
+        )
+        self.run_import(stash)
+        self.assertEqual(stash.updated.get("tag_ids"), ["t2"])
+        self.assertEqual(stash.created, [])
+        self.assertEqual(self.warnings(), [])
+
+    def test_an_alias_is_matched_with_creation_off(self):
+        stash = self.stash(
+            entities={
+                "tags": [
+                    {
+                        "id": "t2",
+                        "name": "HD Available",
+                        "aliases": ["Drama"],
+                    }
+                ]
+            }
+        )
+        self.run_import(stash)
+        self.assertEqual(stash.updated.get("tag_ids"), ["t2"])
+
+    def test_a_performer_alias_matches_too(self):
+        stash = self.stash(
+            entities={
+                "performers": [
+                    {"id": "p2", "name": "Real Name", "aliases": ["A"]}
+                ]
+            }
+        )
+        self.run_import(stash)
+        self.assertEqual(stash.updated.get("performer_ids"), ["p2"])
+
+    def test_a_studio_alias_matches_too(self):
+        stash = self.stash(
+            entities={
+                "studios": [
+                    {
+                        "id": "st2",
+                        "name": "Real Studio",
+                        "aliases": ["Studio"],
+                    }
+                ]
+            }
+        )
+        self.run_import(stash)
+        self.assertEqual(stash.updated.get("studio_id"), "st2")
+
+    def test_an_ambiguous_alias_is_skipped_with_a_warning(self):
+        stash = self.stash(
+            entities={
+                "tags": [
+                    {"id": "t2", "name": "One", "aliases": ["Drama"]},
+                    {"id": "t3", "name": "Two", "aliases": ["Drama"]},
+                ]
+            },
+            identify=identify_config({"tags": {"create_missing": True}}),
+        )
+        self.run_import(stash)
+        self.assertNotIn("tag_ids", stash.updated)
+        self.assertEqual(stash.created, [])
+        self.assertEqual(
+            self.warnings(),
+            [
+                {
+                    "kind": "tag",
+                    "name": "Drama",
+                    "reason": "ambiguous_alias",
+                    "other": "",
+                }
+            ],
+        )
+
+    def test_an_ambiguous_name_is_skipped_with_a_warning(self):
+        stash = self.stash(
+            entities={
+                "performers": [
+                    {"id": "p1", "name": "A", "aliases": []},
+                    {"id": "p2", "name": "A", "aliases": []},
+                ]
+            },
+            identify=identify_config({"performers": {"create_missing": True}}),
+        )
+        self.run_import(stash)
+        self.assertNotIn("performer_ids", stash.updated)
+        self.assertEqual(
+            self.warnings()[0]["reason"], "ambiguous_name"
+        )
+
+    def test_a_creation_collision_skips_only_that_entity(self):
+        stash = self.stash(
+            identify=identify_config(
+                {
+                    "performers": {"create_missing": True},
+                    "tags": {"create_missing": True},
+                }
+            ),
+            create_errors={
+                "tagCreate": (
+                    "name 'Drama' is used as alias for 'HD Available'"
+                )
+            },
+        )
+        details = {
+            "performer": {
+                "name": "A",
+                "aliases": [],
+                "gender": "FEMALE",
+                "images": [],
+            },
+            "tag": {"name": "Drama", "aliases": []},
+        }
+        with mock.patch.object(
+            importer.BoxAccess,
+            "detail",
+            lambda _self, _endpoint, kind, _box_id: details[kind],
+        ):
+            self.run_import(stash)
+        self.assertEqual(stash.updated.get("performer_ids"), ["new-per"])
+        self.assertNotIn("tag_ids", stash.updated)
+        self.assertEqual(
+            self.warnings(),
+            [
+                {
+                    "kind": "tag",
+                    "name": "Drama",
+                    "reason": "alias_collision",
+                    "other": "HD Available",
+                }
+            ],
+        )
+
+    def test_a_name_that_appeared_meanwhile_is_skipped(self):
+        stash = self.stash(
+            identify=identify_config({"tags": {"create_missing": True}}),
+            create_errors={
+                "tagCreate": "tag with name 'Drama' already exists"
+            },
+        )
+        details = {"tag": {"name": "Drama", "aliases": []}}
+        with mock.patch.object(
+            importer.BoxAccess,
+            "detail",
+            lambda _self, _endpoint, _kind, _box_id: details["tag"],
+        ):
+            self.run_import(stash)
+        self.assertNotIn("tag_ids", stash.updated)
+        self.assertEqual(self.warnings()[0]["reason"], "name_exists")
+
+    def test_other_creation_errors_still_fail_the_row(self):
+        stash = self.stash(
+            identify=identify_config({"tags": {"create_missing": True}}),
+            create_errors={"tagCreate": "database is locked"},
+        )
+        details = {"tag": {"name": "Drama", "aliases": []}}
+        with mock.patch.object(
+            importer.BoxAccess,
+            "detail",
+            lambda _self, _endpoint, _kind, _box_id: details["tag"],
+        ):
+            result = self.run_import(stash)
+        self.assertEqual(result["status"], "error")
+        self.assertIn("database is locked", result["error"])
+
+    def test_with_matching_off_a_performer_name_that_is_an_alias_is_skipped(
+        self,
+    ):
+        stash = self.stash(
+            entities={
+                "performers": [
+                    {"id": "p9", "name": "Other", "aliases": ["A"]}
+                ]
+            },
+            identify=identify_config(
+                {"performers": {"create_missing": True}}
+            ),
+        )
+        self.run_import(
+            stash,
+            {"metadata": True, "generate": False, "match_aliases": False},
+        )
+        self.assertNotIn("performer_ids", stash.updated)
+        self.assertEqual(stash.created, [])
+        self.assertEqual(
+            self.warnings(),
+            [
+                {
+                    "kind": "performer",
+                    "name": "A",
+                    "reason": "alias_collision",
+                    "other": "Other",
+                }
+            ],
         )
 
     def test_a_created_studio_creates_its_parent_first(self):

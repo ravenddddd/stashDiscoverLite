@@ -33,9 +33,9 @@ RETRYABLE = ("error", "unknown")
 
 _COLUMNS = (
     "scene_key, provider, source, title, save_path, torrent_hash, torrent_id,"
-    " status, state, progress, dlspeed, eta, content_path, error, added_at,"
-    " checked_at, completed_at, imported_at, local_id, profile, path_from,"
-    " path_to, group_id, group_name, tag_ids, claim_tag"
+    " status, state, progress, dlspeed, eta, content_path, error, warnings,"
+    " added_at, checked_at, completed_at, imported_at, local_id, profile,"
+    " path_from, path_to, group_id, group_name, tag_ids, claim_tag"
 )
 
 
@@ -122,6 +122,7 @@ def record(
         "eta = 0",
         "content_path = ''",
         "error = ''",
+        "warnings = '[]'",
         "checked_at = 0",
         "completed_at = 0",
         "imported_at = 0",
@@ -157,6 +158,7 @@ def update(conn, scene_key, values):
             "content_path",
             "save_path",
             "error",
+            "warnings",
             "checked_at",
             "completed_at",
             "imported_at",

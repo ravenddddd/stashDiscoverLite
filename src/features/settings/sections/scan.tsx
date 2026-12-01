@@ -129,6 +129,19 @@ export function ScanSettingsSection(): unknown {
         </span>
       </Setting>
       <Setting
+        heading={t("dp.settings.matchAliases")}
+        sub={t("dp.settings.matchAliasesHint")}
+      >
+        <span className="sdl-dp-setting-controls">
+          <Switch
+            id="sdl-dp-import-match-aliases"
+            checked={settingFlag(settings.importMatchAliases, true)}
+            disabled={!settingFlag(settings.importMetadata)}
+            onChange={(on) => save("importMatchAliases", on)}
+          />
+        </span>
+      </Setting>
+      <Setting
         heading={t("dp.settings.importGenerate")}
         sub={t("dp.settings.importGenerateHint")}
       >

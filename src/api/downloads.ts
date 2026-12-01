@@ -32,6 +32,8 @@ export interface DownloadRow {
   eta: number;
   content_path: string;
   error: string;
+  /** A JSON array of entities an otherwise successful import skipped. */
+  warnings: string;
   added_at: number;
   checked_at: number;
   completed_at: number;

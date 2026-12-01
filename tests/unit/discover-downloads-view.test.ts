@@ -52,6 +52,7 @@ function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     eta: 360,
     added_at: Date.now() - 60_000,
     error: "",
+    warnings: "",
     state: "",
     cover: "",
     cover_local: "",
@@ -161,6 +162,43 @@ describe("the downloads view", () => {
     expect(text).toContain("Neither the scene nor the file");
     expect(text).not.toContain("brand new reason");
     expect(text).toContain("The downloader could not be read.");
+  });
+
+  it("words the entities an import skipped", async () => {
+    api.rows = [
+      row({
+        status: "imported",
+        local_id: "scene-9",
+        warnings: JSON.stringify([
+          {
+            kind: "tag",
+            name: "ハイビジョン",
+            reason: "alias_collision",
+            other: "HD Available",
+          },
+          {
+            kind: "performer",
+            name: "A",
+            reason: "ambiguous_alias",
+            other: "",
+          },
+        ]),
+      }),
+    ];
+    const container = await mount();
+    const text = container.textContent ?? "";
+    expect(text).toContain(
+      "Tag ハイビジョン was skipped: the name is already an alias of HD Available."
+    );
+    expect(text).toContain(
+      "Performer A was skipped: more than one local record uses it as an alias."
+    );
+  });
+
+  it("ignores a warnings value it cannot parse", async () => {
+    api.rows = [row({ status: "imported", warnings: "not json" })];
+    const container = await mount();
+    expect(container.textContent).not.toContain("not json");
   });
 
   it("queues the scan from a completed row", async () => {

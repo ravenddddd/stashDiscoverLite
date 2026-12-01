@@ -20,6 +20,7 @@ import base64
 import datetime
 import json
 import os
+import re
 import subprocess
 import time
 
@@ -436,10 +437,19 @@ def _first_url(images):
 
 
 def _aliases(values, name):
+    """The source's aliases, without the name itself or case-insensitive repeats.
+
+    Stash's performer validation rejects a duplicate alias, while tag and
+    studio validation do not; sending the same alias twice is never meaningful
+    for any of the three.
+    """
+    seen = {str(name or "").strip().lower()}
     clean = []
     for value in values or []:
         text = str(value or "").strip()
-        if text and text.lower() != str(name or "").strip().lower():
+        key = text.lower()
+        if text and key not in seen:
+            seen.add(key)
             clean.append(text)
     return clean
 
@@ -456,14 +466,16 @@ ENTITY_SPEC = {
 }
 
 
-def _entity_query(kind):
+def _entity_query(kind, per_page=1):
     type_name, field, root, items = ENTITY_SPEC[kind]
     return (
         "query($f:"
         + type_name
         + "){"
         + root
-        + "(filter:{per_page:1},"
+        + "(filter:{per_page:"
+        + str(int(per_page))
+        + "},"
         + field
         + ":$f){"
         + items
@@ -473,10 +485,54 @@ def _entity_query(kind):
     )
 
 
-def find_entity(stash, kind, endpoint, box_id, name):
-    """The library entity for this box record: by link first, then by name."""
-    query, root, items = _entity_query(kind)
+def _query_entities(stash, kind, criteria):
+    """Rows matching one filter; two at most, which is all ambiguity needs."""
+    query, root, items = _entity_query(kind, 2)
+    data = stash.graphql(query, {"f": criteria}) or {}
+    return ((data.get(root) or {}).get(items)) or []
+
+
+def _find_by_alias(stash, kind, name):
+    return _query_entities(
+        stash,
+        kind,
+        {"aliases": {"value": str(name), "modifier": "EQUALS"}},
+    )
+
+
+def _alias_owner(stash, kind, name):
+    """(reason, owner) when the name is already another record's alias."""
+    found = _find_by_alias(stash, kind, name)
+    if len(found) > 1:
+        return "ambiguous_alias", ""
+    if found:
+        return "alias_collision", str(found[0].get("name") or "")
+    return "", ""
+
+
+def _warning(kind, name, reason, other=""):
+    return {
+        "kind": kind,
+        "name": str(name or ""),
+        "reason": reason,
+        "other": str(other or ""),
+    }
+
+
+def find_entity(stash, kind, endpoint, box_id, name, match_aliases=True):
+    """The library entity for this box record, and a refused-match reason.
+
+    The order is Stash's own (`pkg/match/scraped.go`): link, then name, then
+    — when allowed — an exact alias. A step that matches more than one local
+    record is ambiguous and stops there: attaching metadata to one of several
+    records would be a guess, so the caller skips it with a warning. The
+    comparison is Stash's own SQL, so no folding happens here.
+
+    Returns `(entity, reason)`; `reason` is empty when an entity was found or
+    when nothing matched at all.
+    """
     if box_id:
+        query, root, items = _entity_query(kind, 2)
         try:
             data = stash.graphql(
                 query,
@@ -492,17 +548,28 @@ def find_entity(stash, kind, endpoint, box_id, name):
             )
             found = ((data or {}).get(root) or {}).get(items) or []
             if found:
-                return found[0]
+                return found[0], ""
         except Exception:  # noqa: BLE001 - older Stash: fall back to the name
             pass
-    if name:
-        data = stash.graphql(
-            query, {"f": {"name": {"value": str(name), "modifier": "EQUALS"}}}
-        )
-        found = ((data or {}).get(root) or {}).get(items) or []
-        if found:
-            return found[0]
-    return None
+    if not name:
+        return None, ""
+    found = _query_entities(
+        stash,
+        kind,
+        {"name": {"value": str(name), "modifier": "EQUALS"}},
+    )
+    if len(found) > 1:
+        return None, "ambiguous_name"
+    if found:
+        return found[0], ""
+    if not match_aliases:
+        return None, ""
+    found = _find_by_alias(stash, kind, name)
+    if len(found) > 1:
+        return None, "ambiguous_alias"
+    if found:
+        return found[0], ""
+    return None, ""
 
 
 def _create(stash, kind, payload):
@@ -528,9 +595,63 @@ def _link_input(endpoint, box_id):
     ]
 
 
-def _create_performer(stash, detail, endpoint, box_id):
+_ALIAS_OWNER = re.compile(r"is used as alias for '([^']*)'")
+
+
+def _collision(error):
+    """(reason, other) when a create failed over a name or alias collision."""
+    text = str(error or "")
+    if "is used as alias for" in text:
+        found = _ALIAS_OWNER.search(text)
+        return "alias_collision", found.group(1) if found else ""
+    if "contains duplicate alias" in text:
+        return "duplicate_alias", ""
+    if "already exists" in text and "with name" in text:
+        return "name_exists", ""
+    return "", ""
+
+
+def _alias_skip(stash, kind, name, match_aliases, warnings):
+    """Skip a create whose name is another record's alias, when matching is off.
+
+    With alias matching on, `find_entity` has already used that alias; with it
+    off the reader explicitly does not want that. Creating anyway would be
+    native for a performer (its validation does not look at other records'
+    aliases) but a silent duplicate, so the same skip is used for all kinds.
+    """
+    if match_aliases:
+        return False
+    reason, other = _alias_owner(stash, kind, name)
+    if not reason:
+        return False
+    warnings.append(_warning(kind, name, reason, other))
+    return True
+
+
+def _create_guarded(stash, kind, name, payload, warnings):
+    """Create, or record a name/alias collision and skip just this entity.
+
+    A collision is deterministic, so a retry would fail the same way; anything
+    else (network, invalid payload) still fails the row as before.
+    """
+    try:
+        return _create(stash, kind, payload)
+    except Exception as exc:  # noqa: BLE001 - only collisions are skipped
+        reason, other = _collision(exc)
+        if not reason:
+            raise
+        warnings.append(_warning(kind, name, reason, other))
+        return None
+
+
+def _create_performer(
+    stash, detail, endpoint, box_id, match_aliases=True, warnings=None
+):
+    warnings = warnings if warnings is not None else []
     name = str(detail.get("name") or "").strip()
     if not name or not box_id:
+        return None
+    if _alias_skip(stash, "performer", name, match_aliases, warnings):
         return None
     gender = str(detail.get("gender") or "").strip().upper()
     payload = {
@@ -550,10 +671,12 @@ def _create_performer(stash, detail, endpoint, box_id):
     ):
         if value:
             payload[key] = value
-    return _create(stash, "performer", payload)
+    return _create_guarded(stash, "performer", name, payload, warnings)
 
 
-def _parent_studio(stash, access, parent, endpoint, depth):
+def _parent_studio(
+    stash, access, parent, endpoint, depth, match_aliases=True, warnings=None
+):
     """The parent studio's local id, created first when it is missing.
 
     Stash's own identify creates the parent alongside the studio, so a scene
@@ -563,12 +686,18 @@ def _parent_studio(stash, access, parent, endpoint, depth):
     recursing. (The schema is recursive and a deeper chain would simply be
     flattened to its immediate parent, as in Stash.)
     """
+    warnings = warnings if warnings is not None else []
     parent = parent or {}
     parent_id = str(parent.get("id") or "").strip()
     parent_name = str(parent.get("name") or "").strip()
     if not parent_id and not parent_name:
         return None
-    found = find_entity(stash, "studio", endpoint, parent_id, parent_name)
+    found, reason = find_entity(
+        stash, "studio", endpoint, parent_id, parent_name, match_aliases
+    )
+    if reason:
+        warnings.append(_warning("studio", parent_name, reason))
+        return None
     if found:
         return found.get("id")
     if depth >= 1 or not parent_id:
@@ -576,12 +705,33 @@ def _parent_studio(stash, access, parent, endpoint, depth):
     detail = access.detail(endpoint, "studio", parent_id) or {}
     if not detail.get("name"):
         detail = {"name": parent_name, "aliases": [], "images": []}
-    return _create_studio(stash, access, detail, endpoint, parent_id, depth + 1)
+    return _create_studio(
+        stash,
+        access,
+        detail,
+        endpoint,
+        parent_id,
+        depth + 1,
+        match_aliases,
+        warnings,
+    )
 
 
-def _create_studio(stash, access, detail, endpoint, box_id, depth=0):
+def _create_studio(
+    stash,
+    access,
+    detail,
+    endpoint,
+    box_id,
+    depth=0,
+    match_aliases=True,
+    warnings=None,
+):
+    warnings = warnings if warnings is not None else []
     name = str(detail.get("name") or "").strip()
     if not name or not box_id:
+        return None
+    if _alias_skip(stash, "studio", name, match_aliases, warnings):
         return None
     payload = {
         "name": name,
@@ -589,7 +739,13 @@ def _create_studio(stash, access, detail, endpoint, box_id, depth=0):
         "stash_ids": _link_input(endpoint, box_id),
     }
     parent_id = _parent_studio(
-        stash, access, detail.get("parent"), endpoint, depth
+        stash,
+        access,
+        detail.get("parent"),
+        endpoint,
+        depth,
+        match_aliases,
+        warnings,
     )
     if parent_id:
         payload["parent_id"] = parent_id
@@ -603,12 +759,17 @@ def _create_studio(stash, access, detail, endpoint, box_id, depth=0):
         payload["image"] = image
     if urls:
         payload["urls"] = urls
-    return _create(stash, "studio", payload)
+    return _create_guarded(stash, "studio", name, payload, warnings)
 
 
-def _create_tag(stash, detail, endpoint, box_id):
+def _create_tag(
+    stash, detail, endpoint, box_id, match_aliases=True, warnings=None
+):
+    warnings = warnings if warnings is not None else []
     name = str(detail.get("name") or "").strip()
     if not name or not box_id:
+        return None
+    if _alias_skip(stash, "tag", name, match_aliases, warnings):
         return None
     payload = {
         "name": name,
@@ -617,7 +778,7 @@ def _create_tag(stash, detail, endpoint, box_id):
     }
     if detail.get("description"):
         payload["description"] = detail.get("description")
-    return _create(stash, "tag", payload)
+    return _create_guarded(stash, "tag", name, payload, warnings)
 
 
 class BoxAccess:
@@ -650,12 +811,31 @@ class BoxAccess:
             return {}
 
 
-def _resolve(stash, access, kind, box_row, create_missing, endpoint):
-    """One box entity as a local id, creating it when allowed."""
+def _resolve(
+    stash,
+    access,
+    kind,
+    box_row,
+    create_missing,
+    endpoint,
+    match_aliases,
+    warnings,
+):
+    """One box entity as a local id, creating it when allowed.
+
+    A refused match (more than one candidate) and a creation collision are
+    both recorded in `warnings` and leave the entity out; the scene still
+    receives everything else.
+    """
     box_row = box_row or {}
     box_id = str(box_row.get("id") or "").strip()
     name = str(box_row.get("name") or "").strip()
-    found = find_entity(stash, kind, endpoint, box_id, name)
+    found, reason = find_entity(
+        stash, kind, endpoint, box_id, name, match_aliases
+    )
+    if reason:
+        warnings.append(_warning(kind, name, reason))
+        return None
     if found:
         return found.get("id")
     if not create_missing:
@@ -667,12 +847,23 @@ def _resolve(stash, access, kind, box_row, create_missing, endpoint):
     }
     if kind == "studio":
         # A studio carries a parent, which may need creating first.
-        return _create_studio(stash, access, detail, endpoint, box_id)
+        return _create_studio(
+            stash,
+            access,
+            detail,
+            endpoint,
+            box_id,
+            0,
+            match_aliases,
+            warnings,
+        )
     creator = {
         "performer": _create_performer,
         "tag": _create_tag,
     }[kind]
-    return creator(stash, detail, endpoint, box_id)
+    return creator(
+        stash, detail, endpoint, box_id, match_aliases, warnings
+    )
 
 
 def _cover_value(box, plugin_dir):
@@ -923,10 +1114,15 @@ def apply_metadata(conn, stash, access, scene, box, endpoint, options, plugin_di
     Without the metadata switch the scan is the whole import: the scene is
     left exactly as Stash scanned it, with no fields, no entities and not
     even the stash-box link.
+
+    Returns the entities the match refused to attach — ambiguous names or
+    aliases, and creation collisions — so the row can say what was left out.
     """
     options = options or {}
+    warnings = []
     if not options.get("metadata"):
-        return False
+        return warnings
+    match_aliases = options.get("match_aliases", True)
     resolved = {"performers": [], "tags": [], "studio": None}
     if box.get("studio") and _strategy(options, "studio") != "IGNORE":
         resolved["studio"] = _resolve(
@@ -936,6 +1132,8 @@ def apply_metadata(conn, stash, access, scene, box, endpoint, options, plugin_di
             box.get("studio"),
             _creates(options, "studio"),
             endpoint,
+            match_aliases,
+            warnings,
         )
     # A scraped performer without a gender is kept, as in Stash.
     genders = options.get("performer_genders")
@@ -951,6 +1149,8 @@ def apply_metadata(conn, stash, access, scene, box, endpoint, options, plugin_di
                 entry,
                 _creates(options, "performers"),
                 endpoint,
+                match_aliases,
+                warnings,
             )
             if performer_id:
                 resolved["performers"].append(performer_id)
@@ -963,6 +1163,8 @@ def apply_metadata(conn, stash, access, scene, box, endpoint, options, plugin_di
                 entry,
                 _creates(options, "tags"),
                 endpoint,
+                match_aliases,
+                warnings,
             )
             if tag_id:
                 resolved["tags"].append(tag_id)
@@ -970,14 +1172,14 @@ def apply_metadata(conn, stash, access, scene, box, endpoint, options, plugin_di
     cover = _cover_value(box, plugin_dir)
     patch = scene_patch(scene, box, resolved, cover, link, options)
     if not patch:
-        return False
+        return warnings
     payload = {"id": str(scene.get("id"))}
     payload.update(patch)
     stash.graphql(
         "mutation($input:SceneUpdateInput!){sceneUpdate(input:$input){id}}",
         {"input": payload},
     )
-    return True
+    return warnings
 
 
 # ─── Running one import ───────────────────────────────────────────────────
@@ -991,6 +1193,7 @@ def _fail(conn, scene_key, reason):
         {
             "status": "done",
             "error": str(reason or "failed")[:200],
+            "warnings": "[]",
             "checked_at": db.now_ms(),
         },
     )
@@ -1155,7 +1358,12 @@ def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
     downloads.update(
         conn,
         scene_key,
-        {"status": "importing", "error": "", "checked_at": db.now_ms()},
+        {
+            "status": "importing",
+            "error": "",
+            "warnings": "[]",
+            "checked_at": db.now_ms(),
+        },
     )
     try:
         info = system_info(stash)
@@ -1207,7 +1415,7 @@ def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
         access = BoxAccess(stash)
         options = dict(options)
         options.update(identify_options(stash, endpoint))
-        apply_metadata(
+        warnings = apply_metadata(
             conn, stash, access, scene, box, endpoint, options, plugin_dir
         )
         # The policy's own actions follow the metadata switch: with it off the
@@ -1240,6 +1448,7 @@ def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
                 "local_id": str(scene.get("id")),
                 "content_path": content,
                 "error": "",
+                "warnings": json.dumps(warnings, ensure_ascii=False),
                 "imported_at": now,
                 "checked_at": now,
             },

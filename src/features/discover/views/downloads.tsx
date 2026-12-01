@@ -25,7 +25,7 @@ import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { openModal } from "@/features/modal/controller";
 import { ageText } from "@/lib/age";
 import { localImage, noteImage } from "@/lib/image-cache";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
 import {
   Badge,
@@ -132,6 +132,65 @@ function errorText(row: DownloadRow): string {
   return t(IMPORT_ERRORS[row.error] ?? "dp.dl.errorGeneric");
 }
 
+/** An entity the importer left out, as the backend recorded it. */
+interface ImportWarning {
+  kind?: string;
+  name?: string;
+  reason?: string;
+  other?: string;
+}
+
+const WARNING_REASONS: Record<string, string> = {
+  ambiguous_name: "dp.dl.warning.ambiguousName",
+  ambiguous_alias: "dp.dl.warning.ambiguousAlias",
+  alias_collision: "dp.dl.warning.aliasCollision",
+  name_exists: "dp.dl.warning.nameExists",
+  duplicate_alias: "dp.dl.warning.duplicateAlias",
+};
+
+/** Stash's own names for the three kinds the importer can skip. */
+const KIND_FALLBACKS: Record<string, string> = {
+  performer: "Performer",
+  studio: "Studio",
+  tag: "Tag",
+};
+
+function kindWord(kind: string): string {
+  const fallback = KIND_FALLBACKS[kind];
+  if (!fallback) return t("dp.dl.kind.unknown");
+  const text = tn(kind);
+  return text && text !== kind ? text : fallback;
+}
+
+/**
+ * The skipped entities as sentences.
+ *
+ * The ledger stores a JSON array rather than a sentence: the reason is ours
+ * and translated, while the entity names are the source's own words and must
+ * not be. A value this build cannot parse reads as no warnings rather than
+ * breaking the row.
+ */
+function importWarnings(row: DownloadRow): string[] {
+  if (!row.warnings) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(row.warnings);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  return parsed.map((entry) => {
+    const warning = (entry ?? {}) as ImportWarning;
+    const reason =
+      WARNING_REASONS[String(warning.reason ?? "")] ?? "dp.dl.warning.generic";
+    return t(reason, {
+      kind: kindWord(String(warning.kind ?? "")),
+      name: String(warning.name ?? ""),
+      other: String(warning.other ?? ""),
+    });
+  });
+}
+
 /** The provider's name as a reader knows it, not the settings slug. */
 function providerName(provider: string): string {
   if (provider === "qbittorrent") return "qBittorrent";
@@ -182,6 +241,8 @@ function Row(props: {
   const speed = speedText(row.dlspeed);
   const eta = etaText(row.eta);
   const tracked = !!(row.torrent_hash || row.torrent_id);
+  const warnings =
+    row.status === "imported" ? importWarnings(row) : ([] as string[]);
 
   const act = (action: "pause" | "resume"): void => {
     setBusy(true);
@@ -308,6 +369,15 @@ function Row(props: {
             <span className="sdl-dl-note">{t("dp.dl.untrackedHint")}</span>
           ) : null}
         </div>
+        {warnings.length ? (
+          <div className="sdl-dl-warnings">
+            {warnings.map((text, index) => (
+              <span className="sdl-dl-warning" key={index}>
+                {text}
+              </span>
+            ))}
+          </div>
+        ) : null}
       </div>
       <div className="sdl-dl-actions">
         {row.status === "downloading" && tracked ? (
