@@ -256,6 +256,8 @@ class ScenePatchTest(unittest.TestCase):
             "code": "",
             "details": "",
             "date": "",
+            "production_date": "",
+            "director": "",
             "urls": [],
             "studio": None,
             "performers": [],
@@ -267,6 +269,8 @@ class ScenePatchTest(unittest.TestCase):
             "code": "ABC-002",
             "details": "D",
             "release_date": "2026-01-02",
+            "production_date": "2026-01-01",
+            "director": "Director",
             "urls": [{"url": "https://box/page"}],
             "_id": BOX_ID,
         }
@@ -276,6 +280,8 @@ class ScenePatchTest(unittest.TestCase):
         self.assertNotIn("title", patch)
         self.assertEqual(patch["code"], "ABC-002")
         self.assertEqual(patch["date"], "2026-01-02")
+        self.assertEqual(patch["production_date"], "2026-01-01")
+        self.assertEqual(patch["director"], "Director")
         self.assertEqual(patch["urls"], ["https://box/page"])
 
     def test_ids_are_unioned_not_replaced(self):
@@ -352,6 +358,8 @@ class ImportRunTest(unittest.TestCase):
                         "code": "ABC-002",
                         "details": "Box details",
                         "release_date": "2026-01-02",
+                        "production_date": "2026-01-01",
+                        "director": "Director",
                         "duration": 1800,
                         "studio": {"id": "st1", "name": "Studio"},
                         "images": ["https://img.test/a.jpg"],
@@ -431,6 +439,8 @@ class ImportRunTest(unittest.TestCase):
         self.assertEqual(stash.updated["title"], "Box title")
         self.assertEqual(stash.updated["code"], "ABC-002")
         self.assertEqual(stash.updated["date"], "2026-01-02")
+        self.assertEqual(stash.updated["production_date"], "2026-01-01")
+        self.assertEqual(stash.updated["director"], "Director")
         self.assertEqual(stash.updated["urls"], ["https://box/page"])
         self.assertEqual(
             stash.updated["stash_ids"][0]["stash_id"], BOX_ID
@@ -834,11 +844,23 @@ class ImportRunTest(unittest.TestCase):
         self.assertNotIn("parent_id", studios[0])
         self.assertEqual(studios[1]["parent_id"], "new-stu")
 
+    def test_director_and_production_date_follow_the_identify_options(self):
+        stash = self.stash(
+            identify=identify_config({"director": {"strategy": "IGNORE"}})
+        )
+        self.run_import(stash)
+        self.assertNotIn("director", stash.updated)
+        self.assertEqual(stash.updated["production_date"], "2026-01-01")
+
     def test_merge_keeps_an_existing_value(self):
         self.scene["title"] = "Old"
+        self.scene["director"] = "Old director"
+        self.scene["production_date"] = "2025-12-31"
         stash = self.stash()
         self.run_import(stash)
         self.assertNotIn("title", stash.updated)
+        self.assertNotIn("director", stash.updated)
+        self.assertNotIn("production_date", stash.updated)
 
     def test_overwrite_replaces_an_existing_value(self):
         self.scene["title"] = "Old"

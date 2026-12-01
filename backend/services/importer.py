@@ -399,8 +399,9 @@ def _wait_scan(stash, job_id):
 
 
 SCENE_FIELDS = (
-    "id title code details date urls organized studio{id} performers{id} "
-    "tags{id} stash_ids{endpoint stash_id updated_at} files{path duration size}"
+    "id title code details date production_date director urls organized "
+    "studio{id} performers{id} tags{id} "
+    "stash_ids{endpoint stash_id updated_at} files{path duration size}"
 )
 
 
@@ -906,6 +907,8 @@ IMPORT_FIELDS = (
     "title",
     "code",
     "date",
+    "production_date",
+    "director",
     "details",
     "url",
     "studio",
@@ -1032,6 +1035,12 @@ def scene_patch(local, box, resolved, cover, link, options=None):
     single("code", box.get("code"), local.get("code"))
     single("details", box.get("details"), local.get("details"))
     single("date", box.get("release_date"), local.get("date"))
+    single(
+        "production_date",
+        box.get("production_date"),
+        local.get("production_date"),
+    )
+    single("director", box.get("director"), local.get("director"))
 
     studio = local.get("studio") or {}
     strategy = _strategy(options, "studio")
