@@ -68,6 +68,13 @@ def main(plugin_dir, argv=None):
         fragment = protocol.read_fragment(argv)
         ctx = Ctx(fragment, plugin_dir)
         mode = (ctx.mode or "").strip()
+        from ..services import source_routing
+
+        # A task already holds Stash's only job slot; everything else submits
+        # a one-request task instead of talking to a source directly.
+        source_routing.configure(
+            ctx.stash, plugin_dir, in_task=(mode == "task")
+        )
         handler = handler_for(mode)
         if handler is None:
             # Not fatal: Stash gets the error and the process still succeeds.

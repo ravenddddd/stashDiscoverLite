@@ -103,12 +103,18 @@ class StashApi:
         general = ((data.get("configuration") or {}).get("general")) or {}
         return str(general.get("databasePath") or "").strip()
 
-    def run_plugin_task(self, task, args=None):
+    def run_plugin_task(self, task, args=None, description=None):
         """Queue a job in Stash's own JobManager and return its id."""
         data = self.graphql(
-            "mutation($id:ID!,$t:String,$m:Map)"
-            "{runPluginTask(plugin_id:$id,task_name:$t,args_map:$m)}",
-            {"id": PLUGIN_ID, "t": task, "m": args or {}},
+            "mutation($id:ID!,$t:String,$d:String,$m:Map)"
+            "{runPluginTask(plugin_id:$id,task_name:$t,description:$d,"
+            "args_map:$m)}",
+            {
+                "id": PLUGIN_ID,
+                "t": task,
+                "d": description,
+                "m": args or {},
+            },
         )
         return data.get("runPluginTask")
 
@@ -116,6 +122,14 @@ class StashApi:
         """The jobs Stash is running or waiting to run."""
         data = self.graphql("query{jobQueue{id description status}}")
         return data.get("jobQueue") or []
+
+    def find_job(self, job_id):
+        """One job's status and error, or None when Stash no longer knows it."""
+        data = self.graphql(
+            "query($id:ID!){findJob(input:{id:$id}){status error}}",
+            {"id": str(job_id or "")},
+        ) or {}
+        return data.get("findJob") or None
 
     def config(self):
         # configuration.plugins is a PluginConfigMap (a JSON object keyed by

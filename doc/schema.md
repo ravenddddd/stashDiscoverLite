@@ -112,6 +112,19 @@ pass with nothing due leaves the row alone, like the `last` clock in
 `sync_state`; the page reads it beside that clock so "2 hours ago" can say what
 those two hours produced.
 
+### request_results (v42) — one request task's answer
+
+```sql
+request_results(request_id TEXT PRIMARY KEY, created_at INTEGER,
+                data TEXT, error TEXT)
+```
+
+A caller outside a Stash job (a plugin operation, the media daemon) submits a
+one-request `Request` task and waits. Stash's job result is not readable through
+GraphQL, so the task writes its answer here under the caller's request id; the
+caller polls this row and the job status, reads and deletes it. `data` and
+`error` are JSON. A row no caller collects is pruned after an hour.
+
 ### stream_state — how much of a source list is stored
 
 ```sql

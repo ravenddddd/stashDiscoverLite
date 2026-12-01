@@ -81,6 +81,7 @@ in one of them, and when an op is missing from this file.
 | Task | Handler |
 |---|---|
 | `clearfields` | `backend/ops/tasks.py::clear_fields` | The dialog's real run and the Tasks page's rehearsal: `dryRun` decides. |
+| `request` | `backend/ops/tasks.py::request` | One stash-box call for a caller outside a Stash job. |
 | `scan` | `backend/ops/tasks.py::scan` |
 | `sync` | `backend/ops/tasks.py::sync` |
 | `trailer` | `backend/ops/tasks.py::trailer` |

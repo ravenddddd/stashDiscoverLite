@@ -158,6 +158,24 @@ def query(
     was asked (`op`, `page`, `per_page`, a variables summary), what it cost and
     — through `summarize` — how many entities came back.
     """
+    # Outside a Stash job, hand the request to a one-request task so the job
+    # queue serializes it. Inside a job (Sync/Scan/Request) this is direct:
+    # that process already holds the queue, and waiting for a nested job would
+    # deadlock. The task writes the request log; the caller's `summarize` is
+    # not serializable across the task, so routed rows carry no returned/total.
+    from . import source_routing
+
+    if source_routing.should_route():
+        return source_routing.fetch(
+            box,
+            query_text,
+            variables,
+            timeout=timeout,
+            op=op,
+            page=page,
+            per_page=per_page,
+        )
+
     endpoint = str(box.get("endpoint") or "").strip()
     if not endpoint:
         raise BoxError("config", "source has no endpoint")

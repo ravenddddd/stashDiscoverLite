@@ -13,6 +13,7 @@ filmography, or every subscribed entity, without a page budget. Both only read
 sources the page shows as enabled and this plugin supports.
 """
 
+import json
 import math
 import time
 
@@ -606,11 +607,105 @@ def clear_fields(conn, ctx):
     return {"dry_run": False, "counts": counts, "cleared": cleared, "failed": 0}
 
 
+def _optional_int(ctx, name):
+    raw = str(ctx.arg(name) or "").strip()
+    if not raw:
+        return None
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def request(conn, ctx):
+    """One stash-box request for a caller that is not a Stash job.
+
+    The caller generates the request id and waits for the row; this process is
+    already a job, so the HTTP call is direct and Stash's queue serializes it
+    with every other job. The request log is labelled with the original
+    caller, not with this task.
+    """
+    from ..store import request_results
+    from ..store import requests as request_log
+
+    request_id = str(ctx.arg("request_id") or "").strip()
+    if not request_id:
+        log.info("Request: no request id; nothing to do")
+        return {"status": "noop"}
+
+    endpoint = str(ctx.arg("endpoint") or "").strip().lower()
+    raw_variables = ctx.arg("variables", "{}")
+    try:
+        variables = (
+            json.loads(raw_variables)
+            if isinstance(raw_variables, str)
+            else (raw_variables or {})
+        )
+    except ValueError:
+        variables = {}
+    if not isinstance(variables, dict):
+        variables = {}
+    caller = str(ctx.arg("caller") or "request")
+    op = str(ctx.arg("op") or "graphql")
+    try:
+        timeout = int(str(ctx.arg("timeout") or "").strip())
+    except (TypeError, ValueError):
+        timeout = box_service.DEFAULT_TIMEOUT
+
+    try:
+        boxes = sources.boxes_from({}, ctx.stash)
+    except Exception as exc:  # noqa: BLE001 - the answer says why
+        request_results.save(
+            conn,
+            request_id,
+            error={"kind": "config", "message": str(exc)},
+        )
+        return {"status": "error"}
+    box = boxes.get(endpoint)
+    if box is None:
+        request_results.save(
+            conn,
+            request_id,
+            error={"kind": "config", "message": "source is not configured"},
+        )
+        return {"status": "error"}
+
+    request_log.configure(ctx.plugin_dir, caller)
+    try:
+        data = box_service.query(
+            box,
+            str(ctx.arg("query") or ""),
+            variables,
+            timeout=timeout,
+            op=op,
+            page=_optional_int(ctx, "page"),
+            per_page=_optional_int(ctx, "per_page"),
+        )
+    except box_service.BoxError as exc:
+        request_results.save(
+            conn,
+            request_id,
+            error={"kind": exc.kind, "message": exc.message},
+        )
+        return {"status": "error"}
+    except Exception as exc:  # noqa: BLE001 - the caller reads the reason
+        request_results.save(
+            conn,
+            request_id,
+            error={"kind": "request", "message": str(exc)},
+        )
+        return {"status": "error"}
+
+    request_results.save(conn, request_id, data=data)
+    return {"status": "ok"}
+
+
 TASKS = {
     "sync": sync,
     "scan": scan,
     "trailer": trailer,
     "clearfields": clear_fields,
+    "request": request,
 }
 
 

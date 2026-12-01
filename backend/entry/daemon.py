@@ -220,6 +220,16 @@ def _import_one(runtime, scene_key):
     }
     try:
         ctx = Ctx(fragment, runtime["plugin_dir"])
+        from backend.services import source_routing
+        from backend.store import requests as request_log
+
+        # The daemon is not a Stash job: its source reads are submitted as
+        # one-request tasks, so they queue behind a Sync or Scan instead of
+        # racing it. The request task logs under this label.
+        request_log.configure(runtime["plugin_dir"], "import")
+        source_routing.configure(
+            ctx.stash, runtime["plugin_dir"], in_task=False
+        )
         conn = db.connect(db.db_path(runtime["plugin_dir"]))
         try:
             schema.ensure_schema(conn)

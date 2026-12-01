@@ -16,6 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend.services import box as box_service  # noqa: E402
 from backend.services import importer  # noqa: E402
 from backend.store import catalog, db, downloads, schema  # noqa: E402
 
@@ -303,6 +304,23 @@ class ScenePatchTest(unittest.TestCase):
         self.assertNotIn("studio_id", patch)
         self.assertEqual(
             patch["urls"], ["https://local/a", "https://box/b"]
+        )
+
+
+class BoxAccessDetailTest(unittest.TestCase):
+    def test_a_source_failure_is_not_swallowed(self):
+        access = importer.BoxAccess(FakeStash())
+        with mock.patch(
+            "backend.services.box.performer_detail",
+            side_effect=box_service.BoxError("network", "down"),
+        ):
+            with self.assertRaises(box_service.BoxError):
+                access.detail(ENDPOINT, "performer", "p1")
+
+    def test_an_unconfigured_box_answers_empty(self):
+        access = importer.BoxAccess(FakeStash())
+        self.assertEqual(
+            access.detail("https://other/graphql", "performer", "p1"), {}
         )
 
 
@@ -764,6 +782,22 @@ class ImportRunTest(unittest.TestCase):
             self.run_import(stash)
         self.assertNotIn("tag_ids", stash.updated)
         self.assertEqual(self.warnings()[0]["reason"], "name_exists")
+
+    def test_a_source_detail_failure_fails_the_row(self):
+        stash = self.stash(
+            identify=identify_config({"tags": {"create_missing": True}})
+        )
+        with mock.patch.object(
+            importer.BoxAccess,
+            "detail",
+            side_effect=box_service.BoxError("network", "down"),
+        ):
+            result = self.run_import(stash)
+        self.assertEqual(result["status"], "error")
+        self.assertIn("down", result["error"])
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["status"], "done")
+        self.assertIn("down", row["error"])
 
     def test_other_creation_errors_still_fail_the_row(self):
         stash = self.stash(

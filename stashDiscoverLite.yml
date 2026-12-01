@@ -9,7 +9,7 @@
 # different route, so both can be installed without sharing any state.
 name: stashDiscoverLite
 description: Finds scenes on your stash-box instances that your library doesn't own yet — a Discover tab on performer and studio pages, plus a Discover page for new releases from the performers and studios you follow. Browse, save, and look for download sources.
-version: 3.31.927
+version: 3.31.928
 url: https://github.com/ravenddddd/stashDiscoverLite
 errLog: info
 
@@ -29,6 +29,14 @@ tasks:
     defaultArgs:
       mode: task
       task: Trailer
+  # Internal: one stash-box request run as a job so Stash's queue serializes
+  # it and the reader can cancel it. The plugin submits it with a request id;
+  # running it from the Tasks page with no arguments is a no-op.
+  - name: Request
+    description: Fetch one stash-box request on the plugin's behalf
+    defaultArgs:
+      mode: task
+      task: Request
   # A click on this one from Stash's Tasks page rehearses: it finds and counts
   # the records carrying the plugin's field and writes nothing. A real clear is
   # started from the plugin settings, which passes dryRun=false.

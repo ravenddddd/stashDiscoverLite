@@ -68,6 +68,10 @@ v41 gives `stream_state` a `head_id`, the first row of the last head walk. A
 refresh stops when it meets that row again, so rows another stream already
 wrote no longer make it stop early.
 
+v42 adds `request_results`, the hand-off between a caller outside a Stash job
+and the one-request task it submits. The row is short-lived: the caller reads
+and deletes it, and old rows are pruned.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
@@ -75,7 +79,7 @@ import json
 import os
 import sqlite3
 
-SCHEMA_VERSION = 41
+SCHEMA_VERSION = 42
 
 _TABLES = (
     "scenes",
@@ -97,6 +101,7 @@ _TABLES = (
     "trailer_files",
     "entity_states",
     "downloads",
+    "request_results",
 )
 
 # Names earlier builds created. v20 deletes them and then creates the target
@@ -343,6 +348,17 @@ CREATE TABLE IF NOT EXISTS trailer_files (
 -- same identity the rest of the store uses. `status` is the mapped state
 -- (`downloading`, `done`, `importing`, `imported`, `error`, `untracked`,
 -- `unknown`), and `state` keeps the provider's raw word for diagnosis.
+-- The hand-off from a caller outside a Stash job to the one-request task it
+-- submits. `data`/`error` are JSON, and the caller reads and deletes the row.
+CREATE TABLE IF NOT EXISTS request_results (
+  request_id TEXT PRIMARY KEY,
+  created_at INTEGER NOT NULL,
+  data TEXT NOT NULL DEFAULT '',
+  error TEXT NOT NULL DEFAULT ''
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS request_results_at ON request_results(created_at);
+
 CREATE TABLE IF NOT EXISTS downloads (
   scene_key TEXT PRIMARY KEY,
   provider TEXT NOT NULL DEFAULT '',
@@ -772,6 +788,15 @@ def _migrate_v39(conn):
     _create(conn)
 
 
+def _migrate_v42(conn):
+    """v42 adds `request_results`, the request-task hand-off.
+
+    The table is new; a v41 database gets it from `_create` and keeps every
+    existing row.
+    """
+    _create(conn)
+
+
 def _migrate_v41(conn):
     """v41 adds `stream_state.head_id`, the last head walk's first row.
 
@@ -875,6 +900,7 @@ MIGRATIONS = (
     (39, _migrate_v39),
     (40, _migrate_v40),
     (41, _migrate_v41),
+    (42, _migrate_v42),
 )
 
 

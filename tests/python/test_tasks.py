@@ -18,8 +18,10 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.ops import tasks  # noqa: E402
+from backend.services import box as box_service  # noqa: E402
 from backend.store import (  # noqa: E402
     db,
+    request_results,  # noqa: E402
     schema,  # noqa: E402
     streams,
     sync_state,
@@ -804,6 +806,69 @@ class TaskTest(unittest.TestCase):
         self.scope = "entity:{}|performer|p9".format(ENDPOINT)
         self.run_task(tasks.scan, pages=[page("s9")])
         self.assertEqual(self.scene_ids(), ["s9"])
+
+    def request_ctx(self, **args):
+        ctx = FakeContext(
+            self.stash,
+            args={
+                "request_id": "r1",
+                "endpoint": ENDPOINT,
+                "query": "query{x}",
+                "variables": '{"a":1}',
+                "caller": "load",
+                "op": "test",
+                **args,
+            },
+        )
+        ctx.plugin_dir = self.dir
+        return ctx
+
+    def test_a_request_task_writes_its_answer(self):
+        conn = self.connect()
+        self.addCleanup(conn.close)
+        schema.ensure_schema(conn)
+        ctx = self.request_ctx()
+
+        with mock.patch.object(
+            tasks.box_service, "query", return_value={"x": 1}
+        ) as query, mock.patch("backend.store.requests.configure"):
+            result = tasks.request(conn, ctx)
+
+        self.assertEqual(result, {"status": "ok"})
+        answer = request_results.get(conn, "r1")
+        self.assertEqual(answer["data"], {"x": 1})
+        self.assertIsNone(answer["error"])
+        self.assertEqual(query.call_args[0][1], "query{x}")
+
+    def test_a_request_task_writes_the_source_error(self):
+        conn = self.connect()
+        self.addCleanup(conn.close)
+        schema.ensure_schema(conn)
+        ctx = self.request_ctx()
+
+        with mock.patch.object(
+            tasks.box_service,
+            "query",
+            side_effect=box_service.BoxError("network", "down"),
+        ), mock.patch("backend.store.requests.configure"):
+            result = tasks.request(conn, ctx)
+
+        self.assertEqual(result, {"status": "error"})
+        answer = request_results.get(conn, "r1")
+        self.assertEqual(
+            answer["error"], {"kind": "network", "message": "down"}
+        )
+
+    def test_a_request_task_without_an_id_is_a_no_op(self):
+        conn = self.connect()
+        self.addCleanup(conn.close)
+        schema.ensure_schema(conn)
+        ctx = self.request_ctx(request_id="")
+
+        result = tasks.request(conn, ctx)
+
+        self.assertEqual(result, {"status": "noop"})
+        self.assertIsNone(request_results.get(conn, "r1"))
 
 
 class GraphStash(FakeStash):

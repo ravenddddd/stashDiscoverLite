@@ -749,17 +749,16 @@ class BoxAccess:
         box = self.boxes.get(str(endpoint).strip().lower())
         if box is None:
             return {}
-        try:
-            from . import box as box_service
+        from . import box as box_service
 
-            fetcher = {
-                "performer": box_service.performer_detail,
-                "studio": box_service.studio_detail,
-                "tag": box_service.tag_detail,
-            }[kind]
-            return fetcher(box, str(box_id)) or {}
-        except Exception:  # noqa: BLE001 - the row keeps the name only then
-            return {}
+        fetcher = {
+            "performer": box_service.performer_detail,
+            "studio": box_service.studio_detail,
+            "tag": box_service.tag_detail,
+        }[kind]
+        # A source failure is the row's to report and retry: falling back to
+        # the name-only payload here would create an incomplete entity.
+        return fetcher(box, str(box_id)) or {}
 
 
 def _resolve(
