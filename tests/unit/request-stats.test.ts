@@ -137,6 +137,10 @@ describe("RequestStatsSection", () => {
     expect(shown).toContain("210 ms");
     expect(shown).toContain("4 / hour");
     expect(container.querySelectorAll(".sdl-bar")).toHaveLength(24);
+    // Each bar says which bucket it is and how many requests it holds.
+    expect(
+      container.querySelector(".sdl-bar")?.getAttribute("title")
+    ).toContain("requests");
   });
 
   it("switches every number and the bars to the week", async () => {

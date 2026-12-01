@@ -481,6 +481,7 @@
   "dp.stats.avgPerPage": "平均每页",
   "dp.stats.avgReturned": "平均返回",
   "dp.stats.bytes": "流量",
+  "dp.stats.barTip": "{when} · {count} 次请求",
   "dp.stats.caller": "触发方",
   "dp.stats.caller.profile": "演员详情页",
   "dp.stats.caller.refresh": "弹窗刷新",

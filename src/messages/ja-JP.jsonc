@@ -481,6 +481,7 @@
   "dp.stats.avgPerPage": "平均ページサイズ",
   "dp.stats.avgReturned": "平均取得数",
   "dp.stats.bytes": "通信量",
+  "dp.stats.barTip": "{when} · {count} リクエスト",
   "dp.stats.caller": "呼び出し元",
   "dp.stats.caller.profile": "出演者ページ",
   "dp.stats.caller.refresh": "モーダル更新",

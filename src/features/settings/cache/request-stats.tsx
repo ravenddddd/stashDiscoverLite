@@ -89,13 +89,15 @@ function labelOf(map: Record<string, string>, raw: string): string {
   return key ? t(key) : raw || "—";
 }
 
-/** `Sep 1` for a day bucket, `Sep 1, 14:00` for an hour one. */
-function bucketLabel(at: number, withTime: boolean): string {
+/** `Sep 1` for a day bucket, `Sep 1, 14:00` for an hour one, `Sep 2026` for a month one. */
+function bucketLabel(at: number, withTime: boolean, monthOnly = false): string {
   return new Intl.DateTimeFormat(
     undefined,
     withTime
       ? { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }
-      : { month: "short", day: "numeric" }
+      : monthOnly
+        ? { year: "numeric", month: "short" }
+        : { month: "short", day: "numeric" }
   ).format(new Date(at));
 }
 
@@ -264,6 +266,16 @@ export function RequestStatsSection(): unknown {
   ] as const;
 
   const counts = stats.buckets.map((bucket) => bucket.requests);
+  const barLabels = stats.buckets.map((bucket) =>
+    t("dp.stats.barTip", {
+      when: bucketLabel(
+        bucket.at,
+        stats.bucket === "hour",
+        stats.bucket === "month"
+      ),
+      count: countText(bucket.requests),
+    })
+  );
   const withTime = stats.bucket === "hour";
   const barsHeading =
     window === "custom" && custom
@@ -342,7 +354,7 @@ export function RequestStatsSection(): unknown {
           <div className="sub-heading">{t(perRequests)}</div>
         </div>
         <div>
-          <Bars counts={counts} from={from} to={to} />
+          <Bars counts={counts} labels={barLabels} from={from} to={to} />
         </div>
       </div>
 

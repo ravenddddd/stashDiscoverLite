@@ -12,6 +12,7 @@ import {
   Icon,
 } from "@/native/stash";
 import { React } from "@/ui/react";
+import { Tip } from "@/ui/tip";
 
 export function countText(value: number): string {
   return new Intl.NumberFormat().format(value);
@@ -100,6 +101,8 @@ export function Segmented(props: {
 /** The bare bar strip: counts normalised to the tallest bar. */
 export function Bars(props: {
   counts: readonly number[];
+  /** One tooltip line per bar; the caller builds it from the bucket's start. */
+  labels?: readonly string[];
   from: string;
   to: string;
 }): unknown {
@@ -107,16 +110,25 @@ export function Bars(props: {
   return (
     <>
       <span className="sdl-bars">
-        {props.counts.map((value, index) => (
-          <span
-            key={index}
-            className="sdl-bar"
-            style={{
-              height: `${Math.max(2, Math.round((value / peak) * 100))}%`,
-            }}
-            title={`${index + 1} · ${value}`}
-          />
-        ))}
+        {props.counts.map((value, index) => {
+          const bar = (
+            <span
+              key={index}
+              className="sdl-bar"
+              style={{
+                height: `${Math.max(2, Math.round((value / peak) * 100))}%`,
+              }}
+            />
+          );
+          const label = props.labels?.[index];
+          return label ? (
+            <Tip key={index} label={label}>
+              {bar}
+            </Tip>
+          ) : (
+            bar
+          );
+        })}
       </span>
       <span className="sdl-bars-labels">
         <span>{props.from}</span>

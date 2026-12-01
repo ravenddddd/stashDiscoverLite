@@ -485,6 +485,7 @@
   "dp.stats.avgPerPage": "Avg page size",
   "dp.stats.avgReturned": "Avg returned",
   "dp.stats.bytes": "Traffic",
+  "dp.stats.barTip": "{when} · {count} requests",
   "dp.stats.caller": "Caller",
   "dp.stats.caller.profile": "Performer page",
   "dp.stats.caller.refresh": "Modal refresh",
