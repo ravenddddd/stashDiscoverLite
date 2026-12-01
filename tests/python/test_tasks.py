@@ -770,6 +770,8 @@ class TaskTest(unittest.TestCase):
             conn.close()
         self.assertIsNotNone(state)
         self.assertGreaterEqual(state["pages"], 1)
+        # A full scan reads page one, so it also establishes the head marker.
+        self.assertEqual(state["head_id"], "s1")
 
     def test_scan_starts_at_the_head_and_confirms_it(self):
         # A backdated addition lands in the middle of the list; a walk that

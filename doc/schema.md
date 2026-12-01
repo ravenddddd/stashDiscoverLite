@@ -116,7 +116,7 @@ those two hours produced.
 
 ```sql
 stream_state(endpoint, stream, pages, total, total_released, fetched_at,
-             lock_at, PRIMARY KEY(endpoint, stream))
+             lock_at, head_id, PRIMARY KEY(endpoint, stream))
 ```
 
 `stream` is `trend`, `latest`, or `entity:<performer|studio>:<box id>`. `pages`
@@ -124,6 +124,15 @@ is how many source pages of that list are in `scenes`; `total` and
 `total_released` are the source's counts, cached for twelve hours;
 `lock_at` is a soft lock renewed by `Scan` so a reader does not crawl the same
 pages beside it.
+
+`head_id` (v41) is the first row of the last head walk over an entity stream.
+A TTL refresh reads page one downwards until it meets that row, rather than
+stopping at the first row the catalog already holds: another stream (trend,
+search, another entity) may have written a row first, and that must not hide
+the new rows below it. An empty `head_id` — a stream from before v41, or one
+whose list was empty — falls back to stopping only when a whole page is
+already stored. `Scan` and any refresh that reads page one update the marker;
+a deeper append does not.
 
 ### scene_performers / box_performers / box_studios
 

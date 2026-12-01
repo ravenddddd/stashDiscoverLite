@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
 from backend.ops import store as store_ops  # noqa: E402
 from backend.ops import streams as stream_ops  # noqa: E402
 from backend.store import (
+    catalog,  # noqa: E402
     db,  # noqa: E402
     schema,  # noqa: E402
 )
@@ -720,6 +721,104 @@ class StreamTest(unittest.TestCase):
         self.assertEqual(result["rows"], 450)
         self.assertTrue(result["complete"])
         self.assertEqual(result["pages"], 3)
+        # The new head is the first row of the page just read.
+        self.assertEqual(self.state(key)["head_id"], "s0900")
+
+    def test_a_foreign_stream_does_not_stop_the_head_walk(self):
+        # Page one was already written by the latest view, so the old overlap
+        # rule stopped there even though page two held new rows for this
+        # stream. The marker is the old head row, on page two.
+        key = "entity:performer:p1"
+        source = FakeSource(total=300, performers=lambda index: ["p1"])
+        self.store_pages(source, key)
+        source.head = self.new_releases(150)
+        self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)
+        self.expire(key)
+        source.calls = []
+
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "offset": 0, "limit": 40}, source
+        )
+
+        self.assertEqual([call[1] for call in source.calls], [1, 2])
+        self.assertEqual(result["rows"], 450)
+        self.assertTrue(result["complete"])
+
+    def test_a_missing_head_marker_walks_to_the_end_and_is_replaced(self):
+        key = "entity:performer:p1"
+        source = FakeSource(total=250, performers=lambda index: ["p1"])
+        self.store_pages(source, key)
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            conn.execute(
+                "UPDATE stream_state SET head_id='gone' WHERE endpoint=? AND stream=?",
+                (ENDPOINT, key),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        self.expire(key)
+        source.calls = []
+
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "offset": 0, "limit": 40}, source
+        )
+
+        self.assertEqual([call[1] for call in source.calls], [1, 2, 3])
+        self.assertEqual(self.state(key)["head_id"], "s0000")
+
+    def test_an_empty_head_clears_the_marker(self):
+        key = "entity:performer:p1"
+        source = FakeSource(total=300, performers=lambda index: ["p1"])
+        self.store_pages(source, key)
+        source.total = 0
+        self.expire(key)
+
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "offset": 0, "limit": 40}, source
+        )
+
+        self.assertEqual(self.state(key)["head_id"], "")
+
+    def test_without_a_marker_a_partly_known_page_does_not_stop_the_walk(self):
+        key = "entity:performer:p1"
+        source = FakeSource(total=300, performers=lambda index: ["p1"])
+        self.store_pages(source, key)
+        source.head = self.new_releases(150)
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            catalog.upsert(
+                conn, {"endpoint": ENDPOINT, "scenes": [source.head[0]]}, ""
+            )
+            conn.execute(
+                "UPDATE stream_state SET head_id='' WHERE endpoint=? AND stream=?",
+                (ENDPOINT, key),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        self.expire(key)
+        source.calls = []
+
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "offset": 0, "limit": 40}, source
+        )
+
+        self.assertEqual([call[1] for call in source.calls], [1, 2, 3])
+        self.assertEqual(result["rows"], 450)
+        self.assertEqual(self.state(key)["head_id"], "s0900")
+
+    def test_a_deeper_read_keeps_the_head_marker(self):
+        key = "entity:performer:p1"
+        source = FakeSource(total=600, performers=lambda index: ["p1"])
+        self.store_pages(source, key)
+        before = self.state(key)["head_id"]
+
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "offset": 400, "limit": 40}, source
+        )
+
+        self.assertEqual(self.state(key)["head_id"], before)
 
     def test_a_quiet_refresh_stops_at_the_first_page(self):
         key = "entity:performer:p1"
@@ -735,6 +834,7 @@ class StreamTest(unittest.TestCase):
         self.assertEqual([call[1] for call in source.calls], [1])
         self.assertEqual(result["rows"], 300)
         self.assertTrue(result["complete"])
+        self.assertEqual(self.state(key)["head_id"], "s0000")
 
     def run_latest(self, payload, source):
         conn = db.connect(db.db_path(self.dir))

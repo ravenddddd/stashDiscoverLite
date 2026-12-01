@@ -70,10 +70,11 @@ def _clamp(payload, key, default, hi):
 def _fetch_page(conn, box, endpoint, kind, target_ids, page, plugin_dir=""):
     """Fetch one source page, write its rows and (for a ranking) its order.
 
-    Returns `(rows_on_page, source_count, overlap)`, where `overlap` is how
-    many of the page's scenes the store already held *before* this write. A
-    refresh stops at the first page that overlaps: everything above it is new,
-    everything below is what the store already had.
+    Returns `(rows_on_page, source_count, overlap, ids)`, where `overlap` is
+    how many of the page's scenes the store already held *before* this write,
+    and `ids` are the page's scene ids in source order. An entity head walk
+    uses the ids to find the previous head row; `overlap` alone cannot tell a
+    row this stream wrote from one another stream wrote first.
     """
     target = target_ids[0] if target_ids else ""
     result = box_service.scene_page(
@@ -98,7 +99,8 @@ def _fetch_page(conn, box, endpoint, kind, target_ids, page, plugin_dir=""):
             endpoint,
             [(row["id"], offset + index + 1) for index, row in enumerate(rows)],
         )
-    return len(scenes), int(result.get("count") or 0), overlap
+    ids = [str(row.get("id") or "") for row in rows]
+    return len(scenes), int(result.get("count") or 0), overlap, ids
 
 
 def _count(conn, box, kind, target_ids, released):
@@ -117,7 +119,8 @@ def walk(conn, box, endpoint, kind, target_ids, first, last, pause=READ_PAUSE,
          on_page=None, plugin_dir=""):
     """Fetch pages `first..last`; stop early on a short page.
 
-    Returns `(last_page_written, total_from_source, rows_on_last_page)`. An
+    Returns `(last_page_written, total_from_source, rows_on_last_page,
+    first_id)`, where `first_id` is the first row of the first page read. An
     empty page does not advance `pages`: the list ends at the page before it,
     and a caller that recorded the empty page as stored would offer a page the
     store can never fill.
@@ -125,12 +128,15 @@ def walk(conn, box, endpoint, kind, target_ids, first, last, pause=READ_PAUSE,
     pages = first - 1
     total = 0
     last_rows = 0
+    first_id = ""
     for page in range(first, last + 1):
         if page > first and pause:
             time.sleep(pause)
-        count, reported, _ = _fetch_page(
+        count, reported, _, ids = _fetch_page(
             conn, box, endpoint, kind, target_ids, page, plugin_dir
         )
+        if page == first and ids:
+            first_id = ids[0]
         last_rows = count
         if count == 0:
             break
@@ -140,33 +146,43 @@ def walk(conn, box, endpoint, kind, target_ids, first, last, pause=READ_PAUSE,
             on_page(page, total)
         if count < PAGE:
             break
-    return pages, total, last_rows
+    return pages, total, last_rows, first_id
 
 
-def _walk_until_overlap(conn, box, endpoint, kind, target_ids, budget, pause,
-                       plugin_dir=""):
-    """Read pages from the head until one meets what the store already holds.
+def _walk_head(conn, box, endpoint, kind, target_ids, budget, pause,
+               plugin_dir="", head_id=""):
+    """Read from the head until the previous head row is seen.
 
-    Returns `(last_page_read, total_from_source)`. A short page also stops it
-    (the list has no more), and `budget` caps a runaway catch-up.
+    With `head_id`, only that row stops the walk: a row another stream already
+    wrote is not evidence that this stream has read this far. Without one (the
+    first refresh after upgrade, or a cleared marker), a page whose rows are
+    *all* already stored stops it. A short page ends the list, and `budget`
+    caps a runaway catch-up. Returns the new head id (page one's first row),
+    or "" when the list is empty.
     """
     pages = 0
     total = 0
-    last_rows = 0
+    first_id = ""
     for page in range(1, budget + 1):
         if page > 1:
             time.sleep(pause)
-        count, reported, overlap = _fetch_page(
+        count, reported, overlap, ids = _fetch_page(
             conn, box, endpoint, kind, target_ids, page, plugin_dir
         )
-        last_rows = count
+        if page == 1 and ids:
+            first_id = ids[0]
         if count == 0:
             break
         pages = page
         total = reported or total
-        if overlap or count < PAGE:
+        if head_id:
+            if head_id in ids:
+                break
+        elif overlap >= count:
             break
-    return pages, total, last_rows
+        if count < PAGE:
+            break
+    return pages, total, first_id
 
 
 def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
@@ -187,7 +203,7 @@ def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
     if reset:
         streams.save(
             conn, endpoint, key, pages=0, total=0, total_released=None,
-            fetched_at=0, lock_at=0,
+            fetched_at=0, lock_at=0, head_id="",
         )
         if kind == "trend":
             trend.clear(conn, endpoint)
@@ -217,18 +233,33 @@ def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
     # A fresh page 1 is a new observation of the ranking, not an append.
     if kind == "trend" and refresh:
         trend.clear(conn, endpoint)
-    if refresh and entity and stored > 0:
-        # An entity's list only grows at its head, so re-reading page one is
-        # enough to see the new releases — *all* of them, though, and a burst
-        # can spill past the first page. Read down until a page holds a row
-        # the store already had: everything above it was new, everything below
-        # is what we had. The page that overlaps is written too, so a page
-        # holding fifty new and fifty known closes the gap in one request.
-        pages, total, _last_rows = _walk_until_overlap(
-            conn, box, endpoint, kind, target_ids, budget, pause, plugin_dir
-        )
+    head_id = None
+    if refresh and entity:
+        # An entity's list only grows at its head, so a refresh reads from
+        # page one until it meets the row that was the head last time. Rows
+        # another stream wrote are not a stop signal; only the marker is.
+        marker = (state or {}).get("head_id") or ""
+        if marker or stored > 0:
+            pages, total, head_id = _walk_head(
+                conn,
+                box,
+                endpoint,
+                kind,
+                target_ids,
+                budget,
+                pause,
+                plugin_dir,
+                marker,
+            )
+        else:
+            # A stream that has never stored anything is lazy: page one is
+            # enough to establish the head, and its rows are the marker.
+            pages, total, _last_rows, head_id = walk(
+                conn, box, endpoint, kind, target_ids, 1, 1, pause,
+                plugin_dir=plugin_dir,
+            )
     else:
-        pages, total, _last_rows = walk(
+        pages, total, _last_rows, _first = walk(
             conn, box, endpoint, kind, target_ids, first, last, pause,
             on_page, plugin_dir,
         )
@@ -247,6 +278,7 @@ def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
         total=total or (state or {}).get("total") or 0,
         total_released=total_released,
         fetched_at=now if refresh else None,
+        head_id=head_id if refresh and entity else None,
     )
     return streams.get(conn, endpoint, key), pages - first + 1, refresh
 
@@ -432,7 +464,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
                 or done
             ):
                 break
-            pages, total, last_rows = walk(
+            pages, total, last_rows, _first = walk(
                 conn, box, endpoint, kind, target_ids,
                 state["pages"] + 1, state["pages"] + 1, READ_PAUSE,
                 plugin_dir=plugin_dir or "",

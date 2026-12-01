@@ -64,6 +64,10 @@ refused to attach because the match was ambiguous or the name already belongs
 to another record. It stays apart from `error`, which means the row needs a
 look.
 
+v41 gives `stream_state` a `head_id`, the first row of the last head walk. A
+refresh stops when it meets that row again, so rows another stream already
+wrote no longer make it stop early.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
@@ -71,7 +75,7 @@ import json
 import os
 import sqlite3
 
-SCHEMA_VERSION = 40
+SCHEMA_VERSION = 41
 
 _TABLES = (
     "scenes",
@@ -201,6 +205,7 @@ CREATE TABLE IF NOT EXISTS stream_state (
   total_released INTEGER,
   fetched_at INTEGER NOT NULL DEFAULT 0,
   lock_at INTEGER NOT NULL DEFAULT 0,
+  head_id TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (endpoint, stream)
 ) WITHOUT ROWID;
 
@@ -767,6 +772,22 @@ def _migrate_v39(conn):
     _create(conn)
 
 
+def _migrate_v41(conn):
+    """v41 adds `stream_state.head_id`, the last head walk's first row.
+
+    A v40 table already satisfies `_complete`, so the column is added in
+    place. Existing rows keep the empty default: their first refresh has no
+    marker and falls back to the whole-page rule.
+    """
+    _create(conn)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(stream_state)")}
+    if "head_id" not in columns:
+        conn.execute(
+            "ALTER TABLE stream_state"
+            " ADD COLUMN head_id TEXT NOT NULL DEFAULT ''"
+        )
+
+
 def _migrate_v40(conn):
     """v40 gives a successful import a place to record skipped entities.
 
@@ -853,6 +874,7 @@ MIGRATIONS = (
     (38, _migrate_v38),
     (39, _migrate_v39),
     (40, _migrate_v40),
+    (41, _migrate_v41),
 )
 
 

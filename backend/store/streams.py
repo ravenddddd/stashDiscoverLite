@@ -51,7 +51,7 @@ def per_page():
 
 def get(conn, endpoint, stream):
     row = conn.execute(
-        "SELECT pages, total, total_released, fetched_at, lock_at"
+        "SELECT pages, total, total_released, fetched_at, lock_at, head_id"
         " FROM stream_state WHERE endpoint=? AND stream=?",
         (endpoint, stream),
     ).fetchone()
@@ -63,11 +63,12 @@ def get(conn, endpoint, stream):
         "total_released": None if row[2] is None else int(row[2]),
         "fetched_at": int(row[3] or 0),
         "lock_at": int(row[4] or 0),
+        "head_id": str(row[5] or ""),
     }
 
 
 def save(conn, endpoint, stream, pages=None, total=None, total_released=None,
-         fetched_at=None, lock_at=None):
+         fetched_at=None, lock_at=None, head_id=None):
     """Write one stream's state; `None` keeps the stored value."""
     now = db.now_ms()
     current = get(conn, endpoint, stream) or {
@@ -76,6 +77,7 @@ def save(conn, endpoint, stream, pages=None, total=None, total_released=None,
         "total_released": None,
         "fetched_at": 0,
         "lock_at": 0,
+        "head_id": "",
     }
     values = {
         "pages": current["pages"] if pages is None else int(pages),
@@ -85,15 +87,18 @@ def save(conn, endpoint, stream, pages=None, total=None, total_released=None,
         ),
         "fetched_at": current["fetched_at"] if fetched_at is None else int(fetched_at),
         "lock_at": current["lock_at"] if lock_at is None else int(lock_at),
+        "head_id": current["head_id"] if head_id is None else str(head_id),
     }
     conn.execute(
         "INSERT INTO stream_state"
-        "(endpoint, stream, pages, total, total_released, fetched_at, lock_at)"
-        " VALUES(?, ?, ?, ?, ?, ?, ?)"
+        "(endpoint, stream, pages, total, total_released, fetched_at, lock_at,"
+        " head_id)"
+        " VALUES(?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT(endpoint, stream) DO UPDATE SET"
         " pages=excluded.pages, total=excluded.total,"
         " total_released=excluded.total_released,"
-        " fetched_at=excluded.fetched_at, lock_at=excluded.lock_at",
+        " fetched_at=excluded.fetched_at, lock_at=excluded.lock_at,"
+        " head_id=excluded.head_id",
         (
             endpoint,
             stream,
@@ -102,6 +107,7 @@ def save(conn, endpoint, stream, pages=None, total=None, total_released=None,
             values["total_released"],
             values["fetched_at"],
             values["lock_at"],
+            values["head_id"],
         ),
     )
     conn.commit()

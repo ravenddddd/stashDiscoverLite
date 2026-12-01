@@ -355,6 +355,7 @@ def scan(conn, ctx):
                 kind, ", ".join(target_ids), pages_total
             )
         )
+        head_first = ""
         for page in range(start, pages_total + 1):
             streams.lock(conn, endpoint, key)
             result = box_service.scene_page(
@@ -365,11 +366,22 @@ def scan(conn, ctx):
                 ),
             )
             rows = queries.catalog_rows(result)
+            if page == 1:
+                head_first = (
+                    str((rows[0] or {}).get("id") or "") if rows else ""
+                )
             catalog.upsert(conn, {
                 "endpoint": endpoint,
                 "scenes": rows,
             }, ctx.plugin_dir)
-            streams.save(conn, endpoint, key, pages=page, total=count)
+            streams.save(
+                conn,
+                endpoint,
+                key,
+                pages=page,
+                total=count,
+                head_id=head_first if page == 1 else None,
+            )
             done_pages += 1
             progress.progress(min(done_pages / float(total_pages), 0.99))
             if len(result.get("scenes") or []) < PAGE:
