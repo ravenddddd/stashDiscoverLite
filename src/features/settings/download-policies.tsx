@@ -131,6 +131,11 @@ function DownloadPoliciesDialog(props: {
   const [draft, setDraft] = React.useState<DownloadProfile[]>(() =>
     copies(downloadProfiles(props.settings))
   );
+  // What the policies were when the dialog opened. "Saved" means the pair on
+  // screen is still that pair; editing it in this session makes it untested.
+  const [baseline] = React.useState<DownloadProfile[]>(() =>
+    copies(downloadProfiles(props.settings))
+  );
   const [selected, setSelected] = React.useState<string>(
     () => draft.find((profile) => !profile.builtin)?.id ?? BUILTIN_ID
   );
@@ -147,6 +152,9 @@ function DownloadPoliciesDialog(props: {
   // test would fall back to the provider's default path and prove the wrong
   // folder — the failure this dialog used to show right after opening.
   const [pathsReady, setPathsReady] = React.useState(false);
+  // Whether that read succeeded. A failed read is not evidence that the saved
+  // pair changed, so the dialog keeps trusting it.
+  const [categoriesRead, setCategoriesRead] = React.useState(false);
   const [picking, setPicking] = React.useState(false);
   // Transmission has no listing call, so its test is a confirmation rather
   // than a probe: the pair is stored as entered, and the dialog says so.
@@ -188,6 +196,7 @@ function DownloadPoliciesDialog(props: {
         if (!live) return;
         setCategories(data?.categories ?? []);
         setDefaultPath(String(data?.defaultPath ?? ""));
+        setCategoriesRead(true);
         // A test made while the list was loading used the default path; its
         // answer says nothing about the category now on screen.
         setProbe(null);
@@ -236,7 +245,32 @@ function DownloadPoliciesDialog(props: {
   const mappingFrom = isQb
     ? categoryPathFor(current?.category ?? "")
     : current?.downloadDir || defaultPath;
-  const tested = probe;
+
+  // A stored profile is "saved" only while the mapping on screen is still the
+  // one it opened with: the path source (category or directory), the Stash
+  // side, and — once the category list has answered — the downloader path it
+  // resolves to. Reverting to the stored values restores the state; a pair
+  // with one side empty is not a mapping and stays untested.
+  const savedCurrent = baseline.find((profile) => profile.id === current?.id);
+  const savedPair =
+    savedCurrent?.pathFrom && savedCurrent.pathTo
+      ? { from: savedCurrent.pathFrom, to: savedCurrent.pathTo }
+      : null;
+  const selectorChanged = isQb
+    ? (current?.category ?? "") !== (savedCurrent?.category ?? "")
+    : (current?.downloadDir ?? "") !== (savedCurrent?.downloadDir ?? "");
+  const pairChanged =
+    !savedPair ||
+    selectorChanged ||
+    (current?.pathTo ?? "") !== savedPair.to ||
+    (categoriesRead && mappingFrom !== savedPair.from);
+  const usingSavedMapping = !!savedPair && !pairChanged;
+
+  // A fresh probe for the pair on screen wins over the saved state: an
+  // explicit failure must not look savable. The saved state only answers when
+  // there is no answer for this pair in the session.
+  const tested: PathProbeResult | null =
+    probe ?? (usingSavedMapping ? { ok: true, tested: isQb } : null);
   // The failure's sentence is the badge's hint: the same wording the import
   // path setting uses, so one probe reads the same in both places.
   const failureText =

@@ -10,7 +10,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
-import { act, cleanup, render as renderTree } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render as renderTree,
+} from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 
@@ -85,6 +90,19 @@ async function mount(settings: Record<string, unknown>): Promise<HTMLElement> {
   });
   await flush();
   return container;
+}
+
+function inputByLabel(
+  root: ParentNode,
+  label: string
+): HTMLInputElement | null {
+  const found = [...root.querySelectorAll("label.sdl-dp-label")].find((node) =>
+    node.textContent?.startsWith(label)
+  );
+  return (
+    (found?.querySelector("input.input-control") as HTMLInputElement | null) ??
+    null
+  );
 }
 
 function dialogTitled(container: HTMLElement, title: string): Element | null {
@@ -192,6 +210,113 @@ describe("the scan path mapping in the policies dialog", () => {
     );
     // The badge says the pair was skipped, not that a test passed.
     expect(container.textContent).toContain("Skipped");
+  });
+
+  it("shows a stored qBittorrent pair as saved without testing it", async () => {
+    catalogApi.downloaderCategories.mockResolvedValue({
+      categories: [],
+      defaultPath: "/dl",
+    });
+    const container = await mount(QB);
+    expect(container.textContent).toContain("Saved");
+    expect(button(container, "Save")?.disabled).toBe(false);
+    expect(probeApi.probeDownloadPath).not.toHaveBeenCalled();
+  });
+
+  it("keeps a stored Transmission pair saved until its directory changes", async () => {
+    catalogApi.downloaderCategories.mockResolvedValue({
+      categories: [],
+      defaultPath: "/downloads",
+    });
+    const container = await mount(TRANSMISSION);
+    expect(container.textContent).toContain("Skipped");
+    expect(button(container, "Save")?.disabled).toBe(false);
+
+    const dir = inputByLabel(
+      container,
+      "Download directory"
+    ) as HTMLInputElement;
+    await act(async () => {
+      fireEvent.change(dir, { target: { value: "/other" } });
+    });
+    expect(container.textContent).toContain("Untested");
+    expect(button(container, "Save")?.disabled).toBe(true);
+
+    await act(async () => {
+      fireEvent.change(dir, { target: { value: "" } });
+    });
+    expect(container.textContent).toContain("Skipped");
+    expect(button(container, "Save")?.disabled).toBe(false);
+  });
+
+  it("does not let a failed test look like the saved pair", async () => {
+    catalogApi.downloaderCategories.mockResolvedValue({
+      categories: [],
+      defaultPath: "/dl",
+    });
+    probeApi.probeDownloadPath.mockResolvedValue({
+      ok: false,
+      error: "missing",
+    });
+    const container = await mount(QB);
+    expect(container.textContent).toContain("Saved");
+
+    await act(async () => {
+      button(container, "Test")?.click();
+    });
+    await flush();
+
+    expect(container.textContent).toContain("Test failed");
+    expect(button(container, "Save")?.disabled).toBe(true);
+  });
+
+  it("keeps the saved pair when the category list cannot be read", async () => {
+    catalogApi.downloaderCategories.mockRejectedValue(new Error("down"));
+    const container = await mount(QB);
+    expect(container.textContent).toContain("Saved");
+    expect(button(container, "Save")?.disabled).toBe(false);
+    expect(probeApi.probeDownloadPath).not.toHaveBeenCalled();
+  });
+
+  it("does not treat a half-set pair as saved", async () => {
+    catalogApi.downloaderCategories.mockResolvedValue({
+      categories: [],
+      defaultPath: "/dl",
+    });
+    const container = await mount({
+      downloaderType: "qbittorrent",
+      qbittorrentImportFrom: "/dl",
+      qbittorrentImportTo: "",
+    });
+    expect(container.textContent).toContain("Untested");
+    expect(button(container, "Save")?.disabled).toBe(true);
+  });
+
+  it("tests a changed qBittorrent category before saving again", async () => {
+    catalogApi.downloaderCategories.mockResolvedValue({
+      categories: [{ name: "hentai", savePath: "/dl/hentai" }],
+      defaultPath: "/dl",
+    });
+    probeApi.probeDownloadPath.mockResolvedValue({
+      ok: true,
+      tested: true,
+      downloader_path: "/dl/hentai",
+      stash_path: "/download",
+    });
+    const container = await mount(QB);
+    const select = container.querySelector(
+      "select.input-control"
+    ) as HTMLSelectElement;
+    await act(async () => {
+      fireEvent.change(select, { target: { value: "hentai" } });
+    });
+    await flush();
+
+    expect(probeApi.probeDownloadPath).toHaveBeenCalledWith("/download", {
+      downloaderPath: "/dl/hentai",
+      skipTest: false,
+    });
+    expect(button(container, "Save")?.disabled).toBe(false);
   });
 
   it("lets the dialog be dismissed without saving anything", async () => {

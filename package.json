@@ -1,6 +1,6 @@
 {
   "name": "stashdiscoverlite",
-  "version": "3.31.921",
+  "version": "3.31.922",
   "private": true,
   "type": "module",
   "description": "A fork of stashDiscover — finds scenes on your stash-box instances that your library does not own yet",
