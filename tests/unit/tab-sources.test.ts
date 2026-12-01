@@ -142,4 +142,33 @@ describe("loadTabAll", () => {
     );
     expect(sessionState.filteredCount).toBe(500);
   });
+
+  it("keeps the dialog's criteria in the whole-list read", async () => {
+    // A filtered page read that completes the stream switches to local mode;
+    // reading the whole list without the criteria would replace the few
+    // matching rows with the unfiltered filmography.
+    sessionState.tabComplete = true;
+    sessionState.criteria = [
+      JSON.stringify({
+        type: "tags",
+        modifier: "INCLUDES_ALL",
+        value: { items: [{ id: "tag-1", label: "Tag" }], excluded: [] },
+      }),
+    ];
+    mockScenes.mockResolvedValue({ count: 4, scenes: [] } as never);
+
+    await loadTabAll();
+
+    expect(mockScenes).toHaveBeenCalledWith(
+      expect.objectContaining({
+        criteria: {
+          tags: {
+            value: ["tag-1"],
+            excludes: [],
+            modifier: "INCLUDES_ALL",
+          },
+        },
+      })
+    );
+  });
 });

@@ -299,6 +299,10 @@ export async function loadTabAll(): Promise<boolean> {
     ...sceneStateQuery(_state.sceneState),
     releasedOnly: _state.releasedOnly,
     q: _state.searchQuery || undefined,
+    // The dialog's criteria are part of the list: the page read that just
+    // completed was the filtered one, and reading the whole list without them
+    // would replace it with the unfiltered filmography.
+    criteria: tabCriteria(),
     limit: 0,
   });
   _state.cachedMissing = result.scenes.map((row) => ({
