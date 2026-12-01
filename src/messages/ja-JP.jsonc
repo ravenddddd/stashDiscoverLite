@@ -320,8 +320,6 @@
   "dp.settings.importMapHint": "ダウンローダーのパス → Stash のパス。スキャン時にこの対応で変換します。",
   "dp.settings.importMetadata": "スキャン後にメタ情報を書き込む",
   "dp.settings.importMetadataHint": "スキャン完了後にメタ情報を書き込みます。フィールドと不足項目の作成は Stash の識別オプションに従います。",
-  "dp.settings.matchAliases": "既存の項目を別名で照合",
-  "dp.settings.matchAliasesHint": "ソースの名前がローカルに見つからない場合、別名が一致するタグ・スタジオ・出演者を使用します。名前が別のレコードの別名になっている場合はその項目をスキップし、ダウンロード行に警告を表示します。",
   "dp.settings.importGenerate": "スキャン後に生成を実行",
   "dp.settings.importGenerateHint": "スキャン完了後に生成を実行します。生成する項目は Stash の生成設定に従います。",
   "dp.settings.optionsView": "表示…",

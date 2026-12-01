@@ -156,16 +156,6 @@ def import_generate(cfg):
     return flag(cfg, "importGenerate")
 
 
-def import_match_aliases(cfg):
-    """Whether the import may match an entity by an alias rather than its name.
-
-    On by default, which is what Stash's own Identify does; the switch exists
-    for readers who do not want two records merged just because the source
-    uses one of the other record's other names.
-    """
-    return flag(cfg, "importMatchAliases")
-
-
 def import_path_mapping(cfg, provider):
     """The `(from, to)` prefixes for one downloader, or empty ones.
 

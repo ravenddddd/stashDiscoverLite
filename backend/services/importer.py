@@ -501,16 +501,6 @@ def _find_by_alias(stash, kind, name):
     )
 
 
-def _alias_owner(stash, kind, name):
-    """(reason, owner) when the name is already another record's alias."""
-    found = _find_by_alias(stash, kind, name)
-    if len(found) > 1:
-        return "ambiguous_alias", ""
-    if found:
-        return "alias_collision", str(found[0].get("name") or "")
-    return "", ""
-
-
 def _warning(kind, name, reason, other=""):
     return {
         "kind": kind,
@@ -520,14 +510,14 @@ def _warning(kind, name, reason, other=""):
     }
 
 
-def find_entity(stash, kind, endpoint, box_id, name, match_aliases=True):
+def find_entity(stash, kind, endpoint, box_id, name):
     """The library entity for this box record, and a refused-match reason.
 
     The order is Stash's own (`pkg/match/scraped.go`): link, then name, then
-    — when allowed — an exact alias. A step that matches more than one local
-    record is ambiguous and stops there: attaching metadata to one of several
-    records would be a guess, so the caller skips it with a warning. The
-    comparison is Stash's own SQL, so no folding happens here.
+    an exact alias. A step that matches more than one local record is
+    ambiguous and stops there: attaching metadata to one of several records
+    would be a guess, so the caller skips it with a warning. The comparison is
+    Stash's own SQL, so no folding happens here.
 
     Returns `(entity, reason)`; `reason` is empty when an entity was found or
     when nothing matched at all.
@@ -563,8 +553,6 @@ def find_entity(stash, kind, endpoint, box_id, name, match_aliases=True):
         return None, "ambiguous_name"
     if found:
         return found[0], ""
-    if not match_aliases:
-        return None, ""
     found = _find_by_alias(stash, kind, name)
     if len(found) > 1:
         return None, "ambiguous_alias"
@@ -612,23 +600,6 @@ def _collision(error):
     return "", ""
 
 
-def _alias_skip(stash, kind, name, match_aliases, warnings):
-    """Skip a create whose name is another record's alias, when matching is off.
-
-    With alias matching on, `find_entity` has already used that alias; with it
-    off the reader explicitly does not want that. Creating anyway would be
-    native for a performer (its validation does not look at other records'
-    aliases) but a silent duplicate, so the same skip is used for all kinds.
-    """
-    if match_aliases:
-        return False
-    reason, other = _alias_owner(stash, kind, name)
-    if not reason:
-        return False
-    warnings.append(_warning(kind, name, reason, other))
-    return True
-
-
 def _create_guarded(stash, kind, name, payload, warnings):
     """Create, or record a name/alias collision and skip just this entity.
 
@@ -645,14 +616,10 @@ def _create_guarded(stash, kind, name, payload, warnings):
         return None
 
 
-def _create_performer(
-    stash, detail, endpoint, box_id, match_aliases=True, warnings=None
-):
+def _create_performer(stash, detail, endpoint, box_id, warnings=None):
     warnings = warnings if warnings is not None else []
     name = str(detail.get("name") or "").strip()
     if not name or not box_id:
-        return None
-    if _alias_skip(stash, "performer", name, match_aliases, warnings):
         return None
     gender = str(detail.get("gender") or "").strip().upper()
     payload = {
@@ -675,9 +642,7 @@ def _create_performer(
     return _create_guarded(stash, "performer", name, payload, warnings)
 
 
-def _parent_studio(
-    stash, access, parent, endpoint, depth, match_aliases=True, warnings=None
-):
+def _parent_studio(stash, access, parent, endpoint, depth, warnings=None):
     """The parent studio's local id, created first when it is missing.
 
     Stash's own identify creates the parent alongside the studio, so a scene
@@ -694,7 +659,7 @@ def _parent_studio(
     if not parent_id and not parent_name:
         return None
     found, reason = find_entity(
-        stash, "studio", endpoint, parent_id, parent_name, match_aliases
+        stash, "studio", endpoint, parent_id, parent_name
     )
     if reason:
         warnings.append(_warning("studio", parent_name, reason))
@@ -713,26 +678,16 @@ def _parent_studio(
         endpoint,
         parent_id,
         depth + 1,
-        match_aliases,
         warnings,
     )
 
 
 def _create_studio(
-    stash,
-    access,
-    detail,
-    endpoint,
-    box_id,
-    depth=0,
-    match_aliases=True,
-    warnings=None,
+    stash, access, detail, endpoint, box_id, depth=0, warnings=None
 ):
     warnings = warnings if warnings is not None else []
     name = str(detail.get("name") or "").strip()
     if not name or not box_id:
-        return None
-    if _alias_skip(stash, "studio", name, match_aliases, warnings):
         return None
     payload = {
         "name": name,
@@ -745,7 +700,6 @@ def _create_studio(
         detail.get("parent"),
         endpoint,
         depth,
-        match_aliases,
         warnings,
     )
     if parent_id:
@@ -763,14 +717,10 @@ def _create_studio(
     return _create_guarded(stash, "studio", name, payload, warnings)
 
 
-def _create_tag(
-    stash, detail, endpoint, box_id, match_aliases=True, warnings=None
-):
+def _create_tag(stash, detail, endpoint, box_id, warnings=None):
     warnings = warnings if warnings is not None else []
     name = str(detail.get("name") or "").strip()
     if not name or not box_id:
-        return None
-    if _alias_skip(stash, "tag", name, match_aliases, warnings):
         return None
     payload = {
         "name": name,
@@ -819,7 +769,6 @@ def _resolve(
     box_row,
     create_missing,
     endpoint,
-    match_aliases,
     warnings,
 ):
     """One box entity as a local id, creating it when allowed.
@@ -831,9 +780,7 @@ def _resolve(
     box_row = box_row or {}
     box_id = str(box_row.get("id") or "").strip()
     name = str(box_row.get("name") or "").strip()
-    found, reason = find_entity(
-        stash, kind, endpoint, box_id, name, match_aliases
-    )
+    found, reason = find_entity(stash, kind, endpoint, box_id, name)
     if reason:
         warnings.append(_warning(kind, name, reason))
         return None
@@ -855,16 +802,13 @@ def _resolve(
             endpoint,
             box_id,
             0,
-            match_aliases,
             warnings,
         )
     creator = {
         "performer": _create_performer,
         "tag": _create_tag,
     }[kind]
-    return creator(
-        stash, detail, endpoint, box_id, match_aliases, warnings
-    )
+    return creator(stash, detail, endpoint, box_id, warnings)
 
 
 def _cover_value(box, plugin_dir):
@@ -1136,7 +1080,6 @@ def apply_metadata(conn, stash, access, scene, box, endpoint, options, plugin_di
     warnings = []
     if not options.get("metadata"):
         return warnings
-    match_aliases = options.get("match_aliases", True)
     resolved = {"performers": [], "tags": [], "studio": None}
     if box.get("studio") and _strategy(options, "studio") != "IGNORE":
         resolved["studio"] = _resolve(
@@ -1146,7 +1089,6 @@ def apply_metadata(conn, stash, access, scene, box, endpoint, options, plugin_di
             box.get("studio"),
             _creates(options, "studio"),
             endpoint,
-            match_aliases,
             warnings,
         )
     # A scraped performer without a gender is kept, as in Stash.
@@ -1163,7 +1105,6 @@ def apply_metadata(conn, stash, access, scene, box, endpoint, options, plugin_di
                 entry,
                 _creates(options, "performers"),
                 endpoint,
-                match_aliases,
                 warnings,
             )
             if performer_id:
@@ -1177,7 +1118,6 @@ def apply_metadata(conn, stash, access, scene, box, endpoint, options, plugin_di
                 entry,
                 _creates(options, "tags"),
                 endpoint,
-                match_aliases,
                 warnings,
             )
             if tag_id:

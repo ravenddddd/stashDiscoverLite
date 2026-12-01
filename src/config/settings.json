@@ -19,7 +19,6 @@
 
     "autoScan": { "type": "bool", "default": false },
     "importMetadata": { "type": "bool", "default": false },
-    "importMatchAliases": { "type": "bool", "default": true },
     "importGenerate": { "type": "bool", "default": false },
     "syncEnabled": { "type": "bool", "default": true },
     "cachedOnly": { "type": "bool", "default": false },

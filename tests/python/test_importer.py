@@ -780,37 +780,6 @@ class ImportRunTest(unittest.TestCase):
         self.assertEqual(result["status"], "error")
         self.assertIn("database is locked", result["error"])
 
-    def test_with_matching_off_a_performer_name_that_is_an_alias_is_skipped(
-        self,
-    ):
-        stash = self.stash(
-            entities={
-                "performers": [
-                    {"id": "p9", "name": "Other", "aliases": ["A"]}
-                ]
-            },
-            identify=identify_config(
-                {"performers": {"create_missing": True}}
-            ),
-        )
-        self.run_import(
-            stash,
-            {"metadata": True, "generate": False, "match_aliases": False},
-        )
-        self.assertNotIn("performer_ids", stash.updated)
-        self.assertEqual(stash.created, [])
-        self.assertEqual(
-            self.warnings(),
-            [
-                {
-                    "kind": "performer",
-                    "name": "A",
-                    "reason": "alias_collision",
-                    "other": "Other",
-                }
-            ],
-        )
-
     def test_a_created_studio_creates_its_parent_first(self):
         stash = self.stash(
             identify=identify_config({"studio": {"create_missing": True}})

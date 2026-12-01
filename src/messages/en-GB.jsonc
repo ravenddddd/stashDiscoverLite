@@ -324,8 +324,6 @@
   "dp.settings.importMapHint": "The downloader's path → Stash's path; the scan converts through this mapping.",
   "dp.settings.importMetadata": "Write metadata after scanning",
   "dp.settings.importMetadataHint": "Runs once the scan finishes. Fields and missing entities follow Stash's Identify options.",
-  "dp.settings.matchAliases": "Match existing entities by alias",
-  "dp.settings.matchAliasesHint": "When the source name finds no local record, use a tag, studio or performer whose alias matches it. A name that is already another record's alias is skipped, with a warning on the download row.",
   "dp.settings.importGenerate": "Run generation after scanning",
   "dp.settings.importGenerateHint": "Runs once the scan finishes. What gets generated follows Stash's generate settings.",
   "dp.settings.optionsView": "View…",

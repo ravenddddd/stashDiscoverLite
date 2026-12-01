@@ -283,14 +283,7 @@ class DaemonRunTest(unittest.TestCase):
         self.assertEqual(plugin_dir, self.dir)
         # Both options come from the settings service, read through the row's
         # provider rather than the one selected now.
-        self.assertEqual(
-            options,
-            {
-                "metadata": True,
-                "generate": False,
-                "match_aliases": True,
-            },
-        )
+        self.assertEqual(options, {"metadata": True, "generate": False})
         self.assertEqual(path_map, ("", ""))
 
     def test_each_role_has_its_own_files_and_heartbeat(self):

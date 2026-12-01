@@ -239,12 +239,9 @@ def _import_one(runtime, scene_key):
                 {
                     # The field strategies, creation and cover/organized
                     # switches come from Stash's Identify defaults; only the
-                    # plugin's own switches travel here.
+                    # plugin's own two switches travel here.
                     "metadata": settings_service.import_metadata(cfg),
                     "generate": settings_service.import_generate(cfg),
-                    "match_aliases": settings_service.import_match_aliases(
-                        cfg
-                    ),
                 },
             )
         finally:

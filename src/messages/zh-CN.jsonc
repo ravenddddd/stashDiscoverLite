@@ -320,8 +320,6 @@
   "dp.settings.importMapHint": "下载器里的路径 → Stash 里的路径，扫描时按此映射转换。",
   "dp.settings.importMetadata": "扫描后写入元数据",
   "dp.settings.importMetadataHint": "扫描完成后自动写入元数据。字段与是否新建实体跟随 Stash 的识别选项。",
-  "dp.settings.matchAliases": "按别名匹配已有实体",
-  "dp.settings.matchAliasesHint": "源站名字找不到本地记录时，用别名相同的标签、工作室或演员匹配。名字如果已经是另一条记录的别名，则跳过该实体，并在下载行上给出提示。",
   "dp.settings.importGenerate": "扫描后运行生成",
   "dp.settings.importGenerateHint": "扫描完成后自动运行生成。生成项跟随 Stash 的生成设置。",
   "dp.settings.optionsView": "查看…",
