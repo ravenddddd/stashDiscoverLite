@@ -332,6 +332,51 @@ describe("the scene-feed view", () => {
     expect(single.querySelector(".sdl-tab-footer .sdl-pager")).toBeNull();
   });
 
+  it("marks a settled ranking exact and an unfinished one approximate", () => {
+    dpSetPrefs({ perPage: 40 });
+    pageState.d = {
+      trending: {
+        items: [scene(1)],
+        offset: 120,
+        limit: 40,
+        count: 40,
+        matched: 149,
+        total: 13568,
+        stored: 200,
+        complete: false,
+      },
+    };
+    const settled = renderTree(
+      React.createElement(SceneFeedView, { view: "trending" })
+    ).container;
+    const index = settled.querySelector(".sdl-tab-index .paginationIndex");
+    expect(index?.textContent).toContain("149");
+    expect(index?.querySelector('[title="Total is approximate"]')).toBeNull();
+
+    // Before the two stored pages are in, the total is still the capped
+    // reach, not the rows the filters have left.
+    pageState.d = {
+      trending: {
+        items: [scene(1)],
+        offset: 0,
+        limit: 40,
+        count: 40,
+        matched: 50,
+        total: 13568,
+        stored: 100,
+        complete: false,
+      },
+    };
+    const open = renderTree(
+      React.createElement(SceneFeedView, { view: "trending" })
+    ).container;
+    const openIndex = open.querySelector(".sdl-tab-index .paginationIndex");
+    expect(openIndex?.textContent).toContain("~");
+    expect(
+      openIndex?.querySelector('[title="Total is approximate"]')
+    ).not.toBeNull();
+  });
+
   it("stops offering a page the store had nothing for", () => {
     dpSetPrefs({ perPage: 40 });
     pageState.ceilings = { newest: 40 };
