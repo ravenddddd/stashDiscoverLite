@@ -39,6 +39,17 @@ vi.mock("@/features/modal/controller", () => ({
   openModal: (...args: unknown[]) => modalApi.openModal(...args),
 }));
 
+// The cache module is real (the cover fallback reads it); only the queue is
+// watched, so the view's prefetch is asserted without touching the network.
+const cacheApi = vi.hoisted(() => ({ prefetch: vi.fn() }));
+vi.mock("@/lib/image-cache", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/image-cache")>();
+  return {
+    ...actual,
+    prefetchImages: (...args: unknown[]) => cacheApi.prefetch(...args),
+  };
+});
+
 const KEY = "https://box.test/graphql:scene-1";
 
 function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -74,6 +85,7 @@ beforeEach(() => {
   api.start.mockClear();
   toastApi.toast.mockClear();
   modalApi.openModal.mockClear();
+  cacheApi.prefetch.mockClear();
   installReactDom();
 });
 
@@ -107,6 +119,16 @@ describe("the downloads view", () => {
     expect(container.textContent).toContain("2.0 MB/s");
     expect(container.querySelector(".sdl-dl-bar")).not.toBeNull();
     expect(container.querySelector(".sdl-dl-cover img")).not.toBeNull();
+  });
+
+  it("queues the covers for the image cache", async () => {
+    api.rows = [
+      row({ cover: "https://img.test/a.jpg" }),
+      row({ scene_key: "e:2", cover: "" }),
+    ];
+    await mount();
+    const [urls] = cacheApi.prefetch.mock.calls[0] as [string[]];
+    expect(urls).toEqual(["https://img.test/a.jpg", ""]);
   });
 
   it("counts each state on its filter", async () => {

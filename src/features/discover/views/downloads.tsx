@@ -25,7 +25,7 @@ import { downloaderName, downloaderSpec } from "@/config/downloaders";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { openModal } from "@/features/modal/controller";
 import { ageText } from "@/lib/age";
-import { localImage, noteImage } from "@/lib/image-cache";
+import { localImage, noteImage, prefetchImages } from "@/lib/image-cache";
 import { t, tn } from "@/lib/i18n";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
 import {
@@ -428,7 +428,14 @@ export function DownloadsView(): unknown {
 
   const load = React.useCallback((): void => {
     listDownloads()
-      .then((next) => setRows(next))
+      .then((next) => {
+        setRows(next);
+        // The ledger rows carry the catalog's covers; queueing them here fills
+        // the image pool the same way the lists do. The queue skips URLs that
+        // already have a local file or were tried this session, so the 2.5s
+        // poll does not ask twice.
+        prefetchImages(next.map((row) => row.cover));
+      })
       .catch(() => setRows([]));
   }, []);
 
