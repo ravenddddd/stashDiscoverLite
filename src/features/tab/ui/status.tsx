@@ -6,19 +6,47 @@
  * shared with the Discover scene-feed views (`ui/list-note`); the tab only supplies
  * the numbers from its published view model.
  *
+ * A fresh read behind the quick first paint says "refreshing" in place of the
+ * age; when it fails, the rows stay and a retry sits beside the sentence.
+ *
  * The result index and the pager this file used to draw now live in
  * `ui/scene-list`, where all three lists get them from the same place.
  */
+import { t } from "@/lib/i18n";
+import { Button, faRotate, Icon } from "@/native/stash";
 import { listNoteText } from "@/ui/list-note";
 import { useTabView } from "../state/tab-view";
+import { refreshTab } from "../controller";
 // biome-ignore lint/correctness/noUnusedImports: JSX uses it (classic transform)
 import { React } from "@/ui/react";
 
 export function TabStatus(): unknown {
   const state = useTabView((view) => view.footer);
   if (!state.visible) return null;
-  return listNoteText({
-    cached: state.cached,
-    confirmedAt: state.confirmedAt,
-  });
+  const phase = state.refreshing
+    ? ("refreshing" as const)
+    : state.failed
+      ? ("failed" as const)
+      : undefined;
+  return (
+    <>
+      {listNoteText({
+        cached: state.cached,
+        confirmedAt: state.confirmedAt,
+        phase,
+      })}
+      {state.failed && !state.refreshing ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          className="sdl-note-retry"
+          title={t("dp.state.retry")}
+          aria-label={t("dp.state.retry")}
+          onClick={() => void refreshTab()}
+        >
+          <Icon icon={faRotate} />
+        </Button>
+      ) : null}
+    </>
+  );
 }

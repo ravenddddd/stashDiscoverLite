@@ -115,6 +115,13 @@ export interface SessionState {
   tabStored: number;
   /** A page read (or the whole-list read behind one) is in flight. */
   pageLoading: boolean;
+  /**
+   * The fresh read behind the quick first paint is running: the rows stay on
+   * screen and the status line says so instead of the loading panel.
+   */
+  refreshing: boolean;
+  /** That read failed: the rows stay and the status line offers the retry. */
+  refreshFailed: boolean;
   tabFetchedAt: number;
   /** Rows the ignore filter took out of the current read. */
   /** Rows the current read returned after all filters (paged mode total). */
@@ -158,6 +165,8 @@ export const sessionState: SessionState = {
   tabComplete: false,
   tabStored: 0,
   pageLoading: false,
+  refreshing: false,
+  refreshFailed: false,
   tabFetchedAt: 0,
   filteredCount: 0,
 };

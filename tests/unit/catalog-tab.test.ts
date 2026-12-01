@@ -150,6 +150,37 @@ describe("loadCatalogTabPage", () => {
     expect(page.complete).toBe(false);
   });
 
+  it("forwards the quick flag to the store read", async () => {
+    mockStream.mockResolvedValue({
+      endpoint: BOX.endpoint,
+      stream: "entity:performer:p1",
+      scenes: [listRow()],
+      count: 1,
+      hidden_ignored: 0,
+      total: 120,
+      released_total: null,
+      pages: 1,
+      stored: 40,
+      fetched_at: 1,
+      complete: false,
+      refreshed: false,
+    });
+    await loadCatalogTabPage({
+      box: BOX,
+      entityType: "performer",
+      stashIds: ["p1"],
+      offset: 0,
+      limit: 40,
+      sceneState: "normal",
+      releasedOnly: true,
+      cacheOnly: false,
+      quick: true,
+    });
+    expect(mockStream).toHaveBeenCalledWith(
+      expect.objectContaining({ quick: true })
+    );
+  });
+
   it("reads a multi-id entity as one sorted stream and one owned count", async () => {
     mockStream.mockResolvedValue({
       endpoint: BOX.endpoint,

@@ -58,6 +58,10 @@ export interface FooterView {
   confirmedAt: number;
   /** A page read is in flight: the wait is worth one quiet word. */
   loading: boolean;
+  /** The fresh read behind the quick first paint is running. */
+  refreshing: boolean;
+  /** That read failed: the rows stay, and the status line offers the retry. */
+  failed: boolean;
   /** The ownership mirror could not be read: the total is a lower bound. */
   ownedUnreadable: boolean;
 }
@@ -102,6 +106,8 @@ const EMPTY_FOOTER: FooterView = {
   complete: false,
   confirmedAt: 0,
   loading: false,
+  refreshing: false,
+  failed: false,
   ownedUnreadable: false,
 };
 

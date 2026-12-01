@@ -89,6 +89,8 @@ export async function loadCatalogTabPage(input: {
   q?: string;
   /** The filter dialog's criteria; asking for one makes the read cached. */
   criteria?: Record<string, unknown>;
+  /** The first paint: answer from the stored rows only, no mirrors or walk. */
+  quick?: boolean;
 }): Promise<CatalogTabPage> {
   const result = await catalogStream({
     endpoint: input.box.endpoint,
@@ -104,6 +106,7 @@ export async function loadCatalogTabPage(input: {
     seed: input.seed,
     q: input.q,
     criteria: input.criteria,
+    quick: input.quick === true,
     // The count and the "missing" rows share one read, so they agree by
     // construction; a failed read of Stash's database marks both.
     ownedEntity: { kind: input.entityType, boxIds: input.stashIds },

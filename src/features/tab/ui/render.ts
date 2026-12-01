@@ -108,6 +108,10 @@ export function renderTabContent(): void {
       // A page read, or the first read of the entity: the pane shows Stash's
       // loading panel and hides the index while it runs.
       loading: !!_state.pageLoading || _state.viewState === "loading",
+      // The fresh read behind a quick first paint: the rows stay, and the
+      // status line says what it is doing.
+      refreshing: !!_state.refreshing,
+      failed: !!_state.refreshFailed,
       // The ownership mirror could not be read on this pass: the total above
       // the grid is a lower bound, and the pane says so next to it.
       ownedUnreadable: _state.tabOwnedFailed,

@@ -150,13 +150,23 @@ function target(): {
   return { box, stashIds };
 }
 
-/** Load one page of the entity's stream into the session. */
-export async function loadTabPage(page: number): Promise<boolean> {
+/**
+ * Load one page of the entity's stream into the session.
+ *
+ * `quick` is the first paint: the store's rows without the ownership mirror or
+ * the source walk. It never claims completeness — the fresh read that follows
+ * decides that, and would otherwise short-circuit on `tabComplete`.
+ */
+export async function loadTabPage(
+  page: number,
+  opts: { quick?: boolean } = {}
+): Promise<boolean> {
+  const quick = opts.quick === true;
   const found = target();
   if (!found) return false;
   // Already local: the page is a slice of the list in memory, and a stream
   // read would replace that list with this one page (the "1-40 of 40" bug).
-  if (_state.tabComplete) return true;
+  if (_state.tabComplete && !quick) return true;
   const offset = Math.max(0, (page - 1) * _state.perPage);
   const wasComplete = _state.tabComplete;
   const result = await loadCatalogTabPage({
@@ -173,15 +183,16 @@ export async function loadTabPage(page: number): Promise<boolean> {
     seed: _state.sortSeed,
     q: _state.searchQuery || undefined,
     criteria: tabCriteria(),
+    quick,
   });
-  applyPage(result);
+  applyPage(result, quick);
   // A page past the rows this list holds: go back to the page that had them
   // and stop offering this one — but only when the source said the list ends
   // there. A page can also come back empty because the local filters (owned
   // rows, ignored entities) took every row of it out, and treating that as
   // the ceiling was the "1-40 … then of 40" bug; the backend walks a few
   // extra source pages for the requested slice before it answers.
-  if (offset > 0 && result.items.length === 0 && result.ended) {
+  if (!quick && offset > 0 && result.items.length === 0 && result.ended) {
     _state.tabCeiling = offset;
     await loadTabPage(page - 1);
     return true;
@@ -194,7 +205,7 @@ export async function loadTabPage(page: number): Promise<boolean> {
   // sorts the whole list locally — but this request only brought back the one
   // page it asked for, and the local total would be that page's length (the
   // symptom was "1-40 of 40" on the fifth page of a 210-scene filmography).
-  if (result.complete && !wasComplete) {
+  if (!quick && result.complete && !wasComplete) {
     try {
       await loadTabAll();
     } catch (error) {
@@ -206,10 +217,12 @@ export async function loadTabPage(page: number): Promise<boolean> {
   return true;
 }
 
-function applyPage(result: CatalogTabPage): void {
+function applyPage(result: CatalogTabPage, quick = false): void {
   _state.cachedMissing = result.items;
   _state.tabTotal = result.total;
-  _state.tabComplete = result.complete;
+  // The quick paint does not vouch for completeness: the fresh read decides
+  // it, and `tabComplete` here would make that read return at once.
+  _state.tabComplete = quick ? false : result.complete;
   _state.tabStored = result.stored;
   _state.tabFetchedAt = result.fetchedAt;
   // The status line's count: the rows this read answered for, which is what

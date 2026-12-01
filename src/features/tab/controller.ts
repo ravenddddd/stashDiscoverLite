@@ -46,6 +46,7 @@ import { sessionSource } from "@/config/session-source";
 import { t } from "@/lib/i18n";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { runPluginTask, scanScope, catalogLatest } from "@/api/catalog";
+import { pluginErrorMessage } from "@/api/plugin-op";
 import { toast } from "@/ui/toast";
 import { useSelection } from "@/features/tab/selection";
 import { sessionState as _state } from "@/features/tab/state/session";
@@ -118,6 +119,8 @@ export async function loadMissingScenes(): Promise<void> {
   _state.tabStored = 0;
   _state.entityLinks = 0;
   _state.pageLoading = false;
+  _state.refreshing = false;
+  _state.refreshFailed = false;
   // The pane shows Stash's loading panel until this read answers (or fails).
   _state.viewState = "loading";
 
@@ -201,6 +204,17 @@ export async function loadMissingScenes(): Promise<void> {
     // Stash's own links before selecting rows), so the page needs no extra
     // round trip here.
 
+    // The store's rows first: the tab paints what it already holds while the
+    // fresh read (the mirrors and the source head) runs behind the status
+    // line. An answer with no rows leaves the loading panel where it is.
+    await loadTabPage(1, { quick: true });
+    if (stale()) return;
+    if (_state.cachedMissing.length > 0) {
+      _state.viewState = "content";
+      _state.refreshing = true;
+      requestTabRepaint();
+    }
+
     // The source's list and the library's half arrive together: the read
     // refreshes the ownership mirror and counts the entity in the same pass,
     // so the two numbers cannot come from different moments. A failed read
@@ -209,6 +223,8 @@ export async function loadMissingScenes(): Promise<void> {
     // nothing".
     await loadTabPage(1);
     if (stale()) return;
+    _state.refreshing = false;
+    _state.refreshFailed = false;
 
     _state.viewState =
       _state.tabTotal === 0 && _state.cachedMissing.length === 0
@@ -221,9 +237,58 @@ export async function loadMissingScenes(): Promise<void> {
   } catch (error) {
     if (stale()) return;
     console.error("[SDL] catalog read failed:", error);
-    _state.loadError = (error as Error | null)?.message ?? String(error);
-    _state.viewState = "fatal";
+    _state.refreshing = false;
+    if (_state.viewState === "content" && _state.cachedMissing.length > 0) {
+      // The rows on screen survive a failed refresh: the status line says so
+      // and offers the retry, while the reason goes to the toast. Setting
+      // `loadError` here would take the grid away for the error panel.
+      _state.refreshFailed = true;
+      toast(
+        t("dp.pager.refreshFailedToast", {
+          message: pluginErrorMessage(error),
+        }),
+        { variant: "danger" }
+      );
+    } else {
+      _state.loadError = (error as Error | null)?.message ?? String(error);
+      _state.viewState = "fatal";
+    }
     requestTabRepaint();
+  }
+}
+
+/**
+ * Re-read the tab's list while its rows stay on screen.
+ *
+ * The retry beside a failed refresh. A tab with no rows is a cold load and
+ * takes the ordinary path.
+ */
+export async function refreshTab(): Promise<void> {
+  if (_state.viewState !== "content" || _state.cachedMissing.length === 0) {
+    await loadMissingScenes();
+    return;
+  }
+  const seq = ++loadSeq;
+  const stale = (): boolean => seq !== loadSeq;
+  _state.refreshing = true;
+  _state.refreshFailed = false;
+  requestTabRepaint();
+  try {
+    await loadTabPage(_state.currentPage);
+  } catch (error) {
+    if (stale()) return;
+    _state.refreshFailed = true;
+    toast(
+      t("dp.pager.refreshFailedToast", {
+        message: pluginErrorMessage(error),
+      }),
+      { variant: "danger" }
+    );
+  } finally {
+    if (!stale()) {
+      _state.refreshing = false;
+      requestTabRepaint();
+    }
   }
 }
 
