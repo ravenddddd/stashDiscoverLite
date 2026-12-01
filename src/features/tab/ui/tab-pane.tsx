@@ -77,6 +77,9 @@ export function TabPane(): unknown {
   const hint = useTabView((view) => view.sourceNoticeHint);
   const errorText = useTabView((view) => view.errorText);
   const footer = useTabView((view) => view.footer);
+  // A server-paged window can come up short (the store holds only so many
+  // rows); the index's range has to end where the cards do.
+  const cardsOnPage = useTabView((view) => view.cards.cards.length);
   // The toolbar slice is published by the renderer; before the first pass it
   // is not there, and the session's own source answers.
   const sourceEndpoint = useTabView(
@@ -129,6 +132,7 @@ export function TabPane(): unknown {
       page={footer.page}
       perPage={footer.perPage}
       total={footer.total}
+      rowsOnPage={cardsOnPage}
       // The source's count is only a reach until the whole list is stored;
       // without an owned count the read's own count is the honest reach. An
       // empty list is a fact, not an estimate.

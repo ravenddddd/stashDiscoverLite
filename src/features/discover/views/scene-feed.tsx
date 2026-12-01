@@ -457,6 +457,7 @@ function SceneFeedList(props: {
         page={state.page}
         perPage={perPage}
         total={totalItems}
+        rowsOnPage={slice.length}
         // A feed's index is its reach — the source's count capped at what
         // this stream will store — until the read proves the list whole.
         totalIsApproximate={

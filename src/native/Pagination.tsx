@@ -191,6 +191,13 @@ export interface IPaginationIndexProps {
   approximateMarker?: "~" | "+";
   /** Tooltip and accessible label for the marker. */
   approximateTitle?: string;
+  /**
+   * The rows this page actually holds. A server-paged list can answer fewer
+   * rows than a page size — the store holds only that many so far, or the
+   * local filters took the rest of the window out — and the range has to end
+   * where the rows do, not at `itemsPerPage`.
+   */
+  rowCount?: number;
 }
 
 const minPagesForCompact = 4;
@@ -297,6 +304,7 @@ export const PaginationIndex = PatchComponent(
     totalIsApproximate,
     approximateMarker,
     approximateTitle,
+    rowCount,
   }: IPaginationIndexProps) => {
     const intl = useIntl();
 
@@ -306,8 +314,12 @@ export const PaginationIndex = PatchComponent(
       (currentPage - 1) * itemsPerPage + 1,
       totalItems
     );
+    // A short window ends the range where its rows do; an empty one keeps the
+    // page-sized range (there is no honest "1-0" to draw).
+    const windowRows =
+      typeof rowCount === "number" && rowCount > 0 ? rowCount : itemsPerPage;
     const lastItemCount: number = Math.min(
-      firstItemCount + (itemsPerPage - 1),
+      firstItemCount + (windowRows - 1),
       totalItems
     );
     const totalText = intl.formatNumber(totalItems);

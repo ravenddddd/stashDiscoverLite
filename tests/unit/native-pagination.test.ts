@@ -106,6 +106,46 @@ describe("PaginationIndex", () => {
     );
   });
 
+  it("ends the range where the rows on the page do", () => {
+    // A server-paged window can come up short: 20 rows in a 40-row page.
+    const container = render(
+      React.createElement(PaginationIndex, {
+        itemsPerPage: 40,
+        currentPage: 1,
+        totalItems: 506,
+        rowCount: 20,
+      })
+    ).container;
+    expect(container.querySelector(".paginationIndex")?.textContent).toContain(
+      "1-20 of 506"
+    );
+    // The second page's range starts where its own rows do.
+    const second = render(
+      React.createElement(PaginationIndex, {
+        itemsPerPage: 40,
+        currentPage: 2,
+        totalItems: 506,
+        rowCount: 7,
+      })
+    ).container;
+    expect(second.querySelector(".paginationIndex")?.textContent).toContain(
+      "41-47 of 506"
+    );
+    // No rows on the page keeps the page-sized range: there is no honest
+    // "1-0" to draw.
+    const empty = render(
+      React.createElement(PaginationIndex, {
+        itemsPerPage: 40,
+        currentPage: 1,
+        totalItems: 506,
+        rowCount: 0,
+      })
+    ).container;
+    expect(empty.querySelector(".paginationIndex")?.textContent).toContain(
+      "1-40 of 506"
+    );
+  });
+
   it("marks an approximate total with a tilde", () => {
     const container = render(
       React.createElement(PaginationIndex, {

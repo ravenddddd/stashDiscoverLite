@@ -367,6 +367,7 @@ export function PerformersView(): unknown {
         page={page}
         perPage={perPage}
         total={cards.length}
+        rowsOnPage={slice.length}
         onPage={(next) => pageActions().setPage?.(next)}
       >
         {slice.length ? (

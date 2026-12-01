@@ -61,6 +61,8 @@ export function SceneListView(props: {
   approximateTitle?: string;
   /** A mark beside the index, for a total the page could not fully know. */
   totalNote?: unknown;
+  /** The rows this page holds, when a server-paged window can come up short. */
+  rowsOnPage?: number;
   /** The pages a jump may open; "next" walks past them. */
   jumpPages?: number;
   /** A read is in flight: Stash's panel replaces the grid, index and all. */
@@ -165,6 +167,7 @@ export function SceneListView(props: {
           itemsPerPage={props.perPage}
           currentPage={props.page}
           totalItems={props.total}
+          rowCount={props.rowsOnPage}
           metadataByline={props.byline}
           totalIsApproximate={props.totalIsApproximate}
           approximateMarker={props.approximateMarker}

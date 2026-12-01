@@ -197,6 +197,7 @@ export function SearchPane(props: {
         page={state.page}
         perPage={perPage}
         total={sorted.length}
+        rowsOnPage={slice.length}
         loading={busy}
         onPage={changePage}
         gridRef={gridRef}

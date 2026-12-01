@@ -169,6 +169,7 @@ export function FilterScenes(props: {
       page={current}
       perPage={perPage}
       total={all.length}
+      rowsOnPage={slice.length}
       loading={props.loading === true}
       error={props.error ?? null}
       // An entity with nothing in the list says so, like the Discover lists.
