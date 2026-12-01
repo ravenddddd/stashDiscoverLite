@@ -102,8 +102,10 @@ whether a subscription group is due and calls `runPluginTask("Sync")`. One
 setting governs it: `syncEnabled` (on by default) is both the permission to
 dispatch and the reason `ensure` starts the process at all — turning it off
 stops the process at the next click, and the process also exits by itself when
-a tick reads the switch as off. Opening any Stash page performs the same due
-check in the browser regardless, and dispatches the task when something is due.
+a tick reads the switch as off. Opening the Discover page performs the same due
+check in the browser and dispatches the task when something is due; other
+Stash pages still make the call as a backend-health probe, but do not start a
+crawl from a library browse.
 
 The `media` worker polls the downloader and runs the imports (the import itself
 must not be a Stash task: the job queue is serial, so a task waiting for its own
