@@ -30,8 +30,6 @@ DEFAULT_RECENT_DAYS = 30
 DEFAULT_REFRESH_HOURS = 24
 # The clock the settings page reads as "last sync"; `recent:*` stays per group.
 LAST_PASS_KEY = "last"
-# One request per page, so the request limit is the page budget.
-DEFAULT_REQUESTS_PER_PASS = 10
 SCAN_PAUSE = 0.5
 
 
@@ -55,8 +53,7 @@ def _groups(subscriptions):
     return out
 
 
-def _walk_window(conn, box, endpoint, kind, ids, page_budget,
-                 plugin_dir="", since=None):
+def _walk_window(conn, box, endpoint, kind, ids, plugin_dir="", since=None):
     """One subscription group's recent window, newest first.
 
     The date filter (`date > since`) keeps both the released days and the
@@ -64,15 +61,15 @@ def _walk_window(conn, box, endpoint, kind, ids, page_budget,
     returns it in the same walk. The old two-window pass read the same rows
     twice; this one lets the source do the bounding.
 
-    The walk stops at the page budget or at a short page. `truncated` is true
-    only for the budget case: the window still had more when the pages ran
-    out, so the group is not fully refreshed and the settings page warns
-    about it.
+    There is no page budget: the walk stops at the window's short page. The
+    window itself is `recentDays` wide, so the source decides how many pages
+    that is.
     """
     pages = 0
     upserted = 0
-    truncated = True
-    for page in range(1, page_budget + 1):
+    expected = 0
+    while True:
+        page = pages + 1
         if page > 1:
             time.sleep(0.25)
         result = box_service.scene_page(
@@ -93,12 +90,16 @@ def _walk_window(conn, box, endpoint, kind, ids, page_budget,
             "scenes": rows,
         }, plugin_dir)
         upserted += written.get("upserted", 0)
-        pages += 1
-        progress.progress(min(page / float(page_budget), 0.99))
+        pages = page
+        if page == 1:
+            # The source's count for the window is what the progress bar
+            # divides by; absent, it stays where it is until the final 1.0.
+            expected = int(result.get("count") or 0)
+        if expected:
+            progress.progress(min(page * PAGE / float(expected), 0.99))
         if len(scenes) < PAGE:
-            truncated = False
             break
-    return pages, upserted, truncated
+    return pages, upserted
 
 
 def _flag(ctx, key):
@@ -166,9 +167,6 @@ def sync(conn, ctx):
     interval = _int_setting(
         config, "recentRefreshHours", DEFAULT_REFRESH_HOURS
     ) * 60 * 60 * 1000
-    page_budget = _int_setting(
-        config, "syncRequestLimit", DEFAULT_REQUESTS_PER_PASS
-    )
 
     # The library mirror is what "missing" is answered from; refresh it before
     # the rows so the read that follows is already honest. It reads Stash's own
@@ -201,7 +199,6 @@ def sync(conn, ctx):
     pages = 0
     upserted = 0
     ran = 0
-    truncated = 0
     force = _flag(ctx, "force")
     for (endpoint, kind), ids in sorted(reachable.items()):
         box = boxes.get(endpoint)
@@ -218,8 +215,8 @@ def sync(conn, ctx):
         # only reread the same rows. A failed walk writes nothing and leaves
         # the clock where it was, so the next tick retries the group.
         try:
-            group_pages, group_rows, group_cut = _walk_window(
-                conn, box, endpoint, kind, ids, page_budget,
+            group_pages, group_rows = _walk_window(
+                conn, box, endpoint, kind, ids,
                 ctx.plugin_dir,
                 since=cutoff,
             )
@@ -230,8 +227,6 @@ def sync(conn, ctx):
             continue
         pages += group_pages
         upserted += group_rows
-        if group_cut:
-            truncated += 1
         sync_state.mark(conn, key)
         ran += 1
 
@@ -240,17 +235,7 @@ def sync(conn, ctx):
     if ran:
         sync_state.mark(conn, LAST_PASS_KEY, now)
         # The same numbers this pass logs, kept for the settings page.
-        sync_summary.record(conn, ran, pages, upserted, truncated, now)
-        if truncated:
-            log.info(
-                "Sync: {} group(s) hit the request limit of {}".format(
-                    truncated, page_budget
-                )
-            )
-            progress.message(
-                "{} group(s) hit the request limit; raise it or narrow the "
-                "recent range".format(truncated)
-            )
+        sync_summary.record(conn, ran, pages, upserted, now)
     progress.progress(1.0)
     log.info(
         "Sync: {} groups, {} pages, {} rows".format(ran, pages, upserted)
@@ -259,7 +244,6 @@ def sync(conn, ctx):
         "pages": pages,
         "upserted": upserted,
         "groups": ran,
-        "truncated": truncated,
         "owned": known["count"],
     }
 

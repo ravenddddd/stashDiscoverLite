@@ -20,8 +20,6 @@ import { Button } from "@/native/stash";
 import { runPluginTask } from "@/api/catalog";
 import { runPluginOp } from "@/api/plugin-op";
 import { discoverBridge } from "@/stores/discover-bridge";
-import type { BoxLike } from "@/config/boxes";
-import { savedSources } from "@/config/source-order";
 import { Setting, SettingSection } from "../fields/setting-section";
 import { NumberInput } from "../fields/number-input";
 import { Switch } from "./controls";
@@ -40,7 +38,6 @@ export interface SyncStatus {
     groups?: number;
     pages?: number;
     rows?: number;
-    truncated?: number;
   };
 }
 
@@ -52,8 +49,7 @@ export function SyncSection(): unknown {
     groups: number;
     pages: number;
     rows: number;
-    truncated: number;
-  }>({ groups: 0, pages: 0, rows: 0, truncated: 0 });
+  }>({ groups: 0, pages: 0, rows: 0 });
   const [busy, setBusy] = React.useState("");
   const [note, setNote] = React.useState("");
 
@@ -87,12 +83,11 @@ export function SyncSection(): unknown {
           groups: Number(value?.summary?.groups ?? 0),
           pages: Number(value?.summary?.pages ?? 0),
           rows: Number(value?.summary?.rows ?? 0),
-          truncated: Number(value?.summary?.truncated ?? 0),
         });
       })
       .catch(() => {
         setLastSync(0);
-        setSummary({ groups: 0, pages: 0, rows: 0, truncated: 0 });
+        setSummary({ groups: 0, pages: 0, rows: 0 });
       });
   }, []);
 
@@ -102,8 +97,7 @@ export function SyncSection(): unknown {
 
   const value = cfg ?? {};
   // Both read the registry's defaults; the page only decides layout.
-  const number = (key: "recentDays" | "syncRequestLimit") =>
-    settingNumber(value, key);
+  const number = (key: "recentDays") => settingNumber(value, key);
   const flag = (key: "syncEnabled"): boolean => settingBool(value, key);
 
   // A page load starts the process just after this section has asked for its
@@ -186,37 +180,16 @@ export function SyncSection(): unknown {
   const storedDays = number("recentDays");
   const rangeDays = storedDays > 0 ? storedDays : 30;
 
-  // The request limit is per enabled source and per kind; the example keeps
-  // the multiplication visible, and only when there is a source to multiply.
-  const sourceCount = savedSources(
-    value,
-    (discoverBridge().boxes?.() ?? []) as BoxLike[]
-  ).filter((entry) => entry.enabled).length;
-  const storedLimit = number("syncRequestLimit");
-  const requestLimit = storedLimit > 0 ? storedLimit : 10;
-  const limitExample = sourceCount
-    ? t("dp.sync.maxRequestsExample", {
-        sources: sourceCount,
-        limit: requestLimit,
-        total: sourceCount * 3 * requestLimit,
-      })
-    : "";
-
   return (
     <SettingSection heading={t("dp.sync.heading")} sub={t("dp.sync.scopeHint")}>
       <Setting
         heading={t("dp.sync.lastSync")}
         sub={
           summary.groups
-            ? [
-                t("dp.sync.lastSummary", {
-                  requests: summary.pages,
-                  rows: summary.rows,
-                }),
-                summary.truncated ? t("dp.sync.truncated") : "",
-              ]
-                .filter(Boolean)
-                .join("；")
+            ? t("dp.sync.lastSummary", {
+                requests: summary.pages,
+                rows: summary.rows,
+              })
             : undefined
         }
       >
@@ -230,18 +203,6 @@ export function SyncSection(): unknown {
           value={String(rangeDays)}
           onApply={(next) => save("recentDays", String(next > 0 ? next : 30))}
           unit={t("dp.unit.days")}
-        />
-      </Setting>
-      <Setting
-        heading={t("dp.sync.maxRequests")}
-        sub={[t("dp.sync.maxRequestsHint"), limitExample]
-          .filter(Boolean)
-          .join("\n")}
-      >
-        <NumberInput
-          value={String(requestLimit)}
-          onApply={(next) => save("syncRequestLimit", next)}
-          unit={t("dp.unit.requests")}
         />
       </Setting>
       <Setting heading={t("dp.sync.enabled")} sub={t("dp.sync.enabledHint")}>

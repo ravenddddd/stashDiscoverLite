@@ -18,7 +18,6 @@ import { pageState } from "@/features/discover/state";
 import { SettingsView } from "@/features/settings/page";
 
 const runPluginOp = vi.hoisted(() => vi.fn());
-const syncStatus = vi.hoisted(() => ({ truncated: 0 }));
 
 vi.mock("@/api/plugin-op", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/plugin-op")>();
@@ -29,7 +28,6 @@ beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
   resetPluginSettingsCache();
-  syncStatus.truncated = 0;
   runPluginOp.mockReset();
   runPluginOp.mockImplementation((args: { op?: string }) => {
     if (args?.op === "sync.daemon") {
@@ -46,7 +44,6 @@ beforeEach(() => {
           groups: 2,
           pages: 3,
           rows: 4,
-          truncated: syncStatus.truncated,
         },
       });
     }
@@ -324,35 +321,6 @@ describe("renderSettings", () => {
     expect(content.textContent).toContain("3 requests · 4 scenes");
   });
 
-  it("warns when the last sync hit the request limit", async () => {
-    syncStatus.truncated = 1;
-    stubSettings({});
-    const content = await renderSettled();
-    expect(content.textContent).toContain("3 requests · 4 scenes");
-    expect(content.textContent).toContain("hit the request limit");
-  });
-
-  it("defaults the request limit to ten and writes a change", async () => {
-    stubSettings({});
-    const content = await renderSettled();
-    const row = settingRow(content, "Max requests");
-    expect(row).toBeDefined();
-    const input = row?.querySelector("input[type=number]") as HTMLInputElement;
-    expect(input.value).toBe("10");
-    await act(async () => {
-      fireEvent.change(input, { target: { value: "25" } });
-      fireEvent.blur(input);
-      for (let i = 0; i < 6; i += 1) await Promise.resolve();
-    });
-    expect(
-      fetchBodies().some(
-        (body) =>
-          body.includes("configurePlugin") &&
-          body.includes('"syncRequestLimit":25')
-      )
-    ).toBe(true);
-  });
-
   it("turns a zero recent range into the default", async () => {
     stubSettings({});
     const content = await renderSettled();
@@ -375,8 +343,8 @@ describe("renderSettings", () => {
   });
 
   it("puts the subscription sync rows in reading order", async () => {
-    // What happened, then the three knobs, then the switch, then the process
-    // and the manual actions.
+    // What happened, then the window, then the switch, then the manual
+    // actions.
     stubSettings({});
     const content = await renderSettled();
     const section = [...content.querySelectorAll(".setting-section")].find(
@@ -388,7 +356,6 @@ describe("renderSettings", () => {
     expect(order).toEqual([
       "Last sync",
       "Recent range",
-      "Max requests",
       "Sync subscriptions in the background",
       "Sync now",
     ]);
@@ -445,22 +412,6 @@ describe("renderSettings", () => {
           body.includes('"entityRefreshHours":12')
       )
     ).toBe(true);
-  });
-
-  it("shows the multiplication for the configured sources", async () => {
-    // The formula is an example, not a promise: all kinds in use and every
-    // group at the cap. It only appears when there is a source to multiply.
-    pageState.boxes = [
-      { endpoint: "https://a.test/graphql" },
-      { endpoint: "https://b.test/graphql" },
-    ] as never;
-    const content = render();
-    expect(content.textContent).toContain("2 × 3 × 10 = 60 requests");
-    // The example sits on its own line under the scope sentence.
-    const row = settingRow(content, "Max requests");
-    expect(row?.querySelector(".sub-heading")?.textContent).toContain(
-      "\nWith the current 2 sources"
-    );
   });
 
   it("queues a forced sync from the row", async () => {

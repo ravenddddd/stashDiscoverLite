@@ -72,6 +72,9 @@ v42 adds `request_results`, the hand-off between a caller outside a Stash job
 and the one-request task it submits. The row is short-lived: the caller reads
 and deletes it, and old rows are pruned.
 
+v43 drops `sync_summary.truncated_count`: the subscription walk no longer has
+a request budget, so nothing can be cut off by it.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
@@ -79,7 +82,7 @@ import json
 import os
 import sqlite3
 
-SCHEMA_VERSION = 42
+SCHEMA_VERSION = 43
 
 _TABLES = (
     "scenes",
@@ -189,8 +192,7 @@ CREATE TABLE IF NOT EXISTS sync_summary (
   at INTEGER NOT NULL DEFAULT 0,
   groups_count INTEGER NOT NULL DEFAULT 0,
   pages_count INTEGER NOT NULL DEFAULT 0,
-  rows_count INTEGER NOT NULL DEFAULT 0,
-  truncated_count INTEGER NOT NULL DEFAULT 0
+  rows_count INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS source_caps (
@@ -797,6 +799,37 @@ def _migrate_v42(conn):
     _create(conn)
 
 
+def _migrate_v43(conn):
+    """v43 drops `sync_summary.truncated_count`: the request cap is gone.
+
+    `_create` builds the table without the column on a fresh database. An
+    existing table is rebuilt, not altered in place: `DROP COLUMN` is not on
+    every SQLite a host may run, and the summary is a single row.
+    """
+    _create(conn)
+    columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(sync_summary)")
+    }
+    if "truncated_count" not in columns:
+        return
+    conn.execute(
+        "CREATE TABLE sync_summary_new ("
+        " id INTEGER PRIMARY KEY CHECK (id = 1),"
+        " at INTEGER NOT NULL DEFAULT 0,"
+        " groups_count INTEGER NOT NULL DEFAULT 0,"
+        " pages_count INTEGER NOT NULL DEFAULT 0,"
+        " rows_count INTEGER NOT NULL DEFAULT 0)"
+    )
+    conn.execute(
+        "INSERT INTO sync_summary_new"
+        "(id, at, groups_count, pages_count, rows_count)"
+        " SELECT id, at, groups_count, pages_count, rows_count"
+        " FROM sync_summary"
+    )
+    conn.execute("DROP TABLE sync_summary")
+    conn.execute("ALTER TABLE sync_summary_new RENAME TO sync_summary")
+
+
 def _migrate_v41(conn):
     """v41 adds `stream_state.head_id`, the last head walk's first row.
 
@@ -901,6 +934,7 @@ MIGRATIONS = (
     (40, _migrate_v40),
     (41, _migrate_v41),
     (42, _migrate_v42),
+    (43, _migrate_v43),
 )
 
 

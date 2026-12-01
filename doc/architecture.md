@@ -75,12 +75,11 @@ runPluginTask(plugin_id, task_name: "Sync" | "Scan", args_map)
 ```
 
 - `Sync` reads the subscriptions (a custom field on performers, studios and —
-  since v23 — tags) and refreshes the due `(endpoint, kind)` group's two
-  windows: the **released** scenes since the cutoff (`recentDays`, dated below
-  tomorrow) and the **upcoming** pre-orders (dated after today), each with the
-  same page budget (`syncRequestLimit`). A pre-order therefore no longer spends
-  the released walk's requests; the released walk's success is what advances
-  the group's clock, and a window that fails is logged and retried next pass.
+  since v23 — tags) and refreshes each due `(endpoint, kind)` group's recent
+  window: the source is asked for scenes dated after the cutoff (`recentDays`)
+  in one date-filtered walk, which also returns upcoming pre-orders because
+  their dates are in the future. There is no page budget: the walk stops at
+  the window's short page. A group that fails is logged and retried next pass.
   It refreshes the ownership mirror first. No walk of individual entities, no
   cursor: every run starts at page 1. The rows are ordinary catalogue rows; the
   subscription scope is a read-time filter, not a mark (v22). All the subscribed
@@ -115,12 +114,9 @@ whether a finished row is queued by itself. Its liveness and the sync worker's
 are separate rows (`heartbeat:sync`, `heartbeat:media`), which is what the
 settings page reports.
 
-Each group's walk is capped by the max-requests setting (one request per page); a group cut
-off by that cap while the recent range still had more is counted in
-`sync_summary.truncated_count` and shown on the settings page. The cap is a
-safety valve, not a schedule: `Scan` is what fills a gap deeper than it. A
-`Sync` run can be forced (`force: true`), which ignores a group's clock but
-still respects the range and the cap.
+A group's walk has no request cap: the `recentDays` window is its bound, and
+`Scan` is what fills a gap deeper than it. A `Sync` run can be forced
+(`force: true`), which ignores a group's clock but still respects the range.
 
 ## 7. Reading
 

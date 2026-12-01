@@ -516,28 +516,6 @@ class TaskTest(unittest.TestCase):
         finally:
             conn.close()
 
-    def test_sync_marks_a_group_cut_by_the_request_limit(self):
-        # A full page with nothing older than the window: the budget is what
-        # stopped the walk, so the group is reported as truncated.
-        from backend.store import sync_summary
-
-        full = page(*["s{}".format(i) for i in range(100)])
-        result = self.run_task(
-            tasks.sync,
-            subscriptions=[
-                {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"}
-            ],
-            pages=[full],
-            config={"syncRequestLimit": "1"},
-        )
-        self.assertEqual(result["truncated"], 1)
-        conn = self.connect()
-        try:
-            summary = sync_summary.read(conn)
-        finally:
-            conn.close()
-        self.assertEqual(summary["truncated"], 1)
-
     def test_sync_treats_a_zero_range_as_the_default(self):
         # There is no unlimited range: a zero (or junk) stored value takes the
         # default 30 days. The cutoff is the query's date floor (a wider

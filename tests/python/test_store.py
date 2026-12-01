@@ -859,9 +859,10 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(version, schema.SCHEMA_VERSION)
         self.assertIn("sync_summary", names)
 
-    def test_a_v29_summary_gains_the_truncated_column(self):
-        # v30 adds one column; the table already exists, so only a step that
-        # inspects the columns can add it.
+    def test_a_v29_summary_loses_the_retired_column(self):
+        # v43 rebuilt the table without `truncated_count`: a v29 database
+        # gains the column in v30 and loses it again in v43. The old row's
+        # counts are copied across the rebuild.
         self.run_op("decisions.list")
         conn = self.connect()
         try:
@@ -874,6 +875,11 @@ class StoreTest(unittest.TestCase):
                 " pages_count INTEGER NOT NULL DEFAULT 0,"
                 " rows_count INTEGER NOT NULL DEFAULT 0)"
             )
+            conn.execute(
+                "INSERT INTO sync_summary"
+                "(id, at, groups_count, pages_count, rows_count)"
+                " VALUES(1, 5, 2, 3, 4)"
+            )
             conn.execute("PRAGMA user_version = 29")
             conn.commit()
         finally:
@@ -884,11 +890,16 @@ class StoreTest(unittest.TestCase):
             columns = {
                 row[1] for row in conn.execute("PRAGMA table_info(sync_summary)")
             }
+            row = conn.execute(
+                "SELECT at, groups_count, pages_count, rows_count"
+                " FROM sync_summary"
+            ).fetchone()
             version = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
         self.assertEqual(version, schema.SCHEMA_VERSION)
-        self.assertIn("truncated_count", columns)
+        self.assertNotIn("truncated_count", columns)
+        self.assertEqual(tuple(row), (5, 2, 3, 4))
 
     def test_a_v27_mirror_gains_the_local_id_column(self):
         # v27 shipped its table without `local_id` for a few development
@@ -2307,7 +2318,7 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(result["at"], 5000)
         self.assertEqual(
             result["summary"],
-            {"at": 5000, "groups": 2, "pages": 3, "rows": 4, "truncated": 0},
+            {"at": 5000, "groups": 2, "pages": 3, "rows": 4},
         )
 
     def test_sync_status_falls_back_to_the_oldest_group(self):

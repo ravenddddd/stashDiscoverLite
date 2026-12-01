@@ -100,17 +100,15 @@ group is due; nothing else schedules crawl work.
 
 ```sql
 sync_summary(id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER,
-             groups_count INTEGER, pages_count INTEGER, rows_count INTEGER,
-             truncated_count INTEGER)
+             groups_count INTEGER, pages_count INTEGER, rows_count INTEGER)
 ```
 
 One row, replaced by each `Sync` pass that refreshed at least one group — the
-same counts the task logs. `truncated_count` (v30) counts the groups whose
-walk stopped at the request budget while the recent range still had more; that
-gap is invisible in the other numbers, so the settings page warns from it. A
-pass with nothing due leaves the row alone, like the `last` clock in
-`sync_state`; the page reads it beside that clock so "2 hours ago" can say what
-those two hours produced.
+same counts the task logs. v43 dropped `truncated_count`, which counted groups
+cut off by the retired request budget; a database from v30–v42 is rebuilt
+without it. A pass with nothing due leaves the row alone, like the `last`
+clock in `sync_state`; the page reads it beside that clock so "2 hours ago"
+can say what those two hours produced.
 
 ### request_results (v42) — one request task's answer
 
