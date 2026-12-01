@@ -150,8 +150,8 @@ def sync_status(conn, payload, _plugin_dir=None, stash=None):
     """The page-open due check: is the subscription feed due?
 
     `syncEnabled` governs the heartbeat only. Opening a Stash page still asks
-    this and dispatches `Sync` itself, so a default install keeps the feed
-    fresh while someone is using Stash (doc/architecture.md §7.3).
+    this for the backend-health check, but only the Discover page dispatches
+    `Sync` from the answer; browsing the library does not start a crawl.
     """
     from ..store import db, sync_state, sync_summary
 

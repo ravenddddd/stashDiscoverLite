@@ -45,6 +45,7 @@ import { ensureTabInjected } from "@/features/tab/ui/inject";
 import { renderTabContent } from "@/features/tab/ui/render";
 import { setTabViewHandlers } from "@/features/tab/state/tab-view";
 import { isPerformerPath } from "./features/tab/route";
+import { isDiscoverPath } from "./features/discover/route";
 import { isMissingPython, runPluginOp } from "@/api/plugin-op";
 import { runPluginTask, syncStatus } from "@/api/catalog";
 import {
@@ -97,15 +98,22 @@ export function installPlugin(): void {
   // Stash's toast hook, reached through a patched bridge inside ToastProvider.
   installToastBridge();
 
-  // One store op answers whether the Python half exists, and it is the same
-  // call that notices a due Sync: the probe costs nothing extra. The entity
-  // page UI installs only after it answers, so a missing interpreter leaves
-  // the native pages untouched and the plugin page shows BackendMissing.
+  // One store op answers whether the Python half exists; the probe costs
+  // nothing extra and runs on every page. The entity page UI installs only
+  // after it answers, so a missing interpreter leaves the native pages
+  // untouched and the plugin page shows BackendMissing.
+  //
+  // Only the Discover page dispatches a due Sync from the page load: the
+  // reader is there looking at the feed. A browse of the library should not
+  // start a crawl behind their back; the resident worker still does, when
+  // the reader left it on.
   const ready = syncStatus().then(
     (status) => {
       installBackendUiSafely();
       setBackendHealth("ok");
-      if (status?.due) void runPluginTask("Sync");
+      if (status?.due && isDiscoverPath(window.location.pathname)) {
+        void runPluginTask("Sync");
+      }
       return status;
     },
     (error: unknown) => {

@@ -18,9 +18,21 @@ import {
   viewFromPath,
   viewHref,
 } from "@/features/discover/page";
+import { isDiscoverPath } from "@/features/discover/route";
 import { pageState } from "@/features/discover/state";
 
 describe("the Discover page's address", () => {
+  it("knows the page and its views, with or without a base path", () => {
+    expect(isDiscoverPath("/plugins/stashDiscoverLite")).toBe(true);
+    expect(isDiscoverPath("/plugins/stashDiscoverLite/")).toBe(true);
+    expect(isDiscoverPath("/plugins/stashDiscoverLite/films")).toBe(true);
+    expect(isDiscoverPath("/stash/plugins/stashDiscoverLite/overview")).toBe(
+      true
+    );
+    expect(isDiscoverPath("/scenes/123")).toBe(false);
+    expect(isDiscoverPath("/plugins/stashDiscoverLiteExtra")).toBe(false);
+  });
+
   it("reads a view from the path", () => {
     expect(viewFromPath("/plugins/stashDiscoverLite")).toBe("overview");
     expect(viewFromPath("/plugins/stashDiscoverLite/")).toBe("overview");
