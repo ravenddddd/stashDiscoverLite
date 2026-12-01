@@ -56,6 +56,7 @@ const OP_LABEL_KEYS: Record<string, string> = {
   findPerformer: "dp.stats.op.findPerformer",
   findStudio: "dp.stats.op.findStudio",
   findTag: "dp.stats.op.findTag",
+  version: "dp.stats.op.version",
 };
 
 const CALLER_LABEL_KEYS: Record<string, string> = {
@@ -64,6 +65,7 @@ const CALLER_LABEL_KEYS: Record<string, string> = {
   "box.studio": "dp.stats.caller.studio",
   "box.tag": "dp.stats.caller.tag",
   "box.refresh_scene": "dp.stats.caller.refresh",
+  "sources.list": "dp.stats.caller.sources",
   "task sync": "dp.stats.caller.sync",
   "task scan": "dp.stats.caller.scan",
 };

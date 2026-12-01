@@ -67,6 +67,16 @@ vi.mock("@/api/stats", () => {
           returned: 591,
           total: 1234,
         },
+        {
+          op: "version",
+          requests: 2,
+          errors: 0,
+          avg_duration_ms: 50,
+          avg_per_page: null,
+          avg_returned: null,
+          returned: 0,
+          total: 0,
+        },
       ],
       by_caller: [
         {
@@ -75,6 +85,13 @@ vi.mock("@/api/stats", () => {
           errors: 0,
           returned: 500,
           bytes: 4096,
+        },
+        {
+          caller: "sources.list",
+          requests: 1,
+          errors: 0,
+          returned: 0,
+          bytes: 0,
         },
       ],
     };
@@ -191,6 +208,12 @@ describe("RequestStatsSection", () => {
     );
     expect(container.querySelector('[title="task sync"]')?.textContent).toBe(
       "Background sync"
+    );
+    expect(container.querySelector('[title="version"]')?.textContent).toBe(
+      "Version check"
+    );
+    expect(container.querySelector('[title="sources.list"]')?.textContent).toBe(
+      "Source list"
     );
   });
 
