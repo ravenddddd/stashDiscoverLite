@@ -122,6 +122,20 @@ class TagSource:
         return 5 if len(ids) > 1 else 2
 
 
+class CountingStash:
+    """Counts the reads the ownership and entity mirrors make."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def database_path(self):
+        self.calls += 1
+        return ""
+
+    def config(self):
+        return {}
+
+
 class StreamTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -648,6 +662,50 @@ class StreamTest(unittest.TestCase):
         # The stored page still answers the head; the point is that it was
         # the store, not the source.
         self.assertEqual(len(cold["scenes"]), 40)
+
+    def test_a_quick_read_skips_the_mirrors_and_the_source(self):
+        # The page's first paint: one read of what is stored, with no
+        # ownership refresh, no entity refresh and no source walk — even
+        # though the stream's clock has run out.
+        source = FakeSource()
+        self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)
+        self.age("latest", 48)
+        source.calls = []
+        stash = CountingStash()
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "latest",
+                "limit": 40,
+                "missing_only": True,
+                "quick": True,
+            },
+            source,
+            stash=stash,
+        )
+        self.assertEqual(source.calls, [])
+        self.assertEqual(stash.calls, 0)
+        self.assertFalse(result["refreshed"])
+        self.assertEqual(len(result["scenes"]), 40)
+
+    def test_a_missing_read_still_refreshes_both_mirrors(self):
+        # The control for the quick read: without the flag, the same read
+        # reads Stash's database for the ownership and entity mirrors.
+        source = FakeSource()
+        self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)
+        source.calls = []
+        stash = CountingStash()
+        self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "latest",
+                "limit": 40,
+                "missing_only": True,
+            },
+            source,
+            stash=stash,
+        )
+        self.assertEqual(stash.calls, 2)
 
     def test_a_cache_only_latest_read_keeps_to_the_stored_window(self):
         # The latest stream stored page 1 (100 rows). Another read left one

@@ -371,9 +371,15 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     # already resolved above, so it is handed over rather than fetched again.
     from ..store import criteria as criteria_filter
 
+    # The page's first paint: answer from the rows the store already holds and
+    # skip everything that makes them fresh — the ownership and entity
+    # mirrors, and the source head walk. The normal read that follows this one
+    # refreshes them; this one has to stay a single SELECT so the reader sees
+    # the list at once instead of a spinner.
+    quick = payload.get("quick") is True
     wants_owned = criteria_filter.owned_requested(payload.get("criteria"))
     owned_state = None
-    if payload.get("missing_only") is True or wants_owned:
+    if not quick and (payload.get("missing_only") is True or wants_owned):
         owned_state = owned.refresh(
             conn,
             {
@@ -392,8 +398,8 @@ def stream(conn, payload, plugin_dir=None, stash=None):
 
     # Cache-only lists never read the source: no head refresh, no missing
     # pages. They answer from what the store already holds, and the pager's
-    # reach follows those rows.
-    cached_only = payload.get("cached_only") is True
+    # reach follows those rows. A quick read is one of them by definition.
+    cached_only = payload.get("cached_only") is True or quick
     # Criteria are local filters over stored rows, so asking for one is asking
     # for a cache-only read whether or not the page said so: a source page is
     # filled without knowing about them, and filtering it afterwards would

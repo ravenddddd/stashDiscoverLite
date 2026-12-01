@@ -34,6 +34,11 @@ export interface PageActions {
    * comes from the list's page number, so `force` re-reads it after a turn.
    */
   loadDataset?(key: string, force?: boolean): Promise<void>;
+  /**
+   * Re-read one dataset while its rows stay on screen: the retry beside a
+   * failed background refresh, and what the page does after `Sync` runs.
+   */
+  refreshDataset?(key: string): void;
   /** Start loading whatever the current view needs. */
   ensureViewData(): void;
   /** Open the performer-filter view for a group of new releases. */

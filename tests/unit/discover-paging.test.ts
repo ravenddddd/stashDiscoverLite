@@ -22,6 +22,7 @@ beforeEach(() => {
   pageState.d = {};
   pageState.err = {};
   pageState.loading = {};
+  pageState.refreshing = {};
   pageState.ceilings = {};
   pageState.page = 1;
   getLatestData.mockResolvedValue({ fetchedAt: 1, items: [] });
@@ -105,9 +106,11 @@ describe("the reads a page turn runs", () => {
 
   it("does not re-read a window it already has", async () => {
     await loadDataset("newest");
+    // The cold read is two calls (the quick first paint and the fresh read).
+    const reads = getLatestData.mock.calls.length;
     await loadDataset("newest");
 
-    expect(getLatestData).toHaveBeenCalledTimes(1);
+    expect(getLatestData.mock.calls.length).toBe(reads);
   });
 });
 

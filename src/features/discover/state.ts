@@ -39,6 +39,13 @@ export interface PageState {
   /** Per-dataset failures; a retry clears the entry. */
   err: Record<string, unknown>;
   loading: Record<string, unknown>;
+  /**
+   * Per-dataset re-reads that keep their rows on screen: the quick first
+   * paint while the fresh read lands, a background refresh after `Sync`, and
+   * the reader's retry after a failed one. The status line says "refreshing"
+   * instead of drawing the loading panel.
+   */
+  refreshing: Record<string, unknown>;
   /** Latest fetch progress, for the loading line. */
   progress: { done: number; total: number } | null;
   /** Newest fetch, for the header's relative time. */
@@ -134,6 +141,7 @@ export const pageState: PageState = {
   d: {},
   err: {},
   loading: {},
+  refreshing: {},
   progress: null,
   search: "",
   searchRun: 0,

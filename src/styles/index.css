@@ -2088,6 +2088,11 @@ div.react-datepicker .react-datepicker__triangle { display: none; }
   transform: translateY(-50%);
   white-space: nowrap;
 }
+/* The retry beside a failed refresh sits on the same line as the sentence. */
+.sdl-toolbar-status .sdl-note-retry {
+  margin-left: 6px;
+  vertical-align: middle;
+}
 /* Once the centred controls reach the edge there is no room for it; the list
  * it describes is still there. */
 @media (max-width: 1050px) {

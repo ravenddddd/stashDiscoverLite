@@ -51,6 +51,11 @@ export interface CatalogScenesQuery {
   q?: string;
   limit?: number;
   offset?: number;
+  /**
+   * Answer from the stored rows only: no ownership or entity mirror refresh.
+   * The page's first paint; the normal read follows and replaces it.
+   */
+  quick?: boolean;
 }
 
 export interface CatalogScenesResult {
@@ -90,6 +95,7 @@ export async function catalogScenes(
       criteria: query.criteria,
       limit: query.limit,
       offset: query.offset,
+      quick: query.quick === true,
     },
   });
 }
@@ -130,6 +136,11 @@ export interface CatalogStreamQuery {
   criteria?: Record<string, unknown>;
   /** Start the stream over (the manual refresh). */
   reset?: boolean;
+  /**
+   * Answer from the stored rows only: no ownership or entity mirror refresh,
+   * no source head walk. The page's first paint; the normal read follows.
+   */
+  quick?: boolean;
 }
 
 export interface CatalogStreamResult {
@@ -217,6 +228,7 @@ export async function catalogStream(
       q: query.q,
       criteria: query.criteria,
       reset: query.reset === true,
+      quick: query.quick === true,
       owned_entity: query.ownedEntity
         ? {
             kind: query.ownedEntity.kind,

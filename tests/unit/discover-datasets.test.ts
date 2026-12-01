@@ -222,6 +222,7 @@ describe("getDiscoverData", () => {
       missingOnly: true,
       excludeWanted: true,
       limit: 200,
+      quick: false,
     });
     expect(result.fromCache).toBe("store");
     expect(result.linked).toHaveLength(1);
@@ -270,6 +271,7 @@ describe("getTrendingData", () => {
       excludeWanted: true,
       includeUpcoming: false,
       cachedOnly: false,
+      quick: false,
     });
     expect(result.fromCache).toBe("store");
     expect(result.items.map((item) => item.hasLocalPerformer)).toEqual([
@@ -309,8 +311,36 @@ describe("getLatestData", () => {
       excludeWanted: true,
       includeUpcoming: false,
       cachedOnly: false,
+      quick: false,
     });
     expect(result.items).toHaveLength(1);
+  });
+
+  it("does not wait for the library read on a quick paint", async () => {
+    const loadLinked = vi.fn(() => Promise.resolve(linked));
+    configure({ loadLinked });
+    catalogStream.mockResolvedValue(streamResult([sceneRow]));
+
+    const result = await getLatestData({ quick: true });
+
+    expect(loadLinked).not.toHaveBeenCalled();
+    // The badge arrives with the fresh read, not the first paint.
+    expect(result.items[0]?.hasLocalPerformer).toBe(false);
+  });
+
+  it("forwards the quick flag to both stored reads", async () => {
+    catalogStream.mockResolvedValue(streamResult([sceneRow]));
+    catalogScenes.mockResolvedValue({ count: 1, scenes: [sceneRow] });
+
+    await getLatestData({ quick: true });
+    await getCachedData({ quick: true });
+
+    expect(catalogStream).toHaveBeenCalledWith(
+      expect.objectContaining({ quick: true })
+    );
+    expect(catalogScenes).toHaveBeenCalledWith(
+      expect.objectContaining({ quick: true })
+    );
   });
 
   it("asks for the window it is given, and keeps the counters", async () => {

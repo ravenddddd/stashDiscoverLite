@@ -1,0 +1,184 @@
+// @vitest-environment jsdom
+/**
+ * The page's read orchestration: the quick first paint, the fresh read that
+ * replaces it, the background refresh that keeps its rows, and the failure
+ * that says why beside them.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const datasets = vi.hoisted(() => ({
+  getDiscoverData: vi.fn(),
+  getLatestData: vi.fn(),
+  getTrendingData: vi.fn(),
+  getTrendingPerformers: vi.fn(),
+  getCachedPerformers: vi.fn(),
+  getCachedData: vi.fn(),
+  getSourceSearch: vi.fn(),
+}));
+vi.mock("@/features/discover/data/datasets", () => datasets);
+
+const toastApi = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock("@/ui/toast", () => ({
+  toast: (...args: unknown[]) => toastApi.toast(...args),
+}));
+
+import { loadDataset, refreshDataset } from "@/features/discover/page-data";
+import { pageState } from "@/features/discover/state";
+
+function deferred<T = unknown>(): {
+  promise: Promise<T>;
+  resolve(value: T): void;
+  reject(error: unknown): void;
+} {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+/** Let the microtask queue run the `.then` handlers. */
+async function flush(): Promise<void> {
+  for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
+}
+
+function window(count: number): Record<string, unknown> {
+  return {
+    items: Array.from({ length: count }, (_, index) => ({ index })),
+    offset: 0,
+    limit: 40,
+    count,
+    total: count,
+    stored: count,
+  };
+}
+
+beforeEach(() => {
+  pageState.d = {};
+  pageState.err = {};
+  pageState.loading = {};
+  pageState.refreshing = {};
+  pageState.page = 1;
+  pageState.sortKey = "date";
+  pageState.sortDir = "desc";
+  pageState.sortSeed = 0;
+  pageState.search = "";
+  pageState.ceilings = {};
+  localStorage.clear();
+  toastApi.toast.mockClear();
+  for (const fn of Object.values(datasets)) fn.mockReset();
+});
+
+describe("the quick first paint", () => {
+  it("paints the stored rows while the fresh read is still running", async () => {
+    const quick = deferred();
+    const fresh = deferred();
+    datasets.getLatestData
+      .mockImplementationOnce(() => quick.promise)
+      .mockImplementationOnce(() => fresh.promise);
+
+    const read = loadDataset("newest");
+    // The quick read is the first call and asks for the store's own answer.
+    expect(datasets.getLatestData.mock.calls[0]?.[0]).toMatchObject({
+      quick: true,
+    });
+    expect(datasets.getLatestData.mock.calls[1]?.[0]).toMatchObject({
+      quick: false,
+    });
+
+    quick.resolve(window(40));
+    await flush();
+    expect(pageState.d.newest).toMatchObject({ count: 40 });
+    expect(pageState.refreshing.newest).toBe(true);
+    expect(pageState.loading.newest).toBe(false);
+
+    fresh.resolve(window(90));
+    await read;
+    expect(pageState.d.newest).toMatchObject({ count: 90 });
+    expect(pageState.refreshing.newest).toBe(false);
+  });
+
+  it("drops the quick answer once the fresh read has landed", async () => {
+    const quick = deferred();
+    const fresh = deferred();
+    datasets.getLatestData
+      .mockImplementationOnce(() => quick.promise)
+      .mockImplementationOnce(() => fresh.promise);
+
+    const read = loadDataset("newest");
+    fresh.resolve(window(90));
+    await read;
+    expect(pageState.d.newest).toMatchObject({ count: 90 });
+
+    quick.resolve(window(40));
+    await flush();
+    // The fresh answer is the state's; the older quick one must not replace it.
+    expect(pageState.d.newest).toMatchObject({ count: 90 });
+    expect(pageState.refreshing.newest).toBe(false);
+  });
+
+  it("does not paint an empty quick window", async () => {
+    const fresh = deferred();
+    datasets.getLatestData
+      .mockImplementationOnce(() => Promise.resolve(window(0)))
+      .mockImplementationOnce(() => fresh.promise);
+
+    const read = loadDataset("newest");
+    await flush();
+    // An empty list flashing before the real one is worse than the spinner.
+    expect(pageState.d.newest).toBeUndefined();
+    expect(pageState.loading.newest).toBe(true);
+
+    fresh.resolve(window(40));
+    await read;
+    expect(pageState.d.newest).toMatchObject({ count: 40 });
+  });
+});
+
+describe("the background refresh", () => {
+  it("keeps the rows and reports that it is refreshing", async () => {
+    pageState.d.newest = window(40);
+    const fresh = deferred();
+    datasets.getLatestData.mockImplementationOnce(() => fresh.promise);
+
+    const read = loadDataset("newest", true, true);
+    expect(pageState.loading.newest).toBe(false);
+    expect(pageState.refreshing.newest).toBe(true);
+    expect(pageState.d.newest).toMatchObject({ count: 40 });
+
+    fresh.resolve(window(90));
+    await read;
+    expect(pageState.d.newest).toMatchObject({ count: 90 });
+    expect(pageState.refreshing.newest).toBe(false);
+  });
+
+  it("keeps the rows after a failure and says why once", async () => {
+    pageState.d.newest = window(40);
+    datasets.getLatestData.mockImplementation(() =>
+      Promise.reject(new Error("source down"))
+    );
+
+    await loadDataset("newest", true, true);
+    expect(pageState.d.newest).toMatchObject({ count: 40 });
+    expect(pageState.refreshing.newest).toBe(false);
+    expect(pageState.err.newest).toBeInstanceOf(Error);
+    expect(toastApi.toast).toHaveBeenCalledTimes(1);
+
+    // A second failure within ten seconds does not toast again.
+    await loadDataset("newest", true, true);
+    expect(toastApi.toast).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-reads one key from the retry", () => {
+    pageState.d.newest = window(40);
+    datasets.getLatestData.mockImplementation(
+      () => new Promise(() => undefined)
+    );
+
+    refreshDataset("newest");
+    expect(pageState.refreshing.newest).toBe(true);
+    expect(pageState.loading.newest).toBe(false);
+  });
+});

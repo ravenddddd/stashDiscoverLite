@@ -15,11 +15,22 @@ export function listNoteText(input: {
   cached: number;
   /** When the head was confirmed; 0 when it never was. */
   confirmedAt?: number;
+  /**
+   * What is happening to the list right now: a re-read that keeps its rows
+   * (`refreshing`) or one that failed (`failed`). The age of the head is not
+   * worth saying in either — the reader wants to know the list is moving.
+   */
+  phase?: "refreshing" | "failed";
 }): string {
-  const confirmed = input.confirmedAt
-    ? t("dp.pager.confirmed", { age: ageText(Date.now() - input.confirmedAt) })
-    : t("dp.pager.unconfirmed");
-  return [t("dp.pager.cached", { cached: input.cached }), confirmed].join(
-    " · "
-  );
+  const second =
+    input.phase === "refreshing"
+      ? t("dp.pager.refreshing")
+      : input.phase === "failed"
+        ? t("dp.pager.refreshFailed")
+        : input.confirmedAt
+          ? t("dp.pager.confirmed", {
+              age: ageText(Date.now() - input.confirmedAt),
+            })
+          : t("dp.pager.unconfirmed");
+  return [t("dp.pager.cached", { cached: input.cached }), second].join(" · ");
 }

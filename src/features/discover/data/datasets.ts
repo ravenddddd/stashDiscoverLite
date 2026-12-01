@@ -202,7 +202,11 @@ interface DiscoverBase {
 /** What a caller may pass to any dataset entry point. */
 export interface DatasetOptions {
   force?: boolean;
-  noStale?: boolean;
+  /**
+   * The page's first paint: answer from the stored rows only (no ownership
+   * mirror refresh, no source walk). The normal read follows and replaces it.
+   */
+  quick?: boolean;
   onProgress?: ((done: number, total: number) => void) | null;
   perPage?: number;
   /** The window a streamed list is read with (see `page-data`). */
@@ -413,6 +417,20 @@ function loadLinked(host: string, endpoints: readonly string[] | null) {
     });
 }
 
+/**
+ * The local library read behind a dataset.
+ *
+ * A quick first paint skips it: the list is about the source's rows, and the
+ * badges and co-star groups it would add arrive with the fresh read. Waiting
+ * for the whole performer library is what made the "instant" paint slow.
+ */
+function linkedFor(
+  opts: DatasetOptions,
+  load: () => Promise<LinkedPerformer[]>
+): Promise<LinkedPerformer[]> {
+  return opts.quick === true ? Promise.resolve([]) : load();
+}
+
 function buildResult(
   base: DiscoverBase,
   linked: LinkedPerformer[],
@@ -454,7 +472,7 @@ export function getDiscoverData(
   opts = opts || {};
   return resolveBase().then((base) => {
     const host = base.source.host;
-    return loadLinked(host, null).then((linked) =>
+    return linkedFor(opts, () => loadLinked(host, null)).then((linked) =>
       catalogScenes({
         endpoint: base.source.endpoint,
         // The subscription scope is resolved by the server (Stash's custom
@@ -472,6 +490,7 @@ export function getDiscoverData(
         // and the address say "filtered" while the rows ignore it.
         criteria: base.criteria,
         limit: DISCOVER_FILM_LIMIT,
+        quick: opts.quick === true,
       }).then((result) => {
         opts.onProgress?.(1, 1);
         return buildResult(base, linked, result?.scenes ?? []);
@@ -499,7 +518,7 @@ function getStreamData(
   return resolveBase().then((base) => {
     const source = base.source;
     return Promise.all([
-      requireDeps().loadLinked([source.endpoint]),
+      linkedFor(opts, () => requireDeps().loadLinked([source.endpoint])),
       catalogStream({
         endpoint: source.endpoint,
         stream,
@@ -513,6 +532,9 @@ function getStreamData(
         // pre-order, and "hide unreleased" means the same thing there.
         includeUpcoming: base.includeUpcoming,
         cachedOnly: base.cacheOnly,
+        // A quick read is answered from stored rows only; the server skips
+        // the mirrors and the head walk for it.
+        quick: opts.quick === true,
         // A cache-only list reads stored rows in the chosen order. The
         // ranking takes a direction even when it is served from the store
         // without a source walk (`hot` reversed).
@@ -589,7 +611,7 @@ export function getCachedData(
   return resolveBase().then((base) => {
     const source = base.source;
     return Promise.all([
-      requireDeps().loadLinked([source.endpoint]),
+      linkedFor(opts, () => requireDeps().loadLinked([source.endpoint])),
       catalogScenes({
         endpoint: source.endpoint,
         releasedOnly: !base.includeUpcoming,
@@ -602,6 +624,7 @@ export function getCachedData(
         criteria: base.criteria,
         offset,
         limit,
+        quick: opts.quick === true,
       }),
     ]).then(([linked, result]) => {
       const library: Record<string, true> = {};

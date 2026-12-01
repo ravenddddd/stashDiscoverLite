@@ -2114,6 +2114,22 @@ class StoreTest(unittest.TestCase):
         )
         self.assertEqual([row["id"] for row in missing["scenes"]], ["s2"])
 
+    def test_a_quick_scenes_read_skips_the_mirrors(self):
+        # The page's first paint answers from the mirror it already has:
+        # Stash's database is not read at all.
+        self.upsert(scene("s1"), scene("s2"))
+        self.run_op("catalog.replace_owned", {"keys": ["{}:s1".format(ENDPOINT)]})
+        path = os.path.join(self.dir, "stash-go.sqlite")
+        write_stash_db(path, [(ENDPOINT, "s1"), (ENDPOINT, "s2")])
+        stash = FakeStash(path)
+        result = self.run_op(
+            "catalog.scenes",
+            {"endpoint": ENDPOINT, "missing_only": True, "quick": True},
+            stash=stash,
+        )
+        self.assertEqual(stash.calls, 0)
+        self.assertEqual([row["id"] for row in result["scenes"]], ["s2"])
+
     def test_refresh_owned_normalises_links(self):
         self.upsert(scene("s1"))
         path = os.path.join(self.dir, "stash-go.sqlite")

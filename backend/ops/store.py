@@ -60,9 +60,14 @@ def catalog_scenes(conn, payload, plugin_dir=None, stash=None):
     from ..store import criteria as criteria_filter
     from . import entities, owned
 
+    # A quick read is the page's first paint: it answers from the rows the
+    # store already holds and skips the mirrors the normal read refreshes,
+    # so one SELECT is all the reader waits for.
+    quick = payload.get("quick") is True
     owned_state = None
-    if payload.get("missing_only") is True or criteria_filter.owned_requested(
-        payload.get("criteria")
+    if not quick and (
+        payload.get("missing_only") is True
+        or criteria_filter.owned_requested(payload.get("criteria"))
     ):
         owned_state = owned.refresh(conn, payload, plugin_dir, stash=stash)
         entities.refresh(conn, payload, plugin_dir, stash=stash)

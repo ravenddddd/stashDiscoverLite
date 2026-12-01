@@ -33,7 +33,7 @@ import {
 import { syncStickyEnv } from "@/features/discover/sticky";
 import { syncIfDue } from "./data/live";
 import { pageFromSearch, withPageParam, withSourceParam } from "@/lib/url";
-import { ensureData, viewDataKeys } from "./page-data";
+import { ensureData, refreshDatasets, viewDataKeys } from "./page-data";
 import {
   dpPrefs,
   dpSetPrefs,
@@ -1513,11 +1513,11 @@ export function Page(props: PageRouteProps = {}): unknown {
     // when it is due; the two source lists refresh on the configured interval
     // when they are read, so opening the page forces nothing (doc/todo.md
     // #24 — the refresh button's own meaning is still open).
+    // A Sync just ran: the rows on screen are stale but still worth reading.
+    // They stay until the re-read lands, and the status line says so.
     void syncIfDue().then((ran) => {
       if (!ran || !_dp.refs.content?.isConnected) return;
-      _dp.d = {};
-      _dp.err = {};
-      ensureData(viewDataKeys(_dp.view));
+      refreshDatasets(viewDataKeys(_dp.view));
       notifyPage();
     });
   }, []);

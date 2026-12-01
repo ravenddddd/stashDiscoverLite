@@ -24,6 +24,7 @@ import { setPageActions } from "./context";
 import {
   ensureData,
   loadDataset,
+  refreshDataset,
   setDataHandlers,
   viewDataKeys,
 } from "./page-data";
@@ -89,6 +90,7 @@ export function installDiscoverPage(): void {
       ensureData(keys, force);
     },
     loadDataset: (key, force) => loadDataset(key, force),
+    refreshDataset: (key) => refreshDataset(key),
     setPage: (page) => setPage(page),
     setSort: (key, dir) => setSort(key, dir),
     setFilter: (next) => applySceneFilter(next),

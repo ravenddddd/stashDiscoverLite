@@ -15,6 +15,7 @@ import {
 
 const render = vi.fn();
 const setSort = vi.fn();
+const refreshDataset = vi.fn();
 
 function scene(id: number) {
   return {
@@ -40,6 +41,7 @@ beforeEach(() => {
   pageState.d = {};
   pageState.err = {};
   pageState.loading = {};
+  pageState.refreshing = {};
   pageState.search = "";
   pageState.page = 1;
   pageState.sortKey = "date";
@@ -59,6 +61,7 @@ beforeEach(() => {
     toast: vi.fn(),
     callGQL: vi.fn(),
     setSort,
+    refreshDataset,
   });
 });
 
@@ -455,6 +458,70 @@ describe("the scene-feed view", () => {
     );
     // A list that is not windowed (Subscribed) carries no note.
     expect(streamNoteText({ confirmedAt: Date.now() }, null)).toBe("");
+    // While a re-read runs, the age is replaced rather than appended.
+    expect(
+      streamNoteText(
+        { confirmedAt: Date.now() - 3_600_000 },
+        extent,
+        "refreshing"
+      )
+    ).toBe("90 fetched · refreshing…");
+    expect(
+      streamNoteText({ confirmedAt: Date.now() - 3_600_000 }, extent, "failed")
+    ).toBe("90 fetched · refresh failed");
+  });
+
+  it("keeps the rows and says it is refreshing while they are re-read", () => {
+    dpSetPrefs({ perPage: 40 });
+    pageState.d = {
+      newest: {
+        items: [scene(1)],
+        offset: 0,
+        limit: 40,
+        count: 90,
+        total: 90,
+        stored: 100,
+        confirmedAt: Date.now() - 2 * 3_600_000,
+      },
+    };
+    pageState.refreshing = { newest: true };
+    const content = renderTree(
+      React.createElement(SceneFeedView, { view: "newest" })
+    ).container;
+    expect(content.querySelectorAll(".scene-card")).toHaveLength(1);
+    expect(content.querySelector(".sdl-toolbar-status")?.textContent).toBe(
+      "90 fetched · refreshing…"
+    );
+    expect(content.querySelector(".sdl-note-retry")).toBeNull();
+  });
+
+  it("offers the retry beside a failed refresh without dropping its rows", () => {
+    dpSetPrefs({ perPage: 40 });
+    pageState.d = {
+      newest: {
+        items: [scene(1)],
+        offset: 0,
+        limit: 40,
+        count: 90,
+        total: 90,
+        stored: 100,
+        confirmedAt: Date.now() - 2 * 3_600_000,
+      },
+    };
+    pageState.err = { newest: new Error("source down") };
+    const content = renderTree(
+      React.createElement(SceneFeedView, { view: "newest" })
+    ).container;
+    expect(content.querySelectorAll(".scene-card")).toHaveLength(1);
+    expect(content.querySelector(".sdl-toolbar-status")?.textContent).toBe(
+      "90 fetched · refresh failed"
+    );
+    const retry = content.querySelector(
+      ".sdl-note-retry"
+    ) as HTMLElement | null;
+    expect(retry).not.toBeNull();
+    retry?.click();
+    expect(refreshDataset).toHaveBeenCalledWith("newest");
   });
 
   it("swaps the grid for Stash's loading panel while a page is read", () => {

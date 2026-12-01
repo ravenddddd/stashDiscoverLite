@@ -27,6 +27,7 @@ import { markedAt } from "@/stores/decisions";
 import { listNoteText } from "@/ui/list-note";
 import { t } from "@/lib/i18n";
 import { flushSyncWork, React } from "@/ui/react";
+import { Button, faRotate, Icon } from "@/native/stash";
 import { pageActions } from "../context";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
 import { FILM_MODES } from "./nav";
@@ -106,12 +107,14 @@ export const SCENE_FEEDS: Record<string, SceneFeedConfig> = {
  */
 export function streamNoteText(
   data: { confirmedAt?: number },
-  extent: { cached: number } | null
+  extent: { cached: number } | null,
+  phase?: "refreshing" | "failed"
 ): string {
   if (!extent) return "";
   return listNoteText({
     cached: extent.cached,
     confirmedAt: data.confirmedAt,
+    phase,
   });
 }
 
@@ -340,12 +343,33 @@ function SceneFeedList(props: {
   };
 
   // The cached list is the store itself, not a source head with a refresh
-  // interval; the pager's own count says everything it has to.
-  const streamNote = data
-    ? config.key === "cached"
-      ? ""
-      : streamNoteText(data, extent)
-    : "";
+  // interval; the pager's own count says everything it has to. The other
+  // lists say what they are doing: a re-read keeps its rows and says
+  // "refreshing", a failed one says why and offers the retry.
+  const refreshing = data ? state.refreshing[config.key] === true : false;
+  const failed = data ? !refreshing && !!state.err[config.key] : false;
+  const streamNote =
+    data && config.key !== "cached" ? (
+      <>
+        {streamNoteText(
+          data,
+          extent,
+          refreshing ? "refreshing" : failed ? "failed" : undefined
+        )}
+        {failed ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="sdl-note-retry"
+            title={t("dp.state.retry")}
+            aria-label={t("dp.state.retry")}
+            onClick={() => pageActions().refreshDataset?.(config.key)}
+          >
+            <Icon icon={faRotate} />
+          </Button>
+        ) : null}
+      </>
+    ) : null;
 
   const changePage = (next: number): void => {
     // The number is named in the address (`?p=`), so a reload or a link opens
