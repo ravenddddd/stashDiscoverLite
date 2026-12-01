@@ -104,9 +104,9 @@ export interface SessionState {
   /** The last read could not read the ownership mirror: the total is a guess. */
   tabOwnedFailed: boolean;
   /**
-   * The item offset a read past the end proved, or null. The pager caps its
-   * reach there until the tab is opened again — the equivalent of the
-   * Discover page's `ceilings`.
+   * The rows the list can answer, as a read past the end proved, or null. The
+   * pager caps its reach there until the tab is opened again — the
+   * equivalent of the Discover page's `ceilings`.
    */
   tabCeiling: number | null;
   /** The stored source pages cover the whole list: filter and sort unlock. */

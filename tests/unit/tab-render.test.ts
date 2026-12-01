@@ -345,13 +345,16 @@ describe("the pane", () => {
     expect(container.querySelectorAll(".scene-card")).toHaveLength(0);
   });
 
-  it("publishes how far a jump may go from the stored rows", () => {
+  it("publishes how far a jump may go from the rows the read answered", () => {
     mountPane();
-    // 10000 scenes, 40 a page; twenty source pages stored (2000 rows).
+    // 10000 scenes on the source, 40 a page. The read matched 2000 missing
+    // rows; the entity also has 4000 rows stored for it, but the owned ones
+    // are not rows of this list and must not widen the jump.
     sessionState.tabComplete = false;
     sessionState.tabTotal = 10000;
     sessionState.tabOwned = 0;
-    sessionState.tabStored = 2000;
+    sessionState.tabStored = 4000;
+    sessionState.filteredCount = 2000;
     sessionState.perPage = 40;
     renderTabContent();
 

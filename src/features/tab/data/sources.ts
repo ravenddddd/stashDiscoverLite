@@ -193,7 +193,10 @@ export async function loadTabPage(
   // the ceiling was the "1-40 … then of 40" bug; the backend walks a few
   // extra source pages for the requested slice before it answers.
   if (!quick && offset > 0 && result.items.length === 0 && result.ended) {
-    _state.tabCeiling = offset;
+    // The list ends at the rows this read can answer, not at the page
+    // boundary it was asked for: `offset` is where a page start landed, and
+    // the last page before it can hold rows past that number.
+    _state.tabCeiling = result.count;
     await loadTabPage(page - 1);
     return true;
   }
@@ -413,8 +416,14 @@ export function missingPageCount(): number {
 }
 
 /**
- * The pages the stored rows cover whole: what a jump may open without asking
- * the source for more (native's list has the whole result; this one fills in).
+ * The pages the list can answer right now: what a jump may open without
+ * asking the source for more (native's list has the whole result; this one
+ * fills in).
+ *
+ * The number is the rows this read matched — the *missing* ones — not every
+ * row stored for the entity: an owned row is stored too, but it is not rows
+ * of this list, and treating it as such offered pages that could only come
+ * back empty after a long source walk.
  */
 export function knownPageCount(): number {
   if (_state.tabComplete) {
@@ -422,6 +431,6 @@ export function knownPageCount(): number {
   }
   return Math.min(
     missingPageCount(),
-    Math.max(1, Math.floor(_state.tabStored / _state.perPage))
+    Math.max(1, Math.ceil(_state.filteredCount / _state.perPage))
   );
 }

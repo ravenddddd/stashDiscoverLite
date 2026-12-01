@@ -19,7 +19,12 @@ vi.mock("@/features/tab/data/catalog-tab", () => ({
 }));
 
 import { sessionState } from "@/features/tab/state/session";
-import { loadTabPage, missingTotal } from "@/features/tab/data/sources";
+import {
+  knownPageCount,
+  loadTabPage,
+  missingPageCount,
+  missingTotal,
+} from "@/features/tab/data/sources";
 
 function pageOf(items: unknown[], patch: Record<string, unknown> = {}) {
   return {
@@ -68,10 +73,26 @@ describe("missingTotal", () => {
     expect(missingTotal()).toBe(800);
   });
 
-  it("caps the reach at the offset a read proved empty", () => {
+  it("caps the reach at the rows a read proved the end", () => {
     sessionState.tabOwnedKnown = true;
-    sessionState.tabCeiling = 40;
-    expect(missingTotal()).toBe(40);
+    sessionState.tabCeiling = 575;
+    expect(missingTotal()).toBe(575);
+  });
+});
+
+describe("the pages a jump may open", () => {
+  it("stops at the missing rows, not every row stored for the entity", () => {
+    // The source lists 1194, the library owns 96: the reach is 1098 (28
+    // pages). The read could only answer 575 missing rows, and the entity's
+    // stored rows (owned ones included) are far more — twenty-eight offered
+    // pages, each forcing a long source walk, was the bug.
+    sessionState.tabOwnedKnown = true;
+    sessionState.tabTotal = 1194;
+    sessionState.tabOwned = 96;
+    sessionState.filteredCount = 575;
+    sessionState.tabStored = 1150;
+    expect(missingPageCount()).toBe(28);
+    expect(knownPageCount()).toBe(15);
   });
 });
 
@@ -105,16 +126,18 @@ describe("the owned count riding on a page read", () => {
 
 describe("loadTabPage past the end", () => {
   it("records the ceiling when the source says the list ends there", async () => {
+    // The empty page past the end still knows how many rows the list has:
+    // the cap is that number, not the page boundary it asked for.
     loadCatalogTabPage.mockImplementation(
       async ({ offset }: { offset: number }) =>
         offset > 0
-          ? pageOf([], { count: 0, ended: true })
-          : pageOf([{ scene: { id: "s1" } }], { count: 1 })
+          ? pageOf([], { count: 24, ended: true })
+          : pageOf([{ scene: { id: "s1" } }], { count: 24 })
     );
 
     await loadTabPage(2);
 
-    expect(sessionState.tabCeiling).toBe(40);
+    expect(sessionState.tabCeiling).toBe(24);
     expect(loadCatalogTabPage.mock.calls.map(([arg]) => arg.offset)).toEqual([
       40, 0,
     ]);

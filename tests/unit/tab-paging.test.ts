@@ -27,6 +27,7 @@ function session(overrides: Record<string, unknown> = {}): void {
     tabOwnedKnown: true,
     tabComplete: false,
     tabStored: 0,
+    filteredCount: 0,
     pendingPage: null,
     tabActive: false,
     pageLoading: false,
@@ -125,7 +126,7 @@ describe("goToPage", () => {
 
 describe("applyPendingPage", () => {
   it("opens the page the address named when the store can answer it", async () => {
-    session({ performerId: "1", tabStored: 200 }); // 200 rows / 40 = 5 pages
+    session({ performerId: "1", tabStored: 200, filteredCount: 200 }); // 200 rows / 40 = 5 pages
     sessionState.pendingPage = 4;
 
     await applyPendingPage();
@@ -135,8 +136,8 @@ describe("applyPendingPage", () => {
     expect(sessionState.pendingPage).toBeNull();
   });
 
-  it("clamps a page past the stored rows to the last one they cover", async () => {
-    session({ performerId: "1", tabStored: 200 });
+  it("clamps a page past the rows the read answered", async () => {
+    session({ performerId: "1", tabStored: 200, filteredCount: 200 });
     sessionState.pendingPage = 9;
 
     await applyPendingPage();
@@ -159,7 +160,12 @@ describe("applyPendingPage", () => {
   it("leaves the address alone while the tab is not the one on screen", async () => {
     const url = "/performers/3/scenes?sortby=date";
     window.history.replaceState({}, "", url);
-    session({ performerId: "3", tabStored: 200, tabActive: false });
+    session({
+      performerId: "3",
+      tabStored: 200,
+      filteredCount: 200,
+      tabActive: false,
+    });
     sessionState.pendingPage = 4;
 
     await applyPendingPage();
@@ -171,7 +177,12 @@ describe("applyPendingPage", () => {
 
   it("names the page in the address while the tab is on screen", async () => {
     window.history.replaceState({}, "", "/performers/3?tab=discover");
-    session({ performerId: "3", tabStored: 200, tabActive: true });
+    session({
+      performerId: "3",
+      tabStored: 200,
+      filteredCount: 200,
+      tabActive: true,
+    });
     sessionState.pendingPage = 4;
 
     await applyPendingPage();
