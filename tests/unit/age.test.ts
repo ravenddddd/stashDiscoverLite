@@ -1,5 +1,5 @@
 /**
- * "2 h ago", the plugin's one relative-time sentence.
+ * "2 hours ago", the plugin's one relative-time sentence.
  *
  * The settings page's last-sync line and the status note beside every list
  * read this; a caller that needs a verb adds the word.
@@ -15,15 +15,15 @@ afterEach(() => {
 describe("ageText", () => {
   it("counts up in the unit that reads best", () => {
     expect(ageText(30_000)).toBe("just now");
-    expect(ageText(5 * 60_000)).toBe("5 min ago");
-    expect(ageText(3 * 3_600_000)).toBe("3 h ago");
+    expect(ageText(5 * 60_000)).toBe("5 minutes ago");
+    expect(ageText(3 * 3_600_000)).toBe("3 hours ago");
     // Past a day the unit is the day, not "25 h".
-    expect(ageText(30 * 3_600_000)).toBe("1 d ago");
+    expect(ageText(30 * 3_600_000)).toBe("yesterday");
   });
 
   it("floors, so an age is never overstated", () => {
-    // 2h35 is "2 h ago", not 3.
-    expect(ageText((2 * 60 + 35) * 60_000)).toBe("2 h ago");
+    // 2h35 is "2 hours ago", not 3.
+    expect(ageText((2 * 60 + 35) * 60_000)).toBe("2 hours ago");
     // And a half minute is still "just now".
     expect(ageText(29_000)).toBe("just now");
   });
@@ -36,6 +36,6 @@ describe("ageText", () => {
 
   it("follows the UI language", () => {
     setLocale("zh-CN");
-    expect(ageText(5 * 60_000)).toBe("5 分钟前");
+    expect(ageText(5 * 60_000)).toBe("5\u5206\u949f\u524d");
   });
 });

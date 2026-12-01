@@ -17,7 +17,7 @@ import DatePicker from "react-datepicker";
 import { readRequestStats, type RequestStats } from "@/api/stats";
 import { getStashBoxes } from "@/config/boxes";
 import { boxNameForEndpoint } from "@/lib/box-name";
-import { t } from "@/lib/i18n";
+import { formatDate, t } from "@/lib/i18n";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
 import {
   Button,
@@ -93,14 +93,14 @@ function labelOf(map: Record<string, string>, raw: string): string {
 
 /** `Sep 1` for a day bucket, `Sep 1, 14:00` for an hour one, `Sep 2026` for a month one. */
 function bucketLabel(at: number, withTime: boolean, monthOnly = false): string {
-  return new Intl.DateTimeFormat(
-    undefined,
+  return formatDate(
+    at,
     withTime
       ? { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }
       : monthOnly
         ? { year: "numeric", month: "short" }
         : { month: "short", day: "numeric" }
-  ).format(new Date(at));
+  );
 }
 
 /** A translated label with the raw identifier in its tooltip. */

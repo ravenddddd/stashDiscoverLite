@@ -13,9 +13,10 @@ import {
 } from "@/native/stash";
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
+import { formatDate, formatNumber } from "@/lib/i18n";
 
 export function countText(value: number): string {
-  return new Intl.NumberFormat().format(value);
+  return formatNumber(value);
 }
 
 export function sizeText(value: number): string {
@@ -35,12 +36,12 @@ export function durationText(value: number | null | undefined): string {
 
 export function dateText(value: number | null | undefined): string {
   if (!value) return "—";
-  return new Intl.DateTimeFormat(undefined, {
+  return formatDate(value, {
     month: "numeric",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-  }).format(new Date(value));
+  });
 }
 
 /** The four-column label/value grid inside a settings row. */

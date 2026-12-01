@@ -9,8 +9,10 @@
  * Messages are ICU text and are formatted by Stash's own react-intl, through
  * `createIntl` from `PluginApi.libraries.Intl`; the plain `{name}` substitution
  * below is only the degradation path for a Stash that does not expose the
- * library. `tn` is the other half of the same idea: text Stash already has is
- * asked for by its native message id instead.
+ * library. Dates, numbers and relative times use the same instance, so they
+ * follow the interface language rather than the browser's. `tn` is the other
+ * half of the same idea: text Stash already has is asked for by its native
+ * message id instead.
  *
  * Locales: en-GB, zh-CN, zh-TW and ja-JP — Stash's own codes for its interface
  * language, so the reported tag is the lookup key. `en-GB` is the complete
@@ -108,9 +110,19 @@ export function getLocale(): string {
   return locale;
 }
 
-/** react-intl's `IntlShape.formatMessage`, as far as this module needs it. */
+/** react-intl's `IntlShape`, as far as this module needs it. */
 interface IntlShapeLike {
   formatMessage: NativeFormatter;
+  formatDate?(
+    value: number | Date,
+    options?: Intl.DateTimeFormatOptions
+  ): string;
+  formatNumber?(value: number, options?: Intl.NumberFormatOptions): string;
+  formatRelativeTime?(
+    value: number,
+    unit: Intl.RelativeTimeFormatUnit,
+    options?: Intl.RelativeTimeFormatOptions
+  ): string;
 }
 
 /** react-intl's `createIntl`, when the running Stash exposes it. */
@@ -187,8 +199,71 @@ export function t(
   return typeof value === "string" && value ? interpolate(value, params) : key;
 }
 
-let nativeFormat: NativeFormatter | null = null;
+/**
+ * Formats dates, numbers and relative times in the same language as the text.
+ *
+ * The react-intl instance from `t` already knows the resolved locale, so
+ * asking it keeps dates and numbers on the same CLDR rules as Stash's own
+ * UI. A Stash that does not expose the library (or a test stub with only
+ * `formatMessage`) falls back to the native Intl constructors with the same
+ * resolved locale — never the browser's default.
+ */
+export function formatDate(
+  value: number | Date,
+  options?: Intl.DateTimeFormatOptions,
+  localeTag?: string
+): string {
+  const tag = localeTag ?? locale;
+  const intl = intlFor(tag);
+  if (intl?.formatDate) {
+    try {
+      return intl.formatDate(value, options);
+    } catch {
+      // Fall through to the native formatter.
+    }
+  }
+  return new Intl.DateTimeFormat(resolveLocale(tag), options).format(
+    new Date(value)
+  );
+}
 
+export function formatNumber(
+  value: number,
+  options?: Intl.NumberFormatOptions,
+  localeTag?: string
+): string {
+  const tag = localeTag ?? locale;
+  const intl = intlFor(tag);
+  if (intl?.formatNumber) {
+    try {
+      return intl.formatNumber(value, options);
+    } catch {
+      // Fall through to the native formatter.
+    }
+  }
+  return new Intl.NumberFormat(resolveLocale(tag), options).format(value);
+}
+
+export function formatRelativeTime(
+  value: number,
+  unit: Intl.RelativeTimeFormatUnit,
+  localeTag?: string
+): string {
+  const tag = localeTag ?? locale;
+  const intl = intlFor(tag);
+  if (intl?.formatRelativeTime) {
+    try {
+      return intl.formatRelativeTime(value, unit, { numeric: "auto" });
+    } catch {
+      // Fall through to the native formatter.
+    }
+  }
+  return new Intl.RelativeTimeFormat(resolveLocale(tag), {
+    numeric: "auto",
+  }).format(value, unit);
+}
+
+let nativeFormat: NativeFormatter | null = null;
 /** Installed by the bridge; exported so tests can drive `tn` directly. */
 export function setNativeFormatter(next: NativeFormatter | null): void {
   nativeFormat = next;

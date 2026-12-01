@@ -220,7 +220,7 @@ describe("publishing", () => {
 
     const status = container.querySelector(".sdl-toolbar-status");
     expect(status?.textContent).toContain("198 fetched");
-    expect(status?.textContent).toContain("refreshed 1 h ago");
+    expect(status?.textContent).toContain("refreshed 1 hour ago");
   });
 
   it("publishes what the list has cached and when it was confirmed", () => {

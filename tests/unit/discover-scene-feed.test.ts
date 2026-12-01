@@ -448,7 +448,7 @@ describe("the scene-feed view", () => {
     };
     expect(
       streamNoteText({ confirmedAt: Date.now() - 2 * 3_600_000 }, extent)
-    ).toBe("90 fetched · refreshed 2 h ago");
+    ).toBe("90 fetched · refreshed 2 hours ago");
     // Nothing confirmed yet is said, rather than a fake age.
     expect(streamNoteText({ confirmedAt: 0 }, extent)).toBe(
       "90 fetched · not refreshed yet"

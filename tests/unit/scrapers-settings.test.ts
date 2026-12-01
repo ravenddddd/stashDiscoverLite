@@ -260,7 +260,7 @@ describe("ScraperChainSection", () => {
 
     expect(api.scraperCheck).not.toHaveBeenCalled();
     expect(stored.saved).toHaveLength(0);
-    expect(container.textContent).toContain("2 h ago");
+    expect(container.textContent).toContain("2 hours ago");
   });
 
   it("names no route until the browser check has a sample", async () => {
