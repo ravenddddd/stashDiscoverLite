@@ -138,13 +138,18 @@ const GENDER_WORDS: Record<string, string> = {
   INTERSEX: "Intersex",
   NON_BINARY: "Non-binary",
 };
-/** Stash's own dialog defaults, used until the reader saves a choice. */
-const DEFAULT_STRATEGY: Record<string, Strategy> = { title: "OVERWRITE" };
+const STRATEGIES: readonly Strategy[] = ["MERGE", "OVERWRITE", "IGNORE"];
 const STRATEGY_WORDS: Record<Strategy, string> = {
   MERGE: "Merge",
   OVERWRITE: "Overwrite",
   IGNORE: "Skip",
 };
+
+/** Stash treats a missing or invalid strategy as MERGE. */
+function strategyOf(value: unknown): Strategy {
+  const text = String(value ?? "").toUpperCase();
+  return STRATEGIES.includes(text as Strategy) ? (text as Strategy) : "MERGE";
+}
 
 // The same set of option fields is read for the defaults and for every
 // source; the ones the dialog does not show are simply ignored.
@@ -185,9 +190,11 @@ function normalise(options: RawOptions | null | undefined): IdentifyOptions {
     const entry = byField.get(field);
     return {
       field,
-      strategy: entry?.strategy ?? DEFAULT_STRATEGY[field] ?? "MERGE",
+      // Stash's server defaults: MERGE, and no creation for the three fields
+      // that can create. The dialog's own run defaults are not saved.
+      strategy: strategyOf(entry?.strategy),
       createMissing: CREATE_MISSING.has(field)
-        ? entry?.createMissing !== false
+        ? entry?.createMissing === true
         : undefined,
     };
   });
@@ -318,7 +325,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
           </td>
           <td className="sdl-identify-value">
             {CREATE_MISSING.has(entry.field)
-              ? booleanWord(entry.createMissing !== false)
+              ? booleanWord(entry.createMissing === true)
               : ""}
           </td>
         </tr>
@@ -344,8 +351,19 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
               <span className="sdl-identify-append">
                 {t("dp.identify.appendOnly")}
               </span>
-            ) : saved?.strategy ? (
-              strategyWord(saved.strategy)
+            ) : saved ? (
+              // Stash is field-level first-wins: an entry here shadows the
+              // default layer even when its own value is empty. It does not
+              // inherit, so say what the import will actually do.
+              saved.strategy ? (
+                strategyWord(strategyOf(saved.strategy))
+              ) : (
+                <span className="sdl-identify-unset">
+                  {t("dp.identify.unsetWith", {
+                    value: strategyWord("MERGE"),
+                  })}
+                </span>
+              )
             ) : (
               <span className="sdl-identify-inherit">
                 {inheritLabel(strategyWord(inherited?.strategy))}
@@ -354,14 +372,20 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
           </td>
           <td className="sdl-identify-value">
             {CREATE_MISSING.has(field) && !appendOnly ? (
-              saved?.createMissing == null ? (
-                <span className="sdl-identify-inherit">
-                  {inheritLabel(
-                    booleanWord(inherited?.createMissing !== false)
-                  )}
-                </span>
+              saved ? (
+                saved.createMissing == null ? (
+                  <span className="sdl-identify-unset">
+                    {t("dp.identify.unsetWith", {
+                      value: booleanWord(false),
+                    })}
+                  </span>
+                ) : (
+                  booleanWord(saved.createMissing)
+                )
               ) : (
-                booleanWord(saved.createMissing)
+                <span className="sdl-identify-inherit">
+                  {inheritLabel(booleanWord(inherited?.createMissing === true))}
+                </span>
               )
             ) : (
               ""

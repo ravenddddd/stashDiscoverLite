@@ -966,8 +966,13 @@ def identify_options(stash, endpoint):
     fields = {}
     for name in IMPORT_FIELDS:
         entry = field_option(name)
+        strategy = str(entry.get("strategy") or "MERGE").upper()
+        # Stash's getFieldStrategy() treats an invalid strategy as MERGE; an
+        # unknown string must not act like OVERWRITE here.
+        if strategy not in ("MERGE", "OVERWRITE", "IGNORE"):
+            strategy = "MERGE"
         fields[name] = {
-            "strategy": str(entry.get("strategy") or "MERGE").upper(),
+            "strategy": strategy,
             "create_missing": entry.get("createMissing") is True,
         }
 

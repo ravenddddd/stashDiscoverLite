@@ -1711,7 +1711,8 @@ a.sdl-source-count-ignored:hover { color: var(--sdl-sx-tx1b); }
 .sdl-identify-value {
   font-size: 13px;
 }
-.sdl-identify-inherit {
+.sdl-identify-inherit,
+.sdl-identify-unset {
   opacity: 0.7;
 }
 .sdl-identify-table {

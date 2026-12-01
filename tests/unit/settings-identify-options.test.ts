@@ -146,8 +146,9 @@ describe("the import options dialog", () => {
     expect(modal()).not.toBeNull();
     expect(optionRows()).toHaveLength(3);
     expect(rows()).toHaveLength(11);
-    // Title opens at Stash's dialog default: overwrite.
-    expect(rows()[0]?.children[1]?.textContent).toBe("Overwrite");
+    // Stash's server defaults: merge, and no creation for the creatable fields.
+    expect(rows()[0]?.children[1]?.textContent).toBe("Merge");
+    expect(rows()[7]?.children[2]?.textContent).toBe("No");
     // All six genders, the cover on and the organized flag off, as text.
     const genders = optionRows()[0]?.children[1]?.textContent ?? "";
     expect(genders.split("·").length).toBeGreaterThanOrEqual(6);
@@ -170,16 +171,80 @@ describe("the import options dialog", () => {
     await openTab(container, "StashDB");
     expect(optionRows()).toHaveLength(3);
     expect(rows()).toHaveLength(11);
-    // Title inherits the default overwrite strategy.
-    expect(rows()[0]?.children[1]?.textContent).toBe("Use default (Overwrite)");
+    // Title inherits the default merge strategy.
+    expect(rows()[0]?.children[1]?.textContent).toBe("Use default (Merge)");
     // The two switches are the source's own values.
     expect(optionRows()[1]?.children[1]?.textContent).toBe("Yes");
     expect(optionRows()[2]?.children[1]?.textContent).toBe("No");
     // A field that inherits reads the inherited create-missing value.
     const studio = rows()[7];
-    expect(studio?.children[2]?.textContent).toBe("Use default (Yes)");
+    expect(studio?.children[2]?.textContent).toBe("Use default (No)");
     // JavStash is offered as a tab but its options inherit everything.
     await openTab(container, "JavStash");
-    expect(rows()[0]?.children[1]?.textContent).toBe("Use default (Overwrite)");
+    expect(rows()[0]?.children[1]?.textContent).toBe("Use default (Merge)");
+  });
+
+  it("shows an empty source field entry as merge/no, not as inheritance", async () => {
+    const identify = {
+      options: {
+        fieldOptions: [
+          { field: "studio", strategy: "OVERWRITE", createMissing: true },
+        ],
+      },
+      sources: [
+        {
+          source: { stash_box_endpoint: ENDPOINT },
+          options: {
+            fieldOptions: [
+              { field: "studio", strategy: null, createMissing: null },
+            ],
+          },
+        },
+      ],
+    };
+    api.callGQL.mockImplementation((query: unknown) =>
+      Promise.resolve(
+        String(query).includes("configureDefaults")
+          ? {}
+          : { configuration: { defaults: { identify } } }
+      )
+    );
+    const container = await mount();
+    await openTab(container, "StashDB");
+    const studio = rows()[7];
+    expect(studio?.children[1]?.textContent).toBe("Not set (treated as Merge)");
+    expect(studio?.children[2]?.textContent).toBe("Not set (treated as No)");
+  });
+
+  it("inherits the default layer when the source has no entry for the field", async () => {
+    const identify = {
+      options: {
+        fieldOptions: [
+          { field: "studio", strategy: "OVERWRITE", createMissing: true },
+        ],
+      },
+      sources: [
+        {
+          source: { stash_box_endpoint: ENDPOINT },
+          options: {
+            fieldOptions: [
+              { field: "tags", strategy: "MERGE", createMissing: false },
+            ],
+          },
+        },
+      ],
+    };
+    api.callGQL.mockImplementation((query: unknown) =>
+      Promise.resolve(
+        String(query).includes("configureDefaults")
+          ? {}
+          : { configuration: { defaults: { identify } } }
+      )
+    );
+    const container = await mount();
+    await openTab(container, "StashDB");
+    const studio = rows()[7];
+    expect(studio?.children[1]?.textContent).toBe("Use default (Overwrite)");
+    expect(studio?.children[2]?.textContent).toBe("Use default (Yes)");
   });
 });

@@ -442,6 +442,7 @@
   "dp.identify.sourceDefault": "既定",
   "dp.identify.useDefault": "既定を使用",
   "dp.identify.useDefaultWith": "既定を使用（{value}）",
+  "dp.identify.unsetWith": "未設定（{value} として扱う）",
   "dp.identify.sectionDefaults": "既定のオプション",
   "dp.identify.sectionFields": "データオプション",
   "dp.identify.option": "オプション",

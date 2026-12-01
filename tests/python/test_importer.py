@@ -878,6 +878,14 @@ class ImportRunTest(unittest.TestCase):
         self.run_import(stash)
         self.assertNotIn("title", stash.updated)
 
+    def test_an_unknown_strategy_is_treated_as_merge(self):
+        self.scene["title"] = "Old"
+        stash = self.stash(
+            identify=identify_config({"title": {"strategy": "NOT_A_STRATEGY"}})
+        )
+        self.run_import(stash)
+        self.assertNotIn("title", stash.updated)
+
     def test_the_cover_and_organized_switches_are_followed(self):
         stash = self.stash(
             identify={
