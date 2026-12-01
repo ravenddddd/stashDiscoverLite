@@ -7,13 +7,12 @@ operation is `VACUUM` (reclaim the space deleted rows left) — the only one
 that needs a button: analyze now runs after the sync's bulk write, and WAL
 checkpoints are SQLite's own job.
 
-`db.clear` is the destructive half: the request log, the image cache, one
-source's catalog, or everything. The request log has no time-based retention
-(`store/requests.py`), so clearing it is the only way to bound it — for a
-clean slate before a measured run, or to drop the recorded URLs. Deleting
-rows does not shrink the file, so the page offers VACUUM beside them; and a
-reader record (`decisions`) is never part of a catalog clear — those keys
-survive a re-sync and losing them is losing the reader's work.
+`db.clear` is the destructive half: the image cache, one source's catalog, or
+everything. The request log has no time-based retention and no clear target
+(`store/requests.py`): it is kept for as long as the database. Deleting rows
+does not shrink the file, so the page offers VACUUM beside them; and a reader
+record (`decisions`) is never part of a catalog clear — those keys survive a
+re-sync and losing them is losing the reader's work.
 """
 
 import os
@@ -124,10 +123,7 @@ def clear(conn, payload, plugin_dir=None):
     what = str(payload.get("what") or "").strip().lower()
     removed = 0
 
-    if what == "requests":
-        removed = conn.execute("DELETE FROM box_requests").rowcount
-        conn.commit()
-    elif what == "images":
+    if what == "images":
         removed = images.clear(conn, plugin_dir)
     elif what == "shots":
         removed = shot_cache.clear(conn, plugin_dir)

@@ -7,8 +7,8 @@ came back (the number of entities and the source's total).
 
 The log is best effort: a database that is busy or missing must never fail a
 request, so every write is guarded and a failure only means one row is lost.
-It is kept until the reader clears it (`db.clear` with `what: requests`):
-there is no time-based retention, so a row stays until it is deleted.
+It has no time-based retention and no clear target: a row stays for as long
+as the database.
 
 `configure()` is called once per process by `main()`; a process that never
 configures it (a unit test calling the service directly) simply records

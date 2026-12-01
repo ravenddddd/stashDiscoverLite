@@ -145,7 +145,6 @@
   "dp.db.checkOk": "ok",
   "dp.db.schema": "Schema",
   "dp.db.schemaHint": "The plugin's own table-structure version, migrated automatically when the plugin is upgraded.",
-  "dp.db.requests": "Request log",
   "dp.db.backup": "Back up the database",
   "dp.db.backupHint": "Exports a copy you can drop over data/sdl.sqlite3.",
   "dp.db.backupOpen": "Export…",

@@ -141,7 +141,6 @@
   "dp.db.checkOk": "正常",
   "dp.db.schema": "表结构版本",
   "dp.db.schemaHint": "插件自己的表结构版本，随插件升级自动迁移。",
-  "dp.db.requests": "请求日志",
   "dp.db.backup": "备份数据库",
   "dp.db.backupHint": "导出一份可直接覆盖 data/sdl.sqlite3 的副本。",
   "dp.db.backupOpen": "导出…",

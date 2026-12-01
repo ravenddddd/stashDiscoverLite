@@ -141,7 +141,6 @@
   "dp.db.checkOk": "正常",
   "dp.db.schema": "スキーマ",
   "dp.db.schemaHint": "プラグイン自身のテーブル構造のバージョンで、更新時に自動で移行されます。",
-  "dp.db.requests": "リクエストログ",
   "dp.db.backup": "データベースをバックアップ",
   "dp.db.backupHint": "data/sdl.sqlite3 にそのまま上書きできるコピーを書き出します。",
   "dp.db.backupOpen": "書き出す…",

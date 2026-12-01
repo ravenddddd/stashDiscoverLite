@@ -90,17 +90,6 @@ class MaintenanceTest(unittest.TestCase):
         self.assertEqual(result["schema_version"], schema.SCHEMA_VERSION - 1)
         self.assertFalse(result["schema_ok"])
 
-    def test_the_request_log_clears_whole(self):
-        # The log prunes itself at seven days (`store/requests.py`); the
-        # manual action is "start from a clean slate", not a second retention.
-        self.request(1)
-        self.request(db.now_ms())
-        self.conn.commit()
-
-        removed = maintenance.clear(self.conn, {"what": "requests"}, self.dir)
-        self.assertEqual(removed["removed"], 2)
-        self.assertEqual(self.count("box_requests"), 0)
-
     def test_a_catalog_clear_is_one_source_and_keeps_the_decisions(self):
         self.scene(A, "s1")
         self.scene(B, "s2")

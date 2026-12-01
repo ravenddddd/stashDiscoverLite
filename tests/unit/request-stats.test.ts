@@ -5,16 +5,9 @@ import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error -- untyped on purpose
 import { act } from "react";
-import {
-  cleanup,
-  fireEvent,
-  render as renderTree,
-} from "@testing-library/react";
+import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { RequestStatsSection } from "@/features/settings/cache/request-stats";
-
-const clearDatabase = vi.hoisted(() => vi.fn());
-vi.mock("@/api/maintenance", () => ({ clearDatabase }));
 
 vi.mock("@/api/stats", () => {
   const DAY = 24 * 60 * 60 * 1000;
@@ -197,21 +190,12 @@ describe("RequestStatsSection", () => {
     );
   });
 
-  it("clears the request log from this card, after a confirming click", async () => {
-    clearDatabase.mockResolvedValue({ what: "requests", removed: 111 });
+  it("has no clear row: the log is kept", async () => {
     const container = await mount();
-    const find = (label: string): HTMLButtonElement | undefined =>
-      [...container.querySelectorAll("button")].find(
-        (node) => (node.textContent || "").trim() === label
-      ) as HTMLButtonElement | undefined;
-
-    fireEvent.click(find("Clear") as HTMLButtonElement);
-    expect(clearDatabase).not.toHaveBeenCalled();
-    fireEvent.click(find("Confirm") as HTMLButtonElement);
-    await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    expect(clearDatabase).toHaveBeenCalledWith({ what: "requests" });
+    expect(
+      [...container.querySelectorAll("button")].some(
+        (node) => (node.textContent || "").trim() === "Clear"
+      )
+    ).toBe(false);
   });
 });

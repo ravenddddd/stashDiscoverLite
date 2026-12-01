@@ -141,7 +141,6 @@
   "dp.db.checkOk": "正常",
   "dp.db.schema": "結構版本",
   "dp.db.schemaHint": "外掛自己的資料表結構版本，隨外掛升級自動移轉。",
-  "dp.db.requests": "請求日誌",
   "dp.db.backup": "備份資料庫",
   "dp.db.backupHint": "匯出一份可直接覆蓋 data/sdl.sqlite3 的副本。",
   "dp.db.backupOpen": "匯出…",

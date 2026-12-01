@@ -4,8 +4,9 @@
  *
  * `stats.box` answers for one range — the presets ask for 24 hours or 7 days,
  * the calendar asks for the dates the reader picked — and the card re-reads on
- * every change. The log itself is kept until it is cleared; there is no
- * automatic retention any more, so the clear row below is the only cleanup.
+ * every change. The log itself has no automatic retention and no clear
+ * action: its rows stay for as long as the database, so the card is a
+ * read-only view.
  *
  * The shape follows Stash's settings: a heading with an icon control, rows
  * with a heading on the left and the value on the right, a collapsible detail
@@ -13,8 +14,6 @@
  * page's look.
  */
 import DatePicker from "react-datepicker";
-import { clearDatabase } from "@/api/maintenance";
-import { pluginErrorMessage } from "@/api/plugin-op";
 import { readRequestStats, type RequestStats } from "@/api/stats";
 import { getStashBoxes } from "@/config/boxes";
 import { boxNameForEndpoint } from "@/lib/box-name";
@@ -32,9 +31,7 @@ import {
   Tooltip,
 } from "@/native/stash";
 import { React } from "@/ui/react";
-import { toast } from "@/ui/toast";
-import { ConfirmDialog } from "@/ui/confirm-dialog";
-import { Setting, SettingSection } from "../fields/setting-section";
+import { SettingSection } from "../fields/setting-section";
 import {
   Bars,
   countText,
@@ -153,8 +150,6 @@ export function RequestStatsSection(): unknown {
     null,
   ]);
   const [details, setDetails] = React.useState(false);
-  const [clearing, setClearing] = React.useState(false);
-  const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [tick, setTick] = React.useState(0);
 
   React.useEffect(() => {
@@ -204,28 +199,6 @@ export function RequestStatsSection(): unknown {
   }, []);
 
   const refresh = (): void => setTick((value) => value + 1);
-
-  /**
-   * The request log is kept until it is cleared, so this is its only
-   * cleanup: a clean slate before a measured run, or dropping the URLs.
-   */
-  const clearLog = (): void => {
-    setClearing(true);
-    clearDatabase({ what: "requests" })
-      .then(() => {
-        toast(t("dp.db.done"));
-        refresh();
-      })
-      .catch((error: unknown) => {
-        toast(t("dp.db.failed", { message: pluginErrorMessage(error) }), {
-          variant: "danger",
-        });
-      })
-      .finally(() => {
-        setClearing(false);
-        setConfirmOpen(false);
-      });
-  };
 
   /** The picked days, as a local-midnight to end-of-day window. */
   const applyRange = (start: Date, end: Date): void => {
@@ -483,25 +456,6 @@ export function RequestStatsSection(): unknown {
             )}
           </Table>
         </div>
-      ) : null}
-
-      <Setting heading={t("dp.db.requests")}>
-        <Button
-          variant="danger"
-          disabled={clearing}
-          onClick={() => setConfirmOpen(true)}
-        >
-          {t("dp.db.clear")}
-        </Button>
-      </Setting>
-
-      {confirmOpen ? (
-        <ConfirmDialog
-          title={t("dp.db.requests")}
-          busy={clearing}
-          onConfirm={clearLog}
-          onClose={() => setConfirmOpen(false)}
-        />
       ) : null}
     </SettingSection>
   );
