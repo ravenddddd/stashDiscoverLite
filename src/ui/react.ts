@@ -144,13 +144,16 @@ function lazyMember(name: string): unknown {
         ? undefined
         : (value as Record<string, unknown>)[property as string];
     },
-    apply(_target, _thisArg, args) {
+    apply(_target, thisArg, args) {
       const api = pluginApi()?.React as unknown as
         | Record<string, (...args: unknown[]) => unknown>
         | undefined;
       const value = api?.[name];
       if (!value) return undefined;
-      return (value as (...rest: unknown[]) => unknown)(...args);
+      // `thisArg` matters for the class API: react-onclickoutside calls
+      // `Component.call(this, props)` to initialise its instance. Forwarding
+      // without it ran the constructor against `undefined`.
+      return (value as (...rest: unknown[]) => unknown).apply(thisArg, args);
     },
     construct(_target, args, newTarget) {
       const api = pluginApi()?.React as unknown as

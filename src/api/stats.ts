@@ -25,6 +25,11 @@ export interface EndpointWindow {
   avg_duration_ms: number | null;
 }
 
+/** One table row: a source and its numbers inside the selected range. */
+export interface RequestEndpointRow extends EndpointWindow {
+  endpoint: string;
+}
+
 export interface RequestOpRow {
   op: string;
   requests: number;
@@ -46,35 +51,40 @@ export interface RequestCallerRow {
 
 /** One bar of the strip: a bucket start and the requests inside it. */
 export interface RequestBucket {
-  bucket: number;
+  at: number;
   requests: number;
 }
 
+/** How one range's bars are counted; chosen by the backend from its span. */
+export type RequestBucketUnit = "hour" | "day" | "week" | "month";
+
 export interface RequestStats {
-  summary: {
-    day: RequestWindow;
-    week: RequestWindow;
-    busiest_minute: number;
-    busiest_day: number;
-    retention_ms: number;
-  };
-  by_endpoint: Array<{
-    endpoint: string;
-    day: EndpointWindow;
-    week: EndpointWindow;
-  }>;
-  by_op: { day: RequestOpRow[]; week: RequestOpRow[] };
-  by_caller: { day: RequestCallerRow[]; week: RequestCallerRow[] };
-  hourly: RequestBucket[];
-  daily: RequestBucket[];
+  /** The range the answer covers, both ends inclusive milliseconds. */
+  from: number;
+  to: number;
+  bucket: RequestBucketUnit;
+  summary: RequestWindow & { busiest: number };
+  buckets: RequestBucket[];
+  by_endpoint: RequestEndpointRow[];
+  by_op: RequestOpRow[];
+  by_caller: RequestCallerRow[];
 }
 
-/** The log's aggregates, or null when the backend cannot answer. */
-export function readRequestStats(): Promise<RequestStats | null> {
+/**
+ * The log's aggregates for one range, or null when the backend cannot answer.
+ *
+ * `from`/`to` are milliseconds and inclusive; omitting them asks for the last
+ * 24 hours. The settings page calls this again on every preset or custom
+ * range, so the answer is one range rather than the two the toggle used to
+ * carry.
+ */
+export function readRequestStats(
+  range: { from?: number; to?: number } = {}
+): Promise<RequestStats | null> {
   return runPluginOp<RequestStats | null>({
     mode: "store",
     op: "stats.box",
-    payload: {},
+    payload: range,
   })
     .then((value) => value ?? null)
     .catch(() => null);

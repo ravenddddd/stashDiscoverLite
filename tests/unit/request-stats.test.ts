@@ -17,72 +17,79 @@ const clearDatabase = vi.hoisted(() => vi.fn());
 vi.mock("@/api/maintenance", () => ({ clearDatabase }));
 
 vi.mock("@/api/stats", () => {
-  const day = {
-    requests: 7,
-    errors: 1,
-    retries: 2,
-    ratelimit: 3,
-    bytes: 2048,
-    returned: 120,
-    avg_duration_ms: 210.4,
+  const DAY = 24 * 60 * 60 * 1000;
+  const HOUR = 60 * 60 * 1000;
+  function payload(from: number, to: number) {
+    const week = to - from >= 6 * DAY;
+    const summary = week
+      ? {
+          requests: 40,
+          errors: 2,
+          retries: 5,
+          ratelimit: 6,
+          bytes: 8192,
+          returned: 900,
+          avg_duration_ms: 190,
+          busiest: 9,
+        }
+      : {
+          requests: 7,
+          errors: 1,
+          retries: 2,
+          ratelimit: 3,
+          bytes: 2048,
+          returned: 120,
+          avg_duration_ms: 210.4,
+          busiest: 4,
+        };
+    const size = week ? DAY : HOUR;
+    const buckets = Array.from({ length: week ? 7 : 24 }, (_, index) => ({
+      at: from + index * size,
+      requests: index === 0 ? summary.busiest : 0,
+    }));
+    return {
+      from,
+      to,
+      bucket: week ? "day" : "hour",
+      summary,
+      buckets,
+      by_endpoint: [
+        {
+          endpoint: "https://javstash.org/graphql",
+          requests: week ? 30 : 6,
+          errors: 0,
+          bytes: 4096,
+          returned: 591,
+          avg_duration_ms: 200,
+        },
+      ],
+      by_op: [
+        {
+          op: "queryScenes",
+          requests: week ? 20 : 6,
+          errors: 0,
+          avg_duration_ms: 200,
+          avg_per_page: 100,
+          avg_returned: 98.5,
+          returned: 591,
+          total: 1234,
+        },
+      ],
+      by_caller: [
+        {
+          caller: "task sync",
+          requests: week ? 26 : 5,
+          errors: 0,
+          returned: 500,
+          bytes: 4096,
+        },
+      ],
+    };
+  }
+  return {
+    readRequestStats: ({ from, to }: { from: number; to: number }) =>
+      Promise.resolve(payload(from, to)),
   };
-  const week = {
-    requests: 40,
-    errors: 2,
-    retries: 5,
-    ratelimit: 6,
-    bytes: 8192,
-    returned: 900,
-    avg_duration_ms: 190,
-  };
-  const opDay = {
-    op: "queryScenes",
-    requests: 6,
-    errors: 0,
-    avg_duration_ms: 200,
-    avg_per_page: 100,
-    avg_returned: 98.5,
-    returned: 591,
-    total: 1234,
-  };
-  const callerDay = {
-    caller: "task sync",
-    requests: 5,
-    errors: 0,
-    returned: 500,
-    bytes: 4096,
-  };
-  const stats = {
-    summary: {
-      day,
-      week,
-      busiest_minute: 4,
-      busiest_day: 9,
-      retention_ms: 604800000,
-    },
-    by_endpoint: [
-      {
-        endpoint: "https://javstash.org/graphql",
-        day,
-        week,
-      },
-    ],
-    by_op: {
-      day: [opDay],
-      week: [{ ...opDay, requests: 20 }],
-    },
-    by_caller: {
-      day: [callerDay],
-      week: [{ ...callerDay, requests: 26 }],
-    },
-    hourly: [
-      { bucket: Math.floor(Date.now() / 3600000) * 3600000, requests: 3 },
-    ],
-    daily: [
-      { bucket: Math.floor(Date.now() / 86400000) * 86400000, requests: 5 },
-    ],
-  };
-  return { readRequestStats: () => Promise.resolve(stats) };
 });
 
 vi.mock("@/config/boxes", () => ({
@@ -118,10 +125,12 @@ function values(container: HTMLElement): string[] {
   );
 }
 
-/** The two window buttons, in the order the component draws them. */
+/** The two preset buttons, in the order the component draws them. */
 function windowButtons(container: HTMLElement): HTMLButtonElement[] {
   return [
-    ...container.querySelectorAll(".sdl-segmented button"),
+    ...container.querySelectorAll(
+      ".sdl-segmented button:not(.sdl-stats-calendar)"
+    ),
   ] as HTMLButtonElement[];
 }
 
@@ -133,7 +142,7 @@ describe("RequestStatsSection", () => {
     expect(shown).toContain("2");
     expect(shown).toContain("3");
     expect(shown).toContain("210 ms");
-    expect(shown).toContain("4 / min");
+    expect(shown).toContain("4 / hour");
     expect(container.querySelectorAll(".sdl-bar")).toHaveLength(24);
   });
 
@@ -143,12 +152,29 @@ describe("RequestStatsSection", () => {
     expect(week?.textContent).toBe("7 days");
     await act(async () => {
       week?.click();
+      await Promise.resolve();
+      await Promise.resolve();
     });
     const shown = values(container);
     expect(shown).toContain("40");
     expect(shown).toContain("190 ms");
     expect(shown).toContain("9 / day");
     expect(container.querySelectorAll(".sdl-bar")).toHaveLength(7);
+  });
+
+  it("opens the calendar straight from its icon", async () => {
+    const container = await mount();
+    const calendar = container.querySelector(
+      ".sdl-stats-calendar"
+    ) as HTMLButtonElement;
+    expect(calendar).not.toBeNull();
+    // The icon is the picker's own input: no extra row and no Apply step.
+    expect(container.querySelector(".sdl-stats-range")).toBeNull();
+    await act(async () => {
+      calendar.click();
+      await Promise.resolve();
+    });
+    expect(container.querySelector(".react-datepicker")).not.toBeNull();
   });
 
   it("expands all three tables from one control", async () => {

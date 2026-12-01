@@ -1,17 +1,18 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
+// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 /**
  * The source request statistics: one card under the sync panel.
  *
- * `stats.box` answers with the request log's aggregates (store/requests.py),
- * so this is a plain read — opening the settings page never talks to a
- * source. Both windows arrive in one answer; the toggle is a client-side
- * switch over the same data.
+ * `stats.box` answers for one range — the presets ask for 24 hours or 7 days,
+ * the calendar asks for the dates the reader picked — and the card re-reads on
+ * every change. The log itself is kept until it is cleared; there is no
+ * automatic retention any more, so the clear row below is the only cleanup.
  *
  * The shape follows Stash's settings: a heading with an icon control, rows
  * with a heading on the left and the value on the right, a collapsible detail
  * section (the same DOM `SettingGroup` renders), and tables in the scraper
  * page's look.
  */
+import DatePicker from "react-datepicker";
 import { clearDatabase } from "@/api/maintenance";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { readRequestStats, type RequestStats } from "@/api/stats";
@@ -21,6 +22,8 @@ import { t } from "@/lib/i18n";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
 import {
   Button,
+  ButtonGroup,
+  faCalendar,
   faChevronDown,
   faChevronUp,
   Icon,
@@ -38,7 +41,6 @@ import {
   durationText,
   Metric,
   Metrics,
-  Segmented,
   sizeText,
   StatsRefresh,
 } from "../fields/stat-tile";
@@ -46,7 +48,7 @@ import {
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-type WindowId = "day" | "week";
+type WindowId = "day" | "week" | "custom";
 
 /** The raw identifier behind each translated label; unknown ones show raw. */
 const OP_LABEL_KEYS: Record<string, string> = {
@@ -69,34 +71,35 @@ const CALLER_LABEL_KEYS: Record<string, string> = {
   "task scan": "dp.stats.caller.scan",
 };
 
+/** The unit a range's peak is counted in. */
+const PER_UNIT: Record<string, string> = {
+  hour: "dp.stats.unit.hour",
+  day: "dp.stats.unit.day",
+  week: "dp.stats.unit.week",
+  month: "dp.stats.unit.month",
+};
+
+/** The bar strip's own heading for each unit. */
+const REQUESTS_PER: Record<string, string> = {
+  hour: "dp.stats.requestsPerHour",
+  day: "dp.stats.requestsPerDay",
+  week: "dp.stats.requestsPerWeek",
+  month: "dp.stats.requestsPerMonth",
+};
+
 function labelOf(map: Record<string, string>, raw: string): string {
   const key = map[raw] ?? map[raw.toLowerCase()];
   return key ? t(key) : raw || "—";
 }
 
-function hourLabel(at: number): string {
-  return new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(at));
-}
-
-/** The bar strip aligned to the clock, so "now" is always the last bar. */
-function alignedBuckets(
-  rows: ReadonlyArray<{ bucket: number; requests: number }>,
-  size: number,
-  span: number
-): number[] {
-  const last = Math.floor(Date.now() / size) * size;
-  const start = last - (span - 1) * size;
-  const counts = Array.from({ length: span }, () => 0);
-  for (const row of rows) {
-    const index = Math.floor((row.bucket - start) / size);
-    if (index >= 0 && index < span) {
-      counts[index] = (counts[index] ?? 0) + row.requests;
-    }
-  }
-  return counts;
+/** `Sep 1` for a day bucket, `Sep 1, 14:00` for an hour one. */
+function bucketLabel(at: number, withTime: boolean): string {
+  return new Intl.DateTimeFormat(
+    undefined,
+    withTime
+      ? { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }
+      : { month: "short", day: "numeric" }
+  ).format(new Date(at));
 }
 
 /** A translated label with the raw identifier in its tooltip. */
@@ -141,6 +144,14 @@ export function RequestStatsSection(): unknown {
   const [loading, setLoading] = React.useState(true);
   const [names, setNames] = React.useState<Record<string, string>>({});
   const [window, setWindow] = React.useState<WindowId>("day");
+  const [custom, setCustom] = React.useState<{
+    from: number;
+    to: number;
+  } | null>(null);
+  const [draft, setDraft] = React.useState<[Date | null, Date | null]>([
+    null,
+    null,
+  ]);
   const [details, setDetails] = React.useState(false);
   const [clearing, setClearing] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
@@ -149,7 +160,19 @@ export function RequestStatsSection(): unknown {
   React.useEffect(() => {
     let live = true;
     setLoading(true);
-    readRequestStats()
+    const end = Date.now();
+    // "7 days" is seven calendar days including today, so the strip has
+    // seven bars; "24 hours" is a rolling day, whose edge hours are partial.
+    const start = new Date(end);
+    start.setHours(0, 0, 0, 0);
+    const from =
+      window === "custom" && custom
+        ? custom.from
+        : window === "week"
+          ? start.getTime() - 6 * DAY
+          : end - DAY;
+    const to = window === "custom" && custom ? custom.to : end;
+    readRequestStats({ from, to })
       .then((value) => {
         if (live) setStats(value);
       })
@@ -159,7 +182,7 @@ export function RequestStatsSection(): unknown {
     return () => {
       live = false;
     };
-  }, [tick]);
+  }, [window, custom, tick]);
 
   React.useEffect(() => {
     let live = true;
@@ -183,8 +206,8 @@ export function RequestStatsSection(): unknown {
   const refresh = (): void => setTick((value) => value + 1);
 
   /**
-   * Empty the log. It prunes itself at seven days, so this is not upkeep — it
-   * is a clean slate before a measured run, or dropping the recorded URLs.
+   * The request log is kept until it is cleared, so this is its only
+   * cleanup: a clean slate before a measured run, or dropping the URLs.
    */
   const clearLog = (): void => {
     setClearing(true);
@@ -202,6 +225,27 @@ export function RequestStatsSection(): unknown {
         setClearing(false);
         setConfirmOpen(false);
       });
+  };
+
+  /** The picked days, as a local-midnight to end-of-day window. */
+  const applyRange = (start: Date, end: Date): void => {
+    const from = new Date(
+      start.getFullYear(),
+      start.getMonth(),
+      start.getDate()
+    ).getTime();
+    const to =
+      new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1).getTime() -
+      1;
+    setCustom({ from, to });
+    setWindow("custom");
+  };
+
+  /** Start a new selection from the current custom range, if there is one. */
+  const openRange = (): void => {
+    setDraft(
+      custom ? [new Date(custom.from), new Date(custom.to - 1)] : [null, null]
+    );
   };
 
   const nameOf = (endpoint: string): string =>
@@ -230,13 +274,10 @@ export function RequestStatsSection(): unknown {
     );
   }
 
-  const current = window === "week" ? stats.summary.week : stats.summary.day;
-  const peak =
-    window === "week"
-      ? stats.summary.busiest_day
-      : stats.summary.busiest_minute;
-  const peakUnit =
-    window === "week" ? t("dp.stats.perDay") : t("dp.stats.perMinute");
+  const current = stats.summary;
+  const perUnit = PER_UNIT[stats.bucket] ?? "dp.stats.unit.hour";
+  const perRequests = REQUESTS_PER[stats.bucket] ?? "dp.stats.requestsPerHour";
+  const peakUnit = t(perUnit);
 
   const metrics = [
     [t("dp.stats.requests"), countText(current.requests)],
@@ -246,38 +287,75 @@ export function RequestStatsSection(): unknown {
     [t("dp.stats.avgDuration"), durationText(current.avg_duration_ms)],
     [t("dp.stats.returned"), countText(current.returned)],
     [t("dp.stats.bytes"), sizeText(current.bytes)],
-    [t("dp.stats.peak"), `${countText(peak)} ${peakUnit}`],
+    [t("dp.stats.peak"), `${countText(current.busiest)} ${peakUnit}`],
   ] as const;
 
-  const size = window === "week" ? DAY : HOUR;
-  const span = window === "week" ? 7 : 24;
-  const counts = alignedBuckets(
-    window === "week" ? stats.daily : stats.hourly,
-    size,
-    span
-  );
-  const last = Math.floor(Date.now() / size) * size;
-  const from =
-    window === "week"
-      ? t("dp.stats.weekAgo")
-      : hourLabel(last - (span - 1) * size);
-  const to = window === "week" ? t("dp.stats.today") : t("dp.stats.now");
-
-  const ops = window === "week" ? stats.by_op.week : stats.by_op.day;
-  const callers =
-    window === "week" ? stats.by_caller.week : stats.by_caller.day;
+  const counts = stats.buckets.map((bucket) => bucket.requests);
+  const withTime = stats.bucket === "hour";
+  const barsHeading =
+    window === "custom" && custom
+      ? `${bucketLabel(custom.from, false)} – ${bucketLabel(custom.to, false)}`
+      : window === "week"
+        ? t("dp.stats.daily")
+        : t("dp.stats.hourly");
+  const from = bucketLabel(stats.from, withTime);
+  const to = bucketLabel(stats.to, withTime);
 
   return (
     <SettingSection heading={heading} action={refreshControl}>
       <div className="setting sdl-stats-summary">
-        <Segmented
-          value={window}
-          onChange={(value) => setWindow(value as WindowId)}
-          options={[
-            { id: "day", label: t("dp.stats.day") },
-            { id: "week", label: t("dp.stats.week") },
-          ]}
-        />
+        <ButtonGroup size="sm" className="sdl-stats-window sdl-segmented">
+          <DatePicker
+            selectsRange
+            startDate={draft[0]}
+            endDate={draft[1]}
+            onChange={(dates: [Date | null, Date | null] | null) => {
+              const [start, end] = dates ?? [null, null];
+              setDraft([start, end]);
+              if (start && end) applyRange(start, end);
+            }}
+            onCalendarOpen={openRange}
+            maxDate={new Date()}
+            dateFormat="yyyy-MM-dd"
+            showMonthDropdown
+            showYearDropdown
+            scrollableMonthYearDropdown
+            yearDropdownItemNumber={100}
+            customInput={
+              <Button
+                variant={window === "custom" ? "primary" : "secondary"}
+                size="sm"
+                className="sdl-stats-calendar"
+                aria-label={t("dp.stats.customRange")}
+                title={t("dp.stats.customRange")}
+              >
+                <Icon icon={faCalendar} />
+              </Button>
+            }
+          />
+          <Button
+            variant={window === "day" ? "primary" : "secondary"}
+            size="sm"
+            onClick={() => {
+              setCustom(null);
+              setDraft([null, null]);
+              setWindow("day");
+            }}
+          >
+            {t("dp.stats.day")}
+          </Button>
+          <Button
+            variant={window === "week" ? "primary" : "secondary"}
+            size="sm"
+            onClick={() => {
+              setCustom(null);
+              setDraft([null, null]);
+              setWindow("week");
+            }}
+          >
+            {t("dp.stats.week")}
+          </Button>
+        </ButtonGroup>
         <Metrics>
           {metrics.map(([label, value]) => (
             <Metric key={label} label={label} value={value} />
@@ -287,14 +365,8 @@ export function RequestStatsSection(): unknown {
 
       <div className="setting">
         <div>
-          <h3>
-            {window === "week" ? t("dp.stats.daily") : t("dp.stats.hourly")}
-          </h3>
-          <div className="sub-heading">
-            {window === "week"
-              ? t("dp.stats.requestsPerDay")
-              : t("dp.stats.perHour")}
-          </div>
+          <h3>{barsHeading}</h3>
+          <div className="sub-heading">{t(perRequests)}</div>
         </div>
         <div>
           <Bars counts={counts} from={from} to={to} />
@@ -335,18 +407,15 @@ export function RequestStatsSection(): unknown {
             {stats.by_endpoint.length === 0 ? (
               <MissingRow columns={5} />
             ) : (
-              stats.by_endpoint.map((row) => {
-                const cell = window === "week" ? row.week : row.day;
-                return (
-                  <tr key={row.endpoint}>
-                    <td>{nameOf(row.endpoint)}</td>
-                    <td>{countText(cell.requests)}</td>
-                    <td>{countText(cell.errors)}</td>
-                    <td>{durationText(cell.avg_duration_ms)}</td>
-                    <td>{countText(cell.returned)}</td>
-                  </tr>
-                );
-              })
+              stats.by_endpoint.map((row) => (
+                <tr key={row.endpoint}>
+                  <td>{nameOf(row.endpoint)}</td>
+                  <td>{countText(row.requests)}</td>
+                  <td>{countText(row.errors)}</td>
+                  <td>{durationText(row.avg_duration_ms)}</td>
+                  <td>{countText(row.returned)}</td>
+                </tr>
+              ))
             )}
           </Table>
 
@@ -360,10 +429,10 @@ export function RequestStatsSection(): unknown {
               t("dp.stats.avgDuration"),
             ]}
           >
-            {ops.length === 0 ? (
+            {stats.by_op.length === 0 ? (
               <MissingRow columns={6} />
             ) : (
-              ops.map((row) => (
+              stats.by_op.map((row) => (
                 <tr key={row.op}>
                   <td>
                     <RawLabel
@@ -394,10 +463,10 @@ export function RequestStatsSection(): unknown {
               t("dp.stats.returned"),
             ]}
           >
-            {callers.length === 0 ? (
+            {stats.by_caller.length === 0 ? (
               <MissingRow columns={4} />
             ) : (
-              callers.map((row) => (
+              stats.by_caller.map((row) => (
                 <tr key={row.caller}>
                   <td>
                     <RawLabel
@@ -416,7 +485,7 @@ export function RequestStatsSection(): unknown {
         </div>
       ) : null}
 
-      <Setting heading={t("dp.db.requests")} sub={t("dp.db.requestsHint")}>
+      <Setting heading={t("dp.db.requests")}>
         <Button
           variant="danger"
           disabled={clearing}
@@ -432,9 +501,7 @@ export function RequestStatsSection(): unknown {
           busy={clearing}
           onConfirm={clearLog}
           onClose={() => setConfirmOpen(false)}
-        >
-          <p>{t("dp.db.requestsHint")}</p>
-        </ConfirmDialog>
+        />
       ) : null}
     </SettingSection>
   );

@@ -1807,6 +1807,38 @@ a.sdl-source-count-ignored:hover { color: var(--sdl-sx-tx1b); }
 .sdl-stats-refresh svg.spinning { animation: sdl-dp-spin 0.9s linear infinite; }
 .sdl-stats-summary { align-items: center; }
 .sdl-segmented { flex: 0 0 auto; }
+/* The presets and the calendar button are one segmented control: the
+   calendar is the first button, and react-datepicker's wrapper around it is
+   not a `.btn`, so it needs the group's radius join by hand. */
+.sdl-stats-window { display: inline-flex; flex: 0 0 auto; }
+.sdl-stats-window .react-datepicker-wrapper { display: inline-flex; }
+.sdl-stats-window .btn-group > .react-datepicker-wrapper:first-child .btn {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+/* The library ships the light default; Stash's page is the Blueprint dark
+   theme. These rules mirror Stash's own Shared/styles.scss (the settings
+   route does not load Stash's copy), and run after react-datepicker.css. */
+div.react-datepicker {
+  background-color: #202b33;
+  border-color: #30404d;
+  color: #f5f8fa;
+}
+div.react-datepicker .react-datepicker__header,
+div.react-datepicker .react-datepicker-time__header {
+  background-color: #394b59;
+  color: #f5f8fa;
+  padding-top: 0.4rem;
+}
+div.react-datepicker .react-datepicker__navigation { top: 0.4rem; }
+div.react-datepicker .react-datepicker__day { color: #f5f8fa; }
+div.react-datepicker .react-datepicker__day--disabled { color: #bfccd6; }
+div.react-datepicker .react-datepicker__day:hover {
+  background: rgba(138, 155, 168, 0.15);
+}
+div.react-datepicker .react-datepicker__day-name,
+div.react-datepicker .react-datepicker__current-month { color: #f5f8fa; }
+div.react-datepicker .react-datepicker__triangle { display: none; }
 .sdl-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

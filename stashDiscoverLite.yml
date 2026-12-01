@@ -9,7 +9,7 @@
 # different route, so both can be installed without sharing any state.
 name: stashDiscoverLite
 description: Finds scenes on your stash-box instances that your library doesn't own yet — a Discover tab on performer and studio pages, plus a Discover page for new releases from the performers and studios you follow. Browse, save, and look for download sources.
-version: 3.31.935
+version: 3.31.938
 url: https://github.com/ravenddddd/stashDiscoverLite
 errLog: info
 
@@ -57,6 +57,7 @@ ui:
   javascript:
     - stashDiscoverLite.js
   css:
+    - react-datepicker.css
     - stashDiscoverLite.css
   # Only the directories named here are served at /plugin/stashDiscoverLite/assets/.
   # The old upstream manifest mapped the whole plugin directory, which published the

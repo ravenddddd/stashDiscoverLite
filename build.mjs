@@ -123,10 +123,22 @@ const common = {
   // `react` and `react-dom` both resolve to the host's instances: a bundled
   // copy of either talks to the wrong counterpart (a second react-dom reads
   // its own react, which is this bundle's shim, and dies at load).
+  // `react-datepicker` resolves to its ESM build, not the package's `browser`
+  // field (a UMD bundle). esbuild binds a UMD default import to the whole
+  // exports object, which React rejects as an invalid element type; the ESM
+  // file has a real default export.
   alias: {
     "@": SRC,
     react: path.join(SRC, "ui", "react.ts"),
     "react-dom": path.join(SRC, "ui", "react-dom.ts"),
+    "react-datepicker": path.join(
+      ROOT,
+      "node_modules",
+      "react-datepicker",
+      "dist",
+      "es",
+      "index.js"
+    ),
   },
   // The same tsconfig the type-checker reads, so both agree on the target.
   tsconfig: path.join(ROOT, "tsconfig.json"),
@@ -170,6 +182,19 @@ fs.writeFileSync(
 );
 // The entry point imports the package above, so the two must ship together.
 fs.copyFileSync(path.join(ROOT, ENTRY), path.join(DIST, ENTRY));
+// The settings page's calendar is react-datepicker's own input; the library's
+// stylesheet is not loaded on every Stash route, so the plugin ships it the
+// way it ships its own (a verbatim copy of the installed version).
+fs.copyFileSync(
+  path.join(
+    ROOT,
+    "node_modules",
+    "react-datepicker",
+    "dist",
+    "react-datepicker.css"
+  ),
+  path.join(DIST, "react-datepicker.css")
+);
 // The stylesheet is ours: src/styles/index.css, not a copied upstream file.
 fs.copyFileSync(STYLES_SRC, path.join(DIST, STYLES));
 // The settings registry ships beside `backend/`, where the Python loader looks
