@@ -101,8 +101,7 @@ describe("the multi-value picker", () => {
         id: "g1",
         name: "Group One",
         image: "/group/1/image",
-        studio: "Studio A",
-        date: "2024-01-02",
+        details: ["Studio A", "2024-01-02"],
       },
     ]);
     const row = container.querySelector(".shipped-option");

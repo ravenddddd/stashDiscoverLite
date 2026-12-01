@@ -338,8 +338,9 @@ function DownloadPoliciesDialog(props: {
     id: group.id,
     name: group.name,
     image: group.front_image_path || undefined,
-    studio: group.studio?.name || undefined,
-    date: group.date || undefined,
+    details: [group.studio?.name, group.date].filter((line): line is string =>
+      Boolean(line)
+    ),
   }));
   const tagOptions: MultiOption[] = tags.map((tag) => ({
     id: tag.id,

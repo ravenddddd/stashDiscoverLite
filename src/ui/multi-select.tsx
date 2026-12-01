@@ -8,10 +8,12 @@
  * leaves the menu (react-select's default), and the input filters as it
  * types. An option another record owns is left out of the list.
  *
- * An option may carry a cover and the muted lines Stash's group picker shows
- * under the name (the studio, the date). Those rows are drawn with react-select's
- * own `Option`, so hovering, focus and selection behave as they do natively.
- * The selected chips stay plain names, exactly like the native picker.
+ * An option may carry a cover and muted lines under the name. What those
+ * lines mean is the caller's business (`details`), so a group can pass its
+ * studio and date while a tag or source passes none. Rows with detail are
+ * drawn with react-select's own `Option`, so hovering, focus and selection
+ * behave as they do natively. The selected chips stay plain names, exactly
+ * like the native picker.
  *
  * A host without the library (a unit test, an older Stash) falls back to the
  * plain multiple `<select>` rather than rendering nothing.
@@ -28,18 +30,15 @@ export interface MultiOption {
   name: string;
   /** A cover the Stash page can load itself; drawn ahead of the name. */
   image?: string;
-  /** A muted line under the name, a group's studio. */
-  studio?: string;
-  /** A muted line under the name, a group's date. */
-  date?: string;
+  /** Muted lines under the name; the caller decides what they say. */
+  details?: string[];
 }
 
 interface SelectOption {
   value: string;
   label: string;
   image?: string;
-  studio?: string;
-  date?: string;
+  details?: string[];
 }
 
 type OptionRenderer = (props: Record<string, unknown>) => unknown;
@@ -71,8 +70,7 @@ export function MultiSelect(props: {
       value: option.id,
       label: option.name,
       image: option.image,
-      studio: option.studio,
-      date: option.date,
+      details: option.details,
     }));
   const value: SelectOption[] = chosen.map((id) => ({
     value: id,
@@ -114,7 +112,7 @@ export function MultiSelect(props: {
     | OptionRenderer
     | undefined;
   const withDetails = options.some(
-    (option) => option.image || option.studio || option.date
+    (option) => option.image || (option.details?.length ?? 0) > 0
   );
   const Option: OptionRenderer | null =
     withDetails && NativeOption
@@ -135,12 +133,11 @@ export function MultiSelect(props: {
                   ) : null}
                   <span className="sdl-msv-details">
                     <span className="sdl-msv-title">{option.label}</span>
-                    {option.studio ? (
-                      <span className="sdl-msv-sub">{option.studio}</span>
-                    ) : null}
-                    {option.date ? (
-                      <span className="sdl-msv-sub">{option.date}</span>
-                    ) : null}
+                    {(option.details ?? []).map((line, index) => (
+                      <span className="sdl-msv-sub" key={index}>
+                        {line}
+                      </span>
+                    ))}
                   </span>
                 </span>
               </span>
