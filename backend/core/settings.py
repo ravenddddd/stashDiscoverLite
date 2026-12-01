@@ -59,50 +59,6 @@ def indexer_timeout(cfg):
     return int_setting(cfg, "indexerTimeout")
 
 
-def downloader_type(cfg):
-    """The configured downloader; the default is qBittorrent."""
-    return text(cfg, "downloaderType").lower()
-
-
-# One trio per provider, so both stay configured while the type switches.
-DOWNLOADER_KEYS = {
-    "qbittorrent": (
-        "qbittorrentUrl",
-        "qbittorrentUsername",
-        "qbittorrentPassword",
-    ),
-    "transmission": (
-        "transmissionUrl",
-        "transmissionUsername",
-        "transmissionPassword",
-    ),
-}
-
-
-def downloader_keys(cfg):
-    """The (url, username, password) names of the configured provider."""
-    return DOWNLOADER_KEYS.get(
-        downloader_type(cfg), DOWNLOADER_KEYS["qbittorrent"]
-    )
-
-
-def downloader_url(cfg):
-    return text(cfg, downloader_keys(cfg)[0])
-
-
-def downloader_enabled(cfg):
-    """The downloader switch, with the same "configured means on" default."""
-    return flag(cfg, "downloaderEnabled", bool(downloader_url(cfg)))
-
-
-# One path-mapping pair per provider: the downloader's own path prefix, and
-# what Stash sees for the same folder. The two containers often differ.
-IMPORT_KEYS = {
-    "qbittorrent": ("qbittorrentImportFrom", "qbittorrentImportTo"),
-    "transmission": ("transmissionImportFrom", "transmissionImportTo"),
-}
-
-
 def import_metadata(cfg):
     """Whether the import fills the scene's empty fields from the box row.
 
@@ -115,20 +71,6 @@ def import_metadata(cfg):
 def import_generate(cfg):
     """Whether the import runs Stash's generate task for the new scene."""
     return flag(cfg, "importGenerate")
-
-
-def import_path_mapping(cfg, provider):
-    """The `(from, to)` prefixes for one downloader, or empty ones.
-
-    Read by the provider a ledger row names, not the currently selected one:
-    a row pushed through Transmission keeps working after the default
-    switches to qBittorrent.
-    """
-    keys = IMPORT_KEYS.get(str(provider or "").strip().lower())
-    if not keys:
-        return ("", "")
-    cfg = cfg or {}
-    return (text(cfg, keys[0]), text(cfg, keys[1]))
 
 
 def auto_scan(cfg):

@@ -24,7 +24,7 @@ from backend.adapters import net
 from backend.core.errors import PluginError  # noqa: E402
 from backend.entry import main as backend_main  # noqa: E402
 from backend.ops import push as push_ops  # noqa: E402
-from backend.services import qbittorrent  # noqa: E402
+from backend.services.downloader import qbittorrent  # noqa: E402
 from backend.services.indexer import torznab  # noqa: E402
 
 TORZNAB_XML = """<?xml version="1.0" encoding="UTF-8"?>
@@ -140,6 +140,7 @@ class PushDownloadTest(unittest.TestCase):
     def test_a_switched_off_downloader_is_rejected(self):
         ctx = FakeCtx(
             {
+                "downloaderType": "qbittorrent",
                 "qbittorrentUrl": "http://qb:8080",
                 "downloaderEnabled": False,
             },
@@ -156,7 +157,7 @@ class IntegrationSwitchTest(unittest.TestCase):
     """The two settings switches, and what "unset" means for each."""
 
     def test_unset_means_on_when_configured(self):
-        from backend.core import settings as settings_module
+        from backend.services import downloader
         from backend.services.indexer import specs as indexers
 
         self.assertTrue(
@@ -178,9 +179,14 @@ class IntegrationSwitchTest(unittest.TestCase):
             )
         )
         self.assertTrue(
-            settings_module.downloader_enabled({"qbittorrentUrl": "http://qb"})
+            downloader.enabled(
+                {"downloaderType": "qbittorrent", "qbittorrentUrl": "http://qb"}
+            )
         )
-        self.assertFalse(settings_module.downloader_enabled({}))
+        self.assertFalse(downloader.enabled({}))
+        self.assertFalse(
+            downloader.enabled({"qbittorrentUrl": "http://qb"})
+        )
 
     def test_an_explicit_switch_wins(self):
         from backend.services.indexer import specs as indexers
@@ -199,11 +205,14 @@ class IntegrationSwitchTest(unittest.TestCase):
                 {"indexerType": "torznab", "torznabUrl": "http://t"}
             )
         )
-        from backend.core import settings as settings_module
+        from backend.services import downloader
 
         self.assertTrue(
-            settings_module.downloader_enabled(
-                {"downloaderEnabled": "true"}
+            downloader.enabled(
+                {
+                    "downloaderType": "qbittorrent",
+                    "downloaderEnabled": "true",
+                }
             )
         )
 

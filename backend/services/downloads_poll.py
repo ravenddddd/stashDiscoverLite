@@ -107,7 +107,10 @@ def _tr_values(item):
 
 def _tags(provider, item):
     """The torrent's free tags, whichever word the provider uses."""
-    if provider == "qbittorrent":
+    found = downloader.SPECS.get(str(provider or "").strip().lower())
+    if not found:
+        return []
+    if found["label_field"] == "tags":
         return [
             tag.strip()
             for tag in str(item.get("tags") or "").split(",")

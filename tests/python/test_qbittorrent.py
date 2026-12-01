@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend.services import qbittorrent  # noqa: E402
+from backend.services.downloader import qbittorrent  # noqa: E402
 
 
 class PushFormTest(unittest.TestCase):

@@ -24,29 +24,34 @@ def cfg_with(*profiles_in):
 
 
 class ProfilesTest(unittest.TestCase):
-    def test_the_default_policy_carries_the_old_mapping(self):
-        only = profiles.all_profiles(CFG)
+    def test_the_default_policy_starts_empty(self):
+        only = profiles.all_profiles(CFG, "qbittorrent")
         self.assertEqual(len(only), 1)
         self.assertEqual(only[0]["id"], profiles.BUILTIN_ID)
-        self.assertEqual(only[0]["pathFrom"], "/downloads")
-        self.assertEqual(only[0]["pathTo"], "data")
+        self.assertEqual(only[0]["pathFrom"], "")
+        self.assertEqual(only[0]["pathTo"], "")
 
     def test_a_policy_owns_a_source_and_the_default_catches_the_rest(self):
         cfg = cfg_with(
             {
                 "id": "hentai",
                 "name": "Hentai",
+                "provider": "qbittorrent",
                 "sources": [SOURCE],
                 "pathFrom": "/dl/h",
                 "pathTo": "/media/h",
             }
         )
-        chosen, why = profiles.resolve(cfg, SOURCE)
+        chosen, why = profiles.resolve(cfg, SOURCE, provider="qbittorrent")
         self.assertEqual((chosen["id"], why), ("hentai", "source"))
         # Matching is on the endpoint, whatever its case.
-        chosen, why = profiles.resolve(cfg, SOURCE.upper())
+        chosen, why = profiles.resolve(
+            cfg, SOURCE.upper(), provider="qbittorrent"
+        )
         self.assertEqual((chosen["id"], why), ("hentai", "source"))
-        chosen, why = profiles.resolve(cfg, "https://stashdb.org/graphql")
+        chosen, why = profiles.resolve(
+            cfg, "https://stashdb.org/graphql", provider="qbittorrent"
+        )
         self.assertEqual((chosen["id"], why), (profiles.BUILTIN_ID, "default"))
 
     def test_a_manual_pick_wins_over_the_source_owner(self):
@@ -54,14 +59,19 @@ class ProfilesTest(unittest.TestCase):
             {
                 "id": "hentai",
                 "name": "Hentai",
+                "provider": "qbittorrent",
                 "sources": [SOURCE],
             },
-            {"id": "four-k", "name": "4K"},
+            {"id": "four-k", "name": "4K", "provider": "qbittorrent"},
         )
-        chosen, why = profiles.resolve(cfg, SOURCE, "four-k")
+        chosen, why = profiles.resolve(
+            cfg, SOURCE, "four-k", provider="qbittorrent"
+        )
         self.assertEqual((chosen["id"], why), ("four-k", "manual"))
         # Picking the default is a real choice, not "resolve again".
-        chosen, why = profiles.resolve(cfg, SOURCE, profiles.BUILTIN_ID)
+        chosen, why = profiles.resolve(
+            cfg, SOURCE, profiles.BUILTIN_ID, provider="qbittorrent"
+        )
         self.assertEqual((chosen["id"], why), (profiles.BUILTIN_ID, "manual"))
 
     def test_a_stored_default_keeps_its_edits(self):
@@ -71,12 +81,15 @@ class ProfilesTest(unittest.TestCase):
             {
                 "id": "default",
                 "name": "Default",
+                "provider": "qbittorrent",
                 "category": "hentai",
                 "pathFrom": "/srv/dl",
                 "pathTo": "/media",
             }
         )
-        chosen, why = profiles.resolve(cfg, "https://stashdb.org/graphql")
+        chosen, why = profiles.resolve(
+            cfg, "https://stashdb.org/graphql", provider="qbittorrent"
+        )
         self.assertEqual(why, "default")
         self.assertEqual(chosen["pathFrom"], "/srv/dl")
         self.assertTrue(chosen["builtin"])
@@ -84,16 +97,16 @@ class ProfilesTest(unittest.TestCase):
 
     def test_unreadable_stored_json_leaves_only_the_default(self):
         cfg = {**CFG, "downloadProfiles": "{not json"}
-        only = profiles.all_profiles(cfg)
+        only = profiles.all_profiles(cfg, "qbittorrent")
         self.assertEqual([item["id"] for item in only], [profiles.BUILTIN_ID])
 
-    def test_the_qb_tags_carry_the_claim_tag_once(self):
+    def test_the_labels_carry_the_claim_tag_once(self):
         profile = {"tags": "sdl, hentai"}
         self.assertEqual(
-            profiles.qb_tags(profile, "sdl-abc123"),
+            profiles.label_values(profile, "sdl-abc123"),
             ["sdl", "hentai", "sdl-abc123"],
         )
-        self.assertEqual(profiles.qb_tags({"tags": "sdl-abc123"}, "sdl-abc123"),
+        self.assertEqual(profiles.label_values({"tags": "sdl-abc123"}, "sdl-abc123"),
                          ["sdl-abc123"])
 
     def test_the_two_downloaders_policies_do_not_mix(self):
@@ -120,15 +133,17 @@ class ProfilesTest(unittest.TestCase):
         }
         only = profiles.all_profiles(cfg, "transmission")
         self.assertEqual([item["id"] for item in only], [profiles.BUILTIN_ID, "tr"])
-        self.assertEqual(only[0]["pathFrom"], "/t-dl")
+        self.assertEqual(only[0]["pathFrom"], "")
         chosen, why = profiles.resolve(cfg, SOURCE, provider="transmission")
         self.assertEqual((chosen["id"], why), ("tr", "source"))
         chosen, _ = profiles.resolve(cfg, SOURCE, provider="qbittorrent")
         self.assertEqual(chosen["id"], "qb")
 
     def test_a_transmission_directory_is_kept(self):
-        cfg = cfg_with({"name": "TV", "downloadDir": "/dl/tv"})
-        profile = profiles.find(cfg, "TV")
+        cfg = cfg_with(
+            {"name": "TV", "provider": "transmission", "downloadDir": "/dl/tv"}
+        )
+        profile = profiles.find(cfg, "TV", "transmission")
         self.assertEqual(profile["downloadDir"], "/dl/tv")
 
     def test_the_row_snapshot_keeps_the_import_actions(self):
@@ -150,8 +165,8 @@ class ProfilesTest(unittest.TestCase):
         self.assertEqual(snapshot["claimTag"], "sdl-abc123")
 
     def test_defaults_fill_in_for_a_minimal_policy(self):
-        cfg = cfg_with({"name": "Minimal"})
-        profile = profiles.find(cfg, "Minimal")
+        cfg = cfg_with({"name": "Minimal", "provider": "qbittorrent"})
+        profile = profiles.find(cfg, "Minimal", "qbittorrent")
         self.assertEqual(profile["startNow"], True)
         self.assertEqual(profile["sequential"], False)
         self.assertEqual(profile["tagIds"], [])

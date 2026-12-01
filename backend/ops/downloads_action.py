@@ -16,11 +16,6 @@ from ..store import db, downloads, schema
 
 ACTIONS = ("pause", "resume", "remove")
 
-# The provider word a paused row carries until the next poll answers: qBittorrent
-# names it, Transmission's status enum uses 0 for stopped.
-PAUSED_STATE = {"qbittorrent": "paused", "transmission": "0"}
-
-
 def run(ctx):
     scene_key = protocol.safe_text(ctx.arg("scene_key", "")).strip()
     action = protocol.safe_text(ctx.arg("action", "")).strip().lower()
@@ -59,7 +54,7 @@ def run(ctx):
             scene_key,
             {
                 "state": (
-                    PAUSED_STATE.get(provider, "paused")
+                    downloader.paused_state(provider)
                     if action == "pause"
                     else ""
                 ),

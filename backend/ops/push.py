@@ -11,7 +11,6 @@ import os
 
 from ..core import protocol
 from ..core.errors import PluginError
-from ..core.settings import downloader_enabled, downloader_url
 from ..services import downloader, downloads_poll, profiles
 from ..store import db, downloads, fields, schema
 
@@ -32,11 +31,11 @@ def categories(conn, _payload, _plugin_dir=None, stash=None):
 
 def run(ctx):
     cfg = ctx.config
-    dl_url = downloader_url(cfg)
+    dl_url = downloader.url(cfg)
 
     # The settings switch comes before "configured": an off downloader is a
     # choice, not a misconfiguration.
-    if not downloader_enabled(cfg):
+    if not downloader.enabled(cfg):
         raise PluginError("downloader.disabled")
     if not dl_url:
         raise PluginError("downloader.notConfigured")
@@ -83,44 +82,34 @@ def run(ctx):
         # The policy was resolved before the push so its provider half
         # travels with the add call and its import half is written onto the
         # ledger row: editing the policy later cannot change this fate.
-        chosen, _why = profiles.resolve(
-            cfg, endpoint, profile_id, downloader.name(cfg)
-        )
+        spec = downloader.spec_for(cfg)
         provider = downloader.name(cfg)
+        chosen, _why = profiles.resolve(cfg, endpoint, profile_id, provider)
         torrent_hash = downloader.torrent_hash_from_source(source)
-        # The claim tag is qB's: Transmission's add call always names the
-        # torrent, so a row is never left without its hash.
+        # A provider that answers a hashless add has to be claimed by a tag;
+        # Transmission always names the torrent it created.
         claim_tag = ""
-        if provider == "qbittorrent" and not torrent_hash and scene_key:
+        if spec["claims_by_tag"] and not torrent_hash and scene_key:
             claim_tag = "sdl-" + hashlib.sha1(
                 scene_key.encode("utf-8")
             ).hexdigest()[:8]
 
-        options = {
-            "startNow": chosen.get("startNow", True),
-            "sequential": chosen.get("sequential", False),
-        }
-        if provider == "qbittorrent":
-            options.update(
-                {
-                    "category": chosen.get("category", ""),
-                    "tags": profiles.qb_tags(chosen, claim_tag),
-                    "firstLast": chosen.get("firstLast", False),
-                }
-            )
+        options = {"startNow": chosen.get("startNow", True)}
+        if spec["caps"]["sequential"]:
+            options["sequential"] = bool(chosen.get("sequential", False))
+        if spec["location"] == "category":
+            options["category"] = chosen.get("category", "")
+            options["tags"] = profiles.label_values(chosen, claim_tag)
+            if spec["caps"]["firstLast"]:
+                options["firstLast"] = bool(chosen.get("firstLast", False))
         else:
-            # Transmission calls its free tags labels; there is no first/last
-            # piece priority to send.
-            options["labels"] = [
-                tag.strip()
-                for tag in str(chosen.get("tags") or "").split(",")
-                if tag.strip()
-            ]
+            # A directory provider calls its free tags labels.
+            options["labels"] = profiles.label_values(chosen)
 
-        # Transmission keeps the per-scene folder (its add call names the
-        # directory); qBittorrent's path comes from the category.
+        # A directory provider keeps the per-scene folder (its add call names
+        # the directory); a category provider's path comes from the category.
         folder = ""
-        if provider != "qbittorrent" and scene_key:
+        if spec["location"] == "directory" and scene_key:
             base = (
                 str(chosen.get("downloadDir") or "").strip()
                 or savepath.strip()
@@ -149,7 +138,7 @@ def run(ctx):
                 provider,
                 source,
                 title,
-                "" if provider == "qbittorrent" else folder,
+                "" if spec["location"] == "category" else folder,
                 torrent_hash,
                 torrent_id,
                 status,

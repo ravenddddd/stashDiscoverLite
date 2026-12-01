@@ -1,56 +1,83 @@
 """The downloader provider the settings name.
 
-qBittorrent and Transmission. `push` reads the provider's own keys, so both
-stay configured while the type switches; the pushes are the only place the
-plugin talks to a downloader.
+qBittorrent and Transmission. The provider and its settings keys come from
+`specs.SPECS`; `push` reads the selected provider's own keys, so both stay
+configured while the type switches. An unknown type is an error rather than a
+silent qBittorrent.
 """
 
 import base64
 import re
 
-from ..core.errors import PluginError
-from ..core.settings import DOWNLOADER_KEYS, downloader_keys, downloader_type
+from ...core.errors import PluginError
 from . import qbittorrent, transmission
+from .specs import SPECS, chosen, enabled, spec, spec_for
+from .specs import url as spec_url
 
 PROVIDERS = {"qbittorrent": qbittorrent, "transmission": transmission}
-DEFAULT = "qbittorrent"
-DISPLAY_NAMES = {"qbittorrent": "qBittorrent", "transmission": "Transmission"}
+
+__all__ = [
+    "SPECS",
+    "categories",
+    "chosen",
+    "default_save_path",
+    "display_name",
+    "endpoint",
+    "enabled",
+    "name",
+    "paused_state",
+    "provider",
+    "provider_endpoint",
+    "provider_module",
+    "push",
+    "remove_tags",
+    "scene_folder",
+    "spec",
+    "spec_for",
+    "stopped",
+    "torrent_hash_from_source",
+]
 
 
 def name(cfg):
-    return downloader_type(cfg)
+    return chosen(cfg)
 
 
 def display_name(cfg):
     """The provider name a toast can say, rather than the settings slug."""
-    chosen = name(cfg)
-    return DISPLAY_NAMES.get(chosen, chosen)
+    return spec_for(cfg)["name"]
 
 
 def provider(cfg):
-    chosen = PROVIDERS.get(name(cfg))
-    if chosen is None:
-        raise PluginError("downloader.unsupported", type=name(cfg))
-    return chosen
+    selected = name(cfg)
+    found = PROVIDERS.get(selected)
+    if found is None:
+        raise PluginError("downloader.unsupported", type=selected)
+    return found
 
 
 def endpoint(cfg):
     """The selected provider's values, in the order every provider takes them."""
+    found = spec_for(cfg)
     cfg = cfg or {}
-    url_key, user_key, password_key = downloader_keys(cfg)
     return (
-        str(cfg.get(url_key) or "").strip().rstrip("/"),
-        str(cfg.get(user_key) or "").strip(),
-        str(cfg.get(password_key) or "").strip(),
+        str(cfg.get(found["url_key"]) or "").strip().rstrip("/"),
+        str(cfg.get(found["user_key"]) or "").strip(),
+        str(cfg.get(found["password_key"]) or "").strip(),
     )
+
+
+def url(cfg):
+    """The selected provider's URL."""
+    return spec_url(cfg)
 
 
 def push(cfg, source, savepath="", options=None):
     """Add one torrent through the configured provider.
 
-    `options` is the resolved policy's provider half; qBittorrent reads it
-    (category, tags, add flags) and never a save path, Transmission ignores it
-    in v1 and keeps taking the per-scene folder.
+    `options` is the resolved policy's provider half; a category provider
+    reads the category, tags and add flags, a directory provider reads its
+    labels and keeps the per-scene folder.
     """
     url, username, password = endpoint(cfg)
     return provider(cfg).push(
@@ -59,10 +86,10 @@ def push(cfg, source, savepath="", options=None):
 
 
 def categories(cfg):
-    """The provider's categories and default path, or empty for Transmission."""
+    """The provider's categories and default path, or an empty list."""
+    found = spec_for(cfg)
     url, username, password = endpoint(cfg)
-    chosen = name(cfg)
-    if chosen != "qbittorrent":
+    if not found["caps"]["categories"]:
         return {
             "categories": [],
             "defaultPath": provider(cfg).default_save_path(
@@ -73,16 +100,20 @@ def categories(cfg):
 
 
 def remove_tags(cfg, provider_name, hashes, tags):
-    """Drops tags from torrents on the provider that took them; best effort."""
+    """Drops tags from torrents on a provider that can; best effort."""
+    found = SPECS.get(str(provider_name or "").strip().lower())
+    if not found or not found["caps"]["removeTags"]:
+        return False
     values = provider_endpoint(cfg, provider_name)
     module = provider_module(provider_name)
     if values is None or module is None:
         return False
-    if not hasattr(module, "remove_tags"):
+    remove = getattr(module, "remove_tags", None)
+    if remove is None:
         return False
     url, username, password = values
     try:
-        return module.remove_tags(url, username, password, hashes, tags)
+        return remove(url, username, password, hashes, tags)
     except Exception:
         return False
 
@@ -94,17 +125,17 @@ def provider_endpoint(cfg, name):
     that provider's own keys rather than the one currently selected for new
     pushes.
     """
-    keys = DOWNLOADER_KEYS.get(str(name or "").strip().lower())
-    if not keys:
+    found = SPECS.get(str(name or "").strip().lower())
+    if not found:
         return None
     cfg = cfg or {}
-    url = str(cfg.get(keys[0]) or "").strip().rstrip("/")
+    url = str(cfg.get(found["url_key"]) or "").strip().rstrip("/")
     if not url:
         return None
     return (
         url,
-        str(cfg.get(keys[1]) or "").strip(),
-        str(cfg.get(keys[2]) or "").strip(),
+        str(cfg.get(found["user_key"]) or "").strip(),
+        str(cfg.get(found["password_key"]) or "").strip(),
     )
 
 
@@ -120,6 +151,18 @@ def default_save_path(cfg):
         return provider(cfg).default_save_path(url, username, password)
     except Exception:
         return ""
+
+
+def stopped(provider_name, state):
+    """Whether a client state means the torrent is stopped."""
+    found = SPECS.get(str(provider_name or "").strip().lower())
+    return bool(found and found["stopped"](state))
+
+
+def paused_state(provider_name):
+    """The word a paused row carries until the next poll answers."""
+    found = SPECS.get(str(provider_name or "").strip().lower())
+    return found["paused_state"] if found else "paused"
 
 
 def torrent_hash_from_source(source):

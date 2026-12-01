@@ -180,6 +180,7 @@ class PushLedgerTest(unittest.TestCase):
                     {
                         "id": "hentai",
                         "name": "Hentai",
+                        "provider": "qbittorrent",
                         "category": "hentai",
                         "tags": "sdl",
                         "sources": [ENDPOINT],

@@ -15,7 +15,10 @@ old settings keys.
 
 import json
 
+from ..core import log
 from ..core import settings as settings_service
+from ..core.errors import PluginError
+from .downloader import specs as downloader_specs
 
 BUILTIN_ID = "default"
 
@@ -47,12 +50,22 @@ def _normalise(raw):
     profile_id = _text(raw.get("id")) or name
     if not profile_id or not name:
         return None
+    provider = _text(raw.get("provider")).lower()
+    if provider not in downloader_specs.SPECS:
+        # A record with no provider or one this build does not know belongs
+        # to no list; keeping it would only resurface under the wrong one.
+        log.warn(
+            "downloader profiles: dropping an invalid provider: {}".format(
+                provider or "(none)"
+            )
+        )
+        return None
     return {
         "id": profile_id,
         "name": name,
         # Policies belong to one downloader: qB's category/flags and
         # Transmission's directory/flags are not interchangeable.
-        "provider": _text(raw.get("provider")).lower() or "qbittorrent",
+        "provider": provider,
         # The default is built in even if an older save omitted the flag; it
         # is the only record the editor never deletes.
         "builtin": profile_id == BUILTIN_ID or bool(raw.get("builtin")),
@@ -74,23 +87,20 @@ def _normalise(raw):
 
 
 def _builtin(cfg, provider):
-    """The fallback policy: the old per-provider mapping, nothing else."""
-    path_from, path_to = settings_service.import_path_mapping(
-        cfg, provider or "qbittorrent"
-    )
+    """The empty fallback policy for one provider."""
     return {
         "id": BUILTIN_ID,
         "name": "Default",
         "builtin": True,
-        "provider": provider or "qbittorrent",
+        "provider": provider,
         "category": "",
         "downloadDir": "",
         "tags": "",
         "startNow": True,
         "sequential": False,
         "firstLast": False,
-        "pathFrom": _text(path_from),
-        "pathTo": _text(path_to),
+        "pathFrom": "",
+        "pathTo": "",
         "groupId": "",
         "groupName": "",
         "tagIds": [],
@@ -111,14 +121,16 @@ def _stored(cfg):
     ]
 
 
-def all_profiles(cfg, provider="qbittorrent"):
+def all_profiles(cfg, provider=""):
     """One downloader's policies, with its built-in default first.
 
     The two downloaders' policies never mix: a qBittorrent policy's category
     has no meaning to Transmission and vice versa, so each side sees only its
     own list and its own fallback.
     """
-    wanted = provider or "qbittorrent"
+    wanted = str(provider or "").strip().lower()
+    if wanted not in downloader_specs.SPECS:
+        return []
     profiles = [
         profile
         for profile in _stored(cfg)
@@ -129,7 +141,7 @@ def all_profiles(cfg, provider="qbittorrent"):
     return [_builtin(cfg, wanted)] + profiles
 
 
-def find(cfg, profile_id, provider="qbittorrent"):
+def find(cfg, profile_id, provider=""):
     wanted = _text(profile_id)
     if not wanted:
         return None
@@ -139,12 +151,14 @@ def find(cfg, profile_id, provider="qbittorrent"):
     return None
 
 
-def resolve(cfg, endpoint, profile_id=None, provider="qbittorrent"):
+def resolve(cfg, endpoint, profile_id=None, provider=""):
     """The policy one push uses, and why: (profile, "manual"|"source"|"default").
 
     Manual first (the dialog's pick), then the policy that lists the endpoint
     in its sources, then the built-in default.
     """
+    if str(provider or "").strip().lower() not in downloader_specs.SPECS:
+        raise PluginError("downloader.notConfigured")
     chosen = find(cfg, profile_id, provider)
     if chosen is not None:
         return chosen, "manual"
@@ -177,8 +191,8 @@ def mapping(profile):
     )
 
 
-def qb_tags(profile, claim_tag=""):
-    """The qB tags to send: the policy's own, plus the claim tag when needed."""
+def label_values(profile, claim_tag=""):
+    """The policy's free labels, plus the claim tag when one is needed."""
     tags = [
         tag.strip()
         for tag in _text((profile or {}).get("tags")).split(",")

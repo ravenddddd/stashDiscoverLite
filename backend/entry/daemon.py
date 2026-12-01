@@ -212,7 +212,6 @@ def _import_one(runtime, scene_key):
     from backend.entry.context import Ctx
     from backend.services import importer
     from backend.store import db, schema
-    from backend.store import downloads as ledger
 
     fragment = {
         "server_connection": runtime.get("connection") or {},
@@ -233,13 +232,10 @@ def _import_one(runtime, scene_key):
         conn = db.connect(db.db_path(runtime["plugin_dir"]))
         try:
             schema.ensure_schema(conn)
-            row = ledger.get(conn, scene_key)
-            # The mapping belongs to the downloader that took the torrent, not
-            # the one selected now: qB and Transmission mount different paths.
+            # The mapping is the one recorded with the row; there is no
+            # per-provider settings pair to fall back to any more.
             cfg = ctx.stash.config()
-            path_map = settings_service.import_path_mapping(
-                cfg, (row or {}).get("provider")
-            )
+            path_map = None
             importer.run_one(
                 conn,
                 ctx.stash,

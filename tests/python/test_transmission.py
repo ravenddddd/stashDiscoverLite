@@ -9,7 +9,7 @@ from unittest import mock
 
 from backend.core.errors import PluginError
 from backend.ops import diagnostics
-from backend.services import transmission
+from backend.services.downloader import transmission
 
 SESSION_HEADERS = {"X-Transmission-Session-Id": "abc123"}
 

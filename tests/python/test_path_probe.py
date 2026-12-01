@@ -16,9 +16,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend.core.settings import import_path_mapping  # noqa: E402
 from backend.ops import path_probe  # noqa: E402
-from backend.services import qbittorrent, transmission  # noqa: E402
+from backend.services.downloader import qbittorrent, transmission  # noqa: E402
 
 QB = {
     "downloaderType": "qbittorrent",
@@ -219,21 +218,3 @@ class QbittorrentListingTest(unittest.TestCase):
         url = request.call_args[0][0]
         self.assertIn("getDirectoryContent", url)
         self.assertIn("mode=all", url)
-
-
-class MappingSettingsTest(unittest.TestCase):
-    def test_each_provider_keeps_its_own_pair(self):
-        cfg = {
-            "qbittorrentImportFrom": "/downloads",
-            "qbittorrentImportTo": "/download",
-            "transmissionImportFrom": "/trans/downloads",
-        }
-        self.assertEqual(
-            import_path_mapping(cfg, "qbittorrent"),
-            ("/downloads", "/download"),
-        )
-        self.assertEqual(
-            import_path_mapping(cfg, "transmission"),
-            ("/trans/downloads", ""),
-        )
-        self.assertEqual(import_path_mapping(cfg, "other"), ("", ""))

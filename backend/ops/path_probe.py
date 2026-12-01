@@ -16,7 +16,8 @@ import time
 import uuid
 
 from ..core import log, protocol
-from ..services import downloader, importer, qbittorrent
+from ..core.errors import PluginError
+from ..services import downloader, importer
 
 PROBE_PREFIX = "sdl-probe-"
 LIST_ATTEMPTS = 2
@@ -42,7 +43,11 @@ def run(ctx):
 
     cfg = ctx.config
     provider = downloader.name(cfg)
-    url, username, password = downloader.endpoint(cfg)
+    try:
+        found = downloader.spec(provider)
+        url, username, password = downloader.endpoint(cfg)
+    except PluginError:
+        return _failure("not_configured", provider=provider)
     if not url:
         return _failure("not_configured", provider=provider)
 
@@ -90,7 +95,7 @@ def run(ctx):
             "warning": "" if in_library else "not_in_library",
             **base,
         }
-    if provider != "qbittorrent":
+    if not found["caps"]["listDirectory"]:
         # No listing call to read the marker back with.
         return _failure("unsupported", **base)
 
@@ -106,7 +111,7 @@ def run(ctx):
         entries = None
         for attempt in range(LIST_ATTEMPTS):
             try:
-                entries = qbittorrent.list_directory(
+                entries = downloader.provider_module(provider).list_directory(
                     url, username, password, downloader_path
                 )
                 break

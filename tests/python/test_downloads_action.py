@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
 
 from backend.core.errors import PluginError  # noqa: E402
 from backend.ops import downloads_action  # noqa: E402
-from backend.services import qbittorrent, transmission  # noqa: E402
+from backend.services.downloader import qbittorrent, transmission  # noqa: E402
 from backend.store import db, downloads, schema  # noqa: E402
 
 KEY = "https://box.test/graphql:scene-1"

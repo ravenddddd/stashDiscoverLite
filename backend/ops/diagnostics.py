@@ -21,8 +21,8 @@ import xml.etree.ElementTree as ET
 
 from ..adapters import net
 from ..core.messages import message
-from ..core.settings import DOWNLOADER_KEYS
-from ..services import qbittorrent, transmission
+from ..services.downloader import qbittorrent, transmission
+from ..services.downloader import specs as downloader_specs
 from ..services.indexer import specs as indexer_specs
 from ..services.indexer import torznab
 
@@ -353,29 +353,27 @@ def downloader_check(ctx):
         return str(raw or "") if raw is not None else str(cfg.get(key) or default)
 
     kind = pick("type", "downloaderType", "qbittorrent").strip().lower()
-    url_key, user_key, password_key = DOWNLOADER_KEYS.get(
-        kind, DOWNLOADER_KEYS["qbittorrent"]
-    )
+    found = downloader_specs.SPECS.get(kind)
     timeout = _timeout(ctx.raw_arg("timeout", 8))
-    if kind == "qbittorrent":
-        ok, detail, hint = qbittorrent_probe(
-            pick("url", url_key),
-            pick("username", user_key),
-            pick("password", password_key),
-            timeout=timeout,
-        )
-    elif kind == "transmission":
-        ok, detail, hint = transmission_probe(
-            pick("url", url_key),
-            pick("username", user_key),
-            pick("password", password_key),
-            timeout=timeout,
-        )
-    else:
+    if not kind:
+        ok, detail, hint = False, message("downloader.notConfigured"), None
+    elif found is None:
         ok, detail, hint = (
             False,
             message("downloader.unsupported", type=kind),
             None,
+        )
+    else:
+        probes = {
+            "qbittorrent": qbittorrent_probe,
+            "transmission": transmission_probe,
+        }
+        probe = probes[found["probe"]]
+        ok, detail, hint = probe(
+            pick("url", found["url_key"]),
+            pick("username", found["user_key"]),
+            pick("password", found["password_key"]),
+            timeout=timeout,
         )
     return {
         "mode": "test_downloader",

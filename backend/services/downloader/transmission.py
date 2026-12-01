@@ -11,9 +11,9 @@ import json
 import urllib.error
 import urllib.request
 
-from ..adapters import net
-from ..core import log
-from ..core.errors import PluginError
+from ...adapters import net
+from ...core import log
+from ...core.errors import PluginError
 
 RPC_PATH = "/transmission/rpc"
 TORRENT_UA = "stashDiscoverLite/1.0"

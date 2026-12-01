@@ -281,10 +281,10 @@ class DaemonRunTest(unittest.TestCase):
         key, plugin_dir, path_map, options = calls[0]
         self.assertEqual(key, scene_key)
         self.assertEqual(plugin_dir, self.dir)
-        # Both options come from the settings service, read through the row's
-        # provider rather than the one selected now.
+        # The options come from the settings service; the path map is the
+        # row's own (none here), with no per-provider settings pair any more.
         self.assertEqual(options, {"metadata": True, "generate": False})
-        self.assertEqual(path_map, ("", ""))
+        self.assertIsNone(path_map)
 
     def test_each_role_has_its_own_files_and_heartbeat(self):
         # The two process files must never be read as one another: the media

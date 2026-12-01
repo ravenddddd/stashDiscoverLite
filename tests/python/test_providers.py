@@ -4,10 +4,12 @@ import unittest
 from unittest import mock
 
 from backend.core.errors import PluginError
-from backend.services import downloader, indexer, qbittorrent, transmission
+from backend.services import downloader, indexer
+from backend.services.downloader import qbittorrent, transmission
 from backend.services.indexer import jackett
 
 CFG = {
+    "downloaderType": "qbittorrent",
     "jackettUrl": "http://j",
     "jackettApiKey": "k",
     "qbittorrentUrl": "http://qb:8080/",
@@ -44,7 +46,7 @@ class IndexerProviderTest(unittest.TestCase):
 
 
 class DownloaderProviderTest(unittest.TestCase):
-    def test_the_default_provider_is_qbittorrent(self):
+    def test_the_configured_provider_is_qbittorrent(self):
         with mock.patch.object(qbittorrent, "push") as push:
             downloader.push(CFG, "magnet:?xt=abc", "/save")
         push.assert_called_once_with(
