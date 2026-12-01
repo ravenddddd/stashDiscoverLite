@@ -81,7 +81,7 @@ const FINGERPRINT = autoFingerprint([
 
 function arm(fingerprint = FINGERPRINT): void {
   settings.value = {
-    qbAutoCheck: { armed: true, config: fingerprint, at: Date.now() },
+    qbittorrentAutoCheck: { armed: true, config: fingerprint, at: Date.now() },
   };
 }
 
@@ -158,11 +158,14 @@ describe("the downloader switch row's check", () => {
 
     expect(downloaderCheck).toHaveBeenCalledTimes(1);
     expect(badge(view)).toBe("Connected");
-    expect(writePluginSetting).toHaveBeenLastCalledWith("qbAutoCheck", {
-      armed: true,
-      config: FINGERPRINT,
-      at: expect.any(Number),
-    });
+    expect(writePluginSetting).toHaveBeenLastCalledWith(
+      "qbittorrentAutoCheck",
+      {
+        armed: true,
+        config: FINGERPRINT,
+        at: expect.any(Number),
+      }
+    );
 
     // Arming must not spend a second login for the same configuration.
     await advance();
@@ -198,11 +201,14 @@ describe("the downloader switch row's check", () => {
 
     expect(badge(view)).toBe("No connection");
     expect(view.container.querySelector(".badge-danger")).not.toBeNull();
-    expect(writePluginSetting).toHaveBeenLastCalledWith("qbAutoCheck", {
-      armed: false,
-      config: FINGERPRINT,
-      at: expect.any(Number),
-    });
+    expect(writePluginSetting).toHaveBeenLastCalledWith(
+      "qbittorrentAutoCheck",
+      {
+        armed: false,
+        config: FINGERPRINT,
+        at: expect.any(Number),
+      }
+    );
     expect(toast).toHaveBeenCalledWith(expect.stringContaining("qBittorrent"), {
       variant: "danger",
     });

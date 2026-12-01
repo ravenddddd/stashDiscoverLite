@@ -314,7 +314,10 @@ describe("renderSettings", () => {
 
   it("offers the downloader's type in its own row, off included", async () => {
     // Configured: the downloader control defaults to on and its rows appear.
-    stubSettings({ qbittorrentUrl: "http://qb:8080" });
+    stubSettings({
+      downloaderType: "qbittorrent",
+      qbittorrentUrl: "http://qb:8080",
+    });
     const content = await renderLoaded();
     const select = settingRow(content, "Downloader")?.querySelector(
       "select"

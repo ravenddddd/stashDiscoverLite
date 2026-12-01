@@ -13,6 +13,7 @@
  * manual-reset shape so the switch rows read alike.
  */
 import { downloaderCheck } from "@/api/downloader";
+import { downloaderSpec } from "@/config/downloaders";
 import { t } from "@/lib/i18n";
 import { autoFingerprint } from "./auto-check";
 import { ConnectionStatus } from "./connection-status";
@@ -20,7 +21,7 @@ import { useAutoCheck } from "./use-auto-check";
 import { React } from "@/ui/react";
 
 export function DownloaderStatus(props: {
-  /** `qbittorrent` or `transmission`; anything else is treated as qB. */
+  /** The provider's id; an unknown one reads as no provider. */
   type: string;
   url: string;
   username: string;
@@ -28,20 +29,20 @@ export function DownloaderStatus(props: {
   /** The integration switch, after its "configured means on" fallback. */
   on: boolean;
 }): unknown {
-  const transmission = props.type.trim().toLowerCase() === "transmission";
+  const spec = downloaderSpec(props.type);
   const { armed, settle } = useAutoCheck(
-    transmission ? "transmission" : "qb",
+    spec?.id ?? props.type,
     autoFingerprint([props.type, props.url, props.username, props.password])
   );
+  const missingCode =
+    spec?.id === "transmission" ? "transmission.missing" : "downloader.missing";
 
   return (
     <ConnectionStatus
-      name={transmission ? "Transmission" : "qBittorrent"}
+      name={spec?.name ?? props.type}
       enabled={props.on}
-      ready={!!props.url.trim()}
-      missingDetail={{
-        code: transmission ? "transmission.missing" : "downloader.missing",
-      }}
+      ready={!!spec && !!props.url.trim()}
+      missingDetail={{ code: missingCode }}
       cacheKey={[props.type, props.url, props.username, props.password].join(
         "\n"
       )}

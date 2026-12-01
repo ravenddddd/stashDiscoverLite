@@ -36,7 +36,8 @@ import {
   withShowChooser,
   type DownloadProfile,
 } from "@/config/download-profiles";
-import { settingText } from "@/config/settings-registry";
+import { downloaderSpec } from "@/config/downloaders";
+import { settingText, settingValue } from "@/config/settings-registry";
 import { PathPicker } from "./sources/path-picker";
 import { resultText } from "./import/import-path";
 import { Tip } from "@/ui/tip";
@@ -165,9 +166,12 @@ function DownloadPoliciesDialog(props: {
   const [menuHost, setMenuHost] = React.useState<HTMLDivElement | null>(null);
   const [probe, setProbe] = React.useState<PathProbeResult | null>(null);
   const [testing, setTesting] = React.useState(false);
-  const provider = settingText(props.settings, "downloaderType").toLowerCase();
-  const isQb = provider !== "transmission";
-  const providerName = isQb ? "qBittorrent" : "Transmission";
+  const provider = String(settingValue(props.settings, "downloaderType") ?? "")
+    .trim()
+    .toLowerCase();
+  const spec = downloaderSpec(provider);
+  const categoryLocation = spec?.location === "category";
+  const providerName = spec?.name ?? provider;
 
   React.useEffect(() => {
     let live = true;
@@ -243,7 +247,7 @@ function DownloadPoliciesDialog(props: {
 
   // qB's path comes from its category; Transmission names a directory, and
   // an empty one means the session default.
-  const mappingFrom = isQb
+  const mappingFrom = categoryLocation
     ? categoryPathFor(current?.category ?? "")
     : current?.downloadDir || defaultPath;
 
@@ -257,7 +261,7 @@ function DownloadPoliciesDialog(props: {
     savedCurrent?.pathFrom && savedCurrent.pathTo
       ? { from: savedCurrent.pathFrom, to: savedCurrent.pathTo }
       : null;
-  const selectorChanged = isQb
+  const selectorChanged = categoryLocation
     ? (current?.category ?? "") !== (savedCurrent?.category ?? "")
     : (current?.downloadDir ?? "") !== (savedCurrent?.downloadDir ?? "");
   const pairChanged =
@@ -271,7 +275,10 @@ function DownloadPoliciesDialog(props: {
   // explicit failure must not look savable. The saved state only answers when
   // there is no answer for this pair in the session.
   const tested: PathProbeResult | null =
-    probe ?? (usingSavedMapping ? { ok: true, tested: isQb } : null);
+    probe ??
+    (usingSavedMapping
+      ? { ok: true, tested: spec?.caps.listDirectory === true }
+      : null);
   // The failure's sentence is the badge's hint: the same wording the import
   // path setting uses, so one probe reads the same in both places.
   const failureText =
@@ -398,7 +405,7 @@ function DownloadPoliciesDialog(props: {
                     id,
                     name: t("dp.download.newProfile"),
                     builtin: false,
-                    provider: isQb ? "qbittorrent" : "transmission",
+                    provider,
                     category: "",
                     downloadDir: "",
                     tags: "",
@@ -452,7 +459,7 @@ function DownloadPoliciesDialog(props: {
                       </div>
                     </label>
                   )}
-                  {isQb ? (
+                  {categoryLocation ? (
                     <label className="sdl-dp-label">
                       {t("dp.download.category")}
                       <Select
@@ -494,16 +501,16 @@ function DownloadPoliciesDialog(props: {
                     </label>
                   )}
                   <label className="sdl-dp-label">
-                    {isQb
-                      ? t("dp.download.qbTags")
-                      : t("dp.download.transmissionLabels")}
+                    {spec?.labelField === "labels"
+                      ? t("dp.download.labelsField")
+                      : t("dp.download.tagsField")}
                     <FormControl
                       className="input-control"
                       value={current.tags}
                       placeholder={
-                        isQb
-                          ? t("dp.download.qbTagsHint")
-                          : t("dp.download.transmissionLabelsHint")
+                        spec?.labelField === "labels"
+                          ? t("dp.download.labelsFieldHint")
+                          : t("dp.download.tagsFieldHint")
                       }
                       onChange={(event: Event) =>
                         update({
@@ -529,7 +536,7 @@ function DownloadPoliciesDialog(props: {
                       />
                       {t("dp.download.sequential")}
                     </label>
-                    {isQb ? (
+                    {categoryLocation ? (
                       <label>
                         <Switch
                           id="sdl-dp-first"
@@ -601,7 +608,7 @@ function DownloadPoliciesDialog(props: {
                     </div>
                   </label>
                   <label className="sdl-dp-label">
-                    {t("dp.download.tags")}
+                    {t("dp.download.tagsField")}
                     <div className="sdl-dp-control">
                       <MultiSelect
                         options={tagOptions}
@@ -659,7 +666,7 @@ function DownloadPoliciesDialog(props: {
           onClose={() => setPicking(false)}
         />
       ) : null}
-      {asking && !isQb ? (
+      {asking && !spec?.caps.listDirectory ? (
         <Modal
           show
           onHide={() => setAsking(false)}
@@ -692,7 +699,7 @@ function DownloadPoliciesDialog(props: {
           </ModalFooter>
         </Modal>
       ) : null}
-      {asking && isQb ? (
+      {asking && spec?.caps.listDirectory ? (
         <Modal
           show
           onHide={() => setAsking(false)}

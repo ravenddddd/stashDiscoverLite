@@ -20,11 +20,16 @@ import {
   writePluginSettings,
 } from "@/config/plugin-settings";
 import {
-  downloaderKeys,
   settingEnum,
   settingText,
+  settingValue,
 } from "@/config/settings-registry";
 import { INDEXER_IDS, INDEXER_SPECS, indexerSpec } from "@/config/indexers";
+import {
+  DOWNLOADER_IDS,
+  DOWNLOADER_SPECS,
+  downloaderSpec,
+} from "@/config/downloaders";
 import {
   downloadProfiles,
   providerOf,
@@ -367,7 +372,7 @@ function PushButton(props: {
       {choosing ? (
         <DownloadChoiceDialog
           profiles={profiles}
-          initialId={resolved.profile.id}
+          initialId={resolved.profile?.id ?? ""}
           provider={providerOf(settings)}
           onPick={(id) => {
             setChoosing(false);
@@ -520,10 +525,9 @@ function Notices(props: { notices: SearchNotice[] }): unknown {
 const INDEXER_NAMES: Record<string, string> = Object.fromEntries(
   INDEXER_SPECS.map((spec) => [spec.id, spec.name])
 );
-const DOWNLOADER_NAMES: Record<string, string> = {
-  qbittorrent: "qBittorrent",
-  transmission: "Transmission",
-};
+const DOWNLOADER_NAMES: Record<string, string> = Object.fromEntries(
+  DOWNLOADER_SPECS.map((spec) => [spec.id, spec.name])
+);
 
 export function SearchPanel(): unknown {
   const store = useModalSearch();
@@ -806,7 +810,9 @@ export function SearchPanel(): unknown {
 
   // Which provider a switch would use, before the settings say it does. The
   // downloader switch changes where pushes go, not the search itself.
-  const downloader = settingEnum(settings, "downloaderType");
+  const downloader = String(settingValue(settings, "downloaderType") ?? "")
+    .trim()
+    .toLowerCase();
   const configuredIndexer = (type: string): boolean => {
     const spec = indexerSpec(type);
     if (!spec) return false;
@@ -816,8 +822,10 @@ export function SearchPanel(): unknown {
       !spec.keyRequired || Boolean(settingText(settings, spec.keyKey).trim())
     );
   };
-  const configuredDownloader = (type: string): boolean =>
-    Boolean(settingText(settings, downloaderKeys(type).url).trim());
+  const configuredDownloader = (type: string): boolean => {
+    const spec = downloaderSpec(type);
+    return !!spec && Boolean(settingText(settings, spec.urlKey).trim());
+  };
 
   // The write is the switch: nothing moves until the settings answer, so a
   // failed write leaves the panel on the provider it was using.
@@ -873,7 +881,7 @@ export function SearchPanel(): unknown {
       name: INDEXER_NAMES[type] ?? type,
       status: configuredIndexer(type) ? "on" : "missing",
     })),
-    downloaders: (["qbittorrent", "transmission"] as const).map((type) => ({
+    downloaders: DOWNLOADER_IDS.map((type) => ({
       type,
       name: DOWNLOADER_NAMES[type] ?? type,
       status: configuredDownloader(type) ? "on" : "missing",

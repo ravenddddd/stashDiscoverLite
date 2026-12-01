@@ -90,6 +90,7 @@ describe("integrationsOf", () => {
         jackettUrl: "http://h",
         jackettApiKey: "k",
         indexerEnabled: false,
+        downloaderType: "qbittorrent",
         qbittorrentUrl: "http://q",
         downloaderEnabled: true,
       })

@@ -9,12 +9,17 @@
  * migration, and a fresh one starts off.
  */
 import { INDEXER_SPECS, indexerKeys, indexerSpec } from "@/config/indexers";
+import {
+  DOWNLOADER_SPECS,
+  downloaderKeys,
+  downloaderSpec,
+} from "@/config/downloaders";
 import { settingFlag } from "@/config/plugin-settings";
 import {
-  downloaderKeys,
   type SettingKey,
   settingEnum,
   settingText,
+  settingValue,
 } from "@/config/settings-registry";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
@@ -50,12 +55,16 @@ export function IntegrationSettingsSection(): unknown {
   };
   // Same per-provider shape for the downloader: the selected type owns the
   // URL/account rows, so switching keeps the other setup.
-  const downloaderType = settingEnum(settings, "downloaderType");
-  const downloader = downloaderKeys(downloaderType);
-  const downloaderUrl = text(downloader.url);
-  const downloaderUsername = text(downloader.user);
-  const downloaderPassword = text(downloader.pass);
+  const downloaderKind = String(settingValue(settings, "downloaderType") ?? "")
+    .trim()
+    .toLowerCase();
+  const downloader = downloaderKeys(downloaderKind);
+  const downloaderSpecFound = downloaderSpec(downloaderKind);
+  const downloaderUrl = downloader ? text(downloader.url) : "";
+  const downloaderUsername = downloader ? text(downloader.user) : "";
+  const downloaderPassword = downloader ? text(downloader.pass) : "";
   const downloaderOn = (): boolean =>
+    !!downloaderSpecFound &&
     enabled("downloaderEnabled", Boolean(downloaderUrl.trim()));
 
   return (
@@ -122,17 +131,18 @@ export function IntegrationSettingsSection(): unknown {
               url={downloaderUrl}
               username={downloaderUsername}
               password={downloaderPassword}
-              type={downloaderType}
+              type={downloaderKind}
               on={downloaderOn()}
             />
             {/* Same shape as the indexer's: the provider is the switch, and
                 off keeps the stored pair for the next time it is on. */}
             <Select
-              value={downloaderOn() ? downloaderType : "off"}
+              value={downloaderOn() ? downloaderKind : "off"}
               options={[
                 ["off", t("dp.settings.integrationOff")],
-                ["qbittorrent", "qBittorrent"],
-                ["transmission", "Transmission"],
+                ...DOWNLOADER_SPECS.map(
+                  (spec) => [spec.id, spec.name] as [string, string]
+                ),
               ]}
               onChange={(next) => {
                 if (next === "off") {
@@ -150,20 +160,20 @@ export function IntegrationSettingsSection(): unknown {
           <Setting heading={t("dp.settings.downloaderUrl")}>
             <TextSetting
               value={downloaderUrl}
-              onApply={(next) => save(downloader.url, next)}
+              onApply={(next) => downloader && save(downloader.url, next)}
             />
           </Setting>
           <Setting heading={t("dp.settings.downloaderUser")}>
             <TextSetting
               value={downloaderUsername}
-              onApply={(next) => save(downloader.user, next)}
+              onApply={(next) => downloader && save(downloader.user, next)}
             />
           </Setting>
           <Setting heading={t("dp.settings.downloaderPass")}>
             <TextSetting
               value={downloaderPassword}
               secret
-              onApply={(next) => save(downloader.pass, next)}
+              onApply={(next) => downloader && save(downloader.pass, next)}
             />
           </Setting>
         </>

@@ -7,7 +7,12 @@
  * its mapping. The backend resolves the same way; this side only decides what
  * the settings dialog and the push dialog show and send.
  */
-import { settingJson, settingText } from "@/config/settings-registry";
+import {
+  settingJson,
+  settingText,
+  settingValue,
+} from "@/config/settings-registry";
+import { DOWNLOADER_IDS, downloaderSpec } from "./downloaders";
 
 export const BUILTIN_ID = "default";
 
@@ -15,8 +20,8 @@ export interface DownloadProfile {
   id: string;
   name: string;
   builtin: boolean;
-  /** The downloader this policy belongs to; the two lists never mix. */
-  provider: "qbittorrent" | "transmission";
+  /** The downloader this policy belongs to; the lists never mix. */
+  provider: string;
   /** qB classification; the download path comes from it (autoTMM is on). */
   category: string;
   /** Transmission's base directory; empty falls back to its session default. */
@@ -60,14 +65,20 @@ export function normaliseProfile(raw: unknown): DownloadProfile | null {
   const name = text(data.name);
   const id = text(data.id) || name;
   if (!id || !name) return null;
+  const provider = text(data.provider).toLowerCase();
+  if (!downloaderSpec(provider)) {
+    // A record with no provider or one this build does not know belongs to
+    // no list; keeping it would only resurface under the wrong downloader.
+    console.warn(
+      `[SDL] dropping a download policy with provider: ${provider || "(none)"}`
+    );
+    return null;
+  }
   return {
     id,
     name,
     builtin: data.builtin === true,
-    provider:
-      text(data.provider).toLowerCase() === "transmission"
-        ? "transmission"
-        : "qbittorrent",
+    provider,
     category: text(data.category),
     downloadDir: text(data.downloadDir),
     tags: text(data.tags),
@@ -99,22 +110,20 @@ export function storedDownloadProfiles(
   }
 }
 
-/** Which downloader's policies this install edits. */
-export function providerOf(
-  settings: Record<string, unknown> | null
-): "qbittorrent" | "transmission" {
-  return settingText(settings, "downloaderType").toLowerCase() ===
-    "transmission"
-    ? "transmission"
-    : "qbittorrent";
+/** The stored provider id; empty when the reader never chose one. */
+export function providerOf(settings: Record<string, unknown> | null): string {
+  // The raw stored value: the registry default is a UI seed, not a provider.
+  return String(settingValue(settings, "downloaderType") ?? "")
+    .trim()
+    .toLowerCase();
 }
 
-/** The fallback policy: the old per-provider pair, nothing else. */
+/** The empty fallback policy for one known provider, or null without one. */
 export function builtinProfile(
   settings: Record<string, unknown> | null
-): DownloadProfile {
+): DownloadProfile | null {
   const provider = providerOf(settings);
-  const transmission = provider === "transmission";
+  if (!downloaderSpec(provider)) return null;
   return {
     id: BUILTIN_ID,
     name: "Default",
@@ -126,14 +135,8 @@ export function builtinProfile(
     startNow: true,
     sequential: false,
     firstLast: false,
-    pathFrom: settingText(
-      settings,
-      transmission ? "transmissionImportFrom" : "qbittorrentImportFrom"
-    ),
-    pathTo: settingText(
-      settings,
-      transmission ? "transmissionImportTo" : "qbittorrentImportTo"
-    ),
+    pathFrom: "",
+    pathTo: "",
     groupId: "",
     groupName: "",
     tagIds: [],
@@ -152,11 +155,13 @@ export function downloadProfiles(
   settings: Record<string, unknown> | null
 ): DownloadProfile[] {
   const provider = providerOf(settings);
+  if (!downloaderSpec(provider)) return [];
   const stored = storedDownloadProfiles(settings).filter(
     (profile) => profile.provider === provider
   );
   const saved = stored.find((profile) => profile.id === BUILTIN_ID);
   const base = saved ? { ...saved, builtin: true } : builtinProfile(settings);
+  if (!base) return [];
   return [base, ...stored.filter((profile) => profile.id !== BUILTIN_ID)];
 }
 
@@ -168,7 +173,7 @@ export function downloadProfiles(
  */
 export function showChooserFor(
   settings: Record<string, unknown> | null,
-  provider: "qbittorrent" | "transmission"
+  provider: string
 ): boolean {
   const raw = settingJson<unknown>(settings, "downloadShowChooser");
   if (raw && typeof raw === "object") {
@@ -188,17 +193,18 @@ export function showChooserFor(
 /** The same map with one downloader's answer replaced. */
 export function withShowChooser(
   settings: Record<string, unknown> | null,
-  provider: "qbittorrent" | "transmission",
+  provider: string,
   on: boolean
 ): Record<string, boolean> {
   const raw = settingJson<unknown>(settings, "downloadShowChooser");
-  const map =
+  // Seed every known provider from the current answer (a legacy bare boolean
+  // applied to both), then replace the one being edited.
+  const map: Record<string, boolean> =
     raw && typeof raw === "object"
       ? { ...(raw as Record<string, boolean>) }
-      : {
-          qbittorrent: showChooserFor(settings, "qbittorrent"),
-          transmission: showChooserFor(settings, "transmission"),
-        };
+      : Object.fromEntries(
+          DOWNLOADER_IDS.map((id) => [id, showChooserFor(settings, id)])
+        );
   map[provider] = on;
   return map;
 }
@@ -232,8 +238,12 @@ export function resolveDownloadProfile(
   settings: Record<string, unknown> | null,
   endpoint: string,
   chosenId?: string
-): { profile: DownloadProfile; reason: "manual" | "source" | "default" } {
+): {
+  profile: DownloadProfile | null;
+  reason: "manual" | "source" | "default";
+} {
   const all = downloadProfiles(settings);
+  if (!all.length) return { profile: null, reason: "default" };
   if (chosenId) {
     const chosen = all.find((profile) => profile.id === chosenId);
     if (chosen) return { profile: chosen, reason: "manual" };
@@ -245,7 +255,6 @@ export function resolveDownloadProfile(
     );
     if (owner) return { profile: owner, reason: "source" };
   }
-  // The built-in default is always first, so the list is never empty.
   return { profile: all[0] as DownloadProfile, reason: "default" };
 }
 

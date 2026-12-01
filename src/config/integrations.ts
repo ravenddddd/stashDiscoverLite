@@ -10,6 +10,7 @@
  * The indexer is whichever provider the settings name; its URL and key are the
  * generic keys, falling back to the pre-Prowlarr Jackett pair.
  */
+import { downloaderSpec } from "@/config/downloaders";
 import { indexerSpec } from "@/config/indexers";
 import { settingFlag } from "@/config/plugin-settings";
 
@@ -33,15 +34,15 @@ export function integrationsOf(
           (!spec.keyRequired || Boolean(text(spec.keyKey)))
       )
     : false;
-  const downloaderKind = text("downloaderType").toLowerCase() || "qbittorrent";
-  const downloaderUrl = text(
-    downloaderKind === "transmission" ? "transmissionUrl" : "qbittorrentUrl"
-  );
+  const downloaderKind = text("downloaderType").toLowerCase();
+  const downloaderSpecFound = downloaderSpec(downloaderKind);
   return {
     indexer: indexerEnabled,
-    downloader: settingFlag(
-      settings?.downloaderEnabled,
-      Boolean(downloaderUrl)
-    ),
+    downloader: downloaderSpecFound
+      ? settingFlag(
+          settings?.downloaderEnabled,
+          Boolean(text(downloaderSpecFound.urlKey))
+        )
+      : false,
   };
 }

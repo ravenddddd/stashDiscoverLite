@@ -57,12 +57,8 @@
   // Sources: qBittorrent/src/lang (qbittorrent_en_GB.ts, 0aa2490) and the
   // filter model that emits it.
   "dp.download.categoryNone": "Uncategorised",
-  "dp.download.qbTags": "qBittorrent tags",
-  "dp.download.qbTagsHint": "Comma separated, optional; they do not change behaviour.",
   "dp.download.downloadDir": "Download directory",
   "dp.download.downloadDirHint": "Empty uses Transmission's default download directory.",
-  "dp.download.transmissionLabels": "Transmission labels",
-  "dp.download.transmissionLabelsHint": "Comma separated, optional; written as Transmission labels.",
   "dp.download.startNow": "Start immediately",
   "dp.download.sequential": "Sequential download",
   "dp.download.firstLast": "First/last pieces first",
@@ -81,6 +77,10 @@
   "dp.download.group": "Add to group",
   "dp.download.groupPick": "Choose a group",
   "dp.download.tags": "Add tags",
+  "dp.download.tagsField": "Tags",
+  "dp.download.tagsFieldHint": "Comma separated, optional; they do not change behaviour.",
+  "dp.download.labelsField": "Labels",
+  "dp.download.labelsFieldHint": "Comma separated, optional; written as the client's labels.",
   "dp.download.tagsPick": "Choose tags",
   "dp.download.showChooser": "Show policy options when downloading",
   "dp.download.showChooserHint": "Off hides the arrow beside the download button.",

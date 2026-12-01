@@ -20,26 +20,25 @@ const SOURCE = "https://javstash.org/graphql";
 function settings(profiles: unknown[]): Record<string, unknown> {
   return {
     downloaderType: "qbittorrent",
-    qbittorrentImportFrom: "/downloads",
-    qbittorrentImportTo: "data",
     downloadProfiles: JSON.stringify(profiles),
   };
 }
 
 describe("download profiles", () => {
-  it("puts the built-in default first, with the old mapping", () => {
+  it("puts an empty built-in default first", () => {
     const list = downloadProfiles(settings([]));
     expect(list[0]?.id).toBe(BUILTIN_ID);
-    expect(list[0]?.pathFrom).toBe("/downloads");
-    expect(list[0]?.pathTo).toBe("data");
+    expect(list[0]?.pathFrom).toBe("");
+    expect(list[0]?.pathTo).toBe("");
   });
 
-  it("lets a stored default keep its edits over the old pair", () => {
+  it("lets a stored default keep its edits", () => {
     const list = downloadProfiles(
       settings([
         {
           id: BUILTIN_ID,
           name: "Default",
+          provider: "qbittorrent",
           pathFrom: "/srv/dl",
           pathTo: "/media",
         },
@@ -51,16 +50,14 @@ describe("download profiles", () => {
       pathFrom: "/srv/dl",
       pathTo: "/media",
     });
-    expect(resolveDownloadProfile(settings([]), SOURCE).profile.pathFrom).toBe(
-      "/downloads"
+    expect(resolveDownloadProfile(settings([]), SOURCE).profile?.pathFrom).toBe(
+      ""
     );
   });
 
   it("keeps the two downloaders' policies apart", () => {
     const map = {
       downloaderType: "transmission",
-      transmissionImportFrom: "/t-dl",
-      transmissionImportTo: "t-data",
       downloadProfiles: JSON.stringify([
         { id: "qb", name: "QB", provider: "qbittorrent", sources: [SOURCE] },
         { id: "tr", name: "TR", provider: "transmission", sources: [SOURCE] },
@@ -68,11 +65,11 @@ describe("download profiles", () => {
     };
     const list = downloadProfiles(map);
     expect(list.map((profile) => profile.id)).toEqual([BUILTIN_ID, "tr"]);
-    expect(list[0]?.pathFrom).toBe("/t-dl");
-    expect(resolveDownloadProfile(map, SOURCE).profile.id).toBe("tr");
+    expect(list[0]?.pathFrom).toBe("");
+    expect(resolveDownloadProfile(map, SOURCE).profile?.id).toBe("tr");
     expect(
       resolveDownloadProfile({ ...map, downloaderType: "qbittorrent" }, SOURCE)
-        .profile.id
+        .profile?.id
     ).toBe("qb");
   });
 
@@ -109,18 +106,28 @@ describe("download profiles", () => {
 
   it("resolves the source's owner, then the default", () => {
     const map = settings([
-      { id: "hentai", name: "Hentai", sources: [SOURCE.toUpperCase()] },
+      {
+        id: "hentai",
+        name: "Hentai",
+        provider: "qbittorrent",
+        sources: [SOURCE.toUpperCase()],
+      },
     ]);
-    expect(resolveDownloadProfile(map, SOURCE).profile.id).toBe("hentai");
+    expect(resolveDownloadProfile(map, SOURCE).profile?.id).toBe("hentai");
     expect(
-      resolveDownloadProfile(map, "https://stashdb.org/graphql").profile.id
+      resolveDownloadProfile(map, "https://stashdb.org/graphql").profile?.id
     ).toBe(BUILTIN_ID);
   });
 
   it("lets an explicit pick win, including the default", () => {
     const map = settings([
-      { id: "hentai", name: "Hentai", sources: [SOURCE] },
-      { id: "four-k", name: "4K" },
+      {
+        id: "hentai",
+        name: "Hentai",
+        provider: "qbittorrent",
+        sources: [SOURCE],
+      },
+      { id: "four-k", name: "4K", provider: "qbittorrent" },
     ]);
     expect(resolveDownloadProfile(map, SOURCE, "four-k")).toMatchObject({
       reason: "manual",
@@ -133,7 +140,12 @@ describe("download profiles", () => {
   });
 
   it("fills defaults for a minimal record and drops unusable ones", () => {
-    const map = settings([{ name: "Minimal" }, { id: "no-name" }, "junk"]);
+    const map = settings([
+      { name: "Minimal", provider: "qbittorrent" },
+      { id: "no-name" },
+      "junk",
+      { id: "unknown", name: "Unknown", provider: "deluge" },
+    ]);
     const list = downloadProfiles(map);
     const minimal = list.find((profile) => profile.name === "Minimal");
     expect(minimal).toMatchObject({
@@ -144,11 +156,18 @@ describe("download profiles", () => {
       sources: [],
     });
     expect(list.some((profile) => profile.id === "no-name")).toBe(false);
+    expect(list.some((profile) => profile.id === "unknown")).toBe(false);
+  });
+
+  it("has no policy at all without a chosen downloader", () => {
+    expect(downloadProfiles({})).toEqual([]);
+    expect(builtinProfile({})).toBeNull();
+    expect(downloadProfiles({ downloaderType: "deluge" })).toEqual([]);
   });
 
   it("splits the qB tag text and trims blanks", () => {
     expect(
-      profileTags({ ...builtinProfile(null), tags: "sdl, hentai , " })
+      profileTags({ ...builtinProfile(settings([]))!, tags: "sdl, hentai , " })
     ).toEqual(["sdl", "hentai"]);
   });
 

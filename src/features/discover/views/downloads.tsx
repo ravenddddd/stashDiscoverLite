@@ -21,6 +21,7 @@ import {
   startImport,
 } from "@/api/downloads";
 import { pluginErrorMessage } from "@/api/plugin-op";
+import { downloaderName, downloaderSpec } from "@/config/downloaders";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { openModal } from "@/features/modal/controller";
 import { ageText } from "@/lib/age";
@@ -77,13 +78,9 @@ function statusVariant(row: DownloadRow): string {
 
 /** Whether the client holds this torrent in a stopped state. */
 function isPaused(row: DownloadRow): boolean {
-  const state = String(row.state || "");
-  if (row.provider === "qbittorrent") {
-    return /^(paused|stopped)/i.test(state);
-  }
-  // Transmission's `status` enum: 0 is stopped, 1–2 check, 3–6 run.
-  if (row.provider === "transmission") return state === "0";
-  return false;
+  return (
+    downloaderSpec(row.provider)?.stopped(String(row.state || "")) ?? false
+  );
 }
 
 function speedText(bytes: number): string {
@@ -193,9 +190,7 @@ function importWarnings(row: DownloadRow): string[] {
 
 /** The provider's name as a reader knows it, not the settings slug. */
 function providerName(provider: string): string {
-  if (provider === "qbittorrent") return "qBittorrent";
-  if (provider === "transmission") return "Transmission";
-  return provider || t("dp.dl.unknownProvider");
+  return downloaderName(provider) || t("dp.dl.unknownProvider");
 }
 
 /** The scene's cover: the cached file when there is one, else the source. */

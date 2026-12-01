@@ -63,30 +63,6 @@ export function settingValue(
   return settings?.[key];
 }
 
-/** The `(url, user, password)` triple of one downloader. */
-export function downloaderKeys(type: string): {
-  url: SettingKey;
-  user: SettingKey;
-  pass: SettingKey;
-  importFrom: SettingKey;
-  importTo: SettingKey;
-} {
-  return String(type).trim().toLowerCase() === "transmission"
-    ? {
-        url: "transmissionUrl",
-        user: "transmissionUsername",
-        pass: "transmissionPassword",
-        importFrom: "transmissionImportFrom",
-        importTo: "transmissionImportTo",
-      }
-    : {
-        url: "qbittorrentUrl",
-        user: "qbittorrentUsername",
-        pass: "qbittorrentPassword",
-        importFrom: "qbittorrentImportFrom",
-        importTo: "qbittorrentImportTo",
-      };
-}
 /**
  * The registry's readers. Each takes the whole map and the key, so the default
  * comes from `settings.json` rather than from the call site.

@@ -7,6 +7,8 @@
  * picks a policy — the details live in the settings editor, not here.
  */
 import { t } from "@/lib/i18n";
+import { downloaderSpec } from "@/config/downloaders";
+import type { DownloaderSpec } from "@/config/downloaders";
 import {
   Button,
   FormControl,
@@ -21,12 +23,12 @@ import type { DownloadProfile } from "@/config/download-profiles";
 
 function previewRows(
   profile: DownloadProfile,
-  isQb: boolean
+  spec: DownloaderSpec | undefined
 ): Array<[string, string]> {
   const flags = [
     profile.startNow ? t("dp.download.startNow") : "",
     profile.sequential ? t("dp.download.sequential") : "",
-    isQb && profile.firstLast ? t("dp.download.firstLast") : "",
+    spec?.caps.firstLast && profile.firstLast ? t("dp.download.firstLast") : "",
   ].filter(Boolean);
   const actions: string[] = [];
   if (profile.groupName || profile.groupId) {
@@ -39,16 +41,19 @@ function previewRows(
   if (profile.tagIds.length) {
     actions.push(t("dp.download.previewTags", { n: profile.tagIds.length }));
   }
+  const category = spec?.location === "category";
   return [
     [
-      isQb ? t("dp.download.category") : t("dp.download.downloadDir"),
-      isQb
+      category ? t("dp.download.category") : t("dp.download.downloadDir"),
+      category
         ? profile.category || t("dp.download.categoryNone")
         : profile.downloadDir || t("dp.download.downloadDirHint"),
     ],
     [t("dp.download.previewFlags"), flags.join(" · ") || "—"],
     [
-      isQb ? t("dp.download.qbTags") : t("dp.download.transmissionLabels"),
+      spec?.labelField === "labels"
+        ? t("dp.download.labelsField")
+        : t("dp.download.tagsField"),
       profile.tags || "—",
     ],
     [
@@ -98,7 +103,7 @@ export function DownloadChoiceDialog(props: {
         </FormControl>
         {profile ? (
           <div className="sdl-dp-preview">
-            {previewRows(profile, props.provider !== "transmission").map(
+            {previewRows(profile, downloaderSpec(props.provider)).map(
               ([label, value]) => (
                 <div key={label} className="sdl-dp-preview-row">
                   <span className="sdl-dp-preview-key">{label}</span>

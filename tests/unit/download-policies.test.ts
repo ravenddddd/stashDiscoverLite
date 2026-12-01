@@ -113,15 +113,27 @@ function dialogTitled(container: HTMLElement, title: string): Element | null {
   );
 }
 
+function defaultPolicy(
+  provider: string,
+  pathFrom: string,
+  pathTo: string
+): string {
+  return JSON.stringify([
+    { id: "default", name: "Default", provider, pathFrom, pathTo },
+  ]);
+}
+
 const QB = {
   downloaderType: "qbittorrent",
-  qbittorrentImportFrom: "/dl",
-  qbittorrentImportTo: "/download",
+  downloadProfiles: defaultPolicy("qbittorrent", "/dl", "/download"),
 };
 const TRANSMISSION = {
   downloaderType: "transmission",
-  transmissionImportFrom: "/downloads",
-  transmissionImportTo: "/download/complete",
+  downloadProfiles: defaultPolicy(
+    "transmission",
+    "/downloads",
+    "/download/complete"
+  ),
 };
 
 beforeEach(() => {
@@ -344,8 +356,7 @@ describe("the scan path mapping in the policies dialog", () => {
     });
     const container = await mount({
       downloaderType: "qbittorrent",
-      qbittorrentImportFrom: "/dl",
-      qbittorrentImportTo: "",
+      downloadProfiles: defaultPolicy("qbittorrent", "/dl", ""),
     });
     expect(container.textContent).toContain("Untested");
     expect(button(container, "Save")?.disabled).toBe(true);
