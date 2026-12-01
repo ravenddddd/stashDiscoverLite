@@ -185,9 +185,11 @@ export interface IPaginationIndexProps {
   currentPage: number;
   totalItems: number;
   metadataByline?: unknown;
-  /** The total is a reach, not a confirmed count: draw it as `~N`. */
+  /** The total is a reach, not a confirmed count: draw it as `~N` or `N+`. */
   totalIsApproximate?: boolean;
-  /** Tooltip and accessible label for the `~`. */
+  /** How to draw that reach; `~` is the default, `+` means "at least". */
+  approximateMarker?: "~" | "+";
+  /** Tooltip and accessible label for the marker. */
   approximateTitle?: string;
 }
 
@@ -293,6 +295,7 @@ export const PaginationIndex = PatchComponent(
     totalItems,
     metadataByline,
     totalIsApproximate,
+    approximateMarker,
     approximateTitle,
   }: IPaginationIndexProps) => {
     const intl = useIntl();
@@ -313,10 +316,10 @@ export const PaginationIndex = PatchComponent(
       <span className="filter-container text-muted paginationIndex center-text">
         {`${intl.formatNumber(firstItemCount)}-${intl.formatNumber(
           lastItemCount
-        )} of `}
+        )} of`}{" "}
         {totalIsApproximate ? (
           <span title={approximateTitle} aria-label={approximateTitle}>
-            {`~${totalText}`}
+            {approximateMarker === "+" ? `${totalText}+` : `~${totalText}`}
           </span>
         ) : (
           totalText

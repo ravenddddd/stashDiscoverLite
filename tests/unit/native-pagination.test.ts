@@ -123,6 +123,23 @@ describe("PaginationIndex", () => {
     expect(mark?.getAttribute("aria-label")).toBe("Total is approximate");
   });
 
+  it("marks an approximate total with a plus", () => {
+    const container = render(
+      React.createElement(PaginationIndex, {
+        itemsPerPage: 20,
+        currentPage: 1,
+        totalItems: 40,
+        totalIsApproximate: true,
+        approximateMarker: "+",
+        approximateTitle: "At least this many",
+      })
+    ).container;
+    const index = container.querySelector(".paginationIndex");
+    expect(index?.textContent).toContain("1-20 of 40+");
+    const mark = index?.querySelector("[title]");
+    expect(mark?.getAttribute("aria-label")).toBe("At least this many");
+  });
+
   it("carries the byline node", () => {
     const container = render(
       React.createElement(PaginationIndex, {

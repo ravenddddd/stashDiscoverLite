@@ -332,7 +332,7 @@ describe("the scene-feed view", () => {
     expect(single.querySelector(".sdl-tab-footer .sdl-pager")).toBeNull();
   });
 
-  it("marks a settled ranking exact and an unfinished one approximate", () => {
+  it("marks both capped feeds with a plus", () => {
     dpSetPrefs({ perPage: 40 });
     pageState.d = {
       trending: {
@@ -350,11 +350,13 @@ describe("the scene-feed view", () => {
       React.createElement(SceneFeedView, { view: "trending" })
     ).container;
     const index = settled.querySelector(".sdl-tab-index .paginationIndex");
-    expect(index?.textContent).toContain("149");
-    expect(index?.querySelector('[title="Total is approximate"]')).toBeNull();
+    expect(index?.textContent).toContain("149+");
+    expect(index?.querySelector("[title]")?.getAttribute("title")).toBe(
+      "Total is approximate"
+    );
 
-    // Before the two stored pages are in, the total is still the capped
-    // reach, not the rows the filters have left.
+    // Before the two stored pages are in, the total is the capped reach, not
+    // the rows the filters have left; it is still a plus.
     pageState.d = {
       trending: {
         items: [scene(1)],
@@ -370,11 +372,29 @@ describe("the scene-feed view", () => {
     const open = renderTree(
       React.createElement(SceneFeedView, { view: "trending" })
     ).container;
-    const openIndex = open.querySelector(".sdl-tab-index .paginationIndex");
-    expect(openIndex?.textContent).toContain("~");
     expect(
-      openIndex?.querySelector('[title="Total is approximate"]')
-    ).not.toBeNull();
+      open.querySelector(".sdl-tab-index .paginationIndex")?.textContent
+    ).toContain("200+");
+
+    // The newest feed is a truncated window of a much larger source; its
+    // reach is also drawn with a plus.
+    pageState.d = {
+      newest: {
+        items: [scene(1)],
+        offset: 0,
+        limit: 40,
+        count: 200,
+        total: 398276,
+        stored: 200,
+        complete: false,
+      },
+    };
+    const latest = renderTree(
+      React.createElement(SceneFeedView, { view: "newest" })
+    ).container;
+    expect(
+      latest.querySelector(".sdl-tab-index .paginationIndex")?.textContent
+    ).toContain("200+");
   });
 
   it("stops offering a page the store had nothing for", () => {

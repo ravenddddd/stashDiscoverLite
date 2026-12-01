@@ -64,8 +64,6 @@ interface SceneFeedData {
   exhaustive?: boolean;
   /** Rows the stored source pages hold (the newest view's window). */
   stored?: number;
-  /** Trending only: the stored ranking's rows after the read's filters. */
-  matched?: number;
 }
 
 interface SceneFeedConfig {
@@ -225,14 +223,6 @@ function SceneFeedList(props: {
     !!data &&
     (config.key === "newest" || config.key === "trending") &&
     (data.complete === true || (data.stored ?? 0) >= STREAM_MAX_STORED);
-  // A ranking is a capped view by design: once its two stored pages are in,
-  // the filtered ranking is the whole list this surface serves, even though
-  // the source's own `total` is much larger. `streamExtent` already answers
-  // that exact count; do not mark it approximate here.
-  const rankedWhole =
-    config.key === "trending" &&
-    typeof data?.matched === "number" &&
-    (data?.stored ?? 0) >= STREAM_MAX_STORED;
   // These lists read the store itself; there is no source answer to switch to,
   // so their button states that instead of pretending it has a second state.
   const cacheLocked =
@@ -448,9 +438,9 @@ function SceneFeedList(props: {
           totalItems > 0 &&
           !!extent &&
           data?.complete !== true &&
-          data?.exhaustive !== true &&
-          !rankedWhole
+          data?.exhaustive !== true
         }
+        approximateMarker="+"
         approximateTitle={t("dp.pager.approximate")}
         // Jumps stop where the confirmed rows end; "next" walks on and the
         // list grows a page at a time.
