@@ -83,6 +83,7 @@
 
     "recentDays": { "type": "number", "default": 30, "min": 1 },
     "recentRefreshHours": { "type": "number", "default": 24, "min": 1 },
+    "entityRefreshHours": { "type": "number", "default": 24, "min": 1 },
     "syncRequestLimit": { "type": "number", "default": 10, "min": 1 },
     "indexerTimeout": {
       "type": "number",

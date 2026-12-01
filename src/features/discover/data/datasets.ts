@@ -258,7 +258,7 @@ export interface TrendingResult {
   complete: boolean;
   /**
    * When the list's head was last confirmed against the source — the server's
-   * 12-hour clock, not the time this read happened (`fetchedAt`).
+   * refresh interval, not the time this read happened (`fetchedAt`).
    */
   confirmedAt: number;
   /**
@@ -267,8 +267,8 @@ export interface TrendingResult {
    */
   releasedTotal: number | null;
   /**
-   * The 12-hour TTL had run out, so this read answered the head whatever page
-   * was asked for. The caller restarts at page 1.
+   * The refresh interval had run out, so this read answered the head whatever
+   * page was asked for. The caller restarts at page 1.
    */
   refreshed: boolean;
   /**

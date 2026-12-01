@@ -1,0 +1,74 @@
+/**
+ * The Refresh section: how long a source list stays fresh.
+ *
+ * One clock covers the newest list, the trending list and the subscription
+ * sync — the heartbeat's due check, `Sync`'s per-group check and the page-open
+ * check all read `recentRefreshHours`. An entity's filmography has its own
+ * (`entityRefreshHours`), so opening a performer, studio or tag tab does not
+ * follow the feed's interval.
+ *
+ * The rows are plain numbers; the default comes from the registry, never from
+ * the call site.
+ */
+import {
+  readPluginSettings,
+  writePluginSetting,
+} from "@/config/plugin-settings";
+import { settingNumber } from "@/config/settings-registry";
+import { t } from "@/lib/i18n";
+import { React } from "@/ui/react";
+import { Setting, SettingSection } from "../fields/setting-section";
+import { NumberInput } from "../fields/number-input";
+
+export function RefreshSection(): unknown {
+  const [cfg, setCfg] = React.useState<Record<string, unknown> | null>(null);
+
+  React.useEffect(() => {
+    readPluginSettings(true)
+      .then((value) => {
+        setCfg(value);
+      })
+      .catch(() => {
+        setCfg({});
+      });
+  }, []);
+
+  const value = cfg ?? {};
+  const number = (key: "recentRefreshHours" | "entityRefreshHours") =>
+    settingNumber(value, key);
+  const save = (
+    key: "recentRefreshHours" | "entityRefreshHours",
+    next: number
+  ) => {
+    writePluginSetting(key, next)
+      .then(() => {
+        setCfg((current) => ({ ...(current ?? {}), [key]: next }));
+      })
+      .catch(() => undefined);
+  };
+
+  return (
+    <SettingSection heading={t("dp.refresh.heading")}>
+      <Setting
+        heading={t("dp.refresh.interval")}
+        sub={t("dp.refresh.intervalHint")}
+      >
+        <NumberInput
+          value={String(number("recentRefreshHours"))}
+          onApply={(next) => save("recentRefreshHours", next)}
+          unit={t("dp.unit.hours")}
+        />
+      </Setting>
+      <Setting
+        heading={t("dp.refresh.entity")}
+        sub={t("dp.refresh.entityHint")}
+      >
+        <NumberInput
+          value={String(number("entityRefreshHours"))}
+          onApply={(next) => save("entityRefreshHours", next)}
+          unit={t("dp.unit.hours")}
+        />
+      </Setting>
+    </SettingSection>
+  );
+}

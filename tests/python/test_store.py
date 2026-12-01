@@ -2352,6 +2352,37 @@ class StoreTest(unittest.TestCase):
         result = self.run_op("sync.status", stash=object())
         self.assertTrue(result["due"])
 
+    def test_sync_status_uses_the_configured_interval(self):
+        from backend.store import sync_state
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            sync_state.mark(
+                conn, "last", now=db.now_ms() - 2 * 60 * 60 * 1000
+            )
+        finally:
+            conn.close()
+
+        class ConfigStash:
+            def __init__(self, config):
+                self._config = config
+
+            def config(self):
+                return self._config
+
+        # Two hours old is past a one-hour interval, not the 24-hour default.
+        self.assertTrue(
+            self.run_op(
+                "sync.status",
+                {},
+                stash=ConfigStash({"recentRefreshHours": "1"}),
+            )["due"]
+        )
+        self.assertFalse(
+            self.run_op("sync.status", {}, stash=ConfigStash({}))["due"]
+        )
+
     def test_decisions_hide_and_filter(self):
         self.upsert(scene("s1"), scene("s2"), scene("s3"))
         key1 = "{}:s1".format(ENDPOINT)

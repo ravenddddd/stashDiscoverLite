@@ -99,9 +99,10 @@ export const SCENE_FEEDS: Record<string, SceneFeedConfig> = {
 /**
  * What the list can answer, and when its head was last read.
  *
- * The rows the stored source pages hold, and the age of the 12-hour clock —
- * not the background sync's, which the settings page reports and which says
- * nothing about the list on screen. Drawn at the right of the toolbar row.
+ * The rows the stored source pages hold, and the age of the stream's refresh
+ * interval — not the background sync's, which the settings page reports and
+ * which says nothing about the list on screen. Drawn at the right of the
+ * toolbar row.
  */
 export function streamNoteText(
   data: { confirmedAt?: number },
@@ -217,8 +218,8 @@ function SceneFeedList(props: {
   // The stored pages have taken everything this view will ever hold: either
   // the source list is stored whole or the two-page cap is reached. The
   // switch then has no rows left to fetch, so it reads as a fact. The read
-  // still follows the effective cache-only value: with it off, a 12-hour
-  // refresh can make the list incomplete again and unlock the switch.
+  // still follows the effective cache-only value: with it off, a refresh can
+  // make the list incomplete again and unlock the switch.
   const fullyStored =
     !!data &&
     (config.key === "newest" || config.key === "trending") &&
@@ -338,8 +339,8 @@ function SceneFeedList(props: {
     },
   };
 
-  // The cached list is the store itself, not a source head with a 12-hour
-  // confirmation; the pager's own count says everything it has to.
+  // The cached list is the store itself, not a source head with a refresh
+  // interval; the pager's own count says everything it has to.
   const streamNote = data
     ? config.key === "cached"
       ? ""

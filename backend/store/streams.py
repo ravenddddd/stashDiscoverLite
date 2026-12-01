@@ -3,15 +3,18 @@
 A stream is a source list read on demand (`trend`, `latest`) or one entity's
 filmography (`entity:<kind>:<box id>`). `pages` is how many source pages of
 that list have been written to the catalog; `total` is the count the source
-reported, cached for twelve hours. `lock_at` is a soft lock: a manual `Scan`
-renews it per page, and a reader that sees a fresh lock reads the store
-instead of fetching the same pages beside it.
+reported, cached until the stream's clock runs out. `lock_at` is a soft lock:
+a manual `Scan` renews it per page, and a reader that sees a fresh lock reads
+the store instead of fetching the same pages beside it.
 """
 
 from . import db
 
-# Both source counts and the page-1 refresh share this clock.
-TTL_MS = 12 * 60 * 60 * 1000
+# Both source counts and the page-1 refresh share this clock. The live value
+# comes from the settings (`recentRefreshHours` for a view list,
+# `entityRefreshHours` for an entity); this is the fallback for a caller that
+# names none.
+TTL_MS = 24 * 60 * 60 * 1000
 # A view list (the newest list and the ranking) never walks further than this:
 # two pages of a hundred is more than its pager ever shows, and anything more
 # would only cost requests.
@@ -138,11 +141,12 @@ def locked(state, now=None):
     return int(state.get("lock_at") or 0) > now - LOCK_MS
 
 
-def stale(state, now=None):
+def stale(state, now=None, ttl_ms=None):
     if not state:
         return True
     now = db.now_ms() if now is None else now
-    return now - int(state.get("fetched_at") or 0) >= TTL_MS
+    ttl = TTL_MS if ttl_ms is None else int(ttl_ms)
+    return now - int(state.get("fetched_at") or 0) >= ttl
 
 
 def complete(state):

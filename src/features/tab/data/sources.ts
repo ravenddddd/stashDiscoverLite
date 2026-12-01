@@ -248,10 +248,10 @@ function applyOwned(
  *
  * Opening the tab is the moment a reader would notice a new release, and
  * paged mode reads nothing at that point. One stream read answers it: the
- * server re-reads the head only when the 12-hour clock has run out, so this
- * costs a source request at most once per TTL and a local op the rest of the
- * time. Returns true when the head was re-read and the list on screen is now
- * out of date.
+ * server re-reads the head only when the refresh interval has run out, so this
+ * costs a source request at most once per interval and a local op the rest of
+ * the time. Returns true when the head was re-read and the list on screen is
+ * now out of date.
  */
 export async function confirmTabHead(): Promise<boolean> {
   if (_state.pageLoading) return false;

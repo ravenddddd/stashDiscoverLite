@@ -153,6 +153,7 @@ describe("renderSettings", () => {
     const text = content.textContent || "";
     expect(text).toContain("Plugin settings");
     expect(text).toContain("Indexer and downloader");
+    expect(text).toContain("Refresh");
     expect(text).toContain("Subscription sync");
     // The module labels come from the catalog, not from a missing `en` field.
     expect(text).toContain("Sync now");
@@ -387,7 +388,6 @@ describe("renderSettings", () => {
     expect(order).toEqual([
       "Last sync",
       "Recent range",
-      "Sync interval",
       "Max requests",
       "Sync subscriptions in the background",
       "Sync now",
@@ -406,10 +406,10 @@ describe("renderSettings", () => {
     expect(content.textContent).not.toContain("Sync worker");
   });
 
-  it("edits the sync interval in hours, a day by default", async () => {
+  it("edits the list interval, a day by default", async () => {
     stubSettings({});
     const content = await renderSettled();
-    const row = settingRow(content, "Sync interval");
+    const row = settingRow(content, "List refresh interval");
     const input = row?.querySelector("input[type=number]") as HTMLInputElement;
     expect(input.value).toBe("24");
     expect(row?.querySelector(".sdl-number-unit")?.textContent).toBe("hours");
@@ -423,6 +423,26 @@ describe("renderSettings", () => {
         (body) =>
           body.includes("configurePlugin") &&
           body.includes('"recentRefreshHours":6')
+      )
+    ).toBe(true);
+  });
+
+  it("edits the entity interval on its own clock", async () => {
+    stubSettings({});
+    const content = await renderSettled();
+    const row = settingRow(content, "Entity refresh interval");
+    const input = row?.querySelector("input[type=number]") as HTMLInputElement;
+    expect(input.value).toBe("24");
+    await act(async () => {
+      fireEvent.change(input, { target: { value: "12" } });
+      fireEvent.blur(input);
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    });
+    expect(
+      fetchBodies().some(
+        (body) =>
+          body.includes("configurePlugin") &&
+          body.includes('"entityRefreshHours":12')
       )
     ).toBe(true);
   });

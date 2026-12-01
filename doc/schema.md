@@ -132,11 +132,12 @@ stream_state(endpoint, stream, pages, total, total_released, fetched_at,
              lock_at, head_id, PRIMARY KEY(endpoint, stream))
 ```
 
-`stream` is `trend`, `latest`, or `entity:<performer|studio>:<box id>`. `pages`
-is how many source pages of that list are in `scenes`; `total` and
-`total_released` are the source's counts, cached for twelve hours;
-`lock_at` is a soft lock renewed by `Scan` so a reader does not crawl the same
-pages beside it.
+`stream` is `trend`, `latest`, or `entity:<performer|studio|tag>:<box id>`.
+`pages` is how many source pages of that list are in `scenes`; `total` and
+`total_released` are the source's counts, cached until the stream's clock runs
+out (`recentRefreshHours` for `trend`/`latest`, `entityRefreshHours` for an
+entity); `lock_at` is a soft lock renewed by `Scan` so a reader does not crawl
+the same pages beside it.
 
 `head_id` (v41) is the first row of the last head walk over an entity stream.
 A TTL refresh reads page one downwards until it meets that row, rather than

@@ -130,7 +130,10 @@ still respects the range and the cap.
 - `catalog.stream` reads a source list on demand. A view asks for a slice; the
   operation stores the source pages that slice needs (`stream_state.pages`),
   then answers from SQLite. `trend` and `latest` share this path, as does one
-  entity's filmography — a performer, a studio or, since v23, a tag. The box
+  entity's filmography — a performer, a studio or, since v23, a tag. Both
+  paths re-read page one when the stream's clock runs out: `trend`/`latest`
+  use `recentRefreshHours`, the same clock that schedules the subscription
+  sync, while an entity's list uses its own `entityRefreshHours`. The box
   query for a tag is `tags: {value, modifier: INCLUDES}`, the same criterion
   shape the other two use. The ranking honours `missing_only` as well: owned
   rows are filtered before the LIMIT, so they do not take a slot and the order

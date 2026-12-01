@@ -138,7 +138,7 @@ export interface CatalogStreamResult {
   scenes: Array<CatalogListRow & { rank?: number }>;
   count: number;
   hidden_ignored: number;
-  /** The count the source reported, cached for twelve hours. */
+  /** The count the source reported, cached until the stream's clock runs out. */
   total: number;
   /** Of those, the ones already released. */
   released_total: number | null;
@@ -168,8 +168,8 @@ export interface CatalogStreamResult {
   /** Rows stored for the entity, no filter; null for the view lists. */
   rows?: number | null;
   /**
-   * The 12-hour TTL had run out and the head was re-read on this call, so the
-   * rows are page 1's whatever offset was asked for.
+   * The stream's refresh interval had run out and the head was re-read on this
+   * call, so the rows are page 1's whatever offset was asked for.
    */
   refreshed: boolean;
   /**
@@ -244,7 +244,7 @@ export interface CatalogLatestResult {
 }
 
 /**
- * Re-read one entity's head now, as if its twelve-hour clock had run out.
+ * Re-read one entity's head now, as if its refresh interval had run out.
  *
  * The tab's "scan for new releases": the backend clears the stream's clock and
  * takes the TTL refresh's own path — pages from the head until one holds a row

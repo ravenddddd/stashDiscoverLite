@@ -52,6 +52,16 @@ def make_scene(index, date=None):
     }
 
 
+class ConfigStash:
+    """The one settings read a stream's clock needs."""
+
+    def __init__(self, config):
+        self._config = config
+
+    def config(self):
+        return self._config
+
+
 class FakeSource:
     """Pages of a fixed list, newest first, with a date per page."""
 
@@ -121,7 +131,7 @@ class StreamTest(unittest.TestCase):
         schema.ensure_schema(conn)
         conn.close()
 
-    def run_op(self, payload, source):
+    def run_op(self, payload, source, stash=None):
         conn = db.connect(db.db_path(self.dir))
         try:
             with mock.patch.object(
@@ -129,7 +139,25 @@ class StreamTest(unittest.TestCase):
             ), mock.patch.object(
                 stream_ops.box_service, "scene_count", source.count
             ):
-                return stream_ops.stream(conn, dict(payload, boxes=BOXES))
+                return stream_ops.stream(
+                    conn, dict(payload, boxes=BOXES), stash=stash
+                )
+        finally:
+            conn.close()
+
+    def age(self, key, hours):
+        """Move one stream's clock back, so the next read sees it stale."""
+        from backend.store import streams
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            state = streams.get(conn, ENDPOINT, key)
+            streams.save(
+                conn,
+                ENDPOINT,
+                key,
+                fetched_at=state["fetched_at"] - int(hours * 3600 * 1000),
+            )
         finally:
             conn.close()
 
@@ -199,6 +227,59 @@ class StreamTest(unittest.TestCase):
         # The rows the stored pages put on offer: the pager's jump range.
         self.assertEqual(result["stored"], 100)
         self.assertEqual([call[1] for call in source.calls], [1])
+
+    def test_a_view_list_follows_the_shared_refresh_interval(self):
+        # The newest list's clock is `recentRefreshHours`, the same one the
+        # subscription sync uses: two hours old is fresh at the 24-hour
+        # default, and stale at one hour.
+        source = FakeSource()
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source
+        )
+        self.assertTrue(source.calls)
+        self.age("latest", 2)
+
+        source.calls = []
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "limit": 40},
+            source,
+            stash=ConfigStash({}),
+        )
+        self.assertEqual(source.calls, [])
+
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "limit": 40},
+            source,
+            stash=ConfigStash({"recentRefreshHours": "1"}),
+        )
+        self.assertTrue(source.calls)
+
+    def test_an_entity_list_follows_its_own_refresh_interval(self):
+        # An entity's list has `entityRefreshHours`, not the feed's clock: the
+        # same two-hour-old list is fresh at the 24-hour default and stale at
+        # one hour.
+        key = "entity:performer:p1"
+        source = FakeSource(total=100, performers=lambda index: ["p1"])
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "limit": 40}, source
+        )
+        self.assertTrue(source.calls)
+        self.age(key, 2)
+
+        source.calls = []
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "limit": 40},
+            source,
+            stash=ConfigStash({}),
+        )
+        self.assertEqual(source.calls, [])
+
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "limit": 40},
+            source,
+            stash=ConfigStash({"entityRefreshHours": "1"}),
+        )
+        self.assertTrue(source.calls)
 
     def test_a_page_write_carries_the_plugin_dir(self):
         # The row's shot status depends on the rule files under the plugin

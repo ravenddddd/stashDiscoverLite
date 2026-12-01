@@ -13,6 +13,7 @@ import datetime
 import math
 import time
 
+from ..core import settings as settings_service
 from ..services import box as box_service
 from ..services import queries, sources
 from ..store import catalog, db, fields, streams, trend
@@ -25,6 +26,21 @@ SCAN_PAUSE = 0.5
 READ_PAUSE = 0.25
 # Extra source pages one read may fetch to fill a slice the local filters emptied.
 REFILL_PAGES = 3
+
+
+def _ttl_ms(kind, stash):
+    """One stream's freshness clock, from the settings.
+
+    The newest and trending lists share `recentRefreshHours` with the
+    subscription sync; an entity's filmography has its own
+    `entityRefreshHours`, so opening a tab does not follow the feed's clock.
+    """
+    cfg = stash.config() if stash is not None else {}
+    if kind.startswith("entity:"):
+        hours = settings_service.int_setting(cfg, "entityRefreshHours")
+    else:
+        hours = settings_service.int_setting(cfg, "recentRefreshHours")
+    return hours * 60 * 60 * 1000
 
 
 def _today():
@@ -187,7 +203,7 @@ def _walk_head(conn, box, endpoint, kind, target_ids, budget, pause,
 
 def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
            reset=False, ignore_lock=False, budget=None,
-           pause=READ_PAUSE, on_page=None, plugin_dir=""):
+           pause=READ_PAUSE, on_page=None, plugin_dir="", ttl_ms=None):
     """Make sure the first `need_pages` pages of `key` are in the store.
 
     Returns `(state, fetched_pages, refreshed)`. A fresh page-1 fetch is what
@@ -211,7 +227,7 @@ def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
     if state and streams.locked(state) and not ignore_lock:
         return state, 0, False
 
-    refresh = streams.stale(state)
+    refresh = streams.stale(state, ttl_ms=ttl_ms)
     stored = state["pages"] if state else 0
     if not refresh and stored >= need_pages:
         return state, 0, False
@@ -284,7 +300,7 @@ def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
 
 
 def latest(conn, payload, plugin_dir=None, stash=None):
-    """Re-read one entity's head now, as if its twelve-hour clock had run out.
+    """Re-read one entity's head now, as if its refresh interval had run out.
 
     "Scan for new releases" is the refresh the TTL path already does, asked
     for explicitly: the stream's clock is cleared, `ensure` takes its head
@@ -321,6 +337,7 @@ def latest(conn, payload, plugin_dir=None, stash=None):
         target_ids,
         1,
         plugin_dir=plugin_dir or "",
+        ttl_ms=_ttl_ms(kind, stash),
     )
     after = catalog.count_entity(conn, endpoint, entity, target_ids)
     return {
@@ -399,6 +416,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             ignore_lock=payload.get("force") is True,
             on_page=None,
             plugin_dir=plugin_dir or "",
+            ttl_ms=_ttl_ms(kind, stash),
         )
 
     # An expired view list answers the head. Its deeper pages were stored but

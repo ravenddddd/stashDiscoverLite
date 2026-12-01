@@ -18,8 +18,6 @@ import importlib
 STASH = "stash"
 SCRAPERS = "scrapers"
 
-DEFAULT_REFRESH_HOURS = 24
-
 
 def _subscribed_ids(payload, stash):
     """The followed performers, studios and tags on the payload's endpoint.
@@ -149,17 +147,24 @@ def subscription_counts(conn, payload, _plugin_dir=None, stash=None):
 def sync_status(conn, payload, _plugin_dir=None, stash=None):
     """The page-open due check: is the subscription feed due?
 
-    `syncEnabled` governs the heartbeat only. Opening a Stash page still asks
-    this for the backend-health check, but only the Discover page dispatches
-    `Sync` from the answer; browsing the library does not start a crawl.
+    The interval is `recentRefreshHours`, the clock the daemon and `Sync`
+    read too. `syncEnabled` governs the heartbeat only. Opening a Stash page
+    still asks this for the backend-health check, but only the Discover page
+    dispatches `Sync` from the answer; browsing the library does not start a
+    crawl.
     """
+    from ..core import settings as settings_service
     from ..store import db, sync_state, sync_summary
 
     interval = payload.get("interval_ms")
     if not isinstance(interval, int) or interval <= 0:
         hours = payload.get("refresh_hours")
         if not isinstance(hours, int) or hours <= 0:
-            hours = DEFAULT_REFRESH_HOURS
+            # The same clock the daemon and `Sync` read. The payload's two
+            # keys stay as explicit overrides; the page sends neither.
+            reader = getattr(stash, "config", None)
+            cfg = reader() if callable(reader) else {}
+            hours = settings_service.int_setting(cfg, "recentRefreshHours")
         interval = hours * 60 * 60 * 1000
     keys = [
         row[0]

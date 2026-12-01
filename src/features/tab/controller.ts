@@ -525,7 +525,7 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
  * The activation path: ask whether the head still stands.
  *
  * `confirmTabHead` decides that (one stream read; a source request only when
- * the 12-hour clock has run out). When it did, the list on screen was read
+ * the refresh interval has run out). When it did, the list on screen was read
  * against a head that has since moved — the local copy is reloaded whole, the
  * paged list re-read at the page it is on.
  */

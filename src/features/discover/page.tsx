@@ -1510,7 +1510,7 @@ export function Page(props: PageRouteProps = {}): unknown {
     // view switch starts its own (`switchView`).
     ensureData(viewDataKeys(_dp.view));
     // The subscription feed is the `Sync` task's, and it is only asked for
-    // when it is due; the two source lists refresh on their own 12-hour TTL
+    // when it is due; the two source lists refresh on the configured interval
     // when they are read, so opening the page forces nothing (doc/todo.md
     // #24 — the refresh button's own meaning is still open).
     void syncIfDue().then((ran) => {

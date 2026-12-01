@@ -102,9 +102,8 @@ export function SyncSection(): unknown {
 
   const value = cfg ?? {};
   // Both read the registry's defaults; the page only decides layout.
-  const number = (
-    key: "recentDays" | "recentRefreshHours" | "syncRequestLimit"
-  ) => settingNumber(value, key);
+  const number = (key: "recentDays" | "syncRequestLimit") =>
+    settingNumber(value, key);
   const flag = (key: "syncEnabled"): boolean => settingBool(value, key);
 
   // A page load starts the process just after this section has asked for its
@@ -231,16 +230,6 @@ export function SyncSection(): unknown {
           value={String(rangeDays)}
           onApply={(next) => save("recentDays", String(next > 0 ? next : 30))}
           unit={t("dp.unit.days")}
-        />
-      </Setting>
-      <Setting
-        heading={t("dp.sync.recentRefresh")}
-        sub={t("dp.sync.recentRefreshHint")}
-      >
-        <NumberInput
-          value={String(number("recentRefreshHours"))}
-          onApply={(next) => save("recentRefreshHours", next)}
-          unit={t("dp.unit.hours")}
         />
       </Setting>
       <Setting

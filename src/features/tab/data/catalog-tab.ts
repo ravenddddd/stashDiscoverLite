@@ -49,7 +49,7 @@ export interface CatalogTabPage {
   complete: boolean;
   /** Rows stored for the entity, no filter — what "complete" is judged by. */
   rows: number;
-  /** The head was re-read on this call: the 12-hour clock ran out. */
+  /** The head was re-read on this call: the refresh interval ran out. */
   refreshed: boolean;
   /** The source itself answered "no more rows" — a filter-empty page is not one. */
   ended: boolean;

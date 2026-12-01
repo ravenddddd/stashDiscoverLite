@@ -73,7 +73,7 @@ in one of them, and when an op is missing from this file.
 | `sources.list` | `backend.ops.source_list.list_sources` | The configured boxes with the reader's switches and the capability verdict; never an API key. |
 | `media.daemon` | `backend.ops.sync_daemon.media_action` | The media worker: no setting gates it, so `ensure` always starts; status/start/stop are direct. |
 | `sync.daemon` | `backend.ops.sync_daemon.action` | `ensure` starts only when the setting asks for it; start/stop are direct. |
-| `sync.status` | `backend/ops/store.py::sync_status` | The page-open due check: is the subscription feed due? |
+| `sync.status` | `backend/ops/store.py::sync_status` | The page-open due check: is the subscription feed due? Reads the interval from `recentRefreshHours`, the same clock as the daemon and `Sync`. |
 | `trailer.ensure` | `backend.store.trailers.ensure` | The cache lookup the carousel polls. |
 
 ## Tasks
