@@ -11,6 +11,7 @@ import { pageState } from "@/features/discover/state";
 import { OverviewView } from "@/features/discover/views/overview";
 
 const render = vi.fn();
+const openPerfFilter = vi.fn();
 const actions = vi.hoisted(() => ({
   switchView: vi.fn(),
   viewHref: vi.fn(
@@ -31,7 +32,7 @@ beforeEach(() => {
     viewHref: actions.viewHref,
     ensureData: vi.fn(),
     ensureViewData: vi.fn(),
-    openPerfFilter: vi.fn(),
+    openPerfFilter,
     openPerformer: vi.fn(),
     ignoredPerformers: () => ({}),
     layoutCards: vi.fn(),
@@ -137,5 +138,71 @@ describe("co-stars", () => {
     expect(section).not.toBeNull();
     expect(section?.textContent).toContain("C1");
     expect(section?.textContent).toContain("2");
+  });
+});
+
+describe("subscribed (recent)", () => {
+  function localStars(
+    performers: unknown[],
+    linked: number | null
+  ): Record<string, unknown> {
+    return {
+      localStars: {
+        source: { endpoint: "https://javstash.org/graphql" },
+        performers,
+        total: performers.length,
+        offset: 0,
+        limit: 60,
+        linked,
+      },
+    };
+  }
+
+  const row = {
+    id: "p1",
+    localId: "7",
+    name: "A",
+    image: "a.jpg",
+    imageLocal: "",
+    favorite: false,
+    gender: "FEMALE",
+    birthDate: "1990-01-01",
+    country: "JP",
+    sceneCount: 3,
+    imageCount: 1,
+    newest: "2026-01-02",
+    state: "subscribed",
+    inLibrary: true,
+    rank: null,
+    coWith: [],
+  };
+
+  it("draws the store's local list and opens the recent tab", () => {
+    // The module is the performers page's first tab, not the browser's scene
+    // groups: the rows come back aggregated by the store.
+    pageState.d = localStars([row], 7);
+    const content = renderTree(React.createElement(OverviewView)).container;
+    const section = content.querySelector('[data-mod="performer.recent"]');
+    expect(section?.textContent).toContain("A");
+    expect(section?.textContent).toContain("3 new");
+
+    const link = section?.querySelector(".performer-card a") as HTMLElement;
+    link.click();
+    expect(openPerfFilter).toHaveBeenCalledWith(
+      expect.objectContaining({
+        performer: expect.objectContaining({ stashId: "p1", localId: "7" }),
+      }),
+      "recent"
+    );
+  });
+
+  it("tells an unlinked reader apart from an empty window", () => {
+    pageState.d = localStars([], 0);
+    const content = renderTree(React.createElement(OverviewView)).container;
+    expect(content.textContent).toContain("No local performers are linked");
+
+    pageState.d = localStars([], 7);
+    const other = renderTree(React.createElement(OverviewView)).container;
+    expect(other.textContent).toContain("No new releases in the recent range");
   });
 });

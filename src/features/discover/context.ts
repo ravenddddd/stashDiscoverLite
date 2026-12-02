@@ -42,7 +42,7 @@ export interface PageActions {
   /** Start loading whatever the current view needs. */
   ensureViewData(): void;
   /** Open the performer-filter view for a group of new releases. */
-  openPerfFilter(group: unknown): void;
+  openPerfFilter(group: unknown, tab?: "recent" | "scenes" | null): void;
   /** Open the floating performer modal (co-star or trending card). */
   openPerformer(payload: unknown): void;
   /** Switch the performer page's tab, naming it in the address. */

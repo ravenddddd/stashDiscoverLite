@@ -86,12 +86,20 @@ export function openPerformer(payload: PerfTarget): void {
 }
 
 /** Opens the performer filter view, remembering where the reader came from. */
-export function openPerfFilter(group: unknown): void {
-  // A card that counted new releases lands on those: the recent tab.
+export function openPerfFilter(
+  group: unknown,
+  tab?: "recent" | "scenes" | null
+): void {
+  // A card that counted new releases lands on those: the recent tab. A card
+  // whose group carries no scenes (the overview's backend rows) names it.
   const items = (group as PerfGroup | null)?.items;
   openPerfFilterGroup(
     group,
-    Array.isArray(items) && items.length ? "recent" : null
+    tab !== undefined
+      ? tab
+      : Array.isArray(items) && items.length
+        ? "recent"
+        : null
   );
 }
 

@@ -175,6 +175,9 @@ class PerformerListTest(unittest.TestCase):
         self.assertTrue(rows["p1"]["in_library"])
         self.assertEqual(rows["p2"]["scene_count"], 1)
         self.assertEqual(result["total"], 2)
+        # The module needs to know how many performers exist at all, so an
+        # empty list can say "nobody linked" rather than "nothing new".
+        self.assertEqual(result["linked"], 2)
 
     def test_a_performer_without_new_works_is_left_out(self):
         self.upsert(scene("s1", days_ago(1), ["p1"]))
@@ -183,6 +186,7 @@ class PerformerListTest(unittest.TestCase):
         )
         result = self.run_op({"mode": "local"}, stash)
         self.assertEqual([row["id"] for row in result["performers"]], ["p1"])
+        self.assertEqual(result["linked"], 2)
 
     def test_the_scene_filters_apply(self):
         self.upsert(
@@ -455,6 +459,12 @@ class PerformerListTest(unittest.TestCase):
         result = self.run_op({"mode": "local"}, FakeStash())
         self.assertEqual(result["performers"], [])
         self.assertEqual(result["total"], 0)
+        self.assertEqual(result["linked"], 0)
+
+    def test_only_the_local_mode_counts_the_linked(self):
+        self.upsert(scene("s1", days_ago(1), ["p1"]))
+        result = self.run_op({"mode": "cached"}, FakeStash())
+        self.assertNotIn("linked", result)
 
 
 if __name__ == "__main__":

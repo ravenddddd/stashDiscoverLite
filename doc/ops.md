@@ -46,7 +46,7 @@ in one of them, and when an op is missing from this file.
 | `catalog.search` | `backend.ops.source_search.run` |  |
 | `catalog.stream` | `backend.ops.streams.stream` |  |
 | `catalog.trend_performers` | `backend/ops/store.py::trend_performers` | The performers in the stored ranking, by how much of it they carry. |
-| `performers.list` | `backend.ops.performers.list_performers` | One page of one performers list, aggregated over stored scenes: `mode=local` is the subscription feed's performers with new works; `mode=co` is the performers who co-star with the followed ones across the cached scenes. Ordered and paged here. |
+| `performers.list` | `backend.ops.performers.list_performers` | One page of one performers list, aggregated over stored scenes: `mode=local` is the subscription feed's performers with new works (and carries `linked`, how many performers the source follows); `mode=co` is the performers who co-star with the followed ones across the cached scenes; `mode=hot` is the stored ranking's performers, in rank order; `mode=cached` counts the performers the stored scenes carry. Ordered, searched and paged here; nothing is derived in the browser. |
 | `catalog.upsert` | `backend.store.catalog.upsert` |  |
 | `db.clear` | `backend.ops.maintenance.clear` | `db.clear` — the destructive operations, each with its own scope. |
 | `db.maintenance` | `backend.ops.maintenance.maintenance` | `db.maintenance` — optimize, checkpoint or vacuum. |

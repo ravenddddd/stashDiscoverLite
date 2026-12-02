@@ -740,6 +740,8 @@ export interface PerformersListData {
   total: number;
   offset: number;
   limit: number;
+  /** `local`: the performers the reader follows on this source. */
+  linked: number | null;
 }
 
 /** The library switch as the page resolves it, for the co aggregation. */
@@ -761,6 +763,7 @@ function performersResult(
     total?: number;
     offset?: number;
     limit?: number;
+    linked?: number;
   }
 ): PerformersListData {
   return {
@@ -797,15 +800,15 @@ function performersResult(
     total: toInt(result.total),
     offset: toInt(result.offset),
     limit: toInt(result.limit),
+    linked: typeof result.linked === "number" ? result.linked : null,
   };
 }
 
 /**
  * One backend page of the performers list the view is on.
  *
- * `local` is aggregated by the store over the subscription window; `co` over
- * the cached scenes; the other two still derive their cards in the browser
- * and page locally, so this entry point is only called for the first two.
+ * All four modes are aggregated, filtered, searched, ordered and paged by the
+ * store; this entry point sends the window the view is on.
  */
 export function getPerformersData(
   opts: DatasetOptions = {}
@@ -830,6 +833,7 @@ export function getPerformersData(
   });
 }
 
+const LOCAL_STARS_MODE: PerformerListMode = "local";
 const CO_STARS_MODE: PerformerListMode = "co";
 const HOT_STARS_MODE: PerformerListMode = "hot";
 
@@ -869,6 +873,29 @@ export function getCoStarsData(
       includeUpcoming: base.includeUpcoming,
       sceneState: base.sceneState,
       includeLibrary: includeLibraryOf(base),
+    }).then((result) => performersResult(base, result));
+  });
+}
+
+/**
+ * A small subscription-feed window for the overview's "Subscribed (recent)"
+ * module: the same `performers.list mode=local` the performers page's first
+ * tab draws.
+ */
+export function getLocalStarsData(
+  opts: DatasetOptions = {}
+): Promise<PerformersListData> {
+  opts = opts || {};
+  return resolveBase().then((base) => {
+    const limit = Math.max(1, toInt(opts.limit) || 60);
+    return performerList({
+      endpoint: base.source.endpoint,
+      mode: LOCAL_STARS_MODE,
+      offset: 0,
+      limit,
+      q: opts.q || undefined,
+      includeUpcoming: base.includeUpcoming,
+      sceneState: base.sceneState,
     }).then((result) => performersResult(base, result));
   });
 }

@@ -16,6 +16,7 @@ import {
   getCachedData,
   getDiscoverData,
   getLatestData,
+  getLocalStarsData,
   getPerformersData,
   getTrendingData,
   resolveBase,
@@ -719,5 +720,26 @@ describe("getPerformersData", () => {
         includeLibrary: false,
       })
     );
+  });
+});
+
+describe("getLocalStarsData", () => {
+  it("asks for the subscription window and keeps the linked count", async () => {
+    performerList.mockResolvedValue({
+      endpoint: box.endpoint,
+      mode: "local",
+      performers: [],
+      total: 0,
+      offset: 0,
+      limit: 60,
+      linked: 0,
+    });
+
+    const result = await getLocalStarsData({});
+
+    expect(performerList).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: "local", offset: 0, limit: 60 })
+    );
+    expect(result.linked).toBe(0);
   });
 });

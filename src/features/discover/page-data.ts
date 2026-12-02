@@ -15,6 +15,7 @@ import {
   getDiscoverData,
   getHotStarsData,
   getLatestData,
+  getLocalStarsData,
   getPerformersData,
   getSourceSearch,
   getTrendingData,
@@ -68,6 +69,8 @@ const DATASETS: Record<string, Dataset> = {
     getCoStarsData(options) as unknown as Promise<DatasetResult>,
   hotStars: (options) =>
     getHotStarsData(options) as unknown as Promise<DatasetResult>,
+  localStars: (options) =>
+    getLocalStarsData(options) as unknown as Promise<DatasetResult>,
   // Read only when the reader submits a term (`submitSearch`), never when the
   // view opens: `viewDataKeys("search")` names no dataset.
   search: (options) =>

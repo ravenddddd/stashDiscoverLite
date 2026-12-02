@@ -90,6 +90,7 @@ describe("overviewDataKeys", () => {
       "trending",
       "coStars",
       "hotStars",
+      "localStars",
     ]);
     expect(overviewDataKeys("[]")).toEqual([]);
   });

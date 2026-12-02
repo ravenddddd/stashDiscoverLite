@@ -62,7 +62,7 @@ const DATASETS: Record<OverviewType, readonly string[]> = {
   "scene.subscribed": ["subscribed"],
   "scene.latest": ["newest"],
   "scene.trending": ["trending"],
-  "performer.recent": ["subscribed"],
+  "performer.recent": ["localStars"],
   "performer.costars": ["coStars"],
   "performer.trending": ["hotStars"],
 };
@@ -74,6 +74,7 @@ const DATASET_ORDER = [
   "trending",
   "coStars",
   "hotStars",
+  "localStars",
 ];
 
 export const MIN_ROWS = 1;

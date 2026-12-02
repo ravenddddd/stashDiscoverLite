@@ -98,7 +98,12 @@ def _ordered(rows, sort, direction):
 
 
 def _local(conn, payload, plugin_dir, stash):
-    """Subscribed performers with new works in the recent window."""
+    """Subscribed performers with new works in the recent window.
+
+    Returns `(rows, linked)`: `linked` is how many of the reader's performers
+    this source follows, so a caller can tell an empty list apart from a
+    reader who has linked nothing yet.
+    """
     from ..services import subscriptions as subscriptions_service
     from ..store import catalog
     from . import entities, owned
@@ -114,7 +119,7 @@ def _local(conn, payload, plugin_dir, stash):
         if row.get("endpoint") == endpoint
     ]
     if not subscribed:
-        return []
+        return [], 0
 
     boxes = _boxes(payload, stash)
     # The scene filters read the ownership mirror ("missing") and the entity
@@ -178,7 +183,7 @@ def _local(conn, payload, plugin_dir, stash):
                 "in_library": True,
             }
         )
-    return performers
+    return performers, len(subscribed)
 
 
 def _co(conn, payload, plugin_dir, stash):
@@ -428,9 +433,10 @@ def _boxes(payload, stash):
 def list_performers(conn, payload, plugin_dir=None, stash=None):
     """One page of one performer list.
 
-    Answers `{endpoint, mode, performers, total, offset, limit}`; the rows are
-    the list's natural rows and the page slices them after ordering, so the
-    caller never sorts or filters.
+    Answers `{endpoint, mode, performers, total, offset, limit}`; `mode=local`
+    adds `linked`, the number of followed performers the source carries. The
+    rows are the list's natural rows and the page slices them after ordering,
+    so the caller never sorts or filters.
     """
     payload = payload if isinstance(payload, dict) else {}
     mode = str(payload.get("mode") or "local").strip().lower()
@@ -448,6 +454,11 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
         "cached": _cached,
     }
     rows = builders[mode](conn, payload, plugin_dir, stash)
+    linked = None
+    if isinstance(rows, tuple):
+        # `local` answers its list beside the number of followed performers,
+        # so an empty module can say which kind of empty it is.
+        rows, linked = rows
     sort = str(payload.get("sort") or "").strip().lower()
     direction = str(payload.get("direction") or "").strip().lower()
     if mode == "hot" and sort in ("", "default"):
@@ -457,7 +468,7 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
     else:
         rows = _ordered(rows, sort, direction)
     total = len(rows)
-    return {
+    answer = {
         "endpoint": fields.part(payload, "endpoint"),
         "mode": mode,
         "performers": rows[offset:offset + limit],
@@ -465,3 +476,6 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
         "offset": offset,
         "limit": limit,
     }
+    if linked is not None:
+        answer["linked"] = linked
+    return answer

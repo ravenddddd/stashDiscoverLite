@@ -57,6 +57,8 @@ export interface PerformerListResult {
   total: number;
   offset: number;
   limit: number;
+  /** `local`: how many performers the reader follows on this source. */
+  linked?: number;
 }
 
 export async function performerList(

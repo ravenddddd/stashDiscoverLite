@@ -122,28 +122,9 @@ function EmptyBody(props: { message: string }): unknown {
 
 // ─── The modules ──────────────────────────────────────────────────────────
 
-/** The subscription feed, as the scene and performer modules read it. */
+/** The subscription feed, as the scene module reads it. */
 interface SubscribedData {
-  actorsWithNew?: Array<{
-    performer: {
-      name: string;
-      image?: string;
-      stashId: string;
-      sceneCount?: number;
-      imageCount?: number;
-      localId?: string | null;
-      gender?: string | null;
-      birthDate?: string | null;
-      country?: string | null;
-      /** The local record's state; the card wears it as a mark. */
-      state?: "subscribed" | "ignored" | null;
-    };
-    items: Array<{ scene?: { release_date?: string | null } }>;
-    newest?: string;
-  }>;
-  linked?: Array<{ stashId: string }>;
   latest?: Array<{ scene?: { performers?: unknown[] } }>;
-  source?: { endpoint?: string };
 }
 
 interface NewestData {
@@ -289,24 +270,26 @@ function TrendingScenes(props: { rows: number }): unknown {
   );
 }
 
-/** The subscribed performers that have something new. */
+/** The subscription feed's performers that have something new. */
 function RecentPerformers(props: { rows: number }): unknown {
-  const data = state.d.subscribed as SubscribedData | undefined;
+  // The same `performers.list mode=local` the performers page's first tab
+  // draws, at a module's height.
+  const data = state.d.localStars as PerformersListData | undefined;
   const errors = state.err as Record<string, unknown>;
-  const groups = (data?.actorsWithNew || []).filter(
-    (group) => group.items.length > 0
-  );
+  const rows = data?.performers || [];
   let body: unknown;
   if (!data) {
     body = (
       <MissingData
-        error={errors.subscribed}
+        error={errors.localStars}
         loading={loadingText()}
-        retry={() => retryDataset("subscribed")}
+        retry={() => retryDataset("localStars")}
       />
     );
-  } else if (!groups.length) {
-    const noLinked = !(data.linked || []).length;
+  } else if (!rows.length) {
+    // `linked` tells "this source follows nobody" apart from "nobody has new
+    // works yet"; the list itself cannot say which.
+    const noLinked = data.linked === 0;
     body = (
       <EmptyBody
         message={
@@ -317,44 +300,54 @@ function RecentPerformers(props: { rows: number }): unknown {
       />
     );
   } else {
-    const cards: MiniCardOptions[] = groups
+    const cards: MiniCardOptions[] = rows
       .slice(0, prefetchLimit(props.rows))
-      .map((group) => {
-        const count = group.items.length;
+      .map((row) => {
+        noteImage(row.image, row.imageLocal);
         return {
-          name: group.performer.name,
-          image: group.performer.image,
-          stashId: group.performer.stashId,
+          name: row.name,
+          image: row.image ?? undefined,
+          stashId: row.id,
           href: appUrl(
-            discoverPerformerPath(
-              group.performer.stashId,
-              data?.source?.endpoint,
-              "recent"
-            )
+            discoverPerformerPath(row.id, data.source.endpoint, "recent")
           ),
-          gender: group.performer.gender,
-          birthDate: group.performer.birthDate,
-          country: group.performer.country,
-          sub: subLatest(group.newest || ""),
-          badge: t("dp.overview.new", { n: count }),
+          gender: row.gender,
+          birthDate: row.birthDate,
+          country: row.country,
+          sub: subLatest(row.newest || ""),
+          badge: t("dp.overview.new", { n: row.sceneCount }),
           badgeTone: "new",
           // The count is the new works, and it opens the page that lists them
           // (the performer's recent tab) rather than the library's whole list.
-          sceneCount: count,
+          sceneCount: row.sceneCount,
           sceneCountUrl: discoverPerformerPath(
-            group.performer.stashId,
-            data?.source?.endpoint,
+            row.id,
+            data.source.endpoint,
             "recent"
           ),
-          sceneCountTitle: t("dp.card.newWorks", { n: count }),
-          imageCount: group.performer.imageCount,
-          localId: group.performer.localId,
-          // These groups come from the library snapshot, so the performer is in
-          // the library by definition; the state is what the card marks.
+          sceneCountTitle: t("dp.card.newWorks", { n: row.sceneCount }),
+          imageCount: row.imageCount,
+          localId: row.localId,
+          // The local list is the library's own performers, so the card is in
+          // the library by definition; the state is what it marks.
           inLibrary: true,
-          state: group.performer.state,
+          state: row.state,
           onOpen: () => {
-            pageActions().openPerfFilter(group);
+            // The group only carries who this is; the panel loads the works
+            // itself, and lands on the recent tab this card counted.
+            pageActions().openPerfFilter(
+              {
+                performer: {
+                  stashId: row.id,
+                  localId: row.localId,
+                  name: row.name,
+                  image: row.image ?? undefined,
+                },
+                items: [],
+                newest: row.newest,
+              },
+              "recent"
+            );
           },
         };
       });
