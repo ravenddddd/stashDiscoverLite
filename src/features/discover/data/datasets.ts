@@ -848,6 +848,7 @@ export function getPerformersData(
       limit,
       sort: pageState.perfSort,
       direction: pageState.perfSortDir === "desc" ? "desc" : "asc",
+      seed: pageState.perfSeed ?? undefined,
       q: opts.q || undefined,
       includeUpcoming: base.includeUpcoming,
       sceneState: base.sceneState,

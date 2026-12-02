@@ -2,9 +2,11 @@
 import { describe, expect, it } from "vitest";
 import {
   defaultPerformerDir,
+  performerSeedFromSearch,
   performerSortFromSearch,
   performerSourceFromSearch,
   withPerformerModeParam,
+  withPerformerSeedParam,
   withPerformerSortParams,
 } from "@/config/performer-route";
 
@@ -36,6 +38,20 @@ describe("performerSortFromSearch", () => {
       key: "newest",
       dir: "desc",
     });
+    expect(performerSortFromSearch("?sort=height&dir=desc")).toEqual({
+      key: "height",
+      dir: "desc",
+    });
+    expect(performerSortFromSearch("?sort=career_start")).toEqual({
+      key: "career_start",
+      dir: "asc",
+    });
+  });
+
+  it("reads the random sort's seed", () => {
+    expect(performerSeedFromSearch("?seed=42")).toBe(42);
+    expect(performerSeedFromSearch("?seed=abc")).toBeNull();
+    expect(performerSeedFromSearch("")).toBeNull();
   });
 
   it("treats an unknown key as the natural order", () => {
@@ -58,6 +74,12 @@ describe("the address", () => {
     expect(
       withPerformerSortParams("/performers?sort=name&dir=asc", "", "asc")
     ).toBe("/performers");
+    expect(withPerformerSeedParam("/performers?sort=random&dir=desc", 42)).toBe(
+      "/performers?sort=random&dir=desc&seed=42"
+    );
+    expect(withPerformerSeedParam("/performers?seed=42", null)).toBe(
+      "/performers"
+    );
   });
 
   it("starts each key in its natural direction", () => {

@@ -990,6 +990,76 @@ class PerformerListTest(unittest.TestCase):
         )
         self.assertNotIn("ethnicity", result["performers"][0])
 
+    def test_the_source_profile_sorts(self):
+        self.upsert(
+            scene("s1", days_ago(1), ["p1"]),
+            scene("s2", days_ago(2), ["p2"]),
+            scene("s3", days_ago(3), ["p3"]),
+        )
+        self.set_profile(
+            "p1",
+            height=150,
+            band_size=80,
+            cup_size="B",
+            waist_size=60,
+            hip_size=85,
+            career_start_year=2000,
+            career_end_year=2010,
+        )
+        self.set_profile(
+            "p2",
+            height=170,
+            band_size=90,
+            cup_size="D",
+            waist_size=65,
+            hip_size=90,
+            career_start_year=2012,
+            career_end_year=2020,
+        )
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            conn.execute(
+                "UPDATE box_performers SET birth_date=?"
+                " WHERE endpoint=? AND box_performer_id=?",
+                ("1980-01-01", ENDPOINT, "p3"),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        def ids(sort, direction="desc", seed=None):
+            payload = {
+                "mode": "cached",
+                "include_library": True,
+                "sort": sort,
+                "direction": direction,
+            }
+            if seed is not None:
+                payload["seed"] = seed
+            return [
+                row["id"]
+                for row in self.run_op(payload, FakeStash())["performers"]
+            ]
+
+        self.assertEqual(ids("height"), ["p2", "p1", "p3"])
+        self.assertEqual(ids("height", "asc"), ["p1", "p2", "p3"])
+        self.assertEqual(ids("measurements"), ["p2", "p1", "p3"])
+        self.assertEqual(ids("career_start", "asc"), ["p1", "p2", "p3"])
+        self.assertEqual(ids("career_end"), ["p2", "p1", "p3"])
+        self.assertEqual(ids("birthdate"), ["p3", "p1", "p2"])
+        random_first = ids("random", seed=7)
+        self.assertEqual(ids("random", seed=7), random_first)
+        # The profile fields are the sort's own; the cards keep their shape.
+        result = self.run_op(
+            {
+                "mode": "cached",
+                "include_library": True,
+                "sort": "height",
+            },
+            FakeStash(),
+        )
+        self.assertNotIn("height_cm", result["performers"][0])
+
     def test_the_status_criterion_reads_the_injected_filter_shape(self):
         self.upsert(scene("s1", days_ago(1), ["p1"]))
         stash = FakeStash([entity("1", "p1", "Alice")])

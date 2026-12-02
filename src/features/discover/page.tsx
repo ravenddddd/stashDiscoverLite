@@ -56,9 +56,11 @@ import { searchFromSearch, withSearchParam } from "@/config/search";
 import {
   DEFAULT_PERFORMER_SOURCE,
   defaultPerformerDir,
+  performerSeedFromSearch,
   performerSortFromSearch,
   performerSourceFromSearch,
   withPerformerModeParam,
+  withPerformerSeedParam,
   withPerformerSortParams,
   type PerformerSortDir,
   type PerformerSortKey,
@@ -429,6 +431,7 @@ export function pathForView(view: string): string {
       _dp.perfSort,
       _dp.perfSortDir
     );
+    performers = withPerformerSeedParam(performers, _dp.perfSeed);
     // The performer lists are derived from the same scenes as the films
     // lists, so the scene filters are page layers here too.
     performers = withUpcomingParam(performers, _dp.includeUpcoming);
@@ -581,6 +584,7 @@ function dropPageFilters(): boolean {
   _dp.search = "";
   _dp.perfSort = "";
   _dp.perfSortDir = "asc";
+  _dp.perfSeed = null;
   return true;
 }
 
@@ -706,6 +710,10 @@ function beginPage(pathname: string): void {
       );
       _dp.perfSort = performerSort?.key ?? "";
       _dp.perfSortDir = performerSort?.dir ?? defaultPerformerDir(_dp.perfSort);
+      _dp.perfSeed =
+        _dp.perfSort === "random"
+          ? performerSeedFromSearch(String(window.location.search || ""))
+          : null;
       const filters = performerFilterFromSearch(
         String(window.location.search || "")
       );
@@ -928,6 +936,7 @@ export function setPerformerMode(mode: PerformerSource): void {
   _dp.perfLib = null;
   _dp.perfSort = "";
   _dp.perfSortDir = "asc";
+  _dp.perfSeed = null;
   replaceAddress(pathForView("performers"));
   // The mode is its own list on the store: always a read, search or not.
   reloadViewData();
@@ -947,6 +956,13 @@ export function setPerformerSort(
   if (_dp.perfSort === key && _dp.perfSortDir === dir) return;
   _dp.perfSort = key;
   _dp.perfSortDir = dir;
+  // Random needs a seed that outlives the page turn; a new choice draws one.
+  // The other sorts carry no seed.
+  if (key === "random") {
+    _dp.perfSeed = _dp.perfSeed ?? Math.floor(Math.random() * 1e8);
+  } else {
+    _dp.perfSeed = null;
+  }
   _dp.page = 1;
   replaceAddress(pathForView("performers"));
   // The store orders the list; a new order is a new window, not a repaint.

@@ -15,7 +15,7 @@ import json
 import re
 
 from ..core import settings as settings_service
-from ..store import fields
+from ..store import fields, shuffle
 
 # Stash builds image URLs from the host the plugin called it on, which is the
 # plugin process's loopback; the browser needs the same path on its own host.
@@ -59,6 +59,14 @@ PROFILE_ROW_KEYS = (
     "death_date",
     "death_year",
 )
+
+# The sorts that read the stored source profile rather than a card field.
+PROFILE_SORT_KEYS = frozenset({
+    "height",
+    "measurements",
+    "career_start",
+    "career_end",
+})
 
 
 def _positive_int(value, default):
@@ -132,10 +140,37 @@ def _works_counts(conn, endpoint, ids):
     return counts
 
 
-def _ordered(rows, sort, direction):
+def _present(value):
+    return value not in (None, "")
+
+
+def _sorted_by_value(rows, value_of, reverse):
+    """Sort by a value, with rows that have none last either way."""
+    present = [row for row in rows if _present(value_of(row))]
+    missing = [row for row in rows if not _present(value_of(row))]
+    present.sort(
+        key=lambda row: (value_of(row), str(row.get("id") or "")),
+        reverse=reverse,
+    )
+    missing.sort(key=lambda row: (row["name"].casefold(), row["id"]))
+    return present + missing
+
+
+def _ordered(rows, sort, direction, seed=None):
     """The rows in the order the toolbar asked for."""
     sort = str(sort or "").strip().lower()
-    if sort not in ("", "name", "scenes", "newest"):
+    if sort not in (
+        "",
+        "name",
+        "scenes",
+        "newest",
+        "random",
+        "birthdate",
+        "height",
+        "measurements",
+        "career_start",
+        "career_end",
+    ):
         sort = ""
     direction = str(direction or "").strip().lower()
     if direction not in ("asc", "desc"):
@@ -143,12 +178,29 @@ def _ordered(rows, sort, direction):
     reverse = direction == "desc"
     # A stable tiebreak keeps paging deterministic; the name is unique enough
     # within one source and is the list's own secondary order.
+    if sort == "random":
+        # A seeded shuffle like the scene list's: the same seed keeps the
+        # order across page turns; choosing random again draws a new seed.
+        keys = [("performer", str(row.get("id") or "")) for row in rows]
+        ordered = shuffle.order_keys(keys, seed, reverse)
+        by_id = {str(row.get("id") or ""): row for row in rows}
+        return [by_id[key[1]] for key in ordered if key[1] in by_id]
     if sort == "name":
         rows.sort(key=lambda row: (row["name"].casefold(), row["id"]), reverse=reverse)
     elif sort == "scenes":
         rows.sort(key=lambda row: (row["scene_count"], row["id"]), reverse=reverse)
     elif sort == "newest":
         rows.sort(key=lambda row: (row["newest"], row["id"]), reverse=reverse)
+    elif sort == "birthdate":
+        return _sorted_by_value(rows, lambda row: row.get("birth_date"), reverse)
+    elif sort == "height":
+        return _sorted_by_value(rows, lambda row: row.get("height_cm"), reverse)
+    elif sort == "measurements":
+        return _sorted_by_value(rows, lambda row: row.get("measurements"), reverse)
+    elif sort == "career_start":
+        return _sorted_by_value(rows, lambda row: row.get("career_start"), reverse)
+    elif sort == "career_end":
+        return _sorted_by_value(rows, lambda row: row.get("career_end"), reverse)
     else:
         rows.sort(
             key=lambda row: (row["scene_count"], row["newest"], row["id"]),
@@ -730,25 +782,30 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
         from ..store import performer_criteria
 
         rows = performer_criteria.filter_rows(rows, criteria, works)
-        if profiles_attached:
-            # The card answer stays the card shape; the extra fields are the
-            # filter's own.
-            for row in rows:
-                for key in PROFILE_ROW_KEYS:
-                    row.pop(key, None)
     sort = str(payload.get("sort") or "").strip().lower()
     direction = str(payload.get("direction") or "").strip().lower()
+    # A sort over the stored profile needs the same fields the criteria read.
+    if sort in PROFILE_SORT_KEYS and not profiles_attached:
+        _attach_profile_fields(conn, endpoint, rows)
+        profiles_attached = True
     if mode == "hot" and sort in ("", "default"):
         # The ranking order is the list's own; an ascending ask reverses it.
         if direction == "asc":
             rows.reverse()
     else:
-        rows = _ordered(rows, sort, direction)
+        rows = _ordered(rows, sort, direction, payload.get("seed"))
     total = len(rows)
+    page_rows = rows[offset:offset + limit]
+    if profiles_attached:
+        # The card answer stays the card shape; the extra fields are the
+        # filter's and the sort's own.
+        for row in page_rows:
+            for key in PROFILE_ROW_KEYS:
+                row.pop(key, None)
     answer = {
         "endpoint": fields.part(payload, "endpoint"),
         "mode": mode,
-        "performers": rows[offset:offset + limit],
+        "performers": page_rows,
         "total": total,
         "offset": offset,
         "limit": limit,

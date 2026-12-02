@@ -94,6 +94,7 @@ beforeEach(() => {
   pageState.perfSource = "local";
   pageState.perfSort = "";
   pageState.perfSortDir = "asc";
+  pageState.perfSeed = null;
   pageState.perfGender = null;
   pageState.perfTrans = null;
   pageState.perfLib = null;
@@ -682,6 +683,25 @@ describe("getPerformersData", () => {
       expect.objectContaining({
         criteria: { name: { value: "ali", modifier: "INCLUDES" } },
       })
+    );
+  });
+
+  it("sends the random sort's seed to the store", async () => {
+    pageState.perfSort = "random";
+    pageState.perfSeed = 42;
+    performerList.mockResolvedValue({
+      endpoint: box.endpoint,
+      mode: "local",
+      performers: [],
+      total: 0,
+      offset: 0,
+      limit: 40,
+    });
+
+    await getPerformersData({});
+
+    expect(performerList).toHaveBeenCalledWith(
+      expect.objectContaining({ sort: "random", seed: 42 })
     );
   });
 

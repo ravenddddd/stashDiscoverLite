@@ -30,6 +30,8 @@ export interface PageState {
   /** The performers sort control's key; empty is the list's natural order. */
   perfSort: PerformerSortKey;
   perfSortDir: PerformerSortDir;
+  /** The `random` sort's seed; null for the other sorts. */
+  perfSeed: number | null;
   /** The performers view's page-layer filters (config/performer-filter). */
   perfGender: PerformerGender | null;
   perfTrans: boolean | null;
@@ -135,6 +137,7 @@ export const pageState: PageState = {
   perfSource: "co",
   perfSort: "",
   perfSortDir: "asc",
+  perfSeed: null,
   perfGender: null,
   perfTrans: null,
   perfLib: null,

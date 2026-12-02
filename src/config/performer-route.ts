@@ -6,17 +6,38 @@
  * The same `q` and `p` shapes the scene lists use. The sort is carried for the
  * controls that will grow into it; the lists keep their natural order for now.
  */
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { withParam } from "@/lib/url";
 
 export type PerformerSource = "local" | "co" | "hot" | "cached";
 export type PerformerSortDir = "asc" | "desc";
-export type PerformerSortKey = "" | "name" | "scenes" | "newest";
+export type PerformerSortKey =
+  | ""
+  | "name"
+  | "scenes"
+  | "newest"
+  | "random"
+  | "birthdate"
+  | "height"
+  | "measurements"
+  | "career_start"
+  | "career_end";
 
 export const DEFAULT_PERFORMER_SOURCE: PerformerSource = "co";
 
 const SOURCES: readonly PerformerSource[] = ["local", "co", "hot", "cached"];
-const SORTS: readonly PerformerSortKey[] = ["", "name", "scenes", "newest"];
+const SORTS: readonly PerformerSortKey[] = [
+  "",
+  "name",
+  "scenes",
+  "newest",
+  "random",
+  "birthdate",
+  "height",
+  "measurements",
+  "career_start",
+  "career_end",
+];
 
 export function isPerformerSource(value: unknown): value is PerformerSource {
   return SOURCES.includes(value as PerformerSource);
@@ -61,19 +82,54 @@ export function defaultPerformerDir(key: PerformerSortKey): PerformerSortDir {
   return key === "name" ? "asc" : "desc";
 }
 
-/** The sort keys the toolbar offers, labelled for the plugin. */
+/**
+ * The sort keys the toolbar offers.
+ *
+ * Every label but the natural order is Stash's own word for the same sort, so
+ * the toolbar says what the native performer list says in every language.
+ * `scenes`/`newest` keep their plugin keys in the address but read as the
+ * native `scene_count`/`latest_scene`.
+ */
+const SORT_MESSAGE_IDS: Record<Exclude<PerformerSortKey, "">, string> = {
+  name: "name",
+  scenes: "scene_count",
+  newest: "latest_scene",
+  random: "random",
+  birthdate: "birthdate",
+  height: "height",
+  measurements: "measurements",
+  career_start: "career_start",
+  career_end: "career_end",
+};
+
 export function performerSortOptions(): Array<{
   value: string;
   label: string;
 }> {
-  return (["", "name", "scenes", "newest"] as PerformerSortKey[]).map(
-    (key) => ({
-      value: key,
-      label: t(
-        key === "" ? "dp.performers.sort.default" : `dp.performers.sort.${key}`
-      ),
-    })
-  );
+  return SORTS.map((key) => ({
+    value: key,
+    label:
+      key === "" ? t("dp.performers.sort.default") : tn(SORT_MESSAGE_IDS[key]),
+  }));
+}
+
+/** The `random` sort's seed, or null when the address names none. */
+export function performerSeedFromSearch(search: string): number | null {
+  try {
+    const raw = new URLSearchParams(search || "").get("seed");
+    if (!raw || !/^\d+$/.test(raw)) return null;
+    return Number(raw);
+  } catch {
+    return null;
+  }
+}
+
+/** `url` with the shuffle seed named, or removed when there is none. */
+export function withPerformerSeedParam(
+  url: string,
+  seed: number | null
+): string {
+  return withParam(url, "seed", seed === null ? null : String(seed));
 }
 
 /** `url` with the list named. */

@@ -25,6 +25,8 @@ export interface PerformerListQuery {
   /** The toolbar's sort key; empty is the list's own order. */
   sort?: string;
   direction?: "asc" | "desc";
+  /** The `random` sort's seed: the same seed keeps the order across pages. */
+  seed?: number;
   q?: string;
   includeUpcoming?: boolean;
   sceneState?: SceneStateFilter;
@@ -91,6 +93,7 @@ export async function performerList(
       limit: query.limit,
       sort: query.sort,
       direction: query.direction,
+      seed: query.seed,
       q: query.q,
       criteria: query.criteria,
       include_upcoming: query.includeUpcoming === true,
