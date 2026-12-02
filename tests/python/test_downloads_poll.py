@@ -293,6 +293,34 @@ class StaleImportTest(unittest.TestCase):
                 conn.close()
 
 
+    def test_an_import_this_process_is_running_is_left_alone(self):
+        with tempfile.TemporaryDirectory() as folder:
+            conn = db.connect(db.db_path(folder))
+            try:
+                schema.ensure_schema(conn)
+                downloads.record(
+                    conn,
+                    KEY,
+                    "qbittorrent",
+                    "magnet:?xt=x",
+                    "ABC-002",
+                    "/downloads/sdl-ABC-002",
+                    "hash1",
+                    "",
+                    "importing",
+                )
+                downloads.update(
+                    conn, KEY, {"checked_at": db.now_ms() - 60 * 60 * 1000}
+                )
+                # Slow doesn't mean dead: this process owns the import.
+                downloads_poll.refresh(conn, {}, running={KEY})
+                self.assertEqual(
+                    downloads.get(conn, KEY)["status"], "importing"
+                )
+            finally:
+                conn.close()
+
+
 class AutoImportTest(unittest.TestCase):
     def test_completion_queues_the_import_when_the_switch_is_on(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -240,7 +240,7 @@ def take_wake(plugin_dir):
 IMPORT_STOPPED = "import stopped"
 
 
-def unstick_imports(conn, now=None):
+def unstick_imports(conn, now=None, running=None):
     """Hands crashed import rows back to the reader; returns how many moved.
 
     An import is a Stash task, and a canceled task (or a killed process) never
@@ -249,9 +249,14 @@ def unstick_imports(conn, now=None):
     an import is not a watched row, and the check itself needs no downloader.
     """
     now = now or db.now_ms()
+    running = running if running is not None else set()
     moved = 0
     for row in downloads.listing(conn):
         if row["status"] != "importing":
+            continue
+        # This process is importing it right now: a slow mount or a long
+        # Scan ahead of the import is not a crash.
+        if row["scene_key"] in running:
             continue
         # The import task stamps `checked_at` when it starts; a row without one
         # (written straight as importing) falls back to the push's time.
@@ -285,7 +290,7 @@ def _release_claim(conn, cfg, provider, row, extracted):
         downloads.update(conn, row["scene_key"], {"claim_tag": ""})
 
 
-def refresh(conn, cfg, stash=None):
+def refresh(conn, cfg, stash=None, running=None):
     """One pass over the ledger; returns whether anything still needs watching.
 
     A provider that cannot be reached leaves its rows as they are (the next
@@ -295,7 +300,7 @@ def refresh(conn, cfg, stash=None):
     now = db.now_ms()
     # A crashed import is not a row to watch: it is a row to un-stick, so the
     # manual button can try again.
-    unstick_imports(conn, now)
+    unstick_imports(conn, now, running)
     rows = [
         row
         for row in downloads.listing(conn)

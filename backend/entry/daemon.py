@@ -308,14 +308,16 @@ def poll_downloads(runtime):
         # A canceled import never writes its row back, and an `importing` row
         # is not one of the watched statuses — this has to run before the
         # early return, or nothing would ever hand the row to the reader again.
-        downloads_poll.unstick_imports(conn)
+        with _imports_lock:
+            running = set(_imports_running)
+        downloads_poll.unstick_imports(conn, running=running)
         rows = ledger.listing(conn)
         moving = False
         # The settings read is a Stash call: skip it (and every provider) when
         # the ledger has nothing to watch.
         if any(row["status"] in downloads_poll.WATCHED for row in rows):
             moving = downloads_poll.refresh(
-                conn, ctx.stash.config(), ctx.stash
+                conn, ctx.stash.config(), ctx.stash, running=running
             )
             # The refresh may have queued an import (automatic import).
             rows = ledger.listing(conn)
