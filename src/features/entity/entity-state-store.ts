@@ -9,10 +9,11 @@
  * entity page's buttons (features/entity/subscribe), the Discover entity
  * pages and the injected tab.
  *
- * **Nothing polls.** The store is filled at install from a session cache, then
- * by one query for the entity the page names and one list query for every
- * entity that has a state (the card marks). A click lands immediately and the
- * write either confirms it or is answered by the server's truth.
+ * **Nothing polls.** The store is filled at install by one query for the
+ * entity the page names and one list query for every entity that has a state
+ * (the card marks). A click lands immediately and the write either confirms
+ * it or is answered by the server's truth. Nothing is persisted: a page load
+ * asks again, so a value changed elsewhere is never shadowed by an old copy.
  */
 import {
   type EntityKind,
@@ -22,9 +23,6 @@ import {
   fetchStates,
   writeState,
 } from "./entity-state-api";
-
-/** The session's head start, so a page load does not start from empty. */
-const CACHE_KEY = "sdl:entityStates";
 
 /** `performer:12` -> the state this session knows for that entity. */
 const states = new Map<string, EntityState>();
@@ -50,22 +48,6 @@ const revisions = new Map<string, number>();
 
 const listeners = new Set<() => void>();
 
-let cacheLoaded = false;
-
-/**
- * The session cache, read once per module instance.
- *
- * Two bundles keep their own copy of this module (the main one and the
- * Discover page's), so each loads the cache before it can write it — otherwise
- * the first write from the second copy would replace the session's whole map
- * with the one entity it happened to see.
- */
-function ensureCacheLoaded(): void {
-  if (cacheLoaded) return;
-  cacheLoaded = true;
-  readCache();
-}
-
 function notify(): void {
   for (const listener of listeners) listener();
 }
@@ -83,52 +65,19 @@ export function entityStateOf(
   kind: EntityKind,
   id: string
 ): EntityState | null {
-  ensureCacheLoaded();
   return states.get(entityStateKey(kind, id)) ?? null;
 }
 
 /** Every entity this session knows a state for — what the card marks draw. */
 export function knownEntityStates(): ReadonlyMap<string, EntityState> {
-  ensureCacheLoaded();
   return states;
 }
 
-function readCache(): void {
-  try {
-    const raw = sessionStorage.getItem(CACHE_KEY);
-    if (!raw) return;
-    const pairs = JSON.parse(raw) as unknown;
-    if (!Array.isArray(pairs)) return;
-    for (const pair of pairs) {
-      if (!Array.isArray(pair)) continue;
-      const [key, state] = pair as [unknown, unknown];
-      if (typeof key !== "string" || !key) continue;
-      if (state === "subscribed" || state === "ignored") states.set(key, state);
-    }
-  } catch {
-    // No sessionStorage (private mode, or a value another version wrote): the
-    // server is asked again and the buttons start empty.
-  }
-}
-
-function writeCache(): void {
-  try {
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify([...states]));
-  } catch {
-    // The cache is a head start, not the truth; losing it costs one round trip.
-  }
-}
-
+/** Writes one entity's answer into the store and repaints. */
 function apply(key: string, state: EntityState | null): void {
   if (state) states.set(key, state);
   else states.delete(key);
-  writeCache();
   notify();
-}
-
-/** Load the session cache, before anything reads the store. */
-export function loadCachedEntityStates(): void {
-  ensureCacheLoaded();
 }
 
 /**
@@ -142,7 +91,6 @@ export function setEntityState(
   id: string,
   next: EntityState | null
 ): Promise<void> {
-  ensureCacheLoaded();
   const key = entityStateKey(kind, id);
   const revision = (revisions.get(key) ?? 0) + 1;
   revisions.set(key, revision);
@@ -175,7 +123,6 @@ export async function refreshOne(
   id: string,
   expectedRevision?: number
 ): Promise<void> {
-  ensureCacheLoaded();
   const key = entityStateKey(kind, id);
   // A click owns the key until its write settles; only the write's own
   // reconciliation may read through it (it passes its revision).
@@ -199,7 +146,6 @@ export async function refreshOne(
  * win would put the click back on screen as though it had failed.
  */
 export async function refreshEntityStates(): Promise<void> {
-  ensureCacheLoaded();
   let found: Map<string, EntityState>;
   try {
     found = await fetchStates();
@@ -218,6 +164,5 @@ export async function refreshEntityStates(): Promise<void> {
     if (!untouched(key)) continue;
     states.set(key, state);
   }
-  writeCache();
   notify();
 }

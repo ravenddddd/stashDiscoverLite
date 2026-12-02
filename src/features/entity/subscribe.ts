@@ -37,7 +37,6 @@ import { entityStateKey } from "./entity-state-api";
 import {
   entityStateOf,
   knownEntityStates,
-  loadCachedEntityStates,
   refreshEntityStates,
   refreshOne,
   setEntityState,
@@ -548,7 +547,6 @@ function redrawForLocale(): void {
 
 export function installSubscriptionUI(): void {
   if (typeof window === "undefined") return;
-  loadCachedEntityStates();
   // One store, several surfaces: a write from any of them repaints the
   // buttons and the card marks here.
   subscribeEntityStates(() => {
