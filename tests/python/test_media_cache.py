@@ -496,6 +496,53 @@ class MediaCacheTest(unittest.TestCase):
         self.assertNotIn("https://cc3001.dmm.co.jp/old.mp4", rows)
         self.assertEqual(rows.get(url), "ok")
 
+    def test_the_trim_is_committed_with_the_new_row(self):
+        # The trailer task closes its connection straight after `download`;
+        # a trim left in the open transaction was rolled back on close, so
+        # the evicted row survived as 'ok' while its file was already gone.
+        self.write("cache/trailers/old.mp4")
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO trailer_files(source_url, rel_path, bytes,"
+                " status, accessed_at) VALUES"
+                " ('https://cc3001.dmm.co.jp/old.mp4',"
+                " 'cache/trailers/old.mp4', ?, 'ok', 1)",
+                (20 * 1024 * 1024,),
+            )
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, urls_json)"
+                " VALUES('e', 's1', '[]')"
+            )
+        url = "https://cc3001.dmm.co.jp/new.mp4"
+        with mock.patch.object(
+            trailers, "_download", return_value=b"y" * (20 * 1024 * 1024)
+        ):
+            trailers.download(
+                self.conn,
+                {
+                    "endpoint": "e",
+                    "scene_id": "s1",
+                    "url": url,
+                    "cache_mb": 16,
+                },
+                self.dir,
+            )
+
+        # What the task does next: close without another commit.
+        self.conn.close()
+        reopened = db.connect(db.db_path(self.dir))
+        try:
+            rows = {
+                row[0]: row[1]
+                for row in reopened.execute(
+                    "SELECT source_url, status FROM trailer_files"
+                )
+            }
+        finally:
+            reopened.close()
+        self.assertNotIn("https://cc3001.dmm.co.jp/old.mp4", rows)
+        self.assertEqual(rows.get(url), "ok")
+
     def test_a_shot_larger_than_the_budget_is_kept(self):
         with self.conn:
             self.conn.execute(

@@ -368,6 +368,10 @@ def download(conn, payload, plugin_dir, on_progress=None):
     # task is about to report); the trim must not take it, even when it alone
     # is larger than the budget.
     POOL.trim(conn, plugin_dir, POOL.budget(payload), keep={url})
+    # The trim unlinked files and deleted their ledger rows in the current
+    # transaction; commit it here, or a connection closed by the task rolls
+    # the deletions back and leaves 'ok' rows pointing at missing files.
+    conn.commit()
     if url not in POOL.present(conn, [url]):
         return {
             "status": "error",
