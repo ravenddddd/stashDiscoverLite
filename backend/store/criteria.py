@@ -403,3 +403,24 @@ def forces_cache(criteria):
         name not in LIST_OWN_CRITERIA and isinstance(entry, dict)
         for name, entry in criteria.items()
     )
+
+
+def decision_clause(states, key="s.stash_key"):
+    """The CASE that matches a requested state set, or "" for no filter.
+
+    `states` are the decision states (normal, wanted, ignored); a complete
+    set is no filter at all. The caller owns the key expression: the catalog
+    reads `s.stash_key`, the ranking builds its own lowercased key.
+    """
+    allowed = [state for state in states if state in DECISION_STATES]
+    if not allowed or set(allowed) == set(DECISION_STATES):
+        return "", []
+    marks = ",".join("?" for _ in allowed)
+    return (
+        "CASE WHEN EXISTS (SELECT 1 FROM decisions d"
+        " WHERE d.key = " + key + " AND d.kind = 'wanted')"
+        " THEN 'wanted'"
+        " WHEN EXISTS (SELECT 1 FROM decisions d"
+        " WHERE d.key = " + key + " AND d.kind = 'ignored')"
+        " THEN 'ignored' ELSE 'normal' END IN (" + marks + ")"
+    ), list(allowed)

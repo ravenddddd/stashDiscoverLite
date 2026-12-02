@@ -521,19 +521,10 @@ def _where(payload):
             "NOT EXISTS (SELECT 1 FROM owned_keys o WHERE o.key = s.stash_key)"
         )
     states = criteria_filter.decision_states(payload)
-    if states and set(states) != {"normal", "wanted", "ignored"}:
-        marks = ",".join("?" for _ in states)
-        clauses.append(
-            # Spaced comparison: `catalog.scenes` finds the hidden-ignored
-            # clause by the exact `d.kind='ignored'` text.
-            "CASE WHEN EXISTS (SELECT 1 FROM decisions d"
-            " WHERE d.key = s.stash_key AND d.kind = 'wanted')"
-            " THEN 'wanted'"
-            " WHEN EXISTS (SELECT 1 FROM decisions d"
-            " WHERE d.key = s.stash_key AND d.kind = 'ignored')"
-            " THEN 'ignored' ELSE 'normal' END IN (" + marks + ")"
-        )
-        params.extend(states)
+    decision_sql, decision_args = criteria_filter.decision_clause(states)
+    if decision_sql:
+        clauses.append(decision_sql)
+        params.extend(decision_args)
     # The filter dialog's criteria. They are local filters over stored rows,
     # so the caller only sends them for a cache-only read; on a source read
     # they would narrow a page the source filled without knowing about them.
@@ -870,34 +861,50 @@ def scenes(conn, payload, plugin_dir=None):
 
     from . import criteria as criteria_filter
 
-    count = conn.execute(
-        "SELECT COUNT(*) FROM scenes s" + where, params
-    ).fetchone()[0]
-    count = int(count or 0)
-    # How many rows the state filter hides: the same read with the ignored
-    # state added back. A state view is already a stored-rows read, and the
-    # CASE moves with its placeholders, so this is honest where string
-    # surgery over the clause list was not.
     requested_states = criteria_filter.decision_states(payload)
     hidden_count = None
     if "ignored" not in requested_states:
-        hidden_criteria = dict(payload.get("criteria") or {})
-        hidden_criteria["scene_state"] = {
-            "value": [*requested_states, "ignored"],
-            "modifier": "INCLUDES",
-        }
-        hidden_payload = dict(payload, criteria=hidden_criteria)
-        hidden_clauses, hidden_params = _where(hidden_payload)
-        hidden_where = (
-            " WHERE " + " AND ".join(hidden_clauses)
-            if hidden_clauses
-            else ""
+        # One scan answers both numbers: the rows the state filter shows and
+        # the ones it would show with ignored added back, so the ignore filter
+        # is not paid for twice over the same joins.
+        shown_sql, shown_args = criteria_filter.decision_clause(
+            requested_states
         )
-        hidden_count = int(
+        widened_sql, widened_args = criteria_filter.decision_clause(
+            [*requested_states, "ignored"]
+        )
+        # Adding ignored can complete the set, and a complete set names no
+        # clause: every row counts.
+        widened_sql = widened_sql or "1"
+        base_criteria = dict(payload.get("criteria") or {})
+        base_criteria.pop("scene_state", None)
+        base_payload = dict(
+            payload,
+            criteria=base_criteria,
+            decision_states=list(criteria_filter.DECISION_STATES),
+        )
+        base_clauses, base_params = _where(base_payload)
+        base_where = (
+            " WHERE " + " AND ".join(base_clauses) if base_clauses else ""
+        )
+        shown, widened = conn.execute(
+            "SELECT COALESCE(SUM(CASE WHEN (" + shown_sql + ") THEN 1"
+            " ELSE 0 END), 0), COALESCE(SUM(CASE WHEN (" + widened_sql
+            + ") THEN 1 ELSE 0 END), 0) FROM scenes s" + base_where,
+            # The CASEs live in the SELECT list, so their placeholders bind
+            # before the WHERE's.
+            [*shown_args, *widened_args, *base_params],
+        ).fetchone()
+        count = int(shown or 0)
+        # The tail subtracts the shown count from this one; store the widened
+        # count, not the difference.
+        hidden_count = int(widened or 0)
+    else:
+        count = int(
             conn.execute(
-                "SELECT COUNT(*) FROM scenes s" + hidden_where,
-                hidden_params,
+                "SELECT COUNT(*) FROM scenes s" + where, params
             ).fetchone()[0]
+            or 0
         )
     # The window is the list's reach: `newest_rows` says how many rows the
     # stored pages cover. The page never reads past it, and the index stops
