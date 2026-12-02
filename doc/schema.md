@@ -150,13 +150,23 @@ a deeper append does not.
 
 ### box_performers.profile_json (v21)
 
-The card fields are refreshed by every scene crawl; the performer page's extra
-fields (ethnicity, colours, height, band/cup/waist/hip, breast type, career
-years, tattoos, piercings, disambiguation) are fetched once from the source when
-the page opens (`box.profile`) and stored as one JSON column with
-`profile_at`. Nothing filters on them, they are read whole for one page, and a
-future source field needs no migration. The cache lives for seven days; a failed
+The card fields and the performer page's extra fields (ethnicity, colours,
+height, band/cup/waist/hip, breast type, career years, tattoos, piercings,
+disambiguation) are refreshed by every scene crawl. `SCENE_FIELDS` selects
+`PERFORMER_FIELDS` inside each scene's performer block, and `catalog.upsert`
+writes the extras as one JSON column with `profile_at`; the `profile_seen`
+marker says the query asked for them, so an empty profile is still a fresh
+answer. Nothing filters on them, they are read whole for one page, and a future
+source field needs no migration. A page opens `box.profile` only after seven
+days without a crawl, when the row has no profile, or when forced; a failed
 refresh keeps the previous copy.
+
+The batch alternative (`findPerformers(ids:)`, one request per page instead of
+repeating a performer once per scene) is kept in
+`services/performer_profiles.py` but not wired: stash-box added it on develop
+in commit 4367809 (2026-08-26, PR #1211), and no tagged release has it yet.
+javstash, StashDB and PMVStash reject the field today (introspected
+2026-12-02).
 
 `scene_performers(endpoint, box_scene_id, box_performer_id)` has a cascading
 foreign key to `scenes` and an index on `(endpoint, box_performer_id)`.

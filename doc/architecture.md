@@ -84,7 +84,11 @@ runPluginTask(plugin_id, task_name: "Sync" | "Scan", args_map)
   cursor: every run starts at page 1. The rows are ordinary catalogue rows; the
   subscription scope is a read-time filter, not a mark (v22). All the subscribed
   tags on one source are a single group, so the source query asks for their ids
-  together.
+  together. Each scene row also carries its performers' full profile (the
+  scene query selects the performer page's fields inline), so a crawl stores
+  everything the performer page shows and that page is a local read. The
+  lower-bandwidth batch query (`findPerformers(ids:)`) is dormant in
+  `services/performer_profiles.py` until a source release ships it.
 - `Scan` walks one entity's whole filmography (`scope: entity:<endpoint>|<kind>|<id>`,
   kind `performer`, `studio` or `tag`)
   or every subscribed entity (`scope: subscribed`) with no page budget. With no

@@ -54,6 +54,7 @@ const OP_LABEL_KEYS: Record<string, string> = {
   searchScenes: "dp.stats.op.searchScenes",
   findScene: "dp.stats.op.findScene",
   findPerformer: "dp.stats.op.findPerformer",
+  findPerformers: "dp.stats.op.findPerformers",
   findStudio: "dp.stats.op.findStudio",
   findTag: "dp.stats.op.findTag",
   version: "dp.stats.op.version",

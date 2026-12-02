@@ -511,6 +511,7 @@
   "dp.stats.op": "Operation",
   "dp.stats.op.count": "Scene count",
   "dp.stats.op.findPerformer": "Performer profile",
+  "dp.stats.op.findPerformers": "Performer profiles",
   "dp.stats.op.findScene": "Scene detail",
   "dp.stats.op.findStudio": "Studio profile",
   "dp.stats.op.findTag": "Tag profile",

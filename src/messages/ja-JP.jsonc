@@ -507,6 +507,7 @@
   "dp.stats.op": "操作",
   "dp.stats.op.count": "シーン件数",
   "dp.stats.op.findPerformer": "出演者情報",
+  "dp.stats.op.findPerformers": "出演者情報（一括）",
   "dp.stats.op.findScene": "シーン詳細",
   "dp.stats.op.findStudio": "スタジオ情報",
   "dp.stats.op.findTag": "タグ情報",

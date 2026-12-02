@@ -65,6 +65,25 @@ def catalog_rows(page):
                 "birth_date": performer.get("birth_date") or "",
                 "country": performer.get("country") or "",
                 "aliases": performer.get("aliases") or [],
+                # The page-only fields: `SCENE_FIELDS` asks for them, so the
+                # catalog can store a full profile on every crawl. The marker
+                # is what tells the store the selection was requested, even
+                # when every extra happens to be empty.
+                "profile_seen": True,
+                "disambiguation": performer.get("disambiguation"),
+                "ethnicity": performer.get("ethnicity"),
+                "hair_color": performer.get("hair_color"),
+                "eye_color": performer.get("eye_color"),
+                "height": performer.get("height"),
+                "band_size": performer.get("band_size"),
+                "cup_size": performer.get("cup_size"),
+                "waist_size": performer.get("waist_size"),
+                "hip_size": performer.get("hip_size"),
+                "breast_type": performer.get("breast_type"),
+                "career_start_year": performer.get("career_start_year"),
+                "career_end_year": performer.get("career_end_year"),
+                "tattoos": performer.get("tattoos") or [],
+                "piercings": performer.get("piercings") or [],
             })
         urls = []
         for entry in scene.get("urls") or []:

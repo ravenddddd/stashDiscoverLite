@@ -15,7 +15,7 @@ import os
 
 from ..services import images as image_service
 from ..services import scrapers
-from . import db, fields, search, shuffle
+from . import db, fields, profiles, search, shuffle
 
 DETAIL_CLIP_CHARS = 4000
 MAX_PAGE_SCENES = 500
@@ -137,11 +137,18 @@ def _upsert_box_performer(conn, endpoint, performer, now):
     country = fields.optional_text(performer.get("country"), 8)
     aliases = fields.string_list(performer.get("aliases"), 20)
     aliases_json = json.dumps(aliases, ensure_ascii=False)
+    # A scene query asks for the performer page's fields too, so every crawl
+    # leaves a full profile behind (see services/queries.catalog_rows). The
+    # marker keeps a hand-built row from claiming an empty profile is fresh.
+    seen = performer.get("profile_seen") is True
+    extra = profiles.extras_of(performer) if seen else {}
+    profile_json = json.dumps(extra, ensure_ascii=False) if extra else ""
+    profile_at = now if seen else 0
     conn.execute(
         "INSERT INTO box_performers"
         "(endpoint, box_performer_id, name, image, gender, birth_date,"
-        " country, aliases_json, updated_at)"
-        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " country, aliases_json, updated_at, profile_json, profile_at)"
+        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT(endpoint, box_performer_id) DO UPDATE SET"
         " name=CASE WHEN excluded.name!='' THEN excluded.name"
         "      ELSE box_performers.name END,"
@@ -155,7 +162,11 @@ def _upsert_box_performer(conn, endpoint, performer, now):
         "      ELSE box_performers.country END,"
         " aliases_json=CASE WHEN excluded.aliases_json!='[]'"
         "      THEN excluded.aliases_json ELSE box_performers.aliases_json END,"
-        " updated_at=excluded.updated_at",
+        " updated_at=excluded.updated_at,"
+        " profile_json=CASE WHEN ? THEN excluded.profile_json"
+        "      ELSE box_performers.profile_json END,"
+        " profile_at=CASE WHEN ? THEN excluded.profile_at"
+        "      ELSE box_performers.profile_at END",
         (
             endpoint,
             performer_id,
@@ -166,6 +177,10 @@ def _upsert_box_performer(conn, endpoint, performer, now):
             country,
             aliases_json,
             now,
+            profile_json,
+            profile_at,
+            1 if seen else 0,
+            1 if seen else 0,
         ),
     )
 

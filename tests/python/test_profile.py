@@ -12,7 +12,8 @@ if str(ROOT) not in sys.path:
 
 from backend.ops import store as store_ops  # noqa: E402
 from backend.services import box as box_service  # noqa: E402
-from backend.store import db  # noqa: E402
+from backend.services import queries  # noqa: E402
+from backend.store import catalog, db, profiles, schema  # noqa: E402
 
 ENDPOINT = "https://javstash.org/graphql"
 BOXES = [{"endpoint": ENDPOINT, "api_key": "k"}]
@@ -131,3 +132,71 @@ class ProfileTest(unittest.TestCase):
 
         self.assertEqual(result["performer"]["height"], 156)
         self.assertIn("unreachable", result["error"])
+
+    def test_a_scene_crawl_stores_the_page_only_fields(self):
+        # `SCENE_FIELDS` asks for the performer page's fields inside every
+        # scene, so a crawl leaves a full profile behind and the page opens
+        # as a local read.
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            rows = queries.catalog_rows({
+                "scenes": [{
+                    "id": "s1",
+                    "performers": [{
+                        "performer": {
+                            "id": "p1",
+                            "name": "A",
+                            "gender": "FEMALE",
+                            "birth_date": "1990-01-02",
+                            "country": "JP",
+                            "aliases": ["Alias"],
+                            "images": [{"url": "https://img.test/p1.jpg"}],
+                            "ethnicity": "Asian",
+                            "height": 156,
+                            "tattoos": [
+                                {"location": "arm", "description": "x"}
+                            ],
+                        }
+                    }],
+                }]
+            })
+            catalog.upsert(conn, {"endpoint": ENDPOINT, "scenes": rows})
+            stored = profiles.load(conn, ENDPOINT, "p1")
+        finally:
+            conn.close()
+
+        self.assertGreater(stored["at"], 0)
+        self.assertEqual(stored["performer"]["ethnicity"], "Asian")
+        self.assertEqual(stored["performer"]["height"], 156)
+        self.assertEqual(
+            stored["performer"]["tattoos"],
+            [{"location": "arm", "description": "x"}],
+        )
+
+        def should_not_ask(*_args, **_kwargs):
+            raise AssertionError("the crawl already stored this profile")
+
+        with mock.patch.object(box_service, "performer_detail", should_not_ask):
+            result = self.run_op(self.payload())
+
+        self.assertTrue(result["cached"])
+        self.assertEqual(result["performer"]["ethnicity"], "Asian")
+
+    def test_a_hand_built_row_does_not_claim_a_fresh_profile(self):
+        # A caller that did not ask for the page-only fields must not mark an
+        # empty profile as fresh, or the page would never fetch the real one.
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            catalog.upsert(conn, {
+                "endpoint": ENDPOINT,
+                "scenes": [{
+                    "id": "s1",
+                    "performers": [{"id": "p1", "name": "A"}],
+                }],
+            })
+            stored = profiles.load(conn, ENDPOINT, "p1")
+        finally:
+            conn.close()
+        self.assertEqual(stored["at"], 0)

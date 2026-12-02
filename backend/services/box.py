@@ -19,14 +19,32 @@ import urllib.request
 
 from ..store import requests as request_log
 
+# The performer page's full profile, shared by the page's own single-record
+# read and the crawl's nested selection below. The scene query carries it so
+# the crawl can store the page-only fields too (see `SCENE_FIELDS`).
+PERFORMER_FIELDS = (
+    "id name disambiguation gender birth_date death_date country ethnicity "
+    "hair_color eye_color height band_size cup_size waist_size hip_size "
+    "breast_type career_start_year career_end_year aliases "
+    "tattoos { location description } piercings { location description } "
+    "images { url }"
+)
+
 # The list and the modal read the same selection: the catalog stores what the
-# modal shows, so opening a scene is a local read.
+# modal shows, so opening a scene is a local read. The nested performer block
+# is `PERFORMER_FIELDS`, not just the card's basics: a performer's page-only
+# fields arrive with every scene crawl and are stored there, which makes the
+# page a local read from its first open.
+#
+# stash-box's batch `findPerformers(ids:)` would avoid repeating a performer's
+# profile once per scene, but it is on develop only (commit 4367809,
+# 2026-08-26; see services/performer_profiles.py). Until a release source has
+# it, the inline selection is the path every source understands.
 SCENE_FIELDS = (
     "id title code details release_date production_date director duration "
     "urls { url site { name icon category { name sort_order } } } "
     "studio { id name images { url } } "
-    "performers { as performer { id name gender birth_date country aliases"
-    " images { url } } } "
+    "performers { as performer { " + PERFORMER_FIELDS + " } } "
     "tags { id name } "
     "images { url }"
 )
@@ -416,17 +434,6 @@ def scene_detail(box, scene_id, timeout=DEFAULT_TIMEOUT):
     return data.get("findScene")
 
 
-# The performer page's full profile. Cards only need the basic fields, so this
-# selection is used by `box.profile` alone, not by the crawl.
-PERFORMER_FIELDS = (
-    "id name disambiguation gender birth_date death_date country ethnicity "
-    "hair_color eye_color height band_size cup_size waist_size hip_size "
-    "breast_type career_start_year career_end_year aliases "
-    "tattoos { location description } piercings { location description } "
-    "images { url }"
-)
-
-
 def performer_detail(box, performer_id, timeout=DEFAULT_TIMEOUT):
     """One performer's full record, as the source has it."""
     data = query(
@@ -438,6 +445,32 @@ def performer_detail(box, performer_id, timeout=DEFAULT_TIMEOUT):
         summarize=_found_summary("findPerformer"),
     )
     return data.get("findPerformer")
+
+
+def performers_by_ids(box, performer_ids, timeout=DEFAULT_TIMEOUT):
+    """Several performers' full records in one request.
+
+    `findPerformers(ids:)` is a root query beside the paged `queryPerformers`;
+    a source that predates it answers a GraphQL validation error, and the
+    caller treats that as "this source cannot be warmed" (see
+    `services/performer_profiles.py`).
+    """
+    ids = [str(item).strip() for item in performer_ids or [] if str(item).strip()]
+    if not ids:
+        return []
+    data = query(
+        box,
+        "query($ids:[ID!]!){findPerformers(ids:$ids){"
+        + PERFORMER_FIELDS
+        + "}}",
+        {"ids": ids},
+        timeout,
+        op="findPerformers",
+        summarize=lambda value: {
+            "returned": len((value or {}).get("findPerformers") or [])
+        },
+    )
+    return data.get("findPerformers") or []
 
 
 # The studio page's full record. The catalog keeps the name and the logo; the

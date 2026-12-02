@@ -507,6 +507,7 @@
   "dp.stats.op": "操作",
   "dp.stats.op.count": "場景計數",
   "dp.stats.op.findPerformer": "演員資料",
+  "dp.stats.op.findPerformers": "演員資料（批次）",
   "dp.stats.op.findScene": "場景詳情",
   "dp.stats.op.findStudio": "工作室資料",
   "dp.stats.op.findTag": "標籤資料",

@@ -51,6 +51,19 @@ def _basics(row):
     }
 
 
+def extras_of(data):
+    """The page-only fields worth storing; empty answers are left out.
+
+    Shared by the page's own fetch and the crawl's inline selection, so both
+    write the same JSON shape.
+    """
+    return {
+        key: data.get(key)
+        for key in EXTRA_KEYS
+        if data.get(key) not in (None, "")
+    }
+
+
 def load(conn, endpoint, performer_id):
     """The stored basics, the extra profile and when it was fetched."""
     row = conn.execute(
@@ -76,11 +89,7 @@ def load(conn, endpoint, performer_id):
 def save(conn, endpoint, performer_id, data, now=None):
     """Store one source answer: the basics and the extra fields."""
     now = db.now_ms() if now is None else now
-    extra = {
-        key: data.get(key)
-        for key in EXTRA_KEYS
-        if data.get(key) not in (None, "")
-    }
+    extra = extras_of(data)
     aliases = fields.string_list(data.get("aliases"), 40)
     images = data.get("images") or []
     image = ""
