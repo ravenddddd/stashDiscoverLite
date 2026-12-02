@@ -551,6 +551,15 @@ export function useDebounce<A extends unknown[]>(
   wrapped.cancel = () => {
     if (timer.current) clearTimeout(timer.current);
   };
+  // A pending call belongs to the component that scheduled it. Unmounting
+  // clears it, so a view switch cannot fire the old list's filter onto the
+  // next one (the sidebar's duration slider was doing exactly that).
+  React.useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    []
+  );
   return wrapped;
 }
 
