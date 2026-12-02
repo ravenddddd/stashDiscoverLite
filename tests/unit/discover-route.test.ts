@@ -139,10 +139,10 @@ describe("the Discover page's address", () => {
     );
   });
 
-  it("carries the cached list's page, and no source", () => {
+  it("carries the cached list's page and source", () => {
     // The cached list reads a window from the store like the source lists, so
-    // its page rides in the address; it spans every source, so `endpoint` does
-    // not.
+    // its page rides in the address; its read is still one source's rows, so
+    // the address names that source too.
     pageState.view = "cached";
     pageState.page = 2;
     pageState.sourceEndpoint = "https://stashdb.org/graphql";
@@ -152,7 +152,7 @@ describe("the Discover page's address", () => {
     const url = pathForView("cached");
     expect(url).toContain("mode=cached");
     expect(url).toContain("p=2");
-    expect(url).not.toContain("endpoint=");
+    expect(url).toContain("endpoint=");
     pageState.page = 1;
   });
 

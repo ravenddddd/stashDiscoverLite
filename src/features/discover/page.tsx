@@ -404,12 +404,14 @@ const SORT_VIEWS = new Set([...MODE_VIEWS, ...ENTITY_VIEWS]);
  * without it a deep link (or a source picked on the page) would fall back to
  * the settings' first source between typing a term and submitting it.
  */
-// Deliberately not spread from PAGED_VIEWS: the cached list spans every source,
-// so its address names none. `performers` and `search` do name one.
+// Every view whose read is one source names it: the cached list reads the
+// selected source's stored rows too (its toolbar draws the same switch), so
+// dropping the parameter there left the address describing another list.
 const SOURCE_VIEWS = new Set([
   "subscribed",
   "newest",
   "trending",
+  "cached",
   "performers",
   "search",
 ]);
