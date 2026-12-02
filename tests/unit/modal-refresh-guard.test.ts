@@ -87,6 +87,7 @@ import {
   type ModalItem,
 } from "@/features/modal/controller";
 import { modalState } from "@/features/modal/modal-state";
+import { useCarousel } from "@/features/modal/carousel-state";
 
 function deferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
   let resolve!: (value: T) => void;
@@ -296,6 +297,40 @@ describe("a page turn in flight", () => {
     } finally {
       grid.remove();
     }
+  });
+});
+
+describe("the refresh's covers", () => {
+  it("replaces the carousel covers with the refreshed ones", async () => {
+    const item = {
+      endpoint: ENDPOINT,
+      scene: { id: "a", title: "A" },
+      images: [{ url: "old.jpg" }],
+    } as unknown as ModalItem;
+    api.catalogScene.mockResolvedValue({
+      id: "a",
+      title: "A",
+      images: [],
+      urls: [],
+    });
+    api.sceneShots.mockResolvedValue({ urls: [], status: "none" });
+    openModal(item);
+    await flush();
+
+    api.refreshBoxScene.mockResolvedValue({ id: "a", title: "A refreshed" });
+    api.catalogScene.mockResolvedValue({
+      id: "a",
+      title: "A refreshed",
+      images: ["new.jpg"],
+      urls: [],
+    });
+    const refresh = captured.handlers?.refresh as
+      | (() => Promise<void>)
+      | undefined;
+    await (refresh as () => Promise<void>)();
+    await flush();
+
+    expect(useCarousel.getState().images).toEqual(["new.jpg"]);
   });
 });
 

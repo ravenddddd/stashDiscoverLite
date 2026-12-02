@@ -583,13 +583,21 @@ async function refreshCurrentScene(): Promise<void> {
     }
     if (row.studio?.image) imageUrls.push(row.studio.image);
     prefetchImages(imageUrls);
+    const covers = (row.images ?? []).filter(
+      (url): url is string => typeof url === "string" && !!url
+    );
     const updated = catalogDetailToScene(row) as unknown as ModalScene;
     modalState.modalDetail = {
       scene: updated,
-      images: (row.images ?? []).map((url) => ({ url, type: "image" })),
+      images: covers.map((url) => ({ url, type: "image" })),
     };
     if (modalState.modal) {
       (modalState.modal as ModalItem).scene = updated;
+      // The carousel is built from the item's covers plus the shot slides;
+      // a refresh has to replace the covers, or it keeps serving the ones it
+      // opened with.
+      (modalState.modal as ModalItem).images = covers.map((url) => ({ url }));
+      keep = covers.slice();
     }
     setModalDetails(modalState.modal, updated);
     setSceneModalTitle(String(updated.title || updated.code || ""));
