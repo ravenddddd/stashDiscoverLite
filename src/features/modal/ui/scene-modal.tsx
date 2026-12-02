@@ -361,6 +361,10 @@ export function SceneModal(): unknown {
       // Stash's lightbox handles its own keys (Escape closes it); the dialog
       // must not close underneath it or step its carousel.
       if (document.querySelector(".Lightbox")) return;
+      // A plugin dialog stacked over this one (the download picker) marks
+      // itself; while it is on top, Escape closes it and the arrows and
+      // Ctrl/Shift actions belong to it, not to the scene underneath.
+      if (document.querySelector(".sdl-stacked-dialog")) return;
       if (event.key === "Escape") {
         handlers?.onClose();
         return;

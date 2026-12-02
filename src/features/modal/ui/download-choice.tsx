@@ -81,7 +81,12 @@ export function DownloadChoiceDialog(props: {
   const profile =
     props.profiles.find((item) => item.id === chosen) ?? props.profiles[0];
   return (
-    <Modal show onHide={props.onClose} centered className="sdl-download-choice">
+    <Modal
+      show
+      onHide={props.onClose}
+      centered
+      className="sdl-download-choice sdl-stacked-dialog"
+    >
       <ModalHeader closeButton closeLabel={t("dp.download.cancel")}>
         <ModalTitle>{t("dp.download.pushTitle")}</ModalTitle>
       </ModalHeader>

@@ -233,6 +233,29 @@ describe("the modal frame", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("leaves the keys to a dialog stacked over it", () => {
+    open({ index: 1, count: 3 });
+    const stacked = document.createElement("div");
+    stacked.className = "sdl-stacked-dialog";
+    document.body.appendChild(stacked);
+    try {
+      act(() => {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "ArrowRight",
+            ctrlKey: true,
+            bubbles: true,
+          })
+        );
+      });
+      expect(onClose).not.toHaveBeenCalled();
+      expect(onNext).not.toHaveBeenCalled();
+    } finally {
+      stacked.remove();
+    }
+  });
+
   it("moves between scenes with a modifier plus a horizontal arrow", () => {
     open({ index: 1, count: 3 });
     act(() => {
