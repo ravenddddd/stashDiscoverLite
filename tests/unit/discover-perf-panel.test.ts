@@ -373,6 +373,25 @@ describe("the performer page's tabs", () => {
     expect(content.textContent).toContain("CO2");
   });
 
+  it("re-reads the lists when an ignore record changes", async () => {
+    pageState.perfGroup = performerGroup();
+    await act(async () => {
+      renderTree(React.createElement(PerfFilterView)).container;
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    catalogScenes.mockClear();
+    performerScenes.mockClear();
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent("sdl:ignore-changed"));
+      await Promise.resolve();
+    });
+    // The page read once per filter; a decision made in the dialog has to
+    // run both reads again, the way the tab pages repaint their rows.
+    expect(catalogScenes).toHaveBeenCalled();
+    expect(performerScenes).toHaveBeenCalled();
+  });
+
   it("keeps the subscription window's works on the recent tab", async () => {
     pageState.perfTab = "recent";
     pageState.perfGroup = performerGroup();

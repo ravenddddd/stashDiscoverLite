@@ -10,6 +10,7 @@
  */
 import { catalogScenes } from "@/api/catalog";
 import { performerScenes } from "@/api/performers";
+import { SCENE_SAVED_EVENT } from "@/constants";
 import { filterFromPage } from "@/ui/scene-filter/host";
 import {
   pluginSettingsSnapshot,
@@ -131,6 +132,29 @@ export interface EntityWorks {
   loading: boolean;
 }
 
+/**
+ * A counter bumped when the rows a page holds in component state go stale.
+ *
+ * The dataset lists reload through the page's own listener; the entity pages
+ * read their works once per filter, so an ignore (or an imported scene,
+ * which takes one out of "missing") has to re-run that read. The tab pages
+ * repaint from their in-hand rows; this is the same signal for the React
+ * lists.
+ */
+function useCatalogRevision(): number {
+  const [revision, setRevision] = React.useState(0);
+  React.useEffect(() => {
+    const bump = () => setRevision((value) => value + 1);
+    window.addEventListener("sdl:ignore-changed", bump);
+    window.addEventListener(SCENE_SAVED_EVENT, bump);
+    return () => {
+      window.removeEventListener("sdl:ignore-changed", bump);
+      window.removeEventListener(SCENE_SAVED_EVENT, bump);
+    };
+  }, []);
+  return revision;
+}
+
 export function useEntityWorks(input: {
   endpoint: string;
   entity: EntityKind;
@@ -146,6 +170,7 @@ export function useEntityWorks(input: {
   const { endpoint, entity, target, includeUpcoming, sceneState, ready } =
     input;
   const coStarred = input.coStarred === true;
+  const revision = useCatalogRevision();
   const query = state.search;
   const [works, setWorks] = React.useState<SceneItemLike[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -215,6 +240,7 @@ export function useEntityWorks(input: {
     sceneState,
     ready,
     coStarred,
+    revision,
     query,
     // A new array every pass: the encoded form is what says "these criteria".
     state.criteria.join("|"),
