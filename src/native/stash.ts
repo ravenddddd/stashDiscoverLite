@@ -267,6 +267,7 @@ export const DropdownMenu = bootstrapChild("Dropdown", "Menu");
 export const DropdownItem = bootstrapChild("Dropdown", "Item");
 export const Form = bootstrapComponent("Form");
 export const FormControl = forwardChild("Form", "Control");
+export const FormControlFeedback = forwardChild("FormControl", "Feedback");
 export const FormGroup = bootstrapChild("Form", "Group");
 export const InputGroup = bootstrapComponent("InputGroup");
 export const InputGroupAppend = bootstrapChild("InputGroup", "Append");

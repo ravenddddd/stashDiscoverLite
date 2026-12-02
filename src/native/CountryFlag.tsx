@@ -11,21 +11,10 @@
  * before the flag, `includeOverlay` wraps the flag in Stash's Bootstrap
  * tooltip, which shows the name.
  */
-import { getLocale } from "@/lib/i18n";
 import { OverlayTrigger, React, Tooltip } from "./stash";
+import { countryName } from "./country-options";
 
-/** The country's name in the reader's language, or the code itself. */
-export function countryName(iso: string): string {
-  try {
-    const locale = getLocale() || undefined;
-    return (
-      new Intl.DisplayNames(locale, { type: "region" }).of(iso.toUpperCase()) ??
-      iso
-    );
-  } catch {
-    return iso;
-  }
-}
+export { countryName };
 
 export function CountryFlag(props: {
   country?: string | null;

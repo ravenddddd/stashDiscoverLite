@@ -436,6 +436,7 @@ export function pathForView(view: string): string {
       trans: _dp.perfTrans,
       lib: _dp.perfLib,
     });
+    performers = withCriteriaParams(performers, _dp.criteria);
     performers = withPageParam(performers, _dp.page);
     return withSourceParam(performers, _dp.sourceEndpoint);
   }
@@ -909,16 +910,15 @@ export function submitSearch(query: string): void {
  */
 export function setPerformerMode(mode: PerformerSource): void {
   if (_dp.perfSource === mode) return;
-  const hadSearch = _dp.search.trim().length > 0;
   _dp.perfSource = mode;
   _dp.page = 1;
   _dp.search = "";
   _dp.perfSort = "";
   _dp.perfSortDir = "asc";
   replaceAddress(pathForView("performers"));
-  // The search narrowed the datasets at the server; clearing it is a re-read.
-  if (hadSearch) reloadViewData();
-  else notifyPage();
+  // The mode is its own list on the store: always a read, search or not.
+  reloadViewData();
+  notifyPage();
 }
 
 /**
@@ -936,6 +936,8 @@ export function setPerformerSort(
   _dp.perfSortDir = dir;
   _dp.page = 1;
   replaceAddress(pathForView("performers"));
+  // The store orders the list; a new order is a new window, not a repaint.
+  reloadViewData();
   notifyPage();
 }
 
@@ -952,23 +954,37 @@ export function setPerformerFilter(
     gender: PerformerGender | null;
     trans: boolean | null;
     lib: boolean | null;
+    criteria: string[];
+    search: string;
   }>
 ): void {
   const gender = patch.gender === undefined ? _dp.perfGender : patch.gender;
   const trans = patch.trans === undefined ? _dp.perfTrans : patch.trans;
   const lib = patch.lib === undefined ? _dp.perfLib : patch.lib;
+  const criteria = patch.criteria === undefined ? _dp.criteria : patch.criteria;
+  const search = patch.search === undefined ? _dp.search : patch.search;
+  const sameCriteria =
+    criteria.length === _dp.criteria.length &&
+    criteria.every((value, index) => value === _dp.criteria[index]);
   if (
     gender === _dp.perfGender &&
     trans === _dp.perfTrans &&
-    lib === _dp.perfLib
+    lib === _dp.perfLib &&
+    sameCriteria &&
+    search === _dp.search
   ) {
     return;
   }
   _dp.perfGender = gender;
   _dp.perfTrans = trans;
   _dp.perfLib = lib;
+  _dp.criteria = criteria;
+  _dp.search = search;
   _dp.page = 1;
   if (_dp.view === "performers") replaceAddress(pathForView("performers"));
+  // The gender bucket, the library switch and the dialog's criteria all
+  // narrow the list in the store, so its window and total are stale.
+  reloadViewData();
   notifyPage();
 }
 
@@ -1456,9 +1472,13 @@ export function Page(props: PageRouteProps = {}): unknown {
         filters.sourceChanged ||
         filters.sortChanged ||
         filters.searchChanged ||
-        // The performers list is ordered and paged by the store: a new mode
-        // or sort is a new read, not a repaint.
+        // The performers list is ordered and paged by the store: a new mode,
+        // sort or filter is a new read, not a repaint.
         performerChanged ||
+        performerFilterChanged ||
+        // The filter dialog's criteria are a read as well: the store applies
+        // them, so a back step or an edited link re-reads the list.
+        filters.criteriaChanged ||
         (pageChanged && PAGED_VIEWS.has(view))
       ) {
         // An entity page keeps its datasets: switching its tab re-applies the
@@ -1479,6 +1499,7 @@ export function Page(props: PageRouteProps = {}): unknown {
         filters.searchChanged ||
         performerChanged ||
         performerFilterChanged ||
+        filters.criteriaChanged ||
         pageChanged
       ) {
         notifyPage();

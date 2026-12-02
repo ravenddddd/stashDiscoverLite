@@ -14,10 +14,12 @@
  */
 import { formatDuration } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { countryName } from "../country-options";
 import type {
   CriterionModifier as CriterionModifierValue,
   CriterionType,
   IDateValue,
+  IGenderFilterValue,
   ILabeledId,
   ILabeledValueListValue,
   INumberValue,
@@ -53,7 +55,8 @@ export type CriterionValue =
   | ILabeledId[]
   | ILabeledValueListValue
   | INumberValue
-  | IDateValue;
+  | IDateValue
+  | IGenderFilterValue;
 
 const modifierMessageIDs: Record<string, string> = {
   [CriterionModifier.Equals]: "criterion_modifier.equals",
@@ -459,6 +462,53 @@ export class StringCriterion extends ModifierCriterion<string> {
 
   protected getLabelValue(_intl: Intl) {
     return this.value;
+  }
+
+  public isValid(): boolean {
+    return (
+      this.modifier === CriterionModifier.IsNull ||
+      this.modifier === CriterionModifier.NotNull ||
+      this.value.length > 0
+    );
+  }
+}
+
+/**
+ * `CountryCriterion` from Stash, criteria/country.ts.
+ *
+ * The value is the ISO alpha-2 code; the chip shows the country's name, the
+ * way Stash's own filter does, for the two modifiers where that reads right.
+ */
+export class CountryCriterion extends StringCriterion {
+  protected getLabelValue(intl: Intl): string {
+    if (
+      this.modifier === CriterionModifier.Equals ||
+      this.modifier === CriterionModifier.NotEquals
+    ) {
+      return countryName(this.value) ?? this.value;
+    }
+    return super.getLabelValue(intl);
+  }
+}
+
+export const CountryCriterionOption = new StringCriterionOption({
+  messageID: "country",
+  type: "country",
+  makeCriterion: (option) =>
+    new CountryCriterion(option as ModifierCriterionOption),
+});
+
+export class MultiStringCriterion extends ModifierCriterion<string[]> {
+  constructor(type: ModifierCriterionOption, value: string[] = []) {
+    super(type, value);
+  }
+
+  public cloneValues(): void {
+    this.value = this.value.slice();
+  }
+
+  protected getLabelValue(_intl: Intl): string {
+    return this.value.join(", ");
   }
 
   public isValid(): boolean {

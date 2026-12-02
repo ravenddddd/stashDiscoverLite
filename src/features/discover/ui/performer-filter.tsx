@@ -1,0 +1,215 @@
+/**
+ * The performers view's filter kit.
+ *
+ * The dialog, chips, sidebar shell and criterion editors are the films
+ * page's (`@/native/filter` and `@/ui/scene-filter`); this module adds the
+ * performer sidebar section. The gender criterion is Stash's own option
+ * list, so the section is the native `SidebarListFilter`: pick values to
+ * include, with (any)/(none) for the null modifiers.
+ */
+import { criterionName } from "@/native/filter/criterion";
+import type { Criterion } from "@/native/filter/criterion";
+import { MultiStringCriterion } from "@/native/filter/criterion";
+import { EditFilterDialog } from "@/native/filter/EditFilterDialog";
+import { FilterButton } from "@/native/filter/FilterButton";
+import { FilterTags } from "@/native/filter/FilterTags";
+import type { ListFilterModel } from "@/native/filter/filter";
+import {
+  SidebarListFilter,
+  type Option,
+} from "@/native/filter/SidebarListFilter";
+import { CriterionModifier } from "@/native/filter/types";
+import { Sidebar } from "@/native/Sidebar";
+import { React, useIntl } from "@/native/stash";
+import {
+  SceneFilterFooter,
+  SceneFilterHeader,
+} from "@/ui/scene-filter/sidebar";
+import {
+  GENDER_VALUES,
+  PerformerListFilterOptions,
+} from "../data/performer-filter";
+
+/** No criterion here carries an entity picker; the dialog never asks. */
+const noEntityResults = () => () => ({
+  results: [],
+  loading: false,
+});
+
+export interface PerformerFilterKit {
+  button: unknown;
+  tags: unknown;
+  dialog: unknown;
+  sidebar: unknown;
+  sidebarOpen: boolean;
+  setSidebarOpen(open: boolean): void;
+  openDialog(criterionType?: string): void;
+}
+
+export function usePerformerFilter(props: {
+  filter: ListFilterModel;
+  total: number;
+  onApply(next: ListFilterModel): void;
+}): PerformerFilterKit {
+  const intl = useIntl();
+  const [showSidebar, setShowSidebar] = React.useState(false);
+  const [editing, setEditing] = React.useState<string | null | undefined>(
+    undefined
+  );
+
+  const openDialog = React.useCallback((criterionType?: string) => {
+    setEditing(criterionType ?? null);
+  }, []);
+
+  const genderOption = PerformerListFilterOptions.criterionOptions.find(
+    (option) => option.type === "gender"
+  );
+  const genderCriterion = props.filter.criteria.find(
+    (criterion) => criterion.criterionOption.type === "gender"
+  ) as MultiStringCriterion | undefined;
+  const values = new Set(genderCriterion?.value ?? []);
+  // Stash's own gender list: the values are its display strings, not a
+  // plugin catalog.
+  const options: Option[] = GENDER_VALUES.map((value) => ({
+    id: value,
+    label: value,
+  }));
+  const anyOption: Option = {
+    id: "any",
+    className: "modifier-object",
+    label: `(${intl.formatMessage({ id: "criterion_modifier_values.any" })})`,
+  };
+  const noneOption: Option = {
+    id: "none",
+    className: "modifier-object",
+    label: `(${intl.formatMessage({ id: "criterion_modifier_values.none" })})`,
+  };
+  const isNull = genderCriterion?.modifier === CriterionModifier.IsNull;
+  const isNotNull = genderCriterion?.modifier === CriterionModifier.NotNull;
+  // The chosen modifier sits in the selected list (with its check); the
+  // candidates offer the values, and the two null modifiers only while no
+  // value is selected — Stash's own `getModifierCandidates` rule.
+  const selected = isNull
+    ? [noneOption]
+    : isNotNull
+      ? [anyOption]
+      : options.filter((option) => values.has(option.id));
+  const modifierCandidates =
+    isNull || isNotNull || values.size > 0 ? [] : [anyOption, noneOption];
+  const candidates = options.filter((option) => !values.has(option.id));
+
+  function writeGender(modifier: CriterionModifier, list: string[]): void {
+    const next = props.filter.clone();
+    const criterion = (next.makeCriterion("gender") ??
+      genderOption?.makeCriterion()) as MultiStringCriterion;
+    if (!criterion) return;
+    criterion.modifier = modifier;
+    criterion.value = list;
+    props.onApply(next.replaceCriteria("gender", [criterion]));
+  }
+
+  function onSelect(item: Option): void {
+    if (item.id === "any" || item.id === "none") {
+      writeGender(
+        item.id === "any"
+          ? CriterionModifier.NotNull
+          : CriterionModifier.IsNull,
+        []
+      );
+      return;
+    }
+    writeGender(CriterionModifier.Includes, [...values, item.id]);
+  }
+
+  function onUnselect(item: Option): void {
+    if (item.id === "any" || item.id === "none") {
+      props.onApply(props.filter.removeCriterion("gender"));
+      return;
+    }
+    const next = [...values].filter((value) => value !== item.id);
+    if (next.length === 0) {
+      if (
+        genderCriterion &&
+        (genderCriterion.modifier === CriterionModifier.IsNull ||
+          genderCriterion.modifier === CriterionModifier.NotNull)
+      ) {
+        writeGender(genderCriterion.modifier, []);
+      } else {
+        props.onApply(props.filter.removeCriterion("gender"));
+      }
+      return;
+    }
+    writeGender(CriterionModifier.Includes, next);
+  }
+
+  function onRemoveCriterion(criterion: Criterion): void {
+    props.onApply(props.filter.removeCriterion(criterion.criterionOption.type));
+  }
+
+  function onRemoveAll(): void {
+    props.onApply(props.filter.clearCriteria());
+  }
+
+  const sidebar = (
+    <Sidebar hide={!showSidebar} onHide={() => setShowSidebar(false)}>
+      <SceneFilterHeader
+        filter={props.filter}
+        setFilter={props.onApply}
+        onEditFilter={() => openDialog()}
+      />
+      <SidebarListFilter
+        title={genderOption ? criterionName(intl, genderOption) : ""}
+        selected={selected}
+        candidates={candidates}
+        modifierCandidates={modifierCandidates}
+        singleValue
+        onSelect={(item) => onSelect(item)}
+        onUnselect={(item) => onUnselect(item)}
+        sectionID="gender"
+      />
+      <SceneFilterFooter
+        total={props.total}
+        onClose={() => setShowSidebar(false)}
+      />
+    </Sidebar>
+  );
+
+  const dialog =
+    editing === undefined ? null : (
+      <EditFilterDialog
+        filter={props.filter}
+        editingCriterion={editing ?? undefined}
+        entityResults={noEntityResults}
+        onApply={(next) => {
+          setEditing(undefined);
+          props.onApply(next);
+        }}
+        onCancel={() => setEditing(undefined)}
+      />
+    );
+
+  return {
+    button: (
+      <FilterButton
+        count={props.filter.criteria.length}
+        onClick={() => openDialog()}
+      />
+    ),
+    tags:
+      props.filter.criteria.length > 0 ? (
+        <FilterTags
+          criteria={props.filter.criteria}
+          onEditCriterion={(criterion) =>
+            openDialog(criterion.criterionOption.type)
+          }
+          onRemoveCriterion={onRemoveCriterion}
+          onRemoveAll={onRemoveAll}
+        />
+      ) : null,
+    dialog,
+    sidebar,
+    sidebarOpen: showSidebar,
+    setSidebarOpen: setShowSidebar,
+    openDialog,
+  };
+}

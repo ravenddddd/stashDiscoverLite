@@ -592,6 +592,183 @@ class PerformerListTest(unittest.TestCase):
         self.assertEqual(result["performers"], [])
         self.assertEqual(result["total"], 0)
 
+    def test_the_gender_filter_narrows_before_paging(self):
+        self.upsert(
+            scene("s1", days_ago(1), ["p1"]),
+            scene("s2", days_ago(2), ["p2"]),
+            scene("s3", days_ago(3), ["p3"]),
+        )
+        stash = FakeStash(
+            [
+                entity("1", "p1", "Alice", gender="FEMALE"),
+                entity("2", "p2", "Bob", gender="MALE"),
+                entity("3", "p3", "Cat", gender="NON_BINARY"),
+            ]
+        )
+        result = self.run_op(
+            {
+                "mode": "local",
+                "criteria": {
+                    "gender": {"value": ["FEMALE"], "modifier": "INCLUDES"}
+                },
+            },
+            stash,
+        )
+        self.assertEqual([row["id"] for row in result["performers"]], ["p1"])
+        # The total is the filtered list's, so page 2 is genuinely empty.
+        self.assertEqual(result["total"], 1)
+        page = self.run_op(
+            {
+                "mode": "local",
+                "criteria": {
+                    "gender": {"value": ["FEMALE"], "modifier": "INCLUDES"}
+                },
+                "limit": 1,
+                "offset": 1,
+            },
+            stash,
+        )
+        self.assertEqual(page["performers"], [])
+
+    def test_a_gender_criterion_can_ask_for_the_empty_value(self):
+        self.upsert(
+            scene("s1", days_ago(1), ["p1"]),
+            scene("s2", days_ago(2), ["p2"]),
+        )
+        stash = FakeStash(
+            [
+                entity("1", "p1", "Alice", gender=""),
+                entity("2", "p2", "Bob", gender="MALE"),
+            ]
+        )
+        narrowed = self.run_op(
+            {
+                "mode": "local",
+                "criteria": {
+                    "gender": {"value": ["MALE"], "modifier": "INCLUDES"}
+                },
+            },
+            stash,
+        )
+        self.assertEqual([row["id"] for row in narrowed["performers"]], ["p2"])
+        unknown = self.run_op(
+            {
+                "mode": "local",
+                "criteria": {"gender": {"modifier": "IS_NULL"}},
+            },
+            stash,
+        )
+        self.assertEqual([row["id"] for row in unknown["performers"]], ["p1"])
+
+    def test_the_hot_ranks_stay_with_the_rows_when_filtered(self):
+        self.upsert(
+            scene("s1", days_ago(10), ["p1"]),
+            scene("s2", days_ago(9), ["p2"]),
+            scene("s3", days_ago(8), ["p3"]),
+        )
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            trend.replace(conn, ENDPOINT, [("s1", 1), ("s2", 2), ("s3", 3)])
+            conn.execute(
+                "UPDATE box_performers SET gender='MALE'"
+                " WHERE endpoint=? AND box_performer_id='p2'",
+                (ENDPOINT,),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        result = self.run_op(
+            {
+                "mode": "hot",
+                "criteria": {
+                    "gender": {"value": ["FEMALE"], "modifier": "INCLUDES"}
+                },
+            },
+            FakeStash(),
+        )
+        self.assertEqual([row["id"] for row in result["performers"]], ["p1", "p3"])
+        # The rank is the ranking's place, not the filtered list's position.
+        self.assertEqual([row["rank"] for row in result["performers"]], [1, 3])
+
+    def test_the_filter_dialog_narrows_by_name_and_country(self):
+        self.upsert(
+            scene("s1", days_ago(1), ["p1"]),
+            scene("s2", days_ago(2), ["p2"]),
+        )
+        stash = FakeStash(
+            [
+                entity("1", "p1", "Alice", country="JP"),
+                entity("2", "p2", "Bob", country="US"),
+            ]
+        )
+        by_name = self.run_op(
+            {
+                "mode": "local",
+                "criteria": {"name": {"value": "ali", "modifier": "INCLUDES"}},
+            },
+            stash,
+        )
+        self.assertEqual([row["id"] for row in by_name["performers"]], ["p1"])
+        by_country = self.run_op(
+            {
+                "mode": "local",
+                "criteria": {
+                    "country": {"value": "US", "modifier": "EQUALS"}
+                },
+            },
+            stash,
+        )
+        self.assertEqual(
+            [row["id"] for row in by_country["performers"]], ["p2"]
+        )
+
+    def test_the_work_count_criterion_reads_the_catalog_total(self):
+        self.upsert(
+            scene("s1", days_ago(1), ["p1", "p2"]),
+            scene("s2", days_ago(2), ["p1"]),
+            # Outside the recent window: it still counts as a work.
+            scene("s3", days_ago(60), ["p1"]),
+        )
+        stash = FakeStash(
+            [entity("1", "p1", "Alice"), entity("2", "p2", "Bob")]
+        )
+        result = self.run_op(
+            {
+                "mode": "local",
+                "criteria": {
+                    "scene_count": {"value": 2, "modifier": "GREATER_THAN"}
+                },
+            },
+            stash,
+        )
+        self.assertEqual([row["id"] for row in result["performers"]], ["p1"])
+
+    def test_the_birthdate_criterion(self):
+        self.upsert(
+            scene("s1", days_ago(1), ["p1"]),
+            scene("s2", days_ago(2), ["p2"]),
+        )
+        stash = FakeStash(
+            [
+                entity("1", "p1", "Alice", birthdate="1990-01-01"),
+                entity("2", "p2", "Bob", birthdate="2000-01-01"),
+            ]
+        )
+        result = self.run_op(
+            {
+                "mode": "local",
+                "criteria": {
+                    "birthdate": {
+                        "value": "1995-01-01",
+                        "value2": "2005-01-01",
+                        "modifier": "BETWEEN",
+                    }
+                },
+            },
+            stash,
+        )
+        self.assertEqual([row["id"] for row in result["performers"]], ["p2"])
+
     def test_unknown_mode_is_an_error(self):
         with self.assertRaises(ValueError):
             self.run_op({"mode": "nope"}, FakeStash())

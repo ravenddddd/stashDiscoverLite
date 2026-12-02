@@ -295,6 +295,7 @@
   "dp.performers.empty.new": "近期範圍內沒有新作",
   "dp.performers.empty.noHot": "這個來源沒有熱門演員榜",
   "dp.performers.empty.none": "沒有可發現的演員",
+  "dp.performers.empty.filtered": "沒有符合篩選條件的演員",
   "dp.performers.sort.default": "預設",
   "dp.performers.sort.name": "名稱",
   "dp.performers.sort.scenes": "作品數",

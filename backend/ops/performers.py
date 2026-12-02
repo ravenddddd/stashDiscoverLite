@@ -72,6 +72,30 @@ def _scene_payload(payload, endpoint, cutoff):
     return scene
 
 
+def _works_counts(conn, endpoint, ids):
+    """How many catalog scenes carry each performer — the dialog's work count.
+
+    One grouped read over the link table, batched so a long candidate list
+    stays inside SQLite's parameter limit. This is the filmography the store
+    holds, independent of the list the reader is on.
+    """
+    counts = {}
+    ordered = list(ids)
+    for start in range(0, len(ordered), 900):
+        chunk = ordered[start:start + 900]
+        marks = ",".join("?" for _ in chunk)
+        rows = conn.execute(
+            "SELECT sp.box_performer_id, COUNT(DISTINCT sp.box_scene_id)"
+            " FROM scene_performers sp"
+            " WHERE sp.endpoint=? AND sp.box_performer_id IN ({})"
+            " GROUP BY sp.box_performer_id".format(marks),
+            [endpoint, *chunk],
+        ).fetchall()
+        for box_id, count in rows:
+            counts[box_id] = int(count)
+    return counts
+
+
 def _ordered(rows, sort, direction):
     """The rows in the order the toolbar asked for."""
     sort = str(sort or "").strip().lower()
@@ -496,9 +520,11 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
 
     Answers `{endpoint, mode, performers, total, offset, limit}`; `mode=local`
     adds `linked`, the number of followed performers the source carries, and
-    `mode=row` answers at most one row, looked up by `id`. The rows are the
-    list's natural rows and the page slices them after ordering, so the
-    caller never sorts or filters.
+    `mode=row` answers at most one row, looked up by `id`. The page's
+    `genders`/`include_unknown` narrow the rows before the order and the
+    window, so the total is the filtered list's. The rows are the list's
+    natural rows and the page slices them after ordering, so the caller never
+    sorts or filters.
     """
     payload = payload if isinstance(payload, dict) else {}
     mode = str(payload.get("mode") or "local").strip().lower()
@@ -522,6 +548,22 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
         # `local` answers its list beside the number of followed performers,
         # so an empty module can say which kind of empty it is.
         rows, linked = rows
+    # The filter dialog's criteria: name, country, birth date, the catalog's
+    # work count, the gender bucket and the library. They narrow the list
+    # before the order and the window, so the total and the pager describe the
+    # filtered set.
+    criteria = payload.get("criteria")
+    works = None
+    if isinstance(criteria, dict) and "scene_count" in criteria:
+        works = _works_counts(
+            conn,
+            fields.part(payload, "endpoint"),
+            [row["id"] for row in rows],
+        )
+    if isinstance(criteria, dict) and criteria:
+        from ..store import performer_criteria
+
+        rows = performer_criteria.filter_rows(rows, criteria, works)
     sort = str(payload.get("sort") or "").strip().lower()
     direction = str(payload.get("direction") or "").strip().lower()
     if mode == "hot" and sort in ("", "default"):

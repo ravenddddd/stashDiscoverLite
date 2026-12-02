@@ -23,27 +23,46 @@ import {
 } from "@/config/scene-state";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import {
-  effectivePerformerFilter,
-  genderMatches,
+  defaultPerformerFilter,
   type PerformerFilter,
+  type PerformerGender,
 } from "@/config/performer-filter";
+import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { pageActions } from "../context";
 import { dpPrefs, dpSetPrefs, pageState as state, toNum } from "../state";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
 import { PerformerFilterButtons } from "@/ui/performer-filters";
-import { errText, loadingText, StateBox } from "../ui/status";
+import { errText, StateBox } from "../ui/status";
 import { Tabs } from "../ui/tabs";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { SceneListView } from "@/ui/scene-list";
 import { SceneSourceSwitch } from "../ui/scene-source-switch";
 import { subLatest } from "./overview";
 import type { PerformersListData } from "../data/datasets";
+import {
+  genderBucketOf,
+  libraryIncludedOf,
+  performerFilterFromPage,
+  setGenderFilter,
+  setLibraryFilter,
+  splitPerformerFilter,
+} from "../data/performer-filter";
+import { usePerformerFilter } from "../ui/performer-filter";
+import type { ListFilterModel } from "@/native/filter/filter";
+import type { MultiStringCriterion } from "@/native/filter/criterion";
 
 function retryDataset(key: string): void {
   (state.err as Record<string, unknown>)[key] = null;
   pageActions().ensureData([key]);
 }
+
+/**
+ * Whether the saved performer preferences have been written into the page's
+ * criteria for this load. The seed runs once: a reader who clears a filter
+ * afterwards must not watch the default come back on the next render.
+ */
+let defaultsSeeded = false;
 
 /** The toolbar above the performer grid; the scene-only controls are hidden. */
 function PerformerToolbar(props: {
@@ -54,6 +73,10 @@ function PerformerToolbar(props: {
   sceneState: SceneStateFilter;
   filter: PerformerFilter;
   libraryLocked: boolean;
+  filterButton?: unknown;
+  onGender(gender: PerformerGender): void;
+  onTrans(trans: boolean): void;
+  onLibrary(lib: boolean): void;
   onZoom(zoom: number): void;
 }): unknown {
   return (
@@ -69,9 +92,9 @@ function PerformerToolbar(props: {
         <PerformerFilterButtons
           filter={props.filter}
           libraryLocked={props.libraryLocked}
-          onGender={(gender) => pageActions().setPerformerFilter?.({ gender })}
-          onTrans={(trans) => pageActions().setPerformerFilter?.({ trans })}
-          onLibrary={(lib) => pageActions().setPerformerFilter?.({ lib })}
+          onGender={props.onGender}
+          onTrans={props.onTrans}
+          onLibrary={props.onLibrary}
         />
       }
       sceneState={props.sceneState}
@@ -95,6 +118,7 @@ function PerformerToolbar(props: {
       }}
       zoom={props.zoom}
       onZoom={props.onZoom}
+      filterButton={props.filterButton}
       sourceSwitch={<SceneSourceSwitch />}
     />
   );
@@ -235,14 +259,63 @@ export function PerformersView(): unknown {
     settings
   );
   const sceneState = effectiveSceneState(state.sceneState, settings);
-  const filter = effectivePerformerFilter(
-    {
-      gender: state.perfGender,
-      trans: state.perfTrans,
-      lib: state.perfLib,
-    },
-    settings
-  );
+  // The films page's filter stack, with the performer criterion set. The
+  // toolbar's quick buttons read and write the same criteria as the dialog
+  // and the sidebar, so there is one filter with three ways into it.
+  const filterModel = performerFilterFromPage({
+    criteria: state.criteria,
+    search: state.search,
+    perPage,
+    sort: state.perfSort,
+  });
+  const genderCriterion = filterModel.criteria.find(
+    (criterion) => criterion.criterionOption.type === "gender"
+  ) as MultiStringCriterion | undefined;
+  const filter: PerformerFilter = {
+    ...(genderCriterion
+      ? genderBucketOf(genderCriterion.value)
+      : { gender: "both" as const, trans: true }),
+    lib: libraryIncludedOf(filterModel),
+  };
+  const applyFilter = (next: ListFilterModel): void => {
+    const page = splitPerformerFilter(next);
+    if (page.perPage > 0) dpSetPrefs({ perPage: page.perPage });
+    pageActions().setPerformerFilter?.({
+      criteria: page.criteria,
+      search: page.search,
+    });
+  };
+  // The saved preferences are the page's opening filter now that the quick
+  // buttons edit the criteria: seed them once, and leave an address's own
+  // criteria alone. Clearing a filter later must not bring the default back.
+  React.useEffect(() => {
+    if (defaultsSeeded) return;
+    const snapshot = pluginSettingsSnapshot();
+    if (!snapshot) return;
+    defaultsSeeded = true;
+    const defaults = defaultPerformerFilter(snapshot);
+    const has = (type: string): boolean =>
+      filterModel.criteria.some(
+        (criterion) => criterion.criterionOption.type === type
+      );
+    let next = filterModel;
+    if (
+      !has("gender") &&
+      (defaults.gender !== "both" || defaults.trans === false)
+    ) {
+      next = setGenderFilter(next, defaults.gender, defaults.trans);
+    }
+    if (!has("library") && defaults.lib === false) {
+      next = setLibraryFilter(next, false);
+    }
+    if (next !== filterModel) applyFilter(next);
+    // The model is the render's own; the seed runs once when settings land.
+  }, [settings]);
+  const filterKit = usePerformerFilter({
+    filter: filterModel,
+    total: data?.total ?? 0,
+    onApply: applyFilter,
+  });
   const toolbar = (
     <PerformerToolbar
       search={state.search}
@@ -252,48 +325,47 @@ export function PerformersView(): unknown {
       sceneState={sceneState}
       filter={filter}
       libraryLocked={source === "local"}
+      filterButton={filterKit.button}
+      onGender={(gender) =>
+        applyFilter(setGenderFilter(filterModel, gender, filter.trans))
+      }
+      onTrans={(trans) =>
+        applyFilter(setGenderFilter(filterModel, filter.gender, trans))
+      }
+      onLibrary={(lib) => applyFilter(setLibraryFilter(filterModel, lib))}
       onZoom={setZoom}
     />
   );
 
   const errors = state.err as Record<string, unknown>;
-  if (!data) {
-    const error = errors.performers;
-    return (
-      <>
-        {tabs}
-        {toolbar}
-        {error ? (
-          <StateBox
-            kind="error"
-            message={errText(error)}
-            retry={() => retryDataset("performers")}
-          />
-        ) : (
-          <StateBox kind="loading" message={loadingText()} />
-        )}
-      </>
-    );
-  }
+  // A filter change clears the dataset and starts a read. The shell below
+  // stays mounted through it — the sidebar used to vanish for that frame,
+  // which re-laid the page out and read as a flash.
+  const cards: MiniCardOptions[] = data
+    ? data.performers.map((row) => cardFor(source, row, data.source.endpoint))
+    : [];
 
-  const endpoint = data.source.endpoint;
-  // The store narrowed and ordered the list; the discovery filters stay here
-  // until they move with the rest of the filter stack.
-  const cards: MiniCardOptions[] = data.performers
-    .filter((row) => genderMatches(row.gender, filter))
-    .map((row) => cardFor(source, row, endpoint));
-
-  const total = data.total;
+  const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / perPage));
   const page = Math.min(Math.max(1, state.page), totalPages);
+  // A filter that keeps fewer genders than the whole set, or the dialog's
+  // criteria, is why an empty list is empty; say that instead of "nothing new
+  // on this source".
+  const filtered =
+    filter.gender !== "both" ||
+    filter.trans === false ||
+    filter.lib === false ||
+    state.criteria.length > 0;
   const emptyMessage =
-    source === "local"
-      ? t("dp.performers.empty.new")
-      : source === "hot"
-        ? t("dp.performers.empty.noHot")
-        : source === "cached"
-          ? t("dp.performers.empty.cached")
-          : t("dp.performers.empty.none");
+    filtered && total === 0
+      ? t("dp.performers.empty.filtered")
+      : source === "local"
+        ? t("dp.performers.empty.new")
+        : source === "hot"
+          ? t("dp.performers.empty.noHot")
+          : source === "cached"
+            ? t("dp.performers.empty.cached")
+            : t("dp.performers.empty.none");
   const serverError = errors.performers;
 
   const changePage = (next: number): void => {
@@ -308,11 +380,15 @@ export function PerformersView(): unknown {
       {tabs}
       <SceneListView
         toolbar={toolbar}
+        tags={filterKit.tags}
+        sidebar={filterKit.sidebar}
+        sidebarOpen={filterKit.sidebarOpen}
+        onToggleSidebar={() => filterKit.setSidebarOpen(!filterKit.sidebarOpen)}
         page={page}
         perPage={perPage}
         total={total}
         rowsOnPage={cards.length}
-        loading={state.loading.performers === true}
+        loading={!data || state.loading.performers === true}
         error={serverError ? errText(serverError) : null}
         onRetry={() => retryDataset("performers")}
         onPage={changePage}
@@ -323,6 +399,7 @@ export function PerformersView(): unknown {
           <StateBox kind="empty" message={emptyMessage} />
         )}
       </SceneListView>
+      {filterKit.dialog}
     </>
   );
 }

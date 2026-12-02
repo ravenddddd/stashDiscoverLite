@@ -311,35 +311,38 @@ describe("renderPerformers", () => {
     expect(content.querySelector(".sdl-dp-state")).not.toBeNull();
   });
 
-  it("draws the discovery filters", () => {
-    pageState.d = {};
-    const content = renderTree(React.createElement(PerformersView)).container;
-    const gender = content.querySelector(
-      "[data-sdl-perf-gender]"
-    ) as HTMLButtonElement;
-    expect(gender.getAttribute("data-sdl-perf-gender")).toBe("both");
-    gender.click();
-    expect(setPerformerFilter).toHaveBeenCalledWith({ gender: "male" });
-
-    const trans = content.querySelector(
-      "[data-sdl-perf-trans]"
-    ) as HTMLButtonElement;
-    expect(trans.getAttribute("data-sdl-perf-trans")).toBe("1");
-    trans.click();
-    expect(setPerformerFilter).toHaveBeenCalledWith({ trans: false });
-  });
-
-  it("locks the library switch on the local list", () => {
+  it("keeps the sidebar shell mounted while a filter read runs", () => {
+    // A filter change clears the dataset; the sidebar and the list shell stay
+    // in the tree so the page does not re-lay-out for one frame.
     pageState.perfSource = "local";
     pageState.d = {};
     const content = renderTree(React.createElement(PerformersView)).container;
-    const lib = content.querySelector(
-      "[data-sdl-perf-lib]"
-    ) as HTMLButtonElement;
-    expect(lib.disabled).toBe(true);
+    expect(content.querySelector(".sidebar.sdl-filter-sidebar")).not.toBeNull();
+    expect(content.querySelector(".sdl-filter-pane-content")).not.toBeNull();
   });
 
-  it("narrows the local list by gender", () => {
+  it("offers the filter stack's button and chips", () => {
+    pageState.perfSource = "local";
+    pageState.d = {
+      performers: {
+        source: { endpoint: "https://javstash.org/graphql" },
+        performers: [localRow()],
+        total: 1,
+        offset: 0,
+        limit: 40,
+      },
+    };
+    pageState.criteria = [
+      JSON.stringify({ type: "name", modifier: "INCLUDES", value: "a" }),
+    ];
+    const content = renderTree(React.createElement(PerformersView)).container;
+    expect(content.querySelector(".filter-button")).not.toBeNull();
+    expect(content.querySelector(".filter-tags")).not.toBeNull();
+  });
+
+  it("draws the gendered window the store answered", () => {
+    // The gender bucket narrows the list in the store; the view draws the
+    // window it came back with instead of filtering it again.
     pageState.perfSource = "local";
     pageState.perfGender = "male";
     pageState.d = {
@@ -352,7 +355,7 @@ describe("renderPerformers", () => {
       },
     };
     const content = renderTree(React.createElement(PerformersView)).container;
-    expect(content.querySelector(".performer-card")).toBeNull();
+    expect(content.querySelector(".performer-card")).not.toBeNull();
   });
 
   it("keeps a library co-star out of the cloud", () => {
@@ -424,7 +427,10 @@ describe("renderPerformers", () => {
     expect(card?.querySelector('[title="Not in library"]')).toBeNull();
   });
 
-  it("narrows the trending list by gender and keeps the store's ranks", () => {
+  it("keeps the store's ranks on the trending window", () => {
+    // The bucket is applied by the store before sorting and paging; a rank
+    // that survives the narrowing stays with its row (so a filtered list may
+    // show a gap).
     pageState.perfSource = "hot";
     pageState.perfGender = "female";
     pageState.d = {
@@ -439,13 +445,6 @@ describe("renderPerformers", () => {
             rank: 1,
           }),
           localRow({
-            id: "h2",
-            name: "M1",
-            gender: "MALE",
-            sceneCount: 2,
-            rank: 2,
-          }),
-          localRow({
             id: "h3",
             name: "F2",
             gender: "FEMALE",
@@ -453,7 +452,7 @@ describe("renderPerformers", () => {
             rank: 3,
           }),
         ],
-        total: 3,
+        total: 2,
         offset: 0,
         limit: 40,
       },
@@ -461,8 +460,6 @@ describe("renderPerformers", () => {
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.textContent).toContain("F1");
     expect(content.textContent).toContain("F2");
-    expect(content.textContent).not.toContain("M1");
-    // The store's ranking place stays with the row; hiding M1 leaves a gap.
     expect(content.textContent).toContain("#1");
     expect(content.textContent).toContain("#3");
   });

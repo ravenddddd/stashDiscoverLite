@@ -15,6 +15,7 @@ import type { Criterion, CriterionValue, ModifierCriterion } from "./criterion";
 import {
   DateCriterion,
   DurationCriterion,
+  MultiStringCriterion,
   NumberCriterion,
   ObjectsCriterion,
   OptionCriterion,
@@ -24,8 +25,9 @@ import { DurationFilter } from "./DurationFilter";
 import { InputFilter } from "./InputFilter";
 import { ModifierSelectorButtons } from "./ModifierSelect";
 import { NumberFilter } from "./NumberFilter";
-import { OptionFilter } from "./OptionFilter";
+import { OptionFilter, OptionListFilter } from "./OptionFilter";
 import { ObjectsFilter } from "./SelectableFilter";
+import { CountrySelect } from "./CountrySelect";
 import type { ILabeledId } from "./types";
 import { CriterionModifier } from "./types";
 
@@ -102,6 +104,25 @@ function GenericCriterionEditor(props: {
       <DateFilter
         criterion={criterion}
         onValueChanged={(value) => onValueChanged(value)}
+      />
+    );
+  } else if (criterion instanceof MultiStringCriterion) {
+    valueControl = (
+      <OptionListFilter
+        criterion={criterion as ModifierCriterion<string[]>}
+        setCriterion={(next) => setCriterion(next)}
+      />
+    );
+  } else if (
+    criterion.criterionOption.type === "country" &&
+    (criterion.modifier === CriterionModifier.Equals ||
+      criterion.modifier === CriterionModifier.NotEquals)
+  ) {
+    valueControl = (
+      <CountrySelect
+        value={String(criterion.value ?? "")}
+        onChange={(value: string) => onValueChanged(value ?? "")}
+        menuPortalTarget={document.body}
       />
     );
   } else {

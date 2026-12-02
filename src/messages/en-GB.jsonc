@@ -299,6 +299,7 @@
   "dp.performers.empty.new": "No new releases in the recent range",
   "dp.performers.empty.noHot": "This source has no trending performers list",
   "dp.performers.empty.none": "No performers to discover",
+  "dp.performers.empty.filtered": "No performers match the filters",
   "dp.performers.sort.default": "Default",
   "dp.performers.sort.name": "Name",
   "dp.performers.sort.scenes": "Scenes",

@@ -17,37 +17,24 @@
  * field keeps working, the calendar looks wrong — which is the cost of not
  * carrying a second copy of those rules.
  */
-import { FormControl, FormGroup, React, useIntl } from "../stash";
+import { React, useIntl } from "../stash";
+import { DateInput } from "../DateInput";
 import type { ModifierCriterion } from "./criterion";
 import type { IDateValue } from "./types";
 import { CriterionModifier } from "./types";
 
-/**
- * One date field: a text input.
- *
- * The calendar this used to carry — `react-datepicker@4.10.0`, the version
- * Stash bundles — is wired through the same host React, but opening its popup
- * throws React error #130 inside Stash's page: some component type reaches
- * React as an object. It is not reproduced under jsdom (which uses its own
- * React), so it is parked rather than guessed at; see doc/todo.md. The wire
- * format was always this field's own (`YYYY-MM-DD`), so nothing else changes.
- */
+/** One date field: Stash's `DateInput` (the text field and its calendar). */
 function DateField(props: {
   value: string;
   placeholder: string;
   onChange: (value: string) => void;
 }): unknown {
   return (
-    <FormGroup className="date-input-group">
-      <FormControl
-        className="date-input text-input"
-        value={props.value}
-        onChange={(event: { currentTarget: { value: string } }) =>
-          props.onChange(event.currentTarget.value)
-        }
-        placeholder={props.placeholder}
-      />
-    </FormGroup>
+    <DateInput
+      value={props.value}
+      onValueChange={props.onChange}
+      placeholder={props.placeholder}
+    />
   );
 }
 
@@ -65,8 +52,6 @@ export function DateFilter(props: {
     props.onValueChanged(valueCopy);
   }
 
-  const hint = intl.formatMessage({ id: "date_format" });
-
   let equalsControl: unknown = null;
   if (
     modifier === CriterionModifier.Equals ||
@@ -76,7 +61,7 @@ export function DateFilter(props: {
       <DateField
         value={value?.value ?? ""}
         onChange={(v) => onChanged(v, "value")}
-        placeholder={`${intl.formatMessage({ id: "criterion.value" })} (${hint})`}
+        placeholder={intl.formatMessage({ id: "criterion.value" })}
       />
     );
   }
@@ -91,7 +76,7 @@ export function DateFilter(props: {
       <DateField
         value={value?.value ?? ""}
         onChange={(v) => onChanged(v, "value")}
-        placeholder={`${intl.formatMessage({ id: "criterion.greater_than" })} (${hint})`}
+        placeholder={intl.formatMessage({ id: "criterion.greater_than" })}
       />
     );
   }
@@ -115,7 +100,7 @@ export function DateFilter(props: {
             modifier === CriterionModifier.LessThan ? "value" : "value2"
           )
         }
-        placeholder={`${intl.formatMessage({ id: "criterion.less_than" })} (${hint})`}
+        placeholder={intl.formatMessage({ id: "criterion.less_than" })}
       />
     );
   }

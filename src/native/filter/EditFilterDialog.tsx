@@ -46,6 +46,14 @@ function CriterionOptionList(props: {
   criterion: Criterion | undefined;
   options: CriterionOption[];
   entityResults: IEntityResults;
+  /**
+   * A host's own editor for a criterion the plugin's controls draw (the
+   * performers page's gender bucket); undefined keeps the ported editor.
+   */
+  renderCriterion?: (
+    criterion: Criterion,
+    setCriterion: (c: Criterion) => void
+  ) => unknown;
   onToggle: (option: CriterionOption) => void;
   onRemove: (type: string) => void;
   onCriterionChanged: (c: Criterion) => void;
@@ -96,11 +104,16 @@ function CriterionOptionList(props: {
             </div>
             {open && props.criterion ? (
               <div className="card-body">
-                <CriterionEditor
-                  criterion={props.criterion}
-                  setCriterion={props.onCriterionChanged}
-                  entityResults={props.entityResults}
-                />
+                {props.renderCriterion?.(
+                  props.criterion,
+                  props.onCriterionChanged
+                ) ?? (
+                  <CriterionEditor
+                    criterion={props.criterion}
+                    setCriterion={props.onCriterionChanged}
+                    entityResults={props.entityResults}
+                  />
+                )}
               </div>
             ) : null}
           </div>
@@ -116,6 +129,10 @@ export function EditFilterDialog(props: {
   onApply: (filter: ListFilterModel) => void;
   onCancel: () => void;
   entityResults: IEntityResults;
+  renderCriterion?: (
+    criterion: Criterion,
+    setCriterion: (c: Criterion) => void
+  ) => unknown;
 }): unknown {
   const intl = useIntl();
 
@@ -241,6 +258,7 @@ export function EditFilterDialog(props: {
             criterion={criterion}
             options={options}
             entityResults={props.entityResults}
+            renderCriterion={props.renderCriterion}
             onToggle={onToggle}
             onRemove={(type) => {
               const target = criteria.find(

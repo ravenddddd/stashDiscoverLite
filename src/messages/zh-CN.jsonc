@@ -295,6 +295,7 @@
   "dp.performers.empty.new": "近期范围内没有新作",
   "dp.performers.empty.noHot": "这个源没有热门演员榜",
   "dp.performers.empty.none": "没有可发现的演员",
+  "dp.performers.empty.filtered": "没有符合筛选条件的演员",
   "dp.performers.sort.default": "默认",
   "dp.performers.sort.name": "名称",
   "dp.performers.sort.scenes": "作品数",

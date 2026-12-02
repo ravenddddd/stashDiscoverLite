@@ -54,7 +54,19 @@ export type CriterionType =
   | "studios"
   | "tags"
   | "tag_count"
-  | "library";
+  | "library"
+  // The performer list's own criteria.
+  | "name"
+  | "country"
+  | "birthdate"
+  | "scene_count"
+  | "gender";
+
+/** The performer filter's gender bucket and its "other genders" switch. */
+export interface IGenderFilterValue {
+  gender: "female" | "male" | "both";
+  trans: boolean;
+}
 
 /** One entity in a picker: the box id and the name the row shows. */
 export interface ILabeledId {

@@ -94,6 +94,10 @@ beforeEach(() => {
   pageState.perfSource = "local";
   pageState.perfSort = "";
   pageState.perfSortDir = "asc";
+  pageState.perfGender = null;
+  pageState.perfTrans = null;
+  pageState.perfLib = null;
+  pageState.criteria = [];
   configure();
 });
 
@@ -659,6 +663,28 @@ describe("getPerformersData", () => {
     });
   });
 
+  it("sends the criteria the page holds to the store", async () => {
+    pageState.criteria = [
+      JSON.stringify({ type: "name", modifier: "INCLUDES", value: "ali" }),
+    ];
+    performerList.mockResolvedValue({
+      endpoint: box.endpoint,
+      mode: "local",
+      performers: [],
+      total: 0,
+      offset: 0,
+      limit: 40,
+    });
+
+    await getPerformersData({});
+
+    expect(performerList).toHaveBeenCalledWith(
+      expect.objectContaining({
+        criteria: { name: { value: "ali", modifier: "INCLUDES" } },
+      })
+    );
+  });
+
   it("asks the store for the co-star list with the library switch", async () => {
     pageState.perfSource = "co";
     performerList.mockResolvedValue({
@@ -690,7 +716,11 @@ describe("getPerformersData", () => {
     const result = await getPerformersData({});
 
     expect(performerList).toHaveBeenCalledWith(
-      expect.objectContaining({ mode: "co", includeLibrary: false })
+      expect.objectContaining({
+        mode: "co",
+        includeLibrary: true,
+        criteria: undefined,
+      })
     );
     expect(result.performers[0]).toMatchObject({
       id: "p2",
@@ -717,7 +747,8 @@ describe("getPerformersData", () => {
       expect.objectContaining({
         mode: "hot",
         limit: 40,
-        includeLibrary: false,
+        includeLibrary: true,
+        criteria: undefined,
       })
     );
   });

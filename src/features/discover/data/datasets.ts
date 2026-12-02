@@ -20,8 +20,12 @@ import { resolveCacheOnly } from "@/config/cache-preference";
 import { searchNeedsCache } from "@/config/search";
 import { sortNeedsCache } from "@/config/sort";
 import { filterFromPage, filterNeedsCache } from "@/ui/scene-filter/host";
+import { performerFilterInput } from "./performer-filter";
 import { resolveIncludeUpcoming } from "@/config/released-preference";
-import { effectivePerformerFilter } from "@/config/performer-filter";
+import {
+  effectivePerformerFilter,
+  type PerformerFilter,
+} from "@/config/performer-filter";
 import {
   effectiveSceneState,
   type SceneStateFilter,
@@ -751,8 +755,8 @@ export interface PerformersListData {
   linked: number | null;
 }
 
-/** The library switch as the page resolves it, for the co aggregation. */
-function includeLibraryOf(base: DiscoverBase): boolean {
+/** The discovery filters as the page resolves them (page layer, then setting). */
+function performerFilterOf(base: DiscoverBase): PerformerFilter {
   return effectivePerformerFilter(
     {
       gender: pageState.perfGender,
@@ -760,7 +764,12 @@ function includeLibraryOf(base: DiscoverBase): boolean {
       lib: pageState.perfLib,
     },
     base.yml
-  ).lib;
+  );
+}
+
+/** The library switch as the page resolves it, for the co aggregation. */
+function includeLibraryOf(base: DiscoverBase): boolean {
+  return performerFilterOf(base).lib;
 }
 
 function performersResult(
@@ -837,7 +846,12 @@ export function getPerformersData(
       q: opts.q || undefined,
       includeUpcoming: base.includeUpcoming,
       sceneState: base.sceneState,
-      includeLibrary: mode === "local" ? undefined : includeLibraryOf(base),
+      // The library rows have to be present for the library criterion to
+      // answer; the mode's own default switch is off for the other modes.
+      includeLibrary: mode === "local" ? undefined : true,
+      // The criteria (the dialog's, the sidebar's and the quick buttons')
+      // are the store's to apply, before it counts and pages the list.
+      criteria: performerFilterInput(pageState.criteria),
     }).then((result) => performersResult(base, result));
   });
 }

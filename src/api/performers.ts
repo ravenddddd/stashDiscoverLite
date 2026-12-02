@@ -30,6 +30,8 @@ export interface PerformerListQuery {
   sceneState?: SceneStateFilter;
   /** `co`: whether the library's own performers may appear as co-stars. */
   includeLibrary?: boolean;
+  /** The filter dialog's criteria, as the store's `{type: {value, modifier}}`. */
+  criteria?: Record<string, unknown>;
 }
 
 /** One performer, as the store aggregated it. */
@@ -90,6 +92,7 @@ export async function performerList(
       sort: query.sort,
       direction: query.direction,
       q: query.q,
+      criteria: query.criteria,
       include_upcoming: query.includeUpcoming === true,
       include_library: query.includeLibrary === true,
       only_wanted: sceneState.onlyWanted === true,

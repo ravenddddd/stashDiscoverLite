@@ -111,13 +111,20 @@ function CandidateItem(props: {
             className={`fa-fw include-button ${singleValueClass}`}
             icon={faPlus}
           />
-          <Icon
-            className={`sdl-cloud${
-              props.inLibrary === false ? "" : " sdl-cloud-empty"
-            }`}
-            icon={faCloud}
-            title={props.inLibrary === false ? t("dp.filter.notInLibrary") : ""}
-          />
+          {/* Only an entity picker knows the library state; a plain option
+              list (the performer's gender) keeps the label aligned with the
+              selected rows instead of reserving a cloud's width. */}
+          {props.inLibrary !== undefined ? (
+            <Icon
+              className={`sdl-cloud${
+                props.inLibrary === false ? "" : " sdl-cloud-empty"
+              }`}
+              icon={faCloud}
+              title={
+                props.inLibrary === false ? t("dp.filter.notInLibrary") : ""
+              }
+            />
+          ) : null}
           <TruncatedText
             className="unselected-object-label"
             text={props.label}

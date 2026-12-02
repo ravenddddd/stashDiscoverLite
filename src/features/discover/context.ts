@@ -108,6 +108,10 @@ export interface PageActions {
       gender: PerformerGender | null;
       trans: boolean | null;
       lib: boolean | null;
+      /** The filter dialog's criteria, as the address `c` values. */
+      criteria: string[];
+      /** The dialog's search term; omitted leaves the page's own. */
+      search: string;
     }>
   ): void;
   /**

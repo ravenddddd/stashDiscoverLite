@@ -15,6 +15,7 @@
  * cannot be classified, so only "both" keeps it.
  */
 import { settingBool, settingEnum } from "@/config/settings-registry";
+import { t } from "@/lib/i18n";
 import { withParam } from "@/lib/url";
 
 export type PerformerGender = "female" | "male" | "both";
@@ -139,6 +140,18 @@ export function genderMatches(
   // bucket; only the "both" view keeps it.
   if (!value || !KNOWN_GENDERS.has(value)) return filter.gender === "both";
   return allowedGenders(filter).includes(value);
+}
+
+/** The words the gender control uses, in the badge and in the dialog chip. */
+export function genderLabel(gender: PerformerGender): string {
+  if (gender === "both") return t("dp.perfFilter.gender.both");
+  return t("dp.perfFilter.gender.only", {
+    name: t(
+      gender === "female"
+        ? "dp.perfFilter.gender.female"
+        : "dp.perfFilter.gender.male"
+    ),
+  });
 }
 
 /** The next bucket in the cycle: male → female → both → male. */

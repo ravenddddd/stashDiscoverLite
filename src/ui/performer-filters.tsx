@@ -12,7 +12,9 @@ import type {
   PerformerFilter,
   PerformerGender,
 } from "@/config/performer-filter";
-import { nextPerformerGender } from "@/config/performer-filter";
+import { genderLabel, nextPerformerGender } from "@/config/performer-filter";
+
+export { genderLabel };
 import { t } from "@/lib/i18n";
 import {
   Button,
@@ -33,18 +35,6 @@ const GENDER_ICON = {
   male: faMars,
   both: faVenusMars,
 } as const;
-
-/** The words the gender button's tooltip uses. */
-export function genderLabel(gender: PerformerGender): string {
-  if (gender === "both") return t("dp.perfFilter.gender.both");
-  return t("dp.perfFilter.gender.only", {
-    name: t(
-      gender === "female"
-        ? "dp.perfFilter.gender.female"
-        : "dp.perfFilter.gender.male"
-    ),
-  });
-}
 
 export function PerformerGenderButton(props: {
   gender: PerformerGender;
