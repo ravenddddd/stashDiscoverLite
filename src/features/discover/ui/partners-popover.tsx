@@ -38,8 +38,10 @@ export function PartnersPopoverButton(props: { partners: Partner[] }): unknown {
                 image: partner.image,
                 href: partner.href,
                 // The partners are the subscribed performers whose scenes
-                // these are: in the library, so no cloud.
+                // these are: in the library, and followed, so the row wears
+                // the same mark the cards do.
                 local: true,
+                state: "subscribed",
               }}
             />
           ))}

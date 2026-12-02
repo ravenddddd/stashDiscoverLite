@@ -26,6 +26,20 @@ beforeEach(() => {
   const target = window as unknown as {
     PluginApi: { libraries: Record<string, unknown> };
   };
+  target.PluginApi.libraries = {
+    ...(target.PluginApi.libraries as Record<string, unknown>),
+    FontAwesomeSolid: {
+      ...((target.PluginApi.libraries as Record<string, unknown>)
+        .FontAwesomeSolid as Record<string, unknown> | undefined),
+      faRss: { iconName: "rss" },
+    },
+    ReactFontAwesome: {
+      FontAwesomeIcon: (props: { icon?: { iconName?: string } }) =>
+        React.createElement("svg", {
+          "data-icon": String(props.icon?.iconName ?? ""),
+        }),
+    },
+  };
   const bootstrap = target.PluginApi.libraries.Bootstrap as Record<
     string,
     unknown
@@ -64,13 +78,18 @@ describe("the co-star card's partners popover", () => {
     ) as HTMLImageElement;
     expect(portrait.getAttribute("src")).toBe("/performers/1/image");
     const link = container.querySelector(
-      ".performer-tag-container a"
+      ".sdl-tag-source-link"
     ) as HTMLAnchorElement;
     expect(link.getAttribute("href")).toContain(
       "/plugins/stashDiscoverLite/performer/p1/recent"
     );
-    expect(link.getAttribute("title")).toBeNull();
-    expect(container.querySelector(".sdl-tag-source-icon")).toBeNull();
+    expect(link.getAttribute("title")).toBe("Subscribed");
+    // The partner is a followed performer: the row says so, like the cards.
+    expect(
+      container
+        .querySelector(".sdl-tag-source-link svg")
+        ?.getAttribute("data-icon")
+    ).toBe("rss");
     expect(container.querySelector(".tag-item")?.textContent).toBe("Alice");
   });
 
