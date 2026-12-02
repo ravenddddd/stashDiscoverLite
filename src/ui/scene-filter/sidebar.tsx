@@ -395,16 +395,17 @@ function DurationSection(props: {
     currentMax >= MAX_DURATION ? MAX_LABEL : secondsToTimestamp(currentMax)
   );
 
-  // The chip's X (or another surface) can remove the criterion: put the
-  // control back to the whole range.
+  // The criterion can change without this control: the dialog, a chip's X,
+  // or another surface. Resync whenever its values change, not only when it
+  // disappears, or the next drag writes the stale range back.
   React.useEffect(() => {
-    if (!criterion) {
-      setSliderMin(0);
-      setSliderMax(MAX_DURATION);
-      setMinInput("0m");
-      setMaxInput(MAX_LABEL);
-    }
-  }, [criterion]);
+    setSliderMin(currentMin);
+    setSliderMax(currentMax);
+    setMinInput(currentMin === 0 ? "0m" : secondsToTimestamp(currentMin));
+    setMaxInput(
+      currentMax >= MAX_DURATION ? MAX_LABEL : secondsToTimestamp(currentMax)
+    );
+  }, [currentMin, currentMax]);
 
   const selectedPreset = (() => {
     if (!criterion) return null;

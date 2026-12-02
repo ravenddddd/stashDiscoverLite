@@ -16,6 +16,7 @@ import type {
   BooleanCriterion,
   NumberCriterion,
 } from "@/native/filter/criterion";
+import { CriterionModifier } from "@/native/filter/types";
 import type { ListFilterModel } from "@/native/filter/filter";
 import {
   AgeSection,
@@ -119,5 +120,44 @@ describe("the performer sidebar's sections", () => {
     expect(criterion.modifier).toBe("BETWEEN");
     expect(criterion.value.value).toBe(18);
     expect(criterion.value.value2).toBe(25);
+  });
+});
+
+describe("the age slider's state", () => {
+  function ageFilter(min: number, max: number): ListFilterModel {
+    const base = model();
+    const criterion = base.makeCriterion("age") as NumberCriterion;
+    criterion.modifier = CriterionModifier.Between;
+    criterion.value.value = min;
+    criterion.value.value2 = max;
+    return base.replaceCriteria("age", [criterion]);
+  }
+
+  it("follows a criterion edited outside the control", () => {
+    localStorage.setItem("SDL:filterSection:age", "1");
+    const noop = (): void => undefined;
+    const { container, rerender } = renderTree(
+      React.createElement(AgeSection, {
+        filter: ageFilter(20, 40),
+        setFilter: noop,
+      })
+    );
+    const values = (): string[] =>
+      [
+        ...container.querySelectorAll<HTMLInputElement>(
+          "input.age-label-input"
+        ),
+      ].map((input) => input.value);
+    expect(values()).toEqual(["20", "40"]);
+
+    // The dialog (or a chip) changed the same criterion; the slider must not
+    // keep the range it opened with.
+    rerender(
+      React.createElement(AgeSection, {
+        filter: ageFilter(30, 50),
+        setFilter: noop,
+      })
+    );
+    expect(values()).toEqual(["30", "50"]);
   });
 });

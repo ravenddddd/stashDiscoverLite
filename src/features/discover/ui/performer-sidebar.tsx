@@ -191,14 +191,15 @@ export function AgeSection(props: {
     currentMax >= MAX_AGE ? MAX_LABEL : currentMax.toString()
   );
 
+  // The criterion can change without this control: the dialog, a chip's X,
+  // or another surface. Resync whenever its values change, not only when it
+  // disappears, or the next drag writes the stale range back.
   React.useEffect(() => {
-    if (!criterion) {
-      setSliderMin(18);
-      setSliderMax(MAX_AGE);
-      setMinInput("18");
-      setMaxInput(MAX_LABEL);
-    }
-  }, [criterion]);
+    setSliderMin(currentMin);
+    setSliderMax(currentMax);
+    setMinInput(currentMin.toString());
+    setMaxInput(currentMax >= MAX_AGE ? MAX_LABEL : currentMax.toString());
+  }, [currentMin, currentMax]);
 
   const selectedPreset = React.useMemo(() => {
     if (!criterion) return null;
