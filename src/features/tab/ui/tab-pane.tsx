@@ -19,7 +19,10 @@ import { Button } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { registerListPager } from "@/ui/scene-list/pager";
 import { useSceneFilter } from "@/ui/scene-filter";
-import { filterFromPage } from "@/ui/scene-filter/host";
+import { filterFromPage, filterNeedsCache } from "@/ui/scene-filter/host";
+import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import { cacheOnlyForced } from "@/config/cache-preference";
+import { tabSortImplied } from "../data/sources";
 import { applySceneFilter, goToPage, retryLoad } from "../controller";
 import { SceneListView } from "@/ui/scene-list";
 import { sessionState as _state } from "../state/session";
@@ -94,17 +97,30 @@ export function TabPane(): unknown {
 
   // One host adapter for this surface: where the criteria live, which source
   // the pickers read, and how an applied filter is written back.
-  const filter = filterFromPage({
-    criteria: _state.criteria,
-    search: _state.searchQuery,
-    perPage: _state.perPage,
-    sort: String(_state.sortKey),
-  });
+  const filter = filterFromPage(
+    {
+      criteria: _state.criteria,
+      search: _state.searchQuery,
+      perPage: _state.perPage,
+      sort: String(_state.sortKey),
+    },
+    FilmListFilterOptions
+  );
+  // The two scene-set choices are criteria here too; the cache scope is the
+  // reader's only when nothing else forces the store.
+  const searching = (_state.searchQuery || "").trim().length > 0;
+  const hideCache =
+    cacheOnlyForced(_state.sceneState) ||
+    searching ||
+    tabSortImplied() ||
+    filterNeedsCache({ criteria: _state.criteria });
   const kit = useSceneFilter({
     endpoint: sourceEndpoint,
     filter,
     total: footer.total,
     apply: (next) => void applySceneFilter(next),
+    withSceneSets: true,
+    hideCache,
     // The tab lists one entity's filmography: the pickers offer the studios,
     // performers and tags of those rows, the way native's do. The id has to
     // be the *box* id — `performerId` is the local one this page was opened

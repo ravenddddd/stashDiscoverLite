@@ -50,27 +50,18 @@ export interface SessionState {
   tabActive: boolean;
   zoom: number;
   searchQuery: string;
-  /** The filter dialog's criteria, as the address's `c=` entries. */
-  criteria: string[];
   /**
-   * The tri-state scene filter (config/scene-state): normal, wanted or
-   * ignored. `pageSceneState` is the address's own `state` parameter (null
-   * when it names none); `sceneState` is the value in use after the session
-   * pick and the setting have had their say.
+   * The list's whole filter, as the address's `c=` entries: the dialog's
+   * criteria plus the release window, the scene state and the cache scope
+   * (the same shape the Discover scenes lists send).
    */
-  pageSceneState: SceneStateFilter | null;
+  criteria: string[];
+  /** The scene state the criteria name (normal, wanted, ignored). */
   sceneState: SceneStateFilter;
   /** Hide scenes that are not released yet (the toolbar toggle). */
   releasedOnly: boolean;
-  /**
-   * The page layer of that toggle: what the address's `upcoming` parameter
-   * says (see `config/released-preference`), or null when it names nothing.
-   */
-  pageIncludeUpcoming: boolean | null;
   /** Cache-only in use (config/cache-preference). */
   cacheOnly: boolean;
-  /** The page layer of cache-only: the address's `cached` parameter. */
-  pageCacheOnly: boolean | null;
   // sources
   queryBoxes: StashBox[];
   /** One source per tab, and every id that source links this entity to. */
@@ -150,12 +141,9 @@ export const sessionState: SessionState = {
   zoom: 1,
   searchQuery: "",
   criteria: [],
-  pageSceneState: null,
   sceneState: "normal",
   releasedOnly: true,
-  pageIncludeUpcoming: null,
   cacheOnly: false,
-  pageCacheOnly: null,
   queryBoxes: [],
   boxStashIds: {},
   pageEndpoint: null,

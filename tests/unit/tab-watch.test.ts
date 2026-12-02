@@ -62,7 +62,13 @@ describe("onUrlChange", () => {
       sessionState.performerId = "5";
       sessionState.entityType = "studio";
       sessionState.loadInitiated = true;
-      sessionState.pageIncludeUpcoming = true;
+      sessionState.criteria = [
+        JSON.stringify({
+          type: "released",
+          modifier: "INCLUDES",
+          value: ["released"],
+        }),
+      ];
       window.history.replaceState({}, "", "/performers/5");
 
       onUrlChange();
@@ -70,7 +76,7 @@ describe("onUrlChange", () => {
       expect(sessionState.entityType).toBe("performer");
       expect(sessionState.performerId).toBe("5");
       expect(sessionState.loadInitiated).toBe(false);
-      expect(sessionState.pageIncludeUpcoming).toBeNull();
+      expect(sessionState.criteria).toEqual([]);
     } finally {
       vi.clearAllTimers();
       vi.useRealTimers();

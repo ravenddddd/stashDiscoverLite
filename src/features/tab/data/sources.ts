@@ -11,6 +11,12 @@ import { prefetchImages } from "@/lib/image-cache";
 import { sortMissingScenes } from "@/data/scenes";
 import { sortNeedsCache } from "@/config/sort";
 import { filterFromPage, filterNeedsCache } from "@/ui/scene-filter/host";
+import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import {
+  setCachedOnly,
+  setReleasedValues,
+  setSceneStateValues,
+} from "@/ui/scene-filter/criteria";
 import { isIgnored, kindOf, markedAt } from "@/stores/decisions";
 import { sessionState as _state } from "@/features/tab/state/session";
 import {
@@ -37,30 +43,25 @@ export function tabSortImplied(): boolean {
 }
 
 /**
- * The criteria as the backend reads them, or undefined when none apply.
+ * The criteria as the backend reads them.
  *
- * The model is rebuilt from the address's encoded entries on every read: it
- * is a handful of plain objects, and keeping a live model in the session
- * would give the tab two sources of truth for the same filter.
+ * The model is rebuilt from the address's encoded entries on every read, with
+ * the toolbar's three choices read back off it: it is a handful of plain
+ * objects, and keeping a live model in the session would give the tab two
+ * sources of truth for the same filter.
  */
 export function tabCriteria(): Record<string, unknown> {
-  const filter = filterFromPage({ criteria: _state.criteria });
-  const criteria: Record<string, unknown> =
-    filter.criteria.length > 0 ? filter.makeFilter() : {};
-  // The list's own window, state and scope are criteria on the wire: the
-  // server reads them before it pages, and the dialog's criteria ride along.
-  criteria.released = {
-    value: _state.releasedOnly ? ["released"] : ["released", "upcoming"],
-    modifier: "INCLUDES",
-  };
-  criteria.scene_state = {
-    value: [_state.sceneState],
-    modifier: "INCLUDES",
-  };
-  if (tabCacheOnly()) {
-    criteria.cache = { value: ["cached"], modifier: "INCLUDES" };
-  }
-  return criteria;
+  // The address's criteria are the list's whole filter; the toolbar's three
+  // choices are read back off the same model, so a badge read that runs
+  // before the tab's controller has seeded them still asks for this list.
+  let model = filterFromPage(
+    { criteria: _state.criteria },
+    FilmListFilterOptions
+  );
+  model = setReleasedValues(model, _state.releasedOnly ? ["released"] : []);
+  model = setSceneStateValues(model, [_state.sceneState]);
+  model = setCachedOnly(model, tabCacheOnly());
+  return model.makeFilter();
 }
 
 /**

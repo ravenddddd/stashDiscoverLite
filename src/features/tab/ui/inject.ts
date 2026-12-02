@@ -21,16 +21,12 @@ import {
   sessionState as _state,
 } from "@/features/tab/state/session";
 import { subscribeTabView } from "@/features/tab/state/tab-view";
-import {
-  includeUpcomingFromSearch,
-  withUpcomingParam,
-} from "@/config/released-preference";
-import {
-  type SceneStateFilter,
-  sceneStateFromSearch,
-  withSceneStateParam,
-} from "@/config/scene-state";
+
 import { withEndpointParam } from "@/features/tab/route";
+import {
+  seedSceneCriteriaFromSession,
+  syncSceneStateFromCriteria,
+} from "@/features/tab/controller";
 import { criteriaFromSearch, withCriteriaParams } from "@/ui/scene-filter/host";
 import {
   discoverPageUrl,
@@ -106,18 +102,13 @@ export interface TabIntent {
   id: string;
   /** The page the deep link named (`&p=5`), if it named one. */
   page: number | null;
-  /**
-   * The released filter's page layer, from the address Stash redirected away
-   * from (its redirect drops the query, so the intent has to carry it).
-   */
-  upcoming: boolean | null;
   /** The source the address named, if it named one. */
   endpoint: string | null;
-  /** The tri-state scene filter the address named, if it named one. */
-  sceneState: SceneStateFilter | null;
   /**
-   * The filter dialog's criteria, as the address `c` values. The redirect
-   * drops the query, so without these a shared filtered link opens unfiltered.
+   * The list's whole filter, as the address `c` values: the dialog's criteria
+   * plus the release window, the scene state and the cache scope. The
+   * redirect drops the query, so without these a shared filtered link opens
+   * unfiltered.
    */
   criteria: string[];
 }
@@ -152,9 +143,7 @@ export function captureTabIntent(rawHref?: string): TabIntent | null {
       kind: tag ? "tag" : studio ? "studio" : "performer",
       id,
       page: pageFromSearch(url.search),
-      upcoming: includeUpcomingFromSearch(url.search),
       endpoint: endpointFromUrlSearch(url.search),
-      sceneState: sceneStateFromSearch(url.search),
       criteria: criteriaFromSearch(url.search),
     };
   } catch {
@@ -170,20 +159,13 @@ export function resetTabInjection(): void {
   tabPerformerId = null;
   tabEntityType = null;
   // Page-layer values: the next entity's tab starts from the defaults. The
-  // toolbar's released-only and source switches are page state too (the
-  // address carries them), so they are not carried over to another entity.
-  _state.pageIncludeUpcoming = null;
+  // toolbar's source switch is page state too (the address carries it), and
+  // the criteria are the list's whole filter.
   _state.pageEndpoint = null;
-  _state.pageSceneState = null;
-  // The filter's page layer: the next entity's tab starts unfiltered unless
-  // its own address (or its own deep link) names criteria.
   _state.criteria = [];
   _state.sceneState = "normal";
   _state.releasedOnly = true;
-  // The cache-only switch is page-layer too. It had no clearing path at all,
-  // so an entity change carried it over: the next page read (and the address
-  // written after it) stayed cache-only even though its URL never said so.
-  _state.pageCacheOnly = null;
+  // The cache-only switch is page-layer too, through the criteria.
   _state.cacheOnly = false;
   // The old number belongs to the entity we are leaving; the next page shows
   // its own only once the read answers (the injection paints nothing until
@@ -335,9 +317,7 @@ export function ensureTabInjected(): void {
     tabIntent.kind === _state.entityType
   ) {
     const wanted = tabIntent.page;
-    _state.pageIncludeUpcoming = tabIntent.upcoming;
     _state.pageEndpoint = tabIntent.endpoint;
-    _state.pageSceneState = tabIntent.sceneState;
     _state.criteria = tabIntent.criteria;
     tabIntent = null;
     if (wanted !== null) _state.pendingPage = wanted;
@@ -356,20 +336,11 @@ function syncDiscoverUrl(on: boolean): void {
     if (!base) return;
     // A page the address asked for stays in the address until it is applied.
     const page = Math.max(_state.pendingPage ?? 1, _state.currentPage);
-    // The page layer of the released filter rides along, as the toolbar wrote
-    // it (config/released-preference).
+    // The list's criteria (the dialog's, the window, the state and the cache
+    // scope) ride along in the address.
     replaceUrlSilently(
       withCriteriaParams(
-        withSceneStateParam(
-          withEndpointParam(
-            withUpcomingParam(
-              discoverPageUrl(base, page),
-              _state.pageIncludeUpcoming
-            ),
-            _state.pageEndpoint
-          ),
-          _state.pageSceneState
-        ),
+        withEndpointParam(discoverPageUrl(base, page), _state.pageEndpoint),
         _state.criteria
       )
     );
@@ -382,6 +353,9 @@ function syncDiscoverUrl(on: boolean): void {
   url.searchParams.delete("endpoint");
   url.searchParams.delete("state");
   url.searchParams.delete("cached");
+  // The criteria are the tab's page layer whole (the dialog's, the window,
+  // the state and the cache scope): leaving drops them with the marker.
+  url.searchParams.delete("c");
   replaceUrlSilently(url.pathname + url.search + url.hash);
 }
 
@@ -417,17 +391,20 @@ export function activateTab(): void {
   pane.style.display = "";
   _state.tabActive = true;
 
-  // The address may carry the released filter's page layer (a reload or a
-  // deep link); read it only when the address still names the tab. Stash's
-  // redirect drops the query, and that case arrives through the captured
-  // intent instead (see tabIntent below).
+  // The address may carry the list's criteria (a reload or a deep link);
+  // read them only when the address still names the tab. Stash's redirect
+  // drops the query, and that case arrives through the captured intent
+  // instead (see tabIntent below).
   const liveSearch = String(window.location.search || "");
   if (discoverTabRequested(liveSearch)) {
-    _state.pageIncludeUpcoming = includeUpcomingFromSearch(liveSearch);
     _state.pageEndpoint = endpointFromUrlSearch(liveSearch);
-    _state.pageSceneState = sceneStateFromSearch(liveSearch);
+    _state.criteria = criteriaFromSearch(liveSearch);
+    syncSceneStateFromCriteria();
   }
 
+  // The window, the state and the cache scope ride in the address from the
+  // moment the tab opens, so a reload or a shared link opens the same list.
+  seedSceneCriteriaFromSession();
   // The address may name a page (`&p=5`): that is where this tab opens, once
   // the first read has said which pages are stored (see `applyPendingPage`).
   const wantedPage = pageFromSearch(String(window.location.search || ""));
@@ -459,10 +436,7 @@ export function deactivateTab(): void {
   _state.tabActive = false;
   // The page layer belongs to the address this tab owns; leaving drops it
   // with the parameter (see syncDiscoverUrl).
-  _state.pageIncludeUpcoming = null;
   _state.pageEndpoint = null;
-  _state.pageSceneState = null;
-  _state.pageCacheOnly = null;
   _state.cacheOnly = false;
   syncDiscoverUrl(false);
   const tabLink = document.querySelector(".sdl-nav-link");

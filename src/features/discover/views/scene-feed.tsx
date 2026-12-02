@@ -191,10 +191,20 @@ function SceneFeedList(props: {
     FilmListFilterOptions
   );
   const releasedValues = releasedValuesOf(addressModel);
+  // Only an explicit released-only set hides the pre-orders; once the list
+  // carries criteria, an absent window is both ends, the way the server
+  // reads it. A list that has not been seeded yet answers from the session
+  // pick and the setting.
+  const seeded =
+    pageState.criteria.length > 0 ||
+    criteriaFromSearch(window.location.search).length > 0;
+  const releasedOnly =
+    releasedValues.length > 0 && !releasedValues.includes("upcoming");
   const listIncludeUpcoming = releasedValues.length
     ? releasedValues.includes("upcoming")
-    : includeUpcoming;
-  const releasedOnly = !listIncludeUpcoming;
+    : seeded
+      ? true
+      : includeUpcoming;
   const stateValues = sceneStateValuesOf(addressModel);
   const quickSceneState =
     (stateValues[0] as SceneStateFilter | undefined) ?? sceneState;
@@ -337,8 +347,9 @@ function SceneFeedList(props: {
     seededView.current = props.view;
     if (criteriaFromSearch(window.location.search).length) return;
     let next = filterModel;
-    if (!listIncludeUpcoming) next = setReleasedValues(next, ["released"]);
-    next = setSceneStateValues(next, [quickSceneState]);
+    // The saved preference seeds the criterion; the toolbar reads the result.
+    if (!includeUpcoming) next = setReleasedValues(next, ["released"]);
+    next = setSceneStateValues(next, [sceneState]);
     next = setCachedOnly(next, cacheOnly);
     if (next !== filterModel) pageActions().setFilter?.(next);
   }, [settings, props.view]);

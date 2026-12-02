@@ -6,22 +6,21 @@
  * pages are fetched on demand and stored, so paging back is local.
  */
 import { type StashBox, getStashBoxes } from "@/config/boxes";
-import {
-  cacheOnlyFromSearch,
-  effectiveCacheOnly,
-  withCacheParam,
-} from "@/config/cache-preference";
-import {
-  effectiveIncludeUpcoming,
-  includeUpcomingFromSearch,
-  withUpcomingParam,
-} from "@/config/released-preference";
+import { effectiveCacheOnly } from "@/config/cache-preference";
+import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import {
   effectiveSceneState,
   type SceneStateFilter,
-  sceneStateFromSearch,
-  withSceneStateParam,
 } from "@/config/scene-state";
+import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import {
+  cachedOnlyOf,
+  releasedValuesOf,
+  sceneStateValuesOf,
+  setCachedOnly,
+  setReleasedValues,
+  setSceneStateValues,
+} from "@/ui/scene-filter/criteria";
 import {
   DATE_DESC,
   randomSeed,
@@ -34,7 +33,10 @@ import { searchFromSearch, withSearchParam } from "@/config/search";
 import type { ListFilterModel } from "@/native/filter/filter";
 import {
   criteriaFromSearch,
+  criteriaValuesOf,
+  filterNeedsCache,
   filterToPage,
+  filterFromPage,
   withCriteriaParams,
 } from "@/ui/scene-filter/host";
 import {
@@ -147,27 +149,42 @@ export async function loadMissingScenes(): Promise<void> {
     ]);
     if (stale()) return;
 
-    // The released filter for this tab: the address's own parameter (the page
-    // layer), then this browser tab's pick, then the setting. A deep link's
-    // parameter arrives through the injected tab's captured intent — Stash's
-    // redirect drops the query — so an address that names nothing keeps the
-    // value already in the session.
+    // The list's criteria are its whole page layer: the dialog's, the release
+    // window, the scene state and the cache scope. A deep link arrives through
+    // the injected tab's captured intent (Stash's redirect drops the query);
+    // an address that names none is seeded from the session pick and the
+    // setting, the way the Discover scenes lists open.
     const search = String(window.location.search || "");
-    const fromAddress = includeUpcomingFromSearch(search);
-    if (fromAddress !== null) _state.pageIncludeUpcoming = fromAddress;
-    // The scene filter's page layer; an address that names none leaves the
-    // value already in the session (a deep link's captured intent). The value
-    // in use then falls back to this tab's pick and the setting.
-    const stateFromAddress = sceneStateFromSearch(search);
-    if (stateFromAddress !== null) _state.pageSceneState = stateFromAddress;
-    _state.sceneState = effectiveSceneState(_state.pageSceneState, settings);
-    _state.releasedOnly = !effectiveIncludeUpcoming(
-      _state.pageIncludeUpcoming,
-      settings
+    _state.criteria = criteriaFromSearch(search);
+    let film = filterFromPage(
+      { criteria: _state.criteria },
+      FilmListFilterOptions
     );
-    const cacheFromAddress = cacheOnlyFromSearch(search);
-    if (cacheFromAddress !== null) _state.pageCacheOnly = cacheFromAddress;
-    _state.cacheOnly = effectiveCacheOnly(_state.pageCacheOnly, settings);
+    if (criteriaValuesOf(film, "released") === undefined) {
+      film = setReleasedValues(
+        film,
+        effectiveIncludeUpcoming(null, settings) ? [] : ["released"]
+      );
+    }
+    if (criteriaValuesOf(film, "scene_state") === undefined) {
+      film = setSceneStateValues(film, [effectiveSceneState(null, settings)]);
+    }
+    if (criteriaValuesOf(film, "cache") === undefined) {
+      film = setCachedOnly(film, effectiveCacheOnly(null, settings));
+    }
+    _state.criteria = film.criteriaQueryParams();
+    // An absent release criterion is both ends; the setting answers when the
+    // seed itself produced no criterion.
+    const released = criteriaValuesOf(film, "released");
+    _state.releasedOnly = released
+      ? !released.includes("upcoming")
+      : !effectiveIncludeUpcoming(null, settings);
+    _state.sceneState =
+      (sceneStateValuesOf(film)[0] as SceneStateFilter | undefined) ?? "normal";
+    _state.cacheOnly = cachedOnlyOf(film);
+    // The address carries the criteria once they are seeded; a reload or a
+    // shared link then opens the same list.
+    if (_state.tabActive) syncPageUrl();
     // The sort is this page's own: the address names it, or the list opens at
     // date-descending. `hot` belongs to the Discover ranking, not the tab.
     const sortFromAddress = sortFromSearch(search);
@@ -181,9 +198,6 @@ export async function loadMissingScenes(): Promise<void> {
     // The search is this page's own as well: the address names it, or the tab
     // opens with an empty query.
     _state.searchQuery = searchFromSearch(search) ?? "";
-    // The filter dialog's criteria, encoded in the address the way Stash
-    // encodes its own: one `c=` entry per criterion.
-    _state.criteria = criteriaFromSearch(search);
 
     if (!performer) {
       throw new Error(
@@ -400,18 +414,9 @@ function syncPageUrl(): void {
   const target = withCriteriaParams(
     withSearchParam(
       withSortParams(
-        withCacheParam(
-          withSceneStateParam(
-            withEndpointParam(
-              withUpcomingParam(
-                discoverPageUrl(base, _state.currentPage),
-                _state.pageIncludeUpcoming
-              ),
-              _state.pageEndpoint
-            ),
-            _state.pageSceneState
-          ),
-          _state.pageCacheOnly
+        withEndpointParam(
+          discoverPageUrl(base, _state.currentPage),
+          _state.pageEndpoint
         ),
         {
           key: _state.sortKey,
@@ -508,15 +513,56 @@ export async function changePerPage(newPerPage: number): Promise<void> {
  * include them. The read itself carries the filter, so both the paged and the
  * fully-stored modes have to be asked again.
  */
+/** Write the toolbar's three choices into the address's criteria. */
+export function seedSceneCriteriaFromSession(): void {
+  let model = filterFromPage(
+    { criteria: _state.criteria },
+    FilmListFilterOptions
+  );
+  model = setReleasedValues(model, _state.releasedOnly ? ["released"] : []);
+  model = setSceneStateValues(model, [_state.sceneState]);
+  model = setCachedOnly(model, _state.cacheOnly);
+  _state.criteria = model.criteriaQueryParams();
+}
+
+/** The toolbar's three choices, read back off the address's criteria. */
+export function syncSceneStateFromCriteria(): void {
+  const film = filterFromPage(
+    { criteria: _state.criteria },
+    FilmListFilterOptions
+  );
+  const released = criteriaValuesOf(film, "released");
+  _state.releasedOnly = released ? !released.includes("upcoming") : false;
+  const states = criteriaValuesOf(film, "scene_state");
+  if (states?.length) {
+    _state.sceneState = states[0] as SceneStateFilter;
+  }
+  const cache = criteriaValuesOf(film, "cache");
+  if (cache) _state.cacheOnly = cache.includes("cached");
+}
+
+/** Rewrite the list's window/state/cache criteria, keeping the dialog's. */
+function writeSceneCriteria(
+  mutate: (model: ListFilterModel) => ListFilterModel
+): void {
+  let model = filterFromPage(
+    { criteria: _state.criteria },
+    FilmListFilterOptions
+  );
+  model = mutate(model);
+  _state.criteria = model.criteriaQueryParams();
+}
+
 /**
- * The toolbar's cache-only toggle: the page layer, forgotten with the page.
+ * The toolbar's cache-only toggle: the `cache` criterion, forgotten with the
+ * page.
  *
  * A different data scope is a different list, so the read restarts at page 1.
  */
 export async function setCacheOnly(value: boolean): Promise<void> {
   if (_state.cacheOnly === value) return;
   _state.cacheOnly = value;
-  _state.pageCacheOnly = value;
+  writeSceneCriteria((model) => setCachedOnly(model, value));
   forgetListEnd();
   _state.currentPage = 1;
   syncPageUrl();
@@ -534,9 +580,11 @@ export async function setCacheOnly(value: boolean): Promise<void> {
 export async function setReleasedOnly(value: boolean): Promise<void> {
   if (_state.releasedOnly === value) return;
   _state.releasedOnly = value;
-  // The toolbar button is the page layer: it goes into the address and is
-  // forgotten with the page (see config/released-preference).
-  _state.pageIncludeUpcoming = !value;
+  // The toolbar toggle is the page layer: it rewrites the `released`
+  // criterion and is forgotten with the page.
+  writeSceneCriteria((model) =>
+    setReleasedValues(model, value ? ["released"] : [])
+  );
   forgetListEnd();
   _state.currentPage = 1;
   syncPageUrl();
@@ -596,7 +644,18 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
   _state.criteria = page.criteria;
   _state.searchQuery = page.search;
   if (page.perPage > 0) _state.perPage = page.perPage;
-  if (page.criteria.length > 0) _state.cacheOnly = true;
+  // The toolbar reads the same three choices back off the model.
+  const film = filterFromPage(
+    { criteria: page.criteria },
+    FilmListFilterOptions
+  );
+  _state.releasedOnly = !releasedValuesOf(film).includes("upcoming");
+  _state.sceneState =
+    (sceneStateValuesOf(film)[0] as SceneStateFilter | undefined) ??
+    _state.sceneState;
+  if (cachedOnlyOf(film) || filterNeedsCache({ criteria: page.criteria })) {
+    _state.cacheOnly = true;
+  }
   _state.tabComplete = false;
   forgetListEnd();
   _state.currentPage = 1;
@@ -709,8 +768,8 @@ export async function setSceneState(next: SceneStateFilter): Promise<void> {
   if (_state.sceneState === next) return;
   // An explicit page value, even when it happens to equal the session pick or
   // the default: the address is the layer the click belongs to.
-  _state.pageSceneState = next;
   _state.sceneState = next;
+  writeSceneCriteria((model) => setSceneStateValues(model, [next]));
   _state.currentPage = 1;
   syncPageUrl();
   requestTabRepaint();

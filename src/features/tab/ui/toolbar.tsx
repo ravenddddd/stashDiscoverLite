@@ -38,6 +38,8 @@ import {
 import { cacheOnlyForced } from "@/config/cache-preference";
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 import { tabSortImplied } from "../data/sources";
+import { sessionState as _state } from "@/features/tab/state/session";
+import { filterNeedsCache } from "@/ui/scene-filter/host";
 
 export function TabToolbar(props: { filterButton?: unknown }): unknown {
   const state = useTabView((view) => view.toolbar);
@@ -50,11 +52,17 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
   // view over the plugin's own records.
   const sortImplied = tabSortImplied();
   const searching = (state.searchQuery || "").trim().length > 0;
+  // A criterion the page cannot ask of a source is a lock too: the list is a
+  // stored-rows read whether or not the switch was flipped.
+  const criteriaForceCache = filterNeedsCache({
+    criteria: _state.criteria,
+  });
   const cacheLocked =
     cacheOnlyForced(state.sceneState) ||
     state.filterable ||
     sortImplied ||
-    searching;
+    searching ||
+    criteriaForceCache;
   const cacheLockedHint = t(
     state.filterable
       ? "dp.cache.stored"
@@ -97,7 +105,9 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
       onReleasedOnly={(on) => void setReleasedOnly(on)}
       // The page layer, like the released and scene filters: the read
       // restarts at page 1 when it changes.
-      cacheOnly={state.cacheOnly || sortImplied || searching}
+      cacheOnly={
+        state.cacheOnly || sortImplied || searching || criteriaForceCache
+      }
       cacheOnlyLocked={cacheLocked}
       cacheOnlyLockedHint={cacheLockedHint}
       onCacheOnly={(on) => void setCacheOnly(on)}

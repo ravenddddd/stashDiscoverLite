@@ -143,16 +143,16 @@ describe("loadTabAll", () => {
 
     await loadTabAll();
 
-    expect(mockScenes).toHaveBeenCalledWith(
-      expect.objectContaining({
-        criteria: expect.objectContaining({
-          released: {
-            value: ["released", "upcoming"],
-            modifier: "INCLUDES",
-          },
-        }),
-      })
-    );
+    // Both ends of the window is the absence of the criterion.
+    const criteria = mockScenes.mock.calls[0]?.[0]?.criteria as Record<
+      string,
+      unknown
+    >;
+    expect(criteria.released).toBeUndefined();
+    expect(criteria.scene_state).toEqual({
+      value: ["normal"],
+      modifier: "INCLUDES",
+    });
     expect(sessionState.filteredCount).toBe(500);
   });
 

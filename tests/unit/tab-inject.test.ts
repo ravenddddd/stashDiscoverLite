@@ -100,19 +100,21 @@ describe("injecting the tab", () => {
   it("drops every page-layer value with the entity", () => {
     // These switches describe the list on screen, and the address carries
     // them; entity B must not inherit entity A's filters.
-    sessionState.pageIncludeUpcoming = true;
     sessionState.pageEndpoint = "https://b.test/graphql";
-    sessionState.pageSceneState = "wanted";
-    sessionState.pageCacheOnly = true;
+    sessionState.criteria = [
+      JSON.stringify({
+        type: "cache",
+        modifier: "INCLUDES",
+        value: ["cached"],
+      }),
+    ];
     sessionState.releasedOnly = false;
     sessionState.cacheOnly = true;
 
     resetTabInjection();
 
-    expect(sessionState.pageIncludeUpcoming).toBeNull();
     expect(sessionState.pageEndpoint).toBeNull();
-    expect(sessionState.pageSceneState).toBeNull();
-    expect(sessionState.pageCacheOnly).toBeNull();
+    expect(sessionState.criteria).toEqual([]);
     expect(sessionState.releasedOnly).toBe(true);
     expect(sessionState.cacheOnly).toBe(false);
   });
@@ -188,7 +190,9 @@ describe("activating the tab", () => {
       document.querySelector(".sdl-tab-pane")?.classList.contains("show")
     ).toBe(true);
     expect(window.location.pathname).toBe("/performers/1");
-    expect(window.location.search).toBe("?tab=discover");
+    // The list's criteria ride in the address from the moment it opens.
+    expect(window.location.search).toContain("tab=discover");
+    expect(window.location.search).toContain("c=");
 
     deactivateTab();
     expect(window.location.search).toBe("");
@@ -200,16 +204,14 @@ describe("activating the tab", () => {
     ).toBe(false);
   });
 
-  it("leaves the cache-only page layer and its address param behind", () => {
+  it("leaves the cache criterion and its address entry behind", () => {
     performerPage();
     ensureTabInjected();
-    sessionState.pageCacheOnly = true;
     sessionState.cacheOnly = true;
     window.history.replaceState({}, "", "/performers/1?tab=discover&cached=1");
 
     deactivateTab();
 
-    expect(sessionState.pageCacheOnly).toBeNull();
     expect(sessionState.cacheOnly).toBe(false);
     expect(window.location.search).not.toContain("cached");
   });
@@ -288,7 +290,9 @@ describe("deep link", () => {
     expect(
       document.querySelector(".sdl-tab-pane")?.classList.contains("show")
     ).toBe(true);
-    expect(window.location.search).toBe("?tab=discover");
+    // The list's criteria ride in the address from the moment it opens.
+    expect(window.location.search).toContain("tab=discover");
+    expect(window.location.search).toContain("c=");
   });
 
   it("keeps a native tab's path when the marker is removed", () => {
@@ -309,9 +313,7 @@ describe("deep-link intent", () => {
       kind: "performer",
       id: "2",
       page: null,
-      upcoming: null,
       endpoint: null,
-      sceneState: null,
       criteria: [],
     });
     expect(
@@ -320,31 +322,25 @@ describe("deep-link intent", () => {
       kind: "performer",
       id: "2",
       page: 5,
-      upcoming: null,
       endpoint: null,
-      sceneState: null,
       criteria: [],
     });
     expect(captureTabIntent("http://stash/studios/3?tab=discover")).toEqual({
       kind: "studio",
       id: "3",
       page: null,
-      upcoming: null,
       endpoint: null,
-      sceneState: null,
       criteria: [],
     });
-    // The released filter's page layer survives Stash's redirect with the
-    // rest of the query, so the intent has to carry it too.
+    // The retired single-purpose parameters are not read: the window, the
+    // state and the cache scope are criteria now (`c=`).
     expect(
       captureTabIntent("http://stash/performers/2?tab=discover&upcoming=1")
     ).toEqual({
       kind: "performer",
       id: "2",
       page: null,
-      upcoming: true,
       endpoint: null,
-      sceneState: null,
       criteria: [],
     });
     // The source's page layer rides in the intent too.
@@ -356,21 +352,16 @@ describe("deep-link intent", () => {
       kind: "performer",
       id: "2",
       page: null,
-      upcoming: null,
       endpoint: "https://box.test/graphql",
-      sceneState: null,
       criteria: [],
     });
-    // The scene filter's page layer rides in the intent too.
     expect(
       captureTabIntent("http://stash/performers/2?tab=discover&state=wanted")
     ).toEqual({
       kind: "performer",
       id: "2",
       page: null,
-      upcoming: null,
       endpoint: null,
-      sceneState: "wanted",
       criteria: [],
     });
     // The filter's criteria ride in the intent too: Stash's redirect drops
@@ -389,9 +380,7 @@ describe("deep-link intent", () => {
       kind: "performer",
       id: "2",
       page: null,
-      upcoming: null,
       endpoint: null,
-      sceneState: null,
       criteria: [criterion],
     });
     expect(captureTabIntent("http://stash/performers/2?tab=scenes")).toBeNull();
