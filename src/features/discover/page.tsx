@@ -729,6 +729,7 @@ export function switchView(view: string): void {
     _dp.scenesMode = view;
   }
   const changed = _dp.view !== view;
+  const wasPage = _dp.page;
   _dp.view = view;
   _dp.page = 1;
   if (changed) {
@@ -753,8 +754,10 @@ export function switchView(view: string): void {
   const dropped = changed ? dropPageFilters() : false;
   // A carried filter changed the read parameters, so this view's datasets are
   // stale and are asked for again; the entity pages' own rows are not datasets
-  // and keep painting while their hooks refetch.
-  ensureData(viewDataKeys(view), dropped);
+  // and keep painting while their hooks refetch. Re-selecting the view in
+  // place resets the page, so a paged list has to re-read that window too —
+  // its dataset still holds the page the reader was on.
+  ensureData(viewDataKeys(view), changed ? dropped : wasPage > 1);
   notifyPage();
   try {
     // The performer filter is a page of its own; other internal states are
