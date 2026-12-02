@@ -303,9 +303,51 @@ class PerformerListTest(unittest.TestCase):
         row = result["performers"][0]
         self.assertEqual(row["scene_count"], 1)
         self.assertEqual(
-            row["co_with"], [{"id": "p1", "name": "Alice", "count": 1}]
+            row["co_with"],
+            [
+                {
+                    "id": "p1",
+                    "name": "Alice",
+                    "count": 1,
+                    "image": "/performers/1/image",
+                    "local_id": "1",
+                }
+            ],
         )
         self.assertFalse(row["in_library"])
+
+    def test_a_scene_shared_with_two_followed_performers_counts_once(self):
+        self.upsert(
+            scene("s1", days_ago(1), ["p1", "p2", "p3"]),
+            scene("s2", days_ago(2), ["p1", "p2"]),
+        )
+        stash = FakeStash(
+            [entity("1", "p1", "Alice"), entity("3", "p3", "Carol")]
+        )
+        result = self.run_op({"mode": "co"}, stash)
+        row = {entry["id"]: entry for entry in result["performers"]}["p2"]
+        # Two scenes shared with anyone, even though the pair detail sees
+        # three (Alice twice, Carol once).
+        self.assertEqual(row["scene_count"], 2)
+        self.assertEqual(
+            row["co_with"],
+            [
+                {
+                    "id": "p1",
+                    "name": "Alice",
+                    "count": 2,
+                    "image": "/performers/1/image",
+                    "local_id": "1",
+                },
+                {
+                    "id": "p3",
+                    "name": "Carol",
+                    "count": 1,
+                    "image": "/performers/3/image",
+                    "local_id": "3",
+                },
+            ],
+        )
 
     def test_library_co_stars_appear_when_asked(self):
         self.upsert(

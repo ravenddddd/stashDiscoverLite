@@ -140,7 +140,14 @@ function cardFor(
   if (mode === "co") {
     return {
       ...base,
-      partners: row.coWith.map((entry) => ({ name: entry.name })),
+      // The same portrait-and-name rows the scene card's performer popover
+      // draws: the partners are followed performers, so their library
+      // portraits and plugin pages are known.
+      partners: row.coWith.map((entry) => ({
+        name: entry.name,
+        image: entry.image || undefined,
+        href: discoverPerformerPath(entry.id, endpoint, "recent"),
+      })),
       badge: t("dp.overview.coStar"),
       badgeTone: "co",
       onOpen: () => {

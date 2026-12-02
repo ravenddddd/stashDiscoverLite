@@ -172,10 +172,10 @@ export function PerformerCard(props: {
   sceneCountUrl?: string | null;
   sceneCountTitle?: string;
   /** Who this performer appeared with, for the card's hover popover. */
-  partners?: Array<{ name?: string; image?: string }>;
+  partners?: Array<{ name?: string; image?: string; href?: string }>;
   /** The caller's popover for the co-stars, when it wants one. */
   renderPartners?: (
-    partners: Array<{ name?: string; image?: string }>
+    partners: Array<{ name?: string; image?: string; href?: string }>
   ) => unknown;
   /**
    * Whether the performer is in the local library. `undefined` means "not

@@ -393,7 +393,15 @@ function CoStarPerformers(props: { rows: number }): unknown {
           gender: row.gender,
           birthDate: row.birthDate,
           country: row.country,
-          partners: row.coWith.map((entry) => ({ name: entry.name })),
+          partners: row.coWith.map((entry) => ({
+            name: entry.name,
+            image: entry.image || undefined,
+            href: discoverPerformerPath(
+              entry.id,
+              data.source.endpoint,
+              "recent"
+            ),
+          })),
           badge: t("dp.overview.coStar"),
           badgeTone: "co",
           sceneCount: row.sceneCount,

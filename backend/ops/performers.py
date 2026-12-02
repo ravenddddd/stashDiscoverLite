@@ -203,6 +203,13 @@ def _co(conn, payload, plugin_dir, stash):
         return []
     ids = sorted({row["stash_id"] for row in subscribed})
     names = {row["stash_id"]: row.get("name") or "" for row in subscribed}
+    # The partner rows are portraits in the card's popover, the way the scene
+    # card draws its performers: the followed performer's library portrait and
+    # local id travel with the pair.
+    images = {row["stash_id"]: _image_path(row.get("image")) for row in subscribed}
+    local_ids = {
+        row["stash_id"]: row.get("local_id") or "" for row in subscribed
+    }
 
     # The scene filters read the ignored-entity mirror; the library question
     # (is this co-star already mine?) reads the link mirror. Both are copied
@@ -230,32 +237,46 @@ def _co(conn, payload, plugin_dir, stash):
         + where
         + " AND sp2.box_performer_id <> sp1.box_performer_id"
     )
+    # One pass over the pair join, not two: the CTE is materialized once and
+    # both aggregates read it. A scene a co-star shares with two followed
+    # performers is one row per (co-star, followed performer), so the totals
+    # still count distinct scenes while the detail counts each pair's scenes.
     rows = conn.execute(
-        "SELECT sp2.box_performer_id, COUNT(DISTINCT s.box_scene_id),"
-        " MAX(s.release_date)" + pair + " GROUP BY sp2.box_performer_id",
+        "WITH pairs AS MATERIALIZED ("
+        " SELECT sp2.box_performer_id AS co_id,"
+        " sp1.box_performer_id AS sub_id,"
+        " s.box_scene_id AS scene_id, s.release_date AS release_date"
+        + pair
+        + ")"
+        " SELECT co_id, sub_id, COUNT(*), MAX(release_date)"
+        " FROM pairs GROUP BY co_id, sub_id"
+        " UNION ALL"
+        " SELECT co_id, NULL, COUNT(DISTINCT scene_id), MAX(release_date)"
+        " FROM pairs GROUP BY co_id",
         params,
     ).fetchall()
-    if not rows:
-        return []
+    totals = {}
     partners = {}
-    for co_id, sub_id, count in conn.execute(
-        "SELECT sp2.box_performer_id, sp1.box_performer_id,"
-        " COUNT(DISTINCT s.box_scene_id)" + pair +
-        " GROUP BY sp2.box_performer_id, sp1.box_performer_id",
-        params,
-    ):
+    for co_id, sub_id, count, newest in rows:
+        if sub_id is None:
+            totals[co_id] = (int(count), newest or "")
+            continue
         partners.setdefault(co_id, []).append(
             {
                 "id": sub_id,
                 "name": names.get(sub_id, ""),
                 "count": int(count),
+                "image": images.get(sub_id),
+                "local_id": local_ids.get(sub_id, ""),
             }
         )
-    profiles = _profiles(conn, endpoint, [row[0] for row in rows])
+    if not totals:
+        return []
+    profiles = _profiles(conn, endpoint, list(totals))
     include_library = payload.get("include_library") is True
     query = str(payload.get("q") or "").strip().casefold()
     performers = []
-    for box_id, scenes, newest in rows:
+    for box_id, (scenes, newest) in totals.items():
         profile = profiles.get(box_id)
         if profile is None:
             continue

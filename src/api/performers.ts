@@ -52,7 +52,14 @@ export interface PerformerListRow {
   /** `hot`: the performer's place in the stored ranking. */
   rank?: number;
   /** `co`: who this performer co-stars with, by shared scene count. */
-  co_with?: Array<{ id: string; name: string; count: number }>;
+  co_with?: Array<{
+    id: string;
+    name: string;
+    count: number;
+    /** The followed performer's library portrait, for the popover row. */
+    image?: string | null;
+    local_id?: string;
+  }>;
 }
 
 export interface PerformerListResult {

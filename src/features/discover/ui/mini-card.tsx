@@ -34,7 +34,7 @@ export interface MiniCardOptions {
   /** The local performer id, for the count row's filtered links. */
   localId?: string | null;
   /** Who this performer appeared with, for the card's count popover. */
-  partners?: Array<{ name?: string; image?: string }>;
+  partners?: Array<{ name?: string; image?: string; href?: string }>;
   /** Status marks in the count row: not in the library, followed, ignored. */
   inLibrary?: boolean;
   state?: "subscribed" | "ignored" | null;

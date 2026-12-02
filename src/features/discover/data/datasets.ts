@@ -735,7 +735,14 @@ export interface PerformersListData {
     /** `hot`: the performer's place in the stored ranking. */
     rank: number | null;
     /** `co`: who this performer co-stars with, by shared scene count. */
-    coWith: Array<{ id: string; name: string; count: number }>;
+    coWith: Array<{
+      id: string;
+      name: string;
+      count: number;
+      /** The followed performer's library portrait. */
+      image: string;
+      localId: string;
+    }>;
   }>;
   total: number;
   offset: number;
@@ -794,6 +801,8 @@ function performersResult(
             id: String(entry.id || ""),
             name: String(entry.name || ""),
             count: toInt(entry.count),
+            image: String(entry.image || ""),
+            localId: String(entry.local_id || ""),
           }))
         : [],
     })),
