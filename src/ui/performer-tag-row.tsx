@@ -11,7 +11,8 @@
  */
 import { t } from "@/lib/i18n";
 import { localImage } from "@/lib/image-cache";
-import { Badge, faCloud, Icon } from "@/native/stash";
+import type { EntityState } from "@/data/state-field";
+import { Badge, faCloud, faEyeSlash, faRss, Icon } from "@/native/stash";
 import { React } from "./react";
 import { appUrl } from "@/lib/url";
 
@@ -24,6 +25,8 @@ export interface TagRowPerformer {
   href?: string | null;
   /** In the library: no cloud, and no "not in library" title. */
   local?: boolean;
+  /** The reader's state on the local record, when it has one. */
+  state?: EntityState | null;
 }
 
 export function PerformerTagRow(props: {
@@ -31,6 +34,18 @@ export function PerformerTagRow(props: {
 }): unknown {
   const performer = props.performer;
   const href = performer.href ? appUrl(performer.href) : "";
+  // The chip explains its own mark: outside the library, or the state the
+  // plugin keeps on the local record.
+  const title =
+    performer.local === false
+      ? t("detail.notInLibrary")
+      : performer.state
+        ? t(
+            performer.state === "subscribed"
+              ? "sub.mark.subscribed"
+              : "sub.mark.ignored"
+          )
+        : undefined;
   const image = performer.image ? (
     <img
       className="image-thumbnail"
@@ -62,11 +77,17 @@ export function PerformerTagRow(props: {
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            title={performer.local ? undefined : t("detail.notInLibrary")}
+            title={title}
           >
-            {performer.local ? null : (
+            {performer.local === false ? (
               <Icon className="sdl-tag-source-icon" icon={faCloud} />
-            )}
+            ) : null}
+            {performer.state ? (
+              <Icon
+                className="sdl-tag-source-icon"
+                icon={performer.state === "subscribed" ? faRss : faEyeSlash}
+              />
+            ) : null}
             {performer.name}
           </a>
         </Badge>

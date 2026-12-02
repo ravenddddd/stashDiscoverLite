@@ -21,11 +21,11 @@
  * plugin believe something.
  */
 import { callGQL } from "@/api/stash";
+import { STATE_FIELD, type EntityState } from "@/data/state-field";
 
-export const STATE_FIELD = "plugin.stashDiscoverLite.state";
-
+export { STATE_FIELD };
+export type { EntityState };
 export type EntityKind = "performer" | "studio" | "tag";
-export type EntityState = "subscribed" | "ignored";
 
 interface Kind {
   /** `findPerformer`, which takes an id */

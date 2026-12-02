@@ -7,6 +7,7 @@
  * are cached for the page so reopening a modal does not ask again.
  */
 import { callGQL } from "@/api/stash";
+import { STATE_FIELD, stateOf, type EntityState } from "./state-field";
 
 export interface LocalPerformer {
   id: string;
@@ -16,10 +17,13 @@ export interface LocalPerformer {
   birth_date?: string | null;
   country?: string | null;
   image_path?: string | null;
+  /** The plugin's own subscribed/ignored state on the local record. */
+  state?: EntityState | null;
 }
 
 interface LocalPerformerRow extends LocalPerformer {
   birthdate?: string | null;
+  custom_fields?: Record<string, unknown> | null;
   stash_ids?: Array<{
     endpoint?: string | null;
     stash_id?: string | null;
@@ -41,7 +45,7 @@ function queryFor(endpoint: string, boxIds: string[]): string {
     return (
       `p${index}: findPerformers(performer_filter:${filter},` +
       `filter:{per_page:1}){performers{id name gender birthdate country ` +
-      `image_path stash_ids{endpoint stash_id}}}`
+      `image_path custom_fields stash_ids{endpoint stash_id}}}`
     );
   });
   return `query{${fields.join(" ")}}`;
@@ -85,6 +89,7 @@ export async function lookupPerformers(
                 birth_date: match.birthdate ?? null,
                 country: match.country ?? null,
                 image_path: match.image_path ?? null,
+                state: stateOf(match.custom_fields?.[STATE_FIELD]),
               }
             : null
         );

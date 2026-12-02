@@ -32,6 +32,7 @@ import {
   faCalendarDays,
   faCloud,
   faEyeSlash,
+  faRss,
   faStar,
   faTags,
   faUser,
@@ -136,6 +137,7 @@ function CardPopovers(props: {
       name: local?.name || tag.name,
       href,
       local: Boolean(local),
+      state: local?.state ?? null,
     };
   });
 
@@ -159,6 +161,7 @@ function CardPopovers(props: {
         href,
         path,
         local: Boolean(local),
+        state: local?.state ?? null,
       };
     });
 
@@ -184,7 +187,17 @@ function CardPopovers(props: {
                         href={tag.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title={tag.local ? undefined : t("detail.notInLibrary")}
+                        title={
+                          tag.local
+                            ? tag.state
+                              ? t(
+                                  tag.state === "subscribed"
+                                    ? "sub.mark.subscribed"
+                                    : "sub.mark.ignored"
+                                )
+                              : undefined
+                            : t("detail.notInLibrary")
+                        }
                       >
                         {tag.local ? null : (
                           <Icon
@@ -192,6 +205,14 @@ function CardPopovers(props: {
                             icon={faCloud}
                           />
                         )}
+                        {tag.state ? (
+                          <Icon
+                            className="sdl-tag-source-icon"
+                            icon={
+                              tag.state === "subscribed" ? faRss : faEyeSlash
+                            }
+                          />
+                        ) : null}
                         {tag.name}
                       </a>
                     ) : (

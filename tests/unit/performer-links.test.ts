@@ -56,6 +56,33 @@ describe("performer links", () => {
     expect(query).toContain("modifier:EQUALS");
   });
 
+  it("reads the plugin's state off the local record", async () => {
+    callGQL.mockResolvedValue({
+      p0: {
+        performers: [
+          {
+            id: "42",
+            name: "Local",
+            custom_fields: { "plugin.stashDiscoverLite.state": "subscribed" },
+            stash_ids: [
+              {
+                endpoint: "https://stashdb.org/graphql",
+                stash_id: "BOX-1",
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    const result = await lookupPerformers("https://stashdb.org/graphql", [
+      "BOX-1",
+    ]);
+    expect(result.get("BOX-1")?.state).toBe("subscribed");
+    // The popover needs the field in the answer to have it at all.
+    expect(String(callGQL.mock.calls[0]?.[0])).toContain("custom_fields");
+  });
+
   it("caches matches and misses", async () => {
     callGQL.mockResolvedValue({ p0: { performers: [] } });
 

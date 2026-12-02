@@ -32,7 +32,34 @@ describe("tag links", () => {
     });
 
     const result = await lookupTags("https://javstash.org/graphql", ["T-1"]);
-    expect(result.get("T-1")).toEqual({ id: "2", name: "Local" });
+    expect(result.get("T-1")).toEqual({
+      id: "2",
+      name: "Local",
+      state: null,
+    });
+  });
+
+  it("reads the plugin's state off the local record", async () => {
+    callGQL.mockResolvedValue({
+      p0: {
+        tags: [
+          {
+            id: "2",
+            name: "Local",
+            custom_fields: { "plugin.stashDiscoverLite.state": "subscribed" },
+            stash_ids: [
+              {
+                endpoint: "https://javstash.org/graphql",
+                stash_id: "T-1",
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    const result = await lookupTags("https://javstash.org/graphql", ["T-1"]);
+    expect(result.get("T-1")?.state).toBe("subscribed");
   });
 
   it("sends more than twenty ids as separate batches", async () => {

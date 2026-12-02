@@ -7,13 +7,17 @@
  * for the page.
  */
 import { callGQL } from "@/api/stash";
+import { STATE_FIELD, stateOf, type EntityState } from "./state-field";
 
 export interface LocalTag {
   id: string;
   name?: string | null;
+  /** The plugin's own subscribed/ignored state on the local record. */
+  state?: EntityState | null;
 }
 
 interface LocalTagRow extends LocalTag {
+  custom_fields?: Record<string, unknown> | null;
   stash_ids?: Array<{
     endpoint?: string | null;
     stash_id?: string | null;
@@ -34,7 +38,7 @@ function queryFor(endpoint: string, boxIds: string[]): string {
       `stash_id:${JSON.stringify(boxId)},modifier:EQUALS}}`;
     return (
       `p${index}: findTags(tag_filter:${filter},filter:{per_page:1})` +
-      `{tags{id name stash_ids{endpoint stash_id}}}`
+      `{tags{id name custom_fields stash_ids{endpoint stash_id}}}`
     );
   });
   return `query{${fields.join(" ")}}`;
@@ -71,7 +75,13 @@ export async function lookupTags(
         const match = rows.find((row) => matches(row, endpoint, boxId));
         cache.set(
           key(endpoint, boxId),
-          match ? { id: String(match.id), name: match.name ?? null } : null
+          match
+            ? {
+                id: String(match.id),
+                name: match.name ?? null,
+                state: stateOf(match.custom_fields?.[STATE_FIELD]),
+              }
+            : null
         );
       }
     } catch {
