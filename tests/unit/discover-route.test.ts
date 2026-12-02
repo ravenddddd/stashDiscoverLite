@@ -25,7 +25,7 @@ describe("the Discover page's address", () => {
   it("knows the page and its views, with or without a base path", () => {
     expect(isDiscoverPath("/plugins/stashDiscoverLite")).toBe(true);
     expect(isDiscoverPath("/plugins/stashDiscoverLite/")).toBe(true);
-    expect(isDiscoverPath("/plugins/stashDiscoverLite/films")).toBe(true);
+    expect(isDiscoverPath("/plugins/stashDiscoverLite/scenes")).toBe(true);
     expect(isDiscoverPath("/stash/plugins/stashDiscoverLite/overview")).toBe(
       true
     );
@@ -49,7 +49,7 @@ describe("the Discover page's address", () => {
     // The page drops its filters when the view changes, so the link carries
     // the view alone; a mode view names its mode in the query.
     expect(viewHref("newest")).toContain(
-      "/plugins/stashDiscoverLite/films?mode=newest"
+      "/plugins/stashDiscoverLite/scenes?mode=newest"
     );
     expect(viewHref("performers")).toContain(
       "/plugins/stashDiscoverLite/performers"
@@ -66,29 +66,31 @@ describe("the Discover page's address", () => {
     );
   });
 
-  it("opens the films tab by mode; old list paths are gone", () => {
+  it("opens the scenes tab by mode; old list paths are gone", () => {
     window.history.replaceState(
       {},
       "",
-      "/plugins/stashDiscoverLite/films?mode=trending"
+      "/plugins/stashDiscoverLite/scenes?mode=trending"
     );
-    expect(viewFromPath("/plugins/stashDiscoverLite/films")).toBe("trending");
-    window.history.replaceState({}, "", "/plugins/stashDiscoverLite/films");
-    expect(viewFromPath("/plugins/stashDiscoverLite/films")).toBe("subscribed");
+    expect(viewFromPath("/plugins/stashDiscoverLite/scenes")).toBe("trending");
+    window.history.replaceState({}, "", "/plugins/stashDiscoverLite/scenes");
+    expect(viewFromPath("/plugins/stashDiscoverLite/scenes")).toBe(
+      "subscribed"
+    );
     window.history.replaceState(
       {},
       "",
-      "/plugins/stashDiscoverLite/films?mode=cached"
+      "/plugins/stashDiscoverLite/scenes?mode=cached"
     );
-    expect(viewFromPath("/plugins/stashDiscoverLite/films")).toBe("cached");
+    expect(viewFromPath("/plugins/stashDiscoverLite/scenes")).toBe("cached");
     // The lists have one address now; an old path is just unknown.
     expect(viewFromPath("/plugins/stashDiscoverLite/newest")).toBe("overview");
   });
 
-  it("opens the last films mode from the films tab", () => {
+  it("opens the last scenes mode from the scenes tab", () => {
     pageState.view = "trending";
-    pageState.filmsMode = "trending";
-    switchView("films");
+    pageState.scenesMode = "trending";
+    switchView("scenes");
     expect(pageState.view).toBe("trending");
     // The next test's tab switch resolves its address against this one.
     window.history.replaceState({}, "", "/");
@@ -132,7 +134,7 @@ describe("the Discover page's address", () => {
   it("builds the address for a view", () => {
     expect(pathForView("overview")).toBe("/plugins/stashDiscoverLite");
     expect(pathForView("subscribed")).toBe(
-      "/plugins/stashDiscoverLite/films?mode=subscribed"
+      "/plugins/stashDiscoverLite/scenes?mode=subscribed"
     );
   });
 
@@ -284,7 +286,7 @@ describe("the toolbars' filters", () => {
     expect(pageState.sceneState).toBeNull();
     expect(pageState.sourceEndpoint).toBeNull();
     expect(pathForView("trending")).toBe(
-      "/plugins/stashDiscoverLite/films?mode=trending"
+      "/plugins/stashDiscoverLite/scenes?mode=trending"
     );
   });
 
@@ -409,11 +411,11 @@ describe("the page in the address", () => {
     pageState.view = "newest";
     pageState.page = 3;
     expect(pathForView("newest")).toBe(
-      "/plugins/stashDiscoverLite/films?mode=newest&p=3"
+      "/plugins/stashDiscoverLite/scenes?mode=newest&p=3"
     );
     pageState.page = 1;
     expect(pathForView("newest")).toBe(
-      "/plugins/stashDiscoverLite/films?mode=newest"
+      "/plugins/stashDiscoverLite/scenes?mode=newest"
     );
   });
 
@@ -422,24 +424,24 @@ describe("the page in the address", () => {
     pageState.sortKey = "marked";
     pageState.sortDir = "asc";
     expect(pathForView("newest")).toBe(
-      "/plugins/stashDiscoverLite/films?mode=newest&sort=marked&dir=asc"
+      "/plugins/stashDiscoverLite/scenes?mode=newest&sort=marked&dir=asc"
     );
     // The view's own order needs no parameters, and a key it cannot offer
     // (the ranking's) is not written at all.
     pageState.sortKey = "date";
     pageState.sortDir = "desc";
     expect(pathForView("newest")).toBe(
-      "/plugins/stashDiscoverLite/films?mode=newest"
+      "/plugins/stashDiscoverLite/scenes?mode=newest"
     );
     pageState.sortKey = "hot";
     expect(pathForView("newest")).toBe(
-      "/plugins/stashDiscoverLite/films?mode=newest"
+      "/plugins/stashDiscoverLite/scenes?mode=newest"
     );
     pageState.sortKey = "random";
     pageState.sortDir = "desc";
     pageState.sortSeed = 42;
     expect(pathForView("newest")).toBe(
-      "/plugins/stashDiscoverLite/films?mode=newest&sort=random&dir=desc&seed=42"
+      "/plugins/stashDiscoverLite/scenes?mode=newest&sort=random&dir=desc&seed=42"
     );
     pageState.sortKey = "date";
     pageState.sortSeed = 0;
@@ -451,11 +453,11 @@ describe("the page in the address", () => {
     pageState.sortDir = "desc";
     pageState.search = "alpha";
     expect(pathForView("newest")).toBe(
-      "/plugins/stashDiscoverLite/films?mode=newest&q=alpha"
+      "/plugins/stashDiscoverLite/scenes?mode=newest&q=alpha"
     );
     pageState.search = "";
     expect(pathForView("newest")).toBe(
-      "/plugins/stashDiscoverLite/films?mode=newest"
+      "/plugins/stashDiscoverLite/scenes?mode=newest"
     );
   });
 
@@ -464,11 +466,11 @@ describe("the page in the address", () => {
     pageState.page = 1;
     pageState.sourceEndpoint = "https://b/graphql";
     expect(pathForView("newest")).toBe(
-      "/plugins/stashDiscoverLite/films?mode=newest&endpoint=https%3A%2F%2Fb%2Fgraphql"
+      "/plugins/stashDiscoverLite/scenes?mode=newest&endpoint=https%3A%2F%2Fb%2Fgraphql"
     );
     pageState.sourceEndpoint = null;
     expect(pathForView("newest")).toBe(
-      "/plugins/stashDiscoverLite/films?mode=newest"
+      "/plugins/stashDiscoverLite/scenes?mode=newest"
     );
   });
 

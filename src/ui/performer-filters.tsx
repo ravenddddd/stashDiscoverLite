@@ -1,5 +1,5 @@
 /**
- * The performers view's discovery filters, as the films toolbar's 34px
+ * The performers view's discovery filters, as the scenes toolbar's 34px
  * icon buttons: the library, the gender bucket and the other genders.
  *
  * The gender button cycles male → female → both; its glyph says which bucket

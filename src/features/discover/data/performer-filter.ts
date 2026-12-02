@@ -1,5 +1,5 @@
 /**
- * The performers view's filter model — the films page's stack with a
+ * The performers view's filter model — the scenes page's stack with a
  * performer's own criterion set.
  *
  * The ported model, dialog, chips, sidebar and criterion editors are shared;

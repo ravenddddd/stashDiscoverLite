@@ -5,7 +5,7 @@
  *
  * All four lists are aggregated, filtered, searched, ordered and paged by the
  * store (`performers.list`); this page asks for one window and draws it. It is
- * the films page's shape around performer cards: the mode tabs, a toolbar
+ * the scenes page's shape around performer cards: the mode tabs, a toolbar
  * (search, sort, page size, source, zoom), the index and a pager.
  */
 import { t } from "@/lib/i18n";
@@ -235,7 +235,7 @@ export function PerformersView(): unknown {
   const data = state.d.performers as PerformersListData | undefined;
   const source = state.perfSource;
 
-  // The page's own mode row, in the films page's shape.
+  // The page's own mode row, in the scenes page's shape.
   const tabs = (
     <Tabs
       className="sdl-dp-modes"
@@ -267,7 +267,7 @@ export function PerformersView(): unknown {
     settings
   );
   const sceneState = effectiveSceneState(state.sceneState, settings);
-  // The films page's filter stack, with the performer criterion set. The
+  // The scenes page's filter stack, with the performer criterion set. The
   // toolbar's quick buttons read and write the same criteria as the dialog
   // and the sidebar, so there is one filter with three ways into it.
   const filterModel = performerFilterFromPage({

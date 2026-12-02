@@ -22,8 +22,8 @@ export const LS_PREFIX = "SDL:dp:";
 export interface PageState {
   /** overview|latest|newest|trending|performers|settings|perfFilter */
   view: string;
-  /** The films tab's last mode (latest|newest|trending). */
-  filmsMode: string;
+  /** The scenes tab's last mode (latest|newest|trending). */
+  scenesMode: string;
   /** The performers tab's list (local|co|hot), a page layer from `?mode=`. */
   perfSource: PerformerSource;
   /** The performers sort control's key; empty is the list's natural order. */
@@ -129,7 +129,7 @@ export interface PageRefs {
 
 export const pageState: PageState = {
   view: "overview",
-  filmsMode: "subscribed",
+  scenesMode: "subscribed",
   perfSource: "co",
   perfSort: "",
   perfSortDir: "asc",

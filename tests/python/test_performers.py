@@ -2,7 +2,7 @@
 
 `mode=local` aggregates the subscription feed's performers from the stored
 scenes: the reader's followed performers that have new works in the recent
-window, with the scene filters the films list uses, ordered and paged here.
+window, with the scene filters the scenes list uses, ordered and paged here.
 """
 
 import datetime

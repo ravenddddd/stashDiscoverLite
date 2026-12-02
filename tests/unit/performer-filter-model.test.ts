@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The performers view's filter model: the films stack with a performer's
+ * The performers view's filter model: the scenes stack with a performer's
  * criterion set. The quick buttons and the dialog/sidebar both write the
  * criteria, so the model is the one place the filter lives.
  */

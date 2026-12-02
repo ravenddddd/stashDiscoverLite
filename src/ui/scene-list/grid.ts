@@ -23,7 +23,7 @@ export function layoutCardGrid(): void {
   // The page's vertical scrollbar narrows the grid when its content is long
   // enough to scroll. Counting with that 15px missing can put two lists of the
   // same width in different column buckets (a short tag page scrolled into
-  // four columns, the long films list into three), so the count is computed
+  // four columns, the long scenes list into three), so the count is computed
   // from the width the page would have without it; the card width still uses
   // the real one, so the row fits either way.
   const viewport = document.documentElement?.clientWidth ?? 0;

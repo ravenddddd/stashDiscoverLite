@@ -294,7 +294,7 @@ export interface CatalogSearchResult {
 /**
  * The source's own full-text search, one page of it.
  *
- * The catalog only holds what Sync crawled, so a film with no subscribed
+ * The catalog only holds what Sync crawled, so a scene with no subscribed
  * performer is invisible to a stored-rows search. This asks the source:
  * `searchScenes` matches every token against the scene's title, code, date,
  * performers and studio (aliases included), and one request answers both the

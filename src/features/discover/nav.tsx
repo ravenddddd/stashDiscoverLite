@@ -66,7 +66,7 @@ export function installDiscoverEntry(): void {
   // selectable like a built-in, two things are needed:
   //   1) patch CheckboxGroup so stashDiscoverLite joins the
   //      groupId="menu-items" items — the settings page then shows the same
-  //      native switch as Films / Performers / Tags;
+  //      native switch as Scenes / Performers / Tags;
   //   2) patch MainNavBar.MenuItems and read menuItems ourselves.
   // From the user's side this is identical to a built-in: unticking only
   // hides the entry, and a direct link to the page URL still opens it.

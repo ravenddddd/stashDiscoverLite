@@ -1,7 +1,7 @@
 /**
  * The performers view's filter kit.
  *
- * The dialog, chips, sidebar shell and criterion editors are the films
+ * The dialog, chips, sidebar shell and criterion editors are the scenes
  * page's (`@/native/filter` and `@/ui/scene-filter`); this module adds the
  * performer sidebar section. The gender criterion is Stash's own option
  * list, so the section is the native `SidebarListFilter`: pick values to

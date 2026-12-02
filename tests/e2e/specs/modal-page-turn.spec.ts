@@ -13,7 +13,7 @@ test("the dialog turns the list's page and opens its first card", async ({
   page,
 }) => {
   await installGraphQLRouter(page);
-  await page.goto("/plugins/stashDiscoverLite/films?mode=newest");
+  await page.goto("/plugins/stashDiscoverLite/scenes?mode=newest");
   await expect(page.locator(".sdl-dp-page")).toBeVisible({ timeout: 20_000 });
 
   const cards = page.locator(".sdl-dp-page .sdl-scene-card");
@@ -31,7 +31,7 @@ test("the dialog turns the list's page and opens its first card", async ({
   await page.keyboard.press("Control+ArrowRight");
 
   // The list turned — the address names the next page…
-  await expect(page).toHaveURL(/\/films\?mode=newest&p=2$/, {
+  await expect(page).toHaveURL(/\/scenes\?mode=newest&p=2$/, {
     timeout: 20_000,
   });
   // …and the dialog opened a card from it, not the one it came from.

@@ -104,7 +104,7 @@ export function filterPipeline(input: PipelineInput): PipelineResult {
       // In the library is not the same question as followed. The feed already
       // selected scenes by the subscription scope (any subscribed performer,
       // studio or tag on them), so a co-star who is not subscribed would
-      // otherwise be listed with their films: "new releases" is the list of
+      // otherwise be listed with their scenes: "new releases" is the list of
       // performers *you* follow.
       if (local?.state !== "subscribed") continue;
       let group = byActor[local.localId];

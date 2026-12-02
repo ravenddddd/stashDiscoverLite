@@ -10,7 +10,7 @@ import { installGraphQLRouter } from "../graphql-router";
  */
 test("pages the newest list in windows", async ({ page }) => {
   await installGraphQLRouter(page);
-  await page.goto("/plugins/stashDiscoverLite/films?mode=newest");
+  await page.goto("/plugins/stashDiscoverLite/scenes?mode=newest");
   await expect(page.locator(".sdl-dp-page")).toBeVisible({ timeout: 20_000 });
 
   const cards = page.locator(".sdl-dp-page .sdl-scene-card");
@@ -32,7 +32,7 @@ test("pages the newest list in windows", async ({ page }) => {
   // The rows change, and the page is named in the address — a reload or a
   // link opens the page the reader was on.
   await expect(cards.first()).not.toHaveText(before, { timeout: 30_000 });
-  await expect(page).toHaveURL(/\/films\?mode=newest&p=2$/, {
+  await expect(page).toHaveURL(/\/scenes\?mode=newest&p=2$/, {
     timeout: 30_000,
   });
 

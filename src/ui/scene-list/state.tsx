@@ -3,7 +3,7 @@
  *
  * Copied from Stash's own panels — `LoadingIndicator` (a Bootstrap spinner
  * over a sentence) and `ErrorMessage` (a danger Alert with the warning icon) —
- * and shared by every film list in the plugin, so the injected tab, the
+ * and shared by every scene list in the plugin, so the injected tab, the
  * Discover page and the entity pages cannot drift apart again. The wrapper
  * keeps the `sdl-dp-state` hook the views and the E2E suite look for.
  */

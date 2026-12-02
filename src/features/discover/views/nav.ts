@@ -17,19 +17,19 @@ export const VIEWS: NavView[] = [
   { id: "overview", icon: faHouse, label: "dp.nav.overview" },
   // One tab for the three lists (subscriptions' window, the source's newest
   // and its ranking); the mode tabs inside pick which.
-  { id: "films", icon: faPlayCircle, label: "dp.nav.films" },
+  { id: "scenes", icon: faPlayCircle, label: "dp.nav.scenes" },
   { id: "performers", icon: faUser, label: "dp.nav.performers" },
   { id: "downloads", icon: faDownload, label: "dp.nav.downloads" },
 ];
 
 /**
- * The films tab's modes, in tab order: the one table the tab row, the view and
+ * The scenes tab's modes, in tab order: the one table the tab row, the view and
  * the shell's sets all read.
  *
  * `search` is the fifth mode, and the only one that reads nothing when it
  * opens: its one read waits for the reader to submit a term.
  */
-export const FILM_MODES = [
+export const SCENE_MODES = [
   { id: "subscribed", label: "dp.nav.subscribed" },
   { id: "newest", label: "dp.nav.latest" },
   { id: "trending", label: "dp.nav.trending" },
@@ -37,8 +37,8 @@ export const FILM_MODES = [
   { id: "search", label: "dp.nav.search" },
 ] as const;
 
-/** The films tab's internal views; they are what the address resolves to. */
-export const MODE_VIEWS = FILM_MODES.map((mode) => mode.id);
+/** The scenes tab's internal views; they are what the address resolves to. */
+export const MODE_VIEWS = SCENE_MODES.map((mode) => mode.id);
 
 /** Views without a tab; reached from cards, notices and the settings view. */
 export const EXTRA_VIEWS: Record<string, 1> = { settings: 1 };

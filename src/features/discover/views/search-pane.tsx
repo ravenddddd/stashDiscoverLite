@@ -2,7 +2,7 @@
 /**
  * The search mode's body: one submitted term, one source request, one window.
  *
- * The Discover page's lists only ever show what Sync crawled, so a film whose
+ * The Discover page's lists only ever show what Sync crawled, so a scene whose
  * performer nobody subscribed to is invisible to them. This mode asks the
  * source's own full-text search instead (`searchScenes`): title, code,
  * performers, studio and date all match the same term, and the page draws the

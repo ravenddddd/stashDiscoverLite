@@ -30,7 +30,7 @@ import { flushSyncWork, React } from "@/ui/react";
 import { Button, faRotate, Icon } from "@/native/stash";
 import { pageActions } from "../context";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
-import { FILM_MODES } from "./nav";
+import { SCENE_MODES } from "./nav";
 import {
   dpSetPrefs,
   MAX_STREAM_PAGE_SIZE,
@@ -188,7 +188,7 @@ function SceneFeedList(props: {
       active={props.view}
       onSelect={(id) => pageActions().switchView(id)}
       hrefFor={(id: string) => pageActions().viewHref?.(id) ?? ""}
-      entries={FILM_MODES.map((mode) => ({
+      entries={SCENE_MODES.map((mode) => ({
         id: mode.id,
         label: t(mode.label),
       }))}

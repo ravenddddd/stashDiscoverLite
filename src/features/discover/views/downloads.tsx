@@ -259,7 +259,7 @@ function Row(props: {
       .finally(() => setBusy(false));
   };
 
-  const openFilm = (): void => {
+  const openScene = (): void => {
     if (!parts.endpoint || !parts.sceneId) return;
     openModal(
       {
@@ -401,7 +401,7 @@ function Row(props: {
           <IconButton
             icon={faEye}
             title={t("dp.dl.openScene")}
-            onClick={openFilm}
+            onClick={openScene}
           />
         ) : null}
         <IconButton

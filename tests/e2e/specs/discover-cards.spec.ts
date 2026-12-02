@@ -8,7 +8,7 @@ import {
 } from "../store";
 
 /**
- * The Discover page reads its films from the server store, so the spec seeds
+ * The Discover page reads its scenes from the server store, so the spec seeds
  * the catalog and lets the router answer everything else. The router's
  * configuration fixture serves one stash-box (stashdb), which is the endpoint
  * the page reads.

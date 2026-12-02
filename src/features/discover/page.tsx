@@ -148,7 +148,7 @@ function PageHead(): unknown {
 function PageTabs(): unknown {
   // The three lists are one tab; whichever mode is on screen keeps it active.
   const active = (MODE_VIEWS as readonly string[]).includes(_dp.view)
-    ? "films"
+    ? "scenes"
     : _dp.view;
   return (
     <Tabs
@@ -156,9 +156,9 @@ function PageTabs(): unknown {
       active={active}
       onSelect={switchView}
       // A real address per tab: middle click and "open in a new tab" land on
-      // the view, and the films tab opens the mode it last showed.
+      // the view, and the scenes tab opens the mode it last showed.
       hrefFor={(id: string) =>
-        viewHref(id === "films" ? _dp.filmsMode || "subscribed" : id)
+        viewHref(id === "scenes" ? _dp.scenesMode || "subscribed" : id)
       }
       entries={[
         ...VIEWS.map((entry) => ({
@@ -202,7 +202,7 @@ function NoBoxNotice(): unknown {
  */
 const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
   overview: OverviewView,
-  // One view draws every films mode; the table names the modes.
+  // One view draws every scenes mode; the table names the modes.
   ...Object.fromEntries(MODE_VIEWS.map((id) => [id, SceneFeedView])),
   performers: PerformersView,
   downloads: DownloadsView,
@@ -238,8 +238,8 @@ function ViewHost(): unknown {
 /** The last location the page looked at, so the poller can tell it changed. */
 let locSeen: string | null = null;
 
-/** The films tab's URL modes, and the internal views they name. */
-const FILM_MODES: Record<string, string> = {
+/** The scenes tab's URL modes, and the internal views they name. */
+const SCENE_MODES: Record<string, string> = {
   subscribed: "subscribed",
   newest: "newest",
   trending: "trending",
@@ -251,7 +251,7 @@ const FILM_MODES: Record<string, string> = {
 function modeFromSearch(search: string): string {
   const match = /[?&]mode=([a-z]+)/i.exec(search || "");
   const mode = match ? String(match[1]).toLowerCase() : "";
-  return FILM_MODES[mode] || "subscribed";
+  return SCENE_MODES[mode] || "subscribed";
 }
 
 /** The internal view as the address names it. */
@@ -262,7 +262,7 @@ function modeParam(view: string): string {
   return view === "newest" ? "newest" : "subscribed";
 }
 
-/** `/plugins/stashDiscoverLite/films` -> a films mode; the root -> `overview`. */
+/** `/plugins/stashDiscoverLite/scenes` -> a scenes mode; the root -> `overview`. */
 export function viewFromPath(pathname: string): string | null {
   // The deployment may carry a base path (`/stash`), so find the page's own
   // segment rather than assuming the path starts with it.
@@ -273,9 +273,9 @@ export function viewFromPath(pathname: string): string | null {
   if (candidate === "studio") return "studioFilter";
   if (candidate === "tag") return "tagFilter";
   if (!candidate) return "overview";
-  // The films tab names its mode in the query (`?mode=…`); there is no
+  // The scenes tab names its mode in the query (`?mode=…`); there is no
   // second address for the lists, and an old one is just unknown now.
-  if (candidate === "films") {
+  if (candidate === "scenes") {
     return modeFromSearch(String(window.location.search || ""));
   }
   return EXTRA_VIEWS[candidate] || VIEWS.some((entry) => entry.id === candidate)
@@ -516,11 +516,11 @@ function viewPath(view: string): string {
       : "";
     return `${DISCOVER_PATH}/tag/${encodeURIComponent(id)}${tab}${suffix}`;
   }
-  if (view === "films") {
-    return `${DISCOVER_PATH}/films?mode=${modeParam(_dp.filmsMode || "subscribed")}`;
+  if (view === "scenes") {
+    return `${DISCOVER_PATH}/scenes?mode=${modeParam(_dp.scenesMode || "subscribed")}`;
   }
   if ((MODE_VIEWS as readonly string[]).includes(view)) {
-    return `${DISCOVER_PATH}/films?mode=${modeParam(view)}`;
+    return `${DISCOVER_PATH}/scenes?mode=${modeParam(view)}`;
   }
   if (!routableView(view) || view === "overview") return DISCOVER_PATH;
   return `${DISCOVER_PATH}/${view}`;
@@ -674,7 +674,7 @@ function beginPage(pathname: string): void {
     _dp.cacheOnly = cacheOnlyFromSearch(String(window.location.search || ""));
     _dp.view = viewFromPath(pathname || "") ?? "overview";
     if ((MODE_VIEWS as readonly string[]).includes(_dp.view)) {
-      _dp.filmsMode = _dp.view;
+      _dp.scenesMode = _dp.view;
     }
     // A list address may name the page it opens on (`?p=3`); the first read
     // asks for that window, so nothing has to be applied afterwards.
@@ -727,11 +727,11 @@ interface PageHistory {
 let router: PageHistory | null = null;
 
 export function switchView(view: string): void {
-  // The films tab opens the mode it last showed; its three modes are the
+  // The scenes tab opens the mode it last showed; its three modes are the
   // views the rest of the page (data, pager, address) already knows.
-  if (view === "films") view = _dp.filmsMode || "subscribed";
+  if (view === "scenes") view = _dp.scenesMode || "subscribed";
   if ((MODE_VIEWS as readonly string[]).includes(view)) {
-    _dp.filmsMode = view;
+    _dp.scenesMode = view;
   }
   const changed = _dp.view !== view;
   _dp.view = view;
@@ -1372,7 +1372,7 @@ export function syncViewFromLocation(): void {
     return;
   }
   _dp.view = view;
-  if ((MODE_VIEWS as readonly string[]).includes(view)) _dp.filmsMode = view;
+  if ((MODE_VIEWS as readonly string[]).includes(view)) _dp.scenesMode = view;
   _dp.page = page;
   ensureData(viewDataKeys(view));
   notifyPage();

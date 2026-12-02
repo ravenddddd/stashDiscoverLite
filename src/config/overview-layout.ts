@@ -44,7 +44,7 @@ export const OVERVIEW_GROUP: Record<OverviewType, "scene" | "performer"> = {
 /**
  * Each type's own name: the overview's section heading and the dialog's row.
  *
- * The two "Trending" entries are why these are not shared with the films
+ * The two "Trending" entries are why these are not shared with the scenes
  * tabs: one is a scene list, the other a performer list, and they sit in the
  * same page.
  */

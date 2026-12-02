@@ -107,7 +107,7 @@ function RowsInput(props: {
 }
 
 /**
- * The kind's mark: the films tab's play circle or the performers tab's person,
+ * The kind's mark: the scenes tab's play circle or the performers tab's person,
  * the same pair the dialog's rows and its add menu wear.
  */
 function KindMark(props: { type: OverviewType }): unknown {
@@ -199,7 +199,7 @@ function OverviewLayoutDialog(props: {
                   ⠿
                 </span>
                 <span className="sdl-overview-who">
-                  {/* The two kinds, drawn with the nav's own pair: the films
+                  {/* The two kinds, drawn with the nav's own pair: the scenes
                       tab's play mark and the performers tab's person. */}
                   <KindMark type={entry.type} />
                   <span className="sdl-overview-name">

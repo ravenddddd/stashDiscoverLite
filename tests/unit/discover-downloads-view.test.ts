@@ -234,12 +234,12 @@ describe("the downloads view", () => {
     expect(api.start).toHaveBeenCalledWith(KEY);
   });
 
-  it("opens the film dialog instead of a link", async () => {
+  it("opens the scene dialog instead of a link", async () => {
     api.rows = [row({ status: "imported", local_id: "scene-9" })];
     const container = await mount();
     expect(container.querySelector("a")).toBeNull();
     await act(async () => {
-      button(container, "Open film")?.click();
+      button(container, "Open scene")?.click();
       await Promise.resolve();
     });
     expect(modalApi.openModal).toHaveBeenCalledTimes(1);
