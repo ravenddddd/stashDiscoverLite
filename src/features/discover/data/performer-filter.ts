@@ -27,6 +27,7 @@ import {
   type StateSelection,
 } from "@/features/entity/state-filter-model";
 import { stateSelectionLabel } from "@/features/entity/state-filter-tags";
+import { tn } from "@/lib/i18n";
 import { ListFilterModel } from "@/native/filter/filter";
 import { ListFilterOptions } from "@/native/filter/filter-options";
 import { CriterionModifier } from "@/native/filter/types";
@@ -103,6 +104,22 @@ export function genderBucketOf(values: readonly string[]): {
   return { gender, trans };
 }
 
+/** The host's word for a gender display string (Stash ships gender_types.*). */
+export function genderValueLabel(value: string): string {
+  const key = GENDER_ENUM[value];
+  return key ? tn(`gender_types.${key}`) : value;
+}
+
+/**
+ * The gender criterion. Its value stays the display string (the wire and the
+ * backend normalize it), but the chip reads the host's gender words.
+ */
+export class GenderCriterion extends MultiStringCriterion {
+  protected getLabelValue(_intl: CriterionIntl): string {
+    return this.value.map(genderValueLabel).join(", ");
+  }
+}
+
 /** Stash's gender criterion: a value list with include/exclude/null. */
 export const GenderCriterionOption = new ModifierCriterionOption({
   messageID: "gender",
@@ -116,7 +133,7 @@ export const GenderCriterionOption = new ModifierCriterionOption({
   defaultModifier: CriterionModifier.Includes,
   options: [...GENDER_VALUES],
   makeCriterion: (option) =>
-    new MultiStringCriterion(option as ModifierCriterionOption),
+    new GenderCriterion(option as ModifierCriterionOption),
 });
 
 /**

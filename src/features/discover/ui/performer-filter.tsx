@@ -20,13 +20,20 @@ import {
 } from "@/native/filter/SidebarListFilter";
 import { CriterionModifier } from "@/native/filter/types";
 import { Sidebar } from "@/native/Sidebar";
-import { faSatelliteDish, Icon, React, useIntl } from "@/native/stash";
+import {
+  faSatelliteDish,
+  FormCheck,
+  Icon,
+  React,
+  useIntl,
+} from "@/native/stash";
 import {
   SceneFilterFooter,
   SceneFilterHeader,
 } from "@/ui/scene-filter/sidebar";
 import {
   GENDER_VALUES,
+  genderValueLabel,
   PerformerListFilterOptions,
   StatusCriterion,
 } from "../data/performer-filter";
@@ -58,6 +65,35 @@ export interface PerformerFilterKit {
   openDialog(criterionType?: string): void;
 }
 
+/** The gender editor, with the host's words instead of the raw enum text. */
+function GenderOptionList(props: {
+  criterion: MultiStringCriterion;
+  setCriterion: (next: Criterion) => void;
+}): unknown {
+  function toggle(value: string): void {
+    const next = props.criterion.clone() as MultiStringCriterion;
+    next.value = next.value.includes(value)
+      ? next.value.filter((entry) => entry !== value)
+      : [...next.value, value];
+    props.setCriterion(next);
+  }
+
+  return (
+    <div className="option-list-filter">
+      {GENDER_VALUES.map((value) => (
+        <FormCheck
+          id={`${props.criterion.getId()}-${value}`}
+          key={value}
+          type="checkbox"
+          checked={props.criterion.value.includes(value)}
+          label={genderValueLabel(value)}
+          onChange={() => toggle(value)}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function usePerformerFilter(props: {
   filter: ListFilterModel;
   total: number;
@@ -86,7 +122,7 @@ export function usePerformerFilter(props: {
   // plugin catalog.
   const options: Option[] = GENDER_VALUES.map((value) => ({
     id: value,
-    label: value,
+    label: genderValueLabel(value),
   }));
   const anyOption: Option = {
     id: "any",
@@ -198,6 +234,14 @@ export function usePerformerFilter(props: {
     criterion: Criterion,
     setCriterion: (next: Criterion) => void
   ): unknown {
+    if (
+      criterion instanceof MultiStringCriterion &&
+      criterion.criterionOption.type === "gender"
+    ) {
+      return (
+        <GenderOptionList criterion={criterion} setCriterion={setCriterion} />
+      );
+    }
     if (!(criterion instanceof StatusCriterion)) return undefined;
     return (
       <DialogRows
