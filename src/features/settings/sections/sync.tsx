@@ -120,13 +120,17 @@ export function SyncSection(): unknown {
   }, [syncOn, worker?.running]);
 
   const save = (key: string, next: unknown): Promise<void> => {
+    // Answer now: a second click has to read this value, not the stored one,
+    // or a quick on/off writes the same value twice.
+    setCfg((current) => ({ ...(current ?? {}), [key]: next }));
     return writePluginSetting(key, next)
       .then(() => {
-        setCfg((current) => ({ ...(current ?? {}), [key]: next }));
         setNote("");
       })
       .catch(() => {
+        // The write changed nothing; the stored value answers again.
         setNote(t("dp.sync.saveFailed"));
+        load();
       });
   };
 

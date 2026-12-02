@@ -56,6 +56,12 @@ export function useSettingsForm(): SettingsForm {
     () => pluginSettingsSnapshot() !== null
   );
   const [note, setNote] = React.useState("");
+  // A write is a round trip; the switch has to answer now, or a fast second
+  // click reads the old value and writes the first click's value again.
+  const [pending, setPending] = React.useState<
+    Record<string, { value: unknown; token: number }>
+  >({});
+  const token = React.useRef(0);
 
   React.useEffect(() => {
     let live = true;
@@ -70,18 +76,58 @@ export function useSettingsForm(): SettingsForm {
     };
   }, []);
 
-  const saveMany = React.useCallback((patch: Record<string, unknown>) => {
-    writePluginSettings(patch)
-      .then(() => setNote(""))
-      .catch(() => setNote(t("dp.settings.saveFailed")));
+  const clearPending = React.useCallback((keys: string[], id: number): void => {
+    setPending((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const key of keys) {
+        // A newer click owns the key now; do not clear its value.
+        if (next[key]?.token !== id) continue;
+        delete next[key];
+        changed = true;
+      }
+      return changed ? next : current;
+    });
   }, []);
+
+  const saveMany = React.useCallback(
+    (patch: Record<string, unknown>) => {
+      const id = ++token.current;
+      const keys = Object.keys(patch);
+      setPending((current) => {
+        const next = { ...current };
+        for (const key of keys) next[key] = { value: patch[key], token: id };
+        return next;
+      });
+      writePluginSettings(patch)
+        .then(() => {
+          clearPending(keys, id);
+          setNote("");
+        })
+        .catch(() => {
+          // Put the stored value back; the write changed nothing.
+          clearPending(keys, id);
+          setNote(t("dp.settings.saveFailed"));
+        });
+    },
+    [clearPending]
+  );
   const save = React.useCallback(
     (key: string, value: unknown) => saveMany({ [key]: value }),
     [saveMany]
   );
 
+  const settings = React.useMemo(() => {
+    const stored = snapshot ?? EMPTY;
+    const overlays = Object.entries(pending);
+    if (!overlays.length) return stored;
+    const merged = { ...stored };
+    for (const [key, entry] of overlays) merged[key] = entry.value;
+    return merged;
+  }, [snapshot, pending]);
+
   return {
-    settings: snapshot ?? EMPTY,
+    settings,
     loaded: settled || snapshot !== null,
     save,
     saveMany,
