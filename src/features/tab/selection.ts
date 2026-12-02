@@ -138,14 +138,20 @@ export function selectionAll(): void {
   const page = pageItems();
   if (!page.length) return;
   const state = useSelection.getState();
+  // The grid rebuilds its card objects on every read, so the page is
+  // compared by key: identity kept stale duplicates behind a toggle and
+  // inflated the count, which a batch decision then acted on twice.
+  const pageKeys = new Set(page.map(selectionKey));
   const allOn = page.every(selectionHas);
-  const keep = state.items.filter((item) => !page.includes(item));
+  const keep = state.items.filter((item) => !pageKeys.has(selectionKey(item)));
   const items = keep.slice();
   const keys: Record<string, number> = {};
   for (const item of keep) keys[selectionKey(item)] = 1;
   if (!allOn) {
     for (const item of page) {
-      keys[selectionKey(item)] = 1;
+      const key = selectionKey(item);
+      if (keys[key]) continue;
+      keys[key] = 1;
       items.push(item);
     }
   }

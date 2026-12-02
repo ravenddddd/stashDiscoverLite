@@ -137,6 +137,27 @@ describe("selection state", () => {
     expect(getSelection().items.map((entry) => entry.scene.id)).toEqual(["z"]);
   });
 
+  it("toggles the page as a unit across rebuilt card objects", () => {
+    publishPage([item("a"), item("b")]);
+    selectionAll();
+    expect(getSelection().items.map((entry) => entry.scene.id)).toEqual([
+      "a",
+      "b",
+    ]);
+
+    // The grid rebuilds its items on the next read; the same keys are the
+    // same cards, and the toggle must not leave duplicates behind.
+    publishPage([item("a"), item("b")]);
+    selectionAll();
+    expect(getSelection().items).toEqual([]);
+
+    selectionAll();
+    expect(getSelection().items.map((entry) => entry.scene.id)).toEqual([
+      "a",
+      "b",
+    ]);
+  });
+
   it("publishes what the bar renders", () => {
     const page = [item("a"), item("b")];
     publishPage(page);
