@@ -4,12 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const getLatestData = vi.fn();
 const getTrendingData = vi.fn();
 const getDiscoverData = vi.fn();
-const getTrendingPerformers = vi.fn();
 vi.mock("@/features/discover/data/datasets", () => ({
   getDiscoverData: (...args: unknown[]) => getDiscoverData(...args),
   getLatestData: (...args: unknown[]) => getLatestData(...args),
   getTrendingData: (...args: unknown[]) => getTrendingData(...args),
-  getTrendingPerformers: (...args: unknown[]) => getTrendingPerformers(...args),
   resolveBase: () => Promise.resolve({ source: { endpoint: "e" } }),
 }));
 

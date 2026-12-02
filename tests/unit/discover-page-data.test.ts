@@ -10,8 +10,6 @@ const datasets = vi.hoisted(() => ({
   getDiscoverData: vi.fn(),
   getLatestData: vi.fn(),
   getTrendingData: vi.fn(),
-  getTrendingPerformers: vi.fn(),
-  getCachedPerformers: vi.fn(),
   getCachedData: vi.fn(),
   getSourceSearch: vi.fn(),
 }));

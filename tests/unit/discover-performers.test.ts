@@ -101,7 +101,6 @@ describe("renderPerformers", () => {
   it("offers the three sources and remembers the choice", () => {
     pageState.d = {
       subscribed: latest,
-      trendingPerf: { performers: [] },
     };
     const content = renderTree(React.createElement(PerformersView)).container;
     const tabs = [...content.querySelectorAll(".sdl-dp-modes .sdl-dp-tab")];

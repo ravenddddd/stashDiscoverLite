@@ -6,13 +6,7 @@
  * then runs the same filter pipeline the page always used; the linked-library
  * lookup is still the little Stash session read it was.
  */
-import {
-  catalogCachedPerformers,
-  catalogScenes,
-  catalogSearch,
-  catalogStream,
-  catalogTrendPerformers,
-} from "@/api/catalog";
+import { catalogScenes, catalogSearch, catalogStream } from "@/api/catalog";
 import {
   performerList,
   type PerformerListMode,
@@ -289,29 +283,6 @@ export interface TrendingResult {
    * the rows in the store are the whole answer and `count` is exact.
    */
   exhaustive: boolean;
-}
-
-export interface TrendingPerformersView {
-  source: Source;
-  fromCache: string;
-  performers: Array<{
-    stashId: string;
-    name?: string;
-    gender: string | null;
-    birthDate: string | null;
-    country: string | null;
-    sceneCount: number;
-    image: string | null;
-    /** The cached file for `image`, once the plugin has downloaded it. */
-    imageLocal: string | null;
-  }>;
-  degraded?: boolean;
-}
-
-export interface CachedPerformersView {
-  source: Source;
-  fromCache: string;
-  performers: TrendingPerformersView["performers"];
 }
 
 function parseDays(value: unknown, fallback: number): number {
@@ -732,75 +703,6 @@ export function getLatestData(
   opts: DatasetOptions = {}
 ): Promise<TrendingResult> {
   return getStreamData(NEWEST_STREAM, opts);
-}
-
-// Discover performers, hot tab: the ranking's performers.
-export function getTrendingPerformers(
-  opts: DatasetOptions = {}
-): Promise<TrendingPerformersView> {
-  opts = opts || {};
-  return resolveBase().then((base) => {
-    return catalogTrendPerformers(
-      base.source.endpoint,
-      // The gender filter is a page layer now: the read returns every gender
-      // and the view narrows it, so switching the filter needs no round trip.
-      [],
-      // The performers view pages in the browser, so the read asks for the
-      // server's whole (clamped) list once and the search narrows it there.
-      opts.limit || 200,
-      opts.q,
-      {
-        includeUpcoming: base.includeUpcoming,
-        ...sceneStateQuery(base.sceneState),
-      }
-    ).then((performers) => ({
-      source: base.source,
-      fromCache: "store",
-      performers: performers.map((performer) => ({
-        stashId: performer.id,
-        name: performer.name,
-        gender: performer.gender || null,
-        birthDate: performer.birth_date || null,
-        country: performer.country || null,
-        sceneCount: performer.scene_count || 0,
-        image: performer.image || null,
-        imageLocal: performer.image_local || null,
-      })),
-      degraded: false,
-    }));
-  });
-}
-
-// Discover performers, cached tab: the performers the stored scenes carry.
-export function getCachedPerformers(
-  opts: DatasetOptions = {}
-): Promise<CachedPerformersView> {
-  opts = opts || {};
-  return resolveBase().then((base) => {
-    return catalogCachedPerformers(
-      base.source.endpoint,
-      opts.q,
-      // The view pages in the browser, like the other performer lists.
-      2000,
-      {
-        includeUpcoming: base.includeUpcoming,
-        ...sceneStateQuery(base.sceneState),
-      }
-    ).then((performers) => ({
-      source: base.source,
-      fromCache: "store",
-      performers: performers.map((performer) => ({
-        stashId: performer.id,
-        name: performer.name,
-        gender: performer.gender || null,
-        birthDate: performer.birth_date || null,
-        country: performer.country || null,
-        sceneCount: performer.scene_count || 0,
-        image: performer.image || null,
-        imageLocal: performer.image_local || null,
-      })),
-    }));
-  });
 }
 
 /**

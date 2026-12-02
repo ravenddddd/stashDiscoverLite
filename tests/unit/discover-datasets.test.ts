@@ -2,8 +2,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const catalogScenes = vi.fn();
 const catalogStream = vi.fn();
-const catalogTrendPerformers = vi.fn();
-const catalogCachedPerformers = vi.fn();
 const performerList = vi.fn();
 vi.mock("@/api/performers", () => ({
   performerList: (...args: unknown[]) => performerList(...args),
@@ -11,21 +9,15 @@ vi.mock("@/api/performers", () => ({
 vi.mock("@/api/catalog", () => ({
   catalogScenes: (...args: unknown[]) => catalogScenes(...args),
   catalogStream: (...args: unknown[]) => catalogStream(...args),
-  catalogTrendPerformers: (...args: unknown[]) =>
-    catalogTrendPerformers(...args),
-  catalogCachedPerformers: (...args: unknown[]) =>
-    catalogCachedPerformers(...args),
 }));
 
 import {
   configureDatasets,
   getCachedData,
-  getCachedPerformers,
   getDiscoverData,
   getLatestData,
   getPerformersData,
   getTrendingData,
-  getTrendingPerformers,
   resolveBase,
   servableRows,
   streamExtent,
@@ -610,90 +602,6 @@ describe("streamExtent", () => {
       jumpPages: 1,
       cached: 0,
     });
-  });
-});
-
-describe("getTrendingPerformers", () => {
-  it("maps the ranking's performers", async () => {
-    catalogTrendPerformers.mockResolvedValue([
-      {
-        id: "p9",
-        name: "Hot",
-        image: "https://img.test/hot.jpg",
-        gender: "MALE",
-        birth_date: "1990-01-02",
-        country: "JP",
-        scene_count: 4,
-        image_local: "cache/p9.jpg",
-      },
-    ]);
-
-    const result = await getTrendingPerformers({ q: "Hot" });
-
-    expect(catalogTrendPerformers).toHaveBeenCalledWith(
-      "https://javstash.org/graphql",
-      [],
-      200,
-      "Hot",
-      {
-        includeUpcoming: false,
-        excludeWanted: true,
-      }
-    );
-    expect(result.performers).toEqual([
-      {
-        stashId: "p9",
-        name: "Hot",
-        image: "https://img.test/hot.jpg",
-        gender: "MALE",
-        birthDate: "1990-01-02",
-        country: "JP",
-        sceneCount: 4,
-        imageLocal: "cache/p9.jpg",
-      },
-    ]);
-    expect(result.degraded).toBe(false);
-  });
-});
-
-describe("getCachedPerformers", () => {
-  it("maps the catalog's cached performers", async () => {
-    catalogCachedPerformers.mockResolvedValue([
-      {
-        id: "p1",
-        name: "Cached",
-        image: "https://img.test/c.jpg",
-        image_local: "cache/c.jpg",
-        gender: "FEMALE",
-        birth_date: "1991-02-03",
-        country: "JP",
-        scene_count: 3,
-      },
-    ]);
-
-    const result = await getCachedPerformers({ q: "Cached" });
-
-    expect(catalogCachedPerformers).toHaveBeenCalledWith(
-      "https://javstash.org/graphql",
-      "Cached",
-      2000,
-      {
-        includeUpcoming: false,
-        excludeWanted: true,
-      }
-    );
-    expect(result.performers).toEqual([
-      {
-        stashId: "p1",
-        name: "Cached",
-        image: "https://img.test/c.jpg",
-        imageLocal: "cache/c.jpg",
-        gender: "FEMALE",
-        birthDate: "1991-02-03",
-        country: "JP",
-        sceneCount: 3,
-      },
-    ]);
   });
 });
 

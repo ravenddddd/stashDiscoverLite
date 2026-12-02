@@ -34,7 +34,7 @@ export interface PageState {
   perfGender: PerformerGender | null;
   perfTrans: boolean | null;
   perfLib: boolean | null;
-  /** Dataset cache: latest, trending, trendingPerf. */
+  /** Dataset cache: subscribed, newest, trending, cached, performers. */
   d: Record<string, unknown>;
   /** Per-dataset failures; a retry clears the entry. */
   err: Record<string, unknown>;
