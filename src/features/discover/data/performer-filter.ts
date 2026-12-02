@@ -435,6 +435,27 @@ export function defaultPerformerCriteria(
   return splitPerformerFilter(model).criteria;
 }
 
+/**
+ * The criteria with the session-level released and scene-state choices
+ * applied, keeping every other criterion. The session pickers drop the page
+ * layer and re-read; the performers page reads criteria, so its model is
+ * rewritten here at that same moment.
+ */
+export function sessionPerformerCriteria(
+  criteria: readonly string[],
+  includeUpcoming: boolean,
+  sceneState: string
+): string[] {
+  let model = performerFilterFromPage({
+    criteria,
+    search: "",
+    perPage: 40,
+  });
+  model = setReleasedValues(model, includeUpcoming ? [] : ["released"]);
+  model = setSceneStateValues(model, [sceneState]);
+  return splitPerformerFilter(model).criteria;
+}
+
 /** The values a multi-value criterion currently holds. */
 export function multiValuesOf(model: ListFilterModel, type: string): string[] {
   const criterion = model.criteria.find(

@@ -32,7 +32,10 @@ import {
 } from "@/config/scene-state";
 import { syncStickyEnv } from "@/features/discover/sticky";
 import { syncIfDue } from "./data/live";
-import { defaultPerformerCriteria } from "./data/performer-filter";
+import {
+  defaultPerformerCriteria,
+  sessionPerformerCriteria,
+} from "./data/performer-filter";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import { effectiveSceneState } from "@/config/scene-state";
@@ -1035,8 +1038,19 @@ export function applySceneFilter(next: ListFilterModel): void {
  * shadowed by a parameter left on the page). Views whose address carries no
  * filter (overview, settings) keep it on screen and only re-read.
  */
+function syncPerformerSessionFilters(): void {
+  if (_dp.view !== "performers") return;
+  const settings = pluginSettingsSnapshot();
+  _dp.criteria = sessionPerformerCriteria(
+    _dp.criteria,
+    effectiveIncludeUpcoming(_dp.includeUpcoming, settings),
+    effectiveSceneState(_dp.sceneState, settings)
+  );
+}
+
 export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
   _dp.includeUpcoming = includeUpcoming;
+  syncPerformerSessionFilters();
   // A different window is a different list: page 1 of it, not page 4.
   _dp.page = 1;
   if (routableView(_dp.view) || ENTITY_VIEWS.has(_dp.view)) {
@@ -1075,6 +1089,7 @@ export function setSceneState(sceneState: SceneStateFilter | null): void {
   // picker passes null on every press, and the value in use changed under it.
   // The reload is what makes the view re-resolve page → session → default.
   _dp.sceneState = sceneState;
+  syncPerformerSessionFilters();
   _dp.page = 1;
   if (routableView(_dp.view) || ENTITY_VIEWS.has(_dp.view)) {
     replaceAddress(pathForView(_dp.view));
