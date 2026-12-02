@@ -216,12 +216,12 @@ function SceneFeedList(props: {
 
   // The search mode reads only when something asks it to: a submitted term,
   // a term an address names (a link, a reload, Back/Forward), or the same
-  // term asked of another source. `searchRun` is that ask; arriving with no
-  // term makes it once, so the mode itself requests nothing.
+  // term asked of another source. `searchRun` is that ask, and every ask is a
+  // fresh read — a cached answer belongs to the previous term or source.
   React.useEffect(() => {
     if (props.view !== "search") return;
     if (!state.search) return;
-    void pageActions().loadDataset?.("search");
+    void pageActions().loadDataset?.("search", true);
   }, [props.view, state.searchRun]);
 
   // The mode row stays on screen while a mode loads: it is the switch, not

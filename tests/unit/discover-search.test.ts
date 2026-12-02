@@ -113,11 +113,30 @@ describe("the search view", () => {
     expect(loadDataset).not.toHaveBeenCalled();
   });
 
-  it("reads the term an address names, once", () => {
+  it("reads the term an address names, freshly", () => {
     pageState.search = "SSIS-123";
     renderTree(React.createElement(SceneFeedView, { view: "search" }));
     expect(loadDataset).toHaveBeenCalledTimes(1);
-    expect(loadDataset).toHaveBeenCalledWith("search");
+    // A cached answer belongs to the previous term or source; the ask reads.
+    expect(loadDataset).toHaveBeenCalledWith("search", true);
+  });
+
+  it("re-reads when a term is submitted over a cached answer", () => {
+    pageState.search = "SSIS-123";
+    pageState.d = {
+      search: {
+        items: [],
+        total: 0,
+        source: { endpoint: "https://javstash.org/graphql" },
+      },
+    };
+    const tree = renderTree(
+      React.createElement(SceneFeedView, { view: "search" })
+    );
+    loadDataset.mockClear();
+    pageState.searchRun += 1;
+    tree.rerender(React.createElement(SceneFeedView, { view: "search" }));
+    expect(loadDataset).toHaveBeenCalledWith("search", true);
   });
 
   it("submits on Enter, not while typing", () => {
