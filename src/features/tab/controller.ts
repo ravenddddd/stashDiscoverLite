@@ -15,7 +15,6 @@ import {
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import {
   cachedOnlyOf,
-  releasedValuesOf,
   sceneStateValuesOf,
   setCachedOnly,
   setReleasedValues,
@@ -34,7 +33,6 @@ import type { ListFilterModel } from "@/native/filter/filter";
 import {
   criteriaFromSearch,
   criteriaValuesOf,
-  filterNeedsCache,
   filterToPage,
   filterFromPage,
   withCriteriaParams,
@@ -537,8 +535,7 @@ export function syncSceneStateFromCriteria(): void {
   if (states?.length) {
     _state.sceneState = states[0] as SceneStateFilter;
   }
-  const cache = criteriaValuesOf(film, "cache");
-  if (cache) _state.cacheOnly = cache.includes("cached");
+  _state.cacheOnly = cachedOnlyOf(film);
 }
 
 /** Rewrite the list's window/state/cache criteria, keeping the dialog's. */
@@ -644,18 +641,18 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
   _state.criteria = page.criteria;
   _state.searchQuery = page.search;
   if (page.perPage > 0) _state.perPage = page.perPage;
-  // The toolbar reads the same three choices back off the model.
+  // The toolbar draws the three choices back off the criteria; the criteria
+  // stay the request's source of truth (see `tabCriteria`).
   const film = filterFromPage(
     { criteria: page.criteria },
     FilmListFilterOptions
   );
-  _state.releasedOnly = !releasedValuesOf(film).includes("upcoming");
+  const released = criteriaValuesOf(film, "released");
+  _state.releasedOnly = released ? !released.includes("upcoming") : false;
   _state.sceneState =
     (sceneStateValuesOf(film)[0] as SceneStateFilter | undefined) ??
     _state.sceneState;
-  if (cachedOnlyOf(film) || filterNeedsCache({ criteria: page.criteria })) {
-    _state.cacheOnly = true;
-  }
+  _state.cacheOnly = cachedOnlyOf(film);
   _state.tabComplete = false;
   forgetListEnd();
   _state.currentPage = 1;

@@ -12,11 +12,7 @@ import { sortMissingScenes } from "@/data/scenes";
 import { sortNeedsCache } from "@/config/sort";
 import { filterFromPage, filterNeedsCache } from "@/ui/scene-filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
-import {
-  setCachedOnly,
-  setReleasedValues,
-  setSceneStateValues,
-} from "@/ui/scene-filter/criteria";
+import { cachedOnlyOf } from "@/ui/scene-filter/criteria";
 import { isIgnored, kindOf, markedAt } from "@/stores/decisions";
 import { sessionState as _state } from "@/features/tab/state/session";
 import {
@@ -45,33 +41,29 @@ export function tabSortImplied(): boolean {
 /**
  * The criteria as the backend reads them.
  *
- * The model is rebuilt from the address's encoded entries on every read, with
- * the toolbar's three choices read back off it: it is a handful of plain
- * objects, and keeping a live model in the session would give the tab two
- * sources of truth for the same filter.
+ * The address's entries are the list's whole filter. The toolbar's three
+ * choices are a display over it, not a second copy: re-encoding them here
+ * collapsed multi-valued sets (`["upcoming"]` became "both ends", a
+ * two-state selection became its first value) and silently re-added a cache
+ * scope the reader had just removed.
  */
 export function tabCriteria(): Record<string, unknown> {
-  // The address's criteria are the list's whole filter; the toolbar's three
-  // choices are read back off the same model, so a badge read that runs
-  // before the tab's controller has seeded them still asks for this list.
-  let model = filterFromPage(
+  return filterFromPage(
     { criteria: _state.criteria },
     FilmListFilterOptions
-  );
-  model = setReleasedValues(model, _state.releasedOnly ? ["released"] : []);
-  model = setSceneStateValues(model, [_state.sceneState]);
-  model = setCachedOnly(model, tabCacheOnly());
-  return model.makeFilter();
+  ).makeFilter();
 }
 
 /**
- * Cache-only in use: the reader's pick, or a sort/search/criteria needing
+ * Cache-only in use: the criterion, or a sort/search/other criterion needing
  * local rows. A criterion cannot be asked of the source, so it forces the
  * same read mode the search and a stored-rows sort do.
  */
 export function tabCacheOnly(): boolean {
   return (
-    _state.cacheOnly ||
+    cachedOnlyOf(
+      filterFromPage({ criteria: _state.criteria }, FilmListFilterOptions)
+    ) ||
     tabSortImplied() ||
     !!(_state.searchQuery || "").trim() ||
     filterNeedsCache({ criteria: _state.criteria })

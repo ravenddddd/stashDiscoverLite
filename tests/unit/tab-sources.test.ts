@@ -11,7 +11,12 @@ vi.mock("@/lib/image-cache", () => ({
 vi.mock("@/stores/decisions", () => ({ isIgnored: () => false }));
 
 import { catalogScenes, catalogStream } from "@/api/catalog";
-import { loadTabAll, loadTabPage } from "@/features/tab/data/sources";
+import {
+  loadTabAll,
+  loadTabPage,
+  tabCacheOnly,
+  tabCriteria,
+} from "@/features/tab/data/sources";
 import { sessionState } from "@/features/tab/state/session";
 import type { CatalogListRow } from "@/data/catalog-rows";
 
@@ -120,6 +125,20 @@ describe("loadTabAll", () => {
     // reporting the previous filter's count.
     sessionState.tabComplete = true;
     sessionState.filteredCount = 500;
+    // The seeded window and state live in the criteria; the toolbar's
+    // controls write them there.
+    sessionState.criteria = [
+      JSON.stringify({
+        type: "released",
+        value: ["released"],
+        modifier: "INCLUDES",
+      }),
+      JSON.stringify({
+        type: "scene_state",
+        value: ["normal"],
+        modifier: "INCLUDES",
+      }),
+    ];
     mockScenes.mockResolvedValue({ count: 487, scenes: [] } as never);
 
     await loadTabAll();
@@ -138,7 +157,13 @@ describe("loadTabAll", () => {
 
   it("asks again with the filter as it now stands", async () => {
     sessionState.tabComplete = true;
-    sessionState.releasedOnly = false;
+    sessionState.criteria = [
+      JSON.stringify({
+        type: "scene_state",
+        value: ["normal"],
+        modifier: "INCLUDES",
+      }),
+    ];
     mockScenes.mockResolvedValue({ count: 500, scenes: [] } as never);
 
     await loadTabAll();
@@ -167,6 +192,16 @@ describe("loadTabAll", () => {
         modifier: "INCLUDES_ALL",
         value: { items: [{ id: "tag-1", label: "Tag" }], excluded: [] },
       }),
+      JSON.stringify({
+        type: "released",
+        value: ["released"],
+        modifier: "INCLUDES",
+      }),
+      JSON.stringify({
+        type: "scene_state",
+        value: ["normal"],
+        modifier: "INCLUDES",
+      }),
     ];
     mockScenes.mockResolvedValue({ count: 4, scenes: [] } as never);
 
@@ -182,9 +217,75 @@ describe("loadTabAll", () => {
           },
           released: { value: ["released"], modifier: "INCLUDES" },
           scene_state: { value: ["normal"], modifier: "INCLUDES" },
-          cache: { value: ["cached"], modifier: "INCLUDES" },
         },
       })
     );
+  });
+});
+
+describe("tabCriteria", () => {
+  it("sends the criteria as they are, not the toolbar's scalars", () => {
+    Object.assign(sessionState, {
+      criteria: [
+        JSON.stringify({
+          type: "released",
+          value: ["upcoming"],
+          modifier: "INCLUDES",
+        }),
+        JSON.stringify({
+          type: "scene_state",
+          value: ["wanted", "ignored"],
+          modifier: "INCLUDES",
+        }),
+        JSON.stringify({
+          type: "cache",
+          value: ["cached"],
+          modifier: "INCLUDES",
+        }),
+      ],
+      // These display values disagree with the criteria on purpose: the
+      // criteria are the list's whole filter and must win.
+      releasedOnly: true,
+      sceneState: "normal",
+      cacheOnly: false,
+      searchQuery: "",
+      sortKey: "date",
+      sortDir: "DESC",
+    });
+
+    const criteria = tabCriteria();
+
+    expect(criteria.released).toEqual({
+      value: ["upcoming"],
+      modifier: "INCLUDES",
+    });
+    expect(criteria.scene_state).toEqual({
+      value: ["wanted", "ignored"],
+      modifier: "INCLUDES",
+    });
+    expect(criteria.cache).toEqual({
+      value: ["cached"],
+      modifier: "INCLUDES",
+    });
+    expect(tabCacheOnly()).toBe(true);
+  });
+
+  it("drops the cache scope when the criteria no longer name it", () => {
+    Object.assign(sessionState, {
+      criteria: [
+        JSON.stringify({
+          type: "released",
+          value: ["released"],
+          modifier: "INCLUDES",
+        }),
+      ],
+      cacheOnly: true,
+      searchQuery: "",
+      sortKey: "date",
+      sortDir: "DESC",
+    });
+
+    expect(tabCriteria()).not.toHaveProperty("cache");
+    expect(tabCacheOnly()).toBe(false);
   });
 });
