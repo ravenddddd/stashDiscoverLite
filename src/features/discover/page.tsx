@@ -950,6 +950,19 @@ export function setPerformerSort(
 }
 
 /**
+ * Draws a new seed for the performers random sort, keeping the key, the
+ * direction and the list.
+ */
+export function reshufflePerformerSort(): void {
+  if (_dp.perfSort !== "random") return;
+  _dp.perfSeed = Math.floor(Math.random() * 1e8);
+  _dp.page = 1;
+  replaceAddress(pathForView("performers"));
+  reloadViewData();
+  notifyPage();
+}
+
+/**
  * Sets the performers view's filter (the encoded criteria and the search)
  * and names it in the address.
  *

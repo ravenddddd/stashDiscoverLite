@@ -109,6 +109,7 @@ function PerformerToolbar(props: {
       onSortDirection={(dir) =>
         pageActions().setPerformerSort?.(state.perfSort, dir)
       }
+      onReshuffleSort={() => pageActions().reshufflePerformerSort?.()}
       perPage={props.perPage}
       onPerPage={(size) => {
         dpSetPrefs({ perPage: size });

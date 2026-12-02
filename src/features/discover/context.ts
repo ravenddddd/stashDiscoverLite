@@ -98,9 +98,11 @@ export interface PageActions {
   setPerformerMode?(mode: PerformerSource): void;
   /** Write the performers sort control's choice to the address. */
   setPerformerSort?(key: PerformerSortKey, dir: PerformerSortDir): void;
+  /** Draw a new seed for the performers random sort. */
+  reshufflePerformerSort?(): void;
   /**
-   * Set the performers discovery filters (config/performer-filter): the
-   * gender bucket, the other genders, the library. They ride in the address
+   * Set the performers filter (the encoded criteria and the search). They
+   * ride in the address
    * and only narrow the cards on screen.
    */
   setPerformerFilter?(
