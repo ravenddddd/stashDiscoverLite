@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import {
+  applySceneFilter,
   endpointFromSearch,
   openEntitySource,
   pathForView,
@@ -20,6 +21,7 @@ import {
   viewHref,
 } from "@/features/discover/page";
 import { isDiscoverPath } from "@/features/discover/route";
+import { filterFromPage } from "@/ui/scene-filter/host";
 import { pageState } from "@/features/discover/state";
 
 describe("the Discover page's address", () => {
@@ -601,5 +603,27 @@ describe("the filters and the datasets", () => {
     setIncludeUpcoming(false);
 
     expect(pageState.d.newest).toBeUndefined();
+  });
+});
+
+describe("clearing every criterion", () => {
+  it("writes the saved defaults back into the criteria", () => {
+    // The read seeds an empty criteria list from the session pick and the
+    // setting; the dialog's remove-all must write the same answer, or the
+    // toolbar describes a different list from the one on screen.
+    pageState.view = "newest";
+    pageState.includeUpcoming = null;
+    pageState.sceneState = null;
+    pageState.cacheOnly = null;
+    pageState.criteria = [];
+
+    applySceneFilter(filterFromPage({ criteria: [] }));
+
+    const types = pageState.criteria.map(
+      (value) => (JSON.parse(value) as { type?: string }).type
+    );
+    expect(types).toContain("released");
+    expect(types).toContain("scene_state");
+    pageState.criteria = [];
   });
 });

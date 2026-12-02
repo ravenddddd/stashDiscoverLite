@@ -1027,6 +1027,27 @@ export function setSort(key: SortKey, dir: SortDir): void {
 }
 
 /**
+ * The saved window, state and cache scope, as the address encodes them.
+ *
+ * A list whose criteria are empty is read with these (`resolveBase` seeds
+ * them), so a dialog that clears every criterion writes the same answer; the
+ * address then describes the list the reader is looking at.
+ */
+function seededListCriteria(): string[] {
+  const settings = pluginSettingsSnapshot();
+  let model = filterFromPage({ criteria: [] }, FilmListFilterOptions);
+  model = setReleasedValues(
+    model,
+    effectiveIncludeUpcoming(_dp.includeUpcoming, settings) ? [] : ["released"]
+  );
+  model = setSceneStateValues(model, [
+    effectiveSceneState(_dp.sceneState, settings),
+  ]);
+  model = setCachedOnly(model, effectiveCacheOnly(_dp.cacheOnly, settings));
+  return model.criteriaQueryParams();
+}
+
+/**
  * The filter dialog applied: the criteria join the page layer the sort and the
  * search already use — page 1, the address, and a re-read. A criterion makes
  * the read cache-only (the backend enforces the same rule), because the source
@@ -1035,7 +1056,11 @@ export function setSort(key: SortKey, dir: SortDir): void {
  */
 export function applySceneFilter(next: ListFilterModel): void {
   const page = filterToPage(next);
-  _dp.criteria = page.criteria;
+  // "Remove all" asks for the saved defaults, not for a list without a
+  // window, state or cache scope: the read re-seeds those when the criteria
+  // are empty, so write the same values here. Otherwise the toolbar and the
+  // address describe a different list from the one on screen.
+  _dp.criteria = page.criteria.length ? page.criteria : seededListCriteria();
   _dp.search = page.search;
   _dp.page = 1;
   if (page.perPage > 0) dpSetPrefs({ perPage: page.perPage });
