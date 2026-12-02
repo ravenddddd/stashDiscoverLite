@@ -23,6 +23,8 @@ import type { FilterEntityKind } from "@/data/filter-entities";
 import { withoutSelection } from "./selection";
 import { loadFilterEntities } from "@/data/filter-entities";
 import { Button, React, useDebounce, useIntl } from "@/native/stash";
+import { DoubleRangeInput } from "@/native/DoubleRangeInput";
+import { secondsToTimestamp } from "@/lib/format";
 
 /**
  * A picker's results, as the criterion editor and the sidebar want them.
@@ -325,6 +327,36 @@ const DURATION_PRESETS = [
   { id: "40+", label: "40+ min", min: 2400, max: null },
 ];
 
+/** The slider's range: Stash draws 0-2 hours in five-minute steps. */
+const MAX_DURATION = 7200;
+const MAX_LABEL = "2+ hrs";
+const DURATION_STEPS = [
+  0, 120, 300, 600, 900, 1200, 1500, 1800, 2100, 2400, 2700, 3000, 3300, 3600,
+  3900, 4200, 4500, 4800, 5100, 5400, 5700, 6000, 6300, 6600, 6900, 7200,
+];
+
+/** The nearest step the slider may land on. */
+function snapToStep(value: number): number {
+  if (value <= 0) return 0;
+  if (value >= MAX_DURATION) return MAX_DURATION;
+  let closest = DURATION_STEPS[0] ?? 0;
+  let minDiff = Math.abs(value - closest);
+  for (const step of DURATION_STEPS) {
+    const diff = Math.abs(value - step);
+    if (diff < minDiff) {
+      minDiff = diff;
+      closest = step;
+    }
+  }
+  return closest;
+}
+
+/**
+ * The duration band the way Stash draws it: presets, plus a two-thumb slider
+ * over the whole range for a band of the reader's own. Values are seconds,
+ * the unit the stored `duration` column uses; the inputs also take `10`
+ * (minutes), `1:30` or `1:30:00`.
+ */
 function DurationSection(props: {
   option: CriterionOption;
   filter: ListFilterModel;
@@ -334,30 +366,72 @@ function DurationSection(props: {
   const criterion = props.filter.criteriaFor("duration")[0] as
     | DurationCriterion
     | undefined;
+  const currentMin = criterion?.value?.value ?? 0;
+  const currentMax = criterion?.value?.value2 ?? MAX_DURATION;
 
-  const selectedPreset = DURATION_PRESETS.find((preset) => {
-    if (!criterion) return false;
-    if (preset.max === null) {
-      return (
-        criterion.modifier === CriterionModifier.GreaterThan &&
-        criterion.value.value === preset.min
-      );
+  const [sliderMin, setSliderMin] = React.useState(currentMin);
+  const [sliderMax, setSliderMax] = React.useState(currentMax);
+  const [minInput, setMinInput] = React.useState(
+    currentMin === 0 ? "0m" : secondsToTimestamp(currentMin)
+  );
+  const [maxInput, setMaxInput] = React.useState(
+    currentMax >= MAX_DURATION ? MAX_LABEL : secondsToTimestamp(currentMax)
+  );
+
+  // The chip's X (or another surface) can remove the criterion: put the
+  // control back to the whole range.
+  React.useEffect(() => {
+    if (!criterion) {
+      setSliderMin(0);
+      setSliderMax(MAX_DURATION);
+      setMinInput("0m");
+      setMaxInput(MAX_LABEL);
     }
-    return (
-      criterion.modifier === CriterionModifier.Between &&
-      criterion.value.value === preset.min &&
-      criterion.value.value2 === preset.max
-    );
-  });
+  }, [criterion]);
 
-  const selected: Option[] = selectedPreset
-    ? [{ id: selectedPreset.id, label: selectedPreset.label }]
-    : [];
+  const selectedPreset = (() => {
+    if (!criterion) return null;
+    for (const preset of DURATION_PRESETS) {
+      if (preset.max === null) {
+        if (
+          criterion.modifier === CriterionModifier.GreaterThan &&
+          criterion.value.value === preset.min
+        ) {
+          return preset.id;
+        }
+      } else if (
+        criterion.modifier === CriterionModifier.Between &&
+        criterion.value.value === preset.min &&
+        criterion.value.value2 === preset.max
+      ) {
+        return preset.id;
+      }
+    }
+    if (
+      criterion.modifier === CriterionModifier.Between ||
+      criterion.modifier === CriterionModifier.GreaterThan
+    ) {
+      return "custom";
+    }
+    return null;
+  })();
 
-  function onSelect(item: Option): void {
-    const preset = DURATION_PRESETS.find(
-      (candidate) => candidate.id === item.id
-    );
+  const selected: Option[] = (() => {
+    if (!selectedPreset || selectedPreset === "custom") return [];
+    const preset = DURATION_PRESETS.find((one) => one.id === selectedPreset);
+    return preset
+      ? [{ id: preset.id, label: preset.label, className: "duration-preset" }]
+      : [];
+  })();
+
+  const candidates: Option[] = DURATION_PRESETS.map((preset) => ({
+    id: preset.id,
+    label: preset.label,
+    className: "duration-preset",
+  }));
+
+  function onSelectPreset(item: Option): void {
+    const preset = DURATION_PRESETS.find((one) => one.id === item.id);
     if (!preset) return;
     const next = (criterion?.clone() ??
       props.option.makeCriterion()) as DurationCriterion;
@@ -370,24 +444,152 @@ function DurationSection(props: {
       next.value.value = preset.min;
       next.value.value2 = preset.max;
     }
+    setSliderMin(preset.min);
+    setSliderMax(preset.max ?? MAX_DURATION);
+    setMinInput(preset.min === 0 ? "0m" : secondsToTimestamp(preset.min));
+    setMaxInput(
+      preset.max === null ? MAX_LABEL : secondsToTimestamp(preset.max)
+    );
     props.setFilter(props.filter.replaceCriteria("duration", [next]));
   }
+
+  function onUnselect(): void {
+    setSliderMin(0);
+    setSliderMax(MAX_DURATION);
+    setMinInput("0m");
+    setMaxInput(MAX_LABEL);
+    props.setFilter(props.filter.removeCriterion("duration"));
+  }
+
+  function parseTimeInput(input: string): number | null {
+    const trimmed = input.trim().toLowerCase();
+    if (trimmed === "max" || trimmed === MAX_LABEL.toLowerCase()) {
+      return MAX_DURATION;
+    }
+    if (trimmed.indexOf(":") === -1) {
+      const minutesOnly = parseFloat(trimmed);
+      return Number.isNaN(minutesOnly) ? null : Math.round(minutesOnly * 60);
+    }
+    const parts = trimmed.split(":").map((part) => parseInt(part, 10));
+    if (parts.some(Number.isNaN)) return null;
+    const first = parts[0] ?? 0;
+    const second = parts[1] ?? 0;
+    const third = parts[2] ?? 0;
+    if (parts.length === 2) return first * 60 + second;
+    if (parts.length === 3) return first * 3600 + second * 60 + third;
+    return null;
+  }
+
+  function updateFilter(min: number, max: number): void {
+    // The whole range is no filter at all.
+    if (min === 0 && max >= MAX_DURATION) {
+      props.setFilter(props.filter.removeCriterion("duration"));
+      return;
+    }
+    const next = (criterion?.clone() ??
+      props.option.makeCriterion()) as DurationCriterion;
+    if (max >= MAX_DURATION) {
+      next.modifier = CriterionModifier.GreaterThan;
+      next.value.value = min;
+      next.value.value2 = undefined;
+    } else {
+      next.modifier = CriterionModifier.Between;
+      next.value.value = min;
+      next.value.value2 = max;
+    }
+    props.setFilter(props.filter.replaceCriteria("duration", [next]));
+  }
+
+  const debounceUpdateFilter = useDebounce(updateFilter, 300);
+
+  function handleSliderChange(min: number, max: number): void {
+    if (min < 0 || max > MAX_DURATION || min >= max) return;
+    setSliderMin(min);
+    setSliderMax(max);
+    setMinInput(min === 0 ? "0m" : secondsToTimestamp(min));
+    setMaxInput(max >= MAX_DURATION ? MAX_LABEL : secondsToTimestamp(max));
+    debounceUpdateFilter(min, max);
+  }
+
+  function handleMinInputBlur(): void {
+    const parsed = parseTimeInput(minInput);
+    if (parsed !== null && parsed >= 0 && parsed < sliderMax) {
+      handleSliderChange(parsed, sliderMax);
+    } else {
+      setMinInput(sliderMin === 0 ? "0m" : secondsToTimestamp(sliderMin));
+    }
+  }
+
+  function handleMaxInputBlur(): void {
+    const parsed = parseTimeInput(maxInput);
+    if (parsed !== null && parsed > sliderMin && parsed <= MAX_DURATION) {
+      handleSliderChange(sliderMin, parsed);
+    } else {
+      setMaxInput(
+        sliderMax >= MAX_DURATION ? MAX_LABEL : secondsToTimestamp(sliderMax)
+      );
+    }
+  }
+
+  const customSlider = (
+    <DoubleRangeInput
+      className="duration-slider"
+      minInput={
+        <input
+          type="text"
+          className="duration-label-input"
+          value={minInput}
+          onChange={(event: { target: { value: string } }) =>
+            setMinInput(event.target.value)
+          }
+          onBlur={handleMinInputBlur}
+          onKeyDown={(event: {
+            key: string;
+            currentTarget: { blur(): void };
+          }) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          }}
+          placeholder="0:00"
+        />
+      }
+      maxInput={
+        <input
+          type="text"
+          className="duration-label-input"
+          value={maxInput}
+          onChange={(event: { target: { value: string } }) =>
+            setMaxInput(event.target.value)
+          }
+          onBlur={handleMaxInputBlur}
+          onKeyDown={(event: {
+            key: string;
+            currentTarget: { blur(): void };
+          }) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          }}
+          placeholder={MAX_LABEL}
+        />
+      }
+      min={0}
+      max={MAX_DURATION}
+      value={[sliderMin, sliderMax]}
+      onChange={([min, max]) =>
+        handleSliderChange(snapToStep(min), snapToStep(max))
+      }
+    />
+  );
 
   return (
     <SidebarListFilter
       title={props.title}
       selected={selected}
-      candidates={DURATION_PRESETS.map((preset) => ({
-        id: preset.id,
-        label: preset.label,
-        className: "duration-preset",
-      }))}
+      candidates={candidates}
       singleValue
       sectionID="duration"
-      onSelect={(item) => onSelect(item)}
-      onUnselect={() =>
-        props.setFilter(props.filter.removeCriterion("duration"))
-      }
+      onSelect={(item) => onSelectPreset(item)}
+      onUnselect={onUnselect}
+      preCandidates={selectedPreset === null ? customSlider : undefined}
+      preSelected={selectedPreset === null ? undefined : customSlider}
     />
   );
 }
