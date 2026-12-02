@@ -22,9 +22,11 @@
  *    later design pass.
  *  - The co-star popover arrives as `renderPartners`: a copy that imported a
  *    feature's component would stop being a copy (doc/architecture.md).
- *  - `wrapMark` lets the caller put its own tooltip around a status mark: the
+ *  - `tip` lets the caller put its own tooltip around every icon-only control
+ *    (the gender, the two clouds, the count button and the status marks): the
  *    plugin's `Tip` lives under `ui/`, which a copy may not import, so the
- *    card hands each mark out unwrapped when a caller supplies the wrapper.
+ *    card hands each control out unwrapped when a caller supplies the wrapper.
+ *    Without one, the controls keep their plain `title`.
  *  - The count row draws the scene count only: the plugin's lists never carry
  *    an image count, so upstream's image button and its words are not here.
  */
@@ -80,22 +82,34 @@ function genderTitle(gender: string): string {
   return tn(`gender_types.${gender}`);
 }
 
+/** A node wearing the caller's tooltip, or a plain `title` when there is none. */
+function tipped(
+  node: unknown,
+  label: string,
+  tip?: (content: unknown, label: string) => unknown
+): unknown {
+  if (tip) return tip(node, label);
+  return React.cloneElement(node as Record<string, unknown>, { title: label });
+}
+
 /** `GenderIcon` from the same directory, as a local component. */
-function PerformerCardGender(props: { gender?: string | null }): unknown {
+function PerformerCardGender(props: {
+  gender?: string | null;
+  tip?: (content: unknown, label: string) => unknown;
+}): unknown {
   const gender = String(props.gender ?? "").toUpperCase();
   if (!gender) return null;
-  return (
-    <span
-      title={genderTitle(gender)}
-      role="img"
-      aria-label={genderTitle(gender)}
-    >
+  const label = genderTitle(gender);
+  return tipped(
+    <span role="img" aria-label={label}>
       <Icon
         data-gender={gender}
         className="gender-icon"
         icon={genderIcon(gender)}
       />
-    </span>
+    </span>,
+    label,
+    props.tip
   );
 }
 
@@ -130,15 +144,12 @@ function StateMark(props: {
   icon: unknown;
   title: string;
   variant?: "primary" | "secondary";
-  wrap?: (mark: unknown, title: string) => unknown;
+  tip?: (mark: unknown, title: string) => unknown;
 }): unknown {
   const mark = (
     <Button
       className="minimal"
       variant={props.variant ?? "secondary"}
-      // A caller's wrapper supplies the tooltip; the plain title would then
-      // show a second, native one beside it.
-      title={props.wrap ? undefined : props.title}
       aria-label={props.title}
     >
       <Icon icon={props.icon} />
@@ -146,7 +157,7 @@ function StateMark(props: {
   );
   return (
     <div className="sdl-performer-mark">
-      {props.wrap ? props.wrap(mark, props.title) : mark}
+      {tipped(mark, props.title, props.tip)}
     </div>
   );
 }
@@ -187,8 +198,8 @@ export function PerformerCard(props: {
   renderPartners?: (
     partners: Array<{ name?: string; image?: string; href?: string }>
   ) => unknown;
-  /** The caller's tooltip around a status mark (see the header note). */
-  wrapMark?: (mark: unknown, title: string) => unknown;
+  /** The caller's tooltip around the icon controls (see the header note). */
+  tip?: (content: unknown, label: string) => unknown;
   /**
    * Whether the performer is in the local library. `undefined` means "not
    * known" — the row then says nothing rather than guessing.
@@ -225,7 +236,7 @@ export function PerformerCard(props: {
           <StateMark
             icon={faCloud}
             title={t("detail.notInLibrary")}
-            wrap={props.wrapMark}
+            tip={props.tip}
           />
         ) : null}
         {props.state === "subscribed" ? (
@@ -233,14 +244,14 @@ export function PerformerCard(props: {
             icon={faRss}
             title={t("sub.mark.subscribed")}
             variant="primary"
-            wrap={props.wrapMark}
+            tip={props.tip}
           />
         ) : null}
         {props.state === "ignored" ? (
           <StateMark
             icon={faEyeSlash}
             title={t("sub.mark.ignored")}
-            wrap={props.wrapMark}
+            tip={props.tip}
           />
         ) : null}
       </>
@@ -260,37 +271,45 @@ export function PerformerCard(props: {
         title={<PerformerCardTitle name={name} />}
         pretitleIcon={
           <>
-            {props.showSourceBadge ? (
-              <span
-                className="sdl-title-cloud"
-                title={t("detail.notInLibrary")}
-                aria-label={t("detail.notInLibrary")}
-              >
-                <Icon icon={faCloud} />
-              </span>
-            ) : null}
+            {props.showSourceBadge
+              ? tipped(
+                  <span
+                    className="sdl-title-cloud"
+                    aria-label={t("detail.notInLibrary")}
+                  >
+                    <Icon icon={faCloud} />
+                  </span>,
+                  t("detail.notInLibrary"),
+                  props.tip
+                )
+              : null}
             {/* The cloud and the state are exclusive in practice: the state
                 lives on the local record, so a source-only card has none. */}
-            {props.titleState ? (
-              <span
-                className="sdl-title-cloud"
-                title={t(
-                  props.titleState === "subscribed"
-                    ? "sub.mark.subscribed"
-                    : "sub.mark.ignored"
-                )}
-                aria-label={t(
-                  props.titleState === "subscribed"
-                    ? "sub.mark.subscribed"
-                    : "sub.mark.ignored"
-                )}
-              >
-                <Icon
-                  icon={props.titleState === "subscribed" ? faRss : faEyeSlash}
-                />
-              </span>
-            ) : null}
-            <PerformerCardGender gender={gender} />
+            {props.titleState
+              ? tipped(
+                  <span
+                    className="sdl-title-cloud"
+                    aria-label={t(
+                      props.titleState === "subscribed"
+                        ? "sub.mark.subscribed"
+                        : "sub.mark.ignored"
+                    )}
+                  >
+                    <Icon
+                      icon={
+                        props.titleState === "subscribed" ? faRss : faEyeSlash
+                      }
+                    />
+                  </span>,
+                  t(
+                    props.titleState === "subscribed"
+                      ? "sub.mark.subscribed"
+                      : "sub.mark.ignored"
+                  ),
+                  props.tip
+                )
+              : null}
+            <PerformerCardGender gender={gender} tip={props.tip} />
           </>
         }
         image={<PerformerCardImage name={name} src={imageSrc} />}
@@ -353,6 +372,7 @@ export function PerformerCard(props: {
                           ? performerScenesUrl(props.localId, name)
                           : null
                     }
+                    wrap={props.tip}
                   />
                 ) : null}
                 {marks}

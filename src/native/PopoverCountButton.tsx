@@ -7,7 +7,9 @@
  * Adaptations: the library's filter model is not available here, so the link
  * comes from `native/nav.ts` (plain `/scenes?c=…` / `/images?c=…`); the
  * count is never abbreviated; a source performer has no local list page, so
- * without a URL the button is not a link.
+ * without a URL the button is not a link. A caller may supply `wrap` to put
+ * its own tooltip around the body: the plugin's `Tip` lives under `ui/`,
+ * which a copy may not import.
  */
 import { React } from "./stash";
 import { appUrl } from "@/lib/url";
@@ -30,6 +32,8 @@ export function PopoverCountButton(props: {
   count: number;
   /** The tooltip text, e.g. "12 scenes". */
   title: string;
+  /** The caller's tooltip around the body, when it wants its own. */
+  wrap?: (body: unknown, title: string) => unknown;
 }): unknown {
   const icon = props.type === "scene" ? faPlayCircle : faImage;
   const button = (
@@ -51,6 +55,8 @@ export function PopoverCountButton(props: {
   ) : (
     <span className={props.className}>{button}</span>
   );
+
+  if (props.wrap) return props.wrap(body, props.title);
 
   return (
     <OverlayTrigger

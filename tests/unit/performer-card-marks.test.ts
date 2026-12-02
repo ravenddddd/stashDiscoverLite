@@ -98,4 +98,25 @@ describe("PerformerCard's status marks", () => {
     // The title-only variant does not also grow a count row.
     expect(followed.querySelector(".card-popovers")).toBeNull();
   });
+
+  it("hands the mark and the scene count to the caller's tooltip", () => {
+    const labels: string[] = [];
+    const container = card({
+      inLibrary: false,
+      sceneCount: 3,
+      tip: (node: unknown, label: string) => {
+        labels.push(label);
+        return node;
+      },
+    });
+    // The mark and the count both go through the wrapper, and neither keeps
+    // a native title that would show a second tooltip.
+    expect(labels).toHaveLength(2);
+    expect(
+      container.querySelector(".sdl-performer-mark .btn")?.getAttribute("title")
+    ).toBeNull();
+    expect(
+      container.querySelector(".scene-count .btn")?.getAttribute("title")
+    ).toBeNull();
+  });
 });

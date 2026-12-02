@@ -73,9 +73,14 @@ export function MiniPerfCard(props: MiniCardOptions): unknown {
       renderPartners={(partners) => (
         <PartnersPopoverButton partners={partners} />
       )}
-      // The marks explain an icon, so they wear the styled tooltip rather
-      // than a native title (see the native card's header note).
-      wrapMark={(mark, title) => <Tip label={title}>{mark}</Tip>}
+      // Every icon-only control on the card wears the same tooltip: the
+      // plugin's Tip, drawn below the control so it never covers the
+      // portrait (see the native card's header note).
+      tip={(content, label) => (
+        <Tip label={label} placement="bottom">
+          {content}
+        </Tip>
+      )}
       inLibrary={props.inLibrary}
       state={props.state}
       onOpen={() => {
