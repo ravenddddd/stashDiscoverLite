@@ -884,6 +884,9 @@ def scenes(conn, payload, plugin_dir=None):
             decision_states=list(criteria_filter.DECISION_STATES),
         )
         base_clauses, base_params = _where(base_payload)
+        # The count scan has to see the same rows as the page it describes:
+        # `_where` does not know the free-text term, so apply it here too.
+        search.apply(base_clauses, base_params, payload.get("q"))
         base_where = (
             " WHERE " + " AND ".join(base_clauses) if base_clauses else ""
         )

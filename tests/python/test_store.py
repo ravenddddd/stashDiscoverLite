@@ -378,6 +378,22 @@ class StoreTest(unittest.TestCase):
         # Terms are ANDed: neither row holds both words.
         self.assertEqual(ids("Alpha loud"), [])
 
+    def test_the_count_follows_the_free_text_search(self):
+        # The page and its count are one answer: a term matching one of the
+        # two rows must not leave the pager counting two.
+        self.upsert(
+            scene("s1", title="Alpha One"),
+            scene("s2", title="Beta Two"),
+        )
+
+        result = self.run_op(
+            "catalog.scenes", {"endpoint": ENDPOINT, "q": "Alpha"}
+        )
+
+        self.assertEqual([row["id"] for row in result["scenes"]], ["s1"])
+        self.assertEqual(result["count"], 1)
+        self.assertEqual(result["hidden_ignored"], 0)
+
     def test_catalog_read_orders_by_duration_studio_and_code(self):
         self.upsert(
             scene(
