@@ -110,7 +110,16 @@ export function DatabaseSection(): unknown {
     extra = {},
     done?: () => void
   ): void => {
-    run(label, clearDatabase({ what, ...extra }), done);
+    // A clear or reset removes rows the Discover lists are holding; reload
+    // them on success, or the page keeps painting scenes that no longer exist
+    // and the action looks like it did nothing.
+    run(
+      label,
+      clearDatabase({ what, ...extra }).then(() => {
+        discoverBridge().reload?.();
+      }),
+      done
+    );
   };
 
   const heading = t("dp.db.heading");

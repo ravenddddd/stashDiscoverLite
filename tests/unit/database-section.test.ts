@@ -19,6 +19,7 @@ import {
   render as renderTree,
 } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
+import { setDiscoverBridge } from "@/stores/discover-bridge";
 import { DatabaseSection } from "@/features/settings/database";
 
 const { readDatabaseStats, runDatabaseMaintenance, clearDatabase } = vi.hoisted(
@@ -142,6 +143,25 @@ describe("DatabaseSection", () => {
       what: "all",
       confirm: "RESET",
     });
+  });
+
+  it("reloads the Discover lists after a destructive action", async () => {
+    const reload = vi.fn();
+    setDiscoverBridge({ reload });
+    const container = await mount();
+    fireEvent.click(button(container, "Reset everything"));
+    const input = container.querySelector(
+      ".sdl-db-reset-word"
+    ) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "RESET" } });
+    fireEvent.click(button(container, "Confirm"));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(clearDatabase).toHaveBeenCalled();
+    // The cleared rows must leave the Discover page too.
+    expect(reload).toHaveBeenCalled();
   });
 
   it("says when the database cannot be read", async () => {
