@@ -10,7 +10,6 @@ reader follows that have new works in the recent window. The ranking
 here; until then they are their own ops.
 """
 
-import datetime
 import json
 import re
 
@@ -102,17 +101,40 @@ def _window(payload):
     return offset, limit
 
 
+def _criterion_values(entry):
+    """The values a multi-value criterion holds, lower-cased."""
+    if not isinstance(entry, dict):
+        return []
+    value = entry.get("value")
+    raw = value if isinstance(value, list) else [value]
+    return [
+        str(item).strip().lower()
+        for item in raw
+        if str(item or "").strip()
+    ]
+
+
 def _scene_payload(payload, endpoint, cutoff):
-    """The scene conditions a mode's aggregation runs with."""
+    """The scene conditions a mode's aggregation runs with.
+
+    The release window and the scene state are criteria on the performers
+    page; they are read here, before the aggregation, because they choose
+    which scenes count for a performer. The old request flags remain a
+    fallback for callers that still send them.
+    """
+    criteria = payload.get("criteria")
+    criteria = criteria if isinstance(criteria, dict) else {}
+    released = _criterion_values(criteria.get("released"))
+    states = _criterion_values(criteria.get("scene_state"))
     scene = {
         "endpoint": endpoint,
-        "released_only": payload.get("include_upcoming") is not True,
+        "release_states": sorted(set(released))
+        if released
+        else ["released", "upcoming"],
+        "decision_states": sorted(set(states)) if states else ["normal"],
     }
     if cutoff:
         scene["since"] = cutoff
-    for key in ("only_wanted", "only_ignored", "exclude_wanted", "include_ignored"):
-        if payload.get(key) is True:
-            scene[key] = True
     return scene
 
 
@@ -524,16 +546,19 @@ def _hot(conn, payload, plugin_dir, stash):
     """The stored ranking's performers, by how much of it they carry."""
     from ..store import performer_links, trend
     from . import links as link_ops
-    from . import streams as stream_ops
 
     endpoint = fields.part(payload, "endpoint")
     link_ops.refresh(conn, None, plugin_dir, stash=stash)
     library = performer_links.listing(conn, endpoint)
-    released_before = (
-        None
-        if payload.get("include_upcoming") is True
-        else datetime.date.today().isoformat()
-    )
+    criteria = payload.get("criteria")
+    criteria = criteria if isinstance(criteria, dict) else {}
+    released = _criterion_values(criteria.get("released"))
+    states = _criterion_values(criteria.get("scene_state"))
+    release_states = sorted(set(released)) if released else [
+        "released",
+        "upcoming",
+    ]
+    decision_states = sorted(set(states)) if states else ["normal"]
     rows = trend.performers(
         conn,
         endpoint,
@@ -541,8 +566,10 @@ def _hot(conn, payload, plugin_dir, stash):
         (),
         q=payload.get("q"),
         missing_only=False,
-        decision=stream_ops.decision_mode(payload),
-        released_before=released_before,
+        decision=None,
+        decision_states=decision_states,
+        release_states=release_states,
+        released_before=None,
     )
     include_library = payload.get("include_library") is True
     performers = []

@@ -529,7 +529,13 @@ export class MultiStringCriterion extends ModifierCriterion<string[]> {
   }
 
   protected getLabelValue(_intl: Intl): string {
-    return this.value.join(", ");
+    // A valued criterion carries codes; its option labels are the words the
+    // checkbox list showed. A criterion whose values are already words (the
+    // gender list) has no labels and passes through.
+    const labels = this.criterionOption.optionLabels ?? {};
+    return this.value
+      .map((value) => (labels[value] ? t(labels[value]) : value))
+      .join(", ");
   }
 
   public isValid(): boolean {

@@ -850,14 +850,17 @@ export function getPerformersData(
       direction: pageState.perfSortDir === "desc" ? "desc" : "asc",
       seed: pageState.perfSeed ?? undefined,
       q: opts.q || undefined,
-      includeUpcoming: base.includeUpcoming,
-      sceneState: base.sceneState,
+      // The release window and the scene state are criteria now; the store
+      // reads them from `criteria` before it aggregates.
       // The library rows have to be present for the library criterion to
       // answer; the mode's own default switch is off for the other modes.
       includeLibrary: mode === "local" ? undefined : true,
       // The criteria (the dialog's, the sidebar's and the quick buttons')
-      // are the store's to apply, before it counts and pages the list.
-      criteria,
+      // are the store's to apply, before it counts and pages the list. An
+      // empty object still says "this read is criteria-driven", so the store
+      // applies the natural release window and scene state instead of the
+      // retired request flags.
+      criteria: criteria ?? {},
     }).then((result) => performersResult(base, result));
   });
 }
@@ -865,6 +868,27 @@ export function getPerformersData(
 const LOCAL_STARS_MODE: PerformerListMode = "local";
 const CO_STARS_MODE: PerformerListMode = "co";
 const HOT_STARS_MODE: PerformerListMode = "hot";
+
+/** An overview module's scene-set criteria, from the page's resolved base. */
+function performerSceneCriteria(
+  base: DiscoverBase
+): Record<string, unknown> {
+  const criteria: Record<string, unknown> = {
+    released: {
+      value: base.includeUpcoming
+        ? ["released", "upcoming"]
+        : ["released"],
+      modifier: "INCLUDES",
+    },
+  };
+  if (base.sceneState !== "normal") {
+    criteria.scene_state = {
+      value: [base.sceneState],
+      modifier: "INCLUDES",
+    };
+  }
+  return criteria;
+}
 
 /** A small ranking window for the overview's module. */
 export function getHotStarsData(
@@ -879,8 +903,7 @@ export function getHotStarsData(
       offset: 0,
       limit,
       q: opts.q || undefined,
-      includeUpcoming: base.includeUpcoming,
-      sceneState: base.sceneState,
+      criteria: performerSceneCriteria(base),
       includeLibrary: includeLibraryOf(base),
     }).then((result) => performersResult(base, result));
   });
@@ -899,8 +922,7 @@ export function getCoStarsData(
       offset: 0,
       limit,
       q: opts.q || undefined,
-      includeUpcoming: base.includeUpcoming,
-      sceneState: base.sceneState,
+      criteria: performerSceneCriteria(base),
       includeLibrary: includeLibraryOf(base),
     }).then((result) => performersResult(base, result));
   });
@@ -923,8 +945,7 @@ export function getLocalStarsData(
       offset: 0,
       limit,
       q: opts.q || undefined,
-      includeUpcoming: base.includeUpcoming,
-      sceneState: base.sceneState,
+      criteria: performerSceneCriteria(base),
     }).then((result) => performersResult(base, result));
   });
 }

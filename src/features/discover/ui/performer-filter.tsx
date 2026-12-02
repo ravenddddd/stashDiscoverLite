@@ -34,6 +34,8 @@ import { DialogRows } from "@/features/entity/state-chooser";
 import {
   AgeSection,
   FavouriteSection,
+  ReleasedSection,
+  SceneStateSection,
   StatusSection,
 } from "./performer-sidebar";
 
@@ -166,7 +168,9 @@ export function usePerformerFilter(props: {
         setFilter={props.onApply}
         onEditFilter={() => openDialog()}
       />
+      <ReleasedSection filter={props.filter} setFilter={props.onApply} />
       <StatusSection filter={props.filter} setFilter={props.onApply} />
+      <SceneStateSection filter={props.filter} setFilter={props.onApply} />
       <FavouriteSection filter={props.filter} setFilter={props.onApply} />
       <SidebarListFilter
         title={genderOption ? criterionName(intl, genderOption) : ""}

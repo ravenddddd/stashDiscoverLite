@@ -588,6 +588,8 @@
   "state.keep": "変更しない",
   "state.ignored": "非表示のみ",
   "state.normal": "通常のシーン",
+  "state.release": "公開状態",
+  "state.sceneState": "シーン状態",
   "state.wanted": "ウォッチのみ",
   "search.advanced": "詳細",
   "search.advanced.all": "すべて",

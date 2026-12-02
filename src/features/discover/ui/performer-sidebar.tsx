@@ -12,6 +12,7 @@ import {
   BooleanCriterion,
   criterionName,
   type CriterionOption,
+  type ModifierCriterionOption,
   NumberCriterion,
 } from "@/native/filter/criterion";
 import type { ListFilterModel } from "@/native/filter/filter";
@@ -33,7 +34,9 @@ import { t } from "@/lib/i18n";
 import { CandidateRows, ChosenRows } from "@/features/entity/state-chooser";
 import type { StateSelection } from "@/features/entity/state-filter-model";
 import {
+  multiValuesOf,
   PerformerListFilterOptions,
+  setMultiValues,
   StatusCriterion,
 } from "../data/performer-filter";
 
@@ -96,6 +99,58 @@ export function StatusSection(props: {
         <CandidateRows selection={selection} onChange={onChange} />
       </div>
     </SidebarSection>
+  );
+}
+
+/** A multi-value scene-set criterion: released/upcoming or scene state. */
+function MultiOptionSection(props: {
+  type: "released" | "scene_state";
+  sectionID: string;
+  filter: ListFilterModel;
+  setFilter: (filter: ListFilterModel) => void;
+}): unknown {
+  const intl = useIntl();
+  const option = optionOf(props.type);
+  const values = new Set(multiValuesOf(props.filter, props.type));
+  const labels = option.optionLabels ?? {};
+  const all = ((option as ModifierCriterionOption).options ?? []) as string[];
+  const toOption = (value: string): Option => ({
+    id: value,
+    label: labels[value] ? t(labels[value]) : value,
+  });
+
+  function write(next: string[]): void {
+    props.setFilter(setMultiValues(props.filter, props.type, next));
+  }
+
+  return (
+    <SidebarListFilter
+      title={criterionName(intl, option)}
+      selected={all.filter((value) => values.has(value)).map(toOption)}
+      candidates={all.filter((value) => !values.has(value)).map(toOption)}
+      singleValue
+      onSelect={(item) => write([...values, item.id])}
+      onUnselect={(item) =>
+        write([...values].filter((value) => value !== item.id))
+      }
+      sectionID={props.sectionID}
+    />
+  );
+}
+
+export function ReleasedSection(props: {
+  filter: ListFilterModel;
+  setFilter: (filter: ListFilterModel) => void;
+}): unknown {
+  return <MultiOptionSection type="released" sectionID="released" {...props} />;
+}
+
+export function SceneStateSection(props: {
+  filter: ListFilterModel;
+  setFilter: (filter: ListFilterModel) => void;
+}): unknown {
+  return (
+    <MultiOptionSection type="scene_state" sectionID="scene_state" {...props} />
   );
 }
 

@@ -139,20 +139,52 @@ describe("the performer filter model", () => {
       modifier: "EQUALS",
       value: "missing",
     });
-    expect(
-      defaultPerformerCriteria({
-        perfGender: "both",
-        perfTrans: true,
-        perfLib: true,
-      })
-    ).toEqual([]);
-    // A list whose rows are all library records never seeds the switch.
+    expect(parsed).toContainEqual({
+      type: "released",
+      modifier: "INCLUDES",
+      value: ["released"],
+    });
+
+    const defaults = defaultPerformerCriteria({
+      perfGender: "both",
+      perfTrans: true,
+      perfLib: true,
+    }).map((value) => JSON.parse(value));
+    // The release window is a criterion even when the rest is natural.
+    expect(defaults).toContainEqual({
+      type: "released",
+      modifier: "INCLUDES",
+      value: ["released"],
+    });
     expect(
       defaultPerformerCriteria(
         { perfGender: "both", perfTrans: true, perfLib: false },
         { libraryLocked: true }
-      )
-    ).toEqual([]);
+      ).map((value) => JSON.parse(value))
+    ).toContainEqual({
+      type: "released",
+      modifier: "INCLUDES",
+      value: ["released"],
+    });
+    expect(
+      defaultPerformerCriteria(
+        { perfGender: "both", perfTrans: true, perfLib: true },
+        { includeUpcoming: true, sceneState: "wanted" }
+      ).map((value) => JSON.parse(value))
+    ).toEqual(
+      expect.arrayContaining([
+        {
+          type: "released",
+          modifier: "INCLUDES",
+          value: ["released", "upcoming"],
+        },
+        {
+          type: "scene_state",
+          modifier: "INCLUDES",
+          value: ["wanted"],
+        },
+      ])
+    );
   });
 
   it("carries the state selection the injected filter writes", () => {

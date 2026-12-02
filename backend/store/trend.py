@@ -6,6 +6,8 @@ refresh of page one replaces the previous ordering, because a rank is an
 observation of one moment, not a property of the row.
 """
 
+import datetime
+
 from . import db, search, shuffle
 
 
@@ -32,7 +34,7 @@ def clear(conn, endpoint):
 
 def _filter_clause(
     missing_only=False, decision=None, released_before=None, q=None,
-    criteria=None,
+    criteria=None, decision_states=None, release_states=None,
 ):
     """The WHERE continuation `page` and `filtered_count` share.
 
@@ -90,7 +92,52 @@ def _filter_clause(
         "  AND i.state = 'ignored')"
     )
     params = []
-    if released_before:
+    if decision_states:
+        allowed = [
+            str(item).strip().lower()
+            for item in decision_states
+            if str(item or "").strip()
+        ]
+        allowed = [
+            state
+            for state in allowed
+            if state in ("normal", "wanted", "ignored")
+        ]
+        if allowed and set(allowed) != {"normal", "wanted", "ignored"}:
+            marks = ",".join("?" for _ in allowed)
+            key = "lower(t.endpoint || ':' || t.scene_id)"
+            clause += (
+                " AND CASE WHEN EXISTS (SELECT 1 FROM decisions d"
+                " WHERE d.key = " + key + " AND d.kind='wanted')"
+                " THEN 'wanted'"
+                " WHEN EXISTS (SELECT 1 FROM decisions d"
+                " WHERE d.key = " + key + " AND d.kind='ignored')"
+                " THEN 'ignored' ELSE 'normal' END IN (" + marks + ")"
+            )
+            params.extend(allowed)
+    if release_states:
+        allowed = [
+            str(item).strip().lower()
+            for item in release_states
+            if str(item or "").strip()
+        ]
+        allowed = [
+            state
+            for state in allowed
+            if state in ("released", "upcoming")
+        ]
+        if allowed and set(allowed) != {"released", "upcoming"}:
+            marks = ",".join("?" for _ in allowed)
+            clause += (
+                " AND EXISTS (SELECT 1 FROM scenes s"
+                " WHERE s.endpoint = t.endpoint AND s.box_scene_id = t.scene_id"
+                " AND CASE WHEN (s.release_date IS NULL OR s.release_date = ''"
+                " OR s.release_date > ?) THEN 'upcoming' ELSE 'released' END"
+                " IN (" + marks + "))"
+            )
+            params.append(datetime.date.today().isoformat())
+            params.extend(allowed)
+    elif released_before:
         clause += (
             " AND EXISTS (SELECT 1 FROM scenes s"
             " WHERE s.endpoint = t.endpoint AND s.box_scene_id = t.scene_id"
@@ -247,7 +294,8 @@ def count(conn, endpoint):
 
 
 def performers(conn, endpoint, limit, genders=(), q=None, missing_only=False,
-               decision=None, released_before=None):
+               decision=None, released_before=None, decision_states=None,
+               release_states=None):
     """The performers in the ranking, by how much of it they carry.
 
     A performer's place is the number of trending scenes they appear in; the
@@ -268,7 +316,12 @@ def performers(conn, endpoint, limit, genders=(), q=None, missing_only=False,
     # browser: the name and the source aliases, one LIKE per term. The scene
     # clause gets no query — its q searches scene fields, not performer names.
     scene_clause, params = _filter_clause(
-        missing_only, decision, released_before, None
+        missing_only,
+        decision,
+        released_before,
+        None,
+        decision_states=decision_states,
+        release_states=release_states,
     )
     performer_clause = ""
     for term in search.terms(q):

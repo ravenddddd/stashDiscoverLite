@@ -503,32 +503,97 @@ def _where(payload):
             " AND s.release_date <= ?"
         )
         params.append(today)
+    # The release window as a set: released is a date up to today, upcoming
+    # is a later date or none. The legacy flag below answers older callers.
+    release_states = payload.get("release_states")
+    if isinstance(release_states, list) and release_states:
+        allowed = [
+            str(item).strip().lower()
+            for item in release_states
+            if str(item or "").strip()
+        ]
+        allowed = [
+            state
+            for state in allowed
+            if state in ("released", "upcoming")
+        ]
+        if allowed and set(allowed) != {"released", "upcoming"}:
+            today = payload.get("today")
+            today = today if isinstance(today, str) and today else _today()
+            marks = ",".join("?" for _ in allowed)
+            clauses.append(
+                "CASE WHEN (s.release_date IS NULL OR s.release_date = ''"
+                " OR s.release_date > ?) THEN 'upcoming' ELSE 'released' END"
+                " IN (" + marks + ")"
+            )
+            params.append(today)
+            params.extend(allowed)
+    elif payload.get("released_only") is True:
+        today = payload.get("today")
+        today = today if isinstance(today, str) and today else _today()
+        clauses.append(
+            "s.release_date IS NOT NULL AND s.release_date <> ''"
+            " AND s.release_date <= ?"
+        )
+        params.append(today)
     if payload.get("missing_only") is True:
         clauses.append(
             "NOT EXISTS (SELECT 1 FROM owned_keys o WHERE o.key = s.stash_key)"
         )
-    if payload.get("include_ignored") is not True:
-        clauses.append(
-            "NOT EXISTS (SELECT 1 FROM decisions d"
-            " WHERE d.kind='ignored' AND d.key = s.stash_key)"
-        )
-    if payload.get("only_wanted") is True:
-        clauses.append(
-            "EXISTS (SELECT 1 FROM decisions d"
-            " WHERE d.kind='wanted' AND d.key = s.stash_key)"
-        )
-    # The "normal" view: neither list, which is what remains once both
-    # intentions are excluded. `only_wanted` above is the opposite question.
-    if payload.get("exclude_wanted") is True:
-        clauses.append(
-            "NOT EXISTS (SELECT 1 FROM decisions d"
-            " WHERE d.kind='wanted' AND d.key = s.stash_key)"
-        )
-    if payload.get("only_ignored") is True:
-        clauses.append(
-            "EXISTS (SELECT 1 FROM decisions d"
-            " WHERE d.kind='ignored' AND d.key = s.stash_key)"
-        )
+    # The scene state as a set: wanted, ignored, or normal when neither
+    # decision. The set is the whole decision filter; the legacy flags below
+    # answer the older callers that send them.
+    states = payload.get("decision_states")
+    allowed_states = []
+    if isinstance(states, list) and states:
+        allowed_states = [
+            str(item).strip().lower()
+            for item in states
+            if str(item or "").strip()
+        ]
+        allowed_states = [
+            state
+            for state in allowed_states
+            if state in ("normal", "wanted", "ignored")
+        ]
+    if allowed_states:
+        if set(allowed_states) != {"normal", "wanted", "ignored"}:
+            marks = ",".join("?" for _ in allowed_states)
+            clauses.append(
+                # Spaced comparison: `catalog.scenes` finds the hidden-ignored
+                # clause by the exact `d.kind='ignored'` text.
+                "CASE WHEN EXISTS (SELECT 1 FROM decisions d"
+                " WHERE d.key = s.stash_key AND d.kind = 'wanted')"
+                " THEN 'wanted'"
+                " WHEN EXISTS (SELECT 1 FROM decisions d"
+                " WHERE d.key = s.stash_key AND d.kind = 'ignored')"
+                " THEN 'ignored' ELSE 'normal' END IN (" + marks + ")"
+            )
+            params.extend(allowed_states)
+    else:
+        if payload.get("include_ignored") is not True:
+            clauses.append(
+                "NOT EXISTS (SELECT 1 FROM decisions d"
+                " WHERE d.kind='ignored' AND d.key = s.stash_key)"
+            )
+        if payload.get("only_wanted") is True:
+            clauses.append(
+                "EXISTS (SELECT 1 FROM decisions d"
+                " WHERE d.kind='wanted' AND d.key = s.stash_key)"
+            )
+        # The "normal" view: neither list, which is what remains once both
+        # intentions are excluded. `only_wanted` above is the opposite
+        # question.
+        if payload.get("exclude_wanted") is True:
+            clauses.append(
+                "NOT EXISTS (SELECT 1 FROM decisions d"
+                " WHERE d.kind='wanted' AND d.key = s.stash_key)"
+            )
+        if payload.get("only_ignored") is True:
+            clauses.append(
+                "EXISTS (SELECT 1 FROM decisions d"
+                " WHERE d.kind='ignored' AND d.key = s.stash_key)"
+            )
     # The filter dialog's criteria. They are local filters over stored rows,
     # so the caller only sends them for a cache-only read; on a source read
     # they would narrow a page the source filled without knowing about them.

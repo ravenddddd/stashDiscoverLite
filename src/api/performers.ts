@@ -28,8 +28,6 @@ export interface PerformerListQuery {
   /** The `random` sort's seed: the same seed keeps the order across pages. */
   seed?: number;
   q?: string;
-  includeUpcoming?: boolean;
-  sceneState?: SceneStateFilter;
   /** `co`: whether the library's own performers may appear as co-stars. */
   includeLibrary?: boolean;
   /** The filter dialog's criteria, as the store's `{type: {value, modifier}}`. */
@@ -81,7 +79,6 @@ export interface PerformerListResult {
 export async function performerList(
   query: PerformerListQuery
 ): Promise<PerformerListResult> {
-  const sceneState = sceneStateQuery(query.sceneState ?? "normal");
   return runPluginOp<PerformerListResult>({
     mode: "store",
     op: "performers.list",
@@ -96,12 +93,7 @@ export async function performerList(
       seed: query.seed,
       q: query.q,
       criteria: query.criteria,
-      include_upcoming: query.includeUpcoming === true,
       include_library: query.includeLibrary === true,
-      only_wanted: sceneState.onlyWanted === true,
-      only_ignored: sceneState.onlyIgnored === true,
-      exclude_wanted: sceneState.excludeWanted === true,
-      include_ignored: sceneState.includeIgnored === true,
     },
   });
 }

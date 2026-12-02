@@ -80,7 +80,10 @@ export type CriterionType =
   | "career_start"
   | "career_end"
   | "death_date"
-  | "death_year";
+  | "death_year"
+  // The scene-set filters, carried as criteria on the performers page.
+  | "released"
+  | "scene_state";
 
 /** The performer filter's gender bucket and its "other genders" switch. */
 export interface IGenderFilterValue {

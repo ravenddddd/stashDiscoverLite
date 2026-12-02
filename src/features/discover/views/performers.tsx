@@ -44,8 +44,12 @@ import {
   genderBucketOf,
   libraryIncludedOf,
   performerFilterFromPage,
+  releasedValuesOf,
+  sceneStateValuesOf,
   setGenderFilter,
   setLibraryFilter,
+  setReleasedValues,
+  setSceneStateValues,
   splitPerformerFilter,
 } from "../data/performer-filter";
 import { usePerformerFilter } from "../ui/performer-filter";
@@ -69,7 +73,7 @@ function PerformerToolbar(props: {
   search: string;
   perPage: number;
   zoom: number;
-  includeUpcoming: boolean;
+  releasedOnly: boolean;
   sceneState: SceneStateFilter;
   filter: PerformerFilter;
   libraryLocked: boolean;
@@ -77,6 +81,8 @@ function PerformerToolbar(props: {
   onGender(gender: PerformerGender): void;
   onTrans(trans: boolean): void;
   onLibrary(lib: boolean): void;
+  onReleasedOnly(only: boolean): void;
+  onSceneState(next: SceneStateFilter): void;
   onZoom(zoom: number): void;
 }): unknown {
   return (
@@ -86,8 +92,8 @@ function PerformerToolbar(props: {
       // The lists are derived from the same scenes, so the scene filters are
       // the reader's to change here too.
       showReleased
-      releasedOnly={!props.includeUpcoming}
-      onReleasedOnly={(only) => pageActions().setIncludeUpcoming?.(!only)}
+      releasedOnly={props.releasedOnly}
+      onReleasedOnly={(only) => props.onReleasedOnly(only)}
       filters={
         <PerformerFilterButtons
           filter={props.filter}
@@ -98,7 +104,7 @@ function PerformerToolbar(props: {
         />
       }
       sceneState={props.sceneState}
-      onSceneState={(next) => pageActions().setSceneState?.(next)}
+      onSceneState={(next) => props.onSceneState(next)}
       sortBy={state.perfSort}
       sortOptions={performerSortOptions()}
       onSortBy={(key) => {
@@ -277,6 +283,12 @@ export function PerformersView(): unknown {
       : { gender: "both" as const, trans: true }),
     lib: libraryIncludedOf(filterModel),
   };
+  const releasedValues = releasedValuesOf(filterModel);
+  const releasedOnly =
+    releasedValues.length === 1 && releasedValues[0] === "released";
+  const sceneStateValues = sceneStateValuesOf(filterModel);
+  const quickSceneState =
+    (sceneStateValues[0] as SceneStateFilter | undefined) ?? "normal";
   const applyFilter = (next: ListFilterModel): void => {
     const page = splitPerformerFilter(next);
     if (page.perPage > 0) dpSetPrefs({ perPage: page.perPage });
@@ -310,6 +322,15 @@ export function PerformersView(): unknown {
     if (!has("library") && defaults.lib === false && source !== "local") {
       next = setLibraryFilter(next, false);
     }
+    if (!has("released")) {
+      next = setReleasedValues(
+        next,
+        includeUpcoming ? ["released", "upcoming"] : ["released"]
+      );
+    }
+    if (!has("scene_state") && sceneState !== "normal") {
+      next = setSceneStateValues(next, [sceneState]);
+    }
     if (next !== filterModel) applyFilter(next);
     // The model is the render's own; the seed runs once when settings land.
   }, [settings]);
@@ -335,8 +356,8 @@ export function PerformersView(): unknown {
       search={state.search}
       perPage={perPage}
       zoom={zoom}
-      includeUpcoming={includeUpcoming}
-      sceneState={sceneState}
+      releasedOnly={releasedOnly}
+      sceneState={quickSceneState}
       filter={filter}
       libraryLocked={source === "local"}
       filterButton={filterKit.button}
@@ -347,6 +368,19 @@ export function PerformersView(): unknown {
         applyFilter(setGenderFilter(filterModel, filter.gender, trans))
       }
       onLibrary={(lib) => applyFilter(setLibraryFilter(filterModel, lib))}
+      onReleasedOnly={(only) =>
+        applyFilter(
+          setReleasedValues(
+            filterModel,
+            only ? ["released"] : ["released", "upcoming"]
+          )
+        )
+      }
+      onSceneState={(next) =>
+        applyFilter(
+          setSceneStateValues(filterModel, next === "normal" ? [] : [next])
+        )
+      }
       onZoom={setZoom}
     />
   );

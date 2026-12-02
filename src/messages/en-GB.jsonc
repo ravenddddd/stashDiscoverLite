@@ -592,6 +592,8 @@
   "state.keep": "Leave unchanged",
   "state.ignored": "Hidden only",
   "state.normal": "Normal scenes",
+  "state.release": "Release status",
+  "state.sceneState": "Scene state",
   "state.wanted": "Wanted only",
   "search.advanced": "Advanced",
   "search.advanced.all": "All",

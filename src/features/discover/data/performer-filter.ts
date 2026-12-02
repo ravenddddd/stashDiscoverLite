@@ -122,6 +122,50 @@ export const GenderCriterionOption = new ModifierCriterionOption({
 });
 
 /**
+ * The two scene-set filters, as multi-value criteria.
+ *
+ * They choose which scenes feed the performer aggregation, not an attribute
+ * of the performer row: released/upcoming for the date window, and
+ * normal/wanted/ignored for the reader's decision. A set of values is a
+ * union; leaving one out is the point of the checkbox list.
+ */
+export const RELEASED_VALUES = ["released", "upcoming"] as const;
+export const SCENE_STATE_VALUES = ["normal", "wanted", "ignored"] as const;
+
+export const ReleasedCriterionOption = new ModifierCriterionOption({
+  messageID: "state.release",
+  ownLabel: "state.release",
+  type: "released",
+  modifierOptions: [CriterionModifier.Includes],
+  defaultModifier: CriterionModifier.Includes,
+  options: [...RELEASED_VALUES],
+  // The two words the toolbar already uses for the release switch.
+  optionLabels: {
+    released: "released.hidden",
+    upcoming: "released.shown",
+  },
+  makeCriterion: (option) =>
+    new MultiStringCriterion(option as ModifierCriterionOption),
+});
+
+export const SceneStateCriterionOption = new ModifierCriterionOption({
+  messageID: "state.sceneState",
+  ownLabel: "state.sceneState",
+  type: "scene_state",
+  modifierOptions: [CriterionModifier.Includes],
+  defaultModifier: CriterionModifier.Includes,
+  options: [...SCENE_STATE_VALUES],
+  // The state button's own three words.
+  optionLabels: {
+    normal: "state.normal",
+    wanted: "state.wanted",
+    ignored: "state.ignored",
+  },
+  makeCriterion: (option) =>
+    new MultiStringCriterion(option as ModifierCriterionOption),
+});
+
+/**
  * The state field as a criterion, with the same selection the injected filter
  * writes into native Stash: a presence question ((Any)/(None)) or values to
  * include and exclude, anded together. The chip and the card's rows are the
@@ -230,6 +274,8 @@ export const StatusCriterionOption = new CriterionOption({
 export const PerformerListFilterOptions = new ListFilterOptions("name", [
   createStringCriterionOption("name"),
   createStringCriterionOption("aliases"),
+  ReleasedCriterionOption,
+  SceneStateCriterionOption,
   createStringCriterionOption("disambiguation"),
   CountryCriterionOption,
   createNullableNumberCriterionOption("height_cm", "height"),
@@ -335,7 +381,11 @@ export function libraryIncludedOf(model: ListFilterModel): boolean {
  */
 export function defaultPerformerCriteria(
   settings: Record<string, unknown> | null | undefined,
-  options: { libraryLocked?: boolean } = {}
+  options: {
+    libraryLocked?: boolean;
+    includeUpcoming?: boolean;
+    sceneState?: string;
+  } = {}
 ): string[] {
   const defaults = defaultPerformerFilter(settings);
   let model = new ListFilterModel(PerformerListFilterOptions);
@@ -345,7 +395,67 @@ export function defaultPerformerCriteria(
   if (!options.libraryLocked) {
     model = setLibraryFilter(model, defaults.lib);
   }
+  // The release window is a criterion like any other: released-only is the
+  // natural state, both values is "show upcoming too". Normal is the natural
+  // scene state, so it is left out; a wanted/hidden pick is written in.
+  model = setReleasedValues(
+    model,
+    options.includeUpcoming === true ? ["released", "upcoming"] : ["released"]
+  );
+  if (options.sceneState && options.sceneState !== "normal") {
+    model = setSceneStateValues(model, [options.sceneState]);
+  }
   return splitPerformerFilter(model).criteria;
+}
+
+/** The values a multi-value criterion currently holds. */
+export function multiValuesOf(model: ListFilterModel, type: string): string[] {
+  const criterion = model.criteria.find(
+    (entry) => entry.criterionOption.type === type
+  ) as MultiStringCriterion | undefined;
+  return criterion?.value ?? [];
+}
+
+/** The model with a multi-value criterion set, or removed when empty. */
+export function setMultiValues(
+  model: ListFilterModel,
+  type: "released" | "scene_state",
+  values: string[]
+): ListFilterModel {
+  const next = model.clone();
+  const rest = next.criteria.filter(
+    (criterion) => criterion.criterionOption.type !== type
+  );
+  if (!values.length) {
+    next.criteria = rest;
+    return next;
+  }
+  const criterion = next.makeCriterion(type) as MultiStringCriterion;
+  criterion.value = [...values];
+  next.criteria = [...rest, criterion];
+  return next;
+}
+
+export function releasedValuesOf(model: ListFilterModel): string[] {
+  return multiValuesOf(model, "released");
+}
+
+export function setReleasedValues(
+  model: ListFilterModel,
+  values: string[]
+): ListFilterModel {
+  return setMultiValues(model, "released", values);
+}
+
+export function sceneStateValuesOf(model: ListFilterModel): string[] {
+  return multiValuesOf(model, "scene_state");
+}
+
+export function setSceneStateValues(
+  model: ListFilterModel,
+  values: string[]
+): ListFilterModel {
+  return setMultiValues(model, "scene_state", values);
 }
 
 /** The model with the library criterion set from the quick button. */

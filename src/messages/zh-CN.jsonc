@@ -588,6 +588,8 @@
   "state.keep": "保持不变",
   "state.ignored": "只看隐藏",
   "state.normal": "正常影片",
+  "state.release": "发布状态",
+  "state.sceneState": "场景状态",
   "state.wanted": "只看想看",
   "search.advanced": "高级",
   "search.advanced.all": "全部",

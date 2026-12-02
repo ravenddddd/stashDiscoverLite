@@ -220,13 +220,22 @@ class PerformerListTest(unittest.TestCase):
         stash = FakeStash([entity("1", "p1", "Alice")])
         # Released only and inside the recent window: s2 (future) and s3
         # (before the cutoff) do not count.
-        result = self.run_op({"mode": "local"}, stash)
-        self.assertEqual(result["performers"][0]["scene_count"], 1)
-        # Upcoming scenes count when the toolbar asks for them; the window
-        # still bounds the list.
+        released = {
+            "released": {"value": ["released"], "modifier": "INCLUDES"}
+        }
         result = self.run_op(
-            {"mode": "local", "include_upcoming": True}, stash
+            {"mode": "local", "criteria": released}, stash
         )
+        self.assertEqual(result["performers"][0]["scene_count"], 1)
+        # Upcoming scenes count when the criterion asks for them; the window
+        # still bounds the list.
+        both = {
+            "released": {
+                "value": ["released", "upcoming"],
+                "modifier": "INCLUDES",
+            }
+        }
+        result = self.run_op({"mode": "local", "criteria": both}, stash)
         self.assertEqual(result["performers"][0]["scene_count"], 2)
 
     def test_owned_scenes_are_missing_only(self):
@@ -394,10 +403,19 @@ class PerformerListTest(unittest.TestCase):
             scene("s2", days_ahead(10), ["p1", "p3"]),
         )
         stash = FakeStash([entity("1", "p1", "Alice")])
-        result = self.run_op({"mode": "co"}, stash)
+        released = {
+            "released": {"value": ["released"], "modifier": "INCLUDES"}
+        }
+        result = self.run_op({"mode": "co", "criteria": released}, stash)
         self.assertEqual([row["id"] for row in result["performers"]], ["p2"])
+        both = {
+            "released": {
+                "value": ["released", "upcoming"],
+                "modifier": "INCLUDES",
+            }
+        }
         upcoming = self.run_op(
-            {"mode": "co", "include_upcoming": True}, stash
+            {"mode": "co", "criteria": both}, stash
         )
         self.assertEqual(
             sorted(row["id"] for row in upcoming["performers"]),
@@ -989,6 +1007,77 @@ class PerformerListTest(unittest.TestCase):
             FakeStash(),
         )
         self.assertNotIn("ethnicity", result["performers"][0])
+
+    def test_the_released_criterion_chooses_the_window(self):
+        self.upsert(
+            scene("s1", days_ago(1), ["p1"]),
+            scene("s2", days_ahead(5), ["p2"]),
+            scene("s3", "", ["p3"]),
+        )
+
+        def ids(values):
+            result = self.run_op(
+                {
+                    "mode": "cached",
+                    "include_library": True,
+                    "criteria": {
+                        "released": {
+                            "value": values,
+                            "modifier": "INCLUDES",
+                        }
+                    },
+                },
+                FakeStash(),
+            )
+            return [row["id"] for row in result["performers"]]
+
+        self.assertEqual(ids(["released"]), ["p1"])
+        # A row with no date is not released yet, so it is upcoming too.
+        self.assertEqual(sorted(ids(["upcoming"])), ["p2", "p3"])
+        self.assertEqual(sorted(ids(["released", "upcoming"])), ["p1", "p2", "p3"])
+
+    def test_the_scene_state_criterion_chooses_a_union(self):
+        self.upsert(
+            scene("s1", days_ago(1), ["p1"]),
+            scene("s2", days_ago(2), ["p2"]),
+            scene("s3", days_ago(3), ["p3"]),
+        )
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            conn.executemany(
+                "INSERT INTO decisions(kind, key, created_at) VALUES(?, ?, ?)",
+                [
+                    ("wanted", "{}:s1".format(ENDPOINT), 1),
+                    ("ignored", "{}:s2".format(ENDPOINT), 1),
+                ],
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        def ids(values):
+            result = self.run_op(
+                {
+                    "mode": "cached",
+                    "include_library": True,
+                    "criteria": {
+                        "scene_state": {
+                            "value": values,
+                            "modifier": "INCLUDES",
+                        }
+                    },
+                },
+                FakeStash(),
+            )
+            return sorted(row["id"] for row in result["performers"])
+
+        self.assertEqual(ids(["normal"]), ["p3"])
+        self.assertEqual(ids(["wanted"]), ["p1"])
+        self.assertEqual(ids(["ignored"]), ["p2"])
+        self.assertEqual(ids(["normal", "wanted"]), ["p1", "p3"])
+        self.assertEqual(ids(["normal", "ignored"]), ["p2", "p3"])
+        self.assertEqual(ids(["wanted", "ignored"]), ["p1", "p2"])
+        self.assertEqual(ids(["normal", "wanted", "ignored"]), ["p1", "p2", "p3"])
 
     def test_the_source_profile_sorts(self):
         self.upsert(

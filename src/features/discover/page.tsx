@@ -34,6 +34,8 @@ import { syncStickyEnv } from "@/features/discover/sticky";
 import { syncIfDue } from "./data/live";
 import { defaultPerformerCriteria } from "./data/performer-filter";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
+import { effectiveIncludeUpcoming } from "@/config/released-preference";
+import { effectiveSceneState } from "@/config/scene-state";
 import { pageFromSearch, withPageParam, withSourceParam } from "@/lib/url";
 import { ensureData, refreshDatasets, viewDataKeys } from "./page-data";
 import {
@@ -926,8 +928,11 @@ export function setPerformerMode(mode: PerformerSource): void {
   _dp.perfSource = mode;
   _dp.page = 1;
   _dp.search = "";
-  _dp.criteria = defaultPerformerCriteria(pluginSettingsSnapshot(), {
+  const settings = pluginSettingsSnapshot();
+  _dp.criteria = defaultPerformerCriteria(settings, {
     libraryLocked: mode === "local",
+    includeUpcoming: effectiveIncludeUpcoming(null, settings),
+    sceneState: effectiveSceneState(null, settings),
   });
   // The old quick-filter parameters are no longer the buttons' state, but an
   // address may still carry them; the new list starts without them too.

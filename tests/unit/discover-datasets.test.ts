@@ -767,7 +767,7 @@ describe("getPerformersData", () => {
       expect.objectContaining({
         mode: "co",
         includeLibrary: true,
-        criteria: undefined,
+        criteria: {},
       })
     );
     expect(result.performers[0]).toMatchObject({
@@ -796,7 +796,7 @@ describe("getPerformersData", () => {
         mode: "hot",
         limit: 40,
         includeLibrary: true,
-        criteria: undefined,
+        criteria: {},
       })
     );
   });
