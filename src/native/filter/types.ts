@@ -66,7 +66,21 @@ export type CriterionType =
   | "stash_id"
   | "filter_favorites"
   | "status"
-  | "gender";
+  | "gender"
+  // The source profile's page-only fields (the crawl stores them with scenes).
+  | "disambiguation"
+  | "ethnicity"
+  | "hair_color"
+  | "eye_color"
+  | "measurements"
+  | "fake_tits"
+  | "tattoos"
+  | "piercings"
+  | "height_cm"
+  | "career_start"
+  | "career_end"
+  | "death_date"
+  | "death_year";
 
 /** The performer filter's gender bucket and its "other genders" switch. */
 export interface IGenderFilterValue {

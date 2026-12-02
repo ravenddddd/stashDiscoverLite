@@ -13,6 +13,7 @@ import {
   BooleanCriterionOption,
   CountryCriterionOption,
   createDateCriterionOption,
+  createNullableNumberCriterionOption,
   createNumberCriterionOption,
   createStringCriterionOption,
   ModifierCriterionOption,
@@ -115,18 +116,37 @@ export const GenderCriterionOption = new ModifierCriterionOption({
 /**
  * The performer list's criteria.
  *
- * Name, country, birth date and the catalog's work count are Stash's own
- * filter words; gender and library are the native criteria. The scene
- * filter's entity pickers do not apply here — a performer row carries no
- * studio or tag list of its own in this store.
+ * The first block is Stash's card-field set; the second is the source
+ * profile's page-only fields, which the crawl stores with every scene (see
+ * `backend/services/queries.py`). Their names, option types and modifiers
+ * mirror `models/list-filter/performers.ts` in native Stash: the enum-backed
+ * strings are title-cased, measurements and body modifications are composed
+ * the way Stash composes them, career start/end stay date criteria even
+ * though the source only knows the year, and height keeps the `height`
+ * message id over a `height_cm` value. The scene filter's entity pickers do
+ * not apply here — a performer row carries no studio or tag list of its own
+ * in this store.
  */
 export const PerformerListFilterOptions = new ListFilterOptions("name", [
   createStringCriterionOption("name"),
   createStringCriterionOption("aliases"),
+  createStringCriterionOption("disambiguation"),
   CountryCriterionOption,
-  createDateCriterionOption("birthdate"),
+  createNullableNumberCriterionOption("height_cm", "height"),
   createNumberCriterionOption("birth_year"),
+  createNumberCriterionOption("death_year"),
   createNumberCriterionOption("age"),
+  createStringCriterionOption("ethnicity"),
+  createStringCriterionOption("hair_color"),
+  createStringCriterionOption("eye_color"),
+  createStringCriterionOption("measurements"),
+  createStringCriterionOption("fake_tits"),
+  createStringCriterionOption("tattoos"),
+  createStringCriterionOption("piercings"),
+  createDateCriterionOption("birthdate"),
+  createDateCriterionOption("death_date"),
+  createDateCriterionOption("career_start"),
+  createDateCriterionOption("career_end"),
   createNumberCriterionOption("scene_count"),
   new BooleanCriterionOption("favourite", "filter_favorites"),
   createStringCriterionOption("stash_id"),

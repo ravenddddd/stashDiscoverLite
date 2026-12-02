@@ -27,10 +27,22 @@ EXTRA_KEYS = (
     "breast_type",
     "career_start_year",
     "career_end_year",
+    "death_date",
     "disambiguation",
     "tattoos",
     "piercings",
 )
+
+# stash-box spells these as enums ("MIDDLE_EASTERN"); Stash shows and filters
+# on the title-cased form ("Middle Eastern"), so the stored value matches.
+DISPLAY_KEYS = ("ethnicity", "hair_color", "eye_color", "breast_type")
+
+
+def display(value):
+    """An enum spelling as native Stash stores and shows it."""
+    if not isinstance(value, str) or not value.strip():
+        return value
+    return value.replace("_", " ").strip().lower().title()
 
 
 def _basics(row):
@@ -57,11 +69,13 @@ def extras_of(data):
     Shared by the page's own fetch and the crawl's inline selection, so both
     write the same JSON shape.
     """
-    return {
-        key: data.get(key)
-        for key in EXTRA_KEYS
-        if data.get(key) not in (None, "")
-    }
+    extra = {}
+    for key in EXTRA_KEYS:
+        value = data.get(key)
+        if value in (None, ""):
+            continue
+        extra[key] = display(value) if key in DISPLAY_KEYS else value
+    return extra
 
 
 def load(conn, endpoint, performer_id):

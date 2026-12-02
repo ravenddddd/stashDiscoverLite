@@ -82,6 +82,7 @@ def catalog_rows(page):
                 "breast_type": performer.get("breast_type"),
                 "career_start_year": performer.get("career_start_year"),
                 "career_end_year": performer.get("career_end_year"),
+                "death_date": performer.get("death_date"),
                 "tattoos": performer.get("tattoos") or [],
                 "piercings": performer.get("piercings") or [],
             })

@@ -572,17 +572,27 @@ export class OptionCriterion extends StringCriterion {
 
 export class NumberCriterionOption extends ModifierCriterionOption {
   constructor(messageID: string, value: CriterionType, mandatory: boolean) {
-    const modifierOptions: CriterionModifierValue[] = [
-      CriterionModifier.Equals,
-      CriterionModifier.NotEquals,
-      CriterionModifier.GreaterThan,
-      CriterionModifier.LessThan,
-      CriterionModifier.Between,
-      CriterionModifier.NotBetween,
-    ];
-    if (!mandatory) {
-      modifierOptions.push(CriterionModifier.IsNull, CriterionModifier.NotNull);
-    }
+    // The order is Stash's own: a nullable number puts its null modifiers
+    // between the comparisons and the range, a mandatory one has none.
+    const modifierOptions: CriterionModifierValue[] = mandatory
+      ? [
+          CriterionModifier.Equals,
+          CriterionModifier.NotEquals,
+          CriterionModifier.GreaterThan,
+          CriterionModifier.LessThan,
+          CriterionModifier.Between,
+          CriterionModifier.NotBetween,
+        ]
+      : [
+          CriterionModifier.Equals,
+          CriterionModifier.NotEquals,
+          CriterionModifier.GreaterThan,
+          CriterionModifier.LessThan,
+          CriterionModifier.IsNull,
+          CriterionModifier.NotNull,
+          CriterionModifier.Between,
+          CriterionModifier.NotBetween,
+        ];
 
     super({
       messageID,
@@ -600,6 +610,14 @@ export function createNumberCriterionOption(
   messageID?: string
 ) {
   return new NumberCriterionOption(messageID ?? value, value, true);
+}
+
+/** Stash's ordinary number criterion: the null modifiers as well. */
+export function createNullableNumberCriterionOption(
+  value: CriterionType,
+  messageID?: string
+) {
+  return new NumberCriterionOption(messageID ?? value, value, false);
 }
 
 export class DurationCriterionOption extends NumberCriterionOption {

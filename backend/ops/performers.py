@@ -25,6 +25,41 @@ DEFAULT_LIMIT = 40
 MAX_LIMIT = 500
 DEFAULT_RECENT_DAYS = 30
 
+# The filter dialog's criteria that read the source profile rather than the
+# card fields. They are attached to the rows only while the filter runs: the
+# reader's cards do not show them, so the wire answer stays the card shape.
+PROFILE_CRITERIA = frozenset({
+    "disambiguation",
+    "ethnicity",
+    "hair_color",
+    "eye_color",
+    "measurements",
+    "fake_tits",
+    "tattoos",
+    "piercings",
+    "height_cm",
+    "career_start",
+    "career_end",
+    "death_date",
+    "death_year",
+})
+
+PROFILE_ROW_KEYS = (
+    "disambiguation",
+    "ethnicity",
+    "hair_color",
+    "eye_color",
+    "measurements",
+    "fake_tits",
+    "tattoos",
+    "piercings",
+    "height_cm",
+    "career_start",
+    "career_end",
+    "death_date",
+    "death_year",
+)
+
 
 def _positive_int(value, default):
     try:
@@ -119,6 +154,98 @@ def _ordered(rows, sort, direction):
             key=lambda row: (row["scene_count"], row["newest"], row["id"]),
             reverse=reverse,
         )
+    return rows
+
+
+def _display(value):
+    """An enum spelling as native Stash stores and shows it."""
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    return value.replace("_", " ").strip().lower().title()
+
+
+def _measurements(data):
+    """The native measurements string, e.g. ``86D-58-85``."""
+    band = data.get("band_size")
+    cup = data.get("cup_size")
+    waist = data.get("waist_size")
+    hip = data.get("hip_size")
+    if band is None or cup is None or waist is None or hip is None:
+        return ""
+    return "{}{}-{}-{}".format(band, cup, waist, hip)
+
+
+def _body_mods(values):
+    """Tattoos/piercings as native Stash composes them: ``arm, x; back``."""
+    if not isinstance(values, list):
+        return ""
+    parts = []
+    for item in values:
+        if not isinstance(item, dict):
+            continue
+        location = str(item.get("location") or "").strip()
+        description = str(item.get("description") or "").strip()
+        if location and description:
+            parts.append("{}, {}".format(location, description))
+        elif location:
+            parts.append(location)
+    return "; ".join(parts)
+
+
+def _year_of(value):
+    """The first four digits of a date, or None."""
+    text = str(value or "")
+    if len(text) >= 4 and text[:4].isdigit():
+        return int(text[:4])
+    return None
+
+
+def _profile_payload(data):
+    """One stored profile as the filter criteria's row fields."""
+    return {
+        "disambiguation": str(data.get("disambiguation") or ""),
+        "ethnicity": _display(data.get("ethnicity")),
+        "hair_color": _display(data.get("hair_color")),
+        "eye_color": _display(data.get("eye_color")),
+        "measurements": _measurements(data),
+        "fake_tits": _display(data.get("breast_type")),
+        "tattoos": _body_mods(data.get("tattoos")),
+        "piercings": _body_mods(data.get("piercings")),
+        "height_cm": data.get("height"),
+        "career_start": data.get("career_start_year"),
+        "career_end": data.get("career_end_year"),
+        "death_date": str(data.get("death_date") or ""),
+        "death_year": _year_of(data.get("death_date")),
+    }
+
+
+def _attach_profile_fields(conn, endpoint, rows):
+    """Put the stored profile fields on the rows for the criteria pass.
+
+    All modes build rows from different sources (the follow list, the co
+    aggregation, the ranking, the catalog); this merges the one profile cache
+    they share, so a criterion answers the same way whichever list it filters.
+    """
+    ids = [str(row.get("id") or "") for row in rows if row.get("id")]
+    if not ids:
+        return rows
+    stored = {}
+    for start in range(0, len(ids), 900):
+        chunk = ids[start:start + 900]
+        marks = ",".join("?" for _ in chunk)
+        for box_id, text in conn.execute(
+            "SELECT box_performer_id, profile_json FROM box_performers"
+            " WHERE endpoint=? AND box_performer_id IN ({})".format(marks),
+            [endpoint, *chunk],
+        ):
+            try:
+                data = json.loads(text or "{}")
+            except ValueError:
+                data = {}
+            if isinstance(data, dict):
+                stored[box_id] = data
+    for row in rows:
+        row.update(_profile_payload(stored.get(str(row.get("id") or ""), {})))
     return rows
 
 
@@ -595,10 +722,20 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
             endpoint,
             [row["id"] for row in rows],
         )
+    profiles_attached = False
+    if isinstance(criteria, dict) and PROFILE_CRITERIA.intersection(criteria):
+        _attach_profile_fields(conn, endpoint, rows)
+        profiles_attached = True
     if isinstance(criteria, dict) and criteria:
         from ..store import performer_criteria
 
         rows = performer_criteria.filter_rows(rows, criteria, works)
+        if profiles_attached:
+            # The card answer stays the card shape; the extra fields are the
+            # filter's own.
+            for row in rows:
+                for key in PROFILE_ROW_KEYS:
+                    row.pop(key, None)
     sort = str(payload.get("sort") or "").strip().lower()
     direction = str(payload.get("direction") or "").strip().lower()
     if mode == "hot" and sort in ("", "default"):

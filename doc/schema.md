@@ -151,8 +151,8 @@ a deeper append does not.
 ### box_performers.profile_json (v21)
 
 The card fields and the performer page's extra fields (ethnicity, colours,
-height, band/cup/waist/hip, breast type, career years, tattoos, piercings,
-disambiguation) are refreshed by every scene crawl. `SCENE_FIELDS` selects
+height, band/cup/waist/hip, breast type, career years, death date, tattoos,
+piercings, disambiguation) are refreshed by every scene crawl. `SCENE_FIELDS` selects
 `PERFORMER_FIELDS` inside each scene's performer block, and `catalog.upsert`
 writes the extras as one JSON column with `profile_at`; the `profile_seen`
 marker says the query asked for them, so an empty profile is still a fresh

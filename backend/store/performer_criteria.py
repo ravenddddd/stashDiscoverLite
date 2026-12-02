@@ -78,8 +78,56 @@ def _date(value, entry):
     return True
 
 
+def _year_date(value, entry):
+    """A date criterion over a year-precision value (career start/end).
+
+    stash-box gives these as years while native Stash stores a fuzzy date.
+    The comparison is on the year the criterion names, which is the precision
+    the source can answer; a missing year is null, as the native criterion's
+    IS_NULL/NOT_NULL expect.
+    """
+    modifier = str(entry.get("modifier") or "EQUALS").upper()
+    if modifier == "IS_NULL":
+        return value in (None, "")
+    if modifier == "NOT_NULL":
+        return value not in (None, "")
+    year = _year_of_value(value)
+    target = _year_of_value(entry.get("value"))
+    target2 = _year_of_value(entry.get("value2"))
+    if year is None or target is None:
+        return modifier == "NOT_EQUALS"
+    if modifier == "EQUALS":
+        return year == target
+    if modifier == "NOT_EQUALS":
+        return year != target
+    if modifier == "GREATER_THAN":
+        return year > target
+    if modifier == "LESS_THAN":
+        return year < target
+    if modifier in ("BETWEEN", "NOT_BETWEEN"):
+        if target2 is None:
+            return modifier == "NOT_BETWEEN"
+        inside = target <= year <= target2
+        return inside if modifier == "BETWEEN" else not inside
+    return True
+
+
+def _year_of_value(value):
+    """The first four digits of a year or fuzzy date, or None."""
+    if isinstance(value, (int, float)):
+        return int(value) if value > 0 else None
+    text = str(value or "").strip()
+    if len(text) >= 4 and text[:4].isdigit():
+        return int(text[:4])
+    return None
+
+
 def _number(value, entry):
     modifier = str(entry.get("modifier") or "EQUALS").upper()
+    if modifier == "IS_NULL":
+        return value in (None, "")
+    if modifier == "NOT_NULL":
+        return value not in (None, "")
     number = float(value or 0)
     try:
         target = float(entry.get("value") or 0)
@@ -124,6 +172,29 @@ def filter_rows(rows, criteria, works=None):
             )
         elif name == "birthdate":
             checks.append(lambda row, e=entry: _date(row.get("birth_date"), e))
+        elif name in (
+            "disambiguation",
+            "ethnicity",
+            "hair_color",
+            "eye_color",
+            "measurements",
+            "fake_tits",
+            "tattoos",
+            "piercings",
+        ):
+            checks.append(
+                lambda row, n=name, e=entry: _text(row.get(n), e)
+            )
+        elif name in ("height_cm", "death_year"):
+            checks.append(
+                lambda row, n=name, e=entry: _number(row.get(n), e)
+            )
+        elif name in ("career_start", "career_end"):
+            checks.append(
+                lambda row, n=name, e=entry: _year_date(row.get(n), e)
+            )
+        elif name == "death_date":
+            checks.append(lambda row, e=entry: _date(row.get("death_date"), e))
         elif name == "scene_count":
             checks.append(
                 lambda row, e=entry: _number(works.get(row.get("id"), 0), e)

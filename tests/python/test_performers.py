@@ -6,6 +6,7 @@ window, with the scene filters the films list uses, ordered and paged here.
 """
 
 import datetime
+import json
 import pathlib
 import sqlite3
 import sys
@@ -161,6 +162,19 @@ class PerformerListTest(unittest.TestCase):
         conn = db.connect(db.db_path(self.dir))
         try:
             catalog.upsert(conn, {"endpoint": ENDPOINT, "scenes": list(scenes)})
+        finally:
+            conn.close()
+
+    def set_profile(self, box_id, **fields):
+        """Write one performer's stored profile, as a crawl would."""
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            conn.execute(
+                "UPDATE box_performers SET profile_json=?"
+                " WHERE endpoint=? AND box_performer_id=?",
+                (json.dumps(fields), ENDPOINT, box_id),
+            )
+            conn.commit()
         finally:
             conn.close()
 
@@ -880,6 +894,101 @@ class PerformerListTest(unittest.TestCase):
             stash,
         )
         self.assertEqual(ignored["performers"], [])
+
+    def test_the_source_profile_criteria(self):
+        self.upsert(
+            scene("s1", days_ago(1), ["p1"]),
+            scene("s2", days_ago(2), ["p2"]),
+        )
+        self.set_profile(
+            "p1",
+            ethnicity="ASIAN",
+            hair_color="BLACK",
+            eye_color="BROWN",
+            height=156,
+            band_size=86,
+            cup_size="D",
+            waist_size=58,
+            hip_size=85,
+            breast_type="NATURAL",
+            career_start_year=2010,
+            career_end_year=2015,
+            disambiguation="the one",
+            tattoos=[{"location": "arm", "description": "x"}],
+            piercings=[],
+        )
+        self.set_profile("p2", death_date="2020-05-01")
+
+        def ids(criteria):
+            result = self.run_op(
+                {
+                    "mode": "cached",
+                    "include_library": True,
+                    "criteria": criteria,
+                },
+                FakeStash(),
+            )
+            return [row["id"] for row in result["performers"]]
+
+        # The enum spelling is stored title-cased, as native Stash stores it.
+        self.assertEqual(
+            ids({"ethnicity": {"value": "Asian", "modifier": "EQUALS"}}),
+            ["p1"],
+        )
+        self.assertEqual(
+            ids({"height_cm": {"value": 150, "modifier": "GREATER_THAN"}}),
+            ["p1"],
+        )
+        # The composition is native's: band+cup-waist-hip, and body mods
+        # joined as "location, description".
+        self.assertEqual(
+            ids({"measurements": {"value": "86D-58-85", "modifier": "EQUALS"}}),
+            ["p1"],
+        )
+        self.assertEqual(
+            ids({"tattoos": {"value": "arm", "modifier": "INCLUDES"}}),
+            ["p1"],
+        )
+        self.assertEqual(
+            ids({"fake_tits": {"value": "Natural", "modifier": "EQUALS"}}),
+            ["p1"],
+        )
+        self.assertEqual(
+            ids({
+                "career_start": {
+                    "value": "2005-01-01",
+                    "value2": "2012-12-31",
+                    "modifier": "BETWEEN",
+                }
+            }),
+            ["p1"],
+        )
+        self.assertEqual(
+            ids({"disambiguation": {"value": "one", "modifier": "INCLUDES"}}),
+            ["p1"],
+        )
+        self.assertEqual(
+            ids({"death_date": {"modifier": "NOT_NULL"}}),
+            ["p2"],
+        )
+        self.assertEqual(
+            ids({"death_year": {"value": 2020, "modifier": "EQUALS"}}),
+            ["p2"],
+        )
+        self.assertEqual(
+            ids({"piercings": {"modifier": "IS_NULL"}}),
+            ["p1", "p2"],
+        )
+        # The filter's own fields do not leak into the card answer.
+        result = self.run_op(
+            {
+                "mode": "cached",
+                "include_library": True,
+                "criteria": {"height_cm": {"value": 1, "modifier": "GREATER_THAN"}},
+            },
+            FakeStash(),
+        )
+        self.assertNotIn("ethnicity", result["performers"][0])
 
     def test_unknown_mode_is_an_error(self):
         with self.assertRaises(ValueError):

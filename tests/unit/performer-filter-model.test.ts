@@ -11,12 +11,17 @@ import {
   genderBucketOf,
   genderValuesOf,
   libraryIncludedOf,
+  PerformerListFilterOptions,
   performerFilterFromPage,
   performerFilterInput,
   setGenderFilter,
   setLibraryFilter,
   splitPerformerFilter,
 } from "@/features/discover/data/performer-filter";
+import {
+  DateCriterionOption,
+  NumberCriterionOption,
+} from "@/native/filter/criterion";
 
 setLocale("");
 
@@ -48,6 +53,73 @@ describe("the performer filter model", () => {
       name: { value: "ali", modifier: "INCLUDES" },
     });
     expect(performerFilterInput([])).toBeUndefined();
+  });
+
+  it("offers the source profile's criteria in native Stash's shapes", () => {
+    const options = PerformerListFilterOptions.criterionOptions;
+    const types = options.map((option) => option.type);
+    for (const type of [
+      "disambiguation",
+      "ethnicity",
+      "hair_color",
+      "eye_color",
+      "measurements",
+      "fake_tits",
+      "tattoos",
+      "piercings",
+      "height_cm",
+      "career_start",
+      "career_end",
+      "death_date",
+      "death_year",
+    ]) {
+      expect(types).toContain(type);
+    }
+
+    // Native draws height under the "height" message id and gives a plain
+    // number criterion the null modifiers.
+    const height = options.find((option) => option.type === "height_cm");
+    expect(height?.messageID).toBe("height");
+    expect(height).toBeInstanceOf(NumberCriterionOption);
+    if (height instanceof NumberCriterionOption) {
+      expect(height.modifierOptions).toContain("IS_NULL");
+    }
+
+    const career = options.find((option) => option.type === "career_start");
+    expect(career).toBeInstanceOf(DateCriterionOption);
+  });
+
+  it("carries the profile criteria in the request the store reads", () => {
+    const criteria = [
+      JSON.stringify({
+        type: "ethnicity",
+        modifier: "EQUALS",
+        value: "Asian",
+      }),
+      JSON.stringify({
+        type: "height_cm",
+        modifier: "GREATER_THAN",
+        value: 150,
+      }),
+      JSON.stringify({
+        type: "career_start",
+        modifier: "BETWEEN",
+        value: { value: "2005-01-01", value2: "2012-12-31" },
+      }),
+    ];
+    expect(performerFilterInput(criteria)).toEqual({
+      ethnicity: { value: "Asian", modifier: "EQUALS" },
+      height_cm: {
+        value: 150,
+        value2: undefined,
+        modifier: "GREATER_THAN",
+      },
+      career_start: {
+        value: "2005-01-01",
+        value2: "2012-12-31",
+        modifier: "BETWEEN",
+      },
+    });
   });
 
   it("maps the quick buttons' bucket to the gender criterion", () => {
