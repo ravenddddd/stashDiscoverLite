@@ -37,7 +37,17 @@ recreates the schema**. There is no data migration and no backfill.
 | `trailer_url` (v32) | the preview mp4 the last shot fetch discovered |
 | `shots_cache` (v33) | the rule's cache policy (`auto` / `always`), so a cached read knows whether the URLs are browser-loadable |
 
-Indexes: `(endpoint, release_date DESC)`, `(stash_key)`.
+Indexes: `(endpoint, release_date DESC)`, `(stash_key)`, and since v45
+`(endpoint, box_scene_id, release_date, studio_id)` (`scenes_list_cover`).
+The last one is not for filtering: the performers page aggregates every stored
+scene through its links and needs only `release_date` and `studio_id`
+(`cached_performers`, the co-stars list). The primary key alone would read the
+whole row — details, the JSON lists — once per link, and whether the planner
+chooses that path depends on statistics that the sampled `PRAGMA optimize`
+can leave years out of date. Covering those columns keeps the join on index
+pages and gives the planner a scenes-side path regardless of the row counts;
+v45 therefore also runs one full `ANALYZE`, and `Sync`/`Scan` refresh the
+statistics after a pass that wrote rows.
 
 There is no `feed` column since v22: "new releases of the people I follow" is
 a read (a date window plus the subscribed entities' box ids), not a mark on

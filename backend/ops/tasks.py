@@ -253,6 +253,15 @@ def sync(conn, ctx):
         sync_state.mark(conn, LAST_PASS_KEY, now)
         # The same numbers this pass logs, kept for the settings page.
         sync_summary.record(conn, ran, pages, upserted, now)
+    # The planner's statistics follow the bulk write. The per-page `optimize`
+    # is sampled and leaves a table it considers small at its old row count —
+    # a stale count is what sends the performers aggregation down a
+    # link-by-link table scan — so one full pass closes the gap.
+    if upserted:
+        try:
+            conn.execute("ANALYZE")
+        except Exception as exc:  # noqa: BLE001 - maintenance, not the sync
+            log.warn("Sync: analyze failed: {}".format(exc))
     progress.progress(1.0)
     log.info(
         "Sync: {} groups, {} pages, {} rows".format(ran, pages, upserted)
@@ -394,6 +403,13 @@ def scan(conn, ctx):
         # it: the byline's "refreshed … ago" is true again.
         streams.save(conn, endpoint, key, fetched_at=db.now_ms())
 
+    # A full walk rewrites large parts of the catalog; refresh the planner's
+    # row counts once, the way the Sync pass does.
+    if done_pages:
+        try:
+            conn.execute("ANALYZE")
+        except Exception as exc:  # noqa: BLE001 - maintenance, not the scan
+            log.warn("Scan: analyze failed: {}".format(exc))
     progress.progress(1.0)
     log.info(
         "Scan: {} targets, {} pages".format(len(targets), done_pages)

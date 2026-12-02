@@ -884,6 +884,38 @@ class StoreTest(unittest.TestCase):
         self.assertIn("box_requests", tables)
         self.assertEqual(rows, 1)
 
+    def test_a_v44_database_gains_the_list_read_index(self):
+        # v45 adds the covering index the performers aggregation reads through
+        # and refreshes the planner's statistics, which the sampled
+        # `PRAGMA optimize` after a write can leave at a years-old row count.
+        self.run_op("decisions.list")
+        conn = self.connect()
+        try:
+            conn.execute("DROP INDEX IF EXISTS scenes_list_cover")
+            conn.execute("DROP TABLE IF EXISTS sqlite_stat1")
+            conn.execute("PRAGMA user_version = 44")
+            conn.commit()
+        finally:
+            conn.close()
+        self.run_op("decisions.list")
+        conn = self.connect()
+        try:
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+            indexes = {
+                row[0]
+                for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type='index'"
+                )
+            }
+            stats = conn.execute(
+                "SELECT COUNT(*) FROM sqlite_master WHERE name='sqlite_stat1'"
+            ).fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(version, schema.SCHEMA_VERSION)
+        self.assertIn("scenes_list_cover", indexes)
+        self.assertEqual(stats, 1)
+
     def test_a_second_upsert_reports_the_row_as_known(self):
         self.upsert(scene("s1"))
         result = self.upsert(scene("s1", title="Renamed"))

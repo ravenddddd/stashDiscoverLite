@@ -75,6 +75,19 @@ and deletes it, and old rows are pruned.
 v43 drops `sync_summary.truncated_count`: the subscription walk no longer has
 a request budget, so nothing can be cut off by it.
 
+v44 adds `performer_links`: the library's stash-box links and favourite flags,
+mirrored out of Stash's database so a performers list can ask both per row.
+
+v45 adds `scenes_list_cover`, a covering index over the scene columns a list
+aggregation reads. The performers aggregation joins every stored scene to its
+links and needs only `release_date` and `studio_id`; without the index SQLite
+reads the whole row — details, JSON lists — once per link, and its plan
+depends on statistics that can be months stale. The index keeps that read on
+small pages and gives the planner a scenes-side path either way. This version
+also runs one full `ANALYZE`: `PRAGMA optimize` only samples, and a database
+whose `scenes` statistics were never refreshed keeps planning last year's
+table.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
@@ -82,7 +95,7 @@ import json
 import os
 import sqlite3
 
-SCHEMA_VERSION = 44
+SCHEMA_VERSION = 45
 
 _TABLES = (
     "scenes",
@@ -159,6 +172,12 @@ CREATE TABLE IF NOT EXISTS scenes (
 
 CREATE INDEX IF NOT EXISTS scenes_date ON scenes(endpoint, release_date DESC);
 CREATE INDEX IF NOT EXISTS scenes_stash_key ON scenes(stash_key);
+-- The list aggregations (the performers page, the co-stars list) reach a scene
+-- by its id and read `release_date` and `studio_id` only. Covering those
+-- columns keeps the join on small index pages instead of taking the whole row
+-- (details, JSON lists) per link (v45).
+CREATE INDEX IF NOT EXISTS scenes_list_cover
+  ON scenes(endpoint, box_scene_id, release_date, studio_id);
 
 CREATE TABLE IF NOT EXISTS trend (
   endpoint TEXT NOT NULL,
@@ -818,6 +837,26 @@ def _migrate_v44(conn):
     _create(conn)
 
 
+def _migrate_v45(conn):
+    """v45 adds the list read's covering index and refreshes the statistics.
+
+    `_create` builds the index on a fresh database; on an existing one it is
+    added here, over rows that are already there. The `ANALYZE` is what makes
+    the upgrade worth it for a library that has grown since its statistics were
+    written: the sampled `PRAGMA optimize` after each write leaves tables it
+    considers small alone, and a stale row count is exactly what sends the
+    performers aggregation down a link-by-link table scan. A full pass reads
+    every index once; on a large library it is a second, paid once.
+    """
+    _create(conn)
+    try:
+        conn.execute("ANALYZE")
+    except sqlite3.OperationalError:
+        # A read-only or locked database still works; only the plan hint is
+        # lost, and the next Sync's pass tries again.
+        pass
+
+
 def _migrate_v43(conn):
     """v43 drops `sync_summary.truncated_count`: the request cap is gone.
 
@@ -955,6 +994,7 @@ MIGRATIONS = (
     (42, _migrate_v42),
     (43, _migrate_v43),
     (44, _migrate_v44),
+    (45, _migrate_v45),
 )
 
 
