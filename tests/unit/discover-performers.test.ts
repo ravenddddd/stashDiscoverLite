@@ -11,6 +11,23 @@ import { setPageActions } from "@/features/discover/context";
 import { pageState } from "@/features/discover/state";
 import { PerformersView } from "@/features/discover/views/performers";
 
+// The view seeds the saved defaults once; the tests choose what they say.
+const settingsSnapshot: { value: Record<string, unknown> | null } = {
+  value: null,
+};
+vi.mock("@/config/plugin-settings", () => ({
+  pluginSettingsSnapshot: () => settingsSnapshot.value,
+  readPluginSettings: () => Promise.resolve(settingsSnapshot.value),
+  subscribePluginSettings: () => () => undefined,
+  // The page's own readers fall back on this one.
+  settingFlag: (value: unknown, fallback = false) => {
+    if (typeof value === "boolean") return value;
+    if (value === undefined || value === null || value === "") return fallback;
+    const text = String(value).trim().toLowerCase();
+    return text === "true" || text === "1";
+  },
+}));
+
 const render = vi.fn();
 const openPerfFilter = vi.fn();
 const openPerfModal = vi.fn();
@@ -56,6 +73,8 @@ beforeEach(() => {
   localStorage.clear();
   setLocale("");
   vi.clearAllMocks();
+  settingsSnapshot.value = null;
+  window.history.replaceState({}, "", "/");
   pageState.d = {};
   pageState.err = {};
   pageState.search = "";
@@ -65,6 +84,7 @@ beforeEach(() => {
   pageState.includeUpcoming = null;
   pageState.sceneState = null;
   pageState.page = 1;
+  pageState.criteria = [];
   setPageActions({
     render,
     switchView: vi.fn(),
@@ -108,6 +128,35 @@ describe("renderPerformers", () => {
     ]);
     (tabs[0] as HTMLButtonElement).click();
     expect(setPerformerMode).toHaveBeenCalledWith("local");
+  });
+
+  it("seeds the saved defaults when the address names no filter", () => {
+    settingsSnapshot.value = { perfGender: "female" };
+    pageState.perfSource = "cached";
+    renderTree(React.createElement(PerformersView));
+    expect(setPerformerFilter).toHaveBeenCalled();
+  });
+
+  it("leaves an address's own criteria alone instead of seeding defaults", () => {
+    // A back step returns to an address that names a filter and a page. The
+    // view mounts before the page's own address sync runs, so an empty
+    // `state.criteria` must not be read as "no filter chosen".
+    settingsSnapshot.value = { perfGender: "female" };
+    pageState.perfSource = "cached";
+    window.history.replaceState(
+      {},
+      "",
+      "/plugins/stashDiscoverLite/performers?mode=cached&p=3&c=" +
+        encodeURIComponent(
+          JSON.stringify({
+            type: "library",
+            modifier: "INCLUDES",
+            value: ["remote"],
+          })
+        )
+    );
+    renderTree(React.createElement(PerformersView));
+    expect(setPerformerFilter).not.toHaveBeenCalled();
   });
 
   it("draws the rows the store answered for the local list", () => {

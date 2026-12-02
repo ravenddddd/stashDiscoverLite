@@ -54,6 +54,7 @@ import {
   splitPerformerFilter,
 } from "../data/performer-filter";
 import { usePerformerFilter } from "../ui/performer-filter";
+import { criteriaFromSearch } from "@/ui/scene-filter/host";
 import type { ListFilterModel } from "@/native/filter/filter";
 import type { MultiStringCriterion } from "@/native/filter/criterion";
 
@@ -305,6 +306,15 @@ export function PerformersView(): unknown {
     if (defaultsSeeded.current) return;
     const snapshot = pluginSettingsSnapshot();
     if (!snapshot) return;
+    // An address that names criteria is a visit with a filter already chosen
+    // (a back step, an edited link). The page's own address sync runs after
+    // this effect, so without this check the defaults would be seeded into an
+    // empty `state.criteria`, rewrite the address and reset the page to 1
+    // before the address's own values land.
+    if (criteriaFromSearch(window.location.search).length) {
+      defaultsSeeded.current = true;
+      return;
+    }
     defaultsSeeded.current = true;
     const defaults = defaultPerformerFilter(snapshot);
     const has = (type: string): boolean =>

@@ -688,6 +688,12 @@ function beginPage(pathname: string): void {
     _dp.sortDir = usable?.dir ?? fallback.dir;
     _dp.sortSeed = usable?.seed ?? 0;
     _dp.search = searchFromSearch(String(window.location.search || "")) ?? "";
+    // The filter dialog's criteria are an address layer too. They are read
+    // here, before the first render, because the view's seeding effect runs
+    // before this page's own address sync: an empty list would let the saved
+    // defaults overwrite an address that already names a filter (a back step
+    // restoring `c=…`).
+    _dp.criteria = criteriaFromSearch(String(window.location.search || ""));
     if (_dp.view === "performers") {
       _dp.perfSource =
         performerSourceFromSearch(String(window.location.search || "")) ??
