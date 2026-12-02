@@ -90,8 +90,13 @@ export function SearchPane(props: {
     )
   );
   const totalPages = Math.max(1, Math.ceil(sorted.length / perPage));
-  if (state.page > totalPages) state.page = 1;
-  const start = (state.page - 1) * perPage;
+  // The page is the address's, so it moves through the action, not the module
+  // store during render; the render itself draws the page it will settle on.
+  const currentPage = state.page > totalPages ? 1 : state.page;
+  React.useEffect(() => {
+    if (state.page > totalPages) pageActions().setPage?.(1);
+  }, [state.page, totalPages]);
+  const start = (currentPage - 1) * perPage;
   const slice = sorted.slice(start, start + perPage);
   const summary = data
     ? summaryText(Number(data.total) || rows.length, rows.length, sorted.length)
@@ -194,7 +199,7 @@ export function SearchPane(props: {
       {props.modeTabs}
       <SceneListView
         toolbar={toolbar}
-        page={state.page}
+        page={currentPage}
         perPage={perPage}
         total={sorted.length}
         rowsOnPage={slice.length}

@@ -121,6 +121,23 @@ describe("the search view", () => {
     expect(loadDataset).toHaveBeenCalledWith("search", true);
   });
 
+  it("moves a page past the end through the address", () => {
+    dpSetPrefs({ perPage: 10 });
+    pageState.search = "x";
+    pageState.page = 3;
+    pageState.d = {
+      search: {
+        items: [item(1), item(2)],
+        total: 2,
+        source: { endpoint: "https://javstash.org/graphql" },
+      },
+    };
+
+    renderTree(React.createElement(SceneFeedView, { view: "search" }));
+
+    expect(setPage).toHaveBeenCalledWith(1);
+  });
+
   it("re-reads when a term is submitted over a cached answer", () => {
     pageState.search = "SSIS-123";
     pageState.d = {

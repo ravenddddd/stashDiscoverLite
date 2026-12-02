@@ -388,8 +388,14 @@ function SceneFeedList(props: {
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
   // A windowed list draws the rows it was given, so its page number is a fact,
   // not something to clamp; only a locally sliced list can point past its end.
-  if (!paged && state.page > totalPages) state.page = 1;
-  const start = (state.page - 1) * perPage;
+  // The render draws page one while an effect moves the stored page (and the
+  // address): mutating the module store during render left a discarded render
+  // with a changed store and no matching grid.
+  const currentPage = !paged && state.page > totalPages ? 1 : state.page;
+  React.useEffect(() => {
+    if (!paged && state.page > totalPages) pageActions().setPage?.(1);
+  }, [paged, state.page, totalPages]);
+  const start = (currentPage - 1) * perPage;
   const slice = paged ? all : all.slice(start, start + perPage);
 
   /**
@@ -536,7 +542,7 @@ function SceneFeedList(props: {
             sourceSwitch={<SceneSourceSwitch />}
           />
         }
-        page={state.page}
+        page={currentPage}
         perPage={perPage}
         total={totalItems}
         rowsOnPage={slice.length}

@@ -15,6 +15,7 @@ import {
 
 const render = vi.fn();
 const setSort = vi.fn();
+const setPage = vi.fn();
 const refreshDataset = vi.fn();
 
 function scene(id: number) {
@@ -61,7 +62,24 @@ beforeEach(() => {
     toast: vi.fn(),
     callGQL: vi.fn(),
     setSort,
+    setPage,
     refreshDataset,
+  });
+});
+
+describe("a page past the end", () => {
+  it("moves the page through the address, not the module store", () => {
+    dpSetPrefs({ perPage: 10 });
+    pageState.page = 3;
+    pageState.d = { subscribed: { latest: [scene(1), scene(2)] } };
+
+    const content = renderTree(
+      React.createElement(SceneFeedView, { view: "subscribed" })
+    ).container;
+
+    expect(setPage).toHaveBeenCalledWith(1);
+    // The render already draws the page the effect settles on.
+    expect(content.querySelectorAll(".scene-card")).toHaveLength(2);
   });
 });
 
