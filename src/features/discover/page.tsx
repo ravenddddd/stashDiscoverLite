@@ -1214,7 +1214,17 @@ export function openEntitySource(
     _dp.tagId = boxId;
     _dp.tagEndpoint = endpoint;
   }
-  const path = `${DISCOVER_PATH}/${kind}/${encodeURIComponent(boxId)}?endpoint=${encodeURIComponent(endpoint)}`;
+  // The address is the page's own: the tab, the criteria, the search, the
+  // sort and the page ride with it, so switching the source keeps everything
+  // the reader had chosen (a hand-built path dropped all of them and the
+  // address sync then reset the list).
+  const view =
+    kind === "performer"
+      ? "perfFilter"
+      : kind === "studio"
+        ? "studioFilter"
+        : "tagFilter";
+  const path = pathForView(view);
   try {
     if (router?.push) router.push(path);
     else window.history.pushState({}, "", appUrl(path));

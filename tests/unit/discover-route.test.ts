@@ -333,6 +333,39 @@ describe("the page in the address", () => {
     pageState.perfEndpoint = null;
   });
 
+  it("keeps the list's tab, criteria, search and page on a source switch", () => {
+    // The same page on another source is entered by its own address: the tab,
+    // the filter, the search and the page must not be dropped on the way.
+    pageState.view = "perfFilter";
+    pageState.perfId = "a";
+    pageState.perfGroup = { performer: { stashId: "a" }, items: [] };
+    pageState.perfTab = "recent";
+    pageState.criteria = [
+      JSON.stringify({
+        type: "tags",
+        modifier: "INCLUDES_ALL",
+        value: { items: [{ id: "t", label: "T" }], excluded: [] },
+      }),
+    ];
+    pageState.search = "abc";
+    pageState.page = 2;
+
+    openEntitySource("performer", "b", "ep-b");
+
+    const url = new URL(window.location.href);
+    expect(url.pathname).toContain("/performer/b/recent");
+    expect(url.searchParams.get("endpoint")).toBe("ep-b");
+    expect(url.searchParams.get("q")).toBe("abc");
+    expect(url.searchParams.get("p")).toBe("2");
+    expect(url.searchParams.getAll("c")).toHaveLength(1);
+
+    pageState.perfGroup = null;
+    pageState.perfEndpoint = null;
+    pageState.criteria = [];
+    pageState.search = "";
+    pageState.page = 1;
+  });
+
   it("names the performers list's mode, search, sort and page", () => {
     pageState.view = "performers";
     pageState.perfSource = "local";
