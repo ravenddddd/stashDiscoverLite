@@ -784,6 +784,16 @@ def _shuffled_rows(conn, where, params, limit, offset, seed, direction):
     return [found[key] for key in page if key in found]
 
 
+def scene_filter(payload):
+    """The shared scene filters as SQL clauses and parameters.
+
+    `catalog.scenes` applies these to the card read; the performers page's
+    aggregation filters its scenes with the same clauses, so "which scenes are
+    in the list" cannot differ between the films list and its performers.
+    """
+    return _where(payload)
+
+
 def scenes(conn, payload, plugin_dir=None):
     """The local read every view shares: one card per row, newest first."""
     clauses, params = _where(payload)

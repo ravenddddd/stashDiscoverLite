@@ -4,8 +4,9 @@
  *
  * It is the films page's shape around performer cards: the list's mode tabs,
  * a toolbar (search, the sort control, page size, source, zoom), the index and
- * a pager. The three lists are read whole, so the paging is local; the search
- * is a page layer that narrows the reads at the server.
+ * a pager. The local list is aggregated, filtered, searched and paged by the
+ * store (`performers.list`); the co-star and trending lists are derived from
+ * the subscribed scenes in the browser and paged locally.
  */
 import { t } from "@/lib/i18n";
 import { appUrl, discoverPerformerPath } from "@/lib/url";
@@ -36,6 +37,7 @@ import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { SceneListView } from "@/ui/scene-list";
 import { SceneSourceSwitch } from "../ui/scene-source-switch";
 import { buildCoStars, subLatest, trendingPerfCards } from "./overview";
+import type { PerformersListData } from "../data/datasets";
 
 function retryDataset(key: string): void {
   (state.err as Record<string, unknown>)[key] = null;
@@ -51,6 +53,8 @@ function PerformerToolbar(props: {
   sceneState: SceneStateFilter;
   filter: PerformerFilter;
   libraryLocked: boolean;
+  /** The list is paged by the store: a page-size change is a new read. */
+  serverPaged: boolean;
   onZoom(zoom: number): void;
 }): unknown {
   return (
@@ -88,6 +92,9 @@ function PerformerToolbar(props: {
         dpSetPrefs({ perPage: size });
         pageActions().setPage?.(1);
         pageActions().render();
+        if (props.serverPaged) {
+          void pageActions().loadDataset?.("performers", true);
+        }
       }}
       zoom={props.zoom}
       onZoom={props.onZoom}
@@ -99,23 +106,7 @@ function PerformerToolbar(props: {
 export function PerformersView(): unknown {
   const latest = state.d.subscribed as
     | {
-        actorsWithNew?: Array<{
-          performer: {
-            name: string;
-            image?: string;
-            stashId: string;
-            sceneCount?: number;
-            imageCount?: number;
-            localId?: string | null;
-            gender?: string | null;
-            birthDate?: string | null;
-            country?: string | null;
-            /** The local record's state; the card wears it as a mark. */
-            state?: "subscribed" | "ignored" | null;
-          };
-          items: unknown[];
-          newest?: string;
-        }>;
+        actorsWithNew?: unknown[];
         linked?: Array<{ stashId: string }>;
         source?: { endpoint?: string };
       }
@@ -137,7 +128,11 @@ export function PerformersView(): unknown {
         }>;
       }
     | undefined;
+  const localData = state.d.performers as PerformersListData | undefined;
   const source = state.perfSource;
+  // The local list is answered and paged by the store; the other modes still
+  // derive their cards here and slice them locally.
+  const serverPaged = source === "local";
 
   // The page's own mode row, in the films page's shape.
   const tabs = (
@@ -186,6 +181,7 @@ export function PerformersView(): unknown {
       sceneState={sceneState}
       filter={filter}
       libraryLocked={source === "local"}
+      serverPaged={serverPaged}
       onZoom={setZoom}
     />
   );
@@ -193,16 +189,19 @@ export function PerformersView(): unknown {
   const errors = state.err as Record<string, unknown>;
   const needsTrending = source === "hot";
   const needsCached = source === "cached";
-  if (
-    !latest ||
-    (needsTrending && !trendingPerf) ||
-    (needsCached && !cachedPerf)
-  ) {
-    const key = needsTrending
-      ? "trendingPerf"
-      : needsCached
-        ? "cachedPerf"
-        : "subscribed";
+  const missing = serverPaged
+    ? !localData
+    : !latest ||
+      (needsTrending && !trendingPerf) ||
+      (needsCached && !cachedPerf);
+  if (missing) {
+    const key = serverPaged
+      ? "performers"
+      : needsTrending
+        ? "trendingPerf"
+        : needsCached
+          ? "cachedPerf"
+          : "subscribed";
     const error = errors[key];
     return (
       <>
@@ -225,51 +224,40 @@ export function PerformersView(): unknown {
   const cards: MiniCardOptions[] = [];
   let emptyMessage = t("dp.performers.empty.none");
 
-  if (source === "local") {
+  if (source === "local" && localData) {
     emptyMessage = t("dp.performers.empty.new");
-    for (const group of latest.actorsWithNew || []) {
-      const name = group.performer.name || "";
-      if (query && !name.toLowerCase().includes(query)) continue;
-      // The local list is the library's own performers, so the library switch
-      // is a fact here; only the gender filter narrows it.
-      if (!genderMatches(group.performer.gender, filter)) continue;
-      const count = group.items.length;
+    const endpoint = localData.source.endpoint;
+    for (const row of localData.performers) {
+      // The store already searched and ordered the list; the discovery
+      // filters stay here until they move with the rest of the filter stack.
+      if (!genderMatches(row.gender, filter)) continue;
+      const href = appUrl(discoverPerformerPath(row.id, endpoint, "recent"));
       cards.push({
-        name,
-        image: group.performer.image,
-        stashId: group.performer.stashId,
-        href: appUrl(
-          discoverPerformerPath(
-            group.performer.stashId,
-            latest.source?.endpoint,
-            "recent"
-          )
-        ),
-        gender: group.performer.gender,
-        birthDate: group.performer.birthDate,
-        country: group.performer.country,
-        sub: subLatest(group.newest || ""),
-        badge: t("dp.overview.new", { n: count }),
+        name: row.name,
+        image: row.image ?? undefined,
+        stashId: row.id,
+        href,
+        gender: row.gender,
+        birthDate: row.birthDate,
+        country: row.country,
+        sub: subLatest(row.newest || ""),
+        badge: t("dp.overview.new", { n: row.sceneCount }),
         badgeTone: "new",
         // On this card the count is the new works: that is what the reader is
         // looking at, and the page it opens lists exactly them.
-        sceneCount: count,
-        sceneCountUrl: discoverPerformerPath(
-          group.performer.stashId,
-          latest.source?.endpoint,
-          "recent"
-        ),
-        sceneCountTitle: t("dp.card.newWorks", { n: count }),
-        imageCount: group.performer.imageCount,
-        localId: group.performer.localId,
+        sceneCount: row.sceneCount,
+        sceneCountUrl: discoverPerformerPath(row.id, endpoint, "recent"),
+        sceneCountTitle: t("dp.card.newWorks", { n: row.sceneCount }),
+        imageCount: row.imageCount,
+        localId: row.localId,
         inLibrary: true,
-        state: group.performer.state,
+        state: row.state,
         onOpen: () => {
-          pageActions().openPerfFilter(group);
+          window.location.assign(href);
         },
       });
     }
-  } else if (source === "co") {
+  } else if (source === "co" && latest) {
     for (const coStar of buildCoStars({ includeLibrary: filter.lib })) {
       if (query && !coStar.meta.name.toLowerCase().includes(query)) continue;
       if (!genderMatches(coStar.meta.gender, filter)) continue;
@@ -315,7 +303,7 @@ export function PerformersView(): unknown {
     // narrowed it at the server, so only the page filters run here.
     emptyMessage = t("dp.performers.empty.cached");
     const library = new Set(
-      (latest.linked || []).map((performer) => String(performer.stashId))
+      (latest?.linked || []).map((performer) => String(performer.stashId))
     );
     for (const performer of cachedPerf?.performers || []) {
       const inLibrary = library.has(performer.stashId);
@@ -354,10 +342,19 @@ export function PerformersView(): unknown {
     }
   }
 
-  const totalPages = Math.max(1, Math.ceil(cards.length / perPage));
+  const total = serverPaged && localData ? localData.total : cards.length;
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
   const page = Math.min(Math.max(1, state.page), totalPages);
   const start = (page - 1) * perPage;
-  const slice = cards.slice(start, start + perPage);
+  const slice = serverPaged ? cards : cards.slice(start, start + perPage);
+  const serverError = serverPaged ? (errors.performers as unknown) : null;
+
+  const changePage = (next: number): void => {
+    pageActions().setPage?.(next);
+    state.page = next;
+    pageActions().render();
+    if (serverPaged) void pageActions().loadDataset?.("performers", true);
+  };
 
   return (
     <>
@@ -366,9 +363,12 @@ export function PerformersView(): unknown {
         toolbar={toolbar}
         page={page}
         perPage={perPage}
-        total={cards.length}
+        total={total}
         rowsOnPage={slice.length}
-        onPage={(next) => pageActions().setPage?.(next)}
+        loading={serverPaged && state.loading.performers === true}
+        error={serverError ? errText(serverError) : null}
+        onRetry={() => retryDataset("performers")}
+        onPage={changePage}
       >
         {slice.length ? (
           <MiniGrid cards={slice} zoom={zoom} />

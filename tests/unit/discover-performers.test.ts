@@ -18,6 +18,27 @@ const setPerformerMode = vi.fn();
 const setPerformerSort = vi.fn();
 const setPerformerFilter = vi.fn();
 const setSearch = vi.fn();
+const setPage = vi.fn();
+const loadDataset = vi.fn();
+
+function localRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "p1",
+    localId: "7",
+    name: "A",
+    image: "a.jpg",
+    favorite: false,
+    gender: "FEMALE",
+    birthDate: "1990-01-01",
+    country: "JP",
+    sceneCount: 1,
+    imageCount: 0,
+    newest: "2026-01-02",
+    state: "subscribed",
+    inLibrary: true,
+    ...overrides,
+  };
+}
 
 const latest = {
   linked: [{ stashId: "p1" }],
@@ -58,6 +79,8 @@ beforeEach(() => {
     setIncludeUpcoming: vi.fn(),
     setSceneState: vi.fn(),
     setSearch,
+    setPage,
+    loadDataset,
     openPerfFilter,
     openPerformer: openPerfModal,
     ignoredPerformers: () => ({}),
@@ -91,26 +114,34 @@ describe("renderPerformers", () => {
     expect(setPerformerMode).toHaveBeenCalledWith("local");
   });
 
-  it("lists the local performers with new releases", () => {
+  it("draws the rows the store answered for the local list", () => {
     pageState.perfSource = "local";
     pageState.d = {
-      subscribed: latest,
-      trendingPerf: { performers: [] },
+      performers: {
+        source: { endpoint: "https://javstash.org/graphql" },
+        performers: [localRow({ sceneCount: 1 })],
+        total: 1,
+        offset: 0,
+        limit: 40,
+      },
     };
     const content = renderTree(React.createElement(PerformersView)).container;
     const card = content.querySelector(".performer-card");
     expect(card).not.toBeNull();
     expect(card?.textContent).toContain("A");
     expect(card?.textContent).toContain("1 new");
-    (card?.querySelector("a") as HTMLElement).click();
-    expect(openPerfFilter).toHaveBeenCalled();
   });
 
   it("gives the card a real destination for a middle click", () => {
     pageState.perfSource = "local";
     pageState.d = {
-      subscribed: latest,
-      trendingPerf: { performers: [] },
+      performers: {
+        source: { endpoint: "https://javstash.org/graphql" },
+        performers: [localRow()],
+        total: 1,
+        offset: 0,
+        limit: 40,
+      },
     };
     const content = renderTree(React.createElement(PerformersView)).container;
     const link = content.querySelector(
@@ -125,24 +156,15 @@ describe("renderPerformers", () => {
   it("counts the new works and opens the page that lists them", () => {
     pageState.perfSource = "local";
     pageState.d = {
-      subscribed: {
-        ...latest,
+      performers: {
         source: { endpoint: "https://javstash.org/graphql" },
-        actorsWithNew: [
-          {
-            performer: {
-              stashId: "p1",
-              name: "A",
-              localId: "7",
-              // The library total is not what this card is about.
-              sceneCount: 40,
-            },
-            newest: "2026-01-02",
-            items: [{ scene: {} }, { scene: {} }, { scene: {} }],
-          },
-        ],
+        // The library total is not what this card is about: the number is
+        // the new works the store counted.
+        performers: [localRow({ sceneCount: 3 })],
+        total: 1,
+        offset: 0,
+        limit: 40,
       },
-      trendingPerf: { performers: [] },
     };
     const content = renderTree(React.createElement(PerformersView)).container;
     const link = content.querySelector("a.scene-count") as HTMLElement;
@@ -153,16 +175,22 @@ describe("renderPerformers", () => {
     expect(link?.getAttribute("href")).toContain("endpoint=");
   });
 
-  it("filters the local list by the search box", () => {
+  it("draws the window the store searched, not a local name filter", () => {
     pageState.perfSource = "local";
     pageState.d = {
-      subscribed: latest,
-      trendingPerf: { performers: [] },
+      performers: {
+        source: { endpoint: "https://javstash.org/graphql" },
+        performers: [localRow()],
+        total: 1,
+        offset: 0,
+        limit: 40,
+      },
     };
+    // The store narrows `q`; the view draws what came back even when the box
+    // holds a term (a local filter would drop it a second time).
     pageState.search = "zzz";
     const content = renderTree(React.createElement(PerformersView)).container;
-    expect(content.querySelector(".performer-card")).toBeNull();
-    expect(content.textContent).toContain("No new releases");
+    expect(content.querySelector(".performer-card")).not.toBeNull();
   });
 
   it("opens the modal from a co-star card", () => {

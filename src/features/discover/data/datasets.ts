@@ -13,6 +13,7 @@ import {
   catalogStream,
   catalogTrendPerformers,
 } from "@/api/catalog";
+import { performerList } from "@/api/performers";
 import type { CatalogItem } from "./catalog";
 import { catalogRowToScene, catalogSceneItem } from "./catalog";
 import { filterPipeline, type PipelineScene } from "./pipeline";
@@ -793,6 +794,87 @@ export function getCachedPerformers(
         image: performer.image || null,
         imageLocal: performer.image_local || null,
       })),
+    }));
+  });
+}
+
+/**
+ * The performers page's backend list, one window at a time.
+ *
+ * The store aggregates the list, applies the scene filters, searches and
+ * orders it; the page draws the window. `co` is still the old derived list
+ * (it moves with its own semantic change), so this entry point refuses it.
+ */
+export interface PerformersListData {
+  source: Source;
+  fromCache: "store";
+  fetchedAt: number;
+  performers: Array<{
+    id: string;
+    localId: string;
+    name: string;
+    image: string | null;
+    favorite: boolean;
+    gender: string | null;
+    birthDate: string | null;
+    country: string | null;
+    sceneCount: number;
+    imageCount: number;
+    newest: string;
+    state: "subscribed" | "ignored" | null;
+    inLibrary: boolean;
+  }>;
+  total: number;
+  offset: number;
+  limit: number;
+}
+
+export function getPerformersData(
+  opts: DatasetOptions = {}
+): Promise<PerformersListData> {
+  opts = opts || {};
+  return resolveBase().then((base) => {
+    const mode = pageState.perfSource;
+    if (mode === "co") {
+      throw new Error("performers.list has no co mode yet");
+    }
+    const offset = Math.max(0, toInt(opts.offset));
+    const limit = Math.max(1, toInt(opts.limit) || DISCOVER_FILM_LIMIT);
+    return performerList({
+      endpoint: base.source.endpoint,
+      mode,
+      offset,
+      limit,
+      sort: pageState.perfSort,
+      direction: pageState.perfSortDir === "desc" ? "desc" : "asc",
+      q: opts.q || undefined,
+      includeUpcoming: base.includeUpcoming,
+      sceneState: base.sceneState,
+    }).then((result) => ({
+      source: base.source,
+      fromCache: "store" as const,
+      fetchedAt: Date.now(),
+      performers: (result.performers || []).map((row) => ({
+        id: row.id,
+        localId: row.local_id,
+        name: row.name,
+        image: row.image,
+        favorite: row.favorite === true,
+        gender: row.gender,
+        birthDate: row.birth_date,
+        country: row.country,
+        sceneCount: toInt(row.scene_count),
+        imageCount: toInt(row.image_count),
+        newest: row.newest || "",
+        state:
+          row.state === "subscribed" || row.state === "ignored"
+            ? row.state
+            : null,
+        inLibrary: row.in_library === true,
+      })),
+      total: toInt(result.total),
+      offset: toInt(result.offset),
+      limit: toInt(result.limit),
     }));
   });
 }

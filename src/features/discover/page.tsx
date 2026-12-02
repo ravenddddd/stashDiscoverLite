@@ -1309,6 +1309,7 @@ export function syncViewFromLocation(): void {
       filters.sortChanged ||
       filters.searchChanged ||
       filters.criteriaChanged ||
+      performerChanged ||
       (pageChanged && PAGED_VIEWS.has(view))
     ) {
       // An entity page keeps its datasets: switching its tab re-applies the
@@ -1455,6 +1456,9 @@ export function Page(props: PageRouteProps = {}): unknown {
         filters.sourceChanged ||
         filters.sortChanged ||
         filters.searchChanged ||
+        // The performers list is ordered and paged by the store: a new mode
+        // or sort is a new read, not a repaint.
+        performerChanged ||
         (pageChanged && PAGED_VIEWS.has(view))
       ) {
         // An entity page keeps its datasets: switching its tab re-applies the

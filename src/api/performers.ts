@@ -1,0 +1,75 @@
+/**
+ * The performers page's backend list.
+ *
+ * The aggregation over stored scenes, the scene filters, the search and the
+ * ordering happen in the plugin process; the browser asks for one window and
+ * draws it. `co` has no mode here yet — it moves with its own semantic change.
+ */
+import { sceneStateQuery, type SceneStateFilter } from "@/config/scene-state";
+import { runPluginOp } from "./plugin-op";
+
+export type PerformerListMode = "local" | "hot" | "cached";
+
+export interface PerformerListQuery {
+  endpoint: string;
+  mode: PerformerListMode;
+  offset?: number;
+  limit?: number;
+  /** The toolbar's sort key; empty is the list's own order. */
+  sort?: string;
+  direction?: "asc" | "desc";
+  q?: string;
+  includeUpcoming?: boolean;
+  sceneState?: SceneStateFilter;
+}
+
+/** One performer, as the store aggregated it. */
+export interface PerformerListRow {
+  id: string;
+  local_id: string;
+  name: string;
+  image: string | null;
+  favorite: boolean;
+  gender: string | null;
+  birth_date: string | null;
+  country: string | null;
+  /** The number this list is about (new works for `local`). */
+  scene_count: number;
+  image_count: number;
+  newest: string;
+  state: "subscribed" | "ignored" | null;
+  in_library: boolean;
+}
+
+export interface PerformerListResult {
+  endpoint: string;
+  mode: string;
+  performers: PerformerListRow[];
+  total: number;
+  offset: number;
+  limit: number;
+}
+
+export async function performerList(
+  query: PerformerListQuery
+): Promise<PerformerListResult> {
+  const sceneState = sceneStateQuery(query.sceneState ?? "normal");
+  return runPluginOp<PerformerListResult>({
+    mode: "store",
+    op: "performers.list",
+    payload: {
+      endpoint: query.endpoint,
+      mode: query.mode,
+      offset: query.offset,
+      limit: query.limit,
+      sort: query.sort,
+      direction: query.direction,
+      q: query.q,
+      include_upcoming: query.includeUpcoming === true,
+      only_wanted: sceneState.onlyWanted === true,
+      only_ignored: sceneState.onlyIgnored === true,
+      exclude_wanted: sceneState.excludeWanted === true,
+      include_ignored: sceneState.includeIgnored === true,
+    },
+  });
+}

@@ -307,6 +307,7 @@ OPS = {
     "catalog.entities": (None, "catalog_entities", {STASH}),
     "catalog.cached_performers": (None, "cached_performers", frozenset()),
     "catalog.trend_performers": (None, "trend_performers", frozenset()),
+    "performers.list": ("backend.ops.performers", "list_performers", {STASH}),
     "catalog.remove": ("backend.store.catalog", "remove", frozenset()),
     "catalog.replace_owned": ("backend.store.catalog", "replace_owned", frozenset()),
     "decisions.set": ("backend.store.decisions", "set_op", frozenset()),

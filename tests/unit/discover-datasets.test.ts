@@ -4,6 +4,10 @@ const catalogScenes = vi.fn();
 const catalogStream = vi.fn();
 const catalogTrendPerformers = vi.fn();
 const catalogCachedPerformers = vi.fn();
+const performerList = vi.fn();
+vi.mock("@/api/performers", () => ({
+  performerList: (...args: unknown[]) => performerList(...args),
+}));
 vi.mock("@/api/catalog", () => ({
   catalogScenes: (...args: unknown[]) => catalogScenes(...args),
   catalogStream: (...args: unknown[]) => catalogStream(...args),
@@ -19,6 +23,7 @@ import {
   getCachedPerformers,
   getDiscoverData,
   getLatestData,
+  getPerformersData,
   getTrendingData,
   getTrendingPerformers,
   resolveBase,
@@ -93,6 +98,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   setSessionSceneState(null);
+  pageState.perfSource = "local";
+  pageState.perfSort = "";
+  pageState.perfSortDir = "asc";
   configure();
 });
 
@@ -686,5 +694,64 @@ describe("getCachedPerformers", () => {
         sceneCount: 3,
       },
     ]);
+  });
+});
+
+describe("getPerformersData", () => {
+  it("asks the store for the local window it is on", async () => {
+    pageState.perfSort = "name";
+    pageState.perfSortDir = "desc";
+    performerList.mockResolvedValue({
+      endpoint: box.endpoint,
+      mode: "local",
+      performers: [
+        {
+          id: "p1",
+          local_id: "1",
+          name: "A",
+          image: "/performers/1/image",
+          favorite: true,
+          gender: "FEMALE",
+          birth_date: "1990-01-01",
+          country: "JP",
+          scene_count: 3,
+          image_count: 2,
+          newest: "2026-01-02",
+          state: "subscribed",
+          in_library: true,
+        },
+      ],
+      total: 7,
+      offset: 40,
+      limit: 40,
+    });
+
+    const result = await getPerformersData({ offset: 40, limit: 40, q: "a" });
+
+    expect(performerList).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mode: "local",
+        offset: 40,
+        limit: 40,
+        sort: "name",
+        direction: "desc",
+        q: "a",
+      })
+    );
+    expect(result.total).toBe(7);
+    expect(result.performers[0]).toMatchObject({
+      id: "p1",
+      localId: "1",
+      sceneCount: 3,
+      imageCount: 2,
+      newest: "2026-01-02",
+      state: "subscribed",
+      inLibrary: true,
+    });
+  });
+
+  it("has no co mode yet", async () => {
+    pageState.perfSource = "co";
+    await expect(getPerformersData({})).rejects.toThrow("no co mode");
   });
 });

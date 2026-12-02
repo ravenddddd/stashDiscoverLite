@@ -14,6 +14,7 @@ import {
   getCachedPerformers,
   getDiscoverData,
   getLatestData,
+  getPerformersData,
   getSourceSearch,
   getTrendingData,
   getTrendingPerformers,
@@ -65,6 +66,8 @@ const DATASETS: Record<string, Dataset> = {
     getCachedPerformers(options) as unknown as Promise<DatasetResult>,
   cached: (options) =>
     getCachedData(options) as unknown as Promise<DatasetResult>,
+  performers: (options) =>
+    getPerformersData(options) as unknown as Promise<DatasetResult>,
   // Read only when the reader submits a term (`submitSearch`), never when the
   // view opens: `viewDataKeys("search")` names no dataset.
   search: (options) =>
@@ -72,7 +75,7 @@ const DATASETS: Record<string, Dataset> = {
 };
 
 /** The datasets that answer one window of a source list, not the whole thing. */
-const PAGED_DATASETS = new Set(["newest", "trending", "cached"]);
+const PAGED_DATASETS = new Set(["newest", "trending", "cached", "performers"]);
 
 /**
  * The window a paged dataset is read with: the page the list is on, at the
@@ -350,8 +353,12 @@ export function viewDataKeys(view: string): string[] {
     // mode (or switching back to it) must not ask the source anything.
     case "search":
       return [];
+    // The local list is aggregated and paged by the store; the other modes
+    // still derive from the subscribed scenes in the browser.
     case "performers":
-      return ["subscribed", "trendingPerf", "cachedPerf"];
+      return state.perfSource === "local"
+        ? ["performers"]
+        : ["subscribed", "trendingPerf", "cachedPerf"];
     case "perfFilter":
       return ["subscribed"];
     case "studioFilter":
