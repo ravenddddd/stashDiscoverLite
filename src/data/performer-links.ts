@@ -2,11 +2,14 @@
  * Box performers resolved against the local library.
  *
  * A box performer is the same person as a local one when the local
- * performer's `stash_ids` contains the box endpoint and that box id. One
- * aliased query answers for all performers a scene shows; matches and misses
- * are cached for the page so reopening a modal does not ask again.
+ * performer's `stash_ids` contains the box endpoint and that box id. The
+ * source filter takes a list of ids (`stash_ids_endpoint`), so a card asks
+ * for all of its performers in one query; `createLinkLookup` coalesces the
+ * cards that mount together into one more. Matches and misses are cached for
+ * the page.
  */
 import { callGQL } from "@/api/stash";
+import { createLinkLookup } from "./link-queue";
 import { STATE_FIELD, stateOf, type EntityState } from "./state-field";
 
 export interface LocalPerformer {
@@ -21,8 +24,13 @@ export interface LocalPerformer {
   state?: EntityState | null;
 }
 
-interface LocalPerformerRow extends LocalPerformer {
+interface LocalPerformerRow {
+  id?: string | number;
+  name?: string | null;
+  gender?: string | null;
   birthdate?: string | null;
+  country?: string | null;
+  image_path?: string | null;
   custom_fields?: Record<string, unknown> | null;
   stash_ids?: Array<{
     endpoint?: string | null;
@@ -30,84 +38,68 @@ interface LocalPerformerRow extends LocalPerformer {
   }> | null;
 }
 
-const cache = new Map<string, LocalPerformer | null>();
-
-function key(endpoint: string, boxId: string): string {
-  return `${endpoint.trim().toLowerCase()}\n${boxId.trim().toLowerCase()}`;
-}
-
 function queryFor(endpoint: string, boxIds: string[]): string {
-  const fields = boxIds.map((boxId, index) => {
-    // The modifier is an enum, so the filter cannot be JSON-stringified.
-    const filter =
-      `{stash_id_endpoint:{endpoint:${JSON.stringify(endpoint)},` +
-      `stash_id:${JSON.stringify(boxId)},modifier:EQUALS}}`;
-    return (
-      `p${index}: findPerformers(performer_filter:${filter},` +
-      `filter:{per_page:1}){performers{id name gender birthdate country ` +
-      `image_path custom_fields stash_ids{endpoint stash_id}}}`
-    );
-  });
-  return `query{${fields.join(" ")}}`;
-}
-
-function matches(row: LocalPerformerRow, endpoint: string, boxId: string) {
-  const wanted = key(endpoint, boxId);
-  return (row.stash_ids ?? []).some(
-    (stash) =>
-      key(String(stash.endpoint ?? ""), String(stash.stash_id ?? "")) === wanted
+  const filter =
+    `{stash_ids_endpoint:{endpoint:${JSON.stringify(endpoint)},` +
+    `stash_ids:${JSON.stringify(boxIds)},modifier:EQUALS}}`;
+  return (
+    `query{findPerformers(performer_filter:${filter},` +
+    `filter:{per_page:-1}){performers{id name gender birthdate country ` +
+    `image_path custom_fields stash_ids{endpoint stash_id}}}}`
   );
 }
 
-/** Forgets one answer: an import makes an earlier "not in the library" wrong. */
-export function forgetPerformerLink(endpoint: string, boxId: string): void {
-  cache.delete(key(endpoint, boxId));
+function localOf(row: LocalPerformerRow): LocalPerformer {
+  return {
+    id: String(row.id ?? ""),
+    name: row.name ?? null,
+    gender: row.gender ?? null,
+    birth_date: row.birthdate ?? null,
+    country: row.country ?? null,
+    image_path: row.image_path ?? null,
+    state: stateOf(row.custom_fields?.[STATE_FIELD]),
+  };
 }
 
-export async function lookupPerformers(
-  endpoint: string,
-  boxIds: string[]
-): Promise<Map<string, LocalPerformer>> {
-  const ids = [...new Set(boxIds.filter(Boolean))];
-  const missing = ids.filter((boxId) => !cache.has(key(endpoint, boxId)));
-
-  if (missing.length) {
-    try {
-      const data = await callGQL<
-        Record<string, { performers?: LocalPerformerRow[] } | null>
-      >(queryFor(endpoint, missing));
-      for (const [index, boxId] of missing.entries()) {
-        const rows = data?.[`p${index}`]?.performers ?? [];
-        const match = rows.find((row) => matches(row, endpoint, boxId));
-        cache.set(
-          key(endpoint, boxId),
-          match
-            ? {
-                id: String(match.id),
-                name: match.name ?? null,
-                gender: match.gender ?? null,
-                birth_date: match.birthdate ?? null,
-                country: match.country ?? null,
-                image_path: match.image_path ?? null,
-                state: stateOf(match.custom_fields?.[STATE_FIELD]),
-              }
-            : null
-        );
+const links = createLinkLookup<LocalPerformer>(async (endpoint, boxIds) => {
+  const data = await callGQL<{
+    findPerformers?: { performers?: LocalPerformerRow[] } | null;
+  }>(queryFor(endpoint, boxIds));
+  // The answer is keyed by the spelling the caller asked with; the local
+  // record may carry the same link in another case.
+  const wanted = new Map(
+    boxIds.map((boxId) => [boxId.trim().toLowerCase(), boxId])
+  );
+  const endpointKey = endpoint.trim().toLowerCase();
+  const out = new Map<string, LocalPerformer>();
+  for (const row of data?.findPerformers?.performers ?? []) {
+    const local = localOf(row);
+    for (const link of row.stash_ids ?? []) {
+      if (
+        String(link.endpoint ?? "")
+          .trim()
+          .toLowerCase() !== endpointKey
+      ) {
+        continue;
       }
-    } catch {
-      // The cards keep the box's own data and links when the lookup fails.
+      const boxId = wanted.get(
+        String(link.stash_id ?? "")
+          .trim()
+          .toLowerCase()
+      );
+      if (boxId) out.set(boxId, local);
     }
   }
-
-  const out = new Map<string, LocalPerformer>();
-  for (const boxId of ids) {
-    const local = cache.get(key(endpoint, boxId));
-    if (local) out.set(boxId, local);
-  }
   return out;
-}
+});
 
+/**
+ * The local records for a card's performers, keyed by box id; misses are
+ * absent. Lookups made in the same tick share one query, and the answers last
+ * for the page.
+ */
+export const lookupPerformers = links.lookup;
+/** Forgets one answer: an import makes an earlier "not in the library" wrong. */
+export const forgetPerformerLink = links.forget;
 /** Only for tests: the cache is meant to last for the page. */
-export function resetPerformerLinks(): void {
-  cache.clear();
-}
+export const resetPerformerLinks = links.reset;
