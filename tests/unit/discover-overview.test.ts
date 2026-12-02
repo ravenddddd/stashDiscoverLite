@@ -14,6 +14,7 @@ const render = vi.fn();
 const openPerfFilter = vi.fn();
 const actions = vi.hoisted(() => ({
   switchView: vi.fn(),
+  setPerformerMode: vi.fn(),
   viewHref: vi.fn(
     (view: string, search = "") =>
       `http://stash.test/v/${view}${search ? `?${search}` : ""}`
@@ -29,6 +30,7 @@ beforeEach(() => {
   setPageActions({
     render,
     switchView: actions.switchView,
+    setPerformerMode: actions.setPerformerMode,
     viewHref: actions.viewHref,
     ensureData: vi.fn(),
     ensureViewData: vi.fn(),
@@ -60,6 +62,20 @@ describe("the module headers", () => {
       // link.
       expect(link.getAttribute("role")).toBeNull();
     }
+  });
+
+  it("opens the performers list on the module's own mode", () => {
+    const content = renderTree(React.createElement(OverviewView)).container;
+    const section = content.querySelector('[data-mod="performer.recent"]');
+    const link = section?.querySelector<HTMLAnchorElement>(".sdl-dp-sec-more");
+    link?.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, cancelable: true })
+    );
+
+    expect(actions.switchView).toHaveBeenCalledWith("performers");
+    // The click must select the mode too; a plain view switch opens the one
+    // shown last.
+    expect(actions.setPerformerMode).toHaveBeenCalledWith("local");
   });
 
   it("keeps a plain click in the page and lets a modified one go", () => {

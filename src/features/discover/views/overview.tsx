@@ -25,7 +25,7 @@ import {
 import { pageActions } from "../context";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
 import { SceneGrid } from "@/ui/scene-list";
-import { dpSetPrefs, pageState as state } from "../state";
+import { pageState as state } from "../state";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
@@ -360,10 +360,11 @@ function RecentPerformers(props: { rows: number }): unknown {
       more={moreFor(
         "performers",
         () => {
-          // The click stores "local" as the performers preference; the link
-          // names it outright, so a new tab opens the same list.
-          dpSetPrefs({ perfSrc: "local" });
+          // The link names the mode outright, so a new tab opens the same
+          // list; the click has to select it too (the view otherwise opens
+          // whichever mode was last shown).
           pageActions().switchView("performers");
+          pageActions().setPerformerMode?.("local");
         },
         "mode=local"
       )}
@@ -438,8 +439,8 @@ function CoStarPerformers(props: { rows: number }): unknown {
       more={moreFor(
         "performers",
         () => {
-          dpSetPrefs({ perfSrc: "co" });
           pageActions().switchView("performers");
+          pageActions().setPerformerMode?.("co");
         },
         "mode=co"
       )}
@@ -503,8 +504,8 @@ function TrendingPerformers(props: { rows: number }): unknown {
       more={moreFor(
         "performers",
         () => {
-          dpSetPrefs({ perfSrc: "hot" });
           pageActions().switchView("performers");
+          pageActions().setPerformerMode?.("hot");
         },
         "mode=hot"
       )}
