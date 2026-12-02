@@ -642,89 +642,6 @@ class StoreTest(unittest.TestCase):
 
         self.assertEqual([p["id"] for p in released], ["p1"])
 
-    def test_the_trend_performers_op_honours_the_released_filter(self):
-        self.upsert(
-            scene(
-                "s1",
-                release_date="2026-01-01",
-                performers=[{"id": "p1", "name": "One"}],
-            ),
-            scene(
-                "s2",
-                release_date="2099-01-01",
-                performers=[{"id": "p2", "name": "Two"}],
-            ),
-        )
-        conn = self.connect()
-        try:
-            conn.executemany(
-                "INSERT INTO trend(endpoint, scene_id, rank, fetched_at)"
-                " VALUES(?, ?, ?, 1)",
-                [(ENDPOINT, "s1", 1), (ENDPOINT, "s2", 2)],
-            )
-            conn.commit()
-        finally:
-            conn.close()
-
-        hidden = self.run_op(
-            "catalog.trend_performers", {"endpoint": ENDPOINT, "limit": 10}
-        )
-        shown = self.run_op(
-            "catalog.trend_performers",
-            {"endpoint": ENDPOINT, "limit": 10, "include_upcoming": True},
-        )
-        self.assertEqual([p["id"] for p in hidden["performers"]], ["p1"])
-        self.assertEqual([p["id"] for p in shown["performers"]], ["p1", "p2"])
-
-    def test_cached_performers_count_the_stored_scenes(self):
-        self.upsert(
-            scene("s1", performers=[{"id": "p1", "name": "One"}]),
-            scene(
-                "s2",
-                performers=[
-                    {"id": "p1", "name": "One"},
-                    {"id": "p2", "name": "Two"},
-                ],
-            ),
-            scene("s3", performers=[{"id": "p2", "name": "Two"}]),
-            scene("s4", performers=[{"id": "p2", "name": "Two"}]),
-            scene(
-                "s5",
-                release_date="2099-01-01",
-                performers=[{"id": "p3", "name": "Three"}],
-            ),
-        )
-        conn = self.connect()
-        try:
-            conn.execute(
-                "UPDATE box_performers SET aliases_json='[\"Alias\"]'"
-                " WHERE endpoint=? AND box_performer_id='p1'",
-                (ENDPOINT,),
-            )
-            conn.commit()
-        finally:
-            conn.close()
-
-        result = self.run_op(
-            "catalog.cached_performers", {"endpoint": ENDPOINT}
-        )
-        performers = result["performers"]
-        self.assertEqual([p["id"] for p in performers], ["p2", "p1", "p3"])
-        self.assertEqual([p["scene_count"] for p in performers], [3, 2, 1])
-
-        released = self.run_op(
-            "catalog.cached_performers",
-            {"endpoint": ENDPOINT, "released_only": True},
-        )
-        self.assertEqual(
-            [p["id"] for p in released["performers"]], ["p2", "p1"]
-        )
-
-        by_alias = self.run_op(
-            "catalog.cached_performers", {"endpoint": ENDPOINT, "q": "Alias"}
-        )
-        self.assertEqual([p["id"] for p in by_alias["performers"]], ["p1"])
-
     def test_the_scene_carries_the_cached_studio_logo(self):
         self.upsert(
             scene(
@@ -805,24 +722,6 @@ class StoreTest(unittest.TestCase):
         finally:
             conn.close()
         self.assertIn("https://box.test/studio.png", urls)
-
-    def test_cached_performers_resolve_a_relative_image(self):
-        self.upsert(scene("s1", performers=[{"id": "p1", "name": "One"}]))
-        conn = self.connect()
-        try:
-            conn.execute(
-                "UPDATE box_performers SET image='/images/p1.jpg'"
-                " WHERE endpoint=? AND box_performer_id='p1'",
-                (ENDPOINT,),
-            )
-            conn.commit()
-        finally:
-            conn.close()
-        result = self.run_op("catalog.cached_performers", {"endpoint": ENDPOINT})
-        self.assertEqual(
-            result["performers"][0]["image"],
-            "https://stashdb.org/images/p1.jpg",
-        )
 
     def test_a_v21_database_is_upgraded_in_place(self):
         # v22 drops `feed`. An upgrade keeps the rows (and decisions) — only a
@@ -1887,39 +1786,6 @@ class StoreTest(unittest.TestCase):
             {"endpoint": ENDPOINT, "released_only": True, "today": "2026-11-08"},
         )
         self.assertEqual([row["id"] for row in released["scenes"]], ["s1"])
-
-    def test_trend_performers_carry_the_cached_image(self):
-        self.upsert(scene("s1"))
-        image = "https://img.example/p1.jpg"
-        conn = self.connect()
-        try:
-            conn.execute(
-                "INSERT INTO trend(endpoint, scene_id, rank, fetched_at)"
-                " VALUES(?, ?, ?, ?)",
-                (ENDPOINT, "s1", 1, 1),
-            )
-            conn.execute(
-                "UPDATE box_performers SET image=?"
-                " WHERE endpoint=? AND box_performer_id='p1'",
-                (image, ENDPOINT),
-            )
-            conn.execute(
-                "INSERT INTO image_files(source_url, rel_path, status)"
-                " VALUES(?, ?, 'ok')",
-                (image, "cache/p1.jpg"),
-            )
-            conn.commit()
-        finally:
-            conn.close()
-        touch(self.dir, "cache/p1.jpg")
-        result = self.run_op(
-            "catalog.trend_performers", {"endpoint": ENDPOINT, "limit": 10}
-        )
-        performer = result["performers"][0]
-        self.assertEqual(performer["image"], image)
-        # The cached file travels with the ranking, so the card can use it
-        # instead of asking the source CDN again.
-        self.assertEqual(performer["image_local"], "cache/p1.jpg")
 
     def test_subscribed_only_reads_the_followed_entities(self):
         self.upsert(

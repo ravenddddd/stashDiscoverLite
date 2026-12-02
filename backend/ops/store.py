@@ -9,7 +9,6 @@ The background work is not here: `Sync` and `Scan` are Stash plugin tasks
 (`ops/tasks.py`) and `sync.daemon` only starts or stops the heartbeat.
 """
 
-import datetime
 import importlib
 
 # What an op's process needs before the handler runs, as one word per need:
@@ -206,54 +205,6 @@ def sync_status(conn, payload, _plugin_dir=None, stash=None):
     }
 
 
-def trend_performers(conn, payload, plugin_dir=None):
-    """The performers in the stored ranking, by how much of it they carry."""
-    from ..store import catalog, fields, trend
-    from . import streams as stream_ops
-
-    endpoint = fields.part(payload, "endpoint")
-    limit = payload.get("limit", 24)
-    if not isinstance(limit, int) or limit <= 0:
-        limit = 24
-    limit = min(limit, 200)
-    genders = payload.get("genders")
-    genders = genders if isinstance(genders, list) else []
-    # The same scene conditions the ranking read applies, so the performers
-    # are drawn from exactly the trending scenes the films list would show.
-    include_upcoming = payload.get("include_upcoming") is True
-    released_before = (
-        None if include_upcoming else datetime.date.today().isoformat()
-    )
-    return {
-        "endpoint": endpoint,
-        "performers": catalog.verify_performer_images(
-            conn,
-            plugin_dir,
-            trend.performers(
-                conn,
-                endpoint,
-                limit,
-                genders,
-                q=payload.get("q"),
-                missing_only=payload.get("missing_only") is True,
-                decision=stream_ops.decision_mode(payload),
-                released_before=released_before,
-            ),
-        ),
-        "fetched_at": trend.fetched_at(conn, endpoint),
-    }
-
-
-def cached_performers(conn, payload, plugin_dir=None):
-    """The performers the stored scenes carry, by cached scene count."""
-    from ..store import catalog, fields
-
-    return {
-        "endpoint": fields.part(payload, "endpoint"),
-        "performers": catalog.cached_performers(conn, payload, plugin_dir),
-    }
-
-
 def debug_reset(conn, payload, plugin_dir=None):
     """Drop every business table and recreate the schema.
 
@@ -305,8 +256,6 @@ OPS = {
     "catalog.scene": ("backend.store.catalog", "scene", frozenset()),
     "catalog.performer": ("backend.store.catalog", "performer", frozenset()),
     "catalog.entities": (None, "catalog_entities", {STASH}),
-    "catalog.cached_performers": (None, "cached_performers", frozenset()),
-    "catalog.trend_performers": (None, "trend_performers", frozenset()),
     "performers.list": ("backend.ops.performers", "list_performers", {STASH}),
     "catalog.remove": ("backend.store.catalog", "remove", frozenset()),
     "catalog.replace_owned": ("backend.store.catalog", "replace_owned", frozenset()),

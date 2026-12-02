@@ -322,9 +322,7 @@ class IgnoredScenesTest(unittest.TestCase):
             before = trend_store.page(conn, ENDPOINT, 10, 0)
             self.mark("performer", "p1", "ignored")
             after = trend_store.page(conn, ENDPOINT, 10, 0)
-            performers = self.run_op(
-                "catalog.trend_performers", {"endpoint": ENDPOINT, "limit": 10}
-            )["performers"]
+            performers = trend_store.performers(conn, ENDPOINT, 10)
         finally:
             conn.close()
         self.assertEqual([scene for scene, _rank in before], ["s1", "s2"])

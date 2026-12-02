@@ -246,13 +246,6 @@ def count(conn, endpoint):
     )
 
 
-def fetched_at(conn, endpoint):
-    row = conn.execute(
-        "SELECT MAX(fetched_at) FROM trend WHERE endpoint=?", (endpoint,)
-    ).fetchone()
-    return int((row[0] if row else 0) or 0)
-
-
 def performers(conn, endpoint, limit, genders=(), q=None, missing_only=False,
                decision=None, released_before=None):
     """The performers in the ranking, by how much of it they carry.

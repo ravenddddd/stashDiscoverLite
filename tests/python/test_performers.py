@@ -388,6 +388,17 @@ class PerformerListTest(unittest.TestCase):
                 ENDPOINT,
                 [("s1", 1), ("s2", 2), ("s3", 3)],
             )
+            conn.execute(
+                "UPDATE box_performers SET image=?"
+                " WHERE endpoint=? AND box_performer_id='p1'",
+                ("https://img.example/p1.jpg", ENDPOINT),
+            )
+            conn.execute(
+                "INSERT INTO image_files(source_url, rel_path, status)"
+                " VALUES(?, ?, 'ok')",
+                ("https://img.example/p1.jpg", "cache/p1.jpg"),
+            )
+            conn.commit()
         finally:
             conn.close()
         stash = FakeStash()
@@ -396,6 +407,10 @@ class PerformerListTest(unittest.TestCase):
         self.assertEqual([row["id"] for row in rows], ["p1", "p2", "p3"])
         self.assertEqual([row["rank"] for row in rows], [1, 2, 3])
         self.assertEqual([row["scene_count"] for row in rows], [2, 2, 1])
+        # The cached file travels with the ranking, so the card can use it
+        # instead of asking the source CDN again.
+        self.assertEqual(rows[0]["image"], "https://img.example/p1.jpg")
+        self.assertEqual(rows[0]["image_local"], "cache/p1.jpg")
         # The rank is the ranking's place, not the sorted position.
         names = self.run_op(
             {"mode": "hot", "sort": "name", "direction": "asc"}, stash
@@ -449,6 +464,24 @@ class PerformerListTest(unittest.TestCase):
         )
         page = self.run_op({"mode": "cached", "limit": 1}, FakeStash())
         self.assertEqual(page["total"], 2)
+
+    def test_cached_rows_resolve_a_relative_source_image(self):
+        self.upsert(scene("s1", days_ago(1), ["p1"]))
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            conn.execute(
+                "UPDATE box_performers SET image='/images/p1.jpg'"
+                " WHERE endpoint=? AND box_performer_id='p1'",
+                (ENDPOINT,),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        result = self.run_op({"mode": "cached"}, FakeStash())
+        self.assertEqual(
+            result["performers"][0]["image"],
+            "https://javstash.org/images/p1.jpg",
+        )
 
     def test_unknown_mode_is_an_error(self):
         with self.assertRaises(ValueError):

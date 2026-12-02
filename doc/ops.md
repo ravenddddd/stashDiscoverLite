@@ -29,7 +29,6 @@ in one of them, and when an op is missing from this file.
 | `box.refresh_scene` | `backend.ops.box_scene.refresh_scene` | Re-read one scene from its source, store it, and return its card row. |
 | `box.studio` | `backend.ops.box_profile.studio` | One studio's full record, fetched when its page opens. |
 | `box.tag` | `backend.ops.box_profile.tag` | One tag's full record, fetched when its page opens. |
-| `catalog.cached_performers` | `backend/ops/store.py::cached_performers` | The performers the stored scenes carry, by cached scene count. |
 | `catalog.entities` | `backend/ops/store.py::catalog_entities` | `catalog.entities`, with the subscription slice resolved when asked. |
 | `catalog.performer` | `backend.store.catalog.performer` | One box performer's profile fields, as the sync stored them. |
 | `backup.create` | `backend.ops.backup.create` | Snapshot the plugin's SQLite into `assets/` and answer the URL to download it. |
@@ -45,7 +44,6 @@ in one of them, and when an op is missing from this file.
 | `catalog.scenes` | `backend/ops/store.py::catalog_scenes` | `catalog.scenes`, reconciled first when the read is "missing" only. |
 | `catalog.search` | `backend.ops.source_search.run` |  |
 | `catalog.stream` | `backend.ops.streams.stream` |  |
-| `catalog.trend_performers` | `backend/ops/store.py::trend_performers` | The performers in the stored ranking, by how much of it they carry. |
 | `performers.list` | `backend.ops.performers.list_performers` | One page of one performers list, aggregated over stored scenes: `mode=local` is the subscription feed's performers with new works (and carries `linked`, how many performers the source follows); `mode=co` is the performers who co-star with the followed ones across the cached scenes; `mode=hot` is the stored ranking's performers, in rank order; `mode=cached` counts the performers the stored scenes carry. Ordered, searched and paged here; nothing is derived in the browser. |
 | `catalog.upsert` | `backend.store.catalog.upsert` |  |
 | `db.clear` | `backend.ops.maintenance.clear` | `db.clear` — the destructive operations, each with its own scope. |
