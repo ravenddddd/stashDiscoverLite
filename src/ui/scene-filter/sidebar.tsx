@@ -11,7 +11,12 @@
  * choosing a performer here and opening the dialog shows the same criterion.
  */
 import { CriterionModifier, type ILabeledId } from "@/native/filter/types";
-import type { CriterionOption } from "@/native/filter/criterion";
+import {
+  criterionName,
+  MultiStringCriterion,
+  type CriterionOption,
+  type ModifierCriterionOption,
+} from "@/native/filter/criterion";
 import { ObjectsCriterion, DurationCriterion } from "@/native/filter/criterion";
 import type { ListFilterModel } from "@/native/filter/filter";
 import {
@@ -22,9 +27,20 @@ import { SearchTermInput } from "@/native/filter/SearchTermInput";
 import type { FilterEntityKind } from "@/data/filter-entities";
 import { withoutSelection } from "./selection";
 import { loadFilterEntities } from "@/data/filter-entities";
-import { Button, React, useDebounce, useIntl } from "@/native/stash";
+import {
+  Button,
+  faCalendarCheck,
+  faCalendarXmark,
+  faSatelliteDish,
+  Icon,
+  React,
+  useDebounce,
+  useIntl,
+} from "@/native/stash";
 import { DoubleRangeInput } from "@/native/DoubleRangeInput";
 import { secondsToTimestamp } from "@/lib/format";
+import { t } from "@/lib/i18n";
+import { STATE_LOOK } from "@/ui/state-filter-button";
 
 /**
  * A picker's results, as the criterion editor and the sidebar want them.
@@ -594,6 +610,91 @@ function DurationSection(props: {
   );
 }
 
+/**
+ * A scene-set criterion (released/upcoming or the scene state) as a sidebar
+ * list: picking a value adds it to the set, unselecting takes it out. The
+ * option is looked up on the model, so the scenes list and the performers
+ * list share the section over their own option sets.
+ */
+function MultiOptionSection(props: {
+  type: "released" | "scene_state";
+  sectionID: string;
+  filter: ListFilterModel;
+  setFilter: (filter: ListFilterModel) => void;
+}): unknown {
+  const intl = useIntl();
+  const option = props.filter.options.criterionOptions.find(
+    (candidate) => candidate.type === props.type
+  );
+  if (!option) return null;
+  const criterion = props.filter.criteriaFor(props.type)[0] as
+    | MultiStringCriterion
+    | undefined;
+  const values = new Set(criterion?.value ?? []);
+  const labels = option.optionLabels ?? {};
+  const all = ((option as ModifierCriterionOption).options ?? []) as string[];
+  const leadingOf = (value: string): unknown =>
+    props.type === "released"
+      ? value === "released"
+        ? faCalendarCheck
+        : faCalendarXmark
+      : STATE_LOOK[value as keyof typeof STATE_LOOK].icon;
+  const toOption = (value: string): Option => ({
+    id: value,
+    label: labels[value] ? t(labels[value]) : value,
+    leading: leadingOf(value),
+  });
+
+  function write(next: string[]): void {
+    if (!next.length) {
+      props.setFilter(props.filter.removeCriterion(props.type));
+      return;
+    }
+    const target = criterion
+      ? (criterion.clone() as MultiStringCriterion)
+      : (props.filter.makeCriterion(props.type) as MultiStringCriterion);
+    target.value = next;
+    props.setFilter(props.filter.replaceCriteria(props.type, [target]));
+  }
+
+  return (
+    <SidebarListFilter
+      title={
+        <>
+          <span>{criterionName(intl, option)}</span>
+          <Icon className="sdl-sidebar-mark" icon={faSatelliteDish} />
+        </>
+      }
+      selected={all.filter((value) => values.has(value)).map(toOption)}
+      candidates={all.filter((value) => !values.has(value)).map(toOption)}
+      singleValue
+      onSelect={(item) => write([...values, item.id])}
+      onUnselect={(item) =>
+        write([...values].filter((value) => value !== item.id))
+      }
+      sectionID={props.sectionID}
+    />
+  );
+}
+
+/** The release window: released, upcoming, or both. */
+export function ReleasedSection(props: {
+  filter: ListFilterModel;
+  setFilter: (filter: ListFilterModel) => void;
+}): unknown {
+  return <MultiOptionSection type="released" sectionID="released" {...props} />;
+}
+
+/** The scene state: normal, wanted, ignored. */
+export function SceneStateSection(props: {
+  filter: ListFilterModel;
+  setFilter: (filter: ListFilterModel) => void;
+}): unknown {
+  return (
+    <MultiOptionSection type="scene_state" sectionID="scene_state" {...props} />
+  );
+}
+
 export function SceneFilterHeader(props: {
   filter: ListFilterModel;
   setFilter: (filter: ListFilterModel) => void;
@@ -633,10 +734,21 @@ export function SceneFilterSections(props: {
     tags: CriterionOption;
     duration: CriterionOption;
   };
+  /** Draw the window and state sections (the Discover scenes lists). */
+  withSceneSets?: boolean;
 }): unknown {
   const intl = useIntl();
   return (
     <>
+      {props.withSceneSets ? (
+        <>
+          <ReleasedSection filter={props.filter} setFilter={props.setFilter} />
+          <SceneStateSection
+            filter={props.filter}
+            setFilter={props.setFilter}
+          />
+        </>
+      ) : null}
       <EntitySection
         kind="studios"
         option={props.options.studios}

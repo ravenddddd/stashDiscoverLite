@@ -12,7 +12,6 @@ import {
   BooleanCriterion,
   criterionName,
   type CriterionOption,
-  type ModifierCriterionOption,
   NumberCriterion,
 } from "@/native/filter/criterion";
 import type { ListFilterModel } from "@/native/filter/filter";
@@ -24,22 +23,17 @@ import { CriterionModifier } from "@/native/filter/types";
 import { DoubleRangeInput } from "@/native/DoubleRangeInput";
 import { SidebarSection } from "@/native/Sidebar";
 import {
-  faCalendarCheck,
-  faCalendarXmark,
   faSatelliteDish,
   Icon,
   React,
   useDebounce,
   useIntl,
 } from "@/native/stash";
-import { STATE_LOOK } from "@/ui/state-filter-button";
 import { t } from "@/lib/i18n";
 import { CandidateRows, ChosenRows } from "@/features/entity/state-chooser";
 import type { StateSelection } from "@/features/entity/state-filter-model";
 import {
-  multiValuesOf,
   PerformerListFilterOptions,
-  setMultiValues,
   StatusCriterion,
 } from "../data/performer-filter";
 
@@ -105,69 +99,12 @@ export function StatusSection(props: {
   );
 }
 
-/** A multi-value scene-set criterion: released/upcoming or scene state. */
-function MultiOptionSection(props: {
-  type: "released" | "scene_state";
-  sectionID: string;
-  filter: ListFilterModel;
-  setFilter: (filter: ListFilterModel) => void;
-}): unknown {
-  const intl = useIntl();
-  const option = optionOf(props.type);
-  const values = new Set(multiValuesOf(props.filter, props.type));
-  const labels = option.optionLabels ?? {};
-  const all = ((option as ModifierCriterionOption).options ?? []) as string[];
-  const leadingOf = (value: string): unknown =>
-    props.type === "released"
-      ? value === "released"
-        ? faCalendarCheck
-        : faCalendarXmark
-      : STATE_LOOK[value as keyof typeof STATE_LOOK].icon;
-  const toOption = (value: string): Option => ({
-    id: value,
-    label: labels[value] ? t(labels[value]) : value,
-    leading: leadingOf(value),
-  });
-
-  function write(next: string[]): void {
-    props.setFilter(setMultiValues(props.filter, props.type, next));
-  }
-
-  return (
-    <SidebarListFilter
-      title={
-        <>
-          <span>{criterionName(intl, option)}</span>
-          <Icon className="sdl-sidebar-mark" icon={faSatelliteDish} />
-        </>
-      }
-      selected={all.filter((value) => values.has(value)).map(toOption)}
-      candidates={all.filter((value) => !values.has(value)).map(toOption)}
-      singleValue
-      onSelect={(item) => write([...values, item.id])}
-      onUnselect={(item) =>
-        write([...values].filter((value) => value !== item.id))
-      }
-      sectionID={props.sectionID}
-    />
-  );
-}
-
-export function ReleasedSection(props: {
-  filter: ListFilterModel;
-  setFilter: (filter: ListFilterModel) => void;
-}): unknown {
-  return <MultiOptionSection type="released" sectionID="released" {...props} />;
-}
-
-export function SceneStateSection(props: {
-  filter: ListFilterModel;
-  setFilter: (filter: ListFilterModel) => void;
-}): unknown {
-  return (
-    <MultiOptionSection type="scene_state" sectionID="scene_state" {...props} />
-  );
-}
+/**
+ * The scene-set sections are the shared ones the scenes list draws; the
+ * performers model carries the same two options, so the sidebar reads them
+ * from its own model without a second implementation.
+ */
+export { ReleasedSection, SceneStateSection } from "@/ui/scene-filter/sidebar";
 
 /** The favourite field's section: native `SidebarBooleanFilter`. */
 export function FavouriteSection(props: {

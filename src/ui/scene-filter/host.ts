@@ -49,13 +49,16 @@ export function withCriteriaParams(
 }
 
 /** The model a page's own state describes. */
-export function filterFromPage(page: {
-  criteria?: readonly string[];
-  search?: string;
-  perPage?: number;
-  sort?: string;
-}): ListFilterModel {
-  const model = new ListFilterModel();
+export function filterFromPage(
+  page: {
+    criteria?: readonly string[];
+    search?: string;
+    perPage?: number;
+    sort?: string;
+  },
+  options?: import("@/native/filter/filter-options").ListFilterOptions
+): ListFilterModel {
+  const model = options ? new ListFilterModel(options) : new ListFilterModel();
   model.configureCriteria(page.criteria ?? []);
   model.searchTerm = page.search ?? "";
   if (page.perPage) model.itemsPerPage = page.perPage;
@@ -77,15 +80,51 @@ export function filterToPage(model: ListFilterModel): {
 }
 
 /**
+ * The values a multi-value criterion holds, or undefined when the model has
+ * no criterion of that type (both ends of the release window, "any" state).
+ */
+export function criteriaValuesOf(
+  model: ListFilterModel,
+  type: string
+): string[] | undefined {
+  const criterion = model.criteria.find(
+    (entry) => entry.criterionOption.type === type
+  ) as { value?: string[] } | undefined;
+  if (!criterion) return undefined;
+  return Array.isArray(criterion.value) ? criterion.value : [];
+}
+
+/**
  * Whether a filter costs a source walk.
  *
  * A criterion is a local filter over stored rows: the source fills a page
  * without knowing about it, so filtering a source page afterwards would
  * answer a slice of the wrong page. The reads follow the same rule, and the
  * toolbar's cache switch says so.
+ *
+ * The release window and the scene state are the exception: every list has
+ * them, the server answers both while it fills a page, and treating them as
+ * a reason for a stored-only read would make every Discover scenes list
+ * cache-only.
  */
+const LIST_OWN_TYPES = new Set(["released", "scene_state"]);
+
+function criterionType(entry: unknown): string {
+  if (typeof entry === "string") {
+    try {
+      const parsed = JSON.parse(entry) as { type?: unknown };
+      return String(parsed?.type ?? "");
+    } catch {
+      return "";
+    }
+  }
+  return String((entry as { type?: unknown } | null)?.type ?? "");
+}
+
 export function filterNeedsCache(model: {
   criteria: readonly unknown[];
 }): boolean {
-  return model.criteria.length > 0;
+  return model.criteria.some(
+    (entry) => !LIST_OWN_TYPES.has(criterionType(entry))
+  );
 }

@@ -392,6 +392,38 @@ describe("the page in the address", () => {
     pageState.criteria = [];
   });
 
+  it("names the scenes list's window and state as criteria", () => {
+    pageState.view = "subscribed";
+    pageState.page = 1;
+    pageState.sortKey = "date";
+    pageState.sortDir = "desc";
+    pageState.sortSeed = 0;
+    pageState.sourceEndpoint = null;
+    pageState.includeUpcoming = false;
+    pageState.sceneState = "wanted";
+    pageState.criteria = [
+      JSON.stringify({
+        type: "released",
+        modifier: "INCLUDES",
+        value: ["released"],
+      }),
+      JSON.stringify({
+        type: "scene_state",
+        modifier: "INCLUDES",
+        value: ["wanted"],
+      }),
+    ];
+    const href = pathForView("subscribed");
+    expect(href).toContain("/scenes?mode=subscribed");
+    expect(href).toContain("c=");
+    // The old single-purpose parameters are not written.
+    expect(href).not.toContain("upcoming=");
+    expect(href).not.toContain("state=");
+    pageState.includeUpcoming = null;
+    pageState.sceneState = "normal";
+    pageState.criteria = [];
+  });
+
   it("keeps the page's datasets when only the entity tab changes", () => {
     // The entity header reads its source from `latest`; switching recent ↔
     // scenes must not blank it while the list refetches its own rows.

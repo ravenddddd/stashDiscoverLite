@@ -61,13 +61,13 @@ describe("applyAddressFilters", () => {
       "?upcoming=1&state=wanted&q=abc&sort=duration&dir=asc"
     );
 
-    expect(pageState.includeUpcoming).toBe(true);
-    expect(pageState.sceneState).toBe("wanted");
+    // The window and the scene state are criteria now (`c=`); a retired
+    // parameter is simply not read.
+    expect(pageState.includeUpcoming).toBeNull();
+    expect(pageState.sceneState).toBe("normal");
     expect(pageState.search).toBe("abc");
     expect(pageState.sortKey).toBe("duration");
     expect(pageState.sortDir).toBe("asc");
-    expect(changed.upcomingChanged).toBe(true);
-    expect(changed.sceneStateChanged).toBe(true);
     expect(changed.searchChanged).toBe(true);
     expect(changed.sortChanged).toBe(true);
   });

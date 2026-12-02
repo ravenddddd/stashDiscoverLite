@@ -1,0 +1,64 @@
+/**
+ * Multi-value criterion helpers, over any list's model.
+ *
+ * The release window, the scene state and the performer library switch are
+ * the same shape: a set of values, where an empty set is "both" and the
+ * criterion is dropped. The performers filter and the scenes lists both edit
+ * them, so the read/write pair lives here rather than in either one.
+ */
+import { MultiStringCriterion } from "@/native/filter/criterion";
+import type { CriterionType } from "@/native/filter/types";
+import type { ListFilterModel } from "@/native/filter/filter";
+
+/** The values a multi-value criterion currently holds. */
+export function multiValuesOf(
+  model: ListFilterModel,
+  type: CriterionType
+): string[] {
+  const criterion = model.criteria.find(
+    (entry) => entry.criterionOption.type === type
+  ) as MultiStringCriterion | undefined;
+  return criterion?.value ?? [];
+}
+
+/** The model with a multi-value criterion set, or removed when empty. */
+export function setMultiValues(
+  model: ListFilterModel,
+  type: CriterionType,
+  values: string[]
+): ListFilterModel {
+  const next = model.clone();
+  const rest = next.criteria.filter(
+    (criterion) => criterion.criterionOption.type !== type
+  );
+  if (!values.length) {
+    next.criteria = rest;
+    return next;
+  }
+  const criterion = next.makeCriterion(type) as MultiStringCriterion;
+  criterion.value = [...values];
+  next.criteria = [...rest, criterion];
+  return next;
+}
+
+export function releasedValuesOf(model: ListFilterModel): string[] {
+  return multiValuesOf(model, "released");
+}
+
+export function setReleasedValues(
+  model: ListFilterModel,
+  values: string[]
+): ListFilterModel {
+  return setMultiValues(model, "released", values);
+}
+
+export function sceneStateValuesOf(model: ListFilterModel): string[] {
+  return multiValuesOf(model, "scene_state");
+}
+
+export function setSceneStateValues(
+  model: ListFilterModel,
+  values: string[]
+): ListFilterModel {
+  return setMultiValues(model, "scene_state", values);
+}

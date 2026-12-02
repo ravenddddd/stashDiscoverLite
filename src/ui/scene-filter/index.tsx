@@ -24,9 +24,19 @@ import { EditFilterDialog } from "@/native/filter/EditFilterDialog";
 import { FilterButton } from "@/native/filter/FilterButton";
 import { FilterTags } from "@/native/filter/FilterTags";
 import { Sidebar } from "@/native/Sidebar";
-import { React } from "@/native/stash";
+import { faSatelliteDish, Icon, React } from "@/native/stash";
 
-export type SceneFilterProps = SceneFilterHost;
+/** The criteria this plugin adds to Stash's scene set, marked in the dialog. */
+const PLUGIN_CRITERIA = new Set(["released", "scene_state"]);
+
+export type SceneFilterProps = SceneFilterHost & {
+  /**
+   * Draw the release window and the scene state as sidebar sections. The
+   * Discover scenes lists carry both as criteria; the injected entity tab
+   * keeps them in its own session layer, so it does not.
+   */
+  withSceneSets?: boolean;
+};
 
 export interface SceneFilterKit {
   /** Stash's filter button, with the applied-criteria count. */
@@ -72,6 +82,11 @@ export function useSceneFilter(props: SceneFilterProps): SceneFilterKit {
         filter={props.filter}
         editingCriterion={editing ?? undefined}
         entityResults={entityResults(props.endpoint, props.scope)}
+        renderOptionMark={(option) =>
+          PLUGIN_CRITERIA.has(option.type) ? (
+            <Icon className="sdl-card-mark" icon={faSatelliteDish} />
+          ) : undefined
+        }
         onApply={(next) => {
           setEditing(undefined);
           props.apply(next);
@@ -93,6 +108,7 @@ export function useSceneFilter(props: SceneFilterProps): SceneFilterKit {
         endpoint={props.endpoint}
         scope={props.scope}
         options={sceneFilterOptions(props.filter)}
+        withSceneSets={props.withSceneSets}
       />
       <SceneFilterFooter
         total={props.total}

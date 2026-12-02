@@ -17,19 +17,13 @@ import { React } from "@/ui/react";
 import { appUrl } from "@/lib/url";
 import {
   criteriaFromSearch,
+  filterFromPage,
+  filterNeedsCache,
   filterToPage,
   withCriteriaParams,
 } from "@/ui/scene-filter/host";
 import type { ListFilterModel } from "@/native/filter/filter";
-import {
-  includeUpcomingFromSearch,
-  withUpcomingParam,
-} from "@/config/released-preference";
-import {
-  type SceneStateFilter,
-  sceneStateFromSearch,
-  withSceneStateParam,
-} from "@/config/scene-state";
+
 import { syncStickyEnv } from "@/features/discover/sticky";
 import { syncIfDue } from "./data/live";
 import {
@@ -38,7 +32,15 @@ import {
 } from "./data/performer-filter";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
-import { effectiveSceneState } from "@/config/scene-state";
+import {
+  effectiveSceneState,
+  type SceneStateFilter,
+} from "@/config/scene-state";
+import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import {
+  setReleasedValues,
+  setSceneStateValues,
+} from "@/ui/scene-filter/criteria";
 import { pageFromSearch, withPageParam, withSourceParam } from "@/lib/url";
 import { ensureData, refreshDatasets, viewDataKeys } from "./page-data";
 import {
@@ -438,13 +440,9 @@ export function pathForView(view: string): string {
     performers = withPageParam(performers, _dp.page);
     return withSourceParam(performers, _dp.sourceEndpoint);
   }
-  const filtered = withCacheParam(
-    withSceneStateParam(
-      withUpcomingParam(viewPath(view), _dp.includeUpcoming),
-      _dp.sceneState
-    ),
-    _dp.cacheOnly
-  );
+  // The release window and the scene state are criteria now (`c=`), written
+  // with the other criteria below; only the cache scope is a parameter.
+  const filtered = withCacheParam(viewPath(view), _dp.cacheOnly);
   // The sort and the search name the list on screen; an address built for
   // another view (a tab helper, a stale caller) must not borrow them, and a
   // sort key that view does not offer is not written.
@@ -667,10 +665,6 @@ function beginPage(pathname: string): void {
     _dp.sourceEndpoint = endpointFromSearch(
       String(window.location.search || "")
     );
-    _dp.includeUpcoming = includeUpcomingFromSearch(
-      String(window.location.search || "")
-    );
-    _dp.sceneState = sceneStateFromSearch(String(window.location.search || ""));
     _dp.cacheOnly = cacheOnlyFromSearch(String(window.location.search || ""));
     _dp.view = viewFromPath(pathname || "") ?? "overview";
     if ((MODE_VIEWS as readonly string[]).includes(_dp.view)) {
@@ -1033,7 +1027,7 @@ export function applySceneFilter(next: ListFilterModel): void {
   _dp.search = page.search;
   _dp.page = 1;
   if (page.perPage > 0) dpSetPrefs({ perPage: page.perPage });
-  if (page.criteria.length > 0) {
+  if (filterNeedsCache({ criteria: page.criteria })) {
     _dp.cacheOnly = true;
     criteriaForcedCache = true;
   } else if (criteriaForcedCache) {
@@ -1058,13 +1052,27 @@ export function applySceneFilter(next: ListFilterModel): void {
  * filter (overview, settings) keep it on screen and only re-read.
  */
 function syncPerformerSessionFilters(): void {
-  if (_dp.view !== "performers") return;
   const settings = pluginSettingsSnapshot();
-  _dp.criteria = sessionPerformerCriteria(
-    _dp.criteria,
-    effectiveIncludeUpcoming(_dp.includeUpcoming, settings),
-    effectiveSceneState(_dp.sceneState, settings)
+  if (_dp.view === "performers") {
+    _dp.criteria = sessionPerformerCriteria(
+      _dp.criteria,
+      effectiveIncludeUpcoming(_dp.includeUpcoming, settings),
+      effectiveSceneState(_dp.sceneState, settings)
+    );
+    return;
+  }
+  // The scenes lists read the same two choices as criteria; a session pick
+  // rewrites them on the list on screen.
+  if (!(MODE_VIEWS as readonly string[]).includes(_dp.view)) return;
+  const includeUpcoming = effectiveIncludeUpcoming(
+    _dp.includeUpcoming,
+    settings
   );
+  const sceneState = effectiveSceneState(_dp.sceneState, settings);
+  let model = filterFromPage({ criteria: _dp.criteria }, FilmListFilterOptions);
+  model = setReleasedValues(model, includeUpcoming ? [] : ["released"]);
+  model = setSceneStateValues(model, [sceneState]);
+  _dp.criteria = model.criteriaQueryParams();
 }
 
 export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
@@ -1192,8 +1200,6 @@ function reloadViewDataForFilter(): void {
  */
 /** What applying an address's page-layer filters changed. */
 export interface AddressFilterChanges {
-  upcomingChanged: boolean;
-  sceneStateChanged: boolean;
   cacheOnlyChanged: boolean;
   sourceChanged: boolean;
   sortChanged: boolean;
@@ -1214,14 +1220,6 @@ export function applyAddressFilters(
   view: string,
   search: string
 ): AddressFilterChanges {
-  const upcoming = includeUpcomingFromSearch(search);
-  const upcomingChanged = upcoming !== _dp.includeUpcoming;
-  _dp.includeUpcoming = upcoming;
-
-  const sceneState = sceneStateFromSearch(search);
-  const sceneStateChanged = sceneState !== _dp.sceneState;
-  _dp.sceneState = sceneState;
-
   const cacheOnly = cacheOnlyFromSearch(search);
   const cacheOnlyChanged = cacheOnly !== _dp.cacheOnly;
   _dp.cacheOnly = cacheOnly;
@@ -1265,8 +1263,6 @@ export function applyAddressFilters(
   _dp.criteria = criteria;
 
   return {
-    upcomingChanged,
-    sceneStateChanged,
     cacheOnlyChanged,
     sourceChanged,
     sortChanged,
@@ -1338,8 +1334,6 @@ export function syncViewFromLocation(): void {
     // A windowed list has to read the page it moved to; a local slice does
     // not — the view draws the page the state now names.
     if (
-      filters.upcomingChanged ||
-      filters.sceneStateChanged ||
       filters.cacheOnlyChanged ||
       filters.sourceChanged ||
       filters.sortChanged ||
@@ -1357,8 +1351,6 @@ export function syncViewFromLocation(): void {
       tabChanged ||
       studioTabChanged ||
       tagTabChanged ||
-      filters.upcomingChanged ||
-      filters.sceneStateChanged ||
       filters.cacheOnlyChanged ||
       filters.sortChanged ||
       filters.searchChanged ||
@@ -1477,8 +1469,6 @@ export function Page(props: PageRouteProps = {}): unknown {
     if (view === _dp.view && samePerformer && sameStudio && sameTag) {
       if (pageChanged) _dp.page = page;
       if (
-        filters.upcomingChanged ||
-        filters.sceneStateChanged ||
         filters.cacheOnlyChanged ||
         filters.sourceChanged ||
         filters.sortChanged ||
@@ -1501,8 +1491,6 @@ export function Page(props: PageRouteProps = {}): unknown {
         tabChanged ||
         studioTabChanged ||
         tagTabChanged ||
-        filters.upcomingChanged ||
-        filters.sceneStateChanged ||
         filters.cacheOnlyChanged ||
         filters.sourceChanged ||
         filters.sortChanged ||

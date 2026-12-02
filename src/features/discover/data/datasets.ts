@@ -19,14 +19,18 @@ import { prefetchImages } from "@/lib/image-cache";
 import { resolveCacheOnly } from "@/config/cache-preference";
 import { searchNeedsCache } from "@/config/search";
 import { sortNeedsCache } from "@/config/sort";
-import { filterFromPage, filterNeedsCache } from "@/ui/scene-filter/host";
+import {
+  criteriaValuesOf,
+  filterFromPage,
+  filterNeedsCache,
+} from "@/ui/scene-filter/host";
+import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import { performerFilterInput } from "./performer-filter";
-import { resolveIncludeUpcoming } from "@/config/released-preference";
+import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import { defaultPerformerFilter } from "@/config/performer-filter";
 import {
   effectiveSceneState,
   type SceneStateFilter,
-  sceneStateFromSearch,
   sceneStateQuery,
 } from "@/config/scene-state";
 import { sessionSource } from "@/config/session-source";
@@ -317,23 +321,31 @@ export function resolveBase(): Promise<DiscoverBase> {
     // what had actually been fetched.
     const recentDays = parseDays(yml.recentDays, 30);
     const since = requireDeps().recentCutoffDate(recentDays);
+    // The window and the scene state are criteria on these lists; a list
+    // that has not been seeded yet (the first read of a bare address) waits
+    // for the view, so the session pick and the setting answer meanwhile.
+    const film = filterFromPage(
+      { criteria: pageState.criteria },
+      FilmListFilterOptions
+    );
+    const released = criteriaValuesOf(film, "released");
+    const states = criteriaValuesOf(film, "scene_state");
     return {
       boxes: boxes,
       yml: yml,
       source: src,
       since: since,
       recentDays: recentDays,
-      // The address, this tab's pick, then the setting: the same answer the
-      // toolbar's button draws (config/released-preference).
-      includeUpcoming: resolveIncludeUpcoming(yml, currentSearch()),
-      sceneState: effectiveSceneState(
-        sceneStateFromSearch(currentSearch()),
-        yml
-      ),
+      includeUpcoming: released
+        ? released.includes("upcoming")
+        : effectiveIncludeUpcoming(pageState.includeUpcoming, yml),
+      sceneState: states?.length
+        ? (states[0] as SceneStateFilter)
+        : effectiveSceneState(pageState.sceneState, yml),
       // A stored-rows order or search implies the cache (config/sort,
       // config/search): the source only serves its own date feed or ranking,
       // and has no search at all.
-      criteria: criteriaFor(pageState.criteria),
+      criteria: film.criteria.length ? film.makeFilter() : undefined,
       cacheOnly:
         sortNeedsCache(pageState.view, {
           key: pageState.sortKey,
@@ -935,12 +947,4 @@ export function getLocalStarsData(
       criteria,
     }).then((result) => performersResult(base, result));
   });
-}
-
-/** The page's criteria as the backend reads them, or undefined when none. */
-function criteriaFor(
-  encoded: readonly string[]
-): Record<string, unknown> | undefined {
-  const filter = filterFromPage({ criteria: encoded });
-  return filter.criteria.length ? filter.makeFilter() : undefined;
 }

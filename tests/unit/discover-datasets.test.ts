@@ -212,6 +212,29 @@ describe("resolveBase and the source", () => {
 });
 
 describe("getDiscoverData", () => {
+  it("reads the window and the state from the criteria", async () => {
+    catalogScenes.mockResolvedValue({ count: 0, scenes: [] });
+    pageState.criteria = [
+      JSON.stringify({
+        type: "released",
+        modifier: "INCLUDES",
+        value: ["released", "upcoming"],
+      }),
+      JSON.stringify({
+        type: "scene_state",
+        modifier: "INCLUDES",
+        value: ["wanted"],
+      }),
+    ];
+    await getDiscoverData({});
+    expect(catalogScenes).toHaveBeenCalledWith(
+      expect.objectContaining({
+        releasedOnly: false,
+        onlyWanted: true,
+      })
+    );
+  });
+
   it("reads the feed with the page's window", async () => {
     catalogScenes.mockResolvedValue({ count: 1, scenes: [sceneRow] });
 

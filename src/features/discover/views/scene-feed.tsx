@@ -15,7 +15,10 @@
 import { readPluginSettings } from "@/config/plugin-settings";
 import { cacheOnlyForced, effectiveCacheOnly } from "@/config/cache-preference";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
-import { effectiveSceneState } from "@/config/scene-state";
+import {
+  effectiveSceneState,
+  type SceneStateFilter,
+} from "@/config/scene-state";
 import {
   defaultDirFor,
   sortNeedsCache,
@@ -42,7 +45,14 @@ import { errText } from "../ui/status";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { useSceneFilter } from "@/ui/scene-filter";
 import { pageState } from "@/features/discover/state";
-import { filterFromPage } from "@/ui/scene-filter/host";
+import { criteriaFromSearch, filterFromPage } from "@/ui/scene-filter/host";
+import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import {
+  releasedValuesOf,
+  sceneStateValuesOf,
+  setReleasedValues,
+  setSceneStateValues,
+} from "@/ui/scene-filter/criteria";
 import { SceneGrid, SceneListView } from "@/ui/scene-list";
 import { registerListPager } from "@/ui/scene-list/pager";
 import {
@@ -166,6 +176,22 @@ function SceneFeedList(props: {
   const sceneState = effectiveSceneState(state.sceneState, settings);
   const cacheOnly = effectiveCacheOnly(state.cacheOnly, settings);
 
+  // The window and the scene state are criteria on these lists; the session
+  // pick and the setting only seed a list that has none yet. A model over
+  // the address is enough to read them before the full one is built.
+  const addressModel = filterFromPage(
+    { criteria: pageState.criteria },
+    FilmListFilterOptions
+  );
+  const releasedValues = releasedValuesOf(addressModel);
+  const listIncludeUpcoming = releasedValues.length
+    ? releasedValues.includes("upcoming")
+    : includeUpcoming;
+  const releasedOnly = !listIncludeUpcoming;
+  const stateValues = sceneStateValuesOf(addressModel);
+  const quickSceneState =
+    (stateValues[0] as SceneStateFilter | undefined) ?? sceneState;
+
   // The scene dialog's page edges: the shared list shell registers them, and
   // finds the cards through this ref (see `ui/scene-list`).
   const gridRef = React.useRef<HTMLDivElement | null>(null);
@@ -235,7 +261,7 @@ function SceneFeedList(props: {
     searchForcesCache ||
     sortForcesCache ||
     fullyStored ||
-    cacheOnlyForced(sceneState);
+    cacheOnlyForced(quickSceneState);
   const cacheLockedHint = searchForcesCache
     ? t("dp.cache.searched")
     : sortForcesCache
@@ -275,12 +301,30 @@ function SceneFeedList(props: {
   const busy = data ? state.loading[config.key] === true : true;
   // One host adapter for the Discover page: the criteria live in `pageState`
   // and ride in the address; applying one writes both and re-reads.
-  const filterModel = filterFromPage({
-    criteria: pageState.criteria,
-    search: pageState.search,
-    perPage,
-    sort: pageState.sortKey,
-  });
+  const filterModel = filterFromPage(
+    {
+      criteria: pageState.criteria,
+      search: pageState.search,
+      perPage,
+      sort: pageState.sortKey,
+    },
+    FilmListFilterOptions
+  );
+  // The saved preferences are the opening filter: seed a list whose address
+  // names no criteria, once per mode. An address that names criteria (a back
+  // step, an edited link) keeps its own, including the page it opens on; a
+  // mode switch drops the filters and is seeded again.
+  const seededView = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (seededView.current === props.view) return;
+    if (!settings) return;
+    seededView.current = props.view;
+    if (criteriaFromSearch(window.location.search).length) return;
+    let next = filterModel;
+    if (!listIncludeUpcoming) next = setReleasedValues(next, ["released"]);
+    next = setSceneStateValues(next, [quickSceneState]);
+    if (next !== filterModel) pageActions().setFilter?.(next);
+  }, [settings, props.view]);
   // The source the list is actually reading: the page layer names one only
   // when the reader picked it, so the dataset's own answer is the fallback
   // (the settings' first enabled box, or this tab's session pick).
@@ -308,6 +352,7 @@ function SceneFeedList(props: {
     // feed is neither — its rows are the followed entities' scenes, and only
     // the backend can resolve who is followed.
     scope: feedScope(props.view, data as { since?: string } | undefined),
+    withSceneSets: true,
   });
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
   // A windowed list draws the rows it was given, so its page number is a fact,
@@ -381,10 +426,10 @@ function SceneFeedList(props: {
     void rereadWindow();
   };
 
-  // The button is the page layer: it rides in the address and is forgotten
-  // with the page. The shell drops the datasets and reads them again.
-  const toggleReleased = (releasedOnly: boolean): void => {
-    pageActions().setIncludeUpcoming?.(!releasedOnly);
+  // The quick buttons write criteria, the same values the dialog and the
+  // sidebar edit; the filter's applier rewrites the address and re-reads.
+  const applyFilter = (next: typeof filterModel): void => {
+    pageActions().setFilter?.(next);
   };
 
   // The search mode draws its own body: the mode row, a submit-only search
@@ -398,8 +443,8 @@ function SceneFeedList(props: {
     return (
       <SearchPane
         modeTabs={modeTabs}
-        includeUpcoming={includeUpcoming}
-        sceneState={sceneState}
+        includeUpcoming={listIncludeUpcoming}
+        sceneState={quickSceneState}
       />
     );
   }
@@ -446,10 +491,16 @@ function SceneFeedList(props: {
             // The ranking answers to the released window too: the server drops
             // the pre-orders it can carry, so the toggle means the same here.
             showReleased
-            releasedOnly={!includeUpcoming}
-            onReleasedOnly={toggleReleased}
-            sceneState={sceneState}
-            onSceneState={(next) => pageActions().setSceneState?.(next)}
+            releasedOnly={releasedOnly}
+            onReleasedOnly={(only) =>
+              applyFilter(
+                setReleasedValues(filterModel, only ? ["released"] : [])
+              )
+            }
+            sceneState={quickSceneState}
+            onSceneState={(next) =>
+              applyFilter(setSceneStateValues(filterModel, [next]))
+            }
             status={streamNote}
             sourceSwitch={<SceneSourceSwitch />}
           />
