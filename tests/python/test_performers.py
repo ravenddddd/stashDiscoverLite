@@ -924,6 +924,46 @@ class PerformerListTest(unittest.TestCase):
         )
         self.assertEqual(ignored["performers"], [])
 
+    def test_the_other_lists_carry_the_subscribed_state(self):
+        # The follow lists know a performer is subscribed by construction; the
+        # catalog reads the same mirror, so its cards can show the mark too.
+        self.upsert(scene("s1", days_ago(1), ["p1"]))
+        path = pathlib.Path(self.dir) / "stash-go.sqlite"
+        conn = sqlite3.connect(path)
+        conn.executescript(
+            "CREATE TABLE performers (id INTEGER PRIMARY KEY, name TEXT,"
+            " favorite BOOLEAN NOT NULL DEFAULT 0);"
+            "CREATE TABLE performer_custom_fields"
+            " (performer_id INTEGER, field TEXT, value TEXT);"
+            "CREATE TABLE performer_stash_ids"
+            " (performer_id INTEGER, endpoint TEXT, stash_id TEXT);"
+            # The state read covers all three kinds in one pass; the other two
+            # exist, empty, as they do in a real Stash database.
+            "CREATE TABLE studios (id INTEGER PRIMARY KEY, name TEXT);"
+            "CREATE TABLE studio_custom_fields"
+            " (studio_id INTEGER, field TEXT, value TEXT);"
+            "CREATE TABLE studio_stash_ids"
+            " (studio_id INTEGER, endpoint TEXT, stash_id TEXT);"
+            "CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT);"
+            "CREATE TABLE tag_custom_fields"
+            " (tag_id INTEGER, field TEXT, value TEXT);"
+            "CREATE TABLE tag_stash_ids"
+            " (tag_id INTEGER, endpoint TEXT, stash_id TEXT);"
+        )
+        conn.execute("INSERT INTO performers VALUES (1, 'Alice', 0)")
+        conn.execute(
+            "INSERT INTO performer_custom_fields VALUES (?, ?, ?)",
+            (1, "plugin.stashDiscoverLite.state", "subscribed"),
+        )
+        conn.execute(
+            "INSERT INTO performer_stash_ids VALUES (?, ?, ?)",
+            (1, ENDPOINT, "p1"),
+        )
+        conn.commit()
+        conn.close()
+        result = self.run_op({"mode": "cached"}, FakeStash(db_path=str(path)))
+        self.assertEqual(result["performers"][0]["state"], "subscribed")
+
     def test_the_source_profile_criteria(self):
         self.upsert(
             scene("s1", days_ago(1), ["p1"]),

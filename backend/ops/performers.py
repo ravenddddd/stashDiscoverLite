@@ -542,10 +542,14 @@ def _co(conn, payload, plugin_dir, stash):
 def _hot(conn, payload, plugin_dir, stash):
     """The stored ranking's performers, by how much of it they carry."""
     from ..store import performer_links, trend
+    from . import entities
     from . import links as link_ops
 
     endpoint = fields.part(payload, "endpoint")
     link_ops.refresh(conn, None, plugin_dir, stash=stash)
+    # The card's subscribed/ignored mark reads this mirror, the way the
+    # follow lists already do.
+    entities.refresh(conn, {}, plugin_dir, stash=stash)
     library = performer_links.listing(conn, endpoint)
     criteria = payload.get("criteria")
     criteria = criteria if isinstance(criteria, dict) else {}
@@ -605,10 +609,12 @@ def _hot(conn, payload, plugin_dir, stash):
 def _cached(conn, payload, plugin_dir, stash):
     """The performers the cached scenes carry, by cached scene count."""
     from ..store import catalog, performer_links
+    from . import entities
     from . import links as link_ops
 
     endpoint = fields.part(payload, "endpoint")
     link_ops.refresh(conn, None, plugin_dir, stash=stash)
+    entities.refresh(conn, {}, plugin_dir, stash=stash)
     library = performer_links.listing(conn, endpoint)
     scene = _scene_payload(payload, endpoint, None)
     scene.pop("since", None)
@@ -686,6 +692,7 @@ def _row(conn, payload, plugin_dir, stash):
     link lookup.
     """
     from ..store import performer_links
+    from . import entities
     from . import links as link_ops
 
     endpoint = fields.part(payload, "endpoint")
@@ -696,6 +703,7 @@ def _row(conn, payload, plugin_dir, stash):
     if profile is None:
         return []
     link_ops.refresh(conn, None, plugin_dir, stash=stash)
+    entities.refresh(conn, {}, plugin_dir, stash=stash)
     link = performer_links.listing(conn, endpoint).get(box_id)
     return [
         {
@@ -770,20 +778,19 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
     # and the window, so the total and the pager describe the filtered set.
     criteria = payload.get("criteria")
     endpoint = fields.part(payload, "endpoint")
-    if isinstance(criteria, dict) and "status" in criteria:
-        # The state criterion reads the mirror the entity pages use; refresh
-        # it here so the answer is the reader's state now, not the last read's.
-        from ..store import entity_states
-        from . import entities as entity_ops
+    # The card's subscribed/ignored mark. The follow lists know it by
+    # construction; the ranking, the catalog and a deep link read the same
+    # mirror the status criterion does. Every builder refreshes that mirror
+    # before it aggregates, so this is one listing, not a Stash read.
+    from ..store import entity_states
 
-        entity_ops.refresh(conn, {}, plugin_dir, stash=stash)
-        states = {
-            entry["box_id"]: entry["state"]
-            for entry in entity_states.listing(conn, "performer")
-            if entry.get("endpoint") == endpoint
-        }
-        for row in rows:
-            row["state"] = states.get(row["id"]) or row.get("state")
+    states = {
+        entry["box_id"]: entry["state"]
+        for entry in entity_states.listing(conn, "performer")
+        if entry.get("endpoint") == endpoint
+    }
+    for row in rows:
+        row["state"] = states.get(row["id"]) or row.get("state")
     works = None
     if isinstance(criteria, dict) and "scene_count" in criteria:
         works = _works_counts(
