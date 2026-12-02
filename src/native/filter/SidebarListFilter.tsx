@@ -43,6 +43,8 @@ export type Option<T = unknown> = {
   canExclude?: boolean; // defaults to true
   /** False when the entity exists only on the source (draws a cloud). */
   inLibrary?: boolean;
+  /** A glyph beside the label (a valued criterion's own icon). */
+  leading?: unknown;
 };
 
 function SelectedItem(props: {
@@ -50,6 +52,7 @@ function SelectedItem(props: {
   label: string;
   excluded?: boolean;
   inLibrary?: boolean;
+  leading?: unknown;
   onClick: () => void;
   modifier?: boolean;
 }): unknown {
@@ -81,6 +84,9 @@ function SelectedItem(props: {
               hovered ? faTimesCircle : excluded ? faTimesCircle : faCheckCircle
             }
           />
+          {props.leading ? (
+            <Icon className="fa-fw sdl-filter-leading" icon={props.leading} />
+          ) : null}
           <TruncatedText className={labelClassName} text={props.label} />
         </div>
       </a>
@@ -93,6 +99,7 @@ function CandidateItem(props: {
   onSelect: (exclude: boolean) => void;
   label: string;
   inLibrary?: boolean;
+  leading?: unknown;
   canExclude?: boolean;
   modifier?: boolean;
   singleValue?: boolean;
@@ -111,6 +118,9 @@ function CandidateItem(props: {
             className={`fa-fw include-button ${singleValueClass}`}
             icon={faPlus}
           />
+          {props.leading ? (
+            <Icon className="fa-fw sdl-filter-leading" icon={props.leading} />
+          ) : null}
           {/* Only an entity picker knows the library state; a plain option
               list (the performer's gender) keeps the label aligned with the
               selected rows instead of reserving a cloud's width. */}
@@ -171,6 +181,7 @@ export function SelectedList(props: {
           label={item.label}
           excluded={props.excluded}
           inLibrary={item.inLibrary}
+          leading={item.leading}
           onClick={() => props.onUnselect(item)}
         />
       ))}
@@ -239,6 +250,7 @@ export function CandidateList(props: {
             onSelect={(exclude) => props.onSelect(item, exclude)}
             label={item.label}
             inLibrary={item.inLibrary}
+            leading={item.leading}
             canExclude={props.canExclude && (item.canExclude ?? true)}
             singleValue={props.singleValue}
           />

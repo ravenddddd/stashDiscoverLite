@@ -2260,7 +2260,8 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   width: 100%;
 }
 /* The value's own glyph, in the place a flag holds in Stash's language row. */
-.sdl-filter-row .sdl-filter-leading {
+.sdl-filter-row .sdl-filter-leading,
+.sidebar-list-filter .sdl-filter-leading {
   margin-right: 0.35em;
 }
 

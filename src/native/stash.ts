@@ -413,6 +413,7 @@ export const faPlayCircle = iconDefinition("faPlayCircle");
 export const faHeartCircleMinus = iconDefinition("faHeartCircleMinus");
 export const faClock = iconDefinition("faClock");
 export const faCalendarCheck = iconDefinition("faCalendarCheck");
+export const faCalendarXmark = iconDefinition("faCalendarXmark");
 export const faCalendarDays = iconDefinition("faCalendarDays");
 export const faFire = iconDefinition("faFire");
 export const faPlay = iconDefinition("faPlay");
