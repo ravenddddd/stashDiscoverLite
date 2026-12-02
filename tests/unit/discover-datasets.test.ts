@@ -814,6 +814,13 @@ describe("getLocalStarsData", () => {
     expect(performerList).toHaveBeenCalledWith(
       expect.objectContaining({ mode: "local", offset: 0, limit: 60 })
     );
+    // The local module's rows are all library records; the library criterion
+    // is never sent there.
+    const calls = performerList.mock.calls;
+    const call = calls[calls.length - 1]?.[0] as {
+      criteria?: Record<string, unknown>;
+    };
+    expect(call.criteria?.library).toBeUndefined();
     expect(result.linked).toBe(0);
   });
 });

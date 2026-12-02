@@ -924,13 +924,17 @@ export function getLocalStarsData(
   opts = opts || {};
   return resolveBase().then((base) => {
     const limit = Math.max(1, toInt(opts.limit) || 60);
+    const criteria = performerSceneCriteria(base);
+    // The local list's rows are all library records; a remote-only criterion
+    // would empty it.
+    delete criteria.library;
     return performerList({
       endpoint: base.source.endpoint,
       mode: LOCAL_STARS_MODE,
       offset: 0,
       limit,
       q: opts.q || undefined,
-      criteria: performerSceneCriteria(base),
+      criteria,
     }).then((result) => performersResult(base, result));
   });
 }

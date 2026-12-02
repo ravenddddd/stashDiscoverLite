@@ -13,6 +13,7 @@ import { MultiStringCriterion } from "@/native/filter/criterion";
 import { EditFilterDialog } from "@/native/filter/EditFilterDialog";
 import { FilterButton } from "@/native/filter/FilterButton";
 import { FilterTags } from "@/native/filter/FilterTags";
+import { ModifierSelectorButtons } from "@/native/filter/ModifierSelect";
 import type { ListFilterModel } from "@/native/filter/filter";
 import {
   SidebarListFilter,
@@ -78,18 +79,39 @@ function GenderOptionList(props: {
     props.setCriterion(next);
   }
 
+  const modifierOptions =
+    props.criterion.modifierCriterionOption().modifierOptions;
+  const isNull =
+    props.criterion.modifier === CriterionModifier.IsNull ||
+    props.criterion.modifier === CriterionModifier.NotNull;
+
   return (
-    <div className="option-list-filter">
-      {GENDER_VALUES.map((value) => (
-        <FormCheck
-          id={`${props.criterion.getId()}-${value}`}
-          key={value}
-          type="checkbox"
-          checked={props.criterion.value.includes(value)}
-          label={genderValueLabel(value)}
-          onChange={() => toggle(value)}
+    <div>
+      {modifierOptions && modifierOptions.length > 1 ? (
+        <ModifierSelectorButtons
+          options={modifierOptions}
+          value={props.criterion.modifier}
+          onChanged={(modifier) => {
+            const next = props.criterion.clone() as MultiStringCriterion;
+            next.modifier = modifier;
+            props.setCriterion(next);
+          }}
         />
-      ))}
+      ) : null}
+      {isNull ? null : (
+        <div className="option-list-filter">
+          {GENDER_VALUES.map((value) => (
+            <FormCheck
+              id={`${props.criterion.getId()}-${value}`}
+              key={value}
+              type="checkbox"
+              checked={props.criterion.value.includes(value)}
+              label={genderValueLabel(value)}
+              onChange={() => toggle(value)}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

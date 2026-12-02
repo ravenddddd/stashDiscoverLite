@@ -62,13 +62,6 @@ function retryDataset(key: string): void {
   pageActions().ensureData([key]);
 }
 
-/**
- * Whether the saved performer preferences have been written into the page's
- * criteria for this load. The seed runs once: a reader who clears a filter
- * afterwards must not watch the default come back on the next render.
- */
-let defaultsSeeded = false;
-
 /** The toolbar above the performer grid; the scene-only controls are hidden. */
 function PerformerToolbar(props: {
   search: string;
@@ -259,6 +252,10 @@ export function PerformersView(): unknown {
   );
 
   const [zoom, setZoom] = React.useState(1);
+  // The saved preferences seed this mount's criteria once; clearing a filter
+  // afterwards must not bring the default back on the next render. A view
+  // switch remounts the page, which is a new visit and seeds again.
+  const defaultsSeeded = React.useRef(false);
   const perPage = Math.max(1, toNum(dpPrefs().perPage, 40));
   const settings = usePluginSettings();
   const includeUpcoming = effectiveIncludeUpcoming(
@@ -302,10 +299,10 @@ export function PerformersView(): unknown {
   // buttons edit the criteria: seed them once, and leave an address's own
   // criteria alone. Clearing a filter later must not bring the default back.
   React.useEffect(() => {
-    if (defaultsSeeded) return;
+    if (defaultsSeeded.current) return;
     const snapshot = pluginSettingsSnapshot();
     if (!snapshot) return;
-    defaultsSeeded = true;
+    defaultsSeeded.current = true;
     const defaults = defaultPerformerFilter(snapshot);
     const has = (type: string): boolean =>
       filterModel.criteria.some(
