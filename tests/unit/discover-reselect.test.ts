@@ -10,7 +10,8 @@ const ensureData = vi.hoisted(() => vi.fn());
 vi.mock("@/features/discover/page-data", () => ({
   ensureData,
   refreshDatasets: vi.fn(),
-  viewDataKeys: (view: string) => [view],
+  viewDataKeys: (view: string) =>
+    view === "overview" ? ["subscribed", "newest", "trending"] : [view],
 }));
 
 import { switchView } from "@/features/discover/page";
@@ -39,5 +40,16 @@ describe("re-selecting the active view", () => {
     switchView("newest");
 
     expect(ensureData).toHaveBeenCalledWith(["newest"], false);
+  });
+});
+
+describe("entering the overview", () => {
+  it("re-reads the datasets it shares with the paged views", () => {
+    // Latest and Trending read the same datasets the paged views do, which
+    // may hold a page window or a filtered read.
+    switchView("overview");
+
+    expect(ensureData).toHaveBeenCalledWith(["newest", "trending"], true);
+    expect(ensureData).toHaveBeenCalledWith(["subscribed"], false);
   });
 });

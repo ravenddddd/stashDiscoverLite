@@ -725,6 +725,28 @@ interface PageHistory {
 }
 let router: PageHistory | null = null;
 
+/**
+ * The datasets a view needs, with the Overview's shared ones forced.
+ *
+ * The Overview's Latest and Trending modules read the same `newest`/
+ * `trending` datasets the paged views read. A paged view may have left a page
+ * window (or a filtered read) in one of them, so entering the Overview asks
+ * for its own read instead of drawing that window as a module.
+ */
+const OVERVIEW_SHARED_DATASETS = new Set(["newest", "trending"]);
+
+function ensureViewData(view: string, force: boolean): void {
+  const keys = viewDataKeys(view);
+  if (view !== "overview") {
+    ensureData(keys, force);
+    return;
+  }
+  const shared = keys.filter((key) => OVERVIEW_SHARED_DATASETS.has(key));
+  const rest = keys.filter((key) => !OVERVIEW_SHARED_DATASETS.has(key));
+  if (shared.length) ensureData(shared, true);
+  if (rest.length) ensureData(rest, force);
+}
+
 export function switchView(view: string): void {
   // The scenes tab opens the mode it last showed; its three modes are the
   // views the rest of the page (data, pager, address) already knows.
@@ -761,7 +783,7 @@ export function switchView(view: string): void {
   // and keep painting while their hooks refetch. Re-selecting the view in
   // place resets the page, so a paged list has to re-read that window too —
   // its dataset still holds the page the reader was on.
-  ensureData(viewDataKeys(view), changed ? dropped : wasPage > 1);
+  ensureViewData(view, changed ? dropped : wasPage > 1);
   notifyPage();
   try {
     // The performer filter is a page of its own; other internal states are
@@ -1455,7 +1477,7 @@ export function syncViewFromLocation(): void {
   _dp.view = view;
   if ((MODE_VIEWS as readonly string[]).includes(view)) _dp.scenesMode = view;
   _dp.page = page;
-  ensureData(viewDataKeys(view));
+  ensureViewData(view, false);
   notifyPage();
 }
 
@@ -1598,7 +1620,7 @@ export function Page(props: PageRouteProps = {}): unknown {
       } | null;
       if (current?.performer?.stashId !== id) _dp.perfGroup = null;
     }
-    ensureData(viewDataKeys(view));
+    ensureViewData(view, false);
     notifyPage();
   }, [locationPath, locationSearch]);
 
@@ -1617,7 +1639,7 @@ export function Page(props: PageRouteProps = {}): unknown {
     // A converted view does not go through `paintView`, which is where the
     // other views ask for their data; the first load is started here. A later
     // view switch starts its own (`switchView`).
-    ensureData(viewDataKeys(_dp.view));
+    ensureViewData(_dp.view, false);
     // The subscription feed is the `Sync` task's, and it is only asked for
     // when it is due; the two source lists refresh on the configured interval
     // when they are read, so opening the page forces nothing (doc/todo.md
