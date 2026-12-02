@@ -99,6 +99,7 @@
   "dp.card.newWorks": "{n} new works",
   "dp.card.cachedScenes": "{n} cached scenes",
   "dp.card.trendingScenes": "{n} trending scenes",
+  "dp.card.coScenes": "{n} co-starred scenes",
   "dp.sceneFeed.noMatch": "No matching scenes",
   "dp.error.auth": "Auth failed — check this source's API key",
   "dp.error.blocked": "Rejected by the source",

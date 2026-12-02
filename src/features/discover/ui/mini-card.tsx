@@ -11,6 +11,7 @@ import { PerformerCard } from "@/native/PerformerCard";
 import { PartnersPopoverButton } from "./partners-popover";
 import { prefetchImages } from "@/lib/image-cache";
 import { React } from "@/ui/react";
+import { Tip } from "@/ui/tip";
 import { useRowTrim } from "./row-trim";
 
 export interface MiniCardOptions {
@@ -74,6 +75,9 @@ export function MiniPerfCard(props: MiniCardOptions): unknown {
       renderPartners={(partners) => (
         <PartnersPopoverButton partners={partners} />
       )}
+      // The marks explain an icon, so they wear the styled tooltip rather
+      // than a native title (see the native card's header note).
+      wrapMark={(mark, title) => <Tip label={title}>{mark}</Tip>}
       inLibrary={props.inLibrary}
       state={props.state}
       onOpen={() => {

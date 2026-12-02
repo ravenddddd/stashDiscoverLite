@@ -165,6 +165,9 @@ function cardFor(
   if (mode === "co") {
     return {
       ...base,
+      // The number on this card is the scenes shared with a followed
+      // performer; say so, the way the other lists name their counts.
+      sceneCountTitle: t("dp.card.coScenes", { n: row.sceneCount }),
       // The same portrait-and-name rows the scene card's performer popover
       // draws: the partners are followed performers, so their library
       // portraits and plugin pages are known.

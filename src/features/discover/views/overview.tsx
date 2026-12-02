@@ -405,6 +405,7 @@ function CoStarPerformers(props: { rows: number }): unknown {
           badge: t("dp.overview.coStar"),
           badgeTone: "co",
           sceneCount: row.sceneCount,
+          sceneCountTitle: t("dp.card.coScenes", { n: row.sceneCount }),
           // The cloud says "not in the library"; the default library switch
           // decides whether library co-stars can appear here at all.
           inLibrary: row.inLibrary,

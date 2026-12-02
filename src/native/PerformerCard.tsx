@@ -22,6 +22,9 @@
  *    later design pass.
  *  - The co-star popover arrives as `renderPartners`: a copy that imported a
  *    feature's component would stop being a copy (doc/architecture.md).
+ *  - `wrapMark` lets the caller put its own tooltip around a status mark: the
+ *    plugin's `Tip` lives under `ui/`, which a copy may not import, so the
+ *    card hands each mark out unwrapped when a caller supplies the wrapper.
  */
 import { defaultEntityImage } from "@/lib/default-image";
 import { localImage } from "@/lib/image-cache";
@@ -125,17 +128,23 @@ function StateMark(props: {
   icon: unknown;
   title: string;
   variant?: "primary" | "secondary";
+  wrap?: (mark: unknown, title: string) => unknown;
 }): unknown {
+  const mark = (
+    <Button
+      className="minimal"
+      variant={props.variant ?? "secondary"}
+      // A caller's wrapper supplies the tooltip; the plain title would then
+      // show a second, native one beside it.
+      title={props.wrap ? undefined : props.title}
+      aria-label={props.title}
+    >
+      <Icon icon={props.icon} />
+    </Button>
+  );
   return (
     <div className="sdl-performer-mark">
-      <Button
-        className="minimal"
-        variant={props.variant ?? "secondary"}
-        title={props.title}
-        aria-label={props.title}
-      >
-        <Icon icon={props.icon} />
-      </Button>
+      {props.wrap ? props.wrap(mark, props.title) : mark}
     </div>
   );
 }
@@ -177,6 +186,8 @@ export function PerformerCard(props: {
   renderPartners?: (
     partners: Array<{ name?: string; image?: string; href?: string }>
   ) => unknown;
+  /** The caller's tooltip around a status mark (see the header note). */
+  wrapMark?: (mark: unknown, title: string) => unknown;
   /**
    * Whether the performer is in the local library. `undefined` means "not
    * known" — the row then says nothing rather than guessing.
@@ -210,17 +221,26 @@ export function PerformerCard(props: {
     props.inLibrary === false || props.state ? (
       <>
         {props.inLibrary === false ? (
-          <StateMark icon={faCloud} title={t("detail.notInLibrary")} />
+          <StateMark
+            icon={faCloud}
+            title={t("detail.notInLibrary")}
+            wrap={props.wrapMark}
+          />
         ) : null}
         {props.state === "subscribed" ? (
           <StateMark
             icon={faRss}
             title={t("sub.mark.subscribed")}
             variant="primary"
+            wrap={props.wrapMark}
           />
         ) : null}
         {props.state === "ignored" ? (
-          <StateMark icon={faEyeSlash} title={t("sub.mark.ignored")} />
+          <StateMark
+            icon={faEyeSlash}
+            title={t("sub.mark.ignored")}
+            wrap={props.wrapMark}
+          />
         ) : null}
       </>
     ) : null;
