@@ -10,7 +10,10 @@
  */
 import { catalogScenes } from "@/api/catalog";
 import { filterFromPage } from "@/ui/scene-filter/host";
-import { readPluginSettings } from "@/config/plugin-settings";
+import {
+  pluginSettingsSnapshot,
+  readPluginSettings,
+} from "@/config/plugin-settings";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import {
   effectiveSceneState,
@@ -18,6 +21,7 @@ import {
   sceneStateQuery,
 } from "@/config/scene-state";
 import { boxNameForEndpoint } from "@/lib/box-name";
+import { recentCutoffDate } from "@/lib/dates";
 import { errText } from "@/lib/errors";
 import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
 import type { StashID } from "@/native/details";
@@ -40,9 +44,17 @@ export function currentSource():
   return latest?.source;
 }
 
-/** The subscription window's cutoff, as the `latest` dataset reports it. */
+/**
+ * The subscription window's cutoff, from the same setting the feed read uses.
+ *
+ * Computed rather than read from the `subscribed` dataset: the entity pages
+ * no longer load the feed, and the window is a setting, not the feed's fact.
+ */
 export function subscriptionSince(): string | null | undefined {
-  return (state.d.subscribed as { since?: string | null } | undefined)?.since;
+  const yml = pluginSettingsSnapshot();
+  if (!yml) return undefined;
+  const days = Number(yml.recentDays);
+  return recentCutoffDate(Number.isFinite(days) && days > 0 ? days : 30);
 }
 
 /**

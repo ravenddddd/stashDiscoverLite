@@ -483,6 +483,38 @@ class PerformerListTest(unittest.TestCase):
             "https://javstash.org/images/p1.jpg",
         )
 
+    def test_one_performer_by_id(self):
+        self.upsert(scene("s1", days_ago(1), ["p1"]))
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            conn.execute(
+                "UPDATE box_performers SET image='/images/p1.jpg',"
+                " gender='FEMALE', birth_date='1990-01-01', country='JP'"
+                " WHERE endpoint=? AND box_performer_id='p1'",
+                (ENDPOINT,),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        path = pathlib.Path(self.dir) / "stash-go.sqlite"
+        write_stash_performers(path, [("7", True, ENDPOINT, "p1")])
+        result = self.run_op(
+            {"mode": "row", "id": "p1"}, FakeStash(db_path=str(path))
+        )
+        self.assertEqual(result["total"], 1)
+        row = result["performers"][0]
+        self.assertEqual(row["id"], "p1")
+        self.assertEqual(row["local_id"], "7")
+        self.assertTrue(row["in_library"])
+        self.assertTrue(row["favorite"])
+        self.assertEqual(row["image"], "https://javstash.org/images/p1.jpg")
+        self.assertEqual(row["gender"], "FEMALE")
+
+    def test_a_row_the_store_has_never_seen_is_empty(self):
+        result = self.run_op({"mode": "row", "id": "nope"}, FakeStash())
+        self.assertEqual(result["performers"], [])
+        self.assertEqual(result["total"], 0)
+
     def test_unknown_mode_is_an_error(self):
         with self.assertRaises(ValueError):
             self.run_op({"mode": "nope"}, FakeStash())

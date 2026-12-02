@@ -416,6 +416,46 @@ def _profiles(conn, endpoint, ids):
     }
 
 
+def _row(conn, payload, plugin_dir, stash):
+    """One performer by source id, for a deep link.
+
+    The page addresses a performer, not one of the lists, so this answers the
+    same row shape whatever the reader follows; an id the store has never seen
+    (never in a synced scene) answers nothing and the page falls back to its
+    link lookup.
+    """
+    from ..store import performer_links
+    from . import links as link_ops
+
+    endpoint = fields.part(payload, "endpoint")
+    box_id = str(payload.get("id") or "").strip().lower()
+    if not box_id:
+        return []
+    profile = _profiles(conn, endpoint, [box_id]).get(box_id)
+    if profile is None:
+        return []
+    link_ops.refresh(conn, None, plugin_dir, stash=stash)
+    link = performer_links.listing(conn, endpoint).get(box_id)
+    return [
+        {
+            "id": box_id,
+            "local_id": (link or {}).get("local_id", ""),
+            "name": profile["name"],
+            "image": fields.image_url(profile["image"], endpoint),
+            "image_local": profile["image_local"],
+            "favorite": bool((link or {}).get("favorite")),
+            "gender": profile["gender"],
+            "birth_date": profile["birth_date"],
+            "country": profile["country"],
+            "scene_count": 0,
+            "image_count": 0,
+            "newest": "",
+            "state": None,
+            "in_library": bool(link),
+        }
+    ]
+
+
 def _boxes(payload, stash):
     """The configured boxes as `owned.refresh` wants them."""
     from ..services import sources
@@ -434,13 +474,14 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
     """One page of one performer list.
 
     Answers `{endpoint, mode, performers, total, offset, limit}`; `mode=local`
-    adds `linked`, the number of followed performers the source carries. The
-    rows are the list's natural rows and the page slices them after ordering,
-    so the caller never sorts or filters.
+    adds `linked`, the number of followed performers the source carries, and
+    `mode=row` answers at most one row, looked up by `id`. The rows are the
+    list's natural rows and the page slices them after ordering, so the
+    caller never sorts or filters.
     """
     payload = payload if isinstance(payload, dict) else {}
     mode = str(payload.get("mode") or "local").strip().lower()
-    if mode not in ("local", "co", "hot", "cached"):
+    if mode not in ("local", "co", "hot", "cached", "row"):
         raise ValueError(
             "performers.list does not know mode {!r}".format(mode)
         )
@@ -452,6 +493,7 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
         "co": _co,
         "hot": _hot,
         "cached": _cached,
+        "row": _row,
     }
     rows = builders[mode](conn, payload, plugin_dir, stash)
     linked = None

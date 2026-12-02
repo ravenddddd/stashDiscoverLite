@@ -11,6 +11,7 @@ import {
   switchPerfTab,
   syncViewFromLocation,
 } from "@/features/discover/page";
+import { viewDataKeys } from "@/features/discover/page-data";
 import { pageState } from "@/features/discover/state";
 
 beforeEach(() => {
@@ -73,16 +74,14 @@ describe("applyAddressFilters", () => {
 });
 
 describe("following the address on an entity page", () => {
-  it("keeps its datasets when a tab switch re-applies the address", () => {
-    // The tab switch drops the page layers, and the address it writes still
-    // names the entity's own source (`?endpoint=`); the read that followed
-    // that diff cleared the subscription dataset, which the header needs, so the whole page
-    // blanked and re-read. The entity list follows its filters itself.
+  it("re-applies a tab switch without reading the subscription feed", () => {
+    // The performer page reads its own row and profile now, so its address
+    // changes must not re-read the feed for a header it no longer uses.
     pageState.view = "perfFilter";
     pageState.perfId = "perf-tab-datasets";
     pageState.perfTab = "scenes";
     pageState.perfEndpoint = "https://stashdb.org/graphql";
-    pageState.d = { subscribed: { since: null } };
+    pageState.d = {};
     window.history.replaceState(
       {},
       "",
@@ -96,7 +95,7 @@ describe("following the address on an entity page", () => {
     expect(window.location.pathname).toContain(
       "/performer/perf-tab-datasets/recent"
     );
-    expect(pageState.d.subscribed).toBeDefined();
+    expect(viewDataKeys("perfFilter")).toEqual([]);
     expect(pageState.sourceEndpoint).toBe("https://stashdb.org/graphql");
   });
 });

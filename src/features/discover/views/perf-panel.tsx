@@ -7,11 +7,13 @@
  * the shared entity page (`entity-panel`).
  */
 import { boxPerformerProfile } from "@/api/catalog";
+import { performerRow, type PerformerListRow } from "@/api/performers";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { pageActions } from "../context";
 import { pageState as state } from "../state";
+import { resolveBase } from "../data/datasets";
 import { loadLinkedPerformers } from "../data/source";
 import type { SceneItemLike } from "./entity-scenes";
 import { StateBox } from "../ui/status";
@@ -23,7 +25,6 @@ import { IgnoredNotice } from "@/features/entity/ignored-notice";
 import { EntityActions } from "@/features/entity/entity-actions";
 import { ImportEntityButton } from "@/features/entity/import-entity";
 import {
-  currentSource,
   EntitySceneTabs,
   entitySourceSwitch,
   recentWorks,
@@ -58,6 +59,8 @@ interface PerfGroup {
   performer: PanelPerformer;
   items: SceneItemLike[];
   newest?: string;
+  /** The source the group's performer id belongs to, when the card knows it. */
+  endpoint?: string;
 }
 
 /** Open one performer's page (the filter view) from a card. */
@@ -105,14 +108,62 @@ export function openPerfFilter(
 
 function openPerfFilterGroup(group: unknown, tab: string | null): void {
   state.perfGroup = group;
+  // A card from the overview's store rows names its source; a card that does
+  // not still has the page's own endpoint (or the address's).
+  const endpoint = (group as PerfGroup | null)?.endpoint;
+  if (endpoint) state.perfEndpoint = String(endpoint);
   state.perfFrom = state.view || "performers";
   state.perfTab = tab;
   pageActions().switchView("perfFilter");
 }
 
+/**
+ * The source the page's performer id belongs to.
+ *
+ * A card and the address both name it up front; a hand-typed address that
+ * does not resolves the same first-enabled source the lists would read.
+ */
+function usePerformerEndpoint(): string {
+  const direct = String(state.perfEndpoint || "");
+  const [resolved, setResolved] = React.useState(direct);
+  React.useEffect(() => {
+    if (direct) {
+      setResolved(direct);
+      return;
+    }
+    let live = true;
+    resolveBase()
+      .then((base) => {
+        if (live) setResolved(base.source.endpoint);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [direct]);
+  return resolved;
+}
+
+/** The page's header fields from one store row. */
+function groupFromRow(row: PerformerListRow, stashId: string): PerfGroup {
+  return {
+    performer: {
+      stashId,
+      localId: row.local_id,
+      name: row.name,
+      image: row.image ?? undefined,
+      gender: row.gender ?? undefined,
+      birthdate: row.birth_date ?? undefined,
+      country: row.country ?? undefined,
+    },
+    items: [],
+    newest: row.newest || "",
+  };
+}
+
 export function PerfFilterView(): unknown {
   const group = state.perfGroup as PerfGroup | null;
-  const source = currentSource();
+  const endpoint = usePerformerEndpoint();
   const wantedId = state.perfId;
   const performer = group?.performer;
   // Set once an import has given the source-only performer a local record; the
@@ -137,56 +188,47 @@ export function PerfFilterView(): unknown {
   // fuller profile arrives a moment later and fills the fields in place.
   const [detailLoading, setDetailLoading] = React.useState(true);
 
-  // A deep link names the performer, not the group: resolve it from the
-  // window's dataset, or build a head-only group from the linked library.
+  // A deep link names the performer, not the group: ask the store for their
+  // row, and fall back to the library's link lookup when the store has never
+  // seen the id.
   React.useEffect(() => {
-    if (group || !wantedId) return;
-    const data = state.d.subscribed as { actorsWithNew?: PerfGroup[] } | null;
-    if (!data) {
-      pageActions().ensureData(["subscribed"]);
-      return;
-    }
-    const found = (data.actorsWithNew ?? []).find(
-      (entry) => entry.performer?.stashId === wantedId
-    );
-    if (found) {
-      state.perfGroup = found;
-      pageActions().render();
-      return;
-    }
+    if (group || !wantedId || !endpoint) return;
     let live = true;
     // The address names the source as well as the id: resolving against the
     // settings' first source would look for this id among another source's
     // links and miss the local record (its other source links then vanish).
-    const endpoint = String(state.perfEndpoint || source?.endpoint || "");
-    if (!endpoint) return;
-    loadLinkedPerformers([endpoint], pageActions().callGQL)
-      .then((linked) => {
+    const linkedGroup = () =>
+      loadLinkedPerformers([endpoint], pageActions().callGQL)
+        .then((linked) => {
+          if (!live) return;
+          const local = linked.find((entry) => entry.stashId === wantedId);
+          state.perfGroup = {
+            performer: {
+              stashId: wantedId,
+              localId: local?.localId ?? "",
+              name: local?.name ?? "",
+              image: local?.image ?? null,
+            },
+            items: [],
+            newest: "",
+          } as PerfGroup;
+          pageActions().render();
+        })
+        .catch(() => undefined);
+    performerRow(endpoint, wantedId)
+      .then((row) => {
         if (!live) return;
-        const local = linked.find((entry) => entry.stashId === wantedId);
-        state.perfGroup = {
-          performer: {
-            stashId: wantedId,
-            localId: local?.localId ?? "",
-            name: local?.name ?? "",
-            image: local?.image ?? null,
-          },
-          items: [],
-          newest: "",
-        } as PerfGroup;
+        if (!row) return linkedGroup();
+        state.perfGroup = groupFromRow(row, wantedId);
         pageActions().render();
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (live) void linkedGroup();
+      });
     return () => {
       live = false;
     };
-  }, [
-    group,
-    wantedId,
-    state.d.subscribed,
-    source?.endpoint,
-    state.perfEndpoint,
-  ]);
+  }, [group, wantedId, endpoint]);
 
   // The card path: ask the library whether this source id already has a local
   // record. The query is one per source (memoized in data/source), and a
@@ -195,9 +237,7 @@ export function PerfFilterView(): unknown {
     if (!group || !performer) return;
     if (performer.localId || importedId) return;
     const stashId = String(performer.stashId || "");
-    if (!stashId) return;
-    const endpoint = String(state.perfEndpoint || source?.endpoint || "");
-    if (!endpoint) return;
+    if (!stashId || !endpoint) return;
     let live = true;
     loadLinkedPerformers([endpoint], pageActions().callGQL)
       .then((linked) => {
@@ -215,8 +255,7 @@ export function PerfFilterView(): unknown {
     performer?.localId,
     performer?.stashId,
     importedId,
-    state.perfEndpoint,
-    source?.endpoint,
+    endpoint,
   ]);
 
   React.useEffect(() => {
@@ -247,10 +286,7 @@ export function PerfFilterView(): unknown {
       // Not in the library: ask the source for the full record. The server
       // keeps it for a week, so this is one request per performer, not per
       // visit.
-      boxPerformerProfile(
-        String(state.perfEndpoint || source?.endpoint || ""),
-        String(performer?.stashId ?? "")
-      )
+      boxPerformerProfile(endpoint, String(performer?.stashId ?? ""))
         .then((profile) => {
           if (!live || !profile) return;
           setDetail({
@@ -283,11 +319,10 @@ export function PerfFilterView(): unknown {
     return () => {
       live = false;
     };
-  }, [localId, state.perfEndpoint, source?.endpoint, performer?.stashId]);
+  }, [localId, endpoint, performer?.stashId]);
 
   // The list is the performer's works as this plugin already knows them; see
   // `useEntityWorks`.
-  const endpoint = String(state.perfEndpoint || source?.endpoint || "");
   const stashId = String(performer?.stashId ?? "");
   // The state lives on the local record, so a source-only performer has none.
   const entityState = useEntityState("performer", localId ?? null);
@@ -301,7 +336,7 @@ export function PerfFilterView(): unknown {
     ready: filters.ready,
   });
 
-  if (!group || !source || !performer) {
+  if (!group || !endpoint || !performer) {
     return wantedId ? (
       <StateBox kind="loading" />
     ) : (

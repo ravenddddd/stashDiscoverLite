@@ -9,11 +9,16 @@
 import { sceneStateQuery, type SceneStateFilter } from "@/config/scene-state";
 import { runPluginOp } from "./plugin-op";
 
-export type PerformerListMode = "local" | "co" | "hot" | "cached";
+export type PerformerListMode = "local" | "co" | "hot" | "cached" | "row";
+
+/** The deep-link lookup: one performer by source id, not a list. */
+const PERFORMER_ROW_MODE: PerformerListMode = "row";
 
 export interface PerformerListQuery {
   endpoint: string;
   mode: PerformerListMode;
+  /** `row`: the performer's source id. */
+  id?: string;
   offset?: number;
   limit?: number;
   /** The toolbar's sort key; empty is the list's own order. */
@@ -71,6 +76,7 @@ export async function performerList(
     payload: {
       endpoint: query.endpoint,
       mode: query.mode,
+      id: query.id,
       offset: query.offset,
       limit: query.limit,
       sort: query.sort,
@@ -84,4 +90,24 @@ export async function performerList(
       include_ignored: sceneState.includeIgnored === true,
     },
   });
+}
+
+/**
+ * One performer by source id, for a page addressed at them (a deep link).
+ *
+ * `null` means the store has no record: the performer was never in a synced
+ * scene, and the page keeps its own link fallback.
+ */
+export async function performerRow(
+  endpoint: string,
+  id: string
+): Promise<PerformerListRow | null> {
+  const result = await performerList({
+    endpoint,
+    mode: PERFORMER_ROW_MODE,
+    id,
+    offset: 0,
+    limit: 1,
+  });
+  return result.performers?.[0] ?? null;
 }

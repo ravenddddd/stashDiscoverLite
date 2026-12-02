@@ -362,7 +362,9 @@ export function viewDataKeys(view: string): string[] {
       // Every performers list is aggregated and paged by the store.
       return ["performers"];
     case "perfFilter":
-      return ["subscribed"];
+      // The performer page reads its own row and profile; a deep link no
+      // longer needs the subscription feed to resolve who it names.
+      return [];
     case "studioFilter":
       return ["subscribed"];
     case "tagFilter":

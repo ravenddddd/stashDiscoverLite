@@ -345,6 +345,7 @@ function RecentPerformers(props: { rows: number }): unknown {
                 },
                 items: [],
                 newest: row.newest,
+                endpoint: data.source.endpoint,
               },
               "recent"
             );

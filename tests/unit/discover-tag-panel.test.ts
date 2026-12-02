@@ -26,6 +26,7 @@ vi.mock("@/api/catalog", () => ({
 
 vi.mock("@/config/plugin-settings", () => ({
   readPluginSettings: () => Promise.resolve(settingsState.value),
+  pluginSettingsSnapshot: () => settingsState.value,
   writePluginSetting: () => Promise.resolve(),
   settingFlag: (value: unknown, fallback = false) => {
     if (typeof value === "boolean") return value;

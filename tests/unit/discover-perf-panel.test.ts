@@ -5,6 +5,7 @@ import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
+import { recentCutoffDate } from "@/lib/dates";
 import { setPageActions } from "@/features/discover/context";
 import { installReactDom } from "./helpers/react-dom";
 import { pageState } from "@/features/discover/state";
@@ -20,6 +21,7 @@ const switchView = vi.fn();
 const callGQL = vi.fn();
 const catalogScenes = vi.fn();
 const boxPerformerProfile = vi.fn();
+const performerRow = vi.fn();
 const settingsState = vi.hoisted(() => ({
   value: {} as Record<string, unknown>,
 }));
@@ -29,8 +31,13 @@ vi.mock("@/api/catalog", () => ({
   boxPerformerProfile: (...args: unknown[]) => boxPerformerProfile(...args),
 }));
 
+vi.mock("@/api/performers", () => ({
+  performerRow: (...args: unknown[]) => performerRow(...args),
+}));
+
 vi.mock("@/config/plugin-settings", () => ({
   readPluginSettings: () => Promise.resolve(settingsState.value),
+  pluginSettingsSnapshot: () => settingsState.value,
   writePluginSetting: () => Promise.resolve(),
   settingFlag: (value: unknown, fallback = false) => {
     if (typeof value === "boolean") return value;
@@ -89,6 +96,7 @@ beforeEach(() => {
   pageState.perfGroup = null;
   pageState.perfFrom = null;
   pageState.perfTab = null;
+  pageState.perfEndpoint = "https://javstash.org/graphql";
   pageState.search = "";
   setPageActions({
     render,
@@ -324,7 +332,15 @@ describe("the performer page's tabs", () => {
   it("keeps the subscription window's works on the recent tab", async () => {
     pageState.perfTab = "recent";
     pageState.perfGroup = performerGroup();
-    pageState.d = { subscribed: { ...latest, since: "2026-01-02" } };
+    settingsState.value = { recentDays: 2 };
+    const cutoff = recentCutoffDate(2) as string;
+    const shift = (iso: string, days: number): string => {
+      const date = new Date(iso + "T00:00:00");
+      date.setDate(date.getDate() + days);
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      return `${date.getFullYear()}-${month}-${day}`;
+    };
     catalogScenes.mockResolvedValue({
       count: 2,
       scenes: [
@@ -332,7 +348,7 @@ describe("the performer page's tabs", () => {
           ...filmScene,
           id: "s1",
           title: "OLD",
-          release_date: "2026-01-01",
+          release_date: shift(cutoff, -1),
           endpoint: "https://javstash.org/graphql",
           key: "https://javstash.org/graphql:s1",
           state: "none",
@@ -341,7 +357,7 @@ describe("the performer page's tabs", () => {
           ...filmScene,
           id: "s2",
           title: "NEW",
-          release_date: "2026-01-05",
+          release_date: shift(cutoff, 1),
           endpoint: "https://javstash.org/graphql",
           key: "https://javstash.org/graphql:s2",
           state: "none",
@@ -359,5 +375,81 @@ describe("the performer page's tabs", () => {
     expect(content.querySelectorAll(".scene-card")).toHaveLength(1);
     expect(content.textContent).toContain("NEW");
     expect(content.textContent).not.toContain("OLD");
+  });
+});
+
+describe("a deep link", () => {
+  it("resolves the performer from the store, not the subscription feed", async () => {
+    pageState.perfGroup = null;
+    pageState.perfId = "p1";
+    performerRow.mockResolvedValue({
+      id: "p1",
+      local_id: "7",
+      name: "A",
+      image: "a.jpg",
+      gender: "FEMALE",
+      birth_date: "1990-01-01",
+      country: "JP",
+      scene_count: 0,
+      image_count: 0,
+      newest: "",
+      state: null,
+      in_library: true,
+      favorite: false,
+    });
+    let content: HTMLElement | null = null;
+    await act(async () => {
+      content = renderTree(React.createElement(PerfFilterView)).container;
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    content = content as unknown as HTMLElement;
+    expect(performerRow).toHaveBeenCalledWith(
+      "https://javstash.org/graphql",
+      "p1"
+    );
+    expect(content.querySelector(".performer-name")?.textContent).toBe("A");
+    // The page never asked the feed for the group.
+    expect(pageState.d.subscribed).toBeDefined();
+  });
+
+  it("falls back to the library link when the store has never seen the id", async () => {
+    pageState.perfGroup = null;
+    pageState.perfId = "p9";
+    performerRow.mockResolvedValue(null);
+    callGQL.mockImplementation((query: string) => {
+      if (String(query).includes("findPerformers")) {
+        return Promise.resolve({
+          findPerformers: {
+            performers: [
+              {
+                id: "9",
+                name: "B",
+                image_path: "b.jpg",
+                stash_ids: [
+                  {
+                    endpoint: "https://javstash.org/graphql",
+                    stash_id: "p9",
+                  },
+                ],
+              },
+            ],
+          },
+        });
+      }
+      return Promise.resolve({ findPerformer: { id: "9", gender: "FEMALE" } });
+    });
+    let content: HTMLElement | null = null;
+    await act(async () => {
+      content = renderTree(React.createElement(PerfFilterView)).container;
+      await new Promise((done) => setTimeout(done, 0));
+      await Promise.resolve();
+    });
+    content = content as unknown as HTMLElement;
+    expect(performerRow).toHaveBeenCalledWith(
+      "https://javstash.org/graphql",
+      "p9"
+    );
+    expect(content.querySelector(".performer-name")?.textContent).toBe("B");
   });
 });
