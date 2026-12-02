@@ -28,17 +28,20 @@ WATCHED = ("downloading", "untracked")
 # row `importing`; past this window the row is handed back to the reader.
 IMPORT_STALE_MS = 15 * 60 * 1000
 
-# qBittorrent's torrent states.
+# qBittorrent's torrent states. The client spells them mixed-case
+# (`stalledUP`, `missingFiles`); the comparison lowercases the answer, so the
+# sets are lower-case too — a mixed-case set silently matched neither and a
+# stalled torrent stayed `downloading` forever.
 QB_DONE = {
     "uploading",
-    "stalledUP",
-    "queuedUP",
-    "pausedUP",
-    "forcedUP",
-    "checkingUP",
+    "stalledup",
+    "queuedup",
+    "pausedup",
+    "forcedup",
+    "checkingup",
     "moving",
 }
-QB_ERROR = {"error", "missingFiles"}
+QB_ERROR = {"error", "missingfiles"}
 
 # Transmission's `status` enum: 5 is seed wait, 6 is seeding.
 TR_DONE = (5, 6)

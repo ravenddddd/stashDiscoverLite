@@ -400,3 +400,38 @@ class WakeTest(unittest.TestCase):
             downloads_poll.wake(folder)
             self.assertTrue(downloads_poll.take_wake(folder))
             self.assertFalse(downloads_poll.take_wake(folder))
+
+
+class QbStateTest(unittest.TestCase):
+    """qBittorrent's mixed-case states, read the way the client spells them."""
+
+    def test_the_up_states_are_done(self):
+        for state in (
+            "uploading",
+            "stalledUP",
+            "queuedUP",
+            "pausedUP",
+            "forcedUP",
+            "checkingUP",
+            "moving",
+        ):
+            values = downloads_poll._qb_values(
+                {"state": state, "progress": 0.4}
+            )
+            self.assertEqual(values["status"], "done", state)
+
+    def test_missing_files_is_an_error_not_a_download(self):
+        values = downloads_poll._qb_values(
+            {"state": "missingFiles", "progress": 0.3}
+        )
+        self.assertEqual(values["status"], "error")
+
+    def test_a_progressing_torrent_is_still_downloading(self):
+        values = downloads_poll._qb_values(
+            {"state": "downloading", "progress": 0.3}
+        )
+        self.assertEqual(values["status"], "downloading")
+        values = downloads_poll._qb_values(
+            {"state": "downloading", "progress": 1.0}
+        )
+        self.assertEqual(values["status"], "done")
