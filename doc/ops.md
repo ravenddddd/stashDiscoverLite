@@ -45,6 +45,7 @@ in one of them, and when an op is missing from this file.
 | `catalog.search` | `backend.ops.source_search.run` |  |
 | `catalog.stream` | `backend.ops.streams.stream` |  |
 | `performers.list` | `backend.ops.performers.list_performers` | One page of one performers list, aggregated over stored scenes: `mode=local` is the subscription feed's performers with new works (and carries `linked`, how many performers the source follows); `mode=co` is the performers who co-star with the followed ones across the cached scenes; `mode=hot` is the stored ranking's performers, in rank order; `mode=cached` counts the performers the stored scenes carry; `mode=row` answers one performer looked up by `id`, for a page addressed at them. Ordered, searched and paged here; nothing is derived in the browser. |
+| `performers.scenes` | `backend.ops.performers.performer_scenes` | One performer's missing scenes that a followed performer also appears in, for the performer page's co-starred tab; released/decision/ignored-entity filters answer from `catalog.scenes`. |
 | `catalog.upsert` | `backend.store.catalog.upsert` |  |
 | `db.clear` | `backend.ops.maintenance.clear` | `db.clear` — the destructive operations, each with its own scope. |
 | `db.maintenance` | `backend.ops.maintenance.maintenance` | `db.maintenance` — optimize, checkpoint or vacuum. |

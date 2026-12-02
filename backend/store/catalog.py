@@ -356,6 +356,32 @@ def _where(payload):
     if isinstance(studio, str) and studio:
         clauses.append("s.studio_id = ?")
         params.append(studio.strip().lower())
+    # Scenes the target shares with the reader's followed performers: the
+    # target is in the scene (the `performer` clause above), and at least one
+    # other followed performer is too. The performer page's co-starred tab
+    # reads this; the co list aggregates the same pairs.
+    co_ids = payload.get("co_performer_ids")
+    if isinstance(co_ids, list):
+        co = [
+            str(item).strip().lower()
+            for item in co_ids
+            if str(item).strip()
+        ]
+        target = str(payload.get("performer") or "").strip().lower()
+        if co and target:
+            marks = ",".join("?" for _ in co)
+            clauses.append(
+                "EXISTS (SELECT 1 FROM scene_performers spc"
+                " WHERE spc.endpoint=s.endpoint"
+                " AND spc.box_scene_id=s.box_scene_id"
+                " AND spc.box_performer_id IN ({})"
+                " AND spc.box_performer_id <> ?)".format(marks)
+            )
+            params.extend([*co, target])
+        else:
+            # No followed performer can co-star: the list is empty, not the
+            # whole filmography.
+            clauses.append("0")
     tag = payload.get("tag")
     if isinstance(tag, str) and tag:
         clauses.append(

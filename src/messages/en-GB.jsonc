@@ -285,6 +285,7 @@
   "dp.panel.openFromStudio": "Open from a studio card",
   "dp.panel.openFromTag": "Open from a tag chip",
   "dp.perf.recent": "Recent",
+  "dp.perf.costars": "Co-starred",
   "dp.perfFilter.gender.both": "Male and female",
   "dp.perfFilter.gender.only": "Only {name}",
   "dp.perfFilter.gender.female": "female",

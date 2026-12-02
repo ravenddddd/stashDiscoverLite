@@ -296,7 +296,7 @@ export function performerIdFromPath(pathname: string): string | null {
 }
 
 /** The performer page's tabs, in Stash's own naming (`/performers/<id>/<tab>`). */
-export const PERF_TABS = ["recent", "scenes"] as const;
+export const PERF_TABS = ["recent", "scenes", "costars"] as const;
 
 /** `/performer/<stash id>/<tab>` -> the tab; null when the path names none. */
 export function perfTabFromPath(pathname: string): string | null {

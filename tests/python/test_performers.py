@@ -148,6 +148,15 @@ class PerformerListTest(unittest.TestCase):
         finally:
             conn.close()
 
+    def run_scenes(self, payload, stash):
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            return performer_ops.performer_scenes(
+                conn, dict(payload, endpoint=ENDPOINT), self.dir, stash=stash
+            )
+        finally:
+            conn.close()
+
     def upsert(self, *scenes):
         conn = db.connect(db.db_path(self.dir))
         try:
@@ -416,6 +425,32 @@ class PerformerListTest(unittest.TestCase):
             result["performers"][0]["image"],
             "https://javstash.org/images/two.jpg",
         )
+
+    def test_co_starred_scenes_are_shared_and_missing(self):
+        self.upsert(
+            scene("s1", days_ago(1), ["p1", "p2"]),
+            scene("s2", days_ago(2), ["p1"]),
+            scene("s3", days_ago(3), ["p1", "p3"]),
+            scene("s4", days_ago(4), ["p1", "p2"]),
+        )
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            catalog.replace_owned(conn, {"keys": ["{}:s4".format(ENDPOINT)]})
+        finally:
+            conn.close()
+        # p2 is followed; p3 is not. s4 is shared but the library owns it.
+        stash = FakeStash([entity("2", "p2", "Bob")])
+        result = self.run_scenes({"performer_id": "p1"}, stash)
+        self.assertEqual(result["count"], 1)
+        self.assertEqual([row["id"] for row in result["scenes"]], ["s1"])
+
+    def test_a_performer_without_a_followed_partner_has_no_co_starred_scenes(
+        self,
+    ):
+        self.upsert(scene("s1", days_ago(1), ["p1", "p2"]))
+        result = self.run_scenes({"performer_id": "p1"}, FakeStash())
+        self.assertEqual(result["count"], 0)
+        self.assertEqual(result["scenes"], [])
 
     def test_hot_ranks_the_ranking_by_coverage(self):
         self.upsert(

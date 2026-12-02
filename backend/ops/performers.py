@@ -542,3 +542,47 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
     if linked is not None:
         answer["linked"] = linked
     return answer
+
+
+def performer_scenes(conn, payload, plugin_dir=None, stash=None):
+    """The performer's missing scenes shared with a followed performer.
+
+    The performer page's co-starred tab: the same scenes the co list counts
+    for that performer, minus the ones the library already has (the page's
+    other lists are missing-only too). The scene filters are `catalog.scenes`
+    own, so released/decisions/ignored entities answer here as they do there.
+    """
+    from ..services import subscriptions as subscriptions_service
+    from ..store import catalog
+    from . import entities
+
+    payload = payload if isinstance(payload, dict) else {}
+    endpoint = fields.part(payload, "endpoint")
+    target = str(payload.get("performer_id") or "").strip().lower()
+    if not endpoint or not target or stash is None:
+        return {"count": 0, "scenes": []}
+    # The ignored-entity filters read this mirror; refresh it the way the
+    # co list does before asking which scenes are in the list.
+    entities.refresh(conn, {}, plugin_dir, stash=stash)
+    followed = sorted(
+        {
+            row["stash_id"]
+            for row in subscriptions_service.subscribed(stash, kind="performer")
+            if row.get("endpoint") == endpoint and row.get("stash_id") != target
+        }
+    )
+    scene = {
+        "endpoint": endpoint,
+        "performer": target,
+        "co_performer_ids": followed,
+        "missing_only": True,
+        "released_only": payload.get("include_upcoming") is not True,
+        "q": payload.get("q"),
+        "criteria": payload.get("criteria"),
+        "limit": payload.get("limit", 0),
+        "offset": payload.get("offset", 0),
+    }
+    for key in ("only_wanted", "only_ignored", "exclude_wanted", "include_ignored"):
+        if payload.get(key) is True:
+            scene[key] = True
+    return catalog.scenes(conn, scene, plugin_dir)

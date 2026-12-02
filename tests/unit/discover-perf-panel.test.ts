@@ -22,6 +22,7 @@ const callGQL = vi.fn();
 const catalogScenes = vi.fn();
 const boxPerformerProfile = vi.fn();
 const performerRow = vi.fn();
+const performerScenes = vi.fn();
 const settingsState = vi.hoisted(() => ({
   value: {} as Record<string, unknown>,
 }));
@@ -33,6 +34,7 @@ vi.mock("@/api/catalog", () => ({
 
 vi.mock("@/api/performers", () => ({
   performerRow: (...args: unknown[]) => performerRow(...args),
+  performerScenes: (...args: unknown[]) => performerScenes(...args),
 }));
 
 vi.mock("@/config/plugin-settings", () => ({
@@ -112,6 +114,7 @@ beforeEach(() => {
     callGQL,
   });
   callGQL.mockResolvedValue({ findPerformer: { gender: "FEMALE" } });
+  performerScenes.mockResolvedValue({ count: 0, scenes: [] });
   catalogScenes.mockResolvedValue({
     count: 1,
     scenes: [
@@ -327,6 +330,47 @@ describe("the performer page's tabs", () => {
   it("lands on the recent tab for a card that counted new releases", () => {
     openPerfFilter(performerGroup());
     expect(pageState.perfTab).toBe("recent");
+  });
+
+  it("draws the co-starred tab from the store's shared missing scenes", async () => {
+    pageState.perfTab = "costars";
+    pageState.perfGroup = performerGroup();
+    performerScenes.mockResolvedValue({
+      count: 2,
+      scenes: [
+        {
+          ...filmScene,
+          id: "c1",
+          title: "CO1",
+          release_date: "2026-01-01",
+          endpoint: "https://javstash.org/graphql",
+          key: "https://javstash.org/graphql:c1",
+          state: "none",
+        },
+        {
+          ...filmScene,
+          id: "c2",
+          title: "CO2",
+          release_date: "2026-01-02",
+          endpoint: "https://javstash.org/graphql",
+          key: "https://javstash.org/graphql:c2",
+          state: "none",
+        },
+      ],
+    });
+    let content: HTMLElement | null = null;
+    await act(async () => {
+      content = renderTree(React.createElement(PerfFilterView)).container;
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    content = content as unknown as HTMLElement;
+    expect(performerScenes).toHaveBeenCalledWith(
+      expect.objectContaining({ performerId: "p1", limit: 0 })
+    );
+    // The pane is the co-starred read, not the works read.
+    expect(content.textContent).toContain("CO1");
+    expect(content.textContent).toContain("CO2");
   });
 
   it("keeps the subscription window's works on the recent tab", async () => {

@@ -9,6 +9,7 @@
  * written once.
  */
 import { catalogScenes } from "@/api/catalog";
+import { performerScenes } from "@/api/performers";
 import { filterFromPage } from "@/ui/scene-filter/host";
 import {
   pluginSettingsSnapshot,
@@ -23,6 +24,7 @@ import {
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { recentCutoffDate } from "@/lib/dates";
 import { errText } from "@/lib/errors";
+import { t } from "@/lib/i18n";
 import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
 import type { StashID } from "@/native/details";
 import { React } from "@/ui/react";
@@ -138,9 +140,12 @@ export function useEntityWorks(input: {
   sceneState: SceneStateFilter;
   /** The settings have landed: the filters are final. */
   ready: boolean;
+  /** Read the performer's missing scenes shared with a followed performer. */
+  coStarred?: boolean;
 }): EntityWorks {
   const { endpoint, entity, target, includeUpcoming, sceneState, ready } =
     input;
+  const coStarred = input.coStarred === true;
   const query = state.search;
   const [works, setWorks] = React.useState<SceneItemLike[] | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -150,25 +155,35 @@ export function useEntityWorks(input: {
     let live = true;
     setWorks(null);
     setError(null);
-    const entityFilter =
-      entity === "performer"
-        ? { performer: target }
-        : entity === "studio"
-          ? { studio: target }
-          : { tag: target };
-    catalogScenes({
-      endpoint,
-      ...entityFilter,
-      missingOnly: true,
-      ...sceneStateQuery(sceneState),
-      releasedOnly: !includeUpcoming,
-      q: query || undefined,
-      criteria:
-        state.criteria.length > 0
-          ? filterFromPage({ criteria: state.criteria }).makeFilter()
-          : undefined,
-      limit: 0,
-    })
+    const criteria =
+      state.criteria.length > 0
+        ? filterFromPage({ criteria: state.criteria }).makeFilter()
+        : undefined;
+    const read = coStarred
+      ? performerScenes({
+          endpoint,
+          performerId: target,
+          includeUpcoming,
+          sceneState,
+          q: query || undefined,
+          criteria,
+          limit: 0,
+        })
+      : catalogScenes({
+          endpoint,
+          ...(entity === "performer"
+            ? { performer: target }
+            : entity === "studio"
+              ? { studio: target }
+              : { tag: target }),
+          missingOnly: true,
+          ...sceneStateQuery(sceneState),
+          releasedOnly: !includeUpcoming,
+          q: query || undefined,
+          criteria,
+          limit: 0,
+        });
+    read
       .then((result) => {
         if (!live || !result) return;
         const box = {
@@ -199,6 +214,7 @@ export function useEntityWorks(input: {
     includeUpcoming,
     sceneState,
     ready,
+    coStarred,
     query,
     // A new array every pass: the encoded form is what says "these criteria".
     state.criteria.join("|"),
@@ -332,7 +348,7 @@ export function entitySourceSwitch(
 export function EntitySceneTabs(props: {
   /** Stash's `Tabs` wants a unique id per page. */
   id: string;
-  activeTab: "recent" | "scenes";
+  activeTab: "recent" | "scenes" | "costars";
   onSelect(tab: string | null): void;
   /** The recent tab's label, e.g. `dp.studio.recent`. */
   recentLabel: string;
@@ -342,6 +358,13 @@ export function EntitySceneTabs(props: {
   loading?: boolean;
   /** Why the works read failed, in words. */
   error?: string | null;
+  /**
+   * The performer's co-starred scenes; omitted on studio and tag pages, whose
+   * performers do not co-star in the same sense. `null` while the read runs.
+   */
+  coStars?: SceneItemLike[] | null;
+  coStarsLoading?: boolean;
+  coStarsError?: string | null;
   includeUpcoming: boolean;
   sceneState: SceneStateFilter;
   sourceSwitch: unknown;
@@ -365,11 +388,15 @@ export function EntitySceneTabs(props: {
   // Both tabs are the same list; only the items and the label differ. The
   // read's state goes to the shared shell, which keeps the toolbar in place
   // and draws the loading or error panel in the list area.
-  const list = (items: SceneItemLike[]): unknown => (
+  const list = (
+    items: SceneItemLike[],
+    loading = props.loading === true,
+    error = props.error ?? null
+  ): unknown => (
     <FilterScenes
       items={items}
-      loading={props.loading === true}
-      error={props.error ?? null}
+      loading={loading}
+      error={error}
       releasedOnly={!props.includeUpcoming}
       onReleasedOnly={(releasedOnly) => {
         // The page layer: the address carries it, the shell re-reads with it.
@@ -399,6 +426,18 @@ export function EntitySceneTabs(props: {
       >
         {list(props.works ?? [])}
       </Tab>
+      {props.coStars !== undefined ? (
+        <Tab
+          eventKey="costars"
+          title={tabTitle(t("dp.perf.costars"), props.coStars)}
+        >
+          {list(
+            props.coStars ?? [],
+            props.coStarsLoading === true,
+            props.coStarsError ?? null
+          )}
+        </Tab>
+      ) : null}
     </Tabs>
   );
 }

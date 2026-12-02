@@ -7,6 +7,7 @@
  * performers who co-star with the followed ones across the cached scenes.
  */
 import { sceneStateQuery, type SceneStateFilter } from "@/config/scene-state";
+import type { CatalogScenesResult } from "./catalog";
 import { runPluginOp } from "./plugin-op";
 
 export type PerformerListMode = "local" | "co" | "hot" | "cached" | "row";
@@ -117,4 +118,45 @@ export async function performerRow(
     limit: 1,
   });
   return result.performers?.[0] ?? null;
+}
+
+export interface PerformerScenesQuery {
+  endpoint: string;
+  /** The performer's id on that source. */
+  performerId: string;
+  includeUpcoming?: boolean;
+  sceneState?: SceneStateFilter;
+  q?: string;
+  criteria?: Record<string, unknown>;
+  limit?: number;
+  offset?: number;
+}
+
+/**
+ * One performer's missing scenes that a followed performer also appears in.
+ *
+ * The performer page's co-starred tab: the same scenes the co list counts
+ * for them, minus what the library owns.
+ */
+export async function performerScenes(
+  query: PerformerScenesQuery
+): Promise<CatalogScenesResult> {
+  const sceneState = sceneStateQuery(query.sceneState ?? "normal");
+  return runPluginOp<CatalogScenesResult>({
+    mode: "store",
+    op: "performers.scenes",
+    payload: {
+      endpoint: query.endpoint,
+      performer_id: query.performerId,
+      include_upcoming: query.includeUpcoming === true,
+      q: query.q,
+      criteria: query.criteria,
+      limit: query.limit,
+      offset: query.offset,
+      only_wanted: sceneState.onlyWanted === true,
+      only_ignored: sceneState.onlyIgnored === true,
+      exclude_wanted: sceneState.excludeWanted === true,
+      include_ignored: sceneState.includeIgnored === true,
+    },
+  });
 }

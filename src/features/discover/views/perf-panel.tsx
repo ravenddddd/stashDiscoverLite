@@ -335,6 +335,17 @@ export function PerfFilterView(): unknown {
     sceneState: filters.sceneState,
     ready: filters.ready,
   });
+  // The co-starred tab: this performer's missing scenes that a followed
+  // performer also appears in, the same set the co list counts.
+  const coStarsState = useEntityWorks({
+    endpoint,
+    entity: "performer",
+    target: stashId,
+    includeUpcoming: filters.includeUpcoming,
+    sceneState: filters.sceneState,
+    ready: filters.ready,
+    coStarred: true,
+  });
 
   if (!group || !endpoint || !performer) {
     return wantedId ? (
@@ -348,7 +359,12 @@ export function PerfFilterView(): unknown {
   // works: the same scenes the dashboards counted as new. It is a slice of
   // what the local catalog holds, so a performer who is not followed can
   // still show some (and only some) of their latest.
-  const activeTab = state.perfTab === "recent" ? "recent" : "scenes";
+  const activeTab =
+    state.perfTab === "recent"
+      ? "recent"
+      : state.perfTab === "costars"
+        ? "costars"
+        : "scenes";
   // The sources this performer is linked to, and the page-level switch
   // between them. A source-only performer has just the one.
   const sourceLinks = (
@@ -455,6 +471,9 @@ export function PerfFilterView(): unknown {
           works={worksState.rows}
           loading={worksState.loading}
           error={worksState.error}
+          coStars={coStarsState.rows}
+          coStarsLoading={coStarsState.loading}
+          coStarsError={coStarsState.error}
           includeUpcoming={filters.includeUpcoming}
           sceneState={filters.sceneState}
           sourceSwitch={entitySourceSwitch(
