@@ -6,7 +6,6 @@
  * draws it. `local` is the subscription feed's performers; `co` is the
  * performers who co-star with the followed ones across the cached scenes.
  */
-import { sceneStateQuery, type SceneStateFilter } from "@/config/scene-state";
 import type { CatalogScenesResult } from "./catalog";
 import { runPluginOp } from "./plugin-op";
 
@@ -118,9 +117,12 @@ export interface PerformerScenesQuery {
   endpoint: string;
   /** The performer's id on that source. */
   performerId: string;
-  includeUpcoming?: boolean;
-  sceneState?: SceneStateFilter;
   q?: string;
+  /**
+   * The whole scene filter: the dialog's criteria plus the window and the
+   * scene state the tab is on. The caller owns those two (`entity-panel`
+   * builds them from the panel's filters), so this stays one pass-through.
+   */
   criteria?: Record<string, unknown>;
   limit?: number;
   offset?: number;
@@ -130,27 +132,23 @@ export interface PerformerScenesQuery {
  * One performer's missing scenes that a followed performer also appears in.
  *
  * The performer page's co-starred tab: the same scenes the co list counts
- * for them, minus what the library owns.
+ * for them, minus what the library owns. The criteria are the list's own
+ * (`released`, `scene_state`, and the dialog's); `catalog.scenes` ignores the
+ * keys it does not own.
  */
 export async function performerScenes(
   query: PerformerScenesQuery
 ): Promise<CatalogScenesResult> {
-  const sceneState = sceneStateQuery(query.sceneState ?? "normal");
   return runPluginOp<CatalogScenesResult>({
     mode: "store",
     op: "performers.scenes",
     payload: {
       endpoint: query.endpoint,
       performer_id: query.performerId,
-      include_upcoming: query.includeUpcoming === true,
       q: query.q,
-      criteria: query.criteria,
+      criteria: query.criteria ?? {},
       limit: query.limit,
       offset: query.offset,
-      only_wanted: sceneState.onlyWanted === true,
-      only_ignored: sceneState.onlyIgnored === true,
-      exclude_wanted: sceneState.excludeWanted === true,
-      include_ignored: sceneState.includeIgnored === true,
     },
   });
 }

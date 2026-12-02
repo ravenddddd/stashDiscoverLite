@@ -479,6 +479,60 @@ class PerformerListTest(unittest.TestCase):
         self.assertEqual(result["count"], 1)
         self.assertEqual([row["id"] for row in result["scenes"]], ["s1"])
 
+    def test_co_starred_scenes_read_the_scene_criteria(self):
+        # The tab sends the same released/scene-state criteria the lists do,
+        # not the retired request flags.
+        self.upsert(
+            scene("s1", days_ago(1), ["p1", "p2"]),
+            scene("s2", days_ahead(3), ["p1", "p2"]),
+            scene("s3", days_ago(2), ["p1", "p2"]),
+        )
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            conn.execute(
+                "INSERT INTO decisions(kind, key, created_at)"
+                " VALUES('wanted', ?, 0)",
+                ("{}:s3".format(ENDPOINT),),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        stash = FakeStash([entity("2", "p2", "Bob")])
+        released = self.run_scenes(
+            {
+                "performer_id": "p1",
+                "criteria": {
+                    "released": {
+                        "value": ["released"],
+                        "modifier": "INCLUDES",
+                    },
+                    "scene_state": {
+                        "value": ["normal"],
+                        "modifier": "INCLUDES",
+                    },
+                },
+            },
+            stash,
+        )
+        self.assertEqual([row["id"] for row in released["scenes"]], ["s1"])
+        wanted = self.run_scenes(
+            {
+                "performer_id": "p1",
+                "criteria": {
+                    "released": {
+                        "value": ["released", "upcoming"],
+                        "modifier": "INCLUDES",
+                    },
+                    "scene_state": {
+                        "value": ["wanted"],
+                        "modifier": "INCLUDES",
+                    },
+                },
+            },
+            stash,
+        )
+        self.assertEqual([row["id"] for row in wanted["scenes"]], ["s3"])
+
     def test_a_performer_without_a_followed_partner_has_no_co_starred_scenes(
         self,
     ):

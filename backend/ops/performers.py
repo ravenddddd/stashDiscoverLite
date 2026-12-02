@@ -866,18 +866,27 @@ def performer_scenes(conn, payload, plugin_dir=None, stash=None):
             if row.get("endpoint") == endpoint and row.get("stash_id") != target
         }
     )
+    # The scene window and the state are criteria, the same shape the lists
+    # send; `catalog.scenes` reads the two lists and ignores the rest of the
+    # criteria dict, which the film filters own.
+    criteria = payload.get("criteria")
+    criteria = criteria if isinstance(criteria, dict) else {}
+    released = _criterion_values(criteria.get("released"))
+    states = _criterion_values(criteria.get("scene_state"))
     scene = {
         "endpoint": endpoint,
         "performer": target,
         "co_performer_ids": followed,
         "missing_only": True,
-        "released_only": payload.get("include_upcoming") is not True,
+        "release_states": sorted(set(released))
+        if released
+        else ["released", "upcoming"],
+        "decision_states": sorted(set(states))
+        if states
+        else ["normal", "wanted", "ignored"],
         "q": payload.get("q"),
-        "criteria": payload.get("criteria"),
+        "criteria": criteria,
         "limit": payload.get("limit", 0),
         "offset": payload.get("offset", 0),
     }
-    for key in ("only_wanted", "only_ignored", "exclude_wanted", "include_ignored"):
-        if payload.get(key) is True:
-            scene[key] = True
     return catalog.scenes(conn, scene, plugin_dir)

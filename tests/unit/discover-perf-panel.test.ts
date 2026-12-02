@@ -366,7 +366,15 @@ describe("the performer page's tabs", () => {
     });
     content = content as unknown as HTMLElement;
     expect(performerScenes).toHaveBeenCalledWith(
-      expect.objectContaining({ performerId: "p1", limit: 0 })
+      expect.objectContaining({
+        performerId: "p1",
+        limit: 0,
+        // The panel names the window and the state as criteria itself.
+        criteria: expect.objectContaining({
+          released: { value: ["released"], modifier: "INCLUDES" },
+          scene_state: { value: ["normal"], modifier: "INCLUDES" },
+        }),
+      })
     );
     // The pane is the co-starred read, not the works read.
     expect(content.textContent).toContain("CO1");

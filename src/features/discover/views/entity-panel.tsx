@@ -180,16 +180,29 @@ export function useEntityWorks(input: {
     let live = true;
     setWorks(null);
     setError(null);
-    const criteria =
+    const base =
       state.criteria.length > 0
         ? filterFromPage({ criteria: state.criteria }).makeFilter()
-        : undefined;
+        : {};
+    // The window and the scene state are criteria, the same shape the lists
+    // send; the dialog's own criteria ride along. Naming the window in both
+    // directions keeps an inherited `released` (the performers page seeds
+    // one) from deciding for this tab.
+    const criteria = {
+      ...base,
+      released: {
+        value: includeUpcoming ? ["released", "upcoming"] : ["released"],
+        modifier: "INCLUDES",
+      },
+      scene_state: {
+        value: [sceneState],
+        modifier: "INCLUDES",
+      },
+    };
     const read = coStarred
       ? performerScenes({
           endpoint,
           performerId: target,
-          includeUpcoming,
-          sceneState,
           q: query || undefined,
           criteria,
           limit: 0,
