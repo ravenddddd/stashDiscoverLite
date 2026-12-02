@@ -21,7 +21,6 @@ import {
   type Intl as CriterionIntl,
   ModifierCriterionOption,
   MultiStringCriterion,
-  OptionCriterion,
 } from "@/native/filter/criterion";
 import {
   STATE_VALUES,
@@ -30,7 +29,6 @@ import {
 import { stateSelectionLabel } from "@/features/entity/state-filter-tags";
 import { ListFilterModel } from "@/native/filter/filter";
 import { ListFilterOptions } from "@/native/filter/filter-options";
-import { LibraryCriterionOption } from "@/native/filter/scene-options";
 import { CriterionModifier } from "@/native/filter/types";
 import {
   allowedGenders,
@@ -131,6 +129,7 @@ export const GenderCriterionOption = new ModifierCriterionOption({
  */
 export const RELEASED_VALUES = ["released", "upcoming"] as const;
 export const SCENE_STATE_VALUES = ["normal", "wanted", "ignored"] as const;
+export const LIBRARY_VALUES = ["local", "remote"] as const;
 
 export const ReleasedCriterionOption = new ModifierCriterionOption({
   messageID: "state.release",
@@ -160,6 +159,22 @@ export const SceneStateCriterionOption = new ModifierCriterionOption({
     normal: "state.normal",
     wanted: "state.wanted",
     ignored: "state.ignored",
+  },
+  makeCriterion: (option) =>
+    new MultiStringCriterion(option as ModifierCriterionOption),
+});
+
+/** The library switch as the same kind of set: local, remote, or both. */
+export const PerformerLibraryCriterionOption = new ModifierCriterionOption({
+  messageID: "dp.filter.library",
+  ownLabel: "dp.filter.library",
+  type: "library",
+  modifierOptions: [CriterionModifier.Includes],
+  defaultModifier: CriterionModifier.Includes,
+  options: [...LIBRARY_VALUES],
+  optionLabels: {
+    local: "dp.filter.owned",
+    remote: "dp.filter.missing",
   },
   makeCriterion: (option) =>
     new MultiStringCriterion(option as ModifierCriterionOption),
@@ -298,7 +313,7 @@ export const PerformerListFilterOptions = new ListFilterOptions("name", [
   createStringCriterionOption("stash_id"),
   StatusCriterionOption,
   GenderCriterionOption,
-  LibraryCriterionOption,
+  PerformerLibraryCriterionOption,
 ]);
 
 /** The model the performers page's state describes. */
@@ -369,10 +384,9 @@ export function setGenderFilter(
 
 /** Whether the library's own performers are included (the quick button). */
 export function libraryIncludedOf(model: ListFilterModel): boolean {
-  const criterion = model.criteria.find(
-    (entry) => entry.criterionOption.type === "library"
-  ) as OptionCriterion | undefined;
-  return criterion?.value !== "missing";
+  const values = multiValuesOf(model, "library");
+  // No criterion is "both"; only a remote-only set excludes the library.
+  return values.length === 0 || values.includes("local");
 }
 
 /**
@@ -419,7 +433,7 @@ export function multiValuesOf(model: ListFilterModel, type: string): string[] {
 /** The model with a multi-value criterion set, or removed when empty. */
 export function setMultiValues(
   model: ListFilterModel,
-  type: "released" | "scene_state",
+  type: "released" | "scene_state" | "library",
   values: string[]
 ): ListFilterModel {
   const next = model.clone();
@@ -463,16 +477,14 @@ export function setLibraryFilter(
   model: ListFilterModel,
   include: boolean
 ): ListFilterModel {
-  const next = model.clone();
-  const rest = next.criteria.filter(
-    (criterion) => criterion.criterionOption.type !== "library"
+  return setMultiValues(
+    model,
+    "library",
+    include ? ["local", "remote"] : ["remote"]
   );
-  if (include) {
-    next.criteria = rest;
-    return next;
-  }
-  const criterion = next.makeCriterion("library") as OptionCriterion;
-  criterion.value = "missing";
-  next.criteria = [...rest, criterion];
-  return next;
+}
+
+/** The criterion dropped entirely (the local list has nothing to answer). */
+export function removeLibraryFilter(model: ListFilterModel): ListFilterModel {
+  return setMultiValues(model, "library", []);
 }

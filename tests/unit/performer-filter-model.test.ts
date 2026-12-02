@@ -136,8 +136,8 @@ describe("the performer filter model", () => {
     });
     expect(parsed).toContainEqual({
       type: "library",
-      modifier: "EQUALS",
-      value: "missing",
+      modifier: "INCLUDES",
+      value: ["remote"],
     });
     expect(parsed).toContainEqual({
       type: "released",
@@ -150,11 +150,17 @@ describe("the performer filter model", () => {
       perfTrans: true,
       perfLib: true,
     }).map((value) => JSON.parse(value));
-    // The release window is a criterion even when the rest is natural.
+    // The release window and the library set are criteria even when the
+    // rest is natural.
     expect(defaults).toContainEqual({
       type: "released",
       modifier: "INCLUDES",
       value: ["released"],
+    });
+    expect(defaults).toContainEqual({
+      type: "library",
+      modifier: "INCLUDES",
+      value: ["local", "remote"],
     });
     expect(
       defaultPerformerCriteria(

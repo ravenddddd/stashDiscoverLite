@@ -254,12 +254,23 @@ def _choice(value, entry):
 
 
 def _library(row, entry):
-    """Whether the library holds the performer (the dialog's library option)."""
-    value = str(entry.get("value") or "")
+    """Whether the library holds the performer.
+
+    The criterion is the set of places to keep: local (the library's own
+    records), remote (source-only performers), or both.
+    """
+    value = entry.get("value")
     in_library = row.get("in_library") is True
-    if value == "owned":
+    if not isinstance(value, list):
+        return True
+    values = {
+        str(item).strip().lower()
+        for item in value
+        if str(item or "").strip()
+    }
+    if values == {"local"}:
         return in_library
-    if value == "missing":
+    if values == {"remote"}:
         return not in_library
     return True
 

@@ -28,8 +28,6 @@ export interface PerformerListQuery {
   /** The `random` sort's seed: the same seed keeps the order across pages. */
   seed?: number;
   q?: string;
-  /** `co`: whether the library's own performers may appear as co-stars. */
-  includeLibrary?: boolean;
   /** The filter dialog's criteria, as the store's `{type: {value, modifier}}`. */
   criteria?: Record<string, unknown>;
 }
@@ -93,7 +91,6 @@ export async function performerList(
       seed: query.seed,
       q: query.q,
       criteria: query.criteria,
-      include_library: query.includeLibrary === true,
     },
   });
 }

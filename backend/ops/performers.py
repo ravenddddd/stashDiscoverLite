@@ -500,7 +500,6 @@ def _co(conn, payload, plugin_dir, stash):
     if not totals:
         return []
     profiles = _profiles(conn, endpoint, list(totals))
-    include_library = payload.get("include_library") is True
     query = str(payload.get("q") or "").strip().casefold()
     performers = []
     for box_id, (scenes, newest) in totals.items():
@@ -508,8 +507,6 @@ def _co(conn, payload, plugin_dir, stash):
         if profile is None:
             continue
         link = library.get(box_id)
-        if link and not include_library:
-            continue
         name = profile["name"]
         if query and query not in name.casefold():
             continue
@@ -571,7 +568,6 @@ def _hot(conn, payload, plugin_dir, stash):
         release_states=release_states,
         released_before=None,
     )
-    include_library = payload.get("include_library") is True
     performers = []
     # The ranking row does not carry aliases; the aliases criterion reads
     # them from the same profiles table the other modes use.
@@ -581,8 +577,6 @@ def _hot(conn, payload, plugin_dir, stash):
     rank = 0
     for entry in rows:
         link = library.get(entry["id"])
-        if link and not include_library:
-            continue
         rank += 1
         performers.append(
             {
@@ -619,12 +613,9 @@ def _cached(conn, payload, plugin_dir, stash):
     scene.pop("since", None)
     scene.update({"limit": 0, "q": payload.get("q")})
     rows = catalog.cached_performers(conn, scene, plugin_dir)
-    include_library = payload.get("include_library") is True
     performers = []
     for row in rows:
         link = library.get(row["id"])
-        if link and not include_library:
-            continue
         performers.append(
             {
                 "id": row["id"],

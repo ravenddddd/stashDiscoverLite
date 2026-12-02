@@ -766,7 +766,6 @@ describe("getPerformersData", () => {
     expect(performerList).toHaveBeenCalledWith(
       expect.objectContaining({
         mode: "co",
-        includeLibrary: true,
         criteria: {},
       })
     );
@@ -795,7 +794,6 @@ describe("getPerformersData", () => {
       expect.objectContaining({
         mode: "hot",
         limit: 40,
-        includeLibrary: true,
         criteria: {},
       })
     );

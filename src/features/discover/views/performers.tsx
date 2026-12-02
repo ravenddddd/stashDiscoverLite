@@ -46,6 +46,7 @@ import {
   performerFilterFromPage,
   releasedValuesOf,
   sceneStateValuesOf,
+  removeLibraryFilter,
   setGenderFilter,
   setLibraryFilter,
   setReleasedValues,
@@ -319,8 +320,8 @@ export function PerformersView(): unknown {
     }
     // A local list's rows are all library records, so the library switch has
     // nothing to answer there; seeding "missing" would empty it.
-    if (!has("library") && defaults.lib === false && source !== "local") {
-      next = setLibraryFilter(next, false);
+    if (!has("library") && source !== "local") {
+      next = setLibraryFilter(next, defaults.lib);
     }
     if (!has("released")) {
       next = setReleasedValues(
@@ -343,7 +344,7 @@ export function PerformersView(): unknown {
       (criterion) => criterion.criterionOption.type === "library"
     );
     if (!hasLibrary) return;
-    applyFilter(setLibraryFilter(filterModel, true));
+    applyFilter(removeLibraryFilter(filterModel));
   }, [source, state.criteria.join("|")]);
   const filterKit = usePerformerFilter({
     filter: filterModel,

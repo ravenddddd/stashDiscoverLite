@@ -328,9 +328,12 @@ class PerformerListTest(unittest.TestCase):
             [entity("1", "p1", "Alice")],
             db_path=str(path),
         )
-        result = self.run_op({"mode": "co"}, stash)
-        # p2 is in the library, so the default excludes it; p3 co-stars with
-        # p1 once; p4 never shares a scene with a subscribed performer.
+        remote = {
+            "library": {"value": ["remote"], "modifier": "INCLUDES"}
+        }
+        result = self.run_op({"mode": "co", "criteria": remote}, stash)
+        # p2 is in the library, so a remote-only set excludes it; p3 co-stars
+        # with p1 once; p4 never shares a scene with a subscribed performer.
         self.assertEqual([row["id"] for row in result["performers"]], ["p3"])
         row = result["performers"][0]
         self.assertEqual(row["scene_count"], 1)
@@ -543,9 +546,18 @@ class PerformerListTest(unittest.TestCase):
         path = pathlib.Path(self.dir) / "stash-go.sqlite"
         write_stash_performers(path, [("2", True, ENDPOINT, "p2")])
         stash = FakeStash(db_path=str(path))
-        result = self.run_op({"mode": "hot"}, stash)
+        remote = {
+            "library": {"value": ["remote"], "modifier": "INCLUDES"}
+        }
+        result = self.run_op({"mode": "hot", "criteria": remote}, stash)
         self.assertEqual([row["id"] for row in result["performers"]], ["p1"])
-        all_rows = self.run_op({"mode": "hot", "include_library": True}, stash)
+        both = {
+            "library": {
+                "value": ["local", "remote"],
+                "modifier": "INCLUDES",
+            }
+        }
+        all_rows = self.run_op({"mode": "hot", "criteria": both}, stash)
         by_id = {row["id"]: row for row in all_rows["performers"]}
         self.assertEqual(set(by_id), {"p1", "p2"})
         self.assertTrue(by_id["p2"]["in_library"])

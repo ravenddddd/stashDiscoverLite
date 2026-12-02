@@ -850,11 +850,8 @@ export function getPerformersData(
       direction: pageState.perfSortDir === "desc" ? "desc" : "asc",
       seed: pageState.perfSeed ?? undefined,
       q: opts.q || undefined,
-      // The release window and the scene state are criteria now; the store
-      // reads them from `criteria` before it aggregates.
-      // The library rows have to be present for the library criterion to
-      // answer; the mode's own default switch is off for the other modes.
-      includeLibrary: mode === "local" ? undefined : true,
+      // The release window, the scene state and the library switch are
+      // criteria now; the store reads them before it aggregates.
       // The criteria (the dialog's, the sidebar's and the quick buttons')
       // are the store's to apply, before it counts and pages the list. An
       // empty object still says "this read is criteria-driven", so the store
@@ -870,14 +867,14 @@ const CO_STARS_MODE: PerformerListMode = "co";
 const HOT_STARS_MODE: PerformerListMode = "hot";
 
 /** An overview module's scene-set criteria, from the page's resolved base. */
-function performerSceneCriteria(
-  base: DiscoverBase
-): Record<string, unknown> {
+function performerSceneCriteria(base: DiscoverBase): Record<string, unknown> {
   const criteria: Record<string, unknown> = {
     released: {
-      value: base.includeUpcoming
-        ? ["released", "upcoming"]
-        : ["released"],
+      value: base.includeUpcoming ? ["released", "upcoming"] : ["released"],
+      modifier: "INCLUDES",
+    },
+    library: {
+      value: includeLibraryOf(base) ? ["local", "remote"] : ["remote"],
       modifier: "INCLUDES",
     },
   };
@@ -904,7 +901,6 @@ export function getHotStarsData(
       limit,
       q: opts.q || undefined,
       criteria: performerSceneCriteria(base),
-      includeLibrary: includeLibraryOf(base),
     }).then((result) => performersResult(base, result));
   });
 }
@@ -923,7 +919,6 @@ export function getCoStarsData(
       limit,
       q: opts.q || undefined,
       criteria: performerSceneCriteria(base),
-      includeLibrary: includeLibraryOf(base),
     }).then((result) => performersResult(base, result));
   });
 }
