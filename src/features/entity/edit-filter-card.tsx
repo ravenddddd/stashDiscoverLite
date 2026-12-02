@@ -30,7 +30,7 @@
  * a stored type Stash does not know would fail to resolve on the next load and
  * the filter would vanish without a word.
  */
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { iconSvg } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { DialogRows } from "./state-chooser";
@@ -44,7 +44,7 @@ import {
 import {
   isStateChip,
   relabelStateTags,
-  stateValueLabel,
+  stateSelectionLabel,
 } from "./state-filter-tags";
 import { publishedListFilter } from "./native-filters";
 
@@ -290,33 +290,6 @@ function dropCard(): void {
 
 // ──────────────────────────────── The chip ───────────────────────────────
 
-/** The chip's sentence, in this plugin's words — the same ones the rows use. */
-function chipLabel(): string {
-  const heading = t("state.heading");
-  const names = (values: string[]): string =>
-    values.map(stateValueLabel).join(", ");
-
-  if (selection.modifier === "any") {
-    return `${heading} ${tn("criterion_modifier.not_null")}`;
-  }
-  if (selection.modifier === "none") {
-    return `${heading} ${tn("criterion_modifier.is_null")}`;
-  }
-
-  const parts: string[] = [];
-  if (selection.included.length) {
-    parts.push(
-      `${tn("criterion_modifier.equals")} ${names(selection.included)}`
-    );
-  }
-  if (selection.excluded.length) {
-    parts.push(
-      `${tn("criterion_modifier.not_equals")} ${names(selection.excluded)}`
-    );
-  }
-  return parts.length ? `${heading} ${parts.join(", ")}` : "";
-}
-
 function buildChip(label: string): HTMLElement {
   const chip = document.createElement("span");
   chip.className = `tag-item badge badge-secondary ${CHIP_CLASS}`;
@@ -384,7 +357,7 @@ function syncChip(): void {
     if (isStateChip(tag)) tag.style.display = "none";
   }
 
-  const label = chipLabel();
+  const label = stateSelectionLabel(selection);
   let chip = dialog.querySelector<HTMLElement>(`.${CHIP_CLASS}`);
 
   if (!label) {

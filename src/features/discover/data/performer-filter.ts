@@ -12,15 +12,22 @@
 import {
   BooleanCriterionOption,
   CountryCriterionOption,
+  Criterion,
+  CriterionOption,
   createDateCriterionOption,
   createNullableNumberCriterionOption,
   createNumberCriterionOption,
   createStringCriterionOption,
+  type Intl as CriterionIntl,
   ModifierCriterionOption,
   MultiStringCriterion,
   OptionCriterion,
-  OptionCriterionOption,
 } from "@/native/filter/criterion";
+import {
+  STATE_VALUES,
+  type StateSelection,
+} from "@/features/entity/state-filter-model";
+import { stateSelectionLabel } from "@/features/entity/state-filter-tags";
 import { ListFilterModel } from "@/native/filter/filter";
 import { ListFilterOptions } from "@/native/filter/filter-options";
 import { LibraryCriterionOption } from "@/native/filter/scene-options";
@@ -114,6 +121,98 @@ export const GenderCriterionOption = new ModifierCriterionOption({
 });
 
 /**
+ * The state field as a criterion, with the same selection the injected filter
+ * writes into native Stash: a presence question ((Any)/(None)) or values to
+ * include and exclude, anded together. The chip and the card's rows are the
+ * injected field's own wording and markup, so the two surfaces cannot teach
+ * two different vocabularies.
+ */
+export class StatusCriterion extends Criterion {
+  public selection: StateSelection = {
+    modifier: "",
+    included: [],
+    excluded: [],
+  };
+
+  protected cloneValues(): void {
+    this.selection = {
+      modifier: this.selection.modifier,
+      included: [...this.selection.included],
+      excluded: [...this.selection.excluded],
+    };
+  }
+
+  public isValid(): boolean {
+    const selection = this.selection;
+    return !!(
+      selection.modifier ||
+      selection.included.length ||
+      selection.excluded.length
+    );
+  }
+
+  public getLabel(_intl: CriterionIntl): string {
+    return stateSelectionLabel(this.selection);
+  }
+
+  public toQueryParams(): Record<string, unknown> {
+    return {
+      type: this.criterionOption.type,
+      modifier: this.selection.modifier,
+      included: [...this.selection.included],
+      excluded: [...this.selection.excluded],
+    };
+  }
+
+  public fromDecodedParams(input: unknown): void {
+    const decoded = (input ?? {}) as {
+      modifier?: unknown;
+      value?: unknown;
+      included?: unknown;
+      excluded?: unknown;
+    };
+    const values = (raw: unknown): string[] =>
+      Array.isArray(raw)
+        ? raw
+            .map(String)
+            .filter((value) =>
+              STATE_VALUES.includes(value as (typeof STATE_VALUES)[number])
+            )
+        : [];
+    const included = values(decoded.included);
+    // The criterion used to be one option value; a link saved then still
+    // names the state it filtered on.
+    const legacy = decoded.value;
+    if (!included.length && (legacy === "subscribed" || legacy === "ignored")) {
+      included.push(legacy);
+    }
+    this.selection = {
+      modifier:
+        decoded.modifier === "any" || decoded.modifier === "none"
+          ? decoded.modifier
+          : "",
+      included,
+      excluded: values(decoded.excluded),
+    };
+  }
+
+  public applyToCriterionInput(input: Record<string, unknown>): void {
+    input[this.criterionOption.type] = {
+      modifier: this.selection.modifier,
+      value: [...this.selection.included],
+      excluded: [...this.selection.excluded],
+    };
+  }
+}
+
+export const StatusCriterionOption = new CriterionOption({
+  type: "status",
+  messageID: "state.heading",
+  ownLabel: "state.heading",
+  makeCriterion: (option) => new StatusCriterion(option),
+});
+
+/**
  * The performer list's criteria.
  *
  * The first block is Stash's card-field set; the second is the source
@@ -133,9 +232,9 @@ export const PerformerListFilterOptions = new ListFilterOptions("name", [
   createStringCriterionOption("disambiguation"),
   CountryCriterionOption,
   createNullableNumberCriterionOption("height_cm", "height"),
-  createNumberCriterionOption("birth_year"),
-  createNumberCriterionOption("death_year"),
-  createNumberCriterionOption("age"),
+  createNullableNumberCriterionOption("birth_year"),
+  createNullableNumberCriterionOption("death_year"),
+  createNullableNumberCriterionOption("age"),
   createStringCriterionOption("ethnicity"),
   createStringCriterionOption("hair_color"),
   createStringCriterionOption("eye_color"),
@@ -150,16 +249,7 @@ export const PerformerListFilterOptions = new ListFilterOptions("name", [
   createNumberCriterionOption("scene_count"),
   new BooleanCriterionOption("favourite", "filter_favorites"),
   createStringCriterionOption("stash_id"),
-  new OptionCriterionOption({
-    messageID: "status",
-    type: "status",
-    values: ["subscribed", "ignored"],
-    ownLabel: "state.heading",
-    optionLabels: {
-      subscribed: "sub.state.subscribe",
-      ignored: "sub.state.ignore",
-    },
-  }),
+  StatusCriterionOption,
   GenderCriterionOption,
   LibraryCriterionOption,
 ]);

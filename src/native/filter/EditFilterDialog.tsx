@@ -54,6 +54,8 @@ function CriterionOptionList(props: {
     criterion: Criterion,
     setCriterion: (c: Criterion) => void
   ) => unknown;
+  /** A mark after a criterion's name (the plugin's own fields wear one). */
+  renderOptionMark?: (option: CriterionOption) => unknown;
   onToggle: (option: CriterionOption) => void;
   onRemove: (type: string) => void;
   onCriterionChanged: (c: Criterion) => void;
@@ -88,6 +90,7 @@ function CriterionOptionList(props: {
                   icon={open ? faChevronDown : faChevronRight}
                 />
                 {criterionName(intl, option)}
+                {props.renderOptionMark?.(option)}
               </span>
               {props.appliedTypes.includes(option.type) ? (
                 <Button
@@ -133,6 +136,8 @@ export function EditFilterDialog(props: {
     criterion: Criterion,
     setCriterion: (c: Criterion) => void
   ) => unknown;
+  /** A mark after a criterion's name (the plugin's own fields wear one). */
+  renderOptionMark?: (option: CriterionOption) => unknown;
 }): unknown {
   const intl = useIntl();
 
@@ -259,6 +264,7 @@ export function EditFilterDialog(props: {
             options={options}
             entityResults={props.entityResults}
             renderCriterion={props.renderCriterion}
+            renderOptionMark={props.renderOptionMark}
             onToggle={onToggle}
             onRemove={(type) => {
               const target = criteria.find(

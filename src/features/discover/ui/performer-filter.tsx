@@ -20,7 +20,7 @@ import {
 } from "@/native/filter/SidebarListFilter";
 import { CriterionModifier } from "@/native/filter/types";
 import { Sidebar } from "@/native/Sidebar";
-import { React, useIntl } from "@/native/stash";
+import { faSatelliteDish, Icon, React, useIntl } from "@/native/stash";
 import {
   SceneFilterFooter,
   SceneFilterHeader,
@@ -28,7 +28,14 @@ import {
 import {
   GENDER_VALUES,
   PerformerListFilterOptions,
+  StatusCriterion,
 } from "../data/performer-filter";
+import { DialogRows } from "@/features/entity/state-chooser";
+import {
+  AgeSection,
+  FavouriteSection,
+  StatusSection,
+} from "./performer-sidebar";
 
 /** No criterion here carries an entity picker; the dialog never asks. */
 const noEntityResults = () => () => ({
@@ -157,6 +164,8 @@ export function usePerformerFilter(props: {
         setFilter={props.onApply}
         onEditFilter={() => openDialog()}
       />
+      <StatusSection filter={props.filter} setFilter={props.onApply} />
+      <FavouriteSection filter={props.filter} setFilter={props.onApply} />
       <SidebarListFilter
         title={genderOption ? criterionName(intl, genderOption) : ""}
         selected={selected}
@@ -167,6 +176,7 @@ export function usePerformerFilter(props: {
         onUnselect={(item) => onUnselect(item)}
         sectionID="gender"
       />
+      <AgeSection filter={props.filter} setFilter={props.onApply} />
       <SceneFilterFooter
         total={props.total}
         onClose={() => setShowSidebar(false)}
@@ -174,12 +184,36 @@ export function usePerformerFilter(props: {
     </Sidebar>
   );
 
+  /** The state card's rows, the same ones the injected filter draws. */
+  function renderCriterion(
+    criterion: Criterion,
+    setCriterion: (next: Criterion) => void
+  ): unknown {
+    if (!(criterion instanceof StatusCriterion)) return undefined;
+    return (
+      <DialogRows
+        selection={criterion.selection}
+        onChange={(selection) => {
+          const next = criterion.clone() as StatusCriterion;
+          next.selection = selection;
+          setCriterion(next);
+        }}
+      />
+    );
+  }
+
   const dialog =
     editing === undefined ? null : (
       <EditFilterDialog
         filter={props.filter}
         editingCriterion={editing ?? undefined}
         entityResults={noEntityResults}
+        renderCriterion={renderCriterion}
+        renderOptionMark={(option) =>
+          option.type === "status" ? (
+            <Icon className="sdl-card-mark" icon={faSatelliteDish} />
+          ) : undefined
+        }
         onApply={(next) => {
           setEditing(undefined);
           props.onApply(next);

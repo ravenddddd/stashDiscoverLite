@@ -990,6 +990,63 @@ class PerformerListTest(unittest.TestCase):
         )
         self.assertNotIn("ethnicity", result["performers"][0])
 
+    def test_the_status_criterion_reads_the_injected_filter_shape(self):
+        self.upsert(scene("s1", days_ago(1), ["p1"]))
+        stash = FakeStash([entity("1", "p1", "Alice")])
+
+        def ids(criteria):
+            result = self.run_op({"mode": "local", "criteria": criteria}, stash)
+            return [row["id"] for row in result["performers"]]
+
+        self.assertEqual(
+            ids({
+                "status": {
+                    "modifier": "",
+                    "value": ["subscribed"],
+                    "excluded": [],
+                }
+            }),
+            ["p1"],
+        )
+        self.assertEqual(
+            ids({
+                "status": {
+                    "modifier": "",
+                    "value": ["ignored"],
+                    "excluded": [],
+                }
+            }),
+            [],
+        )
+        self.assertEqual(
+            ids({"status": {"modifier": "any", "value": [], "excluded": []}}),
+            ["p1"],
+        )
+        self.assertEqual(
+            ids({"status": {"modifier": "none", "value": [], "excluded": []}}),
+            [],
+        )
+        self.assertEqual(
+            ids({
+                "status": {
+                    "modifier": "",
+                    "value": [],
+                    "excluded": ["ignored"],
+                }
+            }),
+            ["p1"],
+        )
+        self.assertEqual(
+            ids({
+                "status": {
+                    "modifier": "",
+                    "value": [],
+                    "excluded": ["subscribed"],
+                }
+            }),
+            [],
+        )
+
     def test_unknown_mode_is_an_error(self):
         with self.assertRaises(ValueError):
             self.run_op({"mode": "nope"}, FakeStash())

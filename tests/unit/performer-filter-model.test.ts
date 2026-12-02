@@ -122,6 +122,52 @@ describe("the performer filter model", () => {
     });
   });
 
+  it("carries the state selection the injected filter writes", () => {
+    const both = [
+      JSON.stringify({
+        type: "status",
+        modifier: "",
+        included: ["subscribed"],
+        excluded: ["ignored"],
+      }),
+    ];
+    expect(performerFilterInput(both)).toEqual({
+      status: { modifier: "", value: ["subscribed"], excluded: ["ignored"] },
+    });
+    const encoded = splitPerformerFilter(model(both)).criteria[0] ?? "";
+    expect(JSON.parse(encoded)).toEqual({
+      type: "status",
+      modifier: "",
+      included: ["subscribed"],
+      excluded: ["ignored"],
+    });
+    expect(
+      performerFilterInput([
+        JSON.stringify({
+          type: "status",
+          modifier: "any",
+          included: [],
+          excluded: [],
+        }),
+      ])
+    ).toEqual({
+      status: { modifier: "any", value: [], excluded: [] },
+    });
+  });
+
+  it("reads a status criterion saved before the selection shape", () => {
+    const legacy = [
+      JSON.stringify({
+        type: "status",
+        modifier: "EQUALS",
+        value: "subscribed",
+      }),
+    ];
+    expect(performerFilterInput(legacy)).toEqual({
+      status: { modifier: "", value: ["subscribed"], excluded: [] },
+    });
+  });
+
   it("maps the quick buttons' bucket to the gender criterion", () => {
     expect(genderValuesOf("female", false)).toEqual(["Female"]);
     expect(genderValuesOf("male", true)).toEqual(["Male", "Transgender Male"]);

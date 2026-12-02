@@ -22,8 +22,9 @@
  * in that pass. A layout effect runs after Stash has written it and before the
  * browser paints.
  */
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { STATE_FIELD } from "./entity-state-api";
+import type { StateSelection } from "./state-filter-model";
 
 /** Every chip Stash draws, in every row that carries criteria. */
 const TAG_SELECTOR = ".filter-tags .tag-item";
@@ -44,6 +45,40 @@ export function stateValueLabel(value: unknown): string {
   return t(
     String(value) === "subscribed" ? "sub.state.subscribe" : "sub.state.ignore"
   );
+}
+
+/**
+ * The field's sentence for a selection: the one the injected chip and the
+ * Discover performer filter's chip both draw.
+ *
+ * The heading and the two values are this plugin's own words; the modifier
+ * words are Stash's, so they read the same as the sidebar's other sections
+ * and follow the reader's locale.
+ */
+export function stateSelectionLabel(selection: StateSelection): string {
+  const heading = t("state.heading");
+  const names = (values: string[]): string =>
+    values.map(stateValueLabel).join(", ");
+
+  if (selection.modifier === "any") {
+    return `${heading} ${tn("criterion_modifier.not_null")}`;
+  }
+  if (selection.modifier === "none") {
+    return `${heading} ${tn("criterion_modifier.is_null")}`;
+  }
+
+  const parts: string[] = [];
+  if (selection.included.length) {
+    parts.push(
+      `${tn("criterion_modifier.equals")} ${names(selection.included)}`
+    );
+  }
+  if (selection.excluded.length) {
+    parts.push(
+      `${tn("criterion_modifier.not_equals")} ${names(selection.excluded)}`
+    );
+  }
+  return parts.length ? `${heading} ${parts.join(", ")}` : "";
 }
 
 /** The text node Stash puts a chip's label in: its first child, ahead of the ✗. */

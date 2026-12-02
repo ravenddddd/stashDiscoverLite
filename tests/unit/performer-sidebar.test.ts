@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+/**
+ * The performer sidebar's sections, drawn like native Stash's: state rows,
+ * the favourite true/false pair and the age presets all write the same
+ * criteria the dialog edits.
+ */
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { installOverlayStubs } from "./helpers/overlay-stubs";
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
+import { cleanup, render as renderTree } from "@testing-library/react";
+import { setLocale } from "@/lib/i18n";
+import { installReactDom } from "./helpers/react-dom";
+import type {
+  BooleanCriterion,
+  NumberCriterion,
+} from "@/native/filter/criterion";
+import type { ListFilterModel } from "@/native/filter/filter";
+import {
+  AgeSection,
+  FavouriteSection,
+  StatusSection,
+} from "@/features/discover/ui/performer-sidebar";
+import { performerFilterFromPage } from "@/features/discover/data/performer-filter";
+import type { StatusCriterion } from "@/features/discover/data/performer-filter";
+
+function model(criteria: string[] = []): ListFilterModel {
+  return performerFilterFromPage({ criteria, search: "", perPage: 20 });
+}
+
+/**
+ * The plugin's real `Collapse` is the host's component, absent in jsdom;
+ * render its children when it is told to be open, so a clicked section has
+ * rows to assert.
+ */
+function installCollapse(): void {
+  const api = (window as unknown as { PluginApi?: Record<string, unknown> })
+    .PluginApi as
+    | { libraries?: { Bootstrap?: Record<string, unknown> } }
+    | undefined;
+  const bootstrap = api?.libraries?.Bootstrap;
+  if (!bootstrap) return;
+  bootstrap.Collapse = (props: { in?: boolean; children?: unknown }) =>
+    props.in ? React.createElement("div", null, props.children) : null;
+}
+
+function clickFirstCandidate(container: HTMLElement): void {
+  const row = container.querySelector(
+    "li.unselected-object:not(.modifier-object) a"
+  );
+  if (row instanceof HTMLElement) row.click();
+}
+
+beforeEach(() => {
+  installOverlayStubs();
+  installCollapse();
+  localStorage.clear();
+  setLocale("");
+  installReactDom();
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe("the performer sidebar's sections", () => {
+  it("writes the state selection from the row list", () => {
+    localStorage.setItem("SDL:filterSection:status", "1");
+    let next: ListFilterModel | undefined;
+    const { container } = renderTree(
+      React.createElement(StatusSection, {
+        filter: model(),
+        setFilter: (value: ListFilterModel) => {
+          next = value;
+        },
+      })
+    );
+    clickFirstCandidate(container);
+
+    const criterion = next?.criteriaFor("status")[0] as StatusCriterion;
+    expect(criterion.selection.included).toEqual(["subscribed"]);
+    expect(criterion.selection.modifier).toBe("");
+  });
+
+  it("writes the favourite criterion from the true/false rows", () => {
+    localStorage.setItem("SDL:filterSection:favourite", "1");
+    let next: ListFilterModel | undefined;
+    const { container } = renderTree(
+      React.createElement(FavouriteSection, {
+        filter: model(),
+        setFilter: (value: ListFilterModel) => {
+          next = value;
+        },
+      })
+    );
+    clickFirstCandidate(container);
+
+    const criterion = next?.criteriaFor(
+      "filter_favorites"
+    )[0] as BooleanCriterion;
+    expect(criterion.value).toBe("true");
+  });
+
+  it("writes the age preset as the native range criterion", () => {
+    localStorage.setItem("SDL:filterSection:age", "1");
+    let next: ListFilterModel | undefined;
+    const { container } = renderTree(
+      React.createElement(AgeSection, {
+        filter: model(),
+        setFilter: (value: ListFilterModel) => {
+          next = value;
+        },
+      })
+    );
+    clickFirstCandidate(container);
+
+    const criterion = next?.criteriaFor("age")[0] as NumberCriterion;
+    expect(criterion.modifier).toBe("BETWEEN");
+    expect(criterion.value.value).toBe(18);
+    expect(criterion.value.value2).toBe(25);
+  });
+});
