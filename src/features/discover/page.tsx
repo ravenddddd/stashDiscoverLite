@@ -32,6 +32,8 @@ import {
 } from "@/config/scene-state";
 import { syncStickyEnv } from "@/features/discover/sticky";
 import { syncIfDue } from "./data/live";
+import { defaultPerformerCriteria } from "./data/performer-filter";
+import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { pageFromSearch, withPageParam, withSourceParam } from "@/lib/url";
 import { ensureData, refreshDatasets, viewDataKeys } from "./page-data";
 import {
@@ -905,14 +907,23 @@ export function submitSearch(query: string): void {
 /**
  * Sets the performers view's list (local, co-starred or trending).
  *
- * A different list opens at page 1 with an empty query and the natural order;
- * the search and the sort are page layers of the list they were chosen on.
+ * A different list opens at page 1 with an empty query, the saved preferences
+ * as its filter and the natural order; the criteria, the search and the sort
+ * are page layers of the list they were chosen on. The toolbar's quick
+ * buttons are views onto the same criteria, so they return to the saved
+ * preferences with it.
  */
 export function setPerformerMode(mode: PerformerSource): void {
   if (_dp.perfSource === mode) return;
   _dp.perfSource = mode;
   _dp.page = 1;
   _dp.search = "";
+  _dp.criteria = defaultPerformerCriteria(pluginSettingsSnapshot());
+  // The old quick-filter parameters are no longer the buttons' state, but an
+  // address may still carry them; the new list starts without them too.
+  _dp.perfGender = null;
+  _dp.perfTrans = null;
+  _dp.perfLib = null;
   _dp.perfSort = "";
   _dp.perfSortDir = "asc";
   replaceAddress(pathForView("performers"));

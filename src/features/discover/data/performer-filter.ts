@@ -34,6 +34,7 @@ import { LibraryCriterionOption } from "@/native/filter/scene-options";
 import { CriterionModifier } from "@/native/filter/types";
 import {
   allowedGenders,
+  defaultPerformerFilter,
   type PerformerGender,
 } from "@/config/performer-filter";
 
@@ -326,6 +327,20 @@ export function libraryIncludedOf(model: ListFilterModel): boolean {
     (entry) => entry.criterionOption.type === "library"
   ) as OptionCriterion | undefined;
   return criterion?.value !== "missing";
+}
+
+/**
+ * The criteria the saved preferences describe: the page's opening filter and
+ * the filter a freshly opened list tab starts from.
+ */
+export function defaultPerformerCriteria(
+  settings: Record<string, unknown> | null | undefined
+): string[] {
+  const defaults = defaultPerformerFilter(settings);
+  let model = new ListFilterModel(PerformerListFilterOptions);
+  model = setGenderFilter(model, defaults.gender, defaults.trans);
+  model = setLibraryFilter(model, defaults.lib);
+  return splitPerformerFilter(model).criteria;
 }
 
 /** The model with the library criterion set from the quick button. */

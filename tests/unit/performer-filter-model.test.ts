@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import {
+  defaultPerformerCriteria,
   GENDER_VALUES,
   genderBucketOf,
   genderValuesOf,
@@ -120,6 +121,31 @@ describe("the performer filter model", () => {
         modifier: "BETWEEN",
       },
     });
+  });
+
+  it("builds the saved preferences' criteria for a new list tab", () => {
+    const parsed = defaultPerformerCriteria({
+      perfGender: "female",
+      perfTrans: false,
+      perfLib: false,
+    }).map((value) => JSON.parse(value));
+    expect(parsed).toContainEqual({
+      type: "gender",
+      modifier: "INCLUDES",
+      value: ["Female"],
+    });
+    expect(parsed).toContainEqual({
+      type: "library",
+      modifier: "EQUALS",
+      value: "missing",
+    });
+    expect(
+      defaultPerformerCriteria({
+        perfGender: "both",
+        perfTrans: true,
+        perfLib: true,
+      })
+    ).toEqual([]);
   });
 
   it("carries the state selection the injected filter writes", () => {
