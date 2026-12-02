@@ -7,6 +7,7 @@ import {
   performerIdFromPath,
   perfTabFromPath,
   setIncludeUpcoming,
+  setSourceEndpoint,
   studioIdFromPath,
   studioTabFromPath,
   switchPerfTab,
@@ -537,6 +538,19 @@ describe("the page in the address", () => {
     expect(pathForView("newest")).toBe(
       "/plugins/stashDiscoverLite/scenes?mode=newest"
     );
+  });
+
+  it("starts another source at page one and writes that page", () => {
+    pageState.view = "newest";
+    pageState.page = 3;
+    pageState.sourceEndpoint = null;
+
+    setSourceEndpoint("https://b/graphql");
+
+    expect(pageState.page).toBe(1);
+    const url = new URL(window.location.href);
+    expect(url.searchParams.get("endpoint")).toBe("https://b/graphql");
+    expect(url.searchParams.get("p")).toBeNull();
   });
 
   it("names the page of an entity page's list too", () => {

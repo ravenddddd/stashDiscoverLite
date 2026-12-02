@@ -113,8 +113,10 @@ function PageHead(): unknown {
     _dp.d = {};
     _dp.err = {};
     // Another source is another list, and its page 1 has nothing in common
-    // with the page this one was on.
+    // with the page this one was on. The address is the page layer too: it
+    // must not keep naming the page this list no longer is.
     _dp.page = 1;
+    replaceAddress(pathForView(_dp.view));
     ensureData(viewDataKeys(_dp.view), true);
     // A search is a question for one source: ask the new one the same term
     // instead of leaving the mode without rows.
@@ -825,6 +827,10 @@ export function setSourceEndpoint(endpoint: string | null): void {
   const next = String(endpoint ?? "").trim() || null;
   if (_dp.sourceEndpoint === next) return;
   _dp.sourceEndpoint = next;
+  // Another source is another list: it opens at page 1, and the address is
+  // written with that page (a source switch at page 3 must not read the new
+  // source's page 3 while the pager still describes the old one).
+  _dp.page = 1;
   replaceAddress(pathForView(_dp.view));
   reloadViewData();
   // The search window is that source's answer, so the same term is asked of
