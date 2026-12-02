@@ -701,7 +701,9 @@ class StreamTest(unittest.TestCase):
                 "stream": "latest",
                 "offset": 150,
                 "limit": 40,
-                "cached_only": True,
+                "criteria": {
+                    "cache": {"value": ["cached"], "modifier": "INCLUDES"}
+                },
             },
             source,
         )
@@ -715,7 +717,9 @@ class StreamTest(unittest.TestCase):
                 "stream": "latest",
                 "offset": 0,
                 "limit": 40,
-                "cached_only": True,
+                "criteria": {
+                    "cache": {"value": ["cached"], "modifier": "INCLUDES"}
+                },
             },
             source,
         )
@@ -789,7 +793,9 @@ class StreamTest(unittest.TestCase):
                 "endpoint": ENDPOINT,
                 "stream": "latest",
                 "limit": 500,
-                "cached_only": True,
+                "criteria": {
+                    "cache": {"value": ["cached"], "modifier": "INCLUDES"}
+                },
             },
             source,
         )
@@ -809,7 +815,9 @@ class StreamTest(unittest.TestCase):
                 "stream": "trend",
                 "offset": 0,
                 "limit": 40,
-                "cached_only": True,
+                "criteria": {
+                    "cache": {"value": ["cached"], "modifier": "INCLUDES"}
+                },
             },
             source,
         )

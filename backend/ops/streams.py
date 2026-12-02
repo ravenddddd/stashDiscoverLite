@@ -414,15 +414,13 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     # pages. They answer from what the store already holds, and the pager's
     # reach follows those rows. A quick read is one of them by definition.
     cached_only = (
-        payload.get("cached_only") is True
-        or quick
+        quick
         or criteria_filter.read_cached_only(criteria)
+        or criteria_filter.forces_cache(criteria)
     )
     # A criterion is a local filter over stored rows: the source fills a page
     # without knowing about it, so asking for one asks for a cache-only read.
     # The window, the state and the cache scope are the list's own and do not.
-    if criteria_filter.forces_cache(criteria):
-        cached_only = True
     if cached_only:
         state = streams.get(conn, endpoint, key)
         refreshed = False
