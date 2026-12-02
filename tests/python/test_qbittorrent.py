@@ -56,6 +56,20 @@ class PushFormTest(unittest.TestCase):
         self.assertNotIn("firstLastPiecePrio", form)
         self.assertNotIn("tags", form)
 
+    def test_the_push_log_does_not_carry_the_indexer_key(self):
+        # A Prowlarr/Jackett link names the indexer key in its query; a log
+        # line is a copy the reader may paste into a bug report.
+        url = "http://prowlarr:9696/1/download?apikey=SECRET&file=x.torrent"
+        with mock.patch.object(
+            qbittorrent, "_login", return_value="cookie"
+        ), mock.patch.object(
+            qbittorrent.net, "request", return_value=(200, "Ok.", {})
+        ), mock.patch.object(qbittorrent.log, "info") as info:
+            qbittorrent.push("http://qb:8080", "u", "p", url, "", {})
+        message = info.call_args[0][0]
+        self.assertNotIn("SECRET", message)
+        self.assertIn("prowlarr:9696", message)
+
 
 class CategoriesTest(unittest.TestCase):
     def test_categories_come_back_with_paths_and_the_default(self):

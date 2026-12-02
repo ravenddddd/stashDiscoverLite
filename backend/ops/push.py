@@ -11,6 +11,7 @@ import os
 
 from ..core import protocol
 from ..core.errors import PluginError
+from ..core.urls import redact_source
 from ..services import downloader, downloads_poll, profiles
 from ..store import db, downloads, fields, schema
 
@@ -136,7 +137,7 @@ def run(ctx):
                 conn,
                 scene_key,
                 provider,
-                source,
+                redact_source(source),
                 title,
                 "" if spec["location"] == "category" else folder,
                 torrent_hash,

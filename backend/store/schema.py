@@ -88,6 +88,13 @@ also runs one full `ANALYZE`: `PRAGMA optimize` only samples, and a database
 whose `scenes` statistics were never refreshed keeps planning last year's
 table.
 
+v46 scrubs indexer API keys out of stored download sources. The push used to
+keep the tracker's download URL verbatim; a Prowlarr, Jackett or generic
+Torznab result carries its key in the query, and the ledger is read by the
+downloads page and copied into backups. No reader needs the key — a torrent is
+tracked by hash, id, tag or name — so existing rows are redacted here and new
+pushes redact before they record.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
@@ -95,7 +102,9 @@ import json
 import os
 import sqlite3
 
-SCHEMA_VERSION = 45
+from ..core.urls import redact_source
+
+SCHEMA_VERSION = 46
 
 _TABLES = (
     "scenes",
@@ -857,6 +866,29 @@ def _migrate_v45(conn):
         pass
 
 
+def _migrate_v46(conn):
+    """v46 redacts indexer keys from the download ledger's stored sources.
+
+    The push used to record the tracker's download URL verbatim. For Prowlarr,
+    Jackett and generic Torznab results that URL carries the indexer's API key
+    in the query, and the ledger is returned by the downloads page and copied
+    into backups; a pasted log or a downloaded backup then leaked it. Nothing
+    reads the key back — a torrent is tracked by hash, provider id, claim tag
+    or name — so every existing row is cleaned here. New pushes redact at the
+    point they record.
+    """
+    rows = conn.execute(
+        "SELECT scene_key, source FROM downloads"
+    ).fetchall()
+    for scene_key, source in rows:
+        clean = redact_source(source)
+        if clean != source:
+            conn.execute(
+                "UPDATE downloads SET source=? WHERE scene_key=?",
+                (clean, scene_key),
+            )
+
+
 def _migrate_v43(conn):
     """v43 drops `sync_summary.truncated_count`: the request cap is gone.
 
@@ -995,6 +1027,7 @@ MIGRATIONS = (
     (43, _migrate_v43),
     (44, _migrate_v44),
     (45, _migrate_v45),
+    (46, _migrate_v46),
 )
 
 

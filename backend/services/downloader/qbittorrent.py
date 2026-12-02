@@ -7,6 +7,7 @@ import urllib.parse
 from ...adapters import net
 from ...core import log
 from ...core.errors import PluginError
+from ...core.urls import redact_source
 
 
 def session_cookie(headers):
@@ -261,7 +262,7 @@ def push(base_url, username, password, source, savepath="", options=None):
         raise PluginError(
             "qb.addFailed", status=status, detail=body[:200]
         )
-    log.info(f"Pushed to qBittorrent: {source[:60]}...")
+    log.info(f"Pushed to qBittorrent: {redact_source(source)[:60]}...")
     return {"hash": added}
 
 

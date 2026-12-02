@@ -83,6 +83,25 @@ class DownloadsStoreTest(unittest.TestCase):
         self.assertEqual(row["provider"], "qbittorrent")
         self.assertEqual(row["status"], "downloading")
 
+    def test_the_migration_scrubs_an_indexer_key_from_an_old_source(self):
+        # Rows written before the push redacted its ledger entry may still
+        # carry a Prowlarr/Jackett key; the upgrade cleans them once.
+        downloads.record(
+            self.conn,
+            "e:s",
+            "qbittorrent",
+            "http://prowlarr/1/download?apikey=SECRET&file=x.torrent",
+            "ABC-002",
+            "",
+            status="untracked",
+        )
+        schema._migrate_v46(self.conn)
+        self.conn.commit()
+        row = downloads.get(self.conn, "e:s")
+        self.assertEqual(
+            row["source"], "http://prowlarr/1/download?file=x.torrent"
+        )
+
     def test_a_live_row_locks_the_scene(self):
         self.record()
         self.assertIsNotNone(downloads.active(self.conn, "e:s"))
@@ -169,6 +188,21 @@ class PushLedgerTest(unittest.TestCase):
             "0123456789abcdef0123456789abcdef01234567",
         )
         self.assertEqual(row["title"], "ABC-002 · Messy Massage")
+
+    def test_the_ledger_keeps_the_source_without_the_indexer_key(self):
+        link = (
+            "http://prowlarr:9696/1/download"
+            "?apikey=SECRET&file=ABC-002.torrent"
+        )
+        push, _result = self.run_push(
+            {**self.scene_args(), "magnet": "", "link": link}
+        )
+        # The downloader needs the key for its own request...
+        self.assertEqual(push.call_args[0][1], link)
+        # ...but the stored copy cannot leak it.
+        row = self.row()
+        self.assertNotIn("SECRET", row["source"])
+        self.assertIn("file=ABC-002.torrent", row["source"])
 
     def test_a_policy_is_resolved_written_onto_the_row_and_sent(self):
         import json
