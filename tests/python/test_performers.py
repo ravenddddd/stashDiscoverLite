@@ -7,6 +7,7 @@ window, with the scene filters the films list uses, ordered and paged here.
 
 import datetime
 import pathlib
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -47,7 +48,8 @@ def entity(local_id, box_id, name, **overrides):
     return row
 
 
-def scene(scene_id, date, performers):
+def scene(scene_id, date, performers, images=None):
+    images = images or {}
     return {
         "id": scene_id,
         "code": "ABC-" + scene_id,
@@ -60,18 +62,56 @@ def scene(scene_id, date, performers):
         "urls": [],
         "tags": [],
         "performers": [
-            {"id": box_id, "name": box_id, "image": "", "gender": "FEMALE"}
+            {
+                "id": box_id,
+                "name": box_id,
+                "image": images.get(box_id, ""),
+                "gender": "FEMALE",
+            }
             for box_id in performers
         ],
     }
 
 
+def write_stash_performers(path, links):
+    """A Stash-shaped database: performers and their stash-box links.
+
+    `links` is `(local_id, favorite, endpoint, stash_id)` per row; the same
+    local performer may carry several source links.
+    """
+    conn = sqlite3.connect(path)
+    conn.execute(
+        "CREATE TABLE performers (id INTEGER PRIMARY KEY,"
+        " favorite BOOLEAN NOT NULL DEFAULT 0)"
+    )
+    conn.execute(
+        "CREATE TABLE performer_stash_ids (performer_id INTEGER,"
+        " endpoint TEXT, stash_id TEXT)"
+    )
+    conn.executemany(
+        "INSERT INTO performers VALUES (?, ?)",
+        sorted(
+            {
+                (local_id, 1 if favorite else 0)
+                for local_id, favorite, _, _ in links
+            }
+        ),
+    )
+    conn.executemany(
+        "INSERT INTO performer_stash_ids VALUES (?, ?, ?)",
+        [(local_id, endpoint, stash_id) for local_id, _, endpoint, stash_id in links],
+    )
+    conn.commit()
+    conn.close()
+
+
 class FakeStash:
     """The subscription query, the box list and the unreachable Stash DB."""
 
-    def __init__(self, performers=(), config=None):
+    def __init__(self, performers=(), config=None, db_path=""):
         self.performers = list(performers)
         self._config = config or {}
+        self._db_path = db_path
 
     def config(self):
         return self._config
@@ -80,8 +120,7 @@ class FakeStash:
         return BOXES
 
     def database_path(self):
-        # The ownership/entity mirrors cannot be read; a seeded mirror stands.
-        return ""
+        return self._db_path
 
     def graphql(self, query, variables=None):
         if "findPerformers" in query:
@@ -240,9 +279,101 @@ class PerformerListTest(unittest.TestCase):
             result["performers"][0]["image"], "/performer/1/image?t=1"
         )
 
+    def test_co_stars_of_subscribed_performers(self):
+        self.upsert(
+            scene("s1", days_ago(10), ["p1", "p2"]),
+            scene("s2", days_ago(9), ["p1", "p2", "p3"]),
+            scene("s3", days_ago(8), ["p3", "p4"]),
+            scene("s4", days_ago(7), ["p1"]),
+        )
+        path = pathlib.Path(self.dir) / "stash-go.sqlite"
+        write_stash_performers(path, [("1", False, ENDPOINT, "p2")])
+        stash = FakeStash(
+            [entity("1", "p1", "Alice")],
+            db_path=str(path),
+        )
+        result = self.run_op({"mode": "co"}, stash)
+        # p2 is in the library, so the default excludes it; p3 co-stars with
+        # p1 once; p4 never shares a scene with a subscribed performer.
+        self.assertEqual([row["id"] for row in result["performers"]], ["p3"])
+        row = result["performers"][0]
+        self.assertEqual(row["scene_count"], 1)
+        self.assertEqual(
+            row["co_with"], [{"id": "p1", "name": "Alice", "count": 1}]
+        )
+        self.assertFalse(row["in_library"])
+
+    def test_library_co_stars_appear_when_asked(self):
+        self.upsert(
+            scene("s1", days_ago(10), ["p1", "p2"]),
+            scene("s2", days_ago(9), ["p1", "p2"]),
+        )
+        path = pathlib.Path(self.dir) / "stash-go.sqlite"
+        write_stash_performers(path, [("2", True, ENDPOINT, "p2")])
+        stash = FakeStash([entity("1", "p1", "Alice")], db_path=str(path))
+        result = self.run_op({"mode": "co", "include_library": True}, stash)
+        row = result["performers"][0]
+        self.assertEqual(row["id"], "p2")
+        self.assertEqual(row["scene_count"], 2)
+        self.assertTrue(row["in_library"])
+        self.assertTrue(row["favorite"])
+        self.assertEqual(row["local_id"], "2")
+
+    def test_co_stars_follow_the_released_filter(self):
+        self.upsert(
+            scene("s1", days_ago(10), ["p1", "p2"]),
+            scene("s2", days_ahead(10), ["p1", "p3"]),
+        )
+        stash = FakeStash([entity("1", "p1", "Alice")])
+        result = self.run_op({"mode": "co"}, stash)
+        self.assertEqual([row["id"] for row in result["performers"]], ["p2"])
+        upcoming = self.run_op(
+            {"mode": "co", "include_upcoming": True}, stash
+        )
+        self.assertEqual(
+            sorted(row["id"] for row in upcoming["performers"]),
+            ["p2", "p3"],
+        )
+
+    def test_co_stars_order_and_page(self):
+        self.upsert(
+            scene("s1", days_ago(10), ["p1", "p2"]),
+            scene("s2", days_ago(9), ["p1", "p2"]),
+            scene("s3", days_ago(8), ["p1", "p3"]),
+        )
+        stash = FakeStash([entity("1", "p1", "Alice")])
+        result = self.run_op({"mode": "co", "limit": 1}, stash)
+        self.assertEqual(result["total"], 2)
+        self.assertEqual(result["performers"][0]["id"], "p2")
+        page = self.run_op({"mode": "co", "limit": 1, "offset": 1}, stash)
+        self.assertEqual(page["performers"][0]["id"], "p3")
+        named = self.run_op(
+            {"mode": "co", "sort": "name", "direction": "asc"}, stash
+        )
+        # p2/p3 are the source names the box performer rows carry.
+        self.assertEqual(
+            [row["name"] for row in named["performers"]], ["p2", "p3"]
+        )
+
+    def test_a_relative_source_image_gets_the_source_host(self):
+        self.upsert(
+            scene(
+                "s1",
+                days_ago(10),
+                ["p1", "p2"],
+                {"p2": "/images/two.jpg"},
+            )
+        )
+        stash = FakeStash([entity("1", "p1", "Alice")])
+        result = self.run_op({"mode": "co"}, stash)
+        self.assertEqual(
+            result["performers"][0]["image"],
+            "https://javstash.org/images/two.jpg",
+        )
+
     def test_unknown_mode_is_an_error(self):
         with self.assertRaises(ValueError):
-            self.run_op({"mode": "co"}, FakeStash())
+            self.run_op({"mode": "nope"}, FakeStash())
 
     def test_no_subscriptions_answers_empty(self):
         self.upsert(scene("s1", days_ago(1), ["p1"]))

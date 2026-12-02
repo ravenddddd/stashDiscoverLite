@@ -9,6 +9,7 @@
  * the subscribed scenes in the browser and paged locally.
  */
 import { t } from "@/lib/i18n";
+import { noteImage } from "@/lib/image-cache";
 import { appUrl, discoverPerformerPath } from "@/lib/url";
 import { React } from "@/ui/react";
 import {
@@ -36,7 +37,7 @@ import { Tabs } from "../ui/tabs";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { SceneListView } from "@/ui/scene-list";
 import { SceneSourceSwitch } from "../ui/scene-source-switch";
-import { buildCoStars, subLatest, trendingPerfCards } from "./overview";
+import { subLatest, trendingPerfCards } from "./overview";
 import type { PerformersListData } from "../data/datasets";
 
 function retryDataset(key: string): void {
@@ -125,14 +126,15 @@ export function PerformersView(): unknown {
           birthDate?: string | null;
           country?: string | null;
           sceneCount?: number;
+          imageLocal?: string | null;
         }>;
       }
     | undefined;
   const localData = state.d.performers as PerformersListData | undefined;
   const source = state.perfSource;
-  // The local list is answered and paged by the store; the other modes still
-  // derive their cards here and slice them locally.
-  const serverPaged = source === "local";
+  // The local and co-star lists are answered and paged by the store; the
+  // other modes still derive their cards here and slice them locally.
+  const serverPaged = source === "local" || source === "co";
 
   // The page's own mode row, in the films page's shape.
   const tabs = (
@@ -220,7 +222,6 @@ export function PerformersView(): unknown {
     );
   }
 
-  const query = state.search.trim().toLowerCase();
   const cards: MiniCardOptions[] = [];
   let emptyMessage = t("dp.performers.empty.none");
 
@@ -257,34 +258,42 @@ export function PerformersView(): unknown {
         },
       });
     }
-  } else if (source === "co" && latest) {
-    for (const coStar of buildCoStars({ includeLibrary: filter.lib })) {
-      if (query && !coStar.meta.name.toLowerCase().includes(query)) continue;
-      if (!genderMatches(coStar.meta.gender, filter)) continue;
+  } else if (source === "co" && localData) {
+    emptyMessage = t("dp.performers.empty.none");
+    const endpoint = localData.source.endpoint;
+    for (const row of localData.performers) {
+      // The store narrowed the list; the discovery filters stay here until
+      // they move with the rest of the filter stack.
+      if (!genderMatches(row.gender, filter)) continue;
+      // A source-only performer's photo is a box URL: use the cached file
+      // when the plugin has one, and let the card's prefetch fetch the rest.
+      noteImage(row.image, row.imageLocal);
       cards.push({
-        name: coStar.meta.name,
-        image: coStar.meta.image,
-        stashId: coStar.meta.stashId,
-        href: appUrl(
-          discoverPerformerPath(coStar.meta.stashId, coStar.meta.endpoint)
-        ),
-        gender: coStar.meta.gender,
-        birthDate: coStar.meta.birthDate,
-        country: coStar.meta.country,
-        partners: coStar.coWith,
+        name: row.name,
+        image: row.image ?? undefined,
+        stashId: row.id,
+        href: appUrl(discoverPerformerPath(row.id, endpoint)),
+        gender: row.gender,
+        birthDate: row.birthDate,
+        country: row.country,
+        partners: row.coWith.map((entry) => ({ name: entry.name })),
         badge: t("dp.overview.coStar"),
         badgeTone: "co",
-        sceneCount: coStar.scenes,
-        inLibrary: coStar.meta.inLibrary === true,
+        sceneCount: row.sceneCount,
+        inLibrary: row.inLibrary,
         onOpen: () => {
           pageActions().openPerformer({
             src: "co",
-            stashId: coStar.meta.stashId,
-            name: coStar.meta.name,
-            image: coStar.meta.image,
-            scenes: coStar.scenes,
-            items: coStar.items,
-            coWith: coStar.coWith,
+            endpoint,
+            stashId: row.id,
+            name: row.name,
+            image: row.image ?? undefined,
+            scenes: row.sceneCount,
+            items: [],
+            coWith: row.coWith.map((entry) => ({
+              name: entry.name,
+              n: entry.count,
+            })),
           });
         },
       });
@@ -310,6 +319,7 @@ export function PerformersView(): unknown {
       if (inLibrary && !filter.lib) continue;
       if (!genderMatches(performer.gender, filter)) continue;
       const endpoint = cachedPerf?.source?.endpoint;
+      noteImage(performer.image, performer.imageLocal);
       cards.push({
         name: performer.name,
         image: performer.image ?? undefined,

@@ -4,6 +4,8 @@ Each helper either returns a normalized value or raises ValueError; the op that
 received it decides whether that loses one record or the whole call.
 """
 
+from urllib.parse import urlsplit
+
 from . import db
 
 # Guard rails for a malformed client. The browser already clips its snapshots
@@ -26,6 +28,24 @@ def text(op, key, required=True, max_chars=MAX_VALUE_CHARS):
 def part(op, key):
     """A key part: trimmed and lower-cased, so endpoints compare equal."""
     return text(op, key).strip().lower()
+
+
+def image_url(value, endpoint):
+    """A stored source image as the browser can load it.
+
+    A source may store a relative path (`/images/<uuid>`); the browser needs
+    the host, and the endpoint names it. An absolute URL is left alone.
+    """
+    text_value = str(value or "").strip()
+    if not text_value:
+        return None
+    if text_value.startswith("//"):
+        return "https:" + text_value
+    if text_value.startswith("/"):
+        parts = urlsplit(str(endpoint or ""))
+        if parts.scheme and parts.netloc:
+            return "{}://{}{}".format(parts.scheme, parts.netloc, text_value)
+    return text_value
 
 
 def stamp(op):

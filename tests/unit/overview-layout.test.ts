@@ -80,7 +80,7 @@ describe("overviewDataKeys", () => {
           { type: "scene.latest", rows: 1 },
         ])
       )
-    ).toEqual(["subscribed", "newest"]);
+    ).toEqual(["newest", "coStars"]);
   });
 
   it("asks for everything on the default layout, and nothing on an empty one", () => {
@@ -88,6 +88,7 @@ describe("overviewDataKeys", () => {
       "subscribed",
       "newest",
       "trending",
+      "coStars",
       "trendingPerf",
     ]);
     expect(overviewDataKeys("[]")).toEqual([]);

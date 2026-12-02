@@ -12,6 +12,7 @@ import { toast } from "@/ui/toast";
 import {
   getCachedData,
   getCachedPerformers,
+  getCoStarsData,
   getDiscoverData,
   getLatestData,
   getPerformersData,
@@ -68,6 +69,8 @@ const DATASETS: Record<string, Dataset> = {
     getCachedData(options) as unknown as Promise<DatasetResult>,
   performers: (options) =>
     getPerformersData(options) as unknown as Promise<DatasetResult>,
+  coStars: (options) =>
+    getCoStarsData(options) as unknown as Promise<DatasetResult>,
   // Read only when the reader submits a term (`submitSearch`), never when the
   // view opens: `viewDataKeys("search")` names no dataset.
   search: (options) =>
@@ -356,7 +359,9 @@ export function viewDataKeys(view: string): string[] {
     // The local list is aggregated and paged by the store; the other modes
     // still derive from the subscribed scenes in the browser.
     case "performers":
-      return state.perfSource === "local"
+      // The local and co-star lists are aggregated and paged by the store;
+      // the trending and cached lists still derive their cards here.
+      return state.perfSource === "local" || state.perfSource === "co"
         ? ["performers"]
         : ["subscribed", "trendingPerf", "cachedPerf"];
     case "perfFilter":

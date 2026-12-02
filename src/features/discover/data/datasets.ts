@@ -13,7 +13,11 @@ import {
   catalogStream,
   catalogTrendPerformers,
 } from "@/api/catalog";
-import { performerList } from "@/api/performers";
+import {
+  performerList,
+  type PerformerListMode,
+  type PerformerListResult,
+} from "@/api/performers";
 import type { CatalogItem } from "./catalog";
 import { catalogRowToScene, catalogSceneItem } from "./catalog";
 import { filterPipeline, type PipelineScene } from "./pipeline";
@@ -23,6 +27,7 @@ import { searchNeedsCache } from "@/config/search";
 import { sortNeedsCache } from "@/config/sort";
 import { filterFromPage, filterNeedsCache } from "@/ui/scene-filter/host";
 import { resolveIncludeUpcoming } from "@/config/released-preference";
+import { effectivePerformerFilter } from "@/config/performer-filter";
 import {
   effectiveSceneState,
   type SceneStateFilter,
@@ -814,6 +819,8 @@ export interface PerformersListData {
     localId: string;
     name: string;
     image: string | null;
+    /** The cached file for a source portrait, when the plugin has it. */
+    imageLocal: string;
     favorite: boolean;
     gender: string | null;
     birthDate: string | null;
@@ -823,20 +830,86 @@ export interface PerformersListData {
     newest: string;
     state: "subscribed" | "ignored" | null;
     inLibrary: boolean;
+    /** `co`: who this performer co-stars with, by shared scene count. */
+    coWith: Array<{ id: string; name: string; count: number }>;
   }>;
   total: number;
   offset: number;
   limit: number;
 }
 
+/** The library switch as the page resolves it, for the co aggregation. */
+function includeLibraryOf(base: DiscoverBase): boolean {
+  return effectivePerformerFilter(
+    {
+      gender: pageState.perfGender,
+      trans: pageState.perfTrans,
+      lib: pageState.perfLib,
+    },
+    base.yml
+  ).lib;
+}
+
+function performersResult(
+  base: DiscoverBase,
+  result: {
+    performers?: PerformerListResult["performers"];
+    total?: number;
+    offset?: number;
+    limit?: number;
+  }
+): PerformersListData {
+  return {
+    source: base.source,
+    fromCache: "store",
+    fetchedAt: Date.now(),
+    performers: (result.performers || []).map((row) => ({
+      id: row.id,
+      localId: row.local_id,
+      name: row.name,
+      image: row.image,
+      imageLocal: row.image_local || "",
+      favorite: row.favorite === true,
+      gender: row.gender,
+      birthDate: row.birth_date,
+      country: row.country,
+      sceneCount: toInt(row.scene_count),
+      imageCount: toInt(row.image_count),
+      newest: row.newest || "",
+      state:
+        row.state === "subscribed" || row.state === "ignored"
+          ? row.state
+          : null,
+      inLibrary: row.in_library === true,
+      coWith: Array.isArray(row.co_with)
+        ? row.co_with.map((entry) => ({
+            id: String(entry.id || ""),
+            name: String(entry.name || ""),
+            count: toInt(entry.count),
+          }))
+        : [],
+    })),
+    total: toInt(result.total),
+    offset: toInt(result.offset),
+    limit: toInt(result.limit),
+  };
+}
+
+/**
+ * One backend page of the performers list the view is on.
+ *
+ * `local` is aggregated by the store over the subscription window; `co` over
+ * the cached scenes; the other two still derive their cards in the browser
+ * and page locally, so this entry point is only called for the first two.
+ */
 export function getPerformersData(
   opts: DatasetOptions = {}
 ): Promise<PerformersListData> {
   opts = opts || {};
   return resolveBase().then((base) => {
     const mode = pageState.perfSource;
-    if (mode === "co") {
-      throw new Error("performers.list has no co mode yet");
+    if (mode !== "local" && mode !== "co") {
+      throw new Error("performers.list does not serve " + mode);
     }
     const offset = Math.max(0, toInt(opts.offset));
     const limit = Math.max(1, toInt(opts.limit) || DISCOVER_FILM_LIMIT);
@@ -850,32 +923,30 @@ export function getPerformersData(
       q: opts.q || undefined,
       includeUpcoming: base.includeUpcoming,
       sceneState: base.sceneState,
-    }).then((result) => ({
-      source: base.source,
-      fromCache: "store" as const,
-      fetchedAt: Date.now(),
-      performers: (result.performers || []).map((row) => ({
-        id: row.id,
-        localId: row.local_id,
-        name: row.name,
-        image: row.image,
-        favorite: row.favorite === true,
-        gender: row.gender,
-        birthDate: row.birth_date,
-        country: row.country,
-        sceneCount: toInt(row.scene_count),
-        imageCount: toInt(row.image_count),
-        newest: row.newest || "",
-        state:
-          row.state === "subscribed" || row.state === "ignored"
-            ? row.state
-            : null,
-        inLibrary: row.in_library === true,
-      })),
-      total: toInt(result.total),
-      offset: toInt(result.offset),
-      limit: toInt(result.limit),
-    }));
+      includeLibrary: mode === "co" ? includeLibraryOf(base) : undefined,
+    }).then((result) => performersResult(base, result));
+  });
+}
+
+const CO_STARS_MODE: PerformerListMode = "co";
+
+/** A small co-star window for the overview's module. */
+export function getCoStarsData(
+  opts: DatasetOptions = {}
+): Promise<PerformersListData> {
+  opts = opts || {};
+  return resolveBase().then((base) => {
+    const limit = Math.max(1, toInt(opts.limit) || 60);
+    return performerList({
+      endpoint: base.source.endpoint,
+      mode: CO_STARS_MODE,
+      offset: 0,
+      limit,
+      q: opts.q || undefined,
+      includeUpcoming: base.includeUpcoming,
+      sceneState: base.sceneState,
+      includeLibrary: includeLibraryOf(base),
+    }).then((result) => performersResult(base, result));
   });
 }
 

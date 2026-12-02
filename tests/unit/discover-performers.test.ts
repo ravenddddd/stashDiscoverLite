@@ -196,25 +196,13 @@ describe("renderPerformers", () => {
   it("opens the modal from a co-star card", () => {
     pageState.perfSource = "co";
     pageState.d = {
-      subscribed: {
-        ...latest,
-        actorsWithNew: [
-          {
-            performer: { stashId: "p1", name: "A" },
-            items: [
-              {
-                scene: {
-                  performers: [
-                    { performer: { id: "p1", name: "A" } },
-                    { performer: { id: "co1", name: "C1" } },
-                  ],
-                },
-              },
-            ],
-          },
-        ],
+      performers: {
+        source: { endpoint: "https://javstash.org/graphql" },
+        performers: [localRow({ id: "co1", name: "C1", coWith: [] })],
+        total: 1,
+        offset: 0,
+        limit: 40,
       },
-      trendingPerf: { performers: [] },
     };
     const content = renderTree(React.createElement(PerformersView)).container;
     const card = content.querySelector(".performer-card") as HTMLElement;
@@ -237,32 +225,15 @@ describe("renderPerformers", () => {
   it("shows the country of a co-star", () => {
     pageState.perfSource = "co";
     pageState.d = {
-      subscribed: {
-        ...latest,
-        actorsWithNew: [
-          {
-            performer: { stashId: "p1", name: "A" },
-            items: [
-              {
-                scene: {
-                  performers: [
-                    { performer: { id: "p1", name: "A" } },
-                    {
-                      performer: {
-                        id: "co1",
-                        name: "C1",
-                        gender: "FEMALE",
-                        country: "JP",
-                      },
-                    },
-                  ],
-                },
-              },
-            ],
-          },
+      performers: {
+        source: { endpoint: "https://javstash.org/graphql" },
+        performers: [
+          localRow({ id: "co1", name: "C1", country: "JP", coWith: [] }),
         ],
+        total: 1,
+        offset: 0,
+        limit: 40,
       },
-      trendingPerf: { performers: [] },
     };
     const content = renderTree(React.createElement(PerformersView)).container;
     const country = content.querySelector(
@@ -367,56 +338,31 @@ describe("renderPerformers", () => {
     pageState.perfSource = "local";
     pageState.perfGender = "male";
     pageState.d = {
-      subscribed: {
-        ...latest,
-        actorsWithNew: [
-          {
-            performer: {
-              stashId: "p1",
-              name: "A",
-              gender: "FEMALE",
-            },
-            newest: "2026-01-02",
-            items: [{ scene: {} }],
-          },
-        ],
+      performers: {
+        source: { endpoint: "https://javstash.org/graphql" },
+        performers: [localRow({ gender: "FEMALE" })],
+        total: 1,
+        offset: 0,
+        limit: 40,
       },
-      trendingPerf: { performers: [] },
     };
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.querySelector(".performer-card")).toBeNull();
   });
 
-  it("adds library co-stars when the library switch is on", () => {
+  it("keeps a library co-star out of the cloud", () => {
     pageState.perfSource = "co";
     pageState.perfLib = true;
     pageState.d = {
-      subscribed: {
-        ...latest,
-        linked: [{ stashId: "co1" }],
-        actorsWithNew: [
-          {
-            performer: { stashId: "p1", name: "A" },
-            items: [
-              {
-                scene: {
-                  performers: [
-                    { performer: { id: "p1", name: "A" } },
-                    {
-                      performer: {
-                        id: "co1",
-                        name: "C1",
-                        gender: "FEMALE",
-                      },
-                    },
-                  ],
-                },
-              },
-            ],
-          },
+      performers: {
+        source: { endpoint: "https://javstash.org/graphql" },
+        performers: [
+          localRow({ id: "co1", name: "C1", inLibrary: true, coWith: [] }),
         ],
+        total: 1,
+        offset: 0,
+        limit: 40,
       },
-      trendingPerf: { performers: [] },
     };
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.textContent).toContain("C1");

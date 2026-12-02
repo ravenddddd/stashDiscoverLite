@@ -806,6 +806,24 @@ class StoreTest(unittest.TestCase):
             conn.close()
         self.assertIn("https://box.test/studio.png", urls)
 
+    def test_cached_performers_resolve_a_relative_image(self):
+        self.upsert(scene("s1", performers=[{"id": "p1", "name": "One"}]))
+        conn = self.connect()
+        try:
+            conn.execute(
+                "UPDATE box_performers SET image='/images/p1.jpg'"
+                " WHERE endpoint=? AND box_performer_id='p1'",
+                (ENDPOINT,),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        result = self.run_op("catalog.cached_performers", {"endpoint": ENDPOINT})
+        self.assertEqual(
+            result["performers"][0]["image"],
+            "https://stashdb.org/images/p1.jpg",
+        )
+
     def test_a_v21_database_is_upgraded_in_place(self):
         # v22 drops `feed`. An upgrade keeps the rows (and decisions) — only a
         # pre-v20 development database is recreated from scratch.

@@ -3,12 +3,13 @@
  *
  * The aggregation over stored scenes, the scene filters, the search and the
  * ordering happen in the plugin process; the browser asks for one window and
- * draws it. `co` has no mode here yet — it moves with its own semantic change.
+ * draws it. `local` is the subscription feed's performers; `co` is the
+ * performers who co-star with the followed ones across the cached scenes.
  */
 import { sceneStateQuery, type SceneStateFilter } from "@/config/scene-state";
 import { runPluginOp } from "./plugin-op";
 
-export type PerformerListMode = "local" | "hot" | "cached";
+export type PerformerListMode = "local" | "co" | "hot" | "cached";
 
 export interface PerformerListQuery {
   endpoint: string;
@@ -21,6 +22,8 @@ export interface PerformerListQuery {
   q?: string;
   includeUpcoming?: boolean;
   sceneState?: SceneStateFilter;
+  /** `co`: whether the library's own performers may appear as co-stars. */
+  includeLibrary?: boolean;
 }
 
 /** One performer, as the store aggregated it. */
@@ -29,6 +32,8 @@ export interface PerformerListRow {
   local_id: string;
   name: string;
   image: string | null;
+  /** The cached file for that portrait, when the plugin has it. */
+  image_local?: string;
   favorite: boolean;
   gender: string | null;
   birth_date: string | null;
@@ -39,6 +44,8 @@ export interface PerformerListRow {
   newest: string;
   state: "subscribed" | "ignored" | null;
   in_library: boolean;
+  /** `co`: who this performer co-stars with, by shared scene count. */
+  co_with?: Array<{ id: string; name: string; count: number }>;
 }
 
 export interface PerformerListResult {
@@ -66,6 +73,7 @@ export async function performerList(
       direction: query.direction,
       q: query.q,
       include_upcoming: query.includeUpcoming === true,
+      include_library: query.includeLibrary === true,
       only_wanted: sceneState.onlyWanted === true,
       only_ignored: sceneState.onlyIgnored === true,
       exclude_wanted: sceneState.excludeWanted === true,

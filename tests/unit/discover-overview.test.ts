@@ -8,11 +8,7 @@ import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 import { setPageActions } from "@/features/discover/context";
 import { pageState } from "@/features/discover/state";
-import {
-  buildCoStars,
-  coStat,
-  OverviewView,
-} from "@/features/discover/views/overview";
+import { OverviewView } from "@/features/discover/views/overview";
 
 const render = vi.fn();
 const actions = vi.hoisted(() => ({
@@ -106,67 +102,40 @@ describe("renderOverview", () => {
 });
 
 describe("co-stars", () => {
-  const latest = {
-    source: { endpoint: "https://javstash.org/graphql" },
-    linked: [{ stashId: "p1" }],
-    actorsWithNew: [
-      {
-        performer: { stashId: "p1", name: "A" },
-        items: [
+  it("draws the rows the store aggregated", () => {
+    // The aggregation (who co-stars with the followed performers across the
+    // cached scenes) is `performers.list`'s; the module draws its rows.
+    pageState.d = {
+      coStars: {
+        source: { endpoint: "https://javstash.org/graphql" },
+        performers: [
           {
-            scene: {
-              performers: [
-                { performer: { id: "p1", name: "A" } },
-                {
-                  performer: { id: "co1", name: "C1", images: [{ url: "c1" }] },
-                },
-              ],
-            },
-          },
-          {
-            scene: {
-              performers: [
-                { performer: { id: "co1", name: "C1" } },
-                { performer: { id: "co2", name: "C2" } },
-              ],
-            },
+            id: "co1",
+            localId: "",
+            name: "C1",
+            image: "c1",
+            imageLocal: "",
+            favorite: false,
+            gender: "FEMALE",
+            birthDate: null,
+            country: null,
+            sceneCount: 2,
+            imageCount: 0,
+            newest: "2026-01-02",
+            state: null,
+            inLibrary: false,
+            coWith: [{ id: "p1", name: "A", count: 2 }],
           },
         ],
+        total: 1,
+        offset: 0,
+        limit: 60,
       },
-    ],
-  };
-
-  it("derives the co-stars outside the library, by scene count", () => {
-    pageState.d = { subscribed: latest };
-    const coStars = buildCoStars();
-    expect(coStars.map((c) => c.meta.stashId)).toEqual(["co1", "co2"]);
-    expect(coStars[0]?.scenes).toBe(2);
-    expect(coStars[0]?.meta.image).toBe("c1");
-    expect(coStars[0]?.coWith?.[0]).toMatchObject({
-      name: "A",
-      n: 2,
-      image: "",
-    });
-    // The partner links to its own page, as the scene card's popover does.
-    expect(coStars[0]?.coWith?.[0]?.href).toContain("/performer/p1");
-  });
-
-  it("keeps library performers when the library switch is on", () => {
-    pageState.d = { subscribed: latest };
-    const all = buildCoStars({ includeLibrary: true });
-    expect(all.map((c) => c.meta.stashId)).toContain("p1");
-    expect(all.find((c) => c.meta.stashId === "p1")?.meta.inLibrary).toBe(true);
-    expect(all.find((c) => c.meta.stashId === "co1")?.meta.inLibrary).toBe(
-      false
-    );
-  });
-
-  it("says who they appeared with in the modal's sentence", () => {
-    // The card itself has no sentence any more: that fact moved to its hover
-    // popover. The modal keeps the sentence — it has the width for it.
-    expect(coStat({ coWith: [{ name: "A" }], scenes: 4 })).toBe(
-      "with A · 4 scenes"
-    );
-    expect(coStat({ coWith: [], scenes: 4 })).toBe("in 4 scenes");
+    };
+    const content = renderTree(React.createElement(OverviewView)).container;
+    const section = content.querySelector('[data-mod="performer.costars"]');
+    expect(section).not.toBeNull();
+    expect(section?.textContent).toContain("C1");
+    expect(section?.textContent).toContain("2");
   });
 });

@@ -180,6 +180,141 @@ def _local(conn, payload, plugin_dir, stash):
     return performers
 
 
+def _co(conn, payload, plugin_dir, stash):
+    """Co-stars of the subscribed performers across the cached scenes."""
+    from ..services import subscriptions as subscriptions_service
+    from ..store import catalog, performer_links
+    from . import entities
+    from . import links as link_ops
+
+    endpoint = fields.part(payload, "endpoint")
+    subscribed = [
+        row
+        for row in subscriptions_service.subscribed(stash, kind="performer")
+        if row.get("endpoint") == endpoint
+    ]
+    if not subscribed:
+        return []
+    ids = sorted({row["stash_id"] for row in subscribed})
+    names = {row["stash_id"]: row.get("name") or "" for row in subscribed}
+
+    # The scene filters read the ignored-entity mirror; the library question
+    # (is this co-star already mine?) reads the link mirror. Both are copied
+    # out of Stash's database here, like the ownership mirror is for scenes.
+    entities.refresh(conn, {}, plugin_dir, stash=stash)
+    link_ops.refresh(conn, None, plugin_dir, stash=stash)
+    library = performer_links.listing(conn, endpoint)
+
+    scene = _scene_payload(payload, endpoint, None)
+    # Co-stars are about every cached scene, not the recent window.
+    scene.pop("since", None)
+    clauses, params = catalog.scene_filter(scene)
+    marks = ",".join("?" for _ in ids)
+    clauses.append("sp1.box_performer_id IN ({})".format(marks))
+    params.extend(ids)
+    where = " WHERE " + " AND ".join(clauses)
+    pair = (
+        " FROM scenes s"
+        " JOIN scene_performers sp1"
+        "   ON sp1.endpoint = s.endpoint"
+        "  AND sp1.box_scene_id = s.box_scene_id"
+        " JOIN scene_performers sp2"
+        "   ON sp2.endpoint = s.endpoint"
+        "  AND sp2.box_scene_id = s.box_scene_id"
+        + where
+        + " AND sp2.box_performer_id <> sp1.box_performer_id"
+    )
+    rows = conn.execute(
+        "SELECT sp2.box_performer_id, COUNT(DISTINCT s.box_scene_id),"
+        " MAX(s.release_date)" + pair + " GROUP BY sp2.box_performer_id",
+        params,
+    ).fetchall()
+    if not rows:
+        return []
+    partners = {}
+    for co_id, sub_id, count in conn.execute(
+        "SELECT sp2.box_performer_id, sp1.box_performer_id,"
+        " COUNT(DISTINCT s.box_scene_id)" + pair +
+        " GROUP BY sp2.box_performer_id, sp1.box_performer_id",
+        params,
+    ):
+        partners.setdefault(co_id, []).append(
+            {
+                "id": sub_id,
+                "name": names.get(sub_id, ""),
+                "count": int(count),
+            }
+        )
+    profiles = _profiles(conn, endpoint, [row[0] for row in rows])
+    include_library = payload.get("include_library") is True
+    query = str(payload.get("q") or "").strip().casefold()
+    performers = []
+    for box_id, scenes, newest in rows:
+        profile = profiles.get(box_id)
+        if profile is None:
+            continue
+        link = library.get(box_id)
+        if link and not include_library:
+            continue
+        name = profile["name"]
+        if query and query not in name.casefold():
+            continue
+        co_with = sorted(
+            partners.get(box_id, []),
+            key=lambda entry: (-entry["count"], entry["name"].casefold()),
+        )
+        performers.append(
+            {
+                "id": box_id,
+                "local_id": (link or {}).get("local_id", ""),
+                "name": name,
+                "image": fields.image_url(profile["image"], endpoint),
+                "image_local": profile["image_local"],
+                "favorite": bool((link or {}).get("favorite")),
+                "gender": profile["gender"],
+                "birth_date": profile["birth_date"],
+                "country": profile["country"],
+                # The number on this card is the scenes shared with a
+                # subscribed performer.
+                "scene_count": int(scenes),
+                "image_count": 0,
+                "newest": newest or "",
+                "state": "subscribed" if box_id in names else None,
+                "in_library": bool(link),
+                "co_with": co_with,
+            }
+        )
+    return performers
+
+
+def _profiles(conn, endpoint, ids):
+    """The source's card fields for a set of performer ids."""
+    if not ids:
+        return {}
+    marks = ",".join("?" for _ in ids)
+    rows = conn.execute(
+        "SELECT bp.box_performer_id, COALESCE(bp.name, ''),"
+        " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
+        " COALESCE(bp.birth_date, ''), COALESCE(bp.country, ''),"
+        " COALESCE(f.rel_path, '')"
+        " FROM box_performers bp"
+        " LEFT JOIN image_files f ON f.source_url = bp.image"
+        " WHERE bp.endpoint=? AND bp.box_performer_id IN ({})".format(marks),
+        [endpoint, *ids],
+    ).fetchall()
+    return {
+        row[0]: {
+            "name": row[1],
+            "image": row[2],
+            "gender": row[3] or None,
+            "birth_date": row[4] or None,
+            "country": row[5] or None,
+            "image_local": row[6] or "",
+        }
+        for row in rows
+    }
+
+
 def _boxes(payload, stash):
     """The configured boxes as `owned.refresh` wants them."""
     from ..services import sources
@@ -203,14 +338,18 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
     """
     payload = payload if isinstance(payload, dict) else {}
     mode = str(payload.get("mode") or "local").strip().lower()
-    if mode != "local":
+    if mode not in ("local", "co"):
         raise ValueError(
             "performers.list does not know mode {!r}".format(mode)
         )
     if stash is None:
         raise ValueError("performers.list needs a Stash connection")
     offset, limit = _window(payload)
-    rows = _local(conn, payload, plugin_dir, stash)
+    rows = (
+        _local(conn, payload, plugin_dir, stash)
+        if mode == "local"
+        else _co(conn, payload, plugin_dir, stash)
+    )
     rows = _ordered(rows, payload.get("sort"), payload.get("direction"))
     total = len(rows)
     return {

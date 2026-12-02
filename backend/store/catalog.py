@@ -1085,7 +1085,7 @@ def cached_performers(conn, payload, plugin_dir=None):
         {
             "id": row[0],
             "name": row[1],
-            "image": row[2],
+            "image": fields.image_url(row[2], endpoint),
             "gender": row[3],
             "birth_date": row[4],
             "country": row[5],

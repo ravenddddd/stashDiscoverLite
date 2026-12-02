@@ -12,7 +12,7 @@
  * the real column count is known.
  */
 import { t } from "@/lib/i18n";
-import { appUrl, discoverEntityPath, discoverPerformerPath } from "@/lib/url";
+import { appUrl, discoverPerformerPath } from "@/lib/url";
 import { noteImage } from "@/lib/image-cache";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
@@ -21,6 +21,7 @@ import {
   genderMatches,
   type PerformerFilter,
 } from "@/config/performer-filter";
+import type { PerformersListData } from "../data/datasets";
 import {
   OVERVIEW_LABEL,
   type OverviewType,
@@ -389,50 +390,49 @@ function RecentPerformers(props: { rows: number }): unknown {
   );
 }
 
-/** Performers who appear in the subscribed performers' scenes. */
+/** Performers who co-star with the followed ones across the cached scenes. */
 function CoStarPerformers(props: { rows: number }): unknown {
-  const settings = usePluginSettings();
-  const latest = state.d.subscribed as SubscribedData | undefined;
-  const filter = defaultPerformerFilter(settings);
+  const data = state.d.coStars as PerformersListData | undefined;
   let body: unknown;
-  if (!latest) {
+  if (!data) {
     body = <StateBox kind="loading" />;
   } else {
-    const cards: MiniCardOptions[] = buildCoStars({
-      includeLibrary: filter.lib,
-    })
-      .filter((coStar) => genderMatches(coStar.meta.gender, filter))
+    const cards: MiniCardOptions[] = data.performers
       .slice(0, prefetchLimit(props.rows))
-      .map((coStar) => ({
-        name: coStar.meta.name,
-        image: coStar.meta.image,
-        stashId: coStar.meta.stashId,
-        href: appUrl(
-          discoverPerformerPath(coStar.meta.stashId, coStar.meta.endpoint)
-        ),
-        gender: coStar.meta.gender,
-        birthDate: coStar.meta.birthDate,
-        country: coStar.meta.country,
-        partners: coStar.coWith,
-        badge: t("dp.overview.coStar"),
-        badgeTone: "co",
-        sceneCount: coStar.scenes,
-        // The cloud says "not in the library"; the default library switch
-        // decides whether library co-stars can appear here at all.
-        inLibrary: coStar.meta.inLibrary === true,
-        onOpen: () => {
-          pageActions().openPerformer({
-            src: "co",
-            endpoint: coStar.meta.endpoint,
-            stashId: coStar.meta.stashId,
-            name: coStar.meta.name,
-            image: coStar.meta.image,
-            scenes: coStar.scenes,
-            items: coStar.items,
-            coWith: coStar.coWith,
-          });
-        },
-      }));
+      .map((row) => {
+        noteImage(row.image, row.imageLocal);
+        return {
+          name: row.name,
+          image: row.image ?? undefined,
+          stashId: row.id,
+          href: appUrl(discoverPerformerPath(row.id, data.source.endpoint)),
+          gender: row.gender,
+          birthDate: row.birthDate,
+          country: row.country,
+          partners: row.coWith.map((entry) => ({ name: entry.name })),
+          badge: t("dp.overview.coStar"),
+          badgeTone: "co",
+          sceneCount: row.sceneCount,
+          // The cloud says "not in the library"; the default library switch
+          // decides whether library co-stars can appear here at all.
+          inLibrary: row.inLibrary,
+          onOpen: () => {
+            pageActions().openPerformer({
+              src: "co",
+              endpoint: data.source.endpoint,
+              stashId: row.id,
+              name: row.name,
+              image: row.image ?? undefined,
+              scenes: row.sceneCount,
+              items: [],
+              coWith: row.coWith.map((entry) => ({
+                name: entry.name,
+                n: entry.count,
+              })),
+            });
+          },
+        };
+      });
     body = cards.length ? (
       <MiniGrid rows={props.rows} cards={cards} />
     ) : (
@@ -543,148 +543,6 @@ function retryDataset(key: string): void {
 }
 
 // ─── Co-stars and trending performers ─────────────────────────────────────
-
-export interface CoStar {
-  meta: {
-    stashId: string;
-    /** The source that id belongs to (lower-cased endpoint). */
-    endpoint?: string;
-    name: string;
-    image: string;
-    gender?: string | null;
-    birthDate?: string | null;
-    country?: string | null;
-    /** Whether the library already has this performer. */
-    inLibrary?: boolean;
-  };
-  scenes: number;
-  items: unknown[];
-  coWith: Array<{ name: string; n: number; image?: string; href?: string }>;
-}
-
-/**
- * Performers in the subscribed performers' scenes.
- *
- * `includeLibrary` adds the ones the library already has; the performers page
- * passes its page layer, the overview the saved default.
- */
-export function buildCoStars(
-  options: { includeLibrary?: boolean } = {}
-): CoStar[] {
-  const latest = state.d.subscribed as
-    | {
-        linked?: Array<{ stashId: string }>;
-        actorsWithNew?: Array<{
-          performer?: { stashId?: string; name?: string; image?: string };
-          items?: Array<{
-            endpoint?: string;
-            scene?: {
-              performers?: Array<{
-                performer?: {
-                  id?: string;
-                  name?: string;
-                  gender?: string | null;
-                  birth_date?: string | null;
-                  country?: string | null;
-                  images?: Array<{ url?: string }>;
-                };
-              }>;
-            };
-          }>;
-        }>;
-      }
-    | undefined;
-  if (!latest?.linked) return [];
-  const library: Record<string, true> = {};
-  for (const performer of latest.linked)
-    library[String(performer.stashId)] = true;
-
-  const counts: Record<string, { n: number; items: unknown[] }> = {};
-  const meta: Record<string, CoStar["meta"]> = {};
-  const coWith: Record<
-    string,
-    Record<string, { name: string; n: number; image?: string; href?: string }>
-  > = {};
-
-  for (const group of latest.actorsWithNew || []) {
-    // Remember who this co-star appeared with — "co-starred ×64" alone does
-    // not say with whom.
-    const sourceId = String(group.performer?.stashId || "");
-    const sourceName = group.performer?.name || "";
-    for (const item of group.items || []) {
-      for (const entry of item.scene?.performers || []) {
-        const performer = entry?.performer;
-        if (!performer?.id) continue;
-        const id = String(performer.id);
-        const inLibrary = !!library[id];
-        if (inLibrary && !options.includeLibrary) continue;
-        if (!meta[id]) {
-          meta[id] = {
-            stashId: id,
-            endpoint: item.endpoint,
-            name: performer.name || "",
-            image: performer.images?.[0]?.url || "",
-            gender: performer.gender,
-            birthDate: performer.birth_date,
-            country: performer.country,
-            inLibrary: inLibrary,
-          };
-        }
-        if (!counts[id]) counts[id] = { n: 0, items: [] };
-        const count = counts[id] as { n: number; items: unknown[] };
-        count.n++;
-        if (count.items.length < 12) count.items.push(item);
-        let bucket = coWith[id];
-        if (!bucket) {
-          bucket = {};
-          coWith[id] = bucket;
-        }
-        let withEntry = bucket[sourceId];
-        if (!withEntry) {
-          withEntry = {
-            name: sourceName,
-            n: 0,
-            image: group.performer?.image || "",
-            // The partner's own page in this plugin — the same destination the
-            // scene card's performer popover links to.
-            href: sourceId
-              ? appUrl(discoverEntityPath("performer", sourceId, item.endpoint))
-              : "",
-          };
-          bucket[sourceId] = withEntry;
-        }
-        withEntry.n++;
-      }
-    }
-  }
-
-  return Object.keys(counts)
-    .map((id) => {
-      const list = Object.values(coWith[id] || {}).sort((a, b) => b.n - a.n);
-      return {
-        meta: meta[id] as CoStar["meta"],
-        scenes: (counts[id] as { n: number }).n,
-        items: (counts[id] as { items: unknown[] }).items,
-        coWith: list,
-      };
-    })
-    .sort((a, b) => b.scenes - a.scenes);
-}
-
-/** The modal has the width for the full sentence. */
-export function coStat(coStar: {
-  coWith?: Array<{ name: string }>;
-  scenes?: number;
-}): string {
-  const list = coStar.coWith || [];
-  const scenes = coStar.scenes || 0;
-  if (!list.length) return t("dp.overview.inScenes", { n: scenes });
-  const name = list[0]?.name || "";
-  if (list.length > 1) {
-    return t("dp.overview.statMany", { name, n: scenes });
-  }
-  return t("dp.overview.statOne", { name, n: scenes });
-}
 
 /**
  * The trending performers, as card props.

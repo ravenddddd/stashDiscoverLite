@@ -750,8 +750,49 @@ describe("getPerformersData", () => {
     });
   });
 
-  it("has no co mode yet", async () => {
+  it("asks the store for the co-star list with the library switch", async () => {
     pageState.perfSource = "co";
-    await expect(getPerformersData({})).rejects.toThrow("no co mode");
+    performerList.mockResolvedValue({
+      endpoint: box.endpoint,
+      mode: "co",
+      performers: [
+        {
+          id: "p2",
+          local_id: "",
+          name: "B",
+          image: "http://img/b.jpg",
+          favorite: false,
+          gender: "FEMALE",
+          birth_date: null,
+          country: null,
+          scene_count: 2,
+          image_count: 0,
+          newest: "2026-01-02",
+          state: null,
+          in_library: false,
+          co_with: [{ id: "p1", name: "A", count: 2 }],
+        },
+      ],
+      total: 1,
+      offset: 0,
+      limit: 40,
+    });
+
+    const result = await getPerformersData({});
+
+    expect(performerList).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: "co", includeLibrary: false })
+    );
+    expect(result.performers[0]).toMatchObject({
+      id: "p2",
+      sceneCount: 2,
+      inLibrary: false,
+      coWith: [{ id: "p1", name: "A", count: 2 }],
+    });
+  });
+
+  it("refuses a mode the store does not serve yet", async () => {
+    pageState.perfSource = "hot";
+    await expect(getPerformersData({})).rejects.toThrow("does not serve");
   });
 });

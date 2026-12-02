@@ -82,7 +82,7 @@ import json
 import os
 import sqlite3
 
-SCHEMA_VERSION = 43
+SCHEMA_VERSION = 44
 
 _TABLES = (
     "scenes",
@@ -103,6 +103,7 @@ _TABLES = (
     "shot_files",
     "trailer_files",
     "entity_states",
+    "performer_links",
     "downloads",
     "request_results",
 )
@@ -225,6 +226,15 @@ CREATE TABLE IF NOT EXISTS entity_states (
   local_id TEXT NOT NULL DEFAULT '',
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (endpoint, kind, box_id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS performer_links (
+  endpoint TEXT NOT NULL,
+  box_performer_id TEXT NOT NULL,
+  local_id TEXT NOT NULL,
+  favorite INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (endpoint, box_performer_id)
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS scene_performers (
@@ -799,6 +809,15 @@ def _migrate_v42(conn):
     _create(conn)
 
 
+def _migrate_v44(conn):
+    """v44 adds `performer_links`: the library's source links and favourites.
+
+    Nothing to move: the table is new, and the readers treat an absent row as
+    "not in the library".
+    """
+    _create(conn)
+
+
 def _migrate_v43(conn):
     """v43 drops `sync_summary.truncated_count`: the request cap is gone.
 
@@ -935,6 +954,7 @@ MIGRATIONS = (
     (41, _migrate_v41),
     (42, _migrate_v42),
     (43, _migrate_v43),
+    (44, _migrate_v44),
 )
 
 
