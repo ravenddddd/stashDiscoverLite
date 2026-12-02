@@ -22,17 +22,20 @@ vi.mock("@/features/entity/entity-state-api", () => ({
 
 import {
   entityStateOf,
+  refreshEntityStates,
+  refreshOne,
   setEntityState,
 } from "@/features/entity/entity-state-store";
+import type { EntityState } from "@/features/entity/entity-state-api";
 
-function deferred(): {
-  promise: Promise<void>;
-  resolve(): void;
+function deferred<T = void>(): {
+  promise: Promise<T>;
+  resolve(value: T): void;
   reject(): void;
 } {
-  let resolve!: () => void;
+  let resolve!: (value: T) => void;
   let reject!: () => void;
-  const promise = new Promise<void>((settle, fail) => {
+  const promise = new Promise<T>((settle, fail) => {
     resolve = settle;
     reject = fail;
   });
@@ -85,5 +88,42 @@ describe("setEntityState", () => {
     // The optimistic value is replaced by what the server says.
     expect(api.fetchState).toHaveBeenCalledWith("performer", "12");
     expect(entityStateOf("performer", "12")).toBe("ignored");
+  });
+
+  it("does not let a read begun before a click overwrite it", async () => {
+    const read = deferred<EntityState | null>();
+    api.fetchState.mockReturnValue(read.promise);
+    const started = refreshOne("performer", "12");
+    await Promise.resolve();
+
+    const write = deferred();
+    api.writeState.mockReturnValue(write.promise);
+    const pending = setEntityState("performer", "12", "subscribed");
+
+    // The read answers with what Stash had before the click.
+    read.resolve("ignored");
+    await started;
+    expect(entityStateOf("performer", "12")).toBe("subscribed");
+
+    write.resolve();
+    await pending;
+  });
+
+  it("keeps a click through a list read that started before it", async () => {
+    const list = deferred<Map<string, EntityState>>();
+    api.fetchStates.mockReturnValue(list.promise);
+    const started = refreshEntityStates();
+    await Promise.resolve();
+
+    const write = deferred();
+    api.writeState.mockReturnValue(write.promise);
+    const pending = setEntityState("performer", "12", "subscribed");
+
+    list.resolve(new Map([["performer:12", "ignored"]]));
+    await started;
+    expect(entityStateOf("performer", "12")).toBe("subscribed");
+
+    write.resolve();
+    await pending;
   });
 });

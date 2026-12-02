@@ -39,6 +39,15 @@ const states = new Map<string, EntityState>();
  */
 const writes = new Map<string, Promise<void>>();
 
+/**
+ * A version per entity, bumped by every click.
+ *
+ * A read that started before a click describes the state Stash had then; it
+ * must not paint over the click when it lands. The reader records the
+ * version it saw and applies its answer only if no click has happened since.
+ */
+const revisions = new Map<string, number>();
+
 const listeners = new Set<() => void>();
 
 let cacheLoaded = false;
@@ -135,12 +144,16 @@ export function setEntityState(
 ): Promise<void> {
   ensureCacheLoaded();
   const key = entityStateKey(kind, id);
+  const revision = (revisions.get(key) ?? 0) + 1;
+  revisions.set(key, revision);
   apply(key, next);
 
   const previous = writes.get(key) ?? Promise.resolve();
   const run = previous
     .then(() => writeState(kind, id, next))
-    .catch(() => refreshOne(kind, id));
+    // The server's truth answers *this* write: a newer click owns the key
+    // and its own reconciliation, so only apply when none has happened.
+    .catch(() => refreshOne(kind, id, revision));
   writes.set(key, run);
   void run.then(() => {
     if (writes.get(key) === run) writes.delete(key);
@@ -157,15 +170,25 @@ export function setEntityState(
  * A failed read is not an answer: the store is left as it was rather than
  * flipping a button the server never disagreed with.
  */
-export async function refreshOne(kind: EntityKind, id: string): Promise<void> {
+export async function refreshOne(
+  kind: EntityKind,
+  id: string,
+  expectedRevision?: number
+): Promise<void> {
   ensureCacheLoaded();
+  const key = entityStateKey(kind, id);
+  // A click owns the key until its write settles; only the write's own
+  // reconciliation may read through it (it passes its revision).
+  if (expectedRevision === undefined && writes.has(key)) return;
+  const started = expectedRevision ?? revisions.get(key) ?? 0;
   let state: EntityState | null;
   try {
     state = await fetchState(kind, id);
   } catch {
     return;
   }
-  apply(entityStateKey(kind, id), state);
+  if ((revisions.get(key) ?? 0) !== started) return;
+  apply(key, state);
 }
 
 /**
@@ -183,10 +206,18 @@ export async function refreshEntityStates(): Promise<void> {
   } catch {
     return;
   }
+  const started = new Map(revisions);
+  const untouched = (key: string): boolean =>
+    !writes.has(key) && (revisions.get(key) ?? 0) === (started.get(key) ?? 0);
   for (const key of Array.from(states.keys())) {
-    if (!found.has(key) && !writes.has(key)) states.delete(key);
+    if (!found.has(key) && untouched(key)) states.delete(key);
   }
-  for (const [key, state] of found) states.set(key, state);
+  for (const [key, state] of found) {
+    // The answer was in flight while a click landed, or a write is still on
+    // the wire: the click wins.
+    if (!untouched(key)) continue;
+    states.set(key, state);
+  }
   writeCache();
   notify();
 }
