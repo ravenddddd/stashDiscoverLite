@@ -8,9 +8,11 @@ vi.mock("@/features/tab/data/runtime", () => ({
 
 import {
   retryLoad,
+  seedSceneCriteriaFromSession,
   setSceneState,
   setSearchQuery,
   setZoom,
+  syncSceneStateFromCriteria,
 } from "@/features/tab/controller";
 
 beforeEach(() => {
@@ -46,5 +48,56 @@ describe("view actions", () => {
   it("retry is a no-op without an entity", () => {
     retryLoad();
     expect(requestTabRepaint).not.toHaveBeenCalled();
+  });
+});
+
+function criterionValues(type: string): unknown {
+  const entry = sessionState.criteria
+    .map((value) => JSON.parse(value) as { type?: string; value?: unknown })
+    .find((candidate) => candidate.type === type);
+  return entry?.value;
+}
+
+describe("seeding the window and the state", () => {
+  it("keeps a shared filter's multi-valued criteria", () => {
+    sessionState.criteria = [
+      JSON.stringify({
+        type: "released",
+        value: ["upcoming"],
+        modifier: "INCLUDES",
+      }),
+      JSON.stringify({
+        type: "scene_state",
+        value: ["wanted", "ignored"],
+        modifier: "INCLUDES",
+      }),
+      JSON.stringify({
+        type: "cache",
+        value: ["cached"],
+        modifier: "INCLUDES",
+      }),
+    ];
+    syncSceneStateFromCriteria();
+
+    seedSceneCriteriaFromSession();
+
+    // The display collapses to one state, but the request must not: a deep
+    // link's own filter is what the tab was asked to show.
+    expect(criterionValues("released")).toEqual(["upcoming"]);
+    expect(criterionValues("scene_state")).toEqual(["wanted", "ignored"]);
+    expect(criterionValues("cache")).toEqual(["cached"]);
+  });
+
+  it("fills only the entries an address does not name", () => {
+    sessionState.criteria = [];
+    sessionState.releasedOnly = true;
+    sessionState.sceneState = "wanted";
+    sessionState.cacheOnly = true;
+
+    seedSceneCriteriaFromSession();
+
+    expect(criterionValues("released")).toEqual(["released"]);
+    expect(criterionValues("scene_state")).toEqual(["wanted"]);
+    expect(criterionValues("cache")).toEqual(["cached"]);
   });
 });

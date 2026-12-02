@@ -319,6 +319,10 @@ export function ensureTabInjected(): void {
     const wanted = tabIntent.page;
     _state.pageEndpoint = tabIntent.endpoint;
     _state.criteria = tabIntent.criteria;
+    // The display scalars are read back off the captured filter before the
+    // seeder runs: activation fills only what the intent does not name, so a
+    // shared window/state/cache survives instead of being reset to defaults.
+    syncSceneStateFromCriteria();
     tabIntent = null;
     if (wanted !== null) _state.pendingPage = wanted;
     activateTab();

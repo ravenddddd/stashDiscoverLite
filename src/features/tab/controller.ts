@@ -511,15 +511,29 @@ export async function changePerPage(newPerPage: number): Promise<void> {
  * include them. The read itself carries the filter, so both the paged and the
  * fully-stored modes have to be asked again.
  */
-/** Write the toolbar's three choices into the address's criteria. */
+/**
+ * Fill a criterion the address does not name with the toolbar's choice.
+ *
+ * The address's criteria are the list's whole filter, and a shared link or a
+ * captured deep link already carries the reader's choices. Only the missing
+ * entries are seeded: re-encoding all three from the display scalars would
+ * collapse a multi-valued set (upcoming-only became both ends, a two-state
+ * selection became its first value) and silently change the shared list.
+ */
 export function seedSceneCriteriaFromSession(): void {
   let model = filterFromPage(
     { criteria: _state.criteria },
     FilmListFilterOptions
   );
-  model = setReleasedValues(model, _state.releasedOnly ? ["released"] : []);
-  model = setSceneStateValues(model, [_state.sceneState]);
-  model = setCachedOnly(model, _state.cacheOnly);
+  if (criteriaValuesOf(model, "released") === undefined) {
+    model = setReleasedValues(model, _state.releasedOnly ? ["released"] : []);
+  }
+  if (criteriaValuesOf(model, "scene_state") === undefined) {
+    model = setSceneStateValues(model, [_state.sceneState]);
+  }
+  if (criteriaValuesOf(model, "cache") === undefined) {
+    model = setCachedOnly(model, _state.cacheOnly);
+  }
   _state.criteria = model.criteriaQueryParams();
 }
 
