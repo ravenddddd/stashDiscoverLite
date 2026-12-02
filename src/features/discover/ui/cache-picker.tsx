@@ -5,8 +5,8 @@
  * The toolbar switch is the page layer; the settings row is the saved default.
  * This button sits between them, the same way the released and scene pickers
  * do: it names what this browser tab uses, holds across reloads, and is gone
- * when the tab closes. Clicking it also drops the address's own `cached`
- * parameter, or the page layer would keep answering.
+ * when the tab closes. Clicking it drops the page layer, so the list's
+ * `cache` criterion is rewritten from this pick and the setting.
  */
 import {
   cacheOnlyForced,

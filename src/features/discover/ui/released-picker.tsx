@@ -2,12 +2,11 @@
 /**
  * The released filter at the session level.
  *
- * The toolbar's button writes the page's address and forgets the choice with
- * the page; the settings row is the saved default. This button sits between
- * them: it names what this browser tab uses, holds across reloads, and is gone
- * when the tab closes. Clicking it also drops the address's own `upcoming`
- * parameter — otherwise the page layer would keep answering, and the button
- * would look dead on the very page it was pressed on.
+ * The toolbar's toggle writes the list's `released` criterion and forgets the
+ * choice with the list; the settings row is the saved default. This button
+ * sits between them: it names what this browser tab uses, holds across
+ * reloads, and is gone when the tab closes. Clicking it drops the page layer,
+ * so the criterion is rewritten from this pick and the setting.
  */
 import {
   defaultIncludeUpcoming,

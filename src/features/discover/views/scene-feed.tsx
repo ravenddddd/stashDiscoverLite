@@ -45,7 +45,11 @@ import { errText } from "../ui/status";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { useSceneFilter } from "@/ui/scene-filter";
 import { pageState } from "@/features/discover/state";
-import { criteriaFromSearch, filterFromPage } from "@/ui/scene-filter/host";
+import {
+  criteriaFromSearch,
+  filterFromPage,
+  filterNeedsCache,
+} from "@/ui/scene-filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import {
   cachedOnlyOf,
@@ -259,22 +263,30 @@ function SceneFeedList(props: {
     (data.complete === true || (data.stored ?? 0) >= STREAM_MAX_STORED);
   // These lists read the store itself; there is no source answer to switch to,
   // so their button states that instead of pretending it has a second state.
+  // A criterion this page cannot ask of a source is a lock too: the list is
+  // a stored-rows read whether or not the switch was flipped.
+  const criteriaForceCache = filterNeedsCache({
+    criteria: pageState.criteria,
+  });
   const cacheLocked =
     config.key === "subscribed" ||
     config.key === "cached" ||
     searchForcesCache ||
     sortForcesCache ||
     fullyStored ||
-    cacheOnlyForced(quickSceneState);
+    cacheOnlyForced(quickSceneState) ||
+    criteriaForceCache;
   const cacheLockedHint = searchForcesCache
     ? t("dp.cache.searched")
     : sortForcesCache
       ? t("dp.cache.sorted")
-      : fullyStored && data
-        ? data.complete === true
-          ? t("dp.cache.stored")
-          : t("dp.cache.capped", { n: STREAM_MAX_STORED })
-        : undefined;
+      : criteriaForceCache
+        ? t("dp.cache.locked")
+        : fullyStored && data
+          ? data.complete === true
+            ? t("dp.cache.stored")
+            : t("dp.cache.capped", { n: STREAM_MAX_STORED })
+          : undefined;
   // The read already carries the page's search (config/search). A paged list
   // arrives in the server's order; the subscriptions feed is one local window
   // and sorts here.

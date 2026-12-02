@@ -55,9 +55,10 @@ decision on one does not answer for the other.
 | **wanted** | the reader saved it | `decisions('wanted')` has the key |
 | **none** | no opinion | neither |
 
-Priority: owned > ignored > wanted > none. Reads hide ignored rows by default
-(`include_ignored=false`) and can narrow to wanted (`only_wanted=true`); the
-two are the only filters, and both are index hits.
+Priority: owned > ignored > wanted > none. The lists name the states they
+want as the `scene_state` criterion: no value means the default (ignored
+hidden, wanted kept), and a wanted or ignored set narrows to it. The two
+decision lookups are index hits.
 
 ## 5. What is stored
 
@@ -137,15 +138,15 @@ A group's walk has no request cap: the `recentDays` window is its bound, and
   query for a tag is `tags: {value, modifier: INCLUDES}`, the same criterion
   shape the other two use. The ranking honours `missing_only` as well: owned
   rows are filtered before the LIMIT, so they do not take a slot and the order
-  is unchanged. The tri-state scene filter — normal, wanted or ignored — is
-  the same page-layer idea: `state=wanted|ignored` in the address, normal when
-  absent, and every read maps it to one set of flags (`config/scene-state`).
+  is unchanged. The tri-state scene filter — normal, wanted or ignored — is a
+  criterion on the Discover scenes lists (the injected entity tab still keeps
+  its own page layer) and every read reads it from the same criteria dict.
 - The "released only" toggle is a filter, not a second stream: when the first
   pages are pre-orders, the operation keeps fetching until the filtered slice
   is full or the list's page cap is reached (two for the view lists, twenty
   for an entity).
-- A decision view (`only_wanted` / `only_ignored`) is a view over the rows
-  already stored — it never walks the source to fill its slice. Walking a
+- A decision view (the `scene_state` criterion names wanted or ignored) is a
+  view over the rows already stored — it never walks the source to fill its slice. Walking a
   large filmography for the few marked rows is a request storm that made the
   tab look stuck; the page simply shows what the store has.
 - The performer/studio/tag tab counts two things — the source's total (cached
