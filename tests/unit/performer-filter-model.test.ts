@@ -144,6 +144,11 @@ describe("the performer filter model", () => {
       modifier: "INCLUDES",
       value: ["released"],
     });
+    expect(parsed).toContainEqual({
+      type: "scene_state",
+      modifier: "INCLUDES",
+      value: ["normal"],
+    });
 
     const defaults = defaultPerformerCriteria({
       perfGender: "both",
@@ -157,10 +162,14 @@ describe("the performer filter model", () => {
       modifier: "INCLUDES",
       value: ["released"],
     });
+    // Both places is the absence of the library criterion.
+    expect(defaults.some((criterion) => criterion.type === "library")).toBe(
+      false
+    );
     expect(defaults).toContainEqual({
-      type: "library",
+      type: "scene_state",
       modifier: "INCLUDES",
-      value: ["local", "remote"],
+      value: ["normal"],
     });
     expect(
       defaultPerformerCriteria(
@@ -172,25 +181,19 @@ describe("the performer filter model", () => {
       modifier: "INCLUDES",
       value: ["released"],
     });
-    expect(
-      defaultPerformerCriteria(
-        { perfGender: "both", perfTrans: true, perfLib: true },
-        { includeUpcoming: true, sceneState: "wanted" }
-      ).map((value) => JSON.parse(value))
-    ).toEqual(
-      expect.arrayContaining([
-        {
-          type: "released",
-          modifier: "INCLUDES",
-          value: ["released", "upcoming"],
-        },
-        {
-          type: "scene_state",
-          modifier: "INCLUDES",
-          value: ["wanted"],
-        },
-      ])
+    const upcoming = defaultPerformerCriteria(
+      { perfGender: "both", perfTrans: true, perfLib: true },
+      { includeUpcoming: true, sceneState: "wanted" }
+    ).map((value) => JSON.parse(value));
+    // No release criterion is both ends of the window.
+    expect(upcoming.some((criterion) => criterion.type === "released")).toBe(
+      false
     );
+    expect(upcoming).toContainEqual({
+      type: "scene_state",
+      modifier: "INCLUDES",
+      value: ["wanted"],
+    });
   });
 
   it("carries the state selection the injected filter writes", () => {

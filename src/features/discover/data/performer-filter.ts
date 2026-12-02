@@ -138,10 +138,9 @@ export const ReleasedCriterionOption = new ModifierCriterionOption({
   modifierOptions: [CriterionModifier.Includes],
   defaultModifier: CriterionModifier.Includes,
   options: [...RELEASED_VALUES],
-  // The two words the toolbar already uses for the release switch.
   optionLabels: {
-    released: "released.hidden",
-    upcoming: "released.shown",
+    released: "released.released",
+    upcoming: "released.upcoming",
   },
   makeCriterion: (option) =>
     new MultiStringCriterion(option as ModifierCriterionOption),
@@ -409,16 +408,13 @@ export function defaultPerformerCriteria(
   if (!options.libraryLocked) {
     model = setLibraryFilter(model, defaults.lib);
   }
-  // The release window is a criterion like any other: released-only is the
-  // natural state, both values is "show upcoming too". Normal is the natural
-  // scene state, so it is left out; a wanted/hidden pick is written in.
-  model = setReleasedValues(
-    model,
-    options.includeUpcoming === true ? ["released", "upcoming"] : ["released"]
-  );
-  if (options.sceneState && options.sceneState !== "normal") {
-    model = setSceneStateValues(model, [options.sceneState]);
+  // No release criterion means both ends of the window; released-only is
+  // written in. The scene state is always a choice, so normal is selected
+  // rather than implied by an empty criterion.
+  if (options.includeUpcoming !== true) {
+    model = setReleasedValues(model, ["released"]);
   }
+  model = setSceneStateValues(model, [options.sceneState ?? "normal"]);
   return splitPerformerFilter(model).criteria;
 }
 
@@ -477,11 +473,9 @@ export function setLibraryFilter(
   model: ListFilterModel,
   include: boolean
 ): ListFilterModel {
-  return setMultiValues(
-    model,
-    "library",
-    include ? ["local", "remote"] : ["remote"]
-  );
+  // Both places is the absence of the criterion; only a remote-only set is
+  // written.
+  return setMultiValues(model, "library", include ? [] : ["remote"]);
 }
 
 /** The criterion dropped entirely (the local list has nothing to answer). */

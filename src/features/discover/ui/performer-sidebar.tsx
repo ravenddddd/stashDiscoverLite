@@ -125,7 +125,12 @@ function MultiOptionSection(props: {
 
   return (
     <SidebarListFilter
-      title={criterionName(intl, option)}
+      title={
+        <>
+          <span>{criterionName(intl, option)}</span>
+          <Icon className="sdl-sidebar-mark" icon={faSatelliteDish} />
+        </>
+      }
       selected={all.filter((value) => values.has(value)).map(toOption)}
       candidates={all.filter((value) => !values.has(value)).map(toOption)}
       singleValue

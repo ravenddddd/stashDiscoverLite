@@ -45,6 +45,9 @@ const noEntityResults = () => () => ({
   loading: false,
 });
 
+/** The criteria this plugin adds to Stash's own, marked in the dialog. */
+const PLUGIN_CRITERIA = new Set(["status", "released", "scene_state"]);
+
 export interface PerformerFilterKit {
   button: unknown;
   tags: unknown;
@@ -217,7 +220,7 @@ export function usePerformerFilter(props: {
         hiddenTypes={props.libraryLocked ? ["library"] : undefined}
         renderCriterion={renderCriterion}
         renderOptionMark={(option) =>
-          option.type === "status" ? (
+          PLUGIN_CRITERIA.has(option.type) ? (
             <Icon className="sdl-card-mark" icon={faSatelliteDish} />
           ) : undefined
         }

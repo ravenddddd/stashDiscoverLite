@@ -323,13 +323,10 @@ export function PerformersView(): unknown {
     if (!has("library") && source !== "local") {
       next = setLibraryFilter(next, defaults.lib);
     }
-    if (!has("released")) {
-      next = setReleasedValues(
-        next,
-        includeUpcoming ? ["released", "upcoming"] : ["released"]
-      );
+    if (!has("released") && !includeUpcoming) {
+      next = setReleasedValues(next, ["released"]);
     }
-    if (!has("scene_state") && sceneState !== "normal") {
+    if (!has("scene_state")) {
       next = setSceneStateValues(next, [sceneState]);
     }
     if (next !== filterModel) applyFilter(next);
@@ -370,17 +367,10 @@ export function PerformersView(): unknown {
       }
       onLibrary={(lib) => applyFilter(setLibraryFilter(filterModel, lib))}
       onReleasedOnly={(only) =>
-        applyFilter(
-          setReleasedValues(
-            filterModel,
-            only ? ["released"] : ["released", "upcoming"]
-          )
-        )
+        applyFilter(setReleasedValues(filterModel, only ? ["released"] : []))
       }
       onSceneState={(next) =>
-        applyFilter(
-          setSceneStateValues(filterModel, next === "normal" ? [] : [next])
-        )
+        applyFilter(setSceneStateValues(filterModel, [next]))
       }
       onZoom={setZoom}
     />

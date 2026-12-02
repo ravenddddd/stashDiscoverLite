@@ -131,7 +131,9 @@ def _scene_payload(payload, endpoint, cutoff):
         "release_states": sorted(set(released))
         if released
         else ["released", "upcoming"],
-        "decision_states": sorted(set(states)) if states else ["normal"],
+        "decision_states": sorted(set(states))
+        if states
+        else ["normal", "wanted", "ignored"],
     }
     if cutoff:
         scene["since"] = cutoff
@@ -555,7 +557,9 @@ def _hot(conn, payload, plugin_dir, stash):
         "released",
         "upcoming",
     ]
-    decision_states = sorted(set(states)) if states else ["normal"]
+    decision_states = (
+        sorted(set(states)) if states else ["normal", "wanted", "ignored"]
+    )
     rows = trend.performers(
         conn,
         endpoint,

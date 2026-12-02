@@ -854,18 +854,23 @@ const HOT_STARS_MODE: PerformerListMode = "hot";
 /** An overview module's scene-set criteria, from the page's resolved base. */
 function performerSceneCriteria(base: DiscoverBase): Record<string, unknown> {
   const criteria: Record<string, unknown> = {
-    released: {
-      value: base.includeUpcoming ? ["released", "upcoming"] : ["released"],
-      modifier: "INCLUDES",
-    },
-    library: {
-      value: includeLibraryOf(base) ? ["local", "remote"] : ["remote"],
+    // An absent library criterion is both local and remote.
+    // An absent release criterion is both ends of the window; the scene
+    // state is always a choice (normal is selected, not implied).
+    scene_state: {
+      value: [base.sceneState],
       modifier: "INCLUDES",
     },
   };
-  if (base.sceneState !== "normal") {
-    criteria.scene_state = {
-      value: [base.sceneState],
+  if (!includeLibraryOf(base)) {
+    criteria.library = {
+      value: ["remote"],
+      modifier: "INCLUDES",
+    };
+  }
+  if (!base.includeUpcoming) {
+    criteria.released = {
+      value: ["released"],
       modifier: "INCLUDES",
     };
   }
