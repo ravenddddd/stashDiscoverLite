@@ -736,19 +736,32 @@ class BoxAccess:
     """Fetches full entity records from the source, only when it creates."""
 
     def __init__(self, stash):
+        # An unreadable source list is not "no box for this entity": keeping
+        # the difference lets `detail` fail the row instead of letting it
+        # create an entity from the name alone.
+        self.error = ""
         try:
             from . import sources
 
             self.boxes = sources.boxes_from({}, stash)
-        except Exception:  # noqa: BLE001 - no box: creation is skipped
+        except Exception as exc:  # noqa: BLE001 - recorded, raised on use
             self.boxes = {}
+            self.error = str(exc)[:200] or exc.__class__.__name__
 
     def detail(self, endpoint, kind, box_id):
         if not endpoint or not box_id:
             return {}
+        if self.error:
+            raise RuntimeError(
+                "source access failed: " + self.error
+            )
         box = self.boxes.get(str(endpoint).strip().lower())
         if box is None:
-            return {}
+            # A source removed or respelled after the push. Failing the row
+            # keeps a retry possible; a name-only entity cannot be repaired.
+            raise RuntimeError(
+                "source is not configured: " + str(endpoint)
+            )
         from . import box as box_service
 
         fetcher = {

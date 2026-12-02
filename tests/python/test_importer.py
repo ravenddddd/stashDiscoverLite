@@ -317,11 +317,22 @@ class BoxAccessDetailTest(unittest.TestCase):
             with self.assertRaises(box_service.BoxError):
                 access.detail(ENDPOINT, "performer", "p1")
 
-    def test_an_unconfigured_box_answers_empty(self):
+    def test_an_unconfigured_box_fails_the_row(self):
+        # The source was removed or respelled after the push; creating a
+        # name-only entity would not be repaired by a later retry.
         access = importer.BoxAccess(FakeStash())
-        self.assertEqual(
-            access.detail("https://other/graphql", "performer", "p1"), {}
-        )
+        with self.assertRaises(RuntimeError):
+            access.detail("https://other/graphql", "performer", "p1")
+
+    def test_an_unreadable_source_list_fails_the_row(self):
+        with mock.patch(
+            "backend.services.sources.boxes_from",
+            side_effect=RuntimeError("no connection"),
+        ):
+            access = importer.BoxAccess(FakeStash())
+        with self.assertRaises(RuntimeError) as caught:
+            access.detail(ENDPOINT, "performer", "p1")
+        self.assertIn("no connection", str(caught.exception))
 
 
 class AliasesTest(unittest.TestCase):
