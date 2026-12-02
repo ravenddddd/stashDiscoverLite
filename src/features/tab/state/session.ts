@@ -113,6 +113,12 @@ export interface SessionState {
   tabComplete: boolean;
   /** Rows the stored source pages hold: how far the pager may jump. */
   tabStored: number;
+  /**
+   * The last read answered from the store only (a search, criteria, the
+   * cache switch or a stored-rows sort): the source's count says nothing
+   * about this list, so its reach is the rows the read matched.
+   */
+  tabStoreOnly: boolean;
   /** A page read (or the whole-list read behind one) is in flight. */
   pageLoading: boolean;
   /**
@@ -164,6 +170,7 @@ export const sessionState: SessionState = {
   tabCeiling: null,
   tabComplete: false,
   tabStored: 0,
+  tabStoreOnly: false,
   pageLoading: false,
   refreshing: false,
   refreshFailed: false,

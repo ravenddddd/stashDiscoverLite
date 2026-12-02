@@ -18,6 +18,10 @@ vi.mock("@/features/tab/data/catalog-tab", () => ({
   catalogRowToScene: (row: unknown) => row,
 }));
 
+// The whole-list read behind a completing page (see `loadTabAll`).
+const catalogScenes = vi.hoisted(() => vi.fn());
+vi.mock("@/api/catalog", () => ({ catalogScenes }));
+
 import { sessionState } from "@/features/tab/state/session";
 import {
   knownPageCount,
@@ -52,11 +56,17 @@ beforeEach(() => {
     tabOwned: 0,
     tabOwnedKnown: false,
     tabCeiling: null,
+    tabStored: 0,
+    tabStoreOnly: false,
     filteredCount: 1,
     perPage: 40,
     pageLoading: false,
   } as never);
 });
+
+async function flush(turns = 6): Promise<void> {
+  for (let turn = 0; turn < turns; turn += 1) await Promise.resolve();
+}
 
 describe("missingTotal", () => {
   it("a failed owned count does not read as 'the library owns nothing'", () => {
@@ -77,6 +87,17 @@ describe("missingTotal", () => {
     sessionState.tabOwnedKnown = true;
     sessionState.tabCeiling = 575;
     expect(missingTotal()).toBe(575);
+  });
+
+  it("a store-only read's reach is the rows it matched", () => {
+    // A search, criteria or the cache switch never asks the source; the
+    // source's count minus owned says nothing about that list.
+    sessionState.tabOwnedKnown = true;
+    sessionState.tabTotal = 1194;
+    sessionState.tabOwned = 96;
+    sessionState.tabStoreOnly = true;
+    sessionState.filteredCount = 10;
+    expect(missingTotal()).toBe(10);
   });
 
   it("does not promise rows the store can never answer", () => {
@@ -172,6 +193,66 @@ describe("loadTabPage past the end", () => {
     expect(loadCatalogTabPage.mock.calls.map(([arg]) => arg.offset)).toEqual([
       40,
     ]);
+  });
+
+  it("keeps the entity's stored rows, not a cached read's matching count", async () => {
+    // A cached-mode read reports the matching count in `stored`; the reach's
+    // bound needs the rows the store holds for the entity.
+    loadCatalogTabPage.mockResolvedValue(
+      pageOf([{ key: "a" }], { rows: 1163, stored: 575 })
+    );
+    await loadTabPage(1);
+    expect(sessionState.tabStored).toBe(1163);
+  });
+
+  it("jumps straight to the last page with rows", async () => {
+    // The empty page already says how many rows the list has: one more read,
+    // not one per page walked back.
+    loadCatalogTabPage.mockImplementation(
+      async ({ offset }: { offset: number }) =>
+        offset > 575
+          ? pageOf([], { count: 575, ended: true })
+          : pageOf([{ scene: { id: "s1" } }], { count: 575 })
+    );
+
+    await loadTabPage(28);
+
+    expect(sessionState.tabCeiling).toBe(575);
+    expect(loadCatalogTabPage.mock.calls.map(([arg]) => arg.offset)).toEqual([
+      1080, 560,
+    ]);
+    expect(sessionState.cachedMissing).toHaveLength(1);
+  });
+
+  it("claims completeness only once the whole list is in hand", async () => {
+    let settle: (value: unknown) => void = () => undefined;
+    catalogScenes.mockReturnValue(
+      new Promise((resolve) => {
+        settle = resolve;
+      })
+    );
+    loadCatalogTabPage.mockResolvedValue(
+      pageOf([{ scene: { id: "s1" } }], { count: 1, complete: true })
+    );
+
+    const read = loadTabPage(1);
+    await flush();
+    // The stream is stored, but the rows are not: the pager must stay paged.
+    expect(sessionState.tabComplete).toBe(false);
+
+    settle({ count: 1, scenes: [] });
+    await read;
+    expect(sessionState.tabComplete).toBe(true);
+  });
+
+  it("keeps the paged mode when the whole list cannot be read", async () => {
+    catalogScenes.mockRejectedValue(new Error("cannot read"));
+    loadCatalogTabPage.mockResolvedValue(
+      pageOf([{ scene: { id: "s1" } }], { count: 1, complete: true })
+    );
+
+    await expect(loadTabPage(1)).rejects.toThrow("cannot read");
+    expect(sessionState.tabComplete).toBe(false);
   });
 
   it("keeps a full page's rows when the page has them", async () => {

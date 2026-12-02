@@ -86,6 +86,17 @@ export function invalidateTabLoads(): void {
   loadSeq += 1;
 }
 
+/**
+ * A different list: a ceiling proved for the old one says nothing about it.
+ *
+ * The row count a read proves is a fact about the filters it ran with; a
+ * search, a criteria entry, the cache switch or the released toggle builds a
+ * different list, so the old bound must not cap its reach.
+ */
+function forgetListEnd(): void {
+  _state.tabCeiling = null;
+}
+
 /** Reads what the catalog has for the current entity, one page at a time. */
 export async function loadMissingScenes(): Promise<void> {
   const performerId = _state.performerId;
@@ -275,6 +286,7 @@ export async function refreshTab(): Promise<void> {
   requestTabRepaint();
   try {
     await loadTabPage(_state.currentPage);
+    if (!stale()) clampPageToReach();
   } catch (error) {
     if (stale()) return;
     _state.refreshFailed = true;
@@ -435,6 +447,20 @@ export async function setSource(endpoint: string): Promise<void> {
 /** The page the reader asked for while another was still being read. */
 let pendingPage: number | null = null;
 
+/**
+ * Keep the page inside the reach, and the address with it.
+ *
+ * A read can shrink the reach — an empty page proves where the list ends —
+ * so a page number above the last one would draw "page 16 of 15".
+ */
+function clampPageToReach(): void {
+  const lastPage = missingPageCount();
+  if (_state.currentPage > lastPage) {
+    _state.currentPage = lastPage;
+    syncPageUrl();
+  }
+}
+
 async function queuePageRead(page: number): Promise<void> {
   if (_state.pageLoading) {
     pendingPage = page;
@@ -452,14 +478,7 @@ async function queuePageRead(page: number): Promise<void> {
   } finally {
     _state.pageLoading = false;
   }
-  // A read past the end can shrink the reach — the empty page proved where
-  // the list stops — so the page number must not sit past it. The pager drew
-  // "page 16 of 15" before this clamp.
-  const lastPage = missingPageCount();
-  if (_state.currentPage > lastPage) {
-    _state.currentPage = lastPage;
-    syncPageUrl();
-  }
+  clampPageToReach();
   const next = pendingPage;
   pendingPage = null;
   // The read may have finished the stream (its last page came back short):
@@ -498,6 +517,7 @@ export async function setCacheOnly(value: boolean): Promise<void> {
   if (_state.cacheOnly === value) return;
   _state.cacheOnly = value;
   _state.pageCacheOnly = value;
+  forgetListEnd();
   _state.currentPage = 1;
   syncPageUrl();
   requestTabRepaint();
@@ -517,6 +537,7 @@ export async function setReleasedOnly(value: boolean): Promise<void> {
   // The toolbar button is the page layer: it goes into the address and is
   // forgotten with the page (see config/released-preference).
   _state.pageIncludeUpcoming = !value;
+  forgetListEnd();
   _state.currentPage = 1;
   syncPageUrl();
   requestTabRepaint();
@@ -577,6 +598,7 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
   if (page.perPage > 0) _state.perPage = page.perPage;
   if (page.criteria.length > 0) _state.cacheOnly = true;
   _state.tabComplete = false;
+  forgetListEnd();
   _state.currentPage = 1;
   syncPageUrl();
   requestTabRepaint();
@@ -609,6 +631,7 @@ export async function confirmTabHeadOnShow(): Promise<void> {
     if (!refreshed) return;
     if (_state.tabComplete) await loadTabAll();
     else await loadTabPage(_state.currentPage);
+    clampPageToReach();
     requestTabRepaint();
   } catch {
     // A head check that fails is not a failed tab: what is on screen stands.
@@ -717,6 +740,7 @@ export async function setSearchQuery(query: string): Promise<void> {
   const next = String(query ?? "").trim();
   if (_state.searchQuery === next) return;
   _state.searchQuery = next;
+  forgetListEnd();
   _state.currentPage = 1;
   syncPageUrl();
   requestTabRepaint();

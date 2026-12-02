@@ -78,6 +78,9 @@ import {
   invalidateTabLoads,
   loadMissingScenes,
   refreshTab,
+  setCacheOnly,
+  setReleasedOnly,
+  setSearchQuery,
 } from "@/features/tab/controller";
 import { sessionState } from "@/features/tab/state/session";
 
@@ -218,5 +221,57 @@ describe("the retry beside a failed refresh", () => {
     expect(sessionState.refreshFailed).toBe(true);
     expect(sessionState.loadError).toBe("");
     expect(mocks.toast).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a list-changing action", () => {
+  it("forgets where the old list ended", async () => {
+    // A ceiling is a fact about the filters that proved it; a search, the
+    // released toggle or the cache switch builds a different list.
+    sessionState.performerId = "1";
+    sessionState.tabActive = false;
+    sessionState.tabComplete = false;
+    sessionState.releasedOnly = true;
+    sessionState.searchQuery = "";
+    sessionState.cacheOnly = false;
+
+    sessionState.tabCeiling = 575;
+    await setReleasedOnly(false);
+    expect(sessionState.tabCeiling).toBeNull();
+
+    sessionState.tabCeiling = 575;
+    await setSearchQuery("abc");
+    expect(sessionState.tabCeiling).toBeNull();
+
+    sessionState.tabCeiling = 575;
+    await setCacheOnly(true);
+    expect(sessionState.tabCeiling).toBeNull();
+  });
+});
+
+describe("a retry that shrinks the reach", () => {
+  it("moves the page back to the last one with rows", async () => {
+    Object.assign(sessionState, {
+      performerId: "1",
+      viewState: "content",
+      cachedMissing: [ITEM],
+      currentPage: 16,
+      tabActive: false,
+      tabComplete: false,
+      tabTotal: 1194,
+      tabOwned: 96,
+      tabOwnedKnown: true,
+      tabCeiling: null,
+      tabStored: 1163,
+      filteredCount: 575,
+    });
+    mocks.loadTabPage.mockImplementation(() => {
+      sessionState.tabCeiling = 575;
+      return Promise.resolve(true);
+    });
+
+    await refreshTab();
+
+    expect(sessionState.currentPage).toBe(15);
   });
 });

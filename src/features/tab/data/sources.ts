@@ -169,6 +169,7 @@ export async function loadTabPage(
   if (_state.tabComplete && !quick) return true;
   const offset = Math.max(0, (page - 1) * _state.perPage);
   const wasComplete = _state.tabComplete;
+  const storeOnly = tabCacheOnly();
   const result = await loadCatalogTabPage({
     box: found.box,
     entityType: _state.entityType,
@@ -177,7 +178,7 @@ export async function loadTabPage(
     limit: _state.perPage,
     sceneState: _state.sceneState,
     releasedOnly: _state.releasedOnly,
-    cacheOnly: tabCacheOnly(),
+    cacheOnly: storeOnly,
     sort: _state.sortKey,
     direction: _state.sortDir === "ASC" ? "asc" : "desc",
     seed: _state.sortSeed,
@@ -185,7 +186,10 @@ export async function loadTabPage(
     criteria: tabCriteria(),
     quick,
   });
-  applyPage(result, quick);
+  // Completeness is claimed only after the whole list is in hand: the read
+  // alone says the stream is stored, and `loadTabAll` below fetches the rows.
+  const completing = !quick && result.complete && !wasComplete;
+  applyPage(result, quick, storeOnly, completing);
   // A page past the rows this list holds: go back to the page that had them
   // and stop offering this one — but only when the source said the list ends
   // there. A page can also come back empty because the local filters (owned
@@ -194,10 +198,12 @@ export async function loadTabPage(
   // extra source pages for the requested slice before it answers.
   if (!quick && offset > 0 && result.items.length === 0 && result.ended) {
     // The list ends at the rows this read can answer, not at the page
-    // boundary it was asked for: `offset` is where a page start landed, and
-    // the last page before it can hold rows past that number.
+    // boundary it was asked for, and the empty answer already says where the
+    // last rows are: jump straight there instead of walking back a page at a
+    // time (each step is a full plugin op, mirrors and all).
     _state.tabCeiling = result.count;
-    await loadTabPage(page - 1);
+    const lastPage = Math.max(1, Math.ceil(result.count / _state.perPage));
+    if (lastPage < page) await loadTabPage(lastPage);
     return true;
   }
   prefetchImages(
@@ -208,9 +214,10 @@ export async function loadTabPage(
   // sorts the whole list locally — but this request only brought back the one
   // page it asked for, and the local total would be that page's length (the
   // symptom was "1-40 of 40" on the fifth page of a 210-scene filmography).
-  if (!quick && result.complete && !wasComplete) {
+  if (completing) {
     try {
       await loadTabAll();
+      _state.tabComplete = true;
     } catch (error) {
       // Without the whole list the stream mode is the honest one to keep.
       _state.tabComplete = false;
@@ -220,13 +227,27 @@ export async function loadTabPage(
   return true;
 }
 
-function applyPage(result: CatalogTabPage, quick = false): void {
+function applyPage(
+  result: CatalogTabPage,
+  quick = false,
+  storeOnly = false,
+  deferComplete = false
+): void {
   _state.cachedMissing = result.items;
   _state.tabTotal = result.total;
-  // The quick paint does not vouch for completeness: the fresh read decides
-  // it, and `tabComplete` here would make that read return at once.
-  _state.tabComplete = quick ? false : result.complete;
-  _state.tabStored = result.stored;
+  // The quick paint does not vouch for completeness — the fresh read decides
+  // it — and a completing read claims it only once `loadTabAll` has the rows:
+  // claiming it here would draw a one-page pager for the duration of a read.
+  _state.tabComplete = quick || deferComplete ? false : result.complete;
+  // The entity's stored rows, not the response's `stored` — a cached-mode
+  // read reports the matching count there, and the reach's bound needs the
+  // row count the store holds.
+  const storedRows = Number(result.rows);
+  _state.tabStored =
+    Number.isFinite(storedRows) && storedRows > 0 ? storedRows : result.stored;
+  // The read mode the pager's reach follows: a store-only list never asks
+  // the source, so its reach is the rows this read matched.
+  _state.tabStoreOnly = storeOnly;
   _state.tabFetchedAt = result.fetchedAt;
   // The status line's count: the rows this read answered for, which is what
   // the filter and the pager above it describe.
@@ -390,8 +411,13 @@ export function missingTotal(): number {
     return getFilteredMissing().length;
   }
   // A decision filter narrows the list, and only the read knows how far: the
-  // source's total minus owned still counts rows the filter took out.
-  if (_state.sceneState !== "normal") return _state.filteredCount;
+  // source's total minus owned still counts rows the filter took out. A
+  // store-only read (search, criteria, the cache switch, a stored-rows sort)
+  // is the same question: it never asks the source, so its reach is the rows
+  // it matched in the store.
+  if (_state.sceneState !== "normal" || _state.tabStoreOnly) {
+    return _state.filteredCount;
+  }
   // Without an owned count the source's total says nothing about this list:
   // `total - 0` would read as "the library owns nothing" and turn a one-row
   // list into "1 of 800". The read's own count is the honest reach then.
