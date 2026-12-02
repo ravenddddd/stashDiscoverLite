@@ -23,7 +23,12 @@ import { filterFromPage, filterNeedsCache } from "@/ui/scene-filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import { cacheOnlyForced } from "@/config/cache-preference";
 import { tabSortImplied } from "../data/sources";
-import { applySceneFilter, goToPage, retryLoad } from "../controller";
+import {
+  applySceneFilter,
+  goToPage,
+  loadMissingScenes,
+  retryLoad,
+} from "../controller";
 import { SceneListView } from "@/ui/scene-list";
 import { sessionState as _state } from "../state/session";
 import { useTabView } from "../state/tab-view";
@@ -132,7 +137,19 @@ export function TabPane(): unknown {
   });
 
   if (entityState.state === "ignored") {
-    return <IgnoredNotice onRestore={() => entityState.set(null)} />;
+    return (
+      <IgnoredNotice
+        onRestore={() => {
+          // The tab's read ran while the entity was ignored, and the backend
+          // drops an ignored entity's rows. Wait for the field write and read
+          // the filmography again; clicking the tab would reuse the old
+          // answer (`confirmTabHead` discards a non-refreshed one).
+          void Promise.resolve(entityState.set(null)).then(() =>
+            loadMissingScenes()
+          );
+        }}
+      />
+    );
   }
   if (notice) return <SourceNotice title={notice} hint={hint} />;
 

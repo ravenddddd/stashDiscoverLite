@@ -132,7 +132,7 @@ export function setEntityState(
   kind: EntityKind,
   id: string,
   next: EntityState | null
-): void {
+): Promise<void> {
   ensureCacheLoaded();
   const key = entityStateKey(kind, id);
   apply(key, next);
@@ -145,6 +145,10 @@ export function setEntityState(
   void run.then(() => {
     if (writes.get(key) === run) writes.delete(key);
   });
+  // The caller can wait for Stash to have the value: a surface that reloads
+  // after the click (the injected tab restoring an ignored entity) must read
+  // after the write, not while the old value is still in the field.
+  return run;
 }
 
 /**

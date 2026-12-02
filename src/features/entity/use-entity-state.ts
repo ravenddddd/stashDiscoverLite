@@ -18,7 +18,8 @@ import {
 
 export interface EntityStateView {
   state: EntityState | null;
-  set(next: EntityState | null): void;
+  /** Resolves once Stash has the value (or answered with its own). */
+  set(next: EntityState | null): Promise<void> | void;
   /** The server answered (or refused); before that the state reads empty. */
   ready: boolean;
 }
@@ -71,9 +72,7 @@ export function useEntityState(
 
   return {
     state,
-    set: (next) => {
-      if (wanted) setEntityState(kind, wanted, next);
-    },
+    set: (next) => (wanted ? setEntityState(kind, wanted, next) : undefined),
     ready,
   };
 }
