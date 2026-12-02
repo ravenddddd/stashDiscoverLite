@@ -88,14 +88,33 @@ export function writePluginSetting(key: string, value: unknown): Promise<void> {
 export function writePluginSettings(
   patch: Record<string, unknown>
 ): Promise<void> {
-  const next = writeQueue.then(() => performWrite(patch));
+  return writePluginSettingsMerged(() => patch);
+}
+
+/**
+ * A read-modify-write for a setting whose value is one map (a JSON payload).
+ *
+ * A caller that reads the map before joining the queue can overwrite another
+ * reader's slice: both base their write on the same snapshot. The mutator
+ * runs inside the queue, after the forced read, so the merge sees every write
+ * that preceded it.
+ */
+export function writePluginSettingsMerged(
+  mutate: (current: PluginSettings) => Record<string, unknown>
+): Promise<void> {
+  const next = writeQueue.then(() => performWrite(mutate));
   writeQueue = next.catch(() => undefined);
   return next;
 }
 
-async function performWrite(patch: Record<string, unknown>): Promise<void> {
+async function performWrite(
+  patch:
+    | Record<string, unknown>
+    | ((current: PluginSettings) => Record<string, unknown>)
+): Promise<void> {
   const current = await readPluginSettings(true);
-  const next = { ...current, ...patch };
+  const changes = typeof patch === "function" ? patch(current) : patch;
+  const next = { ...current, ...changes };
   await callGQL(
     "mutation($id:ID!,$input:Map!){configurePlugin(plugin_id:$id,input:$input)}",
     { id: PLUGIN_ID, input: next }

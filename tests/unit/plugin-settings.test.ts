@@ -9,6 +9,7 @@ import {
   readPluginSettings,
   resetPluginSettingsCache,
   writePluginSetting,
+  writePluginSettingsMerged,
 } from "@/config/plugin-settings";
 
 vi.mock("@/api/stash", () => ({ callGQL: vi.fn() }));
@@ -71,6 +72,29 @@ describe("writePluginSetting", () => {
     await writePluginSetting("second", 2);
 
     expect(server).toEqual({ existing: "kept", second: 2 });
+  });
+});
+
+describe("writePluginSettingsMerged", () => {
+  it("merges two overlapping map writes against the latest map", async () => {
+    server = { existing: "kept", map: JSON.stringify({ a: 1 }) };
+
+    await Promise.all([
+      writePluginSettingsMerged((current) => ({
+        map: JSON.stringify({
+          ...(JSON.parse(String(current.map)) as Record<string, unknown>),
+          b: 2,
+        }),
+      })),
+      writePluginSettingsMerged((current) => ({
+        map: JSON.stringify({
+          ...(JSON.parse(String(current.map)) as Record<string, unknown>),
+          c: 3,
+        }),
+      })),
+    ]);
+
+    expect(JSON.parse(String(server.map))).toEqual({ a: 1, b: 2, c: 3 });
   });
 });
 

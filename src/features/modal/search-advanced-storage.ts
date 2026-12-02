@@ -14,10 +14,7 @@
  * Writes merge into the latest settings map (see `writePluginSettings`): the
  * panel only owns one source's slice and the prefs, never the whole map.
  */
-import {
-  readPluginSettings,
-  writePluginSettings,
-} from "@/config/plugin-settings";
+import { writePluginSettingsMerged } from "@/config/plugin-settings";
 import { settingJson } from "@/config/settings-registry";
 import {
   defaultAdvanced,
@@ -194,35 +191,39 @@ async function persist(
   advanced: SearchAdvanced,
   hiddenColumns: ColumnKey[]
 ): Promise<void> {
-  const current = await readPluginSettings(true);
   const key = sourceKeyOf(endpoint);
-  const patch: Record<string, unknown> = {};
-  if (key) {
-    const sources = parseSources(settingJson(current, "searchAdvanced"));
-    sources[key] = nextSource(
-      sources[key] ?? sourceOf(null),
-      provider,
-      advanced
-    );
-    patch.searchAdvanced = JSON.stringify(sources);
-  }
-  const storedPrefs = settingJson<unknown>(current, "searchPrefs");
-  patch.searchPrefs = JSON.stringify({
-    // Keep whatever another reader stored under this key; only the fields
-    // this panel owns are rewritten.
-    ...(storedPrefs &&
-    typeof storedPrefs === "object" &&
-    !Array.isArray(storedPrefs)
-      ? (storedPrefs as Record<string, unknown>)
-      : {}),
-    onlyFree: advanced.onlyFree,
-    onlyAlive: advanced.onlyAlive,
-    sortKey: advanced.sortKey,
-    sortDirection: advanced.sortDirection,
-    pageSize: advanced.pageSize,
-    hiddenColumns: [...hiddenColumns],
-  } satisfies SearchPrefs);
-  await writePluginSettings(patch);
+  // The mutator runs inside the settings write queue: another source's save
+  // that is already queued is part of `current`, not something this write
+  // overwrites with a snapshot read before the queue.
+  await writePluginSettingsMerged((current) => {
+    const patch: Record<string, unknown> = {};
+    if (key) {
+      const sources = parseSources(settingJson(current, "searchAdvanced"));
+      sources[key] = nextSource(
+        sources[key] ?? sourceOf(null),
+        provider,
+        advanced
+      );
+      patch.searchAdvanced = JSON.stringify(sources);
+    }
+    const storedPrefs = settingJson<unknown>(current, "searchPrefs");
+    patch.searchPrefs = JSON.stringify({
+      // Keep whatever another reader stored under this key; only the fields
+      // this panel owns are rewritten.
+      ...(storedPrefs &&
+      typeof storedPrefs === "object" &&
+      !Array.isArray(storedPrefs)
+        ? (storedPrefs as Record<string, unknown>)
+        : {}),
+      onlyFree: advanced.onlyFree,
+      onlyAlive: advanced.onlyAlive,
+      sortKey: advanced.sortKey,
+      sortDirection: advanced.sortDirection,
+      pageSize: advanced.pageSize,
+      hiddenColumns: [...hiddenColumns],
+    } satisfies SearchPrefs);
+    return patch;
+  });
 }
 
 /**

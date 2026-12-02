@@ -5,11 +5,22 @@ const io = vi.hoisted(() => ({
     async (_force?: boolean): Promise<Record<string, unknown>> => ({})
   ),
   write: vi.fn(async (_patch: Record<string, unknown>): Promise<void> => {}),
+  merge: vi.fn(
+    async (
+      mutate: (current: Record<string, unknown>) => Record<string, unknown>
+    ): Promise<void> => {
+      const current = await io.read(true);
+      return io.write(mutate(current));
+    }
+  ),
 }));
 
 vi.mock("@/config/plugin-settings", () => ({
   readPluginSettings: (force?: boolean) => io.read(force),
   writePluginSettings: (patch: Record<string, unknown>) => io.write(patch),
+  writePluginSettingsMerged: (
+    mutate: (current: Record<string, unknown>) => Record<string, unknown>
+  ) => io.merge(mutate),
 }));
 
 import {
@@ -36,6 +47,15 @@ beforeEach(() => {
   io.read.mockImplementation(async () => ({}));
   io.write.mockReset();
   io.write.mockImplementation(async () => {});
+  io.merge.mockReset();
+  io.merge.mockImplementation(
+    async (
+      mutate: (current: Record<string, unknown>) => Record<string, unknown>
+    ) => {
+      const current = await io.read(true);
+      await io.write(mutate(current));
+    }
+  );
 });
 
 describe("the stored advanced options", () => {
