@@ -299,6 +299,32 @@ describe("a page turn in flight", () => {
   });
 });
 
+describe("a shot answer after the dialog closed", () => {
+  it("does not paint or toast over the page behind", async () => {
+    const gate = deferred<{
+      status: string;
+      error?: string;
+      urls?: string[];
+    }>();
+    api.catalogScene.mockResolvedValue(null);
+    api.sceneShots.mockReturnValue(gate.promise);
+    const item = {
+      endpoint: ENDPOINT,
+      scene: { id: "a", title: "A" },
+      images: [],
+    } as unknown as ModalItem;
+
+    openModal(item);
+    await flush();
+    closeModal();
+    gate.resolve({ status: "error", error: "boom", urls: [] });
+    await flush();
+
+    expect(api.toast).not.toHaveBeenCalled();
+    expect(item.shotsStatus).toBeUndefined();
+  });
+});
+
 describe("Back while the native lightbox is open", () => {
   const item = () => ({ scene: {}, endpoint: "" }) as never;
 

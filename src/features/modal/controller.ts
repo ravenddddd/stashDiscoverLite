@@ -392,8 +392,10 @@ export function openModal(
 
 export function closeModal(): void {
   // Invalidate reads and page turns that named this dialog: a closing reader
-  // must not see it reopen when a pending turn lands.
+  // must not see it reopen when a pending turn lands, and a late shot answer
+  // must not paint a closed gallery or toast over the next page.
   modalSeq += 1;
+  gallerySeq += 1;
   closeSceneModal();
   modalState.modal = null;
   modalState.modalDetail = null;
