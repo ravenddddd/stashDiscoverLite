@@ -22,6 +22,7 @@ import { sortItems } from "../ui/dom";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { useSceneFilter } from "@/ui/scene-filter";
 import { filterFromPage } from "@/ui/scene-filter/host";
+import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import { SceneGrid, SceneListView } from "@/ui/scene-list";
 import { registerListPager } from "@/ui/scene-list/pager";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
@@ -69,12 +70,15 @@ export function FilterScenes(props: {
   const choice = { key: pageState.sortKey, dir: pageState.sortDir };
   // One host adapter for the Discover page: the criteria live in `pageState`
   // and ride in the address; applying one writes both and re-reads.
-  const filterModel = filterFromPage({
-    criteria: pageState.criteria,
-    search: pageState.search,
-    perPage,
-    sort: pageState.sortKey,
-  });
+  const filterModel = filterFromPage(
+    {
+      criteria: pageState.criteria,
+      search: pageState.search,
+      perPage,
+      sort: pageState.sortKey,
+    },
+    FilmListFilterOptions
+  );
   const filterKit = useSceneFilter({
     endpoint: pageState.sourceEndpoint ?? "",
     filter: filterModel,
@@ -84,6 +88,12 @@ export function FilterScenes(props: {
     // studios, co-performers and tags — native scopes its own pickers the
     // same way, off the filtered result set.
     scope: entityScope(),
+    // The window and the state are criteria here too: the toolbar's two
+    // buttons, the dialog and the sidebar edit the same entries.
+    withSceneSets: true,
+    // These rows are the catalog's local read; there is no source to ask, so
+    // the cache scope is not a choice (the toolbar switch says so).
+    hideCache: true,
   });
 
   // The scene dialog's page edges. The shared shell registers them; a

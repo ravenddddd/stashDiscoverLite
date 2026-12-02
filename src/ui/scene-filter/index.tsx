@@ -31,9 +31,9 @@ const PLUGIN_CRITERIA = new Set(["released", "scene_state", "cache"]);
 
 export type SceneFilterProps = SceneFilterHost & {
   /**
-   * Draw the release window and the scene state as sidebar sections. The
-   * Discover scenes lists carry both as criteria; the injected entity tab
-   * keeps them in its own session layer, so it does not.
+   * Draw the release window and the scene state as sidebar sections. Every
+   * list that carries both as criteria sets it: the Discover scenes lists,
+   * the entity pages and the injected entity tab.
    */
   withSceneSets?: boolean;
   /**

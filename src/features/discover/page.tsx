@@ -26,6 +26,7 @@ import type { ListFilterModel } from "@/native/filter/filter";
 
 import { syncStickyEnv } from "@/features/discover/sticky";
 import { syncIfDue } from "./data/live";
+import { seedEntityCriteriaValues } from "./data/entity-criteria";
 import {
   defaultPerformerCriteria,
   sessionPerformerCriteria,
@@ -1061,9 +1062,14 @@ function syncPerformerSessionFilters(): void {
     );
     return;
   }
-  // The scenes lists read the same two choices as criteria; a session pick
-  // rewrites them on the list on screen.
-  if (!(MODE_VIEWS as readonly string[]).includes(_dp.view)) return;
+  // The scenes lists and the entity pages read the same two choices as
+  // criteria; a session pick rewrites them on the list on screen.
+  if (
+    !(MODE_VIEWS as readonly string[]).includes(_dp.view) &&
+    !ENTITY_VIEWS.has(_dp.view)
+  ) {
+    return;
+  }
   const includeUpcoming = effectiveIncludeUpcoming(
     _dp.includeUpcoming,
     settings
@@ -1134,6 +1140,39 @@ export function setSceneState(sceneState: SceneStateFilter | null): void {
     replaceAddress(pathForView(_dp.view));
   }
   reloadViewDataForFilter();
+  notifyPage();
+}
+
+/**
+ * Seed an entity page's window and scene state into its criteria.
+ *
+ * The page reads one entity's works; like every other list, its window and
+ * state are criteria. An open on an address that names none seeds them from
+ * the session pick and the setting — the layers the toolbar buttons edit —
+ * and writes the address, so a reload or a shared link carries the filter.
+ * Only the missing two are filled: a link that names one keeps it.
+ *
+ * Called once per mount, after the settings have landed (the view's filter
+ * hook); the entity pages' rows re-read through their own hook, so this only
+ * moves the state and the address.
+ */
+export function seedEntityCriteria(): void {
+  if (!ENTITY_VIEWS.has(_dp.view)) return;
+  const settings = pluginSettingsSnapshot();
+  if (!settings) return;
+  const next = seedEntityCriteriaValues(
+    _dp.criteria,
+    effectiveIncludeUpcoming(_dp.includeUpcoming, settings),
+    effectiveSceneState(_dp.sceneState, settings)
+  );
+  if (
+    next.length === _dp.criteria.length &&
+    next.every((value, index) => value === _dp.criteria[index])
+  ) {
+    return;
+  }
+  _dp.criteria = next;
+  replaceAddress(pathForView(_dp.view));
   notifyPage();
 }
 

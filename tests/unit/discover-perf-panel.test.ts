@@ -23,6 +23,7 @@ const catalogScenes = vi.fn();
 const boxPerformerProfile = vi.fn();
 const performerRow = vi.fn();
 const performerScenes = vi.fn();
+const seedSceneCriteria = vi.fn();
 const settingsState = vi.hoisted(() => ({
   value: {} as Record<string, unknown>,
 }));
@@ -107,6 +108,7 @@ beforeEach(() => {
     ensureViewData: vi.fn(),
     openPerfFilter: vi.fn(),
     openPerformer: vi.fn(),
+    seedSceneCriteria,
     ignoredPerformers: () => ({}),
     layoutCards: vi.fn(),
     restoreIgnore: () => true,
@@ -158,6 +160,9 @@ describe("renderPerfFilter", () => {
     content = content as unknown as HTMLElement;
     expect(content.querySelector(".detail-header")).not.toBeNull();
     expect(content.querySelector(".performer-name")?.textContent).toBe("A");
+    // The page's window and state are criteria: once the settings land, the
+    // address is seeded before the works read.
+    expect(seedSceneCriteria).toHaveBeenCalled();
     expect(
       content.querySelector(".detail-body .performer-tabs")
     ).not.toBeNull();
@@ -187,7 +192,9 @@ describe("renderPerfFilter", () => {
       string,
       { value: string[] }
     >;
-    expect(criteria.released?.value).toEqual(["released", "upcoming"]);
+    // Both ends is the absence of the window: the scenes lists encode it by
+    // dropping the entry, and the server reads an unnamed window that way.
+    expect(criteria.released).toBeUndefined();
     expect(criteria.scene_state?.value).toEqual(["normal"]);
   });
 

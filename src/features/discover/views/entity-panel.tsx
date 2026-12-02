@@ -11,7 +11,13 @@
 import { catalogScenes } from "@/api/catalog";
 import { performerScenes } from "@/api/performers";
 import { SCENE_SAVED_EVENT } from "@/constants";
-import { filterFromPage } from "@/ui/scene-filter/host";
+import {
+  criteriaFromSearch,
+  criteriaValuesOf,
+  filterFromPage,
+} from "@/ui/scene-filter/host";
+import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import { seedEntityCriteriaModel } from "../data/entity-criteria";
 import {
   pluginSettingsSnapshot,
   readPluginSettings,
@@ -79,9 +85,10 @@ export function recentWorks(
 
 /**
  * The two filters the pages read, and whether the settings that answer for
- * them have landed. The released filter is the page's own choice, then this
- * tab's, then the setting (config/released-preference); the tri-state scene
- * filter resolves the same way.
+ * them have landed. Both are criteria: an address that names them answers
+ * directly, and only an address without them falls back to the session pick
+ * and the setting (config/released-preference, config/scene-state). The seed
+ * runs here, once the settings are in, so the address carries them too.
  */
 export function usePanelFilters(): {
   includeUpcoming: boolean;
@@ -102,18 +109,38 @@ export function usePanelFilters(): {
       })
       .catch(() => undefined)
       .finally(() => {
-        if (live) setReady(true);
+        if (!live) return;
+        // The window and the state are criteria on this page; seed an address
+        // that names none before the first works read, so the list and its
+        // address agree from the start.
+        pageActions().seedSceneCriteria?.();
+        setReady(true);
       });
     return () => {
       live = false;
     };
   }, []);
 
-  const includeUpcoming = effectiveIncludeUpcoming(
-    state.includeUpcoming,
-    settings
+  // The criteria answer once the page has seeded them. An absent window is
+  // both ends once criteria exist; before that the session pick and the
+  // setting answer, the way the scenes lists open.
+  const model = filterFromPage(
+    { criteria: state.criteria },
+    FilmListFilterOptions
   );
-  const sceneState = effectiveSceneState(state.sceneState, settings);
+  const released = criteriaValuesOf(model, "released");
+  const seeded =
+    state.criteria.length > 0 ||
+    criteriaFromSearch(window.location.search).length > 0;
+  const includeUpcoming = released?.length
+    ? released.includes("upcoming")
+    : seeded
+      ? true
+      : effectiveIncludeUpcoming(state.includeUpcoming, settings);
+  const states = criteriaValuesOf(model, "scene_state");
+  const sceneState =
+    (states?.[0] as SceneStateFilter | undefined) ??
+    effectiveSceneState(state.sceneState, settings);
   return { includeUpcoming, sceneState, ready };
 }
 
@@ -179,25 +206,21 @@ export function useEntityWorks(input: {
     let live = true;
     setWorks(null);
     setError(null);
-    const base =
-      state.criteria.length > 0
-        ? filterFromPage({ criteria: state.criteria }).makeFilter()
-        : {};
-    // The window and the scene state are criteria, the same shape the lists
-    // send; the dialog's own criteria ride along. Naming the window in both
-    // directions keeps an inherited `released` (the performers page seeds
-    // one) from deciding for this tab.
-    const criteria = {
-      ...base,
-      released: {
-        value: includeUpcoming ? ["released", "upcoming"] : ["released"],
-        modifier: "INCLUDES",
-      },
-      scene_state: {
-        value: [sceneState],
-        modifier: "INCLUDES",
-      },
-    };
+    // The window and the state are criteria, like the dialog's own. An
+    // address the seed has not reached yet (no criteria at all) answers with
+    // the toolbar values, the way the scenes lists open; once criteria exist,
+    // an absent window is both ends, as the server reads it.
+    let model = filterFromPage(
+      { criteria: state.criteria },
+      FilmListFilterOptions
+    );
+    const seeded =
+      state.criteria.length > 0 ||
+      criteriaFromSearch(window.location.search).length > 0;
+    if (!seeded) {
+      model = seedEntityCriteriaModel(model, includeUpcoming, sceneState);
+    }
+    const criteria = model.makeFilter();
     const read = coStarred
       ? performerScenes({
           endpoint,

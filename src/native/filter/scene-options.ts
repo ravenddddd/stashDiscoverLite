@@ -138,11 +138,12 @@ export const SceneListFilterOptions = new ListFilterOptions(
 );
 
 /**
- * The Discover scenes lists' own set: the catalog's criteria plus the
- * release window and the scene state, which are criteria there because the
- * quick buttons, the dialog and the sidebar all edit them. The injected
- * entity tab keeps the smaller set: its window and state ride its own
- * session layer, and a criterion it cannot answer would be a trap.
+ * Every scene-filter surface's set: the catalog's criteria plus the release
+ * window, the scene state and the cache scope, which are criteria because the
+ * quick buttons, the dialog and the sidebar all edit them. The smaller
+ * `SceneListFilterOptions` stays the model's own default; no surface builds
+ * its filter with it, because a list that cannot answer those three would
+ * offer controls that do nothing.
  */
 export const FilmListFilterOptions = new ListFilterOptions(defaultSortBy, [
   ...criterionOptions,

@@ -84,6 +84,12 @@ export interface PageActions {
   /** Apply the filter dialog's model: criteria, search, page size. */
   setFilter?(next: import("@/native/filter/filter").ListFilterModel): void;
   /**
+   * Seed an entity page's window and scene state into its criteria when the
+   * address names none, and write the address. Called once the settings land;
+   * other views seed their own lists.
+   */
+  seedSceneCriteria?(): void;
+  /**
    * Set the list's free-text search (config/search): it rides in the address,
    * starts the list at page 1 and re-reads it. A source has no search, so a
    * source-backed list reads the cache.

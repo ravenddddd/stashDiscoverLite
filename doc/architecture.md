@@ -138,9 +138,10 @@ A group's walk has no request cap: the `recentDays` window is its bound, and
   query for a tag is `tags: {value, modifier: INCLUDES}`, the same criterion
   shape the other two use. The ranking honours `missing_only` as well: owned
   rows are filtered before the LIMIT, so they do not take a slot and the order
-  is unchanged. The tri-state scene filter — normal, wanted or ignored — is a
-  criterion on the Discover scenes lists (the injected entity tab still keeps
-  its own page layer) and every read reads it from the same criteria dict.
+  is unchanged. The tri-state scene filter — normal, wanted or ignored — and
+  the release window are criteria on every list, the injected entity tab and
+  the Discover entity pages included, and every read reads them from the same
+  criteria dict.
 - The "released only" toggle is a filter, not a second stream: when the first
   pages are pre-orders, the operation keeps fetching until the filtered slice
   is full or the list's page cap is reached (two for the view lists, twenty
