@@ -107,7 +107,7 @@ export function criteriaValuesOf(
  * a reason for a stored-only read would make every Discover scenes list
  * cache-only.
  */
-const LIST_OWN_TYPES = new Set(["released", "scene_state"]);
+const LIST_OWN_TYPES = new Set(["released", "scene_state", "cache"]);
 
 function criterionType(entry: unknown): string {
   if (typeof entry === "string") {

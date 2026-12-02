@@ -38,6 +38,7 @@ import {
 } from "@/config/scene-state";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import {
+  setCachedOnly,
   setReleasedValues,
   setSceneStateValues,
 } from "@/ui/scene-filter/criteria";
@@ -58,7 +59,7 @@ import { ReleasedPicker } from "./ui/released-picker";
 import { SceneStatePicker } from "./ui/scene-state-picker";
 import { StateBox, errText } from "./ui/status";
 import { Tabs } from "./ui/tabs";
-import { cacheOnlyFromSearch, withCacheParam } from "@/config/cache-preference";
+import { effectiveCacheOnly } from "@/config/cache-preference";
 import { searchFromSearch, withSearchParam } from "@/config/search";
 import {
   DEFAULT_PERFORMER_SOURCE,
@@ -440,9 +441,9 @@ export function pathForView(view: string): string {
     performers = withPageParam(performers, _dp.page);
     return withSourceParam(performers, _dp.sourceEndpoint);
   }
-  // The release window and the scene state are criteria now (`c=`), written
-  // with the other criteria below; only the cache scope is a parameter.
-  const filtered = withCacheParam(viewPath(view), _dp.cacheOnly);
+  // The window, the state and the cache scope are criteria (`c=`), written
+  // with the other criteria below.
+  const filtered = viewPath(view);
   // The sort and the search name the list on screen; an address built for
   // another view (a tab helper, a stale caller) must not borrow them, and a
   // sort key that view does not offer is not written.
@@ -665,7 +666,6 @@ function beginPage(pathname: string): void {
     _dp.sourceEndpoint = endpointFromSearch(
       String(window.location.search || "")
     );
-    _dp.cacheOnly = cacheOnlyFromSearch(String(window.location.search || ""));
     _dp.view = viewFromPath(pathname || "") ?? "overview";
     if ((MODE_VIEWS as readonly string[]).includes(_dp.view)) {
       _dp.scenesMode = _dp.view;
@@ -1088,14 +1088,26 @@ export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
 }
 
 /**
- * Sets the page layer of cache-only and re-reads the list.
+ * Sets the cache scope and re-reads the list.
  *
- * Null drops the address's parameter, so the session pick or the setting
+ * The scope is a criterion on the scenes lists, like the window and the
+ * state. Null drops the page layer, so the session pick or the setting
  * answers again (the head button uses that). A different data scope is a
  * different list: page 1 of it.
  */
 export function setCacheOnly(cacheOnly: boolean | null): void {
   _dp.cacheOnly = cacheOnly;
+  if ((MODE_VIEWS as readonly string[]).includes(_dp.view)) {
+    const settings = pluginSettingsSnapshot();
+    const picked =
+      cacheOnly === null ? effectiveCacheOnly(null, settings) : cacheOnly;
+    let model = filterFromPage(
+      { criteria: _dp.criteria },
+      FilmListFilterOptions
+    );
+    model = setCachedOnly(model, picked);
+    _dp.criteria = model.criteriaQueryParams();
+  }
   _dp.page = 1;
   if (routableView(_dp.view) || ENTITY_VIEWS.has(_dp.view)) {
     replaceAddress(pathForView(_dp.view));
@@ -1200,7 +1212,6 @@ function reloadViewDataForFilter(): void {
  */
 /** What applying an address's page-layer filters changed. */
 export interface AddressFilterChanges {
-  cacheOnlyChanged: boolean;
   sourceChanged: boolean;
   sortChanged: boolean;
   searchChanged: boolean;
@@ -1220,10 +1231,6 @@ export function applyAddressFilters(
   view: string,
   search: string
 ): AddressFilterChanges {
-  const cacheOnly = cacheOnlyFromSearch(search);
-  const cacheOnlyChanged = cacheOnly !== _dp.cacheOnly;
-  _dp.cacheOnly = cacheOnly;
-
   // The list's source. On an entity page the same `endpoint` parameter names
   // the entity's own source, which the per-entity fields read as well.
   const sourceEndpoint = endpointFromSearch(search);
@@ -1263,7 +1270,6 @@ export function applyAddressFilters(
   _dp.criteria = criteria;
 
   return {
-    cacheOnlyChanged,
     sourceChanged,
     sortChanged,
     searchChanged,
@@ -1334,7 +1340,6 @@ export function syncViewFromLocation(): void {
     // A windowed list has to read the page it moved to; a local slice does
     // not — the view draws the page the state now names.
     if (
-      filters.cacheOnlyChanged ||
       filters.sourceChanged ||
       filters.sortChanged ||
       filters.searchChanged ||
@@ -1351,7 +1356,6 @@ export function syncViewFromLocation(): void {
       tabChanged ||
       studioTabChanged ||
       tagTabChanged ||
-      filters.cacheOnlyChanged ||
       filters.sortChanged ||
       filters.searchChanged ||
       filters.criteriaChanged ||
@@ -1469,7 +1473,6 @@ export function Page(props: PageRouteProps = {}): unknown {
     if (view === _dp.view && samePerformer && sameStudio && sameTag) {
       if (pageChanged) _dp.page = page;
       if (
-        filters.cacheOnlyChanged ||
         filters.sourceChanged ||
         filters.sortChanged ||
         filters.searchChanged ||
@@ -1491,7 +1494,6 @@ export function Page(props: PageRouteProps = {}): unknown {
         tabChanged ||
         studioTabChanged ||
         tagTabChanged ||
-        filters.cacheOnlyChanged ||
         filters.sourceChanged ||
         filters.sortChanged ||
         filters.searchChanged ||

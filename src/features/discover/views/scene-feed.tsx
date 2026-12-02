@@ -48,8 +48,10 @@ import { pageState } from "@/features/discover/state";
 import { criteriaFromSearch, filterFromPage } from "@/ui/scene-filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import {
+  cachedOnlyOf,
   releasedValuesOf,
   sceneStateValuesOf,
+  setCachedOnly,
   setReleasedValues,
   setSceneStateValues,
 } from "@/ui/scene-filter/criteria";
@@ -174,6 +176,7 @@ function SceneFeedList(props: {
     settings
   );
   const sceneState = effectiveSceneState(state.sceneState, settings);
+  // The cache scope is a criterion too; the setting only seeds it.
   const cacheOnly = effectiveCacheOnly(state.cacheOnly, settings);
 
   // The window and the scene state are criteria on these lists; the session
@@ -191,6 +194,7 @@ function SceneFeedList(props: {
   const stateValues = sceneStateValuesOf(addressModel);
   const quickSceneState =
     (stateValues[0] as SceneStateFilter | undefined) ?? sceneState;
+  const listCacheOnly = cachedOnlyOf(addressModel);
 
   // The scene dialog's page edges: the shared list shell registers them, and
   // finds the cards through this ref (see `ui/scene-list`).
@@ -323,6 +327,7 @@ function SceneFeedList(props: {
     let next = filterModel;
     if (!listIncludeUpcoming) next = setReleasedValues(next, ["released"]);
     next = setSceneStateValues(next, [quickSceneState]);
+    next = setCachedOnly(next, cacheOnly);
     if (next !== filterModel) pageActions().setFilter?.(next);
   }, [settings, props.view]);
   // The source the list is actually reading: the page layer names one only
@@ -353,6 +358,9 @@ function SceneFeedList(props: {
     // the backend can resolve who is followed.
     scope: feedScope(props.view, data as { since?: string } | undefined),
     withSceneSets: true,
+    // A list that must read the cache says so instead of offering a choice
+    // that cannot be taken.
+    hideCache: cacheLocked,
   });
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
   // A windowed list draws the rows it was given, so its page number is a fact,
@@ -475,10 +483,10 @@ function SceneFeedList(props: {
             onSortDirection={(direction) =>
               pageActions().setSort?.(choice.key, direction)
             }
-            cacheOnly={cacheLocked ? true : cacheOnly}
+            cacheOnly={cacheLocked ? true : listCacheOnly}
             cacheOnlyLocked={cacheLocked}
             cacheOnlyLockedHint={cacheLockedHint}
-            onCacheOnly={(on) => pageActions().setCacheOnly?.(on)}
+            onCacheOnly={(on) => applyFilter(setCachedOnly(filterModel, on))}
             perPage={perPage}
             onPerPage={(size) => {
               dpSetPrefs({ perPage: size });

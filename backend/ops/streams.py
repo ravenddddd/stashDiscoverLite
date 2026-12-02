@@ -362,7 +362,21 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     offset = payload.get("offset", 0)
     if not isinstance(offset, int) or offset < 0:
         offset = 0
-    include_upcoming = payload.get("include_upcoming") is True
+    from ..store import criteria as criteria_filter
+
+    criteria = payload.get("criteria")
+    criteria = criteria if isinstance(criteria, dict) else {}
+    released = criteria_filter.release_states(payload)
+    # No window criterion means both ends; the lists always seed one.
+    include_upcoming = not released or "upcoming" in released
+    states = criteria_filter.decision_states(payload)
+    # Only the how-to-read criteria go to a source-backed catalog read; the
+    # dialog's own criteria are local filters and wait for the cached path.
+    window_criteria = {
+        key: criteria[key]
+        for key in ("released", "scene_state", "cache")
+        if isinstance(criteria.get(key), dict)
+    }
     need = max(1, int(math.ceil((offset + limit) / float(PAGE))))
 
     # A "missing" read excludes what the library owns, so the mirror has to be
@@ -399,12 +413,15 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     # Cache-only lists never read the source: no head refresh, no missing
     # pages. They answer from what the store already holds, and the pager's
     # reach follows those rows. A quick read is one of them by definition.
-    cached_only = payload.get("cached_only") is True or quick
-    # Criteria are local filters over stored rows, so asking for one is asking
-    # for a cache-only read whether or not the page said so: a source page is
-    # filled without knowing about them, and filtering it afterwards would
-    # answer a slice of the wrong page.
-    if payload.get("criteria"):
+    cached_only = (
+        payload.get("cached_only") is True
+        or quick
+        or criteria_filter.read_cached_only(criteria)
+    )
+    # A criterion is a local filter over stored rows: the source fills a page
+    # without knowing about it, so asking for one asks for a cache-only read.
+    # The window, the state and the cache scope are the list's own and do not.
+    if criteria_filter.forces_cache(criteria):
         cached_only = True
     if cached_only:
         state = streams.get(conn, endpoint, key)
@@ -439,10 +456,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     # filmography to find the few marked scenes, and on a large library that
     # walk is what looks like a stuck request. The released filter is
     # different: a page of pre-orders can legitimately come back empty.
-    decision_view = (
-        payload.get("only_wanted") is True
-        or payload.get("only_ignored") is True
-    )
+    decision_view = bool(states) and "normal" not in states
 
     # A page can come back empty for two different reasons: the source's list
     # ends there, or the local filters — owned rows, ignored entities, the
@@ -460,8 +474,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             "endpoint": endpoint,
             "limit": 1,
             "offset": 0,
-            "released_only": not include_upcoming,
-            "today": _today(),
+            "criteria": window_criteria,
             **_entity_filter(kind, target_ids),
         }
         # "Released only" fills the page; with upcoming rows included one row
@@ -528,11 +541,10 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             limit,
             offset,
             missing_only=payload.get("missing_only") is True,
-            decision=decision_mode(payload),
-            # A ranking is not a date window, but it can hold a pre-order:
-            # "released only" (the default) drops those, the same way the
-            # catalog read does.
-            released_before=None if include_upcoming else _today(),
+            # The window and the state are criteria, the same shape the
+            # catalog read takes; the dialog's row criteria apply to a stored
+            # read, as they do for the catalog.
+            criteria=criteria if cached_only else window_criteria,
             # A local order (duration, studio, decision time) reads the same
             # stored ranking; the source only ever gives its own rank order.
             # Reversing the rank needs no source read either.
@@ -543,7 +555,6 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             seed=payload.get("seed") if cached_only else None,
             # A search is a stored-rows filter too: the source has no search.
             q=payload.get("q") if cached_only else None,
-            criteria=payload.get("criteria") if cached_only else None,
         )
         # What the filters leave of the stored ranking. A trend page's `count`
         # is its own length, so without this a "wanted" view of a 200-row
@@ -552,10 +563,8 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             conn,
             endpoint,
             missing_only=payload.get("missing_only") is True,
-            decision=decision_mode(payload),
-            released_before=None if include_upcoming else _today(),
+            criteria=criteria if cached_only else window_criteria,
             q=payload.get("q") if cached_only else None,
-            criteria=payload.get("criteria") if cached_only else None,
         )
         cards = catalog.cards_for(
             conn, [(endpoint, scene_id) for scene_id, _ in pairs], plugin_dir
@@ -576,15 +585,13 @@ def stream(conn, payload, plugin_dir=None, stash=None):
                 "endpoint": endpoint,
                 "limit": limit,
                 "offset": offset,
-                "released_only": not include_upcoming,
-                "today": _today(),
                 # A local order only makes sense over the stored rows; the
                 # caller asks for it together with `cached_only`.
                 "sort": payload.get("sort") if cached_only else None,
                 "direction": payload.get("direction") if cached_only else None,
                 "seed": payload.get("seed") if cached_only else None,
                 "q": payload.get("q") if cached_only else None,
-                "criteria": payload.get("criteria") if cached_only else None,
+                "criteria": criteria if cached_only else window_criteria,
                 # "Newest" in the store means the newest list's stored pages,
                 # not the whole catalog: the paged rows are the ones that are
                 # certainly the source's newest (see `catalog.scenes`).
@@ -665,34 +672,14 @@ def stream(conn, payload, plugin_dir=None, stash=None):
 
 
 def _read_payload(payload, base):
-    """Carry the decision filters from the request into a catalog read."""
+    """Carry the read's scope and criteria into a catalog read."""
     out = dict(base)
-    for key in (
-        "missing_only",
-        "include_ignored",
-        "only_wanted",
-        "only_ignored",
-        "exclude_wanted",
-    ):
-        if payload.get(key) is True:
-            out[key] = True
+    if payload.get("missing_only") is True:
+        out["missing_only"] = True
+    criteria = payload.get("criteria")
+    if isinstance(criteria, dict) and criteria:
+        out["criteria"] = criteria
     return out
-
-
-def decision_mode(payload):
-    """The tri-state scene filter, as the ranking read needs it.
-
-    `None` when the request names no filter (the plain ranking read): the
-    catalog read's own defaults answer there, and the trend read stays as it
-    was for callers that only want the order.
-    """
-    if payload.get("only_wanted") is True:
-        return "wanted"
-    if payload.get("only_ignored") is True:
-        return "ignored"
-    if payload.get("exclude_wanted") is True:
-        return "normal"
-    return None
 
 
 def _entity_filter(kind, target_ids):

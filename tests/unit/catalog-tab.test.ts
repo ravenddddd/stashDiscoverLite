@@ -138,9 +138,6 @@ describe("loadCatalogTabPage", () => {
         endpoint: BOX.endpoint,
         stream: "entity:performer:p1",
         missingOnly: true,
-        excludeWanted: true,
-        includeUpcoming: false,
-        cachedOnly: false,
       })
     );
     expect(page.items).toHaveLength(1);
@@ -215,7 +212,7 @@ describe("loadCatalogTabPage", () => {
     );
   });
 
-  it("asks for upcoming scenes when released-only is off", async () => {
+  it("forwards the caller's criteria as given", async () => {
     mockStream.mockResolvedValue({
       endpoint: BOX.endpoint,
       stream: "entity:performer:p1",
@@ -239,13 +236,28 @@ describe("loadCatalogTabPage", () => {
       sceneState: "normal",
       releasedOnly: false,
       cacheOnly: false,
+      criteria: {
+        released: {
+          value: ["released", "upcoming"],
+          modifier: "INCLUDES",
+        },
+        scene_state: { value: ["normal"], modifier: "INCLUDES" },
+      },
     });
     expect(mockStream).toHaveBeenCalledWith(
-      expect.objectContaining({ includeUpcoming: true })
+      expect.objectContaining({
+        criteria: {
+          released: {
+            value: ["released", "upcoming"],
+            modifier: "INCLUDES",
+          },
+          scene_state: { value: ["normal"], modifier: "INCLUDES" },
+        },
+      })
     );
   });
 
-  it("passes cache-only to the entity stream", async () => {
+  it("forwards a cache-only criterion", async () => {
     mockStream.mockResolvedValue({
       endpoint: BOX.endpoint,
       stream: "entity:performer:p1",
@@ -269,9 +281,16 @@ describe("loadCatalogTabPage", () => {
       sceneState: "normal",
       releasedOnly: true,
       cacheOnly: true,
+      criteria: {
+        cache: { value: ["cached"], modifier: "INCLUDES" },
+      },
     });
     expect(mockStream).toHaveBeenCalledWith(
-      expect.objectContaining({ cachedOnly: true })
+      expect.objectContaining({
+        criteria: {
+          cache: { value: ["cached"], modifier: "INCLUDES" },
+        },
+      })
     );
   });
 
@@ -299,12 +318,16 @@ describe("loadCatalogTabPage", () => {
       sceneState: "ignored",
       releasedOnly: true,
       cacheOnly: false,
+      criteria: {
+        scene_state: { value: ["ignored"], modifier: "INCLUDES" },
+      },
     });
     expect(mockStream).toHaveBeenCalledWith(
       expect.objectContaining({
         stream: "entity:studio:st1",
-        includeIgnored: true,
-        onlyIgnored: true,
+        criteria: {
+          scene_state: { value: ["ignored"], modifier: "INCLUDES" },
+        },
       })
     );
   });

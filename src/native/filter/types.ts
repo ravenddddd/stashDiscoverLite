@@ -83,7 +83,9 @@ export type CriterionType =
   | "death_year"
   // The scene-set filters, carried as criteria on the performers page.
   | "released"
-  | "scene_state";
+  | "scene_state"
+  // The Discover scenes lists' data scope: the stored rows only.
+  | "cache";
 
 /** The performer filter's gender bucket and its "other genders" switch. */
 export interface IGenderFilterValue {

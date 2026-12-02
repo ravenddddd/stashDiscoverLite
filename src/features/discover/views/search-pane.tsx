@@ -43,7 +43,7 @@ function releasedOk(item: SceneItem, includeUpcoming: boolean): boolean {
 /**
  * The tri-state filter, over the window's cards.
  *
- * The store answers it server-side for the lists (`sceneStateQuery`); a source
+ * The store answers it server-side for the lists; a source
  * search carries no such condition, and the decision is the plugin's own, so
  * it is applied to the rows in hand. `normal` drops both intentions, ignored
  * included — the other lists hide ignored rows by default too.

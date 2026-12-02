@@ -319,3 +319,87 @@ def owned_requested(criteria):
         return False
     entry = criteria.get("library")
     return isinstance(entry, dict) and str(entry.get("value") or "") == "owned"
+
+RELEASE_STATES = ("released", "upcoming")
+DECISION_STATES = ("normal", "wanted", "ignored")
+# The criteria that describe how a list is read rather than what it holds:
+# the server answers them while it fills a page, so they never make a read a
+# stored-only one, and they are not passed to `clauses` (which says what a
+# row must match).
+LIST_OWN_CRITERIA = ("released", "scene_state", "cache")
+
+
+def values(entry):
+    """The values a multi-value criterion holds, lower-cased."""
+    if not isinstance(entry, dict):
+        return []
+    value = entry.get("value")
+    raw = value if isinstance(value, list) else [value]
+    return [
+        str(item).strip().lower()
+        for item in raw
+        if str(item or "").strip()
+    ]
+
+
+def release_states(payload):
+    """The release window a read asks for, from its list or its criterion."""
+    payload = payload if isinstance(payload, dict) else {}
+    explicit = payload.get("release_states")
+    if isinstance(explicit, list):
+        states = explicit
+    else:
+        criteria = payload.get("criteria")
+        states = (
+            values(criteria.get("released"))
+            if isinstance(criteria, dict)
+            else []
+        )
+    return [
+        state
+        for state in (str(item).strip().lower() for item in states)
+        if state in RELEASE_STATES
+    ]
+
+
+def decision_states(payload):
+    """The scene states a read asks for, from its list or its criterion.
+
+    A read that names none keeps the old default: the ignored decisions stay
+    hidden, the wanted ones do not ("normal" plus "wanted"). The lists always
+    name their set, so this only answers a caller written before the move.
+    """
+    payload = payload if isinstance(payload, dict) else {}
+    explicit = payload.get("decision_states")
+    if isinstance(explicit, list):
+        states = explicit
+    else:
+        criteria = payload.get("criteria")
+        states = (
+            values(criteria.get("scene_state"))
+            if isinstance(criteria, dict)
+            else []
+        )
+    named = [
+        state
+        for state in (str(item).strip().lower() for item in states)
+        if state in DECISION_STATES
+    ]
+    return named or ["normal", "wanted"]
+
+
+def read_cached_only(criteria):
+    """Whether the criteria say "read the stored rows only"."""
+    if not isinstance(criteria, dict):
+        return False
+    return "cached" in values(criteria.get("cache"))
+
+
+def forces_cache(criteria):
+    """Whether a criterion is a local filter over stored rows."""
+    if not isinstance(criteria, dict):
+        return False
+    return any(
+        name not in LIST_OWN_CRITERIA and isinstance(entry, dict)
+        for name, entry in criteria.items()
+    )

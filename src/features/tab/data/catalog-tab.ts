@@ -9,7 +9,7 @@
 import { catalogStream } from "@/api/catalog";
 import type { BoxScene } from "@/api/box-types";
 import type { StashBox } from "@/config/boxes";
-import { type SceneStateFilter, sceneStateQuery } from "@/config/scene-state";
+import type { SceneStateFilter } from "@/config/scene-state";
 import type { SceneState } from "@/data/catalog-rows";
 import { catalogDetailToScene, catalogRowToScene } from "@/data/catalog-scene";
 
@@ -98,9 +98,6 @@ export async function loadCatalogTabPage(input: {
     offset: input.offset,
     limit: input.limit,
     missingOnly: true,
-    ...sceneStateQuery(input.sceneState),
-    includeUpcoming: !input.releasedOnly,
-    cachedOnly: input.cacheOnly,
     sort: input.sort,
     direction: input.direction,
     seed: input.seed,

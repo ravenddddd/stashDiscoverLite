@@ -89,14 +89,6 @@ export function effectiveCacheOnly(
   return session;
 }
 
-/** The same resolution, reading the page layer off an address. */
-export function resolveCacheOnly(
-  settings: Record<string, unknown> | null | undefined,
-  search: string
-): boolean {
-  return effectiveCacheOnly(cacheOnlyFromSearch(search), settings);
-}
-
 /** `url` with the cache layer written, or removed when null. */
 export function withCacheParam(url: string, cacheOnly: boolean | null): string {
   return withParam(

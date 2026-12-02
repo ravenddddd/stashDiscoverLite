@@ -16,7 +16,6 @@ import type { CatalogItem } from "./catalog";
 import { catalogRowToScene, catalogSceneItem } from "./catalog";
 import { filterPipeline, type PipelineScene } from "./pipeline";
 import { prefetchImages } from "@/lib/image-cache";
-import { resolveCacheOnly } from "@/config/cache-preference";
 import { searchNeedsCache } from "@/config/search";
 import { sortNeedsCache } from "@/config/sort";
 import {
@@ -24,14 +23,20 @@ import {
   filterFromPage,
   filterNeedsCache,
 } from "@/ui/scene-filter/host";
+import {
+  cachedOnlyOf,
+  setCachedOnly,
+  setReleasedValues,
+  setSceneStateValues,
+} from "@/ui/scene-filter/criteria";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import { performerFilterInput } from "./performer-filter";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
+import { effectiveCacheOnly } from "@/config/cache-preference";
 import { defaultPerformerFilter } from "@/config/performer-filter";
 import {
   effectiveSceneState,
   type SceneStateFilter,
-  sceneStateQuery,
 } from "@/config/scene-state";
 import { sessionSource } from "@/config/session-source";
 import {
@@ -321,52 +326,51 @@ export function resolveBase(): Promise<DiscoverBase> {
     // what had actually been fetched.
     const recentDays = parseDays(yml.recentDays, 30);
     const since = requireDeps().recentCutoffDate(recentDays);
-    // The window and the scene state are criteria on these lists; a list
-    // that has not been seeded yet (the first read of a bare address) waits
-    // for the view, so the session pick and the setting answer meanwhile.
-    const film = filterFromPage(
+    // The window, the scene state and the cache scope are criteria on these
+    // lists. An address that names no criteria has not been seeded yet (the
+    // view seeds it right after the first paint): the session pick and the
+    // setting answer this read, so it is not a slice of the wrong list.
+    let film = filterFromPage(
       { criteria: pageState.criteria },
       FilmListFilterOptions
     );
+    if (!pageState.criteria.length) {
+      film = setReleasedValues(
+        film,
+        effectiveIncludeUpcoming(pageState.includeUpcoming, yml)
+          ? []
+          : ["released"]
+      );
+      film = setSceneStateValues(film, [
+        effectiveSceneState(pageState.sceneState, yml),
+      ]);
+      film = setCachedOnly(film, effectiveCacheOnly(pageState.cacheOnly, yml));
+    }
     const released = criteriaValuesOf(film, "released");
     const states = criteriaValuesOf(film, "scene_state");
+    // A stored-rows order or search implies the cache too (config/sort,
+    // config/search): the source only serves its own date feed or ranking,
+    // and has no search at all.
+    const cacheOnly =
+      cachedOnlyOf(film) ||
+      sortNeedsCache(pageState.view, {
+        key: pageState.sortKey,
+        dir: pageState.sortDir,
+      }) ||
+      searchNeedsCache(pageState.view, pageState.search) ||
+      filterNeedsCache({ criteria: film.criteriaQueryParams() });
     return {
       boxes: boxes,
       yml: yml,
       source: src,
       since: since,
       recentDays: recentDays,
-      includeUpcoming: released
-        ? released.includes("upcoming")
-        : effectiveIncludeUpcoming(pageState.includeUpcoming, yml),
-      sceneState: states?.length
-        ? (states[0] as SceneStateFilter)
-        : effectiveSceneState(pageState.sceneState, yml),
-      // A stored-rows order or search implies the cache (config/sort,
-      // config/search): the source only serves its own date feed or ranking,
-      // and has no search at all.
-      criteria: film.criteria.length ? film.makeFilter() : undefined,
-      cacheOnly:
-        sortNeedsCache(pageState.view, {
-          key: pageState.sortKey,
-          dir: pageState.sortDir,
-        }) ||
-        searchNeedsCache(pageState.view, pageState.search) ||
-        filterNeedsCache({ criteria: pageState.criteria }) ||
-        resolveCacheOnly(yml, currentSearch()),
+      includeUpcoming: released ? released.includes("upcoming") : true,
+      sceneState: states?.length ? (states[0] as SceneStateFilter) : "normal",
+      criteria: film.criteria.length ? film.makeFilter() : {},
+      cacheOnly: cacheOnly,
     };
   });
-}
-
-/** The address's search string, or "" outside a browser. */
-function currentSearch(): string {
-  try {
-    return typeof window === "undefined"
-      ? ""
-      : String(window.location.search || "");
-  } catch {
-    return "";
-  }
 }
 
 /** The linked-library snapshot, cached for ten minutes. */
@@ -469,15 +473,10 @@ export function getDiscoverData(
         // field); the page never supplies the ids.
         subscribedOnly: true,
         since: base.since ?? undefined,
-        // "Released only" is a setting: a page ordered newest-first is
-        // pre-orders on a source that lists them, and the feed would come
-        // back empty.
-        releasedOnly: !base.includeUpcoming,
         missingOnly: true,
-        ...sceneStateQuery(base.sceneState),
         q: opts.q || undefined,
-        // The dialog's criteria reach this list too: without them the chips
-        // and the address say "filtered" while the rows ignore it.
+        // The list's criteria carry the window, the state and the cache
+        // scope; the dialog's own criteria ride along.
         criteria: base.criteria,
         limit: DISCOVER_FILM_LIMIT,
         quick: opts.quick === true,
@@ -517,11 +516,7 @@ function getStreamData(
         // Every list the page draws is a list of what the library lacks; the
         // server answers from its ownership mirror (owned keys).
         missingOnly: true,
-        ...sceneStateQuery(base.sceneState),
-        // The released window answers for both lists: a ranking can carry a
-        // pre-order, and "hide unreleased" means the same thing there.
-        includeUpcoming: base.includeUpcoming,
-        cachedOnly: base.cacheOnly,
+        criteria: base.criteria,
         // A quick read is answered from stored rows only; the server skips
         // the mirrors and the head walk for it.
         quick: opts.quick === true,
@@ -533,7 +528,6 @@ function getStreamData(
           base.cacheOnly || stream === "trend" ? opts.direction : undefined,
         seed: base.cacheOnly || stream === "trend" ? opts.seed : undefined,
         q: base.cacheOnly ? opts.q : undefined,
-        criteria: base.cacheOnly ? base.criteria : undefined,
       }),
     ]).then(([linked, result]) => {
       const library: Record<string, true> = {};
@@ -604,9 +598,7 @@ export function getCachedData(
       linkedFor(opts, () => requireDeps().loadLinked([source.endpoint])),
       catalogScenes({
         endpoint: source.endpoint,
-        releasedOnly: !base.includeUpcoming,
         missingOnly: true,
-        ...sceneStateQuery(base.sceneState),
         q: opts.q || undefined,
         sort: opts.sort || "date",
         direction: opts.direction || "desc",

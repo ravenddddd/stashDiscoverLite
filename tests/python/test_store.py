@@ -290,7 +290,15 @@ class StoreTest(unittest.TestCase):
             conn.close()
 
         def ids(sort=None, direction=None):
-            payload = {"endpoint": ENDPOINT, "include_ignored": True}
+            payload = {
+                "endpoint": ENDPOINT,
+                "criteria": {
+                    "scene_state": {
+                        "value": ["normal", "wanted", "ignored"],
+                        "modifier": "INCLUDES",
+                    }
+                },
+            }
             if sort:
                 payload["sort"] = sort
             if direction:
@@ -635,7 +643,15 @@ class StoreTest(unittest.TestCase):
         try:
             trend.replace(conn, ENDPOINT, [("s1", 1), ("s2", 2)])
             released = trend.performers(
-                conn, ENDPOINT, 10, released_before="2026-11-12"
+                conn,
+                ENDPOINT,
+                10,
+                criteria={
+                    "released": {
+                        "value": ["released"],
+                        "modifier": "INCLUDES",
+                    }
+                },
             )
         finally:
             conn.close()
@@ -1815,7 +1831,16 @@ class StoreTest(unittest.TestCase):
         )
         released = self.run_op(
             "catalog.scenes",
-            {"endpoint": ENDPOINT, "released_only": True, "today": "2026-11-08"},
+            {
+                "endpoint": ENDPOINT,
+                "criteria": {
+                    "released": {
+                        "value": ["released"],
+                        "modifier": "INCLUDES",
+                    }
+                },
+                "today": "2026-11-08",
+            },
         )
         self.assertEqual([row["id"] for row in released["scenes"]], ["s1"])
 
@@ -1938,7 +1963,16 @@ class StoreTest(unittest.TestCase):
             {"kind": "ignored", "endpoint": ENDPOINT, "scene_id": "s2"},
         )
         result = self.run_op(
-            "catalog.scenes", {"endpoint": ENDPOINT, "exclude_wanted": True}
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "criteria": {
+                    "scene_state": {
+                        "value": ["normal"],
+                        "modifier": "INCLUDES",
+                    }
+                },
+            },
         )
         self.assertEqual([row["id"] for row in result["scenes"]], ["s3"])
 
@@ -1955,7 +1989,15 @@ class StoreTest(unittest.TestCase):
 
         everything = self.run_op(
             "catalog.scenes",
-            {"endpoint": ENDPOINT, "include_ignored": True},
+            {
+                "endpoint": ENDPOINT,
+                "criteria": {
+                    "scene_state": {
+                        "value": ["normal", "wanted", "ignored"],
+                        "modifier": "INCLUDES",
+                    }
+                },
+            },
         )
         self.assertEqual(everything["count"], 3)
         self.assertEqual(everything["hidden_ignored"], 0)
@@ -1966,8 +2008,12 @@ class StoreTest(unittest.TestCase):
             "catalog.scenes",
             {
                 "endpoint": ENDPOINT,
-                "only_ignored": True,
-                "include_ignored": True,
+                "criteria": {
+                    "scene_state": {
+                        "value": ["ignored"],
+                        "modifier": "INCLUDES",
+                    }
+                },
             },
         )
         self.assertEqual(ignored["count"], 1)
@@ -2341,11 +2387,29 @@ class StoreTest(unittest.TestCase):
         visible = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})
         self.assertEqual([row["id"] for row in visible["scenes"]], ["s3", "s2"])
         with_ignored = self.run_op(
-            "catalog.scenes", {"endpoint": ENDPOINT, "include_ignored": True}
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "criteria": {
+                    "scene_state": {
+                        "value": ["normal", "wanted", "ignored"],
+                        "modifier": "INCLUDES",
+                    }
+                },
+            },
         )
         self.assertEqual(len(with_ignored["scenes"]), 3)
         wanted = self.run_op(
-            "catalog.scenes", {"endpoint": ENDPOINT, "only_wanted": True}
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "criteria": {
+                    "scene_state": {
+                        "value": ["wanted"],
+                        "modifier": "INCLUDES",
+                    }
+                },
+            },
         )
         self.assertEqual([row["id"] for row in wanted["scenes"]], ["s2"])
         states = {

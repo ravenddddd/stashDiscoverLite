@@ -4,7 +4,6 @@ import {
   defaultIncludeUpcoming,
   effectiveIncludeUpcoming,
   includeUpcomingFromSearch,
-  resolveIncludeUpcoming,
   sessionIncludeUpcoming,
   setSessionIncludeUpcoming,
   withUpcomingParam,
@@ -83,10 +82,5 @@ describe("layer resolution", () => {
     );
     // The page layer does not consume the session pick.
     expect(sessionIncludeUpcoming()).toBe(true);
-  });
-
-  it("reads the page layer off the address", () => {
-    expect(resolveIncludeUpcoming({}, "?upcoming=1")).toBe(true);
-    expect(resolveIncludeUpcoming({ includeUpcoming: true }, "")).toBe(true);
   });
 });

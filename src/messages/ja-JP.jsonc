@@ -88,6 +88,7 @@
   "dp.download.previewTags": "{n} 個のタグ",
   "dp.download.previewActions": "取り込み時",
   "dp.filter.library": "ライブラリ",
+  "dp.filter.cache": "キャッシュ",
   "dp.filter.missing": "未登録",
   "dp.filter.owned": "登録済み",
   "dp.filter.notInLibrary": "ライブラリにない",

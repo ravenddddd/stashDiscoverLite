@@ -5,7 +5,6 @@ import {
   cacheOnlyFromSearch,
   defaultCacheOnly,
   effectiveCacheOnly,
-  resolveCacheOnly,
   sessionCacheOnly,
   setSessionCacheOnly,
   withCacheParam,
@@ -75,8 +74,7 @@ describe("the layers", () => {
     expect(sessionCacheOnly()).toBeNull();
   });
 
-  it("reads the setting and the address", () => {
+  it("reads the setting", () => {
     expect(defaultCacheOnly({ cachedOnly: "true" })).toBe(true);
-    expect(resolveCacheOnly({ cachedOnly: true }, "?cached=0")).toBe(false);
   });
 });

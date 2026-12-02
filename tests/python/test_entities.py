@@ -297,7 +297,15 @@ class IgnoredScenesTest(unittest.TestCase):
             "decisions.set",
             {"kind": "wanted", "endpoint": ENDPOINT, "scene_id": "s1"},
         )
-        self.assertEqual(self.scenes(only_wanted=True)["count"], 0)
+        wanted = self.scenes(
+            criteria={
+                "scene_state": {
+                    "value": ["wanted"],
+                    "modifier": "INCLUDES",
+                }
+            }
+        )
+        self.assertEqual(wanted["count"], 0)
 
     def test_the_ranking_leaves_out_ignored_entities(self):
         from backend.store import trend as trend_store

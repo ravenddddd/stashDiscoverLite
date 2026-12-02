@@ -27,7 +27,7 @@ import { Sidebar } from "@/native/Sidebar";
 import { faSatelliteDish, Icon, React } from "@/native/stash";
 
 /** The criteria this plugin adds to Stash's scene set, marked in the dialog. */
-const PLUGIN_CRITERIA = new Set(["released", "scene_state"]);
+const PLUGIN_CRITERIA = new Set(["released", "scene_state", "cache"]);
 
 export type SceneFilterProps = SceneFilterHost & {
   /**
@@ -36,6 +36,11 @@ export type SceneFilterProps = SceneFilterHost & {
    * keeps them in its own session layer, so it does not.
    */
   withSceneSets?: boolean;
+  /**
+   * The list's data scope cannot be chosen here (it is cache-only for a
+   * reason): the cache criterion is not drawn in the sidebar or the dialog.
+   */
+  hideCache?: boolean;
 };
 
 export interface SceneFilterKit {
@@ -82,6 +87,7 @@ export function useSceneFilter(props: SceneFilterProps): SceneFilterKit {
         filter={props.filter}
         editingCriterion={editing ?? undefined}
         entityResults={entityResults(props.endpoint, props.scope)}
+        hiddenTypes={props.hideCache ? ["cache"] : undefined}
         renderOptionMark={(option) =>
           PLUGIN_CRITERIA.has(option.type) ? (
             <Icon className="sdl-card-mark" icon={faSatelliteDish} />
@@ -109,6 +115,7 @@ export function useSceneFilter(props: SceneFilterProps): SceneFilterKit {
         scope={props.scope}
         options={sceneFilterOptions(props.filter)}
         withSceneSets={props.withSceneSets}
+        hideCache={props.hideCache}
       />
       <SceneFilterFooter
         total={props.total}

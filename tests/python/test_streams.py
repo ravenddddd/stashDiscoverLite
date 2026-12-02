@@ -361,7 +361,18 @@ class StreamTest(unittest.TestCase):
         dates.update({index: "2020-01-01" for index in range(100, 250)})
         source = FakeSource(dates=dates)
         result = self.run_op(
-            {"endpoint": ENDPOINT, "stream": "latest", "limit": 10}, source
+            {
+                "endpoint": ENDPOINT,
+                "stream": "latest",
+                "limit": 10,
+                "criteria": {
+                    "released": {
+                        "value": ["released"],
+                        "modifier": "INCLUDES",
+                    }
+                },
+            },
+            source,
         )
         self.assertEqual([call[1] for call in source.calls], [1, 2])
         self.assertEqual(len(result["scenes"]), 10)
@@ -380,7 +391,12 @@ class StreamTest(unittest.TestCase):
                 "endpoint": ENDPOINT,
                 "stream": "latest",
                 "limit": 10,
-                "include_upcoming": True,
+                "criteria": {
+                    "released": {
+                        "value": ["released", "upcoming"],
+                        "modifier": "INCLUDES",
+                    }
+                },
             },
             source,
         )
@@ -392,7 +408,18 @@ class StreamTest(unittest.TestCase):
         # same rule the catalog read applies.
         source = FakeSource(total=20, dates={0: "2999-01-01"})
         shown = self.run_op(
-            {"endpoint": ENDPOINT, "stream": "trend", "limit": 10}, source
+            {
+                "endpoint": ENDPOINT,
+                "stream": "trend",
+                "limit": 10,
+                "criteria": {
+                    "released": {
+                        "value": ["released"],
+                        "modifier": "INCLUDES",
+                    }
+                },
+            },
+            source,
         )
         self.assertNotIn("s0000", [row["id"] for row in shown["scenes"]])
         self.assertEqual(len(shown["scenes"]), 10)
@@ -402,7 +429,12 @@ class StreamTest(unittest.TestCase):
                 "endpoint": ENDPOINT,
                 "stream": "trend",
                 "limit": 10,
-                "include_upcoming": True,
+                "criteria": {
+                    "released": {
+                        "value": ["released", "upcoming"],
+                        "modifier": "INCLUDES",
+                    }
+                },
             },
             source,
         )
@@ -551,15 +583,23 @@ class StreamTest(unittest.TestCase):
                 source,
             )
 
+        def criteria(state):
+            return {
+                "released": {"value": ["released"], "modifier": "INCLUDES"},
+                "scene_state": {"value": [state], "modifier": "INCLUDES"},
+            }
+
         self.assertEqual(
-            [row["id"] for row in read(only_wanted=True)["scenes"]],
+            [row["id"] for row in read(criteria=criteria("wanted"))["scenes"]],
             ["s0000"],
         )
         self.assertEqual(
-            [row["id"] for row in read(only_ignored=True)["scenes"]],
+            [row["id"] for row in read(criteria=criteria("ignored"))["scenes"]],
             ["s0001"],
         )
-        normal = [row["id"] for row in read(exclude_wanted=True)["scenes"]]
+        normal = [
+            row["id"] for row in read(criteria=criteria("normal"))["scenes"]
+        ]
         self.assertNotIn("s0000", normal)
         self.assertNotIn("s0001", normal)
         self.assertEqual(len(normal), 40)
@@ -594,10 +634,22 @@ class StreamTest(unittest.TestCase):
                 source,
             )
 
-        self.assertEqual(read(only_wanted=True)["matched"], 1)
-        self.assertEqual(read(only_ignored=True)["matched"], 1)
+        def criteria(**states):
+            return {
+                "released": {
+                    "value": ["released"],
+                    "modifier": "INCLUDES",
+                },
+                "scene_state": {
+                    "value": [states["state"]],
+                    "modifier": "INCLUDES",
+                },
+            }
+
+        self.assertEqual(read(criteria=criteria(state="wanted"))["matched"], 1)
+        self.assertEqual(read(criteria=criteria(state="ignored"))["matched"], 1)
         # `normal` drops both decided rows, out of the 100 the page stored.
-        self.assertEqual(read(exclude_wanted=True)["matched"], 98)
+        self.assertEqual(read(criteria=criteria(state="normal"))["matched"], 98)
         # The newest read answers its own shape; there is no `matched` there.
         latest = self.run_op(
             {"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source
@@ -619,7 +671,16 @@ class StreamTest(unittest.TestCase):
                 "endpoint": ENDPOINT,
                 "stream": "latest",
                 "limit": 40,
-                "only_wanted": True,
+                "criteria": {
+                    "released": {
+                        "value": ["released"],
+                        "modifier": "INCLUDES",
+                    },
+                    "scene_state": {
+                        "value": ["wanted"],
+                        "modifier": "INCLUDES",
+                    },
+                },
             },
             source,
         )
@@ -1155,7 +1216,12 @@ class StreamTest(unittest.TestCase):
                 "stream": "entity:performer:p1",
                 "offset": 40,
                 "limit": 40,
-                "include_upcoming": True,
+                "criteria": {
+                    "released": {
+                        "value": ["released", "upcoming"],
+                        "modifier": "INCLUDES",
+                    }
+                },
             },
             source,
         )
@@ -1171,7 +1237,12 @@ class StreamTest(unittest.TestCase):
                 "stream": "entity:performer:p1",
                 "offset": 140,
                 "limit": 40,
-                "include_upcoming": True,
+                "criteria": {
+                    "released": {
+                        "value": ["released", "upcoming"],
+                        "modifier": "INCLUDES",
+                    }
+                },
             },
             source,
         )

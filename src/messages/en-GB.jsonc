@@ -92,6 +92,7 @@
   "dp.download.previewTags": "{n} tag(s)",
   "dp.download.previewActions": "On import",
   "dp.filter.library": "Library",
+  "dp.filter.cache": "Cache",
   "dp.filter.missing": "Not in library",
   "dp.filter.owned": "In library",
   "dp.filter.notInLibrary": "Not in library",

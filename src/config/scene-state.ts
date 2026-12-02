@@ -90,14 +90,6 @@ export function effectiveSceneState(
   return session;
 }
 
-/** The same resolution, reading the page layer off an address. */
-export function resolveSceneState(
-  settings: Record<string, unknown> | null | undefined,
-  search: string
-): SceneStateFilter {
-  return effectiveSceneState(sceneStateFromSearch(search), settings);
-}
-
 /** The next state in the cycle: normal → wanted → ignored → normal. */
 export function nextSceneState(current: SceneStateFilter): SceneStateFilter {
   if (current === "normal") return "wanted";
@@ -111,22 +103,4 @@ export function withSceneStateParam(
   state: SceneStateFilter | null
 ): string {
   return withParam(url, PARAM, state);
-}
-
-/**
- * The read flags one state means.
- *
- * `normal` excludes both intentions (`exclude_wanted` is the wanted half; the
- * ignored half is the read's default), `wanted` keeps only wanted rows, and
- * `ignored` asks for ignored rows *included* before keeping only them.
- */
-export function sceneStateQuery(state: SceneStateFilter): {
-  onlyWanted?: boolean;
-  onlyIgnored?: boolean;
-  excludeWanted?: boolean;
-  includeIgnored?: boolean;
-} {
-  if (state === "wanted") return { onlyWanted: true };
-  if (state === "ignored") return { onlyIgnored: true, includeIgnored: true };
-  return { excludeWanted: true };
 }

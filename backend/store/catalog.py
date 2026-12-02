@@ -493,113 +493,51 @@ def _where(payload):
             " OR s.release_date <= ?)"
         )
         params.append(until)
-    # "Has been released": a row without a date is not dated yet, so it does
-    # not count (the "include upcoming" toggle shows it instead).
-    if payload.get("released_only") is True:
+    # The release window and the scene state are criteria: the lists send
+    # them as such, and the performer aggregation hands the same sets as
+    # explicit lists. A complete set (or none) is no filter at all; a row
+    # without a date counts as upcoming.
+    from . import criteria as criteria_filter
+
+    criteria_payload = payload.get("criteria")
+    criteria_payload = (
+        criteria_payload if isinstance(criteria_payload, dict) else {}
+    )
+
+    released = criteria_filter.release_states(payload)
+    if released and set(released) != {"released", "upcoming"}:
         today = payload.get("today")
         today = today if isinstance(today, str) and today else _today()
+        marks = ",".join("?" for _ in released)
         clauses.append(
-            "s.release_date IS NOT NULL AND s.release_date <> ''"
-            " AND s.release_date <= ?"
+            "CASE WHEN (s.release_date IS NULL OR s.release_date = ''"
+            " OR s.release_date > ?) THEN 'upcoming' ELSE 'released' END"
+            " IN (" + marks + ")"
         )
         params.append(today)
-    # The release window as a set: released is a date up to today, upcoming
-    # is a later date or none. The legacy flag below answers older callers.
-    release_states = payload.get("release_states")
-    if isinstance(release_states, list) and release_states:
-        allowed = [
-            str(item).strip().lower()
-            for item in release_states
-            if str(item or "").strip()
-        ]
-        allowed = [
-            state
-            for state in allowed
-            if state in ("released", "upcoming")
-        ]
-        if allowed and set(allowed) != {"released", "upcoming"}:
-            today = payload.get("today")
-            today = today if isinstance(today, str) and today else _today()
-            marks = ",".join("?" for _ in allowed)
-            clauses.append(
-                "CASE WHEN (s.release_date IS NULL OR s.release_date = ''"
-                " OR s.release_date > ?) THEN 'upcoming' ELSE 'released' END"
-                " IN (" + marks + ")"
-            )
-            params.append(today)
-            params.extend(allowed)
-    elif payload.get("released_only") is True:
-        today = payload.get("today")
-        today = today if isinstance(today, str) and today else _today()
-        clauses.append(
-            "s.release_date IS NOT NULL AND s.release_date <> ''"
-            " AND s.release_date <= ?"
-        )
-        params.append(today)
+        params.extend(released)
     if payload.get("missing_only") is True:
         clauses.append(
             "NOT EXISTS (SELECT 1 FROM owned_keys o WHERE o.key = s.stash_key)"
         )
-    # The scene state as a set: wanted, ignored, or normal when neither
-    # decision. The set is the whole decision filter; the legacy flags below
-    # answer the older callers that send them.
-    states = payload.get("decision_states")
-    allowed_states = []
-    if isinstance(states, list) and states:
-        allowed_states = [
-            str(item).strip().lower()
-            for item in states
-            if str(item or "").strip()
-        ]
-        allowed_states = [
-            state
-            for state in allowed_states
-            if state in ("normal", "wanted", "ignored")
-        ]
-    if allowed_states:
-        if set(allowed_states) != {"normal", "wanted", "ignored"}:
-            marks = ",".join("?" for _ in allowed_states)
-            clauses.append(
-                # Spaced comparison: `catalog.scenes` finds the hidden-ignored
-                # clause by the exact `d.kind='ignored'` text.
-                "CASE WHEN EXISTS (SELECT 1 FROM decisions d"
-                " WHERE d.key = s.stash_key AND d.kind = 'wanted')"
-                " THEN 'wanted'"
-                " WHEN EXISTS (SELECT 1 FROM decisions d"
-                " WHERE d.key = s.stash_key AND d.kind = 'ignored')"
-                " THEN 'ignored' ELSE 'normal' END IN (" + marks + ")"
-            )
-            params.extend(allowed_states)
-    else:
-        if payload.get("include_ignored") is not True:
-            clauses.append(
-                "NOT EXISTS (SELECT 1 FROM decisions d"
-                " WHERE d.kind='ignored' AND d.key = s.stash_key)"
-            )
-        if payload.get("only_wanted") is True:
-            clauses.append(
-                "EXISTS (SELECT 1 FROM decisions d"
-                " WHERE d.kind='wanted' AND d.key = s.stash_key)"
-            )
-        # The "normal" view: neither list, which is what remains once both
-        # intentions are excluded. `only_wanted` above is the opposite
-        # question.
-        if payload.get("exclude_wanted") is True:
-            clauses.append(
-                "NOT EXISTS (SELECT 1 FROM decisions d"
-                " WHERE d.kind='wanted' AND d.key = s.stash_key)"
-            )
-        if payload.get("only_ignored") is True:
-            clauses.append(
-                "EXISTS (SELECT 1 FROM decisions d"
-                " WHERE d.kind='ignored' AND d.key = s.stash_key)"
-            )
+    states = criteria_filter.decision_states(payload)
+    if states and set(states) != {"normal", "wanted", "ignored"}:
+        marks = ",".join("?" for _ in states)
+        clauses.append(
+            # Spaced comparison: `catalog.scenes` finds the hidden-ignored
+            # clause by the exact `d.kind='ignored'` text.
+            "CASE WHEN EXISTS (SELECT 1 FROM decisions d"
+            " WHERE d.key = s.stash_key AND d.kind = 'wanted')"
+            " THEN 'wanted'"
+            " WHEN EXISTS (SELECT 1 FROM decisions d"
+            " WHERE d.key = s.stash_key AND d.kind = 'ignored')"
+            " THEN 'ignored' ELSE 'normal' END IN (" + marks + ")"
+        )
+        params.extend(states)
     # The filter dialog's criteria. They are local filters over stored rows,
     # so the caller only sends them for a cache-only read; on a source read
     # they would narrow a page the source filled without knowing about them.
-    from . import criteria as criteria_filter
-
-    parts, args = criteria_filter.clauses(payload.get("criteria"))
+    parts, args = criteria_filter.clauses(criteria_payload)
     clauses.extend(parts)
     params.extend(args)
     return clauses, params
@@ -930,42 +868,37 @@ def scenes(conn, payload, plugin_dir=None):
     if not isinstance(offset, int) or offset < 0:
         offset = 0
 
-    # One scan answers both numbers. The decision-ignore clause has no
-    # placeholders, so it moves into a CASE and the base query keeps every
-    # other clause; "matched" is the same list without that one filter, which
-    # is what `hidden_ignored` is the difference of. A second COUNT would
-    # evaluate the performer/tag/decision EXISTS joins all over again.
-    ignore_hidden = (
-        payload.get("include_ignored") is not True
-        and payload.get("only_ignored") is not True
-    )
-    ignored_clause = None
-    counted = clauses
-    if ignore_hidden:
-        counted = []
-        for clause in clauses:
-            if "d.kind='ignored'" in clause:
-                ignored_clause = clause
-            else:
-                counted.append(clause)
-    matched = None
-    if ignored_clause is not None:
-        counted_where = (
-            " WHERE " + " AND ".join(counted) if counted else ""
-        )
-        matched, count = conn.execute(
-            "SELECT COUNT(*),"
-            " COALESCE(SUM(CASE WHEN " + ignored_clause
-            + " THEN 1 ELSE 0 END), 0)"
-            " FROM scenes s" + counted_where,
-            params,
-        ).fetchone()
-    else:
-        count = conn.execute(
-            "SELECT COUNT(*) FROM scenes s" + where, params
-        ).fetchone()[0]
+    from . import criteria as criteria_filter
+
+    count = conn.execute(
+        "SELECT COUNT(*) FROM scenes s" + where, params
+    ).fetchone()[0]
     count = int(count or 0)
-    matched = int(matched) if matched is not None else None
+    # How many rows the state filter hides: the same read with the ignored
+    # state added back. A state view is already a stored-rows read, and the
+    # CASE moves with its placeholders, so this is honest where string
+    # surgery over the clause list was not.
+    requested_states = criteria_filter.decision_states(payload)
+    hidden_count = None
+    if "ignored" not in requested_states:
+        hidden_criteria = dict(payload.get("criteria") or {})
+        hidden_criteria["scene_state"] = {
+            "value": [*requested_states, "ignored"],
+            "modifier": "INCLUDES",
+        }
+        hidden_payload = dict(payload, criteria=hidden_criteria)
+        hidden_clauses, hidden_params = _where(hidden_payload)
+        hidden_where = (
+            " WHERE " + " AND ".join(hidden_clauses)
+            if hidden_clauses
+            else ""
+        )
+        hidden_count = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM scenes s" + hidden_where,
+                hidden_params,
+            ).fetchone()[0]
+        )
     # The window is the list's reach: `newest_rows` says how many rows the
     # stored pages cover. The page never reads past it, and the index stops
     # there too.
@@ -1051,10 +984,10 @@ def scenes(conn, payload, plugin_dir=None):
     # How many rows the ignore filter took out of this view. It is a count,
     # not a list: the UI says "N hidden" and offers the toggle.
     hidden_ignored = 0
-    if matched is not None:
+    if hidden_count is not None:
         if window is not None:
-            matched = min(matched, window)
-        hidden_ignored = max(0, matched - count)
+            hidden_count = min(hidden_count, window)
+        hidden_ignored = max(0, hidden_count - count)
 
     return {
         "count": count,

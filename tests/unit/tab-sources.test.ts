@@ -125,7 +125,13 @@ describe("loadTabAll", () => {
     await loadTabAll();
 
     expect(mockScenes).toHaveBeenCalledWith(
-      expect.objectContaining({ releasedOnly: true, limit: 0 })
+      expect.objectContaining({
+        limit: 0,
+        criteria: expect.objectContaining({
+          released: { value: ["released"], modifier: "INCLUDES" },
+          scene_state: { value: ["normal"], modifier: "INCLUDES" },
+        }),
+      })
     );
     expect(sessionState.filteredCount).toBe(487);
   });
@@ -138,7 +144,14 @@ describe("loadTabAll", () => {
     await loadTabAll();
 
     expect(mockScenes).toHaveBeenCalledWith(
-      expect.objectContaining({ releasedOnly: false })
+      expect.objectContaining({
+        criteria: expect.objectContaining({
+          released: {
+            value: ["released", "upcoming"],
+            modifier: "INCLUDES",
+          },
+        }),
+      })
     );
     expect(sessionState.filteredCount).toBe(500);
   });
@@ -167,6 +180,9 @@ describe("loadTabAll", () => {
             excludes: [],
             modifier: "INCLUDES_ALL",
           },
+          released: { value: ["released"], modifier: "INCLUDES" },
+          scene_state: { value: ["normal"], modifier: "INCLUDES" },
+          cache: { value: ["cached"], modifier: "INCLUDES" },
         },
       })
     );

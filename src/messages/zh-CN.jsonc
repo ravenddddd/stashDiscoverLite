@@ -88,6 +88,7 @@
   "dp.download.previewTags": "{n} 个标签",
   "dp.download.previewActions": "入库时",
   "dp.filter.library": "库内状态",
+  "dp.filter.cache": "缓存",
   "dp.filter.missing": "未入库",
   "dp.filter.owned": "已入库",
   "dp.filter.notInLibrary": "不在库中",

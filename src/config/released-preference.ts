@@ -84,14 +84,6 @@ export function effectiveIncludeUpcoming(
   return session;
 }
 
-/** The same resolution, reading the page layer off an address. */
-export function resolveIncludeUpcoming(
-  settings: Record<string, unknown> | null | undefined,
-  search: string
-): boolean {
-  return effectiveIncludeUpcoming(includeUpcomingFromSearch(search), settings);
-}
-
 /** `url` with the released layer written, or removed when null. */
 export function withUpcomingParam(
   url: string,

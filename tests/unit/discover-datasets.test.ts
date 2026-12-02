@@ -96,6 +96,9 @@ beforeEach(() => {
   pageState.perfSortDir = "asc";
   pageState.perfSeed = null;
   pageState.criteria = [];
+  pageState.sceneState = null;
+  pageState.includeUpcoming = null;
+  pageState.cacheOnly = null;
   configure();
 });
 
@@ -107,7 +110,10 @@ describe("the cached mode", () => {
       expect.objectContaining({
         endpoint: box.endpoint,
         missingOnly: true,
-        releasedOnly: true,
+        criteria: expect.objectContaining({
+          released: { value: ["released"], modifier: "INCLUDES" },
+          scene_state: { value: ["normal"], modifier: "INCLUDES" },
+        }),
         sort: "date",
         direction: "desc",
         offset: 40,
@@ -170,7 +176,11 @@ describe("resolveBase", () => {
     catalogStream.mockResolvedValue(streamResult([sceneRow]));
     const result = await getLatestData({});
     expect(catalogStream).toHaveBeenCalledWith(
-      expect.objectContaining({ cachedOnly: true })
+      expect.objectContaining({
+        criteria: expect.objectContaining({
+          cache: { value: ["cached"], modifier: "INCLUDES" },
+        }),
+      })
     );
     expect(result.exhaustive).toBe(true);
   });
@@ -227,12 +237,12 @@ describe("getDiscoverData", () => {
       }),
     ];
     await getDiscoverData({});
-    expect(catalogScenes).toHaveBeenCalledWith(
-      expect.objectContaining({
-        releasedOnly: false,
-        onlyWanted: true,
-      })
-    );
+    const criteria = catalogScenes.mock.calls[0]?.[0]?.criteria as Record<
+      string,
+      { value: string[] }
+    >;
+    expect(criteria.released?.value).toEqual(["released", "upcoming"]);
+    expect(criteria.scene_state?.value).toEqual(["wanted"]);
   });
 
   it("reads the feed with the page's window", async () => {
@@ -244,9 +254,11 @@ describe("getDiscoverData", () => {
       endpoint: "https://javstash.org/graphql",
       subscribedOnly: true,
       since: "since-30",
-      releasedOnly: true,
       missingOnly: true,
-      excludeWanted: true,
+      criteria: {
+        released: { value: ["released"], modifier: "INCLUDES" },
+        scene_state: { value: ["normal"], modifier: "INCLUDES" },
+      },
       limit: 200,
       quick: false,
     });
@@ -294,9 +306,10 @@ describe("getTrendingData", () => {
       offset: 0,
       limit: 30,
       missingOnly: true,
-      excludeWanted: true,
-      includeUpcoming: false,
-      cachedOnly: false,
+      criteria: {
+        released: { value: ["released"], modifier: "INCLUDES" },
+        scene_state: { value: ["normal"], modifier: "INCLUDES" },
+      },
       quick: false,
     });
     expect(result.fromCache).toBe("store");
@@ -316,9 +329,12 @@ describe("getTrendingData and the released window", () => {
 
     await getTrendingData({});
 
-    expect(catalogStream).toHaveBeenCalledWith(
-      expect.objectContaining({ includeUpcoming: true })
-    );
+    const criteria = catalogStream.mock.calls[0]?.[0]?.criteria as Record<
+      string,
+      { value: string[] }
+    >;
+    expect(criteria.released).toBeUndefined();
+    expect(criteria.scene_state?.value).toEqual(["normal"]);
   });
 });
 
@@ -334,9 +350,10 @@ describe("getLatestData", () => {
       offset: 0,
       limit: 30,
       missingOnly: true,
-      excludeWanted: true,
-      includeUpcoming: false,
-      cachedOnly: false,
+      criteria: {
+        released: { value: ["released"], modifier: "INCLUDES" },
+        scene_state: { value: ["normal"], modifier: "INCLUDES" },
+      },
       quick: false,
     });
     expect(result.items).toHaveLength(1);
@@ -409,9 +426,11 @@ describe("getLatestData", () => {
     });
     catalogStream.mockResolvedValue(streamResult([]));
     await getLatestData({});
-    expect(catalogStream).toHaveBeenCalledWith(
-      expect.objectContaining({ includeUpcoming: true })
-    );
+    const criteria = catalogStream.mock.calls[0]?.[0]?.criteria as Record<
+      string,
+      unknown
+    >;
+    expect(criteria.released).toBeUndefined();
   });
 
   it("marks a wanted view as the whole list, not a page to walk", async () => {
@@ -422,9 +441,11 @@ describe("getLatestData", () => {
 
     const result = await getLatestData({});
 
-    expect(catalogStream).toHaveBeenCalledWith(
-      expect.objectContaining({ onlyWanted: true })
-    );
+    const criteria = catalogStream.mock.calls[0]?.[0]?.criteria as Record<
+      string,
+      { value: string[] }
+    >;
+    expect(criteria.scene_state?.value).toEqual(["wanted"]);
     expect(result.exhaustive).toBe(true);
   });
 

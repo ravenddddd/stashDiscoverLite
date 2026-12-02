@@ -32,45 +32,29 @@ def clear(conn, endpoint):
     conn.commit()
 
 
-def _filter_clause(
-    missing_only=False, decision=None, released_before=None, q=None,
-    criteria=None, decision_states=None, release_states=None,
-):
+def _filter_clause(missing_only=False, q=None, criteria=None):
     """The WHERE continuation `page` and `filtered_count` share.
 
     `missing_only` leaves out the rows the library owns, by the same
     ownership key the catalog read uses (`owned_keys.key`, the lowercased
-    `<endpoint>:<scene id>`). `decision` is the tri-state scene filter: the
-    same keys, from the `decisions` table — `wanted` keeps only wanted rows,
-    `ignored` only ignored ones, and `normal` drops both, which is the plain
-    unfiltered ranking. `released_before` drops the rows dated after that day
-    (a ranking can carry a pre-order), by the same rule the catalog read
-    applies; a row with no date is not a release.
+    `<endpoint>:<scene id>`). Everything else is the list's criteria: the
+    release window and the scene state (the entries `catalog._where` reads
+    too), then the dialog's own row criteria through
+    `criteria_filter.clauses`. The ranking's states use the same keys from
+    the `decisions` table; a row with no date is not a release.
 
     Returns `(sql, params)` — the params are the clause's own, in order.
     """
+    from . import criteria as criteria_filter
+
+    payload = {"criteria": criteria if isinstance(criteria, dict) else {}}
+    decision_states = criteria_filter.decision_states(payload)
+    release_states = criteria_filter.release_states(payload)
     clause = ""
     if missing_only:
         clause += (
             " AND NOT EXISTS (SELECT 1 FROM owned_keys o"
             " WHERE o.key = lower(t.endpoint || ':' || t.scene_id))"
-        )
-    if decision == "wanted":
-        clause += (
-            " AND EXISTS (SELECT 1 FROM decisions d"
-            " WHERE d.kind='wanted'"
-            " AND d.key = lower(t.endpoint || ':' || t.scene_id))"
-        )
-    elif decision == "ignored":
-        clause += (
-            " AND EXISTS (SELECT 1 FROM decisions d"
-            " WHERE d.kind='ignored'"
-            " AND d.key = lower(t.endpoint || ':' || t.scene_id))"
-        )
-    elif decision == "normal":
-        clause += (
-            " AND NOT EXISTS (SELECT 1 FROM decisions d"
-            " WHERE d.key = lower(t.endpoint || ':' || t.scene_id))"
         )
     # The reader's ignores, before LIMIT/OFFSET like the decision filter: a
     # ranking is a slice of what is left, and its order does not move.
@@ -92,59 +76,29 @@ def _filter_clause(
         "  AND i.state = 'ignored')"
     )
     params = []
-    if decision_states:
-        allowed = [
-            str(item).strip().lower()
-            for item in decision_states
-            if str(item or "").strip()
-        ]
-        allowed = [
-            state
-            for state in allowed
-            if state in ("normal", "wanted", "ignored")
-        ]
-        if allowed and set(allowed) != {"normal", "wanted", "ignored"}:
-            marks = ",".join("?" for _ in allowed)
-            key = "lower(t.endpoint || ':' || t.scene_id)"
-            clause += (
-                " AND CASE WHEN EXISTS (SELECT 1 FROM decisions d"
-                " WHERE d.key = " + key + " AND d.kind='wanted')"
-                " THEN 'wanted'"
-                " WHEN EXISTS (SELECT 1 FROM decisions d"
-                " WHERE d.key = " + key + " AND d.kind='ignored')"
-                " THEN 'ignored' ELSE 'normal' END IN (" + marks + ")"
-            )
-            params.extend(allowed)
-    if release_states:
-        allowed = [
-            str(item).strip().lower()
-            for item in release_states
-            if str(item or "").strip()
-        ]
-        allowed = [
-            state
-            for state in allowed
-            if state in ("released", "upcoming")
-        ]
-        if allowed and set(allowed) != {"released", "upcoming"}:
-            marks = ",".join("?" for _ in allowed)
-            clause += (
-                " AND EXISTS (SELECT 1 FROM scenes s"
-                " WHERE s.endpoint = t.endpoint AND s.box_scene_id = t.scene_id"
-                " AND CASE WHEN (s.release_date IS NULL OR s.release_date = ''"
-                " OR s.release_date > ?) THEN 'upcoming' ELSE 'released' END"
-                " IN (" + marks + "))"
-            )
-            params.append(datetime.date.today().isoformat())
-            params.extend(allowed)
-    elif released_before:
+    if decision_states and set(decision_states) != {"normal", "wanted", "ignored"}:
+        marks = ",".join("?" for _ in decision_states)
+        key = "lower(t.endpoint || ':' || t.scene_id)"
+        clause += (
+            " AND CASE WHEN EXISTS (SELECT 1 FROM decisions d"
+            " WHERE d.key = " + key + " AND d.kind='wanted')"
+            " THEN 'wanted'"
+            " WHEN EXISTS (SELECT 1 FROM decisions d"
+            " WHERE d.key = " + key + " AND d.kind='ignored')"
+            " THEN 'ignored' ELSE 'normal' END IN (" + marks + ")"
+        )
+        params.extend(decision_states)
+    if release_states and set(release_states) != {"released", "upcoming"}:
+        marks = ",".join("?" for _ in release_states)
         clause += (
             " AND EXISTS (SELECT 1 FROM scenes s"
             " WHERE s.endpoint = t.endpoint AND s.box_scene_id = t.scene_id"
-            " AND s.release_date IS NOT NULL AND s.release_date <> ''"
-            " AND s.release_date <= ?)"
+            " AND CASE WHEN (s.release_date IS NULL OR s.release_date = ''"
+            " OR s.release_date > ?) THEN 'upcoming' ELSE 'released' END"
+            " IN (" + marks + "))"
         )
-        params.append(released_before)
+        params.append(datetime.date.today().isoformat())
+        params.extend(release_states)
     # The free-text search runs over the ranking's own scenes, with the same
     # fields the catalog read uses.
     for term in search.terms(q):
@@ -223,17 +177,14 @@ def _order(sort, direction):
     return "", " ORDER BY t.rank"
 
 
-def page(conn, endpoint, limit, offset, missing_only=False, decision=None,
-         released_before=None, sort=None, direction=None, seed=None, q=None,
-         criteria=None):
+def page(conn, endpoint, limit, offset, missing_only=False, sort=None,
+         direction=None, seed=None, q=None, criteria=None):
     """`(scene_id, rank)` in the requested order, under the shared filters.
 
     Both clauses run before LIMIT/OFFSET, so the page is a slice of the
     filtered ranking and its order is stable across page turns.
     """
-    clause, params = _filter_clause(
-        missing_only, decision, released_before, q, criteria
-    )
+    clause, params = _filter_clause(missing_only, q, criteria)
     if str(sort or "").strip().lower() == "random":
         # Ranked here: SQLite has no seedable hash (see `shuffle`).
         pairs = [
@@ -266,17 +217,15 @@ def page(conn, endpoint, limit, offset, missing_only=False, decision=None,
     ]
 
 
-def filtered_count(conn, endpoint, missing_only=False, decision=None,
-                   released_before=None, q=None, criteria=None):
+def filtered_count(conn, endpoint, missing_only=False, q=None,
+                   criteria=None):
     """How many stored ranking rows the same filters leave.
 
     The page's `count` is its own length; this is the list's size, which the
     pager needs — "wanted" on a 200-row ranking may hold four rows, and the
     index must say four, not two hundred.
     """
-    clause, params = _filter_clause(
-        missing_only, decision, released_before, q, criteria
-    )
+    clause, params = _filter_clause(missing_only, q, criteria)
     return int(
         conn.execute(
             "SELECT COUNT(*) FROM trend t WHERE t.endpoint=?" + clause,
@@ -294,8 +243,7 @@ def count(conn, endpoint):
 
 
 def performers(conn, endpoint, limit, genders=(), q=None, missing_only=False,
-               decision=None, released_before=None, decision_states=None,
-               release_states=None):
+               criteria=None):
     """The performers in the ranking, by how much of it they carry.
 
     A performer's place is the number of trending scenes they appear in; the
@@ -315,14 +263,7 @@ def performers(conn, endpoint, limit, genders=(), q=None, missing_only=False,
     # The name search is answered here, not by filtering the whole list in the
     # browser: the name and the source aliases, one LIKE per term. The scene
     # clause gets no query — its q searches scene fields, not performer names.
-    scene_clause, params = _filter_clause(
-        missing_only,
-        decision,
-        released_before,
-        None,
-        decision_states=decision_states,
-        release_states=release_states,
-    )
+    scene_clause, params = _filter_clause(missing_only, None, criteria)
     performer_clause = ""
     for term in search.terms(q):
         like = "%" + term + "%"

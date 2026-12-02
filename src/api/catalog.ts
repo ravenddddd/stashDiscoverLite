@@ -28,19 +28,15 @@ export interface CatalogScenesQuery {
   tag_ids?: string[];
   /** Only rows of the performers/studios the reader follows. */
   subscribedOnly?: boolean;
-  /** The filter dialog's criteria, keyed by type (a stored-rows filter). */
+  /**
+   * The list's whole filter: the dialog's criteria plus the release window,
+   * the scene state and the cache scope (see `ui/scene-filter/criteria`).
+   */
   criteria?: Record<string, unknown>;
   /** Releases on or after this day. */
   since?: string;
-  /** Drop rows dated after today, and rows with no date. */
-  releasedOnly?: boolean;
   /** Stored rows the library already owns are skipped. */
   missingOnly?: boolean;
-  includeIgnored?: boolean;
-  onlyWanted?: boolean;
-  onlyIgnored?: boolean;
-  /** The "normal" half of the tri-state filter: drop wanted rows. */
-  excludeWanted?: boolean;
   /** date (default), marked, duration, studio or code. */
   sort?: string;
   /** asc or desc (default). */
@@ -82,12 +78,7 @@ export async function catalogScenes(
       tag_ids: query.tag_ids,
       subscribed_only: query.subscribedOnly === true,
       since: query.since,
-      released_only: query.releasedOnly === true,
       missing_only: query.missingOnly === true,
-      include_ignored: query.includeIgnored === true,
-      only_wanted: query.onlyWanted === true,
-      only_ignored: query.onlyIgnored === true,
-      exclude_wanted: query.excludeWanted === true,
       sort: query.sort,
       direction: query.direction,
       seed: query.seed,
@@ -106,15 +97,7 @@ export interface CatalogStreamQuery {
   stream: string;
   offset?: number;
   limit?: number;
-  includeUpcoming?: boolean;
   missingOnly?: boolean;
-  /** Read the stored rows only; no source walk or head refresh. */
-  cachedOnly?: boolean;
-  includeIgnored?: boolean;
-  onlyWanted?: boolean;
-  onlyIgnored?: boolean;
-  /** The "normal" half of the tri-state filter: drop wanted rows. */
-  excludeWanted?: boolean;
   /** A stored-rows order (`cachedOnly` reads only); date is the default. */
   sort?: string;
   direction?: "asc" | "desc";
@@ -215,13 +198,7 @@ export async function catalogStream(
       stream: query.stream,
       offset: query.offset,
       limit: query.limit,
-      include_upcoming: query.includeUpcoming === true,
       missing_only: query.missingOnly === true,
-      cached_only: query.cachedOnly === true,
-      include_ignored: query.includeIgnored === true,
-      only_wanted: query.onlyWanted === true,
-      only_ignored: query.onlyIgnored === true,
-      exclude_wanted: query.excludeWanted === true,
       sort: query.sort,
       direction: query.direction,
       seed: query.seed,

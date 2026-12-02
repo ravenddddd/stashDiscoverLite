@@ -20,7 +20,6 @@ import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import {
   effectiveSceneState,
   type SceneStateFilter,
-  sceneStateQuery,
 } from "@/config/scene-state";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { recentCutoffDate } from "@/lib/dates";
@@ -215,8 +214,6 @@ export function useEntityWorks(input: {
               ? { studio: target }
               : { tag: target }),
           missingOnly: true,
-          ...sceneStateQuery(sceneState),
-          releasedOnly: !includeUpcoming,
           q: query || undefined,
           criteria,
           limit: 0,

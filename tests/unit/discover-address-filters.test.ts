@@ -31,28 +31,30 @@ beforeEach(() => {
 });
 
 describe("applyAddressFilters", () => {
-  it("reads the cache and list-source layers", () => {
+  it("reads the list-source layer", () => {
     const changed = applyAddressFilters(
       "subscribed",
-      "?cached=1&endpoint=https%3A%2F%2Fbox.test%2Fgraphql"
+      "?endpoint=https%3A%2F%2Fbox.test%2Fgraphql"
     );
 
-    expect(pageState.cacheOnly).toBe(true);
     expect(pageState.sourceEndpoint).toBe("https://box.test/graphql");
-    expect(changed.cacheOnlyChanged).toBe(true);
     expect(changed.sourceChanged).toBe(true);
   });
 
   it("reports a layer the next address drops", () => {
-    pageState.cacheOnly = true;
     pageState.sourceEndpoint = "https://a.test/graphql";
 
     const changed = applyAddressFilters("subscribed", "");
 
-    expect(pageState.cacheOnly).toBeNull();
     expect(pageState.sourceEndpoint).toBeNull();
-    expect(changed.cacheOnlyChanged).toBe(true);
     expect(changed.sourceChanged).toBe(true);
+  });
+
+  it("does not read the retired cache parameter", () => {
+    // The cache scope is a criterion now; a stale `cached=` is not read.
+    pageState.cacheOnly = null;
+    applyAddressFilters("subscribed", "?cached=1");
+    expect(pageState.cacheOnly).toBeNull();
   });
 
   it("still applies the other page layers", () => {

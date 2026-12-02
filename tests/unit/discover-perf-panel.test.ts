@@ -164,7 +164,13 @@ describe("renderPerfFilter", () => {
     expect(content.querySelectorAll(".scene-card")).toHaveLength(1);
     // Discover is "missing only", and unreleased rows follow the setting.
     expect(catalogScenes).toHaveBeenCalledWith(
-      expect.objectContaining({ missingOnly: true, releasedOnly: true })
+      expect.objectContaining({
+        missingOnly: true,
+        criteria: expect.objectContaining({
+          released: { value: ["released"], modifier: "INCLUDES" },
+          scene_state: { value: ["normal"], modifier: "INCLUDES" },
+        }),
+      })
     );
   });
 
@@ -177,9 +183,12 @@ describe("renderPerfFilter", () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(catalogScenes).toHaveBeenCalledWith(
-      expect.objectContaining({ missingOnly: true, releasedOnly: false })
-    );
+    const criteria = catalogScenes.mock.calls[0]?.[0]?.criteria as Record<
+      string,
+      { value: string[] }
+    >;
+    expect(criteria.released?.value).toEqual(["released", "upcoming"]);
+    expect(criteria.scene_state?.value).toEqual(["normal"]);
   });
 
   it("spins in the panel until the profile is in", () => {

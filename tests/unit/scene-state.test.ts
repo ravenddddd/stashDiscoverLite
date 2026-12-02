@@ -4,9 +4,7 @@ import {
   defaultSceneState,
   effectiveSceneState,
   nextSceneState,
-  resolveSceneState,
   sceneStateFromSearch,
-  sceneStateQuery,
   sessionSceneState,
   setSessionSceneState,
   withSceneStateParam,
@@ -60,13 +58,6 @@ describe("the tri-state scene filter", () => {
     expect(effectiveSceneState(null, settings)).toBe("ignored");
   });
 
-  it("resolves from an address too", () => {
-    expect(resolveSceneState({ sceneState: "wanted" }, "?p=2")).toBe("wanted");
-    expect(resolveSceneState({ sceneState: "wanted" }, "?state=normal")).toBe(
-      "normal"
-    );
-  });
-
   it("cycles normal → wanted → ignored → normal", () => {
     expect(nextSceneState("normal")).toBe("wanted");
     expect(nextSceneState("wanted")).toBe("ignored");
@@ -88,14 +79,5 @@ describe("the tri-state scene filter", () => {
     expect(withSceneStateParam("/x#top", "ignored")).toBe(
       "/x?state=ignored#top"
     );
-  });
-
-  it("turns a state into the read's flags", () => {
-    expect(sceneStateQuery("normal")).toEqual({ excludeWanted: true });
-    expect(sceneStateQuery("wanted")).toEqual({ onlyWanted: true });
-    expect(sceneStateQuery("ignored")).toEqual({
-      onlyIgnored: true,
-      includeIgnored: true,
-    });
   });
 });

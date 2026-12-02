@@ -31,6 +31,8 @@ const defaultSortBy = "date";
 export const RELEASED_VALUES = ["released", "upcoming"] as const;
 /** The reader's scene state as a set: normal, wanted or ignored. */
 export const SCENE_STATE_VALUES = ["normal", "wanted", "ignored"] as const;
+/** The data scope: the stored rows only. Absent means the source may fill. */
+export const CACHE_VALUES = ["cached"] as const;
 
 /**
  * The release window and the scene state are criteria on every list, not
@@ -48,6 +50,18 @@ export const ReleasedCriterionOption = new ModifierCriterionOption({
     released: "released.released",
     upcoming: "released.upcoming",
   },
+  makeCriterion: (option) =>
+    new MultiStringCriterion(option as ModifierCriterionOption),
+});
+
+export const CacheCriterionOption = new ModifierCriterionOption({
+  messageID: "dp.filter.cache",
+  ownLabel: "dp.filter.cache",
+  type: "cache",
+  modifierOptions: [CriterionModifier.Includes],
+  defaultModifier: CriterionModifier.Includes,
+  options: [...CACHE_VALUES],
+  optionLabels: { cached: "dp.cache.on" },
   makeCriterion: (option) =>
     new MultiStringCriterion(option as ModifierCriterionOption),
 });
@@ -134,4 +148,5 @@ export const FilmListFilterOptions = new ListFilterOptions(defaultSortBy, [
   ...criterionOptions,
   ReleasedCriterionOption,
   SceneStateCriterionOption,
+  CacheCriterionOption,
 ]);

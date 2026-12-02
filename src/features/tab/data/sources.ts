@@ -7,7 +7,6 @@
  * this module only drops the reader's own ignored scenes.
  */
 import { catalogScenes } from "@/api/catalog";
-import { sceneStateQuery } from "@/config/scene-state";
 import { prefetchImages } from "@/lib/image-cache";
 import { sortMissingScenes } from "@/data/scenes";
 import { sortNeedsCache } from "@/config/sort";
@@ -44,9 +43,24 @@ export function tabSortImplied(): boolean {
  * is a handful of plain objects, and keeping a live model in the session
  * would give the tab two sources of truth for the same filter.
  */
-export function tabCriteria(): Record<string, unknown> | undefined {
+export function tabCriteria(): Record<string, unknown> {
   const filter = filterFromPage({ criteria: _state.criteria });
-  return filter.criteria.length ? filter.makeFilter() : undefined;
+  const criteria: Record<string, unknown> =
+    filter.criteria.length > 0 ? filter.makeFilter() : {};
+  // The list's own window, state and scope are criteria on the wire: the
+  // server reads them before it pages, and the dialog's criteria ride along.
+  criteria.released = {
+    value: _state.releasedOnly ? ["released"] : ["released", "upcoming"],
+    modifier: "INCLUDES",
+  };
+  criteria.scene_state = {
+    value: [_state.sceneState],
+    modifier: "INCLUDES",
+  };
+  if (tabCacheOnly()) {
+    criteria.cache = { value: ["cached"], modifier: "INCLUDES" };
+  }
+  return criteria;
 }
 
 /**
@@ -333,8 +347,6 @@ export async function loadTabAll(): Promise<boolean> {
       found.stashIds
     ),
     missingOnly: true,
-    ...sceneStateQuery(_state.sceneState),
-    releasedOnly: _state.releasedOnly,
     q: _state.searchQuery || undefined,
     // The dialog's criteria are part of the list: the page read that just
     // completed was the filtered one, and reading the whole list without them

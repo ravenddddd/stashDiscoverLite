@@ -88,6 +88,7 @@
   "dp.download.previewTags": "{n} 個標籤",
   "dp.download.previewActions": "入庫時",
   "dp.filter.library": "庫內狀態",
+  "dp.filter.cache": "快取",
   "dp.filter.missing": "未入庫",
   "dp.filter.owned": "已入庫",
   "dp.filter.notInLibrary": "不在庫中",

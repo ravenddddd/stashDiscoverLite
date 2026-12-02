@@ -569,10 +569,17 @@ def _hot(conn, payload, plugin_dir, stash):
         (),
         q=payload.get("q"),
         missing_only=False,
-        decision=None,
-        decision_states=decision_states,
-        release_states=release_states,
-        released_before=None,
+        # The same two lists the catalog read takes, as criteria.
+        criteria={
+            "released": {
+                "value": release_states,
+                "modifier": "INCLUDES",
+            },
+            "scene_state": {
+                "value": decision_states,
+                "modifier": "INCLUDES",
+            },
+        },
     )
     performers = []
     # The ranking row does not carry aliases; the aliases criterion reads

@@ -62,3 +62,16 @@ export function setSceneStateValues(
 ): ListFilterModel {
   return setMultiValues(model, "scene_state", values);
 }
+
+/** Whether the model asks for the stored rows only. */
+export function cachedOnlyOf(model: ListFilterModel): boolean {
+  return multiValuesOf(model, "cache").includes("cached");
+}
+
+/** The model with the cache-only criterion set, or removed when off. */
+export function setCachedOnly(
+  model: ListFilterModel,
+  cached: boolean
+): ListFilterModel {
+  return setMultiValues(model, "cache", cached ? ["cached"] : []);
+}
