@@ -830,6 +830,8 @@ export interface PerformersListData {
     newest: string;
     state: "subscribed" | "ignored" | null;
     inLibrary: boolean;
+    /** `hot`: the performer's place in the stored ranking. */
+    rank: number | null;
     /** `co`: who this performer co-stars with, by shared scene count. */
     coWith: Array<{ id: string; name: string; count: number }>;
   }>;
@@ -881,6 +883,7 @@ function performersResult(
           ? row.state
           : null,
       inLibrary: row.in_library === true,
+      rank: typeof row.rank === "number" && row.rank > 0 ? row.rank : null,
       coWith: Array.isArray(row.co_with)
         ? row.co_with.map((entry) => ({
             id: String(entry.id || ""),
@@ -908,9 +911,6 @@ export function getPerformersData(
   opts = opts || {};
   return resolveBase().then((base) => {
     const mode = pageState.perfSource;
-    if (mode !== "local" && mode !== "co") {
-      throw new Error("performers.list does not serve " + mode);
-    }
     const offset = Math.max(0, toInt(opts.offset));
     const limit = Math.max(1, toInt(opts.limit) || DISCOVER_FILM_LIMIT);
     return performerList({
@@ -923,12 +923,33 @@ export function getPerformersData(
       q: opts.q || undefined,
       includeUpcoming: base.includeUpcoming,
       sceneState: base.sceneState,
-      includeLibrary: mode === "co" ? includeLibraryOf(base) : undefined,
+      includeLibrary: mode === "local" ? undefined : includeLibraryOf(base),
     }).then((result) => performersResult(base, result));
   });
 }
 
 const CO_STARS_MODE: PerformerListMode = "co";
+const HOT_STARS_MODE: PerformerListMode = "hot";
+
+/** A small ranking window for the overview's module. */
+export function getHotStarsData(
+  opts: DatasetOptions = {}
+): Promise<PerformersListData> {
+  opts = opts || {};
+  return resolveBase().then((base) => {
+    const limit = Math.max(1, toInt(opts.limit) || 60);
+    return performerList({
+      endpoint: base.source.endpoint,
+      mode: HOT_STARS_MODE,
+      offset: 0,
+      limit,
+      q: opts.q || undefined,
+      includeUpcoming: base.includeUpcoming,
+      sceneState: base.sceneState,
+      includeLibrary: includeLibraryOf(base),
+    }).then((result) => performersResult(base, result));
+  });
+}
 
 /** A small co-star window for the overview's module. */
 export function getCoStarsData(

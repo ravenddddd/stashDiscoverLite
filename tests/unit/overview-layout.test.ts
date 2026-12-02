@@ -89,7 +89,7 @@ describe("overviewDataKeys", () => {
       "newest",
       "trending",
       "coStars",
-      "trendingPerf",
+      "hotStars",
     ]);
     expect(overviewDataKeys("[]")).toEqual([]);
   });

@@ -1057,15 +1057,21 @@ def cached_performers(conn, payload, plugin_dir=None):
         params.extend([like, like])
     where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
     limit = payload.get("limit", 2000)
-    if not isinstance(limit, int) or limit <= 0:
+    if not isinstance(limit, int):
         limit = 2000
-    limit = min(limit, 5000)
-    rows = conn.execute(
+    if limit <= 0:
+        # A caller that wants the whole list (the paged performers read)
+        # asks for 0; the wire default stays a bounded page.
+        limit = None
+    else:
+        limit = min(limit, 5000)
+    sql = (
         "SELECT sp.box_performer_id, COALESCE(bp.name, ''),"
         " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
         " COALESCE(bp.birth_date, ''), COALESCE(bp.country, ''),"
         " COALESCE(f.rel_path, ''),"
-        " COUNT(DISTINCT sp.box_scene_id) AS scene_count"
+        " COUNT(DISTINCT sp.box_scene_id) AS scene_count,"
+        " MAX(s.release_date)"
         " FROM scenes s"
         " JOIN scene_performers sp"
         "   ON sp.endpoint = s.endpoint"
@@ -1078,9 +1084,11 @@ def cached_performers(conn, payload, plugin_dir=None):
         + " GROUP BY sp.box_performer_id, bp.name, bp.image, bp.gender,"
         " bp.birth_date, bp.country, f.rel_path"
         " ORDER BY scene_count DESC, bp.name COLLATE NOCASE ASC"
-        " LIMIT ?",
-        [*params, limit],
-    ).fetchall()
+    )
+    if limit is None:
+        rows = conn.execute(sql, params).fetchall()
+    else:
+        rows = conn.execute(sql + " LIMIT ?", [*params, limit]).fetchall()
     performers = [
         {
             "id": row[0],
@@ -1091,6 +1099,7 @@ def cached_performers(conn, payload, plugin_dir=None):
             "country": row[5],
             "image_local": row[6],
             "scene_count": int(row[7]),
+            "newest": row[8] or "",
         }
         for row in rows
     ]

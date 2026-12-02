@@ -11,14 +11,13 @@ import { t } from "@/lib/i18n";
 import { toast } from "@/ui/toast";
 import {
   getCachedData,
-  getCachedPerformers,
   getCoStarsData,
   getDiscoverData,
+  getHotStarsData,
   getLatestData,
   getPerformersData,
   getSourceSearch,
   getTrendingData,
-  getTrendingPerformers,
 } from "./data/datasets";
 import {
   MAX_STREAM_PAGE_SIZE,
@@ -61,16 +60,14 @@ const DATASETS: Record<string, Dataset> = {
     getLatestData(options) as unknown as Promise<DatasetResult>,
   trending: (options) =>
     getTrendingData(options) as unknown as Promise<DatasetResult>,
-  trendingPerf: (options) =>
-    getTrendingPerformers(options) as unknown as Promise<DatasetResult>,
-  cachedPerf: (options) =>
-    getCachedPerformers(options) as unknown as Promise<DatasetResult>,
   cached: (options) =>
     getCachedData(options) as unknown as Promise<DatasetResult>,
   performers: (options) =>
     getPerformersData(options) as unknown as Promise<DatasetResult>,
   coStars: (options) =>
     getCoStarsData(options) as unknown as Promise<DatasetResult>,
+  hotStars: (options) =>
+    getHotStarsData(options) as unknown as Promise<DatasetResult>,
   // Read only when the reader submits a term (`submitSearch`), never when the
   // view opens: `viewDataKeys("search")` names no dataset.
   search: (options) =>
@@ -359,11 +356,8 @@ export function viewDataKeys(view: string): string[] {
     // The local list is aggregated and paged by the store; the other modes
     // still derive from the subscribed scenes in the browser.
     case "performers":
-      // The local and co-star lists are aggregated and paged by the store;
-      // the trending and cached lists still derive their cards here.
-      return state.perfSource === "local" || state.perfSource === "co"
-        ? ["performers"]
-        : ["subscribed", "trendingPerf", "cachedPerf"];
+      // Every performers list is aggregated and paged by the store.
+      return ["performers"];
     case "perfFilter":
       return ["subscribed"];
     case "studioFilter":

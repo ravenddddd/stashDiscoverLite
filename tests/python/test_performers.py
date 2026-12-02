@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.ops import performers as performer_ops  # noqa: E402
-from backend.store import catalog, db, schema  # noqa: E402
+from backend.store import catalog, db, schema, trend  # noqa: E402
 
 ENDPOINT = "https://javstash.org/graphql"
 BOXES = [{"name": "JavStash", "endpoint": ENDPOINT, "api_key": "k"}]
@@ -370,6 +370,81 @@ class PerformerListTest(unittest.TestCase):
             result["performers"][0]["image"],
             "https://javstash.org/images/two.jpg",
         )
+
+    def test_hot_ranks_the_ranking_by_coverage(self):
+        self.upsert(
+            scene("s1", days_ago(10), ["p1"]),
+            scene("s2", days_ago(9), ["p1", "p2"]),
+            scene("s3", days_ago(8), ["p2", "p3"]),
+        )
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            trend.replace(
+                conn,
+                ENDPOINT,
+                [("s1", 1), ("s2", 2), ("s3", 3)],
+            )
+        finally:
+            conn.close()
+        stash = FakeStash()
+        result = self.run_op({"mode": "hot"}, stash)
+        rows = result["performers"]
+        self.assertEqual([row["id"] for row in rows], ["p1", "p2", "p3"])
+        self.assertEqual([row["rank"] for row in rows], [1, 2, 3])
+        self.assertEqual([row["scene_count"] for row in rows], [2, 2, 1])
+        # The rank is the ranking's place, not the sorted position.
+        names = self.run_op(
+            {"mode": "hot", "sort": "name", "direction": "asc"}, stash
+        )
+        by_id = {row["id"]: row["rank"] for row in names["performers"]}
+        self.assertEqual(by_id, {"p1": 1, "p2": 2, "p3": 3})
+        page = self.run_op({"mode": "hot", "limit": 1, "offset": 1}, stash)
+        self.assertEqual(page["performers"][0]["id"], "p2")
+        self.assertEqual(page["total"], 3)
+
+    def test_hot_excludes_library_performers_unless_asked(self):
+        self.upsert(
+            scene("s1", days_ago(10), ["p1", "p2"]),
+            scene("s2", days_ago(9), ["p2"]),
+        )
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            trend.replace(conn, ENDPOINT, [("s1", 1), ("s2", 2)])
+        finally:
+            conn.close()
+        path = pathlib.Path(self.dir) / "stash-go.sqlite"
+        write_stash_performers(path, [("2", True, ENDPOINT, "p2")])
+        stash = FakeStash(db_path=str(path))
+        result = self.run_op({"mode": "hot"}, stash)
+        self.assertEqual([row["id"] for row in result["performers"]], ["p1"])
+        all_rows = self.run_op({"mode": "hot", "include_library": True}, stash)
+        by_id = {row["id"]: row for row in all_rows["performers"]}
+        self.assertEqual(set(by_id), {"p1", "p2"})
+        self.assertTrue(by_id["p2"]["in_library"])
+        self.assertTrue(by_id["p2"]["favorite"])
+        # The excluded row does not take a rank with it.
+        self.assertEqual(by_id["p2"]["rank"], 1)
+
+    def test_cached_performers_by_stored_scene_count(self):
+        self.upsert(
+            scene("s1", days_ago(10), ["p1", "p2"]),
+            scene("s2", days_ago(9), ["p2"]),
+            scene("s3", days_ago(8), ["p1"]),
+        )
+        result = self.run_op({"mode": "cached"}, FakeStash())
+        rows = result["performers"]
+        self.assertEqual([row["id"] for row in rows], ["p1", "p2"])
+        self.assertEqual([row["scene_count"] for row in rows], [2, 2])
+        self.assertEqual(rows[0]["newest"], days_ago(8))
+        # The search narrows the name, and paging slices the ordered list.
+        self.assertEqual(
+            self.run_op({"mode": "cached", "q": "p2"}, FakeStash())[
+                "performers"
+            ][0]["id"],
+            "p2",
+        )
+        page = self.run_op({"mode": "cached", "limit": 1}, FakeStash())
+        self.assertEqual(page["total"], 2)
 
     def test_unknown_mode_is_an_error(self):
         with self.assertRaises(ValueError):

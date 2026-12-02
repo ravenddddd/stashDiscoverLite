@@ -36,6 +36,7 @@ function localRow(overrides: Record<string, unknown> = {}) {
     newest: "2026-01-02",
     state: "subscribed",
     inLibrary: true,
+    rank: null,
     ...overrides,
   };
 }
@@ -215,8 +216,13 @@ describe("renderPerformers", () => {
   it("explains a source with no trending list", () => {
     pageState.perfSource = "hot";
     pageState.d = {
-      subscribed: latest,
-      trendingPerf: { performers: [], degraded: true },
+      performers: {
+        source: { endpoint: "https://javstash.org/graphql" },
+        performers: [],
+        total: 0,
+        offset: 0,
+        limit: 40,
+      },
     };
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.textContent).toContain("no trending performers list");
@@ -246,17 +252,20 @@ describe("renderPerformers", () => {
   it("shows the country of a trending performer", () => {
     pageState.perfSource = "hot";
     pageState.d = {
-      subscribed: latest,
-      trendingPerf: {
+      performers: {
+        source: { endpoint: "https://javstash.org/graphql" },
         performers: [
-          {
-            stashId: "h1",
+          localRow({
+            id: "h1",
             name: "H",
-            image: "https://box.example/h1.jpg",
             country: "JP",
             sceneCount: 3,
-          },
+            rank: 1,
+          }),
         ],
+        total: 1,
+        offset: 0,
+        limit: 40,
       },
     };
     const content = renderTree(React.createElement(PerformersView)).container;
@@ -269,19 +278,22 @@ describe("renderPerformers", () => {
 
   it("uses the cached photo for a trending performer", () => {
     pageState.perfSource = "hot";
-    const image = "https://box.example/h1.jpg";
     pageState.d = {
-      subscribed: latest,
-      trendingPerf: {
+      performers: {
+        source: { endpoint: "https://javstash.org/graphql" },
         performers: [
-          {
-            stashId: "h1",
+          localRow({
+            id: "h1",
             name: "H",
-            image,
+            image: "https://box.example/h1.jpg",
             imageLocal: "cache/h1.jpg",
             sceneCount: 3,
-          },
+            rank: 1,
+          }),
         ],
+        total: 1,
+        offset: 0,
+        limit: 40,
       },
     };
     const content = renderTree(React.createElement(PerformersView)).container;
@@ -293,18 +305,15 @@ describe("renderPerformers", () => {
     );
   });
 
-  it("shows the loading panel while a needed dataset is missing", () => {
+  it("shows the loading panel while the list is missing", () => {
     pageState.perfSource = "hot";
-    pageState.d = { subscribed: latest };
+    pageState.d = {};
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.querySelector(".sdl-dp-state")).not.toBeNull();
   });
 
   it("draws the discovery filters", () => {
-    pageState.d = {
-      subscribed: latest,
-      trendingPerf: { performers: [] },
-    };
+    pageState.d = {};
     const content = renderTree(React.createElement(PerformersView)).container;
     const gender = content.querySelector(
       "[data-sdl-perf-gender]"
@@ -323,10 +332,7 @@ describe("renderPerformers", () => {
 
   it("locks the library switch on the local list", () => {
     pageState.perfSource = "local";
-    pageState.d = {
-      subscribed: latest,
-      trendingPerf: { performers: [] },
-    };
+    pageState.d = {};
     const content = renderTree(React.createElement(PerformersView)).container;
     const lib = content.querySelector(
       "[data-sdl-perf-lib]"
@@ -373,22 +379,26 @@ describe("renderPerformers", () => {
     expect(card?.querySelector('[title="Not in library"]')).toBeNull();
   });
 
-  it("lists the performers the cached scenes carry", () => {
+  it("draws the cached performers the store answered", () => {
     pageState.perfSource = "cached";
     pageState.d = {
-      subscribed: latest,
-      cachedPerf: {
+      performers: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [
-          { stashId: "c1", name: "C1", gender: "FEMALE", sceneCount: 3 },
-          { stashId: "p1", name: "P1", gender: "FEMALE", sceneCount: 2 },
+          localRow({
+            id: "c1",
+            name: "C1",
+            sceneCount: 3,
+            imageLocal: "",
+          }),
         ],
+        total: 1,
+        offset: 0,
+        limit: 40,
       },
     };
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.textContent).toContain("C1");
-    // p1 is in the linked library and the library switch is off.
-    expect(content.textContent).not.toContain("P1");
     const count = content.querySelector("a.scene-count") as HTMLElement;
     expect(count?.textContent).toBe("3");
     expect(
@@ -396,51 +406,65 @@ describe("renderPerformers", () => {
     ).toContain("/plugins/stashDiscoverLite/performer/c1");
   });
 
-  it("adds library performers to the cached list when asked", () => {
+  it("keeps a library cached performer out of the cloud", () => {
     pageState.perfSource = "cached";
-    pageState.perfLib = true;
     pageState.d = {
-      subscribed: latest,
-      cachedPerf: {
+      performers: {
         source: { endpoint: "https://javstash.org/graphql" },
-        performers: [
-          { stashId: "p1", name: "P1", gender: "FEMALE", sceneCount: 2 },
-        ],
+        performers: [localRow({ id: "p1", name: "P1", inLibrary: true })],
+        total: 1,
+        offset: 0,
+        limit: 40,
       },
     };
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.textContent).toContain("P1");
+    const card = [...content.querySelectorAll(".performer-card")].find((node) =>
+      node.textContent?.includes("P1")
+    );
+    expect(card?.querySelector('[title="Not in library"]')).toBeNull();
   });
 
-  it("narrows the trending list by gender and renumbers the rank", () => {
+  it("narrows the trending list by gender and keeps the store's ranks", () => {
     pageState.perfSource = "hot";
     pageState.perfGender = "female";
     pageState.d = {
-      subscribed: { linked: [], actorsWithNew: [] },
-      trendingPerf: {
+      performers: {
+        source: { endpoint: "https://javstash.org/graphql" },
         performers: [
-          {
-            stashId: "h1",
+          localRow({
+            id: "h1",
             name: "F1",
             gender: "FEMALE",
             sceneCount: 3,
-          },
-          { stashId: "h2", name: "M1", gender: "MALE", sceneCount: 2 },
-          {
-            stashId: "h3",
+            rank: 1,
+          }),
+          localRow({
+            id: "h2",
+            name: "M1",
+            gender: "MALE",
+            sceneCount: 2,
+            rank: 2,
+          }),
+          localRow({
+            id: "h3",
             name: "F2",
             gender: "FEMALE",
             sceneCount: 1,
-          },
+            rank: 3,
+          }),
         ],
+        total: 3,
+        offset: 0,
+        limit: 40,
       },
     };
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.textContent).toContain("F1");
     expect(content.textContent).toContain("F2");
     expect(content.textContent).not.toContain("M1");
-    // The ranks are the filtered list's positions, not gaps.
+    // The store's ranking place stays with the row; hiding M1 leaves a gap.
     expect(content.textContent).toContain("#1");
-    expect(content.textContent).toContain("#2");
+    expect(content.textContent).toContain("#3");
   });
 });

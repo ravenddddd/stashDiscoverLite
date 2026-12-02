@@ -791,8 +791,25 @@ describe("getPerformersData", () => {
     });
   });
 
-  it("refuses a mode the store does not serve yet", async () => {
+  it("asks the store for the ranking window with the library switch", async () => {
     pageState.perfSource = "hot";
-    await expect(getPerformersData({})).rejects.toThrow("does not serve");
+    performerList.mockResolvedValue({
+      endpoint: box.endpoint,
+      mode: "hot",
+      performers: [],
+      total: 0,
+      offset: 0,
+      limit: 40,
+    });
+
+    await getPerformersData({ limit: 40 });
+
+    expect(performerList).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mode: "hot",
+        limit: 40,
+        includeLibrary: false,
+      })
+    );
   });
 });

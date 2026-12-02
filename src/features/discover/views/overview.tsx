@@ -16,11 +16,6 @@ import { appUrl, discoverPerformerPath } from "@/lib/url";
 import { noteImage } from "@/lib/image-cache";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
-import {
-  defaultPerformerFilter,
-  genderMatches,
-  type PerformerFilter,
-} from "@/config/performer-filter";
 import type { PerformersListData } from "../data/datasets";
 import {
   OVERVIEW_LABEL,
@@ -157,11 +152,6 @@ interface NewestData {
 
 interface TrendingData {
   items?: Array<{ hasLocalPerformer?: boolean }>;
-}
-
-interface TrendingPerfData {
-  performers?: unknown[];
-  degraded?: boolean;
 }
 
 /** A section's "more": a real address, and the page's own view switch. */
@@ -457,31 +447,51 @@ function CoStarPerformers(props: { rows: number }): unknown {
   );
 }
 
-/** The source's own trending performers. */
+/** The source's own trending performers, as the store ranked them. */
 function TrendingPerformers(props: { rows: number }): unknown {
-  const settings = usePluginSettings();
-  const data = state.d.trendingPerf as TrendingPerfData | undefined;
-  const filter = defaultPerformerFilter(settings);
+  const data = state.d.hotStars as PerformersListData | undefined;
   let body: unknown;
   if (!data) {
     body = <StateBox kind="loading" />;
   } else {
-    const cards = trendingPerfCards({
-      limit: prefetchLimit(props.rows),
-      includeLibrary: filter.lib,
-      gender: filter,
-    });
+    const cards: MiniCardOptions[] = data.performers
+      .slice(0, prefetchLimit(props.rows))
+      .map((row) => {
+        noteImage(row.image, row.imageLocal);
+        return {
+          name: row.name,
+          image: row.image ?? undefined,
+          stashId: row.id,
+          href: appUrl(discoverPerformerPath(row.id, data.source.endpoint)),
+          gender: row.gender,
+          birthDate: row.birthDate,
+          country: row.country,
+          badge: row.rank
+            ? t("dp.overview.rank", { rank: row.rank })
+            : undefined,
+          badgeTone: "rank" as const,
+          sceneCount: row.sceneCount,
+          sceneCountTitle: t("dp.card.trendingScenes", {
+            n: row.sceneCount,
+          }),
+          inLibrary: row.inLibrary,
+          onOpen: () => {
+            pageActions().openPerformer({
+              src: "hot",
+              endpoint: data.source.endpoint,
+              stashId: row.id,
+              name: row.name,
+              image: row.image ?? undefined,
+              sceneCount: row.sceneCount,
+              rank: row.rank ?? undefined,
+            });
+          },
+        };
+      });
     body = cards.length ? (
       <MiniGrid rows={props.rows} cards={cards} />
     ) : (
-      <StateBox
-        kind="empty"
-        message={
-          data.degraded
-            ? t("dp.overview.empty.noTrendingList")
-            : t("dp.overview.empty.noHotPerformers")
-        }
-      />
+      <StateBox kind="empty" message={t("dp.overview.empty.noHotPerformers")} />
     );
   }
   return (
@@ -543,83 +553,3 @@ function retryDataset(key: string): void {
 }
 
 // ─── Co-stars and trending performers ─────────────────────────────────────
-
-/**
- * The trending performers, as card props.
- *
- * The rank is the position in the filtered list, so a hidden library
- * performer or a gender the reader filtered out does not leave a gap. The
- * overview passes the saved defaults; the performers page its page layer.
- */
-export function trendingPerfCards(options: {
-  limit?: number | null;
-  includeLibrary?: boolean;
-  gender?: PerformerFilter;
-}): MiniCardOptions[] {
-  const latest = state.d.subscribed as
-    | { linked?: Array<{ stashId: string }> }
-    | undefined;
-  const trendingPerf = state.d.trendingPerf as
-    | {
-        source?: { endpoint?: string };
-        performers?: Array<{
-          stashId: string;
-          name?: string;
-          image?: string;
-          imageLocal?: string | null;
-          gender?: string | null;
-          birthDate?: string | null;
-          country?: string | null;
-          sceneCount?: number;
-        }>;
-      }
-    | undefined;
-  if (!trendingPerf || !latest) return [];
-  const library: Record<string, true> = {};
-  for (const performer of latest.linked || []) {
-    library[String(performer.stashId)] = true;
-  }
-  const out: MiniCardOptions[] = [];
-  for (const performer of trendingPerf.performers || []) {
-    const inLibrary = !!library[String(performer.stashId)];
-    if (inLibrary && !options.includeLibrary) continue;
-    if (options.gender && !genderMatches(performer.gender, options.gender)) {
-      continue;
-    }
-    if (options.limit != null && out.length >= options.limit) break;
-    const rank = out.length + 1;
-    // The ranking read carries the cached file too, so a photo the plugin
-    // already downloaded is used instead of the source URL.
-    noteImage(performer.image, performer.imageLocal);
-    out.push({
-      name: performer.name,
-      image: performer.image,
-      stashId: performer.stashId,
-      href: appUrl(
-        discoverPerformerPath(performer.stashId, trendingPerf.source?.endpoint)
-      ),
-      gender: performer.gender,
-      birthDate: performer.birthDate,
-      country: performer.country,
-      badge: t("dp.overview.rank", { rank }),
-      badgeTone: "rank",
-      sceneCount: performer.sceneCount,
-      sceneCountTitle: t("dp.card.trendingScenes", {
-        n: performer.sceneCount || 0,
-      }),
-      inLibrary: inLibrary,
-      onOpen: () => {
-        pageActions().openPerformer({
-          src: "hot",
-          endpoint: trendingPerf.source?.endpoint,
-          stashId: performer.stashId,
-          name: performer.name,
-          image: performer.image,
-          sceneCount: performer.sceneCount,
-          rank,
-        });
-      },
-    });
-  }
-  return out;
-}

@@ -64,7 +64,7 @@ const DATASETS: Record<OverviewType, readonly string[]> = {
   "scene.trending": ["trending"],
   "performer.recent": ["subscribed"],
   "performer.costars": ["coStars"],
-  "performer.trending": ["trendingPerf"],
+  "performer.trending": ["hotStars"],
 };
 
 /** Every dataset any module can need, in the order a read wants them. */
@@ -73,7 +73,7 @@ const DATASET_ORDER = [
   "newest",
   "trending",
   "coStars",
-  "trendingPerf",
+  "hotStars",
 ];
 
 export const MIN_ROWS = 1;

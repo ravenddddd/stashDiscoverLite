@@ -10,6 +10,7 @@ reader follows that have new works in the recent window. The ranking
 here; until then they are their own ops.
 """
 
+import datetime
 import re
 
 from ..core import settings as settings_service
@@ -287,6 +288,101 @@ def _co(conn, payload, plugin_dir, stash):
     return performers
 
 
+def _hot(conn, payload, plugin_dir, stash):
+    """The stored ranking's performers, by how much of it they carry."""
+    from ..store import performer_links, trend
+    from . import links as link_ops
+    from . import streams as stream_ops
+
+    endpoint = fields.part(payload, "endpoint")
+    link_ops.refresh(conn, None, plugin_dir, stash=stash)
+    library = performer_links.listing(conn, endpoint)
+    released_before = (
+        None
+        if payload.get("include_upcoming") is True
+        else datetime.date.today().isoformat()
+    )
+    rows = trend.performers(
+        conn,
+        endpoint,
+        5000,
+        (),
+        q=payload.get("q"),
+        missing_only=False,
+        decision=stream_ops.decision_mode(payload),
+        released_before=released_before,
+    )
+    include_library = payload.get("include_library") is True
+    performers = []
+    # The rank is the performer's place in the ranking, taken before the
+    # toolbar's sort and the page: a name order must not renumber the list.
+    rank = 0
+    for entry in rows:
+        link = library.get(entry["id"])
+        if link and not include_library:
+            continue
+        rank += 1
+        performers.append(
+            {
+                "id": entry["id"],
+                "local_id": (link or {}).get("local_id", ""),
+                "name": entry["name"],
+                "image": fields.image_url(entry["image"], endpoint),
+                "image_local": entry.get("image_local", "") or "",
+                "favorite": bool((link or {}).get("favorite")),
+                "gender": entry["gender"] or None,
+                "birth_date": entry["birth_date"] or None,
+                "country": entry["country"] or None,
+                "scene_count": int(entry["scene_count"]),
+                "image_count": 0,
+                "newest": entry.get("newest") or "",
+                "state": None,
+                "in_library": bool(link),
+                "rank": rank,
+            }
+        )
+    return performers
+
+
+def _cached(conn, payload, plugin_dir, stash):
+    """The performers the cached scenes carry, by cached scene count."""
+    from ..store import catalog, performer_links
+    from . import links as link_ops
+
+    endpoint = fields.part(payload, "endpoint")
+    link_ops.refresh(conn, None, plugin_dir, stash=stash)
+    library = performer_links.listing(conn, endpoint)
+    scene = _scene_payload(payload, endpoint, None)
+    scene.pop("since", None)
+    scene.update({"limit": 0, "q": payload.get("q")})
+    rows = catalog.cached_performers(conn, scene, plugin_dir)
+    include_library = payload.get("include_library") is True
+    performers = []
+    for row in rows:
+        link = library.get(row["id"])
+        if link and not include_library:
+            continue
+        performers.append(
+            {
+                "id": row["id"],
+                "local_id": (link or {}).get("local_id", ""),
+                "name": row["name"],
+                "image": row["image"],
+                "image_local": row.get("image_local", "") or "",
+                "favorite": bool((link or {}).get("favorite")),
+                "gender": row["gender"] or None,
+                "birth_date": row["birth_date"] or None,
+                "country": row["country"] or None,
+                "scene_count": int(row["scene_count"]),
+                "image_count": 0,
+                "newest": row.get("newest") or "",
+                "state": None,
+                "in_library": bool(link),
+            }
+        )
+    return performers
+
+
 def _profiles(conn, endpoint, ids):
     """The source's card fields for a set of performer ids."""
     if not ids:
@@ -338,19 +434,28 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
     """
     payload = payload if isinstance(payload, dict) else {}
     mode = str(payload.get("mode") or "local").strip().lower()
-    if mode not in ("local", "co"):
+    if mode not in ("local", "co", "hot", "cached"):
         raise ValueError(
             "performers.list does not know mode {!r}".format(mode)
         )
     if stash is None:
         raise ValueError("performers.list needs a Stash connection")
     offset, limit = _window(payload)
-    rows = (
-        _local(conn, payload, plugin_dir, stash)
-        if mode == "local"
-        else _co(conn, payload, plugin_dir, stash)
-    )
-    rows = _ordered(rows, payload.get("sort"), payload.get("direction"))
+    builders = {
+        "local": _local,
+        "co": _co,
+        "hot": _hot,
+        "cached": _cached,
+    }
+    rows = builders[mode](conn, payload, plugin_dir, stash)
+    sort = str(payload.get("sort") or "").strip().lower()
+    direction = str(payload.get("direction") or "").strip().lower()
+    if mode == "hot" and sort in ("", "default"):
+        # The ranking order is the list's own; an ascending ask reverses it.
+        if direction == "asc":
+            rows.reverse()
+    else:
+        rows = _ordered(rows, sort, direction)
     total = len(rows)
     return {
         "endpoint": fields.part(payload, "endpoint"),

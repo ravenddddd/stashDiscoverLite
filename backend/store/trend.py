@@ -286,10 +286,12 @@ def performers(conn, endpoint, limit, genders=(), q=None, missing_only=False,
         "SELECT sp.box_performer_id, COALESCE(bp.name, ''),"
         " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
         " COALESCE(bp.birth_date, ''), COALESCE(bp.country, ''),"
-        " COALESCE(f.rel_path, ''), t.rank"
+        " COALESCE(f.rel_path, ''), t.rank, COALESCE(s.release_date, '')"
         " FROM trend t"
         " JOIN scene_performers sp"
         "   ON sp.box_scene_id = t.scene_id AND sp.endpoint = t.endpoint"
+        " LEFT JOIN scenes s"
+        "   ON s.endpoint = t.endpoint AND s.box_scene_id = t.scene_id"
         " LEFT JOIN box_performers bp"
         "   ON bp.endpoint = sp.endpoint"
         "  AND bp.box_performer_id = sp.box_performer_id"
@@ -312,6 +314,7 @@ def performers(conn, endpoint, limit, genders=(), q=None, missing_only=False,
         country,
         image_local,
         rank,
+        release_date,
     ) in rows:
         if allowed is not None and (gender or "").upper() not in allowed:
             continue
@@ -327,12 +330,15 @@ def performers(conn, endpoint, limit, genders=(), q=None, missing_only=False,
                 "country": country,
                 "scene_count": 0,
                 "best_rank": rank,
+                "newest": release_date or "",
             }
             found[performer_id] = entry
             order.append(performer_id)
         entry["scene_count"] += 1
         if rank < entry["best_rank"]:
             entry["best_rank"] = rank
+        if release_date and release_date > entry["newest"]:
+            entry["newest"] = release_date
 
     ranked = [found[performer_id] for performer_id in order]
     ranked.sort(
