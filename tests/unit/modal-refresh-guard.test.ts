@@ -80,6 +80,7 @@ vi.mock("@/features/modal/ui/search-panel", () => ({
 }));
 
 import {
+  closeModal,
   installModalController,
   modalNavStep,
   openModal,
@@ -205,6 +206,93 @@ describe("the end of the list", () => {
       await flush();
       expect(turnPage).toHaveBeenCalled();
       expect(exhausted).toHaveBeenCalled();
+    } finally {
+      grid.remove();
+    }
+  });
+});
+
+describe("a page turn in flight", () => {
+  function cardWith(
+    item: ModalItem,
+    anchor = false
+  ): {
+    grid: HTMLDivElement;
+    node: HTMLElement;
+  } {
+    const grid = document.createElement("div");
+    grid.className = "sdl-card-grid";
+    const card = document.createElement("div");
+    card.className = "sdl-scene-card";
+    (card as unknown as { __sdlItem?: ModalItem }).__sdlItem = item;
+    const point = document.createElement("span");
+    card.appendChild(point);
+    grid.appendChild(card);
+    document.body.appendChild(grid);
+    return { grid, node: anchor ? point : card };
+  }
+
+  function installTurn(turnPage: () => Promise<Element | null>): void {
+    installModalController({
+      ignore: () => undefined,
+      want: () => undefined,
+      closed: () => undefined,
+      toast: () => undefined,
+      turnPage,
+      canTurn: () => true,
+    });
+  }
+
+  function item(id: string): ModalItem {
+    return {
+      endpoint: ENDPOINT,
+      scene: { id, title: id },
+      images: [],
+    } as unknown as ModalItem;
+  }
+
+  it("does not reopen after the reader closed the dialog", async () => {
+    api.catalogScene.mockResolvedValue(null);
+    api.sceneShots.mockResolvedValue(null);
+    const last = item("last");
+    const { grid, node } = cardWith(last, true);
+    const gate = deferred<Element | null>();
+    installTurn(() => gate.promise);
+    try {
+      openModal(last, node);
+      await flush();
+
+      expect(modalNavStep(1)).toBe(true);
+      closeModal();
+      gate.resolve(cardWith(item("edge")).node);
+      await flush();
+
+      expect(modalState.modal).toBeNull();
+    } finally {
+      grid.remove();
+    }
+  });
+
+  it("keeps the scene opened while the turn was in flight", async () => {
+    api.catalogScene.mockResolvedValue(null);
+    api.sceneShots.mockResolvedValue(null);
+    const last = item("last");
+    const other = item("other");
+    const { grid, node } = cardWith(last, true);
+    const gate = deferred<Element | null>();
+    installTurn(() => gate.promise);
+    try {
+      openModal(last, node);
+      await flush();
+      expect(modalNavStep(1)).toBe(true);
+
+      // The reader opens another scene before the list answers.
+      openModal(other);
+      await flush();
+      gate.resolve(cardWith(item("edge")).node);
+      await flush();
+
+      expect(modalState.modal).toBe(other);
     } finally {
       grid.remove();
     }

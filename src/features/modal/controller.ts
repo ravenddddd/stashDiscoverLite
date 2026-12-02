@@ -256,9 +256,13 @@ export function modalNavStep(delta: number, onExhausted?: () => void): boolean {
       ? actions.turnPage(delta < 0 ? -1 : 1, anchor)
       : null;
     if (!pending) return false;
+    // The page turn belongs to the dialog that asked for it: the reader may
+    // close it or step to another scene while the list is turning.
+    const seq = modalSeq;
     turning = true;
     void pending
       .then((edge) => {
+        if (seq !== modalSeq || !modalState.modal) return;
         const item = edge ? itemOf(edge) : null;
         if (item) openModal(item, edge);
         else onExhausted?.();
@@ -387,6 +391,9 @@ export function openModal(
 }
 
 export function closeModal(): void {
+  // Invalidate reads and page turns that named this dialog: a closing reader
+  // must not see it reopen when a pending turn lands.
+  modalSeq += 1;
   closeSceneModal();
   modalState.modal = null;
   modalState.modalDetail = null;
