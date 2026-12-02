@@ -57,6 +57,8 @@ export function usePerformerFilter(props: {
   filter: ListFilterModel;
   total: number;
   onApply(next: ListFilterModel): void;
+  /** The list's rows are all library records; the library switch is moot. */
+  libraryLocked?: boolean;
 }): PerformerFilterKit {
   const intl = useIntl();
   const [showSidebar, setShowSidebar] = React.useState(false);
@@ -208,6 +210,7 @@ export function usePerformerFilter(props: {
         filter={props.filter}
         editingCriterion={editing ?? undefined}
         entityResults={noEntityResults}
+        hiddenTypes={props.libraryLocked ? ["library"] : undefined}
         renderCriterion={renderCriterion}
         renderOptionMark={(option) =>
           option.type === "status" ? (

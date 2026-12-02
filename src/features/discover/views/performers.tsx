@@ -305,15 +305,29 @@ export function PerformersView(): unknown {
     ) {
       next = setGenderFilter(next, defaults.gender, defaults.trans);
     }
-    if (!has("library") && defaults.lib === false) {
+    // A local list's rows are all library records, so the library switch has
+    // nothing to answer there; seeding "missing" would empty it.
+    if (!has("library") && defaults.lib === false && source !== "local") {
       next = setLibraryFilter(next, false);
     }
     if (next !== filterModel) applyFilter(next);
     // The model is the render's own; the seed runs once when settings land.
   }, [settings]);
+  // An older address (or a saved preference from another tab) may carry a
+  // library criterion into the local list. Clear it; the rows are all library
+  // records, so "missing" can only answer with an empty list.
+  React.useEffect(() => {
+    if (source !== "local") return;
+    const hasLibrary = filterModel.criteria.some(
+      (criterion) => criterion.criterionOption.type === "library"
+    );
+    if (!hasLibrary) return;
+    applyFilter(setLibraryFilter(filterModel, true));
+  }, [source, state.criteria.join("|")]);
   const filterKit = usePerformerFilter({
     filter: filterModel,
     total: data?.total ?? 0,
+    libraryLocked: source === "local",
     onApply: applyFilter,
   });
   const toolbar = (

@@ -146,6 +146,13 @@ describe("the performer filter model", () => {
         perfLib: true,
       })
     ).toEqual([]);
+    // A list whose rows are all library records never seeds the switch.
+    expect(
+      defaultPerformerCriteria(
+        { perfGender: "both", perfTrans: true, perfLib: false },
+        { libraryLocked: true }
+      )
+    ).toEqual([]);
   });
 
   it("carries the state selection the injected filter writes", () => {

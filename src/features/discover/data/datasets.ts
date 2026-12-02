@@ -836,6 +836,11 @@ export function getPerformersData(
     const mode = pageState.perfSource;
     const offset = Math.max(0, toInt(opts.offset));
     const limit = Math.max(1, toInt(opts.limit) || DISCOVER_FILM_LIMIT);
+    // The local list's rows are all library records; a library criterion left
+    // in the address would empty it. The view clears it too; the read must not
+    // wait for that pass.
+    const criteria = performerFilterInput(pageState.criteria);
+    if (mode === "local" && criteria) delete criteria.library;
     return performerList({
       endpoint: base.source.endpoint,
       mode,
@@ -851,7 +856,7 @@ export function getPerformersData(
       includeLibrary: mode === "local" ? undefined : true,
       // The criteria (the dialog's, the sidebar's and the quick buttons')
       // are the store's to apply, before it counts and pages the list.
-      criteria: performerFilterInput(pageState.criteria),
+      criteria,
     }).then((result) => performersResult(base, result));
   });
 }

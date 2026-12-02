@@ -334,12 +334,17 @@ export function libraryIncludedOf(model: ListFilterModel): boolean {
  * the filter a freshly opened list tab starts from.
  */
 export function defaultPerformerCriteria(
-  settings: Record<string, unknown> | null | undefined
+  settings: Record<string, unknown> | null | undefined,
+  options: { libraryLocked?: boolean } = {}
 ): string[] {
   const defaults = defaultPerformerFilter(settings);
   let model = new ListFilterModel(PerformerListFilterOptions);
   model = setGenderFilter(model, defaults.gender, defaults.trans);
-  model = setLibraryFilter(model, defaults.lib);
+  // A list whose rows are all library records has nothing for the library
+  // switch to answer; the "missing" default would empty it.
+  if (!options.libraryLocked) {
+    model = setLibraryFilter(model, defaults.lib);
+  }
   return splitPerformerFilter(model).criteria;
 }
 

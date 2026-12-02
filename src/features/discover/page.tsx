@@ -918,7 +918,9 @@ export function setPerformerMode(mode: PerformerSource): void {
   _dp.perfSource = mode;
   _dp.page = 1;
   _dp.search = "";
-  _dp.criteria = defaultPerformerCriteria(pluginSettingsSnapshot());
+  _dp.criteria = defaultPerformerCriteria(pluginSettingsSnapshot(), {
+    libraryLocked: mode === "local",
+  });
   // The old quick-filter parameters are no longer the buttons' state, but an
   // address may still carry them; the new list starts without them too.
   _dp.perfGender = null;

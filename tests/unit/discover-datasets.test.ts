@@ -685,6 +685,34 @@ describe("getPerformersData", () => {
     );
   });
 
+  it("drops the library criterion from a local read", async () => {
+    pageState.perfSource = "local";
+    pageState.criteria = [
+      JSON.stringify({ type: "name", modifier: "INCLUDES", value: "ali" }),
+      JSON.stringify({
+        type: "library",
+        modifier: "EQUALS",
+        value: "missing",
+      }),
+    ];
+    performerList.mockResolvedValue({
+      endpoint: box.endpoint,
+      mode: "local",
+      performers: [],
+      total: 0,
+      offset: 0,
+      limit: 40,
+    });
+
+    await getPerformersData({});
+
+    expect(performerList).toHaveBeenCalledWith(
+      expect.objectContaining({
+        criteria: { name: { value: "ali", modifier: "INCLUDES" } },
+      })
+    );
+  });
+
   it("asks the store for the co-star list with the library switch", async () => {
     pageState.perfSource = "co";
     performerList.mockResolvedValue({

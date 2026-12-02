@@ -138,6 +138,8 @@ export function EditFilterDialog(props: {
   ) => unknown;
   /** A mark after a criterion's name (the plugin's own fields wear one). */
   renderOptionMark?: (option: CriterionOption) => unknown;
+  /** Criterion types this surface does not offer (a locked list switch). */
+  hiddenTypes?: string[];
 }): unknown {
   const intl = useIntl();
 
@@ -169,7 +171,7 @@ export function EditFilterDialog(props: {
 
   const options = React.useMemo(() => {
     const all = currentFilter.options.criterionOptions.filter(
-      (option) => !option.hidden
+      (option) => !option.hidden && !props.hiddenTypes?.includes(option.type)
     );
     const sorted = [...all].sort((a, b) =>
       criterionName(intl, a).localeCompare(criterionName(intl, b))
