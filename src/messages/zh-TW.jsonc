@@ -91,7 +91,6 @@
   "dp.filter.missing": "未入庫",
   "dp.filter.owned": "已入庫",
   "dp.filter.notInLibrary": "不在庫中",
-  "dp.card.images": "{n} 張圖片",
   "dp.card.newWorks": "{n} 部新作",
   "dp.card.cachedScenes": "{n} 部已快取短片",
   "dp.card.trendingScenes": "{n} 部熱門短片",

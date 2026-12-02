@@ -91,7 +91,6 @@
   "dp.filter.missing": "未登録",
   "dp.filter.owned": "登録済み",
   "dp.filter.notInLibrary": "ライブラリにない",
-  "dp.card.images": "{n} 枚の画像",
   "dp.card.newWorks": "新作 {n} 本",
   "dp.card.cachedScenes": "キャッシュ済みシーン {n} 件",
   "dp.card.trendingScenes": "トレンドシーン {n} 件",

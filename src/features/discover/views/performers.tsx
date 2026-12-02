@@ -155,7 +155,6 @@ function cardFor(
       // exactly them.
       sceneCountUrl: discoverPerformerPath(row.id, endpoint, "recent"),
       sceneCountTitle: t("dp.card.newWorks", { n: row.sceneCount }),
-      imageCount: row.imageCount,
       localId: row.localId,
       onOpen: () => {
         window.location.assign(href);

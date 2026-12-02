@@ -654,7 +654,6 @@ describe("getPerformersData", () => {
       id: "p1",
       localId: "1",
       sceneCount: 3,
-      imageCount: 2,
       newest: "2026-01-02",
       state: "subscribed",
       inLibrary: true,

@@ -46,7 +46,6 @@ export interface PerformerListRow {
   country: string | null;
   /** The number this list is about (new works for `local`). */
   scene_count: number;
-  image_count: number;
   newest: string;
   state: "subscribed" | "ignored" | null;
   in_library: boolean;

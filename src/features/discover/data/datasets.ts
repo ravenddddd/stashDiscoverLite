@@ -729,7 +729,6 @@ export interface PerformersListData {
     birthDate: string | null;
     country: string | null;
     sceneCount: number;
-    imageCount: number;
     newest: string;
     state: "subscribed" | "ignored" | null;
     inLibrary: boolean;
@@ -782,7 +781,6 @@ function performersResult(
       birthDate: row.birth_date,
       country: row.country,
       sceneCount: toInt(row.scene_count),
-      imageCount: toInt(row.image_count),
       newest: row.newest || "",
       state:
         row.state === "subscribed" || row.state === "ignored"

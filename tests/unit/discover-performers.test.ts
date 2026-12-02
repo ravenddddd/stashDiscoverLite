@@ -32,7 +32,6 @@ function localRow(overrides: Record<string, unknown> = {}) {
     birthDate: "1990-01-01",
     country: "JP",
     sceneCount: 1,
-    imageCount: 0,
     newest: "2026-01-02",
     state: "subscribed",
     inLibrary: true,

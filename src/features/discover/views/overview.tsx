@@ -326,7 +326,6 @@ function RecentPerformers(props: { rows: number }): unknown {
             "recent"
           ),
           sceneCountTitle: t("dp.card.newWorks", { n: row.sceneCount }),
-          imageCount: row.imageCount,
           localId: row.localId,
           // The local list is the library's own performers, so the card is in
           // the library by definition; the state is what it marks.

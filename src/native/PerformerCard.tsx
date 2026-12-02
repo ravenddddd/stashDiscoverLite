@@ -25,6 +25,8 @@
  *  - `wrapMark` lets the caller put its own tooltip around a status mark: the
  *    plugin's `Tip` lives under `ui/`, which a copy may not import, so the
  *    card hands each mark out unwrapped when a caller supplies the wrapper.
+ *  - The count row draws the scene count only: the plugin's lists never carry
+ *    an image count, so upstream's image button and its words are not here.
  */
 import { defaultEntityImage } from "@/lib/default-image";
 import { localImage } from "@/lib/image-cache";
@@ -33,7 +35,7 @@ import { ageAtDate } from "@/lib/performer-text";
 import { CountryFlag } from "./CountryFlag";
 import { GridCard } from "./GridCard";
 import { PopoverCountButton } from "./PopoverCountButton";
-import { performerImagesUrl, performerScenesUrl } from "./nav";
+import { performerScenesUrl } from "./nav";
 import {
   Button,
   ButtonGroup,
@@ -168,9 +170,8 @@ export function PerformerCard(props: {
   badgeTone?: "new" | "co" | "rank";
   /** The line under the name; the age line when absent. */
   sub?: unknown;
-  /** The performer's scene and image counts, shown in the native count row. */
+  /** The performer's scene count, shown in the native count row. */
   sceneCount?: number;
-  imageCount?: number;
   /** The local performer id, for the count row's filtered links. */
   localId?: string | null;
   /**
@@ -329,10 +330,7 @@ export function PerformerCard(props: {
           ) : null
         }
         popovers={
-          props.sceneCount ||
-          props.imageCount ||
-          props.partners?.length ||
-          marks ? (
+          props.sceneCount || props.partners?.length || marks ? (
             <>
               <hr />
               <ButtonGroup className="card-popovers">
@@ -354,19 +352,6 @@ export function PerformerCard(props: {
                         : props.localId
                           ? performerScenesUrl(props.localId, name)
                           : null
-                    }
-                  />
-                ) : null}
-                {props.imageCount ? (
-                  <PopoverCountButton
-                    className="image-count"
-                    type="image"
-                    count={props.imageCount}
-                    title={t("dp.card.images", { n: props.imageCount })}
-                    url={
-                      props.localId
-                        ? performerImagesUrl(props.localId, name)
-                        : null
                     }
                   />
                 ) : null}

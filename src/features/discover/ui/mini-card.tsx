@@ -29,9 +29,8 @@ export interface MiniCardOptions {
   badge?: string;
   /** What the badge is about, for the ribbon's colour. */
   badgeTone?: "new" | "co" | "rank";
-  /** The performer's scene and image counts, for the native count row. */
+  /** The performer's scene count, for the native count row. */
   sceneCount?: number;
-  imageCount?: number;
   /** The local performer id, for the count row's filtered links. */
   localId?: string | null;
   /** Who this performer appeared with, for the card's count popover. */
@@ -67,7 +66,6 @@ export function MiniPerfCard(props: MiniCardOptions): unknown {
       badgeTone={props.badgeTone}
       sub={props.sub}
       sceneCount={props.sceneCount}
-      imageCount={props.imageCount}
       localId={props.localId}
       sceneCountUrl={props.sceneCountUrl}
       sceneCountTitle={props.sceneCountTitle}

@@ -406,7 +406,6 @@ def _local(conn, payload, plugin_dir, stash):
                 # The card's number here is the new works, not the lifetime
                 # count: that is what this list is about.
                 "scene_count": group["scene_count"],
-                "image_count": int(row.get("image_count") or 0),
                 "newest": group["newest"],
                 "state": "subscribed",
                 "in_library": True,
@@ -531,7 +530,6 @@ def _co(conn, payload, plugin_dir, stash):
                 # The number on this card is the scenes shared with a
                 # subscribed performer.
                 "scene_count": int(scenes),
-                "image_count": 0,
                 "newest": newest or "",
                 "state": "subscribed" if box_id in names else None,
                 "in_library": bool(link),
@@ -595,7 +593,6 @@ def _hot(conn, payload, plugin_dir, stash):
                 "birth_date": entry["birth_date"] or None,
                 "country": entry["country"] or None,
                 "scene_count": int(entry["scene_count"]),
-                "image_count": 0,
                 "newest": entry.get("newest") or "",
                 "state": None,
                 "in_library": bool(link),
@@ -633,7 +630,6 @@ def _cached(conn, payload, plugin_dir, stash):
                 "birth_date": row["birth_date"] or None,
                 "country": row["country"] or None,
                 "scene_count": int(row["scene_count"]),
-                "image_count": 0,
                 "newest": row.get("newest") or "",
                 "state": None,
                 "in_library": bool(link),
@@ -714,7 +710,6 @@ def _row(conn, payload, plugin_dir, stash):
             "birth_date": profile["birth_date"],
             "country": profile["country"],
             "scene_count": 0,
-            "image_count": 0,
             "newest": "",
             "state": None,
             "in_library": bool(link),

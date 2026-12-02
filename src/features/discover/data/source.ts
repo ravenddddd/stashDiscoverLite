@@ -48,9 +48,8 @@ export interface LinkedPerformer {
   name: string;
   image: string | null;
   favorite: boolean;
-  /** The local performer's scene and image counts, for the card's count row. */
+  /** The local performer's scene count, for the card's count row. */
   sceneCount?: number;
-  imageCount?: number;
   gender?: string | null;
   birthDate?: string | null;
   country?: string | null;
@@ -111,7 +110,7 @@ export function loadLinkedPerformers(
   const cached = memo.linked[key];
   if (cached) return cached;
   const request = callGQL(
-    "query{findPerformers(filter:{per_page:-1}){performers{id name favorite image_path scene_count image_count gender birthdate country custom_fields stash_ids{endpoint stash_id}}}}"
+    "query{findPerformers(filter:{per_page:-1}){performers{id name favorite image_path scene_count gender birthdate country custom_fields stash_ids{endpoint stash_id}}}}"
   ).then((data) => {
     const out: LinkedPerformer[] = [];
     const block = (data?.findPerformers ?? {}) as {
@@ -121,7 +120,6 @@ export function loadLinkedPerformers(
         favorite?: boolean;
         image_path?: string | null;
         scene_count?: number;
-        image_count?: number;
         gender?: string | null;
         birthdate?: string | null;
         country?: string | null;
@@ -143,7 +141,6 @@ export function loadLinkedPerformers(
           image: performer.image_path || null,
           favorite: !!performer.favorite,
           sceneCount: performer.scene_count,
-          imageCount: performer.image_count,
           gender: performer.gender,
           birthDate: performer.birthdate,
           country: performer.country,
