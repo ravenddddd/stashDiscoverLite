@@ -63,9 +63,6 @@ beforeEach(() => {
   pageState.perfSource = "co";
   pageState.perfSort = "";
   pageState.perfSortDir = "asc";
-  pageState.perfGender = null;
-  pageState.perfTrans = null;
-  pageState.perfLib = null;
   pageState.includeUpcoming = null;
   pageState.sceneState = null;
   pageState.page = 1;
@@ -344,7 +341,6 @@ describe("renderPerformers", () => {
     // The gender bucket narrows the list in the store; the view draws the
     // window it came back with instead of filtering it again.
     pageState.perfSource = "local";
-    pageState.perfGender = "male";
     pageState.d = {
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
@@ -360,7 +356,6 @@ describe("renderPerformers", () => {
 
   it("keeps a library co-star out of the cloud", () => {
     pageState.perfSource = "co";
-    pageState.perfLib = true;
     pageState.d = {
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
@@ -432,7 +427,6 @@ describe("renderPerformers", () => {
     // that survives the narrowing stays with its row (so a filtered list may
     // show a gap).
     pageState.perfSource = "hot";
-    pageState.perfGender = "female";
     pageState.d = {
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },

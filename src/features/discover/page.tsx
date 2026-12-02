@@ -69,11 +69,6 @@ import {
   type PerformerSource,
 } from "@/config/performer-route";
 import {
-  performerFilterFromSearch,
-  withPerformerFilterParams,
-  type PerformerGender,
-} from "@/config/performer-filter";
-import {
   defaultSortFor,
   randomSeed,
   sameSort,
@@ -434,15 +429,8 @@ export function pathForView(view: string): string {
       _dp.perfSortDir
     );
     performers = withPerformerSeedParam(performers, _dp.perfSeed);
-    // The performer lists are derived from the same scenes as the films
-    // lists, so the scene filters are page layers here too.
-    performers = withUpcomingParam(performers, _dp.includeUpcoming);
-    performers = withSceneStateParam(performers, _dp.sceneState);
-    performers = withPerformerFilterParams(performers, {
-      gender: _dp.perfGender,
-      trans: _dp.perfTrans,
-      lib: _dp.perfLib,
-    });
+    // The release window, the scene state and the library are criteria now,
+    // so the address carries them as `c=` like every other filter.
     performers = withCriteriaParams(performers, _dp.criteria);
     performers = withPageParam(performers, _dp.page);
     return withSourceParam(performers, _dp.sourceEndpoint);
@@ -559,9 +547,6 @@ function dropPageFilters(): boolean {
     _dp.sceneState === null &&
     _dp.sourceEndpoint === null &&
     _dp.cacheOnly === null &&
-    _dp.perfGender === null &&
-    _dp.perfTrans === null &&
-    _dp.perfLib === null &&
     !sortCarried &&
     !_dp.search &&
     !_dp.perfSort &&
@@ -577,9 +562,6 @@ function dropPageFilters(): boolean {
   _dp.criteria = [];
   criteriaForcedCache = false;
   _dp.cacheOnly = null;
-  _dp.perfGender = null;
-  _dp.perfTrans = null;
-  _dp.perfLib = null;
   _dp.sortKey = fallback.key;
   _dp.sortDir = fallback.dir;
   _dp.sortSeed = 0;
@@ -716,12 +698,6 @@ function beginPage(pathname: string): void {
         _dp.perfSort === "random"
           ? performerSeedFromSearch(String(window.location.search || ""))
           : null;
-      const filters = performerFilterFromSearch(
-        String(window.location.search || "")
-      );
-      _dp.perfGender = filters.gender;
-      _dp.perfTrans = filters.trans;
-      _dp.perfLib = filters.lib;
     }
     locSeen =
       String(window.location.pathname || "") +
@@ -934,11 +910,6 @@ export function setPerformerMode(mode: PerformerSource): void {
     includeUpcoming: effectiveIncludeUpcoming(null, settings),
     sceneState: effectiveSceneState(null, settings),
   });
-  // The old quick-filter parameters are no longer the buttons' state, but an
-  // address may still carry them; the new list starts without them too.
-  _dp.perfGender = null;
-  _dp.perfTrans = null;
-  _dp.perfLib = null;
   _dp.perfSort = "";
   _dp.perfSortDir = "asc";
   _dp.perfSeed = null;
@@ -976,48 +947,29 @@ export function setPerformerSort(
 }
 
 /**
- * Sets one of the performers view's discovery filters and names it in the
- * address.
+ * Sets the performers view's filter (the encoded criteria and the search)
+ * and names it in the address.
  *
- * These are page layers (config/performer-filter) with no session layer; a
- * null returns that choice to the saved default. They only narrow the cards
- * already on screen, so no dataset is re-read.
+ * The criteria are page layers with no session layer; the store applies them
+ * before it counts and pages, so the list is re-read.
  */
 export function setPerformerFilter(
-  patch: Partial<{
-    gender: PerformerGender | null;
-    trans: boolean | null;
-    lib: boolean | null;
-    criteria: string[];
-    search: string;
-  }>
+  patch: Partial<{ criteria: string[]; search: string }>
 ): void {
-  const gender = patch.gender === undefined ? _dp.perfGender : patch.gender;
-  const trans = patch.trans === undefined ? _dp.perfTrans : patch.trans;
-  const lib = patch.lib === undefined ? _dp.perfLib : patch.lib;
   const criteria = patch.criteria === undefined ? _dp.criteria : patch.criteria;
   const search = patch.search === undefined ? _dp.search : patch.search;
   const sameCriteria =
     criteria.length === _dp.criteria.length &&
     criteria.every((value, index) => value === _dp.criteria[index]);
-  if (
-    gender === _dp.perfGender &&
-    trans === _dp.perfTrans &&
-    lib === _dp.perfLib &&
-    sameCriteria &&
-    search === _dp.search
-  ) {
+  if (sameCriteria && search === _dp.search) {
     return;
   }
-  _dp.perfGender = gender;
-  _dp.perfTrans = trans;
-  _dp.perfLib = lib;
   _dp.criteria = criteria;
   _dp.search = search;
   _dp.page = 1;
   if (_dp.view === "performers") replaceAddress(pathForView("performers"));
-  // The gender bucket, the library switch and the dialog's criteria all
-  // narrow the list in the store, so its window and total are stale.
+  // Every criterion narrows the list in the store, so its window and total
+  // are stale.
   reloadViewData();
   notifyPage();
 }
@@ -1466,7 +1418,6 @@ export function Page(props: PageRouteProps = {}): unknown {
     if (!view) return;
     const filters = applyAddressFilters(view, String(locationSearch || ""));
     let performerChanged = false;
-    let performerFilterChanged = false;
     if (view === "performers") {
       const mode =
         performerSourceFromSearch(String(locationSearch || "")) ??
@@ -1483,14 +1434,6 @@ export function Page(props: PageRouteProps = {}): unknown {
       _dp.perfSource = mode;
       _dp.perfSort = key;
       _dp.perfSortDir = dir;
-      const filters = performerFilterFromSearch(String(locationSearch || ""));
-      performerFilterChanged =
-        filters.gender !== _dp.perfGender ||
-        filters.trans !== _dp.perfTrans ||
-        filters.lib !== _dp.perfLib;
-      _dp.perfGender = filters.gender;
-      _dp.perfTrans = filters.trans;
-      _dp.perfLib = filters.lib;
     }
     // A list address may name another page (back/forward, an edited link).
     const page = PAGE_VIEWS.has(view)
@@ -1509,7 +1452,6 @@ export function Page(props: PageRouteProps = {}): unknown {
         // The performers list is ordered and paged by the store: a new mode,
         // sort or filter is a new read, not a repaint.
         performerChanged ||
-        performerFilterChanged ||
         // The filter dialog's criteria are a read as well: the store applies
         // them, so a back step or an edited link re-reads the list.
         filters.criteriaChanged ||
@@ -1532,7 +1474,6 @@ export function Page(props: PageRouteProps = {}): unknown {
         filters.sortChanged ||
         filters.searchChanged ||
         performerChanged ||
-        performerFilterChanged ||
         filters.criteriaChanged ||
         pageChanged
       ) {

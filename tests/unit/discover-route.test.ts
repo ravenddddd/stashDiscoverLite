@@ -341,9 +341,6 @@ describe("the page in the address", () => {
     pageState.sourceEndpoint = null;
     pageState.includeUpcoming = null;
     pageState.sceneState = null;
-    pageState.perfGender = null;
-    pageState.perfTrans = null;
-    pageState.perfLib = null;
     expect(pathForView("performers")).toBe(
       "/plugins/stashDiscoverLite/performers?mode=local&q=a&sort=name&dir=asc&p=2"
     );
@@ -359,7 +356,7 @@ describe("the page in the address", () => {
     );
   });
 
-  it("names the performers list's scene and discovery filters", () => {
+  it("names the performers list's filters as criteria", () => {
     pageState.view = "performers";
     pageState.perfSource = "hot";
     pageState.perfSort = "";
@@ -367,19 +364,30 @@ describe("the page in the address", () => {
     pageState.search = "";
     pageState.page = 1;
     pageState.sourceEndpoint = null;
+    // The scene filters are criteria on this view; the old address
+    // parameters are not written.
     pageState.includeUpcoming = false;
     pageState.sceneState = "wanted";
-    pageState.perfGender = "male";
-    pageState.perfTrans = false;
-    pageState.perfLib = true;
+    pageState.criteria = [
+      JSON.stringify({
+        type: "scene_state",
+        modifier: "INCLUDES",
+        value: ["wanted"],
+      }),
+    ];
     expect(pathForView("performers")).toBe(
-      "/plugins/stashDiscoverLite/performers?mode=hot&upcoming=0&state=wanted&gender=male&trans=0&lib=1"
+      "/plugins/stashDiscoverLite/performers?mode=hot&c=" +
+        encodeURIComponent(
+          JSON.stringify({
+            type: "scene_state",
+            modifier: "INCLUDES",
+            value: ["wanted"],
+          })
+        )
     );
     pageState.includeUpcoming = null;
     pageState.sceneState = null;
-    pageState.perfGender = null;
-    pageState.perfTrans = null;
-    pageState.perfLib = null;
+    pageState.criteria = [];
   });
 
   it("keeps the page's datasets when only the entity tab changes", () => {

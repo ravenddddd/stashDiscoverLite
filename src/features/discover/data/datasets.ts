@@ -22,10 +22,7 @@ import { sortNeedsCache } from "@/config/sort";
 import { filterFromPage, filterNeedsCache } from "@/ui/scene-filter/host";
 import { performerFilterInput } from "./performer-filter";
 import { resolveIncludeUpcoming } from "@/config/released-preference";
-import {
-  effectivePerformerFilter,
-  type PerformerFilter,
-} from "@/config/performer-filter";
+import { defaultPerformerFilter } from "@/config/performer-filter";
 import {
   effectiveSceneState,
   type SceneStateFilter,
@@ -755,21 +752,9 @@ export interface PerformersListData {
   linked: number | null;
 }
 
-/** The discovery filters as the page resolves them (page layer, then setting). */
-function performerFilterOf(base: DiscoverBase): PerformerFilter {
-  return effectivePerformerFilter(
-    {
-      gender: pageState.perfGender,
-      trans: pageState.perfTrans,
-      lib: pageState.perfLib,
-    },
-    base.yml
-  );
-}
-
-/** The library switch as the page resolves it, for the co aggregation. */
+/** The library default for a module that has no criteria of its own. */
 function includeLibraryOf(base: DiscoverBase): boolean {
-  return performerFilterOf(base).lib;
+  return defaultPerformerFilter(base.yml).lib;
 }
 
 function performersResult(

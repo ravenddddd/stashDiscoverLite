@@ -392,7 +392,7 @@ class PerformerListTest(unittest.TestCase):
         path = pathlib.Path(self.dir) / "stash-go.sqlite"
         write_stash_performers(path, [("2", True, ENDPOINT, "p2")])
         stash = FakeStash([entity("1", "p1", "Alice")], db_path=str(path))
-        result = self.run_op({"mode": "co", "include_library": True}, stash)
+        result = self.run_op({"mode": "co"}, stash)
         row = result["performers"][0]
         self.assertEqual(row["id"], "p2")
         self.assertEqual(row["scene_count"], 2)
@@ -875,7 +875,6 @@ class PerformerListTest(unittest.TestCase):
         result = self.run_op(
             {
                 "mode": "cached",
-                "include_library": True,
                 "criteria": {
                     "filter_favorites": {"value": "true", "modifier": "EQUALS"}
                 },
@@ -953,7 +952,6 @@ class PerformerListTest(unittest.TestCase):
             result = self.run_op(
                 {
                     "mode": "cached",
-                    "include_library": True,
                     "criteria": criteria,
                 },
                 FakeStash(),
@@ -1013,7 +1011,6 @@ class PerformerListTest(unittest.TestCase):
         result = self.run_op(
             {
                 "mode": "cached",
-                "include_library": True,
                 "criteria": {"height_cm": {"value": 1, "modifier": "GREATER_THAN"}},
             },
             FakeStash(),
@@ -1031,7 +1028,6 @@ class PerformerListTest(unittest.TestCase):
             result = self.run_op(
                 {
                     "mode": "cached",
-                    "include_library": True,
                     "criteria": {
                         "released": {
                             "value": values,
@@ -1071,7 +1067,6 @@ class PerformerListTest(unittest.TestCase):
             result = self.run_op(
                 {
                     "mode": "cached",
-                    "include_library": True,
                     "criteria": {
                         "scene_state": {
                             "value": values,
@@ -1131,7 +1126,6 @@ class PerformerListTest(unittest.TestCase):
         def ids(sort, direction="desc", seed=None):
             payload = {
                 "mode": "cached",
-                "include_library": True,
                 "sort": sort,
                 "direction": direction,
             }
@@ -1154,7 +1148,6 @@ class PerformerListTest(unittest.TestCase):
         result = self.run_op(
             {
                 "mode": "cached",
-                "include_library": True,
                 "sort": "height",
             },
             FakeStash(),

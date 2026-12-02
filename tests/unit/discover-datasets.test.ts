@@ -95,9 +95,6 @@ beforeEach(() => {
   pageState.perfSort = "";
   pageState.perfSortDir = "asc";
   pageState.perfSeed = null;
-  pageState.perfGender = null;
-  pageState.perfTrans = null;
-  pageState.perfLib = null;
   pageState.criteria = [];
   configure();
 });

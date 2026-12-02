@@ -13,7 +13,6 @@ import type {
   PerformerSortKey,
   PerformerSource,
 } from "@/config/performer-route";
-import type { PerformerGender } from "@/config/performer-filter";
 import type { SortDir, SortKey } from "@/config/sort";
 import { t } from "@/lib/i18n";
 
@@ -33,9 +32,6 @@ export interface PageState {
   /** The `random` sort's seed; null for the other sorts. */
   perfSeed: number | null;
   /** The performers view's page-layer filters (config/performer-filter). */
-  perfGender: PerformerGender | null;
-  perfTrans: boolean | null;
-  perfLib: boolean | null;
   /** Dataset cache: subscribed, newest, trending, cached, performers. */
   d: Record<string, unknown>;
   /** Per-dataset failures; a retry clears the entry. */
@@ -138,9 +134,6 @@ export const pageState: PageState = {
   perfSort: "",
   perfSortDir: "asc",
   perfSeed: null,
-  perfGender: null,
-  perfTrans: null,
-  perfLib: null,
   d: {},
   err: {},
   loading: {},
