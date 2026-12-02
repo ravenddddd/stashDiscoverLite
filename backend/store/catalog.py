@@ -1120,7 +1120,8 @@ def cached_performers(conn, payload, plugin_dir=None):
         " COALESCE(bp.birth_date, ''), COALESCE(bp.country, ''),"
         " COALESCE(f.rel_path, ''),"
         " COUNT(DISTINCT sp.box_scene_id) AS scene_count,"
-        " MAX(s.release_date)"
+        " MAX(s.release_date),"
+        " COALESCE(bp.aliases_json, '[]')"
         " FROM scenes s"
         " JOIN scene_performers sp"
         "   ON sp.endpoint = s.endpoint"
@@ -1131,13 +1132,23 @@ def cached_performers(conn, payload, plugin_dir=None):
         " LEFT JOIN image_files f ON f.source_url = bp.image"
         + where
         + " GROUP BY sp.box_performer_id, bp.name, bp.image, bp.gender,"
-        " bp.birth_date, bp.country, f.rel_path"
+        " bp.birth_date, bp.country, f.rel_path, bp.aliases_json"
         " ORDER BY scene_count DESC, bp.name COLLATE NOCASE ASC"
     )
     if limit is None:
         rows = conn.execute(sql, params).fetchall()
     else:
         rows = conn.execute(sql + " LIMIT ?", [*params, limit]).fetchall()
+
+    def aliases(text):
+        try:
+            parsed = json.loads(text or "[]")
+        except ValueError:
+            return []
+        if not isinstance(parsed, list):
+            return []
+        return [str(alias) for alias in parsed if alias]
+
     performers = [
         {
             "id": row[0],
@@ -1149,6 +1160,10 @@ def cached_performers(conn, payload, plugin_dir=None):
             "image_local": row[6],
             "scene_count": int(row[7]),
             "newest": row[8] or "",
+            # The alias criterion reads this on the cached list; a row
+            # without it matched nothing on INCLUDES and everything on
+            # EXCLUDES.
+            "aliases": aliases(row[9]),
         }
         for row in rows
     ]

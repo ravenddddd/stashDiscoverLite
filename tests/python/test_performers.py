@@ -640,6 +640,38 @@ class PerformerListTest(unittest.TestCase):
         page = self.run_op({"mode": "cached", "limit": 1}, FakeStash())
         self.assertEqual(page["total"], 2)
 
+    def test_the_cached_list_carries_aliases_for_the_alias_criterion(self):
+        self.upsert(
+            scene("s1", days_ago(1), ["p1"]),
+            scene("s2", days_ago(2), ["p2"]),
+        )
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            conn.execute(
+                "UPDATE box_performers SET aliases_json='[\"Ali\"]'"
+                " WHERE endpoint=? AND box_performer_id='p1'",
+                (ENDPOINT,),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        rows = self.run_op({"mode": "cached"}, FakeStash())["performers"]
+        by_id = {row["id"]: row for row in rows}
+        self.assertEqual(by_id["p1"]["aliases"], ["Ali"])
+
+        # The criterion reads the same field the row now carries.
+        result = self.run_op(
+            {
+                "mode": "cached",
+                "criteria": {
+                    "aliases": {"value": "ali", "modifier": "INCLUDES"}
+                },
+            },
+            FakeStash(),
+        )
+        self.assertEqual([row["id"] for row in result["performers"]], ["p1"])
+
     def test_cached_rows_resolve_a_relative_source_image(self):
         self.upsert(scene("s1", days_ago(1), ["p1"]))
         conn = db.connect(db.db_path(self.dir))
