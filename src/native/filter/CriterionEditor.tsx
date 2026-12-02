@@ -20,6 +20,8 @@ import {
   ObjectsCriterion,
   OptionCriterion,
 } from "./criterion";
+import { BooleanFilter } from "./BooleanFilter";
+import { BooleanCriterion } from "./criterion";
 import { DateFilter } from "./DateFilter";
 import { DurationFilter } from "./DurationFilter";
 import { InputFilter } from "./InputFilter";
@@ -159,6 +161,17 @@ export function CriterionEditor(props: {
         <OptionFilter
           criterion={props.criterion}
           setCriterion={(c) => props.setCriterion(c)}
+        />
+      </div>
+    );
+  }
+
+  if (props.criterion instanceof BooleanCriterion) {
+    return (
+      <div className="criterion-editor">
+        <BooleanFilter
+          criterion={props.criterion}
+          setCriterion={(next) => props.setCriterion(next)}
         />
       </div>
     );

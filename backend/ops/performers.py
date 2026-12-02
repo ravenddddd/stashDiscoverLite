@@ -11,6 +11,7 @@ here; until then they are their own ops.
 """
 
 import datetime
+import json
 import re
 
 from ..core import settings as settings_service
@@ -194,6 +195,7 @@ def _local(conn, payload, plugin_dir, stash):
                 "local_id": row.get("local_id") or "",
                 "name": name,
                 "image": _image_path(row.get("image")),
+                "aliases": row.get("aliases") or [],
                 "favorite": row.get("favorite") is True,
                 "gender": row.get("gender") or None,
                 "birth_date": row.get("birth_date") or None,
@@ -319,6 +321,7 @@ def _co(conn, payload, plugin_dir, stash):
                 "id": box_id,
                 "local_id": (link or {}).get("local_id", ""),
                 "name": name,
+                "aliases": profile.get("aliases") or [],
                 "image": fields.image_url(profile["image"], endpoint),
                 "image_local": profile["image_local"],
                 "favorite": bool((link or {}).get("favorite")),
@@ -364,6 +367,9 @@ def _hot(conn, payload, plugin_dir, stash):
     )
     include_library = payload.get("include_library") is True
     performers = []
+    # The ranking row does not carry aliases; the aliases criterion reads
+    # them from the same profiles table the other modes use.
+    profiles = _profiles(conn, endpoint, [entry["id"] for entry in rows])
     # The rank is the performer's place in the ranking, taken before the
     # toolbar's sort and the page: a name order must not renumber the list.
     rank = 0
@@ -377,6 +383,7 @@ def _hot(conn, payload, plugin_dir, stash):
                 "id": entry["id"],
                 "local_id": (link or {}).get("local_id", ""),
                 "name": entry["name"],
+                "aliases": (profiles.get(entry["id"]) or {}).get("aliases") or [],
                 "image": fields.image_url(entry["image"], endpoint),
                 "image_local": entry.get("image_local", "") or "",
                 "favorite": bool((link or {}).get("favorite")),
@@ -417,6 +424,7 @@ def _cached(conn, payload, plugin_dir, stash):
                 "id": row["id"],
                 "local_id": (link or {}).get("local_id", ""),
                 "name": row["name"],
+                "aliases": row.get("aliases") or [],
                 "image": row["image"],
                 "image_local": row.get("image_local", "") or "",
                 "favorite": bool((link or {}).get("favorite")),
@@ -442,12 +450,22 @@ def _profiles(conn, endpoint, ids):
         "SELECT bp.box_performer_id, COALESCE(bp.name, ''),"
         " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
         " COALESCE(bp.birth_date, ''), COALESCE(bp.country, ''),"
-        " COALESCE(f.rel_path, '')"
+        " COALESCE(f.rel_path, ''), COALESCE(bp.aliases_json, '')"
         " FROM box_performers bp"
         " LEFT JOIN image_files f ON f.source_url = bp.image"
         " WHERE bp.endpoint=? AND bp.box_performer_id IN ({})".format(marks),
         [endpoint, *ids],
     ).fetchall()
+
+    def aliases(text):
+        try:
+            parsed = json.loads(text or "[]")
+        except ValueError:
+            parsed = []
+        if not isinstance(parsed, list):
+            return []
+        return [str(alias) for alias in parsed if alias]
+
     return {
         row[0]: {
             "name": row[1],
@@ -456,6 +474,7 @@ def _profiles(conn, endpoint, ids):
             "birth_date": row[4] or None,
             "country": row[5] or None,
             "image_local": row[6] or "",
+            "aliases": aliases(row[7]),
         }
         for row in rows
     }
@@ -486,6 +505,7 @@ def _row(conn, payload, plugin_dir, stash):
             "id": box_id,
             "local_id": (link or {}).get("local_id", ""),
             "name": profile["name"],
+            "aliases": profile.get("aliases") or [],
             "image": fields.image_url(profile["image"], endpoint),
             "image_local": profile["image_local"],
             "favorite": bool((link or {}).get("favorite")),
@@ -548,16 +568,31 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
         # `local` answers its list beside the number of followed performers,
         # so an empty module can say which kind of empty it is.
         rows, linked = rows
-    # The filter dialog's criteria: name, country, birth date, the catalog's
-    # work count, the gender bucket and the library. They narrow the list
-    # before the order and the window, so the total and the pager describe the
-    # filtered set.
+    # The filter dialog's criteria: name, aliases, country, birth date, the
+    # catalog's work count, the gender bucket, favourite, the Stash id, the
+    # reader's state and the library. They narrow the list before the order
+    # and the window, so the total and the pager describe the filtered set.
     criteria = payload.get("criteria")
+    endpoint = fields.part(payload, "endpoint")
+    if isinstance(criteria, dict) and "status" in criteria:
+        # The state criterion reads the mirror the entity pages use; refresh
+        # it here so the answer is the reader's state now, not the last read's.
+        from ..store import entity_states
+        from . import entities as entity_ops
+
+        entity_ops.refresh(conn, {}, plugin_dir, stash=stash)
+        states = {
+            entry["box_id"]: entry["state"]
+            for entry in entity_states.listing(conn, "performer")
+            if entry.get("endpoint") == endpoint
+        }
+        for row in rows:
+            row["state"] = states.get(row["id"]) or row.get("state")
     works = None
     if isinstance(criteria, dict) and "scene_count" in criteria:
         works = _works_counts(
             conn,
-            fields.part(payload, "endpoint"),
+            endpoint,
             [row["id"] for row in rows],
         )
     if isinstance(criteria, dict) and criteria:

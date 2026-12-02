@@ -130,6 +130,23 @@ def filter_rows(rows, criteria, works=None):
             )
         elif name == "gender":
             checks.append(lambda row, e=entry: _choice(row.get("gender"), e))
+        elif name == "aliases":
+            checks.append(lambda row, e=entry: _alias(row.get("aliases"), e))
+        elif name in ("birth_year", "age"):
+            checks.append(
+                lambda row, n=name, e=entry: _number(
+                    _year_of(row.get("birth_date"))
+                    if n == "birth_year"
+                    else _age_of(row.get("birth_date")),
+                    e,
+                )
+            )
+        elif name in ("favorite", "filter_favorites"):
+            checks.append(lambda row, e=entry: _favorite(row, e))
+        elif name == "stash_id":
+            checks.append(lambda row, e=entry: _text(row.get("id"), e))
+        elif name == "status":
+            checks.append(lambda row, e=entry: _status(row, e))
         elif name == "library":
             checks.append(lambda row, e=entry: _library(row, e))
         # An unknown criterion is one this version cannot answer; ignoring it
@@ -173,4 +190,72 @@ def _library(row, entry):
         return in_library
     if value == "missing":
         return not in_library
+    return True
+
+
+def _alias(values, entry):
+    """A string criterion over the performer's aliases (any one may match)."""
+    modifier = str(entry.get("modifier") or "EQUALS").upper()
+    aliases = [str(value) for value in (values or []) if str(value or "")]
+    target = "" if entry.get("value") is None else str(entry.get("value"))
+
+    if modifier == "IS_NULL":
+        return not aliases
+    if modifier == "NOT_NULL":
+        return bool(aliases)
+    if modifier == "EQUALS":
+        return any(alias == target for alias in aliases)
+    if modifier == "NOT_EQUALS":
+        return all(alias != target for alias in aliases)
+    if modifier == "INCLUDES":
+        return any(target.casefold() in alias.casefold() for alias in aliases)
+    if modifier == "EXCLUDES":
+        return all(
+            target.casefold() not in alias.casefold() for alias in aliases
+        )
+    if modifier in ("MATCHES_REGEX", "NOT_MATCHES_REGEX"):
+        try:
+            matched = any(re.search(target, alias) for alias in aliases)
+        except re.error:
+            return True
+        return matched if modifier == "MATCHES_REGEX" else not matched
+    return True
+
+
+def _year_of(value):
+    """The birth year as a number, or 0 when the row has no usable date."""
+    text = str(value or "")
+    if len(text) < 4 or not text[:4].isdigit():
+        return 0
+    return int(text[:4])
+
+
+def _age_of(value):
+    """Whole years since the birth date, or 0 without one."""
+    import datetime
+
+    text = str(value or "")
+    try:
+        born = datetime.date.fromisoformat(text[:10])
+    except ValueError:
+        return 0
+    today = datetime.date.today()
+    return today.year - born.year - (
+        (today.month, today.day) < (born.month, born.day)
+    )
+
+
+def _favorite(row, entry):
+    """The favourite mark, from Stash's boolean criterion (or a string one)."""
+    value = entry.get("value")
+    wanted = value is True or str(value).lower() == "true"
+    return (row.get("favorite") is True) == wanted
+
+
+def _status(row, entry):
+    """The reader's subscribed/ignored state, from the entity mirror."""
+    value = str(entry.get("value") or "").strip().lower()
+    state = str(row.get("state") or "").strip().lower()
+    if value in ("subscribed", "ignored"):
+        return state == value
     return True

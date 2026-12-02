@@ -57,9 +57,15 @@ export type CriterionType =
   | "library"
   // The performer list's own criteria.
   | "name"
+  | "aliases"
   | "country"
   | "birthdate"
+  | "birth_year"
+  | "age"
   | "scene_count"
+  | "stash_id"
+  | "filter_favorites"
+  | "status"
   | "gender";
 
 /** The performer filter's gender bucket and its "other genders" switch. */

@@ -10,6 +10,7 @@
  * criteria, so there is one filter with two ways into it.
  */
 import {
+  BooleanCriterionOption,
   CountryCriterionOption,
   createDateCriterionOption,
   createNumberCriterionOption,
@@ -17,6 +18,7 @@ import {
   ModifierCriterionOption,
   MultiStringCriterion,
   OptionCriterion,
+  OptionCriterionOption,
 } from "@/native/filter/criterion";
 import { ListFilterModel } from "@/native/filter/filter";
 import { ListFilterOptions } from "@/native/filter/filter-options";
@@ -120,9 +122,24 @@ export const GenderCriterionOption = new ModifierCriterionOption({
  */
 export const PerformerListFilterOptions = new ListFilterOptions("name", [
   createStringCriterionOption("name"),
+  createStringCriterionOption("aliases"),
   CountryCriterionOption,
   createDateCriterionOption("birthdate"),
+  createNumberCriterionOption("birth_year"),
+  createNumberCriterionOption("age"),
   createNumberCriterionOption("scene_count"),
+  new BooleanCriterionOption("favourite", "filter_favorites"),
+  createStringCriterionOption("stash_id"),
+  new OptionCriterionOption({
+    messageID: "status",
+    type: "status",
+    values: ["subscribed", "ignored"],
+    ownLabel: "state.heading",
+    optionLabels: {
+      subscribed: "sub.state.subscribe",
+      ignored: "sub.state.ignore",
+    },
+  }),
   GenderCriterionOption,
   LibraryCriterionOption,
 ]);

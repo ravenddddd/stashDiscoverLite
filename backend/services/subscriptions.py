@@ -26,7 +26,7 @@ _QUERIES = {
     "performer": (
         "query($f:PerformerFilterType!){findPerformers(performer_filter:$f,"
         " filter:{per_page:-1}){performers{id name image_path favorite"
-        " scene_count image_count gender birthdate country"
+        " alias_list scene_count image_count gender birthdate country"
         " stash_ids{endpoint stash_id}}}}",
         "findPerformers",
         "performers",
@@ -93,6 +93,7 @@ def subscribed(stash, kind=None):
                     # Performer rows carry the card fields; the other kinds'
                     # queries do not ask for them.
                     "image": entity.get("image_path") or None,
+                    "aliases": entity.get("alias_list") or [],
                     "favorite": entity.get("favorite") is True,
                     "scene_count": int(entity.get("scene_count") or 0),
                     "image_count": int(entity.get("image_count") or 0),

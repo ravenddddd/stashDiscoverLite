@@ -769,6 +769,118 @@ class PerformerListTest(unittest.TestCase):
         )
         self.assertEqual([row["id"] for row in result["performers"]], ["p2"])
 
+    def test_the_alias_criterion(self):
+        self.upsert(
+            scene("s1", days_ago(1), ["p1"]),
+            scene("s2", days_ago(2), ["p2"]),
+        )
+        stash = FakeStash(
+            [
+                entity("1", "p1", "Alice", alias_list=["Ali", "Ally"]),
+                entity("2", "p2", "Bob"),
+            ]
+        )
+        result = self.run_op(
+            {
+                "mode": "local",
+                "criteria": {
+                    "aliases": {"value": "ali", "modifier": "INCLUDES"}
+                },
+            },
+            stash,
+        )
+        self.assertEqual([row["id"] for row in result["performers"]], ["p1"])
+
+    def test_the_birth_year_and_age_criteria(self):
+        self.upsert(
+            scene("s1", days_ago(1), ["p1"]),
+            scene("s2", days_ago(2), ["p2"]),
+        )
+        stash = FakeStash(
+            [
+                entity("1", "p1", "Alice", birthdate="1990-06-01"),
+                entity("2", "p2", "Bob", birthdate="2000-06-01"),
+            ]
+        )
+        by_year = self.run_op(
+            {
+                "mode": "local",
+                "criteria": {
+                    "birth_year": {"value": 1990, "modifier": "EQUALS"}
+                },
+            },
+            stash,
+        )
+        self.assertEqual([row["id"] for row in by_year["performers"]], ["p1"])
+        older = self.run_op(
+            {
+                "mode": "local",
+                "criteria": {"age": {"value": 30, "modifier": "GREATER_THAN"}},
+            },
+            stash,
+        )
+        self.assertEqual([row["id"] for row in older["performers"]], ["p1"])
+
+    def test_the_favorite_criterion(self):
+        self.upsert(
+            scene("s1", days_ago(1), ["p1"]),
+            scene("s2", days_ago(2), ["p2"]),
+        )
+        path = pathlib.Path(self.dir) / "stash-go.sqlite"
+        write_stash_performers(path, [("1", True, ENDPOINT, "p1")])
+        result = self.run_op(
+            {
+                "mode": "cached",
+                "include_library": True,
+                "criteria": {
+                    "filter_favorites": {"value": "true", "modifier": "EQUALS"}
+                },
+            },
+            FakeStash(db_path=str(path)),
+        )
+        self.assertEqual([row["id"] for row in result["performers"]], ["p1"])
+
+    def test_the_stash_id_criterion(self):
+        self.upsert(
+            scene("s1", days_ago(1), ["p1"]),
+            scene("s2", days_ago(2), ["p2"]),
+        )
+        stash = FakeStash(
+            [entity("1", "p1", "Alice"), entity("2", "p2", "Bob")]
+        )
+        result = self.run_op(
+            {
+                "mode": "local",
+                "criteria": {
+                    "stash_id": {"value": "p2", "modifier": "EQUALS"}
+                },
+            },
+            stash,
+        )
+        self.assertEqual([row["id"] for row in result["performers"]], ["p2"])
+
+    def test_the_status_criterion_reads_the_local_state(self):
+        self.upsert(scene("s1", days_ago(1), ["p1"]))
+        stash = FakeStash([entity("1", "p1", "Alice")])
+        subscribed = self.run_op(
+            {
+                "mode": "local",
+                "criteria": {"status": {"value": "subscribed", "modifier": "EQUALS"}},
+            },
+            stash,
+        )
+        self.assertEqual(
+            [row["id"] for row in subscribed["performers"]], ["p1"]
+        )
+        ignored = self.run_op(
+            {
+                "mode": "local",
+                "criteria": {"status": {"value": "ignored", "modifier": "EQUALS"}},
+            },
+            stash,
+        )
+        self.assertEqual(ignored["performers"], [])
+
     def test_unknown_mode_is_an_error(self):
         with self.assertRaises(ValueError):
             self.run_op({"mode": "nope"}, FakeStash())

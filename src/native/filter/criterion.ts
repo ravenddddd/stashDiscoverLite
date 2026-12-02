@@ -498,6 +498,27 @@ export const CountryCriterionOption = new StringCriterionOption({
     new CountryCriterion(option as ModifierCriterionOption),
 });
 
+/** `BooleanCriterionOption` from Stash, criteria/criterion.ts. */
+export class BooleanCriterionOption extends ModifierCriterionOption {
+  constructor(messageID: string, value: CriterionType) {
+    super({
+      messageID,
+      type: value,
+      modifierOptions: [],
+      defaultModifier: CriterionModifier.Equals,
+      options: ["true", "false"],
+      makeCriterion: (option) =>
+        new BooleanCriterion(option as ModifierCriterionOption),
+    });
+  }
+}
+
+export class BooleanCriterion extends StringCriterion {
+  public isValid(): boolean {
+    return this.value === "true" || this.value === "false";
+  }
+}
+
 export class MultiStringCriterion extends ModifierCriterion<string[]> {
   constructor(type: ModifierCriterionOption, value: string[] = []) {
     super(type, value);
