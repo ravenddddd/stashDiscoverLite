@@ -107,9 +107,12 @@ export function TabPane(): unknown {
     FilmListFilterOptions
   );
   // The two scene-set choices are criteria here too; the cache scope is the
-  // reader's only when nothing else forces the store.
+  // reader's only when nothing else forces the store. A stored whole list
+  // forces it as well: its switch reads locked on ("stored"), so the sidebar
+  // and the dialog do not offer a choice the list cannot take.
   const searching = (_state.searchQuery || "").trim().length > 0;
   const hideCache =
+    footer.complete ||
     cacheOnlyForced(_state.sceneState) ||
     searching ||
     tabSortImplied() ||
