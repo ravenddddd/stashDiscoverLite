@@ -585,6 +585,30 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(empty["scenes"], [])
         self.assertEqual(empty["count"], 0)
 
+    def test_a_random_sort_stays_inside_the_newest_window(self):
+        self.upsert(
+            scene("s1", release_date="2026-01-01"),
+            scene("s2", release_date="2026-01-02"),
+            scene("s3", release_date="2026-01-03"),
+        )
+        for seed in (1, 2, 3, 4, 5):
+            result = self.run_op(
+                "catalog.scenes",
+                {
+                    "endpoint": ENDPOINT,
+                    "include_ignored": True,
+                    "newest_rows": 2,
+                    "sort": "random",
+                    "seed": seed,
+                },
+            )
+            # Only the rows the stored pages cover take part; the oldest row
+            # never surfaces, and the window still caps the count.
+            self.assertEqual(
+                sorted(row["id"] for row in result["scenes"]), ["s2", "s3"]
+            )
+            self.assertEqual(result["count"], 2)
+
     def test_ranking_performers_can_be_searched_by_name(self):
         from backend.store import trend
 

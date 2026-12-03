@@ -786,21 +786,27 @@ def count_existing(conn, endpoint, scene_ids):
     return int(row[0] if row else 0)
 
 
-def _shuffled_rows(conn, where, params, limit, offset, seed, direction):
+def _shuffled_rows(
+    conn, where, params, limit, offset, seed, direction, window=None
+):
     """One page of the filtered rows in the seeded shuffle.
 
     The key set is read first (the filters have already narrowed it), ranked
     in Python and sliced; the page's rows are then fetched by key and put
     back in that order. The shuffle stays a list-wide one: paging never
     re-ranks a window.
+
+    A list with a window ("newest" answers the stored pages) shuffles only
+    the rows inside it, taken in their newest-first order. Ranking the whole
+    filtered catalog made a page turn read and sort rows the pager could
+    never reach: `page_limit` already stops at the window.
     """
-    keys = [
-        (row[0], row[1])
-        for row in conn.execute(
-            "SELECT s.endpoint, s.box_scene_id FROM scenes s" + where,
-            params,
-        )
-    ]
+    sql = "SELECT s.endpoint, s.box_scene_id FROM scenes s" + where
+    args = list(params)
+    if window is not None:
+        sql += " ORDER BY s.release_date DESC, s.box_scene_id LIMIT ?"
+        args.append(max(0, int(window)))
+    keys = [(row[0], row[1]) for row in conn.execute(sql, args)]
     keys = shuffle.order_keys(keys, seed, direction == "DESC")
     page = keys if limit is None else keys[offset:offset + limit]
     if not page:
@@ -981,6 +987,7 @@ def scenes(conn, payload, plugin_dir=None):
             offset,
             payload.get("seed"),
             direction,
+            window,
         )
     else:
         sql = _SELECT + join + where + order
