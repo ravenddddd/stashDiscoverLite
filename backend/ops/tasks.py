@@ -78,7 +78,6 @@ def _walk_window(conn, box, endpoint, kind, ids, plugin_dir="", since=None,
             box,
             queries.scene_input(
                 "entity:" + kind,
-                ids[0],
                 page,
                 PAGE,
                 cutoff=since,
@@ -362,7 +361,7 @@ def scan(conn, ctx):
         count = box_service.scene_count(
             box,
             queries.scene_input(
-                "entity:" + kind, target_ids[0], 1, 1, ids=target_ids
+                "entity:" + kind, 1, 1, ids=target_ids
             ),
         )
         pages_total = max(1, int(math.ceil(count / float(PAGE))))
@@ -384,8 +383,7 @@ def scan(conn, ctx):
             result = box_service.scene_page(
                 box,
                 queries.scene_input(
-                    "entity:" + kind, target_ids[0], page, PAGE,
-                    ids=target_ids,
+                    "entity:" + kind, page, PAGE, ids=target_ids
                 ),
             )
             rows = queries.catalog_rows(result)

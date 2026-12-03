@@ -83,12 +83,9 @@ def _fetch_page(conn, box, endpoint, kind, target_ids, page, plugin_dir=""):
     uses the ids to find the previous head row; `overlap` alone cannot tell a
     row this stream wrote from one another stream wrote first.
     """
-    target = target_ids[0] if target_ids else ""
     result = box_service.scene_page(
         box,
-        queries.scene_input(
-            kind, target, page, PAGE, ids=target_ids or None
-        ),
+        queries.scene_input(kind, page, PAGE, ids=target_ids or None),
     )
     scenes = result.get("scenes") or []
     rows = queries.catalog_rows(result)

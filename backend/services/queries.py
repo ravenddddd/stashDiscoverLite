@@ -11,10 +11,11 @@ them in Stash's `scene_filter` answers 422.
 PER_PAGE = 100
 
 
-def scene_input(kind, target_id, page, per_page, cutoff=None, ids=None):
+def scene_input(kind, page, per_page, cutoff=None, ids=None):
     """The query for one stream page.
 
-    `kind` is `trend`, `latest`, `entity:performer` or `entity:studio`.
+    `kind` is `trend`, `latest`, `entity:performer`, `entity:studio` or
+    `entity:tag`; an entity kind carries its ids in `ids`.
     """
     query = {
         "sort": "TRENDING" if kind == "trend" else "DATE",
@@ -24,7 +25,7 @@ def scene_input(kind, target_id, page, per_page, cutoff=None, ids=None):
     }
     if kind.startswith("entity:"):
         entity = kind.split(":", 1)[1]
-        value = [str(item) for item in ids] if ids else [target_id]
+        value = [str(item) for item in ids] if ids else []
         criterion = {"value": value, "modifier": "INCLUDES"}
         if entity == "studio":
             query["studios"] = criterion
