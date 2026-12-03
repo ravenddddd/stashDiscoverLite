@@ -380,7 +380,9 @@ describe("the performer page's tabs", () => {
     expect(performerScenes).toHaveBeenCalledWith(
       expect.objectContaining({
         performerId: "p1",
-        limit: 0,
+        // One page of the shared scenes, not the whole list.
+        limit: 40,
+        offset: 0,
         // The panel names the window and the state as criteria itself.
         criteria: expect.objectContaining({
           released: { value: ["released"], modifier: "INCLUDES" },
@@ -424,29 +426,33 @@ describe("the performer page's tabs", () => {
       const day = String(date.getDate()).padStart(2, "0");
       return `${date.getFullYear()}-${month}-${day}`;
     };
-    catalogScenes.mockResolvedValue({
-      count: 2,
-      scenes: [
-        {
-          ...filmScene,
-          id: "s1",
-          title: "OLD",
-          release_date: shift(cutoff, -1),
-          endpoint: "https://javstash.org/graphql",
-          key: "https://javstash.org/graphql:s1",
-          state: "none",
-        },
-        {
-          ...filmScene,
-          id: "s2",
-          title: "NEW",
-          release_date: shift(cutoff, 1),
-          endpoint: "https://javstash.org/graphql",
-          key: "https://javstash.org/graphql:s2",
-          state: "none",
-        },
-      ],
-    });
+    // The recent tab is its own read with the window's cutoff: the store
+    // answers only the rows inside it (the works read, off screen, keeps both).
+    const old = {
+      ...filmScene,
+      id: "s1",
+      title: "OLD",
+      release_date: shift(cutoff, -1),
+      endpoint: "https://javstash.org/graphql",
+      key: "https://javstash.org/graphql:s1",
+      state: "none",
+    };
+    const fresh = {
+      ...filmScene,
+      id: "s2",
+      title: "NEW",
+      release_date: shift(cutoff, 1),
+      endpoint: "https://javstash.org/graphql",
+      key: "https://javstash.org/graphql:s2",
+      state: "none",
+    };
+    catalogScenes.mockImplementation((query: { since?: string }) =>
+      Promise.resolve(
+        query.since
+          ? { count: 1, scenes: [fresh] }
+          : { count: 2, scenes: [old, fresh] }
+      )
+    );
     let content: HTMLElement | null = null;
     await act(async () => {
       content = renderTree(React.createElement(PerfFilterView)).container;

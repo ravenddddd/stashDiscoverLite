@@ -2,9 +2,9 @@
  * The three datasets the page shows, read from the server store.
  *
  * The catalog and the ranking live on the host, so none of these entry points
- * talks to a source. Each answers from `catalog.scenes` or `catalog.stream`,
- * then runs the same filter pipeline the page always used; the linked-library
- * lookup is still the little Stash session read it was.
+ * talks to a source. Each answers from `catalog.scenes` or `catalog.stream`
+ * and turns the rows into the page's cards; the linked-library lookup is
+ * still the little Stash session read it was.
  */
 import { catalogScenes, catalogSearch, catalogStream } from "@/api/catalog";
 import {
@@ -14,21 +14,18 @@ import {
 } from "@/api/performers";
 import type { CatalogItem } from "./catalog";
 import { catalogRowToScene, catalogSceneItem } from "./catalog";
-import { filterPipeline, type PipelineScene } from "./pipeline";
+import { shapeBoxItem } from "./box";
+import { hostWithPort } from "@/lib/box-url";
 import { prefetchImages } from "@/lib/image-cache";
+import { pageReach } from "@/ui/scene-list/reach";
 import { searchNeedsCache } from "@/config/search";
 import { sortNeedsCache } from "@/config/sort";
+import { filterFromPage, filterNeedsCache } from "@/ui/scene-filter/host";
 import {
-  criteriaValuesOf,
-  filterFromPage,
-  filterNeedsCache,
-} from "@/ui/scene-filter/host";
-import {
-  cachedOnlyOf,
-  setCachedOnly,
-  setReleasedValues,
-  setSceneStateValues,
-} from "@/ui/scene-filter/criteria";
+  criteriaSeeded,
+  readSceneCriteria,
+  seedSceneCriteria,
+} from "@/ui/scene-filter/scene-criteria";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import { performerFilterInput } from "./performer-filter";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
@@ -48,9 +45,7 @@ import {
 } from "./source";
 import { MAX_STREAM_PAGE_SIZE, pageState } from "../state";
 
-/** The catalog read caps a page; the newest one is what the page shows. */
-export const DISCOVER_FILM_LIMIT = 200;
-/** The fallback window for a stream read the caller gave no window for. */
+/** The fallback window for a read the caller gave no window for. */
 export const TRENDING_LIMIT = 30;
 /**
  * Rows the server keeps for the newest list or the ranking:
@@ -160,16 +155,14 @@ export function streamExtent(
     stream === "trending" &&
     typeof result?.matched === "number" &&
     stored >= cap;
-  // The page on screen must stay drawable even if the counters lag…
-  let total = settled ? rows : Math.max(whole ? rows : cap, rows);
-  // …but a read that came back empty is the last word on where the list ends.
-  if (ceiling && ceiling > 0) total = Math.min(total, ceiling);
-  const size = perPage > 0 ? perPage : 1;
-  return {
-    total,
-    jumpPages: Math.max(1, Math.ceil(rows / size)),
-    cached: rows,
-  };
+  const reach = pageReach({
+    matched: rows,
+    whole: whole || settled,
+    cap,
+    ceiling,
+    perPage,
+  });
+  return { total: reach.total, jumpPages: reach.jumpPages, cached: rows };
 }
 
 export interface DatasetDeps {
@@ -196,7 +189,6 @@ interface DiscoverBase {
   yml: Record<string, unknown>;
   source: Source;
   since: string | null;
-  recentDays: number;
   /** The settings switch "include unreleased"; off shows released only. */
   includeUpcoming: boolean;
   /** The tri-state scene filter: normal, wanted or ignored. */
@@ -215,7 +207,6 @@ export interface DatasetOptions {
    * mirror refresh, no source walk). The normal read follows and replaces it.
    */
   quick?: boolean;
-  onProgress?: ((done: number, total: number) => void) | null;
   perPage?: number;
   /** The window a streamed list is read with (see `page-data`). */
   offset?: number;
@@ -233,16 +224,10 @@ export interface DatasetOptions {
 export interface DiscoverResult {
   source: Source;
   boxes: BoxLike[];
-  /** The stored `sources` setting, as the picker reads it. */
-  sources?: unknown;
   since: string | null;
-  recentDays: number;
   includeUpcoming: boolean;
-  fetchedAt?: number;
-  fromCache: string;
-  linked: LinkedPerformer[];
-  latest: unknown[];
-  actorsWithNew: unknown[];
+  /** The page's cards. */
+  items: unknown[];
   /**
    * The window this read answered, and the filtered rows it is a page of.
    *
@@ -261,8 +246,6 @@ export interface DiscoverResult {
 
 export interface TrendingResult {
   source: Source;
-  fetchedAt?: number;
-  fromCache: string;
   items: CatalogItem[];
   /** The window this read answered. */
   offset: number;
@@ -284,7 +267,7 @@ export interface TrendingResult {
   complete: boolean;
   /**
    * When the list's head was last confirmed against the source — the server's
-   * refresh interval, not the time this read happened (`fetchedAt`).
+   * refresh interval, not the time this read happened.
    */
   confirmedAt: number;
   /**
@@ -339,32 +322,27 @@ export function resolveBase(): Promise<DiscoverBase> {
     const recentDays = parseDays(yml.recentDays, 30);
     const since = requireDeps().recentCutoffDate(recentDays);
     // The window, the scene state and the cache scope are criteria on these
-    // lists. An address that names no criteria has not been seeded yet (the
-    // view seeds it right after the first paint): the session pick and the
-    // setting answer this read, so it is not a slice of the wrong list.
+    // lists. An address that names none is a fresh list: the session pick and
+    // the settings answer this read, so it is not a slice of the wrong one.
+    // A list that names them — including one the reader cleared — keeps its
+    // own answers (see `scene-criteria`).
+    const defaults = {
+      includeUpcoming: effectiveIncludeUpcoming(null, yml),
+      sceneState: effectiveSceneState(null, yml),
+      cacheOnly: effectiveCacheOnly(null, yml),
+    };
+    const seeded = criteriaSeeded(pageState.criteria);
     let film = filterFromPage(
       { criteria: pageState.criteria },
       FilmListFilterOptions
     );
-    if (!pageState.criteria.length) {
-      film = setReleasedValues(
-        film,
-        effectiveIncludeUpcoming(pageState.includeUpcoming, yml)
-          ? []
-          : ["released"]
-      );
-      film = setSceneStateValues(film, [
-        effectiveSceneState(pageState.sceneState, yml),
-      ]);
-      film = setCachedOnly(film, effectiveCacheOnly(pageState.cacheOnly, yml));
-    }
-    const released = criteriaValuesOf(film, "released");
-    const states = criteriaValuesOf(film, "scene_state");
+    if (!seeded) film = seedSceneCriteria(film, defaults);
+    const read = readSceneCriteria(film, defaults, seeded);
     // A stored-rows order or search implies the cache too (config/sort,
     // config/search): the source only serves its own date feed or ranking,
     // and has no search at all.
     const cacheOnly =
-      cachedOnlyOf(film) ||
+      read.cacheOnly ||
       sortNeedsCache(pageState.view, {
         key: pageState.sortKey,
         dir: pageState.sortDir,
@@ -376,9 +354,8 @@ export function resolveBase(): Promise<DiscoverBase> {
       yml: yml,
       source: src,
       since: since,
-      recentDays: recentDays,
-      includeUpcoming: released ? released.includes("upcoming") : true,
-      sceneState: states?.length ? (states[0] as SceneStateFilter) : "normal",
+      includeUpcoming: read.includeUpcoming,
+      sceneState: read.sceneState ?? "normal",
       criteria: film.criteria.length ? film.makeFilter() : {},
       cacheOnly: cacheOnly,
     };
@@ -401,37 +378,30 @@ function linkedFor(
 
 function buildResult(
   base: DiscoverBase,
-  linked: LinkedPerformer[],
   rows: Parameters<typeof catalogRowToScene>[0][]
 ): DiscoverResult {
-  const scenes: PipelineScene[] = rows.map((row) => ({
-    scene: catalogRowToScene(row),
-    endpoint: String(row.endpoint ?? base.source.endpoint).toLowerCase(),
-  }));
+  const known = new Map(
+    boxesOf(base.boxes).map((box) => [String(box.endpoint).toLowerCase(), box])
+  );
+  const items = rows.map((row) => {
+    const scene = catalogRowToScene(row);
+    const endpoint = String(row.endpoint ?? base.source.endpoint).toLowerCase();
+    const box = known.get(endpoint) ?? {
+      endpoint: endpoint,
+      host: hostWithPort(endpoint),
+    };
+    return shapeBoxItem(box, scene);
+  });
   // The cards are about to be drawn: have the server cache their covers. The
   // conversion above seeded the local-image map, so covers that are already
   // on disk are not queued for an op that would only confirm them.
   prefetchImages(rows.map((row) => row.images?.[0]));
-  const filtered = filterPipeline({
-    scenes: scenes,
-    boxes: boxesOf(base.boxes),
-    linked: linked,
-    includeUpcoming: base.includeUpcoming,
-  });
   return {
     source: base.source,
     boxes: base.boxes,
-    sources: base.yml.sources,
     since: base.since,
-    recentDays: base.recentDays,
     includeUpcoming: base.includeUpcoming,
-    fetchedAt: Date.now(),
-    fromCache: "store",
-    // `linked` travels with the result: the co-star derivation and the
-    // view's avatars and the cards' local performer mapping all need it.
-    linked: linked,
-    latest: filtered.latest,
-    actorsWithNew: filtered.actorsWithNew,
+    items: items,
   };
 }
 
@@ -441,46 +411,43 @@ export function getDiscoverData(
 ): Promise<DiscoverResult> {
   opts = opts || {};
   const offset = Math.max(0, toInt(opts.offset));
-  const limit = Math.max(1, toInt(opts.limit) || DISCOVER_FILM_LIMIT);
+  const limit = streamLimit(opts);
   return resolveBase().then((base) =>
-    linkedFor(opts, () => requireDeps().loadLinked(null)).then((linked) =>
-      catalogScenes({
-        endpoint: base.source.endpoint,
-        // The subscription scope is resolved by the server (Stash's custom
-        // field); the page never supplies the ids.
-        subscribedOnly: true,
-        since: base.since ?? undefined,
-        missingOnly: true,
-        q: opts.q || undefined,
-        // The list's criteria carry the window, the state and the cache
-        // scope; the dialog's own criteria ride along.
-        criteria: base.criteria,
-        // The store sorts and counts, so a page is a slice of the whole
-        // filtered list: the pager's reach and the number beside it are the
-        // server's answer, not this page's length.
-        sort: opts.sort || "date",
-        direction: opts.direction || "desc",
-        seed: opts.seed || undefined,
+    catalogScenes({
+      endpoint: base.source.endpoint,
+      // The subscription scope is resolved by the server (Stash's custom
+      // field); the page never supplies the ids.
+      subscribedOnly: true,
+      since: base.since ?? undefined,
+      missingOnly: true,
+      q: opts.q || undefined,
+      // The list's criteria carry the window, the state and the cache
+      // scope; the dialog's own criteria ride along.
+      criteria: base.criteria,
+      // The store sorts and counts, so a page is a slice of the whole
+      // filtered list: the pager's reach and the number beside it are the
+      // server's answer, not this page's length.
+      sort: opts.sort || "date",
+      direction: opts.direction || "desc",
+      seed: opts.seed || undefined,
+      offset,
+      limit,
+      quick: opts.quick === true,
+    }).then((result) => {
+      const count = toInt(result?.count);
+      const built = buildResult(base, result?.scenes ?? []);
+      return {
+        ...built,
         offset,
         limit,
-        quick: opts.quick === true,
-      }).then((result) => {
-        opts.onProgress?.(1, 1);
-        const count = toInt(result?.count);
-        const built = buildResult(base, linked, result?.scenes ?? []);
-        return {
-          ...built,
-          offset,
-          limit,
-          count,
-          total: count,
-          stored: count,
-          // A store read answers the whole filtered list; nothing is walked.
-          complete: true,
-          exhaustive: true,
-        };
-      })
-    )
+        count,
+        total: count,
+        stored: count,
+        // A store read answers the whole filtered list; nothing is walked.
+        complete: true,
+        exhaustive: true,
+      };
+    })
   );
 }
 
@@ -544,8 +511,6 @@ function getStreamData(
       });
       return {
         source: source,
-        fetchedAt: Date.now(),
-        fromCache: "store",
         items: items,
         offset,
         limit,
@@ -624,8 +589,6 @@ export function getCachedData(
       const count = toInt(result?.count);
       return {
         source: source,
-        fetchedAt: Date.now(),
-        fromCache: "store",
         items: items,
         offset,
         limit,
@@ -645,8 +608,6 @@ export function getCachedData(
 /** What the search mode's one read answers with. */
 export interface SourceSearchResult {
   source: Source;
-  fetchedAt: number;
-  fromCache: string;
   items: CatalogItem[];
   /** The source's total for the term, not the rows this window carries. */
   total: number;
@@ -690,8 +651,6 @@ export function getSourceSearch(
       });
       return {
         source: source,
-        fetchedAt: Date.now(),
-        fromCache: "source",
         items: items,
         total: toInt(result?.count),
       };
@@ -715,8 +674,6 @@ export function getLatestData(
  */
 export interface PerformersListData {
   source: Source;
-  fromCache: "store";
-  fetchedAt: number;
   performers: Array<{
     id: string;
     localId: string;
@@ -768,8 +725,6 @@ function performersResult(
 ): PerformersListData {
   return {
     source: base.source,
-    fromCache: "store",
-    fetchedAt: Date.now(),
     performers: (result.performers || []).map((row) => ({
       id: row.id,
       localId: row.local_id,
@@ -818,7 +773,7 @@ export function getPerformersData(
   return resolveBase().then((base) => {
     const mode = pageState.perfSource;
     const offset = Math.max(0, toInt(opts.offset));
-    const limit = Math.max(1, toInt(opts.limit) || DISCOVER_FILM_LIMIT);
+    const limit = streamLimit(opts);
     // The local list's rows are all library records; a library criterion left
     // in the address would empty it. The view clears it too; the read must not
     // wait for that pass.

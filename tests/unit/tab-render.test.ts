@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoxScene } from "@/api/box-types";
 import type { StashBox } from "@/config/boxes";
-import type { MissingSceneItem } from "@/features/tab/data/catalog-tab";
+import type { EntityWorkItem } from "@/data/entity-works";
 import { sessionState } from "@/features/tab/state/session";
 import { t } from "@/lib/i18n";
 import {
@@ -85,7 +85,7 @@ function scene(overrides: Partial<BoxScene> = {}): BoxScene {
   };
 }
 
-function item(overrides: Partial<BoxScene> = {}): MissingSceneItem {
+function item(overrides: Partial<BoxScene> = {}): EntityWorkItem {
   return {
     box: BOX,
     boxName: "StashDB",

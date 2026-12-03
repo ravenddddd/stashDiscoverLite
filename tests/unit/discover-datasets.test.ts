@@ -94,9 +94,6 @@ beforeEach(() => {
   pageState.perfSortDir = "asc";
   pageState.perfSeed = null;
   pageState.criteria = [];
-  pageState.sceneState = null;
-  pageState.includeUpcoming = null;
-  pageState.cacheOnly = null;
   configure();
 });
 
@@ -154,7 +151,6 @@ describe("resolveBase", () => {
     });
     const base = await resolveBase();
     expect(base.since).toBe("since-30");
-    expect(base.recentDays).toBe(30);
   });
 
   it("reads the window from the plugin settings", async () => {
@@ -262,24 +258,10 @@ describe("getDiscoverData", () => {
       sort: "date",
       direction: "desc",
       offset: 0,
-      limit: 200,
+      limit: 30,
       quick: false,
     });
-    expect(result.fromCache).toBe("store");
-    expect(result.linked).toHaveLength(1);
-    expect(result.latest).toHaveLength(1);
-    expect(result.actorsWithNew).toHaveLength(1);
-  });
-
-  it("drops a future release", async () => {
-    catalogScenes.mockResolvedValue({
-      count: 1,
-      scenes: [{ ...sceneRow, release_date: "2999-01-01" }],
-    });
-
-    const result = await getDiscoverData({});
-
-    expect(result.latest).toHaveLength(0);
+    expect(result.items).toHaveLength(1);
   });
 
   it("propagates a store failure", async () => {
@@ -315,7 +297,6 @@ describe("getTrendingData", () => {
       },
       quick: false,
     });
-    expect(result.fromCache).toBe("store");
     expect(result.items.map((item) => item.hasLocalPerformer)).toEqual([
       true,
       false,
@@ -439,7 +420,13 @@ describe("getLatestData", () => {
   it("marks a wanted view as the whole list, not a page to walk", async () => {
     // The server never walks the source for a decision view: the store holds
     // every scene the reader marked, so its count is the end of the list.
-    pageState.sceneState = "wanted";
+    pageState.criteria = [
+      JSON.stringify({
+        type: "scene_state",
+        modifier: "INCLUDES",
+        value: ["wanted"],
+      }),
+    ];
     catalogStream.mockResolvedValue({ ...streamResult([sceneRow]), count: 1 });
 
     const result = await getLatestData({});

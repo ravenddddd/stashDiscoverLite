@@ -157,6 +157,11 @@ export interface PerformerScenesQuery {
    * builds them from the panel's filters), so this stays one pass-through.
    */
   criteria?: Record<string, unknown>;
+  /** The stored-rows order the list is on (config/sort). */
+  sort?: string;
+  direction?: "asc" | "desc";
+  /** The shuffle seed, for `random`. */
+  seed?: number;
   limit?: number;
   offset?: number;
 }
@@ -180,6 +185,9 @@ export async function performerScenes(
       performer_id: query.performerId,
       q: query.q,
       criteria: query.criteria ?? {},
+      sort: query.sort,
+      direction: query.direction,
+      seed: query.seed,
       limit: query.limit,
       offset: query.offset,
     },

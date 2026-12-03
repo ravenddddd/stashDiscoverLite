@@ -21,6 +21,7 @@ import {
   effectiveSceneState,
   type SceneStateFilter,
 } from "@/config/scene-state";
+import { effectiveCacheOnly } from "@/config/cache-preference";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import {
   defaultPerformerFilter,
@@ -29,7 +30,7 @@ import {
 } from "@/config/performer-filter";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { pageActions } from "../context";
-import { dpPrefs, dpSetPrefs, pageState as state, toNum } from "../state";
+import { pageSize, pageState as state, setPageSize } from "../state";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
 import { PerformerFilterButtons } from "@/ui/performer-filters";
@@ -38,14 +39,17 @@ import { Tabs } from "../ui/tabs";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { SceneListView } from "@/ui/scene-list";
 import { SceneSourceSwitch } from "../ui/scene-source-switch";
+import {
+  criteriaSeeded,
+  readSceneCriteria,
+  seedSceneCriteria,
+} from "@/ui/scene-filter/scene-criteria";
 import { subLatest } from "./overview";
 import type { PerformersListData } from "../data/datasets";
 import {
   genderBucketOf,
   libraryIncludedOf,
   performerFilterFromPage,
-  releasedValuesOf,
-  sceneStateValuesOf,
   removeLibraryFilter,
   setGenderFilter,
   setLibraryFilter,
@@ -54,7 +58,6 @@ import {
   splitPerformerFilter,
 } from "../data/performer-filter";
 import { usePerformerFilter } from "../ui/performer-filter";
-import { criteriaFromSearch } from "@/ui/scene-filter/host";
 import type { ListFilterModel } from "@/native/filter/filter";
 import type { MultiStringCriterion } from "@/native/filter/criterion";
 
@@ -69,7 +72,7 @@ function PerformerToolbar(props: {
   perPage: number;
   zoom: number;
   releasedOnly: boolean;
-  sceneState: SceneStateFilter;
+  sceneState?: SceneStateFilter;
   filter: PerformerFilter;
   libraryLocked: boolean;
   filterButton?: unknown;
@@ -113,7 +116,7 @@ function PerformerToolbar(props: {
       onReshuffleSort={() => pageActions().reshufflePerformerSort?.()}
       perPage={props.perPage}
       onPerPage={(size) => {
-        dpSetPrefs({ perPage: size });
+        setPageSize(size);
         pageActions().setPage?.(1);
         pageActions().render();
         void pageActions().loadDataset?.("performers", true);
@@ -260,13 +263,15 @@ export function PerformersView(): unknown {
   // afterwards must not bring the default back on the next render. A view
   // switch remounts the page, which is a new visit and seeds again.
   const defaultsSeeded = React.useRef(false);
-  const perPage = Math.max(1, toNum(dpPrefs().perPage, 40));
+  const perPage = pageSize();
   const settings = usePluginSettings();
-  const includeUpcoming = effectiveIncludeUpcoming(
-    state.includeUpcoming,
-    settings
-  );
-  const sceneState = effectiveSceneState(state.sceneState, settings);
+  // The saved answers a list that names no criteria opens with; the criteria
+  // are the list's truth (see `scene-criteria`).
+  const sceneDefaults = {
+    includeUpcoming: effectiveIncludeUpcoming(null, settings),
+    sceneState: effectiveSceneState(null, settings),
+    cacheOnly: effectiveCacheOnly(null, settings),
+  };
   // The scenes page's filter stack, with the performer criterion set. The
   // toolbar's quick buttons read and write the same criteria as the dialog
   // and the sidebar, so there is one filter with three ways into it.
@@ -285,15 +290,16 @@ export function PerformersView(): unknown {
       : { gender: "both" as const, trans: true }),
     lib: libraryIncludedOf(filterModel),
   };
-  const releasedValues = releasedValuesOf(filterModel);
+  const seeded = criteriaSeeded(state.criteria, window.location.search);
+  const read = readSceneCriteria(filterModel, sceneDefaults, seeded);
   const releasedOnly =
-    releasedValues.length === 1 && releasedValues[0] === "released";
-  const sceneStateValues = sceneStateValuesOf(filterModel);
-  const quickSceneState =
-    (sceneStateValues[0] as SceneStateFilter | undefined) ?? "normal";
+    read.released?.length === 1 && read.released[0] === "released";
+  // Null: the list applies no state filter, and the toolbar then offers no
+  // state button rather than claiming the saved setting.
+  const quickSceneState = read.sceneState;
   const applyFilter = (next: ListFilterModel): void => {
     const page = splitPerformerFilter(next);
-    if (page.perPage > 0) dpSetPrefs({ perPage: page.perPage });
+    if (page.perPage > 0) setPageSize(page.perPage);
     pageActions().setPerformerFilter?.({
       criteria: page.criteria,
       search: page.search,
@@ -311,7 +317,7 @@ export function PerformersView(): unknown {
     // this effect, so without this check the defaults would be seeded into an
     // empty `state.criteria`, rewrite the address and reset the page to 1
     // before the address's own values land.
-    if (criteriaFromSearch(window.location.search).length) {
+    if (criteriaSeeded(state.criteria, window.location.search)) {
       defaultsSeeded.current = true;
       return;
     }
@@ -333,12 +339,9 @@ export function PerformersView(): unknown {
     if (!has("library") && source !== "local") {
       next = setLibraryFilter(next, defaults.lib);
     }
-    if (!has("released") && !includeUpcoming) {
-      next = setReleasedValues(next, ["released"]);
-    }
-    if (!has("scene_state")) {
-      next = setSceneStateValues(next, [sceneState]);
-    }
+    // The window and the state come from the same seed every list uses (the
+    // performers list carries no cache criterion of its own).
+    next = seedSceneCriteria(next, sceneDefaults, { cache: false });
     if (next !== filterModel) applyFilter(next);
     // The model is the render's own; the seed runs once when settings land.
   }, [settings]);
@@ -365,7 +368,7 @@ export function PerformersView(): unknown {
       perPage={perPage}
       zoom={zoom}
       releasedOnly={releasedOnly}
-      sceneState={quickSceneState}
+      sceneState={quickSceneState ?? undefined}
       filter={filter}
       libraryLocked={source === "local"}
       filterButton={filterKit.button}

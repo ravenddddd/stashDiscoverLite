@@ -1,19 +1,9 @@
-/**
- * The Discover page's own state and preferences.
- *
- * `pageState` is one mutable object the page's renderer reads and writes —
- * moving it here does not change that; it is the first thing every other page
- * module will import. Page-layer preferences (the page size) are held in
- * memory; nothing on this page is written to the browser store.
- */
-import type { SceneStateFilter } from "@/config/scene-state";
 import type {
   PerformerSortDir,
   PerformerSortKey,
   PerformerSource,
 } from "@/config/performer-route";
 import type { SortDir, SortKey } from "@/config/sort";
-import { t } from "@/lib/i18n";
 
 /** The dataset cache, errors and loading marks live in `pageState`. */
 export interface PageState {
@@ -41,8 +31,6 @@ export interface PageState {
    * instead of drawing the loading panel.
    */
   refreshing: Record<string, unknown>;
-  /** Latest fetch progress, for the loading line. */
-  progress: { done: number; total: number } | null;
   /** Newest fetch, for the header's relative time. */
   search: string;
   /**
@@ -96,22 +84,8 @@ export interface PageState {
    * order) answers. Never saved.
    */
   sourceEndpoint: string | null;
-  /**
-   * The page layer of the released filter: what the address's `upcoming`
-   * parameter says, or null when it names nothing (see
-   * `config/released-preference`). Never saved.
-   */
-  includeUpcoming: boolean | null;
-  /**
-   * The page layer of the tri-state scene filter (config/scene-state): what
-   * the address's `state` parameter says, or null when it names nothing (the
-   * session pick and the setting answer then).
-   */
-  sceneState: SceneStateFilter | null;
   /** The filter dialog's criteria, as the address's `c=` entries. */
   criteria: string[];
-  /** The page layer of cache-only (config/cache-preference). */
-  cacheOnly: boolean | null;
   /** The React shell's root and the container the current view paints into. */
   refs: PageRefs;
 }
@@ -133,7 +107,6 @@ export const pageState: PageState = {
   err: {},
   loading: {},
   refreshing: {},
-  progress: null,
   search: "",
   searchRun: 0,
   page: 1,
@@ -154,9 +127,6 @@ export const pageState: PageState = {
   tagEndpoint: null,
   tagTab: null,
   sourceEndpoint: null,
-  includeUpcoming: null,
-  sceneState: null,
-  cacheOnly: null,
   criteria: [],
   refs: {
     page: null,
@@ -190,21 +160,6 @@ export function notifyPage(): void {
   for (const listener of listeners) listener();
 }
 
-export type Prefs = Record<string, unknown>;
-
-/**
- * Page-layer preferences, for this page load.
- *
- * They were kept in `localStorage`; a reload starting from the defaults (the
- * page size) is fine, so the map lives in memory. It is module-level, so a
- * change reaches every list on the page and survives a view switch.
- */
-let prefs: Prefs = {};
-
-export function dpPrefs(): Prefs {
-  return prefs;
-}
-
 export function toNum(value: unknown, fallback: number): number {
   const parsed = Number.parseInt(String(value ?? ""), 10);
   return Number.isNaN(parsed) ? fallback : parsed;
@@ -217,22 +172,19 @@ export const DEFAULT_PAGE_SIZE = 40;
 export const MAX_STREAM_PAGE_SIZE = 500;
 
 /**
- * The page size the lists are drawn at.
+ * The page size the lists are drawn at, for this page load.
  *
- * One reader, so the paged reads (`page-data`) and the lists that show their
- * windows (`views/scene-feed`) cannot ask for different sizes.
+ * One reader and one writer, so the paged reads (`page-data`) and the lists
+ * that show their windows (`views/scene-feed`) cannot ask for different
+ * sizes. It lives in memory: a reload starting from Stash's default is fine.
  */
+let pageSizePref: number | null = null;
+
+export function setPageSize(size: number): void {
+  pageSizePref = size;
+}
+
 export function pageSize(): number {
-  const size = toNum(dpPrefs().perPage, DEFAULT_PAGE_SIZE);
+  const size = toNum(pageSizePref, DEFAULT_PAGE_SIZE);
   return size > 0 ? size : DEFAULT_PAGE_SIZE;
-}
-
-export function lookbackText(days: number): string {
-  // The range is always finite; zero takes the default, as everywhere else.
-  return t("dp.lookback.days", { n: days > 0 ? days : 30 });
-}
-
-export function dpSetPrefs(patch: Prefs): boolean {
-  prefs = { ...prefs, ...(patch || {}) };
-  return true;
 }

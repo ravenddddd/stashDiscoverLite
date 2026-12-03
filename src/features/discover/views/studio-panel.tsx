@@ -26,7 +26,6 @@ import {
   currentSource,
   EntitySceneTabs,
   entitySourceSwitch,
-  recentWorks,
   subscriptionSince,
   useEntityProfile,
   useEntityWorks,
@@ -144,6 +143,10 @@ export function StudioFilterView(): unknown {
 
   const entityState = useEntityState("studio", localId);
   const filters = usePanelFilters();
+  const activeTab = state.studioTab === "recent" ? "recent" : "scenes";
+  // The recent tab is the subscription window's read, not a slice of the
+  // works list: same entity, same filters, one `since` apart.
+  const since = subscriptionSince();
   const worksState = useEntityWorks({
     endpoint,
     entity: "studio",
@@ -151,7 +154,25 @@ export function StudioFilterView(): unknown {
     includeUpcoming: filters.includeUpcoming,
     sceneState: filters.sceneState,
     ready: filters.ready,
+    active: activeTab === "scenes",
   });
+  const recentState = useEntityWorks({
+    endpoint,
+    entity: "studio",
+    target: wantedId ?? "",
+    includeUpcoming: filters.includeUpcoming,
+    sceneState: filters.sceneState,
+    ready: filters.ready,
+    active: activeTab === "recent",
+    since: since,
+  });
+  const pageTo = (
+    which: "recent" | "scenes" | "costars",
+    next: number
+  ): Promise<void> => {
+    pageActions().setPage?.(next);
+    return (which === "recent" ? recentState : worksState).goTo(next);
+  };
 
   if (!wantedId) {
     return <StateBox kind="empty" message={t("dp.panel.openFromStudio")} />;
@@ -190,15 +211,16 @@ export function StudioFilterView(): unknown {
       ) : (
         <EntitySceneTabs
           id="sdl-studio-tabs"
-          activeTab={state.studioTab === "recent" ? "recent" : "scenes"}
+          activeTab={activeTab}
           onSelect={(key) => {
             if (key) pageActions().switchStudioTab?.(key);
           }}
           recentLabel={t("dp.studio.recent")}
-          recent={recentWorks(worksState.rows, subscriptionSince())}
-          works={worksState.rows}
-          loading={worksState.loading}
-          error={worksState.error}
+          recent={recentState.page}
+          works={worksState.page}
+          recentError={recentState.error}
+          worksError={worksState.error}
+          onPage={pageTo}
           includeUpcoming={filters.includeUpcoming}
           sceneState={filters.sceneState}
           sourceSwitch={entitySourceSwitch(

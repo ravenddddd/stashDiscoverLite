@@ -7,7 +7,7 @@ import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/features/discover/context";
 import { installReactDom } from "./helpers/react-dom";
-import { dpSetPrefs, pageState } from "@/features/discover/state";
+import { pageState, setPageSize } from "@/features/discover/state";
 import {
   feedScope,
   SceneFeedView,
@@ -92,9 +92,9 @@ describe("a page past the end", () => {
     // The read owns the window now: a page past the end is the dataset's
     // concern (it steps back and remembers the ceiling), and the view draws
     // exactly what that page answered.
-    dpSetPrefs({ perPage: 10 });
+    setPageSize(10);
     pageState.page = 3;
-    pageState.d = { subscribed: { latest: [scene(1), scene(2)] } };
+    pageState.d = { subscribed: { items: [scene(1), scene(2)] } };
 
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "subscribed" })
@@ -125,10 +125,10 @@ describe("the scene-feed view", () => {
   it("pages the list from the server's count", () => {
     // The page holds the rows the store answered; the pager's reach is the
     // filtered count, not the rows this one page carries.
-    dpSetPrefs({ perPage: 2 });
+    setPageSize(2);
     pageState.d = {
       subscribed: {
-        latest: [scene(1), scene(2)],
+        items: [scene(1), scene(2)],
         offset: 0,
         limit: 2,
         count: 214,
@@ -150,7 +150,7 @@ describe("the scene-feed view", () => {
     // The subscription feed and the cached list never ask a source, so their
     // switch is drawn on and disabled: it states the list's nature instead of
     // offering a choice the read would ignore.
-    pageState.d = { subscribed: { latest: [scene(1)] } };
+    pageState.d = { subscribed: { items: [scene(1)] } };
     const subscribed = renderTree(
       React.createElement(SceneFeedView, { view: "subscribed" })
     ).container;
@@ -186,14 +186,20 @@ describe("the scene-feed view", () => {
 
     // A wanted or ignored view reads the plugin's own decisions; the server
     // never walks a source for one, so the switch locks there too.
-    pageState.sceneState = "wanted";
+    pageState.criteria = [
+      JSON.stringify({
+        type: "scene_state",
+        modifier: "INCLUDES",
+        value: ["wanted"],
+      }),
+    ];
     const wanted = renderTree(
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     expect(
       (wanted.querySelector(".sdl-cache-toggle") as HTMLButtonElement).disabled
     ).toBe(true);
-    pageState.sceneState = null;
+    pageState.criteria = [];
   });
 
   it("locks the cache switch when the sort needs stored rows", () => {
@@ -324,7 +330,7 @@ describe("the scene-feed view", () => {
     // with nothing in it, not a page of a longer one.
     pageState.d = {
       subscribed: {
-        latest: [],
+        items: [],
         count: 0,
         total: 0,
         stored: 0,
@@ -347,7 +353,7 @@ describe("the scene-feed view", () => {
   it("draws the window a streamed read answered, uncut", () => {
     // The read is keyed by the page, so its rows are exactly one page's worth:
     // slicing them again by the page size would drop half of them.
-    dpSetPrefs({ perPage: 1 });
+    setPageSize(1);
     pageState.d = {
       newest: {
         items: [scene(1), scene(2)],
@@ -365,7 +371,7 @@ describe("the scene-feed view", () => {
   });
 
   it("takes the pager's extent from the server, not from the rows in hand", () => {
-    dpSetPrefs({ perPage: 40 });
+    setPageSize(40);
     pageState.d = {
       newest: {
         items: [scene(1)],
@@ -401,7 +407,7 @@ describe("the scene-feed view", () => {
   });
 
   it("marks both capped feeds with a plus", () => {
-    dpSetPrefs({ perPage: 40 });
+    setPageSize(40);
     pageState.d = {
       trending: {
         items: [scene(1)],
@@ -466,7 +472,7 @@ describe("the scene-feed view", () => {
   });
 
   it("stops offering a page the store had nothing for", () => {
-    dpSetPrefs({ perPage: 40 });
+    setPageSize(40);
     pageState.ceilings = { newest: 40 };
     pageState.d = {
       newest: {
@@ -489,7 +495,7 @@ describe("the scene-feed view", () => {
   it("keeps a decision view to the rows the store holds", () => {
     // Three wanted scenes: a page turn has nothing more to find, so the
     // index counts three and no pager is drawn.
-    dpSetPrefs({ perPage: 40 });
+    setPageSize(40);
     pageState.d = {
       newest: {
         items: [scene(1), scene(2), scene(3)],
@@ -537,7 +543,7 @@ describe("the scene-feed view", () => {
   });
 
   it("keeps the rows and says it is refreshing while they are re-read", () => {
-    dpSetPrefs({ perPage: 40 });
+    setPageSize(40);
     pageState.d = {
       newest: {
         items: [scene(1)],
@@ -561,7 +567,7 @@ describe("the scene-feed view", () => {
   });
 
   it("offers the retry beside a failed refresh without dropping its rows", () => {
-    dpSetPrefs({ perPage: 40 });
+    setPageSize(40);
     pageState.d = {
       newest: {
         items: [scene(1)],
@@ -592,7 +598,7 @@ describe("the scene-feed view", () => {
   it("swaps the grid for Stash's loading panel while a page is read", () => {
     // A page turn is a query: the entity tab swaps its grid for the loading
     // panel and hides the index, and so does this list.
-    dpSetPrefs({ perPage: 40 });
+    setPageSize(40);
     pageState.d = {
       newest: {
         items: [scene(1)],
@@ -615,7 +621,7 @@ describe("the scene-feed view", () => {
   it("draws no pager for a decision view with nothing in it", () => {
     // Two hundred rows are stored and none of them is hidden: an empty list,
     // not "1-40 of 200".
-    dpSetPrefs({ perPage: 40 });
+    setPageSize(40);
     pageState.d = {
       newest: {
         items: [],

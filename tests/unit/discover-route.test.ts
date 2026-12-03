@@ -148,9 +148,6 @@ describe("the Discover page's address", () => {
     pageState.view = "cached";
     pageState.page = 2;
     pageState.sourceEndpoint = "https://stashdb.org/graphql";
-    pageState.includeUpcoming = null;
-    pageState.sceneState = null;
-    pageState.cacheOnly = null;
     const url = pathForView("cached");
     expect(url).toContain("mode=cached");
     expect(url).toContain("p=2");
@@ -279,14 +276,23 @@ describe("the Discover page's address", () => {
 describe("the toolbars' filters", () => {
   it("stay with the view they were pressed in", () => {
     pageState.view = "newest";
-    pageState.includeUpcoming = false;
-    pageState.sceneState = "ignored";
+    pageState.criteria = [
+      JSON.stringify({
+        type: "released",
+        modifier: "INCLUDES",
+        value: ["released"],
+      }),
+      JSON.stringify({
+        type: "scene_state",
+        modifier: "INCLUDES",
+        value: ["ignored"],
+      }),
+    ];
     pageState.sourceEndpoint = "https://b/graphql";
     switchView("trending");
-    // The session pick (or the default behind it) answers again, and the
-    // address the view is entered by carries neither parameter.
-    expect(pageState.includeUpcoming).toBeNull();
-    expect(pageState.sceneState).toBeNull();
+    // The criteria belong to the list they were applied to: another view opens
+    // from the settings, and its address names neither parameter.
+    expect(pageState.criteria).toEqual([]);
     expect(pageState.sourceEndpoint).toBeNull();
     expect(pathForView("trending")).toBe(
       "/plugins/stashDiscoverLite/scenes?mode=trending"
@@ -295,18 +301,32 @@ describe("the toolbars' filters", () => {
 
   it("stay put when the same view is selected again", () => {
     pageState.view = "trending";
-    pageState.includeUpcoming = false;
+    const criteria = [
+      JSON.stringify({
+        type: "released",
+        modifier: "INCLUDES",
+        value: ["released"],
+      }),
+    ];
+    pageState.criteria = criteria;
     switchView("trending");
-    expect(pageState.includeUpcoming).toBe(false);
+    expect(pageState.criteria).toEqual(criteria);
+    pageState.criteria = [];
   });
 
   it("stay with the entity tab they were pressed in", () => {
     pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
     pageState.perfTab = "recent";
-    pageState.includeUpcoming = false;
+    pageState.criteria = [
+      JSON.stringify({
+        type: "released",
+        modifier: "INCLUDES",
+        value: ["released"],
+      }),
+    ];
     switchPerfTab("scenes");
     expect(pageState.perfTab).toBe("scenes");
-    expect(pageState.includeUpcoming).toBeNull();
+    expect(pageState.criteria).toEqual([]);
   });
 });
 
@@ -377,8 +397,6 @@ describe("the page in the address", () => {
     pageState.search = "a";
     pageState.page = 2;
     pageState.sourceEndpoint = null;
-    pageState.includeUpcoming = null;
-    pageState.sceneState = null;
     expect(pathForView("performers")).toBe(
       "/plugins/stashDiscoverLite/performers?mode=local&q=a&sort=name&dir=asc&p=2"
     );
@@ -404,8 +422,6 @@ describe("the page in the address", () => {
     pageState.sourceEndpoint = null;
     // The scene filters are criteria on this view; the old address
     // parameters are not written.
-    pageState.includeUpcoming = false;
-    pageState.sceneState = "wanted";
     pageState.criteria = [
       JSON.stringify({
         type: "scene_state",
@@ -423,8 +439,6 @@ describe("the page in the address", () => {
           })
         )
     );
-    pageState.includeUpcoming = null;
-    pageState.sceneState = null;
     pageState.criteria = [];
   });
 
@@ -435,8 +449,6 @@ describe("the page in the address", () => {
     pageState.sortDir = "desc";
     pageState.sortSeed = 0;
     pageState.sourceEndpoint = null;
-    pageState.includeUpcoming = false;
-    pageState.sceneState = "wanted";
     pageState.criteria = [
       JSON.stringify({
         type: "released",
@@ -455,8 +467,6 @@ describe("the page in the address", () => {
     // The old single-purpose parameters are not written.
     expect(href).not.toContain("upcoming=");
     expect(href).not.toContain("state=");
-    pageState.includeUpcoming = null;
-    pageState.sceneState = "normal";
     pageState.criteria = [];
   });
 
@@ -584,25 +594,27 @@ describe("the page in the address", () => {
 describe("the filters and the datasets", () => {
   it("keep an entity page's datasets, so its header stays painted", () => {
     pageState.view = "perfFilter";
-    pageState.includeUpcoming = null;
+    pageState.criteria = [];
     pageState.d = { latest: { source: { endpoint: "https://e/graphql" } } };
 
     setIncludeUpcoming(false);
 
-    // The works reader keys on the filter itself; the header's `latest` does
-    // not. Clearing it would blank the whole page for a round trip.
-    expect(pageState.includeUpcoming).toBe(false);
+    // The works reader keys on the criteria; the header's `latest` does not.
+    // Clearing it would blank the whole page for a round trip.
+    expect(pageState.criteria.join("|")).toContain("released");
     expect(pageState.d.latest).toBeDefined();
+    pageState.criteria = [];
   });
 
   it("drop the scene-feed views' rows, which were read with the old filter", () => {
     pageState.view = "newest";
-    pageState.includeUpcoming = null;
+    pageState.criteria = [];
     pageState.d = { newest: { items: [] } };
 
     setIncludeUpcoming(false);
 
     expect(pageState.d.newest).toBeUndefined();
+    pageState.criteria = [];
   });
 });
 
@@ -612,9 +624,6 @@ describe("clearing every criterion", () => {
     // the settings: the bare `c=` marker keeps that through a reload, and
     // the model decodes it to no criterion, so the chip does not come back.
     pageState.view = "newest";
-    pageState.includeUpcoming = null;
-    pageState.sceneState = null;
-    pageState.cacheOnly = null;
     pageState.criteria = [];
 
     applySceneFilter(filterFromPage({ criteria: [] }));

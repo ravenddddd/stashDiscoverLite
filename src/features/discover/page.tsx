@@ -19,7 +19,6 @@ import {
   criteriaCleared,
   criteriaFromSearch,
   filterFromPage,
-  filterNeedsCache,
   filterToPage,
   withCriteriaParams,
 } from "@/ui/scene-filter/host";
@@ -28,10 +27,7 @@ import type { ListFilterModel } from "@/native/filter/filter";
 import { syncStickyEnv } from "@/features/discover/sticky";
 import { syncIfDue } from "./data/live";
 import { seedEntityCriteriaValues } from "./data/entity-criteria";
-import {
-  defaultPerformerCriteria,
-  performerSceneCriteria,
-} from "./data/performer-filter";
+import { defaultPerformerCriteria } from "./data/performer-filter";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import {
@@ -40,14 +36,13 @@ import {
 } from "@/config/scene-state";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import {
-  setCachedOnly,
   setReleasedValues,
   setSceneStateValues,
 } from "@/ui/scene-filter/criteria";
 import { pageFromSearch, withPageParam, withSourceParam } from "@/lib/url";
 import { ensureData, refreshDatasets, viewDataKeys } from "./page-data";
 import {
-  dpSetPrefs,
+  setPageSize,
   notifyPage,
   pageState as _dp,
   pageVersion,
@@ -56,7 +51,6 @@ import {
 import { SourcePicker } from "./ui/source-picker";
 import { StateBox, errText } from "./ui/status";
 import { Tabs } from "./ui/tabs";
-import { effectiveCacheOnly } from "@/config/cache-preference";
 import { searchFromSearch, withSearchParam } from "@/config/search";
 import {
   DEFAULT_PERFORMER_SOURCE,
@@ -410,14 +404,6 @@ const SOURCE_VIEWS = new Set([
 ]);
 
 /** The address a view is shown at, the page and the filters included. */
-/**
- * Whether the cache switch is on because a criterion needs stored rows.
- *
- * Kept beside the functions rather than in the page state: it is not a
- * preference, it is the answer to "who turned this on", and it must not
- * survive into an address the reader can edit.
- */
-let criteriaForcedCache = false;
 
 export function pathForView(view: string): string {
   // The performers view has its own mode/search/sort/page set; the scene
@@ -543,10 +529,7 @@ function dropPageFilters(): boolean {
     fallback
   );
   if (
-    _dp.includeUpcoming === null &&
-    _dp.sceneState === null &&
     _dp.sourceEndpoint === null &&
-    _dp.cacheOnly === null &&
     !sortCarried &&
     !_dp.search &&
     !_dp.perfSort &&
@@ -554,14 +537,10 @@ function dropPageFilters(): boolean {
   ) {
     return false;
   }
-  _dp.includeUpcoming = null;
-  _dp.sceneState = null;
   _dp.sourceEndpoint = null;
   // A criterion belongs to the list it was applied to: leaving the view must
   // not carry it into the next list's address.
   _dp.criteria = [];
-  criteriaForcedCache = false;
-  _dp.cacheOnly = null;
   _dp.sortKey = fallback.key;
   _dp.sortDir = fallback.dir;
   _dp.sortSeed = 0;
@@ -1055,16 +1034,7 @@ export function applySceneFilter(next: ListFilterModel): void {
   _dp.criteria = page.criteria.length ? page.criteria : [""];
   _dp.search = page.search;
   _dp.page = 1;
-  if (page.perPage > 0) dpSetPrefs({ perPage: page.perPage });
-  if (filterNeedsCache({ criteria: page.criteria })) {
-    _dp.cacheOnly = true;
-    criteriaForcedCache = true;
-  } else if (criteriaForcedCache) {
-    // The criteria were the only reason this list read the store; dropping
-    // the last one returns it to the source, as native does.
-    _dp.cacheOnly = false;
-    criteriaForcedCache = false;
-  }
+  if (page.perPage > 0) setPageSize(page.perPage);
   if (routableView(_dp.view) || ENTITY_VIEWS.has(_dp.view)) {
     replaceAddress(pathForView(_dp.view));
   }
@@ -1073,44 +1043,18 @@ export function applySceneFilter(next: ListFilterModel): void {
 }
 
 /**
- * Changes the page layer of the released filter and re-reads the view.
+ * Writes the released window as a criterion and re-reads the list.
  *
- * `null` drops the page layer, so the setting answers again. Views whose
- * address carries no filter (overview, settings) keep it on screen and only
- * re-read.
+ * `null` means "the setting's answer": the criterion is written with its
+ * value, so the list on screen and the address agree (an absent criterion
+ * means both ends, not "ask the setting again").
  */
-function syncPageSceneFilters(): void {
-  const settings = pluginSettingsSnapshot();
-  if (_dp.view === "performers") {
-    _dp.criteria = performerSceneCriteria(
-      _dp.criteria,
-      effectiveIncludeUpcoming(_dp.includeUpcoming, settings),
-      effectiveSceneState(_dp.sceneState, settings)
-    );
-    return;
-  }
-  // The scenes lists and the entity pages read the same two choices as
-  // criteria; the page-layer value rewrites them on the list on screen.
-  if (
-    !(MODE_VIEWS as readonly string[]).includes(_dp.view) &&
-    !ENTITY_VIEWS.has(_dp.view)
-  ) {
-    return;
-  }
-  const includeUpcoming = effectiveIncludeUpcoming(
-    _dp.includeUpcoming,
-    settings
-  );
-  const sceneState = effectiveSceneState(_dp.sceneState, settings);
-  let model = filterFromPage({ criteria: _dp.criteria }, FilmListFilterOptions);
-  model = setReleasedValues(model, includeUpcoming ? [] : ["released"]);
-  model = setSceneStateValues(model, [sceneState]);
-  _dp.criteria = model.criteriaQueryParams();
-}
-
 export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
-  _dp.includeUpcoming = includeUpcoming;
-  syncPageSceneFilters();
+  const settings = pluginSettingsSnapshot();
+  const picked = includeUpcoming ?? effectiveIncludeUpcoming(null, settings);
+  let model = filterFromPage({ criteria: _dp.criteria }, FilmListFilterOptions);
+  model = setReleasedValues(model, picked ? [] : ["released"]);
+  _dp.criteria = model.criteriaQueryParams();
   // A different window is a different list: page 1 of it, not page 4.
   _dp.page = 1;
   if (routableView(_dp.view) || ENTITY_VIEWS.has(_dp.view)) {
@@ -1121,46 +1065,17 @@ export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
 }
 
 /**
- * Sets the cache scope and re-reads the list.
+ * The tri-state scene filter, written as the same criterion the dialog uses.
  *
- * The scope is a criterion on the scenes lists, like the window and the
- * state. Null drops the page layer, so the setting answers again. A
- * different data scope is a different list: page 1 of it.
- */
-export function setCacheOnly(cacheOnly: boolean | null): void {
-  _dp.cacheOnly = cacheOnly;
-  if ((MODE_VIEWS as readonly string[]).includes(_dp.view)) {
-    const settings = pluginSettingsSnapshot();
-    const picked =
-      cacheOnly === null ? effectiveCacheOnly(null, settings) : cacheOnly;
-    let model = filterFromPage(
-      { criteria: _dp.criteria },
-      FilmListFilterOptions
-    );
-    model = setCachedOnly(model, picked);
-    _dp.criteria = model.criteriaQueryParams();
-  }
-  _dp.page = 1;
-  if (routableView(_dp.view) || ENTITY_VIEWS.has(_dp.view)) {
-    replaceAddress(pathForView(_dp.view));
-  }
-  reloadViewDataForFilter();
-  notifyPage();
-}
-
-/**
- * The tri-state scene filter's page layer: normal, wanted or ignored.
- *
- * Same shape as the released filter above: the criterion carries the page
- * layer and the shell re-reads the view. A value (normal included) is written
- * to the criterion; null drops it, so the setting answers.
+ * `null` writes the setting's value (see `setIncludeUpcoming`); the toolbar
+ * and the dialog edit one entry, so they cannot describe different lists.
  */
 export function setSceneState(sceneState: SceneStateFilter | null): void {
-  // No early return when the page layer is already this value: the caller may
-  // be re-applying it after the list changed underneath, and the reload is
-  // what makes the view re-resolve page → default.
-  _dp.sceneState = sceneState;
-  syncPageSceneFilters();
+  const settings = pluginSettingsSnapshot();
+  const picked = sceneState ?? effectiveSceneState(null, settings);
+  let model = filterFromPage({ criteria: _dp.criteria }, FilmListFilterOptions);
+  model = setSceneStateValues(model, [picked]);
+  _dp.criteria = model.criteriaQueryParams();
   _dp.page = 1;
   if (routableView(_dp.view) || ENTITY_VIEWS.has(_dp.view)) {
     replaceAddress(pathForView(_dp.view));
@@ -1192,8 +1107,8 @@ export function seedEntityCriteria(): void {
   if (!settings) return;
   const next = seedEntityCriteriaValues(
     _dp.criteria,
-    effectiveIncludeUpcoming(_dp.includeUpcoming, settings),
-    effectiveSceneState(_dp.sceneState, settings)
+    effectiveIncludeUpcoming(null, settings),
+    effectiveSceneState(null, settings)
   );
   if (
     next.length === _dp.criteria.length &&

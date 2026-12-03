@@ -121,7 +121,12 @@ describe("StudioFilterView", () => {
       "studio.svg"
     );
     expect(catalogScenes).toHaveBeenCalledWith(
-      expect.objectContaining({ studio: "s1", missingOnly: true })
+      expect.objectContaining({
+        studio_ids: ["s1"],
+        missingOnly: true,
+        offset: 0,
+        limit: 40,
+      })
     );
   });
 

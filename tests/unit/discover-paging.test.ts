@@ -12,7 +12,7 @@ vi.mock("@/features/discover/data/datasets", () => ({
 }));
 
 import { loadDataset } from "@/features/discover/page-data";
-import { dpSetPrefs, pageState } from "@/features/discover/state";
+import { pageState, setPageSize } from "@/features/discover/state";
 
 beforeEach(() => {
   localStorage.clear();
@@ -23,6 +23,7 @@ beforeEach(() => {
   pageState.refreshing = {};
   pageState.ceilings = {};
   pageState.page = 1;
+  pageState.view = "newest";
   getLatestData.mockResolvedValue({ fetchedAt: 1, items: [] });
   getTrendingData.mockResolvedValue({ fetchedAt: 1, items: [] });
   getDiscoverData.mockResolvedValue({ fetchedAt: 1, latest: [] });
@@ -30,7 +31,8 @@ beforeEach(() => {
 
 describe("the window a paged dataset is read with", () => {
   it("asks for the page the list is on, at its page size", async () => {
-    dpSetPrefs({ perPage: 40 });
+    setPageSize(40);
+    pageState.view = "newest";
     pageState.page = 3;
 
     await loadDataset("newest", true);
@@ -49,7 +51,7 @@ describe("the window a paged dataset is read with", () => {
   });
 
   it("clamps a page size past what one call answers", async () => {
-    dpSetPrefs({ perPage: 1000 });
+    setPageSize(1000);
 
     await loadDataset("newest", true);
 
@@ -59,7 +61,8 @@ describe("the window a paged dataset is read with", () => {
   });
 
   it("pages the subscription feed from the store too", async () => {
-    dpSetPrefs({ perPage: 40 });
+    setPageSize(40);
+    pageState.view = "subscribed";
     pageState.page = 2;
 
     await loadDataset("subscribed", true);
@@ -77,7 +80,7 @@ describe("the window a paged dataset is read with", () => {
 
 describe("the reads a page turn runs", () => {
   it("keeps the last window when two reads race", async () => {
-    dpSetPrefs({ perPage: 40 });
+    setPageSize(40);
     let settleFirst: (value: unknown) => void = () => undefined;
     getLatestData
       .mockImplementationOnce(
@@ -116,7 +119,8 @@ describe("the reads a page turn runs", () => {
 
 describe("the page past the store's end", () => {
   it("falls back to the page that had rows, and remembers where it ended", async () => {
-    dpSetPrefs({ perPage: 40 });
+    setPageSize(40);
+    pageState.view = "newest";
     pageState.d = { newest: { items: ["page-1"] } };
     getLatestData.mockImplementation((options: unknown) => {
       const { offset } = options as { offset?: number };
@@ -139,7 +143,7 @@ describe("the page past the store's end", () => {
   });
 
   it("keeps the ceiling across page turns and drops it with the dataset", async () => {
-    dpSetPrefs({ perPage: 40 });
+    setPageSize(40);
     pageState.ceilings = { newest: 40 };
     pageState.d = { newest: { items: ["page-1"] } };
 
@@ -155,7 +159,7 @@ describe("the page past the store's end", () => {
 
 describe("an expired list", () => {
   it("restarts at page 1 when the read answered the head", async () => {
-    dpSetPrefs({ perPage: 40 });
+    setPageSize(40);
     pageState.d = { newest: { items: ["old"] } };
     // A reach measured on the old state: it says nothing about the head the
     // refresh just re-read.

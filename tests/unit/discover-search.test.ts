@@ -12,7 +12,7 @@ import { defaultSortFor, sortAllowed, sortOptions } from "@/config/sort";
 import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/features/discover/context";
 import { viewDataKeys } from "@/features/discover/page-data";
-import { dpSetPrefs, pageState } from "@/features/discover/state";
+import { pageState, setPageSize } from "@/features/discover/state";
 import { sortItems } from "@/features/discover/ui/dom";
 import { SceneFeedView } from "@/features/discover/views/scene-feed";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
@@ -59,8 +59,7 @@ beforeEach(() => {
   pageState.sortKey = "relevance";
   pageState.sortDir = "desc";
   pageState.sortSeed = 0;
-  pageState.includeUpcoming = null;
-  pageState.sceneState = null;
+  pageState.criteria = [];
   setPageActions({
     render: vi.fn(),
     switchView: vi.fn(),
@@ -119,7 +118,7 @@ describe("the search view", () => {
   });
 
   it("moves a page past the end through the address", () => {
-    dpSetPrefs({ perPage: 10 });
+    setPageSize(10);
     pageState.search = "x";
     pageState.page = 3;
     pageState.d = {
@@ -167,10 +166,20 @@ describe("the search view", () => {
   });
 
   it("drops unreleased and wanted rows from the window it holds", () => {
-    dpSetPrefs({ perPage: 10 });
+    setPageSize(10);
     pageState.search = "query";
-    pageState.includeUpcoming = false;
-    pageState.sceneState = "normal";
+    pageState.criteria = [
+      JSON.stringify({
+        type: "released",
+        modifier: "INCLUDES",
+        value: ["released"],
+      }),
+      JSON.stringify({
+        type: "scene_state",
+        modifier: "INCLUDES",
+        value: ["normal"],
+      }),
+    ];
     pageState.d = {
       search: {
         items: [
@@ -195,10 +204,15 @@ describe("the search view", () => {
   });
 
   it("pages the window it fetched", () => {
-    dpSetPrefs({ perPage: 2 });
+    setPageSize(2);
     pageState.search = "query";
-    pageState.includeUpcoming = true;
-    pageState.sceneState = "normal";
+    pageState.criteria = [
+      JSON.stringify({
+        type: "scene_state",
+        modifier: "INCLUDES",
+        value: ["normal"],
+      }),
+    ];
     pageState.d = {
       search: { items: [item(1), item(2), item(3)], total: 3 },
     };

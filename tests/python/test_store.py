@@ -360,7 +360,6 @@ class StoreTest(unittest.TestCase):
                     "catalog.scenes",
                     {
                         "endpoint": ENDPOINT,
-                        "include_ignored": True,
                         "q": q,
                     },
                 )["scenes"]
@@ -423,7 +422,6 @@ class StoreTest(unittest.TestCase):
                     "catalog.scenes",
                     {
                         "endpoint": ENDPOINT,
-                        "include_ignored": True,
                         "sort": sort,
                         "direction": direction,
                     },
@@ -533,7 +531,6 @@ class StoreTest(unittest.TestCase):
         def ids(sort, direction, seed=None):
             payload = {
                 "endpoint": ENDPOINT,
-                "include_ignored": True,
                 "sort": sort,
                 "direction": direction,
             }
@@ -567,7 +564,6 @@ class StoreTest(unittest.TestCase):
             "catalog.scenes",
             {
                 "endpoint": ENDPOINT,
-                "include_ignored": True,
                 "newest_rows": 2,
             },
         )
@@ -578,7 +574,6 @@ class StoreTest(unittest.TestCase):
             "catalog.scenes",
             {
                 "endpoint": ENDPOINT,
-                "include_ignored": True,
                 "newest_rows": 0,
             },
         )
@@ -596,7 +591,6 @@ class StoreTest(unittest.TestCase):
                 "catalog.scenes",
                 {
                     "endpoint": ENDPOINT,
-                    "include_ignored": True,
                     "newest_rows": 2,
                     "sort": "random",
                     "seed": seed,

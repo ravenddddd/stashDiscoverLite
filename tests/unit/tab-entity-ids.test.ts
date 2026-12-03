@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { scanScope } from "@/api/catalog";
-import { entityStream } from "@/features/tab/data/catalog-tab";
+import { entityStream } from "@/data/entity-works";
 
 describe("entity id sets", () => {
   it("canonicalises the stream key", () => {

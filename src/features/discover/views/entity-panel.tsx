@@ -8,20 +8,24 @@
  * here, so the released/scene filters, the works read and the tab wiring are
  * written once.
  */
-import { catalogScenes } from "@/api/catalog";
-import { performerScenes } from "@/api/performers";
 import { SCENE_SAVED_EVENT } from "@/constants";
 import {
-  criteriaFromSearch,
-  criteriaValuesOf,
-  filterFromPage,
-} from "@/ui/scene-filter/host";
+  loadCoStarsPage,
+  loadStoredWorksPage,
+  type EntityWorksPage,
+} from "@/data/entity-works";
+import { filterFromPage } from "@/ui/scene-filter/host";
+import {
+  criteriaSeeded,
+  readSceneCriteria,
+} from "@/ui/scene-filter/scene-criteria";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import { seedEntityCriteriaModel } from "../data/entity-criteria";
 import {
   pluginSettingsSnapshot,
   readPluginSettings,
 } from "@/config/plugin-settings";
+import { effectiveCacheOnly } from "@/config/cache-preference";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import {
   effectiveSceneState,
@@ -35,10 +39,9 @@ import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
 import type { StashID } from "@/native/details";
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
-import { catalogSceneItem } from "../data/catalog";
-import { pageState as state } from "../state";
+import { pageSize, pageState as state } from "../state";
 import { EntitySourceSwitch } from "../ui/entity-source-switch";
-import { FilterScenes, type SceneItemLike } from "./entity-scenes";
+import { FilterScenes } from "./entity-scenes";
 
 export type EntityKind = "performer" | "studio" | "tag";
 
@@ -63,24 +66,6 @@ export function subscriptionSince(): string | null | undefined {
   if (!yml) return undefined;
   const days = Number(yml.recentDays);
   return recentCutoffDate(Number.isFinite(days) && days > 0 ? days : 30);
-}
-
-/**
- * The works released inside the subscription window, newest first is the
- * list's own sort. `since` is the same cutoff the "subscribed recent" view
- * reads with, so the two always agree.
- */
-export function recentWorks(
-  works: SceneItemLike[] | null,
-  since: string | null | undefined
-): SceneItemLike[] | null {
-  if (!works) return null;
-  const cutoff = String(since ?? "").slice(0, 10);
-  if (!cutoff) return works;
-  return works.filter((item) => {
-    const date = String(item.scene?.release_date ?? "").slice(0, 10);
-    return !!date && date >= cutoff;
-  });
 }
 
 /**
@@ -128,34 +113,32 @@ export function usePanelFilters(): {
     { criteria: state.criteria },
     FilmListFilterOptions
   );
-  const released = criteriaValuesOf(model, "released");
-  const seeded =
-    state.criteria.length > 0 ||
-    criteriaFromSearch(window.location.search).length > 0;
-  const includeUpcoming = released?.length
-    ? released.includes("upcoming")
-    : seeded
-      ? true
-      : effectiveIncludeUpcoming(state.includeUpcoming, settings);
-  const states = criteriaValuesOf(model, "scene_state");
-  const sceneState =
-    (states?.[0] as SceneStateFilter | undefined) ??
-    effectiveSceneState(state.sceneState, settings);
-  return { includeUpcoming, sceneState, ready };
+  const defaults = {
+    includeUpcoming: effectiveIncludeUpcoming(null, settings),
+    sceneState: effectiveSceneState(null, settings),
+    cacheOnly: effectiveCacheOnly(null, settings),
+  };
+  const seeded = criteriaSeeded(state.criteria, window.location.search);
+  const read = readSceneCriteria(model, defaults, seeded);
+  // The entity page's toolbar owns the window and the state; the cache scope
+  // is not its control (these lists are local reads).
+  return {
+    includeUpcoming: read.includeUpcoming,
+    sceneState: read.sceneState ?? defaults.sceneState,
+    ready,
+  };
 }
 
-/**
- * The entity's works, as the catalog already knows them: a local read, no
- * source request. Discover is "missing only" everywhere, and the unreleased
- * rows follow the released filter.
- */
-export interface EntityWorks {
-  /** The rows, once the read answered; null while it runs. */
-  rows: SceneItemLike[] | null;
+/** One page of an entity's works, read on the store and re-read per page. */
+export interface EntityWorksRead {
+  /** The page the read answered; null while the first one runs. */
+  page: EntityWorksPage | null;
   /** Why the read failed, in words; null otherwise. */
   error: string | null;
-  /** Whether the read is in flight (or has not been asked yet). */
+  /** Whether a read is in flight. */
   loading: boolean;
+  /** Read one page now; the caller has written the page number. */
+  goTo(page: number): Promise<void>;
 }
 
 /**
@@ -181,6 +164,14 @@ function useCatalogRevision(): number {
   return revision;
 }
 
+/**
+ * One page of an entity's works.
+ *
+ * The Discover entity pages are the cached view: their read never walks the
+ * source (`loadStoredWorksPage`), unlike the injected tab's stream. The tab
+ * on screen follows the pager; the others stay on their first page, so a
+ * page turn costs one read, not three.
+ */
 export function useEntityWorks(input: {
   endpoint: string;
   entity: EntityKind;
@@ -190,96 +181,122 @@ export function useEntityWorks(input: {
   sceneState: SceneStateFilter;
   /** The settings have landed: the filters are final. */
   ready: boolean;
+  /** The tab is on screen: only it follows the pager. */
+  active?: boolean;
   /** Read the performer's missing scenes shared with a followed performer. */
   coStarred?: boolean;
-}): EntityWorks {
+  /** The subscription window's cutoff, for the recent tab. */
+  since?: string | null;
+}): EntityWorksRead {
   const { endpoint, entity, target, includeUpcoming, sceneState, ready } =
     input;
   const coStarred = input.coStarred === true;
+  const active = input.active !== false;
+  const since = input.since ?? undefined;
   const revision = useCatalogRevision();
+  const perPage = pageSize();
+  const sort = state.sortKey;
+  const direction = state.sortDir;
+  const seed = state.sortSeed || undefined;
   const query = state.search;
-  const [works, setWorks] = React.useState<SceneItemLike[] | null>(null);
+  const criteriaKey = state.criteria.join("|");
+  const [page, setPage] = React.useState<EntityWorksPage | null>(null);
   const [error, setError] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    if (!endpoint || !target || !ready) return;
-    let live = true;
-    setWorks(null);
-    setError(null);
-    // The window and the state are criteria, like the dialog's own. An
-    // address the seed has not reached yet (no criteria at all) answers with
-    // the toolbar values, the way the scenes lists open; once criteria exist,
-    // an absent window is both ends, as the server reads it.
-    let model = filterFromPage(
-      { criteria: state.criteria },
-      FilmListFilterOptions
-    );
-    const seeded =
-      state.criteria.length > 0 ||
-      criteriaFromSearch(window.location.search).length > 0;
-    if (!seeded) {
-      model = seedEntityCriteriaModel(model, includeUpcoming, sceneState);
-    }
-    const criteria = model.makeFilter();
-    const read = coStarred
-      ? performerScenes({
-          endpoint,
-          performerId: target,
-          q: query || undefined,
-          criteria,
-          limit: 0,
-        })
-      : catalogScenes({
-          endpoint,
-          ...(entity === "performer"
-            ? { performer: target }
-            : entity === "studio"
-              ? { studio: target }
-              : { tag: target }),
-          missingOnly: true,
-          q: query || undefined,
-          criteria,
-          limit: 0,
-        });
-    read
-      .then((result) => {
-        if (!live || !result) return;
-        const box = {
-          endpoint,
-          name: boxNameForEndpoint(endpoint),
-        };
-        setWorks(
-          (result?.scenes ?? []).map(
-            (row) => catalogSceneItem(box, row) as unknown as SceneItemLike
-          )
-        );
-      })
-      .catch((failure: unknown) => {
-        // A failed read is the shell's error panel, not an empty list: the
-        // page used to show nothing and look like "no works".
-        if (live) {
-          setError(errText(failure));
-          setWorks([]);
-        }
-      });
-    return () => {
-      live = false;
-    };
-  }, [
+  const [loading, setLoading] = React.useState(false);
+  const loaded = React.useRef<{ key: string; page: number } | null>(null);
+  const generation = React.useRef(0);
+  // Everything the read depends on, in one string: the same inputs are the
+  // same page, and a page turn re-reads only what changed.
+  const key = [
     endpoint,
     entity,
     target,
-    includeUpcoming,
-    sceneState,
-    ready,
-    coStarred,
-    revision,
+    since ?? "",
+    coStarred ? "co" : "all",
+    criteriaKey,
+    sort,
+    direction,
+    String(seed ?? ""),
     query,
-    // A new array every pass: the encoded form is what says "these criteria".
-    state.criteria.join("|"),
-  ]);
+    perPage,
+    revision,
+  ].join("|");
 
-  return { rows: works, error, loading: works === null && !error };
+  const load = React.useCallback(
+    async (wantedPage: number): Promise<void> => {
+      if (!ready || !endpoint || !target) return;
+      if (loaded.current?.key === key && loaded.current.page === wantedPage) {
+        return;
+      }
+      loaded.current = { key: key, page: wantedPage };
+      const run = generation.current + 1;
+      generation.current = run;
+      setLoading(true);
+      try {
+        // The window and the state are criteria, like the dialog's own. An
+        // address the seed has not reached yet answers with the toolbar
+        // values; once criteria exist, an absent window is both ends.
+        let model = filterFromPage(
+          { criteria: state.criteria },
+          FilmListFilterOptions
+        );
+        if (!criteriaSeeded(state.criteria, window.location.search)) {
+          model = seedEntityCriteriaModel(model, includeUpcoming, sceneState);
+        }
+        const read = {
+          box: {
+            endpoint: endpoint,
+            name: boxNameForEndpoint(endpoint),
+          },
+          entityType: entity,
+          stashIds: [target],
+          offset: (wantedPage - 1) * perPage,
+          limit: perPage,
+          sort: sort || undefined,
+          direction: direction,
+          seed: seed,
+          q: query || undefined,
+          criteria: model.makeFilter(),
+        };
+        const result = coStarred
+          ? await loadCoStarsPage(read)
+          : await loadStoredWorksPage({ ...read, since: since });
+        if (run !== generation.current) return;
+        setPage(result);
+        setError(null);
+      } catch (failure: unknown) {
+        // A failed read is the shell's error panel, not an empty list.
+        if (run !== generation.current) return;
+        setPage(null);
+        setError(errText(failure));
+      } finally {
+        if (run === generation.current) setLoading(false);
+      }
+    },
+    [
+      coStarred,
+      direction,
+      endpoint,
+      entity,
+      includeUpcoming,
+      key,
+      perPage,
+      query,
+      ready,
+      sceneState,
+      seed,
+      since,
+      sort,
+      target,
+    ]
+  );
+
+  const wanted = active ? state.page : 1;
+  React.useEffect(() => {
+    void load(wanted);
+  }, [load, wanted]);
+
+  return { page, error, loading, goTo: load };
 }
 
 /**
@@ -411,51 +428,53 @@ export function EntitySceneTabs(props: {
   onSelect(tab: string | null): void;
   /** The recent tab's label, e.g. `dp.studio.recent`. */
   recentLabel: string;
-  recent: SceneItemLike[] | null;
-  works: SceneItemLike[] | null;
-  /** The works read is in flight; the shell draws its loading panel. */
-  loading?: boolean;
-  /** Why the works read failed, in words. */
-  error?: string | null;
+  recent: EntityWorksPage | null;
+  works: EntityWorksPage | null;
   /**
    * The performer's co-starred scenes; omitted on studio and tag pages, whose
    * performers do not co-star in the same sense. `null` while the read runs.
    */
-  coStars?: SceneItemLike[] | null;
-  coStarsLoading?: boolean;
+  coStars?: EntityWorksPage | null;
+  recentError?: string | null;
+  worksError?: string | null;
   coStarsError?: string | null;
+  /** The pager moved: write the page and read that tab's window. */
+  onPage(
+    which: "recent" | "scenes" | "costars",
+    next: number
+  ): void | Promise<void>;
   includeUpcoming: boolean;
-  sceneState: SceneStateFilter;
+  sceneState: SceneStateFilter | null;
   sourceSwitch: unknown;
 }): unknown {
-  const tabTitle = (label: unknown, list: SceneItemLike[] | null): unknown => (
+  const tabTitle = (label: unknown, page: EntityWorksPage | null): unknown => (
     <>
       {label}
-      {list ? (
+      {page ? (
         <Badge
           className="left-spacing"
           pill
           variant="secondary"
-          data-value={String(list.length)}
+          data-value={String(page.count)}
         >
-          {new Intl.NumberFormat().format(list.length)}
+          {new Intl.NumberFormat().format(page.count)}
         </Badge>
       ) : null}
     </>
   );
 
-  // Both tabs are the same list; only the items and the label differ. The
+  // Both tabs are the same list; only the page and the label differ. The
   // read's state goes to the shared shell, which keeps the toolbar in place
   // and draws the loading or error panel in the list area.
   const list = (
-    items: SceneItemLike[],
-    loading = props.loading === true,
-    error = props.error ?? null
+    which: "recent" | "scenes" | "costars",
+    page: EntityWorksPage | null,
+    error: string | null
   ): unknown => (
     <FilterScenes
-      items={items}
-      loading={loading}
+      page={page}
       error={error}
+      onPage={(next) => props.onPage(which, next)}
       releasedOnly={!props.includeUpcoming}
       onReleasedOnly={(releasedOnly) => {
         // The page layer: the address carries it, the shell re-reads with it.
@@ -477,24 +496,20 @@ export function EntitySceneTabs(props: {
       unmountOnExit
     >
       <Tab eventKey="recent" title={tabTitle(props.recentLabel, props.recent)}>
-        {list(props.recent ?? [])}
+        {list("recent", props.recent, props.recentError ?? null)}
       </Tab>
       <Tab
         eventKey="scenes"
         title={tabTitle(<FormattedMessage id="scenes" />, props.works)}
       >
-        {list(props.works ?? [])}
+        {list("scenes", props.works, props.worksError ?? null)}
       </Tab>
       {props.coStars !== undefined ? (
         <Tab
           eventKey="costars"
           title={tabTitle(t("dp.perf.costars"), props.coStars)}
         >
-          {list(
-            props.coStars ?? [],
-            props.coStarsLoading === true,
-            props.coStarsError ?? null
-          )}
+          {list("costars", props.coStars, props.coStarsError ?? null)}
         </Tab>
       ) : null}
     </Tabs>

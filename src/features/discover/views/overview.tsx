@@ -30,7 +30,7 @@ import { usePluginSettings } from "@/ui/use-plugin-settings";
 
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
 import { useRowTrim } from "../ui/row-trim";
-import { errText, loadingText, prefetchLimit, StateBox } from "../ui/status";
+import { errText, prefetchLimit, StateBox } from "../ui/status";
 
 // ─── Small pieces ─────────────────────────────────────────────────────────
 
@@ -100,15 +100,11 @@ function Section(props: {
 }
 
 /** The dataset this module draws from, or the panel that stands in for it. */
-function MissingData(props: {
-  error: unknown;
-  loading: string | null;
-  retry: () => void;
-}): unknown {
+function MissingData(props: { error: unknown; retry: () => void }): unknown {
   return props.error ? (
     <StateBox kind="error" message={errText(props.error)} retry={props.retry} />
   ) : (
-    <StateBox kind="loading" message={props.loading} />
+    <StateBox kind="loading" />
   );
 }
 
@@ -124,7 +120,7 @@ function EmptyBody(props: { message: string }): unknown {
 
 /** The subscription feed, as the scene module reads it. */
 interface SubscribedData {
-  latest?: Array<{ scene?: { performers?: unknown[] } }>;
+  items?: Array<{ scene?: { performers?: unknown[] } }>;
 }
 
 interface NewestData {
@@ -152,7 +148,7 @@ function SubscribedScenes(props: { rows: number }): unknown {
   const trim = useRowTrim(props.rows);
   const data = state.d.subscribed as SubscribedData | undefined;
   const errors = state.err as Record<string, unknown>;
-  const items = (data?.latest || []).slice(0, prefetchLimit(props.rows));
+  const items = (data?.items || []).slice(0, prefetchLimit(props.rows));
   return (
     <Section
       mod="scene.subscribed"
@@ -164,7 +160,6 @@ function SubscribedScenes(props: { rows: number }): unknown {
       {!data ? (
         <MissingData
           error={errors.subscribed}
-          loading={loadingText()}
           retry={() => retryDataset("subscribed")}
         />
       ) : !items.length ? (
@@ -205,7 +200,6 @@ function LatestScenes(props: { rows: number }): unknown {
       {!data ? (
         <MissingData
           error={errors.newest}
-          loading={loadingText()}
           retry={() => retryDataset("newest")}
         />
       ) : !items.length ? (
@@ -246,7 +240,6 @@ function TrendingScenes(props: { rows: number }): unknown {
       {!data ? (
         <MissingData
           error={errors.trending}
-          loading={null}
           retry={() => retryDataset("trending")}
         />
       ) : !items.length ? (
@@ -282,7 +275,6 @@ function RecentPerformers(props: { rows: number }): unknown {
     body = (
       <MissingData
         error={errors.localStars}
-        loading={loadingText()}
         retry={() => retryDataset("localStars")}
       />
     );
@@ -383,7 +375,6 @@ function CoStarPerformers(props: { rows: number }): unknown {
     body = (
       <MissingData
         error={errors.coStars}
-        loading={loadingText()}
         retry={() => retryDataset("coStars")}
       />
     );
@@ -466,7 +457,6 @@ function TrendingPerformers(props: { rows: number }): unknown {
     body = (
       <MissingData
         error={errors.hotStars}
-        loading={loadingText()}
         retry={() => retryDataset("hotStars")}
       />
     );

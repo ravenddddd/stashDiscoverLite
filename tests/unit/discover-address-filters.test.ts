@@ -16,10 +16,8 @@ import { pageState } from "@/features/discover/state";
 
 beforeEach(() => {
   pageState.view = "subscribed";
-  pageState.cacheOnly = null;
   pageState.sourceEndpoint = null;
-  pageState.includeUpcoming = null;
-  pageState.sceneState = "normal";
+  pageState.criteria = [];
   pageState.sortKey = "date";
   pageState.sortDir = "desc";
   pageState.sortSeed = 0;
@@ -52,9 +50,8 @@ describe("applyAddressFilters", () => {
 
   it("does not read the retired cache parameter", () => {
     // The cache scope is a criterion now; a stale `cached=` is not read.
-    pageState.cacheOnly = null;
     applyAddressFilters("subscribed", "?cached=1");
-    expect(pageState.cacheOnly).toBeNull();
+    expect(pageState.criteria).toEqual([]);
   });
 
   it("still applies the other page layers", () => {
@@ -64,9 +61,8 @@ describe("applyAddressFilters", () => {
     );
 
     // The window and the scene state are criteria now (`c=`); a retired
-    // parameter is simply not read.
-    expect(pageState.includeUpcoming).toBeNull();
-    expect(pageState.sceneState).toBe("normal");
+    // parameter is simply not read, so the list keeps its own criteria.
+    expect(pageState.criteria).toEqual([]);
     expect(pageState.search).toBe("abc");
     expect(pageState.sortKey).toBe("duration");
     expect(pageState.sortDir).toBe("asc");

@@ -14,12 +14,14 @@ import {
 } from "@/config/scene-state";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import {
-  cachedOnlyOf,
-  sceneStateValuesOf,
   setCachedOnly,
   setReleasedValues,
   setSceneStateValues,
 } from "@/ui/scene-filter/criteria";
+import {
+  readSceneCriteria,
+  seedSceneCriteria,
+} from "@/ui/scene-filter/scene-criteria";
 import {
   DATE_DESC,
   randomSeed,
@@ -32,7 +34,6 @@ import { searchFromSearch, withSearchParam } from "@/config/search";
 import type { ListFilterModel } from "@/native/filter/filter";
 import {
   criteriaFromSearch,
-  criteriaValuesOf,
   filterToPage,
   filterFromPage,
   withCriteriaParams,
@@ -62,7 +63,7 @@ import {
   loadLocalPerformer,
 } from "./data/local";
 import { requestTabRepaint } from "./data/runtime";
-import { entityStream } from "./data/catalog-tab";
+import { entityStream } from "@/data/entity-works";
 import {
   confirmTabHead,
   knownPageCount,
@@ -154,32 +155,23 @@ export async function loadMissingScenes(): Promise<void> {
     // setting, the way the Discover scenes lists open.
     const search = String(window.location.search || "");
     _state.criteria = criteriaFromSearch(search);
+    // The session pick and the setting seed only the entries the address does
+    // not name; a shared link keeps its own (see `scene-criteria`).
+    const defaults = {
+      includeUpcoming: effectiveIncludeUpcoming(null, settings),
+      sceneState: effectiveSceneState(null, settings),
+      cacheOnly: effectiveCacheOnly(null, settings),
+    };
     let film = filterFromPage(
       { criteria: _state.criteria },
       FilmListFilterOptions
     );
-    if (criteriaValuesOf(film, "released") === undefined) {
-      film = setReleasedValues(
-        film,
-        effectiveIncludeUpcoming(null, settings) ? [] : ["released"]
-      );
-    }
-    if (criteriaValuesOf(film, "scene_state") === undefined) {
-      film = setSceneStateValues(film, [effectiveSceneState(null, settings)]);
-    }
-    if (criteriaValuesOf(film, "cache") === undefined) {
-      film = setCachedOnly(film, effectiveCacheOnly(null, settings));
-    }
+    film = seedSceneCriteria(film, defaults);
     _state.criteria = film.criteriaQueryParams();
-    // An absent release criterion is both ends; the setting answers when the
-    // seed itself produced no criterion.
-    const released = criteriaValuesOf(film, "released");
-    _state.releasedOnly = released
-      ? !released.includes("upcoming")
-      : !effectiveIncludeUpcoming(null, settings);
-    _state.sceneState =
-      (sceneStateValuesOf(film)[0] as SceneStateFilter | undefined) ?? "normal";
-    _state.cacheOnly = cachedOnlyOf(film);
+    const read = readSceneCriteria(film, defaults, true);
+    _state.releasedOnly = !read.includeUpcoming;
+    _state.sceneState = read.sceneState ?? "normal";
+    _state.cacheOnly = read.cacheOnly;
     // The address carries the criteria once they are seeded; a reload or a
     // shared link then opens the same list.
     if (_state.tabActive) syncPageUrl();
@@ -521,19 +513,14 @@ export async function changePerPage(newPerPage: number): Promise<void> {
  * selection became its first value) and silently change the shared list.
  */
 export function seedSceneCriteriaFromSession(): void {
-  let model = filterFromPage(
-    { criteria: _state.criteria },
-    FilmListFilterOptions
+  const model = seedSceneCriteria(
+    filterFromPage({ criteria: _state.criteria }, FilmListFilterOptions),
+    {
+      includeUpcoming: !_state.releasedOnly,
+      sceneState: _state.sceneState,
+      cacheOnly: _state.cacheOnly,
+    }
   );
-  if (criteriaValuesOf(model, "released") === undefined) {
-    model = setReleasedValues(model, _state.releasedOnly ? ["released"] : []);
-  }
-  if (criteriaValuesOf(model, "scene_state") === undefined) {
-    model = setSceneStateValues(model, [_state.sceneState]);
-  }
-  if (criteriaValuesOf(model, "cache") === undefined) {
-    model = setCachedOnly(model, _state.cacheOnly);
-  }
   _state.criteria = model.criteriaQueryParams();
 }
 
@@ -543,13 +530,20 @@ export function syncSceneStateFromCriteria(): void {
     { criteria: _state.criteria },
     FilmListFilterOptions
   );
-  const released = criteriaValuesOf(film, "released");
-  _state.releasedOnly = released ? !released.includes("upcoming") : false;
-  const states = criteriaValuesOf(film, "scene_state");
-  if (states?.length) {
-    _state.sceneState = states[0] as SceneStateFilter;
+  const read = readSceneCriteria(
+    film,
+    {
+      includeUpcoming: false,
+      sceneState: _state.sceneState,
+      cacheOnly: _state.cacheOnly,
+    },
+    true
+  );
+  _state.releasedOnly = !read.includeUpcoming;
+  if (read.states?.length && read.sceneState) {
+    _state.sceneState = read.sceneState;
   }
-  _state.cacheOnly = cachedOnlyOf(film);
+  _state.cacheOnly = read.cacheOnly;
 }
 
 /** Rewrite the list's window/state/cache criteria, keeping the dialog's. */
@@ -661,12 +655,18 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
     { criteria: page.criteria },
     FilmListFilterOptions
   );
-  const released = criteriaValuesOf(film, "released");
-  _state.releasedOnly = released ? !released.includes("upcoming") : false;
-  _state.sceneState =
-    (sceneStateValuesOf(film)[0] as SceneStateFilter | undefined) ??
-    _state.sceneState;
-  _state.cacheOnly = cachedOnlyOf(film);
+  const read = readSceneCriteria(
+    film,
+    {
+      includeUpcoming: false,
+      sceneState: _state.sceneState,
+      cacheOnly: false,
+    },
+    true
+  );
+  _state.releasedOnly = !read.includeUpcoming;
+  _state.sceneState = read.sceneState ?? _state.sceneState;
+  _state.cacheOnly = read.cacheOnly;
   _state.tabComplete = false;
   forgetListEnd();
   _state.currentPage = 1;

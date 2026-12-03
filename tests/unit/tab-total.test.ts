@@ -12,10 +12,10 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const loadCatalogTabPage = vi.hoisted(() => vi.fn());
-vi.mock("@/features/tab/data/catalog-tab", () => ({
-  loadCatalogTabPage,
-  catalogRowToScene: (row: unknown) => row,
+const loadEntityWorksPage = vi.hoisted(() => vi.fn());
+vi.mock("@/data/entity-works", () => ({
+  loadEntityWorksPage,
+  entityStream: () => "entity:test",
 }));
 
 // The whole-list read behind a completing page (see `loadTabAll`).
@@ -132,7 +132,7 @@ describe("the pages a jump may open", () => {
 describe("the owned count riding on a page read", () => {
   it("takes the count from the read, and drops it when the read cannot", async () => {
     // One pass: the read refreshed the mirror and counted the entity.
-    loadCatalogTabPage.mockResolvedValue(
+    loadEntityWorksPage.mockResolvedValue(
       pageOf([{ key: "a" }], {
         owned: { ok: true, detail: "", ownedCount: 780 },
       })
@@ -145,7 +145,7 @@ describe("the owned count riding on a page read", () => {
 
     // A later pass cannot read Stash's database: the old number must not
     // stand in, and the page marks the total as a lower bound.
-    loadCatalogTabPage.mockResolvedValue(
+    loadEntityWorksPage.mockResolvedValue(
       pageOf([{ key: "a" }], {
         owned: { ok: false, detail: "no path", ownedCount: 0 },
       })
@@ -161,7 +161,7 @@ describe("loadTabPage past the end", () => {
   it("records the ceiling when the source says the list ends there", async () => {
     // The empty page past the end still knows how many rows the list has:
     // the cap is that number, not the page boundary it asked for.
-    loadCatalogTabPage.mockImplementation(
+    loadEntityWorksPage.mockImplementation(
       async ({ offset }: { offset: number }) =>
         offset > 0
           ? pageOf([], { count: 24, ended: true })
@@ -171,7 +171,7 @@ describe("loadTabPage past the end", () => {
     await loadTabPage(2);
 
     expect(sessionState.tabCeiling).toBe(24);
-    expect(loadCatalogTabPage.mock.calls.map(([arg]) => arg.offset)).toEqual([
+    expect(loadEntityWorksPage.mock.calls.map(([arg]) => arg.offset)).toEqual([
       40, 0,
     ]);
     expect(sessionState.cachedMissing).toHaveLength(1);
@@ -180,7 +180,7 @@ describe("loadTabPage past the end", () => {
   it("does not cap the list when an empty page was only filtered away", async () => {
     // The source still has rows; the local filters took this page's out. The
     // read must not become the list's ceiling (the "1-40 … then of 40" bug).
-    loadCatalogTabPage.mockImplementation(
+    loadEntityWorksPage.mockImplementation(
       async ({ offset }: { offset: number }) =>
         offset > 0
           ? pageOf([], { count: 24, ended: false })
@@ -190,7 +190,7 @@ describe("loadTabPage past the end", () => {
     await loadTabPage(2);
 
     expect(sessionState.tabCeiling).toBeNull();
-    expect(loadCatalogTabPage.mock.calls.map(([arg]) => arg.offset)).toEqual([
+    expect(loadEntityWorksPage.mock.calls.map(([arg]) => arg.offset)).toEqual([
       40,
     ]);
   });
@@ -198,7 +198,7 @@ describe("loadTabPage past the end", () => {
   it("keeps the entity's stored rows, not a cached read's matching count", async () => {
     // A cached-mode read reports the matching count in `stored`; the reach's
     // bound needs the rows the store holds for the entity.
-    loadCatalogTabPage.mockResolvedValue(
+    loadEntityWorksPage.mockResolvedValue(
       pageOf([{ key: "a" }], { rows: 1163, stored: 575 })
     );
     await loadTabPage(1);
@@ -208,7 +208,7 @@ describe("loadTabPage past the end", () => {
   it("jumps straight to the last page with rows", async () => {
     // The empty page already says how many rows the list has: one more read,
     // not one per page walked back.
-    loadCatalogTabPage.mockImplementation(
+    loadEntityWorksPage.mockImplementation(
       async ({ offset }: { offset: number }) =>
         offset > 575
           ? pageOf([], { count: 575, ended: true })
@@ -218,7 +218,7 @@ describe("loadTabPage past the end", () => {
     await loadTabPage(28);
 
     expect(sessionState.tabCeiling).toBe(575);
-    expect(loadCatalogTabPage.mock.calls.map(([arg]) => arg.offset)).toEqual([
+    expect(loadEntityWorksPage.mock.calls.map(([arg]) => arg.offset)).toEqual([
       1080, 560,
     ]);
     expect(sessionState.cachedMissing).toHaveLength(1);
@@ -231,7 +231,7 @@ describe("loadTabPage past the end", () => {
         settle = resolve;
       })
     );
-    loadCatalogTabPage.mockResolvedValue(
+    loadEntityWorksPage.mockResolvedValue(
       pageOf([{ scene: { id: "s1" } }], { count: 1, complete: true })
     );
 
@@ -247,7 +247,7 @@ describe("loadTabPage past the end", () => {
 
   it("keeps the paged mode when the whole list cannot be read", async () => {
     catalogScenes.mockRejectedValue(new Error("cannot read"));
-    loadCatalogTabPage.mockResolvedValue(
+    loadEntityWorksPage.mockResolvedValue(
       pageOf([{ scene: { id: "s1" } }], { count: 1, complete: true })
     );
 
@@ -256,7 +256,7 @@ describe("loadTabPage past the end", () => {
   });
 
   it("keeps a full page's rows when the page has them", async () => {
-    loadCatalogTabPage.mockResolvedValue(
+    loadEntityWorksPage.mockResolvedValue(
       pageOf([{ scene: { id: "s41" } }], { count: 1 })
     );
     await loadTabPage(2);

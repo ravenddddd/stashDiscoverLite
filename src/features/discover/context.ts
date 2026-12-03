@@ -51,18 +51,14 @@ export interface PageActions {
   switchStudioTab?(tab: string): void;
   /** Switch the tag page's tab, naming it in the address. */
   switchTagTab?(tab: string): void;
-  /** Set the page layer of cache-only (config/cache-preference). */
-  setCacheOnly?(value: boolean | null): void;
   /**
-   * Set the page layer of the released filter and re-read the view with it
-   * (null drops the address's parameter and falls back to the session and
-   * the default).
+   * Write the released window as a criterion and re-read the view with it
+   * (null writes the setting's value).
    */
   setIncludeUpcoming?(includeUpcoming: boolean | null): void;
   /**
-   * Set the page layer of the tri-state scene filter (normal, wanted or
-   * ignored), or drop it (null) so the session pick and the setting answer.
-   * It rides in the address.
+   * Write the tri-state scene filter (normal, wanted or ignored) as the same
+   * criterion the dialog edits (null writes the setting's value).
    */
   setSceneState?(sceneState: SceneStateFilter | null): void;
   /**

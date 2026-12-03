@@ -33,7 +33,6 @@ interface DatasetOptions {
   force?: boolean;
   /** Answer from the stored rows only; the fresh read follows. */
   quick?: boolean;
-  onProgress?: ((done: number, total: number) => void) | null;
   /** The window a streamed list is read with. */
   offset?: number;
   limit?: number;
@@ -47,7 +46,6 @@ interface DatasetOptions {
 }
 
 interface DatasetResult {
-  fetchedAt?: number;
   boxes?: unknown[];
   [key: string]: unknown;
 }
@@ -102,9 +100,15 @@ function windowFor(key: string): {
 } {
   if (!PAGED_DATASETS.has(key)) return { page: 1 };
   const limit = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);
-  const page = Math.max(1, toNum(state.page, 1));
+  // Only the list on screen is the page the reader turned to: an overview
+  // module or an entity header reads the first window, whatever page the
+  // feed was left on.
+  const page = state.view === key ? Math.max(1, toNum(state.page, 1)) : 1;
   return { page, offset: (page - 1) * limit, limit };
 }
+
+/** The window each dataset's rows were read with, for page turns. */
+const windows: Record<string, { offset?: number; limit?: number }> = {};
 
 /** A dataset's latest read; a key only ever keeps the last one to land. */
 const generations: Record<string, number> = {};
@@ -130,7 +134,6 @@ function readOptions(
   return {
     force: force,
     quick: quick,
-    onProgress: key === "subscribed" ? updateFetchProgress : null,
     offset: window.offset,
     limit: window.limit,
     // Every paged list is ordered by the store, in the page's sort.
@@ -142,9 +145,8 @@ function readOptions(
 }
 
 /** The rows a dataset's result paints; an empty answer is not worth showing. */
-function paintedRows(key: string, result: DatasetResult): unknown[] {
-  const rows = key === "subscribed" ? result.latest : result.items;
-  return Array.isArray(rows) ? rows : [];
+function paintedRows(result: DatasetResult): unknown[] {
+  return Array.isArray(result.items) ? result.items : [];
 }
 
 /** A failed refresh says why once per key per ten seconds, not once a poll. */
@@ -183,7 +185,7 @@ function paintQuick(key: string, current: () => boolean): void {
   pending
     .then((result) => {
       if (!current() || state.d[key]) return;
-      if (paintedRows(key, result).length === 0) return;
+      if (paintedRows(result).length === 0) return;
       state.d[key] = result;
       // The fresh read is still running: the list is refreshing, not loading.
       state.loading[key] = false;
@@ -214,12 +216,21 @@ export function loadDataset(
   const load = DATASETS[key];
   if (!load) return Promise.resolve();
   const cold = !state.d[key];
+  const window = windowFor(key);
+  const stored = windows[key];
+  const moved =
+    !stored || stored.offset !== window.offset || stored.limit !== window.limit;
   if (!force) {
-    if (!cold) return Promise.resolve();
-    const running = inflight[key];
-    if (running) return running;
-    // After a failure, wait for the reader's retry instead of looping.
-    if (state.err[key]) return Promise.resolve();
+    if (!cold) {
+      // Rows read for another window are a different list: returning to a
+      // view must not paint them under a page number they were not read for.
+      if (!moved) return Promise.resolve();
+    } else {
+      const running = inflight[key];
+      if (running) return running;
+      // After a failure, wait for the reader's retry instead of looping.
+      if (state.err[key]) return Promise.resolve();
+    }
   }
 
   generations[key] = (generations[key] ?? 0) + 1;
@@ -235,12 +246,11 @@ export function loadDataset(
   state.loading[key] = !refreshing;
   state.refreshing[key] = refreshing;
   state.err[key] = null;
-  if (key === "subscribed") state.progress = null;
   // A list that already has rows dims them while the next window lands; one
   // without rows draws the loading panel from the same fact.
   if (state.d[key]) repaint();
+  windows[key] = { offset: window.offset, limit: window.limit };
 
-  const window = windowFor(key);
   // The cold first paint: the store answers with the rows it already holds
   // while the fresh read starts below.
   if (cold && !force && QUICK_DATASETS.has(key)) paintQuick(key, current);
@@ -286,7 +296,6 @@ export function loadDataset(
       state.d[key] = result;
       state.loading[key] = false;
       state.refreshing[key] = false;
-      if (key === "subscribed") state.progress = null;
       if (key === "subscribed") {
         state.boxes = result.boxes || [];
         syncSource();
@@ -297,7 +306,6 @@ export function loadDataset(
       if (!current()) return;
       state.loading[key] = false;
       state.refreshing[key] = false;
-      if (key === "subscribed") state.progress = null;
       state.err[key] = error;
       // The rows on screen survive a failed refresh: say why beside them
       // instead of replacing them with the error panel.
@@ -384,25 +392,4 @@ export function ensureData(keys: string[], force?: boolean): void {
   for (const key of keys) {
     void loadDataset(key, force);
   }
-}
-
-// Batch progress only repaints the loading text; throttled so a large fetch
-// does not rebuild the page on every page of results (2026-10-26).
-let progressTimer: ReturnType<typeof setTimeout> | null = null;
-
-function updateFetchProgress(done: number, total: number): void {
-  state.progress = { done, total };
-  if (progressTimer) return;
-  progressTimer = setTimeout(() => {
-    progressTimer = null;
-    // Only repaint while the current view shows the subscription dataset and is still loading,
-    // so typing on the settings view is not interrupted.
-    if (
-      state.loading.subscribed &&
-      state.progress &&
-      viewDataKeys(state.view).indexOf("subscribed") >= 0
-    ) {
-      repaint();
-    }
-  }, 400);
 }

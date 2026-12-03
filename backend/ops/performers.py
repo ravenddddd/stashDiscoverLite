@@ -14,6 +14,7 @@ import json
 import re
 
 from ..core import settings as settings_service
+from ..store import criteria as criteria_filter
 from ..store import fields, shuffle
 
 # Stash builds image URLs from the host the plugin called it on, which is the
@@ -101,19 +102,6 @@ def _window(payload):
     return offset, limit
 
 
-def _criterion_values(entry):
-    """The values a multi-value criterion holds, lower-cased."""
-    if not isinstance(entry, dict):
-        return []
-    value = entry.get("value")
-    raw = value if isinstance(value, list) else [value]
-    return [
-        str(item).strip().lower()
-        for item in raw
-        if str(item or "").strip()
-    ]
-
-
 def _scene_payload(payload, endpoint, cutoff):
     """The scene conditions a mode's aggregation runs with.
 
@@ -122,18 +110,13 @@ def _scene_payload(payload, endpoint, cutoff):
     which scenes count for a performer. The old request flags remain a
     fallback for callers that still send them.
     """
-    criteria = payload.get("criteria")
-    criteria = criteria if isinstance(criteria, dict) else {}
-    released = _criterion_values(criteria.get("released"))
-    states = _criterion_values(criteria.get("scene_state"))
+    # The store's own readers: the lists and these aggregations must read the
+    # same criteria the same way.
     scene = {
         "endpoint": endpoint,
-        "release_states": sorted(set(released))
-        if released
-        else ["released", "upcoming"],
-        "decision_states": sorted(set(states))
-        if states
-        else ["normal", "wanted", "ignored"],
+        "release_states": criteria_filter.release_states(payload)
+        or ["released", "upcoming"],
+        "decision_states": criteria_filter.decision_states(payload),
     }
     if cutoff:
         scene["since"] = cutoff
@@ -551,17 +534,11 @@ def _hot(conn, payload, plugin_dir, stash):
     # follow lists already do.
     entities.refresh(conn, {}, plugin_dir, stash=stash)
     library = performer_links.listing(conn, endpoint)
-    criteria = payload.get("criteria")
-    criteria = criteria if isinstance(criteria, dict) else {}
-    released = _criterion_values(criteria.get("released"))
-    states = _criterion_values(criteria.get("scene_state"))
-    release_states = sorted(set(released)) if released else [
+    release_states = criteria_filter.release_states(payload) or [
         "released",
         "upcoming",
     ]
-    decision_states = (
-        sorted(set(states)) if states else ["normal", "wanted", "ignored"]
-    )
+    decision_states = criteria_filter.decision_states(payload)
     rows = trend.performers(
         conn,
         endpoint,
@@ -899,21 +876,19 @@ def performer_scenes(conn, payload, plugin_dir=None, stash=None):
     # criteria dict, which the film filters own.
     criteria = payload.get("criteria")
     criteria = criteria if isinstance(criteria, dict) else {}
-    released = _criterion_values(criteria.get("released"))
-    states = _criterion_values(criteria.get("scene_state"))
     scene = {
         "endpoint": endpoint,
         "performer": target,
         "co_performer_ids": followed,
         "missing_only": True,
-        "release_states": sorted(set(released))
-        if released
-        else ["released", "upcoming"],
-        "decision_states": sorted(set(states))
-        if states
-        else ["normal", "wanted", "ignored"],
+        "release_states": criteria_filter.release_states(payload)
+        or ["released", "upcoming"],
+        "decision_states": criteria_filter.decision_states(payload),
         "q": payload.get("q"),
         "criteria": criteria,
+        "sort": payload.get("sort"),
+        "direction": payload.get("direction"),
+        "seed": payload.get("seed"),
         "limit": payload.get("limit", 0),
         "offset": payload.get("offset", 0),
     }

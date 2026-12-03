@@ -116,7 +116,12 @@ describe("TagFilterView", () => {
     // The record came from the source, so the name carries the cloud.
     expect(container.querySelector(".sdl-title-cloud")).not.toBeNull();
     expect(catalogScenes).toHaveBeenCalledWith(
-      expect.objectContaining({ tag: "t1", missingOnly: true })
+      expect.objectContaining({
+        tag_ids: ["t1"],
+        missingOnly: true,
+        offset: 0,
+        limit: 40,
+      })
     );
   });
 

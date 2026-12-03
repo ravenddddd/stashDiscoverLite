@@ -81,8 +81,6 @@ beforeEach(() => {
   pageState.perfSource = "co";
   pageState.perfSort = "";
   pageState.perfSortDir = "asc";
-  pageState.includeUpcoming = null;
-  pageState.sceneState = null;
   pageState.page = 1;
   pageState.criteria = [];
   setPageActions({

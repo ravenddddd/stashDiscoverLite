@@ -26,7 +26,7 @@ import { SceneGrid, SceneListView } from "@/ui/scene-list";
 import { pageActions } from "../context";
 import type { SourceSearchResult } from "../data/datasets";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
-import { dpSetPrefs, pageSize, pageState as state } from "../state";
+import { pageSize, pageState as state, setPageSize } from "../state";
 import { sortItems } from "../ui/dom";
 import { SceneSourceSwitch } from "../ui/scene-source-switch";
 import { errText, StateBox } from "../ui/status";
@@ -136,7 +136,7 @@ export function SearchPane(props: {
       }
       perPage={perPage}
       onPerPage={(size) => {
-        dpSetPrefs({ perPage: size });
+        setPageSize(size);
         state.page = 1;
         pageActions().render();
       }}

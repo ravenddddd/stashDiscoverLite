@@ -14,26 +14,30 @@
  */
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import type { ListFilterModel } from "@/native/filter/filter";
-import { criteriaValuesOf, filterFromPage } from "@/ui/scene-filter/host";
-import {
-  setReleasedValues,
-  setSceneStateValues,
-} from "@/ui/scene-filter/criteria";
+import type { SceneStateFilter } from "@/config/scene-state";
+import { filterFromPage } from "@/ui/scene-filter/host";
+import { seedSceneCriteria } from "@/ui/scene-filter/scene-criteria";
 
-/** The model with the two entries present, from the effective choices. */
+/**
+ * The model with the two entries present, from the effective choices.
+ *
+ * The entity pages carry no cache criterion (their lists are local reads), so
+ * the shared seed fills only the window and the state.
+ */
 export function seedEntityCriteriaModel(
   model: ListFilterModel,
   includeUpcoming: boolean,
   sceneState: string
 ): ListFilterModel {
-  let next = model;
-  if (criteriaValuesOf(next, "released") === undefined) {
-    next = setReleasedValues(next, includeUpcoming ? [] : ["released"]);
-  }
-  if (criteriaValuesOf(next, "scene_state") === undefined) {
-    next = setSceneStateValues(next, [sceneState]);
-  }
-  return next;
+  return seedSceneCriteria(
+    model,
+    {
+      includeUpcoming,
+      sceneState: sceneState as SceneStateFilter,
+      cacheOnly: false,
+    },
+    { cache: false }
+  );
 }
 
 /** The address entries for an entity page's criteria. */

@@ -2,7 +2,7 @@ import type { StashBox } from "@/config/boxes";
 import type { SceneStateFilter } from "@/config/scene-state";
 import type { SortKey } from "@/config/sort";
 import type { EntitySource } from "@/config/source-order";
-import type { MissingSceneItem } from "@/features/tab/data/catalog-tab";
+import type { EntityWorkItem } from "@/data/entity-works";
 
 /**
  * The performer/studio tab's session state.
@@ -81,7 +81,7 @@ export interface SessionState {
   /** The source the tab reads now (page layer, then session, then order). */
   sourceEndpoint: string;
   // catalog data
-  cachedMissing: MissingSceneItem[];
+  cachedMissing: EntityWorkItem[];
   /** The source's count for this entity (all pages). */
   tabTotal: number;
   /** How many the library owns on this source. */

@@ -27,7 +27,6 @@ import {
 import {
   applySceneFilter,
   openEntitySource,
-  setCacheOnly,
   setIncludeUpcoming,
   setPage,
   seedEntityCriteria,
@@ -116,9 +115,6 @@ export function installDiscoverPage(): void {
     },
     setIncludeUpcoming: (includeUpcoming) => {
       setIncludeUpcoming(includeUpcoming);
-    },
-    setCacheOnly: (cacheOnly) => {
-      setCacheOnly(cacheOnly);
     },
     setSceneState: (sceneState) => {
       setSceneState(sceneState);

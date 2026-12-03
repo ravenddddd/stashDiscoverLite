@@ -1,13 +1,13 @@
 ﻿import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../src/api/catalog", () => ({ catalogStream: vi.fn() }));
+vi.mock("../../src/api/catalog", () => ({
+  catalogScenes: vi.fn(),
+  catalogStream: vi.fn(),
+}));
 
 import { catalogStream } from "@/api/catalog";
-import {
-  catalogDetailToScene,
-  catalogRowToScene,
-  loadCatalogTabPage,
-} from "@/features/tab/data/catalog-tab";
+import { loadEntityWorksPage } from "@/data/entity-works";
+import { catalogDetailToScene, catalogRowToScene } from "@/data/catalog-scene";
 import type { CatalogListRow, CatalogSceneRow } from "@/data/catalog-rows";
 
 const mockStream = vi.mocked(catalogStream);
@@ -107,7 +107,7 @@ describe("catalogDetailToScene", () => {
   });
 });
 
-describe("loadCatalogTabPage", () => {
+describe("loadEntityWorksPage", () => {
   it("asks for the entity stream with the ownership and ignore filters", async () => {
     mockStream.mockResolvedValue({
       endpoint: BOX.endpoint,
@@ -123,7 +123,7 @@ describe("loadCatalogTabPage", () => {
       complete: false,
       refreshed: false,
     });
-    const page = await loadCatalogTabPage({
+    const page = await loadEntityWorksPage({
       box: BOX,
       entityType: "performer",
       stashIds: ["p1"],
@@ -159,7 +159,7 @@ describe("loadCatalogTabPage", () => {
       complete: false,
       refreshed: false,
     });
-    await loadCatalogTabPage({
+    await loadEntityWorksPage({
       box: BOX,
       entityType: "performer",
       stashIds: ["p1"],
@@ -188,7 +188,7 @@ describe("loadCatalogTabPage", () => {
       complete: false,
       refreshed: false,
     });
-    await loadCatalogTabPage({
+    await loadEntityWorksPage({
       box: BOX,
       entityType: "tag",
       stashIds: ["t2", "t1"],
@@ -218,7 +218,7 @@ describe("loadCatalogTabPage", () => {
       complete: false,
       refreshed: false,
     });
-    await loadCatalogTabPage({
+    await loadEntityWorksPage({
       box: BOX,
       entityType: "performer",
       stashIds: ["p1"],
@@ -260,7 +260,7 @@ describe("loadCatalogTabPage", () => {
       complete: false,
       refreshed: false,
     });
-    await loadCatalogTabPage({
+    await loadEntityWorksPage({
       box: BOX,
       entityType: "performer",
       stashIds: ["p1"],
@@ -294,7 +294,7 @@ describe("loadCatalogTabPage", () => {
       complete: false,
       refreshed: false,
     });
-    await loadCatalogTabPage({
+    await loadEntityWorksPage({
       box: BOX,
       entityType: "studio",
       stashIds: ["st1"],

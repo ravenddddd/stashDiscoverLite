@@ -36,13 +36,32 @@ function scene(id: number) {
   };
 }
 
-function items(count: number) {
-  return Array.from({ length: count }, (_, index) => scene(index + 1));
+function items(count: number, from = 1) {
+  return Array.from({ length: count }, (_, index) => scene(from + index));
 }
 
-function list(rows: ReturnType<typeof items>): unknown {
-  return React.createElement(FilterScenes, {
+/** One read page: the rows it carries and the count of the whole list. */
+function pageOf(rows: ReturnType<typeof items>, count = rows.length) {
+  return {
     items: rows,
+    count,
+    total: count,
+    stored: count,
+    pages: 0,
+    complete: true,
+    rows: count,
+    releasedTotal: null,
+    refreshed: false,
+    ended: false,
+    fetchedAt: 0,
+    owned: null,
+  };
+}
+
+function list(page: ReturnType<typeof pageOf>, onPage = vi.fn()): unknown {
+  return React.createElement(FilterScenes, {
+    page,
+    onPage,
     releasedOnly: true,
     onReleasedOnly: vi.fn(),
     sceneState: "normal",
@@ -76,9 +95,11 @@ beforeEach(() => {
 });
 
 describe("the entity pages' list", () => {
-  it("draws the page the shell names", () => {
+  it("draws the page the read answered", () => {
+    // The store answers one page at a time; the list draws exactly those rows
+    // and takes the index from the read's count.
     pageState.page = 2;
-    const content = renderTree(list(items(45))).container;
+    const content = renderTree(list(pageOf(items(5, 41), 45))).container;
 
     expect(content.querySelector(".paginationIndex")?.textContent).toContain(
       "41-45 of 45"
@@ -86,23 +107,24 @@ describe("the entity pages' list", () => {
     expect(content.querySelectorAll(".scene-card")).toHaveLength(5);
   });
 
-  it("asks the shell to move instead of writing the address itself", () => {
-    const content = renderTree(list(items(45))).container;
+  it("asks the panel to read the next page, instead of writing the address", () => {
+    const onPage = vi.fn();
+    const content = renderTree(list(pageOf(items(40), 80), onPage)).container;
     const next = [...content.querySelectorAll(".sdl-pager button")].find(
       (button) => button.textContent === ">"
     );
     expect(next).toBeDefined();
     if (next) fireEvent.click(next);
 
-    expect(setPage).toHaveBeenCalledWith(2);
-    // The list does not touch the address; the shell owns that write.
+    expect(onPage).toHaveBeenCalledWith(2);
+    // The list does not touch the address; the panel owns that write.
     expect(window.location.search).toBe("");
   });
 
   it("states that its rows come from the catalog, not a source", () => {
     // The entity pages read the stored catalog (`useEntityWorks`), so the
     // cache switch is on and disabled rather than offering a live read.
-    const content = renderTree(list(items(3))).container;
+    const content = renderTree(list(pageOf(items(3)))).container;
     const toggle = content.querySelector(
       ".sdl-cache-toggle"
     ) as HTMLButtonElement | null;
@@ -116,7 +138,7 @@ describe("the entity pages' list", () => {
     // A stale link (or a filter that shrank the list) cannot leave the page
     // number saying something the list has no rows for.
     pageState.page = 9;
-    renderTree(list(items(45)));
+    renderTree(list(pageOf(items(45), 45)));
 
     expect(setPage).toHaveBeenCalledWith(2);
   });

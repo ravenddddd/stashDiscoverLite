@@ -27,7 +27,6 @@ import { ImportEntityButton } from "@/features/entity/import-entity";
 import {
   EntitySceneTabs,
   entitySourceSwitch,
-  recentWorks,
   subscriptionSince,
   useEntityWorks,
   usePanelFilters,
@@ -327,6 +326,15 @@ export function PerfFilterView(): unknown {
   // The state lives on the local record, so a source-only performer has none.
   const entityState = useEntityState("performer", localId ?? null);
   const filters = usePanelFilters();
+  const activeTab =
+    state.perfTab === "recent"
+      ? "recent"
+      : state.perfTab === "costars"
+        ? "costars"
+        : "scenes";
+  // The recent tab is the subscription window's read, not a slice of the
+  // works list: same performer, same filters, one `since` apart.
+  const since = subscriptionSince();
   const worksState = useEntityWorks({
     endpoint,
     entity: "performer",
@@ -334,6 +342,17 @@ export function PerfFilterView(): unknown {
     includeUpcoming: filters.includeUpcoming,
     sceneState: filters.sceneState,
     ready: filters.ready,
+    active: activeTab === "scenes",
+  });
+  const recentState = useEntityWorks({
+    endpoint,
+    entity: "performer",
+    target: stashId,
+    includeUpcoming: filters.includeUpcoming,
+    sceneState: filters.sceneState,
+    ready: filters.ready,
+    active: activeTab === "recent",
+    since: since,
   });
   // The co-starred tab: this performer's missing scenes that a followed
   // performer also appears in, the same set the co list counts.
@@ -344,8 +363,22 @@ export function PerfFilterView(): unknown {
     includeUpcoming: filters.includeUpcoming,
     sceneState: filters.sceneState,
     ready: filters.ready,
+    active: activeTab === "costars",
     coStarred: true,
   });
+  const pageTo = (
+    which: "recent" | "scenes" | "costars",
+    next: number
+  ): Promise<void> => {
+    pageActions().setPage?.(next);
+    const read =
+      which === "recent"
+        ? recentState
+        : which === "costars"
+          ? coStarsState
+          : worksState;
+    return read.goTo(next);
+  };
 
   if (!group || !endpoint || !performer) {
     return wantedId ? (
@@ -355,16 +388,6 @@ export function PerfFilterView(): unknown {
     );
   }
 
-  // The recent tab is the subscription window applied to this performer's
-  // works: the same scenes the dashboards counted as new. It is a slice of
-  // what the local catalog holds, so a performer who is not followed can
-  // still show some (and only some) of their latest.
-  const activeTab =
-    state.perfTab === "recent"
-      ? "recent"
-      : state.perfTab === "costars"
-        ? "costars"
-        : "scenes";
   // The sources this performer is linked to, and the page-level switch
   // between them. A source-only performer has just the one.
   const sourceLinks = (
@@ -467,13 +490,13 @@ export function PerfFilterView(): unknown {
             if (key) pageActions().switchPerfTab?.(key);
           }}
           recentLabel={t("dp.perf.recent")}
-          recent={recentWorks(worksState.rows, subscriptionSince())}
-          works={worksState.rows}
-          loading={worksState.loading}
-          error={worksState.error}
-          coStars={coStarsState.rows}
-          coStarsLoading={coStarsState.loading}
+          recent={recentState.page}
+          works={worksState.page}
+          coStars={coStarsState.page}
+          recentError={recentState.error}
+          worksError={worksState.error}
           coStarsError={coStarsState.error}
+          onPage={pageTo}
           includeUpcoming={filters.includeUpcoming}
           sceneState={filters.sceneState}
           sourceSwitch={entitySourceSwitch(

@@ -16,11 +16,11 @@ import { cachedOnlyOf } from "@/ui/scene-filter/criteria";
 import { isIgnored, kindOf, markedAt } from "@/stores/decisions";
 import { sessionState as _state } from "@/features/tab/state/session";
 import {
-  type CatalogTabPage,
-  catalogRowToScene,
-  loadCatalogTabPage,
-} from "./catalog-tab";
-import type { MissingSceneItem } from "./catalog-tab";
+  loadEntityWorksPage,
+  type EntityWorkItem,
+  type EntityWorksPage,
+} from "@/data/entity-works";
+import { catalogRowToScene } from "@/data/catalog-scene";
 
 /** The tab's sort as the shared model sees it. */
 function tabSort() {
@@ -113,13 +113,13 @@ export function sortCachedMissing(): void {
       _state.sortKey === "tag_count" ||
       _state.sortKey === "performer_count"
     ) {
-      const count = (item: MissingSceneItem): number =>
+      const count = (item: EntityWorkItem): number =>
         _state.sortKey === "tag_count"
           ? (item.scene.tags?.length ?? 0)
           : (item.scene.performers?.length ?? 0);
       return (count(a) - count(b)) * turn;
     }
-    const pick = (item: MissingSceneItem): string =>
+    const pick = (item: EntityWorkItem): string =>
       _state.sortKey === "studio"
         ? String(item.scene.studio?.name ?? "")
         : _state.sortKey === "title"
@@ -177,7 +177,7 @@ export async function loadTabPage(
   const offset = Math.max(0, (page - 1) * _state.perPage);
   const wasComplete = _state.tabComplete;
   const storeOnly = tabCacheOnly();
-  const result = await loadCatalogTabPage({
+  const result = await loadEntityWorksPage({
     box: found.box,
     entityType: _state.entityType,
     stashIds: found.stashIds,
@@ -232,7 +232,7 @@ export async function loadTabPage(
 }
 
 function applyPage(
-  result: CatalogTabPage,
+  result: EntityWorksPage,
   quick = false,
   storeOnly = false,
   deferComplete = false
@@ -298,7 +298,7 @@ export async function confirmTabHead(): Promise<boolean> {
   if (_state.pageLoading) return false;
   const found = target();
   if (!found) return false;
-  const result = await loadCatalogTabPage({
+  const result = await loadEntityWorksPage({
     box: found.box,
     entityType: _state.entityType,
     stashIds: found.stashIds,
@@ -366,14 +366,14 @@ export async function loadTabAll(): Promise<boolean> {
  * page is visible here; the decisions store is the fallback for an item built
  * from a row that has not been read back yet.
  */
-export function isItemIgnored(item: MissingSceneItem): boolean {
+export function isItemIgnored(item: EntityWorkItem): boolean {
   if (item.state) return item.state === "ignored";
   const endpoint = item.endpoint ?? item.box?.endpoint;
   return isIgnored(String(endpoint ?? ""), String(item.scene?.id ?? ""));
 }
 
 /** The decision a row carries: the read's own answer first, then the store. */
-function kindOfItem(item: MissingSceneItem): "wanted" | "ignored" | null {
+function kindOfItem(item: EntityWorkItem): "wanted" | "ignored" | null {
   if (item.state === "wanted" || item.state === "ignored") return item.state;
   const endpoint = String(item.endpoint ?? item.box?.endpoint ?? "");
   return kindOf(endpoint, String(item.scene?.id ?? ""));
@@ -386,7 +386,7 @@ function kindOfItem(item: MissingSceneItem): "wanted" | "ignored" | null {
  * holding. A decision written from the modal updates the store before the
  * next read, and the card has to leave now for the click to feel landed.
  */
-function matchesState(item: MissingSceneItem): boolean {
+function matchesState(item: EntityWorkItem): boolean {
   const kind = kindOfItem(item);
   if (_state.sceneState === "wanted") return kind === "wanted";
   if (_state.sceneState === "ignored") return kind === "ignored";
@@ -400,7 +400,7 @@ function matchesState(item: MissingSceneItem): boolean {
  * search is a stored-rows read, see `tabCacheOnly`), so only the reader's own
  * ignore records are left to drop.
  */
-export function getFilteredMissing(): MissingSceneItem[] {
+export function getFilteredMissing(): EntityWorkItem[] {
   return _state.cachedMissing.filter(matchesState);
 }
 

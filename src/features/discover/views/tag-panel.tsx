@@ -26,7 +26,6 @@ import {
   currentSource,
   EntitySceneTabs,
   entitySourceSwitch,
-  recentWorks,
   subscriptionSince,
   useEntityProfile,
   useEntityWorks,
@@ -118,6 +117,10 @@ export function TagFilterView(): unknown {
 
   const entityState = useEntityState("tag", localId);
   const filters = usePanelFilters();
+  const activeTab = state.tagTab === "recent" ? "recent" : "scenes";
+  // The recent tab is the subscription window's read, not a slice of the
+  // works list: same entity, same filters, one `since` apart.
+  const since = subscriptionSince();
   const worksState = useEntityWorks({
     endpoint,
     entity: "tag",
@@ -125,7 +128,25 @@ export function TagFilterView(): unknown {
     includeUpcoming: filters.includeUpcoming,
     sceneState: filters.sceneState,
     ready: filters.ready,
+    active: activeTab === "scenes",
   });
+  const recentState = useEntityWorks({
+    endpoint,
+    entity: "tag",
+    target: wantedId ?? "",
+    includeUpcoming: filters.includeUpcoming,
+    sceneState: filters.sceneState,
+    ready: filters.ready,
+    active: activeTab === "recent",
+    since: since,
+  });
+  const pageTo = (
+    which: "recent" | "scenes" | "costars",
+    next: number
+  ): Promise<void> => {
+    pageActions().setPage?.(next);
+    return (which === "recent" ? recentState : worksState).goTo(next);
+  };
 
   if (!wantedId) {
     return <StateBox kind="empty" message={t("dp.panel.openFromTag")} />;
@@ -164,15 +185,16 @@ export function TagFilterView(): unknown {
       ) : (
         <EntitySceneTabs
           id="sdl-tag-tabs"
-          activeTab={state.tagTab === "recent" ? "recent" : "scenes"}
+          activeTab={activeTab}
           onSelect={(key) => {
             if (key) pageActions().switchTagTab?.(key);
           }}
           recentLabel={t("dp.tag.recent")}
-          recent={recentWorks(worksState.rows, subscriptionSince())}
-          works={worksState.rows}
-          loading={worksState.loading}
-          error={worksState.error}
+          recent={recentState.page}
+          works={worksState.page}
+          recentError={recentState.error}
+          worksError={worksState.error}
+          onPage={pageTo}
           includeUpcoming={filters.includeUpcoming}
           sceneState={filters.sceneState}
           sourceSwitch={entitySourceSwitch("tag", profile?.stashIds, endpoint)}

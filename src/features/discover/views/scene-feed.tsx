@@ -15,10 +15,7 @@
 import { readPluginSettings } from "@/config/plugin-settings";
 import { cacheOnlyForced, effectiveCacheOnly } from "@/config/cache-preference";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
-import {
-  effectiveSceneState,
-  type SceneStateFilter,
-} from "@/config/scene-state";
+import { effectiveSceneState } from "@/config/scene-state";
 import {
   defaultDirFor,
   sortNeedsCache,
@@ -34,7 +31,7 @@ import { pageActions } from "../context";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
 import { SCENE_MODES } from "./nav";
 import {
-  dpSetPrefs,
+  setPageSize,
   MAX_STREAM_PAGE_SIZE,
   pageSize,
   pageState as state,
@@ -43,20 +40,18 @@ import { errText } from "../ui/status";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { useSceneFilter } from "@/ui/scene-filter";
 import { pageState } from "@/features/discover/state";
-import {
-  criteriaFromSearch,
-  filterFromPage,
-  filterNeedsCache,
-} from "@/ui/scene-filter/host";
+import { filterFromPage, filterNeedsCache } from "@/ui/scene-filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import {
-  cachedOnlyOf,
-  releasedValuesOf,
-  sceneStateValuesOf,
   setCachedOnly,
   setReleasedValues,
   setSceneStateValues,
 } from "@/ui/scene-filter/criteria";
+import {
+  criteriaSeeded,
+  readSceneCriteria,
+  seedSceneCriteria,
+} from "@/ui/scene-filter/scene-criteria";
 import { SceneGrid, SceneListView } from "@/ui/scene-list";
 import { registerListPager } from "@/ui/scene-list/pager";
 import {
@@ -69,9 +64,7 @@ import { Tabs } from "../ui/tabs";
 import { SearchPane } from "./search-pane";
 
 interface SceneFeedData {
-  latest?: unknown[];
   items?: unknown[];
-  fetchedAt?: number;
   /** The stream head's confirmation, from the server (not the read time). */
   confirmedAt?: number;
   complete?: boolean;
@@ -82,33 +75,17 @@ interface SceneFeedData {
 }
 
 interface SceneFeedConfig {
-  key: string;
   items(data: SceneFeedData): unknown[];
 }
 
 /** The feed configurations; the chrome uses the titles. */
 export const SCENE_FEEDS: Record<string, SceneFeedConfig> = {
-  subscribed: {
-    key: "subscribed",
-    items: (data) => data.latest || [],
-  },
-  newest: {
-    key: "newest",
-    items: (data) => data.items || [],
-  },
-  trending: {
-    key: "trending",
-    items: (data) => data.items || [],
-  },
-  cached: {
-    key: "cached",
-    items: (data) => data.items || [],
-  },
+  subscribed: { items: (data) => data.items || [] },
+  newest: { items: (data) => data.items || [] },
+  trending: { items: (data) => data.items || [] },
+  cached: { items: (data) => data.items || [] },
   // Read on submit, not on open; `SearchPane` owns the body.
-  search: {
-    key: "search",
-    items: (data) => data.items || [],
-  },
+  search: { items: (data) => data.items || [] },
 };
 
 /**
@@ -152,7 +129,7 @@ function SceneFeedList(props: {
 }): unknown {
   const config = props.config;
   const data = config
-    ? (state.d[config.key] as SceneFeedData | undefined)
+    ? (state.d[props.view] as SceneFeedData | undefined)
     : undefined;
   const [zoom, setZoom] = React.useState(1);
   // The released switch: the page's own choice, then this tab's, then the
@@ -173,13 +150,13 @@ function SceneFeedList(props: {
       live = false;
     };
   }, []);
-  const includeUpcoming = effectiveIncludeUpcoming(
-    state.includeUpcoming,
-    settings
-  );
-  const sceneState = effectiveSceneState(state.sceneState, settings);
-  // The cache scope is a criterion too; the setting only seeds it.
-  const cacheOnly = effectiveCacheOnly(state.cacheOnly, settings);
+  // The saved answers a list that names no criteria opens with. The criteria
+  // are the list's truth; these only seed one (see `scene-criteria`).
+  const defaults = {
+    includeUpcoming: effectiveIncludeUpcoming(null, settings),
+    sceneState: effectiveSceneState(null, settings),
+    cacheOnly: effectiveCacheOnly(null, settings),
+  };
 
   // The window and the scene state are criteria on these lists; the session
   // pick and the setting only seed a list that has none yet. A model over
@@ -188,30 +165,19 @@ function SceneFeedList(props: {
     { criteria: pageState.criteria },
     FilmListFilterOptions
   );
-  const releasedValues = releasedValuesOf(addressModel);
-  // Only an explicit released-only set hides the pre-orders; once the list
-  // carries criteria, an absent window is both ends, the way the server
-  // reads it. A list that has not been seeded yet answers from the session
-  // pick and the setting.
-  const seeded =
-    pageState.criteria.length > 0 ||
-    criteriaFromSearch(window.location.search).length > 0;
+  // The list's own answers. Only an explicit released-only set hides the
+  // pre-orders; once the criteria are the list's own, an absent window is
+  // both ends and an absent state is every state, the way the server reads
+  // it. A list that names none opens from the saved answers.
+  const seeded = criteriaSeeded(pageState.criteria, window.location.search);
+  const read = readSceneCriteria(addressModel, defaults, seeded);
   const releasedOnly =
-    releasedValues.length > 0 && !releasedValues.includes("upcoming");
-  const listIncludeUpcoming = releasedValues.length
-    ? releasedValues.includes("upcoming")
-    : seeded
-      ? true
-      : includeUpcoming;
-  const stateValues = sceneStateValuesOf(addressModel);
-  // A list that names criteria but no state is unfiltered by state (the
-  // server shows every state then): the toolbar must not claim the saved
-  // setting, or a list the reader cleared would still look filtered.
-  const quickSceneState =
-    stateValues.length > 0 || !seeded
-      ? ((stateValues[0] as SceneStateFilter | undefined) ?? sceneState)
-      : undefined;
-  const listCacheOnly = cachedOnlyOf(addressModel);
+    (read.released?.length ?? 0) > 0 && !read.released?.includes("upcoming");
+  const listIncludeUpcoming = read.includeUpcoming;
+  // Null means the list applies no state filter; the toolbar then offers no
+  // state button rather than claiming the saved setting.
+  const quickSceneState = read.sceneState;
+  const listCacheOnly = read.cacheOnly;
 
   // The scene dialog's page edges: the shared list shell registers them, and
   // finds the cards through this ref (see `ui/scene-list`).
@@ -249,7 +215,7 @@ function SceneFeedList(props: {
   // panel, with its Retry.
   const error = data
     ? null
-    : (state.err as Record<string, unknown>)[config.key];
+    : (state.err as Record<string, unknown>)[props.view];
 
   // Every feed is read one page at a time: the dataset holds the page's rows,
   // the pager's extent comes from the server's count, and the sort is the
@@ -269,7 +235,7 @@ function SceneFeedList(props: {
   // make the list incomplete again and unlock the switch.
   const fullyStored =
     !!data &&
-    (config.key === "newest" || config.key === "trending") &&
+    (props.view === "newest" || props.view === "trending") &&
     (data.complete === true || (data.stored ?? 0) >= STREAM_MAX_STORED);
   // These lists read the store itself; there is no source answer to switch to,
   // so their button states that instead of pretending it has a second state.
@@ -279,12 +245,12 @@ function SceneFeedList(props: {
     criteria: pageState.criteria,
   });
   const cacheLocked =
-    config.key === "subscribed" ||
-    config.key === "cached" ||
+    props.view === "subscribed" ||
+    props.view === "cached" ||
     searchForcesCache ||
     sortForcesCache ||
     fullyStored ||
-    (quickSceneState !== undefined && cacheOnlyForced(quickSceneState)) ||
+    (quickSceneState !== null && cacheOnlyForced(quickSceneState)) ||
     criteriaForceCache;
   const cacheLockedHint = searchForcesCache
     ? t("dp.cache.searched")
@@ -304,18 +270,18 @@ function SceneFeedList(props: {
   const extent = data
     ? streamExtent(
         data as TrendingResult,
-        config.key === "trending" ? "trending" : "newest",
+        props.view === "trending" ? "trending" : "newest",
         perPage,
         // Where the store turned out to hold nothing (see `page-data`): no
         // pager should offer a page past it again.
-        state.ceilings[config.key]
+        state.ceilings[props.view]
       )
     : null;
   const totalItems = extent ? extent.total : rows.length;
   const jumpPages = extent ? extent.jumpPages : undefined;
   // A read in flight: a page turn, the first load of a view, a refresh. The
   // grid gives way to Stash's loading panel, as it does on the entity tab.
-  const busy = data ? state.loading[config.key] === true : true;
+  const busy = data ? state.loading[props.view] === true : true;
   // One host adapter for the Discover page: the criteria live in `pageState`
   // and ride in the address; applying one writes both and re-reads.
   const filterModel = filterFromPage(
@@ -336,12 +302,9 @@ function SceneFeedList(props: {
     if (seededView.current === props.view) return;
     if (!settings) return;
     seededView.current = props.view;
-    if (criteriaFromSearch(window.location.search).length) return;
-    let next = filterModel;
-    // The saved preference seeds the criterion; the toolbar reads the result.
-    if (!includeUpcoming) next = setReleasedValues(next, ["released"]);
-    next = setSceneStateValues(next, [sceneState]);
-    next = setCachedOnly(next, cacheOnly);
+    if (criteriaSeeded(pageState.criteria, window.location.search)) return;
+    // The saved answers seed the criteria; the toolbar reads the result.
+    const next = seedSceneCriteria(filterModel, defaults);
     if (next !== filterModel) pageActions().setFilter?.(next);
   }, [settings, props.view]);
   // The source the list is actually reading: the page layer names one only
@@ -388,7 +351,7 @@ function SceneFeedList(props: {
    * page's rows under the new page number.
    */
   const rereadWindow = (): Promise<void> =>
-    pageActions().loadDataset?.(config.key, true) ?? Promise.resolve();
+    pageActions().loadDataset?.(props.view, true) ?? Promise.resolve();
 
   // The dialog's edge is a page the list has not read yet: the turn waits for
   // its rows before the shell looks for the first card on it.
@@ -407,10 +370,10 @@ function SceneFeedList(props: {
   // interval; the pager's own count says everything it has to. The other
   // lists say what they are doing: a re-read keeps its rows and says
   // "refreshing", a failed one says why and offers the retry.
-  const refreshing = data ? state.refreshing[config.key] === true : false;
-  const failed = data ? !refreshing && !!state.err[config.key] : false;
+  const refreshing = data ? state.refreshing[props.view] === true : false;
+  const failed = data ? !refreshing && !!state.err[props.view] : false;
   const streamNote =
-    data && config.key !== "cached" && config.key !== "subscribed" ? (
+    data && props.view !== "cached" && props.view !== "subscribed" ? (
       <>
         {streamNoteText(
           data,
@@ -424,7 +387,7 @@ function SceneFeedList(props: {
             className="sdl-note-retry"
             title={t("dp.state.retry")}
             aria-label={t("dp.state.retry")}
-            onClick={() => pageActions().refreshDataset?.(config.key)}
+            onClick={() => pageActions().refreshDataset?.(props.view)}
           >
             <Icon icon={faRotate} />
           </Button>
@@ -460,7 +423,7 @@ function SceneFeedList(props: {
       <SearchPane
         modeTabs={modeTabs}
         includeUpcoming={listIncludeUpcoming}
-        sceneState={quickSceneState ?? sceneState}
+        sceneState={quickSceneState ?? defaults.sceneState}
       />
     );
   }
@@ -497,7 +460,7 @@ function SceneFeedList(props: {
             onCacheOnly={(on) => applyFilter(setCachedOnly(filterModel, on))}
             perPage={perPage}
             onPerPage={(size) => {
-              dpSetPrefs({ perPage: size });
+              setPageSize(size);
               state.page = 1;
               pageActions().render();
               void rereadWindow();
@@ -513,7 +476,7 @@ function SceneFeedList(props: {
                 setReleasedValues(filterModel, only ? ["released"] : [])
               )
             }
-            sceneState={quickSceneState}
+            sceneState={quickSceneState ?? undefined}
             onSceneState={(next) =>
               applyFilter(setSceneStateValues(filterModel, [next]))
             }
@@ -541,8 +504,8 @@ function SceneFeedList(props: {
         loading={busy}
         error={error ? errText(error) : null}
         onRetry={() => {
-          (state.err as Record<string, unknown>)[config.key] = null;
-          pageActions().ensureData([config.key]);
+          (state.err as Record<string, unknown>)[props.view] = null;
+          pageActions().ensureData([props.view]);
         }}
         empty={state.search ? t("dp.sceneFeed.noMatch") : t("dp.state.empty")}
         onPage={changePage}

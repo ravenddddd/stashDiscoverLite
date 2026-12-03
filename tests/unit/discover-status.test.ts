@@ -8,7 +8,6 @@ import { setLocale } from "@/lib/i18n";
 import { pageState } from "@/features/discover/state";
 import {
   errText,
-  loadingText,
   prefetchLimit,
   StateBox,
 } from "@/features/discover/ui/status";
@@ -16,7 +15,6 @@ import { useRowTrim } from "@/features/discover/ui/row-trim";
 
 beforeEach(() => {
   setLocale("");
-  pageState.progress = null;
   pageState.refs.content = null;
 });
 
@@ -56,23 +54,6 @@ describe("StateBox", () => {
     const box = mountBox({ kind: "error", retry: () => undefined });
     expect(box.textContent).toContain("加载失败");
     expect(box.textContent).toContain("重试");
-  });
-});
-
-describe("loadingText", () => {
-  it("is silent without progress", () => {
-    expect(loadingText()).toBeNull();
-    pageState.progress = { done: 3, total: 3 };
-    expect(loadingText()).toBeNull();
-    pageState.progress = { done: 1, total: 1 };
-    expect(loadingText()).toBeNull();
-  });
-
-  it("counts the batches", () => {
-    pageState.progress = { done: 2, total: 5 };
-    expect(loadingText()).toBe("Loading… 2/5 batches");
-    setLocale("zh-CN");
-    expect(loadingText()).toBe("加载中… 2/5 批");
   });
 });
 
