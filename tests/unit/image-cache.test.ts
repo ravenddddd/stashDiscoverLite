@@ -68,10 +68,29 @@ describe("the local image cache", () => {
       op: "image.ensure",
       payload: {
         urls: ["https://box/a.jpg", "https://box/b.jpg"],
+        limit: 20,
         cache_mb: 512,
         enabled: true,
       },
     });
+  });
+
+  it("asks for the server's full batch: 20 per process", async () => {
+    runPluginOp.mockResolvedValue({ files: {}, errors: {} });
+    const cache = await load();
+    const urls = Array.from(
+      { length: 25 },
+      (_, index) => `https://box/${index}.jpg`
+    );
+
+    cache.prefetchImages(urls);
+
+    await vi.waitFor(() => expect(runPluginOp).toHaveBeenCalledTimes(2));
+    const [first, second] = runPluginOp.mock.calls.map(
+      (call) => (call[0] as { payload: { urls: string[] } }).payload.urls
+    );
+    expect(first).toHaveLength(20);
+    expect(second).toHaveLength(5);
   });
 
   it("passes a budget changed on the settings page, without a reload", async () => {
@@ -107,7 +126,12 @@ describe("the local image cache", () => {
     expect(runPluginOp).toHaveBeenCalledWith({
       mode: "image",
       op: "image.ensure",
-      payload: { urls: ["https://box/b.jpg"], cache_mb: 512, enabled: true },
+      payload: {
+        urls: ["https://box/b.jpg"],
+        limit: 20,
+        cache_mb: 512,
+        enabled: true,
+      },
     });
   });
 

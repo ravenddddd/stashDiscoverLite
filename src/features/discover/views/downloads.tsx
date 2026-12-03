@@ -431,9 +431,11 @@ export function DownloadsView(): unknown {
       .then((next) => {
         setRows(next);
         // The ledger rows carry the catalog's covers; queueing them here fills
-        // the image pool the same way the lists do. The queue skips URLs that
-        // already have a local file or were tried this session, so the 2.5s
-        // poll does not ask twice.
+        // the image pool the same way the lists do. Seed the local paths
+        // first, or covers already on disk would be queued for an op that
+        // only confirms them; the queue also skips what it tried this
+        // session, so the 2.5s poll does not ask twice.
+        for (const row of next) noteImage(row.cover, row.cover_local);
         prefetchImages(next.map((row) => row.cover));
       })
       .catch(() => setRows([]));

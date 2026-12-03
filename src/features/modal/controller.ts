@@ -587,11 +587,13 @@ async function refreshCurrentScene(): Promise<void> {
       if (entry.icon) imageUrls.push(entry.icon);
     }
     if (row.studio?.image) imageUrls.push(row.studio.image);
-    prefetchImages(imageUrls);
     const covers = (row.images ?? []).filter(
       (url): url is string => typeof url === "string" && !!url
     );
+    // The conversion seeds the local-image map; prefetching after it keeps
+    // files that are already on disk out of the queue.
     const updated = catalogDetailToScene(row) as unknown as ModalScene;
+    prefetchImages(imageUrls);
     modalState.modalDetail = {
       scene: updated,
       images: covers.map((url) => ({ url, type: "image" })),

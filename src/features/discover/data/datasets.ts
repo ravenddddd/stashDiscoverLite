@@ -390,12 +390,14 @@ function buildResult(
   linked: LinkedPerformer[],
   rows: Parameters<typeof catalogRowToScene>[0][]
 ): DiscoverResult {
-  // The cards are about to be drawn: have the server cache their covers.
-  prefetchImages(rows.map((row) => row.images?.[0]));
   const scenes: PipelineScene[] = rows.map((row) => ({
     scene: catalogRowToScene(row),
     endpoint: String(row.endpoint ?? base.source.endpoint).toLowerCase(),
   }));
+  // The cards are about to be drawn: have the server cache their covers. The
+  // conversion above seeded the local-image map, so covers that are already
+  // on disk are not queued for an op that would only confirm them.
+  prefetchImages(rows.map((row) => row.images?.[0]));
   const filtered = filterPipeline({
     scenes: scenes,
     boxes: boxesOf(base.boxes),

@@ -19,8 +19,12 @@ import { settingBool, settingNumber } from "@/config/settings-registry";
 import { PLUGIN_ID } from "@/constants";
 
 const ASSET_ROOT = `/plugin/${PLUGIN_ID}/assets/`;
-/** Matches the backend's own batch; the backend parallelises inside one op. */
-const PREFETCH_BATCH = 6;
+/**
+ * The backend's per-op cap. One `image.ensure` is a fresh plugin process, so
+ * the batch is as large as the server accepts; the fetch itself is parallel
+ * inside that process.
+ */
+const PREFETCH_BATCH = 20;
 
 const locals = new Map<string, string>();
 const prefetchSeen = new Set<string>();
@@ -175,6 +179,9 @@ async function runPrefetch(): Promise<void> {
           op: "image.ensure",
           payload: {
             urls: batch,
+            // The server's default batch is smaller; it reads this as the
+            // count to take from `urls`.
+            limit: PREFETCH_BATCH,
             cache_mb: await cacheMb(),
             enabled: on,
           },

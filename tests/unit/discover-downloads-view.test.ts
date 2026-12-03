@@ -41,11 +41,15 @@ vi.mock("@/features/modal/controller", () => ({
 
 // The cache module is real (the cover fallback reads it); only the queue is
 // watched, so the view's prefetch is asserted without touching the network.
-const cacheApi = vi.hoisted(() => ({ prefetch: vi.fn() }));
+const cacheApi = vi.hoisted(() => ({ prefetch: vi.fn(), note: vi.fn() }));
 vi.mock("@/lib/image-cache", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/image-cache")>();
   return {
     ...actual,
+    noteImage: (...args: unknown[]) => {
+      cacheApi.note(...args);
+      (actual.noteImage as (...rest: unknown[]) => void)(...args);
+    },
     prefetchImages: (...args: unknown[]) => cacheApi.prefetch(...args),
   };
 });
@@ -86,6 +90,7 @@ beforeEach(() => {
   toastApi.toast.mockClear();
   modalApi.openModal.mockClear();
   cacheApi.prefetch.mockClear();
+  cacheApi.note.mockClear();
   installReactDom();
 });
 
@@ -129,6 +134,22 @@ describe("the downloads view", () => {
     await mount();
     const [urls] = cacheApi.prefetch.mock.calls[0] as [string[]];
     expect(urls).toEqual(["https://img.test/a.jpg", ""]);
+  });
+
+  it("seeds a cover's local path before queueing it", async () => {
+    // A cover already on disk must not be queued: the queue only skips what
+    // the local-image map knows, so the seeding has to run first.
+    api.rows = [
+      row({ cover: "https://img.test/a.jpg", cover_local: "cache/a.jpg" }),
+    ];
+    await mount();
+    expect(cacheApi.note).toHaveBeenCalledWith(
+      "https://img.test/a.jpg",
+      "cache/a.jpg"
+    );
+    expect(cacheApi.note.mock.invocationCallOrder[0]).toBeLessThan(
+      cacheApi.prefetch.mock.invocationCallOrder[0] ?? Number.MAX_SAFE_INTEGER
+    );
   });
 
   it("counts each state on its filter", async () => {
