@@ -572,6 +572,7 @@
   "modal.unignored": "已解除忽略：{name}",
   "modal.unignoreFailed": "解除忽略失败：存储拒绝了写入",
   "modal.want": "想看",
+  "modal.want.confirm": "确认想看",
   "modal.wantAdded": "已加入想看：{name}",
   "modal.wantFailed": "想看标记失败：存储拒绝了写入",
   "modal.wantRemoved": "已移出想看：{name}",

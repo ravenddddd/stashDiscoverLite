@@ -576,6 +576,7 @@
   "modal.unignored": "Unignored: {name}",
   "modal.unignoreFailed": "Could not un-ignore: the store rejected the write",
   "modal.want": "Want",
+  "modal.want.confirm": "Confirm want",
   "modal.wantAdded": "Wanted: {name}",
   "modal.wantFailed": "Want failed: the store rejected the write",
   "modal.wantRemoved": "Removed from wanted: {name}",

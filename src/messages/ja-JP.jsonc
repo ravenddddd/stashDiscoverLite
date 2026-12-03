@@ -572,6 +572,7 @@
   "modal.unignored": "無視を解除しました：{name}",
   "modal.unignoreFailed": "無視の解除に失敗：ストレージが書き込みを拒否しました",
   "modal.want": "ウォッチ",
+  "modal.want.confirm": "ウォッチを確定",
   "modal.wantAdded": "ウォッチに追加：{name}",
   "modal.wantFailed": "ウォッチできませんでした：ストレージが書き込みを拒否しました",
   "modal.wantRemoved": "ウォッチから削除：{name}",

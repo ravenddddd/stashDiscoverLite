@@ -15,7 +15,7 @@ import { integrationsOf } from "@/config/integrations";
 import {
   Button,
   Icon,
-  faBan,
+  faEyeSlash,
   faMagnifyingGlass,
   faRotate,
   faStar,
@@ -112,35 +112,65 @@ function IgnoreButton(): unknown {
       }}
     >
       <span className="sdl-dp-banico">
-        <Icon icon={faBan} />
+        <Icon icon={faEyeSlash} />
       </span>
       <span>{label}</span>
     </Button>
   );
 }
 
-/** The want toggle: a star, filled while the scene is on the wanted list. */
+/**
+ * The want toggle: a star, filled while the scene is on the wanted list.
+ *
+ * Like the ignore button, a scene that is not wanted arms on the first press
+ * and confirms on the second; one that is already wanted takes a single press
+ * to come off.
+ */
 function WantButton(): unknown {
   const [wanted, setWanted] = React.useState(() => handlers?.wanted() ?? false);
+  const [armed, setArmed] = React.useState(false);
   // A shortcut (or any other writer) changes the decision without this
   // button's click; re-read so the row never shows the previous scene's state.
   React.useEffect(() => {
     const sync = (): void => {
       setWanted(handlers?.wanted() ?? false);
+      setArmed(false);
     };
     window.addEventListener(DECISION_EVENT, sync);
     return () => window.removeEventListener(DECISION_EVENT, sync);
   }, []);
-  const label = wanted ? t("modal.wanted") : t("modal.want");
+
+  React.useEffect(() => {
+    if (!armed) return;
+    const timer = setTimeout(() => setArmed(false), 4000);
+    return () => clearTimeout(timer);
+  }, [armed]);
+
+  const label = wanted
+    ? t("modal.wanted")
+    : armed
+      ? t("modal.want.confirm")
+      : t("modal.want");
   return (
     <Button
-      variant={wanted ? "primary" : "secondary"}
+      variant={wanted || armed ? "primary" : "secondary"}
       className="sdl-want-btn"
+      data-armed={armed ? "1" : undefined}
       aria-pressed={wanted}
       aria-label={label}
       onClick={() => {
+        if (wanted) {
+          setWanted(false);
+          handlers?.want();
+          return;
+        }
+        if (!armed) {
+          setArmed(true);
+          return;
+        }
+        setArmed(false);
+        setWanted(true);
         handlers?.want();
-        setWanted((current) => !current);
       }}
     >
       <span className="sdl-dp-bico">

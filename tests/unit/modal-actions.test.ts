@@ -113,14 +113,22 @@ describe("the scene action row", () => {
     expect(document.querySelector(".btn.btn-primary")).toBeNull();
   });
 
-  it("marks the scene as wanted and shows the state on the button", () => {
+  it("arms the want button before it marks the scene", () => {
     const wantButton = button(".sdl-want-btn");
     // The start state comes from the controller; false leaves it secondary.
     expect(wantButton.getAttribute("aria-pressed")).toBe("false");
     act(() => {
       wantButton.click();
     });
+    expect(want).not.toHaveBeenCalled();
+    expect(wantButton.getAttribute("data-armed")).toBe("1");
+    expect(wantButton.textContent).toContain("Confirm want");
+
+    act(() => {
+      wantButton.click();
+    });
     expect(want).toHaveBeenCalledTimes(1);
+    expect(wantButton.getAttribute("data-armed")).toBeNull();
     expect(wantButton.getAttribute("aria-pressed")).toBe("true");
     expect(wantButton.textContent).toContain("Wanted");
   });
