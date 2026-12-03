@@ -1027,6 +1027,31 @@ def scenes(conn, payload, plugin_dir=None):
             direction,
             window,
         )
+    elif window is not None:
+        # The window is the list's set, not a limit on the requested order:
+        # take the newest N filtered keys first, then apply the caller's
+        # order and slice inside them. Applying `newest_rows` after a
+        # date-ascending or duration order walked the whole catalog and
+        # served rows outside the stored newest window.
+        cte = (
+            "WITH windowed AS (SELECT s.endpoint AS endpoint,"
+            " s.box_scene_id AS box_scene_id FROM scenes s"
+            + where
+            + " ORDER BY s.release_date DESC, s.box_scene_id LIMIT ?)"
+        )
+        sql = (
+            cte
+            + " "
+            + _SELECT
+            + " JOIN windowed w ON w.endpoint = s.endpoint"
+            + " AND w.box_scene_id = s.box_scene_id"
+            + join
+            + order
+        )
+        rows = conn.execute(
+            sql + " LIMIT ? OFFSET ?",
+            params + [window, page_limit, offset],
+        ).fetchall()
     else:
         sql = _SELECT + join + where + order
         if page_limit is None:

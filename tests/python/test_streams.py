@@ -835,6 +835,41 @@ class StreamTest(unittest.TestCase):
         self.assertEqual(result["count"], 100)
         self.assertNotIn("s0900", [scene["id"] for scene in result["scenes"]])
 
+    def test_a_cache_only_latest_window_precedes_a_non_date_sort(self):
+        # The Newest list is the stored newest window, whatever order the
+        # reader asks for; an old row another read stored must not enter it.
+        source = FakeSource(total=300)
+        self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)
+        store_ops.run(
+            "catalog.upsert",
+            {
+                "endpoint": ENDPOINT,
+                "scenes": [make_scene(900, date="2000-01-01")],
+            },
+            self.dir,
+        )
+        source.calls = []
+
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "latest",
+                "limit": 100,
+                "criteria": {
+                    "cache": {"value": ["cached"], "modifier": "INCLUDES"}
+                },
+                "sort": "date",
+                "direction": "asc",
+            },
+            source,
+        )
+
+        ids = [scene["id"] for scene in result["scenes"]]
+        self.assertEqual(source.calls, [])
+        self.assertEqual(len(ids), 100)
+        self.assertEqual(ids[0], "s0099")
+        self.assertNotIn("s0900", ids)
+
     def test_a_cache_only_trend_read_serves_the_stored_ranking(self):
         source = FakeSource()
         self.run_op(
