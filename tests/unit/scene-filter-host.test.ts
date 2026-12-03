@@ -10,6 +10,12 @@ describe("filterNeedsCache", () => {
     expect(filterNeedsCache({ criteria: ["c1"] })).toBe(true);
   });
 
+  it("ignores the cleared marker", () => {
+    // A bare `c=` says the list was cleared; it is not a criterion, so it
+    // must not turn the list into a stored-rows read.
+    expect(filterNeedsCache({ criteria: [""] })).toBe(false);
+  });
+
   it("does not count the list's own window and state", () => {
     // Every Discover scenes list carries both; they are answered while the
     // page is filled, so they must not make every list a stored-only read.

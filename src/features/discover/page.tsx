@@ -16,6 +16,7 @@ import { Button, faCog, faSatelliteDish, Icon } from "@/native/stash";
 import { React } from "@/ui/react";
 import { appUrl } from "@/lib/url";
 import {
+  criteriaCleared,
   criteriaFromSearch,
   filterFromPage,
   filterNeedsCache,
@@ -1038,27 +1039,6 @@ export function setSort(key: SortKey, dir: SortDir): void {
 }
 
 /**
- * The saved window, state and cache scope, as the address encodes them.
- *
- * A list whose criteria are empty is read with these (`resolveBase` seeds
- * them), so a dialog that clears every criterion writes the same answer; the
- * address then describes the list the reader is looking at.
- */
-function seededListCriteria(): string[] {
-  const settings = pluginSettingsSnapshot();
-  let model = filterFromPage({ criteria: [] }, FilmListFilterOptions);
-  model = setReleasedValues(
-    model,
-    effectiveIncludeUpcoming(_dp.includeUpcoming, settings) ? [] : ["released"]
-  );
-  model = setSceneStateValues(model, [
-    effectiveSceneState(_dp.sceneState, settings),
-  ]);
-  model = setCachedOnly(model, effectiveCacheOnly(_dp.cacheOnly, settings));
-  return model.criteriaQueryParams();
-}
-
-/**
  * The filter dialog applied: the criteria join the page layer the sort and the
  * search already use — page 1, the address, and a re-read. A criterion makes
  * the read cache-only (the backend enforces the same rule), because the source
@@ -1067,11 +1047,12 @@ function seededListCriteria(): string[] {
  */
 export function applySceneFilter(next: ListFilterModel): void {
   const page = filterToPage(next);
-  // "Remove all" asks for the saved defaults, not for a list without a
-  // window, state or cache scope: the read re-seeds those when the criteria
-  // are empty, so write the same values here. Otherwise the toolbar and the
-  // address describe a different list from the one on screen.
-  _dp.criteria = page.criteria.length ? page.criteria : seededListCriteria();
+  // A list the reader clears stays cleared: the bare `c=` marker says so in
+  // the address (through a reload), so the read answers without a window, a
+  // state or a cache scope instead of seeding the settings back — removing
+  // the last chip used to bring it right back. A fresh list has no `c=`
+  // at all and still opens from the settings.
+  _dp.criteria = page.criteria.length ? page.criteria : [""];
   _dp.search = page.search;
   _dp.page = 1;
   if (page.perPage > 0) dpSetPrefs({ perPage: page.perPage });
@@ -1203,6 +1184,10 @@ export function setSceneState(sceneState: SceneStateFilter | null): void {
  */
 export function seedEntityCriteria(): void {
   if (!ENTITY_VIEWS.has(_dp.view)) return;
+  // A list the reader cleared keeps its empty criteria: seeding here would
+  // put the saved window, state and cache scope back on an address that was
+  // deliberately emptied.
+  if (criteriaCleared(_dp.criteria)) return;
   const settings = pluginSettingsSnapshot();
   if (!settings) return;
   const next = seedEntityCriteriaValues(

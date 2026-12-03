@@ -342,7 +342,9 @@ export function performerFilterInput(
 ): Record<string, unknown> | undefined {
   if (!criteria.length) return undefined;
   const model = new ListFilterModel(PerformerListFilterOptions);
-  model.configureCriteria(criteria);
+  // The bare `c=` marker is not a criterion; a cleared list answers with no
+  // performer filter.
+  model.configureCriteria(criteria.filter((value) => value));
   return model.criteria.length ? model.makeFilter() : undefined;
 }
 

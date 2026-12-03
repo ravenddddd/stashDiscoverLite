@@ -28,13 +28,26 @@ export interface SceneFilterHost {
   scope?: Record<string, unknown>;
 }
 
-/** Every `c=` value in an address, as the model decodes them. */
+/**
+ * Every `c=` value in an address, as the model decodes them.
+ *
+ * A bare `c=` (an empty value) is the marker a cleared list writes. The
+ * address then says "the reader cleared this list", so the read must not
+ * seed the saved defaults back, while the model decodes it to no criterion
+ * and the toolbar shows no chip. An address without any `c=` is a list that
+ * was never filtered, and the settings answer for it.
+ */
 export function criteriaFromSearch(search: string): string[] {
   try {
     return new URLSearchParams(search || "").getAll("c");
   } catch {
     return [];
   }
+}
+
+/** Whether the criteria are the cleared marker (a bare `c=`). */
+export function criteriaCleared(criteria: readonly string[]): boolean {
+  return criteria.length === 1 && criteria[0] === "";
 }
 
 /** `url` with one `c` parameter per criterion, or none at all. */
@@ -59,7 +72,9 @@ export function filterFromPage(
   options?: import("@/native/filter/filter-options").ListFilterOptions
 ): ListFilterModel {
   const model = options ? new ListFilterModel(options) : new ListFilterModel();
-  model.configureCriteria(page.criteria ?? []);
+  // The bare `c=` marker is not a criterion; the model must not warn about
+  // it on every read of a cleared list.
+  model.configureCriteria((page.criteria ?? []).filter((value) => value));
   model.searchTerm = page.search ?? "";
   if (page.perPage) model.itemsPerPage = page.perPage;
   if (page.sort) model.sortBy = page.sort;
@@ -124,7 +139,10 @@ function criterionType(entry: unknown): string {
 export function filterNeedsCache(model: {
   criteria: readonly unknown[];
 }): boolean {
-  return model.criteria.some(
-    (entry) => !LIST_OWN_TYPES.has(criterionType(entry))
-  );
+  return model.criteria.some((entry) => {
+    // The bare `c=` marker is not a criterion (it says the list was
+    // cleared), so it must not make the list a stored-rows read.
+    if (entry === "") return false;
+    return !LIST_OWN_TYPES.has(criterionType(entry));
+  });
 }

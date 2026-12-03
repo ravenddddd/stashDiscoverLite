@@ -206,8 +206,13 @@ function SceneFeedList(props: {
       ? true
       : includeUpcoming;
   const stateValues = sceneStateValuesOf(addressModel);
+  // A list that names criteria but no state is unfiltered by state (the
+  // server shows every state then): the toolbar must not claim the saved
+  // setting, or a list the reader cleared would still look filtered.
   const quickSceneState =
-    (stateValues[0] as SceneStateFilter | undefined) ?? sceneState;
+    stateValues.length > 0 || !seeded
+      ? ((stateValues[0] as SceneStateFilter | undefined) ?? sceneState)
+      : undefined;
   const listCacheOnly = cachedOnlyOf(addressModel);
 
   // The scene dialog's page edges: the shared list shell registers them, and
@@ -284,7 +289,7 @@ function SceneFeedList(props: {
     searchForcesCache ||
     sortForcesCache ||
     fullyStored ||
-    cacheOnlyForced(quickSceneState) ||
+    (quickSceneState !== undefined && cacheOnlyForced(quickSceneState)) ||
     criteriaForceCache;
   const cacheLockedHint = searchForcesCache
     ? t("dp.cache.searched")
@@ -481,7 +486,7 @@ function SceneFeedList(props: {
       <SearchPane
         modeTabs={modeTabs}
         includeUpcoming={listIncludeUpcoming}
-        sceneState={quickSceneState}
+        sceneState={quickSceneState ?? sceneState}
       />
     );
   }

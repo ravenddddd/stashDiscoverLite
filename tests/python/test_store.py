@@ -2023,9 +2023,27 @@ class StoreTest(unittest.TestCase):
             {"kind": "ignored", "endpoint": ENDPOINT, "scene_id": "s2"},
         )
 
+        # A read that names no state shows every state, ignored included:
+        # that is what a list the reader cleared sends.
         normal = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})
-        self.assertEqual(normal["count"], 2)
-        self.assertEqual(normal["hidden_ignored"], 1)
+        self.assertEqual(normal["count"], 3)
+        self.assertEqual(normal["hidden_ignored"], 0)
+
+        # A named partial set is the only case the hidden count describes.
+        partial = self.run_op(
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "criteria": {
+                    "scene_state": {
+                        "value": ["normal", "wanted"],
+                        "modifier": "INCLUDES",
+                    }
+                },
+            },
+        )
+        self.assertEqual(partial["count"], 2)
+        self.assertEqual(partial["hidden_ignored"], 1)
 
         everything = self.run_op(
             "catalog.scenes",
@@ -2072,7 +2090,18 @@ class StoreTest(unittest.TestCase):
         )
         result = self.run_op(
             "catalog.scenes",
-            {"endpoint": ENDPOINT, "since": "2025-06-01"},
+            {
+                "endpoint": ENDPOINT,
+                "since": "2025-06-01",
+                # The state has to name a partial set; an absent one now
+                # means "every state" and has no hidden rows.
+                "criteria": {
+                    "scene_state": {
+                        "value": ["normal", "wanted"],
+                        "modifier": "INCLUDES",
+                    }
+                },
+            },
         )
         self.assertEqual(result["count"], 0)
         self.assertEqual(result["hidden_ignored"], 1)
@@ -2424,7 +2453,22 @@ class StoreTest(unittest.TestCase):
             "decisions.set",
             {"kind": "wanted", "endpoint": ENDPOINT, "scene_id": "s2"},
         )
-        visible = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})
+        # A read that names no state shows every state (a cleared list).
+        everything = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})
+        self.assertEqual(len(everything["scenes"]), 3)
+        # Naming normal plus wanted is the list that hides the ignored row.
+        visible = self.run_op(
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "criteria": {
+                    "scene_state": {
+                        "value": ["normal", "wanted"],
+                        "modifier": "INCLUDES",
+                    }
+                },
+            },
+        )
         self.assertEqual([row["id"] for row in visible["scenes"]], ["s3", "s2"])
         with_ignored = self.run_op(
             "catalog.scenes",

@@ -365,9 +365,10 @@ def release_states(payload):
 def decision_states(payload):
     """The scene states a read asks for, from its list or its criterion.
 
-    A read that names none keeps the old default: the ignored decisions stay
-    hidden, the wanted ones do not ("normal" plus "wanted"). The lists always
-    name their set, so this only answers a caller written before the move.
+    A read that names none has no state filter: every decision shows, ignored
+    included. That is what a list the reader cleared sends — the lists
+    otherwise seed their own set — so the fallback has to be the widest one,
+    not the old "normal plus wanted" that kept ignored scenes hidden.
     """
     payload = payload if isinstance(payload, dict) else {}
     explicit = payload.get("decision_states")
@@ -385,7 +386,7 @@ def decision_states(payload):
         for state in (str(item).strip().lower() for item in states)
         if state in DECISION_STATES
     ]
-    return named or ["normal", "wanted"]
+    return named or list(DECISION_STATES)
 
 
 def read_cached_only(criteria):

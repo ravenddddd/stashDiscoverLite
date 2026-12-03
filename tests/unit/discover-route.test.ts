@@ -607,10 +607,10 @@ describe("the filters and the datasets", () => {
 });
 
 describe("clearing every criterion", () => {
-  it("writes the saved defaults back into the criteria", () => {
-    // The read seeds an empty criteria list from the session pick and the
-    // setting; the dialog's remove-all must write the same answer, or the
-    // toolbar describes a different list from the one on screen.
+  it("writes the cleared marker instead of the saved defaults", () => {
+    // Removing the last chip is the reader clearing the list, not a reset to
+    // the settings: the bare `c=` marker keeps that through a reload, and
+    // the model decodes it to no criterion, so the chip does not come back.
     pageState.view = "newest";
     pageState.includeUpcoming = null;
     pageState.sceneState = null;
@@ -619,11 +619,13 @@ describe("clearing every criterion", () => {
 
     applySceneFilter(filterFromPage({ criteria: [] }));
 
-    const types = pageState.criteria.map(
-      (value) => (JSON.parse(value) as { type?: string }).type
-    );
-    expect(types).toContain("released");
-    expect(types).toContain("scene_state");
+    expect(pageState.criteria).toEqual([""]);
+    // The address keeps the marker, so a reload stays cleared instead of
+    // seeding the settings back.
+    expect(pathForView("newest")).toContain("c=");
+    expect(
+      filterFromPage({ criteria: pageState.criteria }).criteria
+    ).toHaveLength(0);
     pageState.criteria = [];
   });
 });
