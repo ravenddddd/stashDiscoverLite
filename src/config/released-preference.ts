@@ -2,7 +2,7 @@
  * Whether the lists include scenes that are not released yet.
  *
  * Three layers, highest first:
- *   page    — the address's `upcoming` parameter: this page only, never saved
+ *   page    — the page's own choice: this page only, never saved
  *   session — this browser tab's pick (`sessionStorage`), set by the head button
  *   default — the `includeUpcoming` plugin setting, the saved answer
  *
@@ -16,22 +16,8 @@
  * default carries the session along instead of being shadowed forever.
  */
 import { settingFlag } from "@/config/plugin-settings";
-import { withParam } from "@/lib/url";
 
 const SESSION_KEY = "SDL:releasedPick";
-const PARAM = "upcoming";
-
-/** The `upcoming` parameter's value, or null when the address names none. */
-export function includeUpcomingFromSearch(search: string): boolean | null {
-  try {
-    const value = new URLSearchParams(search || "").get(PARAM);
-    if (value === "1" || value === "true") return true;
-    if (value === "0" || value === "false") return false;
-  } catch {
-    // A malformed address names nothing; the lower layers answer.
-  }
-  return null;
-}
 
 /** This tab's pick, or null when it follows the default. */
 export function sessionIncludeUpcoming(): boolean | null {
@@ -62,8 +48,8 @@ export function defaultIncludeUpcoming(
 }
 
 /**
- * The value a page uses, given its own page-layer value (null when the address
- * does not name one), then this tab's pick, then the setting.
+ * The value a page uses, given its own page-layer value (null when the page
+ * has not made one), then this tab's pick, then the setting.
  *
  * A session pick that agrees with the default is dropped here: it no longer
  * says anything, and dropping it lets the default's next change carry the
@@ -82,16 +68,4 @@ export function effectiveIncludeUpcoming(
     return fallback;
   }
   return session;
-}
-
-/** `url` with the released layer written, or removed when null. */
-export function withUpcomingParam(
-  url: string,
-  includeUpcoming: boolean | null
-): string {
-  return withParam(
-    url,
-    PARAM,
-    includeUpcoming === null ? null : includeUpcoming ? "1" : "0"
-  );
 }

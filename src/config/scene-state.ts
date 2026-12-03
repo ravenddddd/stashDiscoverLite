@@ -2,7 +2,7 @@
  * The tri-state scene filter: normal, wanted or ignored.
  *
  * Three layers, highest first — the same shape as the released filter:
- *   page    — the address's `state` parameter: this page only, never saved
+ *   page    — the page's own choice: this page only, never saved
  *   session — this browser tab's pick (`sessionStorage`), set by the head button
  *   default — the `sceneState` plugin setting, the saved answer
  *
@@ -16,8 +16,6 @@
  */
 export type SceneStateFilter = "normal" | "wanted" | "ignored";
 
-const PARAM = "state";
-import { withParam } from "@/lib/url";
 import { settingEnum } from "@/config/settings-registry";
 
 const SESSION_KEY = "SDL:scenePick";
@@ -26,22 +24,6 @@ function asFilter(value: unknown): SceneStateFilter | null {
   return value === "normal" || value === "wanted" || value === "ignored"
     ? value
     : null;
-}
-
-/**
- * The `state` parameter's value, or null when the address names none.
- *
- * Null is not `normal`: a caller that already holds a value (a deep link's
- * captured intent, say) must be able to tell "the address says nothing" from
- * "the address says normal" — the first leaves the value alone.
- */
-export function sceneStateFromSearch(search: string): SceneStateFilter | null {
-  try {
-    return asFilter(new URLSearchParams(search || "").get(PARAM));
-  } catch {
-    // A malformed address names nothing.
-    return null;
-  }
 }
 
 /** This tab's pick, or null when it follows the default. */
@@ -70,8 +52,8 @@ export function defaultSceneState(
 }
 
 /**
- * The value a page uses, given its own page-layer value (null when the address
- * does not name one), then this tab's pick, then the setting. A session pick
+ * The value a page uses, given its own page-layer value (null when the page
+ * has not made one), then this tab's pick, then the setting. A session pick
  * that agrees with the default is dropped here, so the default's next change
  * carries it along.
  */
@@ -95,12 +77,4 @@ export function nextSceneState(current: SceneStateFilter): SceneStateFilter {
   if (current === "normal") return "wanted";
   if (current === "wanted") return "ignored";
   return "normal";
-}
-
-/** `url` with the scene filter written, or removed when null. */
-export function withSceneStateParam(
-  url: string,
-  state: SceneStateFilter | null
-): string {
-  return withParam(url, PARAM, state);
 }

@@ -2,21 +2,19 @@
  * Whether the lists read the source or only what is cached.
  *
  * Three layers, highest first — the same shape as the released filter:
- *   page    — the address's `cached` parameter: this page only, never saved
+ *   page    — the page's own choice: this page only, never saved
  *   session — this browser tab's pick (`sessionStorage`), set by the head button
  *   default — the `cachedOnly` plugin setting, the saved answer
  *
  * "Cache only" does not forbid the plugin from talking to a source elsewhere;
  * it makes the *lists* read the stored rows only, so their pages and counts
- * are the cached subset. Pressing the session button drops the address's own
- * parameter, or the page layer would keep answering.
+ * are the cached subset. Pressing the session button drops the page layer, or
+ * it would keep answering.
  */
 import { settingBool } from "@/config/settings-registry";
-import { withParam } from "@/lib/url";
 import type { SceneStateFilter } from "@/config/scene-state";
 
 const SESSION_KEY = "SDL:cachePick";
-const PARAM = "cached";
 
 /**
  * A wanted or ignored list reads the plugin's own decisions, never a source.
@@ -27,18 +25,6 @@ const PARAM = "cached";
  */
 export function cacheOnlyForced(sceneState: SceneStateFilter): boolean {
   return sceneState !== "normal";
-}
-
-/** The `cached` parameter's value, or null when the address names none. */
-export function cacheOnlyFromSearch(search: string): boolean | null {
-  try {
-    const value = new URLSearchParams(search || "").get(PARAM);
-    if (value === "1" || value === "true") return true;
-    if (value === "0" || value === "false") return false;
-  } catch {
-    // A malformed address names nothing; the lower layers answer.
-  }
-  return null;
 }
 
 /** This tab's pick, or null when it follows the default. */
@@ -70,7 +56,7 @@ export function defaultCacheOnly(
 }
 
 /**
- * The value a list uses: its page layer (null when the address names none),
+ * The value a list uses: its page layer (null when the page names none),
  * then this tab's pick, then the setting. A session pick that agrees with the
  * default is dropped here, so the default's next change carries it along.
  */
@@ -87,13 +73,4 @@ export function effectiveCacheOnly(
     return fallback;
   }
   return session;
-}
-
-/** `url` with the cache layer written, or removed when null. */
-export function withCacheParam(url: string, cacheOnly: boolean | null): string {
-  return withParam(
-    url,
-    PARAM,
-    cacheOnly === null ? null : cacheOnly ? "1" : "0"
-  );
 }

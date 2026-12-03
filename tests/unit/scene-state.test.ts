@@ -4,10 +4,8 @@ import {
   defaultSceneState,
   effectiveSceneState,
   nextSceneState,
-  sceneStateFromSearch,
   sessionSceneState,
   setSessionSceneState,
-  withSceneStateParam,
 } from "@/config/scene-state";
 
 beforeEach(() => {
@@ -15,16 +13,6 @@ beforeEach(() => {
 });
 
 describe("the tri-state scene filter", () => {
-  it("reads the address, and null when it names nothing", () => {
-    expect(sceneStateFromSearch("?state=wanted")).toBe("wanted");
-    expect(sceneStateFromSearch("?state=ignored")).toBe("ignored");
-    expect(sceneStateFromSearch("?state=normal")).toBe("normal");
-    expect(sceneStateFromSearch("?p=2")).toBeNull();
-    expect(sceneStateFromSearch("")).toBeNull();
-    // A value the filter does not know is no value.
-    expect(sceneStateFromSearch("?state=owned")).toBeNull();
-  });
-
   it("keeps this tab's pick, and drops it on null", () => {
     expect(sessionSceneState()).toBeNull();
     setSessionSceneState("wanted");
@@ -62,22 +50,5 @@ describe("the tri-state scene filter", () => {
     expect(nextSceneState("normal")).toBe("wanted");
     expect(nextSceneState("wanted")).toBe("ignored");
     expect(nextSceneState("ignored")).toBe("normal");
-  });
-
-  it("writes the parameter, and drops it for a null page layer", () => {
-    expect(withSceneStateParam("/x?p=2", "wanted")).toBe("/x?p=2&state=wanted");
-    expect(withSceneStateParam("/x?p=2&state=wanted", "ignored")).toBe(
-      "/x?p=2&state=ignored"
-    );
-    // An explicit normal is written: it differs from "follow the session and
-    // the default".
-    expect(withSceneStateParam("/x?p=2&state=ignored", "normal")).toBe(
-      "/x?p=2&state=normal"
-    );
-    expect(withSceneStateParam("/x?p=2&state=ignored", null)).toBe("/x?p=2");
-    // The hash is kept where it was.
-    expect(withSceneStateParam("/x#top", "ignored")).toBe(
-      "/x?state=ignored#top"
-    );
   });
 });

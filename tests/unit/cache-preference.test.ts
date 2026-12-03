@@ -2,12 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   cacheOnlyForced,
-  cacheOnlyFromSearch,
   defaultCacheOnly,
   effectiveCacheOnly,
   sessionCacheOnly,
   setSessionCacheOnly,
-  withCacheParam,
 } from "@/config/cache-preference";
 
 beforeEach(() => {
@@ -16,35 +14,6 @@ beforeEach(() => {
 
 afterEach(() => {
   sessionStorage.clear();
-});
-
-describe("cacheOnlyFromSearch", () => {
-  it("reads the parameter in both spellings", () => {
-    expect(cacheOnlyFromSearch("?cached=1")).toBe(true);
-    expect(cacheOnlyFromSearch("?tab=discover&cached=true")).toBe(true);
-    expect(cacheOnlyFromSearch("?cached=0")).toBe(false);
-    expect(cacheOnlyFromSearch("?cached=false")).toBe(false);
-  });
-
-  it("names nothing when the address has no parameter", () => {
-    expect(cacheOnlyFromSearch("")).toBeNull();
-    expect(cacheOnlyFromSearch("?tab=discover&p=3")).toBeNull();
-    expect(cacheOnlyFromSearch("?cached=maybe")).toBeNull();
-  });
-});
-
-describe("withCacheParam", () => {
-  it("sets the parameter, keeping the rest of the query", () => {
-    expect(withCacheParam("/f?mode=recent&p=5", true)).toBe(
-      "/f?mode=recent&p=5&cached=1"
-    );
-    expect(withCacheParam("/f?mode=recent&p=5", false)).toBe(
-      "/f?mode=recent&p=5&cached=0"
-    );
-    expect(withCacheParam("/f?mode=recent&cached=1", null)).toBe(
-      "/f?mode=recent"
-    );
-  });
 });
 
 describe("cacheOnlyForced", () => {
