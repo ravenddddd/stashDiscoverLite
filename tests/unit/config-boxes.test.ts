@@ -3,6 +3,7 @@ import { runPluginOp } from "@/api/plugin-op";
 import {
   getSourceRows,
   getStashBoxes,
+  refreshSource,
   resetStashBoxesCache,
 } from "@/config/boxes";
 
@@ -44,7 +45,7 @@ describe("getSourceRows", () => {
     expect(mockRunPluginOp).toHaveBeenCalledTimes(1);
     expect(mockRunPluginOp.mock.calls[0]?.[0]).toMatchObject({
       op: "sources.list",
-      payload: { probe: false },
+      payload: { probe: false, force: false },
     });
 
     resetStashBoxesCache();
@@ -58,7 +59,24 @@ describe("getSourceRows", () => {
     await getSourceRows({ probe: true });
     expect(mockRunPluginOp).toHaveBeenCalledTimes(2);
     expect(mockRunPluginOp.mock.calls[1]?.[0]).toMatchObject({
-      payload: { probe: true },
+      payload: { probe: true, force: false },
+    });
+  });
+
+  it("re-checks one source or all of them on demand", async () => {
+    mockRunPluginOp.mockResolvedValue({ boxes: [] });
+    await refreshSource();
+    expect(mockRunPluginOp.mock.calls[0]?.[0]).toMatchObject({
+      payload: { probe: true, force: true },
+    });
+
+    await refreshSource("https://stashdb.org/graphql");
+    expect(mockRunPluginOp.mock.calls[1]?.[0]).toMatchObject({
+      payload: {
+        probe: true,
+        force: true,
+        endpoint: "https://stashdb.org/graphql",
+      },
     });
   });
 
@@ -76,6 +94,7 @@ describe("getStashBoxes", () => {
     mockRunPluginOp.mockResolvedValue({
       boxes: [
         row("https://stashdb.org/graphql", "StashDB"),
+        row("https://javstash.org/graphql", "JavStash", "error"),
         row("https://theporndb.net/graphql", "TPDB", "unsupported", false),
       ],
     });

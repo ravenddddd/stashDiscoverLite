@@ -31,8 +31,12 @@ afterEach(() => {
 });
 
 const BOXES = [
-  { endpoint: "https://javstash.org/graphql", name: "JAVStash" },
-  { endpoint: "https://stashdb.org/graphql", name: "StashDB" },
+  {
+    endpoint: "https://javstash.org/graphql",
+    name: "JAVStash",
+    status: "ok",
+  },
+  { endpoint: "https://stashdb.org/graphql", name: "StashDB", status: "ok" },
 ];
 
 describe("moveSource", () => {
@@ -133,6 +137,38 @@ describe("SourceOrderList", () => {
     expect(
       (row?.querySelector("input") as HTMLInputElement | null)?.disabled
     ).toBe(true);
+  });
+
+  it("keeps an errored box on, marks it unavailable, and re-checks it from the dot", () => {
+    const refresh = vi.fn();
+    const { container } = render(
+      React.createElement(SourceOrderList, {
+        boxes: [
+          {
+            endpoint: "https://stashdb.org/graphql",
+            name: "StashDB",
+            status: "error",
+            detail: "network: down",
+          },
+        ],
+        value: undefined,
+        onChange: changed,
+        onRefreshSource: refresh,
+      })
+    );
+    const row = container.querySelector(".sdl-source-row");
+    expect(row?.className).toContain("is-blocked");
+    const dot = row?.querySelector(".sdl-source-dot");
+    expect(dot?.tagName).toBe("BUTTON");
+    expect(dot?.className).toContain("sdl-source-dot-error");
+    expect(dot?.getAttribute("title")).toContain("network: down");
+    expect(
+      (row?.querySelector("input") as HTMLInputElement | null)?.disabled
+    ).toBe(false);
+    expect(row?.textContent).toContain(t("dp.settings.sourceUnavailable"));
+
+    (dot as HTMLButtonElement).click();
+    expect(refresh).toHaveBeenCalledWith("https://stashdb.org/graphql");
   });
 
   it("marks a connected box with a green dot that names its version", () => {

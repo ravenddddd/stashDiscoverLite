@@ -24,6 +24,7 @@ import {
   Button,
   faCalendarCheck,
   faHardDrive,
+  faRotate,
   FormattedMessage,
   Icon,
   RouterLink,
@@ -40,7 +41,7 @@ import {
   setAfterDecision,
 } from "@/config/modal-behavior";
 import { readSubscriptionCounts, type SourceCounts } from "@/api/subscriptions";
-import { getSourceRows, type SourceRow } from "@/config/boxes";
+import { getSourceRows, refreshSource, type SourceRow } from "@/config/boxes";
 import { setBoxNames } from "@/lib/box-name";
 import { discoverBridge } from "@/stores/discover-bridge";
 import type { BoxLike } from "@/config/boxes";
@@ -60,22 +61,25 @@ export function PluginSettingsSection(): unknown {
   // background, so a slow source delays the badges, never the list.
   const [boxesReady, setBoxesReady] = React.useState(false);
   const [sourceRows, setSourceRows] = React.useState<SourceRow[] | null>(null);
+  const [refreshing, setRefreshing] = React.useState<Set<string>>(new Set());
+  const [refreshingAll, setRefreshingAll] = React.useState(false);
+
+  const applyRows = React.useCallback((rows: SourceRow[]): void => {
+    setSourceRows(rows);
+    const usable = rows
+      .filter((row) => row.status === "ok")
+      .map((row) => ({ endpoint: row.endpoint, name: row.name }));
+    setBoxNames(usable);
+    discoverBridge().setBoxes?.(usable as BoxLike[]);
+  }, []);
 
   React.useEffect(() => {
     let live = true;
-    const apply = (rows: SourceRow[]): void => {
-      if (!live) return;
-      setSourceRows(rows);
-      const supported = rows
-        .filter((row) => row.status !== "unsupported")
-        .map((row) => ({ endpoint: row.endpoint, name: row.name }));
-      setBoxNames(supported);
-      discoverBridge().setBoxes?.(supported as BoxLike[]);
-    };
     getSourceRows()
       .then((rows) => {
-        apply(rows);
-        if (live) setBoxesReady(true);
+        if (!live) return;
+        applyRows(rows);
+        setBoxesReady(true);
       })
       .catch(() => {
         if (live) setBoxesReady(true);
@@ -83,13 +87,45 @@ export function PluginSettingsSection(): unknown {
       .finally(() => {
         // The cached read has painted; a slow probe only updates badges.
         getSourceRows({ probe: true, force: true })
-          .then(apply)
+          .then((rows) => {
+            if (live) applyRows(rows);
+          })
           .catch(() => undefined);
       });
     return () => {
       live = false;
     };
-  }, []);
+  }, [applyRows]);
+
+  const recheck = async (endpoint?: string): Promise<void> => {
+    if (refreshingAll || refreshing.size > 0) return;
+    if (endpoint) {
+      setRefreshing((current) => new Set(current).add(endpoint));
+    } else {
+      setRefreshingAll(true);
+    }
+    try {
+      applyRows(await refreshSource(endpoint));
+    } catch (error) {
+      discoverBridge().toast?.(String((error as Error)?.message ?? error), {
+        variant: "danger",
+      });
+    } finally {
+      if (endpoint) {
+        setRefreshing((current) => {
+          const next = new Set(current);
+          next.delete(endpoint);
+          return next;
+        });
+      } else {
+        setRefreshingAll(false);
+      }
+    }
+  };
+
+  const busyEndpoints = refreshingAll
+    ? new Set((sourceRows ?? []).map((row) => row.endpoint))
+    : refreshing;
 
   // What is subscribed on each source, counted by the backend from Stash's
   // own custom field. A missing answer (no Python, an older backend) simply
@@ -179,7 +215,21 @@ export function PluginSettingsSection(): unknown {
           <h3>{t("dp.settings.source")}</h3>
           <div className="sub-heading">{t("dp.settings.sourceHint")}</div>
         </div>
-        <div>
+        <div className="sdl-source-actions">
+          <Button
+            variant="secondary"
+            className="sdl-source-refresh"
+            disabled={refreshingAll || refreshing.size > 0}
+            onClick={() => {
+              void recheck();
+            }}
+          >
+            <Icon
+              icon={faRotate}
+              className={refreshingAll ? "spinning" : undefined}
+            />
+            {t("dp.settings.sourceRefresh")}
+          </Button>
           {/* A router link drawn as a button (Stash's LinkContainer shape):
               the click stays in this tab and in the SPA. */}
           <RouterLink
@@ -198,6 +248,10 @@ export function PluginSettingsSection(): unknown {
           value={settings.sources}
           counts={sourceCounts}
           ignored={ignoredCounts}
+          busy={busyEndpoints}
+          onRefreshSource={(endpoint) => {
+            void recheck(endpoint);
+          }}
           onChange={(next) => {
             save("sources", JSON.stringify(next));
             reloadDatasets();

@@ -6,9 +6,10 @@ plugin supports. The backend already knows both: the keys never leave this
 process, and the capability table holds the probe's verdict. One read returns
 the merged list, in the order the reader saved.
 
-`probe: true` refreshes stale verdicts; the settings page asks for it, the
-read paths (source pickers) do not, so opening the Discover page never waits
-on an external source.
+`probe: true` refreshes stale verdicts; `force: true` is the reader's
+"re-check now" and ignores the TTL/retry clock. `endpoint` narrows either to
+one source. The read paths (source pickers) do not force a probe, so opening
+the Discover page never waits on an external source just to paint.
 """
 
 from ..services import capabilities
@@ -32,13 +33,25 @@ def list_sources(conn, payload, _plugin_dir=None, stash=None):
     No API key is in the answer. An unsupported box is returned (the settings
     page shows why it is off) but never enabled.
     """
+    payload = payload or {}
     config = stash.config() if stash is not None else {}
     boxes = source_service.boxes_from({}, stash)
     states = source_service.source_states(config, boxes)
-    if _flag((payload or {}).get("probe")):
-        for endpoint in source_service.ordered_endpoints(config, boxes):
+    if _flag(payload.get("probe")):
+        wanted = str(payload.get("endpoint") or "").strip().lower()
+        targets = [wanted] if wanted else source_service.ordered_endpoints(
+            config, boxes
+        )
+        force = _flag(payload.get("force"))
+        for endpoint in targets:
+            if endpoint not in boxes:
+                continue
             capabilities.ensure(
-                conn, endpoint, boxes[endpoint], timeout=PROBE_TIMEOUT
+                conn,
+                endpoint,
+                boxes[endpoint],
+                timeout=PROBE_TIMEOUT,
+                force=force,
             )
     rows = []
     for endpoint in source_service.ordered_endpoints(config, boxes):
@@ -56,5 +69,7 @@ def list_sources(conn, payload, _plugin_dir=None, stash=None):
             "version": str(cap.get("version") or ""),
             "build_type": str(cap.get("build_type") or ""),
             "detail": str(cap.get("detail") or ""),
+            "failures": int(cap.get("failures") or 0),
+            "retry_at": int(cap.get("retry_at") or 0),
         })
     return {"boxes": rows}

@@ -392,6 +392,8 @@
   "dp.settings.sourceConnected": "已連線",
   "dp.settings.sourceProbeError": "探測失敗",
   "dp.settings.sourceUnknown": "未探測",
+  "dp.settings.sourceRefresh": "重新檢測",
+  "dp.settings.sourceUnavailable": "暫不可用",
   "dp.settings.window": "近期範圍",
   "dp.settings.windowHint": "只同步與顯示最近這麼多天內發布的內容。",
   "dp.shell.settings": "設定",

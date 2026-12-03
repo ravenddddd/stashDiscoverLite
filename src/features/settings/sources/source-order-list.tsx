@@ -61,6 +61,26 @@ function dotClass(status: string | undefined): string {
   return `sdl-source-dot sdl-source-dot-${tone}${DOT_HUE[tone]}`;
 }
 
+/** A source the page can actually read: only a successful probe counts. */
+function usable(status: string | undefined): boolean {
+  return status === "ok";
+}
+
+/** The source the order puts first, ignoring the ones the gate excludes. */
+function firstUsableEndpoint(
+  list: readonly SourceEntry[],
+  boxes: readonly SourceBox[]
+): string {
+  for (const entry of list) {
+    if (!entry.enabled) continue;
+    const box = boxes.find(
+      (candidate) => candidate.endpoint === entry.endpoint
+    );
+    if (box && usable(box.status)) return entry.endpoint;
+  }
+  return "";
+}
+
 /**
  * What the indicator says on hover: the version when the probe succeeded,
  * the error when it did not, and "not probed" before the first answer.
@@ -164,6 +184,10 @@ export function SourceOrderList(props: {
   counts?: Record<string, SourceCounts> | null;
   /** Ignored entities per source, counted the same way. */
   ignored?: Record<string, SourceCounts> | null;
+  /** Sources with a re-check in flight. */
+  busy?: ReadonlySet<string>;
+  /** Ask the backend to re-probe one source now. */
+  onRefreshSource?(endpoint: string): void;
 }): unknown {
   const [list, setList] = React.useState<SourceEntry[]>(() =>
     seedSources(props.value, props.boxes)
@@ -206,7 +230,8 @@ export function SourceOrderList(props: {
 
   // Which source the page uses without a session pick, and which one this tab
   // has picked instead. Both are shown beside the name.
-  const firstEnabled = list.find((entry) => entry.enabled)?.endpoint ?? "";
+  const firstEnabled = firstUsableEndpoint(list, boxesRef.current);
+  const anyBusy = (props.busy?.size ?? 0) > 0;
   const picked = sessionSource();
 
   function commit(next: SourceEntry[]): void {
@@ -215,7 +240,7 @@ export function SourceOrderList(props: {
     // The pick only lifts a source over the first one. Once the new order
     // puts the picked source there, there is nothing left to override — and
     // keeping it would bring the source back on the next reorder.
-    const first = next.find((entry) => entry.enabled)?.endpoint ?? "";
+    const first = firstUsableEndpoint(next, boxesRef.current);
     if (first && sessionSource() === first) clearSessionSource();
   }
 
@@ -233,6 +258,9 @@ export function SourceOrderList(props: {
         );
         const name = boxNameForEndpoint(entry.endpoint, box?.name);
         const unsupported = box?.status === "unsupported";
+        const blocked = box?.status === "error";
+        const busy = props.busy?.has(entry.endpoint) === true;
+        const tip = `${statusTip(box)} · ${t("dp.settings.sourceRefresh")}`;
         // Zero is an answer: a source with nothing subscribed still shows the
         // three counts, so the row reads the same whether the number is
         // missing from the answer or simply nothing is there.
@@ -248,7 +276,11 @@ export function SourceOrderList(props: {
         };
         return (
           <div
-            className={"sdl-source-row" + (entry.enabled ? "" : " is-off")}
+            className={
+              "sdl-source-row" +
+              (entry.enabled ? "" : " is-off") +
+              (blocked ? " is-blocked" : "")
+            }
             key={entry.endpoint}
             data-endpoint={entry.endpoint}
           >
@@ -261,13 +293,22 @@ export function SourceOrderList(props: {
             </span>
             <span className="sdl-source-who">
               <span className="sdl-source-line">
-                <Tip label={statusTip(box)}>
-                  <span
+                <Tip label={tip}>
+                  <button
+                    type="button"
                     className={dotClass(box?.status)}
-                    aria-label={statusTip(box)}
+                    aria-label={tip}
+                    data-busy={busy ? "1" : undefined}
+                    disabled={busy || anyBusy}
+                    onClick={() => props.onRefreshSource?.(entry.endpoint)}
                   />
                 </Tip>
                 <span className="sdl-source-name">{name}</span>
+                {blocked ? (
+                  <Badge pill variant="warning" className="sdl-source-badge">
+                    {t("dp.settings.sourceUnavailable")}
+                  </Badge>
+                ) : null}
                 {entry.endpoint === firstEnabled ? (
                   <Badge pill variant="secondary" className="sdl-source-badge">
                     {t("dp.settings.sourceDefault")}

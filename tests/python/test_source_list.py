@@ -111,6 +111,29 @@ class SourceListTest(unittest.TestCase):
             )
             self.assertEqual(ensure.call_count, 3)
 
+    def test_a_forced_probe_checks_every_source_or_just_one(self):
+        with mock.patch.object(source_list.capabilities, "ensure") as ensure:
+            self.list(
+                sources({"endpoint": ENDPOINT, "enabled": True}),
+                payload={"probe": "true", "force": "true"},
+            )
+            self.assertEqual(ensure.call_count, 3)
+            for call in ensure.call_args_list:
+                self.assertTrue(call.kwargs.get("force"))
+
+            ensure.reset_mock()
+            self.list(
+                sources({"endpoint": ENDPOINT, "enabled": True}),
+                payload={
+                    "probe": "true",
+                    "force": "true",
+                    "endpoint": OTHER,
+                },
+            )
+            ensure.assert_called_once()
+            self.assertEqual(ensure.call_args.args[1], OTHER)
+            self.assertTrue(ensure.call_args.kwargs.get("force"))
+
     def test_a_cached_verdict_is_reported(self):
         source_caps.put(
             self.conn, ENDPOINT, "ok", "v0.10.3", "OFFICIAL"

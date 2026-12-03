@@ -396,6 +396,8 @@
   "dp.settings.sourceConnected": "Connected",
   "dp.settings.sourceProbeError": "Probe failed",
   "dp.settings.sourceUnknown": "Not probed yet",
+  "dp.settings.sourceRefresh": "Re-check",
+  "dp.settings.sourceUnavailable": "Unavailable",
   "dp.settings.window": "Recent range",
   "dp.settings.windowHint": "Only sync and show releases from this many days back.",
   "dp.shell.settings": "Settings",

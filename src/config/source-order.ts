@@ -23,6 +23,8 @@ export interface SourceBox {
   version?: string;
   build_type?: string;
   detail?: string;
+  failures?: number;
+  retry_at?: number;
 }
 
 /** One source that carries an entity, and the ids it knows the entity by. */

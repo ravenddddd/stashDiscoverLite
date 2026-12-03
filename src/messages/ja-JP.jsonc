@@ -392,6 +392,8 @@
   "dp.settings.sourceConnected": "接続済み",
   "dp.settings.sourceProbeError": "プローブ失敗",
   "dp.settings.sourceUnknown": "未プローブ",
+  "dp.settings.sourceRefresh": "再確認",
+  "dp.settings.sourceUnavailable": "一時利用不可",
   "dp.settings.window": "直近の範囲",
   "dp.settings.windowHint": "この日数以内に公開された作品だけを同期・表示します。",
   "dp.shell.settings": "設定",

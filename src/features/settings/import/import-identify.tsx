@@ -229,13 +229,13 @@ async function readConfig(): Promise<Loaded> {
         defaults?: { identify?: IdentifyConfig | null };
       };
     }>(READ_QUERY),
-    getSourceRows().catch(() => []),
+    getSourceRows({ probe: true }).catch(() => []),
   ]);
   const configuration = data?.configuration ?? {};
   return {
     config: configuration.defaults?.identify ?? {},
     boxes: rows
-      .filter((row) => row.enabled && row.status !== "unsupported")
+      .filter((row) => row.enabled && row.status === "ok")
       .map((row) => ({
         endpoint: endpointKey(row.endpoint),
         name: String(row.name || row.endpoint || "").trim(),
