@@ -167,8 +167,12 @@ export function PerfFilterView(): unknown {
   const wantedId = state.perfId;
   const performer = group?.performer;
   // Set once an import has given the source-only performer a local record; the
-  // group itself is immutable and still says "no local id".
-  const [importedId, setImportedId] = React.useState<string | null>(null);
+  // group itself is immutable and still says "no local id". Stored with its
+  // stash id: another performer's page must never reuse this local record.
+  const [imported, setImported] = React.useState<{
+    stashId: string;
+    localId: string;
+  } | null>(null);
   // Cards (co-star, trending, cached) carry no local id, so a performer who is
   // already in the library was drawn as source-only: no state controls, and an
   // "Import" button for a record that exists. The link is resolved once below;
@@ -182,8 +186,21 @@ export function PerfFilterView(): unknown {
     resolved && performerStashId && resolved.stashId === performerStashId
       ? resolved.localId
       : null;
+  const importedId =
+    imported && performerStashId && imported.stashId === performerStashId
+      ? imported.localId
+      : null;
   const localId = performer?.localId || importedId || resolvedId;
-  const [detail, setDetail] = React.useState<PerformerDetail | null>(null);
+  // Stored with the entity it describes: a record that arrives after the page
+  // moved to another performer is ignored, not painted under the new one.
+  const detailKey = localId
+    ? `local:${localId}`
+    : `box:${endpoint}:${performerStashId}`;
+  const [detailState, setDetailState] = React.useState<{
+    key: string;
+    data: PerformerDetail;
+  } | null>(null);
+  const detail = detailState?.key === detailKey ? detailState.data : null;
   // The header paints immediately from what the card carried; the source's
   // fuller profile arrives a moment later and fills the fields in place.
   const [detailLoading, setDetailLoading] = React.useState(true);
@@ -274,9 +291,12 @@ export function PerfFilterView(): unknown {
         .then((data) => {
           if (live && data?.findPerformer) {
             const found = data.findPerformer as Record<string, unknown>;
-            setDetail({
-              ...(found as PerformerDetail),
-              image: String(found.image_path ?? ""),
+            setDetailState({
+              key: detailKey,
+              data: {
+                ...(found as PerformerDetail),
+                image: String(found.image_path ?? ""),
+              },
             });
           }
         })
@@ -289,28 +309,31 @@ export function PerfFilterView(): unknown {
       boxPerformerProfile(endpoint, String(performer?.stashId ?? ""))
         .then((profile) => {
           if (!live || !profile) return;
-          setDetail({
-            // Name and portrait too: a direct link has no card to carry them.
-            name: profile.name,
-            image: profile.image,
-            gender: profile.gender,
-            birth_date: profile.birth_date,
-            country: profile.country,
-            aliases: profile.aliases,
-            ethnicity: profile.ethnicity,
-            hair_color: profile.hair_color,
-            eye_color: profile.eye_color,
-            height_cm: profile.height,
-            measurements: measurementsOf(profile),
-            fake_tits: profile.breast_type,
-            tattoos: bodyMods(profile.tattoos),
-            piercings: bodyMods(profile.piercings),
-            career_start: profile.career_start_year
-              ? String(profile.career_start_year)
-              : null,
-            career_end: profile.career_end_year
-              ? String(profile.career_end_year)
-              : null,
+          setDetailState({
+            key: detailKey,
+            data: {
+              // Name and portrait too: a direct link has no card to carry them.
+              name: profile.name,
+              image: profile.image,
+              gender: profile.gender,
+              birth_date: profile.birth_date,
+              country: profile.country,
+              aliases: profile.aliases,
+              ethnicity: profile.ethnicity,
+              hair_color: profile.hair_color,
+              eye_color: profile.eye_color,
+              height_cm: profile.height,
+              measurements: measurementsOf(profile),
+              fake_tits: profile.breast_type,
+              tattoos: bodyMods(profile.tattoos),
+              piercings: bodyMods(profile.piercings),
+              career_start: profile.career_start_year
+                ? String(profile.career_start_year)
+                : null,
+              career_end: profile.career_end_year
+                ? String(profile.career_end_year)
+                : null,
+            },
           });
         })
         .catch(() => undefined)
@@ -319,7 +342,7 @@ export function PerfFilterView(): unknown {
     return () => {
       live = false;
     };
-  }, [localId, endpoint, performer?.stashId]);
+  }, [detailKey, localId, endpoint, performer?.stashId]);
 
   // The list is the performer's works as this plugin already knows them; see
   // `useEntityWorks`.
@@ -448,7 +471,9 @@ export function PerfFilterView(): unknown {
               tattoos: detail.tattoos,
               piercings: detail.piercings,
             }}
-            onImported={(id) => setImportedId(id)}
+            onImported={(id) =>
+              setImported({ stashId: performerStashId, localId: id })
+            }
           />
         ) : null
       }

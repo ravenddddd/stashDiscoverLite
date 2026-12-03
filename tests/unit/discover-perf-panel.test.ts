@@ -3,7 +3,12 @@
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render as renderTree } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render as renderTree,
+  waitFor,
+} from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { recentCutoffDate } from "@/lib/dates";
 import { setPageActions } from "@/features/discover/context";
@@ -177,6 +182,90 @@ describe("renderPerfFilter", () => {
         }),
       })
     );
+  });
+
+  it("does not read the previous performer's works after the page moves", async () => {
+    // Back/Forward between two performer pages keeps the component mounted.
+    // The new target must not inherit the previous performer's detail or the
+    // source ids it carries; until the new record lands the read asks for the
+    // address's own id.
+    const J = "https://javstash.org/graphql";
+    pageState.perfGroup = performerGroup();
+    pageState.perfFrom = "performers";
+    let resolveB: (value: unknown) => void = () => undefined;
+    const bDetail = new Promise<unknown>((resolve) => {
+      resolveB = resolve;
+    });
+    callGQL.mockImplementation((query: string, variables?: { id?: string }) => {
+      if (!String(query).includes("findPerformer")) return Promise.resolve({});
+      if (variables?.id === "7") {
+        return Promise.resolve({
+          findPerformer: {
+            id: "7",
+            gender: "FEMALE",
+            stash_ids: [
+              { endpoint: J, stash_id: "a1" },
+              { endpoint: J, stash_id: "a2" },
+            ],
+          },
+        });
+      }
+      if (variables?.id === "8") return bDetail;
+      return Promise.resolve({ findPerformer: { id: variables?.id } });
+    });
+    let view: ReturnType<typeof renderTree> | null = null;
+    await act(async () => {
+      view = renderTree(React.createElement(PerfFilterView));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const idsOf = (query: unknown): string[] | undefined =>
+      (query as { performer_ids?: string[] } | null)?.performer_ids;
+    await waitFor(() => {
+      expect(
+        catalogScenes.mock.calls.map(([query]) => idsOf(query))
+      ).toContainEqual(["a1", "a2"]);
+    });
+
+    const before = catalogScenes.mock.calls.length;
+    pageState.perfGroup = {
+      performer: { stashId: "p2", name: "B", image: "b.jpg", localId: "8" },
+      newest: "",
+      items: [],
+    };
+    await act(async () => {
+      view!.rerender(React.createElement(PerfFilterView));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      const after = catalogScenes.mock.calls
+        .slice(before)
+        .map(([query]) => idsOf(query));
+      expect(after).toContainEqual(["p2"]);
+    });
+    const afterSwitch = catalogScenes.mock.calls
+      .slice(before)
+      .map(([query]) => idsOf(query));
+    expect(afterSwitch).not.toContainEqual(["a1", "a2"]);
+
+    await act(async () => {
+      resolveB({
+        findPerformer: {
+          id: "8",
+          gender: "FEMALE",
+          stash_ids: [
+            { endpoint: J, stash_id: "b1" },
+            { endpoint: J, stash_id: "b2" },
+          ],
+        },
+      });
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      const calls = catalogScenes.mock.calls;
+      expect(idsOf(calls[calls.length - 1]?.[0])).toEqual(["b1", "b2"]);
+    });
   });
 
   it("includes unreleased works when the setting asks", async () => {
