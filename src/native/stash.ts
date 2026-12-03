@@ -11,7 +11,8 @@ interface Libraries {
   Bootstrap?: Record<string, unknown>;
   Mousetrap?: {
     bind(keys: string, handler: (event: KeyboardEvent) => void): void;
-    unbind(keys: string): void;
+    /** The handler narrows the unbind to that callback, not the whole key. */
+    unbind(keys: string, handler?: (event: KeyboardEvent) => void): void;
   };
   FontAwesomeSolid?: Record<string, unknown>;
   FontAwesomeRegular?: Record<string, unknown>;
@@ -279,8 +280,8 @@ export const Mousetrap = {
   bind(keys: string, handler: (event: KeyboardEvent) => void): void {
     libraries()?.Mousetrap?.bind(keys, handler);
   },
-  unbind(keys: string): void {
-    libraries()?.Mousetrap?.unbind(keys);
+  unbind(keys: string, handler?: (event: KeyboardEvent) => void): void {
+    libraries()?.Mousetrap?.unbind(keys, handler);
   },
 };
 

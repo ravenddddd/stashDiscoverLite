@@ -51,15 +51,22 @@ export function SearchTermInput(props: {
     props.onFilterUpdate
   );
 
+  // The focus function is new on every render; the binding is not. One
+  // binding per mount, removed by its own callback: the sidebar's box and the
+  // dialog's box can be mounted together, and a key-wide unbind would remove
+  // the other one (and the host's own handler with it).
+  const focusRef = React.useRef(setQueryFocus);
+  focusRef.current = setQueryFocus;
   React.useEffect(() => {
-    Mousetrap.bind("/", (event: { preventDefault(): void }) => {
-      setQueryFocus();
+    const onSlash = (event: KeyboardEvent): void => {
+      focusRef.current();
       event.preventDefault();
-    });
-    return () => {
-      Mousetrap.unbind("/");
     };
-  });
+    Mousetrap.bind("/", onSlash);
+    return () => {
+      Mousetrap.unbind("/", onSlash);
+    };
+  }, []);
 
   function onSetQuery(value: string): void {
     setLocalInput(value);
