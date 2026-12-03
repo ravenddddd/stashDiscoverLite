@@ -310,8 +310,7 @@ paid for:
 3. **The front end's cycles removed.** The three that existed (tab↔modal,
    discover↔modal, discover↔settings) are gone; the feature graph is acyclic
    and the test's ledger is a plain allow-list.
-4. **The oversized files split** — the settings page by section, with
-   `tools/split-module.mjs` doing the extraction.
+4. **The oversized files split** — the settings page by section.
 5. **Still open:** `tests/unit` is flat rather than mirroring `src/`, and
    `doc/settings.md` does not exist yet; `tests/python/test_registry.py` keeps
    `doc/ops.md` honest.
