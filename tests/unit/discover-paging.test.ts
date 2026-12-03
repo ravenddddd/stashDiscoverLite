@@ -58,7 +58,7 @@ describe("the window a paged dataset is read with", () => {
     );
   });
 
-  it("leaves the other datasets windowless", async () => {
+  it("pages the subscription feed from the store too", async () => {
     dpSetPrefs({ perPage: 40 });
     pageState.page = 2;
 
@@ -68,8 +68,10 @@ describe("the window a paged dataset is read with", () => {
       string,
       unknown
     >;
-    expect(options.offset).toBeUndefined();
-    expect(options.limit).toBeUndefined();
+    // It used to be one 200-row read sliced locally, so the number beside
+    // the list was the loaded length, not the filtered count.
+    expect(options.offset).toBe(40);
+    expect(options.limit).toBe(40);
   });
 });
 

@@ -257,6 +257,11 @@ describe("getDiscoverData", () => {
         released: { value: ["released"], modifier: "INCLUDES" },
         scene_state: { value: ["normal"], modifier: "INCLUDES" },
       },
+      // The store sorts and pages the subscription feed now: a page is a
+      // slice of the whole filtered list, and the extent is its count.
+      sort: "date",
+      direction: "desc",
+      offset: 0,
       limit: 200,
       quick: false,
     });

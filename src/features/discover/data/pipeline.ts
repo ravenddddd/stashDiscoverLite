@@ -118,11 +118,13 @@ export function filterPipeline(input: PipelineInput): PipelineResult {
     }
   }
 
+  // The rows keep the order the read answered in: the store sorts a feed
+  // (date, name, the seeded shuffle, …), and re-sorting here would undo the
+  // reader's choice.
   const byDateDesc = (a: PipelineItem, b: PipelineItem) =>
     String(b.scene.release_date || "").localeCompare(
       String(a.scene.release_date || "")
     );
-  latest.sort(byDateDesc);
 
   const actorsWithNew = Object.keys(byActor)
     .map((id) => {

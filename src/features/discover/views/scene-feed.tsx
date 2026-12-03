@@ -26,7 +26,6 @@ import {
   type SortKey,
 } from "@/config/sort";
 import { searchNeedsCache } from "@/config/search";
-import { markedAt } from "@/stores/decisions";
 import { listNoteText } from "@/ui/list-note";
 import { t } from "@/lib/i18n";
 import { flushSyncWork, React } from "@/ui/react";
@@ -40,7 +39,6 @@ import {
   pageSize,
   pageState as state,
 } from "../state";
-import { sortItems } from "../ui/dom";
 import { errText } from "../ui/status";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { useSceneFilter } from "@/ui/scene-filter";
@@ -253,15 +251,12 @@ function SceneFeedList(props: {
     ? null
     : (state.err as Record<string, unknown>)[config.key];
 
-  // Newest and Trending are read one window at a time: the dataset already
-  // holds the page's rows, and the pager's extent comes from the server. The
-  // subscriptions feed is one read of the whole window, so it still slices
-  // locally.
-  const paged = config.key !== "subscribed";
+  // Every feed is read one page at a time: the dataset holds the page's rows,
+  // the pager's extent comes from the server's count, and the sort is the
+  // store's. The subscription feed used to be one 200-row read sliced here,
+  // which both capped that list and made its number the loaded length.
   const choice = { key: state.sortKey, dir: state.sortDir };
-  const perPage = paged
-    ? Math.min(pageSize(), MAX_STREAM_PAGE_SIZE)
-    : pageSize();
+  const perPage = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);
   // A stored-rows order makes a source list local: the newest feed only comes
   // as date-descending, and the ranking only as itself. The subscription feed
   // and the cached list are local anyway.
@@ -302,30 +297,21 @@ function SceneFeedList(props: {
             ? t("dp.cache.stored")
             : t("dp.cache.capped", { n: STREAM_MAX_STORED })
           : undefined;
-  // The read already carries the page's search (config/search). A paged list
-  // arrives in the server's order; the subscriptions feed is one local window
-  // and sorts here.
-  const rows = (data ? config.items(data) : []) as never;
-  const all = paged
-    ? rows
-    : sortItems(rows, choice, (item) =>
-        markedAt(
-          String((item as { endpoint?: string }).endpoint ?? ""),
-          String((item as { scene?: { id?: string | number } }).scene?.id ?? "")
-        )
-      );
-  const extent =
-    data && paged
-      ? streamExtent(
-          data as TrendingResult,
-          config.key === "trending" ? "trending" : "newest",
-          perPage,
-          // Where the store turned out to hold nothing (see `page-data`): no
-          // pager should offer a page past it again.
-          state.ceilings[config.key]
-        )
-      : null;
-  const totalItems = extent ? extent.total : all.length;
+  // The read already carries the page's search (config/search) and the
+  // store's order: the rows are drawn as they came, never sorted or sliced
+  // again here.
+  const rows = (data ? config.items(data) : []) as unknown[];
+  const extent = data
+    ? streamExtent(
+        data as TrendingResult,
+        config.key === "trending" ? "trending" : "newest",
+        perPage,
+        // Where the store turned out to hold nothing (see `page-data`): no
+        // pager should offer a page past it again.
+        state.ceilings[config.key]
+      )
+    : null;
+  const totalItems = extent ? extent.total : rows.length;
   const jumpPages = extent ? extent.jumpPages : undefined;
   // A read in flight: a page turn, the first load of a view, a refresh. The
   // grid gives way to Stash's loading panel, as it does on the entity tab.
@@ -391,17 +377,8 @@ function SceneFeedList(props: {
     hideCache: cacheLocked,
   });
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
-  // A windowed list draws the rows it was given, so its page number is a fact,
-  // not something to clamp; only a locally sliced list can point past its end.
-  // The render draws page one while an effect moves the stored page (and the
-  // address): mutating the module store during render left a discarded render
-  // with a changed store and no matching grid.
-  const currentPage = !paged && state.page > totalPages ? 1 : state.page;
-  React.useEffect(() => {
-    if (!paged && state.page > totalPages) pageActions().setPage?.(1);
-  }, [paged, state.page, totalPages]);
-  const start = (currentPage - 1) * perPage;
-  const slice = paged ? all : all.slice(start, start + perPage);
+  const currentPage = state.page;
+  const slice = rows;
 
   /**
    * Read the page the list is on again.
@@ -410,11 +387,8 @@ function SceneFeedList(props: {
    * window is what the read is keyed by — a plain repaint would draw the old
    * page's rows under the new page number.
    */
-  const rereadWindow = (): Promise<void> => {
-    return paged
-      ? (pageActions().loadDataset?.(config.key, true) ?? Promise.resolve())
-      : Promise.resolve();
-  };
+  const rereadWindow = (): Promise<void> =>
+    pageActions().loadDataset?.(config.key, true) ?? Promise.resolve();
 
   // The dialog's edge is a page the list has not read yet: the turn waits for
   // its rows before the shell looks for the first card on it.
@@ -436,7 +410,7 @@ function SceneFeedList(props: {
   const refreshing = data ? state.refreshing[config.key] === true : false;
   const failed = data ? !refreshing && !!state.err[config.key] : false;
   const streamNote =
-    data && config.key !== "cached" ? (
+    data && config.key !== "cached" && config.key !== "subscribed" ? (
       <>
         {streamNoteText(
           data,

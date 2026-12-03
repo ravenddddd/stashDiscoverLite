@@ -78,7 +78,13 @@ const DATASETS: Record<string, Dataset> = {
 };
 
 /** The datasets that answer one window of a source list, not the whole thing. */
-const PAGED_DATASETS = new Set(["newest", "trending", "cached", "performers"]);
+const PAGED_DATASETS = new Set([
+  "subscribed",
+  "newest",
+  "trending",
+  "cached",
+  "performers",
+]);
 
 /**
  * The window a paged dataset is read with: the page the list is on, at the

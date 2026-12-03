@@ -243,6 +243,20 @@ export interface DiscoverResult {
   linked: LinkedPerformer[];
   latest: unknown[];
   actorsWithNew: unknown[];
+  /**
+   * The window this read answered, and the filtered rows it is a page of.
+   *
+   * The subscription feed is read one page at a time from the store, so the
+   * pager's reach and the number beside it come from the server's count —
+   * not from the rows this one page happens to carry.
+   */
+  offset?: number;
+  limit?: number;
+  count?: number;
+  total?: number;
+  stored?: number;
+  complete?: boolean;
+  exhaustive?: boolean;
 }
 
 export interface TrendingResult {
@@ -426,6 +440,8 @@ export function getDiscoverData(
   opts: DatasetOptions = {}
 ): Promise<DiscoverResult> {
   opts = opts || {};
+  const offset = Math.max(0, toInt(opts.offset));
+  const limit = Math.max(1, toInt(opts.limit) || DISCOVER_FILM_LIMIT);
   return resolveBase().then((base) =>
     linkedFor(opts, () => requireDeps().loadLinked(null)).then((linked) =>
       catalogScenes({
@@ -439,11 +455,30 @@ export function getDiscoverData(
         // The list's criteria carry the window, the state and the cache
         // scope; the dialog's own criteria ride along.
         criteria: base.criteria,
-        limit: DISCOVER_FILM_LIMIT,
+        // The store sorts and counts, so a page is a slice of the whole
+        // filtered list: the pager's reach and the number beside it are the
+        // server's answer, not this page's length.
+        sort: opts.sort || "date",
+        direction: opts.direction || "desc",
+        seed: opts.seed || undefined,
+        offset,
+        limit,
         quick: opts.quick === true,
       }).then((result) => {
         opts.onProgress?.(1, 1);
-        return buildResult(base, linked, result?.scenes ?? []);
+        const count = toInt(result?.count);
+        const built = buildResult(base, linked, result?.scenes ?? []);
+        return {
+          ...built,
+          offset,
+          limit,
+          count,
+          total: count,
+          stored: count,
+          // A store read answers the whole filtered list; nothing is walked.
+          complete: true,
+          exhaustive: true,
+        };
       })
     )
   );

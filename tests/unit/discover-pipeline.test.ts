@@ -66,12 +66,14 @@ describe("filterPipeline", () => {
     expect(result.latest.map((item) => item.scene.id)).toEqual(["a"]);
   });
 
-  it("orders the feed newest first", () => {
+  it("keeps the order the read answered in", () => {
+    // The store sorts a feed; re-sorting here would undo the reader's chosen
+    // sort (name, the seeded shuffle, …).
     const result = run([
       scene("a", { release_date: "2026-01-01" }),
       scene("b", { release_date: "2026-02-01" }),
     ]);
-    expect(result.latest.map((item) => item.scene.id)).toEqual(["b", "a"]);
+    expect(result.latest.map((item) => item.scene.id)).toEqual(["a", "b"]);
   });
 
   it("groups scenes by linked performer", () => {

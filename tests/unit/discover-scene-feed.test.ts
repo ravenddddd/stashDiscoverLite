@@ -88,7 +88,10 @@ describe("the picker scope of a feed", () => {
 });
 
 describe("a page past the end", () => {
-  it("moves the page through the address, not the module store", () => {
+  it("draws the rows the read answered, without slicing them again", () => {
+    // The read owns the window now: a page past the end is the dataset's
+    // concern (it steps back and remembers the ceiling), and the view draws
+    // exactly what that page answered.
     dpSetPrefs({ perPage: 10 });
     pageState.page = 3;
     pageState.d = { subscribed: { latest: [scene(1), scene(2)] } };
@@ -97,8 +100,7 @@ describe("a page past the end", () => {
       React.createElement(SceneFeedView, { view: "subscribed" })
     ).container;
 
-    expect(setPage).toHaveBeenCalledWith(1);
-    // The render already draws the page the effect settles on.
+    expect(setPage).not.toHaveBeenCalledWith(1);
     expect(content.querySelectorAll(".scene-card")).toHaveLength(2);
   });
 });
@@ -120,14 +122,28 @@ describe("the scene-feed view", () => {
     );
   });
 
-  it("pages the list", () => {
+  it("pages the list from the server's count", () => {
+    // The page holds the rows the store answered; the pager's reach is the
+    // filtered count, not the rows this one page carries.
     dpSetPrefs({ perPage: 2 });
-    pageState.d = { subscribed: { latest: [scene(1), scene(2), scene(3)] } };
+    pageState.d = {
+      subscribed: {
+        latest: [scene(1), scene(2)],
+        offset: 0,
+        limit: 2,
+        count: 214,
+        total: 214,
+        stored: 214,
+        complete: true,
+        exhaustive: true,
+      },
+    };
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "subscribed" })
     ).container;
     expect(content.querySelectorAll(".scene-card")).toHaveLength(2);
     expect(content.querySelector(".sdl-tab-footer .sdl-pager")).not.toBeNull();
+    expect(content.textContent).toContain("214");
   });
 
   it("locks the cache switch on the lists that only read the store", () => {
@@ -304,7 +320,18 @@ describe("the scene-feed view", () => {
     // The search runs in the store, so the view is told whether the rows it
     // got are an empty result or an empty list.
     pageState.search = "nothing-matches";
-    pageState.d = { subscribed: { latest: [] } };
+    // A store read answers the whole filtered list: an empty count is a list
+    // with nothing in it, not a page of a longer one.
+    pageState.d = {
+      subscribed: {
+        latest: [],
+        count: 0,
+        total: 0,
+        stored: 0,
+        complete: true,
+        exhaustive: true,
+      },
+    };
     const searched = renderTree(
       React.createElement(SceneFeedView, { view: "subscribed" })
     ).container;
