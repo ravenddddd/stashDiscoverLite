@@ -21,8 +21,6 @@ const api = vi.hoisted(() => ({
 
 vi.mock("@/features/entity/entity-state-api", () => ({
   entityStateKey: (kind: string, id: string) => `${kind}:${id}`,
-  asState: (value: unknown) =>
-    value === "subscribed" || value === "ignored" ? value : null,
   fetchState: async () => api.state,
   fetchStates: async () => new Map(),
   writeState: async (kind: string, id: string, next: string | null) => {

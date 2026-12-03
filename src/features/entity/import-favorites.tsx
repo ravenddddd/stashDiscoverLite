@@ -30,8 +30,8 @@ import {
   Spinner,
 } from "@/native/stash";
 import { React } from "@/ui/react";
+import { stateOf } from "@/data/state-field";
 import {
-  asState,
   type EntityKind,
   type EntityState,
   STATE_FIELD,
@@ -115,7 +115,7 @@ export async function fetchFavorites(kind: EntityKind): Promise<FavoriteRow[]> {
     const id = String(row?.id ?? "");
     if (!id) continue;
     const fields = row?.custom_fields as Record<string, unknown> | undefined;
-    out.push({ id, state: asState(fields?.[STATE_FIELD]) });
+    out.push({ id, state: stateOf(fields?.[STATE_FIELD]) });
   }
   return out;
 }
