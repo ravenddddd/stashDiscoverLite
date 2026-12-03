@@ -99,6 +99,15 @@ class MaintenanceTest(unittest.TestCase):
             (A,),
         )
         self.decision("{}:s1".format(A))
+        for key in (
+            "recent:{}:performer".format(A),
+            "recent:{}:performer".format(B),
+            "last",
+            "heartbeat:sync",
+        ):
+            self.conn.execute(
+                "INSERT INTO sync_state(key, at) VALUES(?, 1)", (key,)
+            )
         self.conn.commit()
 
         result = maintenance.clear(
@@ -108,6 +117,15 @@ class MaintenanceTest(unittest.TestCase):
         self.assertEqual(self.count("scenes"), 1)  # B's row survives
         self.assertEqual(self.count("trend"), 0)
         self.assertEqual(self.count("decisions"), 1)  # the reader's work stays
+        clocks = {
+            row[0] for row in self.conn.execute("SELECT key FROM sync_state")
+        }
+        # A's recent clock goes so the next Sync re-crawls it; B's clock and
+        # the global pass/heartbeat stay.
+        self.assertNotIn("recent:{}:performer".format(A), clocks)
+        self.assertIn("recent:{}:performer".format(B), clocks)
+        self.assertIn("last", clocks)
+        self.assertIn("heartbeat:sync", clocks)
 
     def test_the_full_reset_needs_its_word(self):
         self.scene(A, "s1")

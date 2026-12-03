@@ -140,6 +140,11 @@ def clear(conn, payload, plugin_dir=None):
             else:
                 cursor = conn.execute("DELETE FROM {}".format(table))
             removed += max(0, cursor.rowcount)
+        # The source's recent clocks would otherwise say the feed is fresh
+        # right after its catalog was emptied; the next Sync would skip it.
+        # The global `last` and the heartbeats stay.
+        clock = "recent:{}:%".format(endpoint) if endpoint else "recent:%"
+        conn.execute("DELETE FROM sync_state WHERE key LIKE ?", (clock,))
         conn.commit()
     elif what == "all":
         if str(payload.get("confirm") or "").strip() != "RESET":
