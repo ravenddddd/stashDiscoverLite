@@ -584,16 +584,8 @@ body.modal-open .Lightbox { z-index: 1075; }
   border-radius: 0;
   box-shadow: none;
 }
-/* Stash's `.studio-card-header` is 150px tall; keep its proportions — the card
-   is only narrower than a grid cell. */
-.sdl-media-studio .studio-card-header {
-  height: 150px;
-  line-height: 150px;
-}
 .sdl-media-studio .studio-card-image {
   width: 100%;
-  max-height: 150px;
-  object-fit: contain;
 }
 /* The name sits centred under the logo, like a tile caption. The card is the
    whole column here, so the section needs no side padding. */
@@ -675,8 +667,6 @@ body.modal-open .Lightbox { z-index: 1075; }
   right: 0.5rem;
   width: 2rem;
   height: 1.35rem;
-  position: absolute;
-  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9));
 }
 /* Card text is centred and the section hugs the tile's edges. Scoped to the
    modal's row so Stash's own performer cards are untouched. */
@@ -2485,8 +2475,6 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 .sdl-dp-label .sdl-dp-hint { margin-top: 0; }
 /* react-select sits outside .input-control; the label's gap covers it. */
 .sdl-dp-control { display: flex; flex-direction: column; }
-/* A picker row that carries a cover and the muted lines Stash's own group
-   select shows: the geometry follows it (89×50 cover, 4.1rem of details). */
 .sdl-dp-toggles { display: flex; gap: 14px; }
 .sdl-dp-toggles label { display: flex; align-items: center; gap: 7px; margin: 0; }
 .sdl-dp-mapping {
