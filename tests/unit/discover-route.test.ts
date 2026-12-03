@@ -2,24 +2,26 @@
 import { describe, expect, it } from "vitest";
 import {
   applySceneFilter,
-  endpointFromSearch,
   openEntitySource,
-  pathForView,
-  performerIdFromPath,
-  perfTabFromPath,
   setIncludeUpcoming,
   setSourceEndpoint,
-  studioIdFromPath,
-  studioTabFromPath,
   switchPerfTab,
   switchView,
   switchStudioTab,
   switchTagTab,
+} from "@/features/discover/page";
+import {
+  endpointFromSearch,
+  pathForView,
+  performerIdFromPath,
+  perfTabFromPath,
+  studioIdFromPath,
+  studioTabFromPath,
   tagIdFromPath,
   tagTabFromPath,
   viewFromPath,
   viewHref,
-} from "@/features/discover/page";
+} from "@/features/discover/address";
 import { isDiscoverPath } from "@/features/discover/route";
 import { filterFromPage } from "@/features/filter/host";
 import { pageState } from "@/features/discover/state";
@@ -75,7 +77,9 @@ describe("the Discover page's address", () => {
       "",
       "/plugins/stashDiscoverLite/scenes?mode=trending"
     );
-    expect(viewFromPath("/plugins/stashDiscoverLite/scenes")).toBe("trending");
+    expect(
+      viewFromPath("/plugins/stashDiscoverLite/scenes", window.location.search)
+    ).toBe("trending");
     window.history.replaceState({}, "", "/plugins/stashDiscoverLite/scenes");
     expect(viewFromPath("/plugins/stashDiscoverLite/scenes")).toBe(
       "subscribed"
@@ -85,7 +89,9 @@ describe("the Discover page's address", () => {
       "",
       "/plugins/stashDiscoverLite/scenes?mode=cached"
     );
-    expect(viewFromPath("/plugins/stashDiscoverLite/scenes")).toBe("cached");
+    expect(
+      viewFromPath("/plugins/stashDiscoverLite/scenes", window.location.search)
+    ).toBe("cached");
     // The lists have one address now; an old path is just unknown.
     expect(viewFromPath("/plugins/stashDiscoverLite/newest")).toBe("overview");
   });

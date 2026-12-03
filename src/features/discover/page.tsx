@@ -17,10 +17,8 @@ import { React } from "@/ui/react";
 import { appUrl } from "@/lib/url";
 import {
   criteriaCleared,
-  criteriaFromSearch,
   filterFromPage,
   filterToPage,
-  withCriteriaParams,
 } from "@/features/filter/host";
 import type { ListFilterModel } from "@/native/filter/filter";
 
@@ -39,7 +37,6 @@ import {
   setReleasedValues,
   setSceneStateValues,
 } from "@/features/filter/criteria";
-import { pageFromSearch, withPageParam, withSourceParam } from "@/lib/url";
 import { ensureData, refreshDatasets, viewDataKeys } from "./page-data";
 import {
   setPageSize,
@@ -51,32 +48,31 @@ import {
 import { SourcePicker } from "./ui/source-picker";
 import { StateBox, errText } from "./ui/status";
 import { Tabs } from "./ui/tabs";
-import { searchFromSearch, withSearchParam } from "@/config/search";
-import {
-  DEFAULT_PERFORMER_SOURCE,
-  defaultPerformerDir,
-  performerSeedFromSearch,
-  performerSortFromSearch,
-  performerSourceFromSearch,
-  withPerformerModeParam,
-  withPerformerSeedParam,
-  withPerformerSortParams,
-  type PerformerSortDir,
-  type PerformerSortKey,
-  type PerformerSource,
+import type {
+  PerformerSortDir,
+  PerformerSortKey,
+  PerformerSource,
 } from "@/config/performer-route";
 import {
   defaultSortFor,
   randomSeed,
   sameSort,
-  sortAllowed,
-  sortFromSearch,
-  withSortParams,
   type SortDir,
   type SortKey,
 } from "@/config/sort";
-import { DISCOVER_PATH } from "@/constants";
-import { EXTRA_VIEWS, MODE_VIEWS, VIEWS } from "./views/nav";
+import { MODE_VIEWS, VIEWS } from "./views/nav";
+import {
+  applyAddress,
+  ENTITY_ROUTES,
+  ENTITY_VIEWS,
+  PAGED_VIEWS,
+  parseAddress,
+  pathForView,
+  routableView,
+  SORT_VIEWS,
+  viewHref,
+  type EntityKind,
+} from "./address";
 import { SceneFeedView } from "./views/scene-feed";
 import { OverviewView } from "./views/overview";
 import { PerfFilterView } from "./views/perf-panel";
@@ -231,284 +227,6 @@ function ViewHost(): unknown {
 /** The last location the page looked at, so the poller can tell it changed. */
 let locSeen: string | null = null;
 
-/** The scenes tab's URL modes, and the internal views they name. */
-const SCENE_MODES: Record<string, string> = {
-  subscribed: "subscribed",
-  newest: "newest",
-  trending: "trending",
-  cached: "cached",
-  search: "search",
-};
-
-/** `?mode=subscribed|newest|trending` -> the internal view; default subscribed. */
-function modeFromSearch(search: string): string {
-  const match = /[?&]mode=([a-z]+)/i.exec(search || "");
-  const mode = match ? String(match[1]).toLowerCase() : "";
-  return SCENE_MODES[mode] || "subscribed";
-}
-
-/** The internal view as the address names it. */
-function modeParam(view: string): string {
-  if (view === "trending" || view === "cached" || view === "search") {
-    return view;
-  }
-  return view === "newest" ? "newest" : "subscribed";
-}
-
-/** `/plugins/stashDiscoverLite/scenes` -> a scenes mode; the root -> `overview`. */
-export function viewFromPath(pathname: string): string | null {
-  // The deployment may carry a base path (`/stash`), so find the page's own
-  // segment rather than assuming the path starts with it.
-  const at = pathname.indexOf(DISCOVER_PATH);
-  const rest = at >= 0 ? pathname.slice(at + DISCOVER_PATH.length) : "";
-  const candidate = rest.replace(/^\/+/, "").split("/")[0] ?? "";
-  if (candidate === "performer") return "perfFilter";
-  if (candidate === "studio") return "studioFilter";
-  if (candidate === "tag") return "tagFilter";
-  if (!candidate) return "overview";
-  // The scenes tab names its mode in the query (`?mode=…`); there is no
-  // second address for the lists, and an old one is just unknown now.
-  if (candidate === "scenes") {
-    return modeFromSearch(String(window.location.search || ""));
-  }
-  return EXTRA_VIEWS[candidate] || VIEWS.some((entry) => entry.id === candidate)
-    ? candidate
-    : "overview";
-}
-
-/** `?endpoint=...` on a performer page: the source the card came from. */
-export function endpointFromSearch(search: string): string | null {
-  const match = /[?&]endpoint=([^&]+)/i.exec(search || "");
-  return match ? decodeURIComponent(match[1] ?? "") : null;
-}
-
-/** `/performer/<stash id>` -> the id; null when the path names no performer. */
-export function performerIdFromPath(pathname: string): string | null {
-  const at = pathname.indexOf(DISCOVER_PATH);
-  const rest = at >= 0 ? pathname.slice(at + DISCOVER_PATH.length) : "";
-  const parts = rest.replace(/^\/+/, "").split("/");
-  if (parts[0] !== "performer") return null;
-  const id = parts[1] ? decodeURIComponent(parts[1]) : "";
-  return id || null;
-}
-
-/** The performer page's tabs, in Stash's own naming (`/performers/<id>/<tab>`). */
-export const PERF_TABS = ["recent", "scenes", "costars"] as const;
-
-/** `/performer/<stash id>/<tab>` -> the tab; null when the path names none. */
-export function perfTabFromPath(pathname: string): string | null {
-  if (!performerIdFromPath(pathname)) return null;
-  const at = pathname.indexOf(DISCOVER_PATH);
-  const rest = at >= 0 ? pathname.slice(at + DISCOVER_PATH.length) : "";
-  const parts = rest.replace(/^\/+/, "").split("/");
-  const tab = parts[2] ? decodeURIComponent(parts[2]) : "";
-  return (PERF_TABS as readonly string[]).includes(tab) ? tab : null;
-}
-
-/** `/studio/<stash id>` -> the id; null when the path names no studio. */
-export function studioIdFromPath(pathname: string): string | null {
-  const at = pathname.indexOf(DISCOVER_PATH);
-  const rest = at >= 0 ? pathname.slice(at + DISCOVER_PATH.length) : "";
-  const parts = rest.replace(/^\/+/, "").split("/");
-  if (parts[0] !== "studio") return null;
-  const id = parts[1] ? decodeURIComponent(parts[1]) : "";
-  return id || null;
-}
-
-/** The studio page's tabs, the same two the performer page has. */
-export const STUDIO_TABS = ["recent", "scenes"] as const;
-
-/** `/studio/<stash id>/<tab>` -> the tab; null when the path names none. */
-export function studioTabFromPath(pathname: string): string | null {
-  if (!studioIdFromPath(pathname)) return null;
-  const at = pathname.indexOf(DISCOVER_PATH);
-  const rest = at >= 0 ? pathname.slice(at + DISCOVER_PATH.length) : "";
-  const parts = rest.replace(/^\/+/, "").split("/");
-  const tab = parts[2] ? decodeURIComponent(parts[2]) : "";
-  return (STUDIO_TABS as readonly string[]).includes(tab) ? tab : null;
-}
-
-/** `/tag/<stash id>` -> the id; null when the path names no tag. */
-export function tagIdFromPath(pathname: string): string | null {
-  const at = pathname.indexOf(DISCOVER_PATH);
-  const rest = at >= 0 ? pathname.slice(at + DISCOVER_PATH.length) : "";
-  const parts = rest.replace(/^\/+/, "").split("/");
-  if (parts[0] !== "tag") return null;
-  const id = parts[1] ? decodeURIComponent(parts[1]) : "";
-  return id || null;
-}
-
-/** The tag page's tabs, the same two the performer page has. */
-export const TAG_TABS = ["recent", "scenes"] as const;
-
-/** `/tag/<stash id>/<tab>` -> the tab; null when the path names none. */
-export function tagTabFromPath(pathname: string): string | null {
-  if (!tagIdFromPath(pathname)) return null;
-  const at = pathname.indexOf(DISCOVER_PATH);
-  const rest = at >= 0 ? pathname.slice(at + DISCOVER_PATH.length) : "";
-  const parts = rest.replace(/^\/+/, "").split("/");
-  const tab = parts[2] ? decodeURIComponent(parts[2]) : "";
-  return (TAG_TABS as readonly string[]).includes(tab) ? tab : null;
-}
-
-function routableView(view: string): boolean {
-  return (
-    (MODE_VIEWS as readonly string[]).includes(view) ||
-    !!EXTRA_VIEWS[view] ||
-    VIEWS.some((entry) => entry.id === view)
-  );
-}
-
-/** The views that read one window per page; the others page locally. */
-const PAGED_VIEWS = new Set(["subscribed", "newest", "trending", "cached"]);
-
-/**
- * The views whose address carries the list's page (`?p=`).
- *
- * Every list has one, however it pages: the scene-feed views read a window from
- * the store, and the entity pages slice a list they already hold. The number
- * lives in one place so the shell can write it back without erasing it, and
- * so a reload or a link opens the page the reader was on.
- */
-const ENTITY_VIEWS = new Set(["perfFilter", "studioFilter", "tagFilter"]);
-
-// The search pages the window it fetched locally, but the page still rides in
-// the address (`?p=`): a reload or a link opens the page the reader was on.
-const PAGE_VIEWS = new Set([
-  ...PAGED_VIEWS,
-  ...ENTITY_VIEWS,
-  "performers",
-  "search",
-]);
-
-/** The views whose address names a sort (every list, not overview/settings). */
-const SORT_VIEWS = new Set([...MODE_VIEWS, ...ENTITY_VIEWS]);
-
-/**
- * The views that carry the page-layer source in the address.
- *
- * The search is a question for one source, so its address names which one —
- * without it a deep link (or a source picked on the page) would fall back to
- * the settings' first source between typing a term and submitting it.
- */
-// Every view whose read is one source names it: the cached list reads the
-// selected source's stored rows too (its toolbar draws the same switch), so
-// dropping the parameter there left the address describing another list.
-const SOURCE_VIEWS = new Set([
-  "subscribed",
-  "newest",
-  "trending",
-  "cached",
-  "performers",
-  "search",
-]);
-
-/** The address a view is shown at, the page and the filters included. */
-
-export function pathForView(view: string): string {
-  // The performers view has its own mode/search/sort/page set; the scene
-  // filters below do not apply to it.
-  if (view === "performers") {
-    if (view !== _dp.view) return viewPath(view);
-    let performers = viewPath(view);
-    performers = withPerformerModeParam(performers, _dp.perfSource);
-    performers = withSearchParam(performers, _dp.search);
-    performers = withPerformerSortParams(
-      performers,
-      _dp.perfSort,
-      _dp.perfSortDir
-    );
-    performers = withPerformerSeedParam(performers, _dp.perfSeed);
-    // The release window, the scene state and the library are criteria now,
-    // so the address carries them as `c=` like every other filter.
-    performers = withCriteriaParams(performers, _dp.criteria);
-    performers = withPageParam(performers, _dp.page);
-    return withSourceParam(performers, _dp.sourceEndpoint);
-  }
-  // The window, the state and the cache scope are criteria (`c=`), written
-  // with the other criteria below.
-  const filtered = viewPath(view);
-  // The sort and the search name the list on screen; an address built for
-  // another view (a tab helper, a stale caller) must not borrow them, and a
-  // sort key that view does not offer is not written.
-  let base = filtered;
-  if (SORT_VIEWS.has(view) && view === _dp.view) {
-    base = withCriteriaParams(withSearchParam(base, _dp.search), _dp.criteria);
-    if (sortAllowed(view, _dp.sortKey)) {
-      base = withSortParams(
-        base,
-        { key: _dp.sortKey, dir: _dp.sortDir, seed: _dp.sortSeed },
-        defaultSortFor(view)
-      );
-    }
-  }
-  // The page-layer source belongs to the windowed views, which choose it on
-  // the page; an entity page names the source its card came from through
-  // `endpoint` in `viewPath`, so the two never mix. The page is every list's.
-  let target = base;
-  if (SOURCE_VIEWS.has(view)) {
-    target = withSourceParam(target, _dp.sourceEndpoint);
-  }
-  if (PAGE_VIEWS.has(view)) target = withPageParam(target, _dp.page);
-  return target;
-}
-
-/**
- * A view's clean address, for a link that has to be openable elsewhere.
- *
- * The page drops its filters when the view changes, so a link carries the
- * view alone; `appUrl` adds wherever Stash is mounted.
- */
-export function viewHref(view: string, search = ""): string {
-  const path = viewPath(view);
-  const query = String(search || "").replace(/^\?/, "");
-  return appUrl(query ? `${path}?${query}` : path);
-}
-
-/** The view's own address, before the page-layer parameters are added. */
-function viewPath(view: string): string {
-  if (view === "perfFilter") {
-    const group = _dp.perfGroup as
-      | { performer?: { stashId?: string } }
-      | null
-      | undefined;
-    const id = group?.performer?.stashId || _dp.perfId;
-    if (!id) return `${DISCOVER_PATH}/performers`;
-    // The tab is a path segment, as it is on Stash's own performer page.
-    const tab = _dp.perfTab ? `/${encodeURIComponent(_dp.perfTab)}` : "";
-    const suffix = _dp.perfEndpoint
-      ? `?endpoint=${encodeURIComponent(_dp.perfEndpoint)}`
-      : "";
-    return `${DISCOVER_PATH}/performer/${encodeURIComponent(id)}${tab}${suffix}`;
-  }
-  if (view === "studioFilter") {
-    const id = _dp.studioId;
-    if (!id) return `${DISCOVER_PATH}/performers`;
-    const tab = _dp.studioTab ? `/${encodeURIComponent(_dp.studioTab)}` : "";
-    const suffix = _dp.studioEndpoint
-      ? `?endpoint=${encodeURIComponent(_dp.studioEndpoint)}`
-      : "";
-    return `${DISCOVER_PATH}/studio/${encodeURIComponent(id)}${tab}${suffix}`;
-  }
-  if (view === "tagFilter") {
-    const id = _dp.tagId;
-    if (!id) return `${DISCOVER_PATH}/performers`;
-    const tab = _dp.tagTab ? `/${encodeURIComponent(_dp.tagTab)}` : "";
-    const suffix = _dp.tagEndpoint
-      ? `?endpoint=${encodeURIComponent(_dp.tagEndpoint)}`
-      : "";
-    return `${DISCOVER_PATH}/tag/${encodeURIComponent(id)}${tab}${suffix}`;
-  }
-  if (view === "scenes") {
-    return `${DISCOVER_PATH}/scenes?mode=${modeParam(_dp.scenesMode || "subscribed")}`;
-  }
-  if ((MODE_VIEWS as readonly string[]).includes(view)) {
-    return `${DISCOVER_PATH}/scenes?mode=${modeParam(view)}`;
-  }
-  if (!routableView(view) || view === "overview") return DISCOVER_PATH;
-  return `${DISCOVER_PATH}/${view}`;
-}
-
 /**
  * Drops the toolbars' page layers when the list on screen changes.
  *
@@ -552,136 +270,52 @@ function dropPageFilters(): boolean {
 }
 
 /**
- * Switches the performer page's tab and names it in the address.
+ * Switches one entity page's tab and names it in the address.
  *
- * Stash's own performer page does the same (`history.replace`, not push): the
+ * Stash's own detail pages do the same (`history.replace`, not push): the
  * back button leaves the page instead of stepping through its tabs.
  */
+function switchEntityTab(kind: EntityKind, tab: string): void {
+  const route = ENTITY_ROUTES[kind];
+  if (!route.tabs.includes(tab)) return;
+  if (_dp[route.tab] === tab) return;
+  _dp[route.tab] = tab;
+  // Another tab is another list: its pages and filters are not this one's.
+  _dp.page = 1;
+  dropPageFilters();
+  replaceAddress(pathForView(route.view));
+  notifyPage();
+}
+
 export function switchPerfTab(tab: string): void {
-  if (!(PERF_TABS as readonly string[]).includes(tab)) return;
-  if (_dp.perfTab === tab) return;
-  _dp.perfTab = tab;
-  // Another tab is another list: its pages are not this one's.
-  _dp.page = 1;
-  dropPageFilters();
-  try {
-    const target = pathForView("perfFilter");
-    if (router?.replace) {
-      router.replace(target);
-    } else {
-      window.history.replaceState({}, "", appUrl(target));
-    }
-  } catch {
-    /* a blocked history write still switches the tab on screen */
-  }
-  notifyPage();
+  switchEntityTab("performer", tab);
 }
 
-/**
- * Switches the studio page's tab and names it in the address, the way the
- * performer page does.
- */
 export function switchStudioTab(tab: string): void {
-  if (!(STUDIO_TABS as readonly string[]).includes(tab)) return;
-  if (_dp.studioTab === tab) return;
-  _dp.studioTab = tab;
-  _dp.page = 1;
-  dropPageFilters();
-  try {
-    const target = pathForView("studioFilter");
-    if (router?.replace) {
-      router.replace(target);
-    } else {
-      window.history.replaceState({}, "", appUrl(target));
-    }
-  } catch {
-    /* a blocked history write still switches the tab on screen */
-  }
-  notifyPage();
+  switchEntityTab("studio", tab);
 }
 
-/**
- * Switches the tag page's tab and names it in the address, the way the other
- * entity pages do.
- */
 export function switchTagTab(tab: string): void {
-  if (!(TAG_TABS as readonly string[]).includes(tab)) return;
-  if (_dp.tagTab === tab) return;
-  _dp.tagTab = tab;
-  _dp.page = 1;
-  dropPageFilters();
-  try {
-    const target = pathForView("tagFilter");
-    if (router?.replace) {
-      router.replace(target);
-    } else {
-      window.history.replaceState({}, "", appUrl(target));
-    }
-  } catch {
-    /* a blocked history write still switches the tab on screen */
-  }
-  notifyPage();
+  switchEntityTab("tag", tab);
 }
 
 /**
- * One-time page start, before the first render: persisted preferences back
- * into the state and the view the address names.
+ * One-time page start, before the first render: the address the page opened on
+ * and the view it names.
+ *
+ * Nothing is read here — the first layout effect asks for the view's datasets
+ * — so this only writes the state and remembers the location it applied. The
+ * criteria are read now rather than by a later effect, because a view's
+ * seeding effect could otherwise overwrite an address that already names a
+ * filter (a back step restoring `c=…`).
  */
-function beginPage(pathname: string): void {
+function startFromAddress(pathname: string, search: string): void {
   try {
-    _dp.perfId = performerIdFromPath(pathname || "");
-    _dp.perfTab = perfTabFromPath(pathname || "");
-    _dp.perfEndpoint = endpointFromSearch(String(window.location.search || ""));
-    _dp.studioId = studioIdFromPath(pathname || "");
-    _dp.studioTab = studioTabFromPath(pathname || "");
-    _dp.studioEndpoint = endpointFromSearch(
-      String(window.location.search || "")
-    );
-    _dp.tagId = tagIdFromPath(pathname || "");
-    _dp.tagTab = tagTabFromPath(pathname || "");
-    _dp.tagEndpoint = endpointFromSearch(String(window.location.search || ""));
-    _dp.sourceEndpoint = endpointFromSearch(
-      String(window.location.search || "")
-    );
-    _dp.view = viewFromPath(pathname || "") ?? "overview";
-    if ((MODE_VIEWS as readonly string[]).includes(_dp.view)) {
-      _dp.scenesMode = _dp.view;
-    }
-    // A list address may name the page it opens on (`?p=3`); the first read
-    // asks for that window, so nothing has to be applied afterwards.
-    _dp.page = PAGE_VIEWS.has(_dp.view)
-      ? (pageFromSearch(String(window.location.search || "")) ?? 1)
-      : 1;
-    const picked = sortFromSearch(String(window.location.search || ""));
-    const fallback = defaultSortFor(_dp.view);
-    const usable = picked && sortAllowed(_dp.view, picked.key) ? picked : null;
-    _dp.sortKey = usable?.key ?? fallback.key;
-    _dp.sortDir = usable?.dir ?? fallback.dir;
-    _dp.sortSeed = usable?.seed ?? 0;
-    _dp.search = searchFromSearch(String(window.location.search || "")) ?? "";
-    // The filter dialog's criteria are an address layer too. They are read
-    // here, before the first render, because the view's seeding effect runs
-    // before this page's own address sync: an empty list would let the saved
-    // defaults overwrite an address that already names a filter (a back step
-    // restoring `c=…`).
-    _dp.criteria = criteriaFromSearch(String(window.location.search || ""));
-    if (_dp.view === "performers") {
-      _dp.perfSource =
-        performerSourceFromSearch(String(window.location.search || "")) ??
-        DEFAULT_PERFORMER_SOURCE;
-      const performerSort = performerSortFromSearch(
-        String(window.location.search || "")
-      );
-      _dp.perfSort = performerSort?.key ?? "";
-      _dp.perfSortDir = performerSort?.dir ?? defaultPerformerDir(_dp.perfSort);
-      _dp.perfSeed =
-        _dp.perfSort === "random"
-          ? performerSeedFromSearch(String(window.location.search || ""))
-          : null;
-    }
-    locSeen =
-      String(window.location.pathname || "") +
-      String(window.location.search || "");
+    const address = parseAddress(pathname, search);
+    applyAddress(address);
+    _dp.view = address.view;
+    if (address.mode) _dp.scenesMode = address.mode;
+    locSeen = pathname + search;
   } catch {
     /* no location: the default view */
   }
@@ -1126,7 +760,7 @@ export function seedEntityCriteria(): void {
  * source knows it by, the query names the source.
  */
 export function openEntitySource(
-  kind: "performer" | "studio" | "tag",
+  kind: EntityKind,
   boxId: string,
   endpoint: string
 ): void {
@@ -1135,9 +769,10 @@ export function openEntitySource(
   // the same, so the header and the source switch keep their links while the
   // new source's profile and list load behind them. The old source's rows are
   // dropped — they are not this source's list.
+  const route = ENTITY_ROUTES[kind];
+  _dp[route.id] = boxId;
+  _dp[route.endpoint] = endpoint;
   if (kind === "performer") {
-    _dp.perfId = boxId;
-    _dp.perfEndpoint = endpoint;
     const group = _dp.perfGroup as {
       performer?: Record<string, unknown>;
       items?: unknown[];
@@ -1149,24 +784,12 @@ export function openEntitySource(
         items: [],
       };
     }
-  } else if (kind === "studio") {
-    _dp.studioId = boxId;
-    _dp.studioEndpoint = endpoint;
-  } else {
-    _dp.tagId = boxId;
-    _dp.tagEndpoint = endpoint;
   }
   // The address is the page's own: the tab, the criteria, the search, the
   // sort and the page ride with it, so switching the source keeps everything
   // the reader had chosen (a hand-built path dropped all of them and the
   // address sync then reset the list).
-  const view =
-    kind === "performer"
-      ? "perfFilter"
-      : kind === "studio"
-        ? "studioFilter"
-        : "tagFilter";
-  const path = pathForView(view);
+  const path = pathForView(route.view);
   try {
     if (router?.push) router.push(path);
     else window.history.pushState({}, "", appUrl(path));
@@ -1201,171 +824,103 @@ function reloadViewDataForFilter(): void {
 }
 
 /**
- * React Router changes only the search string when a nav badge links to a
- * view, so the page is not remounted; the entry polls this.
- */
-/** What applying an address's page-layer filters changed. */
-export interface AddressFilterChanges {
-  sourceChanged: boolean;
-  sortChanged: boolean;
-  searchChanged: boolean;
-  /** The filter dialog's criteria, in the address as `c=`. */
-  criteriaChanged: boolean;
-}
-
-/**
- * The page-layer filters an address names, applied to `_dp`.
+ * Applies the address on screen to the page.
  *
- * One implementation for both followers of the address — the router effect and
- * the polling fallback. They drifted once: the router path never read `cached`
- * or the list source, so going Back to an address that named them showed the
- * previous scope until a reload.
+ * One implementation for both followers — the host router's location and the
+ * polling fallback. They drifted once: the router path never read the cached
+ * list or the list source, so going Back to an address that named them showed
+ * the previous scope until a reload.
+ *
+ * The scalar layers go through `applyAddress`; this decides what they mean for
+ * the rows on screen — which lists have to be read again, and whether the view
+ * itself switched.
  */
-export function applyAddressFilters(
-  view: string,
-  search: string
-): AddressFilterChanges {
-  // The list's source. On an entity page the same `endpoint` parameter names
-  // the entity's own source, which the per-entity fields read as well.
-  const sourceEndpoint = endpointFromSearch(search);
-  const sourceChanged = sourceEndpoint !== _dp.sourceEndpoint;
-  _dp.sourceEndpoint = sourceEndpoint;
-
-  // The list's order is a page layer too (config/sort). An address that names
-  // none — another entity, another tab — opens in the view's own order.
-  const pickedSort = sortFromSearch(search);
-  const fallbackSort = defaultSortFor(view);
-  const sort =
-    pickedSort && sortAllowed(view, pickedSort.key) ? pickedSort : fallbackSort;
-  const sortChanged = !sameSort(
-    { key: _dp.sortKey, dir: _dp.sortDir, seed: _dp.sortSeed },
-    sort
-  );
-  _dp.sortKey = sort.key;
-  _dp.sortDir = sort.dir;
-  _dp.sortSeed = sort.seed ?? 0;
-
-  // The search is a page layer too. On the search mode it is the term the
-  // window was asked for, so a new one (Back, Forward, an edited link) is a
-  // new read — the view watches `searchRun`.
-  const query = searchFromSearch(search) ?? "";
-  const searchChanged = query !== _dp.search;
-  _dp.search = query;
-  if (searchChanged && view === "search" && query) _dp.searchRun += 1;
-
-  // The filter dialog's criteria are a page layer as well: an address that
-  // names none (another view, a back step) is a list without them.
-  const criteria = criteriaFromSearch(search);
-  const criteriaChanged =
-    criteria.length !== _dp.criteria.length ||
-    criteria.some(
-      (value: string, index: number) => value !== _dp.criteria[index]
-    );
-  _dp.criteria = criteria;
-
-  return {
-    sourceChanged,
-    sortChanged,
-    searchChanged,
-    criteriaChanged,
-  };
-}
-
-export function syncViewFromLocation(): void {
-  let where = "";
-  try {
-    where =
-      String(window.location.pathname || "") +
-      String(window.location.search || "");
-  } catch {
-    return;
-  }
-  if (where === locSeen) return;
-  locSeen = where;
-  const pathname = String(window.location.pathname || "");
-  const view = viewFromPath(pathname);
-  if (!view) return;
-  // A tab link is a path of its own: only the tab changed, and the view is
-  // already on screen, so it is a repaint rather than a switch.
-  const tab = perfTabFromPath(pathname);
-  const tabChanged = tab !== _dp.perfTab;
-  _dp.perfTab = tab;
-  const studioTab = studioTabFromPath(pathname);
-  const studioTabChanged = studioTab !== _dp.studioTab;
-  _dp.studioTab = studioTab;
-  const tagTab = tagTabFromPath(pathname);
-  const tagTabChanged = tagTab !== _dp.tagTab;
-  _dp.tagTab = tagTab;
-  _dp.perfEndpoint = endpointFromSearch(String(window.location.search || ""));
-  _dp.studioEndpoint = endpointFromSearch(String(window.location.search || ""));
-  _dp.tagEndpoint = endpointFromSearch(String(window.location.search || ""));
-  const search = String(window.location.search || "");
-  const filters = applyAddressFilters(view, search);
-  // The performers view's mode and sort are page layers of their own.
-  let performerChanged = false;
-  if (view === "performers") {
-    const mode =
-      performerSourceFromSearch(String(window.location.search || "")) ??
-      DEFAULT_PERFORMER_SOURCE;
-    const performerSort = performerSortFromSearch(
-      String(window.location.search || "")
-    );
-    const key = performerSort?.key ?? "";
-    const dir = performerSort?.dir ?? defaultPerformerDir(key);
-    performerChanged =
-      mode !== _dp.perfSource ||
-      key !== _dp.perfSort ||
-      dir !== _dp.perfSortDir;
-    _dp.perfSource = mode;
-    _dp.perfSort = key;
-    _dp.perfSortDir = dir;
-  }
-  _dp.perfId = performerIdFromPath(pathname);
-  _dp.studioId = studioIdFromPath(pathname);
-  _dp.tagId = tagIdFromPath(pathname);
-  // The address may name another page of the same list (back/forward, an
-  // edited link): that is a new window, not a repaint.
-  const page = PAGE_VIEWS.has(view)
-    ? (pageFromSearch(String(window.location.search || "")) ?? 1)
-    : 1;
-  const pageChanged = page !== _dp.page;
-  if (_dp.view === view) {
-    if (pageChanged) _dp.page = page;
-    // A windowed list has to read the page it moved to; a local slice does
-    // not — the view draws the page the state now names.
+function followAddress(pathname: string, search: string): void {
+  const address = parseAddress(pathname, search);
+  const changes = applyAddress(address);
+  const sameEntity =
+    changes.samePerformer && changes.sameStudio && changes.sameTag;
+  if (!changes.viewChanged && sameEntity) {
     if (
-      filters.sourceChanged ||
-      filters.sortChanged ||
-      filters.searchChanged ||
-      filters.criteriaChanged ||
-      performerChanged ||
-      (pageChanged && PAGED_VIEWS.has(view))
+      changes.sourceChanged ||
+      changes.sortChanged ||
+      changes.searchChanged ||
+      // The performers list is ordered and paged by the store: a new mode,
+      // sort or filter is a new read, not a repaint.
+      changes.performerChanged ||
+      // The filter dialog's criteria are a read as well: the store applies
+      // them, so a back step or an edited link re-reads the list.
+      changes.criteriaChanged ||
+      (changes.pageChanged && PAGED_VIEWS.has(address.view))
     ) {
       // An entity page keeps its datasets: switching its tab re-applies the
-      // address's own `endpoint`, and clearing the subscription dataset here blanked the page
-      // (its header reads it) on every tab switch on a source-only performer.
+      // address's own `endpoint`, and clearing the subscription dataset here
+      // blanked the page (its header reads it) on every tab switch on a
+      // source-only performer.
       reloadViewDataForFilter();
     }
     if (
-      tabChanged ||
-      studioTabChanged ||
-      tagTabChanged ||
-      filters.sortChanged ||
-      filters.searchChanged ||
-      filters.criteriaChanged ||
-      performerChanged ||
-      pageChanged ||
-      filters.sourceChanged
+      changes.tabChanged ||
+      changes.sourceChanged ||
+      changes.sortChanged ||
+      changes.searchChanged ||
+      changes.performerChanged ||
+      changes.criteriaChanged ||
+      changes.pageChanged
     ) {
       notifyPage();
     }
     return;
   }
-  _dp.view = view;
-  if ((MODE_VIEWS as readonly string[]).includes(view)) _dp.scenesMode = view;
-  _dp.page = page;
-  ensureViewData(view, false);
+  _dp.view = address.view;
+  if (address.mode) _dp.scenesMode = address.mode;
+  if (changes.resetPerformerGroup) _dp.perfGroup = null;
+  ensureViewData(address.view, false);
   notifyPage();
+}
+
+/**
+ * Follows the address on screen.
+ *
+ * A host router hands the page its location as a prop and the page reacts to
+ * that; older Stash builds expose no router hooks, so the page polls the
+ * window instead (what it always did). Both end in `followAddress`.
+ */
+function useAddressSync(location?: {
+  pathname?: string;
+  search?: string;
+}): void {
+  const pathname = location?.pathname;
+  const search = location?.search;
+  React.useEffect(() => {
+    if (pathname === undefined) return;
+    followAddress(pathname, String(search || ""));
+  }, [pathname, search]);
+  const polling = !location;
+  React.useEffect(() => {
+    if (!polling) return;
+    const id = setInterval(syncViewFromLocation, 1000);
+    return () => clearInterval(id);
+  }, [polling]);
+}
+
+/**
+ * The polling fallback: the window's location has changed (a nav badge linked
+ * to a view, Back was pressed). The page is not remounted, so it follows here.
+ */
+export function syncViewFromLocation(): void {
+  let pathname = "";
+  let search = "";
+  try {
+    pathname = String(window.location.pathname || "");
+    search = String(window.location.search || "");
+  } catch {
+    return;
+  }
+  const where = pathname + search;
+  if (where === locSeen) return;
+  locSeen = where;
+  followAddress(pathname, search);
 }
 
 export interface PageRouteProps {
@@ -1376,8 +931,9 @@ export interface PageRouteProps {
 export function Page(props: PageRouteProps = {}): unknown {
   usePageVersion();
   const [started] = React.useState(() => {
-    beginPage(
-      props.location?.pathname ?? String(window.location.pathname || "")
+    startFromAddress(
+      props.location?.pathname ?? String(window.location.pathname || ""),
+      props.location?.search ?? String(window.location.search || "")
     );
     return true;
   });
@@ -1385,8 +941,6 @@ export function Page(props: PageRouteProps = {}): unknown {
 
   // The route shell hands in the host router. It is the only writer of the
   // address; the page follows its location instead of polling the window.
-  const locationPath = props.location?.pathname;
-  const locationSearch = props.location?.search;
   React.useEffect(() => {
     router = props.history ?? null;
     return () => {
@@ -1406,118 +960,8 @@ export function Page(props: PageRouteProps = {}): unknown {
     }
   }, []);
 
-  React.useEffect(() => {
-    if (locationPath === undefined) return;
-    const view = viewFromPath(locationPath);
-    const id = performerIdFromPath(locationPath);
-    _dp.perfEndpoint = endpointFromSearch(String(locationSearch || ""));
-    const samePerformer =
-      (id || null) === (_dp.perfId || null) ||
-      !!(
-        id &&
-        (_dp.perfGroup as { performer?: { stashId?: string } } | null)
-          ?.performer?.stashId === id
-      );
-    _dp.perfId = id;
-    // A tab link changes only the last path segment; the view stays put.
-    const tab = perfTabFromPath(locationPath);
-    const tabChanged = tab !== _dp.perfTab;
-    _dp.perfTab = tab;
-    // The studio page keeps its own id, source and tab, the same way.
-    const studioId = studioIdFromPath(locationPath);
-    const sameStudio = (studioId || null) === (_dp.studioId || null);
-    _dp.studioId = studioId;
-    _dp.studioEndpoint = endpointFromSearch(String(locationSearch || ""));
-    const studioTab = studioTabFromPath(locationPath);
-    const studioTabChanged = studioTab !== _dp.studioTab;
-    _dp.studioTab = studioTab;
-    // The tag page keeps its own id, source and tab in the same way.
-    const tagId = tagIdFromPath(locationPath);
-    const sameTag = (tagId || null) === (_dp.tagId || null);
-    _dp.tagId = tagId;
-    _dp.tagEndpoint = endpointFromSearch(String(locationSearch || ""));
-    const tagTab = tagTabFromPath(locationPath);
-    const tagTabChanged = tagTab !== _dp.tagTab;
-    _dp.tagTab = tagTab;
-    if (!view) return;
-    const filters = applyAddressFilters(view, String(locationSearch || ""));
-    let performerChanged = false;
-    if (view === "performers") {
-      const mode =
-        performerSourceFromSearch(String(locationSearch || "")) ??
-        DEFAULT_PERFORMER_SOURCE;
-      const performerSort = performerSortFromSearch(
-        String(locationSearch || "")
-      );
-      const key = performerSort?.key ?? "";
-      const dir = performerSort?.dir ?? defaultPerformerDir(key);
-      performerChanged =
-        mode !== _dp.perfSource ||
-        key !== _dp.perfSort ||
-        dir !== _dp.perfSortDir;
-      _dp.perfSource = mode;
-      _dp.perfSort = key;
-      _dp.perfSortDir = dir;
-    }
-    // A list address may name another page (back/forward, an edited link).
-    const page = PAGE_VIEWS.has(view)
-      ? (pageFromSearch(String(locationSearch || "")) ?? 1)
-      : 1;
-    const pageChanged = page !== _dp.page;
-    if (view === _dp.view && samePerformer && sameStudio && sameTag) {
-      if (pageChanged) _dp.page = page;
-      if (
-        filters.sourceChanged ||
-        filters.sortChanged ||
-        filters.searchChanged ||
-        // The performers list is ordered and paged by the store: a new mode,
-        // sort or filter is a new read, not a repaint.
-        performerChanged ||
-        // The filter dialog's criteria are a read as well: the store applies
-        // them, so a back step or an edited link re-reads the list.
-        filters.criteriaChanged ||
-        (pageChanged && PAGED_VIEWS.has(view))
-      ) {
-        // An entity page keeps its datasets: switching its tab re-applies the
-        // address's own `endpoint`, and clearing the subscription dataset here blanked the
-        // page (its header reads it) on every tab switch on a source-only
-        // performer.
-        reloadViewDataForFilter();
-      }
-      if (
-        tabChanged ||
-        studioTabChanged ||
-        tagTabChanged ||
-        filters.sourceChanged ||
-        filters.sortChanged ||
-        filters.searchChanged ||
-        performerChanged ||
-        filters.criteriaChanged ||
-        pageChanged
-      ) {
-        notifyPage();
-      }
-      return;
-    }
-    _dp.view = view;
-    _dp.page = page;
-    if (view === "perfFilter" && id) {
-      const current = _dp.perfGroup as {
-        performer?: { stashId?: string };
-      } | null;
-      if (current?.performer?.stashId !== id) _dp.perfGroup = null;
-    }
-    ensureViewData(view, false);
-    notifyPage();
-  }, [locationPath, locationSearch]);
-
-  // Older Stash builds may not expose the router hooks; fall back to watching
-  // the window, which is what this page did before.
-  React.useEffect(() => {
-    if (props.location) return;
-    const id = setInterval(syncViewFromLocation, 1000);
-    return () => clearInterval(id);
-  }, [props.location]);
+  // The host router's location, or the window when there is none.
+  useAddressSync(props.location);
 
   React.useLayoutEffect(() => {
     // Measured after mount, so the sticky offset uses a laid-out Stash header.

@@ -258,9 +258,11 @@ share belongs in `ui/`. `features/filter` is the one shared feature — its
 performer side draws the entity feature's criterion editors, which `ui/` may
 not import, so every list that filters imports it instead of keeping a copy.
 
-`src/features/discover/` splits in two: `views/` compose a page (a view's
-draft, its data keys, its modules), `ui/` holds that page's own parts. The
-same split applies to `tab/`.
+`src/features/discover/` splits in three: `views/` compose a page (a view's
+draft, its data keys, its modules), `ui/` holds that page's own parts, and
+`address/` reads, applies and builds the page's URL — one record that the
+host router and the window poll both follow. The same split applies to `tab/`
+(apart from the address, which only Discover has).
 
 ### The back end, bottom up
 

@@ -1,0 +1,121 @@
+/**
+ * Writes one parsed address into `pageState`, and says what changed.
+ *
+ * The caller owns the consequences: which lists have to be read again, and
+ * whether the view itself switched. Keeping the flags here is what lets the
+ * router's effect and the polling fallback share one implementation — they
+ * used to drift because each compared the old state by hand.
+ */
+import { sameSort } from "@/config/sort";
+import { pageState as _dp } from "../state";
+import type { Address } from "./read";
+
+export interface AddressChanges {
+  /** The address names another view; the caller switches and reads it. */
+  viewChanged: boolean;
+  pageChanged: boolean;
+  sourceChanged: boolean;
+  sortChanged: boolean;
+  searchChanged: boolean;
+  criteriaChanged: boolean;
+  /** The performers view's own list, sort or seed. */
+  performerChanged: boolean;
+  /** Any entity page's tab switched (another tab is another list). */
+  tabChanged: boolean;
+  /** The address's performer is the one on screen (by id or by group). */
+  samePerformer: boolean;
+  sameStudio: boolean;
+  sameTag: boolean;
+  /** The address names a different performer than the group on screen. */
+  resetPerformerGroup: boolean;
+}
+
+export function applyAddress(address: Address): AddressChanges {
+  const group = _dp.perfGroup as {
+    performer?: { stashId?: string };
+  } | null;
+
+  const viewChanged = address.view !== _dp.view;
+  const pageChanged = address.page !== _dp.page;
+  const sourceChanged = address.source !== _dp.sourceEndpoint;
+  const sortChanged = !sameSort(
+    { key: _dp.sortKey, dir: _dp.sortDir, seed: _dp.sortSeed },
+    address.sort
+  );
+  const searchChanged = address.query !== _dp.search;
+  const criteriaChanged =
+    address.criteria.length !== _dp.criteria.length ||
+    address.criteria.some(
+      (value: string, index: number) => value !== _dp.criteria[index]
+    );
+
+  const samePerformer =
+    (address.performer.id || null) === (_dp.perfId || null) ||
+    !!(
+      address.performer.id && group?.performer?.stashId === address.performer.id
+    );
+  const sameStudio = (address.studio.id || null) === (_dp.studioId || null);
+  const sameTag = (address.tag.id || null) === (_dp.tagId || null);
+  const tabChanged =
+    address.performer.tab !== _dp.perfTab ||
+    address.studio.tab !== _dp.studioTab ||
+    address.tag.tab !== _dp.tagTab;
+  // Entering a performer's page from elsewhere: the group painted on screen
+  // belongs to another performer, so the header must stop drawing it.
+  const resetPerformerGroup =
+    address.view === "perfFilter" &&
+    !!address.performer.id &&
+    group?.performer?.stashId !== address.performer.id;
+
+  _dp.sourceEndpoint = address.source;
+  _dp.sortKey = address.sort.key;
+  _dp.sortDir = address.sort.dir;
+  _dp.sortSeed = address.sort.seed;
+  _dp.search = address.query;
+  if (searchChanged && address.view === "search" && address.query) {
+    // The search mode reads nothing on its own: a term from the address is
+    // the one read it must run, and the view watches this counter.
+    _dp.searchRun += 1;
+  }
+  _dp.criteria = address.criteria;
+  _dp.page = address.page;
+
+  _dp.perfId = address.performer.id;
+  _dp.perfTab = address.performer.tab;
+  _dp.perfEndpoint = address.performer.endpoint;
+  _dp.studioId = address.studio.id;
+  _dp.studioTab = address.studio.tab;
+  _dp.studioEndpoint = address.studio.endpoint;
+  _dp.tagId = address.tag.id;
+  _dp.tagTab = address.tag.tab;
+  _dp.tagEndpoint = address.tag.endpoint;
+
+  let performerChanged = false;
+  if (address.performers) {
+    const next = address.performers;
+    performerChanged =
+      next.source !== _dp.perfSource ||
+      next.sort !== _dp.perfSort ||
+      next.dir !== _dp.perfSortDir ||
+      next.seed !== _dp.perfSeed;
+    _dp.perfSource = next.source;
+    _dp.perfSort = next.sort;
+    _dp.perfSortDir = next.dir;
+    _dp.perfSeed = next.seed;
+  }
+
+  return {
+    viewChanged,
+    pageChanged,
+    sourceChanged,
+    sortChanged,
+    searchChanged,
+    criteriaChanged,
+    performerChanged,
+    tabChanged,
+    samePerformer,
+    sameStudio,
+    sameTag,
+    resetPerformerGroup,
+  };
+}

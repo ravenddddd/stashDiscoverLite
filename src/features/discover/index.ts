@@ -43,8 +43,8 @@ import {
   switchStudioTab,
   switchTagTab,
   switchView,
-  viewHref,
 } from "./page";
+import { viewHref } from "./address";
 
 /** The scene dialog's page edges: the registry every surface registers with. */
 export {
