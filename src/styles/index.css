@@ -2487,22 +2487,6 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 .sdl-dp-control { display: flex; flex-direction: column; }
 /* A picker row that carries a cover and the muted lines Stash's own group
    select shows: the geometry follows it (89×50 cover, 4.1rem of details). */
-.sdl-msv-option { display: block; }
-.sdl-msv-row { display: flex; align-items: center; width: 100%; }
-.sdl-msv-image {
-  background-color: var(--sdl-card-2);
-  margin-right: 0.4em; max-height: 50px; max-width: 89px;
-  object-fit: contain; object-position: center;
-}
-.sdl-msv-details {
-  display: flex; flex-direction: column; justify-content: flex-start;
-  max-height: 4.1rem; overflow: hidden;
-}
-.sdl-msv-title { white-space: pre-wrap; word-break: break-all; }
-.sdl-msv-sub {
-  color: var(--sdl-muted); font-size: 0.9rem;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
 .sdl-dp-toggles { display: flex; gap: 14px; }
 .sdl-dp-toggles label { display: flex; align-items: center; gap: 7px; margin: 0; }
 .sdl-dp-mapping {

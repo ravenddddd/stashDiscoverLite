@@ -121,20 +121,20 @@ export function MultiSelect(props: {
           return React.createElement(NativeOption, {
             ...optionProps,
             children: (
-              <span className="sdl-msv-option">
-                <span className="sdl-msv-row">
+              <span className="group-select-option">
+                <span className="group-select-row">
                   {option.image ? (
                     <img
-                      className="sdl-msv-image"
+                      className="group-select-image"
                       src={option.image}
                       loading="lazy"
                       alt=""
                     />
                   ) : null}
-                  <span className="sdl-msv-details">
-                    <span className="sdl-msv-title">{option.label}</span>
+                  <span className="group-select-details">
+                    <span className="group-select-title">{option.label}</span>
                     {(option.details ?? []).map((line, index) => (
-                      <span className="sdl-msv-sub" key={index}>
+                      <span className="group-select-date" key={index}>
                         {line}
                       </span>
                     ))}

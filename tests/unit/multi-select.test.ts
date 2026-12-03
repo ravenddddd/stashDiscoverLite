@@ -106,10 +106,12 @@ describe("the multi-value picker", () => {
     ]);
     const row = container.querySelector(".shipped-option");
     expect(row).not.toBeNull();
-    const image = row?.querySelector(".sdl-msv-image");
+    const image = row?.querySelector(".group-select-image");
     expect(image?.getAttribute("src")).toBe("/group/1/image");
-    expect(row?.querySelector(".sdl-msv-title")?.textContent).toBe("Group One");
-    const subs = [...(row?.querySelectorAll(".sdl-msv-sub") ?? [])].map(
+    expect(row?.querySelector(".group-select-title")?.textContent).toBe(
+      "Group One"
+    );
+    const subs = [...(row?.querySelectorAll(".group-select-date") ?? [])].map(
       (node) => node.textContent
     );
     expect(subs).toEqual(["Studio A", "2024-01-02"]);
@@ -117,7 +119,7 @@ describe("the multi-value picker", () => {
 
   it("leaves a plain option's row alone", () => {
     const container = mount([{ id: "t1", name: "Tag One" }]);
-    expect(container.querySelector(".sdl-msv-option")).toBeNull();
+    expect(container.querySelector(".group-select-option")).toBeNull();
     expect(container.textContent).toContain("Tag One");
   });
 
