@@ -96,6 +96,18 @@ describe("missingTotal", () => {
     expect(missingTotal()).toBe(10);
   });
 
+  it("caps the reach at what the on-demand walk can store", () => {
+    // The source lists 3000, but the entity stream may store twenty source
+    // pages: offering the rest sends the reader to empty pages.
+    sessionState.tabOwnedKnown = true;
+    sessionState.tabTotal = 3000;
+    sessionState.tabOwned = 0;
+    sessionState.filteredCount = 100;
+    sessionState.tabStored = 100;
+    sessionState.tabReach = 2000;
+    expect(missingTotal()).toBe(2000);
+  });
+
   it("does not promise rows the store can never answer", () => {
     // The source lists 1194 and the library owns 96, so 1098 are missing —
     // but the store already holds all but 31 of the source's rows, and only

@@ -222,6 +222,8 @@ function applyPage(
   const storedRows = Number(result.rows);
   _state.tabStored =
     Number.isFinite(storedRows) && storedRows > 0 ? storedRows : result.stored;
+  // The quick paint does not vouch for the walk's reach; the fresh read does.
+  if (!quick) _state.tabReach = result.reach;
   // The read mode the pager's reach follows: a store-only list never asks
   // the source, so its reach is the rows this read matched.
   _state.tabStoreOnly = storeOnly;
@@ -372,6 +374,11 @@ export function missingTotal(): number {
       _state.tabTotal - (Number(_state.tabStored) || 0)
     );
     base = Math.min(reach, _state.filteredCount + unstored);
+  }
+  // An on-demand walk can only store so many source pages; promising the
+  // source's whole count past that sends the reader to empty pages.
+  if (typeof _state.tabReach === "number" && _state.tabReach > 0) {
+    base = Math.min(base, Math.max(_state.tabReach, _state.filteredCount));
   }
   // A read past the end proved where this list stops; keep the reach there
   // until the tab is opened again.

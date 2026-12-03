@@ -562,10 +562,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             conn, endpoint, kind.split(":", 1)[1], target_ids
         )
         known_total = int(final.get("total") or 0)
-        if (
-            (known_total > 0 and entity_rows >= known_total)
-            or int(final.get("pages") or 0) >= streams.max_pages(key)
-        ):
+        if known_total > 0 and entity_rows >= known_total:
             ended = True
 
     # A ranking page can be empty because the filters took the stored ranks
@@ -696,6 +693,19 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         )
         known_total = int(state.get("total") or 0)
         complete = known_total > 0 and rows >= known_total
+    # What an on-demand entity read can still reach: rows already held plus
+    # the source pages its walk may still add. The source's total can be far
+    # larger than the stream may store, and promising those pages sends the
+    # reader to empty ones.
+    reach = None
+    if kind.startswith("entity:"):
+        held = int(rows or 0)
+        remaining = max(
+            0, streams.max_pages(key) - int(state.get("pages") or 0)
+        )
+        allowance = held + remaining * PAGE
+        known_total = int(state.get("total") or 0)
+        reach = min(known_total, allowance) if known_total > 0 else allowance
     result = {
         "endpoint": endpoint,
         "stream": key,
@@ -728,6 +738,9 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         # Rows stored for this entity, with no filter: what "complete" is
         # judged by, and what the index byline names. Null for the view lists.
         "rows": rows,
+        # How far an on-demand entity read can reach, rows: held plus what
+        # the remaining page budget may add. Null for the view lists.
+        "reach": reach,
         "fetched_at": int(state.get("fetched_at") or 0),
         "complete": complete,
         # The source's own answer: there is no row past this list's end. A

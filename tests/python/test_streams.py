@@ -1137,6 +1137,32 @@ class StreamTest(unittest.TestCase):
         self.assertNotEqual(source.calls, [])
         self.assertEqual(len(result["scenes"]), 40)
 
+    def test_an_entity_read_reports_the_walk_budget_as_its_reach(self):
+        key = "entity:performer:p1"
+        source = FakeSource(total=3000, performers=lambda index: ["p1"])
+
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "offset": 0, "limit": 40},
+            source,
+        )
+
+        # One source page stored (100 rows) and nineteen pages of budget.
+        self.assertEqual(result["reach"], 2000)
+        self.assertFalse(result["ended"])
+
+    def test_the_page_budget_is_not_the_source_saying_the_list_ends(self):
+        key = "entity:performer:p1"
+        source = FakeSource(total=3000, performers=lambda index: ["p1"])
+
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "offset": 2000, "limit": 40},
+            source,
+        )
+
+        self.assertEqual(result["scenes"], [])
+        self.assertFalse(result["ended"])
+        self.assertLess(self.state(key)["pages"], 20)
+
     def test_a_decision_view_never_walks_the_source(self):
         key = "entity:performer:p1"
         source = FakeSource(total=500, performers=lambda index: ["p1"])

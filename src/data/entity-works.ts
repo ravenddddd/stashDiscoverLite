@@ -46,6 +46,8 @@ export interface EntityWorksPage {
   releasedTotal: number | null;
   /** Rows the stored pages hold. */
   stored: number;
+  /** How far the on-demand entity walk can reach, in rows. */
+  reach: number | null;
   /** Source pages stored so far, and whether they cover the list. */
   pages: number;
   complete: boolean;
@@ -155,6 +157,7 @@ function pageFromStream(
     releasedTotal:
       typeof result?.released_total === "number" ? result.released_total : null,
     stored: typeof result?.stored === "number" ? result.stored : 0,
+    reach: typeof result?.reach === "number" ? result.reach : null,
     pages: result?.pages ?? 0,
     complete: result?.complete === true,
     rows: typeof result?.rows === "number" ? result.rows : 0,
@@ -195,6 +198,7 @@ export async function loadStoredWorksPage(
     total: count,
     releasedTotal: null,
     stored: count,
+    reach: count,
     pages: 0,
     complete: true,
     rows: count,
@@ -228,6 +232,7 @@ export async function loadCoStarsPage(
     total: count,
     releasedTotal: null,
     stored: count,
+    reach: count,
     pages: 0,
     complete: true,
     rows: count,

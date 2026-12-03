@@ -30,7 +30,12 @@ import {
 } from "@/config/performer-filter";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { pageActions } from "../context";
-import { pageSize, pageState as state, setPageSize } from "../state";
+import {
+  MAX_STREAM_PAGE_SIZE,
+  pageSize,
+  pageState as state,
+  setPageSize,
+} from "../state";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
 import { PerformerFilterButtons } from "@/ui/performer-filter-buttons";
@@ -263,7 +268,7 @@ export function PerformersView(): unknown {
   // afterwards must not bring the default back on the next render. A view
   // switch remounts the page, which is a new visit and seeds again.
   const defaultsSeeded = React.useRef(false);
-  const perPage = pageSize();
+  const perPage = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);
   const settings = usePluginSettings();
   // The saved answers a list that names no criteria opens with; the criteria
   // are the list's truth (see `scene-criteria`).

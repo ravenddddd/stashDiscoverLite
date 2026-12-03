@@ -16,6 +16,9 @@ import type { EntityWorkItem } from "@/data/entity-works";
  * tab is re-created on navigation, and re-reading would lose the page state.
  */
 
+/** The most rows one stream read asks for; the backend clamps to this. */
+export const MAX_PAGE_SIZE = 500;
+
 export type EntityType = "performer" | "studio" | "tag";
 export type SortDirection = "ASC" | "DESC";
 export type ViewState =
@@ -105,6 +108,8 @@ export interface SessionState {
   tabStoredWhole: boolean;
   /** Rows the stored source pages hold: how far the pager may jump. */
   tabStored: number;
+  /** How far the on-demand walk can reach, in rows (null: unknown). */
+  tabReach: number | null;
   /**
    * The last read answered from the store only (a search, criteria, the
    * cache switch or a stored-rows sort): the source's count says nothing
@@ -159,6 +164,7 @@ export const sessionState: SessionState = {
   tabCeiling: null,
   tabStoredWhole: false,
   tabStored: 0,
+  tabReach: null,
   tabStoreOnly: false,
   pageLoading: false,
   refreshing: false,

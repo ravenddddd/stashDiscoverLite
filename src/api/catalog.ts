@@ -141,6 +141,11 @@ export interface CatalogStreamResult {
   /** Rows those pages hold — the range the pager may jump within. */
   stored: number;
   /**
+   * Entity reads: how far the on-demand walk can reach, in rows — held plus
+   * the remaining page budget. Null for the view lists.
+   */
+  reach?: number | null;
+  /**
    * Ranking reads only: the rows the request's filters (missing, released,
    * decision) leave in the stored ranking. A trend page's `count` is the
    * page's own length, so a decision view's size is read from here.

@@ -50,7 +50,10 @@ import { runPluginTask, scanScope, catalogLatest } from "@/api/catalog";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { toast } from "@/ui/toast";
 import { useSelection } from "@/features/tab/selection";
-import { sessionState as _state } from "@/features/tab/state/session";
+import {
+  MAX_PAGE_SIZE,
+  sessionState as _state,
+} from "@/features/tab/state/session";
 import {
   discoverPageUrl,
   discoverPathBase,
@@ -481,7 +484,10 @@ async function queuePageRead(page: number): Promise<void> {
 
 /** Change the page size, returning to the first page. */
 export async function changePerPage(newPerPage: number): Promise<void> {
-  _state.perPage = newPerPage;
+  _state.perPage = Math.min(
+    Math.max(1, Math.trunc(newPerPage) || 1),
+    MAX_PAGE_SIZE
+  );
   _state.currentPage = 1;
   syncPageUrl();
   await queuePageRead(1);
@@ -633,7 +639,9 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
   const page = filterToPage(next);
   _state.criteria = page.criteria;
   _state.searchQuery = page.search;
-  if (page.perPage > 0) _state.perPage = page.perPage;
+  if (page.perPage > 0) {
+    _state.perPage = Math.min(page.perPage, MAX_PAGE_SIZE);
+  }
   // The toolbar draws the three choices back off the criteria; the criteria
   // stay the request's source of truth (see `tabCriteria`).
   const film = filterFromPage(
