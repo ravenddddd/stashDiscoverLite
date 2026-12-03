@@ -1076,6 +1076,122 @@ class StreamTest(unittest.TestCase):
         self.assertTrue(result["complete"])
         self.assertEqual(self.state(key)["head_id"], "s0000")
 
+    def seed_entity_rows(self, key, count, total=500, pages=1):
+        from backend.store import streams
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            catalog.upsert(
+                conn,
+                {
+                    "endpoint": ENDPOINT,
+                    "scenes": [
+                        {
+                            **make_scene(index),
+                            "performers": [{"id": "p1", "name": "p1"}],
+                        }
+                        for index in range(count)
+                    ],
+                },
+                "",
+            )
+            streams.save(
+                conn,
+                ENDPOINT,
+                key,
+                pages=pages,
+                total=total,
+                fetched_at=db.now_ms(),
+            )
+        finally:
+            conn.close()
+
+    def test_an_entity_page_covered_by_the_store_skips_the_source(self):
+        # Sync and other entity streams share the catalog; the tab can have
+        # hundreds of local rows while its own stream_state says one page.
+        key = "entity:performer:p1"
+        source = FakeSource(total=500, performers=lambda index: ["p1"])
+        self.seed_entity_rows(key, 300)
+        source.calls = []
+
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "offset": 80, "limit": 40},
+            source,
+        )
+
+        self.assertEqual(source.calls, [])
+        self.assertEqual(len(result["scenes"]), 40)
+        self.assertEqual(self.state(key)["pages"], 1)
+
+    def test_an_entity_page_beyond_the_stored_rows_still_walks(self):
+        key = "entity:performer:p1"
+        source = FakeSource(total=500, performers=lambda index: ["p1"])
+        self.seed_entity_rows(key, 300)
+        source.calls = []
+
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "offset": 280, "limit": 40},
+            source,
+        )
+
+        self.assertNotEqual(source.calls, [])
+        self.assertEqual(len(result["scenes"]), 40)
+
+    def test_a_decision_view_never_walks_the_source(self):
+        key = "entity:performer:p1"
+        source = FakeSource(total=500, performers=lambda index: ["p1"])
+        self.seed_entity_rows(key, 100)
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            conn.executemany(
+                "INSERT INTO decisions(kind, key, created_at) VALUES(?, ?, ?)",
+                [
+                    (
+                        "wanted",
+                        "{}:s{:04d}".format(ENDPOINT, index).lower(),
+                        1,
+                    )
+                    for index in range(40)
+                ],
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        source.calls = []
+
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": key,
+                "offset": 0,
+                "limit": 40,
+                "criteria": {
+                    "scene_state": {
+                        "value": ["wanted"],
+                        "modifier": "INCLUDES",
+                    }
+                },
+            },
+            source,
+        )
+
+        self.assertEqual(source.calls, [])
+        self.assertEqual(len(result["scenes"]), 40)
+
+    def test_a_stale_entity_page_still_refreshes_its_head(self):
+        key = "entity:performer:p1"
+        source = FakeSource(total=500, performers=lambda index: ["p1"])
+        self.seed_entity_rows(key, 300)
+        self.expire(key)
+        source.calls = []
+
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "offset": 80, "limit": 40},
+            source,
+        )
+
+        self.assertIn(1, [call[1] for call in source.calls])
+
     def run_latest(self, payload, source):
         conn = db.connect(db.db_path(self.dir))
         try:

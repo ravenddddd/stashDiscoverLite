@@ -418,6 +418,12 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         or criteria_filter.read_cached_only(criteria)
         or criteria_filter.forces_cache(criteria)
     )
+    # A decision filter ("wanted" / "hidden") is a view over the rows already
+    # stored: walking the source to fill its slice would ask for the whole
+    # filmography to find the few marked scenes, and on a large library that
+    # walk is what looks like a stuck request. It never reads the source.
+    decision_view = bool(states) and "normal" not in states
+    covered = False
     # A criterion is a local filter over stored rows: the source fills a page
     # without knowing about it, so asking for one asks for a cache-only read.
     # The window, the state and the cache scope are the list's own and do not.
@@ -425,20 +431,53 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         state = streams.get(conn, endpoint, key)
         refreshed = False
     else:
-        state, _, refreshed = ensure(
-            conn,
-            box,
-            endpoint,
-            key,
-            kind,
-            target_ids,
-            need,
-            reset=payload.get("reset") is True,
-            ignore_lock=payload.get("force") is True,
-            on_page=None,
-            plugin_dir=plugin_dir or "",
-            ttl_ms=_ttl_ms(kind, stash),
-        )
+        current = streams.get(conn, endpoint, key)
+        # An entity window the store already answers needs no source page:
+        # Scan, Sync and other entity streams share the catalog, so
+        # `stream_state.pages` can lag the rows while every row the page asks
+        # for is local. The check is the same filtered count the read below
+        # uses, so a page the filters empty still walks.
+        covered = decision_view
+        if (
+            not covered
+            and kind.startswith("entity:")
+            and not streams.locked(current)
+            and payload.get("reset") is not True
+            and current is not None
+            and not streams.stale(
+                current, ttl_ms=_ttl_ms(kind, stash)
+            )
+            and offset > 0
+        ):
+            probe = catalog.scenes(
+                conn,
+                _read_payload(payload, {
+                    "endpoint": endpoint,
+                    "limit": 1,
+                    "offset": 0,
+                    "criteria": window_criteria,
+                    **_entity_filter(kind, target_ids),
+                }),
+            )
+            covered = int(probe.get("count") or 0) >= offset + limit
+        if covered:
+            state = current
+            refreshed = False
+        else:
+            state, _, refreshed = ensure(
+                conn,
+                box,
+                endpoint,
+                key,
+                kind,
+                target_ids,
+                need,
+                reset=payload.get("reset") is True,
+                ignore_lock=payload.get("force") is True,
+                on_page=None,
+                plugin_dir=plugin_dir or "",
+                ttl_ms=_ttl_ms(kind, stash),
+            )
 
     # An expired view list answers the head. Its deeper pages were stored but
     # never re-confirmed, so serving them would promise rows this cycle has
@@ -448,13 +487,6 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     # walks again from a known state.
     if refreshed and kind in ("trend", "latest"):
         offset = 0
-
-    # A decision filter ("wanted" / "hidden") is a view over the rows already
-    # stored: walking the source to fill its slice would ask for the whole
-    # filmography to find the few marked scenes, and on a large library that
-    # walk is what looks like a stuck request. The released filter is
-    # different: a page of pre-orders can legitimately come back empty.
-    decision_view = bool(states) and "normal" not in states
 
     # A page can come back empty for two different reasons: the source's list
     # ends there, or the local filters — owned rows, ignored entities, the
@@ -467,7 +499,13 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     # what is stored rather than queueing behind it.
     locked = streams.locked(streams.get(conn, endpoint, key))
     ended = False
-    if kind != "trend" and not locked and not decision_view and not cached_only:
+    if (
+        kind != "trend"
+        and not locked
+        and not decision_view
+        and not cached_only
+        and not covered
+    ):
         read = {
             "endpoint": endpoint,
             "limit": 1,
