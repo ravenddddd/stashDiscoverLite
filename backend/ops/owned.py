@@ -26,7 +26,7 @@ import os
 
 from ..adapters import stash_db
 from ..services import sources
-from ..store import catalog, db
+from ..store import catalog, db, mirror_marks
 
 logger = logging.getLogger("stashDiscoverLite")
 
@@ -147,7 +147,11 @@ def _count_owned(conn, path, endpoints, kind, box_ids):
 
 
 def refresh(conn, payload=None, _plugin_dir=None, stash=None):
-    """Rebuild the mirror from Stash's scene links.
+    """Rebuild the mirror from Stash's scene links, unless it is current.
+
+    A recent mark for the same library state (see `store/mirror_marks`) means
+    the rows are already right, and the several reads a page opens at once
+    share one rebuild instead of each scanning Stash's database.
 
     When the payload names an entity (`owned_entity`), its owned-scene count
     rides along: one read of Stash's database answers both the list's "missing"
@@ -176,24 +180,56 @@ def refresh(conn, payload=None, _plugin_dir=None, stash=None):
         return _outcome(at, detail="no stash-box source is configured")
     try:
         path = _database(stash)
-        keys = _read_links(conn, path, endpoints)
     except Exception as error:  # noqa: BLE001 - a read must not fail on this
         logger.warning("[SDL] ownership read failed: %s", error)
         return _outcome(at, detail=str(error))
-    result = catalog.refresh_owned(conn, keys)
+    state = mirror_marks.signature(path, endpoints)
+    if not mirror_marks.begin(conn, mirror_marks.OWNED, state):
+        # The rows already describe this state of the library; only the
+        # per-entity count is a question of its own.
+        count = int(
+            conn.execute("SELECT COUNT(*) FROM owned_keys").fetchone()[0] or 0
+        )
+        return _counted(conn, stash, at, endpoints, kind, box_ids, count, False)
     try:
-        owned_count = _count_owned(conn, path, endpoints, kind, box_ids)
+        keys = _read_links(conn, path, endpoints)
+    except Exception as error:  # noqa: BLE001 - a read must not fail on this
+        mirror_marks.failed(conn, mirror_marks.OWNED)
+        logger.warning("[SDL] ownership read failed: %s", error)
+        return _outcome(at, detail=str(error))
+    result = catalog.refresh_owned(conn, keys)
+    # The mirror is what a "missing" list filters through; the count is an
+    # extra answer, and its failure does not make the mirror stale.
+    mirror_marks.done(conn, mirror_marks.OWNED, state)
+    return _counted(
+        conn,
+        stash,
+        at,
+        endpoints,
+        kind,
+        box_ids,
+        int(result.get("count") or 0),
+        bool(result.get("added") or result.get("removed")),
+    )
+
+
+def _counted(conn, stash, at, endpoints, kind, box_ids, count, changed):
+    """The refresh's answer, with the entity's owned-scene count beside it."""
+    try:
+        owned_count = _count_owned(
+            conn, _database(stash), endpoints, kind, box_ids
+        )
     except Exception as error:  # noqa: BLE001 - the mirror stands regardless
         logger.warning("[SDL] owned count failed: %s", error)
         return {
             **_outcome(at, detail=str(error)),
-            "count": int(result.get("count") or 0),
-            "changed": bool(result.get("added") or result.get("removed")),
+            "count": count,
+            "changed": changed,
         }
     return {
         "refreshed": True,
-        "changed": bool(result.get("added") or result.get("removed")),
-        "count": int(result.get("count") or 0),
+        "changed": changed,
+        "count": count,
         "detail": "",
         "at": at,
         "owned_count": owned_count,

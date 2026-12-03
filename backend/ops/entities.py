@@ -26,7 +26,7 @@ import logging
 import os
 
 from ..adapters import stash_db
-from ..store import entity_states
+from ..store import entity_states, mirror_marks
 
 logger = logging.getLogger("stashDiscoverLite")
 
@@ -76,7 +76,12 @@ def _rows(conn, path):
 
 
 def refresh(conn, _payload=None, plugin_dir=None, stash=None):
-    """Rebuild `entity_states` from the custom fields in Stash's database."""
+    """Rebuild `entity_states` from Stash's database, unless it is current.
+
+    The mark is the same one the ownership mirror keeps
+    (`store/mirror_marks`): a read skips the copy when a recent rebuild saw
+    the same library state, and the reads a page opens together share it.
+    """
     if stash is None:
         return {"refreshed": False, "changed": False, "count": 0}
     try:
@@ -87,11 +92,24 @@ def refresh(conn, _payload=None, plugin_dir=None, stash=None):
                     path
                 )
             )
-        rows = _rows(conn, path)
     except Exception as error:  # noqa: BLE001 - a read must not fail on this
         logger.warning("[SDL] entity-state read failed: %s", error)
         return {"refreshed": False, "changed": False, "count": 0}
+    state = mirror_marks.signature(path)
+    if not mirror_marks.begin(conn, mirror_marks.STATES, state):
+        count = int(
+            conn.execute("SELECT COUNT(*) FROM entity_states").fetchone()[0]
+            or 0
+        )
+        return {"refreshed": True, "changed": False, "count": count}
+    try:
+        rows = _rows(conn, path)
+    except Exception as error:  # noqa: BLE001 - a read must not fail on this
+        mirror_marks.failed(conn, mirror_marks.STATES)
+        logger.warning("[SDL] entity-state read failed: %s", error)
+        return {"refreshed": False, "changed": False, "count": 0}
     changed = entity_states.replace(conn, rows)
+    mirror_marks.done(conn, mirror_marks.STATES, state)
     return {"refreshed": True, "changed": changed, "count": len(rows)}
 
 

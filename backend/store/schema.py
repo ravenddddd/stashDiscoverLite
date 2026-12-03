@@ -104,7 +104,7 @@ import sqlite3
 
 from ..core.urls import redact_source
 
-SCHEMA_VERSION = 46
+SCHEMA_VERSION = 47
 
 _TABLES = (
     "scenes",
@@ -213,7 +213,9 @@ CREATE INDEX IF NOT EXISTS decisions_by_key ON decisions(key);
 
 CREATE TABLE IF NOT EXISTS sync_state (
   key TEXT PRIMARY KEY,
-  at INTEGER NOT NULL
+  at INTEGER NOT NULL,
+  -- The database state a mirror mark was built from (empty for a due date).
+  value TEXT NOT NULL DEFAULT ''
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS sync_summary (
@@ -889,6 +891,24 @@ def _migrate_v46(conn):
             )
 
 
+def _migrate_v47(conn):
+    """v47 gives `sync_state` a signature beside its due date.
+
+    The library mirrors now record which state of Stash's database they were
+    built from (`store/mirror_marks.py`); the due dates that were already
+    there keep an empty signature, which reads as "no mark" and makes the next
+    read rebuild. `_create` builds the column on a fresh database; an existing
+    table gets it added in place, the cheapest step SQLite offers.
+    """
+    columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(sync_state)")
+    }
+    if "value" not in columns:
+        conn.execute(
+            "ALTER TABLE sync_state ADD COLUMN value TEXT NOT NULL DEFAULT ''"
+        )
+
+
 def _migrate_v43(conn):
     """v43 drops `sync_summary.truncated_count`: the request cap is gone.
 
@@ -1028,6 +1048,7 @@ MIGRATIONS = (
     (44, _migrate_v44),
     (45, _migrate_v45),
     (46, _migrate_v46),
+    (47, _migrate_v47),
 )
 
 
