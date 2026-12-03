@@ -2488,18 +2488,25 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   .sidebar-toggle-button-container
   .sidebar-toggle-button {
   margin-left: -2rem;
+  /* Native pins the toggle below `$navbar-height + 0.5rem`; the measured
+   * value follows a themed or mobile bar, and keeps the button on the
+   * column's first row (the column starts at the bar's bottom and pads its
+   * content by the same 0.5rem). */
+  top: calc(var(--sdl-stick-top, 48.75px) + 0.5rem);
 }
 
 .sdl-filter-pane > .sidebar {
   align-self: flex-start;
-  /* The column scrolls by itself, like native's: pinned at the viewport's top
-   * once the page scrolls, it is at most one viewport tall and its own
-   * overflow bar carries the rest. A `100vh - header` guess was the earlier
-   * version; the height is the viewport's, the offset is the sticky top's. */
-  max-height: 100vh;
+  /* The column scrolls by itself, like native's. Stash's top bar is fixed
+   * (48.75px on desktop), so a sticky `top: 0` pins the column's first
+   * section under it; `--sdl-stick-top` is the bar's measured height (see
+   * features/discover/sticky.ts). Pinned below it, the column is at most the
+   * rest of the viewport tall, and its own overflow bar carries the rest —
+   * the toggle button's sticky top lands on its first row. */
+  max-height: calc(100vh - var(--sdl-stick-top, 0px));
   overflow-y: auto;
   position: sticky;
-  top: 0;
+  top: var(--sdl-stick-top, 0px);
 }
 
 /*
