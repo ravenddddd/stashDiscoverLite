@@ -256,6 +256,7 @@ OPS = {
     "catalog.scene": ("backend.store.catalog", "scene", frozenset()),
     "catalog.performer": ("backend.store.catalog", "performer", frozenset()),
     "catalog.entities": (None, "catalog_entities", {STASH}),
+    "performers.linked": ("backend.ops.performers", "linked", {STASH}),
     "performers.list": ("backend.ops.performers", "list_performers", {STASH}),
     "performers.scenes": ("backend.ops.performers", "performer_scenes", {STASH}),
     "catalog.remove": ("backend.store.catalog", "remove", frozenset()),

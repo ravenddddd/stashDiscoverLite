@@ -9,7 +9,7 @@
 import type { BoxLike } from "@/config/boxes";
 import { hostWithPort } from "@/lib/box-url";
 import { firstEnabledSource } from "@/config/source-order";
-import { STATE_FIELD } from "@/features/entity/entity-state-api";
+import { linkedPerformers } from "@/api/performers";
 import type { Box } from "./box";
 
 export interface Source {
@@ -68,23 +68,10 @@ interface LocalMemo {
 }
 
 let memo: LocalMemo = { linked: {} };
-/**
- * A save changes the library's links; the browser snapshot under `local.v1`
- * has no TTL of its own, so the flag makes the next read bypass it.
- */
-let localDirty = false;
 
+/** A save changes the library's links: the next read asks again. */
 export function invalidateLocalMemos(): void {
   memo = { linked: {} };
-  localDirty = true;
-}
-
-export function localMemosDirty(): boolean {
-  return localDirty;
-}
-
-export function markLocalMemosFresh(): void {
-  localDirty = false;
 }
 
 /**
@@ -93,66 +80,37 @@ export function markLocalMemosFresh(): void {
  * `null` means every link the library holds, which is what the mixed feed
  * needs: a performer linked to the source whose scene the feed is showing has
  * to be found, whichever source that is. A list means "only these" — trending
- * still answers for one source.
+ * still answers for one source. The rows come from one plugin-process read
+ * (`performers.linked`); the memo makes the several callers share it for the
+ * session.
  */
 export function loadLinkedPerformers(
-  endpoints: readonly string[] | null,
-  callGQL: (query: string) => Promise<Record<string, unknown>>
+  endpoints: readonly string[] | null
 ): Promise<LinkedPerformer[]> {
   const key =
     endpoints === null
       ? "*"
       : [...endpoints]
-          .map((e) => e.toLowerCase())
+          .map((endpoint) => endpoint.toLowerCase())
           .sort()
           .join("|");
-  const wanted = endpoints === null ? null : new Set(key.split("|"));
   const cached = memo.linked[key];
   if (cached) return cached;
-  const request = callGQL(
-    "query{findPerformers(filter:{per_page:-1}){performers{id name favorite image_path scene_count gender birthdate country custom_fields stash_ids{endpoint stash_id}}}}"
-  ).then((data) => {
-    const out: LinkedPerformer[] = [];
-    const block = (data?.findPerformers ?? {}) as {
-      performers?: Array<{
-        id: unknown;
-        name?: string;
-        favorite?: boolean;
-        image_path?: string | null;
-        scene_count?: number;
-        gender?: string | null;
-        birthdate?: string | null;
-        country?: string | null;
-        custom_fields?: Record<string, unknown> | null;
-        stash_ids?: Array<{ endpoint?: string; stash_id?: string }>;
-      }>;
-    };
-    for (const performer of block.performers ?? []) {
-      for (const link of performer.stash_ids ?? []) {
-        const endpoint = String(link.endpoint ?? "").toLowerCase();
-        if (!link.stash_id) continue;
-        if (wanted && !wanted.has(endpoint)) continue;
-        const state = String(performer.custom_fields?.[STATE_FIELD] ?? "");
-        out.push({
-          localId: String(performer.id),
-          stashId: String(link.stash_id),
-          endpoint,
-          name: performer.name || "",
-          image: performer.image_path || null,
-          favorite: !!performer.favorite,
-          sceneCount: performer.scene_count,
-          gender: performer.gender,
-          birthDate: performer.birthdate,
-          country: performer.country,
-          state: state === "subscribed" || state === "ignored" ? state : null,
-        });
-        // One entry per performer per source, as before; every link when the
-        // caller asked for all of them.
-        if (wanted) break;
-      }
-    }
-    return out;
-  });
+  const request = linkedPerformers(endpoints).then((rows) =>
+    rows.map((row) => ({
+      localId: row.local_id,
+      stashId: row.stash_id,
+      endpoint: row.endpoint,
+      name: row.name,
+      image: row.image,
+      favorite: row.favorite,
+      sceneCount: row.scene_count,
+      gender: row.gender,
+      birthDate: row.birth_date,
+      country: row.country,
+      state: row.state,
+    }))
+  );
   memo.linked[key] = request;
   request.catch(() => {
     if (memo.linked[key] === request) memo.linked[key] = null;

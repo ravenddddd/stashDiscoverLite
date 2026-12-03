@@ -4,7 +4,6 @@ import { setLocale } from "@/lib/i18n";
 import {
   dpPrefs,
   dpSetPrefs,
-  LS_PREFIX,
   lookbackText,
   toNum,
 } from "@/features/discover/state";
@@ -30,7 +29,7 @@ describe("preferences", () => {
       notifyPreviewScenes: true,
     });
     // Nothing is persisted; a reload starts from the defaults.
-    expect(localStorage.getItem(`${LS_PREFIX}prefs`)).toBeNull();
+    expect(localStorage.getItem("SDL:dp:prefs")).toBeNull();
   });
 
   it("merge instead of replacing", () => {

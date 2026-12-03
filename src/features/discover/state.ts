@@ -4,8 +4,7 @@
  * `pageState` is one mutable object the page's renderer reads and writes —
  * moving it here does not change that; it is the first thing every other page
  * module will import. Page-layer preferences (the page size) are held in
- * memory, and the page's own `SDL:dp:` localStorage prefix is left to the
- * caches beside it (the linked-performer memo).
+ * memory; nothing on this page is written to the browser store.
  */
 import type { SceneStateFilter } from "@/config/scene-state";
 import type {
@@ -15,8 +14,6 @@ import type {
 } from "@/config/performer-route";
 import type { SortDir, SortKey } from "@/config/sort";
 import { t } from "@/lib/i18n";
-
-export const LS_PREFIX = "SDL:dp:";
 
 /** The dataset cache, errors and loading marks live in `pageState`. */
 export interface PageState {

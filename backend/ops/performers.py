@@ -746,6 +746,27 @@ def _boxes(payload, stash):
     ]
 
 
+def linked(conn, payload, plugin_dir=None, stash=None):
+    """Every linked library performer, for the feed and the entity page.
+
+    `payload.endpoints` narrows the links to those sources; absent means all.
+    The subscription feed groups its scenes by followed performer, and the
+    entity page resolves a source id to its local record, so this answers for
+    every link, not only the subscribed rows.
+    """
+    if stash is None:
+        raise ValueError("performers.linked needs a Stash connection")
+    from ..services import subscriptions as subscriptions_service
+
+    payload = payload if isinstance(payload, dict) else {}
+    endpoints = payload.get("endpoints")
+    if not isinstance(endpoints, list):
+        endpoints = None
+    return {
+        "performers": subscriptions_service.linked_performers(stash, endpoints)
+    }
+
+
 def list_performers(conn, payload, plugin_dir=None, stash=None):
     """One page of one performer list.
 

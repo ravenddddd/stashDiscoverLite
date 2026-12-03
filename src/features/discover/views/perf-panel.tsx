@@ -198,7 +198,7 @@ export function PerfFilterView(): unknown {
     // settings' first source would look for this id among another source's
     // links and miss the local record (its other source links then vanish).
     const linkedGroup = () =>
-      loadLinkedPerformers([endpoint], pageActions().callGQL)
+      loadLinkedPerformers([endpoint])
         .then((linked) => {
           if (!live) return;
           const local = linked.find((entry) => entry.stashId === wantedId);
@@ -239,7 +239,7 @@ export function PerfFilterView(): unknown {
     const stashId = String(performer.stashId || "");
     if (!stashId || !endpoint) return;
     let live = true;
-    loadLinkedPerformers([endpoint], pageActions().callGQL)
+    loadLinkedPerformers([endpoint])
       .then((linked) => {
         if (!live) return;
         const local = linked.find((entry) => entry.stashId === stashId);

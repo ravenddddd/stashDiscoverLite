@@ -23,6 +23,7 @@ const catalogScenes = vi.fn();
 const boxPerformerProfile = vi.fn();
 const performerRow = vi.fn();
 const performerScenes = vi.fn();
+const linkedPerformers = vi.fn();
 const seedSceneCriteria = vi.fn();
 const settingsState = vi.hoisted(() => ({
   value: {} as Record<string, unknown>,
@@ -34,6 +35,7 @@ vi.mock("@/api/catalog", () => ({
 }));
 
 vi.mock("@/api/performers", () => ({
+  linkedPerformers: (...args: unknown[]) => linkedPerformers(...args),
   performerRow: (...args: unknown[]) => performerRow(...args),
   performerScenes: (...args: unknown[]) => performerScenes(...args),
 }));
@@ -114,6 +116,7 @@ beforeEach(() => {
   });
   callGQL.mockResolvedValue({ findPerformer: { gender: "FEMALE" } });
   performerScenes.mockResolvedValue({ count: 0, scenes: [] });
+  linkedPerformers.mockResolvedValue([]);
   catalogScenes.mockResolvedValue({
     count: 1,
     scenes: [
@@ -259,28 +262,24 @@ describe("renderPerfFilter", () => {
   it("resolves a card's performer to the local record", async () => {
     // A co-star/trending/cached card carries the source's id only. An already
     // in-library performer must get the state controls, not the import button.
-    callGQL.mockImplementation((query: string) => {
-      if (String(query).includes("findPerformers")) {
-        return Promise.resolve({
-          findPerformers: {
-            performers: [
-              {
-                id: "7",
-                name: "A",
-                image_path: "a.jpg",
-                stash_ids: [
-                  {
-                    endpoint: "https://javstash.org/graphql",
-                    stash_id: "p1",
-                  },
-                ],
-              },
-            ],
-          },
-        });
-      }
-      return Promise.resolve({ findPerformer: { id: "7", gender: "FEMALE" } });
-    });
+    linkedPerformers.mockResolvedValue([
+      {
+        local_id: "7",
+        stash_id: "p1",
+        endpoint: "https://javstash.org/graphql",
+        name: "A",
+        image: "a.jpg",
+        favorite: false,
+        scene_count: 0,
+        gender: "FEMALE",
+        birth_date: null,
+        country: null,
+        state: "subscribed",
+      },
+    ]);
+    callGQL.mockImplementation(() =>
+      Promise.resolve({ findPerformer: { id: "7", gender: "FEMALE" } })
+    );
     pageState.perfGroup = {
       performer: { stashId: "p1", name: "A", localId: null },
       newest: "",
@@ -501,28 +500,24 @@ describe("a deep link", () => {
     pageState.perfGroup = null;
     pageState.perfId = "p9";
     performerRow.mockResolvedValue(null);
-    callGQL.mockImplementation((query: string) => {
-      if (String(query).includes("findPerformers")) {
-        return Promise.resolve({
-          findPerformers: {
-            performers: [
-              {
-                id: "9",
-                name: "B",
-                image_path: "b.jpg",
-                stash_ids: [
-                  {
-                    endpoint: "https://javstash.org/graphql",
-                    stash_id: "p9",
-                  },
-                ],
-              },
-            ],
-          },
-        });
-      }
-      return Promise.resolve({ findPerformer: { id: "9", gender: "FEMALE" } });
-    });
+    linkedPerformers.mockResolvedValue([
+      {
+        local_id: "9",
+        stash_id: "p9",
+        endpoint: "https://javstash.org/graphql",
+        name: "B",
+        image: "b.jpg",
+        favorite: false,
+        scene_count: 0,
+        gender: "FEMALE",
+        birth_date: null,
+        country: null,
+        state: "subscribed",
+      },
+    ]);
+    callGQL.mockImplementation(() =>
+      Promise.resolve({ findPerformer: { id: "9", gender: "FEMALE" } })
+    );
     let content: HTMLElement | null = null;
     await act(async () => {
       content = renderTree(React.createElement(PerfFilterView)).container;

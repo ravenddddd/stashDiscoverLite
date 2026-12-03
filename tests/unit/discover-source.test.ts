@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hostWithPort } from "@/lib/box-url";
+
+const api = vi.hoisted(() => ({ linkedPerformers: vi.fn() }));
+vi.mock("@/api/performers", () => ({
+  linkedPerformers: (...args: unknown[]) => api.linkedPerformers(...args),
+}));
+
 import {
   invalidateLocalMemos,
   loadLinkedPerformers,
-  localMemosDirty,
-  markLocalMemosFresh,
   resolveSource,
 } from "@/features/discover/data/source";
 
@@ -17,7 +21,8 @@ const boxes = [
 beforeEach(() => {
   localStorage.clear();
   invalidateLocalMemos();
-  markLocalMemosFresh();
+  api.linkedPerformers.mockReset();
+  api.linkedPerformers.mockResolvedValue([]);
 });
 
 describe("hostWithPort", () => {
@@ -59,33 +64,28 @@ describe("resolveSource", () => {
 });
 
 describe("local queries", () => {
-  const graphql = (payload: unknown) => vi.fn().mockResolvedValue(payload);
-
-  it("maps performers linked to this source only", async () => {
-    const call = graphql({
-      findPerformers: {
-        performers: [
-          {
-            id: 1,
-            name: "Yua",
-            favorite: true,
-            image_path: "/p1.jpg",
-            stash_ids: [
-              { endpoint: "https://javstash.org/graphql", stash_id: "s1" },
-            ],
-          },
-          {
-            id: 2,
-            name: "Other",
-            stash_ids: [{ endpoint: "https://other/graphql", stash_id: "s2" }],
-          },
-        ],
+  it("maps the backend's rows", async () => {
+    api.linkedPerformers.mockResolvedValue([
+      {
+        local_id: "1",
+        stash_id: "s1",
+        endpoint: "https://javstash.org/graphql",
+        name: "Yua",
+        image: "/p1.jpg",
+        favorite: true,
+        scene_count: 2,
+        gender: "FEMALE",
+        birth_date: "1990-01-01",
+        country: "JP",
+        state: "subscribed",
       },
-    });
-    const linked = await loadLinkedPerformers(
-      ["https://javstash.org/graphql"],
-      call
-    );
+    ]);
+
+    const linked = await loadLinkedPerformers(["https://javstash.org/graphql"]);
+
+    expect(api.linkedPerformers).toHaveBeenCalledWith([
+      "https://javstash.org/graphql",
+    ]);
     expect(linked).toEqual([
       {
         localId: "1",
@@ -94,80 +94,27 @@ describe("local queries", () => {
         name: "Yua",
         image: "/p1.jpg",
         favorite: true,
-        state: null,
+        sceneCount: 2,
+        gender: "FEMALE",
+        birthDate: "1990-01-01",
+        country: "JP",
+        state: "subscribed",
       },
     ]);
   });
 
-  it("carries the subscribed/ignored state with the snapshot", async () => {
-    const call = graphql({
-      findPerformers: {
-        performers: [
-          {
-            id: 1,
-            name: "Followed",
-            custom_fields: { "plugin.stashDiscoverLite.state": "subscribed" },
-            stash_ids: [
-              { endpoint: "https://javstash.org/graphql", stash_id: "s1" },
-            ],
-          },
-          {
-            id: 2,
-            name: "Hidden",
-            custom_fields: { "plugin.stashDiscoverLite.state": "ignored" },
-            stash_ids: [
-              { endpoint: "https://javstash.org/graphql", stash_id: "s2" },
-            ],
-          },
-          {
-            // A value Stash's editor let through is not a state.
-            id: 3,
-            name: "Typo",
-            custom_fields: { "plugin.stashDiscoverLite.state": "Subscribed" },
-            stash_ids: [
-              { endpoint: "https://javstash.org/graphql", stash_id: "s3" },
-            ],
-          },
-        ],
-      },
-    });
-    const linked = await loadLinkedPerformers(null, call);
-    expect(linked.map((entry) => [entry.stashId, entry.state])).toEqual([
-      ["s1", "subscribed"],
-      ["s2", "ignored"],
-      ["s3", null],
-    ]);
-  });
-
-  it("returns every link when it is asked for all sources", async () => {
-    const call = graphql({
-      findPerformers: {
-        performers: [
-          {
-            id: 1,
-            name: "Yua",
-            stash_ids: [
-              { endpoint: "https://javstash.org/graphql", stash_id: "s1" },
-              { endpoint: "https://stashdb.org/graphql", stash_id: "t1" },
-            ],
-          },
-        ],
-      },
-    });
-    const linked = await loadLinkedPerformers(null, call);
-    expect(linked.map((entry) => entry.stashId)).toEqual(["s1", "t1"]);
-    expect(linked.every((entry) => entry.localId === "1")).toBe(true);
+  it("asks for every link when it is asked for all sources", async () => {
+    await loadLinkedPerformers(null);
+    expect(api.linkedPerformers).toHaveBeenCalledWith(null);
   });
 
   it("memoises per source until invalidation", async () => {
-    const call = graphql({ findPerformers: { performers: [] } });
-    await loadLinkedPerformers(["https://javstash.org/graphql"], call);
-    await loadLinkedPerformers(["https://javstash.org/graphql"], call);
-    expect(call).toHaveBeenCalledTimes(1);
+    await loadLinkedPerformers(["https://javstash.org/graphql"]);
+    await loadLinkedPerformers(["https://javstash.org/graphql"]);
+    expect(api.linkedPerformers).toHaveBeenCalledTimes(1);
 
     invalidateLocalMemos();
-    expect(localMemosDirty()).toBe(true);
-    await loadLinkedPerformers(["https://javstash.org/graphql"], call);
-    expect(call).toHaveBeenCalledTimes(2);
+    await loadLinkedPerformers(["https://javstash.org/graphql"]);
+    expect(api.linkedPerformers).toHaveBeenCalledTimes(2);
   });
 });

@@ -18,6 +18,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.ops import performers as performer_ops  # noqa: E402
+from backend.services import subscriptions  # noqa: E402
 from backend.store import catalog, db, schema, trend  # noqa: E402
 
 ENDPOINT = "https://javstash.org/graphql"
@@ -129,6 +130,81 @@ class FakeStash:
         if "findStudios" in query:
             return {"findStudios": {"studios": []}}
         return {"findTags": {"tags": []}}
+
+
+class LinkedPerformersTest(unittest.TestCase):
+    def stash(self):
+        return FakeStash([
+            {
+                "id": 1,
+                "name": "A",
+                "image_path": "/a.jpg",
+                "favorite": True,
+                "scene_count": 3,
+                "gender": "FEMALE",
+                "birthdate": "1990-01-01",
+                "country": "JP",
+                "custom_fields": {subscriptions.STATE_FIELD: "subscribed"},
+                "stash_ids": [
+                    {"endpoint": ENDPOINT.upper(), "stash_id": "P1"},
+                    {"endpoint": "https://other/graphql", "stash_id": "o1"},
+                ],
+            },
+            {
+                "id": 2,
+                "name": "B",
+                # The mirror lowercases the field's value; a case variant is
+                # still the state.
+                "custom_fields": {subscriptions.STATE_FIELD: "Subscribed"},
+                "stash_ids": [
+                    {"endpoint": "https://other/graphql", "stash_id": "o2"}
+                ],
+            },
+            {
+                "id": 3,
+                "name": "C",
+                # A value Stash's editor let through is not a state.
+                "custom_fields": {subscriptions.STATE_FIELD: "maybe"},
+                "stash_ids": [
+                    {"endpoint": "https://other/graphql", "stash_id": "o3"}
+                ],
+            },
+            {"id": 4, "name": "D", "stash_ids": []},
+        ])
+
+    def test_every_link_carries_the_record_state_and_fields(self):
+        rows = subscriptions.linked_performers(self.stash())
+
+        self.assertEqual(
+            [row["stash_id"] for row in rows], ["p1", "o1", "o2", "o3"]
+        )
+        first = rows[0]
+        self.assertEqual(first["state"], "subscribed")
+        self.assertTrue(first["favorite"])
+        self.assertEqual(first["image"], "/a.jpg")
+        self.assertEqual(first["scene_count"], 3)
+        self.assertEqual(first["gender"], "FEMALE")
+        self.assertEqual(first["birth_date"], "1990-01-01")
+        self.assertEqual(first["country"], "JP")
+        self.assertEqual(rows[2]["state"], "subscribed")
+        self.assertIsNone(rows[3]["state"])
+
+    def test_an_endpoint_list_narrows_the_links(self):
+        rows = subscriptions.linked_performers(
+            self.stash(), [ENDPOINT.upper()]
+        )
+        self.assertEqual([row["endpoint"] for row in rows], [ENDPOINT])
+
+    def test_the_op_answers_the_same_rows(self):
+        result = performer_ops.linked(None, {}, None, stash=self.stash())
+        self.assertEqual(
+            [row["stash_id"] for row in result["performers"]],
+            ["p1", "o1", "o2", "o3"],
+        )
+
+    def test_the_op_requires_a_stash_connection(self):
+        with self.assertRaises(ValueError):
+            performer_ops.linked(None, {}, None, stash=None)
 
 
 class PerformerListTest(unittest.TestCase):

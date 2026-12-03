@@ -15,10 +15,7 @@ import { reload as reloadDecisions } from "@/stores/decisions";
 import { toast } from "@/ui/toast";
 import { setDiscoverBridge } from "@/stores/discover-bridge";
 import { configureDatasets } from "./data/datasets";
-import {
-  invalidateLocalMemos,
-  loadLinkedPerformers as loadLinkedPerformersFor,
-} from "./data/source";
+import { invalidateLocalMemos, loadLinkedPerformers } from "./data/source";
 import { setPageActions } from "./context";
 import {
   ensureData,
@@ -156,12 +153,6 @@ export function installDiscoverPage(): void {
 
   // The data orchestration repaints through the same change signal.
   setDataHandlers({ repaint: notifyPage });
-
-  // yml settings (server side) cover the low-frequency items; localStorage
-  // preferences (written by the modal) cover the rest.
-  function loadLinkedPerformers(endpoints: readonly string[] | null) {
-    return loadLinkedPerformersFor(endpoints, callGQL);
-  }
 
   // The dataset entry points live in data/datasets.ts; everything they need
   // from this bundle arrives through one configuration object.

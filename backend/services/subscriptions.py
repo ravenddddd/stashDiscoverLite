@@ -19,6 +19,12 @@ entity — or a value Stash's editor let a typo through — is not followed.
 STATE_FIELD = "plugin.stashDiscoverLite.state"
 SUBSCRIBED = "^subscribed$"
 
+
+def state_of(value):
+    """The field's value as a state; anything else (including a typo) is none."""
+    text = str(value or "").strip().lower()
+    return text if text in ("subscribed", "ignored") else None
+
 _QUERIES = {
     # The performer query carries the card fields the performers page draws:
     # the library's own portrait and counts, and the favourite mark. The other
@@ -51,6 +57,66 @@ _MUTATIONS = {
     "studio": "mutation($input:StudioUpdateInput!){studioUpdate(input:$input){id}}",
     "tag": "mutation($input:TagUpdateInput!){tagUpdate(input:$input){id}}",
 }
+
+
+# The whole linked set: the feed groups its scenes by followed performer and
+# the entity page resolves a source id to its local record, so both need every
+# link, subscribed or not. One query, like the old browser one, without its
+# custom-field filter.
+_LINKED_QUERY = (
+    "query{findPerformers(filter:{per_page:-1}){performers{id name image_path"
+    " favorite scene_count gender birthdate country custom_fields"
+    " stash_ids{endpoint stash_id}}}}"
+)
+
+
+def linked_performers(stash, endpoints=None):
+    """Every library performer's source links, with the record's state.
+
+    One row per (performer, source), in the library's own order. `endpoints`
+    narrows the links; None returns all of them.
+    """
+    wanted = None
+    if endpoints is not None:
+        wanted = {
+            str(endpoint).strip().lower()
+            for endpoint in endpoints
+            if str(endpoint or "").strip()
+        }
+    data = stash.graphql(_LINKED_QUERY) or {}
+    block = data.get("findPerformers") or {}
+    rows = []
+    for performer in block.get("performers") or []:
+        local_id = str(performer.get("id") or "")
+        if not local_id:
+            continue
+        fields = performer.get("custom_fields")
+        state = (
+            state_of(fields.get(STATE_FIELD))
+            if isinstance(fields, dict)
+            else None
+        )
+        for link in performer.get("stash_ids") or []:
+            endpoint = str(link.get("endpoint") or "").strip().lower()
+            stash_id = str(link.get("stash_id") or "").strip().lower()
+            if not endpoint or not stash_id:
+                continue
+            if wanted is not None and endpoint not in wanted:
+                continue
+            rows.append({
+                "local_id": local_id,
+                "stash_id": stash_id,
+                "endpoint": endpoint,
+                "name": str(performer.get("name") or ""),
+                "image": performer.get("image_path") or None,
+                "favorite": performer.get("favorite") is True,
+                "scene_count": int(performer.get("scene_count") or 0),
+                "gender": performer.get("gender") or None,
+                "birth_date": performer.get("birthdate") or None,
+                "country": performer.get("country") or None,
+                "state": state,
+            })
+    return rows
 
 
 def subscribed(stash, kind=None):

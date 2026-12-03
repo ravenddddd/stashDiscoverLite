@@ -72,6 +72,39 @@ export interface PerformerListResult {
   linked?: number;
 }
 
+/** One library performer's link to one source, with the record's state. */
+export interface LinkedPerformerRow {
+  local_id: string;
+  stash_id: string;
+  endpoint: string;
+  name: string;
+  image: string | null;
+  favorite: boolean;
+  scene_count: number;
+  gender: string | null;
+  birth_date: string | null;
+  country: string | null;
+  state: "subscribed" | "ignored" | null;
+}
+
+/**
+ * Every library performer's source links, from the plugin process.
+ *
+ * The subscription feed groups its scenes by followed performer, and the
+ * entity page resolves a source id to its local record; both need the whole
+ * linked set, not only the subscribed rows. `endpoints` narrows the links.
+ */
+export async function linkedPerformers(
+  endpoints?: readonly string[] | null
+): Promise<LinkedPerformerRow[]> {
+  const result = await runPluginOp<{ performers?: LinkedPerformerRow[] }>({
+    mode: "store",
+    op: "performers.linked",
+    payload: endpoints ? { endpoints } : {},
+  });
+  return Array.isArray(result?.performers) ? result.performers : [];
+}
+
 export async function performerList(
   query: PerformerListQuery
 ): Promise<PerformerListResult> {

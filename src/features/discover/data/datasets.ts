@@ -43,12 +43,10 @@ import {
   type BoxLike,
   boxesOf,
   type LinkedPerformer,
-  localMemosDirty,
-  markLocalMemosFresh,
   resolveSource,
   type Source,
 } from "./source";
-import { LS_PREFIX, MAX_STREAM_PAGE_SIZE, pageState } from "../state";
+import { MAX_STREAM_PAGE_SIZE, pageState } from "../state";
 
 /** The catalog read caps a page; the newest one is what the page shows. */
 export const DISCOVER_FILM_LIMIT = 200;
@@ -373,44 +371,6 @@ export function resolveBase(): Promise<DiscoverBase> {
   });
 }
 
-/** The linked-library snapshot, cached for ten minutes. */
-function loadLinked(host: string, endpoints: readonly string[] | null) {
-  if (!localMemosDirty()) {
-    try {
-      // v3 carries each performer's subscribed/ignored state; a v2 entry
-      // (no `state`) would silently drop every group as unsubscribed.
-      const raw = localStorage.getItem(LS_PREFIX + host + ":linked.v3");
-      if (raw) {
-        const entry = JSON.parse(raw) as {
-          fetchedAt?: number;
-          linked?: LinkedPerformer[];
-        } | null;
-        const fresh =
-          entry && Date.now() - (entry.fetchedAt || 0) < 10 * 60 * 1000;
-        if (entry && fresh && Array.isArray(entry.linked)) {
-          return Promise.resolve(entry.linked);
-        }
-      }
-    } catch {
-      /* a blocked store only means one query */
-    }
-  }
-  return requireDeps()
-    .loadLinked(endpoints)
-    .then((linked) => {
-      try {
-        localStorage.setItem(
-          LS_PREFIX + host + ":linked.v3",
-          JSON.stringify({ fetchedAt: Date.now(), linked })
-        );
-      } catch {
-        /* the memo is an optimisation */
-      }
-      markLocalMemosFresh();
-      return linked;
-    });
-}
-
 /**
  * The local library read behind a dataset.
  *
@@ -464,9 +424,8 @@ export function getDiscoverData(
   opts: DatasetOptions = {}
 ): Promise<DiscoverResult> {
   opts = opts || {};
-  return resolveBase().then((base) => {
-    const host = base.source.host;
-    return linkedFor(opts, () => loadLinked(host, null)).then((linked) =>
+  return resolveBase().then((base) =>
+    linkedFor(opts, () => requireDeps().loadLinked(null)).then((linked) =>
       catalogScenes({
         endpoint: base.source.endpoint,
         // The subscription scope is resolved by the server (Stash's custom
@@ -484,8 +443,8 @@ export function getDiscoverData(
         opts.onProgress?.(1, 1);
         return buildResult(base, linked, result?.scenes ?? []);
       })
-    );
-  });
+    )
+  );
 }
 
 /**
