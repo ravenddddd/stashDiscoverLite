@@ -86,6 +86,7 @@ let loadSeq = 0;
 
 export function invalidateTabLoads(): void {
   loadSeq += 1;
+  _state.loadGeneration += 1;
 }
 
 /**
@@ -105,6 +106,7 @@ export async function loadMissingScenes(): Promise<void> {
   if (!performerId) return;
   const startType = _state.entityType;
   const seq = ++loadSeq;
+  _state.loadGeneration += 1;
   // The load may not write into a different entity's state: every write below
   // sits behind one of these checks.
   const stale = (): boolean =>
@@ -285,6 +287,7 @@ export async function refreshTab(): Promise<void> {
     return;
   }
   const seq = ++loadSeq;
+  _state.loadGeneration += 1;
   const stale = (): boolean => seq !== loadSeq;
   _state.refreshing = true;
   _state.refreshFailed = false;

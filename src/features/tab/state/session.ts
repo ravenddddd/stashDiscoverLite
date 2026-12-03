@@ -35,6 +35,8 @@ export interface SessionState {
   // identity
   performerId: string | null;
   entityType: EntityType;
+  /** Bumped when the entity or source changes; a page read checks it. */
+  loadGeneration: number;
   // loading
   loadError: string;
   viewState: ViewState;
@@ -136,6 +138,7 @@ export interface SessionState {
 export const sessionState: SessionState = {
   performerId: null,
   entityType: "performer",
+  loadGeneration: 0,
   loadError: "",
   viewState: "",
   loadInitiated: false,

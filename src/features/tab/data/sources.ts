@@ -164,6 +164,7 @@ export async function loadTabPage(
   if (!found) return false;
   const offset = Math.max(0, (page - 1) * _state.perPage);
   const storeOnly = tabCacheOnly();
+  const generation = _state.loadGeneration;
   // A turn inside a window whose pages are all stored is a store read: the
   // mirrors and the head walk buy nothing a page the reader has not reached
   // needs. The activation's head check is what keeps the fact fresh.
@@ -181,6 +182,9 @@ export async function loadTabPage(
     criteria: tabCriteria(),
     quick: quick || storedTurn,
   });
+  // The entity or source changed while this read was in flight: its rows
+  // belong to the old tab and must not be painted into the new one.
+  if (generation !== _state.loadGeneration) return false;
   applyPage(result, quick, storeOnly, storedTurn);
   // A page past the rows this list holds: go back to the page that had them
   // and stop offering this one — but only when the source said the list ends

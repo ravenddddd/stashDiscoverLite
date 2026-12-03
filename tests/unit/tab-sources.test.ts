@@ -109,6 +109,26 @@ describe("loadTabPage", () => {
   });
 });
 
+describe("loadTabPage and a changed entity", () => {
+  it("drops a page read whose entity changed in flight", async () => {
+    let resolveRead: (value: unknown) => void = () => {};
+    mockStream.mockReturnValue(
+      new Promise((resolve) => {
+        resolveRead = resolve;
+      }) as never
+    );
+
+    const read = loadTabPage(2);
+    // The watcher moved to another entity (or source) while the page ran.
+    sessionState.cachedMissing = ["new-entity"] as never;
+    sessionState.loadGeneration += 1;
+    resolveRead(streamPage(["old-entity"], false));
+    await read;
+
+    expect(sessionState.cachedMissing).toEqual(["new-entity"]);
+  });
+});
+
 describe("tabCriteria", () => {
   it("sends the criteria as they are, not the toolbar's scalars", () => {
     Object.assign(sessionState, {
