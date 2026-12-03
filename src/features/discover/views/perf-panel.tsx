@@ -479,7 +479,11 @@ export function PerfFilterView(): unknown {
       }
       profile={{
         name: performer.name || detail?.name || undefined,
-        image: performer.image || detail?.image || undefined,
+        // An in-library performer's detail is the local record, whose
+        // `image_path` is the Stash portrait. The source image is only the
+        // first paint and the fallback; it must not win once the local row
+        // has arrived, or this header disagrees with the scene-card popover.
+        image: detail?.image || performer.image || undefined,
         gender: detail?.gender || performer.gender,
         birthDate:
           detail?.birth_date || detail?.birthdate || performer.birthdate,
