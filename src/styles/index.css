@@ -1435,6 +1435,20 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
   justify-content: center;
 }
 .sdl-scraper-media { flex: 0 0 auto; }
+/* The check badge is also its own test button. */
+.sdl-scraper-check {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0;
+}
+.sdl-scraper-check:hover .badge { filter: brightness(1.15); }
+.sdl-scraper-check:focus-visible {
+  outline: 2px solid var(--sdl-muted);
+  outline-offset: 2px;
+}
+.sdl-scraper-check:disabled { cursor: wait; opacity: 0.7; }
 /* The line is a wrapper only: its cells join the media grid as one row. */
 .sdl-scraper-line { display: contents; }
 .sdl-scraper-cell {

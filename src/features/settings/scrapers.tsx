@@ -17,6 +17,7 @@
 import {
   scraperCheck,
   scraperRules,
+  type BackendVerdict,
   type ScraperMedia,
   type ScraperRule,
   type ScraperShots,
@@ -126,12 +127,31 @@ function CheckBadge(props: {
   variant: string;
   label: string;
   reason: string;
+  /** Present when this badge can re-test its own side. */
+  onTest?: () => void;
+  busy?: boolean;
+  testLabel?: string;
 }): unknown {
-  const badge = <Badge variant={props.variant}>{props.label}</Badge>;
+  const badge = props.onTest ? (
+    <button
+      type="button"
+      className="sdl-scraper-check sdl-scraper-test"
+      disabled={props.busy}
+      aria-busy={props.busy ? "true" : undefined}
+      aria-label={props.testLabel ?? props.label}
+      onClick={props.onTest}
+    >
+      <Badge variant={props.variant}>{props.label}</Badge>
+    </button>
+  ) : (
+    <span className="sdl-scraper-check">
+      <Badge variant={props.variant}>{props.label}</Badge>
+    </span>
+  );
   if (!props.reason) return badge;
   return (
     <OverlayTrigger overlay={<Tooltip id={props.id}>{props.reason}</Tooltip>}>
-      <span className="sdl-scraper-check">{badge}</span>
+      {badge}
     </OverlayTrigger>
   );
 }
@@ -144,7 +164,10 @@ function mediaLine(
   verdicts: Record<string, HostVerdict>,
   backend: BackendRecords,
   checking: boolean,
-  route: ShotsRoute
+  route: ShotsRoute,
+  checkingKeys: ReadonlySet<string>,
+  onTestBrowser: (key: string, target: Target) => void,
+  onTestBackend: (key: string, host: string) => void
 ): unknown {
   // Only shots have a browser policy; a trailer is always backend-cached.
   const shots = kind === "shots" ? (media as ScraperShots) : undefined;
@@ -180,6 +203,11 @@ function mediaLine(
       ? sampleHost
       : (media.hosts[0] ?? "").replace(/^\./, "")) || "";
   const backendVerdict = backendHost ? backend[backendHost] : undefined;
+  const browserKey = `${ruleId}:${kind}:browser`;
+  const backendKey = `${ruleId}:${kind}:backend`;
+  const browserTarget =
+    auto && host && shots?.sample ? { host, sample: shots.sample } : undefined;
+  const testLabel = t("dp.settings.scraper.testButton");
   // The reader's route is a layer over the rule: it can send every auto
   // gallery through the cache, or straight to the source, whatever the
   // browser check found. `always` still wins over both (the media cannot load
@@ -260,6 +288,13 @@ function mediaLine(
             variant={variant}
             label={status}
             reason={browserReason}
+            busy={checking || checkingKeys.has(browserKey)}
+            onTest={
+              browserTarget
+                ? () => onTestBrowser(browserKey, browserTarget)
+                : undefined
+            }
+            testLabel={`${status} — ${testLabel}`}
           />
         ) : (
           <span className="sdl-scraper-none">—</span>
@@ -272,6 +307,9 @@ function mediaLine(
             variant={backendVariant}
             label={backendStatus}
             reason={backendReason}
+            busy={checking || checkingKeys.has(backendKey)}
+            onTest={() => onTestBackend(backendKey, backendHost)}
+            testLabel={`${backendStatus} — ${testLabel}`}
           />
         ) : (
           <span className="sdl-scraper-none">—</span>
@@ -289,6 +327,9 @@ export function ScraperChainSection(): unknown {
   );
   const [backend, setBackend] = React.useState<BackendRecords>({});
   const [checking, setChecking] = React.useState(false);
+  const [checkingKeys, setCheckingKeys] = React.useState<Set<string>>(
+    new Set()
+  );
   const [mediaScope, setMediaScope] = React.useState<Scope>("all");
   // Playback of the trailer the chain fetched: it starts on its own when its
   // slide comes up, and it is muted unless the reader turns that off.
@@ -301,6 +342,30 @@ export function ScraperChainSection(): unknown {
   const listRef = React.useRef<HTMLDivElement | null>(null);
   const latest = React.useRef<ScraperRule[]>([]);
   latest.current = rules ?? [];
+  const backendRef = React.useRef<BackendRecords>({});
+  backendRef.current = backend;
+
+  /** Merge one check's answers into the stored map and save them. */
+  const applyBackend = React.useCallback(
+    (checked: Record<string, BackendVerdict>, existing?: BackendRecords) => {
+      const now = Date.now();
+      const merged: BackendRecords = { ...(existing ?? backendRef.current) };
+      for (const [host, verdict] of Object.entries(checked)) {
+        merged[host] = {
+          ok: verdict.ok,
+          status: verdict.status,
+          detail: verdict.detail,
+          at: now,
+        };
+      }
+      backendRef.current = merged;
+      setBackend(merged);
+      // A settings write is best effort: the page still shows the answer
+      // this session when the store refuses it.
+      void saveBackendRecords(merged).catch(() => undefined);
+    },
+    []
+  );
 
   /** Saves the new chain; a failed write restores the list the reader saw. */
   const persist = React.useCallback(
@@ -366,26 +431,42 @@ export function ScraperChainSection(): unknown {
         backendJob,
       ]);
       setVerdicts(freshHostVerdicts());
-      if (checked) {
-        const now = Date.now();
-        const merged: BackendRecords = { ...existing };
-        for (const [host, verdict] of Object.entries(checked)) {
-          merged[host] = {
-            ok: verdict.ok,
-            status: verdict.status,
-            detail: verdict.detail,
-            at: now,
-          };
-        }
-        setBackend(merged);
-        // A settings write is best effort: the page still shows the answer
-        // this session when the store refuses it.
-        void saveBackendRecords(merged).catch(() => undefined);
-      }
+      if (checked) applyBackend(checked, existing);
       setChecking(false);
     },
-    []
+    [applyBackend]
   );
+
+  const markChecking = (key: string, on: boolean): void => {
+    setCheckingKeys((current) => {
+      const next = new Set(current);
+      if (on) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  };
+
+  /** Re-test one rule's browser-side media, without touching the rest. */
+  const testOneBrowser = async (key: string, target: Target): Promise<void> => {
+    markChecking(key, true);
+    try {
+      await testHost(target.host, target.sample);
+      setVerdicts(freshHostVerdicts());
+    } finally {
+      markChecking(key, false);
+    }
+  };
+
+  /** Re-test one host from the Stash host, without touching the rest. */
+  const testOneBackend = async (key: string, host: string): Promise<void> => {
+    markChecking(key, true);
+    try {
+      const checked = await scraperCheck([host]).catch(() => null);
+      if (checked) applyBackend(checked);
+    } finally {
+      markChecking(key, false);
+    }
+  };
 
   React.useEffect(() => {
     let live = true;
@@ -507,7 +588,12 @@ export function ScraperChainSection(): unknown {
       >
         <Button
           variant="secondary"
-          disabled={checking || !rules?.length || mediaScope === "off"}
+          disabled={
+            checking ||
+            checkingKeys.size > 0 ||
+            !rules?.length ||
+            mediaScope === "off"
+          }
           onClick={() => {
             const current = rules ?? [];
             const frontend =
@@ -577,7 +663,14 @@ export function ScraperChainSection(): unknown {
                           verdicts,
                           backend,
                           checking,
-                          shotsRoute
+                          shotsRoute,
+                          checkingKeys,
+                          (key, target) => {
+                            void testOneBrowser(key, target);
+                          },
+                          (key, host) => {
+                            void testOneBackend(key, host);
+                          }
                         )
                       : null
                   )}

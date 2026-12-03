@@ -407,6 +407,35 @@ describe("ScraperChainSection", () => {
     expect(container.querySelector(".sdl-scraper-row.is-off")).toBeTruthy();
   });
 
+  it("re-tests one badge's side without running the whole chain", async () => {
+    const container = await mount();
+    api.scraperCheck.mockClear();
+    net.testHost.mockClear();
+    const line = container.querySelector(".sdl-scraper-row .sdl-scraper-line");
+    const buttons = line?.querySelectorAll("button.sdl-scraper-test") ?? [];
+    expect(buttons).toHaveLength(2);
+
+    await act(async () => {
+      fireEvent.click(buttons[0] as HTMLButtonElement);
+      for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
+    });
+    expect(net.testHost).toHaveBeenCalledWith(
+      "pics.dmm.co.jp",
+      "https://pics.dmm.co.jp/a.jpg"
+    );
+    expect(api.scraperCheck).not.toHaveBeenCalled();
+
+    const refreshed =
+      container.querySelector(".sdl-scraper-row .sdl-scraper-line") ?? line;
+    const refreshedButtons =
+      refreshed?.querySelectorAll("button.sdl-scraper-test") ?? buttons;
+    await act(async () => {
+      fireEvent.click(refreshedButtons[1] as HTMLButtonElement);
+      for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
+    });
+    expect(api.scraperCheck).toHaveBeenCalledWith(["pics.dmm.co.jp"]);
+  });
+
   it("forces both sides from the button", async () => {
     const container = await mount();
     api.scraperCheck.mockClear();
