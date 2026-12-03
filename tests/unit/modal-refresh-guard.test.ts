@@ -213,6 +213,46 @@ describe("the end of the list", () => {
   });
 });
 
+describe("a failed page turn", () => {
+  it("runs the nothing-left answer instead of swallowing the error", async () => {
+    const grid = document.createElement("div");
+    grid.className = "sdl-card-grid";
+    const card = document.createElement("div");
+    card.className = "sdl-scene-card";
+    const anchor = document.createElement("span");
+    card.appendChild(anchor);
+    grid.appendChild(card);
+    document.body.appendChild(grid);
+    const item = {
+      endpoint: ENDPOINT,
+      scene: { id: "last" },
+      images: [],
+    } as unknown as ModalItem;
+    (card as unknown as { __sdlItem?: ModalItem }).__sdlItem = item;
+    installModalController({
+      ignore: () => undefined,
+      want: () => undefined,
+      closed: () => undefined,
+      toast: () => undefined,
+      turnPage: () => Promise.reject(new Error("read failed")),
+      canTurn: () => true,
+    });
+    api.catalogScene.mockResolvedValue(null);
+    api.sceneShots.mockResolvedValue(null);
+    try {
+      openModal(item, anchor);
+      await flush();
+
+      const exhausted = vi.fn();
+      expect(modalNavStep(1, exhausted)).toBe(true);
+      await flush();
+      expect(exhausted).toHaveBeenCalled();
+    } finally {
+      grid.remove();
+    }
+  });
+});
+
 describe("a page turn in flight", () => {
   function cardWith(
     item: ModalItem,

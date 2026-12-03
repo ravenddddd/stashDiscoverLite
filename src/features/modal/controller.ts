@@ -267,7 +267,12 @@ export function modalNavStep(delta: number, onExhausted?: () => void): boolean {
         if (item) openModal(item, edge);
         else onExhausted?.();
       })
-      .catch(() => undefined)
+      .catch(() => {
+        // A failed turn has no edge card to open. The caller's "nothing left"
+        // answer still applies: a decision's "next" must not leave the dialog
+        // on a scene the reader just hid.
+        if (seq === modalSeq && modalState.modal) onExhausted?.();
+      })
       .finally(() => {
         turning = false;
       });
