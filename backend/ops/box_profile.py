@@ -7,8 +7,16 @@ opening the same page again is a local read.
 """
 
 from ..services import box as box_service
-from ..services import sources
+from ..services import capabilities, sources
 from ..store import db, fields, profiles
+
+
+def _gated(conn, endpoint, box):
+    """The cached error sentence, or "" when the source may be read."""
+    cap = capabilities.ensure(conn, endpoint, box)
+    if not cap or cap["status"] != capabilities.SUPPORTED:
+        return capabilities.unavailable_detail(cap)
+    return ""
 
 
 def profile(conn, payload, _plugin_dir=None, stash=None):
@@ -28,6 +36,13 @@ def profile(conn, payload, _plugin_dir=None, stash=None):
     box = boxes.get(endpoint)
     if box is None:
         raise ValueError("source is not configured")
+    blocked = _gated(conn, endpoint, box)
+    if blocked:
+        return {
+            "performer": stored["performer"],
+            "cached": False,
+            "error": blocked,
+        }
     try:
         data = box_service.performer_detail(box, performer_id)
     except box_service.BoxError as error:
@@ -62,6 +77,13 @@ def studio(conn, payload, _plugin_dir=None, stash=None):
     box = boxes.get(endpoint)
     if box is None:
         raise ValueError("source is not configured")
+    blocked = _gated(conn, endpoint, box)
+    if blocked:
+        return {
+            "studio": stored["studio"],
+            "cached": False,
+            "error": blocked,
+        }
     try:
         data = box_service.studio_detail(box, studio_id)
     except box_service.BoxError as error:
@@ -92,6 +114,9 @@ def tag(conn, payload, _plugin_dir=None, stash=None):
     box = boxes.get(endpoint)
     if box is None:
         raise ValueError("source is not configured")
+    blocked = _gated(conn, endpoint, box)
+    if blocked:
+        return {"tag": stored["tag"], "cached": False, "error": blocked}
     try:
         data = box_service.tag_detail(box, tag_id)
     except box_service.BoxError as error:

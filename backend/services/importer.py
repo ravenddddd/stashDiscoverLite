@@ -735,10 +735,11 @@ def _create_tag(stash, detail, endpoint, box_id, warnings=None):
 class BoxAccess:
     """Fetches full entity records from the source, only when it creates."""
 
-    def __init__(self, stash):
+    def __init__(self, stash, conn=None):
         # An unreadable source list is not "no box for this entity": keeping
         # the difference lets `detail` fail the row instead of letting it
         # create an entity from the name alone.
+        self.conn = conn
         self.error = ""
         try:
             from . import sources
@@ -763,6 +764,16 @@ class BoxAccess:
                 "source is not configured: " + str(endpoint)
             )
         from . import box as box_service
+        from . import capabilities
+
+        if self.conn is not None:
+            cap = capabilities.ensure(self.conn, endpoint, box)
+            if not cap or cap["status"] != capabilities.SUPPORTED:
+                raise RuntimeError(
+                    "source is unavailable: {}".format(
+                        capabilities.unavailable_detail(cap)
+                    )
+                )
 
         fetcher = {
             "performer": box_service.performer_detail,
@@ -1387,7 +1398,7 @@ def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
         if scene is None:
             return _fail(conn, scene_key, reason or "scene not found")
 
-        access = BoxAccess(stash)
+        access = BoxAccess(stash, conn)
         options = dict(options)
         options.update(identify_options(stash, endpoint))
         warnings = apply_metadata(

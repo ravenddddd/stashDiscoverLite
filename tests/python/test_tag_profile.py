@@ -12,7 +12,7 @@ if str(ROOT) not in sys.path:
 
 from backend.ops import store as store_ops  # noqa: E402
 from backend.services import box as box_service  # noqa: E402
-from backend.store import db  # noqa: E402
+from backend.store import db, schema, source_caps  # noqa: E402
 
 ENDPOINT = "https://javstash.org/graphql"
 BOXES = [{"endpoint": ENDPOINT, "api_key": "k"}]
@@ -23,6 +23,12 @@ class TagProfileTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.dir = self._tmp.name
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            source_caps.put(conn, ENDPOINT, "ok", "v1", "OFFICIAL")
+        finally:
+            conn.close()
 
     def run_op(self, payload):
         return store_ops.run("box.tag", payload, self.dir)

@@ -95,6 +95,12 @@ downloads page and copied into backups. No reader needs the key — a torrent is
 tracked by hash, id, tag or name — so existing rows are redacted here and new
 pushes redact before they record.
 
+v48 gives `source_caps` the failed-probe count and the next retry clock. The
+status alone could not tell a source that failed once from one that has been
+down for days, so a failed probe was retried at one fixed interval. The count
+drives the backoff (one minute to one week); the clock is what every read path
+checks before it asks the source anything.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
@@ -104,7 +110,7 @@ import sqlite3
 
 from ..core.urls import redact_source
 
-SCHEMA_VERSION = 47
+SCHEMA_VERSION = 48
 
 _TABLES = (
     "scenes",
@@ -230,7 +236,9 @@ CREATE TABLE IF NOT EXISTS source_caps (
   version TEXT NOT NULL DEFAULT '',
   build_type TEXT NOT NULL DEFAULT '',
   detail TEXT NOT NULL DEFAULT '',
-  probed_at INTEGER NOT NULL DEFAULT 0
+  probed_at INTEGER NOT NULL DEFAULT 0,
+  failures INTEGER NOT NULL DEFAULT 0,
+  retry_at INTEGER NOT NULL DEFAULT 0
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS stream_state (
@@ -903,6 +911,27 @@ def _migrate_v47(conn):
     return None
 
 
+def _migrate_v48(conn):
+    """v48 gives `source_caps` the failed-probe count and retry clock.
+
+    A v47 table already satisfies `_complete`, so the columns are added in
+    place. Existing rows keep the defaults: zero failures, no retry clock.
+    Their next stale probe starts the backoff at the first step.
+    """
+    _create(conn)
+    columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(source_caps)")
+    }
+    for name, ddl in (
+        ("failures", "INTEGER NOT NULL DEFAULT 0"),
+        ("retry_at", "INTEGER NOT NULL DEFAULT 0"),
+    ):
+        if name not in columns:
+            conn.execute(
+                "ALTER TABLE source_caps ADD COLUMN {} {}".format(name, ddl)
+            )
+
+
 def _migrate_v43(conn):
     """v43 drops `sync_summary.truncated_count`: the request cap is gone.
 
@@ -1043,6 +1072,7 @@ MIGRATIONS = (
     (45, _migrate_v45),
     (46, _migrate_v46),
     (47, _migrate_v47),
+    (48, _migrate_v48),
 )
 
 

@@ -343,9 +343,9 @@ class TaskTest(unittest.TestCase):
         self.assertEqual(result["groups"], 0)
         self.assertEqual(self.calls, [])
 
-    def test_a_failed_probe_does_not_drop_a_source(self):
-        # A bad key or an outage is not "not a stash-box"; the walk reports it
-        # and the clock stays due.
+    def test_a_failed_probe_closes_the_gate(self):
+        # A bad key or an outage is not "not a stash-box", but it is not a
+        # permission either: no scene request is sent until a probe succeeds.
         result = self.run_task(
             tasks.sync,
             subscriptions=[
@@ -355,8 +355,8 @@ class TaskTest(unittest.TestCase):
             probe=probe_failed,
         )
 
-        self.assertEqual(result["groups"], 1)
-        self.assertEqual(self.scene_ids(), ["s1"])
+        self.assertEqual(result["groups"], 0)
+        self.assertEqual(self.calls, [])
 
     def test_sync_writes_the_window_rows(self):
         subscriptions = [

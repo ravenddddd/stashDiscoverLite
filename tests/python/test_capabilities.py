@@ -1,8 +1,10 @@
 """The source identity probe and its cache.
 
 Every stash-box answers `{version{...}}`; ThePornDB does not. Only a GraphQL
-validation error is treated as that verdict — an auth or network failure stays
-a failed probe, so a temporary problem cannot silently drop a subscription.
+validation error is treated as that verdict — an auth, network, or transient
+GraphQL failure stays a failed probe. A source is usable only while the cached
+verdict is `ok`; a failed probe is retried on the same backoff for every kind
+of failure.
 """
 
 import json
@@ -50,6 +52,30 @@ class ProbeTest(unittest.TestCase):
         ):
             result = capabilities.probe(BOXES[ENDPOINT])
         self.assertEqual(result["status"], capabilities.UNSUPPORTED)
+
+    def test_an_extensions_validation_code_is_not_a_stash_box(self):
+        error = capabilities.box_service.BoxError(
+            "graphql",
+            json.dumps([{
+                "message": "bad request",
+                "extensions": {"code": "GRAPHQL_VALIDATION_FAILED"},
+            }]),
+        )
+        with mock.patch.object(
+            capabilities.box_service, "query", side_effect=error
+        ):
+            result = capabilities.probe(BOXES[ENDPOINT])
+        self.assertEqual(result["status"], capabilities.UNSUPPORTED)
+
+    def test_a_transient_graphql_error_is_not_a_verdict(self):
+        error = capabilities.box_service.BoxError(
+            "graphql", json.dumps([{"message": "Internal server error"}])
+        )
+        with mock.patch.object(
+            capabilities.box_service, "query", side_effect=error
+        ):
+            result = capabilities.probe(BOXES[ENDPOINT])
+        self.assertEqual(result["status"], capabilities.ERROR)
 
     def test_auth_and_network_failures_are_not_a_verdict(self):
         for kind in ("auth", "network"):
@@ -106,19 +132,96 @@ class CacheTest(unittest.TestCase):
             )
         self.assertEqual(query.call_count, 2)
 
-    def test_a_failed_probe_is_retried_sooner(self):
+    def test_a_failed_probe_is_retried_on_the_backoff(self):
         error = capabilities.box_service.BoxError("network", "down")
         with mock.patch.object(
             capabilities.box_service, "query", side_effect=error
         ) as query:
-            capabilities.ensure(self.conn, ENDPOINT, BOXES[ENDPOINT], now=1_000)
-            capabilities.ensure(
+            first = capabilities.ensure(
+                self.conn, ENDPOINT, BOXES[ENDPOINT], now=1_000
+            )
+            # Still inside the first step: no second request.
+            blocked = capabilities.ensure(
                 self.conn,
                 ENDPOINT,
                 BOXES[ENDPOINT],
-                now=1_000 + capabilities.ERROR_TTL_MS,
+                now=1_000 + capabilities.BACKOFF_MS[0] - 1,
             )
+            # At the retry clock: one more request and the next step.
+            second = capabilities.ensure(
+                self.conn,
+                ENDPOINT,
+                BOXES[ENDPOINT],
+                now=1_000 + capabilities.BACKOFF_MS[0],
+            )
+        self.assertEqual(first["status"], capabilities.ERROR)
+        self.assertEqual(first["failures"], 1)
+        self.assertEqual(blocked["retry_at"], first["retry_at"])
+        self.assertEqual(second["failures"], 2)
+        self.assertEqual(
+            second["retry_at"],
+            first["retry_at"] + capabilities.BACKOFF_MS[1],
+        )
         self.assertEqual(query.call_count, 2)
+
+    def test_a_successful_probe_clears_the_backoff(self):
+        error = capabilities.box_service.BoxError("network", "down")
+        with mock.patch.object(
+            capabilities.box_service, "query", side_effect=error
+        ):
+            capabilities.ensure(self.conn, ENDPOINT, BOXES[ENDPOINT], now=1_000)
+        with mock.patch.object(
+            capabilities.box_service, "query", return_value=version_answer()
+        ):
+            row = capabilities.ensure(
+                self.conn,
+                ENDPOINT,
+                BOXES[ENDPOINT],
+                now=1_000 + capabilities.BACKOFF_MS[0],
+            )
+        self.assertEqual(row["status"], capabilities.SUPPORTED)
+        self.assertEqual(row["failures"], 0)
+        self.assertEqual(row["retry_at"], 0)
+
+    def test_a_forced_probe_ignores_the_retry_clock(self):
+        source_caps.put(
+            self.conn,
+            ENDPOINT,
+            capabilities.ERROR,
+            detail="down",
+            now=1_000,
+            failures=4,
+            retry_at=1_000 + capabilities.BACKOFF_MS[3],
+        )
+        with mock.patch.object(
+            capabilities.box_service, "query", return_value=version_answer()
+        ) as query:
+            row = capabilities.ensure(
+                self.conn, ENDPOINT, BOXES[ENDPOINT], now=1_500, force=True
+            )
+        self.assertEqual(query.call_count, 1)
+        self.assertEqual(row["status"], capabilities.SUPPORTED)
+
+    def test_a_forced_failure_does_not_extend_the_backoff(self):
+        source_caps.put(
+            self.conn,
+            ENDPOINT,
+            capabilities.ERROR,
+            detail="down",
+            now=1_000,
+            failures=4,
+            retry_at=1_000 + capabilities.BACKOFF_MS[3],
+        )
+        error = capabilities.box_service.BoxError("network", "still down")
+        with mock.patch.object(
+            capabilities.box_service, "query", side_effect=error
+        ):
+            row = capabilities.ensure(
+                self.conn, ENDPOINT, BOXES[ENDPOINT], now=1_500, force=True
+            )
+        self.assertEqual(row["status"], capabilities.ERROR)
+        self.assertEqual(row["failures"], 4)
+        self.assertEqual(row["retry_at"], 1_000 + capabilities.BACKOFF_MS[3])
 
     def test_clear_forgets_the_verdict(self):
         source_caps.put(self.conn, ENDPOINT, capabilities.SUPPORTED, "v1")
@@ -197,7 +300,7 @@ class UsableEndpointsTest(unittest.TestCase):
             )
         self.assertNotIn(ENDPOINT, usable)
 
-    def test_a_failed_probe_keeps_the_box(self):
+    def test_a_failed_probe_is_not_usable(self):
         failed = {
             "status": capabilities.ERROR,
             "version": "",
@@ -212,7 +315,23 @@ class UsableEndpointsTest(unittest.TestCase):
             usable = capabilities.usable_endpoints(
                 self.conn, {}, {ENDPOINT: BOXES[ENDPOINT]}
             )
-        self.assertIn(ENDPOINT, usable)
+        self.assertNotIn(ENDPOINT, usable)
+
+    def test_an_unknown_endpoint_is_probed_before_it_is_usable(self):
+        ok = {
+            "status": capabilities.SUPPORTED,
+            "version": "v1",
+            "build_type": "OFFICIAL",
+            "detail": "",
+        }
+        with mock.patch.object(
+            capabilities, "probe", return_value=ok
+        ) as probe:
+            usable = capabilities.usable_endpoints(
+                self.conn, {}, {ENDPOINT: BOXES[ENDPOINT]}
+            )
+        self.assertEqual(probe.call_count, 1)
+        self.assertEqual(usable, {ENDPOINT})
 
 
 if __name__ == "__main__":

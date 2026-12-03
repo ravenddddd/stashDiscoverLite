@@ -22,6 +22,7 @@ from backend.store import (
     catalog,  # noqa: E402
     db,  # noqa: E402
     schema,  # noqa: E402
+    source_caps,  # noqa: E402
 )
 
 ENDPOINT = "https://stashdb.org/graphql"
@@ -143,6 +144,7 @@ class StreamTest(unittest.TestCase):
         self.dir = self._tmp.name
         conn = db.connect(db.db_path(self.dir))
         schema.ensure_schema(conn)
+        source_caps.put(conn, ENDPOINT, "ok", "v1", "OFFICIAL")
         conn.close()
 
     def run_op(self, payload, source, stash=None):
@@ -171,6 +173,19 @@ class StreamTest(unittest.TestCase):
                 ENDPOINT,
                 key,
                 fetched_at=state["fetched_at"] - int(hours * 3600 * 1000),
+            )
+        finally:
+            conn.close()
+
+    def block_source(self):
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            source_caps.put(
+                conn,
+                ENDPOINT,
+                "error",
+                detail="network: down",
+                retry_at=db.now_ms() + 60 * 60 * 1000,
             )
         finally:
             conn.close()
@@ -241,6 +256,46 @@ class StreamTest(unittest.TestCase):
         # The rows the stored pages put on offer: the pager's jump range.
         self.assertEqual(result["stored"], 100)
         self.assertEqual([call[1] for call in source.calls], [1])
+
+    def test_a_blocked_source_answers_the_stored_rows(self):
+        source = FakeSource(total=10)
+        first = self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source
+        )
+        self.assertTrue(source.calls)
+        self.block_source()
+        source.calls = []
+
+        second = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "latest",
+                "limit": 40,
+                "reset": True,
+            },
+            source,
+        )
+        self.assertEqual(source.calls, [])
+        self.assertEqual(
+            [scene["id"] for scene in second["scenes"]],
+            [scene["id"] for scene in first["scenes"]],
+        )
+
+    def test_a_blocked_source_refuses_the_head_refresh(self):
+        self.block_source()
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            with self.assertRaises(ValueError):
+                stream_ops.latest(
+                    conn,
+                    {
+                        "endpoint": ENDPOINT,
+                        "stream": "entity:performer:p1",
+                        "boxes": BOXES,
+                    },
+                )
+        finally:
+            conn.close()
 
     def test_a_view_list_follows_the_shared_refresh_interval(self):
         # The newest list's clock is `recentRefreshHours`, the same one the

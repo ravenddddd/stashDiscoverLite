@@ -16,7 +16,7 @@ if str(ROOT) not in sys.path:
 
 from backend.ops import box_scene  # noqa: E402
 from backend.services import box as box_service  # noqa: E402
-from backend.store import db, schema  # noqa: E402
+from backend.store import db, schema, source_caps  # noqa: E402
 
 ENDPOINT = "https://box.test/graphql"
 
@@ -66,6 +66,9 @@ class RefreshSceneTest(unittest.TestCase):
         self.conn = db.connect(db.db_path(self.dir))
         self.addCleanup(self.conn.close)
         schema.ensure_schema(self.conn)
+        source_caps.put(
+            self.conn, ENDPOINT.lower(), "ok", "v1", "OFFICIAL"
+        )
 
     def run_op(self, payload=None):
         return box_scene.refresh_scene(
@@ -140,6 +143,19 @@ class RefreshSceneTest(unittest.TestCase):
         with mock.patch.object(box_service, "scene_detail", return_value=None):
             with self.assertRaises(ValueError):
                 self.run_op()
+
+    def test_a_blocked_source_is_not_asked(self):
+        source_caps.put(
+            self.conn,
+            ENDPOINT.lower(),
+            "error",
+            detail="network: down",
+            retry_at=db.now_ms() + 60 * 60 * 1000,
+        )
+        with mock.patch.object(box_service, "scene_detail") as detail:
+            with self.assertRaises(ValueError):
+                self.run_op()
+        detail.assert_not_called()
 
     def test_a_source_failure_propagates(self):
         with mock.patch.object(

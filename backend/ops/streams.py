@@ -15,7 +15,7 @@ import time
 
 from ..core import settings as settings_service
 from ..services import box as box_service
-from ..services import queries, sources
+from ..services import capabilities, queries, sources
 from ..store import catalog, db, fields, streams, trend
 from . import entities, owned
 
@@ -319,6 +319,13 @@ def latest(conn, payload, plugin_dir=None, stash=None):
     box = boxes.get(endpoint)
     if box is None:
         raise ValueError("source is not configured")
+    cap = capabilities.ensure(conn, endpoint, box)
+    if not cap or cap["status"] != capabilities.SUPPORTED:
+        raise ValueError(
+            "source is unavailable: {}".format(
+                capabilities.unavailable_detail(cap)
+            )
+        )
     state = streams.get(conn, endpoint, key)
     if state and streams.locked(state):
         return {"ok": False, "locked": True, "pages": 0, "added": 0, "total": 0}
@@ -464,20 +471,28 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             state = current
             refreshed = False
         else:
-            state, _, refreshed = ensure(
-                conn,
-                box,
-                endpoint,
-                key,
-                kind,
-                target_ids,
-                need,
-                reset=payload.get("reset") is True,
-                ignore_lock=payload.get("force") is True,
-                on_page=None,
-                plugin_dir=plugin_dir or "",
-                ttl_ms=_ttl_ms(kind, stash),
-            )
+            cap = capabilities.ensure(conn, endpoint, box)
+            if not cap or cap["status"] != capabilities.SUPPORTED:
+                # The gate is closed: answer the rows already stored. The
+                # source's status point is where the reader re-checks it.
+                cached_only = True
+                state = current
+                refreshed = False
+            else:
+                state, _, refreshed = ensure(
+                    conn,
+                    box,
+                    endpoint,
+                    key,
+                    kind,
+                    target_ids,
+                    need,
+                    reset=payload.get("reset") is True,
+                    ignore_lock=payload.get("force") is True,
+                    on_page=None,
+                    plugin_dir=plugin_dir or "",
+                    ttl_ms=_ttl_ms(kind, stash),
+                )
 
     # An expired view list answers the head. Its deeper pages were stored but
     # never re-confirmed, so serving them would promise rows this cycle has

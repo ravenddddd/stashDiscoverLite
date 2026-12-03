@@ -13,7 +13,7 @@ order — the store's own sort would reorder them away from that ranking.
 """
 
 from ..services import box as box_service
-from ..services import queries, sources
+from ..services import capabilities, queries, sources
 from ..store import catalog, fields
 
 # The source's per-page maximum, and the one-shot window the page draws from.
@@ -30,6 +30,13 @@ def run(conn, payload, plugin_dir=None, stash=None):
     box = boxes.get(endpoint)
     if box is None:
         raise ValueError("source is not configured")
+    cap = capabilities.ensure(conn, endpoint, box)
+    if not cap or cap["status"] != capabilities.SUPPORTED:
+        raise ValueError(
+            "source is unavailable: {}".format(
+                capabilities.unavailable_detail(cap)
+            )
+        )
 
     page = box_service.search_scenes(box, term, per_page=PER_PAGE)
     rows = [row for row in queries.catalog_rows(page) if row.get("id")]

@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
 
 from backend.ops import source_search  # noqa: E402
 from backend.services import box as box_service  # noqa: E402
-from backend.store import catalog, db, fields, schema  # noqa: E402
+from backend.store import catalog, db, fields, schema, source_caps  # noqa: E402
 
 ENDPOINT = "https://box.test/graphql"
 BOXES = [{"endpoint": ENDPOINT, "api_key": "k"}]
@@ -58,6 +58,7 @@ class SearchOpTest(unittest.TestCase):
         self.conn = db.connect(db.db_path(self.dir))
         self.addCleanup(self.conn.close)
         schema.ensure_schema(self.conn)
+        source_caps.put(self.conn, ENDPOINT, "ok", "v1", "OFFICIAL")
 
     def run_op(self, payload=None):
         return source_search.run(
@@ -83,6 +84,19 @@ class SearchOpTest(unittest.TestCase):
         first = result["scenes"][0]
         self.assertEqual(first["title"], "The one")
         self.assertEqual(first["images"], ["https://img.test/sc1.jpg"])
+
+    def test_a_blocked_source_is_not_asked(self):
+        source_caps.put(
+            self.conn,
+            ENDPOINT,
+            "error",
+            detail="network: down",
+            retry_at=db.now_ms() + 60 * 60 * 1000,
+        )
+        with mock.patch.object(box_service, "search_scenes") as search:
+            with self.assertRaises(ValueError):
+                self.run_op()
+        search.assert_not_called()
 
     def test_the_rows_are_stored_like_any_other_source_page(self):
         with mock.patch.object(
