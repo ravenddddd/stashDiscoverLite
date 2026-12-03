@@ -161,6 +161,10 @@ export async function loadTabPage(
   if (!found) return false;
   const offset = Math.max(0, (page - 1) * _state.perPage);
   const storeOnly = tabCacheOnly();
+  // A turn inside a window whose pages are all stored is a store read: the
+  // mirrors and the head walk buy nothing a page the reader has not reached
+  // needs. The activation's head check is what keeps the fact fresh.
+  const storedTurn = !quick && _state.tabStoredWhole;
   const result = await loadEntityWorksPage({
     box: found.box,
     entityType: _state.entityType,
@@ -172,9 +176,9 @@ export async function loadTabPage(
     seed: _state.sortSeed,
     q: _state.searchQuery || undefined,
     criteria: tabCriteria(),
-    quick,
+    quick: quick || storedTurn,
   });
-  applyPage(result, quick, storeOnly);
+  applyPage(result, quick, storeOnly, storedTurn);
   // A page past the rows this list holds: go back to the page that had them
   // and stop offering this one — but only when the source said the list ends
   // there. A page can also come back empty because the local filters (owned
@@ -200,13 +204,15 @@ export async function loadTabPage(
 function applyPage(
   result: EntityWorksPage,
   quick = false,
-  storeOnly = false
+  storeOnly = false,
+  storedTurn = false
 ): void {
   _state.cachedMissing = result.items;
   _state.tabTotal = result.total;
   // The quick paint does not vouch for the stream's reach — the fresh read
-  // that follows decides it.
-  _state.tabStoredWhole = quick ? false : result.complete;
+  // that follows decides it — and a turn inside a stored window keeps the
+  // fact the window was entered with.
+  _state.tabStoredWhole = storedTurn ? true : quick ? false : result.complete;
   // The entity's stored rows, not the response's `stored` — a cached-mode
   // read reports the matching count there, and the reach's bound needs the
   // row count the store holds.
