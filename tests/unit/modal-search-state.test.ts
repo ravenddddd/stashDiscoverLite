@@ -1,9 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  dismissSearchNotice,
   getModalSearchState,
   openModalSearch,
-  pushSearchNotice,
   requestModalSearch,
   setSearchLoading,
   subscribeModalSearch,
@@ -23,11 +21,10 @@ afterEach(() => {
 });
 
 describe("the modal search channel", () => {
-  it("starts a scene with no request, no loading and no notices", () => {
+  it("starts a scene with no request and no loading", () => {
     const state = getModalSearchState();
     expect(state.request).toBeNull();
     expect(state.loading).toBe(false);
-    expect(state.notices).toEqual([]);
     expect(state.target?.scene.code).toBe("SSIS-001");
   });
 
@@ -59,33 +56,5 @@ describe("the modal search channel", () => {
     setSearchLoading(false);
     expect(listeners).toHaveBeenCalledTimes(2);
     unsubscribe();
-  });
-
-  it("keeps at most three notices and removes them after five seconds", () => {
-    pushSearchNotice("one");
-    pushSearchNotice("two", "error");
-    pushSearchNotice("three");
-    pushSearchNotice("four");
-    const notices = getModalSearchState().notices;
-    expect(notices.map((notice) => notice.text)).toEqual([
-      "two",
-      "three",
-      "four",
-    ]);
-    expect(notices[0]?.type).toBe("error");
-
-    vi.advanceTimersByTime(5000);
-    expect(getModalSearchState().notices).toEqual([]);
-  });
-
-  it("dismisses one notice without touching the others", () => {
-    pushSearchNotice("keep");
-    pushSearchNotice("drop");
-    const drop = getModalSearchState().notices[1];
-    expect(drop).toBeDefined();
-    dismissSearchNotice(drop?.id ?? -1);
-    expect(getModalSearchState().notices.map((notice) => notice.text)).toEqual([
-      "keep",
-    ]);
   });
 });

@@ -40,8 +40,6 @@ export interface SelectionHandlers {
   render(): void;
   /** Rescan the current entity (init: loadMissingScenes). */
   loadMissing(): void;
-  /** The scene modal's notice strip (init: showModalNotice). */
-  notice(text: string, kind: "error" | "warning" | "info"): void;
   /** The transient toast (init: toast). */
   toast(text: string, options?: ToastOptions): void;
 }
@@ -235,7 +233,7 @@ export async function selectionIgnore(): Promise<void> {
       });
       return;
     }
-    handlers?.notice(t("tab.select.ignoreFailed"), "error");
+    handlers?.toast(t("tab.select.ignoreFailed"), { variant: "danger" });
     return;
   }
 

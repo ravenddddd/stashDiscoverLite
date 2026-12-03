@@ -34,7 +34,6 @@ import { setModalDetailsHandlers } from "@/features/modal/ui/details";
 import { toast, installToastBridge } from "@/ui/toast";
 import {
   flushPendingDecisionRepaint,
-  showModalNotice,
   toggleIgnoreScene,
   toggleWantScene,
 } from "@/features/tab/actions";
@@ -220,9 +219,6 @@ export function installPlugin(): void {
     },
     loadMissing: () => {
       loadMissingScenes();
-    },
-    notice: (text, kind) => {
-      showModalNotice(text, kind);
     },
     toast: (text, options) => toast(text, options),
   });

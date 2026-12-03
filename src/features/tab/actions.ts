@@ -9,7 +9,6 @@ import { afterDecision } from "@/config/modal-behavior";
 import { t } from "@/lib/i18n";
 import { closeModal, modalNavStep } from "@/features/modal/controller";
 import { DECISION_EVENT } from "@/constants";
-import { pushSearchNotice } from "@/features/modal/search-state";
 import { renderTabContent } from "@/features/tab/ui/render";
 import { clear, kindOf, set } from "@/stores/decisions";
 import { toast } from "@/ui/toast";
@@ -71,10 +70,6 @@ function announceDecision(): void {
   }
 }
 
-export function showModalNotice(text: string, type?: string): void {
-  pushSearchNotice(text, type === "error" ? "error" : "info");
-}
-
 /**
  * Which list behind the dialog still needs a repaint for the decisions made
  * while it was open — and null when there is nothing to do.
@@ -125,7 +120,6 @@ export function toggleIgnoreScene(item: SceneLike): void {
   if (!endpoint || !sceneId) return;
 
   const wasIgnored = kindOf(endpoint, sceneId) === "ignored";
-  const name = scene.title || scene.code || sceneId;
   const write = wasIgnored
     ? clear("ignored", endpoint, sceneId)
     : set("ignored", endpoint, sceneId);
@@ -134,17 +128,14 @@ export function toggleIgnoreScene(item: SceneLike): void {
     // back, and they should show that rather than the click that failed.
     announceDecision();
     if (!result.ok) {
-      showModalNotice(
-        t(wasIgnored ? "modal.unignoreFailed" : "modal.ignoreFailed"),
-        "error"
-      );
+      toast(t(wasIgnored ? "modal.unignoreFailed" : "modal.ignoreFailed"), {
+        variant: "danger",
+      });
       return;
     }
 
     pendingRepaint = item._dp ? "discover" : "tab";
     settleAfterDecision();
-
-    toast(t(wasIgnored ? "modal.unignored" : "modal.ignoredToast", { name }));
   });
 }
 
@@ -162,18 +153,16 @@ export function toggleWantScene(item: SceneLike): void {
   if (!endpoint || !sceneId) return;
 
   const wasWanted = kindOf(endpoint, sceneId) === "wanted";
-  const name = scene.title || scene.code || sceneId;
   const write = wasWanted
     ? clear("wanted", endpoint, sceneId)
     : set("wanted", endpoint, sceneId);
   void write.then((result) => {
     announceDecision();
     if (!result.ok) {
-      showModalNotice(t("modal.wantFailed"), "error");
+      toast(t("modal.wantFailed"), { variant: "danger" });
       return;
     }
     pendingRepaint = item._dp ? "discover" : "tab";
     settleAfterDecision();
-    toast(t(wasWanted ? "modal.wantRemoved" : "modal.wantAdded", { name }));
   });
 }

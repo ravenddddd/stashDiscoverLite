@@ -42,7 +42,6 @@ import copyTextToClipboard from "copy-text-to-clipboard";
 import { t } from "@/lib/i18n";
 import { Pagination } from "@/native/Pagination";
 import {
-  Alert,
   Badge,
   Button,
   Dropdown,
@@ -93,7 +92,6 @@ import {
   SearchAdvancedPanel,
 } from "./search-advanced-panel";
 import {
-  type SearchNotice,
   type SearchPayload,
   type SearchResource,
   setIndexerDown,
@@ -503,21 +501,6 @@ function ResultRow(props: {
         ) : null}
       </td>
     </tr>
-  );
-}
-
-function Notices(props: { notices: SearchNotice[] }): unknown {
-  return (
-    <>
-      {props.notices.map((notice) => (
-        <Alert
-          key={String(notice.id)}
-          variant={notice.type === "error" ? "danger" : "info"}
-        >
-          {notice.text}
-        </Alert>
-      ))}
-    </>
   );
 }
 
@@ -1078,8 +1061,6 @@ export function SearchPanel(): unknown {
 
   return (
     <div className="sdl-search-panel">
-      <Notices notices={store.notices} />
-
       {showBar ? (
         integrations.indexer ? (
           <>

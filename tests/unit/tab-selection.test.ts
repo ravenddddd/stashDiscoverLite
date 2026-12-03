@@ -93,7 +93,6 @@ beforeEach(() => {
   setSelectionHandlers({
     render,
     loadMissing: vi.fn(),
-    notice: vi.fn(),
     toast,
   });
 });
@@ -244,13 +243,14 @@ describe("batch ignore", () => {
 });
 
 describe("ignore failures", () => {
-  it("reports a storage failure instead of offering undo", () => {
+  it("reports a storage failure instead of offering undo", async () => {
     const broken = { endpoint: "", scene: { id: "" } };
     getSelection().on = true;
     getSelection().items = [broken];
-    selectionIgnore();
+    await selectionIgnore();
 
-    expect(toast).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast.mock.calls[0]?.[1]).toEqual({ variant: "danger" });
     expect(getSelection().on).toBe(false);
   });
 });

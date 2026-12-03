@@ -1,6 +1,6 @@
 /**
- * The scene modal's search slice: which scene a search belongs to, the request
- * the action row hands to the panel, and the notices both of them show.
+ * The scene modal's search slice: which scene a search belongs to and the
+ * request the action row hands to the panel.
  *
  * The panel owns the results (they are its local state, and a rebuild of the
  * body is meant to drop them); this store is only the channel between the two
@@ -42,17 +42,10 @@ export interface SearchRequest {
   query: string | null;
 }
 
-export interface SearchNotice {
-  id: number;
-  text: string;
-  type: "info" | "error";
-}
-
 export interface ModalSearchState {
   target: { item: unknown; scene: QueryScene } | null;
   request: SearchRequest | null;
   loading: boolean;
-  notices: SearchNotice[];
   /**
    * A search failed because Jackett could not be used (off, unconfigured or
    * unreachable). The action row hides its button until the settings change:
@@ -61,17 +54,12 @@ export interface ModalSearchState {
   indexerDown: boolean;
 }
 
-const NOTICE_MS = 5000;
-const NOTICE_MAX = 3;
-
 let nextSeq = 0;
-let nextNoticeId = 1;
 
 export const useModalSearch = create<ModalSearchState>(() => ({
   target: null,
   request: null,
   loading: false,
-  notices: [],
   indexerDown: false,
 }));
 
@@ -88,18 +76,16 @@ export function resetModalSearch(): void {
     target: null,
     request: null,
     loading: false,
-    notices: [],
     indexerDown: false,
   });
 }
 
-/** A new scene: forget the previous results, request and notices. */
+/** A new scene: forget the previous results and request. */
 export function openModalSearch(item: unknown, scene: QueryScene): void {
   useModalSearch.setState({
     target: { item, scene },
     request: null,
     loading: false,
-    notices: [],
   });
 }
 
@@ -130,22 +116,4 @@ export function setSearchLoading(loading: boolean): void {
 export function setIndexerDown(down: boolean): void {
   if (useModalSearch.getState().indexerDown === down) return;
   useModalSearch.setState({ indexerDown: down });
-}
-
-export function dismissSearchNotice(id: number): void {
-  useModalSearch.setState((state) => ({
-    notices: state.notices.filter((notice) => notice.id !== id),
-  }));
-}
-
-/** A transient line above the results (a failure, mostly). */
-export function pushSearchNotice(
-  text: string,
-  type: SearchNotice["type"] = "info"
-): void {
-  const notice: SearchNotice = { id: nextNoticeId++, text, type };
-  useModalSearch.setState((state) => ({
-    notices: [...state.notices, notice].slice(-NOTICE_MAX),
-  }));
-  setTimeout(() => dismissSearchNotice(notice.id), NOTICE_MS);
 }
