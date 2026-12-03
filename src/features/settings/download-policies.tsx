@@ -21,6 +21,7 @@ import {
   Spinner,
 } from "@/native/stash";
 import { React } from "@/ui/react";
+import { LoadingIndicator } from "@/native/LoadingIndicator";
 import { MultiSelect, type MultiOption } from "@/ui/multi-select";
 import { probeDownloadPath, type PathProbeResult } from "@/api/path-probe";
 import { callGQL } from "@/api/stash";
@@ -149,6 +150,10 @@ function DownloadPoliciesDialog(props: {
     Array<{ name: string; savePath: string }>
   >([]);
   const [defaultPath, setDefaultPath] = React.useState("");
+  // The four picker reads below paint the editor only after all of them settle.
+  // Otherwise the first frame shows "未分类", an empty source list and a saved
+  // badge evaluated against a downloader path that has not arrived yet.
+  const [editorReady, setEditorReady] = React.useState(false);
   // The downloader side is read from the category list; until it answers a
   // test would fall back to the provider's default path and prove the wrong
   // folder — the failure this dialog used to show right after opening.
@@ -175,16 +180,23 @@ function DownloadPoliciesDialog(props: {
 
   React.useEffect(() => {
     let live = true;
+    let pending = 4;
+    const settled = () => {
+      pending -= 1;
+      if (live && pending === 0) setEditorReady(true);
+    };
     callGQL<{ findGroups?: { groups?: GroupRow[] } }>(GROUPS_QUERY)
       .then((data) => {
         if (live) setGroups(data?.findGroups?.groups ?? []);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(settled);
     callGQL<{ findTags?: { tags?: GroupRow[] } }>(TAGS_QUERY)
       .then((data) => {
         if (live) setTags(data?.findTags?.tags ?? []);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(settled);
     getStashBoxes()
       .then((boxes) => {
         if (!live) return;
@@ -195,7 +207,8 @@ function DownloadPoliciesDialog(props: {
           }))
         );
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(settled);
     downloaderCategories()
       .then((data) => {
         if (!live) return;
@@ -209,7 +222,8 @@ function DownloadPoliciesDialog(props: {
       })
       .catch(() => {
         if (live) setPathsReady(true);
-      });
+      })
+      .finally(settled);
     return () => {
       live = false;
     };
@@ -429,7 +443,11 @@ function DownloadPoliciesDialog(props: {
             </div>
 
             <div className="sdl-dp-editor">
-              {current ? (
+              {!editorReady ? (
+                <div className="sdl-dp-editor-loading">
+                  <LoadingIndicator />
+                </div>
+              ) : current ? (
                 <>
                   <label className="sdl-dp-label">
                     {t("dp.download.name")}
@@ -644,7 +662,7 @@ function DownloadPoliciesDialog(props: {
           </Button>
           <Button
             variant="primary"
-            disabled={!mappingReady}
+            disabled={!mappingReady || !editorReady}
             title={mappingReady ? undefined : t("dp.download.saveNeedsTest")}
             onClick={() => {
               props.onSaveProfiles(draft);

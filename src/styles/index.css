@@ -1108,6 +1108,13 @@ body.modal-open .Lightbox { z-index: 1075; }
   padding: 1.5rem 1rem;
   text-align: center;
 }
+.sdl-dp-editor-loading {
+  align-items: center;
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-height: 0;
+}
 .sdl-nav-item { position: relative; }
 .sdl-dp-page { --sdl-card-min: 210px; }
 .sdl-dp-page .sdl-card-grid {
@@ -2484,7 +2491,7 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 .sdl-dp-pane {
   display: grid; grid-template-columns: 200px 1fr;
   grid-template-rows: minmax(0, 1fr);
-  gap: 0; max-height: 66vh; min-height: 320px;
+  gap: 0; height: clamp(320px, 66vh, 600px); max-height: 66vh;
   border: 1px solid var(--sdl-line); border-radius: 6px; overflow: hidden;
 }
 .sdl-dp-list {
