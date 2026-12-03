@@ -485,6 +485,7 @@
   "dp.stats.caller.scan": "スキャンタスク",
   "dp.stats.caller.sources": "ソース一覧",
   "dp.stats.caller.stream": "一覧読み取り",
+  "dp.stats.caller.latest": "新着チェック",
   "dp.stats.caller.studio": "スタジオページ",
   "dp.stats.caller.sync": "バックグラウンド同期",
   "dp.stats.caller.tag": "タグページ",

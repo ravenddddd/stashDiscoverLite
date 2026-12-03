@@ -489,6 +489,7 @@
   "dp.stats.caller.scan": "Scan task",
   "dp.stats.caller.sources": "Source list",
   "dp.stats.caller.stream": "List reads",
+  "dp.stats.caller.latest": "New-release check",
   "dp.stats.caller.studio": "Studio page",
   "dp.stats.caller.sync": "Background sync",
   "dp.stats.caller.tag": "Tag page",

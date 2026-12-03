@@ -485,6 +485,7 @@
   "dp.stats.caller.scan": "扫描任务",
   "dp.stats.caller.sources": "源列表",
   "dp.stats.caller.stream": "列表读取",
+  "dp.stats.caller.latest": "新作检查",
   "dp.stats.caller.studio": "工作室详情页",
   "dp.stats.caller.sync": "后台同步",
   "dp.stats.caller.tag": "标签详情页",

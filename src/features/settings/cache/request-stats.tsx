@@ -62,6 +62,7 @@ const OP_LABEL_KEYS: Record<string, string> = {
 
 const CALLER_LABEL_KEYS: Record<string, string> = {
   "catalog.stream": "dp.stats.caller.stream",
+  "catalog.latest": "dp.stats.caller.latest",
   "box.profile": "dp.stats.caller.profile",
   "box.studio": "dp.stats.caller.studio",
   "box.tag": "dp.stats.caller.tag",
