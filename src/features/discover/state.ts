@@ -3,9 +3,9 @@
  *
  * `pageState` is one mutable object the page's renderer reads and writes —
  * moving it here does not change that; it is the first thing every other page
- * module will import. Preferences live in `localStorage` under the page's own
- * prefix, and a write is mirrored to the server store through a handler the
- * page registers (the store bridge belongs to the main bundle).
+ * module will import. Page-layer preferences (the page size) are held in
+ * memory, and the page's own `SDL:dp:` localStorage prefix is left to the
+ * caches beside it (the linked-performer memo).
  */
 import type { SceneStateFilter } from "@/config/scene-state";
 import type {
@@ -195,14 +195,17 @@ export function notifyPage(): void {
 
 export type Prefs = Record<string, unknown>;
 
+/**
+ * Page-layer preferences, for this page load.
+ *
+ * They were kept in `localStorage`; a reload starting from the defaults (the
+ * page size) is fine, so the map lives in memory. It is module-level, so a
+ * change reaches every list on the page and survives a view switch.
+ */
+let prefs: Prefs = {};
+
 export function dpPrefs(): Prefs {
-  try {
-    const raw = localStorage.getItem(`${LS_PREFIX}prefs`);
-    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
-    return parsed && typeof parsed === "object" ? (parsed as Prefs) : {};
-  } catch {
-    return {};
-  }
+  return prefs;
 }
 
 export function toNum(value: unknown, fallback: number): number {
@@ -233,16 +236,6 @@ export function lookbackText(days: number): string {
 }
 
 export function dpSetPrefs(patch: Prefs): boolean {
-  try {
-    const prefs = dpPrefs();
-    for (const key of Object.keys(patch || {})) prefs[key] = patch[key];
-    const raw = JSON.stringify(prefs);
-    localStorage.setItem(`${LS_PREFIX}prefs`, raw);
-    return true;
-  } catch (error) {
-    // A full quota used to be swallowed, and the change looked applied until
-    // the next reload.
-    console.warn("[SDL] prefs write failed:", error);
-    return false;
-  }
+  prefs = { ...prefs, ...(patch || {}) };
+  return true;
 }

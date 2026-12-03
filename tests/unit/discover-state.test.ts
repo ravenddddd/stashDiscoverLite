@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import {
   dpPrefs,
@@ -8,8 +8,6 @@ import {
   lookbackText,
   toNum,
 } from "@/features/discover/state";
-
-const prefsKey = `${LS_PREFIX}prefs`;
 
 beforeEach(() => {
   localStorage.clear();
@@ -25,33 +23,20 @@ describe("preferences", () => {
     expect(dpPrefs()).toEqual({});
   });
 
-  it("round-trip through localStorage", () => {
+  it("stay in memory for this page load", () => {
     expect(dpSetPrefs({ recentDays: 7, notifyPreviewScenes: true })).toBe(true);
     expect(dpPrefs()).toMatchObject({
       recentDays: 7,
       notifyPreviewScenes: true,
     });
-    expect(JSON.parse(localStorage.getItem(prefsKey) ?? "{}")).toMatchObject({
-      recentDays: 7,
-    });
+    // Nothing is persisted; a reload starts from the defaults.
+    expect(localStorage.getItem(`${LS_PREFIX}prefs`)).toBeNull();
   });
 
   it("merge instead of replacing", () => {
     dpSetPrefs({ recentDays: 5 });
     dpSetPrefs({ perPage: 40 });
     expect(dpPrefs()).toMatchObject({ recentDays: 5, perPage: 40 });
-  });
-
-  it("report a failed write instead of pretending", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const setItem = vi
-      .spyOn(Storage.prototype, "setItem")
-      .mockImplementation(() => {
-        throw new Error("QuotaExceededError");
-      });
-    expect(dpSetPrefs({ recentDays: 3 })).toBe(false);
-    setItem.mockRestore();
-    warn.mockRestore();
   });
 });
 
