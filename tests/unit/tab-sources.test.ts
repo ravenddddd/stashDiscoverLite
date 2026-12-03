@@ -156,6 +156,37 @@ describe("tabCriteria", () => {
     expect(tabCacheOnly()).toBe(true);
   });
 
+  it("sends the cache scope a search or stored sort implies", () => {
+    Object.assign(sessionState, {
+      criteria: [
+        JSON.stringify({
+          type: "released",
+          value: ["released"],
+          modifier: "INCLUDES",
+        }),
+      ],
+      cacheOnly: false,
+      searchQuery: "alpha",
+      sortKey: "date",
+      sortDir: "DESC",
+    });
+
+    expect(tabCriteria().cache).toEqual({
+      value: ["cached"],
+      modifier: "INCLUDES",
+    });
+
+    Object.assign(sessionState, {
+      searchQuery: "",
+      sortKey: "title",
+      sortDir: "ASC",
+    });
+    expect(tabCriteria().cache).toEqual({
+      value: ["cached"],
+      modifier: "INCLUDES",
+    });
+  });
+
   it("drops the cache scope when the criteria no longer name it", () => {
     Object.assign(sessionState, {
       criteria: [

@@ -21,6 +21,7 @@ import { pageReach } from "@/ui/scene-list/reach";
 import { searchNeedsCache } from "@/config/search";
 import { sortNeedsCache } from "@/config/sort";
 import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
+import { setCachedOnly } from "@/features/filter/criteria";
 import {
   criteriaSeeded,
   readSceneCriteria,
@@ -349,6 +350,10 @@ export function resolveBase(): Promise<DiscoverBase> {
       }) ||
       searchNeedsCache(pageState.view, pageState.search) ||
       filterNeedsCache({ criteria: film.criteriaQueryParams() });
+    // The sort/search that made this a cached read must be visible to the
+    // server as the same scope; without the criterion it drops both fields
+    // and walks the source.
+    if (cacheOnly) film = setCachedOnly(film, true);
     return {
       boxes: boxes,
       yml: yml,

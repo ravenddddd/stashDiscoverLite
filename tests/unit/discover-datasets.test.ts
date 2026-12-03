@@ -94,6 +94,11 @@ beforeEach(() => {
   pageState.perfSortDir = "asc";
   pageState.perfSeed = null;
   pageState.criteria = [];
+  pageState.view = "overview";
+  pageState.search = "";
+  pageState.searchRun = 0;
+  pageState.sortKey = "date";
+  pageState.sortDir = "desc";
   configure();
 });
 
@@ -159,6 +164,26 @@ describe("resolveBase", () => {
     });
     const base = await resolveBase();
     expect(base.since).toBe("since-90");
+  });
+
+  it("writes a search-implied cache scope into the criteria", async () => {
+    pageState.view = "newest";
+    pageState.search = "alpha";
+    pageState.criteria = [
+      JSON.stringify({
+        type: "released",
+        value: ["released"],
+        modifier: "INCLUDES",
+      }),
+    ];
+
+    const base = await resolveBase();
+
+    expect(base.cacheOnly).toBe(true);
+    expect(base.criteria?.cache).toEqual({
+      value: ["cached"],
+      modifier: "INCLUDES",
+    });
   });
 
   it("passes cache-only to the stream read and marks it exhaustive", async () => {

@@ -11,7 +11,7 @@ import { sortMissingScenes } from "@/data/scenes";
 import { sortNeedsCache } from "@/config/sort";
 import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
-import { cachedOnlyOf } from "@/features/filter/criteria";
+import { cachedOnlyOf, setCachedOnly } from "@/features/filter/criteria";
 import { isIgnored, kindOf, markedAt } from "@/stores/decisions";
 import { sessionState as _state } from "@/features/tab/state/session";
 import {
@@ -46,10 +46,13 @@ export function tabSortImplied(): boolean {
  * scope the reader had just removed.
  */
 export function tabCriteria(): Record<string, unknown> {
-  return filterFromPage(
+  const model = filterFromPage(
     { criteria: _state.criteria },
     FilmListFilterOptions
-  ).makeFilter();
+  );
+  // A stored-rows sort or search is answered from the cache; the server has to
+  // see that scope, or it walks the source and then drops both fields.
+  return (tabCacheOnly() ? setCachedOnly(model, true) : model).makeFilter();
 }
 
 /**
