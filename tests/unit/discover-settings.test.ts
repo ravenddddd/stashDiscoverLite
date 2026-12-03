@@ -458,6 +458,46 @@ describe("renderSettings", () => {
     );
   });
 
+  it("does not start or stop the process when the setting write fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: { body?: string }) => {
+        const body = String(init?.body ?? "");
+        if (body.includes("configurePlugin")) throw new Error("busy");
+        return {
+          json: async () => ({
+            data: {
+              configuration: { plugins: { stashDiscoverLite: {} } },
+            },
+          }),
+        };
+      })
+    );
+    const content = await renderSettled();
+    const toggle = content.querySelector(
+      "#sdl-dp-sync-enabled"
+    ) as HTMLInputElement;
+    await act(async () => {
+      fireEvent.click(toggle);
+      for (let index = 0; index < 10; index += 1) await Promise.resolve();
+    });
+    // The permission was never flipped on disk; acting on it anyway would
+    // leave the disk and the process disagreeing until the next page load.
+    expect(
+      runPluginOp.mock.calls.some(
+        (call) =>
+          (call[0] as { op?: string; payload?: { action?: string } }).op ===
+            "sync.daemon" &&
+          ["start", "stop"].includes(
+            String(
+              (call[0] as { payload?: { action?: string } }).payload?.action ??
+                ""
+            )
+          )
+      )
+    ).toBe(false);
+  });
+
   it("turns background sync off with the switch, and stops the process", async () => {
     // The switch is the only control: it writes the setting (visible) before
     // asking the backend, so a stop the next page load undoes cannot happen.

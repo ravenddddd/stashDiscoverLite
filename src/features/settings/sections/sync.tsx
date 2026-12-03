@@ -131,10 +131,12 @@ export function SyncSection(): unknown {
       .then(() => {
         setNote("");
       })
-      .catch(() => {
-        // The write changed nothing; the stored value answers again.
+      .catch((error: unknown) => {
+        // The write changed nothing; the stored value answers again, and the
+        // caller must not act as though it had landed.
         setNote(t("dp.sync.saveFailed"));
         load();
+        throw error;
       });
   };
 
@@ -209,9 +211,12 @@ export function SyncSection(): unknown {
       >
         <NumberInput
           value={String(rangeDays)}
-          onApply={(next) =>
-            save("recentDays", settingNumberValue("recentDays", next))
-          }
+          onApply={(next) => {
+            void save(
+              "recentDays",
+              settingNumberValue("recentDays", next)
+            ).catch(() => undefined);
+          }}
           unit={t("dp.unit.days")}
         />
       </Setting>
