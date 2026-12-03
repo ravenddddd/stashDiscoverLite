@@ -9,6 +9,7 @@ import { setPageActions } from "@/features/discover/context";
 import { installReactDom } from "./helpers/react-dom";
 import { dpSetPrefs, pageState } from "@/features/discover/state";
 import {
+  feedScope,
   SceneFeedView,
   streamNoteText,
 } from "@/features/discover/views/scene-feed";
@@ -61,6 +62,28 @@ beforeEach(() => {
     setSort,
     setPage,
     refreshDataset,
+  });
+});
+
+describe("the picker scope of a feed", () => {
+  it("asks only about the rows the list can show", () => {
+    // Every feed lists missing-only rows. Without the flag the sidebar
+    // offered the entities of scenes the library already owns, so a list
+    // with nothing left to show still had options in every section.
+    expect(feedScope("subscribed", { since: "2026-11-03" })).toEqual({
+      missing_only: true,
+      subscribed_only: true,
+      since: "2026-11-03",
+    });
+    expect(feedScope("subscribed", undefined)).toEqual({
+      missing_only: true,
+      subscribed_only: true,
+    });
+    expect(feedScope("cached", undefined)).toEqual({ missing_only: true });
+    expect(feedScope("trending", undefined)).toEqual({
+      missing_only: true,
+      stream: "trend",
+    });
   });
 });
 

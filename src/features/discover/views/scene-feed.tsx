@@ -602,18 +602,21 @@ function SceneFeedList(props: {
 }
 
 /** What a feed's picker may scope by (see the scope discussion above). */
-function feedScope(
+export function feedScope(
   view: string,
   data: { since?: string } | undefined
 ): Record<string, unknown> {
-  // The ids are this page's own: "subscribed" is the subscription feed (its label
-  // is "Subscribed"), "newest" is the source's newest window.
-  if (view === "cached") return {};
-  if (view === "trending") return { stream: "trend" };
+  // Every Discover feed lists "missing only" rows, so the pickers must offer
+  // the entities of those rows: without it a list with nothing left to show
+  // still offered every entity of the ones the library already owns.
+  const scope: Record<string, unknown> = { missing_only: true };
+  // The ids are this page's own: "subscribed" is the subscription feed (its
+  // label is "Subscribed"), "newest" is the source's newest window.
+  if (view === "cached") return scope;
+  if (view === "trending") return { ...scope, stream: "trend" };
   if (view === "subscribed") {
-    const scope: Record<string, unknown> = { subscribed_only: true };
     if (data?.since) scope.since = data.since;
-    return scope;
+    return { ...scope, subscribed_only: true };
   }
-  return { stream: "subscribed" };
+  return { ...scope, stream: "subscribed" };
 }
