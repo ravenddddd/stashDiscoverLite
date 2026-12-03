@@ -81,28 +81,42 @@ function firstUsableEndpoint(
   return "";
 }
 
+/** The one-word state at the top of the tooltip. */
+function statusLabel(box: SourceBox | undefined): string {
+  const status = statusTone(box?.status);
+  if (status === "ok") return t("dp.settings.sourceConnected");
+  if (status === "unsupported") return t("dp.settings.sourceUnsupported");
+  if (status === "error") return t("dp.settings.sourceProbeError");
+  return t("dp.settings.sourceUnknown");
+}
+
+/** One `label: value` line, with the locale's own separator. */
+function tipLine(label: string, value: string): string {
+  return t("dp.settings.sourceTipLine", { label, value });
+}
+
 /**
- * What the indicator says on hover: the version when the probe succeeded,
- * the error when it did not, and "not probed" before the first answer.
+ * What the indicator says on hover: state, version/build when connected, and
+ * the probe's own words when it did not connect.
  */
 function statusTip(box: SourceBox | undefined): string {
   const status = statusTone(box?.status);
+  const lines = [tipLine(t("dp.settings.sourceStatus"), statusLabel(box))];
   if (status === "ok") {
-    const meta = [box?.version, box?.build_type].filter(Boolean).join(" · ");
-    const connected = t("dp.settings.sourceConnected");
-    return meta ? `${connected} · ${meta}` : connected;
-  }
-  if (status === "unsupported" || status === "error") {
+    const version = String(box?.version ?? "").trim();
+    const build = String(box?.build_type ?? "").trim();
+    if (version) {
+      lines.push(tipLine(t("dp.settings.sourceVersion"), version));
+    }
+    if (build) lines.push(tipLine(t("dp.settings.sourceBuild"), build));
+  } else if (status === "unsupported" || status === "error") {
     const detail = String(box?.detail ?? "").trim();
     const short = detail.length > 200 ? detail.slice(0, 200) + "…" : detail;
-    const words = t(
-      status === "unsupported"
-        ? "dp.settings.sourceUnsupported"
-        : "dp.settings.sourceProbeError"
-    );
-    return short ? `${words} · ${short}` : words;
+    if (short) {
+      lines.push(tipLine(t("dp.settings.sourceReason"), short));
+    }
   }
-  return t("dp.settings.sourceUnknown");
+  return lines.join("\n");
 }
 
 /**
@@ -260,7 +274,7 @@ export function SourceOrderList(props: {
         const unsupported = box?.status === "unsupported";
         const blocked = box?.status === "error";
         const busy = props.busy?.has(entry.endpoint) === true;
-        const tip = `${statusTip(box)} · ${t("dp.settings.sourceRefresh")}`;
+        const tip = statusTip(box);
         // Zero is an answer: a source with nothing subscribed still shows the
         // three counts, so the row reads the same whether the number is
         // missing from the answer or simply nothing is there.
@@ -293,7 +307,7 @@ export function SourceOrderList(props: {
             </span>
             <span className="sdl-source-who">
               <span className="sdl-source-line">
-                <Tip label={tip}>
+                <Tip label={tip} tooltipClassName="sdl-source-tip">
                   <button
                     type="button"
                     className={dotClass(box?.status)}

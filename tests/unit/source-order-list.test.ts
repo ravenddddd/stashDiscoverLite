@@ -192,6 +192,9 @@ describe("SourceOrderList", () => {
     expect(dot?.className).toContain("sdl-source-dot-ok");
     expect(dot?.getAttribute("title")).toContain("v0.10.3");
     expect(dot?.getAttribute("title")).toContain("OFFICIAL");
+    expect(dot?.getAttribute("title")).not.toContain(
+      t("dp.settings.sourceRefresh")
+    );
     expect(
       (row?.querySelector("input") as HTMLInputElement | null)?.disabled
     ).toBe(false);

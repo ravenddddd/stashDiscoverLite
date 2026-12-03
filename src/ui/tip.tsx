@@ -27,6 +27,8 @@ function hoverCapable(): boolean {
 export function Tip(props: {
   label?: string;
   placement?: "top" | "bottom" | "left" | "right";
+  /** Extra class on the Bootstrap tooltip, for per-tip layout. */
+  tooltipClassName?: string;
   children: unknown;
 }): unknown {
   const id = React.useId();
@@ -38,7 +40,11 @@ export function Tip(props: {
   return (
     <OverlayTrigger
       placement={props.placement ?? "top"}
-      overlay={<Tooltip id={id}>{props.label}</Tooltip>}
+      overlay={
+        <Tooltip id={id} className={props.tooltipClassName}>
+          {props.label}
+        </Tooltip>
+      }
     >
       {props.children}
     </OverlayTrigger>

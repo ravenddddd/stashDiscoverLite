@@ -1333,6 +1333,9 @@ body.modal-open .Lightbox { z-index: 1075; }
 .sdl-source-dot[data-busy="1"] {
   animation: sdl-pulse 0.9s ease-in-out infinite;
 }
+/* The source tooltip is a small status card: one label per line. */
+.sdl-source-tip,
+.sdl-source-tip .tooltip-inner { white-space: pre-line; }
 .sdl-source-name { font-weight: 600; }
 /* The marker is Stash's own Badge (Bootstrap 4): "Default" is the source the
    order puts first, "This tab" the session's pick. Only the vertical rhythm
