@@ -46,13 +46,11 @@ import {
 import { pageFromSearch, withPageParam, withSourceParam } from "@/lib/url";
 import { ensureData, refreshDatasets, viewDataKeys } from "./page-data";
 import {
-  dpPrefs,
   dpSetPrefs,
   notifyPage,
   pageState as _dp,
   pageVersion,
   subscribePage,
-  toNum,
 } from "./state";
 import { CachePicker } from "./ui/cache-picker";
 import { SourcePicker } from "./ui/source-picker";
@@ -713,9 +711,6 @@ function beginPage(pathname: string): void {
   } catch {
     /* no location: the default view */
   }
-  const prefs = dpPrefs();
-  const size = toNum(prefs.csize, 1);
-  _dp.csize = size >= 0 && size <= 2 ? size : 1;
 }
 
 /** The host router's history, handed in by the route shell. */
@@ -1635,7 +1630,6 @@ export function Page(props: PageRouteProps = {}): unknown {
   React.useLayoutEffect(() => {
     // Measured after mount, so the sticky offset uses a laid-out Stash header.
     syncStickyEnv();
-    applyCardSize();
     // A converted view does not go through `paintView`, which is where the
     // other views ask for their data; the first load is started here. A later
     // view switch starts its own (`switchView`).
@@ -1680,7 +1674,6 @@ export function Page(props: PageRouteProps = {}): unknown {
   return (
     <div
       className="sdl-dp-page"
-      data-csize={String(_dp.csize)}
       ref={(element: HTMLDivElement | null) => {
         _dp.refs.page = element;
       }}
@@ -1689,14 +1682,4 @@ export function Page(props: PageRouteProps = {}): unknown {
       <ViewHost />
     </div>
   );
-}
-
-/**
- * The card-size tier is also read by the performer modal, which lives on
- * `document.body`, outside the page's scope.
- */
-function applyCardSize(): void {
-  for (const node of document.querySelectorAll(".sdl-dp-modal-scenes")) {
-    node.setAttribute("data-csize", String(_dp.csize));
-  }
 }

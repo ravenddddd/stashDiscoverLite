@@ -115,8 +115,6 @@ export interface PageState {
   criteria: string[];
   /** The page layer of cache-only (config/cache-preference). */
   cacheOnly: boolean | null;
-  /** Card size: 0 compact, 1 standard, 2 large (scene grids only). */
-  csize: number;
   /** The React shell's root and the container the current view paints into. */
   refs: PageRefs;
 }
@@ -163,7 +161,6 @@ export const pageState: PageState = {
   sceneState: null,
   cacheOnly: null,
   criteria: [],
-  csize: 1,
   refs: {
     page: null,
     content: null,

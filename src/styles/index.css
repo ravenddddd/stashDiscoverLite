@@ -1228,8 +1228,6 @@ body.sdl-modal-metrics.modal-open {
 }
 .sdl-nav-item { position: relative; }
 .sdl-dp-page { --sdl-card-min: 210px; }
-.sdl-dp-page[data-csize="0"] { --sdl-card-min: 160px; }
-.sdl-dp-page[data-csize="2"] { --sdl-card-min: 300px; }
 .sdl-dp-page .sdl-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--sdl-card-min, 210px), 1fr));
@@ -1952,14 +1950,6 @@ div.react-datepicker .react-datepicker__triangle { display: none; }
 @media (max-width: 480px) {.sdl-dp-page {
     padding-left: max(8px, env(safe-area-inset-left));
     padding-right: max(8px, env(safe-area-inset-right));
-  }
-  .sdl-dp-page[data-csize="0"] .sdl-card-grid,
-  .sdl-dp-modal-scenes[data-csize="0"] .sdl-card-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .sdl-dp-page[data-csize="2"] .sdl-card-grid,
-  .sdl-dp-modal-scenes[data-csize="2"] .sdl-card-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 .sdl-dp-page { --sdl-card-min: 155px; }
 .sdl-dp-modal-scenes { --sdl-card-min: 155px; }
