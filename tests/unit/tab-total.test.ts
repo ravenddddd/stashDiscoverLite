@@ -57,6 +57,9 @@ beforeEach(() => {
     tabOwnedKnown: false,
     tabCeiling: null,
     tabStored: 0,
+    tabReach: null,
+    tabReleasedTotal: null,
+    releasedOnly: true,
     tabStoreOnly: false,
     filteredCount: 1,
     perPage: 40,
@@ -94,6 +97,19 @@ describe("missingTotal", () => {
     sessionState.tabStoreOnly = true;
     sessionState.filteredCount = 10;
     expect(missingTotal()).toBe(10);
+  });
+
+  it("bounds a released-only list by the released count", () => {
+    // 300 of the source's 2000 works are upcoming; the list can never show
+    // them, so 305 missing rows is not a reach this list has.
+    sessionState.tabOwnedKnown = true;
+    sessionState.releasedOnly = true;
+    sessionState.tabTotal = 2000;
+    sessionState.tabOwned = 1695;
+    sessionState.tabStored = 100;
+    sessionState.filteredCount = 5;
+    sessionState.tabReleasedTotal = 1700;
+    expect(missingTotal()).toBe(5);
   });
 
   it("caps the reach at what the on-demand walk can store", () => {

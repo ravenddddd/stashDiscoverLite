@@ -223,7 +223,10 @@ function applyPage(
   _state.tabStored =
     Number.isFinite(storedRows) && storedRows > 0 ? storedRows : result.stored;
   // The quick paint does not vouch for the walk's reach; the fresh read does.
-  if (!quick) _state.tabReach = result.reach;
+  if (!quick) {
+    _state.tabReach = result.reach;
+    _state.tabReleasedTotal = result.releasedTotal;
+  }
   // The read mode the pager's reach follows: a store-only list never asks
   // the source, so its reach is the rows this read matched.
   _state.tabStoreOnly = storeOnly;
@@ -374,6 +377,19 @@ export function missingTotal(): number {
       _state.tabTotal - (Number(_state.tabStored) || 0)
     );
     base = Math.min(reach, _state.filteredCount + unstored);
+  }
+  // A released-only list is bounded by the source's released count, not its
+  // whole filmography: upcoming rows can never appear on it.
+  if (
+    _state.releasedOnly &&
+    typeof _state.tabReleasedTotal === "number" &&
+    _state.tabReleasedTotal > 0
+  ) {
+    const releasedMissing = Math.max(
+      0,
+      _state.tabReleasedTotal - (_state.tabOwnedKnown ? _state.tabOwned : 0)
+    );
+    base = Math.min(base, Math.max(releasedMissing, _state.filteredCount));
   }
   // An on-demand walk can only store so many source pages; promising the
   // source's whole count past that sends the reader to empty pages.
