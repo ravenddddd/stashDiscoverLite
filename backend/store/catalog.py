@@ -1309,12 +1309,13 @@ def replace_owned(conn, payload, _plugin_dir=None):
     return refresh_owned(conn, keys)
 
 
-# The three entity kinds the filter dialog picks from, and the tables each
-# one joins through to reach the stored scenes.
+# The three entity kinds the filter dialog picks from: the link table (if
+# any), how it meets the scene, the table that carries the name, the id
+# column, and the alias column the search reads.
 ENTITY_KINDS = {
     "performers": (
-        "JOIN scene_performers x ON x.endpoint = s.endpoint"
-        " AND x.box_scene_id = s.box_scene_id",
+        "scene_performers x",
+        "x.endpoint = s.endpoint AND x.box_scene_id = s.box_scene_id",
         "JOIN box_performers b ON b.endpoint = x.endpoint"
         " AND b.box_performer_id = x.box_performer_id",
         "x.box_performer_id",
@@ -1322,14 +1323,15 @@ ENTITY_KINDS = {
     ),
     "studios": (
         "",
+        "",
         "JOIN box_studios b ON b.endpoint = s.endpoint"
         " AND b.box_studio_id = s.studio_id",
         "s.studio_id",
         None,
     ),
     "tags": (
-        "JOIN scene_tags x ON x.endpoint = s.endpoint"
-        " AND x.box_scene_id = s.box_scene_id",
+        "scene_tags x",
+        "x.endpoint = s.endpoint AND x.box_scene_id = s.box_scene_id",
         "JOIN box_tags b ON b.endpoint = x.endpoint"
         " AND b.box_tag_id = x.box_tag_id",
         "x.box_tag_id",
@@ -1354,7 +1356,7 @@ def entities(conn, payload, _plugin_dir=None):
     spec = ENTITY_KINDS.get(kind)
     if spec is None:
         raise ValueError("catalog.entities got an unknown kind: " + kind)
-    link, join, id_column, aliases = spec
+    link, link_on, join, id_column, aliases = spec
 
     # An absent endpoint is "every source", not an error: the films views hold
     # no source until the reader picks one.
@@ -1424,6 +1426,18 @@ def entities(conn, payload, _plugin_dir=None):
             for row in rows
         ]
 
+    # A link table joins the scene through its primary key, but left to itself
+    # SQLite drives this aggregation from `scene_performers_by_performer` —
+    # one row per (scene, performer), 89k on the live catalog — and probes
+    # `scenes` again for each link row. `CROSS JOIN` pins the scene as the
+    # outer loop, which is the same plan the cached performer list uses: one
+    # pass over the endpoint's scenes (about 0.2 s) instead of one per link
+    # row (4–6 s). A CROSS JOIN takes no ON clause, so the condition moves to
+    # the WHERE list below.
+    from_sql = "scenes s" + (" CROSS JOIN " + link if link else "")
+    if link_on:
+        clauses.append(link_on)
+
     for term in search.terms(payload.get("q")):
         like = "%" + term + "%"
         if aliases:
@@ -1438,9 +1452,7 @@ def entities(conn, payload, _plugin_dir=None):
     sql = (
         "SELECT " + id_column + ", COALESCE(b.name, ''),"
         " COUNT(DISTINCT s.box_scene_id) AS scene_count"
-        " FROM scenes s "
-        + link
-        + " "
+        " FROM " + from_sql + " "
         + join
         + where
         + " GROUP BY " + id_column + ", b.name"
