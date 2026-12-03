@@ -51,7 +51,6 @@ vi.mock("@/features/tab/data/sources", async (importOriginal) => {
   return {
     ...actual,
     confirmTabHead: vi.fn(),
-    loadTabAll: vi.fn(),
     loadTabPage: (...args: unknown[]) => mocks.loadTabPage(...args),
     sortCachedMissing: vi.fn(),
   };

@@ -67,10 +67,8 @@ import { entityStream } from "@/data/entity-works";
 import {
   confirmTabHead,
   knownPageCount,
-  loadTabAll,
   loadTabPage,
   missingPageCount,
-  sortCachedMissing,
 } from "./data/sources";
 
 /**
@@ -127,7 +125,7 @@ export async function loadMissingScenes(): Promise<void> {
   // A ceiling is proof about the read that recorded it; a new read starts
   // with the reach the answer gives it.
   _state.tabCeiling = null;
-  _state.tabComplete = false;
+  _state.tabStoredWhole = false;
   _state.tabStored = 0;
   _state.entityLinks = 0;
   _state.pageLoading = false;
@@ -367,10 +365,6 @@ export async function goToPage(pageNum: number): Promise<void> {
   _state.currentPage = next;
   syncPageUrl();
   requestTabRepaint();
-  if (_state.tabComplete) {
-    // The whole list is already in memory; the page slice is local.
-    return;
-  }
   await queuePageRead(next);
 }
 
@@ -476,11 +470,9 @@ async function queuePageRead(page: number): Promise<void> {
   clampPageToReach();
   const next = pendingPage;
   pendingPage = null;
-  // The read may have finished the stream (its last page came back short):
-  // the tab is local now, and a stream read would put one page back over the
-  // whole list it just read. The page the reader asked for is a slice of that
-  // list; the repaint below draws it from there.
-  if (next !== null && next !== page && !_state.tabComplete) {
+  // A click while the read ran recorded where the reader ended up; that page
+  // is read now, in order.
+  if (next !== null && next !== page) {
     await queuePageRead(next);
     return;
   }
@@ -492,9 +484,7 @@ export async function changePerPage(newPerPage: number): Promise<void> {
   _state.perPage = newPerPage;
   _state.currentPage = 1;
   syncPageUrl();
-  if (!_state.tabComplete) {
-    await queuePageRead(1);
-  }
+  await queuePageRead(1);
   requestTabRepaint();
 }
 
@@ -573,8 +563,7 @@ export async function setCacheOnly(value: boolean): Promise<void> {
   syncPageUrl();
   requestTabRepaint();
   try {
-    if (_state.tabComplete) await loadTabAll();
-    else await queuePageRead(1);
+    await queuePageRead(1);
   } catch (error) {
     console.error("[SDL] cache-only toggle failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);
@@ -595,8 +584,7 @@ export async function setReleasedOnly(value: boolean): Promise<void> {
   syncPageUrl();
   requestTabRepaint();
   try {
-    if (_state.tabComplete) await loadTabAll();
-    else await queuePageRead(1);
+    await queuePageRead(1);
   } catch (error) {
     console.error("[SDL] released-only toggle failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);
@@ -608,9 +596,8 @@ export async function setReleasedOnly(value: boolean): Promise<void> {
  * Set the list's sort (config/sort): the page layer of this tab.
  *
  * The choice rides in the address and is forgotten with the tab. Anything but
- * the source's own date-descending order reads stored rows, so a paged list
- * re-reads page 1 from the store (the cache switch shows why); a complete list
- * sorts the rows it holds.
+ * the source's own date-descending order reads stored rows, so the list
+ * re-reads page 1 from the store (the cache switch shows why).
  */
 export async function setSort(key: SortKey, dir: SortDir): Promise<void> {
   const upper: "ASC" | "DESC" = dir === "asc" ? "ASC" : "DESC";
@@ -624,8 +611,7 @@ export async function setSort(key: SortKey, dir: SortDir): Promise<void> {
   syncPageUrl();
   requestTabRepaint();
   try {
-    if (_state.tabComplete) sortCachedMissing();
-    else await queuePageRead(1);
+    await queuePageRead(1);
   } catch (error) {
     console.error("[SDL] sort change failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);
@@ -640,9 +626,8 @@ export async function setSort(key: SortKey, dir: SortDir): Promise<void> {
  * page 1, and a read. A criterion makes the read cache-only (the backend
  * enforces the same rule), so the list answers from stored rows.
  *
- * A tab whose whole filmography is in memory serves pages from that list
- * (`tabComplete`); that list was selected without criteria, so the flag is
- * dropped here and the next stream read restores it from its own answer.
+ * Every page is read from the store, so the flag only has to go: the read
+ * answers the new list's reach.
  */
 export async function applySceneFilter(next: ListFilterModel): Promise<void> {
   const page = filterToPage(next);
@@ -667,7 +652,6 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
   _state.releasedOnly = !read.includeUpcoming;
   _state.sceneState = read.sceneState ?? _state.sceneState;
   _state.cacheOnly = read.cacheOnly;
-  _state.tabComplete = false;
   forgetListEnd();
   _state.currentPage = 1;
   syncPageUrl();
@@ -699,8 +683,7 @@ export async function confirmTabHeadOnShow(): Promise<void> {
   try {
     const refreshed = await confirmTabHead();
     if (!refreshed) return;
-    if (_state.tabComplete) await loadTabAll();
-    else await loadTabPage(_state.currentPage);
+    await loadTabPage(_state.currentPage);
     clampPageToReach();
     requestTabRepaint();
   } catch {
@@ -757,8 +740,7 @@ export async function scanLatest(): Promise<void> {
     _state.currentPage = 1;
     syncPageUrl();
     requestTabRepaint();
-    if (_state.tabComplete) await loadTabAll();
-    else await queuePageRead(1);
+    await queuePageRead(1);
     requestTabRepaint();
   } catch (error) {
     toast(String((error as Error)?.message ?? error), { variant: "danger" });
@@ -785,8 +767,7 @@ export async function setSceneState(next: SceneStateFilter): Promise<void> {
   syncPageUrl();
   requestTabRepaint();
   try {
-    if (_state.tabComplete) await loadTabAll();
-    else await queuePageRead(1);
+    await queuePageRead(1);
   } catch (error) {
     console.error("[SDL] scene filter failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);
@@ -815,8 +796,7 @@ export async function setSearchQuery(query: string): Promise<void> {
   syncPageUrl();
   requestTabRepaint();
   try {
-    if (_state.tabComplete) await loadTabAll();
-    else await queuePageRead(1);
+    await queuePageRead(1);
   } catch (error) {
     console.error("[SDL] search failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);

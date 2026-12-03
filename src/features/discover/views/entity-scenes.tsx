@@ -15,15 +15,14 @@ import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
 import type { SceneStateFilter } from "@/config/scene-state";
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 import { t } from "@/lib/i18n";
-import { flushSyncWork, React } from "@/ui/react";
+import { React } from "@/ui/react";
 import { pageActions } from "../context";
 import { pageSize, pageState, setPageSize } from "../state";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { useSceneFilter } from "@/features/filter";
 import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
-import { SceneGrid, SceneListView } from "@/ui/scene-list";
-import { registerListPager } from "@/ui/scene-list/pager";
+import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
 import { pageReach } from "@/ui/scene-list/reach";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
 
@@ -51,7 +50,6 @@ export function FilterScenes(props: {
   sourceSwitch?: unknown;
 }): unknown {
   const [perPage, setPerPageState] = React.useState(() => pageSize());
-  const [zoom, setZoom] = React.useState(1);
   const choice = { key: pageState.sortKey, dir: pageState.sortDir };
   // One host adapter for the Discover page: the criteria live in `pageState`
   // and ride in the address; applying one writes both and re-reads.
@@ -102,35 +100,32 @@ export function FilterScenes(props: {
     }
   }, [props.page, pageState.page, totalPages]);
 
-  // The scene dialog's page edges. A performer page can mount this list once
-  // per tab, so `owns` compares the card's item with this list's own — the
-  // dialog then turns the page it belongs to.
-  const gridRef = React.useRef<HTMLDivElement | null>(null);
+  // A performer page can mount this list once per tab, so `owns` compares the
+  // card's item with this list's own — the dialog then turns the page it
+  // belongs to.
   const itemsRef = React.useRef(items);
   itemsRef.current = items;
-
-  const changePage = (next: number): void => {
-    if (next === current) return;
-    // The number is named in the address (`?p=`) and the tab page's state; the
-    // caller writes it and reads the window.
-    void props.onPage(next);
-  };
-
-  const turn = {
-    canTurn: (next: number) => next >= 1 && next <= totalPages,
-    turnTo: async (next: number): Promise<void> => {
-      // The dialog's edge reads the new cards before it looks for one there.
-      await props.onPage(next);
-      flushSyncWork(() => pageActions().render());
-    },
-    owns: (anchor: Element | null) => {
+  const list = useSceneList({
+    page: current,
+    pages: totalPages,
+    perPage,
+    total: reach.total,
+    rowsOnPage: items.length,
+    jumpPages: reach.jumpPages,
+    loading: busy,
+    error: props.error ?? null,
+    empty: t("dp.state.empty"),
+    turnTo: (next) => props.onPage(next),
+    repaint: () => pageActions().render(),
+    owns: (anchor) => {
       const item = (anchor as { __sdlItem?: unknown } | null)?.__sdlItem;
       return !!item && itemsRef.current.some((entry) => entry === item);
     },
-  };
+  });
 
   return (
     <SceneListView
+      {...list.viewProps}
       tags={filterKit.tags}
       sidebar={filterKit.sidebar}
       sidebarOpen={filterKit.sidebarOpen}
@@ -159,8 +154,8 @@ export function FilterScenes(props: {
             setPerPageState(size);
             pageActions().setPage?.(1);
           }}
-          zoom={zoom}
-          onZoom={setZoom}
+          zoom={list.zoom}
+          onZoom={list.setZoom}
           // These rows are the catalog's stored read: the list never asks a
           // source, so the switch is a statement.
           cacheOnlyLocked
@@ -172,25 +167,12 @@ export function FilterScenes(props: {
           sourceSwitch={props.sourceSwitch}
         />
       }
-      page={current}
-      perPage={perPage}
-      total={reach.total}
-      rowsOnPage={items.length}
-      jumpPages={reach.jumpPages}
-      loading={busy}
-      error={props.error ?? null}
-      // An entity with nothing in the list says so, like the Discover lists.
-      empty={t("dp.state.empty")}
-      onPage={changePage}
-      gridRef={gridRef}
-      turn={turn}
-      registerPager={registerListPager}
     >
       <SceneGrid
-        zoom={zoom}
+        zoom={list.zoom}
         className="sdl-native-grid"
         gridRef={(element) => {
-          gridRef.current = element;
+          list.gridRef.current = element;
         }}
       >
         {items.map((item, index) => (

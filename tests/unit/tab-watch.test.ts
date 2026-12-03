@@ -13,7 +13,7 @@ beforeEach(() => {
     searchQuery: "abc",
     tabTotal: 23515,
     tabOwned: 20,
-    tabComplete: true,
+    tabStoredWhole: true,
     tabStored: 100,
     pageLoading: true,
   });
@@ -30,7 +30,7 @@ describe("resetPerformerState", () => {
     // The counts were the previous entity's: a new page must not paint them.
     expect(sessionState.tabTotal).toBe(0);
     expect(sessionState.tabOwned).toBe(0);
-    expect(sessionState.tabComplete).toBe(false);
+    expect(sessionState.tabStoredWhole).toBe(false);
     expect(sessionState.tabStored).toBe(0);
     expect(sessionState.pageLoading).toBe(false);
   });

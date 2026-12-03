@@ -25,7 +25,7 @@ import {
 import { searchNeedsCache } from "@/config/search";
 import { listNoteText } from "@/ui/list-note";
 import { t } from "@/lib/i18n";
-import { flushSyncWork, React } from "@/ui/react";
+import { React } from "@/ui/react";
 import { Button, faRotate, Icon } from "@/native/stash";
 import { pageActions } from "../context";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
@@ -52,8 +52,7 @@ import {
   readSceneCriteria,
   seedSceneCriteria,
 } from "@/features/filter/scene-criteria";
-import { SceneGrid, SceneListView } from "@/ui/scene-list";
-import { registerListPager } from "@/ui/scene-list/pager";
+import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
 import {
   STREAM_MAX_STORED,
   streamExtent,
@@ -131,7 +130,6 @@ function SceneFeedList(props: {
   const data = config
     ? (state.d[props.view] as SceneFeedData | undefined)
     : undefined;
-  const [zoom, setZoom] = React.useState(1);
   // The released switch: the page's own choice, then this tab's, then the
   // setting (config/released-preference). It mirrors what the dataset read
   // used, because the toolbar writes the page layer and the read follows it.
@@ -181,7 +179,6 @@ function SceneFeedList(props: {
 
   // The scene dialog's page edges: the shared list shell registers them, and
   // finds the cards through this ref (see `ui/scene-list`).
-  const gridRef = React.useRef<HTMLDivElement | null>(null);
 
   // The search mode reads only when something asks it to: a submitted term,
   // a term an address names (a link, a reload, Back/Forward), or the same
@@ -340,8 +337,6 @@ function SceneFeedList(props: {
     hideCache: cacheLocked,
   });
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
-  const currentPage = state.page;
-  const slice = rows;
 
   /**
    * Read the page the list is on again.
@@ -354,17 +349,27 @@ function SceneFeedList(props: {
     pageActions().loadDataset?.(props.view, true) ?? Promise.resolve();
 
   // The dialog's edge is a page the list has not read yet: the turn waits for
-  // its rows before the shell looks for the first card on it.
-  const turn = {
-    canTurn: (next: number) => next >= 1 && next <= totalPages,
-    turnTo: async (next: number) => {
+  // its rows before the shell looks for the first card on it (the shared
+  // list window does the waiting).
+  const list = useSceneList({
+    page: state.page,
+    pages: totalPages,
+    perPage,
+    total: totalItems,
+    rowsOnPage: rows.length,
+    jumpPages,
+    loading: busy,
+    error: error ? errText(error) : null,
+    empty: state.search ? t("dp.sceneFeed.noMatch") : t("dp.state.empty"),
+    turnTo: (next) => {
+      // The number is named in the address (`?p=`), so a reload or a link
+      // opens this page; the rows follow when the read lands.
       pageActions().setPage?.(next);
       state.page = next;
-      await rereadWindow();
-      // Commit the new window before the shell looks for its first card.
-      flushSyncWork(() => pageActions().render());
+      return rereadWindow();
     },
-  };
+    repaint: () => pageActions().render(),
+  });
 
   // The cached list is the store itself, not a source head with a refresh
   // interval; the pager's own count says everything it has to. The other
@@ -395,16 +400,6 @@ function SceneFeedList(props: {
       </>
     ) : null;
 
-  const changePage = (next: number): void => {
-    // The number is named in the address (`?p=`), so a reload or a link opens
-    // this page; the view paints it at once (the pager moves under the click)
-    // and the rows follow when the read lands.
-    pageActions().setPage?.(next);
-    state.page = next;
-    pageActions().render();
-    void rereadWindow();
-  };
-
   // The quick buttons write criteria, the same values the dialog and the
   // sidebar edit; the filter's applier rewrites the address and re-reads.
   const applyFilter = (next: typeof filterModel): void => {
@@ -432,6 +427,7 @@ function SceneFeedList(props: {
     <>
       {modeTabs}
       <SceneListView
+        {...list.viewProps}
         tags={filterKit.tags}
         sidebar={filterKit.sidebar}
         sidebarOpen={filterKit.sidebarOpen}
@@ -465,8 +461,8 @@ function SceneFeedList(props: {
               pageActions().render();
               void rereadWindow();
             }}
-            zoom={zoom}
-            onZoom={setZoom}
+            zoom={list.zoom}
+            onZoom={list.setZoom}
             // The ranking answers to the released window too: the server drops
             // the pre-orders it can carry, so the toggle means the same here.
             showReleased
@@ -484,10 +480,6 @@ function SceneFeedList(props: {
             sourceSwitch={<SceneSourceSwitch />}
           />
         }
-        page={currentPage}
-        perPage={perPage}
-        total={totalItems}
-        rowsOnPage={slice.length}
         // A feed's index is its reach — the source's count capped at what
         // this stream will store — until the read proves the list whole.
         totalIsApproximate={
@@ -498,29 +490,19 @@ function SceneFeedList(props: {
         }
         approximateMarker="+"
         approximateTitle={t("dp.pager.approximate")}
-        // Jumps stop where the confirmed rows end; "next" walks on and the
-        // list grows a page at a time.
-        jumpPages={jumpPages}
-        loading={busy}
-        error={error ? errText(error) : null}
         onRetry={() => {
           (state.err as Record<string, unknown>)[props.view] = null;
           pageActions().ensureData([props.view]);
         }}
-        empty={state.search ? t("dp.sceneFeed.noMatch") : t("dp.state.empty")}
-        onPage={changePage}
-        gridRef={gridRef}
-        turn={turn}
-        registerPager={registerListPager}
       >
         <SceneGrid
-          zoom={zoom}
+          zoom={list.zoom}
           className="sdl-native-grid"
           gridRef={(element) => {
-            gridRef.current = element;
+            list.gridRef.current = element;
           }}
         >
-          {slice.map((item, index) => (
+          {rows.map((item, index) => (
             <DiscoverSceneCard
               key={`${String(
                 (item as { endpoint?: string }).endpoint

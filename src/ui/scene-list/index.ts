@@ -6,3 +6,8 @@
  * a card click runs.
  */
 export { SceneGrid, SceneListView, type ListTurn } from "./view";
+export {
+  type SceneListHandles,
+  type SceneListWindow,
+  useSceneList,
+} from "./use-scene-list";

@@ -101,7 +101,8 @@ export interface SessionState {
    */
   tabCeiling: number | null;
   /** The stored source pages cover the whole list: filter and sort unlock. */
-  tabComplete: boolean;
+  /** The stored pages cover the source's list (a fact, not a mode). */
+  tabStoredWhole: boolean;
   /** Rows the stored source pages hold: how far the pager may jump. */
   tabStored: number;
   /**
@@ -156,7 +157,7 @@ export const sessionState: SessionState = {
   tabOwnedKnown: false,
   tabOwnedFailed: false,
   tabCeiling: null,
-  tabComplete: false,
+  tabStoredWhole: false,
   tabStored: 0,
   tabStoreOnly: false,
   pageLoading: false,

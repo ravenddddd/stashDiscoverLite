@@ -16,7 +16,6 @@ const mocks = vi.hoisted(() => ({
   catalogLatest: vi.fn(),
   runPluginTask: vi.fn(),
   loadTabPage: vi.fn(),
-  loadTabAll: vi.fn(),
   repaint: vi.fn(),
   toast: vi.fn(),
 }));
@@ -31,7 +30,6 @@ vi.mock("@/features/tab/data/sources", async (importOriginal) => {
   return {
     ...actual,
     confirmTabHead: vi.fn(),
-    loadTabAll: () => mocks.loadTabAll(),
     loadTabPage: (...args: unknown[]) => mocks.loadTabPage(...args),
     sortCachedMissing: vi.fn(),
   };
@@ -59,10 +57,9 @@ beforeEach(() => {
   sessionState.boxStashIds = { [ENDPOINT]: ["st1"] };
   sessionState.entityType = "performer";
   sessionState.currentPage = 3;
-  sessionState.tabComplete = false;
+  sessionState.tabStoredWhole = false;
   sessionState.tabCeiling = 12;
   mocks.loadTabPage.mockResolvedValue(undefined);
-  mocks.loadTabAll.mockResolvedValue(undefined);
   mocks.catalogLatest.mockResolvedValue({
     ok: true,
     locked: false,
@@ -106,11 +103,12 @@ describe("scanLatest", () => {
     );
   });
 
-  it("re-reads the local list when the tab already holds it whole", async () => {
-    sessionState.tabComplete = true;
+  it("re-reads page 1 whether or not the stream is stored whole", async () => {
+    sessionState.tabStoredWhole = true;
     await scanLatest();
-    expect(mocks.loadTabAll).toHaveBeenCalled();
-    expect(mocks.loadTabPage).not.toHaveBeenCalled();
+    // New rows land at the head: the paged list re-reads where the reader
+    // just looked, and there is no local mode to reload instead.
+    expect(mocks.loadTabPage).toHaveBeenCalledWith(1);
     expect(sessionState.currentPage).toBe(1);
   });
 

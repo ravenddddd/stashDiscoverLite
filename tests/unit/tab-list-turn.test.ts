@@ -21,8 +21,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   Object.assign(sessionState, {
     tabActive: true,
-    tabComplete: true,
-    // Three pages of forty.
+    tabStoredWhole: true,
+    // Three pages of forty; the reach is the count the read answered.
+    filteredCount: 120,
     cachedMissing: Array.from({ length: 120 }, (_, index) => ({
       key: `k${index}`,
     })),

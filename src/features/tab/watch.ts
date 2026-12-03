@@ -67,7 +67,7 @@ export function resetPerformerState(): void {
   sessionState.tabOwnedKnown = false;
   sessionState.tabOwnedFailed = false;
   sessionState.tabCeiling = null;
-  sessionState.tabComplete = false;
+  sessionState.tabStoredWhole = false;
   sessionState.tabStored = 0;
   sessionState.tabFetchedAt = 0;
   sessionState.pageLoading = false;

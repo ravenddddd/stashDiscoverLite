@@ -18,7 +18,7 @@ vi.mock("@/data/entity-works", () => ({
   entityStream: () => "entity:test",
 }));
 
-// The whole-list read behind a completing page (see `loadTabAll`).
+// The page read's shape (see `loadEntityWorksPage`).
 const catalogScenes = vi.hoisted(() => vi.fn());
 vi.mock("@/api/catalog", () => ({ catalogScenes }));
 
@@ -50,7 +50,7 @@ beforeEach(() => {
     queryBoxes: [{ endpoint: "https://box.test/graphql", api_key: "k" }],
     boxStashIds: { "https://box.test/graphql": ["abc"] },
     cachedMissing: [],
-    tabComplete: false,
+    tabStoredWhole: false,
     sceneState: "normal",
     tabTotal: 800,
     tabOwned: 0,
@@ -63,10 +63,6 @@ beforeEach(() => {
     pageLoading: false,
   } as never);
 });
-
-async function flush(turns = 6): Promise<void> {
-  for (let turn = 0; turn < turns; turn += 1) await Promise.resolve();
-}
 
 describe("missingTotal", () => {
   it("a failed owned count does not read as 'the library owns nothing'", () => {
@@ -224,35 +220,17 @@ describe("loadTabPage past the end", () => {
     expect(sessionState.cachedMissing).toHaveLength(1);
   });
 
-  it("claims completeness only once the whole list is in hand", async () => {
-    let settle: (value: unknown) => void = () => undefined;
-    catalogScenes.mockReturnValue(
-      new Promise((resolve) => {
-        settle = resolve;
-      })
-    );
+  it("takes the stream's reach from the read that answered", async () => {
     loadEntityWorksPage.mockResolvedValue(
       pageOf([{ scene: { id: "s1" } }], { count: 1, complete: true })
     );
 
-    const read = loadTabPage(1);
-    await flush();
-    // The stream is stored, but the rows are not: the pager must stay paged.
-    expect(sessionState.tabComplete).toBe(false);
+    await loadTabPage(1);
 
-    settle({ count: 1, scenes: [] });
-    await read;
-    expect(sessionState.tabComplete).toBe(true);
-  });
-
-  it("keeps the paged mode when the whole list cannot be read", async () => {
-    catalogScenes.mockRejectedValue(new Error("cannot read"));
-    loadEntityWorksPage.mockResolvedValue(
-      pageOf([{ scene: { id: "s1" } }], { count: 1, complete: true })
-    );
-
-    await expect(loadTabPage(1)).rejects.toThrow("cannot read");
-    expect(sessionState.tabComplete).toBe(false);
+    // The pages are always read; the read itself says the stored pages cover
+    // the source's list.
+    expect(catalogScenes).not.toHaveBeenCalled();
+    expect(sessionState.tabStoredWhole).toBe(true);
   });
 
   it("keeps a full page's rows when the page has them", async () => {

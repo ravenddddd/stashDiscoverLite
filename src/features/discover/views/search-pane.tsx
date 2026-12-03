@@ -20,9 +20,8 @@ import { localDateStr } from "@/lib/dates";
 import { t } from "@/lib/i18n";
 import { markedAt } from "@/stores/decisions";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
-import { registerListPager } from "@/ui/scene-list/pager";
-import { flushSyncWork, React } from "@/ui/react";
-import { SceneGrid, SceneListView } from "@/ui/scene-list";
+import { React } from "@/ui/react";
+import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
 import { pageActions } from "../context";
 import type { SourceSearchResult } from "../data/datasets";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
@@ -73,8 +72,6 @@ export function SearchPane(props: {
   const data = state.d.search as SourceSearchResult | undefined;
   const error = (state.err as Record<string, unknown>).search;
   const busy = state.loading.search === true;
-  const [zoom, setZoom] = React.useState(1);
-  const gridRef = React.useRef<HTMLDivElement | null>(null);
 
   const perPage = pageSize();
   const choice = { key: state.sortKey, dir: state.sortDir };
@@ -102,20 +99,19 @@ export function SearchPane(props: {
     ? summaryText(Number(data.total) || rows.length, rows.length, sorted.length)
     : "";
 
-  const changePage = (next: number): void => {
-    pageActions().setPage?.(next);
-    state.page = next;
-    pageActions().render();
-  };
-
-  const turn = {
-    canTurn: (next: number) => next >= 1 && next <= totalPages,
-    turnTo: async (next: number) => {
+  const list = useSceneList({
+    page: currentPage,
+    pages: totalPages,
+    perPage,
+    total: sorted.length,
+    rowsOnPage: slice.length,
+    loading: busy,
+    turnTo: (next) => {
       pageActions().setPage?.(next);
       state.page = next;
-      flushSyncWork(() => pageActions().render());
     },
-  };
+    repaint: () => pageActions().render(),
+  });
 
   const toolbar = (
     <FilteredToolbar
@@ -140,8 +136,8 @@ export function SearchPane(props: {
         state.page = 1;
         pageActions().render();
       }}
-      zoom={zoom}
-      onZoom={setZoom}
+      zoom={list.zoom}
+      onZoom={list.setZoom}
       // The search asks the source, so the released window and the reader's
       // decisions are the only filters that mean anything here; cache-only
       // and the list source switch are not offered.
@@ -176,10 +172,10 @@ export function SearchPane(props: {
   } else {
     body = (
       <SceneGrid
-        zoom={zoom}
+        zoom={list.zoom}
         className="sdl-native-grid"
         gridRef={(element) => {
-          gridRef.current = element;
+          list.gridRef.current = element;
         }}
       >
         {slice.map((item, index) => (
@@ -197,18 +193,7 @@ export function SearchPane(props: {
   return (
     <>
       {props.modeTabs}
-      <SceneListView
-        toolbar={toolbar}
-        page={currentPage}
-        perPage={perPage}
-        total={sorted.length}
-        rowsOnPage={slice.length}
-        loading={busy}
-        onPage={changePage}
-        gridRef={gridRef}
-        turn={turn}
-        registerPager={registerListPager}
-      >
+      <SceneListView {...list.viewProps} toolbar={toolbar}>
         {body}
       </SceneListView>
     </>

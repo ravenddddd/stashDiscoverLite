@@ -49,7 +49,6 @@ vi.mock("@/features/tab/data/sources", async (importOriginal) => {
   return {
     ...actual,
     confirmTabHead: vi.fn(),
-    loadTabAll: vi.fn(),
     loadTabPage: (...args: unknown[]) => mocks.loadTabPage(...args),
     sortCachedMissing: vi.fn(),
   };
@@ -178,7 +177,7 @@ describe("a page turn past the end", () => {
       tabActive: false,
       perPage: 40,
       currentPage: 1,
-      tabComplete: false,
+      tabStoredWhole: false,
       tabTotal: 1194,
       tabOwned: 96,
       tabOwnedKnown: true,
@@ -230,7 +229,7 @@ describe("a list-changing action", () => {
     // released toggle or the cache switch builds a different list.
     sessionState.performerId = "1";
     sessionState.tabActive = false;
-    sessionState.tabComplete = false;
+    sessionState.tabStoredWhole = false;
     sessionState.releasedOnly = true;
     sessionState.searchQuery = "";
     sessionState.cacheOnly = false;
@@ -257,7 +256,7 @@ describe("a retry that shrinks the reach", () => {
       cachedMissing: [ITEM],
       currentPage: 16,
       tabActive: false,
-      tabComplete: false,
+      tabStoredWhole: false,
       tabTotal: 1194,
       tabOwned: 96,
       tabOwnedKnown: true,

@@ -17,7 +17,6 @@ import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
-import { registerListPager } from "@/ui/scene-list/pager";
 import { useSceneFilter } from "@/features/filter";
 import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
@@ -29,7 +28,7 @@ import {
   loadMissingScenes,
   retryLoad,
 } from "../controller";
-import { SceneListView } from "@/ui/scene-list";
+import { SceneListView, useSceneList } from "@/ui/scene-list";
 import { sessionState as _state } from "../state/session";
 import { useTabView } from "../state/tab-view";
 import { tabListTurn } from "./list-turn";
@@ -93,12 +92,23 @@ export function TabPane(): unknown {
   const sourceEndpoint = useTabView(
     (view) => view.toolbar?.sourceEndpoint ?? _state.sourceEndpoint ?? ""
   );
-  // Hooks stay unconditional: the notice below returns before the chrome.
-  const gridRef = React.useRef<HTMLDivElement | null>(null);
   // The scene dialog's page edges. The pane registers with the same registry
   // the Discover page's lists use (`ui/list-pager`), so the dialog no longer
-  // has to know which host it was opened on.
+  // has to know which host it was opened on. The turn reads through the
+  // controller, so the shared list window takes it whole.
   const turn = tabListTurn();
+  const list = useSceneList({
+    page: footer.page,
+    pages: footer.knownPages,
+    perPage: footer.perPage,
+    total: footer.total,
+    rowsOnPage: cardsOnPage,
+    jumpPages: footer.knownPages,
+    loading: footer.loading,
+    error: errorText ? errText({ message: errorText }) : null,
+    turnTo: (next) => goToPage(next),
+    turn,
+  });
 
   // One host adapter for this surface: where the criteria live, which source
   // the pickers read, and how an applied filter is written back.
@@ -155,20 +165,13 @@ export function TabPane(): unknown {
 
   return (
     <SceneListView
+      {...list.viewProps}
       toolbar={<TabToolbar filterButton={kit.button} />}
       tags={kit.tags}
       sidebar={kit.sidebar}
       sidebarOpen={kit.sidebarOpen}
       onToggleSidebar={() => kit.setSidebarOpen(!kit.sidebarOpen)}
-      // A catalog read that failed is the shell's error panel, the same one
-      // the Discover page shows; the text goes through the shared translation
-      // instead of printing the raw message.
-      error={errorText ? errText({ message: errorText }) : null}
       onRetry={retryLoad}
-      page={footer.page}
-      perPage={footer.perPage}
-      total={footer.total}
-      rowsOnPage={cardsOnPage}
       // The source's count is only a reach until the whole list is stored;
       // without an owned count the read's own count is the honest reach. An
       // empty list is a fact, not an estimate.
@@ -187,14 +190,8 @@ export function TabPane(): unknown {
           </span>
         ) : null
       }
-      jumpPages={footer.knownPages}
-      loading={footer.loading}
-      onPage={(page) => void goToPage(page)}
-      gridRef={gridRef}
-      turn={turn}
-      registerPager={registerListPager}
     >
-      <SceneGrid gridRef={gridRef} />
+      <SceneGrid gridRef={list.gridRef} />
       {kit.dialog}
     </SceneListView>
   );

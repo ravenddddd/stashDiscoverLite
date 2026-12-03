@@ -6,7 +6,6 @@
  * already owns. The catalog filters ownership, decisions, search and order;
  * this module only drops the reader's own ignored scenes.
  */
-import { catalogScenes } from "@/api/catalog";
 import { prefetchImages } from "@/lib/image-cache";
 import { sortMissingScenes } from "@/data/scenes";
 import { sortNeedsCache } from "@/config/sort";
@@ -20,7 +19,6 @@ import {
   type EntityWorkItem,
   type EntityWorksPage,
 } from "@/data/entity-works";
-import { catalogRowToScene } from "@/data/catalog-scene";
 
 /** The tab's sort as the shared model sees it. */
 function tabSort() {
@@ -135,16 +133,6 @@ export function sortCachedMissing(): void {
   });
 }
 
-/** The catalog filter that names one entity's ids of each kind. */
-const ENTITY_FILTERS: Record<
-  string,
-  (stashIds: string[]) => Record<string, string[]>
-> = {
-  performer: (stashIds) => ({ performer_ids: stashIds }),
-  studio: (stashIds) => ({ studio_ids: stashIds }),
-  tag: (stashIds) => ({ tag_ids: stashIds }),
-};
-
 /** The selected box and the entity's ids on it, or null. */
 function target(): {
   box: (typeof _state.queryBoxes)[number];
@@ -162,7 +150,7 @@ function target(): {
  *
  * `quick` is the first paint: the store's rows without the ownership mirror or
  * the source walk. It never claims completeness — the fresh read that follows
- * decides that, and would otherwise short-circuit on `tabComplete`.
+ * decides that; a page read never claims it on the quick paint's behalf.
  */
 export async function loadTabPage(
   page: number,
@@ -171,11 +159,7 @@ export async function loadTabPage(
   const quick = opts.quick === true;
   const found = target();
   if (!found) return false;
-  // Already local: the page is a slice of the list in memory, and a stream
-  // read would replace that list with this one page (the "1-40 of 40" bug).
-  if (_state.tabComplete && !quick) return true;
   const offset = Math.max(0, (page - 1) * _state.perPage);
-  const wasComplete = _state.tabComplete;
   const storeOnly = tabCacheOnly();
   const result = await loadEntityWorksPage({
     box: found.box,
@@ -190,10 +174,7 @@ export async function loadTabPage(
     criteria: tabCriteria(),
     quick,
   });
-  // Completeness is claimed only after the whole list is in hand: the read
-  // alone says the stream is stored, and `loadTabAll` below fetches the rows.
-  const completing = !quick && result.complete && !wasComplete;
-  applyPage(result, quick, storeOnly, completing);
+  applyPage(result, quick, storeOnly);
   // A page past the rows this list holds: go back to the page that had them
   // and stop offering this one — but only when the source said the list ends
   // there. A page can also come back empty because the local filters (owned
@@ -213,36 +194,19 @@ export async function loadTabPage(
   prefetchImages(
     result.items.map((item) => (item.images?.[0] as { url?: string })?.url)
   );
-  // This read can be the one that finishes the stream: the source's last
-  // page came back short, so every page is stored. The tab then filters and
-  // sorts the whole list locally — but this request only brought back the one
-  // page it asked for, and the local total would be that page's length (the
-  // symptom was "1-40 of 40" on the fifth page of a 210-scene filmography).
-  if (completing) {
-    try {
-      await loadTabAll();
-      _state.tabComplete = true;
-    } catch (error) {
-      // Without the whole list the stream mode is the honest one to keep.
-      _state.tabComplete = false;
-      throw error;
-    }
-  }
   return true;
 }
 
 function applyPage(
   result: EntityWorksPage,
   quick = false,
-  storeOnly = false,
-  deferComplete = false
+  storeOnly = false
 ): void {
   _state.cachedMissing = result.items;
   _state.tabTotal = result.total;
-  // The quick paint does not vouch for completeness — the fresh read decides
-  // it — and a completing read claims it only once `loadTabAll` has the rows:
-  // claiming it here would draw a one-page pager for the duration of a read.
-  _state.tabComplete = quick || deferComplete ? false : result.complete;
+  // The quick paint does not vouch for the stream's reach — the fresh read
+  // that follows decides it.
+  _state.tabStoredWhole = quick ? false : result.complete;
   // The entity's stored rows, not the response's `stored` — a cached-mode
   // read reports the matching count there, and the reach's bound needs the
   // row count the store holds.
@@ -257,7 +221,7 @@ function applyPage(
   // the filter and the pager above it describe.
   _state.filteredCount = result.count;
   applyOwned(result.owned);
-  if (!_state.tabComplete) sortCachedMissing();
+  sortCachedMissing();
 }
 
 /**
@@ -316,46 +280,8 @@ export async function confirmTabHead(): Promise<boolean> {
   _state.tabTotal = result.total;
   _state.tabStored = result.stored;
   _state.tabFetchedAt = result.fetchedAt;
-  _state.tabComplete = result.complete;
+  _state.tabStoredWhole = result.complete;
   _state.filteredCount = result.count;
-  return true;
-}
-
-/**
- * Load the whole entity list for the local mode: after a full scan the tab
- * filters and sorts in SQL, so the UI can too. Only called once `complete`.
- */
-export async function loadTabAll(): Promise<boolean> {
-  const found = target();
-  if (!found) return false;
-  const result = await catalogScenes({
-    endpoint: found.box.endpoint,
-    ...(ENTITY_FILTERS[_state.entityType] ?? ENTITY_FILTERS.performer!)(
-      found.stashIds
-    ),
-    missingOnly: true,
-    q: _state.searchQuery || undefined,
-    // The dialog's criteria are part of the list: the page read that just
-    // completed was the filtered one, and reading the whole list without them
-    // would replace it with the unfiltered filmography.
-    criteria: tabCriteria(),
-    limit: 0,
-  });
-  _state.cachedMissing = result.scenes.map((row) => ({
-    box: found.box,
-    boxName: found.box.name || found.box.endpoint,
-    endpoint: found.box.endpoint,
-    scene: catalogRowToScene(row),
-    images: (row.images ?? []).map((url) => ({ url, type: "image" })),
-    shotsStatus: row.shots_status ?? "",
-    state: row.state ?? "none",
-    key: row.key,
-  }));
-  // The status line's count comes from this read too: the filter that just
-  // changed is the one the server answered for, and the local list is exactly
-  // that answer.
-  _state.filteredCount = result.count;
-  sortCachedMissing();
   return true;
 }
 
@@ -406,9 +332,6 @@ export function getFilteredMissing(): EntityWorkItem[] {
 
 /** The pager's total: the source's count minus what the library owns. */
 export function missingTotal(): number {
-  if (_state.tabComplete) {
-    return getFilteredMissing().length;
-  }
   // A decision filter narrows the list, and only the read knows how far: the
   // source's total minus owned still counts rows the filter took out. A
   // store-only read (search, criteria, the cache switch, a stored-rows sort)
@@ -448,9 +371,6 @@ export function missingTotal(): number {
 
 /** The pages the list has, once every page is known. */
 export function missingPageCount(): number {
-  if (_state.tabComplete) {
-    return Math.max(1, Math.ceil(_state.cachedMissing.length / _state.perPage));
-  }
   return Math.max(1, Math.ceil(missingTotal() / _state.perPage));
 }
 
@@ -465,9 +385,6 @@ export function missingPageCount(): number {
  * back empty after a long source walk.
  */
 export function knownPageCount(): number {
-  if (_state.tabComplete) {
-    return missingPageCount();
-  }
   return Math.min(
     missingPageCount(),
     Math.max(1, Math.ceil(_state.filteredCount / _state.perPage))

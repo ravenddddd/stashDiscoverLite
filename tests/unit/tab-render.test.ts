@@ -143,7 +143,7 @@ beforeEach(() => {
     queryBoxes: [],
     cachedMissing: [],
     findOpen: false,
-    tabComplete: false,
+    tabStoredWhole: false,
     tabStored: 0,
     tabTotal: 0,
     tabOwned: 0,
@@ -174,7 +174,8 @@ afterEach(() => {
 describe("publishing", () => {
   it("publishes the toolbar, footer and cards for content", () => {
     mountPane();
-    sessionState.tabComplete = true;
+    sessionState.tabStoredWhole = true;
+    sessionState.filteredCount = 2;
     sessionState.cachedMissing = [item({ id: "a" }), item({ id: "b" })];
 
     renderTabContent();
@@ -196,7 +197,7 @@ describe("publishing", () => {
     // Sync wrote twenty rows the cached source count does not know about yet;
     // the pager must not stop short of what the store can already serve.
     mountPane();
-    sessionState.tabComplete = false;
+    sessionState.tabStoredWhole = false;
     sessionState.tabTotal = 1000;
     sessionState.tabOwned = 0;
     sessionState.filteredCount = 1020;
@@ -208,7 +209,7 @@ describe("publishing", () => {
 
   it("names the cache and the confirmation under the index", () => {
     mountPane();
-    sessionState.tabComplete = false;
+    sessionState.tabStoredWhole = false;
     sessionState.tabStored = 200;
     sessionState.filteredCount = 198;
     sessionState.tabTotal = 210;
@@ -225,7 +226,7 @@ describe("publishing", () => {
 
   it("publishes what the list has cached and when it was confirmed", () => {
     mountPane();
-    sessionState.tabComplete = false;
+    sessionState.tabStoredWhole = false;
     sessionState.tabStored = 200;
     sessionState.filteredCount = 198;
     sessionState.tabTotal = 210;
@@ -243,7 +244,7 @@ describe("publishing", () => {
 
   it("shows an empty catalog like native: 0-0 of 0, empty grid", () => {
     mountPane();
-    sessionState.tabComplete = true;
+    sessionState.tabStoredWhole = true;
     sessionState.cachedMissing = [];
 
     renderTabContent();
@@ -313,7 +314,7 @@ describe("publishing", () => {
 
   it("says nothing about a catalogue that is simply empty", () => {
     mountPane();
-    sessionState.tabComplete = true;
+    sessionState.tabStoredWhole = true;
     sessionState.cachedMissing = [];
     sessionState.viewState = "empty";
     sessionState.entityLinks = 1;
@@ -327,7 +328,7 @@ describe("publishing", () => {
 describe("the pane", () => {
   it("renders the native empty state", () => {
     mountPane();
-    sessionState.tabComplete = true;
+    sessionState.tabStoredWhole = true;
     sessionState.cachedMissing = [];
     renderTabContent();
     renderUI(React.createElement(TabPane, null));
@@ -350,7 +351,7 @@ describe("the pane", () => {
     // 10000 scenes on the source, 40 a page. The read matched 2000 missing
     // rows; the entity also has 4000 rows stored for it, but the owned ones
     // are not rows of this list and must not widen the jump.
-    sessionState.tabComplete = false;
+    sessionState.tabStoredWhole = false;
     sessionState.tabTotal = 10000;
     sessionState.tabOwned = 0;
     sessionState.tabStored = 4000;
@@ -364,7 +365,7 @@ describe("the pane", () => {
 
   it("lets the search read the store while the filmography is paged", () => {
     mountPane();
-    sessionState.tabComplete = false;
+    sessionState.tabStoredWhole = false;
     sessionState.cachedMissing = [];
     renderTabContent();
     renderUI(React.createElement(TabPane, null));
@@ -391,7 +392,7 @@ describe("the pane", () => {
 
   it("shows Stash's loading panel in place of the grid while a page is read", () => {
     mountPane();
-    sessionState.tabComplete = true;
+    sessionState.tabStoredWhole = true;
     sessionState.cachedMissing = Array.from({ length: 80 }, (_, index) =>
       item({ id: `s${index}` })
     );
@@ -441,7 +442,7 @@ describe("the pane", () => {
     // A complete filmography is read from the store; there is no source
     // answer to switch to, so the button states that.
     mountPane();
-    sessionState.tabComplete = true;
+    sessionState.tabStoredWhole = true;
     sessionState.cachedMissing = [item({ id: "a" })];
     renderTabContent();
     renderUI(React.createElement(TabPane, null));

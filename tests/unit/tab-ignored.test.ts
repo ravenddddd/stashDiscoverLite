@@ -47,7 +47,7 @@ beforeEach(() => {
     viewState: "content",
     loadInitiated: true,
     loadError: "",
-    tabComplete: false,
+    tabStoredWhole: false,
     cachedMissing: [],
     queryBoxes: [],
     perPage: 40,

@@ -46,7 +46,6 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
 
   if (!state.visible) return null;
 
-  const locked = !state.filterable;
   // The cache switch locks for a reason the reader can see: a stored whole
   // list, a search or a stored-rows sort (both need local rows), or a decision
   // view over the plugin's own records.
@@ -59,12 +58,12 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
   });
   const cacheLocked =
     cacheOnlyForced(state.sceneState) ||
-    state.filterable ||
+    state.complete ||
     sortImplied ||
     searching ||
     criteriaForceCache;
   const cacheLockedHint = t(
-    state.filterable
+    state.complete
       ? "dp.cache.stored"
       : searching
         ? "dp.cache.searched"
@@ -99,7 +98,6 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
       onPerPage={(size) => void changePerPage(size)}
       zoom={state.zoom}
       onZoom={setZoom}
-      locked={locked}
       selecting={state.selecting}
       releasedOnly={state.releasedOnly}
       onReleasedOnly={(on) => void setReleasedOnly(on)}

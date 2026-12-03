@@ -8,7 +8,6 @@ vi.mock("@/features/tab/data/sources", async (importOriginal) => {
   return {
     ...actual,
     loadTabPage: (...args: unknown[]) => loadTabPage(...args),
-    loadTabAll: vi.fn(),
     sortCachedMissing: vi.fn(),
   };
 });
@@ -25,7 +24,7 @@ function session(overrides: Record<string, unknown> = {}): void {
     tabOwned: 0,
     // The controller reads this count before the tab content paints.
     tabOwnedKnown: true,
-    tabComplete: false,
+    tabStoredWhole: false,
     tabStored: 0,
     filteredCount: 0,
     pendingPage: null,
@@ -89,37 +88,31 @@ describe("goToPage", () => {
     expect(loadTabPage).toHaveBeenLastCalledWith(5);
   });
 
-  it("drops the queued page when the read finished the stream", async () => {
-    session();
+  it("reads the page the reader queued while the first one ran", async () => {
+    session({ filteredCount: 200, tabStored: 200 });
     const first = deferred();
     loadTabPage.mockReturnValueOnce(first.promise);
 
     const started = goToPage(2);
     await goToPage(5);
-
-    // The read carried the whole list (it finished the stream): the tab is
-    // local now, and reading page 5 from the stream would replace that list
-    // with one page of it — the "1-40 of 40" bug.
-    sessionState.tabComplete = true;
-    sessionState.cachedMissing = Array.from(
-      { length: 200 },
-      () => ({}) as never
-    );
     first.resolve();
     await started;
 
-    expect(loadTabPage).toHaveBeenCalledTimes(1);
+    // One read at a time, in order: page 5 is read once page 2 lands.
+    expect(loadTabPage).toHaveBeenNthCalledWith(1, 2);
+    expect(loadTabPage).toHaveBeenNthCalledWith(2, 5);
     expect(sessionState.currentPage).toBe(5);
-    expect(sessionState.cachedMissing).toHaveLength(200);
   });
 
-  it("pages locally once the whole list is stored", async () => {
+  it("reads a page even when the stream is stored whole", async () => {
     session({
-      tabComplete: true,
+      tabStoredWhole: true,
+      filteredCount: 200,
+      tabStored: 200,
       cachedMissing: Array.from({ length: 200 }, () => ({})),
     });
     await goToPage(3);
-    expect(loadTabPage).not.toHaveBeenCalled();
+    expect(loadTabPage).toHaveBeenCalledWith(3);
     expect(sessionState.currentPage).toBe(3);
   });
 });

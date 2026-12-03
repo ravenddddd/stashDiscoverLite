@@ -34,25 +34,10 @@ export function renderTabContent(): void {
   // Selection scopes card positioning and row highlighting.
   pane.classList.toggle("is-selecting", !!getSelection().on);
 
-  const local = _state.tabComplete;
   const filtered = getFilteredMissing();
   const total = missingTotal();
-
-  // The page slice: local when the whole list is stored, otherwise the page
-  // the server just returned.
-  let pageItems: typeof filtered;
-  if (local) {
-    pageItems = filtered.slice(
-      (_state.currentPage - 1) * _state.perPage,
-      _state.currentPage * _state.perPage
-    );
-    if (pageItems.length === 0 && filtered.length > 0) {
-      _state.currentPage = 1;
-      pageItems = filtered.slice(0, _state.perPage);
-    }
-  } else {
-    pageItems = filtered;
-  }
+  // The page the read answered; the store paged it, so nothing is sliced here.
+  const pageItems = filtered;
 
   // How far the pager's jumps may go: the pages the stored rows cover whole.
   // A jump past them is a read that walks the source for a slice it cannot
@@ -89,7 +74,7 @@ export function renderTabContent(): void {
       perPage: _state.perPage,
       zoom: _state.zoom,
       selecting: !!getSelection().on,
-      filterable: local,
+      complete: _state.tabStoredWhole,
       releasedOnly: _state.releasedOnly,
       cacheOnly: _state.cacheOnly,
       sceneState: _state.sceneState,
@@ -103,7 +88,7 @@ export function renderTabContent(): void {
       total,
       perPage: _state.perPage,
       cached: _state.filteredCount,
-      complete: local,
+      complete: _state.tabStoredWhole,
       confirmedAt: _state.tabFetchedAt,
       // A page read, or the first read of the entity: the pane shows Stash's
       // loading panel and hides the index while it runs.

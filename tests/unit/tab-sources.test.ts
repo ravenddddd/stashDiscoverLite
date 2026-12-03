@@ -12,7 +12,6 @@ vi.mock("@/stores/decisions", () => ({ isIgnored: () => false }));
 
 import { catalogScenes, catalogStream } from "@/api/catalog";
 import {
-  loadTabAll,
   loadTabPage,
   tabCacheOnly,
   tabCriteria,
@@ -67,7 +66,7 @@ beforeEach(() => {
     showIgnored: false,
     releasedOnly: true,
     cachedMissing: [],
-    tabComplete: false,
+    tabStoredWhole: false,
     tabTotal: 0,
     queryBoxes: [{ endpoint: ENDPOINT, name: "StashDB", apiKey: "" }],
     boxStashIds: { [ENDPOINT]: ["p1"] },
@@ -75,25 +74,17 @@ beforeEach(() => {
 });
 
 describe("loadTabPage", () => {
-  it("reads the whole list when this page completes the stream", async () => {
+  it("records the stream's reach on the page it answered", async () => {
     // Page 5 of a 210-scene filmography: the top-up walk stored the last
-    // source page, so the stream is complete and the tab switches to local
-    // mode — but this request only carries one page (40 rows), not the list.
+    // source page, so the stream is complete. The read answers this page;
+    // there is no whole-list read any more.
     mockStream.mockResolvedValue(streamPage(["s161", "s162"], true) as never);
-    mockScenes.mockResolvedValue({
-      count: 210,
-      scenes: Array.from({ length: 210 }, (_, index) =>
-        listRow(`s${index + 1}`)
-      ),
-    } as never);
 
     await loadTabPage(5);
 
-    expect(mockScenes).toHaveBeenCalledWith(
-      expect.objectContaining({ limit: 0, missingOnly: true })
-    );
-    expect(sessionState.tabComplete).toBe(true);
-    expect(sessionState.cachedMissing).toHaveLength(210);
+    expect(mockScenes).not.toHaveBeenCalled();
+    expect(sessionState.tabStoredWhole).toBe(true);
+    expect(sessionState.cachedMissing).toHaveLength(2);
   });
 
   it("keeps the page slice while the stream is still incomplete", async () => {
@@ -103,123 +94,18 @@ describe("loadTabPage", () => {
 
     expect(mockScenes).not.toHaveBeenCalled();
     expect(sessionState.cachedMissing).toHaveLength(2);
-    expect(sessionState.tabComplete).toBe(false);
+    expect(sessionState.tabStoredWhole).toBe(false);
   });
 
-  it("does not read a page once the whole list is local", async () => {
-    sessionState.tabComplete = true;
-    sessionState.cachedMissing = [listRow("s1")] as never;
+  it("reads every page, even when the stream is stored whole", async () => {
+    sessionState.tabStoredWhole = true;
+    mockStream.mockResolvedValue(streamPage(["s41", "s42"], true) as never);
 
     await loadTabPage(2);
 
-    // A stream read here would replace the whole list with one page of it.
-    expect(mockStream).not.toHaveBeenCalled();
-    expect(sessionState.cachedMissing).toHaveLength(1);
-  });
-});
-
-describe("loadTabAll", () => {
-  it("records the count the filter answered for", async () => {
-    // The toolbar's "fetched" number comes from this read: a released or
-    // decision filter that just changed must move it, or the status keeps
-    // reporting the previous filter's count.
-    sessionState.tabComplete = true;
-    sessionState.filteredCount = 500;
-    // The seeded window and state live in the criteria; the toolbar's
-    // controls write them there.
-    sessionState.criteria = [
-      JSON.stringify({
-        type: "released",
-        value: ["released"],
-        modifier: "INCLUDES",
-      }),
-      JSON.stringify({
-        type: "scene_state",
-        value: ["normal"],
-        modifier: "INCLUDES",
-      }),
-    ];
-    mockScenes.mockResolvedValue({ count: 487, scenes: [] } as never);
-
-    await loadTabAll();
-
-    expect(mockScenes).toHaveBeenCalledWith(
-      expect.objectContaining({
-        limit: 0,
-        criteria: expect.objectContaining({
-          released: { value: ["released"], modifier: "INCLUDES" },
-          scene_state: { value: ["normal"], modifier: "INCLUDES" },
-        }),
-      })
-    );
-    expect(sessionState.filteredCount).toBe(487);
-  });
-
-  it("asks again with the filter as it now stands", async () => {
-    sessionState.tabComplete = true;
-    sessionState.criteria = [
-      JSON.stringify({
-        type: "scene_state",
-        value: ["normal"],
-        modifier: "INCLUDES",
-      }),
-    ];
-    mockScenes.mockResolvedValue({ count: 500, scenes: [] } as never);
-
-    await loadTabAll();
-
-    // Both ends of the window is the absence of the criterion.
-    const criteria = mockScenes.mock.calls[0]?.[0]?.criteria as Record<
-      string,
-      unknown
-    >;
-    expect(criteria.released).toBeUndefined();
-    expect(criteria.scene_state).toEqual({
-      value: ["normal"],
-      modifier: "INCLUDES",
-    });
-    expect(sessionState.filteredCount).toBe(500);
-  });
-
-  it("keeps the dialog's criteria in the whole-list read", async () => {
-    // A filtered page read that completes the stream switches to local mode;
-    // reading the whole list without the criteria would replace the few
-    // matching rows with the unfiltered filmography.
-    sessionState.tabComplete = true;
-    sessionState.criteria = [
-      JSON.stringify({
-        type: "tags",
-        modifier: "INCLUDES_ALL",
-        value: { items: [{ id: "tag-1", label: "Tag" }], excluded: [] },
-      }),
-      JSON.stringify({
-        type: "released",
-        value: ["released"],
-        modifier: "INCLUDES",
-      }),
-      JSON.stringify({
-        type: "scene_state",
-        value: ["normal"],
-        modifier: "INCLUDES",
-      }),
-    ];
-    mockScenes.mockResolvedValue({ count: 4, scenes: [] } as never);
-
-    await loadTabAll();
-
-    expect(mockScenes).toHaveBeenCalledWith(
-      expect.objectContaining({
-        criteria: {
-          tags: {
-            value: ["tag-1"],
-            excludes: [],
-            modifier: "INCLUDES_ALL",
-          },
-          released: { value: ["released"], modifier: "INCLUDES" },
-          scene_state: { value: ["normal"], modifier: "INCLUDES" },
-        },
-      })
-    );
+    // The store pages it; nothing is held whole in memory.
+    expect(mockStream).toHaveBeenCalled();
+    expect(sessionState.cachedMissing).toHaveLength(2);
   });
 });
 
